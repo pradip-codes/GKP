@@ -45,12 +45,18 @@ export default function EmployeeOnboardingScreen() {
     // KYC
     panNumber: '',
     aadhaarNumber: '',
+    bankAccountHolderName: '',
+    bankAccountNumber: '',
+    ifscCode: '',
     panDocumentUri: '',
     panDocumentName: '',
     panDocumentType: '',
     aadhaarDocumentUri: '',
     aadhaarDocumentName: '',
     aadhaarDocumentType: '',
+    bankDocumentUri: '',
+    bankDocumentName: '',
+    bankDocumentType: '',
   });
 
   useEffect(() => {
@@ -108,7 +114,7 @@ export default function EmployeeOnboardingScreen() {
 
   // Pick a KYC document (PAN / Aadhaar) and stash it for the multipart
   // upload performed by submitOnboardingStep's KYC branch.
-  const handlePickKycDocument = async (docType: 'pan' | 'aadhaar') => {
+  const handlePickKycDocument = async (docType: 'pan' | 'aadhaar' | 'bank') => {
     try {
       const result = await DocumentPicker.getDocumentAsync({
         type: ['image/jpeg', 'image/png', 'image/jpg', 'application/pdf'],
@@ -128,12 +134,19 @@ export default function EmployeeOnboardingScreen() {
           panDocumentName: asset.name || 'pan_card.jpg',
           panDocumentType: asset.mimeType || 'image/jpeg',
         }));
-      } else {
+      } else if (docType === 'aadhaar') {
         setFormData((prev) => ({
           ...prev,
           aadhaarDocumentUri: asset.uri,
           aadhaarDocumentName: asset.name || 'aadhaar_card.jpg',
           aadhaarDocumentType: asset.mimeType || 'image/jpeg',
+        }));
+      } else {
+        setFormData((prev) => ({
+          ...prev,
+          bankDocumentUri: asset.uri,
+          bankDocumentName: asset.name || 'bank_proof.jpg',
+          bankDocumentType: asset.mimeType || 'image/jpeg',
         }));
       }
     } catch (err: any) {
@@ -399,11 +412,54 @@ export default function EmployeeOnboardingScreen() {
         </Text>
       </TouchableOpacity>
 
+      <Text style={styles.cardSubtitle}>Bank Account Details</Text>
+
+      <View style={styles.formGroup}>
+        <Text style={styles.label}>Account Holder Name *</Text>
+        <TextInput
+          style={styles.input}
+          value={formData.bankAccountHolderName}
+          onChangeText={(text) => setFormData({ ...formData, bankAccountHolderName: text })}
+          placeholder="Name as per bank account"
+        />
+      </View>
+
+      <View style={styles.formGroup}>
+        <Text style={styles.label}>Account Number *</Text>
+        <TextInput
+          style={styles.input}
+          value={formData.bankAccountNumber}
+          onChangeText={(text) => setFormData({ ...formData, bankAccountNumber: text.replace(/\D/g, '') })}
+          placeholder="Bank account number"
+          keyboardType="numeric"
+          maxLength={18}
+        />
+      </View>
+
+      <View style={styles.formGroup}>
+        <Text style={styles.label}>IFSC Code *</Text>
+        <TextInput
+          style={styles.input}
+          value={formData.ifscCode}
+          onChangeText={(text) => setFormData({ ...formData, ifscCode: text.toUpperCase() })}
+          placeholder="e.g. HDFC0001234"
+          autoCapitalize="characters"
+          maxLength={11}
+        />
+      </View>
+
+      <TouchableOpacity style={styles.uploadBox} onPress={() => handlePickKycDocument('bank')}>
+        <Icon name="upload-cloud" size={32} color={colors.primaryLight} />
+        <Text style={styles.uploadText}>
+          {formData.bankDocumentName ? `${formData.bankDocumentName} ✓` : 'Upload Bank Proof (Passbook / Cancelled Cheque)'}
+        </Text>
+      </TouchableOpacity>
+
       <Button
         title="Next: Face Verification"
         onPress={handleStepSubmit}
         loading={loading}
-        disabled={!formData.panNumber || !formData.aadhaarNumber}
+        disabled={!formData.panNumber || !formData.aadhaarNumber || !formData.bankAccountHolderName || !formData.bankAccountNumber || !formData.ifscCode}
         style={{ marginTop: spacing.md }}
       />
     </Card>

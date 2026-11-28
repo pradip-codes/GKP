@@ -303,6 +303,16 @@ export const submitOnboardingStep = async (stepData: {
         const formData = new FormData();
         if (stepData.data.panNumber) formData.append('pan_number', stepData.data.panNumber);
         if (stepData.data.aadhaarNumber) formData.append('aadhaar_number', stepData.data.aadhaarNumber);
+        if (stepData.data.bankAccountHolderName) formData.append('bank_account_holder_name', stepData.data.bankAccountHolderName);
+        if (stepData.data.bankAccountNumber) formData.append('bank_account_number', stepData.data.bankAccountNumber);
+        if (stepData.data.ifscCode) formData.append('ifsc_code', stepData.data.ifscCode);
+        if (stepData.data.bankDocumentUri) {
+          formData.append('bank_document', {
+            uri: stepData.data.bankDocumentUri,
+            name: stepData.data.bankDocumentName || 'bank_proof.jpg',
+            type: stepData.data.bankDocumentType || 'image/jpeg',
+          } as any);
+        }
         if (stepData.data.panDocumentUri) {
           formData.append('pan_document', {
             uri: stepData.data.panDocumentUri,
