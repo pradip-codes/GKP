@@ -11,6 +11,7 @@ import {
   Alert,
   Clipboard,
   Linking,
+  TextInput,
 } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useAuth } from '../../contexts/AuthContext';
@@ -19,8 +20,14 @@ import { Icon } from '../../components/Icon';
 import {
   fetchEmployeeProfile,
   fetchEmployeeCreditCards,
+  fetchEmployeeReferrals,
+  fetchEmployeeReferralMeta,
+  createEmployeeReferral,
   EmployeeProfileData,
   EmployeeProductLink,
+  EmployeeReferralItem,
+  EmployeeReferralSummary,
+  EmployeeReferralMeta,
 } from '../../services/employee.service';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
@@ -46,6 +53,17 @@ export default function EmployeeReferralsScreen() {
   const [productLinks, setProductLinks] = useState<EmployeeProductLink[]>([]);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
+  // Referral tracking — mirrors website EmployeeReferralManagement
+  const [referrals, setReferrals] = useState<EmployeeReferralItem[]>([]);
+  const [refSummary, setRefSummary] = useState<EmployeeReferralSummary>({});
+  const [refMeta, setRefMeta] = useState<EmployeeReferralMeta>({});
+  const [refSearch, setRefSearch] = useState('');
+  const [refSearchApplied, setRefSearchApplied] = useState('');
+  const [showAddForm, setShowAddForm] = useState(false);
+  const [refForm, setRefForm] = useState({ candidate_name: '', mobile_number: '', relationship: '', preferred_hr_id: '' });
+  const [refSubmitting, setRefSubmitting] = useState(false);
+  const [refFormMsg, setRefFormMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
   const loadData = useCallback(async (isRefresh = false) => {
     try {
       if (isRefresh) setRefreshing(true);
@@ -62,9 +80,10 @@ export default function EmployeeReferralsScreen() {
       }
 
       setProductLinks(cardsRes || []);
+      setLoading(false);
+      setRefreshing(false);
     } catch (err: any) {
       setError(err.message || 'Failed to load referral products and links.');
-    } finally {
       setLoading(false);
       setRefreshing(false);
     }
@@ -74,7 +93,36 @@ export default function EmployeeReferralsScreen() {
     loadData();
   }, [loadData]);
 
-  const empCode = profileData?.employee?.employee_id || (user as any)?.emp_code || (user as any)?.employee_id || (user as any)?.id || 'EMP';
+  // Referral tracking list + meta — separate fetch like the website page
+  const loadReferrals = useCallback(async () => {
+    try {
+      const [refRes, metaRes] = await Promise.all([
+        fetchEmployeeReferrals(refSearchApplied || undefined).catch(() => null),
+        fetchEmployeeReferralMeta().catch(() => null),
+      ]);
+      if (refRes?.success) {
+        setReferrals(Array.isArray(refRes.data) ? refRes.data : []);
+        setRefSummary(refRes.summary || {});
+      }
+      if (metaRes?.success && metaRes.data) {
+        setRefMeta(metaRes.data);
+      }
+    } catch {
+      /* silent — section shows empty state */
+    }
+  }, [refSearchApplied]);
+
+  useEffect(() => {
+    loadReferrals();
+  }, [loadReferrals]);
+
+  // Debounced referral search (same 250ms as website)
+  useEffect(() => {
+    const t = setTimeout(() => setRefSearchApplied(refSearch.trim()), 250);
+    return () => clearTimeout(t);
+  }, [refSearch]);
+
+  const empCode = refMeta.referralCode || profileData?.employee?.employee_id || (user as any)?.emp_code || (user as any)?.employee_id || (user as any)?.id || 'EMP';
 
   // Same links as website EmployeeLayout
   const baseUrl = 'https://gharkapaisa.in';
@@ -117,6 +165,66 @@ export default function EmployeeReferralsScreen() {
     setCopiedId(id);
     Alert.alert('Referral Link Copied', url);
     setTimeout(() => setCopiedId(null), 3000);
+  };
+
+  // ── Referral tracking helpers (website EmployeeReferralManagement) ──
+  const RELATIONSHIPS = ['Parent', 'Spouse', 'Sibling', 'Relative', 'Friend', 'Former colleague', 'Other'];
+
+  const refStatusColors: Record<string, { bg: string; text: string }> = {
+    'Verified': { bg: '#DCFCE7', text: '#166534' },
+    'Different employee link': { bg: '#FEE2E2', text: '#991B1B' },
+    'Pending': { bg: '#FEF3C7', text: '#92400E' },
+    'Not registered': { bg: '#F1F5F9', text: '#475569' },
+    'Selected': { bg: '#DBEAFE', text: '#1E40AF' },
+    'Interview in progress': { bg: '#FEF3C7', text: '#92400E' },
+    'Registered': { bg: '#E0E7FF', text: '#3730A3' },
+    'Not selected': { bg: '#FEE2E2', text: '#991B1B' },
+    'Awaiting registration': { bg: '#F1F5F9', text: '#475569' },
+  };
+
+  const refStatusBadge = (value?: string) => {
+    const c = refStatusColors[value || ''] || { bg: '#F1F5F9', text: '#475569' };
+    return (
+      <View style={[styles.refBadge, { backgroundColor: c.bg }]}>
+        <Text style={[styles.refBadgeText, { color: c.text }]}>{value || 'Pending'}</Text>
+      </View>
+    );
+  };
+
+  const bonusStatusText = (status?: string) =>
+    status === 'credited' ? 'Manually credited'
+    : status === 'eligible' ? 'Eligible — ₹1,000'
+    : status === 'waiting_period' ? 'One-month wait'
+    : 'Not eligible';
+
+  const handleSubmitReferral = async () => {
+    if (!refForm.candidate_name.trim()) {
+      Alert.alert('Required', 'Please enter candidate name');
+      return;
+    }
+    if (!refForm.mobile_number.trim()) {
+      Alert.alert('Required', 'Please enter mobile number');
+      return;
+    }
+    setRefSubmitting(true);
+    setRefFormMsg(null);
+    try {
+      const res = await createEmployeeReferral({
+        candidate_name: refForm.candidate_name.trim(),
+        mobile_number: refForm.mobile_number.trim(),
+        relationship: refForm.relationship || undefined,
+        preferred_hr_id: refForm.preferred_hr_id && refForm.preferred_hr_id !== 'unassigned' ? refForm.preferred_hr_id : undefined,
+      });
+      if (!res?.success) throw new Error(res?.message || 'Referral could not be saved.');
+      setRefForm({ candidate_name: '', mobile_number: '', relationship: '', preferred_hr_id: '' });
+      setShowAddForm(false);
+      setRefFormMsg({ type: 'success', text: `${res.data?.candidate_name || 'Referral'} was saved.` });
+      loadReferrals();
+    } catch (err: any) {
+      setRefFormMsg({ type: 'error', text: err?.message || 'Referral could not be saved.' });
+    } finally {
+      setRefSubmitting(false);
+    }
   };
 
   if (loading) {
@@ -221,6 +329,155 @@ export default function EmployeeReferralsScreen() {
           </TouchableOpacity>
         </View>
       </View>
+
+      {/* Referral stats — same 5 cards as website EmployeeReferralManagement */}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.refStatsScroll} contentContainerStyle={{ gap: 8 }}>
+        {[
+          { label: 'Total referrals', value: refSummary.total ?? referrals.length },
+          { label: 'Link verified', value: refSummary.verified ?? 0 },
+          { label: 'Interview in progress', value: refSummary.inPipeline ?? 0 },
+          { label: 'Bonus eligible', value: refSummary.bonusEligible ?? 0 },
+          { label: 'Manually credited', value: refSummary.bonusCredited ?? 0 },
+        ].map((s) => (
+          <View key={s.label} style={[styles.refStatCard, { backgroundColor: '#fff', borderColor: colors.border }]}>
+            <Text style={styles.refStatLabel}>{s.label}</Text>
+            <Text style={styles.refStatValue}>{s.value}</Text>
+          </View>
+        ))}
+      </ScrollView>
+
+      {/* Add referral form — same fields as website */}
+      <View style={[styles.refCard, { backgroundColor: '#fff', borderColor: colors.border }]}>
+        <TouchableOpacity style={styles.refAddHeader} onPress={() => setShowAddForm((v) => !v)}>
+          <Icon name="person-add" size={16} color={colors.primary} />
+          <Text style={[styles.refAddTitle, { color: colors.text }]}>Add Referral Manually</Text>
+          <Icon name={showAddForm ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textLight} />
+        </TouchableOpacity>
+
+        {showAddForm && (
+          <View style={{ marginTop: 10 }}>
+            <Text style={styles.refInputLabel}>Candidate Name *</Text>
+            <TextInput
+              style={[styles.refInput, { borderColor: colors.border, color: colors.text }]}
+              placeholder="Full name"
+              placeholderTextColor={colors.textLight}
+              value={refForm.candidate_name}
+              onChangeText={(t) => setRefForm({ ...refForm, candidate_name: t })}
+            />
+            <Text style={styles.refInputLabel}>Mobile Number *</Text>
+            <TextInput
+              style={[styles.refInput, { borderColor: colors.border, color: colors.text }]}
+              placeholder="10-digit mobile"
+              placeholderTextColor={colors.textLight}
+              keyboardType="phone-pad"
+              maxLength={10}
+              value={refForm.mobile_number}
+              onChangeText={(t) => setRefForm({ ...refForm, mobile_number: t.replace(/\D/g, '') })}
+            />
+            <Text style={styles.refInputLabel}>Relationship</Text>
+            <View style={styles.refChipRow}>
+              {RELATIONSHIPS.map((r) => (
+                <TouchableOpacity
+                  key={r}
+                  style={[styles.refChip, refForm.relationship === r && styles.refChipActive]}
+                  onPress={() => setRefForm({ ...refForm, relationship: refForm.relationship === r ? '' : r })}
+                >
+                  <Text style={[styles.refChipText, refForm.relationship === r && styles.refChipTextActive]}>{r}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+            <Text style={styles.refInputLabel}>Preferred HR Representative</Text>
+            <View style={styles.refChipRow}>
+              <TouchableOpacity
+                style={[styles.refChip, !refForm.preferred_hr_id && styles.refChipActive]}
+                onPress={() => setRefForm({ ...refForm, preferred_hr_id: '' })}
+              >
+                <Text style={[styles.refChipText, !refForm.preferred_hr_id && styles.refChipTextActive]}>Unassigned</Text>
+              </TouchableOpacity>
+              {(refMeta.hrOptions || []).map((hr) => (
+                <TouchableOpacity
+                  key={hr.id}
+                  style={[styles.refChip, refForm.preferred_hr_id === hr.id && styles.refChipActive]}
+                  onPress={() => setRefForm({ ...refForm, preferred_hr_id: hr.id })}
+                >
+                  <Text style={[styles.refChipText, refForm.preferred_hr_id === hr.id && styles.refChipTextActive]}>{hr.full_name}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            {refFormMsg && (
+              <Text style={{ color: refFormMsg.type === 'success' ? '#15803D' : '#B91C1C', fontSize: 12, marginTop: 8 }}>{refFormMsg.text}</Text>
+            )}
+
+            <TouchableOpacity
+              style={[styles.refSubmitBtn, refSubmitting && { opacity: 0.6 }]}
+              onPress={handleSubmitReferral}
+              disabled={refSubmitting}
+            >
+              {refSubmitting ? <ActivityIndicator size="small" color="#fff" /> : <Text style={styles.refSubmitText}>Save Referral</Text>}
+            </TouchableOpacity>
+          </View>
+        )}
+      </View>
+
+      {/* Referral activity — same data as website table, card layout */}
+      <View style={styles.sectionHeader}>
+        <Text style={styles.sectionTitle}>Referral Activity</Text>
+      </View>
+      <TextInput
+        style={[styles.refSearch, { borderColor: colors.border, color: colors.text }]}
+        placeholder="Search candidate, mobile, code..."
+        placeholderTextColor={colors.textLight}
+        value={refSearch}
+        onChangeText={setRefSearch}
+      />
+
+      {referrals.length === 0 ? (
+        <View style={styles.emptyCard}>
+          <Icon name="people" size={28} color="#94A3B8" />
+          <Text style={styles.emptyTitle}>No referrals found</Text>
+          <Text style={styles.emptyDesc}>Candidates you refer will appear here with their registration and bonus status.</Text>
+        </View>
+      ) : (
+        referrals.map((r) => (
+          <View key={r.id} style={[styles.refItemCard, { backgroundColor: '#fff', borderColor: colors.border }]}>
+            <View style={styles.refItemTop}>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.refItemName, { color: colors.text }]}>{r.candidate_name}</Text>
+                <Text style={[styles.refItemMeta, { color: colors.textMid }]}>
+                  {r.mobile_number || '—'}{r.relationship ? ` · ${r.relationship}` : ''}
+                </Text>
+              </View>
+              {refStatusBadge(r.recruitment_status || r.link_status)}
+            </View>
+            <View style={styles.refItemGrid}>
+              <View>
+                <Text style={styles.refItemLabel}>Referral source</Text>
+                <Text style={styles.refItemValue}>{r.referring_employee_name || '—'}</Text>
+                {r.referral_code ? <Text style={styles.refItemSub}>{r.referral_code}</Text> : null}
+              </View>
+              <View>
+                <Text style={styles.refItemLabel}>Assigned HR</Text>
+                <Text style={styles.refItemValue}>{r.preferred_hr_name || 'Other (unassigned)'}</Text>
+              </View>
+              <View>
+                <Text style={styles.refItemLabel}>Link status</Text>
+                {refStatusBadge(r.link_status)}
+              </View>
+              <View>
+                <Text style={styles.refItemLabel}>Bonus status</Text>
+                <Text style={styles.refItemValue}>{bonusStatusText(r.bonus_status)}</Text>
+                {r.bonus_status === 'credited' && r.bonus_credited_at ? (
+                  <Text style={styles.refItemSub}>{new Date(r.bonus_credited_at).toLocaleDateString('en-IN')}</Text>
+                ) : null}
+              </View>
+            </View>
+          </View>
+        ))
+      )}
+      <Text style={styles.refFootnote}>
+        Bonus eligibility is based on verified referral attribution, employee selection, and one month from the recorded joining date. Marking credited is tracking only; no payment is made here.
+      </Text>
 
       {/* Employee Code Card - Website Style */}
       <View style={styles.codeCard}>
@@ -746,4 +1003,76 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '800',
   },
+  // ── Referral tracking (website EmployeeReferralManagement) ──
+  refStatsScroll: { flexGrow: 0, marginBottom: spacing.sm },
+  refStatCard: {
+    minWidth: 130,
+    borderWidth: 1,
+    borderRadius: 14,
+    padding: 12,
+  },
+  refStatLabel: { fontSize: 10.5, fontWeight: '700', color: '#64748B', textTransform: 'uppercase', letterSpacing: 0.4 },
+  refStatValue: { fontSize: 22, fontWeight: '900', color: '#1E293B', marginTop: 6 },
+  refCard: {
+    borderWidth: 1,
+    borderRadius: 16,
+    padding: 14,
+    marginBottom: spacing.sm,
+  },
+  refAddHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  refAddTitle: { flex: 1, fontSize: 14, fontWeight: '800' },
+  refInputLabel: { fontSize: 11.5, fontWeight: '700', color: '#64748B', marginTop: 10, marginBottom: 4 },
+  refInput: {
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 13,
+    backgroundColor: '#F8FAFC',
+  },
+  refChipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  refChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    backgroundColor: '#F8FAFC',
+  },
+  refChipActive: { backgroundColor: '#0F766E', borderColor: '#0F766E' },
+  refChipText: { fontSize: 11.5, fontWeight: '700', color: '#475569' },
+  refChipTextActive: { color: '#FFFFFF' },
+  refSubmitBtn: {
+    backgroundColor: '#0F766E',
+    borderRadius: 10,
+    paddingVertical: 12,
+    alignItems: 'center',
+    marginTop: 14,
+  },
+  refSubmitText: { color: '#fff', fontSize: 13.5, fontWeight: '800' },
+  refSearch: {
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    fontSize: 13,
+    backgroundColor: '#fff',
+    marginBottom: spacing.sm,
+  },
+  refBadge: { borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3, alignSelf: 'flex-start' },
+  refBadgeText: { fontSize: 10, fontWeight: '800' },
+  refItemCard: {
+    borderWidth: 1,
+    borderRadius: 14,
+    padding: 12,
+    marginBottom: 8,
+  },
+  refItemTop: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: 8 },
+  refItemName: { fontSize: 14, fontWeight: '800' },
+  refItemMeta: { fontSize: 11.5, marginTop: 2 },
+  refItemGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  refItemLabel: { fontSize: 9.5, fontWeight: '700', color: '#94A3B8', textTransform: 'uppercase', letterSpacing: 0.4, marginBottom: 3 },
+  refItemValue: { fontSize: 12, fontWeight: '700', color: '#1E293B' },
+  refItemSub: { fontSize: 10.5, color: '#64748B', marginTop: 2 },
+  refFootnote: { fontSize: 10.5, color: '#94A3B8', lineHeight: 15, marginTop: 4, marginBottom: spacing.sm },
 });

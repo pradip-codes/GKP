@@ -382,3 +382,67 @@ export const requestAccountDeletion = async (reason?: string) => {
     throw err.response?.data || { success: false, message: 'Failed to request account deletion' };
   }
 };
+
+// ── Employee referrals (candidate tracking) — mirrors website EmployeeReferralManagement ──
+export interface EmployeeReferralItem {
+  id: string;
+  candidate_name: string;
+  mobile_number?: string;
+  relationship?: string;
+  referral_code?: string;
+  referring_employee_name?: string;
+  preferred_hr_id?: string | null;
+  preferred_hr_name?: string | null;
+  link_status?: string;
+  recruitment_status?: string;
+  bonus_status?: string;
+  bonus_credited_at?: string | null;
+  created_at?: string;
+}
+
+export interface EmployeeReferralSummary {
+  total?: number;
+  verified?: number;
+  inPipeline?: number;
+  bonusEligible?: number;
+  bonusCredited?: number;
+}
+
+export interface EmployeeReferralMeta {
+  referralCode?: string;
+  hrOptions?: { id: string; full_name: string }[];
+}
+
+export const fetchEmployeeReferrals = async (search?: string) => {
+  try {
+    const res = await apiClient.get('/employee-referrals', {
+      params: search ? { search } : {},
+    });
+    return res.data;
+  } catch (err: any) {
+    throw err.response?.data || { success: false, message: 'Failed to load referrals' };
+  }
+};
+
+export const fetchEmployeeReferralMeta = async () => {
+  try {
+    const res = await apiClient.get('/employee-referrals/meta');
+    return res.data;
+  } catch (err: any) {
+    throw err.response?.data || { success: false, message: 'Failed to load referral details' };
+  }
+};
+
+export const createEmployeeReferral = async (payload: {
+  candidate_name: string;
+  mobile_number: string;
+  relationship?: string;
+  preferred_hr_id?: string;
+}) => {
+  try {
+    const res = await apiClient.post('/employee-referrals', payload);
+    return res.data;
+  } catch (err: any) {
+    throw err.response?.data || { success: false, message: 'Failed to save referral' };
+  }
+};
