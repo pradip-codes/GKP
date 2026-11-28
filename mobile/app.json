@@ -21,7 +21,27 @@
           "backgroundColor": "#ffffff"
         }
       ],
-      "expo-font"
+      "expo-font",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "GharKaPaisa uses your location to verify attendance check-in/check-out within office premises."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "GharKaPaisa needs access to your photos to upload KYC documents, verification selfies, and profile pictures.",
+          "cameraPermission": "GharKaPaisa requires camera access for KYC face verification, teleprompter video recording, and attendance liveness checks.",
+          "microphonePermission": "GharKaPaisa requires microphone access for teleprompter video verification."
+        }
+      ],
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "GharKaPaisa uses Face ID / biometric authentication for secure attendance verification."
+        }
+      ]
     ],
     "ios": {
       "supportsTablet": true,
@@ -29,7 +49,10 @@
       "infoPlist": {
         "NSCameraUsageDescription": "GharKaPaisa requires camera access for KYC face verification, teleprompter video recording, and attendance liveness checks.",
         "NSMicrophoneUsageDescription": "GharKaPaisa requires microphone access for teleprompter video verification.",
-        "NSFaceIDUsageDescription": "GharKaPaisa uses Face ID / biometric authentication for secure attendance verification."
+        "NSFaceIDUsageDescription": "GharKaPaisa uses Face ID / biometric authentication for secure attendance verification.",
+        "NSLocationWhenInUseUsageDescription": "GharKaPaisa uses your location to verify attendance check-in/check-out within office premises.",
+        "NSPhotoLibraryUsageDescription": "GharKaPaisa needs access to your photos to upload KYC documents, verification selfies, and profile pictures.",
+        "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
@@ -38,7 +61,9 @@
         "CAMERA",
         "RECORD_AUDIO",
         "USE_BIOMETRIC",
-        "USE_FINGERPRINT"
+        "USE_FINGERPRINT",
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION"
       ],
       "adaptiveIcon": {
         "backgroundColor": "#ffffff"
