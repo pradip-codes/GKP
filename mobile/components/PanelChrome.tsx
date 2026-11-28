@@ -249,6 +249,7 @@ export const HR_NAV_SECTIONS: PanelNavSection[] = [
     items: [
       { label: 'HR Dashboard & Candidates', k: 'drawer.hrDashboardCandidates', icon: 'grid', route: '/(app)/hr-dashboard' },
       { label: 'Candidates', k: 'drawer.candidates', icon: 'id-card', route: '/(app)/hr-candidates' },
+      { label: 'Attendance History', k: 'drawer.hrAttendance', icon: 'calendar', route: '/(app)/hr-attendance' },
       { label: 'Payroll', k: 'drawer.payroll', icon: 'cash', route: '/(app)/hr-payroll' },
     ],
   },

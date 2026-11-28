@@ -34,6 +34,7 @@ const ITEM_ROLES: Record<string, string[]> = {
   'employee-sales-report': ['EMPLOYEE', 'ADMIN'],
   'employee-onboarding': ['EMPLOYEE', 'HR', 'ADMIN'],
   'hr-dashboard': ['HR', 'ADMIN'],
+  'hr-attendance': ['HR', 'ADMIN'],
   'hr-payroll': ['HR', 'ADMIN'],
   // Role panels
   'admin-dashboard': ['ADMIN'],
@@ -272,6 +273,13 @@ export default function MoreScreen() {
       subtitle: 'Candidate interview scheduling & talent pipeline',
       icon: 'id-card',
       route: '/(app)/hr-dashboard'
+    },
+    {
+      id: 'hr-attendance',
+      title: 'HR Attendance History',
+      subtitle: 'Employee check-ins, check-outs & working hours',
+      icon: 'calendar',
+      route: '/(app)/hr-attendance'
     },
     {
       id: 'hr-payroll',
