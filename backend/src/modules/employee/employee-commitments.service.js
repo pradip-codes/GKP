@@ -162,7 +162,7 @@ function isHalfDayCheckOut(checkOutTimestamp) {
   if (!checkOutTimestamp) return false;
   const { totalMinutes } = getKolkataClockParts(checkOutTimestamp);
   if (isNaN(totalMinutes)) return false;
-  return totalMinutes >= (11 * 60) && totalMinutes <= (17 * 60);
+  return totalMinutes >= (11 * 60) && totalMinutes <= (17 * 60 + 30);
 }
 
 /**

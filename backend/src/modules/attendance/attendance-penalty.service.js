@@ -239,11 +239,74 @@ const getAllPenalties = async (startDate, endDate, limit = 100) => {
   }
 };
 
+
+/**
+ * Process penalty for late check-in (after 9:35 AM IST) — ₹50 per hour late
+ */
+const LATE_CHECKIN_THRESHOLD_MIN = 9 * 60 + 35; // 09:35 IST
+const LATE_CHECKIN_RATE = 50; // ₹50 per hour
+
+const processLateCheckInPenalty = async (attendanceId, checkInTime, employeeId, reqUser) => {
+  try {
+    const enabled = await isPenaltySystemEnabled();
+    if (!enabled) return { success: true, penalty_applied: false, reason: 'Penalty system disabled' };
+
+    const d = new Date(checkInTime);
+    const ist = new Date(d.getTime() + (5.5 * 60 * 60 * 1000)); // UTC+5:30 approx via epoch shift
+    const mins = ist.getUTCHours() * 60 + ist.getUTCMinutes();
+    if (mins <= LATE_CHECKIN_THRESHOLD_MIN) return { success: true, penalty_applied: false, reason: 'On time' };
+
+    const lateMinutes = mins - LATE_CHECKIN_THRESHOLD_MIN;
+    const penaltyAmount = Math.ceil(lateMinutes / 60) * LATE_CHECKIN_RATE;
+    if (penaltyAmount <= 0) return { success: true, penalty_applied: false };
+
+    const { rows: [existing] } = await query(
+      `SELECT id FROM attendance_penalties WHERE attendance_id = $1`,
+      [attendanceId]
+    );
+    if (existing) return { success: true, penalty_applied: false, reason: 'Penalty already applied' };
+
+    const { rows: [employee] } = await query(`SELECT id, wallet_id FROM employees WHERE id = $1`, [employeeId]);
+    if (!employee || !employee.wallet_id) return { success: true, penalty_applied: false, reason: 'No wallet' };
+
+    const client = await getClient();
+    try {
+      await client.query('BEGIN');
+      const { rows: [penalty] } = await client.query(
+        `INSERT INTO attendance_penalties (attendance_id, employee_id, check_out_time, penalty_amount, calculated_at)
+         VALUES ($1, $2, $3, $4, NOW()) RETURNING id`,
+        [attendanceId, employeeId, checkInTime, penaltyAmount]
+      );
+      const { rows: [w] } = await client.query(
+        `UPDATE wallets SET balance = balance - $1, updated_at = NOW() WHERE id = $2 AND balance >= $1 RETURNING balance`,
+        [penaltyAmount, employee.wallet_id]
+      );
+      if (!w) throw new Error('Insufficient wallet balance');
+      await client.query(
+        `INSERT INTO wallet_transactions (wallet_id, transaction_type, amount, balance_after, reference_id, reference_type, description, created_at)
+         VALUES ($1, 'PENALTY_DEDUCTION', $2, $3, $4, 'ATTENDANCE_PENALTY', 'Late check-in penalty (after 9:35 AM)', NOW())`,
+        [employee.wallet_id, penaltyAmount, w.balance, penalty.id]
+      );
+      await client.query('COMMIT');
+      return { success: true, penalty_applied: true, penalty_amount: penaltyAmount };
+    } catch (e) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw e;
+    } finally {
+      client.release();
+    }
+  } catch (err) {
+    logger.error('Late check-in penalty error:', err);
+    return { success: false, penalty_applied: false, reason: err.message };
+  }
+};
+
 module.exports = {
   calculateLatePenalty,
   isPenaltySystemEnabled,
   togglePenaltySystem,
   processAttendancePenalty,
+  processLateCheckInPenalty,
   getEmployeePenaltyHistory,
   getAllPenalties,
 };

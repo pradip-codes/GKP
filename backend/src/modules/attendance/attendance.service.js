@@ -423,6 +423,19 @@ const checkIn = async ({ verificationSessionId, reqUser, source = 'WEB' }) => {
     });
 
     logger.info(`[ATTENDANCE] Check-in successful for employee ${authEmpId} on ${todayDate}`);
+
+    // Late check-in penalty — ₹50/hour after 9:35 AM IST
+    try {
+      await penaltyService.processLateCheckInPenalty(
+        record.id,
+        record.check_in_time || new Date(),
+        authEmpId,
+        reqUser
+      );
+    } catch (penaltyError) {
+      logger.error('Error processing late check-in penalty:', penaltyError);
+    }
+
     return record;
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});
