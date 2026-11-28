@@ -27,6 +27,8 @@ const ITEM_ROLES: Record<string, string[]> = {
   'whatsapp': ['EMPLOYEE', 'ADMIN'],
   // Account & support
   'share-tracking': ['PARTNER', 'TEAM_MEMBER', 'EMPLOYEE', 'ADMIN'],
+  'partner-referrals': ['PARTNER', 'TEAM_MEMBER'],
+  'notifications': ['PARTNER', 'TEAM_MEMBER', 'EMPLOYEE', 'ADMIN'],
   'vault': ['PARTNER', 'TEAM_MEMBER', 'ADMIN'],
   'partner-kyc': ['PARTNER', 'TEAM_MEMBER', 'ADMIN'],
   'employee-sales-report': ['EMPLOYEE', 'ADMIN'],
@@ -207,6 +209,20 @@ export default function MoreScreen() {
       subtitle: 'Live traffic clicks, conversion stats & leads',
       icon: 'trending-up',
       route: '/(app)/share-tracking'
+    },
+    {
+      id: 'partner-referrals',
+      title: 'Refers',
+      subtitle: 'Invite partners & track referral signups',
+      icon: 'people',
+      route: '/(app)/partner-referrals'
+    },
+    {
+      id: 'notifications',
+      title: 'Notifications',
+      subtitle: 'Alerts, updates & approval notices',
+      icon: 'notifications',
+      route: '/(app)/notifications'
     },
     {
       id: 'vault',
