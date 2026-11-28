@@ -36,6 +36,7 @@ export default function SuperAdminMenuScreen() {
     { section: 'Financial Operations', title: 'Partner Commissions', description: 'Commission rates & partner rewards', icon: 'cash', color: '#059669', path: '/super-admin/commissions' },
     { section: 'Financial Operations', title: 'Commission Rules', description: 'Rule engine & slabs', icon: 'options', color: '#0D9488', path: '/commission-rules' },
     { section: 'Financial Operations', title: 'Manage Commissions', description: 'Commission ledger & adjustments', icon: 'receipt', color: '#16A34A', path: '/manage-commissions' },
+    { section: 'Financial Operations', title: 'Employee Incentives', description: 'Incentive rules, earnings, targets & payout releases', icon: 'gift', color: '#EC4899', path: '/super-admin/incentives' },
     // ── Content & Marketing ──
     { section: 'Content & Marketing', title: 'Banners', description: 'Homepage & mobile promo banners', icon: 'image', color: '#F43F5E', path: '/super-admin/banners' },
     { section: 'Content & Marketing', title: 'Contest Manager', description: 'Contests and reward leaderboards', icon: 'award', color: '#F97316', path: '/super-admin/contests' },
