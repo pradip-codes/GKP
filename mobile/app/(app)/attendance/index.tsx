@@ -65,6 +65,8 @@ interface MonthlySummary {
   totalLeave: number;
   totalMarkedDays: number;
   totalWorkingHoursFormatted: string;
+  calendar_days?: number;
+  totalDays?: number;
 }
 
 export default function AttendanceScreen() {

@@ -43,10 +43,10 @@ export default function CommissionRulesScreen() {
   const [rules, setRules] = useState<CommissionRule[]>([]);
   const [searchText, setSearchText] = useState('');
   const [showAddModal, setShowAddModal] = useState(false);
+  const [editingRule, setEditingRule] = useState<CommissionRule | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  // Form state for new rule
-  const [formData, setFormData] = useState({
+  const emptyForm = {
     rule_name: '',
     designation: '',
     product_category: '',
@@ -57,7 +57,39 @@ export default function CommissionRulesScreen() {
     max_amount: '',
     effective_from: '',
     effective_to: '',
-  });
+  };
+
+  // Form state for new rule
+  const [formData, setFormData] = useState(emptyForm);
+
+  const openAddModal = () => {
+    setEditingRule(null);
+    setFormData(emptyForm);
+    setShowAddModal(true);
+  };
+
+  const openEditModal = (rule: CommissionRule) => {
+    setEditingRule(rule);
+    setFormData({
+      rule_name: rule.rule_name || '',
+      designation: rule.designation || '',
+      product_category: rule.product_category || '',
+      bank_id: rule.bank_id || '',
+      commission_type: rule.commission_type || 'percentage',
+      commission_value: rule.commission_value != null ? String(rule.commission_value) : '',
+      min_amount: rule.min_amount != null ? String(rule.min_amount) : '',
+      max_amount: rule.max_amount != null ? String(rule.max_amount) : '',
+      effective_from: rule.effective_from || '',
+      effective_to: rule.effective_to || '',
+    });
+    setShowAddModal(true);
+  };
+
+  const closeModal = () => {
+    setShowAddModal(false);
+    setEditingRule(null);
+    setFormData(emptyForm);
+  };
 
   useEffect(() => {
     fetchCommissionRules();
@@ -140,24 +172,17 @@ export default function CommissionRulesScreen() {
         effective_to: formData.effective_to || null,
       };
 
-      await apiClient.post('/commission-rules', payload);
-      Alert.alert('Success', 'Commission rule created successfully');
-      setShowAddModal(false);
-      setFormData({
-        rule_name: '',
-        designation: '',
-        product_category: '',
-        bank_id: '',
-        commission_type: 'percentage',
-        commission_value: '',
-        min_amount: '',
-        max_amount: '',
-        effective_from: '',
-        effective_to: '',
-      });
+      if (editingRule) {
+        await apiClient.put(`/commission-rules/${editingRule.id}`, payload);
+        Alert.alert('Success', 'Commission rule updated successfully');
+      } else {
+        await apiClient.post('/commission-rules', payload);
+        Alert.alert('Success', 'Commission rule created successfully');
+      }
+      closeModal();
       fetchCommissionRules();
     } catch (error: any) {
-      Alert.alert('Error', error.response?.data?.message || 'Failed to create rule');
+      Alert.alert('Error', error.response?.data?.message || (editingRule ? 'Failed to update rule' : 'Failed to create rule'));
     } finally {
       setSubmitting(false);
     }
@@ -187,7 +212,7 @@ export default function CommissionRulesScreen() {
         <Text style={styles.title}>Commission Rules</Text>
         <TouchableOpacity
           style={styles.addButton}
-          onPress={() => setShowAddModal(true)}
+          onPress={openAddModal}
         >
           <Icon name="plus" size={20} color="#fff" />
         </TouchableOpacity>
@@ -270,10 +295,7 @@ export default function CommissionRulesScreen() {
               <View style={styles.ruleActions}>
                 <TouchableOpacity
                   style={styles.actionButton}
-                  onPress={() => {
-                    // TODO: Implement edit functionality
-                    Alert.alert('Info', 'Edit functionality coming soon');
-                  }}
+                  onPress={() => openEditModal(rule)}
                 >
                   <Icon name="edit" size={16} color={colors.primary} />
                   <Text style={styles.actionButtonText}>Edit</Text>
@@ -295,7 +317,7 @@ export default function CommissionRulesScreen() {
       <Modal visible={showAddModal} transparent animationType="slide">
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
-            <Text style={styles.modalTitle}>Add Commission Rule</Text>
+            <Text style={styles.modalTitle}>{editingRule ? 'Edit Commission Rule' : 'Add Commission Rule'}</Text>
 
             <Text style={styles.inputLabel}>Rule Name *</Text>
             <TextInput
@@ -382,21 +404,7 @@ export default function CommissionRulesScreen() {
             <View style={styles.modalButtons}>
               <TouchableOpacity
                 style={[styles.modalButton, styles.modalButtonCancel]}
-                onPress={() => {
-                  setShowAddModal(false);
-                  setFormData({
-                    rule_name: '',
-                    designation: '',
-                    product_category: '',
-                    bank_id: '',
-                    commission_type: 'percentage',
-                    commission_value: '',
-                    min_amount: '',
-                    max_amount: '',
-                    effective_from: '',
-                    effective_to: '',
-                  });
-                }}
+                onPress={closeModal}
               >
                 <Text style={styles.modalButtonText}>Cancel</Text>
               </TouchableOpacity>
@@ -408,7 +416,7 @@ export default function CommissionRulesScreen() {
                 {submitting ? (
                   <ActivityIndicator color="#fff" />
                 ) : (
-                  <Text style={styles.modalButtonText}>Create Rule</Text>
+                  <Text style={styles.modalButtonText}>{editingRule ? 'Save Changes' : 'Create Rule'}</Text>
                 )}
               </TouchableOpacity>
             </View>
