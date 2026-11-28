@@ -88,10 +88,14 @@ export interface ApplicationItem {
   product_type?: string;
   product_name?: string;
   category?: string;
+  sub_category?: string;
   status: string;
   final_status?: string;
   kyc_stage?: string;
   vkyc_stage?: string;
+  vkyc_status?: string;
+  ipa_stage?: string;
+  iqa_stage?: string;
   bank_application_number?: string;
   bank_ref_number?: string;
   loan_amount?: number;

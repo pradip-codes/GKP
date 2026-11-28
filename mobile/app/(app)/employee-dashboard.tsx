@@ -34,6 +34,107 @@ import apiClient from '../../services/api';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
+// ── Monthly performance helpers — ported from website EmployeeDashboardRedesigned ──
+const PERFORMANCE_PRODUCTS = [
+  { key: 'credit_cards', label: 'Credit Cards' },
+  { key: 'loan_on_credit_card', label: 'Loan on Credit Cards' },
+  { key: 'loans', label: 'Loans' },
+  { key: 'smart_emi', label: 'Smart EMI on Credit Cards' },
+  { key: 'insurance', label: 'Insurance' },
+];
+const PERFORMANCE_PROCESSES = [
+  { key: 'lead_punching', label: 'Lead Punching' },
+  { key: 'linked_share', label: 'Linked Share' },
+  { key: 'direct_bank', label: 'Direct Bank' },
+];
+
+const normalizePerformanceValue = (value: any) =>
+  String(value || '').toLowerCase().replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim();
+
+const getApplicationPerformanceStatus = (application: any): 'approved' | 'pending' | 'rejected' | null => {
+  const status = normalizePerformanceValue(application.status);
+  const finalStatus = normalizePerformanceValue(application.final_status);
+  const declinedStatuses = ['declined', 'decline', 'rejected', 'technical error'];
+  const approvedStatuses = [
+    'approved', 'sanctioned', 'super admin approved', 'disbursed',
+    'commission received', 'commission released', 'released', 'credited', 'paid',
+  ];
+  if (declinedStatuses.some((v) => status.includes(v) || finalStatus.includes(v))) return 'rejected';
+  if (status.includes('cancel')) return null;
+  if (approvedStatuses.includes(status) || approvedStatuses.some((v) => finalStatus.includes(v))) return 'approved';
+  const pendingStatuses = [
+    'lead created', 'new', 'draft', 'initiated', 'link sent', 'confirmed',
+    'link pending', 'details submitted', 'submitted', 'bank form submitted',
+    'operational verified', 'under review', 'verification', 'in process',
+    'in progress', 'bank verification', 'vkyc completed', 'applied',
+  ];
+  if (
+    status.includes('pending') ||
+    finalStatus.includes('pending') ||
+    pendingStatuses.includes(status) ||
+    pendingStatuses.includes(finalStatus)
+  ) return 'pending';
+  return null;
+};
+
+const getApplicationPerformanceProduct = (application: any): string | null => {
+  const category = normalizePerformanceValue(application.category);
+  const subCategory = normalizePerformanceValue(application.sub_category);
+  const productName = normalizePerformanceValue(application.product_name);
+  const productText = `${category} ${subCategory} ${productName}`;
+  if (productText.includes('insurance')) return 'insurance';
+  if (
+    subCategory === 'eoc' ||
+    category === 'smart emi' ||
+    productText.includes('smart emi') ||
+    productText.includes('emi on credit card')
+  ) return 'smart_emi';
+  if (
+    ['loc', 'loan on card', 'loan on credit card'].includes(subCategory) ||
+    productText.includes('loan on card') ||
+    productText.includes('loan on credit card') ||
+    (category === 'loc eoc' &&
+      ['loan', 'insta loan', 'instant loan', 'jumbo loan', 'encash', 'dial a draft']
+        .some((v) => productName.includes(v)))
+  ) return 'loan_on_credit_card';
+  if (category === 'loc eoc' || category === 'loc' || category === 'eoc') return null;
+  if (category.includes('loan') || subCategory.includes('loan') || productName.includes('loan')) return 'loans';
+  if (
+    category.includes('credit card') ||
+    ['creditcard', 'cards', 'card', 'co branded card', 'fd card'].includes(category) ||
+    subCategory.includes('credit card') ||
+    productName.includes('credit card')
+  ) return 'credit_cards';
+  return null;
+};
+
+const getApplicationPerformanceProcess = (application: any): string | null => {
+  const process = normalizePerformanceValue(application.process_type || application.process_by);
+  if (process.includes('direct bank') || process === 'direct') return 'direct_bank';
+  if (process.includes('share') || process.includes('link')) return 'linked_share';
+  if (process.includes('lead') || process.includes('punch')) return 'lead_punching';
+  return null;
+};
+
+const getPerformanceStageStatus = (value: any): 'pending' | 'approved' | null => {
+  const status = normalizePerformanceValue(value);
+  if (!status) return null;
+  if (status.includes('not approved') || status.includes('not verified')) return 'pending';
+  if (status.includes('rejected') || status.includes('declined')) return null;
+  if (status.includes('approved') || status.includes('verified') || status.includes('completed') || status.includes('success')) return 'approved';
+  if (status.includes('pending') || status.includes('review') || status.includes('progress') || status.includes('submitted')) return 'pending';
+  return null;
+};
+
+// HR Department modules — same 5 modules as the website dashboard
+const HR_MODULES = [
+  { id: 'incentive', title: 'My Incentive', desc: 'Earnings, contests, bonus ledger & commission payouts', icon: 'gift', color: '#EC4899', bg: '#FCE7F3', route: '/(app)/employee-incentives' },
+  { id: 'salary', title: 'My Salary', desc: 'Monthly salary structure, base pay, earnings & deductions', icon: 'cash', color: '#059669', bg: '#E8F7EF', route: '/(app)/employee-payroll?tab=salary' },
+  { id: 'payslip', title: 'Payslip', desc: 'Download, print & view official monthly salary payslips', icon: 'receipt', color: '#3B82F6', bg: '#EAF2FF', route: '/(app)/employee-payroll?tab=payslips' },
+  { id: 'document', title: 'Document', desc: 'Payroll documents, PF statements, tax Form-16 & HR certificates', icon: 'folder', color: '#8B5CF6', bg: '#F1EBFF', route: '/(app)/employee-payroll?tab=documents' },
+  { id: 'report', title: 'Report', desc: 'Sales performance reports, card sales & operational insights', icon: 'stats-chart', color: '#F59E0B', bg: '#FFF1DF', route: '/(app)/employee-sales-report' },
+];
+
 export default function EmployeeDashboardScreen() {
   const { colors, isDark } = useTheme();
   const { user, reloadUser } = useAuth();
@@ -50,6 +151,16 @@ export default function EmployeeDashboardScreen() {
   // Banner carousel — API banners (/banners?page=offer) with static fallback, like the website
   const [apiBanners, setApiBanners] = useState<any[]>([]);
   const [currentBannerIndex, setCurrentBannerIndex] = useState(0);
+
+  // Monthly Performance — mirrors website EmployeeDashboardRedesigned
+  const now = new Date();
+  const [performanceMonth, setPerformanceMonth] = useState(
+    `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
+  );
+  const [monthlyApps, setMonthlyApps] = useState<any[]>([]);
+  const [monthlyPerfLoading, setMonthlyPerfLoading] = useState(true);
+  const [monthlyPerfError, setMonthlyPerfError] = useState(false);
+  const [hrOpen, setHrOpen] = useState(false);
 
   const STATIC_BANNERS = [
     { id: 1, title: 'Credit Card Bonus', subtitle: 'Earn up to ₹3,500 per card', color: '#0F766E' },
@@ -111,6 +222,50 @@ export default function EmployeeDashboardScreen() {
     loadDashboardData();
   }, []);
 
+  // Monthly performance — same paginated /applications fetch as the website
+  useEffect(() => {
+    let cancelled = false;
+    const fetchMonthly = async () => {
+      setMonthlyPerfLoading(true);
+      setMonthlyPerfError(false);
+      const [year, month] = performanceMonth.split('-').map(Number);
+      const fromDate = `${performanceMonth}-01`;
+      const toDate = `${performanceMonth}-${String(new Date(year, month, 0).getDate()).padStart(2, '0')}`;
+      try {
+        const first = await apiClient.get('/applications', {
+          params: { scope: 'my', from_date: fromDate, to_date: toDate, page: 1, limit: 200 },
+        });
+        const payload = first.data;
+        if (!payload?.success || !Array.isArray(payload.data)) throw new Error('bad payload');
+        const pagination = payload.pagination || {};
+        const pageCount = Math.max(Number(pagination.totalPages) || 0, 1);
+        const all = [...payload.data];
+        for (let p = 2; p <= pageCount; p += 1) {
+          const res = await apiClient.get('/applications', {
+            params: { scope: 'my', from_date: fromDate, to_date: toDate, page: p, limit: 200 },
+          });
+          const list = res.data?.data;
+          if (!Array.isArray(list) || list.length === 0) break;
+          all.push(...list);
+        }
+        const unique = new Map<string, any>();
+        for (const app of all) {
+          if (app?.id) unique.set(String(app.id), app);
+        }
+        if (!cancelled) setMonthlyApps(Array.from(unique.values()));
+      } catch (e) {
+        if (!cancelled) {
+          console.error('Employee monthly performance fetch error:', e);
+          setMonthlyPerfError(true);
+        }
+      } finally {
+        if (!cancelled) setMonthlyPerfLoading(false);
+      }
+    };
+    fetchMonthly();
+    return () => { cancelled = true; };
+  }, [performanceMonth]);
+
   const onRefresh = async () => {
     setRefreshing(true);
     await reloadUser();
@@ -157,6 +312,73 @@ export default function EmployeeDashboardScreen() {
   const isVideoRejected = verificationStatus?.video_status?.toUpperCase() === 'REJECTED' ||
                           missingItems.some(i => (i.type === 'video' || i.type === 'terms_video') && String(i.status || '').toUpperCase() === 'REJECTED');
   const needsOnboarding = !isVerified || isVideoRejected;
+
+  // Monthly performance aggregation — identical logic to the website dashboard
+  const monthlyStatusCounts = { approved: 0, pending: 0, rejected: 0 };
+  const monthlyProductCounts: Record<string, number> = Object.fromEntries(PERFORMANCE_PRODUCTS.map(({ key }) => [key, 0]));
+  const monthlyProcessCounts: Record<string, number> = Object.fromEntries(PERFORMANCE_PROCESSES.map(({ key }) => [key, 0]));
+  const monthlyKycCounts = { pending: 0, approved: 0 };
+  const monthlyIpaCounts = { pending: 0, approved: 0 };
+  const monthlyFinalCounts = { approved: 0, declined: 0 };
+  const dailyCounts: Record<string, number> = {};
+
+  const [perfYear, perfMonth] = performanceMonth.split('-').map(Number);
+  const daysInMonth = new Date(perfYear, perfMonth, 0).getDate();
+
+  for (const application of monthlyApps) {
+    const status = getApplicationPerformanceStatus(application);
+    if (status) monthlyStatusCounts[status] += 1;
+
+    const product = getApplicationPerformanceProduct(application);
+    if (product && product in monthlyProductCounts) monthlyProductCounts[product] += 1;
+
+    const process = getApplicationPerformanceProcess(application);
+    if (process && process in monthlyProcessCounts) monthlyProcessCounts[process] += 1;
+
+    const kycStatus = getPerformanceStageStatus(application.kyc_stage || application.vkyc_stage || application.vkyc_status);
+    if (kycStatus) monthlyKycCounts[kycStatus] += 1;
+
+    const ipaStatus = getPerformanceStageStatus(application.ipa_stage || application.iqa_stage);
+    if (ipaStatus) monthlyIpaCounts[ipaStatus] += 1;
+
+    const finalStatus = normalizePerformanceValue(application.final_status);
+    if (finalStatus.includes('approved') || finalStatus.includes('sanctioned') || finalStatus.includes('disbursed')) {
+      monthlyFinalCounts.approved += 1;
+    } else if (finalStatus.includes('declin') || finalStatus.includes('reject')) {
+      monthlyFinalCounts.declined += 1;
+    }
+
+    const createdAt = application.created_at ? new Date(application.created_at) : null;
+    if (createdAt && !Number.isNaN(createdAt.getTime())) {
+      const key = `${createdAt.getFullYear()}-${String(createdAt.getMonth() + 1).padStart(2, '0')}-${String(createdAt.getDate()).padStart(2, '0')}`;
+      dailyCounts[key] = (dailyCounts[key] || 0) + 1;
+    }
+  }
+
+  // Last 12 months for the selector
+  const monthOptions = Array.from({ length: 12 }, (_, i) => {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    const value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    return {
+      value,
+      label: d.toLocaleDateString('en-IN', { month: 'short', year: 'numeric' }),
+    };
+  });
+
+  const perfMonthLabel = new Date(perfYear, perfMonth - 1, 1).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+  const maxDailyCount = Math.max(1, ...Object.values(dailyCounts));
+
+  const renderPerfTable = (title: string, rows: { label: string; count: number }[]) => (
+    <View key={title} style={[styles.perfTable, { backgroundColor: isDark ? '#1E293B' : '#F8FAFC', borderColor: colors.border }]}>
+      <Text style={[styles.perfTableTitle, { color: colors.text }]}>{title}</Text>
+      {rows.map((row) => (
+        <View key={row.label} style={[styles.perfTableRow, { borderBottomColor: colors.border }]}>
+          <Text style={[styles.perfTableRowLabel, { color: colors.text }]}>{row.label}</Text>
+          <Text style={[styles.perfTableRowValue, { color: colors.text }]}>{row.count}</Text>
+        </View>
+      ))}
+    </View>
+  );
 
   const renderBannerCarousel = () => {
     return (
@@ -344,6 +566,86 @@ export default function EmployeeDashboardScreen() {
       {/* Banner Carousel */}
       {renderBannerCarousel()}
 
+      {/* Monthly Performance — mirrors website EmployeeDashboardRedesigned */}
+      <View style={[styles.perfCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+        <View style={styles.perfHeader}>
+          <Text style={[styles.perfTitle, { color: colors.text }]}>Monthly Performance</Text>
+          <Text style={[styles.perfSubtitle, { color: colors.textMid }]}>{perfMonthLabel} · {monthlyApps.length} applications</Text>
+        </View>
+
+        {/* Month selector — last 12 months */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.monthScroll} contentContainerStyle={{ gap: 6 }}>
+          {monthOptions.map((m) => {
+            const active = m.value === performanceMonth;
+            return (
+              <TouchableOpacity
+                key={m.value}
+                onPress={() => setPerformanceMonth(m.value)}
+                style={[styles.monthChip, active && { backgroundColor: colors.primary, borderColor: colors.primary }]}
+              >
+                <Text style={[styles.monthChipText, { color: active ? '#fff' : colors.textMid }]}>{m.label}</Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+
+        {monthlyPerfLoading ? (
+          <View style={styles.perfLoading}>
+            <ActivityIndicator size="small" color={colors.primary} />
+            <Text style={[styles.perfLoadingText, { color: colors.textMid }]}>Loading performance...</Text>
+          </View>
+        ) : monthlyPerfError ? (
+          <View style={styles.perfLoading}>
+            <Text style={[styles.perfLoadingText, { color: '#EF4444' }]}>Could not load monthly performance.</Text>
+            <TouchableOpacity onPress={() => setPerformanceMonth((p) => p)}>
+              <Text style={{ color: colors.primary, fontWeight: '700', marginTop: 4 }}>Retry</Text>
+            </TouchableOpacity>
+          </View>
+        ) : monthlyApps.length === 0 ? (
+          <Text style={[styles.perfEmpty, { color: colors.textLight }]}>No applications in {perfMonthLabel}.</Text>
+        ) : (
+          <>
+            {/* Status summary chips */}
+            <View style={styles.perfStatusRow}>
+              {[
+                { label: 'Approved', count: monthlyStatusCounts.approved, color: '#059669' },
+                { label: 'Pending', count: monthlyStatusCounts.pending, color: '#F59E0B' },
+                { label: 'Rejected', count: monthlyStatusCounts.rejected, color: '#EF4444' },
+              ].map((s) => (
+                <View key={s.label} style={[styles.perfStatusChip, { borderColor: s.color }]}>
+                  <Text style={[styles.perfStatusCount, { color: s.color }]}>{s.count}</Text>
+                  <Text style={[styles.perfStatusLabel, { color: colors.textMid }]}>{s.label}</Text>
+                </View>
+              ))}
+            </View>
+
+            {/* Daily application trend */}
+            <Text style={[styles.perfSectionLabel, { color: colors.textMid }]}>Monthly Application Trend</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.trendRow}>
+              {Array.from({ length: daysInMonth }, (_, i) => {
+                const key = `${performanceMonth}-${String(i + 1).padStart(2, '0')}`;
+                const count = dailyCounts[key] || 0;
+                const barHeight = count > 0 ? Math.max(4, Math.round((count / maxDailyCount) * 44)) : 3;
+                return (
+                  <View key={key} style={styles.trendDay}>
+                    <Text style={[styles.trendCount, { color: colors.textLight }]}>{count > 0 ? count : ''}</Text>
+                    <View style={[styles.trendBar, { height: barHeight, backgroundColor: count > 0 ? colors.primary : (isDark ? '#334155' : '#E2E8F0') }]} />
+                    <Text style={[styles.trendDayLabel, { color: colors.textLight }]}>{i + 1}</Text>
+                  </View>
+                );
+              })}
+            </ScrollView>
+
+            {/* Breakdown tables — same 5 tables as the website */}
+            {renderPerfTable('Product-wise', PERFORMANCE_PRODUCTS.map((p) => ({ label: p.label, count: monthlyProductCounts[p.key] })))}
+            {renderPerfTable('Process-wise', PERFORMANCE_PROCESSES.map((p) => ({ label: p.label, count: monthlyProcessCounts[p.key] })))}
+            {renderPerfTable('KYC', [{ label: 'Pending', count: monthlyKycCounts.pending }, { label: 'Approved', count: monthlyKycCounts.approved }])}
+            {renderPerfTable('IPA', [{ label: 'Pending', count: monthlyIpaCounts.pending }, { label: 'Approved', count: monthlyIpaCounts.approved }])}
+            {renderPerfTable('Final Status', [{ label: 'Approved', count: monthlyFinalCounts.approved }, { label: 'Declined', count: monthlyFinalCounts.declined }])}
+          </>
+        )}
+      </View>
+
       {/* Error Alert with Retry */}
       {error ? (
         <Card style={styles.errorCard}>
@@ -454,6 +756,53 @@ export default function EmployeeDashboardScreen() {
           </TouchableOpacity>
         ))
       )}
+
+      {/* HR Department — same collapsible module hub as the website dashboard */}
+      <TouchableOpacity
+        style={[styles.hrCard, { backgroundColor: colors.card, borderColor: hrOpen ? '#008A60' : colors.border }]}
+        onPress={() => setHrOpen((v) => !v)}
+        activeOpacity={0.8}
+      >
+        <View style={styles.hrHeader}>
+          <View style={styles.hrIconBox}>
+            <Icon name="briefcase" size={22} color="#fff" />
+          </View>
+          <View style={{ flex: 1 }}>
+            <View style={styles.hrTitleRow}>
+              <Text style={[styles.hrTitle, { color: colors.text }]}>HR Department</Text>
+              <View style={styles.hrBadge}>
+                <Text style={styles.hrBadgeText}>5 Modules</Text>
+              </View>
+            </View>
+            <Text style={[styles.hrSubtitle, { color: colors.textMid }]}>
+              Employee services hub: My Incentive, My Salary, Payslip, Document & Report
+            </Text>
+          </View>
+          <Icon name={hrOpen ? 'chevron-up' : 'chevron-down'} size={18} color={colors.textMid} />
+        </View>
+
+        {hrOpen && (
+          <View style={styles.hrGrid}>
+            {HR_MODULES.map((mod) => (
+              <TouchableOpacity
+                key={mod.id}
+                style={[styles.hrModule, { backgroundColor: isDark ? '#1E293B' : '#F8FAFC', borderColor: colors.border }]}
+                onPress={() => router.push(mod.route as any)}
+                activeOpacity={0.7}
+              >
+                <View style={[styles.hrModuleIcon, { backgroundColor: mod.bg }]}>
+                  <Icon name={mod.icon as any} size={18} color={mod.color} />
+                </View>
+                <Text style={[styles.hrModuleTitle, { color: colors.text }]}>{mod.title}</Text>
+                <Text style={[styles.hrModuleDesc, { color: colors.textMid }]} numberOfLines={2}>{mod.desc}</Text>
+                <View style={styles.hrModuleOpen}>
+                  <Text style={{ fontSize: 11, fontWeight: '700', color: '#008A60' }}>Open →</Text>
+                </View>
+              </TouchableOpacity>
+            ))}
+          </View>
+        )}
+      </TouchableOpacity>
 
       {/* Tips / Action Required — mirrors website dashboard tip card */}
       <View style={[styles.tipCard, { backgroundColor: isDark ? colors.card : '#F0FDF4', borderColor: isDark ? colors.border : '#BBF7D0' }]}>
@@ -996,4 +1345,106 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   tipBtnText: { color: '#fff', fontSize: 13.5, fontWeight: '600' },
+  // Monthly Performance
+  perfCard: {
+    borderWidth: 1,
+    borderRadius: 18,
+    padding: 16,
+    marginBottom: spacing.md,
+  },
+  perfHeader: { marginBottom: 10 },
+  perfTitle: { fontSize: 17, fontWeight: '800' },
+  perfSubtitle: { fontSize: 12, fontWeight: '600', marginTop: 2 },
+  monthScroll: { flexGrow: 0, marginBottom: 10 },
+  monthChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.bg,
+  },
+  monthChipText: { fontSize: 11.5, fontWeight: '700' },
+  perfLoading: { alignItems: 'center', paddingVertical: 18 },
+  perfLoadingText: { fontSize: 12.5, marginTop: 6 },
+  perfEmpty: { fontSize: 12.5, textAlign: 'center', paddingVertical: 14 },
+  perfStatusRow: { flexDirection: 'row', gap: 8, marginBottom: 12 },
+  perfStatusChip: {
+    flex: 1,
+    alignItems: 'center',
+    borderWidth: 1.5,
+    borderRadius: 12,
+    paddingVertical: 8,
+    backgroundColor: colors.bg,
+  },
+  perfStatusCount: { fontSize: 17, fontWeight: '900' },
+  perfStatusLabel: { fontSize: 10.5, fontWeight: '700', marginTop: 1 },
+  perfSectionLabel: { fontSize: 11, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 6 },
+  trendRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 3, paddingBottom: 4, marginBottom: 12 },
+  trendDay: { alignItems: 'center', width: 18 },
+  trendCount: { fontSize: 7, height: 10 },
+  trendBar: { width: 10, borderRadius: 3, minHeight: 3 },
+  trendDayLabel: { fontSize: 8, marginTop: 3 },
+  perfTable: {
+    borderWidth: 1,
+    borderRadius: 12,
+    padding: 10,
+    marginBottom: 8,
+  },
+  perfTableTitle: { fontSize: 12.5, fontWeight: '800', marginBottom: 6 },
+  perfTableRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingVertical: 5,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  perfTableRowLabel: { fontSize: 12, fontWeight: '600' },
+  perfTableRowValue: { fontSize: 12, fontWeight: '800' },
+  // HR Department
+  hrCard: {
+    borderWidth: 1.5,
+    borderRadius: 20,
+    padding: 16,
+    marginBottom: spacing.md,
+  },
+  hrHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  hrIconBox: {
+    width: 46,
+    height: 46,
+    borderRadius: 14,
+    backgroundColor: '#008A60',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  hrTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  hrTitle: { fontSize: 18, fontWeight: '800' },
+  hrBadge: {
+    backgroundColor: '#E6F4EA',
+    borderRadius: 12,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    borderWidth: 1,
+    borderColor: '#A7F3D0',
+  },
+  hrBadgeText: { fontSize: 10, fontWeight: '800', color: '#008A60' },
+  hrSubtitle: { fontSize: 12, marginTop: 3 },
+  hrGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 },
+  hrModule: {
+    width: '48%',
+    flexGrow: 1,
+    borderWidth: 1,
+    borderRadius: 14,
+    padding: 12,
+  },
+  hrModuleIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 8,
+  },
+  hrModuleTitle: { fontSize: 13, fontWeight: '800', marginBottom: 3 },
+  hrModuleDesc: { fontSize: 11, lineHeight: 15, minHeight: 30 },
+  hrModuleOpen: { marginTop: 8 },
 });
