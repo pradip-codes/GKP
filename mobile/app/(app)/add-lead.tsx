@@ -15,7 +15,7 @@ import {
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../contexts/ThemeContext';
 import { Icon } from '../../components/Icon';
-import { createLead, CreateLeadPayload, sendLeadOtp, verifyLeadOtp } from '../../services/lead.service';
+import { createLead, convertLeadToApplication, CreateLeadPayload, sendLeadOtp, verifyLeadOtp } from '../../services/lead.service';
 import {
   fetchProductsList,
   generatePartnerShareLink,
@@ -123,8 +123,18 @@ export default function AddLeadScreen() {
       return;
     }
     const cleanMobile = mobile.replace(/\D/g, '');
-    if (cleanMobile.length !== 10) {
-      setErrorMessage('Please enter a valid 10-digit mobile number');
+    if (!/^[6-9]\d{9}$/.test(cleanMobile)) {
+      setErrorMessage('Please enter a valid 10-digit Indian mobile number');
+      return;
+    }
+    // Website parity: email is mandatory for lead punching, optional otherwise
+    if (processType === 'lead_punching') {
+      if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+        setErrorMessage('Please enter a valid email address');
+        return;
+      }
+    } else if (email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      setErrorMessage('Please enter a valid email address');
       return;
     }
     if (!productId) {
@@ -199,8 +209,12 @@ export default function AddLeadScreen() {
         setShowShareResult(true);
         setAgreeTerms(false);
       } else if (processType === 'direct_bank') {
-        // Persist the lead for tracking, then open the official bank portal.
+        // Persist the lead, convert it to a tracked application, then open the bank portal.
         const created = await createLead(payload);
+        const leadIdForApp = created?.id || created?.lead_id;
+        if (leadIdForApp) {
+          convertLeadToApplication(leadIdForApp).catch((e) => console.warn('Lead→application conversion failed:', e));
+        }
         const appRes = await fetchProductApplication(productId);
         const appData = appRes?.data || appRes || {};
         const targetUrl = appData.application_url;
@@ -217,8 +231,12 @@ export default function AddLeadScreen() {
         setShowShareResult(true);
         setAgreeTerms(false);
       } else if (processType === 'co_browsing') {
-        // Create the lead, generate a tracked link and open a guided session.
+        // Create the lead, convert to application, generate a tracked link and open a guided session.
         const created = await createLead(payload);
+        const leadIdForApp = created?.id || created?.lead_id;
+        if (leadIdForApp) {
+          convertLeadToApplication(leadIdForApp).catch((e) => console.warn('Lead→application conversion failed:', e));
+        }
         const res = await generatePartnerShareLink(productId, {
           customer_name: customerName.trim(),
           customer_mobile: cleanMobile,

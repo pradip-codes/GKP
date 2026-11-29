@@ -96,7 +96,7 @@ export const updateLeadStatus = async (leadId: string, status: string) => {
 
 export const convertLeadToApplication = async (leadId: string) => {
   try {
-    const res = await apiClient.post(`/leads/${leadId}/convert`);
+    const res = await apiClient.post(`/leads/${leadId}/application`);
     return res.data;
   } catch (err: any) {
     throw err.response?.data || { success: false, message: 'Failed to convert lead' };
