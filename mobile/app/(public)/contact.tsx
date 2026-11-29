@@ -78,7 +78,7 @@ export default function ContactScreen() {
         <Text style={styles.cardTitle}>{i18n.t('contact.headquarters_office','Headquarters & Office')} </Text>
 
         <View style={styles.contactRow}>
-          <Icon name="map-pin" size={18} color={colors.primaryLight} />
+          <Icon name="map-pin" size={18} color={colors.teal} />
           <View style={{ flex: 1 }}>
             <Text style={styles.contactLabel}>{i18n.t('contact.main_office','Main Office')} </Text>
             <Text style={styles.contactValue}>
@@ -88,7 +88,7 @@ export default function ContactScreen() {
         </View>
 
         <View style={styles.contactRow}>
-          <Icon name="mail" size={18} color={colors.primaryLight} />
+          <Icon name="mail" size={18} color={colors.teal} />
           <View style={{ flex: 1 }}>
             <Text style={styles.contactLabel}>{i18n.t('contact.official_email','Official Email')} </Text>
             <Text style={styles.contactValue}>{i18n.t('contact.support_gharkapaisa_in','support@gharkapaisa.in')} </Text>
@@ -96,7 +96,7 @@ export default function ContactScreen() {
         </View>
 
         <View style={styles.contactRow}>
-          <Icon name="phone" size={18} color={colors.primaryLight} />
+          <Icon name="phone" size={18} color={colors.teal} />
           <View style={{ flex: 1 }}>
             <Text style={styles.contactLabel}>{i18n.t('contact.customer_helpline','Customer Helpline')} </Text>
             <Text style={styles.contactValue}>{i18n.t('contact.91_98765_43210_mon_sat_9_30_am_6_30_pm','+91 98765 43210 (Mon-Sat, 9:30 AM - 6:30 PM)')} </Text>
@@ -164,7 +164,7 @@ const styles = StyleSheet.create({
   container: {
     flexGrow: 1,
     padding: spacing.md,
-    backgroundColor: '#0B1120',
+    backgroundColor: colors.bg,
   },
   header: {
     flexDirection: 'row',
@@ -179,25 +179,25 @@ const styles = StyleSheet.create({
   headerSubtitle: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#94A3B8',
+    color: colors.textLight,
     letterSpacing: 1.5,
   },
   headerTitle: {
     fontSize: 22,
     fontWeight: '800',
-    color: '#fff',
+    color: colors.text,
   },
   card: {
     padding: spacing.lg,
-    borderRadius: 20,
-    backgroundColor: '#1E293B',
+    borderRadius: 8,
+    backgroundColor: colors.card,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: colors.border,
   },
   cardTitle: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#fff',
+    color: colors.text,
     marginBottom: 4,
   },
   cardSubtitle: {
@@ -210,9 +210,9 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     gap: spacing.sm,
     marginTop: spacing.sm,
-    backgroundColor: '#0F172A',
+    backgroundColor: colors.bgSecondary,
     padding: spacing.sm,
-    borderRadius: 10,
+    borderRadius: 8,
   },
   contactLabel: {
     fontSize: 10,
@@ -221,7 +221,7 @@ const styles = StyleSheet.create({
   },
   contactValue: {
     fontSize: 12,
-    color: '#fff',
+    color: colors.text,
     fontWeight: '700',
     marginTop: 2,
   },
@@ -233,14 +233,14 @@ const styles = StyleSheet.create({
     marginTop: spacing.xs,
   },
   textInput: {
-    backgroundColor: '#0F172A',
+    backgroundColor: colors.bgSecondary,
     borderWidth: 1,
-    borderColor: '#334155',
-    borderRadius: 10,
+    borderColor: colors.border,
+    borderRadius: 8,
     paddingHorizontal: spacing.md,
     paddingVertical: 10,
     fontSize: 13,
-    color: '#fff',
+    color: colors.text,
     marginBottom: 4,
   },
 });
