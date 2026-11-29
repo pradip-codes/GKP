@@ -192,30 +192,74 @@ export default function TrackApplicationScreen() {
 
           {/* Live Progress Stage */}
           <View style={styles.progressTracker}>
-            <Text style={styles.progressTitle}>{i18n.t('track_application.application_lifecycle','Application Lifecycle')} </Text>
+            <View style={styles.progressHeaderRow}>
+              <Text style={styles.progressTitle}>{i18n.t('track_application.application_lifecycle','Application Lifecycle')} </Text>
+              <Text style={styles.progressStageLabel}>
+                {applicationData.stage_status === 'rejected'
+                  ? i18n.t('track_application.stage_rejected','Rejected')
+                  : applicationData.stage_status === 'completed'
+                    ? i18n.t('track_application.stage_completed','Completed')
+                    : `Stage ${applicationData.current_stage || 1} of 4`}
+              </Text>
+            </View>
+            {/* Progress bar */}
+            <View style={styles.progressBarTrack}>
+              <View
+                style={[
+                  styles.progressBarFill,
+                  {
+                    width: `${Math.min(100, ((applicationData.current_stage || 1) / 4) * 100)}%`,
+                    backgroundColor: applicationData.stage_status === 'rejected' ? '#EF4444' : colors.teal,
+                  },
+                ]}
+              />
+            </View>
             <View style={styles.stagesRow}>
               {['Submitted', 'Document Verification', 'Bank Review', 'Final Decision'].map(
                 (st, i) => {
                   const reached = (applicationData.current_stage || 1) >= i + 1;
                   const isRejected = applicationData.stage_status === 'rejected';
+                  const isCurrent = (applicationData.current_stage || 1) === i + 1 && !isRejected;
                   return (
                     <View key={st} style={styles.stageStep}>
                       <View
                         style={[
                           styles.stageDot,
                           reached && styles.activeDot,
+                          isCurrent && { borderWidth: 2, borderColor: colors.teal },
                           reached && isRejected && i + 1 === applicationData.current_stage && styles.rejectedDot,
                         ]}
                       >
-                        <Text style={styles.stageDotText}>{i + 1}</Text>
+                        <Text style={[styles.stageDotText, reached && { color: '#fff' }]}>{i + 1}</Text>
                       </View>
-                      <Text style={styles.stageStepName}>{st}</Text>
+                      <Text style={[styles.stageStepName, isCurrent && { color: colors.teal, fontWeight: '800' }]}>{st}</Text>
                     </View>
                   );
                 }
               )}
             </View>
           </View>
+
+          {/* Timeline events from backend */}
+          {Array.isArray(applicationData.timeline) && applicationData.timeline.length > 0 && (
+            <View style={styles.timelineBox}>
+              <Text style={styles.timelineTitle}>{i18n.t('track_application.status_updates','Status Updates')} </Text>
+              {applicationData.timeline.slice(-5).reverse().map((ev: any, i: number) => (
+                <View key={i} style={styles.timelineItem}>
+                  <View style={styles.timelineDot} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.timelineEventTitle}>{ev.title || ev.event_type || 'Update'}</Text>
+                    {!!ev.description && <Text style={styles.timelineEventDesc}>{ev.description}</Text>}
+                    {!!ev.created_at && (
+                      <Text style={styles.timelineEventDate}>
+                        {new Date(ev.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+                      </Text>
+                    )}
+                  </View>
+                </View>
+              ))}
+            </View>
+          )}
         </Card>
       )}
     </ScrollView>
@@ -419,5 +463,66 @@ const styles = StyleSheet.create({
     fontSize: 9,
     color: colors.textLight,
     textAlign: 'center',
+  },
+  progressHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: spacing.sm,
+  },
+  progressStageLabel: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: colors.teal,
+  },
+  progressBarTrack: {
+    height: 6,
+    borderRadius: 8,
+    backgroundColor: colors.border,
+    overflow: 'hidden',
+    marginBottom: spacing.sm,
+  },
+  progressBarFill: {
+    height: '100%',
+    borderRadius: 8,
+  },
+  timelineBox: {
+    marginTop: spacing.lg,
+    paddingTop: spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  timelineTitle: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.textLight,
+    marginBottom: spacing.sm,
+  },
+  timelineItem: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    marginBottom: spacing.sm,
+  },
+  timelineDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 8,
+    backgroundColor: colors.teal,
+    marginTop: 5,
+  },
+  timelineEventTitle: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: colors.text,
+  },
+  timelineEventDesc: {
+    fontSize: 11.5,
+    color: colors.textMid,
+    marginTop: 1,
+  },
+  timelineEventDate: {
+    fontSize: 10.5,
+    color: colors.textLight,
+    marginTop: 2,
   },
 });

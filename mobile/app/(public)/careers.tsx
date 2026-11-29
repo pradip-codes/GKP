@@ -710,9 +710,9 @@ export default function CareersScreen() {
           {/* 1. Personal Details */}
           <Text style={styles.sectionTitle}>{i18n.t('careers.1_personal_details_contact_verification','1. Personal Details & Contact Verification')} </Text>
 
-          <FloatingInput label={i18n.t('careers.first_name','First Name *')} icon="person" value={form.first_name} onChangeText={(v) => setField('first_name', v)} />
-          <FloatingInput label={i18n.t('careers.middle_name','Middle Name *')} icon="person" value={form.middle_name} onChangeText={(v) => setField('middle_name', v)} />
-          <FloatingInput label={i18n.t('careers.last_name','Last Name *')} icon="person" value={form.last_name} onChangeText={(v) => setField('last_name', v)} />
+          <FloatingInput containerStyle={{ marginBottom: spacing.sm }} label={i18n.t('careers.first_name','First Name *')} icon="person" value={form.first_name} onChangeText={(v) => setField('first_name', v)} />
+          <FloatingInput containerStyle={{ marginBottom: spacing.sm }} label={i18n.t('careers.middle_name','Middle Name *')} icon="person" value={form.middle_name} onChangeText={(v) => setField('middle_name', v)} />
+          <FloatingInput containerStyle={{ marginBottom: spacing.sm }} label={i18n.t('careers.last_name','Last Name *')} icon="person" value={form.last_name} onChangeText={(v) => setField('last_name', v)} />
 
           <Text style={styles.inputLabel}>{i18n.t('careers.mobile_number','Mobile Number *')} </Text>
           <View style={styles.otpRow}>
@@ -834,7 +834,7 @@ export default function CareersScreen() {
             </>
           )}
 
-          <FloatingInput label={i18n.t('careers.date_of_birth','Date of Birth *')} icon="calendar" value={form.date_of_birth} onChangeText={(v) => setField('date_of_birth', v)} maxLength={10} />
+          <FloatingInput containerStyle={{ marginBottom: spacing.sm }} label={i18n.t('careers.date_of_birth','Date of Birth *')} icon="calendar" value={form.date_of_birth} onChangeText={(v) => setField('date_of_birth', v)} maxLength={10} />
           {dobIsFuture && (
             <Text style={styles.warnText}>{i18n.t('careers.date_of_birth_cannot_be_in_the_future','⚠️ Date of Birth cannot be in the future.')} </Text>
           )}
@@ -850,9 +850,9 @@ export default function CareersScreen() {
 
           {/* 2. Address */}
           <Text style={styles.sectionTitle}>{i18n.t('careers.2_current_residential_address','2. Current Residential Address')} </Text>
-          <FloatingInput label={i18n.t('careers.flat_no_house_no','Flat No. / House No. *')} icon="location" value={form.address_flat_no} onChangeText={(v) => setField('address_flat_no', v)} />
-          <FloatingInput label={i18n.t('careers.society_apartment_name','Society / Apartment Name *')} icon="location" value={form.address_society} onChangeText={(v) => setField('address_society', v)} />
-          <FloatingInput label={i18n.t('careers.area_landmark','Area / Landmark *')} icon="location" value={form.address_area} onChangeText={(v) => setField('address_area', v)} />
+          <FloatingInput containerStyle={{ marginBottom: spacing.sm }} label={i18n.t('careers.flat_no_house_no','Flat No. / House No. *')} icon="location" value={form.address_flat_no} onChangeText={(v) => setField('address_flat_no', v)} />
+          <FloatingInput containerStyle={{ marginBottom: spacing.sm }} label={i18n.t('careers.society_apartment_name','Society / Apartment Name *')} icon="location" value={form.address_society} onChangeText={(v) => setField('address_society', v)} />
+          <FloatingInput containerStyle={{ marginBottom: spacing.sm }} label={i18n.t('careers.area_landmark','Area / Landmark *')} icon="location" value={form.address_area} onChangeText={(v) => setField('address_area', v)} />
           <FormSelect
             label={i18n.t('careers.state','State')}
             value={form.address_state}
@@ -873,8 +873,8 @@ export default function CareersScreen() {
             required
             disabled={!form.address_state}
           />
-          <FloatingInput label={i18n.t('careers.city_town','City / Town *')} icon="location" value={form.address_city} onChangeText={(v) => setField('address_city', v)} />
-          <FloatingInput label={i18n.t('careers.pincode','Pincode *')} icon="map" value={form.pincode} onChangeText={(v) => setField('pincode', v.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" maxLength={6} />
+          <FloatingInput containerStyle={{ marginBottom: spacing.sm }} label={i18n.t('careers.city_town','City / Town *')} icon="location" value={form.address_city} onChangeText={(v) => setField('address_city', v)} />
+          <FloatingInput containerStyle={{ marginBottom: spacing.sm }} label={i18n.t('careers.pincode','Pincode *')} icon="map" value={form.pincode} onChangeText={(v) => setField('pincode', v.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" maxLength={6} />
 
           {/* 3. Education */}
           <Text style={styles.sectionTitle}>{i18n.t('careers.3_education','3. Education')} </Text>
@@ -900,7 +900,7 @@ export default function CareersScreen() {
             <>
               <FormSelect label={i18n.t('careers.stream','Stream')} value={form.twelfth_stream} options={TWELFTH_STREAMS} onSelect={(v) => { setField('twelfth_stream', v); setField('twelfth_stream_other', ''); }} required />
               {form.twelfth_stream === 'Other' && (
-                <FloatingInput label={i18n.t('careers.specify_stream','Specify Stream')} icon="pricetag" value={form.twelfth_stream_other} onChangeText={(v) => setField('twelfth_stream_other', v)} />
+                <FloatingInput containerStyle={{ marginBottom: spacing.sm }} label={i18n.t('careers.specify_stream','Specify Stream')} icon="pricetag" value={form.twelfth_stream_other} onChangeText={(v) => setField('twelfth_stream_other', v)} />
               )}
             </>
           )}
@@ -908,7 +908,7 @@ export default function CareersScreen() {
             <>
               <FormSelect label={i18n.t('careers.degree_type','Degree Type')} value={form.degree_type} options={degreeOptions} onSelect={(v) => { setField('degree_type', v); setField('degree_other', ''); }} required />
               {form.degree_type === 'Other' && (
-                <FloatingInput label={i18n.t('careers.specify_degree','Specify Degree')} icon="pricetag" value={form.degree_other} onChangeText={(v) => setField('degree_other', v)} />
+                <FloatingInput containerStyle={{ marginBottom: spacing.sm }} label={i18n.t('careers.specify_degree','Specify Degree')} icon="pricetag" value={form.degree_other} onChangeText={(v) => setField('degree_other', v)} />
               )}
             </>
           )}
@@ -916,7 +916,7 @@ export default function CareersScreen() {
             <>
               <FormSelect label={i18n.t('careers.diploma_type','Diploma Type')} value={form.diploma_type} options={DIPLOMA_TYPES} onSelect={(v) => { setField('diploma_type', v); setField('diploma_other', ''); }} required />
               {form.diploma_type === 'Other' && (
-                <FloatingInput label={i18n.t('careers.specify_diploma_name','Specify Diploma Name')} icon="pricetag" value={form.diploma_other} onChangeText={(v) => setField('diploma_other', v)} />
+                <FloatingInput containerStyle={{ marginBottom: spacing.sm }} label={i18n.t('careers.specify_diploma_name','Specify Diploma Name')} icon="pricetag" value={form.diploma_other} onChangeText={(v) => setField('diploma_other', v)} />
               )}
             </>
           )}
@@ -924,7 +924,7 @@ export default function CareersScreen() {
             <>
               <FormSelect label={i18n.t('careers.degree_type','Degree Type')} value={form.degree_type} options={degreeOptions} onSelect={(v) => { setField('degree_type', v); setField('degree_other', ''); }} required />
               {form.degree_type === 'Other' && (
-                <FloatingInput label={i18n.t('careers.specify_degree','Specify Degree')} icon="pricetag" value={form.degree_other} onChangeText={(v) => setField('degree_other', v)} />
+                <FloatingInput containerStyle={{ marginBottom: spacing.sm }} label={i18n.t('careers.specify_degree','Specify Degree')} icon="pricetag" value={form.degree_other} onChangeText={(v) => setField('degree_other', v)} />
               )}
             </>
           )}
@@ -960,14 +960,14 @@ export default function CareersScreen() {
           />
           {form.experience_type === 'Experienced' && (
             <>
-              <FloatingInput label={i18n.t('careers.total_experience_years','Total Experience (Years) *')} icon="briefcase" value={form.total_experience_years} onChangeText={(v) => setField('total_experience_years', v)} keyboardType="decimal-pad" />
-              <FloatingInput label={i18n.t('careers.current_last_company','Current / Last Company *')} icon="storefront" value={form.current_company} onChangeText={(v) => setField('current_company', v)} />
-              <FloatingInput label={i18n.t('careers.current_last_designation','Current / Last Designation *')} icon="person" value={form.current_designation} onChangeText={(v) => setField('current_designation', v)} />
-              <FloatingInput label={i18n.t('careers.last_annual_ctc','Last Annual CTC (₹)')} icon="cash" value={form.last_salary_ctc} onChangeText={(v) => setField('last_salary_ctc', v)} keyboardType="numeric" />
+              <FloatingInput containerStyle={{ marginBottom: spacing.sm }} label={i18n.t('careers.total_experience_years','Total Experience (Years) *')} icon="briefcase" value={form.total_experience_years} onChangeText={(v) => setField('total_experience_years', v)} keyboardType="decimal-pad" />
+              <FloatingInput containerStyle={{ marginBottom: spacing.sm }} label={i18n.t('careers.current_last_company','Current / Last Company *')} icon="storefront" value={form.current_company} onChangeText={(v) => setField('current_company', v)} />
+              <FloatingInput containerStyle={{ marginBottom: spacing.sm }} label={i18n.t('careers.current_last_designation','Current / Last Designation *')} icon="person" value={form.current_designation} onChangeText={(v) => setField('current_designation', v)} />
+              <FloatingInput containerStyle={{ marginBottom: spacing.sm }} label={i18n.t('careers.last_annual_ctc','Last Annual CTC (₹)')} icon="cash" value={form.last_salary_ctc} onChangeText={(v) => setField('last_salary_ctc', v)} keyboardType="numeric" />
             </>
           )}
           {/* Previous Salary (Monthly ₹) — required for Experienced, disabled for Freshers (same as website) */}
-          <FloatingInput
+          <FloatingInput containerStyle={{ marginBottom: spacing.sm }}
             label={form.experience_type === 'Experienced' ? 'Previous Salary (Monthly ₹) *' : 'Previous Salary (Monthly ₹)'}
             icon="cash"
             value={form.experience_type === 'Fresher' ? '' : form.previous_salary}
@@ -987,7 +987,7 @@ export default function CareersScreen() {
           />
           {form.immediate_joining === 'No' && (
             <>
-              <FloatingInput label={i18n.t('careers.notice_period_days','Notice Period (Days) *')} icon="time" value={form.notice_period_days} onChangeText={(v) => setField('notice_period_days', v)} keyboardType="number-pad" />
+              <FloatingInput containerStyle={{ marginBottom: spacing.sm }} label={i18n.t('careers.notice_period_days','Notice Period (Days) *')} icon="time" value={form.notice_period_days} onChangeText={(v) => setField('notice_period_days', v)} keyboardType="number-pad" />
             </>
           )}
           <FormSelect
@@ -1019,7 +1019,7 @@ export default function CareersScreen() {
           />
           {(form.selected_hr === 'Other HR / Reference' || form.selected_hr === 'Other' || form.how_did_you_hear === 'Employee Reference' || form.how_did_you_hear === 'Other') && (
             <>
-              <FloatingInput
+              <FloatingInput containerStyle={{ marginBottom: spacing.sm }}
                 label={form.how_did_you_hear === 'Employee Reference' ? 'Referring Employee Name / Reference Details *' : 'HR Name / Reference Details *'}
                 icon="person"
                 value={form.hr_name}
