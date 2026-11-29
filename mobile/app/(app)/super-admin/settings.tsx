@@ -333,7 +333,7 @@ const styles = StyleSheet.create({
   },
   tabBar: {
     flexDirection: 'row',
-    backgroundColor: '#fff',
+    backgroundColor: colors.card,
     borderBottomWidth: 1,
     borderColor: colors.border,
   },
@@ -369,7 +369,7 @@ const styles = StyleSheet.create({
     color: colors.textMid,
   },
   card: {
-    backgroundColor: '#fff',
+    backgroundColor: colors.card,
     borderRadius: 12,
     padding: spacing.md,
     borderWidth: 1,
@@ -435,7 +435,7 @@ const styles = StyleSheet.create({
     color: '#fff',
   },
   holidayCard: {
-    backgroundColor: '#fff',
+    backgroundColor: colors.card,
     borderRadius: 10,
     padding: spacing.md,
     marginBottom: spacing.sm,
@@ -484,7 +484,7 @@ const styles = StyleSheet.create({
     padding: spacing.md,
   },
   modalCard: {
-    backgroundColor: '#fff',
+    backgroundColor: colors.card,
     borderRadius: 16,
     padding: spacing.lg,
   },

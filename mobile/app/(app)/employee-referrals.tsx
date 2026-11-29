@@ -339,7 +339,7 @@ export default function EmployeeReferralsScreen() {
           { label: 'Bonus eligible', value: refSummary.bonusEligible ?? 0 },
           { label: 'Manually credited', value: refSummary.bonusCredited ?? 0 },
         ].map((s) => (
-          <View key={s.label} style={[styles.refStatCard, { backgroundColor: '#fff', borderColor: colors.border }]}>
+          <View key={s.label} style={[styles.refStatCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <Text style={styles.refStatLabel}>{s.label}</Text>
             <Text style={styles.refStatValue}>{s.value}</Text>
           </View>
@@ -347,7 +347,7 @@ export default function EmployeeReferralsScreen() {
       </ScrollView>
 
       {/* Add referral form — same fields as website */}
-      <View style={[styles.refCard, { backgroundColor: '#fff', borderColor: colors.border }]}>
+      <View style={[styles.refCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
         <TouchableOpacity style={styles.refAddHeader} onPress={() => setShowAddForm((v) => !v)}>
           <Icon name="person-add" size={16} color={colors.primary} />
           <Text style={[styles.refAddTitle, { color: colors.text }]}>Add Referral Manually</Text>
@@ -440,7 +440,7 @@ export default function EmployeeReferralsScreen() {
         </View>
       ) : (
         referrals.map((r) => (
-          <View key={r.id} style={[styles.refItemCard, { backgroundColor: '#fff', borderColor: colors.border }]}>
+          <View key={r.id} style={[styles.refItemCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <View style={styles.refItemTop}>
               <View style={{ flex: 1 }}>
                 <Text style={[styles.refItemName, { color: colors.text }]}>{r.candidate_name}</Text>
@@ -1056,7 +1056,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 9,
     fontSize: 13,
-    backgroundColor: '#fff',
+    backgroundColor: colors.card,
     marginBottom: spacing.sm,
   },
   refBadge: { borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3, alignSelf: 'flex-start' },

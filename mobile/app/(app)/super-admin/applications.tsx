@@ -443,7 +443,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   searchBarWrap: {
-    backgroundColor: '#fff',
+    backgroundColor: colors.card,
     padding: spacing.md,
     borderBottomWidth: 1,
     borderColor: colors.border,
@@ -499,7 +499,7 @@ const styles = StyleSheet.create({
     color: colors.textMid,
   },
   appCard: {
-    backgroundColor: '#fff',
+    backgroundColor: colors.card,
     borderRadius: 12,
     padding: spacing.md,
     marginBottom: spacing.sm,
@@ -632,7 +632,7 @@ const styles = StyleSheet.create({
     padding: spacing.md,
   },
   modalCard: {
-    backgroundColor: '#fff',
+    backgroundColor: colors.card,
     borderRadius: 16,
     padding: spacing.lg,
   },
@@ -704,7 +704,7 @@ const styles = StyleSheet.create({
   },
   tabRow: {
     flexDirection: 'row',
-    backgroundColor: '#fff',
+    backgroundColor: colors.card,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },
@@ -734,7 +734,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   filterModalContent: {
-    backgroundColor: '#fff',
+    backgroundColor: colors.card,
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     padding: 20,

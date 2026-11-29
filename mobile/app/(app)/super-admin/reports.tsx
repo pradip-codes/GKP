@@ -299,7 +299,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   summaryContainer: {
-    backgroundColor: '#fff',
+    backgroundColor: colors.card,
     margin: spacing.md,
     padding: spacing.lg,
     borderRadius: 12,

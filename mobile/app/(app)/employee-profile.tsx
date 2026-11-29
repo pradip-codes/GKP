@@ -569,7 +569,7 @@ const styles = StyleSheet.create({
   },
   bannerTop: { flexDirection: 'row', alignItems: 'flex-start', gap: 16 },
   avatarWrap: {
-    width: 78, height: 78, borderRadius: 39, backgroundColor: '#fff',
+    width: 78, height: 78, borderRadius: 39, backgroundColor: '#FFFFFF',
     alignItems: 'center', justifyContent: 'center', overflow: 'hidden',
     borderWidth: 3, borderColor: '#fff',
   },

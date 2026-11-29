@@ -273,7 +273,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   searchBarWrap: {
-    backgroundColor: '#fff',
+    backgroundColor: colors.card,
     padding: spacing.md,
     borderBottomWidth: 1,
     borderColor: colors.border,
@@ -307,7 +307,7 @@ const styles = StyleSheet.create({
     color: colors.textMid,
   },
   card: {
-    backgroundColor: '#fff',
+    backgroundColor: colors.card,
     borderRadius: 12,
     padding: spacing.md,
     marginBottom: spacing.sm,
@@ -405,7 +405,7 @@ const styles = StyleSheet.create({
     padding: spacing.md,
   },
   modalCard: {
-    backgroundColor: '#fff',
+    backgroundColor: colors.card,
     borderRadius: 16,
     padding: spacing.lg,
     maxHeight: '80%',

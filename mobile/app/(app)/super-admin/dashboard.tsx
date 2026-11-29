@@ -721,7 +721,7 @@ const styles = StyleSheet.create({
     padding: spacing.md,
   },
   modalContent: {
-    backgroundColor: '#fff',
+    backgroundColor: colors.card,
     borderRadius: 16,
     padding: spacing.lg,
     width: '100%',

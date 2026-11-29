@@ -1433,7 +1433,7 @@ const styles = StyleSheet.create({
   },
   tabBar: {
     flexDirection: 'row',
-    backgroundColor: '#fff',
+    backgroundColor: colors.card,
     paddingHorizontal: spacing.md,
     paddingVertical: 8,
     borderBottomWidth: 1,
@@ -1464,7 +1464,7 @@ const styles = StyleSheet.create({
   searchBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#fff',
+    backgroundColor: colors.card,
     margin: spacing.md,
     marginBottom: spacing.xs,
     paddingHorizontal: spacing.md,
@@ -1497,7 +1497,7 @@ const styles = StyleSheet.create({
   convCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#fff',
+    backgroundColor: colors.card,
     padding: spacing.md,
     borderRadius: 12,
     marginBottom: spacing.xs,
@@ -1602,7 +1602,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   threadHeader: {
-    backgroundColor: '#fff',
+    backgroundColor: colors.card,
     paddingHorizontal: spacing.md,
     paddingTop: spacing.sm,
     paddingBottom: spacing.sm,
@@ -1684,7 +1684,7 @@ const styles = StyleSheet.create({
     borderBottomRightRadius: 4,
   },
   msgBubbleOther: {
-    backgroundColor: '#fff',
+    backgroundColor: colors.card,
     borderBottomLeftRadius: 4,
     borderWidth: 1,
     borderColor: '#E2E8F0',
@@ -1763,7 +1763,7 @@ const styles = StyleSheet.create({
   composerBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#fff',
+    backgroundColor: colors.card,
     paddingHorizontal: spacing.sm,
     paddingVertical: 8,
     borderTopWidth: 1,
@@ -1803,7 +1803,7 @@ const styles = StyleSheet.create({
     padding: spacing.md,
   },
   modalCard: {
-    backgroundColor: '#fff',
+    backgroundColor: colors.card,
     borderRadius: 16,
     padding: spacing.md,
     maxHeight: '80%',
@@ -1913,7 +1913,7 @@ const styles = StyleSheet.create({
   docCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#fff',
+    backgroundColor: colors.card,
     borderRadius: 10,
     padding: 8,
     marginBottom: 6,
@@ -1958,7 +1958,7 @@ const styles = StyleSheet.create({
   emojiBar: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    backgroundColor: '#fff',
+    backgroundColor: colors.card,
     borderTopWidth: 1,
     borderTopColor: '#F1F5F9',
     paddingHorizontal: spacing.sm,
@@ -1983,7 +1983,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   modeTabActive: {
-    backgroundColor: '#fff',
+    backgroundColor: colors.card,
     shadowColor: '#000',
     shadowOpacity: 0.06,
     shadowRadius: 3,
