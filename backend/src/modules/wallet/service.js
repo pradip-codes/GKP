@@ -1084,7 +1084,7 @@ const processWithdrawal = async (withdrawalId, action, processedBy, utrNumber = 
 const getWalletSummary = async (partnerId) => {
   // Resolve actual partner profile ID if user_id, code, or name was passed
   const searchStr = (partnerId || '').toString().trim();
-  const { rows: [partner] } = await query(
+  let { rows: [partner] } = await query(
     `SELECT id FROM partner_profiles 
      WHERE id::text = $1 
         OR user_id::text = $1 
@@ -1092,7 +1092,16 @@ const getWalletSummary = async (partnerId) => {
         OR TRIM(CONCAT(first_name, ' ', last_name)) ILIKE $1`,
     [searchStr]
   );
-  if (!partner) return null;
+  if (!partner) {
+    // Fallback: employees / team members may not have partner_profiles —
+    // their wallet can be keyed by users.id directly.
+    const { rows: [userRow] } = await query(
+      `SELECT id FROM users WHERE id::text = $1 OR employee_id ILIKE $1 LIMIT 1`,
+      [searchStr]
+    );
+    if (!userRow) return null;
+    partner = { id: userRow.id };
+  }
 
   const actualPartnerId = partner.id;
 
