@@ -111,20 +111,20 @@ export default function LeadDetailsScreen() {
 
       if (actionType === 'note') {
         if (!actionInput.trim()) {
-          Alert.alert('Required', 'Note content is required');
+          Alert.alert(i18n.t('app_app_lead_details.alert_required','Required'), i18n.t('app_app_lead_details.alertmsg_note_content_is_required','Note content is required'));
           setSubmittingAction(false);
           return;
         }
         await addLeadNote(id, actionInput.trim());
-        Alert.alert('Success', 'Note added successfully');
+        Alert.alert(i18n.t('app_app_lead_details.alert_success','Success'), i18n.t('app_app_lead_details.alertmsg_note_added_successfully','Note added successfully'));
       } else if (actionType === 'status') {
         if (!actionInput.trim()) {
-          Alert.alert('Required', 'Please select a status');
+          Alert.alert(i18n.t('app_app_lead_details.alert_required','Required'), i18n.t('app_app_lead_details.alertmsg_please_select_a_status','Please select a status'));
           setSubmittingAction(false);
           return;
         }
         await updateLeadStatus(id, actionInput);
-        Alert.alert('Success', 'Lead status updated');
+        Alert.alert(i18n.t('app_app_lead_details.alert_success','Success'), i18n.t('app_app_lead_details.alertmsg_lead_status_updated','Lead status updated'));
       } else if (actionType === 'convert') {
         const result = await convertLeadToApplication(id);
         if (result?.success && result?.data?.application_id) {
@@ -146,12 +146,12 @@ export default function LeadDetailsScreen() {
         }
       } else if (actionType === 'followup') {
         if (!actionInput.trim()) {
-          Alert.alert('Required', 'Follow-up date is required');
+          Alert.alert(i18n.t('app_app_lead_details.alert_required','Required'), i18n.t('app_app_lead_details.alertmsg_follow_up_date_is_required','Follow-up date is required'));
           setSubmittingAction(false);
           return;
         }
         // Implement follow-up API call
-        Alert.alert('Success', 'Follow-up scheduled');
+        Alert.alert(i18n.t('app_app_lead_details.alert_success','Success'), i18n.t('app_app_lead_details.alertmsg_follow_up_scheduled','Follow-up scheduled'));
       }
 
       setShowActionModal(false);

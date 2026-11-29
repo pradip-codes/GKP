@@ -59,7 +59,7 @@ export default function PartnerReferralsScreen() {
       if (response.data?.success) setInfo(response.data.data);
     } catch (error) {
       console.error('Failed to load refers:', error);
-      Alert.alert('Error', 'Failed to load referral details');
+      Alert.alert(i18n.t('app_app_partner_referrals.alert_error','Error'), i18n.t('app_app_partner_referrals.alertmsg_failed_to_load_referral_detail','Failed to load referral details'));
     } finally {
       setLoading(false);
     }

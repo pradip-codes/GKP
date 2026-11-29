@@ -354,7 +354,7 @@ export default function SuperAdminEmployeesScreen() {
           onPress: async () => {
             try {
               await activateEmployee(id);
-              Alert.alert('Success', 'Employee has been activated successfully');
+              Alert.alert(i18n.t('app_app_super_admin_employees.alert_success','Success'), i18n.t('app_app_super_admin_employees.alertmsg_employee_has_been_activated_su','Employee has been activated successfully'));
               loadData();
             } catch (err: any) {
               Alert.alert('Failed', err.message || 'Failed to activate employee');
@@ -398,7 +398,7 @@ export default function SuperAdminEmployeesScreen() {
           onPress: async () => {
             try {
               await rejectCandidate(id, 'Qualifications did not match profile');
-              Alert.alert('Success', 'Candidate rejected');
+              Alert.alert(i18n.t('app_app_super_admin_employees.alert_success','Success'), i18n.t('app_app_super_admin_employees.alertmsg_candidate_rejected','Candidate rejected'));
               loadData();
             } catch (err: any) {
               Alert.alert('Error', err.message || 'Failed to reject candidate');
@@ -480,7 +480,7 @@ export default function SuperAdminEmployeesScreen() {
     if (!selectedEmployee) return;
     try {
       await approveDocument(selectedEmployee.id, docType);
-      Alert.alert('Success', 'Document approved successfully');
+      Alert.alert(i18n.t('app_app_super_admin_employees.alert_success','Success'), i18n.t('app_app_super_admin_employees.alertmsg_document_approved_successfully','Document approved successfully'));
       fetchEmployee360(selectedEmployee.id);
     } catch (err: any) {
       Alert.alert('Error', err.message || 'Failed to approve document');
@@ -489,12 +489,12 @@ export default function SuperAdminEmployeesScreen() {
 
   const handleRejectDoc = async (docType: string) => {
     if (!selectedEmployee || !rejectReason.trim()) {
-      Alert.alert('Required', 'Please provide a rejection reason');
+      Alert.alert(i18n.t('app_app_super_admin_employees.alert_required','Required'), i18n.t('app_app_super_admin_employees.alertmsg_please_provide_a_rejection_rea','Please provide a rejection reason'));
       return;
     }
     try {
       await rejectDocument(selectedEmployee.id, docType, rejectReason);
-      Alert.alert('Success', 'Document rejected');
+      Alert.alert(i18n.t('app_app_super_admin_employees.alert_success','Success'), i18n.t('app_app_super_admin_employees.alertmsg_document_rejected','Document rejected'));
       setRejectingDoc(null);
       setRejectReason('');
       fetchEmployee360(selectedEmployee.id);
@@ -507,7 +507,7 @@ export default function SuperAdminEmployeesScreen() {
     if (!selectedEmployee) return;
     try {
       await updateEmployeeInfo(selectedEmployee.id, editForm);
-      Alert.alert('Success', 'Employee information updated');
+      Alert.alert(i18n.t('app_app_super_admin_employees.alert_success','Success'), i18n.t('app_app_super_admin_employees.alertmsg_employee_information_updated','Employee information updated'));
       setEditingEmployee(false);
       fetchEmployee360(selectedEmployee.id);
       loadData();
@@ -606,7 +606,7 @@ export default function SuperAdminEmployeesScreen() {
 
   const handleSaveBonusRule = async () => {
     if (!bonusForm.employee_id || !bonusForm.bank_id || !bonusForm.start_date || !bonusForm.end_date) {
-      Alert.alert('Required Fields', 'Please fill out all required fields');
+      Alert.alert(i18n.t('app_app_super_admin_employees.alert_required_fields','Required Fields'), i18n.t('app_app_super_admin_employees.alertmsg_please_fill_out_all_required_f','Please fill out all required fields'));
       return;
     }
     setSavingRule(true);
@@ -660,7 +660,7 @@ export default function SuperAdminEmployeesScreen() {
             try {
               const res = await deleteEmployee(employeeId);
               if (res?.success) {
-                Alert.alert('Success', 'Employee deleted successfully');
+                Alert.alert(i18n.t('app_app_super_admin_employees.alert_success','Success'), i18n.t('app_app_super_admin_employees.alertmsg_employee_deleted_successfully','Employee deleted successfully'));
                 loadData();
               }
             } catch (err: any) {
@@ -683,7 +683,7 @@ export default function SuperAdminEmployeesScreen() {
     const url = `whatsapp://send?phone=${phone.startsWith('91') ? phone : '91' + phone}&text=${text}`;
     Linking.openURL(url).catch(() => {
       Linking.openURL(`https://api.whatsapp.com/send?phone=${phone}&text=${text}`).catch(() => {
-        Alert.alert('Error', 'WhatsApp is not installed on this device.');
+        Alert.alert(i18n.t('app_app_super_admin_employees.alert_error','Error'), i18n.t('app_app_super_admin_employees.alertmsg_whatsapp_is_not_installed_on_t','WhatsApp is not installed on this device.'));
       });
     });
   };
@@ -692,7 +692,7 @@ export default function SuperAdminEmployeesScreen() {
     const text = encodeURIComponent(getCredentialMessageTemplate(emp, pass));
     const phone = emp?.mobile_number || '';
     Linking.openURL(`sms:${phone}?body=${text}`).catch(() => {
-      Alert.alert('Error', 'Unable to open SMS application.');
+      Alert.alert(i18n.t('app_app_super_admin_employees.alert_error','Error'), i18n.t('app_app_super_admin_employees.alertmsg_unable_to_open_sms_application','Unable to open SMS application.'));
     });
   };
 
@@ -1068,7 +1068,7 @@ export default function SuperAdminEmployeesScreen() {
                   onPress={async () => {
                     try {
                       await verifyEmployeeKYC(emp.id, 'VERIFIED');
-                      Alert.alert('Success', 'KYC approved and account activated');
+                      Alert.alert(i18n.t('app_app_super_admin_employees.alert_success','Success'), i18n.t('app_app_super_admin_employees.alertmsg_kyc_approved_and_account_activ','KYC approved and account activated'));
                       fetchEmployee360(emp.id);
                     } catch (err: any) {
                       Alert.alert('Error', err.message || 'Failed to approve KYC');
@@ -1143,7 +1143,7 @@ export default function SuperAdminEmployeesScreen() {
                     try {
                       setSavingIdentity(true);
                       await updateEmployeeIdentityDetails(emp.id, identityFields);
-                      Alert.alert('Success', 'Identity details updated successfully!');
+                      Alert.alert(i18n.t('app_app_super_admin_employees.alert_success','Success'), i18n.t('app_app_super_admin_employees.alertmsg_identity_details_updated_succe','Identity details updated successfully!'));
                       fetchEmployee360(emp.id);
                     } catch (err: any) {
                       Alert.alert('Error', err.message || 'Failed to update identity details');
@@ -1276,7 +1276,7 @@ export default function SuperAdminEmployeesScreen() {
                             style={styles.rejectConfirmBtn}
                             onPress={() => {
                               if (!rejectReason.trim()) {
-                                Alert.alert('Required', 'Please select or enter a rejection reason');
+                                Alert.alert(i18n.t('app_app_super_admin_employees.alert_required','Required'), i18n.t('app_app_super_admin_employees.alertmsg_please_select_or_enter_a_rejec','Please select or enter a rejection reason'));
                                 return;
                               }
                               handleRejectDoc(doc.key);
@@ -1346,7 +1346,7 @@ export default function SuperAdminEmployeesScreen() {
                     onPress={async () => {
                       try {
                         await sendReminder(emp.id);
-                        Alert.alert('Success', 'Reminder sent successfully');
+                        Alert.alert(i18n.t('app_app_super_admin_employees.alert_success','Success'), i18n.t('app_app_super_admin_employees.alertmsg_reminder_sent_successfully','Reminder sent successfully'));
                       } catch (err: any) {
                         Alert.alert('Error', err.message || 'Failed to send reminder');
                       }
@@ -1375,7 +1375,7 @@ export default function SuperAdminEmployeesScreen() {
                             onPress: async () => {
                               try {
                                 await verifyEmployeeKYC(emp.id, 'VERIFIED');
-                                Alert.alert('Success', 'Face verification completed successfully');
+                                Alert.alert(i18n.t('app_app_super_admin_employees.alert_success','Success'), i18n.t('app_app_super_admin_employees.alertmsg_face_verification_completed_su','Face verification completed successfully'));
                                 fetchEmployee360(emp.id);
                               } catch (err: any) {
                                 Alert.alert('Error', err.message || 'Failed to complete verification');
@@ -1745,7 +1745,7 @@ export default function SuperAdminEmployeesScreen() {
                 onPress={async () => {
                   try {
                     await sendKYCReverificationLink(emp.id);
-                    Alert.alert('Success', 'KYC re-verification link sent');
+                    Alert.alert(i18n.t('app_app_super_admin_employees.alert_success','Success'), i18n.t('app_app_super_admin_employees.alertmsg_kyc_re_verification_link_sent','KYC re-verification link sent'));
                   } catch (err: any) {
                     Alert.alert('Error', err.message || 'Failed to send KYC link');
                   }
@@ -1774,7 +1774,7 @@ export default function SuperAdminEmployeesScreen() {
                 onPress={async () => {
                   try {
                     await downloadProfileSummary(emp.id);
-                    Alert.alert('Success', 'Profile summary downloaded');
+                    Alert.alert(i18n.t('app_app_super_admin_employees.alert_success','Success'), i18n.t('app_app_super_admin_employees.alertmsg_profile_summary_downloaded','Profile summary downloaded'));
                   } catch (err: any) {
                     Alert.alert('Error', err.message || 'Failed to download profile summary');
                   }
@@ -1795,7 +1795,7 @@ export default function SuperAdminEmployeesScreen() {
                 onPress={async () => {
                   try {
                     await toggleEmployeeStatus(emp.id);
-                    Alert.alert('Success', 'Employee status toggled');
+                    Alert.alert(i18n.t('app_app_super_admin_employees.alert_success','Success'), i18n.t('app_app_super_admin_employees.alertmsg_employee_status_toggled','Employee status toggled'));
                     fetchEmployee360(emp.id);
                   } catch (err: any) {
                     Alert.alert('Error', err.message || 'Failed to toggle status');
@@ -2666,7 +2666,7 @@ export default function SuperAdminEmployeesScreen() {
                   onPress={() => {
                     if (viewingDocModal?.url) {
                       Linking.openURL(viewingDocModal.url).catch(() => {
-                        Alert.alert('Error', 'Unable to open document in browser');
+                        Alert.alert(i18n.t('app_app_super_admin_employees.alert_error','Error'), i18n.t('app_app_super_admin_employees.alertmsg_unable_to_open_document_in_bro','Unable to open document in browser'));
                       });
                     }
                   }}

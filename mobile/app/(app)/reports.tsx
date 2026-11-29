@@ -70,7 +70,7 @@ export default function ReportsScreen() {
     async (overrideFilters?: ReportFilterParams) => {
       // Validate Date Range if both dates provided
       if (startDate && endDate && startDate > endDate) {
-        Alert.alert('Invalid Date Range', 'Start date cannot be after End date.');
+        Alert.alert(i18n.t('app_app_reports.alert_invalid_date_range','Invalid Date Range'), i18n.t('app_app_reports.alertmsg_start_date_cannot_be_after_end','Start date cannot be after End date.'));
         return;
       }
 
@@ -175,7 +175,7 @@ export default function ReportsScreen() {
 
   const handleExportExcel = async () => {
     if (startDate && endDate && startDate > endDate) {
-      Alert.alert('Invalid Date Range', 'Start date cannot be after End date.');
+      Alert.alert(i18n.t('app_app_reports.alert_invalid_date_range','Invalid Date Range'), i18n.t('app_app_reports.alertmsg_start_date_cannot_be_after_end','Start date cannot be after End date.'));
       return;
     }
 

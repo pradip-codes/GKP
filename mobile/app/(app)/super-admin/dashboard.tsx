@@ -142,7 +142,7 @@ export default function SuperAdminDashboardScreen() {
         password: form.password,
         bank_ids: [],
       });
-      Alert.alert('Success', 'Admin created successfully');
+      Alert.alert(i18n.t('app_app_super_admin_dashboard.alert_success','Success'), i18n.t('app_app_super_admin_dashboard.alertmsg_admin_created_successfully','Admin created successfully'));
       setShowCreateModal(false);
       setForm({
         fullName: '',
@@ -173,7 +173,7 @@ export default function SuperAdminDashboardScreen() {
         status: editingAdmin.status,
         bank_ids: editingAdmin.bank_ids || [],
       });
-      Alert.alert('Success', 'Admin updated successfully');
+      Alert.alert(i18n.t('app_app_super_admin_dashboard.alert_success','Success'), i18n.t('app_app_super_admin_dashboard.alertmsg_admin_updated_successfully','Admin updated successfully'));
       setShowEditModal(false);
       setEditingAdmin(null);
       loadDashboardData();
@@ -196,7 +196,7 @@ export default function SuperAdminDashboardScreen() {
           onPress: async () => {
             try {
               await deleteAdminUser(adminId);
-              Alert.alert('Success', 'Admin deleted successfully');
+              Alert.alert(i18n.t('app_app_super_admin_dashboard.alert_success','Success'), i18n.t('app_app_super_admin_dashboard.alertmsg_admin_deleted_successfully','Admin deleted successfully'));
               loadDashboardData();
             } catch (err: any) {
               Alert.alert('Error', err.message || 'Failed to delete admin');

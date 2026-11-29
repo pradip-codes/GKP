@@ -77,7 +77,7 @@ export default function ProfileScreen() {
   // Update Full Name
   const handleSaveProfile = async () => {
     if (!fullName.trim()) {
-      Alert.alert('Validation Error', 'Full Name cannot be empty.');
+      Alert.alert(i18n.t('app_app_profile.alert_validation_error','Validation Error'), i18n.t('app_app_profile.alertmsg_full_name_cannot_be_empty','Full Name cannot be empty.'));
       return;
     }
 
@@ -87,7 +87,7 @@ export default function ProfileScreen() {
     try {
       await updateProfile({ fullName: fullName.trim() });
       await reloadUser();
-      Alert.alert('Success', 'Profile updated successfully.');
+      Alert.alert(i18n.t('app_app_profile.alert_success','Success'), i18n.t('app_app_profile.alertmsg_profile_updated_successfully','Profile updated successfully.'));
     } catch (err: any) {
       let msg = 'Failed to update profile.';
       if (err.response?.status === 429) {
@@ -104,7 +104,7 @@ export default function ProfileScreen() {
   // Handle Email Change Flow
   const handleRequestEmailChange = async () => {
     if (!newEmail.trim() || !newEmail.includes('@')) {
-      Alert.alert('Validation Error', 'Please enter a valid email address.');
+      Alert.alert(i18n.t('app_app_profile.alert_validation_error','Validation Error'), i18n.t('app_app_profile.alertmsg_please_enter_a_valid_email_add','Please enter a valid email address.'));
       return;
     }
     setEmailLoading(true);
@@ -121,14 +121,14 @@ export default function ProfileScreen() {
 
   const handleVerifyEmailChange = async () => {
     if (!oldEmailOtp.trim() || !newEmailOtp.trim()) {
-      Alert.alert('Validation Error', 'Please enter both OTP codes.');
+      Alert.alert(i18n.t('app_app_profile.alert_validation_error','Validation Error'), i18n.t('app_app_profile.alertmsg_please_enter_both_otp_codes','Please enter both OTP codes.'));
       return;
     }
     setEmailLoading(true);
     try {
       await verifyEmailChange(oldEmailOtp.trim(), newEmailOtp.trim());
       await reloadUser();
-      Alert.alert('Success', 'Email address updated successfully.');
+      Alert.alert(i18n.t('app_app_profile.alert_success','Success'), i18n.t('app_app_profile.alertmsg_email_address_updated_successf','Email address updated successfully.'));
       setEmailModalVisible(false);
       setEmailStep('request');
       setNewEmail('');
@@ -144,7 +144,7 @@ export default function ProfileScreen() {
   // Handle Mobile Change Flow
   const handleRequestMobileChange = async () => {
     if (!newMobile.trim() || newMobile.trim().length < 10) {
-      Alert.alert('Validation Error', 'Please enter a valid 10-digit mobile number.');
+      Alert.alert(i18n.t('app_app_profile.alert_validation_error','Validation Error'), i18n.t('app_app_profile.alertmsg_please_enter_a_valid_10_digit','Please enter a valid 10-digit mobile number.'));
       return;
     }
     setMobileLoading(true);
@@ -161,14 +161,14 @@ export default function ProfileScreen() {
 
   const handleVerifyMobileChange = async () => {
     if (!oldMobileOtp.trim() || !newMobileOtp.trim()) {
-      Alert.alert('Validation Error', 'Please enter both OTP codes.');
+      Alert.alert(i18n.t('app_app_profile.alert_validation_error','Validation Error'), i18n.t('app_app_profile.alertmsg_please_enter_both_otp_codes','Please enter both OTP codes.'));
       return;
     }
     setMobileLoading(true);
     try {
       await verifyMobileChange(oldMobileOtp.trim(), newMobileOtp.trim());
       await reloadUser();
-      Alert.alert('Success', 'Mobile number updated successfully.');
+      Alert.alert(i18n.t('app_app_profile.alert_success','Success'), i18n.t('app_app_profile.alertmsg_mobile_number_updated_successf','Mobile number updated successfully.'));
       setMobileModalVisible(false);
       setMobileStep('request');
       setNewMobile('');
@@ -199,7 +199,7 @@ export default function ProfileScreen() {
   };
 
   const handleLogout = () => {
-    Alert.alert('Sign Out', 'Are you sure you want to sign out?', [
+    Alert.alert(i18n.t('app_app_profile.alert_sign_out','Sign Out'), i18n.t('app_app_profile.alertmsg_are_you_sure_you_want_to_sign','Are you sure you want to sign out?'), [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Sign Out',

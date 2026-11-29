@@ -60,7 +60,7 @@ export default function CustomerUploadScreen() {
 
       const MAX_SIZE = 5 * 1024 * 1024; // 5MB (server-side portal controller limit)
       if (resolvedSize > MAX_SIZE) {
-        Alert.alert('File Too Large', 'Maximum file size is 5MB. Please select a smaller file.');
+        Alert.alert(i18n.t('app_public_customer_upload.alert_file_too_large','File Too Large'), i18n.t('app_public_customer_upload.alertmsg_maximum_file_size_is_5mb_plea','Maximum file size is 5MB. Please select a smaller file.'));
         return;
       }
 
@@ -75,7 +75,7 @@ export default function CustomerUploadScreen() {
       });
     } catch (err: any) {
       console.error('File processing error:', err);
-      Alert.alert('File Error', 'Could not read selected file.');
+      Alert.alert(i18n.t('app_public_customer_upload.alert_file_error','File Error'), i18n.t('app_public_customer_upload.alertmsg_could_not_read_selected_file','Could not read selected file.'));
     }
   };
 
@@ -95,7 +95,7 @@ export default function CustomerUploadScreen() {
       await processSelectedFile(asset.uri, asset.name, asset.mimeType, asset.size);
     } catch (err: any) {
       console.error('Document picker error:', err);
-      Alert.alert('Error', 'Failed to pick document. Please try again.');
+      Alert.alert(i18n.t('app_public_customer_upload.alert_error','Error'), i18n.t('app_public_customer_upload.alertmsg_failed_to_pick_document_pleas','Failed to pick document. Please try again.'));
     }
   };
 
@@ -104,7 +104,7 @@ export default function CustomerUploadScreen() {
     try {
       const { status } = await ImagePicker.requestCameraPermissionsAsync();
       if (status !== 'granted') {
-        Alert.alert('Permission Required', 'Camera access is required to take photo proofs.');
+        Alert.alert(i18n.t('app_public_customer_upload.alert_permission_required','Permission Required'), i18n.t('app_public_customer_upload.alertmsg_camera_access_is_required_to_t','Camera access is required to take photo proofs.'));
         return;
       }
 
@@ -123,7 +123,7 @@ export default function CustomerUploadScreen() {
       await processSelectedFile(asset.uri, fileName, 'image/jpeg', asset.fileSize);
     } catch (err: any) {
       console.error('Camera error:', err);
-      Alert.alert('Error', 'Failed to capture photo with camera.');
+      Alert.alert(i18n.t('app_public_customer_upload.alert_error','Error'), i18n.t('app_public_customer_upload.alertmsg_failed_to_capture_photo_with_c','Failed to capture photo with camera.'));
     }
   };
 
@@ -132,7 +132,7 @@ export default function CustomerUploadScreen() {
     try {
       const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (status !== 'granted') {
-        Alert.alert('Permission Required', 'Photo library access is required to choose photos.');
+        Alert.alert(i18n.t('app_public_customer_upload.alert_permission_required','Permission Required'), i18n.t('app_public_customer_upload.alertmsg_photo_library_access_is_requir','Photo library access is required to choose photos.'));
         return;
       }
 
@@ -151,17 +151,17 @@ export default function CustomerUploadScreen() {
       await processSelectedFile(asset.uri, fileName, asset.mimeType || 'image/jpeg', asset.fileSize);
     } catch (err: any) {
       console.error('Gallery picker error:', err);
-      Alert.alert('Error', 'Failed to select image from photo library.');
+      Alert.alert(i18n.t('app_public_customer_upload.alert_error','Error'), i18n.t('app_public_customer_upload.alertmsg_failed_to_select_image_from_ph','Failed to select image from photo library.'));
     }
   };
 
   const handleUpload = async () => {
     if (!tokenInput.trim()) {
-      Alert.alert('Required', 'Please enter your Upload Token or Application Reference ID.');
+      Alert.alert(i18n.t('app_public_customer_upload.alert_required','Required'), i18n.t('app_public_customer_upload.alertmsg_please_enter_your_upload_token','Please enter your Upload Token or Application Reference ID.'));
       return;
     }
     if (!selectedFile) {
-      Alert.alert('Required', 'Please select a document or capture a photo first.');
+      Alert.alert(i18n.t('app_public_customer_upload.alert_required','Required'), i18n.t('app_public_customer_upload.alertmsg_please_select_a_document_or_ca','Please select a document or capture a photo first.'));
       return;
     }
 

@@ -62,7 +62,7 @@ export default function BulkSmsDashboardScreen() {
       }
     } catch (error) {
       console.error('Failed to fetch data:', error);
-      Alert.alert('Error', 'Failed to load data');
+      Alert.alert(i18n.t('app_app_bulk_sms_dashboard.alert_error','Error'), i18n.t('app_app_bulk_sms_dashboard.alertmsg_failed_to_load_data','Failed to load data'));
     } finally {
       setLoading(false);
     }
@@ -81,10 +81,10 @@ export default function BulkSmsDashboardScreen() {
             try {
               await apiClient.post(`/superadmin/bulk-sms/campaigns/${campaignId}/send`);
               fetchData();
-              Alert.alert('Success', 'Campaign triggered successfully');
+              Alert.alert(i18n.t('app_app_bulk_sms_dashboard.alert_success','Success'), i18n.t('app_app_bulk_sms_dashboard.alertmsg_campaign_triggered_successfull','Campaign triggered successfully'));
             } catch (error) {
               console.error('Failed to send campaign:', error);
-              Alert.alert('Error', 'Failed to send campaign');
+              Alert.alert(i18n.t('app_app_bulk_sms_dashboard.alert_error','Error'), i18n.t('app_app_bulk_sms_dashboard.alertmsg_failed_to_send_campaign','Failed to send campaign'));
             }
           },
         },

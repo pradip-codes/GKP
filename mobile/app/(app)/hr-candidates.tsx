@@ -58,7 +58,7 @@ export default function HrCandidatesScreen() {
       setCandidates(response.data?.data || []);
     } catch (error) {
       console.error('Failed to fetch candidates:', error);
-      Alert.alert('Error', 'Failed to load candidates');
+      Alert.alert(i18n.t('app_app_hr_candidates.alert_error','Error'), i18n.t('app_app_hr_candidates.alertmsg_failed_to_load_candidates','Failed to load candidates'));
     } finally {
       setLoading(false);
     }
@@ -77,7 +77,7 @@ export default function HrCandidatesScreen() {
       Alert.alert('Success', successMessage);
     } catch (error) {
       console.error(`Failed to ${path} candidate:`, error);
-      Alert.alert('Error', 'Action failed. Please try again.');
+      Alert.alert(i18n.t('app_app_hr_candidates.alert_error','Error'), i18n.t('app_app_hr_candidates.alertmsg_action_failed_please_try_agai','Action failed. Please try again.'));
     } finally {
       setActionLoadingId(null);
     }

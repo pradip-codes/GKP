@@ -29,7 +29,7 @@ export default function VerifyEmailScreen() {
 
   const handleVerify = async () => {
     if (!token.trim()) {
-      Alert.alert('Required', 'Please enter the verification code or token.');
+      Alert.alert(i18n.t('app_auth_verify_email.alert_required','Required'), i18n.t('app_auth_verify_email.alertmsg_please_enter_the_verification','Please enter the verification code or token.'));
       return;
     }
 

@@ -74,7 +74,7 @@ export default function InsuranceScreen() {
 
   const handleApply = async () => {
     if (!fullName.trim() || !mobile.trim() || mobile.trim().length < 10) {
-      Alert.alert('Required Fields', 'Please enter your full name and valid 10-digit mobile number.');
+      Alert.alert(i18n.t('app_public_insurance.alert_required_fields','Required Fields'), i18n.t('app_public_insurance.alertmsg_please_enter_your_full_name_an','Please enter your full name and valid 10-digit mobile number.'));
       return;
     }
 

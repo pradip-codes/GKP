@@ -73,7 +73,7 @@ export default function SuperAdminContestsScreen() {
 
   const handleCreateContest = async () => {
     if (!title.trim()) {
-      Alert.alert('Required', 'Please enter contest title');
+      Alert.alert(i18n.t('app_app_super_admin_contests.alert_required','Required'), i18n.t('app_app_super_admin_contests.alertmsg_please_enter_contest_title','Please enter contest title'));
       return;
     }
     try {
@@ -89,7 +89,7 @@ export default function SuperAdminContestsScreen() {
       setCreateModalVisible(false);
       setTitle('');
       setDescription('');
-      Alert.alert('Created', 'New contest created and published to partners!');
+      Alert.alert(i18n.t('app_app_super_admin_contests.alert_created','Created'), i18n.t('app_app_super_admin_contests.alertmsg_new_contest_created_and_publis','New contest created and published to partners!'));
       loadContests();
     } catch (err: any) {
       Alert.alert('Creation Failed', err.message || 'Could not create contest');

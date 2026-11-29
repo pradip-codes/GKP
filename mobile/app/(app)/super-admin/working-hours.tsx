@@ -165,7 +165,7 @@ export default function AdminWorkingHoursScreen() {
         allow_grace_period_mins: gracePeriod,
         enforce_strict_hours: enforceStrict,
       });
-      Alert.alert('Saved ✓', 'Weekly working hours configuration updated successfully.');
+      Alert.alert(i18n.t('app_app_super_admin_working_ho.alert_saved','Saved ✓'), i18n.t('app_app_super_admin_working_ho.alertmsg_weekly_working_hours_configura','Weekly working hours configuration updated successfully.'));
     } catch (err: any) {
       Alert.alert('Update Failed', err?.message || 'Could not update working hours.');
     } finally {
@@ -176,7 +176,7 @@ export default function AdminWorkingHoursScreen() {
   // Grant Extension
   const handleCreateExtension = async () => {
     if (!extendReason || extendReason.trim().length < 4) {
-      Alert.alert('Validation Error', 'Please enter a valid reason for granting the extension.');
+      Alert.alert(i18n.t('app_app_super_admin_working_ho.alert_validation_error','Validation Error'), i18n.t('app_app_super_admin_working_ho.alertmsg_please_enter_a_valid_reason_fo','Please enter a valid reason for granting the extension.'));
       return;
     }
     setSubmittingExtension(true);
@@ -201,7 +201,7 @@ export default function AdminWorkingHoursScreen() {
 
   // Revoke Extension
   const handleRevokeExtension = (id: string) => {
-    Alert.alert('Revoke Extension', 'Are you sure you want to cancel this temporary working hours extension?', [
+    Alert.alert(i18n.t('app_app_super_admin_working_ho.alert_revoke_extension','Revoke Extension'), i18n.t('app_app_super_admin_working_ho.alertmsg_are_you_sure_you_want_to_cance','Are you sure you want to cancel this temporary working hours extension?'), [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Revoke',
@@ -209,7 +209,7 @@ export default function AdminWorkingHoursScreen() {
         onPress: async () => {
           try {
             await revokeExtension(id);
-            Alert.alert('Revoked', 'Extension cancelled successfully.');
+            Alert.alert(i18n.t('app_app_super_admin_working_ho.alert_revoked','Revoked'), i18n.t('app_app_super_admin_working_ho.alertmsg_extension_cancelled_successful','Extension cancelled successfully.'));
             loadAllData();
           } catch (err: any) {
             Alert.alert('Error', err?.message || 'Could not revoke extension.');
@@ -222,7 +222,7 @@ export default function AdminWorkingHoursScreen() {
   // Add Policy
   const handleSavePolicy = async () => {
     if (!policyDepartment.trim()) {
-      Alert.alert('Validation Error', 'Please enter department name.');
+      Alert.alert(i18n.t('app_app_super_admin_working_ho.alert_validation_error','Validation Error'), i18n.t('app_app_super_admin_working_ho.alertmsg_please_enter_department_name','Please enter department name.'));
       return;
     }
     setSavingPolicy(true);
@@ -267,7 +267,7 @@ export default function AdminWorkingHoursScreen() {
   // Add Holiday
   const handleSaveHoliday = async () => {
     if (!holidayTitle.trim() || !holidayDate.trim()) {
-      Alert.alert('Validation Error', 'Please enter holiday name and date.');
+      Alert.alert(i18n.t('app_app_super_admin_working_ho.alert_validation_error','Validation Error'), i18n.t('app_app_super_admin_working_ho.alertmsg_please_enter_holiday_name_and','Please enter holiday name and date.'));
       return;
     }
     setSavingHoliday(true);

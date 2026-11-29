@@ -72,7 +72,7 @@ export default function SuperAdminSupportScreen() {
     setUpdating(true);
     try {
       await updateTicketStatus(selectedTicket.id || selectedTicket._id, newStatus.toLowerCase(), responseNotes);
-      Alert.alert('Success', 'Ticket updated successfully.');
+      Alert.alert(i18n.t('app_app_super_admin_support.alert_success','Success'), i18n.t('app_app_super_admin_support.alertmsg_ticket_updated_successfully','Ticket updated successfully.'));
       setTicketModalVisible(false);
       setSelectedTicket(null);
       loadTickets();

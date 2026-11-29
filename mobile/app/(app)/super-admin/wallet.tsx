@@ -102,7 +102,7 @@ export default function SuperAdminWalletScreen() {
         Alert.alert('Approved', `Withdrawal of ₹${selectedWithdrawal.amount} approved`);
       } else {
         if (!noteOrReason.trim()) {
-          Alert.alert('Required', 'Please enter a reason for rejection');
+          Alert.alert(i18n.t('app_app_super_admin_wallet.alert_required','Required'), i18n.t('app_app_super_admin_wallet.alertmsg_please_enter_a_reason_for_reje','Please enter a reason for rejection'));
           setProcessing(false);
           return;
         }

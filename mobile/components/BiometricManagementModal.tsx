@@ -19,6 +19,8 @@ import {
   type MissingEnrollmentEmployee,
   type LocalImageFile,
 } from '../services/attendance-enrollment.service';
+import i18n from '../i18n';
+
 
 interface BiometricManagementModalProps {
   visible: boolean;
@@ -143,7 +145,7 @@ export function BiometricManagementModal({
       if (res?.signedUrl) {
         setPreviewUrl(res.signedUrl);
       } else {
-        Alert.alert('Preview Unavailable', 'No preview URL generated for this employee.');
+        Alert.alert(i18n.t('components_biometricmanagement.alert_preview_unavailable','Preview Unavailable'), i18n.t('components_biometricmanagement.alertmsg_no_preview_url_generated_for_t','No preview URL generated for this employee.'));
       }
     } catch (err: any) {
       Alert.alert('Preview Error', err?.message || 'Could not load biometric preview.');
@@ -155,7 +157,7 @@ export function BiometricManagementModal({
   // Re-enrollment Step 1: Create Session
   const handleStartReEnrollment = async () => {
     if (!reason || reason.trim().length < 5) {
-      Alert.alert('Validation Error', 'Please enter a valid justification (at least 5 characters).');
+      Alert.alert(i18n.t('components_biometricmanagement.alert_validation_error','Validation Error'), i18n.t('components_biometricmanagement.alertmsg_please_enter_a_valid_justifica','Please enter a valid justification (at least 5 characters).'));
       return;
     }
     setSessionBusy(true);
@@ -163,7 +165,7 @@ export function BiometricManagementModal({
       const res = await createBiometricReEnrollmentSession(empId, reason.trim());
       if (res.sessionToken) {
         setSessionToken(res.sessionToken);
-        Alert.alert('Session Created', 'Re-enrollment session initialized. Please capture or upload a new face photograph.');
+        Alert.alert(i18n.t('components_biometricmanagement.alert_session_created','Session Created'), i18n.t('components_biometricmanagement.alertmsg_re_enrollment_session_initiali','Re-enrollment session initialized. Please capture or upload a new face photograph.'));
       }
     } catch (err: any) {
       Alert.alert('Failed', err?.message || 'Failed to initialize re-enrollment session.');
@@ -176,7 +178,7 @@ export function BiometricManagementModal({
   const handleCaptureCamera = async () => {
     const perm = await ImagePicker.requestCameraPermissionsAsync();
     if (!perm.granted) {
-      Alert.alert('Permission Denied', 'Camera permission is required to capture face reference.');
+      Alert.alert(i18n.t('components_biometricmanagement.alert_permission_denied','Permission Denied'), i18n.t('components_biometricmanagement.alertmsg_camera_permission_is_required','Camera permission is required to capture face reference.'));
       return;
     }
 
@@ -201,7 +203,7 @@ export function BiometricManagementModal({
   const handlePickLibrary = async () => {
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!perm.granted) {
-      Alert.alert('Permission Denied', 'Photo library permission is required to select an image.');
+      Alert.alert(i18n.t('components_biometricmanagement.alert_permission_denied','Permission Denied'), i18n.t('components_biometricmanagement.alertmsg_photo_library_permission_is_re','Photo library permission is required to select an image.'));
       return;
     }
 
@@ -225,11 +227,11 @@ export function BiometricManagementModal({
   // Re-enrollment Step 2: Commit Face
   const handleCommitReEnrollment = async () => {
     if (!sessionToken) {
-      Alert.alert('Missing Session', 'Please initiate a re-enrollment session first.');
+      Alert.alert(i18n.t('components_biometricmanagement.alert_missing_session','Missing Session'), i18n.t('components_biometricmanagement.alertmsg_please_initiate_a_re_enrollmen','Please initiate a re-enrollment session first.'));
       return;
     }
     if (!selectedImage) {
-      Alert.alert('Missing Image', 'Please capture or select a face photograph.');
+      Alert.alert(i18n.t('components_biometricmanagement.alert_missing_image','Missing Image'), i18n.t('components_biometricmanagement.alertmsg_please_capture_or_select_a_fac','Please capture or select a face photograph.'));
       return;
     }
 
@@ -257,7 +259,7 @@ export function BiometricManagementModal({
     setSendingReminder(true);
     try {
       await sendBiometricReminder(idToSend, reminderMessage.trim());
-      Alert.alert('Reminder Sent 🔔', 'Face verification reminder notification dispatched.');
+      Alert.alert(i18n.t('components_biometricmanagement.alert_reminder_sent','Reminder Sent 🔔'), i18n.t('components_biometricmanagement.alertmsg_face_verification_reminder_not','Face verification reminder notification dispatched.'));
       loadStatusAndHistory();
     } catch (err: any) {
       Alert.alert('Error', err?.message || 'Failed to dispatch verification reminder.');

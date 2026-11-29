@@ -159,7 +159,7 @@ export default function SuperAdminAttendanceScreen() {
   const captureFace = async () => {
     const perm = await ImagePicker.requestCameraPermissionsAsync();
     if (!perm.granted) {
-      Alert.alert('Permission Required', 'Camera access is needed to capture the employee face.');
+      Alert.alert(i18n.t('app_app_super_admin_attendance.alert_permission_required','Permission Required'), i18n.t('app_app_super_admin_attendance.alertmsg_camera_access_is_needed_to_cap','Camera access is needed to capture the employee face.'));
       return;
     }
     const result = await ImagePicker.launchCameraAsync({
@@ -180,7 +180,7 @@ export default function SuperAdminAttendanceScreen() {
 
   const submitBiometricEnrollment = async () => {
     if (!faceImage) {
-      Alert.alert('Missing Data', 'Capture a face photograph before submitting.');
+      Alert.alert(i18n.t('app_app_super_admin_attendance.alert_missing_data','Missing Data'), i18n.t('app_app_super_admin_attendance.alertmsg_capture_a_face_photograph_befo','Capture a face photograph before submitting.'));
       return;
     }
     try {
@@ -197,7 +197,7 @@ export default function SuperAdminAttendanceScreen() {
       });
       const token = sessionRes.data?.data?.sessionToken || sessionRes.data?.data?.session_token;
       if (!token) {
-        Alert.alert('Unavailable', 'Could not start an enrollment session for this employee.');
+        Alert.alert(i18n.t('app_app_super_admin_attendance.alert_unavailable','Unavailable'), i18n.t('app_app_super_admin_attendance.alertmsg_could_not_start_an_enrollment','Could not start an enrollment session for this employee.'));
         return;
       }
 

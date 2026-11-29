@@ -91,7 +91,7 @@ export default function SuperAdminSettingsScreen() {
         end_time: endTime,
         grace_minutes: parseInt(graceMinutes, 10) || 15,
       });
-      Alert.alert('Success', 'Working hours and shifts saved successfully.');
+      Alert.alert(i18n.t('app_app_super_admin_settings.alert_success','Success'), i18n.t('app_app_super_admin_settings.alertmsg_working_hours_and_shifts_saved','Working hours and shifts saved successfully.'));
     } catch (err: any) {
       Alert.alert('Error', err.message || 'Failed to update working hours');
     } finally {
@@ -101,7 +101,7 @@ export default function SuperAdminSettingsScreen() {
 
   const handleAddHoliday = async () => {
     if (!holidayName.trim() || !holidayDate.trim()) {
-      Alert.alert('Validation', 'Please provide both holiday title and date (YYYY-MM-DD).');
+      Alert.alert(i18n.t('app_app_super_admin_settings.alert_validation','Validation'), i18n.t('app_app_super_admin_settings.alertmsg_please_provide_both_holiday_ti','Please provide both holiday title and date (YYYY-MM-DD).'));
       return;
     }
 
@@ -111,7 +111,7 @@ export default function SuperAdminSettingsScreen() {
         name: holidayName.trim(),
         date: holidayDate.trim(),
       });
-      Alert.alert('Success', 'Holiday added to calendar.');
+      Alert.alert(i18n.t('app_app_super_admin_settings.alert_success','Success'), i18n.t('app_app_super_admin_settings.alertmsg_holiday_added_to_calendar','Holiday added to calendar.'));
       setHolidayModalVisible(false);
       setHolidayName('');
       setHolidayDate('');
@@ -124,7 +124,7 @@ export default function SuperAdminSettingsScreen() {
   };
 
   const handleDeleteHoliday = async (id: string) => {
-    Alert.alert('Confirm Delete', 'Remove this holiday from company calendar?', [
+    Alert.alert(i18n.t('app_app_super_admin_settings.alert_confirm_delete','Confirm Delete'), i18n.t('app_app_super_admin_settings.alertmsg_remove_this_holiday_from_compa','Remove this holiday from company calendar?'), [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Delete',
@@ -132,7 +132,7 @@ export default function SuperAdminSettingsScreen() {
         onPress: async () => {
           try {
             await deleteHolidayItem(id);
-            Alert.alert('Success', 'Holiday removed');
+            Alert.alert(i18n.t('app_app_super_admin_settings.alert_success','Success'), i18n.t('app_app_super_admin_settings.alertmsg_holiday_removed','Holiday removed'));
             loadData();
           } catch (err: any) {
             Alert.alert('Error', err.message || 'Failed to delete holiday');

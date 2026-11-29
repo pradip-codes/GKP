@@ -107,15 +107,15 @@ export default function TravelBookingScreen() {
 
   const handleSearchBook = () => {
     if (selectedTravel?.id !== 'hotel' && (!fromCity.trim() || !toCity.trim())) {
-      Alert.alert('Required Fields', 'Please enter origin and destination cities.');
+      Alert.alert(i18n.t('app_public_travel_booking.alert_required_fields','Required Fields'), i18n.t('app_public_travel_booking.alertmsg_please_enter_origin_and_destin','Please enter origin and destination cities.'));
       return;
     }
     if (selectedTravel?.id === 'hotel' && !toCity.trim()) {
-      Alert.alert('Required Fields', 'Please enter hotel destination city or landmark.');
+      Alert.alert(i18n.t('app_public_travel_booking.alert_required_fields','Required Fields'), i18n.t('app_public_travel_booking.alertmsg_please_enter_hotel_destination','Please enter hotel destination city or landmark.'));
       return;
     }
     if (!travelerName.trim() || !mobileNumber.trim() || mobileNumber.trim().length < 10) {
-      Alert.alert('Contact Required', 'Please enter traveler full name and 10-digit mobile number.');
+      Alert.alert(i18n.t('app_public_travel_booking.alert_contact_required','Contact Required'), i18n.t('app_public_travel_booking.alertmsg_please_enter_traveler_full_nam','Please enter traveler full name and 10-digit mobile number.'));
       return;
     }
 

@@ -55,7 +55,7 @@ export default function ReferralAnalyticsScreen() {
       setReferralData(response.data?.data || []);
     } catch (error) {
       console.error('Failed to fetch referral analytics:', error);
-      Alert.alert('Error', 'Failed to load referral analytics');
+      Alert.alert(i18n.t('app_app_referral_analytics.alert_error','Error'), i18n.t('app_app_referral_analytics.alertmsg_failed_to_load_referral_analyt','Failed to load referral analytics'));
     } finally {
       setLoading(false);
     }

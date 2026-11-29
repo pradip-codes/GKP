@@ -95,7 +95,7 @@ export default function ManageBannersScreen() {
   const pickBannerImage = async () => {
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!perm.granted) {
-      Alert.alert('Permission Required', 'Photo library access is needed to select a banner creative.');
+      Alert.alert(i18n.t('app_app_super_admin_banners.alert_permission_required','Permission Required'), i18n.t('app_app_super_admin_banners.alertmsg_photo_library_access_is_needed','Photo library access is needed to select a banner creative.'));
       return;
     }
 
@@ -118,12 +118,12 @@ export default function ManageBannersScreen() {
 
   const handleSave = async () => {
     if (!title.trim()) {
-      Alert.alert('Validation Error', 'Banner title is required.');
+      Alert.alert(i18n.t('app_app_super_admin_banners.alert_validation_error','Validation Error'), i18n.t('app_app_super_admin_banners.alertmsg_banner_title_is_required','Banner title is required.'));
       return;
     }
 
     if (!editingBanner && !selectedImage) {
-      Alert.alert('Validation Error', 'Please select a banner image creative.');
+      Alert.alert(i18n.t('app_app_super_admin_banners.alert_validation_error','Validation Error'), i18n.t('app_app_super_admin_banners.alertmsg_please_select_a_banner_image_c','Please select a banner image creative.'));
       return;
     }
 
@@ -148,12 +148,12 @@ export default function ManageBannersScreen() {
         await apiClient.put(`/banners/${editingBanner.id}`, formData, {
           headers: { 'Content-Type': 'multipart/form-data' },
         });
-        Alert.alert('Updated ✓', 'Promotional banner updated successfully.');
+        Alert.alert(i18n.t('app_app_super_admin_banners.alert_updated','Updated ✓'), i18n.t('app_app_super_admin_banners.alertmsg_promotional_banner_updated_suc','Promotional banner updated successfully.'));
       } else {
         await apiClient.post('/banners', formData, {
           headers: { 'Content-Type': 'multipart/form-data' },
         });
-        Alert.alert('Published 🎉', 'Promotional banner published successfully.');
+        Alert.alert(i18n.t('app_app_super_admin_banners.alert_published','Published 🎉'), i18n.t('app_app_super_admin_banners.alertmsg_promotional_banner_published_s','Promotional banner published successfully.'));
       }
 
       setModalVisible(false);
@@ -173,7 +173,7 @@ export default function ManageBannersScreen() {
       );
       await apiClient.put(`/banners/${banner.id}`, { is_active: updatedStatus });
     } catch (err) {
-      Alert.alert('Error', 'Could not update banner status');
+      Alert.alert(i18n.t('app_app_super_admin_banners.alert_error','Error'), i18n.t('app_app_super_admin_banners.alertmsg_could_not_update_banner_status','Could not update banner status'));
       loadBanners();
     }
   };
@@ -187,7 +187,7 @@ export default function ManageBannersScreen() {
         onPress: async () => {
           try {
             await apiClient.delete(`/banners/${id}`);
-            Alert.alert('Deleted', 'Banner deleted successfully.');
+            Alert.alert(i18n.t('app_app_super_admin_banners.alert_deleted','Deleted'), i18n.t('app_app_super_admin_banners.alertmsg_banner_deleted_successfully','Banner deleted successfully.'));
             loadBanners();
           } catch (err: any) {
             Alert.alert('Error', err.response?.data?.message || 'Could not delete banner');

@@ -142,7 +142,7 @@ export default function ManageServicesScreen() {
 
   const handleSaveService = async () => {
     if (!name.trim()) {
-      Alert.alert('Validation Error', 'Service name is required.');
+      Alert.alert(i18n.t('app_app_super_admin_services.alert_validation_error','Validation Error'), i18n.t('app_app_super_admin_services.alertmsg_service_name_is_required','Service name is required.'));
       return;
     }
 
@@ -162,7 +162,7 @@ export default function ManageServicesScreen() {
         setServices((prev) =>
           prev.map((s) => (s.id === editingService.id ? { ...s, ...updated } : s))
         );
-        Alert.alert('Success', 'Service updated successfully.');
+        Alert.alert(i18n.t('app_app_super_admin_services.alert_success','Success'), i18n.t('app_app_super_admin_services.alertmsg_service_updated_successfully','Service updated successfully.'));
       } else {
         const res = await apiClient.post('/service-catalog', payload);
         const created = res.data?.data || res.data;
@@ -171,7 +171,7 @@ export default function ManageServicesScreen() {
         } else {
           loadServices();
         }
-        Alert.alert('Success', 'New service added to catalog.');
+        Alert.alert(i18n.t('app_app_super_admin_services.alert_success','Success'), i18n.t('app_app_super_admin_services.alertmsg_new_service_added_to_catalog','New service added to catalog.'));
       }
 
       setModalVisible(false);

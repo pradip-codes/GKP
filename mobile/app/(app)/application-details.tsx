@@ -25,6 +25,7 @@ import {
 } from '../../services/application.service';
 import apiClient from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
+import i18n from '../../i18n';
 
 type SegmentTab = 'overview' | 'kyc' | 'timeline' | 'docs';
 
@@ -230,7 +231,7 @@ export default function ApplicationDetailsScreen() {
       } as any);
 
       await uploadCustomerDocument(id, formData);
-      Alert.alert('Success', 'Document uploaded successfully');
+      Alert.alert(i18n.t('app_app_application_details.alert_success','Success'), i18n.t('app_app_application_details.alertmsg_document_uploaded_successfully','Document uploaded successfully'));
       
       // Reload documents
       const docsRes = await fetchApplicationDocuments(id);

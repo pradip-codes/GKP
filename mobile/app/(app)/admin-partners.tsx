@@ -89,7 +89,7 @@ export default function AdminPartnersScreen() {
       setPartners(response.data?.data || []);
     } catch (error) {
       console.error('Failed to fetch partners:', error);
-      Alert.alert('Error', 'Failed to load partners');
+      Alert.alert(i18n.t('app_app_admin_partners.alert_error','Error'), i18n.t('app_app_admin_partners.alertmsg_failed_to_load_partners','Failed to load partners'));
     } finally {
       setLoading(false);
     }
@@ -131,7 +131,7 @@ export default function AdminPartnersScreen() {
       }
     } catch (error) {
       console.error('Failed to fetch partner profile:', error);
-      Alert.alert('Error', 'Failed to load partner details');
+      Alert.alert(i18n.t('app_app_admin_partners.alert_error','Error'), i18n.t('app_app_admin_partners.alertmsg_failed_to_load_partner_details','Failed to load partner details'));
     } finally {
       setLoadingProfile(false);
     }
@@ -154,24 +154,24 @@ export default function AdminPartnersScreen() {
       Alert.alert('Success', `Document ${status}`);
     } catch (error) {
       console.error('Failed to review document:', error);
-      Alert.alert('Error', 'Failed to update document status');
+      Alert.alert(i18n.t('app_app_admin_partners.alert_error','Error'), i18n.t('app_app_admin_partners.alertmsg_failed_to_update_document_stat','Failed to update document status'));
     }
   };
 
   const handleWalletAdjustment = async () => {
     if (!walletForm.amount || parseFloat(walletForm.amount) <= 0) {
-      Alert.alert('Error', 'Please enter a valid amount');
+      Alert.alert(i18n.t('app_app_admin_partners.alert_error','Error'), i18n.t('app_app_admin_partners.alertmsg_please_enter_a_valid_amount','Please enter a valid amount'));
       return;
     }
     try {
       await apiClient.post(`/admin/partner/${selectedPartner?.id}/wallet/adjust`, walletForm);
-      Alert.alert('Success', 'Wallet adjusted successfully');
+      Alert.alert(i18n.t('app_app_admin_partners.alert_success','Success'), i18n.t('app_app_admin_partners.alertmsg_wallet_adjusted_successfully','Wallet adjusted successfully'));
       setShowWalletForm(false);
       setWalletForm({ amount: '', txn_type: 'credit', description: '' });
       fetchPartnerProfile(selectedPartner!.id);
     } catch (error) {
       console.error('Failed to adjust wallet:', error);
-      Alert.alert('Error', 'Failed to adjust wallet');
+      Alert.alert(i18n.t('app_app_admin_partners.alert_error','Error'), i18n.t('app_app_admin_partners.alertmsg_failed_to_adjust_wallet','Failed to adjust wallet'));
     }
   };
 
@@ -195,7 +195,7 @@ export default function AdminPartnersScreen() {
               Alert.alert('Success', `KYC ${approved ? 'approved' : 'rejected'} successfully`);
             } catch (error) {
               console.error('Failed to update KYC:', error);
-              Alert.alert('Error', 'Failed to update KYC status');
+              Alert.alert(i18n.t('app_app_admin_partners.alert_error','Error'), i18n.t('app_app_admin_partners.alertmsg_failed_to_update_kyc_status','Failed to update KYC status'));
             }
           },
         },

@@ -143,7 +143,7 @@ export default function TrainingScreen() {
                         try {
                           await Linking.openURL(item.video_url);
                         } catch (e) {
-                          Alert.alert('Cannot Open Video', 'Could not open video stream in browser.');
+                          Alert.alert(i18n.t('app_app_training.alert_cannot_open_video','Cannot Open Video'), i18n.t('app_app_training.alertmsg_could_not_open_video_stream_in','Could not open video stream in browser.'));
                         }
                       }}
                     >
@@ -158,7 +158,7 @@ export default function TrainingScreen() {
                         try {
                           await Linking.openURL(item.pdf_url);
                         } catch (e) {
-                          Alert.alert('Cannot Open Guide', 'Could not open document in browser.');
+                          Alert.alert(i18n.t('app_app_training.alert_cannot_open_guide','Cannot Open Guide'), i18n.t('app_app_training.alertmsg_could_not_open_document_in_bro','Could not open document in browser.'));
                         }
                       }}
                     >

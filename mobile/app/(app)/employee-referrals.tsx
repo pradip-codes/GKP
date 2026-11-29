@@ -202,11 +202,11 @@ export default function EmployeeReferralsScreen() {
 
   const handleSubmitReferral = async () => {
     if (!refForm.candidate_name.trim()) {
-      Alert.alert('Required', 'Please enter candidate name');
+      Alert.alert(i18n.t('app_app_employee_referrals.alert_required','Required'), i18n.t('app_app_employee_referrals.alertmsg_please_enter_candidate_name','Please enter candidate name'));
       return;
     }
     if (!refForm.mobile_number.trim()) {
-      Alert.alert('Required', 'Please enter mobile number');
+      Alert.alert(i18n.t('app_app_employee_referrals.alert_required','Required'), i18n.t('app_app_employee_referrals.alertmsg_please_enter_mobile_number','Please enter mobile number'));
       return;
     }
     setRefSubmitting(true);

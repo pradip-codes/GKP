@@ -74,7 +74,7 @@ export default function SuperAdminAnnouncementsScreen() {
 
   const handleCreate = async () => {
     if (!title.trim() || !message.trim()) {
-      Alert.alert('Required', 'Please fill in both title and message.');
+      Alert.alert(i18n.t('app_app_super_admin_announceme.alert_required','Required'), i18n.t('app_app_super_admin_announceme.alertmsg_please_fill_in_both_title_and','Please fill in both title and message.'));
       return;
     }
     try {
@@ -88,7 +88,7 @@ export default function SuperAdminAnnouncementsScreen() {
       setCreateModalVisible(false);
       setTitle('');
       setMessage('');
-      Alert.alert('Published', 'Announcement broadcasted successfully.');
+      Alert.alert(i18n.t('app_app_super_admin_announceme.alert_published','Published'), i18n.t('app_app_super_admin_announceme.alertmsg_announcement_broadcasted_succe','Announcement broadcasted successfully.'));
       loadAnnouncements();
     } catch (err: any) {
       Alert.alert('Failed', err.message || 'Could not publish announcement.');
@@ -109,7 +109,7 @@ export default function SuperAdminAnnouncementsScreen() {
           onPress: async () => {
             try {
               await deleteAnnouncement(id);
-              Alert.alert('Deleted', 'Announcement removed');
+              Alert.alert(i18n.t('app_app_super_admin_announceme.alert_deleted','Deleted'), i18n.t('app_app_super_admin_announceme.alertmsg_announcement_removed','Announcement removed'));
               loadAnnouncements();
             } catch (err: any) {
               Alert.alert('Error', err.message || 'Failed to delete announcement');

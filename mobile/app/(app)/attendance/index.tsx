@@ -221,7 +221,7 @@ export default function AttendanceScreen() {
   // Task Management Functions
   const handleAddTask = () => {
     if (!taskInput.trim()) {
-      Alert.alert('Error', 'Please enter a task');
+      Alert.alert(i18n.t('app_app_attendance_index.alert_error','Error'), i18n.t('app_app_attendance_index.alertmsg_please_enter_a_task','Please enter a task'));
       return;
     }
     const newTask: AttendanceTask = {
@@ -240,7 +240,7 @@ export default function AttendanceScreen() {
 
   const handleSaveTasks = async () => {
     if (tasks.length === 0) {
-      Alert.alert('Error', 'Please add at least one task');
+      Alert.alert(i18n.t('app_app_attendance_index.alert_error','Error'), i18n.t('app_app_attendance_index.alertmsg_please_add_at_least_one_task','Please add at least one task'));
       return;
     }
     setTaskLoading(true);
@@ -248,7 +248,7 @@ export default function AttendanceScreen() {
       await apiClient.post('/attendance/tasks', { tasks });
       setShowTaskModal(false);
       setTasks([]);
-      Alert.alert('Success', 'Tasks saved successfully');
+      Alert.alert(i18n.t('app_app_attendance_index.alert_success','Success'), i18n.t('app_app_attendance_index.alertmsg_tasks_saved_successfully','Tasks saved successfully'));
     } catch (err: any) {
       Alert.alert('Error', err.response?.data?.message || 'Failed to save tasks');
     } finally {
@@ -281,7 +281,7 @@ export default function AttendanceScreen() {
 
   const handleAddReportingTask = async () => {
     if (!taskInput.trim()) {
-      Alert.alert('Error', 'Please enter a task');
+      Alert.alert(i18n.t('app_app_attendance_index.alert_error','Error'), i18n.t('app_app_attendance_index.alertmsg_please_enter_a_task','Please enter a task'));
       return;
     }
     setTaskLoading(true);

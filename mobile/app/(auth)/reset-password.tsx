@@ -30,22 +30,22 @@ export default function ResetPasswordScreen() {
 
   const handleReset = async () => {
     if (!token.trim()) {
-      Alert.alert('Required', 'Please enter your reset token received in email.');
+      Alert.alert(i18n.t('app_auth_reset_password.alert_required','Required'), i18n.t('app_auth_reset_password.alertmsg_please_enter_your_reset_token','Please enter your reset token received in email.'));
       return;
     }
     if (!password || password.length < 6) {
-      Alert.alert('Required', 'Password must be at least 6 characters long.');
+      Alert.alert(i18n.t('app_auth_reset_password.alert_required','Required'), i18n.t('app_auth_reset_password.alertmsg_password_must_be_at_least_6_ch','Password must be at least 6 characters long.'));
       return;
     }
     if (password !== confirmPassword) {
-      Alert.alert('Mismatch', 'Passwords do not match.');
+      Alert.alert(i18n.t('app_auth_reset_password.alert_mismatch','Mismatch'), i18n.t('app_auth_reset_password.alertmsg_passwords_do_not_match','Passwords do not match.'));
       return;
     }
 
     setLoading(true);
     try {
       await resetPassword(token.trim(), password);
-      Alert.alert('Success', 'Your password has been reset successfully. Please log in with your new password.', [
+      Alert.alert(i18n.t('app_auth_reset_password.alert_success','Success'), i18n.t('app_auth_reset_password.alertmsg_your_password_has_been_reset_s','Your password has been reset successfully. Please log in with your new password.'), [
         {
           text: 'Go to Login',
           onPress: () => router.replace('/(auth)/login' as any),

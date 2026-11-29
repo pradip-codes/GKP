@@ -110,23 +110,23 @@ export default function TeamScreen() {
   const handleAddMember = async () => {
     // Validation
     if (!inviteForm.first_name.trim()) {
-      Alert.alert('Validation Error', 'First name is required');
+      Alert.alert(i18n.t('app_app_team.alert_validation_error','Validation Error'), i18n.t('app_app_team.alertmsg_first_name_is_required','First name is required'));
       return;
     }
     if (!inviteForm.email.trim()) {
-      Alert.alert('Validation Error', 'Email is required');
+      Alert.alert(i18n.t('app_app_team.alert_validation_error','Validation Error'), i18n.t('app_app_team.alertmsg_email_is_required','Email is required'));
       return;
     }
     if (!inviteForm.mobile.trim()) {
-      Alert.alert('Validation Error', 'Mobile number is required');
+      Alert.alert(i18n.t('app_app_team.alert_validation_error','Validation Error'), i18n.t('app_app_team.alertmsg_mobile_number_is_required','Mobile number is required'));
       return;
     }
     if (!/^[6-9]\d{9}$/.test(inviteForm.mobile.trim())) {
-      Alert.alert('Validation Error', 'Please enter a valid 10-digit Indian mobile number');
+      Alert.alert(i18n.t('app_app_team.alert_validation_error','Validation Error'), i18n.t('app_app_team.alertmsg_please_enter_a_valid_10_digit','Please enter a valid 10-digit Indian mobile number'));
       return;
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(inviteForm.email.trim())) {
-      Alert.alert('Validation Error', 'Please enter a valid email address');
+      Alert.alert(i18n.t('app_app_team.alert_validation_error','Validation Error'), i18n.t('app_app_team.alertmsg_please_enter_a_valid_email_add','Please enter a valid email address'));
       return;
     }
 

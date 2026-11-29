@@ -230,7 +230,7 @@ export default function ProductsScreen() {
         url: shareUrl,
       });
     } catch {
-      Alert.alert('Share', 'Could not open share dialog.');
+      Alert.alert(i18n.t('app_app_products.alert_share','Share'), i18n.t('app_app_products.alertmsg_could_not_open_share_dialog','Could not open share dialog.'));
     }
   };
 
@@ -239,7 +239,7 @@ export default function ProductsScreen() {
     setCompareIds((prev) => {
       if (prev.includes(id)) return prev.filter((x) => x !== id);
       if (prev.length >= 2) {
-        Alert.alert('Compare', 'You can select up to 2 products to compare.');
+        Alert.alert(i18n.t('app_app_products.alert_compare','Compare'), i18n.t('app_app_products.alertmsg_you_can_select_up_to_2_product','You can select up to 2 products to compare.'));
         return prev;
       }
       return [...prev, id];

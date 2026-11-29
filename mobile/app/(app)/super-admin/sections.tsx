@@ -86,7 +86,7 @@ export default function ManageSectionsScreen() {
 
   const handleSaveSection = async () => {
     if (!title.trim()) {
-      Alert.alert('Validation Error', 'Section title is required.');
+      Alert.alert(i18n.t('app_app_super_admin_sections.alert_validation_error','Validation Error'), i18n.t('app_app_super_admin_sections.alertmsg_section_title_is_required','Section title is required.'));
       return;
     }
 
@@ -98,7 +98,7 @@ export default function ManageSectionsScreen() {
         is_active: isActive,
       });
 
-      Alert.alert('Updated ✓', 'Layout section updated successfully.');
+      Alert.alert(i18n.t('app_app_super_admin_sections.alert_updated','Updated ✓'), i18n.t('app_app_super_admin_sections.alertmsg_layout_section_updated_success','Layout section updated successfully.'));
       setModalVisible(false);
       loadData();
     } catch (err: any) {
@@ -120,7 +120,7 @@ export default function ManageSectionsScreen() {
     try {
       await apiClient.put(`/cms/sections/${key}`, { is_active: newStatus });
     } catch (err) {
-      Alert.alert('Error', 'Failed to toggle section status');
+      Alert.alert(i18n.t('app_app_super_admin_sections.alert_error','Error'), i18n.t('app_app_super_admin_sections.alertmsg_failed_to_toggle_section_statu','Failed to toggle section status'));
       loadData();
     }
   };
@@ -133,7 +133,7 @@ export default function ManageSectionsScreen() {
         apiClient.post('/settings', { key: 'company_phone', value: companyPhone.trim() }),
         apiClient.post('/settings', { key: 'company_email', value: companyEmail.trim() }),
       ]);
-      Alert.alert('Saved ✓', 'Company branding settings updated.');
+      Alert.alert(i18n.t('app_app_super_admin_sections.alert_saved','Saved ✓'), i18n.t('app_app_super_admin_sections.alertmsg_company_branding_settings_upda','Company branding settings updated.'));
     } catch (err: any) {
       Alert.alert('Failed', err.response?.data?.message || 'Failed to save branding.');
     } finally {

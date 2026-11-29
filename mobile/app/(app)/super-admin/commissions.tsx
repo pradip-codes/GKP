@@ -82,7 +82,7 @@ export default function SuperAdminCommissionsScreen() {
 
   const handleCreateRule = async () => {
     if (!commissionAmount || isNaN(Number(commissionAmount))) {
-      Alert.alert('Validation', 'Please enter a valid commission amount or percentage.');
+      Alert.alert(i18n.t('app_app_super_admin_commission.alert_validation','Validation'), i18n.t('app_app_super_admin_commission.alertmsg_please_enter_a_valid_commissio','Please enter a valid commission amount or percentage.'));
       return;
     }
 
@@ -94,7 +94,7 @@ export default function SuperAdminCommissionsScreen() {
         commission_type: commissionType,
         commission_value: Number(commissionAmount),
       });
-      Alert.alert('Success', 'Commission rule configured successfully');
+      Alert.alert(i18n.t('app_app_super_admin_commission.alert_success','Success'), i18n.t('app_app_super_admin_commission.alertmsg_commission_rule_configured_suc','Commission rule configured successfully'));
       setModalVisible(false);
       setCommissionAmount('');
       loadData();

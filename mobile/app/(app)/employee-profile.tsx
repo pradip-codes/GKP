@@ -128,7 +128,7 @@ export default function EmployeeProfileScreen() {
   const pickPhoto = async () => {
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (status !== 'granted') {
-      Alert.alert('Permission needed', 'Photo library permission is required to update your profile photo.');
+      Alert.alert(i18n.t('app_app_employee_profile.alert_permission_needed','Permission needed'), i18n.t('app_app_employee_profile.alertmsg_photo_library_permission_is_re','Photo library permission is required to update your profile photo.'));
       return;
     }
     const result = await ImagePicker.launchImageLibraryAsync({

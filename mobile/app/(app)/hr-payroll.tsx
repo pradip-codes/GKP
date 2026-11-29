@@ -147,7 +147,7 @@ export default function HRPayrollScreen() {
 
   const handleUploadDoc = async () => {
     if (!docForm.employee_id || !docForm.title || !docFile) {
-      Alert.alert('Validation', 'Employee, title and file are required');
+      Alert.alert(i18n.t('app_app_hr_payroll.alert_validation','Validation'), i18n.t('app_app_hr_payroll.alertmsg_employee_title_and_file_are_r','Employee, title and file are required'));
       return;
     }
     try {
@@ -171,7 +171,7 @@ export default function HRPayrollScreen() {
   };
 
   const handleDeleteDoc = async (id: string) => {
-    Alert.alert('Delete Document', 'Remove this document?', [
+    Alert.alert(i18n.t('app_app_hr_payroll.alert_delete_document','Delete Document'), i18n.t('app_app_hr_payroll.alertmsg_remove_this_document','Remove this document?'), [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Delete', style: 'destructive', onPress: async () => {
         try { await apiClient.delete(`/hr/payroll/documents/${id}`); showMsg('Deleted'); fetchAll(true); }
@@ -181,7 +181,7 @@ export default function HRPayrollScreen() {
   };
 
   const handleSaveStructure = async () => {
-    if (!structEmp || !structForm.basic) { Alert.alert('Validation', 'Select employee and enter Basic Salary'); return; }
+    if (!structEmp || !structForm.basic) { Alert.alert(i18n.t('app_app_hr_payroll.alert_validation','Validation'), i18n.t('app_app_hr_payroll.alertmsg_select_employee_and_enter_basi','Select employee and enter Basic Salary')); return; }
     try {
       setActionLoading('struct');
       await apiClient.put(`/hr/payroll/salary-structure/${structEmp}`, structForm);

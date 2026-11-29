@@ -74,24 +74,24 @@ export default function MarketingScreen() {
         url: item.file_url || shareUrl,
       });
     } catch (err) {
-      Alert.alert('Share', 'Could not open native share dialog.');
+      Alert.alert(i18n.t('app_app_marketing.alert_share','Share'), i18n.t('app_app_marketing.alertmsg_could_not_open_native_share_di','Could not open native share dialog.'));
     }
   };
 
   const handleOpenCreative = async (item: MarketingAsset) => {
     if (!item.file_url) {
-      Alert.alert('Unavailable', 'This creative does not have a downloadable file yet.');
+      Alert.alert(i18n.t('app_app_marketing.alert_unavailable','Unavailable'), i18n.t('app_app_marketing.alertmsg_this_creative_does_not_have_a','This creative does not have a downloadable file yet.'));
       return;
     }
     try {
       const supported = await Linking.canOpenURL(item.file_url);
       if (!supported) {
-        Alert.alert('Unavailable', 'Cannot open this file on your device.');
+        Alert.alert(i18n.t('app_app_marketing.alert_unavailable','Unavailable'), i18n.t('app_app_marketing.alertmsg_cannot_open_this_file_on_your','Cannot open this file on your device.'));
         return;
       }
       await Linking.openURL(item.file_url);
     } catch (err) {
-      Alert.alert('Error', 'Could not open the creative file.');
+      Alert.alert(i18n.t('app_app_marketing.alert_error','Error'), i18n.t('app_app_marketing.alertmsg_could_not_open_the_creative_fi','Could not open the creative file.'));
     }
   };
 

@@ -122,17 +122,17 @@ export default function SecurityScreen() {
   // Password Update
   const handleChangePassword = async () => {
     if (!newPassword || !confirmPassword) {
-      Alert.alert('Validation Error', 'Please fill in all password fields.');
+      Alert.alert(i18n.t('app_app_security.alert_validation_error','Validation Error'), i18n.t('app_app_security.alertmsg_please_fill_in_all_password_fi','Please fill in all password fields.'));
       return;
     }
 
     if (newPassword.length < 6) {
-      Alert.alert('Validation Error', 'New password must be at least 6 characters.');
+      Alert.alert(i18n.t('app_app_security.alert_validation_error','Validation Error'), i18n.t('app_app_security.alertmsg_new_password_must_be_at_least','New password must be at least 6 characters.'));
       return;
     }
 
     if (newPassword !== confirmPassword) {
-      Alert.alert('Validation Error', 'New password and confirm password do not match.');
+      Alert.alert(i18n.t('app_app_security.alert_validation_error','Validation Error'), i18n.t('app_app_security.alertmsg_new_password_and_confirm_passw','New password and confirm password do not match.'));
       return;
     }
 
@@ -145,7 +145,7 @@ export default function SecurityScreen() {
         newPassword,
       });
 
-      Alert.alert('Success', 'Password updated successfully. Other device sessions have been invalidated.');
+      Alert.alert(i18n.t('app_app_security.alert_success','Success'), i18n.t('app_app_security.alertmsg_password_updated_successfully','Password updated successfully. Other device sessions have been invalidated.'));
       // Clear sensitive inputs
       setOldPassword('');
       setNewPassword('');
@@ -170,7 +170,7 @@ export default function SecurityScreen() {
 
   // Revoke Specific Session
   const handleRevokeDevice = async (id: string) => {
-    Alert.alert('Revoke Session', 'Are you sure you want to log out this device?', [
+    Alert.alert(i18n.t('app_app_security.alert_revoke_session','Revoke Session'), i18n.t('app_app_security.alertmsg_are_you_sure_you_want_to_log_o','Are you sure you want to log out this device?'), [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Revoke',
@@ -180,7 +180,7 @@ export default function SecurityScreen() {
           try {
             await revokeDeviceSession(id);
             setDevices((prev) => prev.filter((d) => d.id !== id));
-            Alert.alert('Success', 'Device session revoked.');
+            Alert.alert(i18n.t('app_app_security.alert_success','Success'), i18n.t('app_app_security.alertmsg_device_session_revoked','Device session revoked.'));
           } catch (err: any) {
             Alert.alert('Error', err.message || 'Failed to revoke session.');
           } finally {
@@ -193,7 +193,7 @@ export default function SecurityScreen() {
 
   // Revoke All Other Devices
   const handleLogoutAllOther = async () => {
-    Alert.alert('Logout All Devices', 'This will log out all other active sessions except this current device.', [
+    Alert.alert(i18n.t('app_app_security.alert_logout_all_devices','Logout All Devices'), i18n.t('app_app_security.alertmsg_this_will_log_out_all_other_ac','This will log out all other active sessions except this current device.'), [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Logout All',
@@ -202,7 +202,7 @@ export default function SecurityScreen() {
           setRevokingAll(true);
           try {
             await logoutAllDevices();
-            Alert.alert('Success', 'Logged out from all other devices.');
+            Alert.alert(i18n.t('app_app_security.alert_success','Success'), i18n.t('app_app_security.alertmsg_logged_out_from_all_other_devi','Logged out from all other devices.'));
             loadSecurityData();
           } catch (err: any) {
             Alert.alert('Error', err.message || 'Failed to logout other devices.');

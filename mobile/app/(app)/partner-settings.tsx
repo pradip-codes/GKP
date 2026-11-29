@@ -37,7 +37,7 @@ export default function PartnerSettingsScreen() {
       [
         { text: 'Cancel', style: 'cancel' },
         { text: 'Delete', style: 'destructive', onPress: () => {
-          Alert.alert('Success', 'Account deletion request submitted. Our team will contact you shortly.');
+          Alert.alert(i18n.t('app_app_partner_settings.alert_success','Success'), i18n.t('app_app_partner_settings.alertmsg_account_deletion_request_submi','Account deletion request submitted. Our team will contact you shortly.'));
         }}
       ]
     );

@@ -28,7 +28,7 @@ export default function ContactScreen() {
 
   const handleSubmit = async () => {
     if (!name.trim() || !emailOrPhone.trim() || !message.trim()) {
-      Alert.alert('Required', 'Please fill in all fields before sending.');
+      Alert.alert(i18n.t('app_public_contact.alert_required','Required'), i18n.t('app_public_contact.alertmsg_please_fill_in_all_fields_befo','Please fill in all fields before sending.'));
       return;
     }
     setSubmitting(true);
@@ -48,7 +48,7 @@ export default function ContactScreen() {
         });
       });
 
-      Alert.alert('Message Sent', 'Thank you! Our support desk has received your message and will respond shortly.');
+      Alert.alert(i18n.t('app_public_contact.alert_message_sent','Message Sent'), i18n.t('app_public_contact.alertmsg_thank_you_our_support_desk_ha','Thank you! Our support desk has received your message and will respond shortly.'));
       setName('');
       setEmailOrPhone('');
       setSubject('');

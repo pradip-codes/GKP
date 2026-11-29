@@ -263,7 +263,7 @@ export default function SettingsScreen() {
                   [
                     { text: 'Cancel', style: 'cancel' },
                     { text: 'Delete', style: 'destructive', onPress: () => {
-                      Alert.alert('Request Submitted', 'Your account deletion request has been submitted.');
+                      Alert.alert(i18n.t('app_app_settings.alert_request_submitted','Request Submitted'), i18n.t('app_app_settings.alertmsg_your_account_deletion_request','Your account deletion request has been submitted.'));
                     }}
                   ]
                 )}

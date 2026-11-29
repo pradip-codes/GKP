@@ -75,7 +75,7 @@ export default function ProductManagementScreen() {
       setProducts(response.data?.data || []);
     } catch (error) {
       console.error('Failed to fetch products:', error);
-      Alert.alert('Error', 'Failed to load products');
+      Alert.alert(i18n.t('app_app_product_management.alert_error','Error'), i18n.t('app_app_product_management.alertmsg_failed_to_load_products','Failed to load products'));
     } finally {
       setLoading(false);
     }
@@ -90,7 +90,7 @@ export default function ProductManagementScreen() {
       fetchProducts();
     } catch (error) {
       console.error('Failed to update product:', error);
-      Alert.alert('Error', 'Failed to update product status');
+      Alert.alert(i18n.t('app_app_product_management.alert_error','Error'), i18n.t('app_app_product_management.alertmsg_failed_to_update_product_statu','Failed to update product status'));
     }
   };
 
@@ -109,7 +109,7 @@ export default function ProductManagementScreen() {
               fetchProducts();
             } catch (error) {
               console.error('Failed to delete product:', error);
-              Alert.alert('Error', 'Failed to delete product');
+              Alert.alert(i18n.t('app_app_product_management.alert_error','Error'), i18n.t('app_app_product_management.alertmsg_failed_to_delete_product','Failed to delete product'));
             }
           },
         },
@@ -142,16 +142,16 @@ export default function ProductManagementScreen() {
     try {
       if (editProduct) {
         await apiClient.put(`/products/${editProduct.id}`, form);
-        Alert.alert('Success', 'Product updated successfully');
+        Alert.alert(i18n.t('app_app_product_management.alert_success','Success'), i18n.t('app_app_product_management.alertmsg_product_updated_successfully','Product updated successfully'));
       } else {
         await apiClient.post('/products', form);
-        Alert.alert('Success', 'Product created successfully');
+        Alert.alert(i18n.t('app_app_product_management.alert_success','Success'), i18n.t('app_app_product_management.alertmsg_product_created_successfully','Product created successfully'));
       }
       setModalVisible(false);
       fetchProducts();
     } catch (error) {
       console.error('Failed to save product:', error);
-      Alert.alert('Error', 'Failed to save product');
+      Alert.alert(i18n.t('app_app_product_management.alert_error','Error'), i18n.t('app_app_product_management.alertmsg_failed_to_save_product','Failed to save product'));
     }
   };
 

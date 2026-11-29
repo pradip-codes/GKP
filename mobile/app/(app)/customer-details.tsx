@@ -138,7 +138,7 @@ export default function CustomerDetailsScreen() {
   // CRM Functions
   const handleAddNote = async () => {
     if (!noteText.trim()) {
-      Alert.alert('Required', 'Please enter a note');
+      Alert.alert(i18n.t('app_app_customer_details.alert_required','Required'), i18n.t('app_app_customer_details.alertmsg_please_enter_a_note','Please enter a note'));
       return;
     }
 
@@ -153,7 +153,7 @@ export default function CustomerDetailsScreen() {
       setNotes((prev) => [newNote, ...prev]);
       setNoteText('');
       setShowNoteModal(false);
-      Alert.alert('Success', 'Note added successfully');
+      Alert.alert(i18n.t('app_app_customer_details.alert_success','Success'), i18n.t('app_app_customer_details.alertmsg_note_added_successfully','Note added successfully'));
     } catch (err: any) {
       Alert.alert('Error', err.message || 'Failed to add note');
     } finally {
@@ -163,7 +163,7 @@ export default function CustomerDetailsScreen() {
 
   const handleAddFollowUp = async () => {
     if (!followUpDate.trim()) {
-      Alert.alert('Required', 'Please enter follow-up date (YYYY-MM-DD)');
+      Alert.alert(i18n.t('app_app_customer_details.alert_required','Required'), i18n.t('app_app_customer_details.alertmsg_please_enter_follow_up_date_y','Please enter follow-up date (YYYY-MM-DD)'));
       return;
     }
 
@@ -184,7 +184,7 @@ export default function CustomerDetailsScreen() {
       setShowFollowUpModal(false);
       setFollowUpDate('');
       setFollowUpRemark('');
-      Alert.alert('Success', 'Follow-up scheduled successfully');
+      Alert.alert(i18n.t('app_app_customer_details.alert_success','Success'), i18n.t('app_app_customer_details.alertmsg_follow_up_scheduled_successful','Follow-up scheduled successfully'));
     } catch (err: any) {
       Alert.alert('Error', err.message || 'Failed to schedule follow-up');
     } finally {
@@ -195,12 +195,12 @@ export default function CustomerDetailsScreen() {
   const handleMergeCustomers = async () => {
     const cleanDuplicateId = mergeCustomerId.trim();
     if (!cleanDuplicateId) {
-      Alert.alert('Required', 'Please enter the Duplicate Customer UUID to merge');
+      Alert.alert(i18n.t('app_app_customer_details.alert_required','Required'), i18n.t('app_app_customer_details.alertmsg_please_enter_the_duplicate_cus','Please enter the Duplicate Customer UUID to merge'));
       return;
     }
 
     if (cleanDuplicateId === id) {
-      Alert.alert('Invalid', 'Cannot merge customer with themselves');
+      Alert.alert(i18n.t('app_app_customer_details.alert_invalid','Invalid'), i18n.t('app_app_customer_details.alertmsg_cannot_merge_customer_with_the','Cannot merge customer with themselves'));
       return;
     }
 
@@ -219,7 +219,7 @@ export default function CustomerDetailsScreen() {
               await mergeCustomers(id, cleanDuplicateId);
               setShowMergeModal(false);
               setMergeCustomerId('');
-              Alert.alert('Success', 'Customer records merged successfully');
+              Alert.alert(i18n.t('app_app_customer_details.alert_success','Success'), i18n.t('app_app_customer_details.alertmsg_customer_records_merged_succes','Customer records merged successfully'));
               loadProfile(id, true);
             } catch (err: any) {
               Alert.alert('Merge Failed', err.message || 'Failed to merge customers');

@@ -204,7 +204,7 @@ export default function NotificationsScreen() {
       const updated = await notificationService.updateNotificationPreferences(preferences);
       setPreferences(updated);
       setShowPreferences(false);
-      Alert.alert('Success', 'Notification preferences saved successfully.');
+      Alert.alert(i18n.t('app_app_notifications.alert_success','Success'), i18n.t('app_app_notifications.alertmsg_notification_preferences_saved','Notification preferences saved successfully.'));
     } catch (err: any) {
       Alert.alert('Error', err.response?.data?.message || 'Failed to save preferences.');
     } finally {

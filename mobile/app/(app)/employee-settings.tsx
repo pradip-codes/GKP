@@ -138,7 +138,7 @@ export default function EmployeeSettingsScreen() {
   };
 
   const logoutOtherDevices = () => {
-    Alert.alert('Log out other devices', 'This will sign out all sessions except this device. Continue?', [
+    Alert.alert(i18n.t('app_app_employee_settings.alert_log_out_other_devices','Log out other devices'), i18n.t('app_app_employee_settings.alertmsg_this_will_sign_out_all_session','This will sign out all sessions except this device. Continue?'), [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Log out',
@@ -213,17 +213,17 @@ export default function EmployeeSettingsScreen() {
 
   const handleSupportTicket = () => {
     if (!ticketForm.subject.trim() || !ticketForm.description.trim()) {
-      Alert.alert('Required', 'Please fill subject and description.');
+      Alert.alert(i18n.t('app_app_employee_settings.alert_required','Required'), i18n.t('app_app_employee_settings.alertmsg_please_fill_subject_and_descri','Please fill subject and description.'));
       return;
     }
-    Alert.alert('✓ Support ticket submitted!', 'HR & Support Team will respond shortly.');
+    Alert.alert(i18n.t('app_app_employee_settings.alert_support_ticket_submitted','✓ Support ticket submitted!'), i18n.t('app_app_employee_settings.alertmsg_hr_support_team_will_respond','HR & Support Team will respond shortly.'));
     setShowTicketModal(false);
     setTicketForm({ subject: '', description: '' });
   };
 
   const handleDeleteAccount = async () => {
     if (!deleteAcknowledged) {
-      Alert.alert('Confirmation required', 'Please confirm that you understand the terms of account deletion.');
+      Alert.alert(i18n.t('app_app_employee_settings.alert_confirmation_required','Confirmation required'), i18n.t('app_app_employee_settings.alertmsg_please_confirm_that_you_unders','Please confirm that you understand the terms of account deletion.'));
       return;
     }
     const isPermanent = deleteMode === 'permanent';
@@ -241,7 +241,7 @@ export default function EmployeeSettingsScreen() {
             setDeleteLoading(true);
             try {
               await apiClient.delete(`/auth/delete-account?mode=${deleteMode}`);
-              Alert.alert('Done', 'Your request has been processed.');
+              Alert.alert(i18n.t('app_app_employee_settings.alert_done','Done'), i18n.t('app_app_employee_settings.alertmsg_your_request_has_been_processe','Your request has been processed.'));
               await logout?.();
               router.replace('/(auth)/login' as any);
             } catch (err: any) {
@@ -558,7 +558,7 @@ export default function EmployeeSettingsScreen() {
                 </View>
                 <Icon name="chevron-right" size={16} color={colors.textLight} />
               </TouchableOpacity>
-              <TouchableOpacity style={[styles.helpCard, { backgroundColor: bgSecondary, borderColor: borderCol }]} onPress={() => Alert.alert('HR Contact', 'hr@gharkapaisa.in | +91 98765 43210')}>
+              <TouchableOpacity style={[styles.helpCard, { backgroundColor: bgSecondary, borderColor: borderCol }]} onPress={() => Alert.alert(i18n.t('app_app_employee_settings.alert_hr_contact','HR Contact'), i18n.t('app_app_employee_settings.alertmsg_hr_gharkapaisa_in_91_98765','hr@gharkapaisa.in | +91 98765 43210'))}>
                 <View style={styles.helpIconWrap}><Icon name="person" size={20} color={ACCENT} /></View>
                 <View style={{ flex: 1 }}>
                   <Text style={{ fontSize: 13.5, fontWeight: '800', color: colors.text }}>{i18n.t('employee_settings.contact_hr','Contact HR')} </Text>

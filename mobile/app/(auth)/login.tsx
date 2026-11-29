@@ -237,7 +237,7 @@ export default function LoginScreen() {
 
   const handleForgotPassword = async () => {
     if (!forgotEmail.trim()) {
-      Alert.alert('Required', 'Please enter your registered email address');
+      Alert.alert(i18n.t('app_auth_login.alert_required','Required'), i18n.t('app_auth_login.alertmsg_please_enter_your_registered_e','Please enter your registered email address'));
       return;
     }
     setForgotLoading(true);
@@ -245,7 +245,7 @@ export default function LoginScreen() {
       await forgotPassword(forgotEmail.trim());
       setForgotModalVisible(false);
       setForgotEmail('');
-      Alert.alert('Reset Link Sent', 'Password reset instructions have been sent to your email.');
+      Alert.alert(i18n.t('app_auth_login.alert_reset_link_sent','Reset Link Sent'), i18n.t('app_auth_login.alertmsg_password_reset_instructions_ha','Password reset instructions have been sent to your email.'));
     } catch (err: any) {
       Alert.alert('Failed', err.message || 'Could not send reset email. Please try again.');
     } finally {

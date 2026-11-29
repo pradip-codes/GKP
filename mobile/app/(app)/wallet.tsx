@@ -190,7 +190,7 @@ export default function WalletScreen() {
   };
 
   const handleCancelWithdrawal = (id: string) => {
-    Alert.alert('Cancel Withdrawal', 'Are you sure you want to cancel this withdrawal request?', [
+    Alert.alert(i18n.t('app_app_wallet.alert_cancel_withdrawal','Cancel Withdrawal'), i18n.t('app_app_wallet.alertmsg_are_you_sure_you_want_to_cance','Are you sure you want to cancel this withdrawal request?'), [
       { text: 'No', style: 'cancel' },
       {
         text: 'Yes, Cancel',

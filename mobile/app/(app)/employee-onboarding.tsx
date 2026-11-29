@@ -107,7 +107,7 @@ export default function EmployeeOnboardingScreen() {
         setCurrentStep(stepOrder[currentIndex + 1]);
       }
       
-      Alert.alert('Success', 'Step completed successfully!');
+      Alert.alert(i18n.t('app_app_employee_onboarding.alert_success','Success'), i18n.t('app_app_employee_onboarding.alertmsg_step_completed_successfully','Step completed successfully!'));
     } catch (err: any) {
       Alert.alert('Error', err.message || 'Failed to submit step');
     } finally {
@@ -153,7 +153,7 @@ export default function EmployeeOnboardingScreen() {
         }));
       }
     } catch (err: any) {
-      Alert.alert('Error', 'Could not select the document.');
+      Alert.alert(i18n.t('app_app_employee_onboarding.alert_error','Error'), i18n.t('app_app_employee_onboarding.alertmsg_could_not_select_the_document','Could not select the document.'));
     }
   };
 
@@ -165,7 +165,7 @@ export default function EmployeeOnboardingScreen() {
       const enrollment = await getEnrollmentStatus();
       if (enrollment?.is_enrolled) {
         setCurrentStep('COMPLETED');
-        Alert.alert('Success', 'Face enrollment verified. Onboarding complete!');
+        Alert.alert(i18n.t('app_app_employee_onboarding.alert_success','Success'), i18n.t('app_app_employee_onboarding.alertmsg_face_enrollment_verified_onbo','Face enrollment verified. Onboarding complete!'));
       } else {
         Alert.alert(
           'Face Enrollment Pending',
@@ -173,7 +173,7 @@ export default function EmployeeOnboardingScreen() {
         );
       }
     } catch (err: any) {
-      Alert.alert('Error', 'Could not verify face enrollment status.');
+      Alert.alert(i18n.t('app_app_employee_onboarding.alert_error','Error'), i18n.t('app_app_employee_onboarding.alertmsg_could_not_verify_face_enrollme','Could not verify face enrollment status.'));
     } finally {
       setLoading(false);
     }

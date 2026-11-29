@@ -108,23 +108,23 @@ export default function MoneyTransferScreen() {
 
     if (isUpi) {
       if (!upiId.trim() || !upiId.includes('@')) {
-        Alert.alert('Required', 'Please enter a valid UPI ID (e.g. mobile@upi).');
+        Alert.alert(i18n.t('app_public_money_transfer.alert_required','Required'), i18n.t('app_public_money_transfer.alertmsg_please_enter_a_valid_upi_id_e','Please enter a valid UPI ID (e.g. mobile@upi).'));
         return;
       }
     } else {
       if (!beneficiaryName.trim() || !accountNumber.trim() || !ifscCode.trim()) {
-        Alert.alert('Required Fields', 'Please enter beneficiary name, account number, and bank IFSC code.');
+        Alert.alert(i18n.t('app_public_money_transfer.alert_required_fields','Required Fields'), i18n.t('app_public_money_transfer.alertmsg_please_enter_beneficiary_name','Please enter beneficiary name, account number, and bank IFSC code.'));
         return;
       }
       if (accountNumber.trim() !== confirmAccount.trim()) {
-        Alert.alert('Account Mismatch', 'Account numbers do not match. Please verify.');
+        Alert.alert(i18n.t('app_public_money_transfer.alert_account_mismatch','Account Mismatch'), i18n.t('app_public_money_transfer.alertmsg_account_numbers_do_not_match','Account numbers do not match. Please verify.'));
         return;
       }
     }
 
     const amtNum = parseFloat(amount);
     if (!amount.trim() || isNaN(amtNum) || amtNum <= 0) {
-      Alert.alert('Invalid Amount', 'Please enter a valid transfer amount (minimum ₹10).');
+      Alert.alert(i18n.t('app_public_money_transfer.alert_invalid_amount','Invalid Amount'), i18n.t('app_public_money_transfer.alertmsg_please_enter_a_valid_transfer','Please enter a valid transfer amount (minimum ₹10).'));
       return;
     }
 

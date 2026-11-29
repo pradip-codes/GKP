@@ -76,14 +76,14 @@ export default function SuperAdminBanksScreen() {
 
   const handleAssignHead = async () => {
     if (!selectedBank || !selectedAdminId) {
-      Alert.alert('Validation', 'Please select an administrator to assign as operation head.');
+      Alert.alert(i18n.t('app_app_super_admin_banks.alert_validation','Validation'), i18n.t('app_app_super_admin_banks.alertmsg_please_select_an_administrator','Please select an administrator to assign as operation head.'));
       return;
     }
 
     setAssigning(true);
     try {
       await assignBankOperationHead(selectedBank.id || selectedBank._id, selectedAdminId);
-      Alert.alert('Success', 'Operation head assigned successfully.');
+      Alert.alert(i18n.t('app_app_super_admin_banks.alert_success','Success'), i18n.t('app_app_super_admin_banks.alertmsg_operation_head_assigned_succes','Operation head assigned successfully.'));
       setAssignModalVisible(false);
       setSelectedBank(null);
       loadData();

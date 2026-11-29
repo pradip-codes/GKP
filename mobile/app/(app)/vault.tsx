@@ -79,7 +79,7 @@ export default function VaultScreen() {
 
       const asset = result.assets[0];
       if (asset.size && asset.size > 5 * 1024 * 1024) {
-        Alert.alert('File Too Large', 'Maximum allowed document size is 5MB.');
+        Alert.alert(i18n.t('app_app_vault.alert_file_too_large','File Too Large'), i18n.t('app_app_vault.alertmsg_maximum_allowed_document_size','Maximum allowed document size is 5MB.'));
         return;
       }
 

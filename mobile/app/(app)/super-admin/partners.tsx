@@ -83,7 +83,7 @@ export default function SuperAdminPartnersScreen() {
 
   const handleBulkAction = async (action: string) => {
     if (selectedPartnerIds.length === 0) {
-      return Alert.alert('Info', 'Please select partners first');
+      return Alert.alert(i18n.t('app_app_super_admin_partners.alert_info','Info'), i18n.t('app_app_super_admin_partners.alertmsg_please_select_partners_first','Please select partners first'));
     }
     Alert.alert(
       'Confirm Action',
@@ -105,7 +105,7 @@ export default function SuperAdminPartnersScreen() {
                   await updatePartnerStatus(partnerId, 'suspended');
                 }
               }
-              Alert.alert('Success', 'Bulk action completed');
+              Alert.alert(i18n.t('app_app_super_admin_partners.alert_success','Success'), i18n.t('app_app_super_admin_partners.alertmsg_bulk_action_completed','Bulk action completed'));
               setSelectedPartnerIds([]);
               loadPartners();
             } catch (err: any) {
@@ -188,7 +188,7 @@ export default function SuperAdminPartnersScreen() {
             try {
               const res = await deletePartner(partnerId, 'permanent');
               if (res?.success) {
-                Alert.alert('🗑️', 'Deleted (restore 24h)');
+                Alert.alert(i18n.t('app_app_super_admin_partners.alert_','🗑️'), i18n.t('app_app_super_admin_partners.alertmsg_deleted_restore_24h','Deleted (restore 24h)'));
                 loadPartners();
               }
             } catch (err: any) {

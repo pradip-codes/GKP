@@ -99,12 +99,12 @@ export default function ServicesScreen() {
 
   const handlePayBill = async () => {
     if (!accountNumber.trim()) {
-      Alert.alert('Required Field', 'Please enter your consumer / account number or mobile number.');
+      Alert.alert(i18n.t('app_public_services.alert_required_field','Required Field'), i18n.t('app_public_services.alertmsg_please_enter_your_consumer_a','Please enter your consumer / account number or mobile number.'));
       return;
     }
     const amtNum = parseFloat(amount);
     if (!amount.trim() || isNaN(amtNum) || amtNum <= 0) {
-      Alert.alert('Invalid Amount', 'Please enter a valid payment amount (minimum ₹10).');
+      Alert.alert(i18n.t('app_public_services.alert_invalid_amount','Invalid Amount'), i18n.t('app_public_services.alertmsg_please_enter_a_valid_payment_a','Please enter a valid payment amount (minimum ₹10).'));
       return;
     }
 

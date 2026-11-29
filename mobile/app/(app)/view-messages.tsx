@@ -44,7 +44,7 @@ export default function ViewMessagesScreen() {
       setMessages(Array.isArray(payload) ? payload : []);
     } catch (error) {
       console.error('Failed to fetch messages:', error);
-      Alert.alert('Error', 'Failed to load messages');
+      Alert.alert(i18n.t('app_app_view_messages.alert_error','Error'), i18n.t('app_app_view_messages.alertmsg_failed_to_load_messages','Failed to load messages'));
     } finally {
       setLoading(false);
     }
@@ -56,7 +56,7 @@ export default function ViewMessagesScreen() {
       fetchMessages();
     } catch (error) {
       console.error('Failed to mark as read:', error);
-      Alert.alert('Error', 'Failed to mark message as read');
+      Alert.alert(i18n.t('app_app_view_messages.alert_error','Error'), i18n.t('app_app_view_messages.alertmsg_failed_to_mark_message_as_read','Failed to mark message as read'));
     }
   };
 

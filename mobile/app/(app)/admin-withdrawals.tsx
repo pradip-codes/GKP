@@ -58,7 +58,7 @@ export default function AdminWithdrawalsScreen() {
       setWithdrawals(response.data?.data || []);
     } catch (error) {
       console.error('Failed to fetch withdrawals:', error);
-      Alert.alert('Error', 'Failed to load withdrawals');
+      Alert.alert(i18n.t('app_app_admin_withdrawals.alert_error','Error'), i18n.t('app_app_admin_withdrawals.alertmsg_failed_to_load_withdrawals','Failed to load withdrawals'));
     } finally {
       setLoading(false);
     }
@@ -92,7 +92,7 @@ export default function AdminWithdrawalsScreen() {
     if (!selectedWithdrawal) return;
 
     if (actionType === 'reject' && !rejectionReason.trim()) {
-      Alert.alert('Error', 'Rejection reason is required');
+      Alert.alert(i18n.t('app_app_admin_withdrawals.alert_error','Error'), i18n.t('app_app_admin_withdrawals.alertmsg_rejection_reason_is_required','Rejection reason is required'));
       return;
     }
 
@@ -103,19 +103,19 @@ export default function AdminWithdrawalsScreen() {
           utr_number: utrNumber.trim() || undefined,
           admin_note: adminNote.trim() || undefined,
         });
-        Alert.alert('Success', 'Withdrawal approved successfully');
+        Alert.alert(i18n.t('app_app_admin_withdrawals.alert_success','Success'), i18n.t('app_app_admin_withdrawals.alertmsg_withdrawal_approved_successful','Withdrawal approved successfully'));
       } else {
         await apiClient.post(`/wallet/admin/withdrawals/${selectedWithdrawal.id}/reject`, {
           rejection_reason: rejectionReason.trim(),
           admin_note: adminNote.trim() || undefined,
         });
-        Alert.alert('Success', 'Withdrawal rejected successfully');
+        Alert.alert(i18n.t('app_app_admin_withdrawals.alert_success','Success'), i18n.t('app_app_admin_withdrawals.alertmsg_withdrawal_rejected_successful','Withdrawal rejected successfully'));
       }
       setActionModalVisible(false);
       fetchWithdrawals();
     } catch (error) {
       console.error('Failed to process withdrawal:', error);
-      Alert.alert('Error', 'Failed to process withdrawal');
+      Alert.alert(i18n.t('app_app_admin_withdrawals.alert_error','Error'), i18n.t('app_app_admin_withdrawals.alertmsg_failed_to_process_withdrawal','Failed to process withdrawal'));
     } finally {
       setSubmitting(false);
     }
@@ -133,11 +133,11 @@ export default function AdminWithdrawalsScreen() {
           onPress: async () => {
             try {
               await apiClient.post(`/wallet/withdrawals/${withdrawalId}/retry`);
-              Alert.alert('Success', 'Payout retry submitted');
+              Alert.alert(i18n.t('app_app_admin_withdrawals.alert_success','Success'), i18n.t('app_app_admin_withdrawals.alertmsg_payout_retry_submitted','Payout retry submitted'));
               fetchWithdrawals();
             } catch (error) {
               console.error('Failed to retry payout:', error);
-              Alert.alert('Error', 'Failed to retry payout');
+              Alert.alert(i18n.t('app_app_admin_withdrawals.alert_error','Error'), i18n.t('app_app_admin_withdrawals.alertmsg_failed_to_retry_payout','Failed to retry payout'));
             }
           },
         },

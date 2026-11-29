@@ -85,7 +85,7 @@ export default function SuperAdminApplicationsScreen() {
     setActionLoading(true);
     try {
       await approveApplication(selectedApp.id || selectedApp._id, actionReason);
-      Alert.alert('Success', 'Application approved successfully');
+      Alert.alert(i18n.t('app_app_super_admin_applicatio.alert_success','Success'), i18n.t('app_app_super_admin_applicatio.alertmsg_application_approved_successfu','Application approved successfully'));
       setActionType(null);
       setSelectedApp(null);
       loadApplications();
@@ -99,13 +99,13 @@ export default function SuperAdminApplicationsScreen() {
   const handleReject = async () => {
     if (!selectedApp) return;
     if (!actionReason.trim()) {
-      Alert.alert('Validation', 'Please enter a rejection reason.');
+      Alert.alert(i18n.t('app_app_super_admin_applicatio.alert_validation','Validation'), i18n.t('app_app_super_admin_applicatio.alertmsg_please_enter_a_rejection_reaso','Please enter a rejection reason.'));
       return;
     }
     setActionLoading(true);
     try {
       await rejectApplication(selectedApp.id || selectedApp._id, actionReason);
-      Alert.alert('Success', 'Application marked as rejected');
+      Alert.alert(i18n.t('app_app_super_admin_applicatio.alert_success','Success'), i18n.t('app_app_super_admin_applicatio.alertmsg_application_marked_as_rejected','Application marked as rejected'));
       setActionType(null);
       setSelectedApp(null);
       loadApplications();

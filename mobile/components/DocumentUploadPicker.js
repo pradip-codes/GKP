@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Image, ActivityIndicator, Alert } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { uploadKycFile } from '../services/kyc.service';
+import i18n from '../i18n';
 
 const DocumentUploadPicker = ({ label, documentType, onUploadSuccess, currentUrl }) => {
   const [uploading, setUploading] = useState(false);
@@ -11,7 +12,7 @@ const DocumentUploadPicker = ({ label, documentType, onUploadSuccess, currentUrl
     try {
       const permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!permissionResult.granted) {
-        Alert.alert('Permission Required', 'Media library access is needed to upload documents.');
+        Alert.alert(i18n.t('components_documentuploadpicke.alert_permission_required','Permission Required'), i18n.t('components_documentuploadpicke.alertmsg_media_library_access_is_needed','Media library access is needed to upload documents.'));
         return;
       }
 

@@ -56,7 +56,7 @@ export default function ShareTrackingScreen() {
       setTrackingData(response.data?.data || []);
     } catch (error) {
       console.error('Failed to fetch share tracking:', error);
-      Alert.alert('Error', 'Failed to load share tracking data');
+      Alert.alert(i18n.t('app_app_share_tracking.alert_error','Error'), i18n.t('app_app_share_tracking.alertmsg_failed_to_load_share_tracking','Failed to load share tracking data'));
     } finally {
       setLoading(false);
     }

@@ -137,7 +137,7 @@ export default function EmployeePayrollScreen() {
   };
 
   const handleRequestPayslip = (id: string) => {
-    Alert.alert('Request Payslip', 'Request HR approval to download this payslip PDF?', [
+    Alert.alert(i18n.t('app_app_employee_payroll.alert_request_payslip','Request Payslip'), i18n.t('app_app_employee_payroll.alertmsg_request_hr_approval_to_downloa','Request HR approval to download this payslip PDF?'), [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Request',

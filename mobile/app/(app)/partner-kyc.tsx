@@ -77,7 +77,7 @@ export default function PartnerKycScreen() {
     try {
       const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!permission.granted) {
-        Alert.alert('Permission Denied', 'Storage permission is required to upload documents.');
+        Alert.alert(i18n.t('app_app_partner_kyc.alert_permission_denied','Permission Denied'), i18n.t('app_app_partner_kyc.alertmsg_storage_permission_is_required','Storage permission is required to upload documents.'));
         return;
       }
 
@@ -95,7 +95,7 @@ export default function PartnerKycScreen() {
         }
       }
     } catch (err) {
-      Alert.alert('Error', 'Failed to select image');
+      Alert.alert(i18n.t('app_app_partner_kyc.alert_error','Error'), i18n.t('app_app_partner_kyc.alertmsg_failed_to_select_image','Failed to select image'));
     }
   };
 
@@ -103,7 +103,7 @@ export default function PartnerKycScreen() {
     try {
       const permission = await ImagePickerVideo.requestMediaLibraryPermissionsAsync();
       if (!permission.granted) {
-        Alert.alert('Permission Denied', 'Storage permission is required to upload video.');
+        Alert.alert(i18n.t('app_app_partner_kyc.alert_permission_denied','Permission Denied'), i18n.t('app_app_partner_kyc.alertmsg_storage_permission_is_required','Storage permission is required to upload video.'));
         return;
       }
 
@@ -117,13 +117,13 @@ export default function PartnerKycScreen() {
         setVideoUri(result.assets[0].uri);
       }
     } catch (err) {
-      Alert.alert('Error', 'Failed to select video');
+      Alert.alert(i18n.t('app_app_partner_kyc.alert_error','Error'), i18n.t('app_app_partner_kyc.alertmsg_failed_to_select_video','Failed to select video'));
     }
   };
 
   const handleUploadVideo = async () => {
     if (!videoUri) {
-      Alert.alert('No Video Selected', 'Please select a video first.');
+      Alert.alert(i18n.t('app_app_partner_kyc.alert_no_video_selected','No Video Selected'), i18n.t('app_app_partner_kyc.alertmsg_please_select_a_video_first','Please select a video first.'));
       return;
     }
 
@@ -139,7 +139,7 @@ export default function PartnerKycScreen() {
       await apiClient.post('/partner/kyc/upload-video', formData, {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
-      Alert.alert('Success', 'Video uploaded successfully for face verification.');
+      Alert.alert(i18n.t('app_app_partner_kyc.alert_success','Success'), i18n.t('app_app_partner_kyc.alertmsg_video_uploaded_successfully_fo','Video uploaded successfully for face verification.'));
       loadKyc();
     } catch (err: any) {
       Alert.alert('Error', err.response?.data?.message || 'Failed to upload video');
@@ -150,14 +150,14 @@ export default function PartnerKycScreen() {
 
   const handleSavePan = async () => {
     if (!panNumber.trim() || panNumber.trim().length !== 10) {
-      Alert.alert('Invalid PAN', 'Please enter a valid 10-character PAN number.');
+      Alert.alert(i18n.t('app_app_partner_kyc.alert_invalid_pan','Invalid PAN'), i18n.t('app_app_partner_kyc.alertmsg_please_enter_a_valid_10_charac','Please enter a valid 10-character PAN number.'));
       return;
     }
 
     try {
       setSubmitting(true);
       await submitPartnerKycPan(panNumber.trim().toUpperCase(), panImageUri || undefined);
-      Alert.alert('Success', 'PAN card details saved successfully.');
+      Alert.alert(i18n.t('app_app_partner_kyc.alert_success','Success'), i18n.t('app_app_partner_kyc.alertmsg_pan_card_details_saved_success','PAN card details saved successfully.'));
       loadKyc();
     } catch (err: any) {
       Alert.alert('Error', err.message || 'Failed to save PAN details');
@@ -168,7 +168,7 @@ export default function PartnerKycScreen() {
 
   const handleSaveBank = async () => {
     if (!accountNumber.trim() || !ifscCode.trim()) {
-      Alert.alert('Required Fields', 'Account number and IFSC code are required.');
+      Alert.alert(i18n.t('app_app_partner_kyc.alert_required_fields','Required Fields'), i18n.t('app_app_partner_kyc.alertmsg_account_number_and_ifsc_code_a','Account number and IFSC code are required.'));
       return;
     }
 
@@ -181,7 +181,7 @@ export default function PartnerKycScreen() {
         account_holder_name: accountHolderName.trim() || undefined,
         chequeImageUri: chequeImageUri || undefined,
       });
-      Alert.alert('Success', 'Bank details & cheque proof submitted successfully.');
+      Alert.alert(i18n.t('app_app_partner_kyc.alert_success','Success'), i18n.t('app_app_partner_kyc.alertmsg_bank_details_cheque_proof_su','Bank details & cheque proof submitted successfully.'));
       loadKyc();
     } catch (err: any) {
       Alert.alert('Error', err.message || 'Failed to save bank details');
@@ -192,7 +192,7 @@ export default function PartnerKycScreen() {
 
   const handleFinalSubmit = async () => {
     if (uploadedCount < 3) {
-      Alert.alert('Incomplete KYC', 'Please upload all 3 items first: PAN Card, Cancelled Cheque / Bank Proof, and Verification Video.');
+      Alert.alert(i18n.t('app_app_partner_kyc.alert_incomplete_kyc','Incomplete KYC'), i18n.t('app_app_partner_kyc.alertmsg_please_upload_all_3_items_firs','Please upload all 3 items first: PAN Card, Cancelled Cheque / Bank Proof, and Verification Video.'));
       return;
     }
     try {

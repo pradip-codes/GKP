@@ -277,7 +277,7 @@ export default function AddLeadScreen() {
 
   const handleVerifyOtp = async () => {
     if (!otpValue.trim() || otpValue.length !== 6) {
-      Alert.alert('Invalid OTP', 'Please enter a valid 6-digit OTP');
+      Alert.alert(i18n.t('app_app_add_lead.alert_invalid_otp','Invalid OTP'), i18n.t('app_app_add_lead.alertmsg_please_enter_a_valid_6_digit_o','Please enter a valid 6-digit OTP'));
       return;
     }
 
@@ -288,7 +288,7 @@ export default function AddLeadScreen() {
       setShowOtpModal(false);
       setOtpValue('');
       setPendingLeadId(null);
-      Alert.alert('Success', 'Lead verified successfully!', [
+      Alert.alert(i18n.t('app_app_add_lead.alert_success','Success'), i18n.t('app_app_add_lead.alertmsg_lead_verified_successfully','Lead verified successfully!'), [
         { text: 'View Leads', onPress: () => router.replace('/leads') },
       ]);
     } catch (error: any) {
@@ -302,7 +302,7 @@ export default function AddLeadScreen() {
     if (!pendingLeadId) return;
     try {
       await sendLeadOtp(String(pendingLeadId));
-      Alert.alert('Success', 'OTP resent successfully');
+      Alert.alert(i18n.t('app_app_add_lead.alert_success','Success'), i18n.t('app_app_add_lead.alertmsg_otp_resent_successfully','OTP resent successfully'));
     } catch (error: any) {
       Alert.alert('Error', error?.message || 'Failed to resend OTP');
     }
@@ -319,7 +319,7 @@ export default function AddLeadScreen() {
         await Share.share({ message: shareResult.url });
       }
     } catch (e) {
-      Alert.alert('Error', 'Unable to open or share the link. Please try again.');
+      Alert.alert(i18n.t('app_app_add_lead.alert_error','Error'), i18n.t('app_app_add_lead.alertmsg_unable_to_open_or_share_the_li','Unable to open or share the link. Please try again.'));
     }
   };
 

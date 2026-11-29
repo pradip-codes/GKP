@@ -82,13 +82,13 @@ export default function TravelUtilitiesScreen() {
 
   const handleSubmit = async () => {
     if (!formField1.trim() || !amount.trim()) {
-      Alert.alert('Required Fields', 'Please fill in the customer identifier and amount.');
+      Alert.alert(i18n.t('app_app_travel_utilities.alert_required_fields','Required Fields'), i18n.t('app_app_travel_utilities.alertmsg_please_fill_in_the_customer_id','Please fill in the customer identifier and amount.'));
       return;
     }
 
     const amtNum = parseFloat(amount);
     if (isNaN(amtNum) || amtNum <= 0) {
-      Alert.alert('Invalid Amount', 'Please enter a valid recharge or bill payment amount.');
+      Alert.alert(i18n.t('app_app_travel_utilities.alert_invalid_amount','Invalid Amount'), i18n.t('app_app_travel_utilities.alertmsg_please_enter_a_valid_recharge','Please enter a valid recharge or bill payment amount.'));
       return;
     }
 

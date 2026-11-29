@@ -455,7 +455,7 @@ export default function MessengerScreen() {
       }
     } catch (e) {
       console.error('Failed to send message:', e);
-      Alert.alert('Error', 'Failed to send message');
+      Alert.alert(i18n.t('app_app_messenger.alert_error','Error'), i18n.t('app_app_messenger.alertmsg_failed_to_send_message','Failed to send message'));
     } finally {
       setSending(false);
     }
@@ -471,7 +471,7 @@ export default function MessengerScreen() {
         setActiveConv((prev) => (prev ? { ...prev, is_pinned: res.is_pinned } : prev));
       }
     } catch (err: any) {
-      Alert.alert('Error', 'Could not update pin status');
+      Alert.alert(i18n.t('app_app_messenger.alert_error','Error'), i18n.t('app_app_messenger.alertmsg_could_not_update_pin_status','Could not update pin status'));
     }
   };
 
@@ -550,7 +550,7 @@ export default function MessengerScreen() {
     try {
       const permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!permissionResult.granted) {
-        Alert.alert('Permission Required', 'Please grant camera roll permissions to upload photos');
+        Alert.alert(i18n.t('app_app_messenger.alert_permission_required','Permission Required'), i18n.t('app_app_messenger.alertmsg_please_grant_camera_roll_permi','Please grant camera roll permissions to upload photos'));
         return;
       }
 
@@ -566,7 +566,7 @@ export default function MessengerScreen() {
       }
     } catch (error) {
       console.error('Error picking image:', error);
-      Alert.alert('Error', 'Failed to pick image');
+      Alert.alert(i18n.t('app_app_messenger.alert_error','Error'), i18n.t('app_app_messenger.alertmsg_failed_to_pick_image','Failed to pick image'));
     }
   };
 
@@ -587,7 +587,7 @@ export default function MessengerScreen() {
       }
     } catch (error) {
       console.error('Error picking document:', error);
-      Alert.alert('Error', 'Failed to pick document');
+      Alert.alert(i18n.t('app_app_messenger.alert_error','Error'), i18n.t('app_app_messenger.alertmsg_failed_to_pick_document','Failed to pick document'));
     }
   };
 
@@ -613,7 +613,7 @@ export default function MessengerScreen() {
         text: 'Delete',
         style: 'destructive',
         onPress: () => {
-          Alert.alert('Delete Message', 'Delete this message for everyone?', [
+          Alert.alert(i18n.t('app_app_messenger.alert_delete_message','Delete Message'), i18n.t('app_app_messenger.alertmsg_delete_this_message_for_everyo','Delete this message for everyone?'), [
             { text: 'Cancel', style: 'cancel' },
             {
               text: 'Delete',
@@ -623,7 +623,7 @@ export default function MessengerScreen() {
                   await deleteMessage(item.id);
                   setMessages((prev) => prev.map((m) => (m.id === item.id ? { ...m, deleted_at: new Date().toISOString(), message_text: '' } : m)));
                 } catch (e) {
-                  Alert.alert('Error', 'Failed to delete message');
+                  Alert.alert(i18n.t('app_app_messenger.alert_error','Error'), i18n.t('app_app_messenger.alertmsg_failed_to_delete_message','Failed to delete message'));
                 }
               },
             },
@@ -643,7 +643,7 @@ export default function MessengerScreen() {
       setEditingMessage(null);
       setEditText('');
     } catch (e) {
-      Alert.alert('Error', 'Failed to edit message');
+      Alert.alert(i18n.t('app_app_messenger.alert_error','Error'), i18n.t('app_app_messenger.alertmsg_failed_to_edit_message','Failed to edit message'));
     }
   };
 
@@ -694,7 +694,7 @@ export default function MessengerScreen() {
 
   const handleRemoveMember = (userId: string) => {
     if (!activeConv) return;
-    Alert.alert('Remove Member', 'Remove this member from the group?', [
+    Alert.alert(i18n.t('app_app_messenger.alert_remove_member','Remove Member'), i18n.t('app_app_messenger.alertmsg_remove_this_member_from_the_gr','Remove this member from the group?'), [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Remove',
@@ -705,7 +705,7 @@ export default function MessengerScreen() {
             setGroupMembers((prev) => prev.filter((m) => String(m.user_id || m.id) !== String(userId)));
             fetchConvs();
           } catch (e) {
-            Alert.alert('Error', 'Failed to remove member');
+            Alert.alert(i18n.t('app_app_messenger.alert_error','Error'), i18n.t('app_app_messenger.alertmsg_failed_to_remove_member','Failed to remove member'));
           }
         },
       },

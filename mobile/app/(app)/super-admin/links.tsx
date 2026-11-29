@@ -102,11 +102,11 @@ export default function ManageLinksScreen() {
 
   const handleSaveBankLink = async () => {
     if (!selectedBankId) {
-      Alert.alert('Validation Error', 'Please select a bank partner.');
+      Alert.alert(i18n.t('app_app_super_admin_links.alert_validation_error','Validation Error'), i18n.t('app_app_super_admin_links.alertmsg_please_select_a_bank_partner','Please select a bank partner.'));
       return;
     }
     if (!directUrl.trim()) {
-      Alert.alert('Validation Error', 'Direct application URL is required.');
+      Alert.alert(i18n.t('app_app_super_admin_links.alert_validation_error','Validation Error'), i18n.t('app_app_super_admin_links.alertmsg_direct_application_url_is_requ','Direct application URL is required.'));
       return;
     }
 
@@ -119,7 +119,7 @@ export default function ManageLinksScreen() {
         redirect_mode: redirectMode,
       });
 
-      Alert.alert('Saved ✓', 'Bank direct process link configured.');
+      Alert.alert(i18n.t('app_app_super_admin_links.alert_saved','Saved ✓'), i18n.t('app_app_super_admin_links.alertmsg_bank_direct_process_link_confi','Bank direct process link configured.'));
       setModalVisible(false);
       loadData();
     } catch (err: any) {
@@ -136,7 +136,7 @@ export default function ManageLinksScreen() {
         key: 'digital_journey_link',
         value: digitalJourneyLink.trim(),
       });
-      Alert.alert('Updated ✓', 'Digital Journey redirection URL updated.');
+      Alert.alert(i18n.t('app_app_super_admin_links.alert_updated','Updated ✓'), i18n.t('app_app_super_admin_links.alertmsg_digital_journey_redirection_ur','Digital Journey redirection URL updated.'));
     } catch (err: any) {
       Alert.alert('Failed', err.response?.data?.message || 'Could not save digital journey URL.');
     } finally {

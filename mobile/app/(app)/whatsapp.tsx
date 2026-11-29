@@ -115,7 +115,7 @@ export default function WhatsAppScreen() {
       }
     } catch (err: any) {
       if (err.response?.status === 429) {
-        Alert.alert('Rate Limit Exceeded', 'Too many requests. Please wait a moment before searching again.');
+        Alert.alert(i18n.t('app_app_whatsapp.alert_rate_limit_exceeded','Rate Limit Exceeded'), i18n.t('app_app_whatsapp.alertmsg_too_many_requests_please_wait','Too many requests. Please wait a moment before searching again.'));
       }
     } finally {
       setSearching(false);
@@ -155,7 +155,7 @@ export default function WhatsAppScreen() {
     if (!selectedRecipient || !selectedTemplate || sending) return;
 
     if (!selectedRecipient.mobile) {
-      Alert.alert('Error', 'Selected recipient does not have a valid mobile number.');
+      Alert.alert(i18n.t('app_app_whatsapp.alert_error','Error'), i18n.t('app_app_whatsapp.alertmsg_selected_recipient_does_not_ha','Selected recipient does not have a valid mobile number.'));
       return;
     }
 

@@ -43,7 +43,7 @@ export default function ManageCommissionsScreen() {
       setCommissions(response.data?.data || []);
     } catch (error) {
       console.error('Failed to fetch commissions:', error);
-      Alert.alert('Error', 'Failed to load pending commissions');
+      Alert.alert(i18n.t('app_app_manage_commissions.alert_error','Error'), i18n.t('app_app_manage_commissions.alertmsg_failed_to_load_pending_commiss','Failed to load pending commissions'));
     } finally {
       setLoading(false);
     }

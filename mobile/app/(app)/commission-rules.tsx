@@ -105,7 +105,7 @@ export default function CommissionRulesScreen() {
       setRules(response.data?.data || []);
     } catch (error) {
       console.error('Failed to fetch commission rules:', error);
-      Alert.alert('Error', 'Failed to load commission rules');
+      Alert.alert(i18n.t('app_app_commission_rules.alert_error','Error'), i18n.t('app_app_commission_rules.alertmsg_failed_to_load_commission_rule','Failed to load commission rules'));
     } finally {
       setLoading(false);
     }
@@ -119,7 +119,7 @@ export default function CommissionRulesScreen() {
       fetchCommissionRules();
     } catch (error) {
       console.error('Failed to update rule:', error);
-      Alert.alert('Error', 'Failed to update rule status');
+      Alert.alert(i18n.t('app_app_commission_rules.alert_error','Error'), i18n.t('app_app_commission_rules.alertmsg_failed_to_update_rule_status','Failed to update rule status'));
     }
   };
 
@@ -138,7 +138,7 @@ export default function CommissionRulesScreen() {
               fetchCommissionRules();
             } catch (error) {
               console.error('Failed to delete rule:', error);
-              Alert.alert('Error', 'Failed to delete rule');
+              Alert.alert(i18n.t('app_app_commission_rules.alert_error','Error'), i18n.t('app_app_commission_rules.alertmsg_failed_to_delete_rule','Failed to delete rule'));
             }
           },
         },
@@ -148,15 +148,15 @@ export default function CommissionRulesScreen() {
 
   const handleSubmitRule = async () => {
     if (!formData.rule_name.trim()) {
-      Alert.alert('Required', 'Please enter a rule name');
+      Alert.alert(i18n.t('app_app_commission_rules.alert_required','Required'), i18n.t('app_app_commission_rules.alertmsg_please_enter_a_rule_name','Please enter a rule name'));
       return;
     }
     if (!formData.designation.trim()) {
-      Alert.alert('Required', 'Please enter a designation');
+      Alert.alert(i18n.t('app_app_commission_rules.alert_required','Required'), i18n.t('app_app_commission_rules.alertmsg_please_enter_a_designation','Please enter a designation'));
       return;
     }
     if (!formData.commission_value) {
-      Alert.alert('Required', 'Please enter commission value');
+      Alert.alert(i18n.t('app_app_commission_rules.alert_required','Required'), i18n.t('app_app_commission_rules.alertmsg_please_enter_commission_value','Please enter commission value'));
       return;
     }
 
@@ -177,10 +177,10 @@ export default function CommissionRulesScreen() {
 
       if (editingRule) {
         await apiClient.put(`/commission-rules/${editingRule.id}`, payload);
-        Alert.alert('Success', 'Commission rule updated successfully');
+        Alert.alert(i18n.t('app_app_commission_rules.alert_success','Success'), i18n.t('app_app_commission_rules.alertmsg_commission_rule_updated_succes','Commission rule updated successfully'));
       } else {
         await apiClient.post('/commission-rules', payload);
-        Alert.alert('Success', 'Commission rule created successfully');
+        Alert.alert(i18n.t('app_app_commission_rules.alert_success','Success'), i18n.t('app_app_commission_rules.alertmsg_commission_rule_created_succes','Commission rule created successfully'));
       }
       closeModal();
       fetchCommissionRules();

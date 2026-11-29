@@ -51,7 +51,7 @@ export default function ProductLinksScreen() {
       setLinks(response.data?.data?.data || []);
     } catch (error) {
       console.error('Failed to fetch product links:', error);
-      Alert.alert('Error', 'Failed to load product links');
+      Alert.alert(i18n.t('app_app_product_links.alert_error','Error'), i18n.t('app_app_product_links.alertmsg_failed_to_load_product_links','Failed to load product links'));
     } finally {
       setLoading(false);
     }
@@ -59,14 +59,14 @@ export default function ProductLinksScreen() {
 
   const handleCopyLink = async (url?: string) => {
     if (!url) {
-      Alert.alert('Info', 'No tracking URL configured for this product');
+      Alert.alert(i18n.t('app_app_product_links.alert_info','Info'), i18n.t('app_app_product_links.alertmsg_no_tracking_url_configured_for','No tracking URL configured for this product'));
       return;
     }
     try {
       Clipboard.setString(url);
-      Alert.alert('Success', 'Link copied to clipboard');
+      Alert.alert(i18n.t('app_app_product_links.alert_success','Success'), i18n.t('app_app_product_links.alertmsg_link_copied_to_clipboard','Link copied to clipboard'));
     } catch (error) {
-      Alert.alert('Error', 'Failed to copy link');
+      Alert.alert(i18n.t('app_app_product_links.alert_error','Error'), i18n.t('app_app_product_links.alertmsg_failed_to_copy_link','Failed to copy link'));
     }
   };
 
@@ -90,7 +90,7 @@ export default function ProductLinksScreen() {
       fetchProductLinks();
     } catch (error) {
       console.error('Failed to update link:', error);
-      Alert.alert('Error', 'Failed to update tracking status');
+      Alert.alert(i18n.t('app_app_product_links.alert_error','Error'), i18n.t('app_app_product_links.alertmsg_failed_to_update_tracking_stat','Failed to update tracking status'));
     }
   };
 
@@ -115,16 +115,16 @@ export default function ProductLinksScreen() {
     try {
       if (editLink) {
         await apiClient.put(`/products/link/${editLink.id}`, form);
-        Alert.alert('Success', 'Link updated successfully');
+        Alert.alert(i18n.t('app_app_product_links.alert_success','Success'), i18n.t('app_app_product_links.alertmsg_link_updated_successfully','Link updated successfully'));
       } else {
         await apiClient.post('/products/link', form);
-        Alert.alert('Success', 'Link created successfully');
+        Alert.alert(i18n.t('app_app_product_links.alert_success','Success'), i18n.t('app_app_product_links.alertmsg_link_created_successfully','Link created successfully'));
       }
       setModalVisible(false);
       fetchProductLinks();
     } catch (error) {
       console.error('Failed to save link:', error);
-      Alert.alert('Error', 'Failed to save link');
+      Alert.alert(i18n.t('app_app_product_links.alert_error','Error'), i18n.t('app_app_product_links.alertmsg_failed_to_save_link','Failed to save link'));
     }
   };
 
@@ -143,7 +143,7 @@ export default function ProductLinksScreen() {
               fetchProductLinks();
             } catch (error) {
               console.error('Failed to delete link:', error);
-              Alert.alert('Error', 'Failed to delete link');
+              Alert.alert(i18n.t('app_app_product_links.alert_error','Error'), i18n.t('app_app_product_links.alertmsg_failed_to_delete_link','Failed to delete link'));
             }
           },
         },

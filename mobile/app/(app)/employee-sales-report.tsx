@@ -124,7 +124,7 @@ export default function EmployeeSalesReportScreen() {
     const validBanks = bankRows.filter((b) => b.bank_id && b.cards_sold && Number(b.cards_sold) > 0)
       .map((b) => ({ bank_id: b.bank_id, bank_name: b.bank_name, cards_sold: Number(b.cards_sold) }));
     if (validBanks.length === 0) {
-      Alert.alert('Required', 'Add at least one bank with cards sold.');
+      Alert.alert(i18n.t('app_app_employee_sales_report.alert_required','Required'), i18n.t('app_app_employee_sales_report.alertmsg_add_at_least_one_bank_with_car','Add at least one bank with cards sold.'));
       return;
     }
     try {
@@ -137,7 +137,7 @@ export default function EmployeeSalesReportScreen() {
         formData.append('photo', { uri: photo.uri, type: photo.type, name: photo.name } as any);
       }
       await apiClient.post('/employee/sales-reports', formData, { headers: { 'Content-Type': 'multipart/form-data' } });
-      Alert.alert('Success', 'Sales report submitted successfully!');
+      Alert.alert(i18n.t('app_app_employee_sales_report.alert_success','Success'), i18n.t('app_app_employee_sales_report.alertmsg_sales_report_submitted_success','Sales report submitted successfully!'));
       setShowCreateModal(false);
       setReportDate(new Date().toISOString().split('T')[0]);
       setRemark('');
@@ -159,7 +159,7 @@ export default function EmployeeSalesReportScreen() {
         status: reviewStatus,
         remark: reviewRemark,
       });
-      Alert.alert('Success', 'Report review updated.');
+      Alert.alert(i18n.t('app_app_employee_sales_report.alert_success','Success'), i18n.t('app_app_employee_sales_report.alertmsg_report_review_updated','Report review updated.'));
       setSelectedReport(null);
       setReviewRemark('');
       fetchReports();

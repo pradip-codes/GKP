@@ -231,49 +231,49 @@ export default function OperationalQueueScreen() {
 
       if (actionType === 'VERIFY_KYC') {
         await verifyKycApplication(appId, actionRemarks);
-        Alert.alert('Success', 'KYC Verified successfully!');
+        Alert.alert(i18n.t('app_app_op_queue.alert_success','Success'), i18n.t('app_app_op_queue.alertmsg_kyc_verified_successfully','KYC Verified successfully!'));
       } else if (actionType === 'REJECT_KYC') {
         if (!actionRemarks.trim()) {
-          Alert.alert('Required', 'Rejection reason is required');
+          Alert.alert(i18n.t('app_app_op_queue.alert_required','Required'), i18n.t('app_app_op_queue.alertmsg_rejection_reason_is_required','Rejection reason is required'));
           setSubmittingAction(false);
           return;
         }
         await rejectKycApplication(appId, actionRemarks);
-        Alert.alert('Success', 'KYC Rejected');
+        Alert.alert(i18n.t('app_app_op_queue.alert_success','Success'), i18n.t('app_app_op_queue.alertmsg_kyc_rejected','KYC Rejected'));
       } else if (actionType === 'REQUEST_INFO_KYC') {
         if (!actionRemarks.trim()) {
-          Alert.alert('Required', 'Details are required for info request');
+          Alert.alert(i18n.t('app_app_op_queue.alert_required','Required'), i18n.t('app_app_op_queue.alertmsg_details_are_required_for_info','Details are required for info request'));
           setSubmittingAction(false);
           return;
         }
         await requestInfoKycApplication(appId, actionRemarks);
-        Alert.alert('Success', 'Requested additional info');
+        Alert.alert(i18n.t('app_app_op_queue.alert_success','Success'), i18n.t('app_app_op_queue.alertmsg_requested_additional_info','Requested additional info'));
       } else if (actionType === 'UPDATE_KYC_STAGE') {
         await updateKycStage(appId, {
           vkyc_stage: vkycStageInput,
           kyc_remarks: actionRemarks,
           bank_application_number: bankRefInput || undefined,
         });
-        Alert.alert('Success', 'KYC Stage Updated');
+        Alert.alert(i18n.t('app_app_op_queue.alert_success','Success'), i18n.t('app_app_op_queue.alertmsg_kyc_stage_updated','KYC Stage Updated'));
       } else if (actionType === 'VERIFY_PAN') {
         await updateApplicationVerification(appId, {
           status: 'operational_verified',
           user_remark: actionRemarks || 'PAN Verified by PAN Checker',
           backend_remark: actionRemarks,
         });
-        Alert.alert('Success', 'PAN Verified successfully');
+        Alert.alert(i18n.t('app_app_op_queue.alert_success','Success'), i18n.t('app_app_op_queue.alertmsg_pan_verified_successfully','PAN Verified successfully'));
       } else if (actionType === 'UPDATE_QD') {
         await updateApplicationVerification(appId, {
           user_remark: actionRemarks || 'QD Updated by Operator',
           bank_application_number: bankRefInput || undefined,
         });
-        Alert.alert('Success', 'QD Information Saved');
+        Alert.alert(i18n.t('app_app_op_queue.alert_success','Success'), i18n.t('app_app_op_queue.alertmsg_qd_information_saved','QD Information Saved'));
       } else if (actionType === 'UPDATE_REMARK') {
         await updateRemarkOperatorRemark(appId, {
           bank_remark: actionRemarks,
           user_remark: actionRemarks,
         });
-        Alert.alert('Success', 'Remark Saved');
+        Alert.alert(i18n.t('app_app_op_queue.alert_success','Success'), i18n.t('app_app_op_queue.alertmsg_remark_saved','Remark Saved'));
       } else if (actionType === 'APPROVE_FINAL') {
         await updateApplicationVerification(appId, {
           status: 'approved',
@@ -281,10 +281,10 @@ export default function OperationalQueueScreen() {
           user_remark: actionRemarks || 'Approved by Final Status Operator',
           bank_remark: actionRemarks || 'Approved by Final Status Operator',
         });
-        Alert.alert('Success', 'Application Approved');
+        Alert.alert(i18n.t('app_app_op_queue.alert_success','Success'), i18n.t('app_app_op_queue.alertmsg_application_approved','Application Approved'));
       } else if (actionType === 'DECLINE_FINAL') {
         if (!actionRemarks.trim()) {
-          Alert.alert('Required', 'Decline reason is required');
+          Alert.alert(i18n.t('app_app_op_queue.alert_required','Required'), i18n.t('app_app_op_queue.alertmsg_decline_reason_is_required','Decline reason is required'));
           setSubmittingAction(false);
           return;
         }
@@ -294,7 +294,7 @@ export default function OperationalQueueScreen() {
           decline_reason: actionRemarks,
           user_remark: actionRemarks,
         });
-        Alert.alert('Success', 'Application Declined');
+        Alert.alert(i18n.t('app_app_op_queue.alert_success','Success'), i18n.t('app_app_op_queue.alertmsg_application_declined','Application Declined'));
       }
 
       // Refresh Queue after action

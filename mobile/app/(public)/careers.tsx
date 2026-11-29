@@ -307,14 +307,14 @@ export default function CareersScreen() {
   const handleSendMobileOtp = async () => {
     const mob = form.mobile_number.replace(/\D/g, '').slice(-10);
     if (!/^[6-9]\d{9}$/.test(mob)) {
-      Alert.alert('Invalid Mobile', 'Please enter a valid 10-digit mobile number');
+      Alert.alert(i18n.t('app_public_careers.alert_invalid_mobile','Invalid Mobile'), i18n.t('app_public_careers.alertmsg_please_enter_a_valid_10_digit','Please enter a valid 10-digit mobile number'));
       return;
     }
     setMobileOtpLoading(true);
     try {
       await apiClient.post('/public/careers/verify-mobile', { mobile_number: mob });
       setMobileOtpSent(true);
-      Alert.alert('OTP Sent', 'Verification OTP dispatched to your mobile number');
+      Alert.alert(i18n.t('app_public_careers.alert_otp_sent','OTP Sent'), i18n.t('app_public_careers.alertmsg_verification_otp_dispatched_to','Verification OTP dispatched to your mobile number'));
     } catch (err: any) {
       Alert.alert('Error', err.response?.data?.message || 'Failed to send OTP');
     } finally {
@@ -325,7 +325,7 @@ export default function CareersScreen() {
   const handleVerifyMobileOtp = async () => {
     const code = mobileOtp.trim();
     if (code.length < 6) {
-      Alert.alert('Required', 'Please enter the 6-digit OTP');
+      Alert.alert(i18n.t('app_public_careers.alert_required','Required'), i18n.t('app_public_careers.alertmsg_please_enter_the_6_digit_otp','Please enter the 6-digit OTP'));
       return;
     }
     setMobileOtpLoading(true);
@@ -338,7 +338,7 @@ export default function CareersScreen() {
       });
       setMobileVerified(true);
       setMobileOtpSent(false);
-      Alert.alert('Verified', 'Mobile number verified successfully');
+      Alert.alert(i18n.t('app_public_careers.alert_verified','Verified'), i18n.t('app_public_careers.alertmsg_mobile_number_verified_success','Mobile number verified successfully'));
     } catch (err: any) {
       Alert.alert('Invalid OTP', err.response?.data?.message || 'Incorrect OTP. Please try again.');
     } finally {
@@ -349,14 +349,14 @@ export default function CareersScreen() {
   const handleSendEmailOtp = async () => {
     const em = form.email_id.trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) {
-      Alert.alert('Invalid Email', 'Please enter a valid email address');
+      Alert.alert(i18n.t('app_public_careers.alert_invalid_email','Invalid Email'), i18n.t('app_public_careers.alertmsg_please_enter_a_valid_email_add','Please enter a valid email address'));
       return;
     }
     setEmailOtpLoading(true);
     try {
       await apiClient.post('/public/careers/verify-email', { email_id: em });
       setEmailOtpSent(true);
-      Alert.alert('OTP Sent', 'OTP sent to your email address');
+      Alert.alert(i18n.t('app_public_careers.alert_otp_sent','OTP Sent'), i18n.t('app_public_careers.alertmsg_otp_sent_to_your_email_address','OTP sent to your email address'));
     } catch (err: any) {
       Alert.alert('Error', err.response?.data?.message || 'Failed to send OTP');
     } finally {
@@ -367,7 +367,7 @@ export default function CareersScreen() {
   const handleVerifyEmailOtp = async () => {
     const code = emailOtp.trim();
     if (code.length < 6) {
-      Alert.alert('Required', 'Please enter the 6-digit OTP');
+      Alert.alert(i18n.t('app_public_careers.alert_required','Required'), i18n.t('app_public_careers.alertmsg_please_enter_the_6_digit_otp','Please enter the 6-digit OTP'));
       return;
     }
     setEmailOtpLoading(true);
@@ -379,7 +379,7 @@ export default function CareersScreen() {
       });
       setEmailVerified(true);
       setEmailOtpSent(false);
-      Alert.alert('Verified', 'Email address verified successfully');
+      Alert.alert(i18n.t('app_public_careers.alert_verified','Verified'), i18n.t('app_public_careers.alertmsg_email_address_verified_success','Email address verified successfully'));
     } catch (err: any) {
       Alert.alert('Invalid OTP', err.response?.data?.message || 'Incorrect OTP. Please try again.');
     } finally {
@@ -402,132 +402,132 @@ export default function CareersScreen() {
 
     // ── Validation mirrors the website form exactly ──
     if (!form.first_name.trim() || !form.middle_name.trim() || !form.last_name.trim()) {
-      Alert.alert('Required', 'First Name, Middle Name, and Last Name are all required.');
+      Alert.alert(i18n.t('app_public_careers.alert_required','Required'), i18n.t('app_public_careers.alertmsg_first_name_middle_name_and_l','First Name, Middle Name, and Last Name are all required.'));
       return;
     }
     if (!form.mobile_number || form.mobile_number.replace(/\D/g, '').length !== 10) {
-      Alert.alert('Required', 'Please enter a valid 10-digit mobile number.');
+      Alert.alert(i18n.t('app_public_careers.alert_required','Required'), i18n.t('app_public_careers.alertmsg_please_enter_a_valid_10_digit','Please enter a valid 10-digit mobile number.'));
       return;
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email_id.trim())) {
-      Alert.alert('Required', 'Please enter a valid Email address.');
+      Alert.alert(i18n.t('app_public_careers.alert_required','Required'), i18n.t('app_public_careers.alertmsg_please_enter_a_valid_email_add','Please enter a valid Email address.'));
       return;
     }
     if (!mobileVerified) {
-      Alert.alert('Verification Required', 'Please verify your Mobile Number with OTP before submitting.');
+      Alert.alert(i18n.t('app_public_careers.alert_verification_required','Verification Required'), i18n.t('app_public_careers.alertmsg_please_verify_your_mobile_numb','Please verify your Mobile Number with OTP before submitting.'));
       return;
     }
     if (!emailVerified) {
-      Alert.alert('Verification Required', 'Please verify your Email Address with OTP before submitting.');
+      Alert.alert(i18n.t('app_public_careers.alert_verification_required','Verification Required'), i18n.t('app_public_careers.alertmsg_please_verify_your_email_addre','Please verify your Email Address with OTP before submitting.'));
       return;
     }
     if (!form.date_of_birth) {
-      Alert.alert('Required', 'Date of Birth is required.');
+      Alert.alert(i18n.t('app_public_careers.alert_required','Required'), i18n.t('app_public_careers.alertmsg_date_of_birth_is_required','Date of Birth is required.'));
       return;
     }
     if (dobIsFuture) {
-      Alert.alert('Invalid DOB', 'Date of Birth cannot be in the future.');
+      Alert.alert(i18n.t('app_public_careers.alert_invalid_dob','Invalid DOB'), i18n.t('app_public_careers.alertmsg_date_of_birth_cannot_be_in_the','Date of Birth cannot be in the future.'));
       return;
     }
     if (candidateAge === null || candidateAge < 18) {
-      Alert.alert('Age Restriction', '⚠️ Candidate must be at least 18 years old to apply.');
+      Alert.alert(i18n.t('app_public_careers.alert_age_restriction','Age Restriction'), i18n.t('app_public_careers.alertmsg_candidate_must_be_at_least','⚠️ Candidate must be at least 18 years old to apply.'));
       return;
     }
     if (!form.address_flat_no.trim() || !form.address_society.trim() || !form.address_area.trim() ||
         !form.address_state || !form.address_district || !form.address_city.trim() || !form.pincode.trim()) {
-      Alert.alert('Required', 'Please complete all address fields (Flat No., Society, Area, State, District, City, Pincode).');
+      Alert.alert(i18n.t('app_public_careers.alert_required','Required'), i18n.t('app_public_careers.alertmsg_please_complete_all_address_fi','Please complete all address fields (Flat No., Society, Area, State, District, City, Pincode).'));
       return;
     }
     if (!form.highest_qualification) {
-      Alert.alert('Required', 'Please select your Highest Educational Qualification.');
+      Alert.alert(i18n.t('app_public_careers.alert_required','Required'), i18n.t('app_public_careers.alertmsg_please_select_your_highest_edu','Please select your Highest Educational Qualification.'));
       return;
     }
     if (form.highest_qualification === '12th') {
       if (!form.twelfth_stream) {
-        Alert.alert('Required', 'Please select your 12th Stream (Commerce, Science, Arts, Other).');
+        Alert.alert(i18n.t('app_public_careers.alert_required','Required'), i18n.t('app_public_careers.alertmsg_please_select_your_12th_stream','Please select your 12th Stream (Commerce, Science, Arts, Other).'));
         return;
       }
       if (form.twelfth_stream === 'Other' && !form.twelfth_stream_other.trim()) {
-        Alert.alert('Required', 'Please specify your 12th Stream name.');
+        Alert.alert(i18n.t('app_public_careers.alert_required','Required'), i18n.t('app_public_careers.alertmsg_please_specify_your_12th_strea','Please specify your 12th Stream name.'));
         return;
       }
     }
     if (form.highest_qualification === 'Graduate') {
       if (!form.degree_type) {
-        Alert.alert('Required', 'Please select your Graduate Degree Type.');
+        Alert.alert(i18n.t('app_public_careers.alert_required','Required'), i18n.t('app_public_careers.alertmsg_please_select_your_graduate_de','Please select your Graduate Degree Type.'));
         return;
       }
       if (form.degree_type === 'Other' && !form.degree_other.trim()) {
-        Alert.alert('Required', 'Please specify your Graduate Degree name.');
+        Alert.alert(i18n.t('app_public_careers.alert_required','Required'), i18n.t('app_public_careers.alertmsg_please_specify_your_graduate_d','Please specify your Graduate Degree name.'));
         return;
       }
     }
     if (form.highest_qualification === 'Diploma') {
       if (!form.diploma_type) {
-        Alert.alert('Required', 'Please select your Diploma Type.');
+        Alert.alert(i18n.t('app_public_careers.alert_required','Required'), i18n.t('app_public_careers.alertmsg_please_select_your_diploma_typ','Please select your Diploma Type.'));
         return;
       }
       if (form.diploma_type === 'Other' && !form.diploma_other.trim()) {
-        Alert.alert('Required', 'Please specify your Diploma name.');
+        Alert.alert(i18n.t('app_public_careers.alert_required','Required'), i18n.t('app_public_careers.alertmsg_please_specify_your_diploma_na','Please specify your Diploma name.'));
         return;
       }
     }
     if (form.highest_qualification === 'Post Graduate') {
       if (!form.degree_type) {
-        Alert.alert('Required', 'Please select your Post Graduate Degree Type.');
+        Alert.alert(i18n.t('app_public_careers.alert_required','Required'), i18n.t('app_public_careers.alertmsg_please_select_your_post_gradua','Please select your Post Graduate Degree Type.'));
         return;
       }
       if (form.degree_type === 'Other' && !form.degree_other.trim()) {
-        Alert.alert('Required', 'Please specify your Post Graduate Degree name.');
+        Alert.alert(i18n.t('app_public_careers.alert_required','Required'), i18n.t('app_public_careers.alertmsg_please_specify_your_post_gradu','Please specify your Post Graduate Degree name.'));
         return;
       }
     }
     if (form.highest_qualification === 'Pursuing') {
       if (!form.degree_type) {
-        Alert.alert('Required', 'Please select your Pursuing Degree Type.');
+        Alert.alert(i18n.t('app_public_careers.alert_required','Required'), i18n.t('app_public_careers.alertmsg_please_select_your_pursuing_de','Please select your Pursuing Degree Type.'));
         return;
       }
       if (form.degree_type === 'Other' && !form.degree_other.trim()) {
-        Alert.alert('Required', 'Please specify your Pursuing Degree name.');
+        Alert.alert(i18n.t('app_public_careers.alert_required','Required'), i18n.t('app_public_careers.alertmsg_please_specify_your_pursuing_d','Please specify your Pursuing Degree name.'));
         return;
       }
       if (!form.pursuing_year) {
-        Alert.alert('Required', 'Please select your Current Year of Study.');
+        Alert.alert(i18n.t('app_public_careers.alert_required','Required'), i18n.t('app_public_careers.alertmsg_please_select_your_current_yea','Please select your Current Year of Study.'));
         return;
       }
     }
     if (!form.passing_year) {
-      Alert.alert('Required', 'Please select your Passing Year / Expected Passing Year.');
+      Alert.alert(i18n.t('app_public_careers.alert_required','Required'), i18n.t('app_public_careers.alertmsg_please_select_your_passing_yea','Please select your Passing Year / Expected Passing Year.'));
       return;
     }
     if (form.experience_type === 'Experienced') {
       if (!form.total_experience_years.trim() || !form.current_company.trim() || !form.current_designation.trim()) {
-        Alert.alert('Required', 'Please complete Total Experience, Current / Last Company and Designation.');
+        Alert.alert(i18n.t('app_public_careers.alert_required','Required'), i18n.t('app_public_careers.alertmsg_please_complete_total_experien','Please complete Total Experience, Current / Last Company and Designation.'));
         return;
       }
       if (!form.previous_salary.trim()) {
-        Alert.alert('Required', 'Please enter your Previous Salary (Monthly ₹).');
+        Alert.alert(i18n.t('app_public_careers.alert_required','Required'), i18n.t('app_public_careers.alertmsg_please_enter_your_previous_sal','Please enter your Previous Salary (Monthly ₹).'));
         return;
       }
     }
     if (!form.immediate_joining) {
-      Alert.alert('Required', 'Please select if you are available for Immediate Joining.');
+      Alert.alert(i18n.t('app_public_careers.alert_required','Required'), i18n.t('app_public_careers.alertmsg_please_select_if_you_are_avail','Please select if you are available for Immediate Joining.'));
       return;
     }
     if (form.immediate_joining === 'No' && !form.notice_period_days.trim()) {
-      Alert.alert('Required', 'Please enter your Notice Period (Days).');
+      Alert.alert(i18n.t('app_public_careers.alert_required','Required'), i18n.t('app_public_careers.alertmsg_please_enter_your_notice_perio','Please enter your Notice Period (Days).'));
       return;
     }
     if (!form.comfortable_with_location) {
-      Alert.alert('Required', 'Please select if you are comfortable with the job location.');
+      Alert.alert(i18n.t('app_public_careers.alert_required','Required'), i18n.t('app_public_careers.alertmsg_please_select_if_you_are_comfo','Please select if you are comfortable with the job location.'));
       return;
     }
     if (!form.relevant_experience) {
-      Alert.alert('Required', 'Please select if you have relevant experience.');
+      Alert.alert(i18n.t('app_public_careers.alert_required','Required'), i18n.t('app_public_careers.alertmsg_please_select_if_you_have_rele','Please select if you have relevant experience.'));
       return;
     }
     if (!form.selected_hr) {
-      Alert.alert('Required', 'Please select an HR reference.');
+      Alert.alert(i18n.t('app_public_careers.alert_required','Required'), i18n.t('app_public_careers.alertmsg_please_select_an_hr_reference','Please select an HR reference.'));
       return;
     }
     const needsHrDetail =
@@ -601,7 +601,7 @@ export default function CareersScreen() {
 
   const handleCheckStatus = async () => {
     if (!statusSearch.trim()) {
-      Alert.alert('Required', 'Please enter Candidate Reference Code or Mobile');
+      Alert.alert(i18n.t('app_public_careers.alert_required','Required'), i18n.t('app_public_careers.alertmsg_please_enter_candidate_referen','Please enter Candidate Reference Code or Mobile'));
       return;
     }
     setSearchingStatus(true);
@@ -617,7 +617,7 @@ export default function CareersScreen() {
       if (res?.data?.data) {
         setCandidateStatus(res.data.data);
       } else {
-        Alert.alert('Not Found', 'No application found with the given reference code');
+        Alert.alert(i18n.t('app_public_careers.alert_not_found','Not Found'), i18n.t('app_public_careers.alertmsg_no_application_found_with_the','No application found with the given reference code'));
       }
     } catch (err: any) {
       Alert.alert('Error', err.response?.data?.message || 'Could not fetch status');
