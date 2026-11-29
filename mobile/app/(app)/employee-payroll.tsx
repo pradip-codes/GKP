@@ -25,6 +25,8 @@ import {
   openPayrollDocument,
   fetchPfSummary,
 } from '../../services/payroll.service';
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
 
 const TABS = [
   { id: 'salary', label: 'My Salary', icon: 'wallet' },
@@ -37,6 +39,7 @@ const MONTHS = ['January','February','March','April','May','June','July','August
 const fmt = (n: any) => '₹' + (parseFloat(n || 0) || 0).toLocaleString('en-IN');
 
 export default function EmployeePayrollScreen() {
+  useTranslation(); // subscribe to language changes
   const router = useRouter();
   const { colors, isDark } = useTheme();
   const params = useLocalSearchParams<{ tab?: string }>();
@@ -207,8 +210,8 @@ export default function EmployeePayrollScreen() {
           <Icon name="arrow-left" size={18} color={colors.text} />
         </TouchableOpacity>
         <View style={{ flex: 1 }}>
-          <Text style={[styles.pageTitle, { color: colors.text }]}>Payroll & Salary</Text>
-          <Text style={[styles.pageSub, { color: colors.textLight }]}>Salary structure, payslips & documents</Text>
+          <Text style={[styles.pageTitle, { color: colors.text }]}>{i18n.t('employee_payroll.payroll_salary','Payroll & Salary')} </Text>
+          <Text style={[styles.pageSub, { color: colors.textLight }]}>{i18n.t('employee_payroll.salary_structure_payslips_documents','Salary structure, payslips & documents')} </Text>
         </View>
       </View>
 
@@ -258,15 +261,15 @@ export default function EmployeePayrollScreen() {
 
                 {/* Earnings */}
                 <View style={[styles.cardBox, card, { padding: 14 }]}>
-                  <Text style={[styles.cardTitle, { color: colors.text }]}>Earnings</Text>
+                  <Text style={[styles.cardTitle, { color: colors.text }]}>{i18n.t('employee_payroll.earnings','Earnings')} </Text>
                   {(computed?.earnings || []).map((l: any, i: number) => <Line key={i} label={l.label} amount={l.amount} color="#059669" />)}
                 </View>
 
                 {/* Deductions */}
                 <View style={[styles.cardBox, card, { padding: 14 }]}>
-                  <Text style={[styles.cardTitle, { color: colors.text }]}>Deductions</Text>
+                  <Text style={[styles.cardTitle, { color: colors.text }]}>{i18n.t('employee_payroll.deductions','Deductions')} </Text>
                   {(computed?.deductions || []).filter((d: any) => d.amount > 0).length === 0 ? (
-                    <Text style={[styles.muted, { color: colors.textLight }]}>No deductions this month.</Text>
+                    <Text style={[styles.muted, { color: colors.textLight }]}>{i18n.t('employee_payroll.no_deductions_this_month','No deductions this month.')} </Text>
                   ) : (
                     (computed?.deductions || []).filter((d: any) => d.amount > 0).map((l: any, i: number) => <Line key={i} label={l.label} amount={l.amount} note={l.note} color="#DC2626" />)
                   )}
@@ -275,7 +278,7 @@ export default function EmployeePayrollScreen() {
                 {/* Employer contributions */}
                 {(computed?.employerContributions || []).length > 0 && (
                   <View style={[styles.cardBox, card, { padding: 14 }]}>
-                    <Text style={[styles.cardTitle, { color: colors.text }]}>Employer Contributions (not deducted)</Text>
+                    <Text style={[styles.cardTitle, { color: colors.text }]}>{i18n.t('employee_payroll.employer_contributions_not_deducted','Employer Contributions (not deducted)')} </Text>
                     {computed.employerContributions.map((l: any, i: number) => <Line key={i} label={l.label} amount={l.amount} />)}
                   </View>
                 )}
@@ -283,7 +286,7 @@ export default function EmployeePayrollScreen() {
                 {/* Attendance summary */}
                 {computed && (
                   <View style={[styles.cardBox, card, { padding: 14 }]}>
-                    <Text style={[styles.cardTitle, { color: colors.text }]}>Attendance This Month</Text>
+                    <Text style={[styles.cardTitle, { color: colors.text }]}>{i18n.t('employee_payroll.attendance_this_month','Attendance This Month')} </Text>
                     <View style={styles.statRow}>
                       {[['Working Days', computed.workingDays], ['Present', computed.presentDays], ['LOP', computed.lopDays], ['Late', computed.lateCount]].map(([l, v]) => (
                         <View key={l as string} style={styles.statBox}>
@@ -351,20 +354,20 @@ export default function EmployeePayrollScreen() {
                       <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
                         {p.downloadable ? (
                           <TouchableOpacity style={[styles.actionBtn, { backgroundColor: '#008A60' }]} onPress={() => handleDownload(p.id, p.month, p.year)} disabled={actionLoading === p.id}>
-                            {actionLoading === p.id ? <ActivityIndicator color="#FFF" size="small" /> : <><Icon name="download" size={13} color="#FFF" /><Text style={styles.actionBtnText}>Download PDF</Text></>}
+                            {actionLoading === p.id ? <ActivityIndicator color="#FFF" size="small" /> : <><Icon name="download" size={13} color="#FFF" /><Text style={styles.actionBtnText}>{i18n.t('employee_payroll.download_pdf','Download PDF')} </Text></>}
                           </TouchableOpacity>
                         ) : p.requestStatus !== 'PENDING' && p.requestStatus !== 'APPROVED' ? (
                           <TouchableOpacity style={[styles.actionBtn, { backgroundColor: colors.primary }]} onPress={() => handleRequestPayslip(p.id)} disabled={actionLoading === p.id}>
-                            {actionLoading === p.id ? <ActivityIndicator color="#FFF" size="small" /> : <Text style={styles.actionBtnText}>Request Payslip</Text>}
+                            {actionLoading === p.id ? <ActivityIndicator color="#FFF" size="small" /> : <Text style={styles.actionBtnText}>{i18n.t('employee_payroll.request_payslip','Request Payslip')} </Text>}
                           </TouchableOpacity>
                         ) : (
                           <View style={[styles.actionBtn, { backgroundColor: '#FEF3C7' }]}>
-                            <Text style={{ fontSize: 11, fontWeight: '700', color: '#B45309' }}>Awaiting HR Approval</Text>
+                            <Text style={{ fontSize: 11, fontWeight: '700', color: '#B45309' }}>{i18n.t('employee_payroll.awaiting_hr_approval','Awaiting HR Approval')} </Text>
                           </View>
                         )}
                         <TouchableOpacity style={[styles.actionBtn, { backgroundColor: isDark ? colors.bg : '#F1F5F9', borderWidth: 1, borderColor: colors.border }]} onPress={() => openDetail(p.id)}>
                           <Icon name="eye" size={13} color={colors.text} />
-                          <Text style={{ fontSize: 11, fontWeight: '700', color: colors.text }}>Details</Text>
+                          <Text style={{ fontSize: 11, fontWeight: '700', color: colors.text }}>{i18n.t('employee_payroll.details','Details')} </Text>
                         </TouchableOpacity>
                       </View>
                     </TouchableOpacity>
@@ -419,25 +422,25 @@ export default function EmployeePayrollScreen() {
                 <View style={[styles.cardBox, card, { padding: 14 }]}>
                   <Text style={[styles.cardTitle, { color: colors.text }]}>Tax & Statutory IDs — FY {pfYear}</Text>
                   <View style={styles.betweenRow}>
-                    <Text style={[styles.muted, { color: colors.textLight }]}>PAN</Text>
+                    <Text style={[styles.muted, { color: colors.textLight }]}>{i18n.t('employee_payroll.pan','PAN')} </Text>
                     <Text style={[styles.bold, { color: colors.text }]}>{pf?.pan || 'Not on record'}</Text>
                   </View>
                 </View>
 
                 <View style={[styles.cardBox, card, { padding: 14 }]}>
-                  <Text style={[styles.cardTitle, { color: colors.text }]}>Provident Fund (PF)</Text>
+                  <Text style={[styles.cardTitle, { color: colors.text }]}>{i18n.t('employee_payroll.provident_fund_pf','Provident Fund (PF)')} </Text>
                   <View style={{ gap: 8, marginTop: 4 }}>
-                    <Line label="Employee PF (YTD)" amount={pf?.employeePfYtd} color="#DC2626" />
-                    <Line label="Employer PF (YTD)" amount={pf?.employerPfYtd} />
-                    <Line label="Employee ESI (YTD)" amount={pf?.employeeEsiYtd} color="#DC2626" />
-                    <Line label="Employer ESI (YTD)" amount={pf?.employerEsiYtd} />
+                    <Line label={i18n.t('employee_payroll.employee_pf_ytd','Employee PF (YTD)')} amount={pf?.employeePfYtd} color="#DC2626" />
+                    <Line label={i18n.t('employee_payroll.employer_pf_ytd','Employer PF (YTD)')} amount={pf?.employerPfYtd} />
+                    <Line label={i18n.t('employee_payroll.employee_esi_ytd','Employee ESI (YTD)')} amount={pf?.employeeEsiYtd} color="#DC2626" />
+                    <Line label={i18n.t('employee_payroll.employer_esi_ytd','Employer ESI (YTD)')} amount={pf?.employerEsiYtd} />
                   </View>
                 </View>
 
                 <View style={[styles.cardBox, card, { padding: 14 }]}>
-                  <Text style={[styles.cardTitle, { color: colors.text }]}>Year-to-Date Earnings</Text>
-                  <Line label="Gross Earnings (YTD)" amount={pf?.grossYtd} />
-                  <Line label="Net Pay (YTD)" amount={pf?.netYtd} color="#059669" />
+                  <Text style={[styles.cardTitle, { color: colors.text }]}>{i18n.t('employee_payroll.year_to_date_earnings','Year-to-Date Earnings')} </Text>
+                  <Line label={i18n.t('employee_payroll.gross_earnings_ytd','Gross Earnings (YTD)')} amount={pf?.grossYtd} />
+                  <Line label={i18n.t('employee_payroll.net_pay_ytd','Net Pay (YTD)')} amount={pf?.netYtd} color="#059669" />
                   <Text style={[styles.muted, { color: colors.textLight, fontSize: 10, marginTop: 4 }]}>
                     Based on {pf?.monthsCount || 0} approved payroll month(s)
                   </Text>
@@ -473,37 +476,37 @@ export default function EmployeePayrollScreen() {
                     </View>
                   ))}
                 </View>
-                <Text style={[styles.cardTitle, { color: colors.text, marginTop: 12 }]}>Earnings</Text>
+                <Text style={[styles.cardTitle, { color: colors.text, marginTop: 12 }]}>{i18n.t('employee_payroll.earnings','Earnings')} </Text>
                 {(detail.earnings || []).map((l: any, i: number) => <Line key={i} label={l.label} amount={l.amount} color="#059669" />)}
-                <Text style={[styles.cardTitle, { color: colors.text, marginTop: 8 }]}>Deductions</Text>
+                <Text style={[styles.cardTitle, { color: colors.text, marginTop: 8 }]}>{i18n.t('employee_payroll.deductions','Deductions')} </Text>
                 {(detail.deductions || []).filter((d: any) => d.amount > 0).map((l: any, i: number) => <Line key={i} label={l.label} amount={l.amount} note={l.note} color="#DC2626" />)}
                 {(detail.employerContributions || []).length > 0 && (
                   <>
-                    <Text style={[styles.cardTitle, { color: colors.text, marginTop: 8 }]}>Employer Contributions</Text>
+                    <Text style={[styles.cardTitle, { color: colors.text, marginTop: 8 }]}>{i18n.t('employee_payroll.employer_contributions','Employer Contributions')} </Text>
                     {detail.employerContributions.map((l: any, i: number) => <Line key={i} label={l.label} amount={l.amount} />)}
                   </>
                 )}
                 <View style={[styles.divider, { backgroundColor: colors.border, marginVertical: 10 }]} />
                 <View style={styles.betweenRow}>
-                  <Text style={[styles.bold, { color: colors.text }]}>Gross</Text>
+                  <Text style={[styles.bold, { color: colors.text }]}>{i18n.t('employee_payroll.gross','Gross')} </Text>
                   <Text style={[styles.bold, { color: colors.text }]}>{fmt(detail.grossEarnings)}</Text>
                 </View>
                 <View style={styles.betweenRow}>
-                  <Text style={[styles.bold, { color: colors.text }]}>Deductions</Text>
+                  <Text style={[styles.bold, { color: colors.text }]}>{i18n.t('employee_payroll.deductions','Deductions')} </Text>
                   <Text style={[styles.bold, { color: '#DC2626' }]}>- {fmt(detail.totalDeductions)}</Text>
                 </View>
                 <View style={styles.betweenRow}>
-                  <Text style={{ fontSize: 15, fontWeight: '900', color: colors.text }}>Net Pay</Text>
+                  <Text style={{ fontSize: 15, fontWeight: '900', color: colors.text }}>{i18n.t('employee_payroll.net_pay','Net Pay')} </Text>
                   <Text style={{ fontSize: 17, fontWeight: '900', color: '#008A60' }}>{fmt(detail.netPay)}</Text>
                 </View>
                 <View style={{ marginTop: 12 }}>
                   {detail.downloadable ? (
                     <TouchableOpacity style={[styles.actionBtn, { backgroundColor: '#008A60', alignSelf: 'flex-start' }]} onPress={() => { setDetail(null); handleDownload(detail.id, detail.month, detail.year); }}>
                       <Icon name="download" size={14} color="#FFF" />
-                      <Text style={styles.actionBtnText}>Download PDF</Text>
+                      <Text style={styles.actionBtnText}>{i18n.t('employee_payroll.download_pdf','Download PDF')} </Text>
                     </TouchableOpacity>
                   ) : (
-                    <Text style={[styles.muted, { color: colors.textLight, fontSize: 11 }]}>PDF download requires an approved payslip request or paid status.</Text>
+                    <Text style={[styles.muted, { color: colors.textLight, fontSize: 11 }]}>{i18n.t('employee_payroll.pdf_download_requires_an_approved_payslip_reques','PDF download requires an approved payslip request or paid status.')} </Text>
                   )}
                 </View>
               </ScrollView>

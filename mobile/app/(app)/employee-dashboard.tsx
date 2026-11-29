@@ -31,6 +31,8 @@ import {
 } from '../../services/employee.service';
 import { getTodayAttendance, AttendanceRecord } from '../../services/attendance.service';
 import apiClient from '../../services/api';
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -136,6 +138,7 @@ const HR_MODULES = [
 ];
 
 export default function EmployeeDashboardScreen() {
+  useTranslation(); // subscribe to language changes
   const { colors, isDark } = useTheme();
   const { user, reloadUser } = useAuth();
   const [loading, setLoading] = useState(true);
@@ -412,7 +415,7 @@ export default function EmployeeDashboardScreen() {
                 <Text style={styles.bannerTitle}>{banner.title}</Text>
                 <Text style={styles.bannerSubtitle}>{banner.subtitle}</Text>
                 <View style={styles.bannerAction}>
-                  <Text style={styles.bannerActionText}>Explore →</Text>
+                  <Text style={styles.bannerActionText}>{i18n.t('employee_dashboard.explore','Explore →')} </Text>
                 </View>
               </View>
             </TouchableOpacity>
@@ -437,7 +440,7 @@ export default function EmployeeDashboardScreen() {
     return (
       <View style={styles.centerContainer}>
         <ActivityIndicator size="large" color={colors.primary} />
-        <Text style={styles.loadingText}>Loading Personal Performance Workspace...</Text>
+        <Text style={styles.loadingText}>{i18n.t('employee_dashboard.loading_personal_performance_workspace','Loading Personal Performance Workspace...')} </Text>
       </View>
     );
   }
@@ -451,7 +454,7 @@ export default function EmployeeDashboardScreen() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
       >
         <Card style={styles.onboardingCard}>
-          <Text style={styles.onboardingTitle}>⚠️ Complete Your Onboarding</Text>
+          <Text style={styles.onboardingTitle}>{i18n.t('employee_dashboard.complete_your_onboarding','⚠️ Complete Your Onboarding')} </Text>
           <Text style={styles.onboardingSubtitle}>
             Please complete the following steps to activate your employee account.
           </Text>
@@ -469,12 +472,12 @@ export default function EmployeeDashboardScreen() {
                 </View>
               ))
             ) : (
-              <Text style={styles.checklistText}>No missing items. Verification in progress.</Text>
+              <Text style={styles.checklistText}>{i18n.t('employee_dashboard.no_missing_items_verification_in_progress','No missing items. Verification in progress.')} </Text>
             )}
           </View>
 
           <Button
-            title="Go to Profile"
+            title={i18n.t('employee_dashboard.go_to_profile','Go to Profile')}
             onPress={() => router.push('/(app)/profile')}
             style={styles.onboardingButton}
           />
@@ -496,10 +499,10 @@ export default function EmployeeDashboardScreen() {
           <View style={styles.welcomeMetaRow}>
             <TouchableOpacity style={styles.appChip} onPress={() => router.push('/(app)/applications')} activeOpacity={0.7}>
               <Icon name="file-text" size={12} color="#7C3AED" />
-              <Text style={styles.appChipLabel}>Applications:</Text>
+              <Text style={styles.appChipLabel}>{i18n.t('employee_dashboard.applications','Applications:')} </Text>
               <Text style={styles.appChipValue}>{totalApps}</Text>
             </TouchableOpacity>
-            <Text style={styles.welcomeSub}>Total submitted from your account</Text>
+            <Text style={styles.welcomeSub}>{i18n.t('employee_dashboard.total_submitted_from_your_account','Total submitted from your account')} </Text>
           </View>
         </View>
         <View style={styles.dateChip}>
@@ -516,7 +519,7 @@ export default function EmployeeDashboardScreen() {
           </View>
           <View style={{ flex: 1 }}>
             <View style={styles.summaryTitleRow}>
-              <Text style={styles.summaryTitle}>Attendance</Text>
+              <Text style={styles.summaryTitle}>{i18n.t('employee_dashboard.attendance','Attendance')} </Text>
               <View style={[styles.summaryBadge, { backgroundColor: attStatusBg }]}>
                 <Text style={[styles.summaryBadgeText, { color: attStatusColor }]}>{attStatusLabel}</Text>
               </View>
@@ -532,7 +535,7 @@ export default function EmployeeDashboardScreen() {
           </View>
           <View style={{ flex: 1 }}>
             <View style={styles.summaryTitleRow}>
-              <Text style={styles.summaryTitle}>Applications</Text>
+              <Text style={styles.summaryTitle}>{i18n.t('employee_dashboard.applications','Applications')} </Text>
               <View style={[styles.summaryBadge, { backgroundColor: '#F1EBFF' }]}>
                 <Text style={[styles.summaryBadgeText, { color: '#8B5CF6' }]}>{totalApps} Applications</Text>
               </View>
@@ -550,7 +553,7 @@ export default function EmployeeDashboardScreen() {
           </View>
           <View style={{ flex: 1 }}>
             <View style={styles.summaryTitleRow}>
-              <Text style={styles.summaryTitle}>Tasks</Text>
+              <Text style={styles.summaryTitle}>{i18n.t('employee_dashboard.tasks','Tasks')} </Text>
               <View style={[styles.summaryBadge, { backgroundColor: taskStatusBg }]}>
                 <Text style={[styles.summaryBadgeText, { color: taskStatusColor }]}>{taskStatusLabel}</Text>
               </View>
@@ -569,7 +572,7 @@ export default function EmployeeDashboardScreen() {
       {/* Monthly Performance — mirrors website EmployeeDashboardRedesigned */}
       <View style={[styles.perfCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
         <View style={styles.perfHeader}>
-          <Text style={[styles.perfTitle, { color: colors.text }]}>Monthly Performance</Text>
+          <Text style={[styles.perfTitle, { color: colors.text }]}>{i18n.t('employee_dashboard.monthly_performance','Monthly Performance')} </Text>
           <Text style={[styles.perfSubtitle, { color: colors.textMid }]}>{perfMonthLabel} · {monthlyApps.length} applications</Text>
         </View>
 
@@ -592,13 +595,13 @@ export default function EmployeeDashboardScreen() {
         {monthlyPerfLoading ? (
           <View style={styles.perfLoading}>
             <ActivityIndicator size="small" color={colors.primary} />
-            <Text style={[styles.perfLoadingText, { color: colors.textMid }]}>Loading performance...</Text>
+            <Text style={[styles.perfLoadingText, { color: colors.textMid }]}>{i18n.t('employee_dashboard.loading_performance','Loading performance...')} </Text>
           </View>
         ) : monthlyPerfError ? (
           <View style={styles.perfLoading}>
-            <Text style={[styles.perfLoadingText, { color: '#EF4444' }]}>Could not load monthly performance.</Text>
+            <Text style={[styles.perfLoadingText, { color: '#EF4444' }]}>{i18n.t('employee_dashboard.could_not_load_monthly_performance','Could not load monthly performance.')} </Text>
             <TouchableOpacity onPress={() => setPerformanceMonth((p) => p)}>
-              <Text style={{ color: colors.primary, fontWeight: '700', marginTop: 4 }}>Retry</Text>
+              <Text style={{ color: colors.primary, fontWeight: '700', marginTop: 4 }}>{i18n.t('employee_dashboard.retry','Retry')} </Text>
             </TouchableOpacity>
           </View>
         ) : monthlyApps.length === 0 ? (
@@ -620,7 +623,7 @@ export default function EmployeeDashboardScreen() {
             </View>
 
             {/* Daily application trend */}
-            <Text style={[styles.perfSectionLabel, { color: colors.textMid }]}>Monthly Application Trend</Text>
+            <Text style={[styles.perfSectionLabel, { color: colors.textMid }]}>{i18n.t('employee_dashboard.monthly_application_trend','Monthly Application Trend')} </Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.trendRow}>
               {Array.from({ length: daysInMonth }, (_, i) => {
                 const key = `${performanceMonth}-${String(i + 1).padStart(2, '0')}`;
@@ -650,15 +653,15 @@ export default function EmployeeDashboardScreen() {
       {error ? (
         <Card style={styles.errorCard}>
           <Text style={styles.errorText}>{error}</Text>
-          <Button title="Retry Loading" onPress={loadDashboardData} variant="outline" style={{ marginTop: spacing.xs }} />
+          <Button title={i18n.t('employee_dashboard.retry_loading','Retry Loading')} onPress={loadDashboardData} variant="outline" style={{ marginTop: spacing.xs }} />
         </Card>
       ) : null}
 
       {/* Explore services — mirrors website EmployeeDashboard grid */}
       <View style={styles.sectionHeaderRow}>
-        <Text style={styles.sectionTitle}>Explore services</Text>
+        <Text style={styles.sectionTitle}>{i18n.t('employee_dashboard.explore_services','Explore services')} </Text>
         <TouchableOpacity onPress={() => router.push('/(app)/employee-credit-cards')}>
-          <Text style={styles.sectionLink}>View all services →</Text>
+          <Text style={styles.sectionLink}>{i18n.t('employee_dashboard.view_all_services','View all services →')} </Text>
         </TouchableOpacity>
       </View>
       <View style={styles.servicesGrid}>
@@ -682,7 +685,7 @@ export default function EmployeeDashboardScreen() {
             <Text style={[styles.serviceTitle, { color: colors.text }]}>{service.title}</Text>
             <Text style={[styles.serviceDesc, { color: colors.textMid }]} numberOfLines={2}>{service.desc}</Text>
             <View style={styles.serviceExploreRow}>
-              <Text style={[styles.serviceExplore, { color: colors.primary }]}>Explore</Text>
+              <Text style={[styles.serviceExplore, { color: colors.primary }]}>{i18n.t('employee_dashboard.explore','Explore')} </Text>
               <Icon name="arrow-forward" size={11} color={colors.primary} />
             </View>
           </TouchableOpacity>
@@ -690,7 +693,7 @@ export default function EmployeeDashboardScreen() {
       </View>
 
       {/* Quick actions — mirrors website EmployeeDashboard list */}
-      <Text style={styles.sectionTitle}>Quick actions</Text>
+      <Text style={styles.sectionTitle}>{i18n.t('employee_dashboard.quick_actions','Quick actions')} </Text>
       <View style={styles.quickActionsCol}>
         {[
           { icon: 'file-text', color: '#8B5CF6', bg: '#F1EBFF', title: 'My Applications', desc: 'Track and submit client applications', route: '/(app)/applications' },
@@ -720,20 +723,20 @@ export default function EmployeeDashboardScreen() {
 
       {/* Account Applications — mirrors website "Account Applications" card */}
       <View style={styles.sectionHeaderRow}>
-        <Text style={styles.sectionTitle}>Account Applications</Text>
+        <Text style={styles.sectionTitle}>{i18n.t('employee_dashboard.account_applications','Account Applications')} </Text>
         <TouchableOpacity onPress={() => router.push('/(app)/applications')}>
-          <Text style={styles.sectionLink}>View all →</Text>
+          <Text style={styles.sectionLink}>{i18n.t('employee_dashboard.view_all','View all →')} </Text>
         </TouchableOpacity>
       </View>
       {applications.length === 0 ? (
         <Card style={[styles.emptyCard, { backgroundColor: colors.bg }]}>
           <Text style={{ fontSize: 26, marginBottom: 6 }}>📂</Text>
-          <Text style={[styles.emptyTitle, { color: colors.text }]}>No recent activity</Text>
+          <Text style={[styles.emptyTitle, { color: colors.text }]}>{i18n.t('employee_dashboard.no_recent_activity','No recent activity')} </Text>
           <Text style={[styles.emptyText, { marginBottom: 12 }]}>
             Submit leads for credit cards and loans to start earning incentives.
           </Text>
           <Button
-            title="Submit First Application"
+            title={i18n.t('employee_dashboard.submit_first_application','Submit First Application')}
             onPress={() => router.push('/(app)/employee-credit-cards')}
             style={{ marginTop: 0 }}
           />
@@ -769,9 +772,9 @@ export default function EmployeeDashboardScreen() {
           </View>
           <View style={{ flex: 1 }}>
             <View style={styles.hrTitleRow}>
-              <Text style={[styles.hrTitle, { color: colors.text }]}>HR Department</Text>
+              <Text style={[styles.hrTitle, { color: colors.text }]}>{i18n.t('employee_dashboard.hr_department','HR Department')} </Text>
               <View style={styles.hrBadge}>
-                <Text style={styles.hrBadgeText}>5 Modules</Text>
+                <Text style={styles.hrBadgeText}>{i18n.t('employee_dashboard.5_modules','5 Modules')} </Text>
               </View>
             </View>
             <Text style={[styles.hrSubtitle, { color: colors.textMid }]}>
@@ -796,7 +799,7 @@ export default function EmployeeDashboardScreen() {
                 <Text style={[styles.hrModuleTitle, { color: colors.text }]}>{mod.title}</Text>
                 <Text style={[styles.hrModuleDesc, { color: colors.textMid }]} numberOfLines={2}>{mod.desc}</Text>
                 <View style={styles.hrModuleOpen}>
-                  <Text style={{ fontSize: 11, fontWeight: '700', color: '#008A60' }}>Open →</Text>
+                  <Text style={{ fontSize: 11, fontWeight: '700', color: '#008A60' }}>{i18n.t('employee_dashboard.open','Open →')} </Text>
                 </View>
               </TouchableOpacity>
             ))}
@@ -814,7 +817,7 @@ export default function EmployeeDashboardScreen() {
             <Text style={[styles.tipTitle, { color: colors.text }]}>
               {pendingTasksCount > 0 ? 'Action Required' : !isPunchedIn ? 'Daily Reminder' : 'Performance Tip'}
             </Text>
-            <Text style={[styles.tipSub, { color: colors.textMid }]}>GharKaPaisa Employee Portal</Text>
+            <Text style={[styles.tipSub, { color: colors.textMid }]}>{i18n.t('employee_dashboard.gharkapaisa_employee_portal','GharKaPaisa Employee Portal')} </Text>
           </View>
         </View>
         <Text style={[styles.tipBody, { color: colors.textMid }]}>

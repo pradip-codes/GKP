@@ -32,6 +32,8 @@ import {
 } from '../../../services/attendance.service';
 import notificationService from '../../../services/notification.service';
 import { isAttendanceEnabledForEmployee } from '../../../config/attendanceRollout';
+import i18n from '../../../i18n';
+import { useTranslation } from 'react-i18next';
 
 interface AttendanceRecord {
   id: string;
@@ -70,6 +72,7 @@ interface MonthlySummary {
 }
 
 export default function AttendanceScreen() {
+  useTranslation(); // subscribe to language changes
   const { user } = useAuth();
   const router = useRouter();
   const [activeView, setActiveView] = useState<'DASHBOARD' | 'HISTORY' | 'SUMMARY'>('DASHBOARD');
@@ -359,13 +362,13 @@ export default function AttendanceScreen() {
     return (
       <View style={styles.container}>
         <View style={styles.header}>
-          <Text style={styles.headerTitle}>Attendance</Text>
-          <Text style={styles.headerSubtitle}>Track your daily attendance</Text>
+          <Text style={styles.headerTitle}>{i18n.t('attendance.attendance','Attendance')} </Text>
+          <Text style={styles.headerSubtitle}>{i18n.t('attendance.track_your_daily_attendance','Track your daily attendance')} </Text>
         </View>
         <View style={styles.centerContainer}>
           <Icon name="lock" size={48} color={colors.textLight} />
-          <Text style={styles.lockTitle}>Attendance Not Available</Text>
-          <Text style={styles.lockSubtitle}>Your employee account is not yet enabled for attendance tracking.</Text>
+          <Text style={styles.lockTitle}>{i18n.t('attendance.attendance_not_available','Attendance Not Available')} </Text>
+          <Text style={styles.lockSubtitle}>{i18n.t('attendance.your_employee_account_is_not_yet_enabled_for_att','Your employee account is not yet enabled for attendance tracking.')} </Text>
         </View>
       </View>
     );
@@ -375,8 +378,8 @@ export default function AttendanceScreen() {
     return (
       <View style={styles.container}>
         <View style={styles.header}>
-          <Text style={styles.headerTitle}>Attendance</Text>
-          <Text style={styles.headerSubtitle}>Track your daily attendance</Text>
+          <Text style={styles.headerTitle}>{i18n.t('attendance.attendance','Attendance')} </Text>
+          <Text style={styles.headerSubtitle}>{i18n.t('attendance.track_your_daily_attendance','Track your daily attendance')} </Text>
         </View>
         <LoadingState message="Loading attendance data..." />
       </View>
@@ -411,8 +414,8 @@ export default function AttendanceScreen() {
     >
       {/* Header */}
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>Attendance</Text>
-        <Text style={styles.headerSubtitle}>Track your daily attendance</Text>
+        <Text style={styles.headerTitle}>{i18n.t('attendance.attendance','Attendance')} </Text>
+        <Text style={styles.headerSubtitle}>{i18n.t('attendance.track_your_daily_attendance','Track your daily attendance')} </Text>
       </View>
 
       {activeView === 'DASHBOARD' && (
@@ -421,7 +424,7 @@ export default function AttendanceScreen() {
           {loading && isFaceEnrolled === null ? (
             <Card style={styles.mainCard}>
               <ActivityIndicator size="large" color={colors.primary} />
-              <Text style={styles.mainCardLoading}>Loading attendance details...</Text>
+              <Text style={styles.mainCardLoading}>{i18n.t('attendance.loading_attendance_details','Loading attendance details...')} </Text>
             </Card>
           ) : isFaceEnrolled === false ? (
             <Card style={styles.mainCard}>
@@ -431,7 +434,7 @@ export default function AttendanceScreen() {
                 <View style={styles.warnIconCircle}>
                   <Icon name="alert-circle" size={22} color="#D97706" />
                 </View>
-                <Text style={styles.warnTitle}>Face Verification Required</Text>
+                <Text style={styles.warnTitle}>{i18n.t('attendance.face_verification_required','Face Verification Required')} </Text>
                 <Text style={styles.warnText}>
                   KYC face verification is not completed for your account. Please complete face verification before marking attendance.
                 </Text>
@@ -442,14 +445,14 @@ export default function AttendanceScreen() {
                 activeOpacity={0.85}
               >
                 <Icon name="shield-check" size={16} color="#fff" />
-                <Text style={styles.primaryBtnText}>Verify</Text>
+                <Text style={styles.primaryBtnText}>{i18n.t('attendance.verify','Verify')} </Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={styles.secondaryBtn}
                 onPress={() => router.push('/(app)/employee-dashboard' as any)}
                 activeOpacity={0.7}
               >
-                <Text style={styles.secondaryBtnText}>Back to Dashboard</Text>
+                <Text style={styles.secondaryBtnText}>{i18n.t('attendance.back_to_dashboard','Back to Dashboard')} </Text>
               </TouchableOpacity>
             </Card>
           ) : (
@@ -474,8 +477,8 @@ export default function AttendanceScreen() {
                     <Icon name="alert-circle" size={18} color="#D97706" />
                   </View>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.warnTitle}>Working Hours Ended</Text>
-                    <Text style={styles.warnText}>Your assigned working hours have ended. Please complete your attendance checkout.</Text>
+                    <Text style={styles.warnTitle}>{i18n.t('attendance.working_hours_ended','Working Hours Ended')} </Text>
+                    <Text style={styles.warnText}>{i18n.t('attendance.your_assigned_working_hours_have_ended_please_co','Your assigned working hours have ended. Please complete your attendance checkout.')} </Text>
                   </View>
                 </View>
               )}
@@ -488,7 +491,7 @@ export default function AttendanceScreen() {
                   activeOpacity={0.85}
                 >
                   <Icon name="flash" size={16} color="#fff" />
-                  <Text style={styles.primaryBtnText}>Start Work</Text>
+                  <Text style={styles.primaryBtnText}>{i18n.t('attendance.start_work','Start Work')} </Text>
                 </TouchableOpacity>
               ) : !isCheckedOut ? (
                 <TouchableOpacity
@@ -503,7 +506,7 @@ export default function AttendanceScreen() {
               ) : (
                 <View style={styles.completedBtn}>
                   <Icon name="check-circle" size={18} color="#16A34A" />
-                  <Text style={styles.completedBtnText}>Work Completed</Text>
+                  <Text style={styles.completedBtnText}>{i18n.t('attendance.work_completed','Work Completed')} </Text>
                 </View>
               )}
 
@@ -511,14 +514,14 @@ export default function AttendanceScreen() {
                 <TouchableOpacity style={styles.linkRow} onPress={() => setActiveView('HISTORY')} activeOpacity={0.7}>
                   <View style={styles.linkRowLeft}>
                     <Icon name="time" size={15} color={colors.textMid} />
-                    <Text style={styles.linkText}>View Attendance History</Text>
+                    <Text style={styles.linkText}>{i18n.t('attendance.view_attendance_history','View Attendance History')} </Text>
                   </View>
                   <Text style={styles.linkArrow}>→</Text>
                 </TouchableOpacity>
                 <TouchableOpacity style={styles.linkRow} onPress={() => setActiveView('SUMMARY')} activeOpacity={0.7}>
                   <View style={styles.linkRowLeft}>
                     <Icon name="bar-chart" size={15} color={colors.textMid} />
-                    <Text style={styles.linkText}>Attendance Summary</Text>
+                    <Text style={styles.linkText}>{i18n.t('attendance.attendance_summary','Attendance Summary')} </Text>
                   </View>
                   <Text style={styles.linkArrow}>→</Text>
                 </TouchableOpacity>
@@ -531,23 +534,23 @@ export default function AttendanceScreen() {
             <Card style={styles.sessionCard}>
               <View style={styles.sessionTitleRow}>
                 <Icon name="time" size={15} color="#0B74F6" />
-                <Text style={styles.sessionTitle}>Today's Session</Text>
+                <Text style={styles.sessionTitle}>{i18n.t('attendance.today_s_session','Today\'s Session')} </Text>
               </View>
               <View style={styles.sessionGrid}>
                 <View style={styles.sessionBox}>
-                  <Text style={styles.sessionLabel}>START TIME</Text>
+                  <Text style={styles.sessionLabel}>{i18n.t('attendance.start_time','START TIME')} </Text>
                   <Text style={styles.sessionValue}>{formatTime(todayAttendance?.check_in_time || '')}</Text>
                 </View>
                 <View style={styles.sessionBox}>
-                  <Text style={styles.sessionLabel}>END TIME</Text>
+                  <Text style={styles.sessionLabel}>{i18n.t('attendance.end_time','END TIME')} </Text>
                   <Text style={[styles.sessionValue, !isCheckedOut && { color: '#9CA3AF' }]}>{formatTime(todayAttendance?.check_out_time || '')}</Text>
                 </View>
               </View>
               <View style={styles.sessionFooter}>
-                <Text style={styles.sessionFooterLabel}>Verification:</Text>
+                <Text style={styles.sessionFooterLabel}>{i18n.t('attendance.verification','Verification:')} </Text>
                 <View style={styles.sessionFooterRight}>
                   <Icon name="shield-check" size={13} color="#16A34A" />
-                  <Text style={styles.sessionFooterValue}>Biometric Verified</Text>
+                  <Text style={styles.sessionFooterValue}>{i18n.t('attendance.biometric_verified','Biometric Verified')} </Text>
                 </View>
               </View>
             </Card>
@@ -563,8 +566,8 @@ export default function AttendanceScreen() {
               <Icon name="arrow-left" size={16} color={colors.text} />
             </TouchableOpacity>
             <View style={{ flex: 1 }}>
-              <Text style={styles.viewTitle}>Attendance History</Text>
-              <Text style={styles.viewSubtitle}>Your daily check-in records</Text>
+              <Text style={styles.viewTitle}>{i18n.t('attendance.attendance_history','Attendance History')} </Text>
+              <Text style={styles.viewSubtitle}>{i18n.t('attendance.your_daily_check_in_records','Your daily check-in records')} </Text>
             </View>
           </View>
 
@@ -582,35 +585,35 @@ export default function AttendanceScreen() {
               <Text style={styles.histStatValue}>
                 {monthlySummary?.calendar_days ?? monthlySummary?.totalDays ?? new Date(selectedYear, selectedMonth, 0).getDate()}
               </Text>
-              <Text style={styles.histStatLabel}>Total Days</Text>
+              <Text style={styles.histStatLabel}>{i18n.t('attendance.total_days','Total Days')} </Text>
             </View>
             <View style={styles.histStat}>
               <Text style={[styles.histStatValue, { color: '#16A34A' }]}>{monthlySummary?.totalPresent || 0}</Text>
-              <Text style={styles.histStatLabel}>Present</Text>
+              <Text style={styles.histStatLabel}>{i18n.t('attendance.present','Present')} </Text>
             </View>
             <View style={styles.histStat}>
               <Text style={[styles.histStatValue, { color: '#9333EA' }]}>{monthlySummary?.totalWorkingHoursFormatted || '0h 0m'}</Text>
-              <Text style={styles.histStatLabel}>Work Hours</Text>
+              <Text style={styles.histStatLabel}>{i18n.t('attendance.work_hours','Work Hours')} </Text>
             </View>
             <View style={styles.histStat}>
               <Text style={[styles.histStatValue, { color: '#D97706' }]}>{getAttendanceRate()}</Text>
-              <Text style={styles.histStatLabel}>Attendance</Text>
+              <Text style={styles.histStatLabel}>{i18n.t('attendance.attendance','Attendance')} </Text>
             </View>
           </View>
 
           {historyError ? (
             <Card style={styles.emptyCard}>
               <Icon name="alert-circle" size={40} color={colors.error} />
-              <Text style={styles.emptyTitle}>Couldn't load history</Text>
+              <Text style={styles.emptyTitle}>{i18n.t('attendance.couldn_t_load_history','Couldn\'t load history')} </Text>
               <Text style={styles.emptyText}>{historyError}</Text>
-              <Button title="Retry" onPress={() => { fetchAttendanceHistory(); fetchMonthlySummary(); }} style={styles.emptyButton} />
+              <Button title={i18n.t('attendance.retry','Retry')} onPress={() => { fetchAttendanceHistory(); fetchMonthlySummary(); }} style={styles.emptyButton} />
             </Card>
           ) : attendanceHistory.length === 0 ? (
             <Card style={styles.emptyCard}>
               <Icon name="calendar" size={40} color={colors.textLight} />
-              <Text style={styles.emptyTitle}>No attendance records yet</Text>
-              <Text style={styles.emptyText}>Your attendance history will appear here after you complete your first check-in.</Text>
-              <Button title="Mark Check-In" onPress={handleCheckIn} style={styles.emptyButton} />
+              <Text style={styles.emptyTitle}>{i18n.t('attendance.no_attendance_records_yet','No attendance records yet')} </Text>
+              <Text style={styles.emptyText}>{i18n.t('attendance.your_attendance_history_will_appear_here_after_y','Your attendance history will appear here after you complete your first check-in.')} </Text>
+              <Button title={i18n.t('attendance.mark_check_in','Mark Check-In')} onPress={handleCheckIn} style={styles.emptyButton} />
             </Card>
           ) : (
             attendanceHistory.map((record) => (
@@ -648,15 +651,15 @@ export default function AttendanceScreen() {
                 </View>
                 <View style={styles.recordTimesRow}>
                   <View style={styles.recordTimeBox}>
-                    <Text style={[styles.recordTimeLabel, { color: colors.textLight }]}>Start</Text>
+                    <Text style={[styles.recordTimeLabel, { color: colors.textLight }]}>{i18n.t('attendance.start','Start')} </Text>
                     <Text style={[styles.recordTimeValue, { color: colors.text }]}>{formatTime(record.check_in_time)}</Text>
                   </View>
                   <View style={styles.recordTimeBox}>
-                    <Text style={[styles.recordTimeLabel, { color: colors.textLight }]}>End</Text>
+                    <Text style={[styles.recordTimeLabel, { color: colors.textLight }]}>{i18n.t('attendance.end','End')} </Text>
                     <Text style={[styles.recordTimeValue, { color: colors.text }]}>{formatTime(record.check_out_time)}</Text>
                   </View>
                   <View style={styles.recordTimeBox}>
-                    <Text style={[styles.recordTimeLabel, { color: colors.textLight }]}>Duration</Text>
+                    <Text style={[styles.recordTimeLabel, { color: colors.textLight }]}>{i18n.t('attendance.duration','Duration')} </Text>
                     <Text style={[styles.recordTimeValue, { color: colors.text }]}>{record.duration_formatted || calculateWorkingHours(record.check_in_time, record.check_out_time)}</Text>
                   </View>
                 </View>
@@ -674,8 +677,8 @@ export default function AttendanceScreen() {
               <Icon name="arrow-left" size={16} color={colors.text} />
             </TouchableOpacity>
             <View style={{ flex: 1 }}>
-              <Text style={styles.viewTitle}>Attendance Summary</Text>
-              <Text style={styles.viewSubtitle}>Monthly breakdown & totals</Text>
+              <Text style={styles.viewTitle}>{i18n.t('attendance.attendance_summary','Attendance Summary')} </Text>
+              <Text style={styles.viewSubtitle}>{i18n.t('attendance.monthly_breakdown_totals','Monthly breakdown & totals')} </Text>
             </View>
           </View>
 
@@ -693,29 +696,29 @@ export default function AttendanceScreen() {
               <Text style={styles.histStatValue}>
                 {monthlySummary?.calendar_days ?? monthlySummary?.totalDays ?? new Date(selectedYear, selectedMonth, 0).getDate()}
               </Text>
-              <Text style={styles.histStatLabel}>Total Days</Text>
+              <Text style={styles.histStatLabel}>{i18n.t('attendance.total_days','Total Days')} </Text>
             </View>
             <View style={styles.histStat}>
               <Text style={[styles.histStatValue, { color: '#16A34A' }]}>{monthlySummary?.totalPresent || 0}</Text>
-              <Text style={styles.histStatLabel}>Present Days</Text>
+              <Text style={styles.histStatLabel}>{i18n.t('attendance.present_days','Present Days')} </Text>
             </View>
             <View style={styles.histStat}>
               <Text style={[styles.histStatValue, { color: '#9333EA' }]}>{monthlySummary?.totalWorkingHoursFormatted || '0h 0m'}</Text>
-              <Text style={styles.histStatLabel}>Work Hours</Text>
+              <Text style={styles.histStatLabel}>{i18n.t('attendance.work_hours','Work Hours')} </Text>
             </View>
           </View>
 
           {summaryError && (
             <Card style={styles.emptyCard}>
               <Icon name="alert-circle" size={40} color={colors.error} />
-              <Text style={styles.emptyTitle}>Couldn't load summary</Text>
+              <Text style={styles.emptyTitle}>{i18n.t('attendance.couldn_t_load_summary','Couldn\'t load summary')} </Text>
               <Text style={styles.emptyText}>{summaryError}</Text>
-              <Button title="Retry" onPress={() => { fetchMonthlySummary(); fetchAttendanceHistory(); }} style={styles.emptyButton} />
+              <Button title={i18n.t('attendance.retry','Retry')} onPress={() => { fetchMonthlySummary(); fetchAttendanceHistory(); }} style={styles.emptyButton} />
             </Card>
           )}
 
           <Card style={styles.summaryCard}>
-            <Text style={styles.summaryCardTitle}>Day Breakdown</Text>
+            <Text style={styles.summaryCardTitle}>{i18n.t('attendance.day_breakdown','Day Breakdown')} </Text>
             <View style={styles.breakdownGrid}>
               {[
                 { label: 'Present', value: monthlySummary?.totalPresent || 0, color: '#16A34A' },
@@ -739,7 +742,7 @@ export default function AttendanceScreen() {
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Attendance Verification</Text>
+              <Text style={styles.modalTitle}>{i18n.t('attendance.attendance_verification','Attendance Verification')} </Text>
               <TouchableOpacity onPress={() => setShowDetailModal(false)}>
                 <Icon name="x" size={24} color={colors.text} />
               </TouchableOpacity>
@@ -762,27 +765,27 @@ export default function AttendanceScreen() {
             </View>
 
             <View style={styles.detailSection}>
-              <Text style={styles.detailLabel}>Verification Reference</Text>
+              <Text style={styles.detailLabel}>{i18n.t('attendance.verification_reference','Verification Reference')} </Text>
               <Text style={styles.detailValue}>{selectedRecord?.verification_reference || 'N/A'}</Text>
             </View>
 
             <View style={styles.detailSection}>
-              <Text style={styles.detailLabel}>Date</Text>
+              <Text style={styles.detailLabel}>{i18n.t('attendance.date','Date')} </Text>
               <Text style={styles.detailValue}>{formatDate(selectedRecord?.attendance_date || '')}</Text>
             </View>
 
             <View style={styles.detailSection}>
-              <Text style={styles.detailLabel}>Check-In</Text>
+              <Text style={styles.detailLabel}>{i18n.t('attendance.check_in','Check-In')} </Text>
               <Text style={styles.detailValue}>{formatTime(selectedRecord?.check_in_time || '')}</Text>
             </View>
 
             <View style={styles.detailSection}>
-              <Text style={styles.detailLabel}>Check-Out</Text>
+              <Text style={styles.detailLabel}>{i18n.t('attendance.check_out','Check-Out')} </Text>
               <Text style={styles.detailValue}>{formatTime(selectedRecord?.check_out_time || '')}</Text>
             </View>
 
             <View style={styles.detailSection}>
-              <Text style={styles.detailLabel}>Source</Text>
+              <Text style={styles.detailLabel}>{i18n.t('attendance.source','Source')} </Text>
               <Text style={styles.detailValue}>{selectedRecord?.source || 'WEB'}</Text>
             </View>
           </View>
@@ -802,7 +805,7 @@ export default function AttendanceScreen() {
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Today's Tasks</Text>
+              <Text style={styles.modalTitle}>{i18n.t('attendance.today_s_tasks','Today\'s Tasks')} </Text>
               <TouchableOpacity onPress={() => setShowTaskModal(false)}>
                 <Icon name="x" size={24} color={colors.text} />
               </TouchableOpacity>
@@ -811,7 +814,7 @@ export default function AttendanceScreen() {
             <View style={styles.taskInputContainer}>
               <TextInput
                 style={styles.taskInput}
-                placeholder="Enter task..."
+                placeholder={i18n.t('attendance.enter_task','Enter task...')}
                 value={taskInput}
                 onChangeText={setTaskInput}
                 onSubmitEditing={handleAddTask}
@@ -823,7 +826,7 @@ export default function AttendanceScreen() {
 
             <ScrollView style={styles.taskList}>
               {tasks.length === 0 ? (
-                <Text style={styles.emptyTaskText}>No tasks added yet</Text>
+                <Text style={styles.emptyTaskText}>{i18n.t('attendance.no_tasks_added_yet','No tasks added yet')} </Text>
               ) : (
                 tasks.map((task, index) => (
                   <View key={task.id} style={styles.taskItem}>
@@ -852,7 +855,7 @@ export default function AttendanceScreen() {
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Task Reporting</Text>
+              <Text style={styles.modalTitle}>{i18n.t('attendance.task_reporting','Task Reporting')} </Text>
               <TouchableOpacity onPress={() => setShowReportingModal(false)}>
                 <Icon name="x" size={24} color={colors.text} />
               </TouchableOpacity>
@@ -861,7 +864,7 @@ export default function AttendanceScreen() {
             <View style={styles.taskInputContainer}>
               <TextInput
                 style={styles.taskInput}
-                placeholder="Add new task..."
+                placeholder={i18n.t('attendance.add_new_task','Add new task...')}
                 value={taskInput}
                 onChangeText={setTaskInput}
                 onSubmitEditing={handleAddReportingTask}
@@ -875,7 +878,7 @@ export default function AttendanceScreen() {
               {taskLoading ? (
                 <ActivityIndicator size="large" color={colors.primary} />
               ) : reportingTasks.length === 0 ? (
-                <Text style={styles.emptyTaskText}>No tasks to report</Text>
+                <Text style={styles.emptyTaskText}>{i18n.t('attendance.no_tasks_to_report','No tasks to report')} </Text>
               ) : (
                 reportingTasks.map((task) => (
                   <View key={task.id} style={styles.reportingTaskItem}>
@@ -904,7 +907,7 @@ export default function AttendanceScreen() {
             </ScrollView>
 
             <Button
-              title="Close"
+              title={i18n.t('attendance.close','Close')}
               onPress={() => setShowReportingModal(false)}
               style={styles.saveButton}
             />

@@ -36,6 +36,8 @@ import {
 
 import { AppState } from 'react-native';
 import { getMessengerSocket } from '../../services/messengerSocket';
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
 
 const TABS = [
   { key: 'ALL', label: 'All' },
@@ -142,6 +144,7 @@ function dayLabel(dateStr: string): string {
 }
 
 export default function MessengerScreen() {
+  useTranslation(); // subscribe to language changes
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState<ConvTab>('ALL');
   const [conversations, setConversations] = useState<MessengerConversation[]>([]);
@@ -797,7 +800,7 @@ export default function MessengerScreen() {
           {loadingMsgs ? (
             <View style={styles.loaderContainer}>
               <ActivityIndicator size="large" color={colors.primary} />
-              <Text style={styles.loadingSubText}>Decrypting & loading chat history...</Text>
+              <Text style={styles.loadingSubText}>{i18n.t('messenger.decrypting_loading_chat_history','Decrypting & loading chat history...')} </Text>
             </View>
           ) : (
             <FlatList
@@ -868,7 +871,7 @@ export default function MessengerScreen() {
                           {item.message_text ? (
                             <Text style={[styles.msgText, isMe ? styles.msgTextMe : styles.msgTextOther]}>
                               {maskSensitiveData(item.message_text)}
-                              {item.is_edited ? <Text style={{ fontStyle: 'italic', opacity: 0.7 }}> (edited)</Text> : null}
+                              {item.is_edited ? <Text style={{ fontStyle: 'italic', opacity: 0.7 }}>{i18n.t('messenger.edited','(edited)')} </Text> : null}
                             </Text>
                           ) : null}
 
@@ -964,7 +967,7 @@ export default function MessengerScreen() {
 
             <TextInput
               style={styles.composerInput}
-              placeholder="Type your message..."
+              placeholder={i18n.t('messenger.type_your_message','Type your message...')}
               placeholderTextColor={colors.textLight}
               value={inputText}
               onChangeText={setInputText}
@@ -1044,7 +1047,7 @@ export default function MessengerScreen() {
                       <Icon name="search" size={16} color={colors.textLight} />
                       <TextInput
                         style={styles.contactSearchInput}
-                        placeholder="Search people to add..."
+                        placeholder={i18n.t('messenger.search_people_to_add','Search people to add...')}
                         placeholderTextColor={colors.textLight}
                         value={memberSearch}
                         onChangeText={searchMemberContacts}
@@ -1098,7 +1101,7 @@ export default function MessengerScreen() {
             <View style={styles.modalBackdrop}>
               <View style={styles.modalCard}>
                 <View style={styles.modalHeader}>
-                  <Text style={styles.modalTitle}>Edit Message</Text>
+                  <Text style={styles.modalTitle}>{i18n.t('messenger.edit_message','Edit Message')} </Text>
                   <TouchableOpacity onPress={() => { setEditingMessage(null); setEditText(''); }}>
                     <Icon name="x" size={20} color={colors.textLight} />
                   </TouchableOpacity>
@@ -1109,7 +1112,7 @@ export default function MessengerScreen() {
                   onChangeText={setEditText}
                   multiline
                   autoFocus
-                  placeholder="Edit your message..."
+                  placeholder={i18n.t('messenger.edit_your_message','Edit your message...')}
                   placeholderTextColor={colors.textLight}
                 />
                 <TouchableOpacity
@@ -1117,7 +1120,7 @@ export default function MessengerScreen() {
                   onPress={handleSaveEdit}
                   disabled={!editText.trim()}
                 >
-                  <Text style={styles.createGroupBtnText}>Save</Text>
+                  <Text style={styles.createGroupBtnText}>{i18n.t('messenger.save','Save')} </Text>
                 </TouchableOpacity>
               </View>
             </View>
@@ -1134,12 +1137,12 @@ export default function MessengerScreen() {
         {/* Header */}
         <View style={styles.listHeader}>
           <View>
-            <Text style={styles.screenSubtitle}>INTERNAL CHAT & SUPPORT</Text>
-            <Text style={styles.screenTitle}>Messenger</Text>
+            <Text style={styles.screenSubtitle}>{i18n.t('messenger.internal_chat_support','INTERNAL CHAT & SUPPORT')} </Text>
+            <Text style={styles.screenTitle}>{i18n.t('messenger.messenger','Messenger')} </Text>
           </View>
           <TouchableOpacity style={styles.newChatBtn} onPress={openNewChatModal}>
             <Icon name="plus" size={16} color="#fff" />
-            <Text style={styles.newChatBtnText}>New Chat</Text>
+            <Text style={styles.newChatBtnText}>{i18n.t('messenger.new_chat','New Chat')} </Text>
           </TouchableOpacity>
         </View>
 
@@ -1166,7 +1169,7 @@ export default function MessengerScreen() {
           <Icon name="search" size={16} color={colors.textLight} />
           <TextInput
             style={styles.searchInput}
-            placeholder="Search conversations..."
+            placeholder={i18n.t('messenger.search_conversations','Search conversations...')}
             placeholderTextColor={colors.textLight}
             value={searchQuery}
             onChangeText={setSearchQuery}
@@ -1182,7 +1185,7 @@ export default function MessengerScreen() {
         {loadingConvs ? (
           <View style={styles.loaderContainer}>
             <ActivityIndicator size="large" color={colors.primary} />
-            <Text style={styles.loadingSubText}>Loading conversations...</Text>
+            <Text style={styles.loadingSubText}>{i18n.t('messenger.loading_conversations','Loading conversations...')} </Text>
           </View>
         ) : (
           <FlatList
@@ -1193,7 +1196,7 @@ export default function MessengerScreen() {
             ListEmptyComponent={
               <View style={styles.emptyContainer}>
                 <Icon name="message-square" size={48} color={colors.textLight} />
-                <Text style={styles.emptyTitle}>No Conversations Found</Text>
+                <Text style={styles.emptyTitle}>{i18n.t('messenger.no_conversations_found','No Conversations Found')} </Text>
                 <Text style={styles.emptyText}>
                   {searchQuery ? 'Try another search query' : 'Tap "+ New Chat" to start messaging team members'}
                 </Text>
@@ -1272,7 +1275,7 @@ export default function MessengerScreen() {
           <View style={styles.modalBackdrop}>
             <View style={styles.modalCard}>
               <View style={styles.modalHeader}>
-                <Text style={styles.modalTitle}>New Conversation</Text>
+                <Text style={styles.modalTitle}>{i18n.t('messenger.new_conversation','New Conversation')} </Text>
                 <TouchableOpacity onPress={() => { setNewChatModalVisible(false); setNewChatMode('direct'); setGroupName(''); setSelectedMemberIds([]); }}>
                   <Icon name="x" size={20} color={colors.textLight} />
                 </TouchableOpacity>
@@ -1296,7 +1299,7 @@ export default function MessengerScreen() {
               {newChatMode === 'group' && (
                 <TextInput
                   style={styles.groupNameInput}
-                  placeholder="Group name (e.g. Sales Team)"
+                  placeholder={i18n.t('messenger.group_name_e_g_sales_team','Group name (e.g. Sales Team)')}
                   placeholderTextColor={colors.textLight}
                   value={groupName}
                   onChangeText={setGroupName}
@@ -1307,7 +1310,7 @@ export default function MessengerScreen() {
                 <Icon name="search" size={16} color={colors.textLight} />
                 <TextInput
                   style={styles.contactSearchInput}
-                  placeholder="Search staff, partners, or supervisors..."
+                  placeholder={i18n.t('messenger.search_staff_partners_or_supervisors','Search staff, partners, or supervisors...')}
                   placeholderTextColor={colors.textLight}
                   value={contactSearch}
                   onChangeText={handleSearchContacts}

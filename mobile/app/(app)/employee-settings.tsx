@@ -24,6 +24,8 @@ import {
   EmployeeSettings,
 } from '../../services/employee.service';
 import { FaqAccordion } from '../../components/FaqAccordion';
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
 
 const ACCENT = '#0F766E';
 
@@ -44,6 +46,7 @@ const NAV_TABS: { id: TabId; label: string; icon: IconName }[] = [
 ];
 
 export default function EmployeeSettingsScreen() {
+  useTranslation(); // subscribe to language changes
   const { colors, isDark, toggleTheme } = useTheme();
   const { user, logout } = useAuth() as any;
   const router = useRouter();
@@ -276,7 +279,7 @@ export default function EmployeeSettingsScreen() {
       case 'account':
         return (
           <View>
-            <SectionTitle n={1} title="Account Settings" icon="person" />
+            <SectionTitle n={1} title={i18n.t('employee_settings.account_settings','Account Settings')} icon="person" />
             <View style={[styles.profileRow, { backgroundColor: bgSecondary, borderColor: borderCol }]}>
               <View style={styles.avatar}>
                 <Text style={styles.avatarText}>{String(fullName).charAt(0).toUpperCase()}</Text>
@@ -290,10 +293,10 @@ export default function EmployeeSettingsScreen() {
               </View>
             </View>
             <View style={styles.fieldGrid}>
-              <Field label="FULL LEGAL NAME" value={fullName} />
-              <Field label="EMPLOYEE CODE" value={empCode} />
-              <Field label="MOBILE CONTACT" value={jDetails.mobile_number || emp.mobile_number || emp.mobile || 'N/A'} />
-              <Field label="EMAIL ADDRESS" value={jDetails.email_id || emp.email_id || emp.email || 'N/A'} />
+              <Field label={i18n.t('employee_settings.full_legal_name','FULL LEGAL NAME')} value={fullName} />
+              <Field label={i18n.t('employee_settings.employee_code','EMPLOYEE CODE')} value={empCode} />
+              <Field label={i18n.t('employee_settings.mobile_contact','MOBILE CONTACT')} value={jDetails.mobile_number || emp.mobile_number || emp.mobile || 'N/A'} />
+              <Field label={i18n.t('employee_settings.email_address','EMAIL ADDRESS')} value={jDetails.email_id || emp.email_id || emp.email || 'N/A'} />
             </View>
           </View>
         );
@@ -301,19 +304,19 @@ export default function EmployeeSettingsScreen() {
       case 'security':
         return (
           <View>
-            <SectionTitle n={2} title="Security & Login Credentials" icon="lock-closed" />
+            <SectionTitle n={2} title={i18n.t('employee_settings.security_login_credentials','Security & Login Credentials')} icon="lock-closed" />
             <View style={[styles.formCard, { backgroundColor: bgSecondary, borderColor: borderCol }]}>
-              <Text style={[styles.formTitle, { color: colors.text }]}>Change Account Password</Text>
+              <Text style={[styles.formTitle, { color: colors.text }]}>{i18n.t('employee_settings.change_account_password','Change Account Password')} </Text>
               {!!passwordMsg && <Text style={{ fontSize: 12, fontWeight: '700', marginBottom: 10, color: passwordMsg.startsWith('✓') ? '#10B981' : passwordMsg.startsWith('❌') ? '#EF4444' : colors.textMid }}>{passwordMsg}</Text>}
-              <TextInput style={[styles.input, { backgroundColor: cardBg, borderColor: borderCol, color: colors.text }]} placeholder="Current Password" placeholderTextColor={colors.textLight} secureTextEntry value={passwordForm.current_password} onChangeText={(t) => setPasswordForm(p => ({ ...p, current_password: t }))} />
-              <TextInput style={[styles.input, { backgroundColor: cardBg, borderColor: borderCol, color: colors.text }]} placeholder="New Password" placeholderTextColor={colors.textLight} secureTextEntry value={passwordForm.new_password} onChangeText={(t) => setPasswordForm(p => ({ ...p, new_password: t }))} />
-              <TextInput style={[styles.input, { backgroundColor: cardBg, borderColor: borderCol, color: colors.text }]} placeholder="Confirm New Password" placeholderTextColor={colors.textLight} secureTextEntry value={passwordForm.confirm_password} onChangeText={(t) => setPasswordForm(p => ({ ...p, confirm_password: t }))} />
+              <TextInput style={[styles.input, { backgroundColor: cardBg, borderColor: borderCol, color: colors.text }]} placeholder={i18n.t('employee_settings.current_password','Current Password')} placeholderTextColor={colors.textLight} secureTextEntry value={passwordForm.current_password} onChangeText={(t) => setPasswordForm(p => ({ ...p, current_password: t }))} />
+              <TextInput style={[styles.input, { backgroundColor: cardBg, borderColor: borderCol, color: colors.text }]} placeholder={i18n.t('employee_settings.new_password','New Password')} placeholderTextColor={colors.textLight} secureTextEntry value={passwordForm.new_password} onChangeText={(t) => setPasswordForm(p => ({ ...p, new_password: t }))} />
+              <TextInput style={[styles.input, { backgroundColor: cardBg, borderColor: borderCol, color: colors.text }]} placeholder={i18n.t('employee_settings.confirm_new_password','Confirm New Password')} placeholderTextColor={colors.textLight} secureTextEntry value={passwordForm.confirm_password} onChangeText={(t) => setPasswordForm(p => ({ ...p, confirm_password: t }))} />
               <TouchableOpacity style={[styles.primaryBtn, { backgroundColor: ACCENT }]} onPress={handlePasswordChange} disabled={passwordLoading}>
-                {passwordLoading ? <ActivityIndicator size="small" color="#fff" /> : <Text style={styles.primaryBtnText}>Update Password</Text>}
+                {passwordLoading ? <ActivityIndicator size="small" color="#fff" /> : <Text style={styles.primaryBtnText}>{i18n.t('employee_settings.update_password','Update Password')} </Text>}
               </TouchableOpacity>
             </View>
             <View style={[styles.formCard, { backgroundColor: bgSecondary, borderColor: borderCol }]}>
-              <Text style={[styles.formTitle, { color: colors.text }]}>Recent Login Activity</Text>
+              <Text style={[styles.formTitle, { color: colors.text }]}>{i18n.t('employee_settings.recent_login_activity','Recent Login Activity')} </Text>
               <View style={{ gap: 8 }}>
                 <View style={styles.sessionRow}>
                   <View style={{ flex: 1 }}>
@@ -321,7 +324,7 @@ export default function EmployeeSettingsScreen() {
                     <Text style={[styles.sessionMeta, { color: colors.textMid }]}>Current Session • {user?.last_login_at ? new Date(user.last_login_at).toLocaleString('en-IN') : 'Active Now'}</Text>
                   </View>
                   <View style={styles.sessionBadge}>
-                    <Text style={styles.sessionBadgeText}>● Current Session</Text>
+                    <Text style={styles.sessionBadgeText}>{i18n.t('employee_settings.current_session','● Current Session')} </Text>
                   </View>
                 </View>
               </View>
@@ -330,7 +333,7 @@ export default function EmployeeSettingsScreen() {
             {/* Manage Devices — real sessions from /auth/devices */}
             <View style={[styles.formCard, { backgroundColor: bgSecondary, borderColor: borderCol }]}>
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
-                <Text style={[styles.formTitle, { color: colors.text, marginBottom: 0 }]}>Manage Devices</Text>
+                <Text style={[styles.formTitle, { color: colors.text, marginBottom: 0 }]}>{i18n.t('employee_settings.manage_devices','Manage Devices')} </Text>
                 {devices.length > 1 && (
                   <TouchableOpacity onPress={logoutOtherDevices} disabled={logoutAllLoading}>
                     <Text style={{ fontSize: 12, fontWeight: '800', color: '#DC2626' }}>
@@ -346,11 +349,11 @@ export default function EmployeeSettingsScreen() {
                 <View style={{ alignItems: 'center', gap: 8, paddingVertical: 8 }}>
                   <Text style={{ fontSize: 12, color: '#DC2626', fontWeight: '600' }}>{devicesError}</Text>
                   <TouchableOpacity onPress={fetchDevices}>
-                    <Text style={{ fontSize: 12, fontWeight: '800', color: ACCENT }}>Retry</Text>
+                    <Text style={{ fontSize: 12, fontWeight: '800', color: ACCENT }}>{i18n.t('employee_settings.retry','Retry')} </Text>
                   </TouchableOpacity>
                 </View>
               ) : devices.length === 0 ? (
-                <Text style={{ fontSize: 12, color: colors.textMid }}>No active device sessions found.</Text>
+                <Text style={{ fontSize: 12, color: colors.textMid }}>{i18n.t('employee_settings.no_active_device_sessions_found','No active device sessions found.')} </Text>
               ) : (
                 <View style={{ gap: 8 }}>
                   {devices.map((d: any) => (
@@ -367,7 +370,7 @@ export default function EmployeeSettingsScreen() {
                       </View>
                       {d.is_current ? (
                         <View style={styles.sessionBadge}>
-                          <Text style={styles.sessionBadgeText}>● This device</Text>
+                          <Text style={styles.sessionBadgeText}>{i18n.t('employee_settings.this_device','● This device')} </Text>
                         </View>
                       ) : (
                         <TouchableOpacity
@@ -377,7 +380,7 @@ export default function EmployeeSettingsScreen() {
                         >
                           {revokingId === d.id
                             ? <ActivityIndicator size="small" color="#DC2626" />
-                            : <Text style={{ fontSize: 11, fontWeight: '800', color: '#DC2626' }}>Log out</Text>}
+                            : <Text style={{ fontSize: 11, fontWeight: '800', color: '#DC2626' }}>{i18n.t('employee_settings.log_out','Log out')} </Text>}
                         </TouchableOpacity>
                       )}
                     </View>
@@ -391,7 +394,7 @@ export default function EmployeeSettingsScreen() {
       case 'notifications':
         return (
           <View>
-            <SectionTitle n={3} title="Notification Settings & Alert Channels" icon="notifications" />
+            <SectionTitle n={3} title={i18n.t('employee_settings.notification_settings_alert_channels','Notification Settings & Alert Channels')} icon="notifications" />
             <View style={[styles.formCard, { backgroundColor: bgSecondary, borderColor: borderCol, padding: 0 }]}>
               {([
                 ['push_notifications_enabled', 'Push Notifications', 'Receive real-time alerts on this device'],
@@ -414,9 +417,9 @@ export default function EmployeeSettingsScreen() {
       case 'privacy':
         return (
           <View>
-            <SectionTitle n={4} title="Customer Data Privacy & Compliance" icon="shield-checkmark" />
+            <SectionTitle n={4} title={i18n.t('employee_settings.customer_data_privacy_compliance','Customer Data Privacy & Compliance')} icon="shield-checkmark" />
             <View style={[styles.infoBox, { backgroundColor: `${ACCENT}10`, borderColor: `${ACCENT}30` }]}>
-              <Text style={{ fontSize: 13, fontWeight: '800', color: colors.text, marginBottom: 6 }}>🔒 Strict Data Masking Enforced</Text>
+              <Text style={{ fontSize: 13, fontWeight: '800', color: colors.text, marginBottom: 6 }}>{i18n.t('employee_settings.strict_data_masking_enforced','🔒 Strict Data Masking Enforced')} </Text>
               <Text style={{ fontSize: 12.5, color: colors.text, lineHeight: 19 }}>
                 Customer PII (Personal Identifiable Information) including full mobile numbers and financial account numbers are masked per GharKaPaisa security guidelines.
               </Text>
@@ -427,10 +430,10 @@ export default function EmployeeSettingsScreen() {
       case 'kyc':
         return (
           <View>
-            <SectionTitle n={5} title="KYC & Onboarding Verification Status" icon="id-card" />
+            <SectionTitle n={5} title={i18n.t('employee_settings.kyc_onboarding_verification_status','KYC & Onboarding Verification Status')} icon="id-card" />
             <View style={[styles.formCard, { backgroundColor: bgSecondary, borderColor: borderCol }]}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14, gap: 8 }}>
-                <Text style={{ fontSize: 14.5, fontWeight: '800', color: colors.text }}>Onboarding Step Progress</Text>
+                <Text style={{ fontSize: 14.5, fontWeight: '800', color: colors.text }}>{i18n.t('employee_settings.onboarding_step_progress','Onboarding Step Progress')} </Text>
                 <View style={[styles.kycBadge, { backgroundColor: kyc.kyc_status === 'VERIFIED' ? '#D1FAE5' : '#FEF3C7' }]}>
                   <Text style={{ fontSize: 11.5, fontWeight: '800', color: kyc.kyc_status === 'VERIFIED' ? '#065F46' : '#92400E' }}>
                     KYC {kyc.kyc_status || 'VERIFIED'}
@@ -450,7 +453,7 @@ export default function EmployeeSettingsScreen() {
                 </View>
               ))}
               <TouchableOpacity style={[styles.primaryBtn, { backgroundColor: ACCENT, marginTop: 16 }]} onPress={() => router.push('/(app)/employee-onboarding' as any)}>
-                <Text style={styles.primaryBtnText}>Open Onboarding Wizard →</Text>
+                <Text style={styles.primaryBtnText}>{i18n.t('employee_settings.open_onboarding_wizard','Open Onboarding Wizard →')} </Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -459,16 +462,16 @@ export default function EmployeeSettingsScreen() {
       case 'employment':
         return (
           <View>
-            <SectionTitle n={6} title="Official Employment Parameters" icon="business" />
+            <SectionTitle n={6} title={i18n.t('employee_settings.official_employment_parameters','Official Employment Parameters')} icon="business" />
             <View style={styles.fieldGrid}>
-              <Field label="EMPLOYEE REF ID" value={empCode} />
-              <Field label="DESIGNATION" value={designation} accent />
-              <Field label="DEPARTMENT" value={department} />
-              <Field label="REPORTING MANAGER" value={managerName} />
-              <Field label="WORK LOCATION" value={jDetails.work_location || emp.work_location || 'Office / Main Branch'} />
-              <Field label="EMPLOYMENT TYPE & STATUS" value={`${jDetails.employment_type || emp.employment_type || 'Full-Time Regular'} (Active)`} />
-              <Field label="JOINING DATE" value={jDetails.joining_date ? new Date(jDetails.joining_date).toLocaleDateString('en-IN') : 'Verified Employee'} />
-              <Field label="TARGET & INCENTIVES" value={jDetails.target_applicable ? 'Standard Incentive Model' : 'Performance Tier Matrix'} />
+              <Field label={i18n.t('employee_settings.employee_ref_id','EMPLOYEE REF ID')} value={empCode} />
+              <Field label={i18n.t('employee_settings.designation','DESIGNATION')} value={designation} accent />
+              <Field label={i18n.t('employee_settings.department','DEPARTMENT')} value={department} />
+              <Field label={i18n.t('employee_settings.reporting_manager','REPORTING MANAGER')} value={managerName} />
+              <Field label={i18n.t('employee_settings.work_location','WORK LOCATION')} value={jDetails.work_location || emp.work_location || 'Office / Main Branch'} />
+              <Field label={i18n.t('employee_settings.employment_type_status','EMPLOYMENT TYPE & STATUS')} value={`${jDetails.employment_type || emp.employment_type || 'Full-Time Regular'} (Active)`} />
+              <Field label={i18n.t('employee_settings.joining_date','JOINING DATE')} value={jDetails.joining_date ? new Date(jDetails.joining_date).toLocaleDateString('en-IN') : 'Verified Employee'} />
+              <Field label={i18n.t('employee_settings.target_incentives','TARGET & INCENTIVES')} value={jDetails.target_applicable ? 'Standard Incentive Model' : 'Performance Tier Matrix'} />
             </View>
           </View>
         );
@@ -476,35 +479,35 @@ export default function EmployeeSettingsScreen() {
       case 'appearance':
         return (
           <View>
-            <SectionTitle n={7} title="Appearance & Visual Theme Settings" icon="moon" />
+            <SectionTitle n={7} title={i18n.t('employee_settings.appearance_visual_theme_settings','Appearance & Visual Theme Settings')} icon="moon" />
             <View style={[styles.formCard, { backgroundColor: bgSecondary, borderColor: borderCol }]}>
-              <Text style={[styles.formTitle, { color: colors.text }]}>Theme Interface Mode</Text>
+              <Text style={[styles.formTitle, { color: colors.text }]}>{i18n.t('employee_settings.theme_interface_mode','Theme Interface Mode')} </Text>
               <View style={{ flexDirection: 'row', gap: 10 }}>
                 <TouchableOpacity
                   style={[styles.themeBtn, { borderColor: !isDark ? ACCENT : borderCol, backgroundColor: '#FFFFFF' }]}
                   onPress={() => !isDark && toggleTheme()}
                 >
                   <Text style={{ fontSize: 16 }}>☀️</Text>
-                  <Text style={{ fontSize: 13, fontWeight: '800', color: '#0F172A' }}>Light</Text>
+                  <Text style={{ fontSize: 13, fontWeight: '800', color: '#0F172A' }}>{i18n.t('employee_settings.light','Light')} </Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   style={[styles.themeBtn, { borderColor: isDark ? ACCENT : borderCol, backgroundColor: '#0F172A' }]}
                   onPress={() => isDark && toggleTheme()}
                 >
                   <Text style={{ fontSize: 16 }}>🌙</Text>
-                  <Text style={{ fontSize: 13, fontWeight: '800', color: '#FFFFFF' }}>Dark</Text>
+                  <Text style={{ fontSize: 13, fontWeight: '800', color: '#FFFFFF' }}>{i18n.t('employee_settings.dark','Dark')} </Text>
                 </TouchableOpacity>
               </View>
             </View>
             <View style={[styles.formCard, { backgroundColor: bgSecondary, borderColor: borderCol }]}>
-              <Text style={[styles.formTitle, { color: colors.text }]}>Display Contrast & Scaling</Text>
-              <Text style={{ fontSize: 12, color: colors.textMid, marginBottom: 12 }}>Adjust portal visual density and font scaling preference.</Text>
+              <Text style={[styles.formTitle, { color: colors.text }]}>{i18n.t('employee_settings.display_contrast_scaling','Display Contrast & Scaling')} </Text>
+              <Text style={{ fontSize: 12, color: colors.textMid, marginBottom: 12 }}>{i18n.t('employee_settings.adjust_portal_visual_density_and_font_scaling_pr','Adjust portal visual density and font scaling preference.')} </Text>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                 <TouchableOpacity style={[styles.scaleBtn, { borderColor: borderCol, backgroundColor: cardBg }]} onPress={() => Alert.alert('Standard scaling active (100%)')}>
-                  <Text style={{ fontSize: 12.5, fontWeight: '700', color: colors.text }}>100% Standard</Text>
+                  <Text style={{ fontSize: 12.5, fontWeight: '700', color: colors.text }}>{i18n.t('employee_settings.100_standard','100% Standard')} </Text>
                 </TouchableOpacity>
                 <TouchableOpacity style={[styles.scaleBtn, { borderColor: ACCENT, backgroundColor: `${ACCENT}15` }]} onPress={() => Alert.alert('Compact scaling active (85%)')}>
-                  <Text style={{ fontSize: 12.5, fontWeight: '800', color: ACCENT }}>85% Compact (Recommended)</Text>
+                  <Text style={{ fontSize: 12.5, fontWeight: '800', color: ACCENT }}>{i18n.t('employee_settings.85_compact_recommended','85% Compact (Recommended)')} </Text>
                 </TouchableOpacity>
               </View>
             </View>
@@ -514,22 +517,22 @@ export default function EmployeeSettingsScreen() {
       case 'preferences':
         return (
           <View>
-            <SectionTitle n={8} title="Application & Workspace Preferences" icon="phone-portrait" />
+            <SectionTitle n={8} title={i18n.t('employee_settings.application_workspace_preferences','Application & Workspace Preferences')} icon="phone-portrait" />
             <View style={[styles.formCard, { backgroundColor: bgSecondary, borderColor: borderCol }]}>
-              <Text style={[styles.formTitle, { color: colors.text }]}>Default Filter & Date Ranges</Text>
-              <Text style={[styles.fieldLabel, { color: colors.textMid, marginBottom: 4 }]}>DEFAULT DASHBOARD RANGE</Text>
+              <Text style={[styles.formTitle, { color: colors.text }]}>{i18n.t('employee_settings.default_filter_date_ranges','Default Filter & Date Ranges')} </Text>
+              <Text style={[styles.fieldLabel, { color: colors.textMid, marginBottom: 4 }]}>{i18n.t('employee_settings.default_dashboard_range','DEFAULT DASHBOARD RANGE')} </Text>
               <View style={[styles.selectBox, { backgroundColor: cardBg, borderColor: borderCol }]}>
                 <Text style={{ fontSize: 13, fontWeight: '700', color: colors.text }}>{dashboardRange}</Text>
                 <Icon name="chevron-down" size={14} color={colors.textMid} />
               </View>
-              <Text style={[styles.fieldLabel, { color: colors.textMid, marginBottom: 4, marginTop: 12 }]}>DEFAULT EXPORT FORMAT</Text>
+              <Text style={[styles.fieldLabel, { color: colors.textMid, marginBottom: 4, marginTop: 12 }]}>{i18n.t('employee_settings.default_export_format','DEFAULT EXPORT FORMAT')} </Text>
               <View style={[styles.selectBox, { backgroundColor: cardBg, borderColor: borderCol }]}>
                 <Text style={{ fontSize: 13, fontWeight: '700', color: colors.text }}>{exportFormat}</Text>
                 <Icon name="chevron-down" size={14} color={colors.textMid} />
               </View>
             </View>
             <View style={[styles.formCard, { backgroundColor: bgSecondary, borderColor: borderCol }]}>
-              <Text style={[styles.formTitle, { color: colors.text }]}>Data Sync & Live Auto-Refresh</Text>
+              <Text style={[styles.formTitle, { color: colors.text }]}>{i18n.t('employee_settings.data_sync_live_auto_refresh','Data Sync & Live Auto-Refresh')} </Text>
               <TouchableOpacity style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }} onPress={() => setAutoRefresh(v => !v)}>
                 <View style={[styles.checkbox, { borderColor: autoRefresh ? ACCENT : colors.textLight, backgroundColor: autoRefresh ? ACCENT : 'transparent' }]}>
                   {autoRefresh && <Icon name="check" size={12} color="#fff" />}
@@ -545,28 +548,28 @@ export default function EmployeeSettingsScreen() {
       case 'help':
         return (
           <View>
-            <SectionTitle n={9} title="Help Desk & Support Desk" icon="headset" />
+            <SectionTitle n={9} title={i18n.t('employee_settings.help_desk_support_desk','Help Desk & Support Desk')} icon="headset" />
             <View style={{ gap: 10 }}>
               <TouchableOpacity style={[styles.helpCard, { backgroundColor: bgSecondary, borderColor: borderCol }]} onPress={() => setShowTicketModal(true)}>
                 <View style={styles.helpIconWrap}><Icon name="headset" size={20} color={ACCENT} /></View>
                 <View style={{ flex: 1 }}>
-                  <Text style={{ fontSize: 13.5, fontWeight: '800', color: colors.text }}>Raise Ticket</Text>
-                  <Text style={{ fontSize: 11, color: colors.textMid }}>Submit support request</Text>
+                  <Text style={{ fontSize: 13.5, fontWeight: '800', color: colors.text }}>{i18n.t('employee_settings.raise_ticket','Raise Ticket')} </Text>
+                  <Text style={{ fontSize: 11, color: colors.textMid }}>{i18n.t('employee_settings.submit_support_request','Submit support request')} </Text>
                 </View>
                 <Icon name="chevron-right" size={16} color={colors.textLight} />
               </TouchableOpacity>
               <TouchableOpacity style={[styles.helpCard, { backgroundColor: bgSecondary, borderColor: borderCol }]} onPress={() => Alert.alert('HR Contact', 'hr@gharkapaisa.in | +91 98765 43210')}>
                 <View style={styles.helpIconWrap}><Icon name="person" size={20} color={ACCENT} /></View>
                 <View style={{ flex: 1 }}>
-                  <Text style={{ fontSize: 13.5, fontWeight: '800', color: colors.text }}>Contact HR</Text>
-                  <Text style={{ fontSize: 11, color: colors.textMid }}>hr@gharkapaisa.in</Text>
+                  <Text style={{ fontSize: 13.5, fontWeight: '800', color: colors.text }}>{i18n.t('employee_settings.contact_hr','Contact HR')} </Text>
+                  <Text style={{ fontSize: 11, color: colors.textMid }}>{i18n.t('employee_settings.hr_gharkapaisa_in','hr@gharkapaisa.in')} </Text>
                 </View>
                 <Icon name="chevron-right" size={16} color={colors.textLight} />
               </TouchableOpacity>
               <TouchableOpacity style={[styles.helpCard, { backgroundColor: bgSecondary, borderColor: borderCol }]} onPress={() => Alert.alert('Manager Contact', managerName)}>
                 <View style={styles.helpIconWrap}><Icon name="business" size={20} color={ACCENT} /></View>
                 <View style={{ flex: 1 }}>
-                  <Text style={{ fontSize: 13.5, fontWeight: '800', color: colors.text }}>Contact Manager</Text>
+                  <Text style={{ fontSize: 13.5, fontWeight: '800', color: colors.text }}>{i18n.t('employee_settings.contact_manager','Contact Manager')} </Text>
                   <Text style={{ fontSize: 11, color: colors.textMid }}>{managerName}</Text>
                 </View>
                 <Icon name="chevron-right" size={16} color={colors.textLight} />
@@ -574,7 +577,7 @@ export default function EmployeeSettingsScreen() {
             </View>
 
             <View style={{ marginTop: 16 }}>
-              <FaqAccordion categories={['general', 'employee']} title="Help & FAQ" />
+              <FaqAccordion categories={['general', 'employee']} title={i18n.t('employee_settings.help_faq','Help & FAQ')} />
             </View>
           </View>
         );
@@ -582,7 +585,7 @@ export default function EmployeeSettingsScreen() {
       case 'legal':
         return (
           <View>
-            <SectionTitle n={10} title="Legal & Compliance Policies" icon="document-text" />
+            <SectionTitle n={10} title={i18n.t('employee_settings.legal_compliance_policies','Legal & Compliance Policies')} icon="document-text" />
             <View style={{ gap: 10 }}>
               {[
                 { title: 'Workplace Code of Conduct', desc: 'Enforces ethics, non-disclosure, customer data protection, and professional standards across all team operations.', url: 'https://gharkapaisa.in/terms' },
@@ -592,13 +595,13 @@ export default function EmployeeSettingsScreen() {
                   <Text style={{ fontSize: 13.5, fontWeight: '800', color: colors.text, marginBottom: 4 }}>{item.title}</Text>
                   <Text style={{ fontSize: 11.5, color: colors.textMid, lineHeight: 17, marginBottom: 8 }}>{item.desc}</Text>
                   <TouchableOpacity onPress={() => Linking.openURL(item.url).catch(() => {})}>
-                    <Text style={{ fontSize: 11.5, fontWeight: '800', color: ACCENT }}>View Full Policy ↗</Text>
+                    <Text style={{ fontSize: 11.5, fontWeight: '800', color: ACCENT }}>{i18n.t('employee_settings.view_full_policy','View Full Policy ↗')} </Text>
                   </TouchableOpacity>
                 </View>
               ))}
               <View style={[styles.infoBox, { backgroundColor: `${ACCENT}10`, borderColor: `${ACCENT}30`, marginTop: 4 }]}>
                 <Text style={{ fontSize: 11.5, color: colors.text }}>
-                  <Text style={{ fontWeight: '800' }}>GharKaPaisa Enterprise Platform Version:</Text> v2.4.0 (Production Release)
+                  <Text style={{ fontWeight: '800' }}>{i18n.t('employee_settings.gharkapaisa_enterprise_platform_version','GharKaPaisa Enterprise Platform Version:')} </Text> v2.4.0 (Production Release)
                 </Text>
               </View>
             </View>
@@ -608,14 +611,14 @@ export default function EmployeeSettingsScreen() {
       case 'danger':
         return (
           <View>
-            <SectionTitle n={11} title="Danger Zone - Account Deletion" icon="warning" danger />
+            <SectionTitle n={11} title={i18n.t('employee_settings.danger_zone_account_deletion','Danger Zone - Account Deletion')} icon="warning" danger />
             <View style={{ backgroundColor: '#FEF2F2', borderWidth: 2, borderColor: '#EF4444', borderRadius: 16, padding: 18 }}>
-              <Text style={{ fontSize: 14.5, fontWeight: '800', color: '#EF4444', marginBottom: 8 }}>Delete Account</Text>
+              <Text style={{ fontSize: 14.5, fontWeight: '800', color: '#EF4444', marginBottom: 8 }}>{i18n.t('employee_settings.delete_account','Delete Account')} </Text>
               <Text style={{ fontSize: 13, color: '#991B1B', lineHeight: 19, marginBottom: 14 }}>
                 Once you delete your account, there is no going back. Please be certain.
               </Text>
               <TouchableOpacity style={[styles.primaryBtn, { backgroundColor: '#EF4444' }]} onPress={() => { setDeleteMode('temporary'); setDeleteAcknowledged(false); setShowDeleteModal(true); }}>
-                <Text style={styles.primaryBtnText}>Delete Account</Text>
+                <Text style={styles.primaryBtnText}>{i18n.t('employee_settings.delete_account','Delete Account')} </Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -668,7 +671,7 @@ export default function EmployeeSettingsScreen() {
         {/* Logout */}
         <TouchableOpacity style={styles.logoutBtn} onPress={async () => { await logout?.(); router.replace('/(auth)/login' as any); }}>
           <Icon name="log-out" size={16} color="#DC2626" />
-          <Text style={styles.logoutText}>Log Out of Portal</Text>
+          <Text style={styles.logoutText}>{i18n.t('employee_settings.log_out_of_portal','Log Out of Portal')} </Text>
         </TouchableOpacity>
       </ScrollView>
 
@@ -676,17 +679,17 @@ export default function EmployeeSettingsScreen() {
       <Modal visible={showTicketModal} transparent animationType="slide" onRequestClose={() => setShowTicketModal(false)}>
         <View style={styles.modalOverlay}>
           <View style={[styles.modalCard, { backgroundColor: cardBg, borderColor: borderCol }]}>
-            <Text style={[styles.modalTitle, { color: colors.text }]}>Submit Employee Support Request</Text>
+            <Text style={[styles.modalTitle, { color: colors.text }]}>{i18n.t('employee_settings.submit_employee_support_request','Submit Employee Support Request')} </Text>
             <TextInput
               style={[styles.input, { backgroundColor: bgSecondary, borderColor: borderCol, color: colors.text }]}
-              placeholder="Ticket Subject (e.g. Incentive discrepancy / Lead re-assignment)"
+              placeholder={i18n.t('employee_settings.ticket_subject_e_g_incentive_discrepancy_lead_re','Ticket Subject (e.g. Incentive discrepancy / Lead re-assignment)')}
               placeholderTextColor={colors.textLight}
               value={ticketForm.subject}
               onChangeText={(t) => setTicketForm(p => ({ ...p, subject: t }))}
             />
             <TextInput
               style={[styles.input, styles.textArea, { backgroundColor: bgSecondary, borderColor: borderCol, color: colors.text }]}
-              placeholder="Provide details about your query or technical issue..."
+              placeholder={i18n.t('employee_settings.provide_details_about_your_query_or_technical_is','Provide details about your query or technical issue...')}
               placeholderTextColor={colors.textLight}
               multiline
               numberOfLines={4}
@@ -695,10 +698,10 @@ export default function EmployeeSettingsScreen() {
             />
             <View style={{ flexDirection: 'row', gap: 10, justifyContent: 'flex-end' }}>
               <TouchableOpacity style={[styles.modalBtn, { borderColor: borderCol }]} onPress={() => setShowTicketModal(false)}>
-                <Text style={{ fontSize: 12.5, fontWeight: '700', color: colors.text }}>Cancel</Text>
+                <Text style={{ fontSize: 12.5, fontWeight: '700', color: colors.text }}>{i18n.t('employee_settings.cancel','Cancel')} </Text>
               </TouchableOpacity>
               <TouchableOpacity style={[styles.modalBtn, { backgroundColor: ACCENT, borderColor: 'transparent' }]} onPress={handleSupportTicket}>
-                <Text style={{ fontSize: 12.5, fontWeight: '800', color: '#fff' }}>Submit Ticket</Text>
+                <Text style={{ fontSize: 12.5, fontWeight: '800', color: '#fff' }}>{i18n.t('employee_settings.submit_ticket','Submit Ticket')} </Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -709,8 +712,8 @@ export default function EmployeeSettingsScreen() {
       <Modal visible={showDeleteModal} transparent animationType="fade" onRequestClose={() => setShowDeleteModal(false)}>
         <View style={styles.modalOverlay}>
           <View style={[styles.modalCard, { backgroundColor: cardBg, borderColor: borderCol }]}>
-            <Text style={[styles.modalTitle, { color: '#EF4444' }]}>Delete Account</Text>
-            <Text style={[styles.fieldLabel, { color: colors.textMid, marginBottom: 8 }]}>Deletion Mode</Text>
+            <Text style={[styles.modalTitle, { color: '#EF4444' }]}>{i18n.t('employee_settings.delete_account','Delete Account')} </Text>
+            <Text style={[styles.fieldLabel, { color: colors.textMid, marginBottom: 8 }]}>{i18n.t('employee_settings.deletion_mode','Deletion Mode')} </Text>
             <View style={{ flexDirection: 'row', gap: 10, marginBottom: 14 }}>
               {(['temporary', 'permanent'] as const).map((m) => (
                 <TouchableOpacity
@@ -744,14 +747,14 @@ export default function EmployeeSettingsScreen() {
             </TouchableOpacity>
             <View style={{ flexDirection: 'row', gap: 10, justifyContent: 'flex-end' }}>
               <TouchableOpacity style={[styles.modalBtn, { borderColor: borderCol }]} onPress={() => setShowDeleteModal(false)}>
-                <Text style={{ fontSize: 12.5, fontWeight: '700', color: colors.text }}>Cancel</Text>
+                <Text style={{ fontSize: 12.5, fontWeight: '700', color: colors.text }}>{i18n.t('employee_settings.cancel','Cancel')} </Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.modalBtn, { backgroundColor: '#EF4444', borderColor: 'transparent', opacity: (!deleteAcknowledged || deleteLoading) ? 0.5 : 1 }]}
                 onPress={handleDeleteAccount}
                 disabled={!deleteAcknowledged || deleteLoading}
               >
-                {deleteLoading ? <ActivityIndicator size="small" color="#fff" /> : <Text style={{ fontSize: 12.5, fontWeight: '800', color: '#fff' }}>Confirm Deletion</Text>}
+                {deleteLoading ? <ActivityIndicator size="small" color="#fff" /> : <Text style={{ fontSize: 12.5, fontWeight: '800', color: '#fff' }}>{i18n.t('employee_settings.confirm_deletion','Confirm Deletion')} </Text>}
               </TouchableOpacity>
             </View>
           </View>

@@ -11,10 +11,13 @@ import { Icon } from '../../components/Icon';
 import { Button } from '../../components/Button';
 import { fetchEmployeeOnboardingStatus, submitOnboardingStep } from '../../services/employee.service';
 import { getEnrollmentStatus } from '../../services/attendance.service';
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
 
 type OnboardingStep = 'JOINING_FORM' | 'TERMS' | 'KYC' | 'VERIFICATION' | 'COMPLETED';
 
 export default function EmployeeOnboardingScreen() {
+  useTranslation(); // subscribe to language changes
   const { colors } = useTheme();
   const [currentStep, setCurrentStep] = useState<OnboardingStep>('JOINING_FORM');
   const [loading, setLoading] = useState(false);
@@ -178,31 +181,31 @@ export default function EmployeeOnboardingScreen() {
 
   const renderJoiningForm = () => (
     <Card style={styles.card}>
-      <Text style={styles.cardTitle}>Joining Form</Text>
-      <Text style={styles.cardSubtitle}>Please fill in your personal details</Text>
+      <Text style={styles.cardTitle}>{i18n.t('employee_onboarding.joining_form','Joining Form')} </Text>
+      <Text style={styles.cardSubtitle}>{i18n.t('employee_onboarding.please_fill_in_your_personal_details','Please fill in your personal details')} </Text>
 
       <View style={styles.formGroup}>
-        <Text style={styles.label}>Full Name *</Text>
+        <Text style={styles.label}>{i18n.t('employee_onboarding.full_name','Full Name *')} </Text>
         <TextInput
           style={styles.input}
           value={formData.fullName}
           onChangeText={(text) => setFormData({ ...formData, fullName: text })}
-          placeholder="Enter your full name"
+          placeholder={i18n.t('employee_onboarding.enter_your_full_name','Enter your full name')}
         />
       </View>
 
       <View style={styles.formGroup}>
-        <Text style={styles.label}>Date of Birth *</Text>
+        <Text style={styles.label}>{i18n.t('employee_onboarding.date_of_birth','Date of Birth *')} </Text>
         <TextInput
           style={styles.input}
           value={formData.dateOfBirth}
           onChangeText={(text) => setFormData({ ...formData, dateOfBirth: text })}
-          placeholder="DD/MM/YYYY"
+          placeholder={i18n.t('employee_onboarding.dd_mm_yyyy','DD/MM/YYYY')}
         />
       </View>
 
       <View style={styles.formGroup}>
-        <Text style={styles.label}>Gender *</Text>
+        <Text style={styles.label}>{i18n.t('employee_onboarding.gender','Gender *')} </Text>
         <View style={styles.buttonGroup}>
           {['Male', 'Female', 'Other'].map((gender) => (
             <TouchableOpacity
@@ -227,92 +230,92 @@ export default function EmployeeOnboardingScreen() {
       </View>
 
       <View style={styles.formGroup}>
-        <Text style={styles.label}>Father's Name *</Text>
+        <Text style={styles.label}>{i18n.t('employee_onboarding.father_s_name','Father\'s Name *')} </Text>
         <TextInput
           style={styles.input}
           value={formData.fatherName}
           onChangeText={(text) => setFormData({ ...formData, fatherName: text })}
-          placeholder="Enter father's name"
+          placeholder={i18n.t('employee_onboarding.enter_father_s_name','Enter father\'s name')}
         />
       </View>
 
       <View style={styles.formGroup}>
-        <Text style={styles.label}>Mother's Name *</Text>
+        <Text style={styles.label}>{i18n.t('employee_onboarding.mother_s_name','Mother\'s Name *')} </Text>
         <TextInput
           style={styles.input}
           value={formData.motherName}
           onChangeText={(text) => setFormData({ ...formData, motherName: text })}
-          placeholder="Enter mother's name"
+          placeholder={i18n.t('employee_onboarding.enter_mother_s_name','Enter mother\'s name')}
         />
       </View>
 
       <View style={styles.formGroup}>
-        <Text style={styles.label}>Address *</Text>
+        <Text style={styles.label}>{i18n.t('employee_onboarding.address','Address *')} </Text>
         <TextInput
           style={[styles.input, styles.textArea]}
           value={formData.address}
           onChangeText={(text) => setFormData({ ...formData, address: text })}
-          placeholder="Enter your full address"
+          placeholder={i18n.t('employee_onboarding.enter_your_full_address','Enter your full address')}
           multiline
           numberOfLines={3}
         />
       </View>
 
       <View style={styles.formGroup}>
-        <Text style={styles.label}>City *</Text>
+        <Text style={styles.label}>{i18n.t('employee_onboarding.city','City *')} </Text>
         <TextInput
           style={styles.input}
           value={formData.city}
           onChangeText={(text) => setFormData({ ...formData, city: text })}
-          placeholder="Enter city"
+          placeholder={i18n.t('employee_onboarding.enter_city','Enter city')}
         />
       </View>
 
       <View style={styles.formGroup}>
-        <Text style={styles.label}>State *</Text>
+        <Text style={styles.label}>{i18n.t('employee_onboarding.state','State *')} </Text>
         <TextInput
           style={styles.input}
           value={formData.state}
           onChangeText={(text) => setFormData({ ...formData, state: text })}
-          placeholder="Enter state"
+          placeholder={i18n.t('employee_onboarding.enter_state','Enter state')}
         />
       </View>
 
       <View style={styles.formGroup}>
-        <Text style={styles.label}>Pincode *</Text>
+        <Text style={styles.label}>{i18n.t('employee_onboarding.pincode','Pincode *')} </Text>
         <TextInput
           style={styles.input}
           value={formData.pincode}
           onChangeText={(text) => setFormData({ ...formData, pincode: text })}
-          placeholder="Enter pincode"
+          placeholder={i18n.t('employee_onboarding.enter_pincode','Enter pincode')}
           keyboardType="numeric"
           maxLength={6}
         />
       </View>
 
       <View style={styles.formGroup}>
-        <Text style={styles.label}>Emergency Contact *</Text>
+        <Text style={styles.label}>{i18n.t('employee_onboarding.emergency_contact','Emergency Contact *')} </Text>
         <TextInput
           style={styles.input}
           value={formData.emergencyContact}
           onChangeText={(text) => setFormData({ ...formData, emergencyContact: text })}
-          placeholder="Enter emergency contact number"
+          placeholder={i18n.t('employee_onboarding.enter_emergency_contact_number','Enter emergency contact number')}
           keyboardType="phone-pad"
         />
       </View>
 
       <View style={styles.formGroup}>
-        <Text style={styles.label}>Emergency Relation *</Text>
+        <Text style={styles.label}>{i18n.t('employee_onboarding.emergency_relation','Emergency Relation *')} </Text>
         <TextInput
           style={styles.input}
           value={formData.emergencyRelation}
           onChangeText={(text) => setFormData({ ...formData, emergencyRelation: text })}
-          placeholder="e.g., Father, Spouse, Sibling"
+          placeholder={i18n.t('employee_onboarding.e_g_father_spouse_sibling','e.g., Father, Spouse, Sibling')}
         />
       </View>
 
       <Button
-        title="Next: Terms & Conditions"
+        title={i18n.t('employee_onboarding.next_terms_conditions','Next: Terms & Conditions')}
         onPress={handleStepSubmit}
         loading={loading}
         style={{ marginTop: spacing.md }}
@@ -322,8 +325,8 @@ export default function EmployeeOnboardingScreen() {
 
   const renderTerms = () => (
     <Card style={styles.card}>
-      <Text style={styles.cardTitle}>Terms & Conditions</Text>
-      <Text style={styles.cardSubtitle}>Please read and accept the terms</Text>
+      <Text style={styles.cardTitle}>{i18n.t('employee_onboarding.terms_conditions','Terms & Conditions')} </Text>
+      <Text style={styles.cardSubtitle}>{i18n.t('employee_onboarding.please_read_and_accept_the_terms','Please read and accept the terms')} </Text>
 
       <ScrollView style={styles.termsContent}>
         <Text style={styles.termsText}>
@@ -356,11 +359,11 @@ export default function EmployeeOnboardingScreen() {
         <View style={[styles.checkbox, formData.termsAccepted && styles.checkboxChecked]}>
           {formData.termsAccepted && <Icon name="check" size={14} color="#fff" />}
         </View>
-        <Text style={styles.checkboxLabel}>I accept the Terms & Conditions</Text>
+        <Text style={styles.checkboxLabel}>{i18n.t('employee_onboarding.i_accept_the_terms_conditions','I accept the Terms & Conditions')} </Text>
       </TouchableOpacity>
 
       <Button
-        title="Next: KYC Verification"
+        title={i18n.t('employee_onboarding.next_kyc_verification','Next: KYC Verification')}
         onPress={handleStepSubmit}
         loading={loading}
         disabled={!formData.termsAccepted}
@@ -371,16 +374,16 @@ export default function EmployeeOnboardingScreen() {
 
   const renderKYC = () => (
     <Card style={styles.card}>
-      <Text style={styles.cardTitle}>KYC Verification</Text>
-      <Text style={styles.cardSubtitle}>Upload your KYC documents</Text>
+      <Text style={styles.cardTitle}>{i18n.t('employee_onboarding.kyc_verification','KYC Verification')} </Text>
+      <Text style={styles.cardSubtitle}>{i18n.t('employee_onboarding.upload_your_kyc_documents','Upload your KYC documents')} </Text>
 
       <View style={styles.formGroup}>
-        <Text style={styles.label}>PAN Number *</Text>
+        <Text style={styles.label}>{i18n.t('employee_onboarding.pan_number','PAN Number *')} </Text>
         <TextInput
           style={styles.input}
           value={formData.panNumber}
           onChangeText={(text) => setFormData({ ...formData, panNumber: text.toUpperCase() })}
-          placeholder="Enter PAN number"
+          placeholder={i18n.t('employee_onboarding.enter_pan_number','Enter PAN number')}
           autoCapitalize="characters"
           maxLength={10}
         />
@@ -394,12 +397,12 @@ export default function EmployeeOnboardingScreen() {
       </TouchableOpacity>
 
       <View style={styles.formGroup}>
-        <Text style={styles.label}>Aadhaar Number *</Text>
+        <Text style={styles.label}>{i18n.t('employee_onboarding.aadhaar_number','Aadhaar Number *')} </Text>
         <TextInput
           style={styles.input}
           value={formData.aadhaarNumber}
           onChangeText={(text) => setFormData({ ...formData, aadhaarNumber: text })}
-          placeholder="Enter Aadhaar number"
+          placeholder={i18n.t('employee_onboarding.enter_aadhaar_number','Enter Aadhaar number')}
           keyboardType="numeric"
           maxLength={12}
         />
@@ -412,37 +415,37 @@ export default function EmployeeOnboardingScreen() {
         </Text>
       </TouchableOpacity>
 
-      <Text style={styles.cardSubtitle}>Bank Account Details</Text>
+      <Text style={styles.cardSubtitle}>{i18n.t('employee_onboarding.bank_account_details','Bank Account Details')} </Text>
 
       <View style={styles.formGroup}>
-        <Text style={styles.label}>Account Holder Name *</Text>
+        <Text style={styles.label}>{i18n.t('employee_onboarding.account_holder_name','Account Holder Name *')} </Text>
         <TextInput
           style={styles.input}
           value={formData.bankAccountHolderName}
           onChangeText={(text) => setFormData({ ...formData, bankAccountHolderName: text })}
-          placeholder="Name as per bank account"
+          placeholder={i18n.t('employee_onboarding.name_as_per_bank_account','Name as per bank account')}
         />
       </View>
 
       <View style={styles.formGroup}>
-        <Text style={styles.label}>Account Number *</Text>
+        <Text style={styles.label}>{i18n.t('employee_onboarding.account_number','Account Number *')} </Text>
         <TextInput
           style={styles.input}
           value={formData.bankAccountNumber}
           onChangeText={(text) => setFormData({ ...formData, bankAccountNumber: text.replace(/\D/g, '') })}
-          placeholder="Bank account number"
+          placeholder={i18n.t('employee_onboarding.bank_account_number','Bank account number')}
           keyboardType="numeric"
           maxLength={18}
         />
       </View>
 
       <View style={styles.formGroup}>
-        <Text style={styles.label}>IFSC Code *</Text>
+        <Text style={styles.label}>{i18n.t('employee_onboarding.ifsc_code','IFSC Code *')} </Text>
         <TextInput
           style={styles.input}
           value={formData.ifscCode}
           onChangeText={(text) => setFormData({ ...formData, ifscCode: text.toUpperCase() })}
-          placeholder="e.g. HDFC0001234"
+          placeholder={i18n.t('employee_onboarding.e_g_hdfc0001234','e.g. HDFC0001234')}
           autoCapitalize="characters"
           maxLength={11}
         />
@@ -456,7 +459,7 @@ export default function EmployeeOnboardingScreen() {
       </TouchableOpacity>
 
       <Button
-        title="Next: Face Verification"
+        title={i18n.t('employee_onboarding.next_face_verification','Next: Face Verification')}
         onPress={handleStepSubmit}
         loading={loading}
         disabled={!formData.panNumber || !formData.aadhaarNumber || !formData.bankAccountHolderName || !formData.bankAccountNumber || !formData.ifscCode}
@@ -467,8 +470,8 @@ export default function EmployeeOnboardingScreen() {
 
   const renderVerification = () => (
     <Card style={styles.card}>
-      <Text style={styles.cardTitle}>Face Verification</Text>
-      <Text style={styles.cardSubtitle}>Complete face enrollment for attendance</Text>
+      <Text style={styles.cardTitle}>{i18n.t('employee_onboarding.face_verification','Face Verification')} </Text>
+      <Text style={styles.cardSubtitle}>{i18n.t('employee_onboarding.complete_face_enrollment_for_attendance','Complete face enrollment for attendance')} </Text>
 
       <View style={styles.verificationBox}>
         <Icon name="user" size={64} color={colors.textLight} />
@@ -478,13 +481,13 @@ export default function EmployeeOnboardingScreen() {
       </View>
 
       <Button
-        title="Go to Face Enrollment"
+        title={i18n.t('employee_onboarding.go_to_face_enrollment','Go to Face Enrollment')}
         onPress={() => router.push('/(app)/attendance')}
         style={{ marginTop: spacing.md }}
       />
 
       <Button
-        title="I've Enrolled — Check Status"
+        title={i18n.t('employee_onboarding.i_ve_enrolled_check_status','I\'ve Enrolled — Check Status')}
         onPress={handleCompleteVerification}
         loading={loading}
         style={{ marginTop: spacing.sm }}
@@ -496,12 +499,12 @@ export default function EmployeeOnboardingScreen() {
     <Card style={styles.card}>
       <View style={styles.completedContainer}>
         <Icon name="check-circle" size={80} color="#10B981" />
-        <Text style={styles.completedTitle}>Onboarding Complete!</Text>
+        <Text style={styles.completedTitle}>{i18n.t('employee_onboarding.onboarding_complete','Onboarding Complete!')} </Text>
         <Text style={styles.completedText}>
           Your onboarding has been completed successfully. You can now start using the employee app.
         </Text>
         <Button
-          title="Go to Dashboard"
+          title={i18n.t('employee_onboarding.go_to_dashboard','Go to Dashboard')}
           onPress={() => router.push('/(app)/dashboard')}
           style={{ marginTop: spacing.lg }}
         />
@@ -567,9 +570,9 @@ export default function EmployeeOnboardingScreen() {
             <Icon name="chevron-left" size={24} color="#fff" />
           </TouchableOpacity>
           <View style={{ flex: 1, marginLeft: spacing.sm }}>
-            <Text style={styles.headerSubtitle}>EMPLOYEE ONBOARDING</Text>
-            <Text style={styles.headerTitle}>Complete Your Profile</Text>
-            <Text style={styles.headerDesc}>Join GharKaPaisa in 4 simple steps</Text>
+            <Text style={styles.headerSubtitle}>{i18n.t('employee_onboarding.employee_onboarding','EMPLOYEE ONBOARDING')} </Text>
+            <Text style={styles.headerTitle}>{i18n.t('employee_onboarding.complete_your_profile','Complete Your Profile')} </Text>
+            <Text style={styles.headerDesc}>{i18n.t('employee_onboarding.join_gharkapaisa_in_4_simple_steps','Join GharKaPaisa in 4 simple steps')} </Text>
           </View>
         </View>
 

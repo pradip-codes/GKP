@@ -12,10 +12,13 @@ import {
   EmployeeProfileData,
   EmployeeTeamMember,
 } from '../../services/employee.service';
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
 
 const ACCENT = '#0F766E';
 
 export default function EmployeeTeamScreen() {
+  useTranslation(); // subscribe to language changes
   const { colors, isDark } = useTheme();
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -58,8 +61,8 @@ export default function EmployeeTeamScreen() {
       >
         {/* Header — website: eyebrow + title */}
         <View style={{ marginBottom: 16 }}>
-          <Text style={{ fontSize: 11, fontWeight: '800', color: ACCENT, textTransform: 'uppercase', letterSpacing: 0.5 }}>Hierarchy Control</Text>
-          <Text style={{ fontSize: 22, fontWeight: '900', color: colors.text }}>My Team & Reporting Hierarchy</Text>
+          <Text style={{ fontSize: 11, fontWeight: '800', color: ACCENT, textTransform: 'uppercase', letterSpacing: 0.5 }}>{i18n.t('employee_team.hierarchy_control','Hierarchy Control')} </Text>
+          <Text style={{ fontSize: 22, fontWeight: '900', color: colors.text }}>{i18n.t('employee_team.my_team_reporting_hierarchy','My Team & Reporting Hierarchy')} </Text>
         </View>
 
         {/* Team table card */}
@@ -73,17 +76,17 @@ export default function EmployeeTeamScreen() {
           {loading ? (
             <View style={{ paddingVertical: 60, alignItems: 'center' }}>
               <ActivityIndicator size="large" color={ACCENT} />
-              <Text style={{ fontSize: 13, color: colors.textMid, marginTop: 10 }}>Loading team data...</Text>
+              <Text style={{ fontSize: 13, color: colors.textMid, marginTop: 10 }}>{i18n.t('employee_team.loading_team_data','Loading team data...')} </Text>
             </View>
           ) : error ? (
             <View style={{ paddingVertical: 50, alignItems: 'center' }}>
               <Text style={{ fontSize: 13, color: '#EF4444', marginBottom: 8 }}>{error}</Text>
-              <TouchableOpacity onPress={() => load()}><Text style={{ fontSize: 13, fontWeight: '800', color: ACCENT }}>Retry</Text></TouchableOpacity>
+              <TouchableOpacity onPress={() => load()}><Text style={{ fontSize: 13, fontWeight: '800', color: ACCENT }}>{i18n.t('employee_team.retry','Retry')} </Text></TouchableOpacity>
             </View>
           ) : team.length === 0 ? (
             <View style={{ paddingVertical: 60, alignItems: 'center' }}>
               <Icon name="users" size={36} color={colors.textLight} />
-              <Text style={{ fontSize: 14, fontWeight: '700', color: colors.textMid, marginTop: 10 }}>No team members assigned yet.</Text>
+              <Text style={{ fontSize: 14, fontWeight: '700', color: colors.textMid, marginTop: 10 }}>{i18n.t('employee_team.no_team_members_assigned_yet','No team members assigned yet.')} </Text>
             </View>
           ) : (
             team.map((m: any, i: number) => {
@@ -118,7 +121,7 @@ export default function EmployeeTeamScreen() {
         {/* Reporting chain summary (from profile hierarchy) */}
         {(profileData as any)?.hierarchy && (
           <View style={[styles.card, { backgroundColor: cardBg, borderColor: borderCol, marginTop: 14 }]}>
-            <Text style={{ fontSize: 13, fontWeight: '800', color: colors.textMid, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 10 }}>Your Reporting Chain</Text>
+            <Text style={{ fontSize: 13, fontWeight: '800', color: colors.textMid, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 10 }}>{i18n.t('employee_team.your_reporting_chain','Your Reporting Chain')} </Text>
             {[
               ['Branch Head', (profileData as any).hierarchy.branch_head_name],
               ['Senior Manager', (profileData as any).hierarchy.senior_manager_name],

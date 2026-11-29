@@ -32,8 +32,11 @@ import {
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { spacing } from '../../theme/spacing';
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
 
 export default function EmployeeReferralsScreen() {
+  useTranslation(); // subscribe to language changes
   const { colors } = useTheme();
   const router = useRouter();
   const { user } = useAuth();
@@ -231,7 +234,7 @@ export default function EmployeeReferralsScreen() {
     return (
       <View style={styles.centerContainer}>
         <ActivityIndicator size="large" color={colors.primary} />
-        <Text style={styles.loadingText}>Loading Referral Links...</Text>
+        <Text style={styles.loadingText}>{i18n.t('employee_referrals.loading_referral_links','Loading Referral Links...')} </Text>
       </View>
     );
   }
@@ -251,8 +254,8 @@ export default function EmployeeReferralsScreen() {
       {/* Header Card */}
       <View style={styles.headerCard}>
         <View style={styles.headerLeft}>
-          <Text style={styles.headerSubtitle}>PRODUCT REFERRAL HUB</Text>
-          <Text style={styles.headerTitle}>Employee Referrals</Text>
+          <Text style={styles.headerSubtitle}>{i18n.t('employee_referrals.product_referral_hub','PRODUCT REFERRAL HUB')} </Text>
+          <Text style={styles.headerTitle}>{i18n.t('employee_referrals.employee_referrals','Employee Referrals')} </Text>
           <Text style={styles.designationText}>
             Code: {empCode}
           </Text>
@@ -267,7 +270,7 @@ export default function EmployeeReferralsScreen() {
           <Icon name="alert-circle" size={18} color="#EF4444" />
           <Text style={styles.errorText}>{error}</Text>
           <TouchableOpacity onPress={() => loadData()}>
-            <Text style={styles.retryText}>Retry</Text>
+            <Text style={styles.retryText}>{i18n.t('employee_referrals.retry','Retry')} </Text>
           </TouchableOpacity>
         </View>
       ) : null}
@@ -279,13 +282,13 @@ export default function EmployeeReferralsScreen() {
             style={[styles.inviteToggleBtn, inviteType === 'EMPLOYEE' && styles.inviteToggleEmployee]}
             onPress={() => setInviteType('EMPLOYEE')}
           >
-            <Text style={[styles.inviteToggleText, inviteType === 'EMPLOYEE' && { color: '#FFFFFF' }]}>Invite Employee</Text>
+            <Text style={[styles.inviteToggleText, inviteType === 'EMPLOYEE' && { color: '#FFFFFF' }]}>{i18n.t('employee_referrals.invite_employee','Invite Employee')} </Text>
           </TouchableOpacity>
           <TouchableOpacity
             style={[styles.inviteToggleBtn, inviteType === 'PARTNER' && styles.inviteTogglePartner]}
             onPress={() => setInviteType('PARTNER')}
           >
-            <Text style={[styles.inviteToggleText, inviteType === 'PARTNER' && { color: '#FFFFFF' }]}>Invite Partner</Text>
+            <Text style={[styles.inviteToggleText, inviteType === 'PARTNER' && { color: '#FFFFFF' }]}>{i18n.t('employee_referrals.invite_partner','Invite Partner')} </Text>
           </TouchableOpacity>
         </View>
 
@@ -299,7 +302,7 @@ export default function EmployeeReferralsScreen() {
         </Text>
 
         <View style={styles.inviteRefBadge}>
-          <Text style={styles.inviteRefLabel}>Your Official Referral ID:</Text>
+          <Text style={styles.inviteRefLabel}>{i18n.t('employee_referrals.your_official_referral_id','Your Official Referral ID:')} </Text>
           <Text style={styles.inviteRefValue}>{empCode || 'GKP-EMP'}</Text>
         </View>
 
@@ -315,17 +318,17 @@ export default function EmployeeReferralsScreen() {
             <Text style={styles.inviteCopyText}>{copiedLink ? 'Copied' : 'Copy'}</Text>
           </TouchableOpacity>
         </View>
-        {copiedLink && <Text style={styles.inviteCopiedMsg}>✓ Copied to Clipboard!</Text>}
+        {copiedLink && <Text style={styles.inviteCopiedMsg}>{i18n.t('employee_referrals.copied_to_clipboard','✓ Copied to Clipboard!')} </Text>}
 
         <View style={styles.inviteShareRow}>
           <TouchableOpacity style={styles.inviteWaBtn} onPress={handleShareInviteWhatsApp}>
-            <Text style={styles.inviteWaText}>WhatsApp</Text>
+            <Text style={styles.inviteWaText}>{i18n.t('employee_referrals.whatsapp','WhatsApp')} </Text>
           </TouchableOpacity>
           <TouchableOpacity
             style={styles.inviteShareBtn}
             onPress={() => Share.share({ message: `Join GharKaPaisa as a ${inviteType === 'EMPLOYEE' ? 'Candidate Employee' : 'Partner'}! Register using my official referral code (${empCode}): ${currentInviteLink}` }).catch(() => {})}
           >
-            <Text style={styles.inviteShareText}>More</Text>
+            <Text style={styles.inviteShareText}>{i18n.t('employee_referrals.more','More')} </Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -350,31 +353,31 @@ export default function EmployeeReferralsScreen() {
       <View style={[styles.refCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
         <TouchableOpacity style={styles.refAddHeader} onPress={() => setShowAddForm((v) => !v)}>
           <Icon name="person-add" size={16} color={colors.primary} />
-          <Text style={[styles.refAddTitle, { color: colors.text }]}>Add Referral Manually</Text>
+          <Text style={[styles.refAddTitle, { color: colors.text }]}>{i18n.t('employee_referrals.add_referral_manually','Add Referral Manually')} </Text>
           <Icon name={showAddForm ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textLight} />
         </TouchableOpacity>
 
         {showAddForm && (
           <View style={{ marginTop: 10 }}>
-            <Text style={styles.refInputLabel}>Candidate Name *</Text>
+            <Text style={styles.refInputLabel}>{i18n.t('employee_referrals.candidate_name','Candidate Name *')} </Text>
             <TextInput
               style={[styles.refInput, { borderColor: colors.border, color: colors.text }]}
-              placeholder="Full name"
+              placeholder={i18n.t('employee_referrals.full_name','Full name')}
               placeholderTextColor={colors.textLight}
               value={refForm.candidate_name}
               onChangeText={(t) => setRefForm({ ...refForm, candidate_name: t })}
             />
-            <Text style={styles.refInputLabel}>Mobile Number *</Text>
+            <Text style={styles.refInputLabel}>{i18n.t('employee_referrals.mobile_number','Mobile Number *')} </Text>
             <TextInput
               style={[styles.refInput, { borderColor: colors.border, color: colors.text }]}
-              placeholder="10-digit mobile"
+              placeholder={i18n.t('employee_referrals.10_digit_mobile','10-digit mobile')}
               placeholderTextColor={colors.textLight}
               keyboardType="phone-pad"
               maxLength={10}
               value={refForm.mobile_number}
               onChangeText={(t) => setRefForm({ ...refForm, mobile_number: t.replace(/\D/g, '') })}
             />
-            <Text style={styles.refInputLabel}>Relationship</Text>
+            <Text style={styles.refInputLabel}>{i18n.t('employee_referrals.relationship','Relationship')} </Text>
             <View style={styles.refChipRow}>
               {RELATIONSHIPS.map((r) => (
                 <TouchableOpacity
@@ -386,13 +389,13 @@ export default function EmployeeReferralsScreen() {
                 </TouchableOpacity>
               ))}
             </View>
-            <Text style={styles.refInputLabel}>Preferred HR Representative</Text>
+            <Text style={styles.refInputLabel}>{i18n.t('employee_referrals.preferred_hr_representative','Preferred HR Representative')} </Text>
             <View style={styles.refChipRow}>
               <TouchableOpacity
                 style={[styles.refChip, !refForm.preferred_hr_id && styles.refChipActive]}
                 onPress={() => setRefForm({ ...refForm, preferred_hr_id: '' })}
               >
-                <Text style={[styles.refChipText, !refForm.preferred_hr_id && styles.refChipTextActive]}>Unassigned</Text>
+                <Text style={[styles.refChipText, !refForm.preferred_hr_id && styles.refChipTextActive]}>{i18n.t('employee_referrals.unassigned','Unassigned')} </Text>
               </TouchableOpacity>
               {(refMeta.hrOptions || []).map((hr) => (
                 <TouchableOpacity
@@ -414,7 +417,7 @@ export default function EmployeeReferralsScreen() {
               onPress={handleSubmitReferral}
               disabled={refSubmitting}
             >
-              {refSubmitting ? <ActivityIndicator size="small" color="#fff" /> : <Text style={styles.refSubmitText}>Save Referral</Text>}
+              {refSubmitting ? <ActivityIndicator size="small" color="#fff" /> : <Text style={styles.refSubmitText}>{i18n.t('employee_referrals.save_referral','Save Referral')} </Text>}
             </TouchableOpacity>
           </View>
         )}
@@ -422,11 +425,11 @@ export default function EmployeeReferralsScreen() {
 
       {/* Referral activity — same data as website table, card layout */}
       <View style={styles.sectionHeader}>
-        <Text style={styles.sectionTitle}>Referral Activity</Text>
+        <Text style={styles.sectionTitle}>{i18n.t('employee_referrals.referral_activity','Referral Activity')} </Text>
       </View>
       <TextInput
         style={[styles.refSearch, { borderColor: colors.border, color: colors.text }]}
-        placeholder="Search candidate, mobile, code..."
+        placeholder={i18n.t('employee_referrals.search_candidate_mobile_code','Search candidate, mobile, code...')}
         placeholderTextColor={colors.textLight}
         value={refSearch}
         onChangeText={setRefSearch}
@@ -435,8 +438,8 @@ export default function EmployeeReferralsScreen() {
       {referrals.length === 0 ? (
         <View style={styles.emptyCard}>
           <Icon name="people" size={28} color="#94A3B8" />
-          <Text style={styles.emptyTitle}>No referrals found</Text>
-          <Text style={styles.emptyDesc}>Candidates you refer will appear here with their registration and bonus status.</Text>
+          <Text style={styles.emptyTitle}>{i18n.t('employee_referrals.no_referrals_found','No referrals found')} </Text>
+          <Text style={styles.emptyDesc}>{i18n.t('employee_referrals.candidates_you_refer_will_appear_here_with_their','Candidates you refer will appear here with their registration and bonus status.')} </Text>
         </View>
       ) : (
         referrals.map((r) => (
@@ -452,20 +455,20 @@ export default function EmployeeReferralsScreen() {
             </View>
             <View style={styles.refItemGrid}>
               <View>
-                <Text style={styles.refItemLabel}>Referral source</Text>
+                <Text style={styles.refItemLabel}>{i18n.t('employee_referrals.referral_source','Referral source')} </Text>
                 <Text style={styles.refItemValue}>{r.referring_employee_name || '—'}</Text>
                 {r.referral_code ? <Text style={styles.refItemSub}>{r.referral_code}</Text> : null}
               </View>
               <View>
-                <Text style={styles.refItemLabel}>Assigned HR</Text>
+                <Text style={styles.refItemLabel}>{i18n.t('employee_referrals.assigned_hr','Assigned HR')} </Text>
                 <Text style={styles.refItemValue}>{r.preferred_hr_name || 'Other (unassigned)'}</Text>
               </View>
               <View>
-                <Text style={styles.refItemLabel}>Link status</Text>
+                <Text style={styles.refItemLabel}>{i18n.t('employee_referrals.link_status','Link status')} </Text>
                 {refStatusBadge(r.link_status)}
               </View>
               <View>
-                <Text style={styles.refItemLabel}>Bonus status</Text>
+                <Text style={styles.refItemLabel}>{i18n.t('employee_referrals.bonus_status','Bonus status')} </Text>
                 <Text style={styles.refItemValue}>{bonusStatusText(r.bonus_status)}</Text>
                 {r.bonus_status === 'credited' && r.bonus_credited_at ? (
                   <Text style={styles.refItemSub}>{new Date(r.bonus_credited_at).toLocaleDateString('en-IN')}</Text>
@@ -485,7 +488,7 @@ export default function EmployeeReferralsScreen() {
           <Icon name="gift" size={24} color="#0F766E" />
         </View>
         <View style={styles.codeLeft}>
-          <Text style={styles.codeLabel}>My Unique Employee Referral Code</Text>
+          <Text style={styles.codeLabel}>{i18n.t('employee_referrals.my_unique_employee_referral_code','My Unique Employee Referral Code')} </Text>
           <Text style={styles.codeValue}>{empCode}</Text>
         </View>
         <TouchableOpacity
@@ -498,15 +501,15 @@ export default function EmployeeReferralsScreen() {
       </View>
 
       {/* Referral Performance KPIs - Website Style */}
-      <Text style={styles.sectionTitle}>Referral Tracking</Text>
+      <Text style={styles.sectionTitle}>{i18n.t('employee_referrals.referral_tracking','Referral Tracking')} </Text>
       <View style={styles.statsRow}>
         <TouchableOpacity style={styles.statItem} onPress={() => router.push('/(app)/leads')}>
           <View style={[styles.iconCircle, { backgroundColor: '#EEF2FF' }]}>
             <Icon name="users" size={18} color="#4F46E5" />
           </View>
           <Text style={styles.statValue}>{totalLeads}</Text>
-          <Text style={styles.statLabel}>Punched Leads</Text>
-          <Text style={styles.statSublabel}>This Month</Text>
+          <Text style={styles.statLabel}>{i18n.t('employee_referrals.punched_leads','Punched Leads')} </Text>
+          <Text style={styles.statSublabel}>{i18n.t('employee_referrals.this_month','This Month')} </Text>
         </TouchableOpacity>
 
         <TouchableOpacity style={styles.statItem} onPress={() => router.push('/(app)/applications')}>
@@ -514,8 +517,8 @@ export default function EmployeeReferralsScreen() {
             <Icon name="file-text" size={18} color="#10B981" />
           </View>
           <Text style={[styles.statValue, { color: '#0F766E' }]}>{totalApps}</Text>
-          <Text style={styles.statLabel}>Applications</Text>
-          <Text style={styles.statSublabel}>This Month</Text>
+          <Text style={styles.statLabel}>{i18n.t('employee_referrals.applications','Applications')} </Text>
+          <Text style={styles.statSublabel}>{i18n.t('employee_referrals.this_month','This Month')} </Text>
         </TouchableOpacity>
 
         <TouchableOpacity style={styles.statItem} onPress={() => router.push('/(app)/applications')}>
@@ -523,8 +526,8 @@ export default function EmployeeReferralsScreen() {
             <Icon name="check-circle" size={18} color="#059669" />
           </View>
           <Text style={[styles.statValue, { color: '#166534' }]}>{approvedApps}</Text>
-          <Text style={styles.statLabel}>Approved Cards</Text>
-          <Text style={styles.statSublabel}>This Month</Text>
+          <Text style={styles.statLabel}>{i18n.t('employee_referrals.approved_cards','Approved Cards')} </Text>
+          <Text style={styles.statSublabel}>{i18n.t('employee_referrals.this_month','This Month')} </Text>
         </TouchableOpacity>
       </View>
 
@@ -538,8 +541,8 @@ export default function EmployeeReferralsScreen() {
           <View style={[styles.iconCircle, { backgroundColor: '#F1F5F9', width: 60, height: 60, borderRadius: 30 }]}>
             <Icon name="link-2" size={28} color="#94A3B8" />
           </View>
-          <Text style={styles.emptyTitle}>No Product Links Available</Text>
-          <Text style={styles.emptyDesc}>Active credit card & loan referral links will appear here once assigned.</Text>
+          <Text style={styles.emptyTitle}>{i18n.t('employee_referrals.no_product_links_available','No Product Links Available')} </Text>
+          <Text style={styles.emptyDesc}>{i18n.t('employee_referrals.active_credit_card_loan_referral_links_will_appe','Active credit card & loan referral links will appear here once assigned.')} </Text>
         </View>
       ) : (
         productLinks.map((item) => (
@@ -581,7 +584,7 @@ export default function EmployeeReferralsScreen() {
                 onPress={() => handleShareLink(item)}
               >
                 <Icon name="share-2" size={14} color="#FFFFFF" />
-                <Text style={styles.shareBtnText}>Share</Text>
+                <Text style={styles.shareBtnText}>{i18n.t('employee_referrals.share','Share')} </Text>
               </TouchableOpacity>
             </View>
           </View>

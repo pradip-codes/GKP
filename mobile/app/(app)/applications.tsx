@@ -21,6 +21,8 @@ import { spacing } from '../../theme/spacing';
 import { Card, Input, Button, StatusBadge, LoadingState, ErrorState } from '../../components';
 import { fetchApplications, ApplicationQueryParams, fetchApplicationDashboard, fetchBanks, fetchProducts, exportApplicationsCSV } from '../../services/application.service';
 import { ApplicationItem } from '../../types';
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
 
 const STATUS_OPTIONS = [
   { label: 'All Statuses', value: '' },
@@ -53,6 +55,7 @@ const PERIOD_OPTIONS = [
 ];
 
 export default function ApplicationsScreen() {
+  useTranslation(); // subscribe to language changes
   const { user } = useAuth();
   const { scope: scopeParam } = useLocalSearchParams<{ scope?: string }>();
   const isPartnerRole = user?.role === 'PARTNER' || user?.role === 'TEAM_MEMBER';
@@ -310,7 +313,7 @@ export default function ApplicationsScreen() {
         <Text style={styles.customerName}>{item.customer_name || 'Customer'}</Text>
 
         <View style={styles.detailRow}>
-          <Text style={styles.detailLabel}>Bank / Product:</Text>
+          <Text style={styles.detailLabel}>{i18n.t('applications.bank_product','Bank / Product:')} </Text>
           <Text style={styles.detailValue}>
             {item.bank_name || 'Bank'} • {item.product_name || item.product_type || 'Credit Card'}
           </Text>
@@ -318,14 +321,14 @@ export default function ApplicationsScreen() {
 
         {item.bank_application_number ? (
           <View style={styles.detailRow}>
-            <Text style={styles.detailLabel}>Bank App #:</Text>
+            <Text style={styles.detailLabel}>{i18n.t('applications.bank_app','Bank App #:')} </Text>
             <Text style={styles.detailValue}>{item.bank_application_number}</Text>
           </View>
         ) : null}
 
         {item.final_status ? (
           <View style={styles.detailRow}>
-            <Text style={styles.detailLabel}>Final Status:</Text>
+            <Text style={styles.detailLabel}>{i18n.t('applications.final_status','Final Status:')} </Text>
             <Text style={styles.finalStatus}>{item.final_status}</Text>
           </View>
         ) : null}
@@ -334,7 +337,7 @@ export default function ApplicationsScreen() {
           <Text style={styles.dateText}>
             Updated: {new Date(item.updated_at || item.created_at).toLocaleDateString()}
           </Text>
-          <Text style={styles.viewLink}>View Details →</Text>
+          <Text style={styles.viewLink}>{i18n.t('applications.view_details','View Details →')} </Text>
         </View>
       </Card>
     </TouchableOpacity>
@@ -346,7 +349,7 @@ export default function ApplicationsScreen() {
       return (
         <View style={styles.footerLoader}>
           <ActivityIndicator size="small" color={colors.primary} />
-          <Text style={styles.footerLoaderText}>Loading more applications...</Text>
+          <Text style={styles.footerLoaderText}>{i18n.t('applications.loading_more_applications','Loading more applications...')} </Text>
         </View>
       );
     }
@@ -409,11 +412,11 @@ export default function ApplicationsScreen() {
     <View style={styles.container}>
       {/* Search & Filter Header */}
       <View style={styles.header}>
-        <Text style={styles.title}>Applications Queue</Text>
+        <Text style={styles.title}>{i18n.t('applications.applications_queue','Applications Queue')} </Text>
         
         <View style={styles.searchRow}>
           <Input
-            placeholder="Search App #, Name, Mobile, Bank #..."
+            placeholder={i18n.t('applications.search_app_name_mobile_bank','Search App #, Name, Mobile, Bank #...')}
             value={searchInput}
             onChangeText={setSearchInput}
             style={styles.searchInput}
@@ -432,7 +435,7 @@ export default function ApplicationsScreen() {
               style={styles.exportBtn}
               onPress={handleExportCSV}
             >
-              <Text style={styles.exportBtnText}>Export</Text>
+              <Text style={styles.exportBtnText}>{i18n.t('applications.export','Export')} </Text>
             </TouchableOpacity>
           )}
         </View>
@@ -511,13 +514,13 @@ export default function ApplicationsScreen() {
           ListFooterComponent={renderFooter}
           ListEmptyComponent={
             <View style={styles.emptyContainer}>
-              <Text style={styles.emptyTitle}>No applications found</Text>
+              <Text style={styles.emptyTitle}>{i18n.t('applications.no_applications_found','No applications found')} </Text>
               <Text style={styles.emptySubtitle}>
                 Try adjusting your search criteria or active filters.
               </Text>
               {(activeFilterCount > 0 || searchInput) && (
                 <Button
-                  title="Clear Filters"
+                  title={i18n.t('applications.clear_filters','Clear Filters')}
                   onPress={clearFilters}
                   variant="outline"
                   style={{ marginTop: spacing.md }}
@@ -538,7 +541,7 @@ export default function ApplicationsScreen() {
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Filter Applications</Text>
+              <Text style={styles.modalTitle}>{i18n.t('applications.filter_applications','Filter Applications')} </Text>
               <TouchableOpacity onPress={() => setFilterModalVisible(false)}>
                 <Text style={styles.modalCloseText}>✕</Text>
               </TouchableOpacity>
@@ -546,7 +549,7 @@ export default function ApplicationsScreen() {
 
             <ScrollView style={styles.modalBody}>
               {/* Status Section */}
-              <Text style={styles.filterGroupTitle}>Application Status</Text>
+              <Text style={styles.filterGroupTitle}>{i18n.t('applications.application_status','Application Status')} </Text>
               <View style={styles.chipContainer}>
                 {STATUS_OPTIONS.map(opt => (
                   <TouchableOpacity
@@ -570,7 +573,7 @@ export default function ApplicationsScreen() {
               </View>
 
               {/* Category Section */}
-              <Text style={styles.filterGroupTitle}>Product Category</Text>
+              <Text style={styles.filterGroupTitle}>{i18n.t('applications.product_category','Product Category')} </Text>
               <View style={styles.chipContainer}>
                 {CATEGORY_OPTIONS.map(opt => (
                   <TouchableOpacity
@@ -594,13 +597,13 @@ export default function ApplicationsScreen() {
               </View>
 
               {/* Bank Section */}
-              <Text style={styles.filterGroupTitle}>Bank</Text>
+              <Text style={styles.filterGroupTitle}>{i18n.t('applications.bank','Bank')} </Text>
               <View style={styles.chipContainer}>
                 <TouchableOpacity
                   style={[styles.chip, tempBank === '' && styles.chipActive]}
                   onPress={() => setTempBank('')}
                 >
-                  <Text style={[styles.chipText, tempBank === '' && styles.chipTextActive]}>All Banks</Text>
+                  <Text style={[styles.chipText, tempBank === '' && styles.chipTextActive]}>{i18n.t('applications.all_banks','All Banks')} </Text>
                 </TouchableOpacity>
                 {banks.slice(0, 10).map(bank => (
                   <TouchableOpacity
@@ -621,13 +624,13 @@ export default function ApplicationsScreen() {
               </View>
 
               {/* Product Section */}
-              <Text style={styles.filterGroupTitle}>Product</Text>
+              <Text style={styles.filterGroupTitle}>{i18n.t('applications.product','Product')} </Text>
               <View style={styles.chipContainer}>
                 <TouchableOpacity
                   style={[styles.chip, tempProduct === '' && styles.chipActive]}
                   onPress={() => setTempProduct('')}
                 >
-                  <Text style={[styles.chipText, tempProduct === '' && styles.chipTextActive]}>All Products</Text>
+                  <Text style={[styles.chipText, tempProduct === '' && styles.chipTextActive]}>{i18n.t('applications.all_products','All Products')} </Text>
                 </TouchableOpacity>
                 {products.slice(0, 10).map(product => (
                   <TouchableOpacity
@@ -648,7 +651,7 @@ export default function ApplicationsScreen() {
               </View>
 
               {/* Period Section */}
-              <Text style={styles.filterGroupTitle}>Date Period</Text>
+              <Text style={styles.filterGroupTitle}>{i18n.t('applications.date_period','Date Period')} </Text>
               <View style={styles.chipContainer}>
                 {PERIOD_OPTIONS.map(opt => (
                   <TouchableOpacity
@@ -674,13 +677,13 @@ export default function ApplicationsScreen() {
 
             <View style={styles.modalFooter}>
               <Button
-                title="Reset"
+                title={i18n.t('applications.reset','Reset')}
                 onPress={clearFilters}
                 variant="outline"
                 style={{ flex: 1, marginRight: spacing.xs }}
               />
               <Button
-                title="Apply Filters"
+                title={i18n.t('applications.apply_filters','Apply Filters')}
                 onPress={applyFilters}
                 variant="primary"
                 style={{ flex: 2 }}
