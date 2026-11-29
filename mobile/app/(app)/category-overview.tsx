@@ -5,6 +5,8 @@ import { useTheme } from '../../contexts/ThemeContext';
 import apiClient from '../../services/api';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
 
 interface CategoryStats {
   category: string;
@@ -30,6 +32,7 @@ const CATEGORY_GROUPS: Record<string, string[]> = {
 };
 
 export default function CategoryOverviewScreen() {
+  useTranslation(); // subscribe to language changes
   const { colors } = useTheme();
   const router = useRouter();
   const [loading, setLoading] = useState(true);
@@ -77,7 +80,7 @@ export default function CategoryOverviewScreen() {
     return (
       <View style={styles.loadingContainer}>
         <ActivityIndicator size="large" color={colors.primary} />
-        <Text style={styles.loadingText}>Loading category overview...</Text>
+        <Text style={styles.loadingText}>{i18n.t('category_overview.loading_category_overview','Loading category overview...')} </Text>
       </View>
     );
   }
@@ -85,8 +88,8 @@ export default function CategoryOverviewScreen() {
   return (
     <ScrollView style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.title}>Category Overview</Text>
-        <Text style={styles.subtitle}>Track performance by product category</Text>
+        <Text style={styles.title}>{i18n.t('category_overview.category_overview','Category Overview')} </Text>
+        <Text style={styles.subtitle}>{i18n.t('category_overview.track_performance_by_product_category','Track performance by product category')} </Text>
       </View>
 
       <View style={styles.cardsContainer}>
@@ -108,25 +111,25 @@ export default function CategoryOverviewScreen() {
 
               <View style={styles.statsGrid}>
                 <View style={styles.statItem}>
-                  <Text style={styles.statLabel}>Applications</Text>
+                  <Text style={styles.statLabel}>{i18n.t('category_overview.applications','Applications')} </Text>
                   <Text style={styles.statValue}>
                     {categoryStat?.applications || 0}
                   </Text>
                 </View>
                 <View style={styles.statItem}>
-                  <Text style={styles.statLabel}>Approved</Text>
+                  <Text style={styles.statLabel}>{i18n.t('category_overview.approved','Approved')} </Text>
                   <Text style={styles.statValue}>
                     {categoryStat?.approved || 0}
                   </Text>
                 </View>
                 <View style={styles.statItem}>
-                  <Text style={styles.statLabel}>Conversion</Text>
+                  <Text style={styles.statLabel}>{i18n.t('category_overview.conversion','Conversion')} </Text>
                   <Text style={styles.statValue}>
                     {categoryStat?.conversionRate ? `${categoryStat.conversionRate.toFixed(1)}%` : '0%'}
                   </Text>
                 </View>
                 <View style={styles.statItem}>
-                  <Text style={styles.statLabel}>Commission</Text>
+                  <Text style={styles.statLabel}>{i18n.t('category_overview.commission','Commission')} </Text>
                   <Text style={styles.statValue}>
                     ₹{Math.round(categoryStat?.commission || 0).toLocaleString('en-IN')}
                   </Text>
@@ -134,7 +137,7 @@ export default function CategoryOverviewScreen() {
               </View>
 
               <View style={styles.cardFooter}>
-                <Text style={styles.viewDetails}>View Details →</Text>
+                <Text style={styles.viewDetails}>{i18n.t('category_overview.view_details','View Details →')} </Text>
               </View>
             </TouchableOpacity>
           );

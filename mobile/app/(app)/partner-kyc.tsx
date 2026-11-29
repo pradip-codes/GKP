@@ -18,8 +18,12 @@ import {
   submitPartnerKycCheque,
   submitPartnerKycFinal,
 } from '../../services/partner.service';
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
+
 
 export default function PartnerKycScreen() {
+  useTranslation(); // subscribe to language changes
   const router = useRouter();
 
   const [loading, setLoading] = useState<boolean>(true);
@@ -249,8 +253,8 @@ export default function PartnerKycScreen() {
             <Icon name="arrow-left" size={20} color={colors.text} />
           </TouchableOpacity>
           <View style={styles.headerTextCol}>
-            <Text style={styles.title}>Partner KYC Centre</Text>
-            <Text style={styles.subtitle}>Verify identity for instant commission settlements</Text>
+            <Text style={styles.title}>{i18n.t('partner_kyc.partner_kyc_centre','Partner KYC Centre')} </Text>
+            <Text style={styles.subtitle}>{i18n.t('partner_kyc.verify_identity_for_instant_commission_settlemen','Verify identity for instant commission settlements')} </Text>
           </View>
         </View>
 
@@ -283,16 +287,16 @@ export default function PartnerKycScreen() {
             <View style={[styles.stepNum, { backgroundColor: colors.primary }]}>
               <Text style={styles.stepNumText}>1</Text>
             </View>
-            <Text style={styles.sectionTitle}>PAN Card Verification</Text>
+            <Text style={styles.sectionTitle}>{i18n.t('partner_kyc.pan_card_verification','PAN Card Verification')} </Text>
             <View style={{ flex: 1 }} />
             <StatusChip status={docStatus('pan')} />
           </View>
 
           <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>10-Digit PAN Number *</Text>
+            <Text style={styles.inputLabel}>{i18n.t('partner_kyc.10_digit_pan_number','10-Digit PAN Number *')} </Text>
             <TextInput
               style={styles.input}
-              placeholder="e.g. ABCDE1234F"
+              placeholder={i18n.t('partner_kyc.e_g_abcde1234f','e.g. ABCDE1234F')}
               placeholderTextColor="#94A3B8"
               autoCapitalize="characters"
               maxLength={10}
@@ -313,7 +317,7 @@ export default function PartnerKycScreen() {
             onPress={handleSavePan}
             disabled={submitting}
           >
-            <Text style={styles.saveBtnText}>Save PAN Details</Text>
+            <Text style={styles.saveBtnText}>{i18n.t('partner_kyc.save_pan_details','Save PAN Details')} </Text>
           </TouchableOpacity>
         </View>
 
@@ -323,16 +327,16 @@ export default function PartnerKycScreen() {
             <View style={styles.stepNum}>
               <Text style={styles.stepNumText}>2</Text>
             </View>
-            <Text style={styles.sectionTitle}>Bank Account & Payout Details</Text>
+            <Text style={styles.sectionTitle}>{i18n.t('partner_kyc.bank_account_payout_details','Bank Account & Payout Details')} </Text>
             <View style={{ flex: 1 }} />
             <StatusChip status={docStatus('cancelled_cheque')} />
           </View>
 
           <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>Account Holder Name</Text>
+            <Text style={styles.inputLabel}>{i18n.t('partner_kyc.account_holder_name','Account Holder Name')} </Text>
             <TextInput
               style={styles.input}
-              placeholder="Name as per bank passbook"
+              placeholder={i18n.t('partner_kyc.name_as_per_bank_passbook','Name as per bank passbook')}
               placeholderTextColor="#94A3B8"
               value={accountHolderName}
               onChangeText={setAccountHolderName}
@@ -340,10 +344,10 @@ export default function PartnerKycScreen() {
           </View>
 
           <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>Bank Account Number *</Text>
+            <Text style={styles.inputLabel}>{i18n.t('partner_kyc.bank_account_number','Bank Account Number *')} </Text>
             <TextInput
               style={styles.input}
-              placeholder="Enter account number"
+              placeholder={i18n.t('partner_kyc.enter_account_number','Enter account number')}
               placeholderTextColor="#94A3B8"
               keyboardType="numeric"
               value={accountNumber}
@@ -352,10 +356,10 @@ export default function PartnerKycScreen() {
           </View>
 
           <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>IFSC Code *</Text>
+            <Text style={styles.inputLabel}>{i18n.t('partner_kyc.ifsc_code','IFSC Code *')} </Text>
             <TextInput
               style={styles.input}
-              placeholder="e.g. HDFC0000123"
+              placeholder={i18n.t('partner_kyc.e_g_hdfc0000123','e.g. HDFC0000123')}
               placeholderTextColor="#94A3B8"
               autoCapitalize="characters"
               maxLength={11}
@@ -365,10 +369,10 @@ export default function PartnerKycScreen() {
           </View>
 
           <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>Bank Name</Text>
+            <Text style={styles.inputLabel}>{i18n.t('partner_kyc.bank_name','Bank Name')} </Text>
             <TextInput
               style={styles.input}
-              placeholder="e.g. HDFC Bank"
+              placeholder={i18n.t('partner_kyc.e_g_hdfc_bank','e.g. HDFC Bank')}
               placeholderTextColor="#94A3B8"
               value={bankName}
               onChangeText={setBankName}
@@ -387,7 +391,7 @@ export default function PartnerKycScreen() {
             onPress={handleSaveBank}
             disabled={submitting}
           >
-            <Text style={styles.saveBtnText}>Save Bank Details</Text>
+            <Text style={styles.saveBtnText}>{i18n.t('partner_kyc.save_bank_details','Save Bank Details')} </Text>
           </TouchableOpacity>
         </View>
 
@@ -397,7 +401,7 @@ export default function PartnerKycScreen() {
             <View style={styles.stepNum}>
               <Text style={styles.stepNumText}>3</Text>
             </View>
-            <Text style={styles.sectionTitle}>Face Verification Video</Text>
+            <Text style={styles.sectionTitle}>{i18n.t('partner_kyc.face_verification_video','Face Verification Video')} </Text>
             <View style={{ flex: 1 }} />
             <StatusChip status={videoStatus} />
           </View>
@@ -431,7 +435,7 @@ export default function PartnerKycScreen() {
               {uploadingVideo ? (
                 <ActivityIndicator color="#FFFFFF" />
               ) : (
-                <Text style={styles.saveBtnText}>Upload Video</Text>
+                <Text style={styles.saveBtnText}>{i18n.t('partner_kyc.upload_video','Upload Video')} </Text>
               )}
             </TouchableOpacity>
           )}
@@ -447,7 +451,7 @@ export default function PartnerKycScreen() {
             {submitting ? (
               <ActivityIndicator color="#FFFFFF" />
             ) : (
-              <Text style={styles.finalSubmitBtnText}>Submit Complete KYC for Approval 🚀</Text>
+              <Text style={styles.finalSubmitBtnText}>{i18n.t('partner_kyc.submit_complete_kyc_for_approval','Submit Complete KYC for Approval 🚀')} </Text>
             )}
           </TouchableOpacity>
         )}

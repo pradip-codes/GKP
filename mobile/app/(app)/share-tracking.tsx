@@ -17,6 +17,8 @@ import { typography } from '../../theme/typography';
 import { spacing } from '../../theme/spacing';
 import { Card } from '../../components/Card';
 import { Icon } from '../../components/Icon';
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
 
 interface ShareTrackingData {
   id: string;
@@ -33,6 +35,7 @@ interface ShareTrackingData {
 }
 
 export default function ShareTrackingScreen() {
+  useTranslation(); // subscribe to language changes
   const { colors } = useTheme();
   const router = useRouter();
   const [loading, setLoading] = useState(true);
@@ -77,7 +80,7 @@ export default function ShareTrackingScreen() {
     return (
       <View style={styles.loadingContainer}>
         <ActivityIndicator size="large" color={colors.primary} />
-        <Text style={styles.loadingText}>Loading share tracking...</Text>
+        <Text style={styles.loadingText}>{i18n.t('share_tracking.loading_share_tracking','Loading share tracking...')} </Text>
       </View>
     );
   }
@@ -88,7 +91,7 @@ export default function ShareTrackingScreen() {
         <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
           <Icon name="arrow-left" size={24} color={colors.text} />
         </TouchableOpacity>
-        <Text style={styles.title}>Share Tracking</Text>
+        <Text style={styles.title}>{i18n.t('share_tracking.share_tracking','Share Tracking')} </Text>
         <View style={{ width: 24 }} />
       </View>
 
@@ -97,7 +100,7 @@ export default function ShareTrackingScreen() {
           <Icon name="search" size={18} color={colors.textLight} />
           <TextInput
             style={styles.searchInput}
-            placeholder="Search shares..."
+            placeholder={i18n.t('share_tracking.search_shares','Search shares...')}
             placeholderTextColor={colors.textLight}
             value={searchText}
             onChangeText={setSearchText}
@@ -132,21 +135,21 @@ export default function ShareTrackingScreen() {
       <View style={styles.summaryCard}>
         <View style={styles.summaryItem}>
           <Text style={styles.summaryValue}>{trackingData.length}</Text>
-          <Text style={styles.summaryLabel}>Total Shares</Text>
+          <Text style={styles.summaryLabel}>{i18n.t('share_tracking.total_shares','Total Shares')} </Text>
         </View>
         <View style={styles.summaryDivider} />
         <View style={styles.summaryItem}>
           <Text style={styles.summaryValue}>
             {trackingData.reduce((sum, item) => sum + (item.total_clicks || 0), 0)}
           </Text>
-          <Text style={styles.summaryLabel}>Total Clicks</Text>
+          <Text style={styles.summaryLabel}>{i18n.t('share_tracking.total_clicks','Total Clicks')} </Text>
         </View>
         <View style={styles.summaryDivider} />
         <View style={styles.summaryItem}>
           <Text style={styles.summaryValue}>
             {trackingData.reduce((sum, item) => sum + (item.conversions || 0), 0)}
           </Text>
-          <Text style={styles.summaryLabel}>Conversions</Text>
+          <Text style={styles.summaryLabel}>{i18n.t('share_tracking.conversions','Conversions')} </Text>
         </View>
       </View>
 
@@ -154,7 +157,7 @@ export default function ShareTrackingScreen() {
         {filteredData.length === 0 ? (
           <View style={styles.emptyContainer}>
             <Icon name="share-2" size={48} color={colors.textLight} />
-            <Text style={styles.emptyText}>No share tracking data found</Text>
+            <Text style={styles.emptyText}>{i18n.t('share_tracking.no_share_tracking_data_found','No share tracking data found')} </Text>
           </View>
         ) : (
           filteredData.map((item) => (
@@ -182,17 +185,17 @@ export default function ShareTrackingScreen() {
                 <View style={styles.metricItem}>
                   <Icon name="mouse-pointer" size={16} color={colors.primary} />
                   <Text style={styles.metricValue}>{item.total_clicks || 0}</Text>
-                  <Text style={styles.metricLabel}>Clicks</Text>
+                  <Text style={styles.metricLabel}>{i18n.t('share_tracking.clicks','Clicks')} </Text>
                 </View>
                 <View style={styles.metricItem}>
                   <Icon name="users" size={16} color={colors.primary} />
                   <Text style={styles.metricValue}>{item.unique_clicks || 0}</Text>
-                  <Text style={styles.metricLabel}>Unique</Text>
+                  <Text style={styles.metricLabel}>{i18n.t('share_tracking.unique','Unique')} </Text>
                 </View>
                 <View style={styles.metricItem}>
                   <Icon name="check-circle" size={16} color={colors.primary} />
                   <Text style={styles.metricValue}>{item.conversions || 0}</Text>
-                  <Text style={styles.metricLabel}>Converted</Text>
+                  <Text style={styles.metricLabel}>{i18n.t('share_tracking.converted','Converted')} </Text>
                 </View>
               </View>
 
@@ -211,7 +214,7 @@ export default function ShareTrackingScreen() {
                 }}
               >
                 <Icon name="link" size={14} color={colors.primary} />
-                <Text style={styles.viewLinkText}>View Link</Text>
+                <Text style={styles.viewLinkText}>{i18n.t('share_tracking.view_link','View Link')} </Text>
               </TouchableOpacity>
             </Card>
           ))

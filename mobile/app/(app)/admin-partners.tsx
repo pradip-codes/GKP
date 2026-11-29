@@ -6,6 +6,8 @@ import apiClient from '../../services/api';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { useVideoPlayer, VideoView } from 'expo-video';
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
 
 interface Partner {
   id: string;
@@ -44,6 +46,7 @@ function KycVideoPlayer({ uri }: { uri: string }) {
 }
 
 export default function AdminPartnersScreen() {
+  useTranslation(); // subscribe to language changes
   const { colors } = useTheme();
   const router = useRouter();
   const [loading, setLoading] = useState(true);
@@ -221,7 +224,7 @@ export default function AdminPartnersScreen() {
     return (
       <View style={styles.loadingContainer}>
         <ActivityIndicator size="large" color={colors.primary} />
-        <Text style={styles.loadingText}>Loading partners...</Text>
+        <Text style={styles.loadingText}>{i18n.t('admin_partners.loading_partners','Loading partners...')} </Text>
       </View>
     );
   }
@@ -229,13 +232,13 @@ export default function AdminPartnersScreen() {
   return (
     <ScrollView style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.title}>Partner Management</Text>
+        <Text style={styles.title}>{i18n.t('admin_partners.partner_management','Partner Management')} </Text>
       </View>
 
       <View style={styles.searchContainer}>
         <TextInput
           style={styles.searchInput}
-          placeholder="Search partners..."
+          placeholder={i18n.t('admin_partners.search_partners','Search partners...')}
           value={searchText}
           onChangeText={setSearchText}
           placeholderTextColor={colors.textLight}
@@ -243,7 +246,7 @@ export default function AdminPartnersScreen() {
       </View>
 
       <View style={styles.filterContainer}>
-        <Text style={styles.filterLabel}>Status:</Text>
+        <Text style={styles.filterLabel}>{i18n.t('admin_partners.status','Status:')} </Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false}>
           {statusOptions.map((status) => (
             <TouchableOpacity
@@ -268,7 +271,7 @@ export default function AdminPartnersScreen() {
       </View>
 
       <View style={styles.filterContainer}>
-        <Text style={styles.filterLabel}>KYC:</Text>
+        <Text style={styles.filterLabel}>{i18n.t('admin_partners.kyc','KYC:')} </Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false}>
           {kycOptions.map((status) => (
             <TouchableOpacity
@@ -295,7 +298,7 @@ export default function AdminPartnersScreen() {
       <View style={styles.partnersContainer}>
         {filteredPartners.length === 0 ? (
           <View style={styles.emptyContainer}>
-            <Text style={styles.emptyText}>No partners found</Text>
+            <Text style={styles.emptyText}>{i18n.t('admin_partners.no_partners_found','No partners found')} </Text>
           </View>
         ) : (
           filteredPartners.map((partner) => {
@@ -325,20 +328,20 @@ export default function AdminPartnersScreen() {
               <View style={styles.partnerStats}>
                 <View style={styles.statItem}>
                   <Text style={styles.statValue}>{partner.partner_code || '—'}</Text>
-                  <Text style={styles.statLabel}>Partner Code</Text>
+                  <Text style={styles.statLabel}>{i18n.t('admin_partners.partner_code','Partner Code')} </Text>
                 </View>
                 <View style={styles.statItem}>
                   <Text style={styles.statValue} numberOfLines={1}>{partner.company_name || '—'}</Text>
-                  <Text style={styles.statLabel}>Company</Text>
+                  <Text style={styles.statLabel}>{i18n.t('admin_partners.company','Company')} </Text>
                 </View>
                 <View style={styles.statItem}>
                   <Text style={styles.statValue}>{partner.parent_code || '—'}</Text>
-                  <Text style={styles.statLabel}>Parent</Text>
+                  <Text style={styles.statLabel}>{i18n.t('admin_partners.parent','Parent')} </Text>
                 </View>
               </View>
 
               <View style={styles.kycContainer}>
-                <Text style={styles.kycLabel}>KYC Status:</Text>
+                <Text style={styles.kycLabel}>{i18n.t('admin_partners.kyc_status','KYC Status:')} </Text>
                 <Text
                   style={[
                     styles.kycStatus,
@@ -355,13 +358,13 @@ export default function AdminPartnersScreen() {
                     style={[styles.kycButton, styles.kycApproveButton]}
                     onPress={() => handleKycDecision(partner.id, true)}
                   >
-                    <Text style={styles.kycButtonText}>Approve KYC</Text>
+                    <Text style={styles.kycButtonText}>{i18n.t('admin_partners.approve_kyc','Approve KYC')} </Text>
                   </TouchableOpacity>
                   <TouchableOpacity
                     style={[styles.kycButton, styles.kycRejectButton]}
                     onPress={() => handleKycDecision(partner.id, false)}
                   >
-                    <Text style={styles.kycButtonText}>Reject KYC</Text>
+                    <Text style={styles.kycButtonText}>{i18n.t('admin_partners.reject_kyc','Reject KYC')} </Text>
                   </TouchableOpacity>
                 </View>
               )}
@@ -370,7 +373,7 @@ export default function AdminPartnersScreen() {
                 style={styles.viewButton}
                 onPress={() => handleViewDetails(partner)}
               >
-                <Text style={styles.viewButtonText}>View Details</Text>
+                <Text style={styles.viewButtonText}>{i18n.t('admin_partners.view_details','View Details')} </Text>
               </TouchableOpacity>
             </View>
             );
@@ -382,7 +385,7 @@ export default function AdminPartnersScreen() {
       <Modal visible={modalVisible} animationType="slide" onRequestClose={() => setModalVisible(false)}>
         <View style={styles.modalContainer}>
           <View style={styles.modalHeader}>
-            <Text style={styles.modalTitle}>Partner Details</Text>
+            <Text style={styles.modalTitle}>{i18n.t('admin_partners.partner_details','Partner Details')} </Text>
             <TouchableOpacity onPress={() => setModalVisible(false)}>
               <Text style={styles.closeButton}>✕</Text>
             </TouchableOpacity>
@@ -395,7 +398,7 @@ export default function AdminPartnersScreen() {
           ) : partnerProfile ? (
             <ScrollView style={styles.modalContent}>
               <View style={styles.section}>
-                <Text style={styles.sectionTitle}>Basic Information</Text>
+                <Text style={styles.sectionTitle}>{i18n.t('admin_partners.basic_information','Basic Information')} </Text>
                 <Text style={styles.infoText}>Name: {selectedPartner?.first_name} {selectedPartner?.last_name}</Text>
                 <Text style={styles.infoText}>Email: {selectedPartner?.email}</Text>
                 <Text style={styles.infoText}>Mobile: {selectedPartner?.mobile}</Text>
@@ -405,11 +408,11 @@ export default function AdminPartnersScreen() {
               </View>
 
               <View style={styles.section}>
-                <Text style={styles.sectionTitle}>Wallet Adjustment</Text>
+                <Text style={styles.sectionTitle}>{i18n.t('admin_partners.wallet_adjustment','Wallet Adjustment')} </Text>
                 <View style={styles.walletForm}>
                   <TextInput
                     style={styles.walletInput}
-                    placeholder="Amount"
+                    placeholder={i18n.t('admin_partners.amount','Amount')}
                     value={walletForm.amount}
                     onChangeText={(text) => setWalletForm({ ...walletForm, amount: text })}
                     keyboardType="numeric"
@@ -420,47 +423,47 @@ export default function AdminPartnersScreen() {
                       style={[styles.txnTypeButton, walletForm.txn_type === 'credit' && styles.txnTypeButtonActive]}
                       onPress={() => setWalletForm({ ...walletForm, txn_type: 'credit' })}
                     >
-                      <Text style={styles.txnTypeButtonText}>Credit</Text>
+                      <Text style={styles.txnTypeButtonText}>{i18n.t('admin_partners.credit','Credit')} </Text>
                     </TouchableOpacity>
                     <TouchableOpacity
                       style={[styles.txnTypeButton, walletForm.txn_type === 'debit' && styles.txnTypeButtonActive]}
                       onPress={() => setWalletForm({ ...walletForm, txn_type: 'debit' })}
                     >
-                      <Text style={styles.txnTypeButtonText}>Debit</Text>
+                      <Text style={styles.txnTypeButtonText}>{i18n.t('admin_partners.debit','Debit')} </Text>
                     </TouchableOpacity>
                   </View>
                   <TextInput
                     style={styles.walletInput}
-                    placeholder="Description"
+                    placeholder={i18n.t('admin_partners.description','Description')}
                     value={walletForm.description}
                     onChangeText={(text) => setWalletForm({ ...walletForm, description: text })}
                     placeholderTextColor={colors.textLight}
                   />
                   <TouchableOpacity style={styles.walletSubmitButton} onPress={handleWalletAdjustment}>
-                    <Text style={styles.walletSubmitButtonText}>Adjust Wallet</Text>
+                    <Text style={styles.walletSubmitButtonText}>{i18n.t('admin_partners.adjust_wallet','Adjust Wallet')} </Text>
                   </TouchableOpacity>
                 </View>
               </View>
 
               <View style={styles.section}>
-                <Text style={styles.sectionTitle}>KYC Documents</Text>
+                <Text style={styles.sectionTitle}>{i18n.t('admin_partners.kyc_documents','KYC Documents')} </Text>
                 {partnerProfile.partner_video && (
                   <View style={styles.docCard}>
-                    <Text style={styles.docTitle}>Video KYC</Text>
+                    <Text style={styles.docTitle}>{i18n.t('admin_partners.video_kyc','Video KYC')} </Text>
                     <View style={styles.docStatusBadge}>
                       <Text style={styles.docStatusText}>
                         {partnerProfile.partner_video.verification_status || 'Pending'}
                       </Text>
                     </View>
                     <TouchableOpacity style={styles.playVideoButton} onPress={() => setShowVideoModal(true)}>
-                      <Text style={styles.playVideoButtonText}>▶ Play Video</Text>
+                      <Text style={styles.playVideoButtonText}>{i18n.t('admin_partners.play_video','▶ Play Video')} </Text>
                     </TouchableOpacity>
                     <View style={styles.docActions}>
                       <TouchableOpacity
                         style={[styles.docActionButton, styles.approveDocButton]}
                         onPress={() => handleDocReview('video', 'approved')}
                       >
-                        <Text style={styles.docActionButtonText}>Approve</Text>
+                        <Text style={styles.docActionButtonText}>{i18n.t('admin_partners.approve','Approve')} </Text>
                       </TouchableOpacity>
                       <TouchableOpacity
                         style={[styles.docActionButton, styles.rejectDocButton]}
@@ -469,7 +472,7 @@ export default function AdminPartnersScreen() {
                           setRejectText(docRejectReasons['video'] || '');
                         }}
                       >
-                        <Text style={styles.docActionButtonText}>Reject</Text>
+                        <Text style={styles.docActionButtonText}>{i18n.t('admin_partners.reject','Reject')} </Text>
                       </TouchableOpacity>
                     </View>
                   </View>
@@ -485,7 +488,7 @@ export default function AdminPartnersScreen() {
                     </View>
                     {doc.signed_url && (
                       <TouchableOpacity style={styles.viewDocButton}>
-                        <Text style={styles.viewDocButtonText}>View Document</Text>
+                        <Text style={styles.viewDocButtonText}>{i18n.t('admin_partners.view_document','View Document')} </Text>
                       </TouchableOpacity>
                     )}
                     <View style={styles.docActions}>
@@ -493,7 +496,7 @@ export default function AdminPartnersScreen() {
                         style={[styles.docActionButton, styles.approveDocButton]}
                         onPress={() => handleDocReview(doc.doc_type, 'approved')}
                       >
-                        <Text style={styles.docActionButtonText}>Approve</Text>
+                        <Text style={styles.docActionButtonText}>{i18n.t('admin_partners.approve','Approve')} </Text>
                       </TouchableOpacity>
                       <TouchableOpacity
                         style={[styles.docActionButton, styles.rejectDocButton]}
@@ -502,7 +505,7 @@ export default function AdminPartnersScreen() {
                           setRejectText(docRejectReasons[doc.doc_type] || '');
                         }}
                       >
-                        <Text style={styles.docActionButtonText}>Reject</Text>
+                        <Text style={styles.docActionButtonText}>{i18n.t('admin_partners.reject','Reject')} </Text>
                       </TouchableOpacity>
                     </View>
                   </View>
@@ -517,7 +520,7 @@ export default function AdminPartnersScreen() {
       <Modal visible={showVideoModal} animationType="slide" onRequestClose={() => setShowVideoModal(false)}>
         <View style={styles.videoModalContainer}>
           <View style={styles.videoModalHeader}>
-            <Text style={styles.videoModalTitle}>Video KYC</Text>
+            <Text style={styles.videoModalTitle}>{i18n.t('admin_partners.video_kyc','Video KYC')} </Text>
             <TouchableOpacity onPress={() => setShowVideoModal(false)}>
               <Text style={styles.closeButton}>✕</Text>
             </TouchableOpacity>
@@ -536,11 +539,11 @@ export default function AdminPartnersScreen() {
       <Modal visible={!!activeRejectDoc} animationType="fade" transparent onRequestClose={() => setActiveRejectDoc(null)}>
         <View style={styles.rejectModalOverlay}>
           <View style={styles.rejectModalContent}>
-            <Text style={styles.rejectModalTitle}>Reject Document</Text>
+            <Text style={styles.rejectModalTitle}>{i18n.t('admin_partners.reject_document','Reject Document')} </Text>
             <Text style={styles.rejectModalSubtitle}>{activeRejectDoc?.replace('_', ' ').toUpperCase()}</Text>
             <TextInput
               style={styles.rejectReasonInput}
-              placeholder="Enter rejection reason..."
+              placeholder={i18n.t('admin_partners.enter_rejection_reason','Enter rejection reason...')}
               value={rejectText}
               onChangeText={setRejectText}
               multiline
@@ -552,7 +555,7 @@ export default function AdminPartnersScreen() {
                 style={[styles.rejectModalButton, styles.cancelRejectButton]}
                 onPress={() => setActiveRejectDoc(null)}
               >
-                <Text style={styles.rejectModalButtonText}>Cancel</Text>
+                <Text style={styles.rejectModalButtonText}>{i18n.t('admin_partners.cancel','Cancel')} </Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.rejectModalButton, styles.confirmRejectButton]}
@@ -565,7 +568,7 @@ export default function AdminPartnersScreen() {
                   }
                 }}
               >
-                <Text style={styles.rejectModalButtonText}>Reject</Text>
+                <Text style={styles.rejectModalButtonText}>{i18n.t('admin_partners.reject','Reject')} </Text>
               </TouchableOpacity>
             </View>
           </View>

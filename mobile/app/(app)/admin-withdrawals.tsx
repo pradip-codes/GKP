@@ -5,6 +5,8 @@ import { useTheme } from '../../contexts/ThemeContext';
 import apiClient from '../../services/api';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
 
 interface Withdrawal {
   id: string;
@@ -28,6 +30,7 @@ interface Withdrawal {
 }
 
 export default function AdminWithdrawalsScreen() {
+  useTranslation(); // subscribe to language changes
   const { colors } = useTheme();
   const router = useRouter();
   const [loading, setLoading] = useState(true);
@@ -156,7 +159,7 @@ export default function AdminWithdrawalsScreen() {
     return (
       <View style={styles.loadingContainer}>
         <ActivityIndicator size="large" color={colors.primary} />
-        <Text style={styles.loadingText}>Loading withdrawals...</Text>
+        <Text style={styles.loadingText}>{i18n.t('admin_withdrawals.loading_withdrawals','Loading withdrawals...')} </Text>
       </View>
     );
   }
@@ -164,7 +167,7 @@ export default function AdminWithdrawalsScreen() {
   return (
     <ScrollView style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.title}>Withdrawal Management</Text>
+        <Text style={styles.title}>{i18n.t('admin_withdrawals.withdrawal_management','Withdrawal Management')} </Text>
       </View>
 
       <View style={styles.filterContainer}>
@@ -194,7 +197,7 @@ export default function AdminWithdrawalsScreen() {
       <View style={styles.withdrawalsContainer}>
         {withdrawals.length === 0 ? (
           <View style={styles.emptyContainer}>
-            <Text style={styles.emptyText}>No withdrawals found</Text>
+            <Text style={styles.emptyText}>{i18n.t('admin_withdrawals.no_withdrawals_found','No withdrawals found')} </Text>
           </View>
         ) : (
           withdrawals.map((withdrawal) => (
@@ -221,22 +224,22 @@ export default function AdminWithdrawalsScreen() {
               </View>
 
               <View style={styles.amountContainer}>
-                <Text style={styles.amountLabel}>Gross Amount</Text>
+                <Text style={styles.amountLabel}>{i18n.t('admin_withdrawals.gross_amount','Gross Amount')} </Text>
                 <Text style={styles.amountValue}>
                   ₹{Number(withdrawal.amount || 0).toLocaleString('en-IN')}
                 </Text>
-                <Text style={styles.tdsLabel}>TDS (5% Sec 194H)</Text>
+                <Text style={styles.tdsLabel}>{i18n.t('admin_withdrawals.tds_5_sec_194h','TDS (5% Sec 194H)')} </Text>
                 <Text style={styles.tdsValue}>
                   ₹{calculateTDS(withdrawal.amount || 0).toFixed(2)}
                 </Text>
-                <Text style={styles.netLabel}>Net Disbursement</Text>
+                <Text style={styles.netLabel}>{i18n.t('admin_withdrawals.net_disbursement','Net Disbursement')} </Text>
                 <Text style={styles.netValue}>
                   ₹{calculateNetAmount(withdrawal.amount || 0).toFixed(2)}
                 </Text>
               </View>
 
               <View style={styles.bankDetails}>
-                <Text style={styles.bankLabel}>Bank Account Details</Text>
+                <Text style={styles.bankLabel}>{i18n.t('admin_withdrawals.bank_account_details','Bank Account Details')} </Text>
                 <Text style={styles.bankName}>{withdrawal.bank_name || '—'}</Text>
                 <Text style={styles.accountNumber}>A/C: {withdrawal.account_number || '—'}</Text>
                 <Text style={styles.ifscCode}>IFSC: {withdrawal.ifsc_code || '—'}</Text>
@@ -266,13 +269,13 @@ export default function AdminWithdrawalsScreen() {
                     style={[styles.actionButton, styles.approveButton]}
                     onPress={() => handleApprove(withdrawal)}
                   >
-                    <Text style={styles.actionButtonText}>Approve</Text>
+                    <Text style={styles.actionButtonText}>{i18n.t('admin_withdrawals.approve','Approve')} </Text>
                   </TouchableOpacity>
                   <TouchableOpacity
                     style={[styles.actionButton, styles.rejectButton]}
                     onPress={() => handleReject(withdrawal)}
                   >
-                    <Text style={styles.actionButtonText}>Reject</Text>
+                    <Text style={styles.actionButtonText}>{i18n.t('admin_withdrawals.reject','Reject')} </Text>
                   </TouchableOpacity>
                 </View>
               )}
@@ -282,7 +285,7 @@ export default function AdminWithdrawalsScreen() {
                   style={styles.retryButton}
                   onPress={() => handleRetryPayout(withdrawal.id)}
                 >
-                  <Text style={styles.retryButtonText}>Retry Payout</Text>
+                  <Text style={styles.retryButtonText}>{i18n.t('admin_withdrawals.retry_payout','Retry Payout')} </Text>
                 </TouchableOpacity>
               )}
 
@@ -290,7 +293,7 @@ export default function AdminWithdrawalsScreen() {
                 style={styles.viewPartnerButton}
                 onPress={() => handleViewPartner(withdrawal.partner_id)}
               >
-                <Text style={styles.viewPartnerButtonText}>View Partner Details</Text>
+                <Text style={styles.viewPartnerButtonText}>{i18n.t('admin_withdrawals.view_partner_details','View Partner Details')} </Text>
               </TouchableOpacity>
             </View>
           ))
@@ -313,19 +316,19 @@ export default function AdminWithdrawalsScreen() {
             {selectedWithdrawal && (
               <>
                 <View style={styles.withdrawalSummary}>
-                  <Text style={styles.summaryLabel}>Partner</Text>
+                  <Text style={styles.summaryLabel}>{i18n.t('admin_withdrawals.partner','Partner')} </Text>
                   <Text style={styles.summaryValue}>
                     {selectedWithdrawal.first_name} {selectedWithdrawal.last_name}
                   </Text>
-                  <Text style={styles.summaryLabel}>Amount</Text>
+                  <Text style={styles.summaryLabel}>{i18n.t('admin_withdrawals.amount','Amount')} </Text>
                   <Text style={styles.summaryValue}>
                     ₹{Number(selectedWithdrawal.amount || 0).toLocaleString('en-IN')}
                   </Text>
-                  <Text style={styles.summaryLabel}>TDS (5%)</Text>
+                  <Text style={styles.summaryLabel}>{i18n.t('admin_withdrawals.tds_5','TDS (5%)')} </Text>
                   <Text style={styles.summaryValue}>
                     ₹{calculateTDS(selectedWithdrawal.amount || 0).toFixed(2)}
                   </Text>
-                  <Text style={styles.summaryLabel}>Net Disbursement</Text>
+                  <Text style={styles.summaryLabel}>{i18n.t('admin_withdrawals.net_disbursement','Net Disbursement')} </Text>
                   <Text style={styles.summaryValue}>
                     ₹{calculateNetAmount(selectedWithdrawal.amount || 0).toFixed(2)}
                   </Text>
@@ -333,10 +336,10 @@ export default function AdminWithdrawalsScreen() {
 
                 {actionType === 'approve' && (
                   <View style={styles.formSection}>
-                    <Text style={styles.formLabel}>UTR Number (Optional)</Text>
+                    <Text style={styles.formLabel}>{i18n.t('admin_withdrawals.utr_number_optional','UTR Number (Optional)')} </Text>
                     <TextInput
                       style={styles.formInput}
-                      placeholder="Enter UTR number..."
+                      placeholder={i18n.t('admin_withdrawals.enter_utr_number','Enter UTR number...')}
                       value={utrNumber}
                       onChangeText={setUtrNumber}
                       placeholderTextColor={colors.textLight}
@@ -346,10 +349,10 @@ export default function AdminWithdrawalsScreen() {
 
                 {actionType === 'reject' && (
                   <View style={styles.formSection}>
-                    <Text style={styles.formLabel}>Rejection Reason *</Text>
+                    <Text style={styles.formLabel}>{i18n.t('admin_withdrawals.rejection_reason','Rejection Reason *')} </Text>
                     <TextInput
                       style={[styles.formInput, styles.textArea]}
-                      placeholder="Enter rejection reason..."
+                      placeholder={i18n.t('admin_withdrawals.enter_rejection_reason','Enter rejection reason...')}
                       value={rejectionReason}
                       onChangeText={setRejectionReason}
                       multiline
@@ -360,10 +363,10 @@ export default function AdminWithdrawalsScreen() {
                 )}
 
                 <View style={styles.formSection}>
-                  <Text style={styles.formLabel}>Admin Note (Optional)</Text>
+                  <Text style={styles.formLabel}>{i18n.t('admin_withdrawals.admin_note_optional','Admin Note (Optional)')} </Text>
                   <TextInput
                     style={[styles.formInput, styles.textArea]}
-                    placeholder="Add admin notes..."
+                    placeholder={i18n.t('admin_withdrawals.add_admin_notes','Add admin notes...')}
                     value={adminNote}
                     onChangeText={setAdminNote}
                     multiline

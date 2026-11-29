@@ -30,6 +30,8 @@ import {
   downloadWalletStatement,
 } from '../../services/wallet.service';
 import { fetchPartnerKycStatus } from '../../services/partner.service';
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
 
 const TABS = [
   { id: 'overview', label: 'Overview', icon: 'wallet' },
@@ -42,6 +44,7 @@ const TABS = [
 const formatINR = (val: any) => '₹' + (parseFloat(val || 0) || 0).toLocaleString('en-IN');
 
 export default function WalletScreen() {
+  useTranslation(); // subscribe to language changes
   const router = useRouter();
   const { colors, isDark } = useTheme();
 
@@ -352,7 +355,7 @@ export default function WalletScreen() {
         <StatusBadge status={w.status} />
         {showCancel && String(w.status).toLowerCase().includes('pending') && (
           <TouchableOpacity onPress={() => handleCancelWithdrawal(w.id)} style={{ marginTop: 4 }}>
-            <Text style={{ fontSize: 10, color: colors.error, fontWeight: '700' }}>Cancel</Text>
+            <Text style={{ fontSize: 10, color: colors.error, fontWeight: '700' }}>{i18n.t('wallet.cancel','Cancel')} </Text>
           </TouchableOpacity>
         )}
       </View>
@@ -366,17 +369,17 @@ export default function WalletScreen() {
       {/* Header: title + Sync + Statement */}
       <View style={styles.pageHeader}>
         <View style={{ flex: 1 }}>
-          <Text style={[styles.pageTitle, { color: colors.text }]}>Partner Wallet</Text>
-          <Text style={[styles.pageSub, { color: colors.textLight }]}>Manage your balance, withdrawals, earnings and payouts</Text>
+          <Text style={[styles.pageTitle, { color: colors.text }]}>{i18n.t('wallet.partner_wallet','Partner Wallet')} </Text>
+          <Text style={[styles.pageSub, { color: colors.textLight }]}>{i18n.t('wallet.manage_your_balance_withdrawals_earnings_and_pay','Manage your balance, withdrawals, earnings and payouts')} </Text>
         </View>
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <TouchableOpacity style={[styles.headerBtn, card]} onPress={() => fetchAllData(true)}>
             <Icon name="refresh" size={14} color={colors.text} />
-            <Text style={[styles.headerBtnText, { color: colors.text }]}>Sync</Text>
+            <Text style={[styles.headerBtnText, { color: colors.text }]}>{i18n.t('wallet.sync','Sync')} </Text>
           </TouchableOpacity>
           <TouchableOpacity style={[styles.headerBtn, { backgroundColor: '#0052FF', borderColor: '#0052FF' }]} onPress={() => handleDownloadStatement('pdf')}>
             <Icon name="download" size={14} color="#FFF" />
-            <Text style={[styles.headerBtnText, { color: '#FFF' }]}>Statement</Text>
+            <Text style={[styles.headerBtnText, { color: '#FFF' }]}>{i18n.t('wallet.statement','Statement')} </Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -427,36 +430,36 @@ export default function WalletScreen() {
             <View style={{ gap: 14 }}>
               {/* Wallet Overview + Earnings chart + Breakdown */}
               <View style={[styles.cardBox, card, { padding: 14 }]}>
-                <Text style={[styles.cardTitle, { color: colors.text }]}>Wallet Overview</Text>
+                <Text style={[styles.cardTitle, { color: colors.text }]}>{i18n.t('wallet.wallet_overview','Wallet Overview')} </Text>
                 <View style={{ gap: 8 }}>
                   <View style={styles.betweenRow}>
-                    <Text style={[styles.muted, { color: colors.textLight }]}>Opening Balance</Text>
+                    <Text style={[styles.muted, { color: colors.textLight }]}>{i18n.t('wallet.opening_balance','Opening Balance')} </Text>
                     <Text style={[styles.bold, { color: colors.text }]}>{formatINR(openingBal)}</Text>
                   </View>
                   <View style={styles.betweenRow}>
-                    <Text style={[styles.muted, { color: colors.textLight }]}>Total Credits</Text>
+                    <Text style={[styles.muted, { color: colors.textLight }]}>{i18n.t('wallet.total_credits','Total Credits')} </Text>
                     <Text style={[styles.bold, { color: '#10B981' }]}>+ {formatINR(totalEarnings)}</Text>
                   </View>
                   <View style={styles.betweenRow}>
-                    <Text style={[styles.muted, { color: colors.textLight }]}>Total Debits</Text>
+                    <Text style={[styles.muted, { color: colors.textLight }]}>{i18n.t('wallet.total_debits','Total Debits')} </Text>
                     <Text style={[styles.bold, { color: '#EF4444' }]}>- {formatINR(settledPayouts + pendingWithdrawalAmt + holdBal)}</Text>
                   </View>
                 </View>
                 <View style={[styles.divider, { backgroundColor: colors.border }]} />
                 <View style={styles.betweenRow}>
-                  <Text style={[styles.bold, { color: colors.text, fontSize: 13 }]}>Available Balance</Text>
+                  <Text style={[styles.bold, { color: colors.text, fontSize: 13 }]}>{i18n.t('wallet.available_balance','Available Balance')} </Text>
                   <Text style={{ fontSize: 20, fontWeight: '900', color: '#10B981' }}>{formatINR(availableBal)}</Text>
                 </View>
                 <View style={[styles.infoBox, { backgroundColor: '#EFF6FF', borderColor: '#BFDBFE' }]}>
-                  <Text style={{ fontSize: 11, color: '#1E40AF' }}>ⓘ Auto settlement is enabled for your account</Text>
+                  <Text style={{ fontSize: 11, color: '#1E40AF' }}>{i18n.t('wallet.auto_settlement_is_enabled_for_your_account','ⓘ Auto settlement is enabled for your account')} </Text>
                 </View>
               </View>
 
               {/* Monthly Earnings Progression */}
               <View style={[styles.cardBox, card, { padding: 14 }]}>
-                <Text style={[styles.cardTitle, { color: colors.text }]}>Monthly Earnings Progression</Text>
+                <Text style={[styles.cardTitle, { color: colors.text }]}>{i18n.t('wallet.monthly_earnings_progression','Monthly Earnings Progression')} </Text>
                 {chartData.length === 0 ? (
-                  <Text style={[styles.muted, { color: colors.textLight, textAlign: 'center', paddingVertical: 20 }]}>No earnings data yet.</Text>
+                  <Text style={[styles.muted, { color: colors.textLight, textAlign: 'center', paddingVertical: 20 }]}>{i18n.t('wallet.no_earnings_data_yet','No earnings data yet.')} </Text>
                 ) : (
                   <>
                     <View style={styles.barChart}>
@@ -486,7 +489,7 @@ export default function WalletScreen() {
 
               {/* Balance Breakdown */}
               <View style={[styles.cardBox, card, { padding: 14 }]}>
-                <Text style={[styles.cardTitle, { color: colors.text }]}>Balance Breakdown</Text>
+                <Text style={[styles.cardTitle, { color: colors.text }]}>{i18n.t('wallet.balance_breakdown','Balance Breakdown')} </Text>
                 {breakdown.map((b) => (
                   <View key={b.name} style={{ marginBottom: 8 }}>
                     <View style={styles.betweenRow}>
@@ -505,18 +508,18 @@ export default function WalletScreen() {
 
               {/* Request Settlement */}
               <View style={[styles.cardBox, card, { padding: 14 }]}>
-                <Text style={[styles.cardTitle, { color: colors.text }]}>Request Bank Settlement</Text>
+                <Text style={[styles.cardTitle, { color: colors.text }]}>{i18n.t('wallet.request_bank_settlement','Request Bank Settlement')} </Text>
                 <View style={[styles.destBox, { backgroundColor: isDark ? colors.bg : '#F8FAFC', borderColor: colors.border }]}>
-                  <Text style={[styles.kpiLabel, { color: colors.textLight }]}>DESTINATION BANK ACCOUNT</Text>
+                  <Text style={[styles.kpiLabel, { color: colors.textLight }]}>{i18n.t('wallet.destination_bank_account','DESTINATION BANK ACCOUNT')} </Text>
                   <Text style={[styles.bold, { color: colors.text, fontSize: 13 }]}>{bankDetails.bank_name || 'No Primary Bank Configured'}</Text>
                   <Text style={[styles.muted, { color: colors.textLight }]}>
                     {bankDetails.account_number ? `A/C ${bankDetails.account_number} • IFSC: ${bankDetails.ifsc_code}` : 'Configure primary bank details in Bank Setup tab'}
                   </Text>
                 </View>
-                <Text style={[styles.inputLabel, { color: colors.text }]}>Amount (₹)</Text>
+                <Text style={[styles.inputLabel, { color: colors.text }]}>{i18n.t('wallet.amount','Amount (₹)')} </Text>
                 <TextInput
                   style={[styles.input, { backgroundColor: colors.inputBg, borderColor: colors.border, color: colors.text }]}
-                  placeholder="Enter amount"
+                  placeholder={i18n.t('wallet.enter_amount','Enter amount')}
                   placeholderTextColor={colors.textLight}
                   keyboardType="numeric"
                   value={withdrawAmount}
@@ -528,10 +531,10 @@ export default function WalletScreen() {
                   onPress={handleSendWithdrawalOtp}
                   disabled={requestingWithdraw}
                 >
-                  {requestingWithdraw ? <ActivityIndicator color="#FFF" size="small" /> : <Text style={styles.primaryBtnText}>Request Settlement</Text>}
+                  {requestingWithdraw ? <ActivityIndicator color="#FFF" size="small" /> : <Text style={styles.primaryBtnText}>{i18n.t('wallet.request_settlement','Request Settlement')} </Text>}
                 </TouchableOpacity>
                 <View style={{ marginTop: 10, gap: 3 }}>
-                  <Text style={[styles.muted, { color: colors.textLight, fontSize: 10 }]}>⏱ Processing Time: 1-2 Business Days (NEFT/IMPS)</Text>
+                  <Text style={[styles.muted, { color: colors.textLight, fontSize: 10 }]}>{i18n.t('wallet.processing_time_1_2_business_days_neft_imps','⏱ Processing Time: 1-2 Business Days (NEFT/IMPS)')} </Text>
                   <Text style={[styles.muted, { color: colors.textLight, fontSize: 10 }]}>
                     🛡 KYC Status: {kycStatus ? (String(kycStatus).toUpperCase() === 'APPROVED' ? 'Verified & Approved' : kycStatus) : 'Pending Verification'}
                   </Text>
@@ -541,32 +544,32 @@ export default function WalletScreen() {
               {/* Recent Withdrawals */}
               <View style={[styles.cardBox, card, { padding: 14 }]}>
                 <View style={styles.betweenRow}>
-                  <Text style={[styles.cardTitle, { color: colors.text, marginBottom: 0 }]}>Recent Withdrawal Requests</Text>
+                  <Text style={[styles.cardTitle, { color: colors.text, marginBottom: 0 }]}>{i18n.t('wallet.recent_withdrawal_requests','Recent Withdrawal Requests')} </Text>
                   <TouchableOpacity onPress={() => setActiveTab('withdrawals')}>
-                    <Text style={{ fontSize: 11, color: '#0052FF', fontWeight: '700' }}>View All</Text>
+                    <Text style={{ fontSize: 11, color: '#0052FF', fontWeight: '700' }}>{i18n.t('wallet.view_all','View All')} </Text>
                   </TouchableOpacity>
                 </View>
                 {displayWithdrawals.length === 0 ? (
-                  <Text style={[styles.muted, { color: colors.textLight, textAlign: 'center', paddingVertical: 14 }]}>No withdrawal requests found.</Text>
+                  <Text style={[styles.muted, { color: colors.textLight, textAlign: 'center', paddingVertical: 14 }]}>{i18n.t('wallet.no_withdrawal_requests_found','No withdrawal requests found.')} </Text>
                 ) : displayWithdrawals.map((w, i) => renderWithdrawal(w, i))}
               </View>
 
               {/* Recent Payouts */}
               <View style={[styles.cardBox, card, { padding: 14 }]}>
                 <View style={styles.betweenRow}>
-                  <Text style={[styles.cardTitle, { color: colors.text, marginBottom: 0 }]}>Recent Payouts</Text>
+                  <Text style={[styles.cardTitle, { color: colors.text, marginBottom: 0 }]}>{i18n.t('wallet.recent_payouts','Recent Payouts')} </Text>
                   <TouchableOpacity onPress={() => setActiveTab('withdrawals')}>
-                    <Text style={{ fontSize: 11, color: '#0052FF', fontWeight: '700' }}>View All</Text>
+                    <Text style={{ fontSize: 11, color: '#0052FF', fontWeight: '700' }}>{i18n.t('wallet.view_all','View All')} </Text>
                   </TouchableOpacity>
                 </View>
                 {displayPayouts.length === 0 ? (
-                  <Text style={[styles.muted, { color: colors.textLight, textAlign: 'center', paddingVertical: 14 }]}>No settled payouts recorded yet.</Text>
+                  <Text style={[styles.muted, { color: colors.textLight, textAlign: 'center', paddingVertical: 14 }]}>{i18n.t('wallet.no_settled_payouts_recorded_yet','No settled payouts recorded yet.')} </Text>
                 ) : displayPayouts.map((w, i) => renderWithdrawal(w, i))}
               </View>
 
               {/* Quick Actions */}
               <View style={[styles.cardBox, card, { padding: 12 }]}>
-                <Text style={[styles.cardTitle, { color: colors.text }]}>Quick Actions</Text>
+                <Text style={[styles.cardTitle, { color: colors.text }]}>{i18n.t('wallet.quick_actions','Quick Actions')} </Text>
                 <View style={styles.quickGrid}>
                   {[
                     { label: 'Request Settlement', icon: 'wallet', action: handleSendWithdrawalOtp },
@@ -592,16 +595,16 @@ export default function WalletScreen() {
             <View style={[styles.cardBox, card, { padding: 14 }]}>
               <View style={styles.betweenRow}>
                 <View>
-                  <Text style={[styles.cardTitle, { color: colors.text, marginBottom: 0 }]}>Ledger & Transaction Logs</Text>
-                  <Text style={[styles.muted, { color: colors.textLight }]}>Real-time statement of credits, debits and payouts</Text>
+                  <Text style={[styles.cardTitle, { color: colors.text, marginBottom: 0 }]}>{i18n.t('wallet.ledger_transaction_logs','Ledger & Transaction Logs')} </Text>
+                  <Text style={[styles.muted, { color: colors.textLight }]}>{i18n.t('wallet.real_time_statement_of_credits_debits_and_payout','Real-time statement of credits, debits and payouts')} </Text>
                 </View>
                 <TouchableOpacity onPress={fetchTx} style={[styles.smallBtn, { borderColor: colors.border }]}>
                   <Icon name="refresh" size={12} color={colors.text} />
-                  <Text style={{ fontSize: 10, color: colors.text, fontWeight: '700' }}>Refresh</Text>
+                  <Text style={{ fontSize: 10, color: colors.text, fontWeight: '700' }}>{i18n.t('wallet.refresh','Refresh')} </Text>
                 </TouchableOpacity>
               </View>
               {transactions.length === 0 ? (
-                <Text style={[styles.muted, { color: colors.textLight, textAlign: 'center', paddingVertical: 24 }]}>No transaction logs recorded yet.</Text>
+                <Text style={[styles.muted, { color: colors.textLight, textAlign: 'center', paddingVertical: 24 }]}>{i18n.t('wallet.no_transaction_logs_recorded_yet','No transaction logs recorded yet.')} </Text>
               ) : (
                 transactions.map((tx, i) => renderTx(tx, i))
               )}
@@ -611,9 +614,9 @@ export default function WalletScreen() {
           {/* ── WITHDRAWALS ── */}
           {activeTab === 'withdrawals' && (
             <View style={[styles.cardBox, card, { padding: 14 }]}>
-              <Text style={[styles.cardTitle, { color: colors.text }]}>Withdrawal Requests History</Text>
+              <Text style={[styles.cardTitle, { color: colors.text }]}>{i18n.t('wallet.withdrawal_requests_history','Withdrawal Requests History')} </Text>
               {withdrawals.length === 0 ? (
-                <Text style={[styles.muted, { color: colors.textLight, textAlign: 'center', paddingVertical: 24 }]}>No withdrawal history available.</Text>
+                <Text style={[styles.muted, { color: colors.textLight, textAlign: 'center', paddingVertical: 24 }]}>{i18n.t('wallet.no_withdrawal_history_available','No withdrawal history available.')} </Text>
               ) : (
                 withdrawals.map((w, i) => renderWithdrawal(w, i, true))
               )}
@@ -623,7 +626,7 @@ export default function WalletScreen() {
           {/* ── BANK SETUP ── */}
           {activeTab === 'bank' && (
             <View style={[styles.cardBox, card, { padding: 14 }]}>
-              <Text style={[styles.cardTitle, { color: colors.text }]}>Primary Settlement Bank Setup</Text>
+              <Text style={[styles.cardTitle, { color: colors.text }]}>{i18n.t('wallet.primary_settlement_bank_setup','Primary Settlement Bank Setup')} </Text>
               {[
                 { key: 'account_holder_name', label: 'Account Holder Name' },
                 { key: 'bank_name', label: 'Bank Name' },
@@ -642,7 +645,7 @@ export default function WalletScreen() {
                 </View>
               ))}
               <TouchableOpacity style={[styles.primaryBtn, savingBank && { opacity: 0.6 }]} onPress={handleSaveBank} disabled={savingBank}>
-                {savingBank ? <ActivityIndicator color="#FFF" size="small" /> : <Text style={styles.primaryBtnText}>Save Bank Configuration</Text>}
+                {savingBank ? <ActivityIndicator color="#FFF" size="small" /> : <Text style={styles.primaryBtnText}>{i18n.t('wallet.save_bank_configuration','Save Bank Configuration')} </Text>}
               </TouchableOpacity>
             </View>
           )}
@@ -652,16 +655,16 @@ export default function WalletScreen() {
             <View style={[styles.cardBox, card, { padding: 14 }]}>
               <View style={styles.betweenRow}>
                 <View>
-                  <Text style={[styles.cardTitle, { color: colors.text, marginBottom: 0 }]}>Product Commission Breakup</Text>
-                  <Text style={[styles.muted, { color: colors.textLight }]}>Commission distribution by product & bank partner</Text>
+                  <Text style={[styles.cardTitle, { color: colors.text, marginBottom: 0 }]}>{i18n.t('wallet.product_commission_breakup','Product Commission Breakup')} </Text>
+                  <Text style={[styles.muted, { color: colors.textLight }]}>{i18n.t('wallet.commission_distribution_by_product_bank_partner','Commission distribution by product & bank partner')} </Text>
                 </View>
                 <TouchableOpacity onPress={fetchBreakup} style={[styles.smallBtn, { borderColor: colors.border }]}>
                   <Icon name="refresh" size={12} color={colors.text} />
-                  <Text style={{ fontSize: 10, color: colors.text, fontWeight: '700' }}>Sync</Text>
+                  <Text style={{ fontSize: 10, color: colors.text, fontWeight: '700' }}>{i18n.t('wallet.sync','Sync')} </Text>
                 </TouchableOpacity>
               </View>
               {commissionSummary.length === 0 ? (
-                <Text style={[styles.muted, { color: colors.textLight, textAlign: 'center', paddingVertical: 24 }]}>No product commission breakup data recorded yet.</Text>
+                <Text style={[styles.muted, { color: colors.textLight, textAlign: 'center', paddingVertical: 24 }]}>{i18n.t('wallet.no_product_commission_breakup_data_recorded_yet','No product commission breakup data recorded yet.')} </Text>
               ) : (
                 commissionSummary.map((item: any, idx: number) => (
                   <View key={idx} style={[styles.row, { backgroundColor: colors.card, borderColor: colors.border, flexDirection: 'column', alignItems: 'stretch' }]}>
@@ -687,7 +690,7 @@ export default function WalletScreen() {
       <Modal visible={showOtpModal} transparent animationType="fade">
         <View style={styles.modalOverlay}>
           <View style={[styles.modalBox, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <Text style={[styles.modalTitle, { color: colors.text }]}>Confirm Payout Settlement</Text>
+            <Text style={[styles.modalTitle, { color: colors.text }]}>{i18n.t('wallet.confirm_payout_settlement','Confirm Payout Settlement')} </Text>
             <Text style={[styles.modalSub, { color: colors.textLight }]}>
               Enter 6-digit OTP sent to <Text style={{ fontWeight: '700' }}>{emailMasked}</Text> to verify withdrawal of <Text style={{ fontWeight: '700' }}>{formatINR(withdrawAmount)}</Text> to <Text style={{ fontWeight: '700' }}>{bankDetails.bank_name || 'your bank'}</Text>.
             </Text>
@@ -702,14 +705,14 @@ export default function WalletScreen() {
             />
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <TouchableOpacity style={[styles.modalBtn, { borderColor: colors.border }]} onPress={() => { setShowOtpModal(false); setOtpCode(''); }}>
-                <Text style={{ color: colors.text, fontWeight: '700', fontSize: 12 }}>Cancel</Text>
+                <Text style={{ color: colors.text, fontWeight: '700', fontSize: 12 }}>{i18n.t('wallet.cancel','Cancel')} </Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.modalBtn, { backgroundColor: '#0052FF', borderColor: '#0052FF', flex: 2, opacity: otpCode.length !== 6 || verifyingOtp ? 0.6 : 1 }]}
                 onPress={handleConfirmWithdrawalOtp}
                 disabled={otpCode.length !== 6 || verifyingOtp}
               >
-                {verifyingOtp ? <ActivityIndicator color="#FFF" size="small" /> : <Text style={{ color: '#FFF', fontWeight: '800', fontSize: 12 }}>Confirm Withdrawal</Text>}
+                {verifyingOtp ? <ActivityIndicator color="#FFF" size="small" /> : <Text style={{ color: '#FFF', fontWeight: '800', fontSize: 12 }}>{i18n.t('wallet.confirm_withdrawal','Confirm Withdrawal')} </Text>}
               </TouchableOpacity>
             </View>
           </View>

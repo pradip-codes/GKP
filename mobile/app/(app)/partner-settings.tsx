@@ -16,8 +16,11 @@ import { Card } from '../../components/Card';
 import { Icon } from '../../components/Icon';
 import { FaqAccordion } from '../../components/FaqAccordion';
 import { useAuth } from '../../contexts/AuthContext';
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
 
 export default function PartnerSettingsScreen() {
+  useTranslation(); // subscribe to language changes
   const { colors } = useTheme();
   const { user } = useAuth();
   const [loading, setLoading] = useState(false);
@@ -47,14 +50,14 @@ export default function PartnerSettingsScreen() {
           <Icon name="arrow-left" size={24} color={colors.text} />
         </TouchableOpacity>
         <View style={styles.headerTextCol}>
-          <Text style={styles.headerTitle}>Partner Settings</Text>
-          <Text style={styles.headerSubtitle}>Manage your preferences</Text>
+          <Text style={styles.headerTitle}>{i18n.t('partner_settings.partner_settings','Partner Settings')} </Text>
+          <Text style={styles.headerSubtitle}>{i18n.t('partner_settings.manage_your_preferences','Manage your preferences')} </Text>
         </View>
         <View style={{ width: 24 }} />
       </View>
 
       <View style={styles.content}>
-        <Text style={styles.sectionTitle}>Notifications</Text>
+        <Text style={styles.sectionTitle}>{i18n.t('partner_settings.notifications','Notifications')} </Text>
         <Card style={styles.settingCard}>
           <View style={styles.settingItem}>
             <View style={styles.settingLeft}>
@@ -62,8 +65,8 @@ export default function PartnerSettingsScreen() {
                 <Icon name="bell" size={16} color="#4F46E5" />
               </View>
               <View style={styles.settingTextCol}>
-                <Text style={styles.settingLabel}>Push Notifications</Text>
-                <Text style={styles.settingSublabel}>Receive real-time alerts</Text>
+                <Text style={styles.settingLabel}>{i18n.t('partner_settings.push_notifications','Push Notifications')} </Text>
+                <Text style={styles.settingSublabel}>{i18n.t('partner_settings.receive_real_time_alerts','Receive real-time alerts')} </Text>
               </View>
             </View>
             <Switch value={notifications} onValueChange={setNotifications} />
@@ -74,8 +77,8 @@ export default function PartnerSettingsScreen() {
                 <Icon name="mail" size={16} color="#10B981" />
               </View>
               <View style={styles.settingTextCol}>
-                <Text style={styles.settingLabel}>Email Alerts</Text>
-                <Text style={styles.settingSublabel}>Get updates via email</Text>
+                <Text style={styles.settingLabel}>{i18n.t('partner_settings.email_alerts','Email Alerts')} </Text>
+                <Text style={styles.settingSublabel}>{i18n.t('partner_settings.get_updates_via_email','Get updates via email')} </Text>
               </View>
             </View>
             <Switch value={emailAlerts} onValueChange={setEmailAlerts} />
@@ -86,8 +89,8 @@ export default function PartnerSettingsScreen() {
                 <Icon name="message-square" size={16} color="#D97706" />
               </View>
               <View style={styles.settingTextCol}>
-                <Text style={styles.settingLabel}>SMS Alerts</Text>
-                <Text style={styles.settingSublabel}>Get SMS notifications</Text>
+                <Text style={styles.settingLabel}>{i18n.t('partner_settings.sms_alerts','SMS Alerts')} </Text>
+                <Text style={styles.settingSublabel}>{i18n.t('partner_settings.get_sms_notifications','Get SMS notifications')} </Text>
               </View>
             </View>
             <Switch value={smsAlerts} onValueChange={setSmsAlerts} />
@@ -98,29 +101,29 @@ export default function PartnerSettingsScreen() {
                 <Icon name="volume-2" size={16} color="#DB2777" />
               </View>
               <View style={styles.settingTextCol}>
-                <Text style={styles.settingLabel}>Sound Effects</Text>
-                <Text style={styles.settingSublabel}>Play sounds for alerts</Text>
+                <Text style={styles.settingLabel}>{i18n.t('partner_settings.sound_effects','Sound Effects')} </Text>
+                <Text style={styles.settingSublabel}>{i18n.t('partner_settings.play_sounds_for_alerts','Play sounds for alerts')} </Text>
               </View>
             </View>
             <Switch value={soundEnabled} onValueChange={setSoundEnabled} />
           </View>
         </Card>
 
-        <Text style={styles.sectionTitle}>Account</Text>
+        <Text style={styles.sectionTitle}>{i18n.t('partner_settings.account','Account')} </Text>
         <Card style={styles.settingCard}>
           <TouchableOpacity style={styles.dangerButton} onPress={handleDeleteAccount}>
             <View style={[styles.settingIconBg, { backgroundColor: '#FEE2E2' }]}>
               <Icon name="trash-2" size={16} color="#EF4444" />
             </View>
             <View style={styles.settingTextCol}>
-              <Text style={styles.dangerButtonText}>Delete Account</Text>
-              <Text style={styles.dangerSublabel}>Permanently delete your account</Text>
+              <Text style={styles.dangerButtonText}>{i18n.t('partner_settings.delete_account','Delete Account')} </Text>
+              <Text style={styles.dangerSublabel}>{i18n.t('partner_settings.permanently_delete_your_account','Permanently delete your account')} </Text>
             </View>
           </TouchableOpacity>
         </Card>
 
-        <Text style={styles.sectionTitle}>Help & FAQ</Text>
-        <FaqAccordion categories={['general', 'partner', 'credit-cards', 'loans', 'insurance']} title="Partner Help & FAQ" />
+        <Text style={styles.sectionTitle}>{i18n.t('partner_settings.help_faq','Help & FAQ')} </Text>
+        <FaqAccordion categories={['general', 'partner', 'credit-cards', 'loans', 'insurance']} title={i18n.t('partner_settings.partner_help_faq','Partner Help & FAQ')} />
       </View>
     </ScrollView>
   );

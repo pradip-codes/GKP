@@ -25,6 +25,9 @@ import {
   mergeCustomers,
   updateCustomerStatus,
 } from '../../services/customer.service';
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
+
 
 type TabType = 'overview' | 'applications' | 'leads' | 'activity' | 'notes' | 'followups';
 
@@ -39,6 +42,7 @@ const maskMobile = (mobile?: string) => {
 };
 
 export default function CustomerDetailsScreen() {
+  useTranslation(); // subscribe to language changes
   const { id } = useLocalSearchParams<{ id: string }>();
 
   const [activeTab, setActiveTab] = useState<TabType>('overview');
@@ -251,9 +255,9 @@ export default function CustomerDetailsScreen() {
       <View style={styles.container}>
         <View style={styles.header}>
           <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
-            <Text style={styles.backBtnText}>← Back</Text>
+            <Text style={styles.backBtnText}>{i18n.t('customer_details.back','← Back')} </Text>
           </TouchableOpacity>
-          <Text style={styles.headerTitle}>Customer 360°</Text>
+          <Text style={styles.headerTitle}>{i18n.t('customer_details.customer_360','Customer 360°')} </Text>
         </View>
         <ErrorState
           message={error || 'Customer data unavailable'}
@@ -273,7 +277,7 @@ export default function CustomerDetailsScreen() {
       {/* Top Header */}
       <View style={styles.header}>
         <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
-          <Text style={styles.backBtnText}>← Back</Text>
+          <Text style={styles.backBtnText}>{i18n.t('customer_details.back','← Back')} </Text>
         </TouchableOpacity>
         <View style={styles.headerCenter}>
           <Text style={styles.headerTitle}>{profile.full_name || 'Customer'}</Text>
@@ -361,90 +365,90 @@ export default function CustomerDetailsScreen() {
             onPress={() => setShowNoteModal(true)}
           >
             <Icon name="message-square" size={16} color={colors.primary} />
-            <Text style={styles.actionButtonText}>+ Note</Text>
+            <Text style={styles.actionButtonText}>{i18n.t('customer_details.note','+ Note')} </Text>
           </TouchableOpacity>
           <TouchableOpacity
             style={styles.actionButton}
             onPress={() => setShowFollowUpModal(true)}
           >
             <Icon name="calendar" size={16} color={colors.primary} />
-            <Text style={styles.actionButtonText}>+ Follow-Up</Text>
+            <Text style={styles.actionButtonText}>{i18n.t('customer_details.follow_up','+ Follow-Up')} </Text>
           </TouchableOpacity>
           <TouchableOpacity
             style={styles.actionButton}
             onPress={() => setShowStatusModal(true)}
           >
             <Icon name="award" size={16} color={colors.primary} />
-            <Text style={styles.actionButtonText}>Status</Text>
+            <Text style={styles.actionButtonText}>{i18n.t('customer_details.status','Status')} </Text>
           </TouchableOpacity>
           <TouchableOpacity
             style={styles.actionButton}
             onPress={() => setShowMergeModal(true)}
           >
             <Icon name="merge" size={16} color={colors.primary} />
-            <Text style={styles.actionButtonText}>Merge</Text>
+            <Text style={styles.actionButtonText}>{i18n.t('customer_details.merge','Merge')} </Text>
           </TouchableOpacity>
         </View>
 
         {activeTab === 'overview' && (
           <View>
             <Card style={styles.card}>
-              <Text style={styles.cardTitle}>Personal Details</Text>
+              <Text style={styles.cardTitle}>{i18n.t('customer_details.personal_details','Personal Details')} </Text>
               <View style={styles.row}>
-                <Text style={styles.label}>Full Name:</Text>
+                <Text style={styles.label}>{i18n.t('customer_details.full_name','Full Name:')} </Text>
                 <Text style={styles.val}>{profile.full_name}</Text>
               </View>
               <View style={styles.row}>
-                <Text style={styles.label}>Mobile:</Text>
+                <Text style={styles.label}>{i18n.t('customer_details.mobile','Mobile:')} </Text>
                 <Text style={styles.val}>{maskMobile(profile.mobile)}</Text>
               </View>
               <View style={styles.row}>
-                <Text style={styles.label}>PAN:</Text>
+                <Text style={styles.label}>{i18n.t('customer_details.pan','PAN:')} </Text>
                 <Text style={styles.val}>{maskPan(profile.pan_number)}</Text>
               </View>
               {profile.email ? (
                 <View style={styles.row}>
-                  <Text style={styles.label}>Email:</Text>
+                  <Text style={styles.label}>{i18n.t('customer_details.email','Email:')} </Text>
                   <Text style={styles.val}>{profile.email}</Text>
                 </View>
               ) : null}
               {profile.dob ? (
                 <View style={styles.row}>
-                  <Text style={styles.label}>Date of Birth:</Text>
+                  <Text style={styles.label}>{i18n.t('customer_details.date_of_birth','Date of Birth:')} </Text>
                   <Text style={styles.val}>{profile.dob}</Text>
                 </View>
               ) : null}
             </Card>
 
             <Card style={styles.card}>
-              <Text style={styles.cardTitle}>Location & Employment</Text>
+              <Text style={styles.cardTitle}>{i18n.t('customer_details.location_employment','Location & Employment')} </Text>
               <View style={styles.row}>
-                <Text style={styles.label}>City / State:</Text>
+                <Text style={styles.label}>{i18n.t('customer_details.city_state','City / State:')} </Text>
                 <Text style={styles.val}>
                   {[profile.city, profile.state].filter(Boolean).join(', ') || 'N/A'}
                 </Text>
               </View>
               {profile.pincode ? (
                 <View style={styles.row}>
-                  <Text style={styles.label}>Pincode:</Text>
+                  <Text style={styles.label}>{i18n.t('customer_details.pincode','Pincode:')} </Text>
                   <Text style={styles.val}>{profile.pincode}</Text>
                 </View>
               ) : null}
               {profile.employment_type ? (
                 <View style={styles.row}>
-                  <Text style={styles.label}>Employment Type:</Text>
+                  <Text style={styles.label}>{i18n.t('customer_details.employment_type','Employment Type:')} </Text>
                   <Text style={styles.val}>{profile.employment_type.toUpperCase()}</Text>
                 </View>
               ) : null}
               {profile.monthly_income ? (
                 <View style={styles.row}>
-                  <Text style={styles.label}>Monthly Income:</Text>
+                  <Text style={styles.label}>{i18n.t('customer_details.monthly_income','Monthly Income:')} </Text>
                   <Text style={styles.val}>₹{Number(profile.monthly_income).toLocaleString()}</Text>
                 </View>
               ) : null}
               {profile.employer ? (
                 <View style={styles.row}>
-                  <Text style={styles.label}>Employer:</Text>
+                  <Text style={styles.label}>{i18n.t('customer_details.employer','Employer:')} </Text>
                   <Text style={styles.val}>{profile.employer}</Text>
                 </View>
               ) : null}
@@ -455,7 +459,7 @@ export default function CustomerDetailsScreen() {
         {activeTab === 'applications' && (
           <View>
             {applications.length === 0 ? (
-              <Text style={styles.emptyText}>No applications found for this customer.</Text>
+              <Text style={styles.emptyText}>{i18n.t('customer_details.no_applications_found_for_this_customer','No applications found for this customer.')} </Text>
             ) : (
               applications.map((app: any, idx: number) => (
                 <TouchableOpacity
@@ -489,7 +493,7 @@ export default function CustomerDetailsScreen() {
         {activeTab === 'leads' && (
           <View>
             {leads.length === 0 ? (
-              <Text style={styles.emptyText}>No leads found for this customer.</Text>
+              <Text style={styles.emptyText}>{i18n.t('customer_details.no_leads_found_for_this_customer','No leads found for this customer.')} </Text>
             ) : (
               leads.map((ld: any, idx: number) => (
                 <TouchableOpacity
@@ -523,7 +527,7 @@ export default function CustomerDetailsScreen() {
         {activeTab === 'activity' && (
           <View>
             {timeline.length === 0 ? (
-              <Text style={styles.emptyText}>No timeline activity recorded.</Text>
+              <Text style={styles.emptyText}>{i18n.t('customer_details.no_timeline_activity_recorded','No timeline activity recorded.')} </Text>
             ) : (
               timeline.map((item: any, idx: number) => (
                 <Card key={item.id || idx.toString()} style={styles.timelineCard}>
@@ -552,10 +556,10 @@ export default function CustomerDetailsScreen() {
               onPress={() => setShowNoteModal(true)}
             >
               <Icon name="plus" size={18} color="#fff" />
-              <Text style={styles.addNoteButtonText}>Add Note</Text>
+              <Text style={styles.addNoteButtonText}>{i18n.t('customer_details.add_note','Add Note')} </Text>
             </TouchableOpacity>
             {notes.length === 0 ? (
-              <Text style={styles.emptyText}>No notes added yet.</Text>
+              <Text style={styles.emptyText}>{i18n.t('customer_details.no_notes_added_yet','No notes added yet.')} </Text>
             ) : (
               notes.map((note: any, idx: number) => (
                 <Card key={idx} style={styles.noteCard}>
@@ -579,10 +583,10 @@ export default function CustomerDetailsScreen() {
               onPress={() => setShowFollowUpModal(true)}
             >
               <Icon name="plus" size={18} color="#fff" />
-              <Text style={styles.addNoteButtonText}>Schedule Follow-Up</Text>
+              <Text style={styles.addNoteButtonText}>{i18n.t('customer_details.schedule_follow_up','Schedule Follow-Up')} </Text>
             </TouchableOpacity>
             {followups.length === 0 ? (
-              <Text style={styles.emptyText}>No follow-ups scheduled yet.</Text>
+              <Text style={styles.emptyText}>{i18n.t('customer_details.no_follow_ups_scheduled_yet','No follow-ups scheduled yet.')} </Text>
             ) : (
               followups.map((item: any, idx: number) => (
                 <Card key={idx} style={styles.noteCard}>
@@ -623,10 +627,10 @@ export default function CustomerDetailsScreen() {
       <Modal visible={showNoteModal} transparent animationType="slide">
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
-            <Text style={styles.modalTitle}>Add Customer Note</Text>
+            <Text style={styles.modalTitle}>{i18n.t('customer_details.add_customer_note','Add Customer Note')} </Text>
             <TextInput
               style={styles.modalInput}
-              placeholder="Enter details, feedback, or client discussion..."
+              placeholder={i18n.t('customer_details.enter_details_feedback_or_client_discussion','Enter details, feedback, or client discussion...')}
               placeholderTextColor={colors.textLight}
               value={noteText}
               onChangeText={setNoteText}
@@ -642,7 +646,7 @@ export default function CustomerDetailsScreen() {
                   setNoteText('');
                 }}
               >
-                <Text style={styles.modalButtonText}>Cancel</Text>
+                <Text style={styles.modalButtonText}>{i18n.t('customer_details.cancel','Cancel')} </Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.modalButton, styles.modalButtonConfirm]}
@@ -652,7 +656,7 @@ export default function CustomerDetailsScreen() {
                 {submitting ? (
                   <ActivityIndicator color="#fff" />
                 ) : (
-                  <Text style={styles.modalButtonText}>Save Note</Text>
+                  <Text style={styles.modalButtonText}>{i18n.t('customer_details.save_note','Save Note')} </Text>
                 )}
               </TouchableOpacity>
             </View>
@@ -664,17 +668,17 @@ export default function CustomerDetailsScreen() {
       <Modal visible={showFollowUpModal} transparent animationType="slide">
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
-            <Text style={styles.modalTitle}>Schedule Follow-Up</Text>
-            <Text style={styles.inputLabel}>Date (YYYY-MM-DD):</Text>
+            <Text style={styles.modalTitle}>{i18n.t('customer_details.schedule_follow_up','Schedule Follow-Up')} </Text>
+            <Text style={styles.inputLabel}>{i18n.t('customer_details.date_yyyy_mm_dd','Date (YYYY-MM-DD):')} </Text>
             <TextInput
               style={styles.modalInput}
-              placeholder="e.g. 2026-10-25"
+              placeholder={i18n.t('customer_details.e_g_2026_10_25','e.g. 2026-10-25')}
               placeholderTextColor={colors.textLight}
               value={followUpDate}
               onChangeText={setFollowUpDate}
             />
 
-            <Text style={[styles.inputLabel, { marginTop: spacing.sm }]}>Priority:</Text>
+            <Text style={[styles.inputLabel, { marginTop: spacing.sm }]}>{i18n.t('customer_details.priority','Priority:')} </Text>
             <View style={styles.prioritySelector}>
               {(['low', 'medium', 'high'] as const).map((p) => (
                 <TouchableOpacity
@@ -697,10 +701,10 @@ export default function CustomerDetailsScreen() {
               ))}
             </View>
 
-            <Text style={[styles.inputLabel, { marginTop: spacing.sm }]}>Remarks / Discussion:</Text>
+            <Text style={[styles.inputLabel, { marginTop: spacing.sm }]}>{i18n.t('customer_details.remarks_discussion','Remarks / Discussion:')} </Text>
             <TextInput
               style={[styles.modalInput, { minHeight: 70 }]}
-              placeholder="Notes on what to follow up regarding..."
+              placeholder={i18n.t('customer_details.notes_on_what_to_follow_up_regarding','Notes on what to follow up regarding...')}
               placeholderTextColor={colors.textLight}
               value={followUpRemark}
               onChangeText={setFollowUpRemark}
@@ -715,7 +719,7 @@ export default function CustomerDetailsScreen() {
                   setFollowUpRemark('');
                 }}
               >
-                <Text style={styles.modalButtonText}>Cancel</Text>
+                <Text style={styles.modalButtonText}>{i18n.t('customer_details.cancel','Cancel')} </Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.modalButton, styles.modalButtonConfirm]}
@@ -725,7 +729,7 @@ export default function CustomerDetailsScreen() {
                 {submitting ? (
                   <ActivityIndicator color="#fff" />
                 ) : (
-                  <Text style={styles.modalButtonText}>Schedule</Text>
+                  <Text style={styles.modalButtonText}>{i18n.t('customer_details.schedule','Schedule')} </Text>
                 )}
               </TouchableOpacity>
             </View>
@@ -737,7 +741,7 @@ export default function CustomerDetailsScreen() {
       <Modal visible={showStatusModal} transparent animationType="slide">
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
-            <Text style={styles.modalTitle}>Update Pipeline Status</Text>
+            <Text style={styles.modalTitle}>{i18n.t('customer_details.update_pipeline_status','Update Pipeline Status')} </Text>
             <Text style={styles.modalSubtitle}>
               Select the current pipeline lifecycle stage for this customer.
             </Text>
@@ -777,7 +781,7 @@ export default function CustomerDetailsScreen() {
             </Text>
             <TextInput
               style={styles.modalInput}
-              placeholder="e.g. Needs high limit card, submitted salary slips"
+              placeholder={i18n.t('customer_details.e_g_needs_high_limit_card_submitted_salary_slips','e.g. Needs high limit card, submitted salary slips')}
               placeholderTextColor={colors.textLight}
               value={statusReason}
               onChangeText={setStatusReason}
@@ -788,7 +792,7 @@ export default function CustomerDetailsScreen() {
                 style={[styles.modalButton, styles.modalButtonCancel]}
                 onPress={() => setShowStatusModal(false)}
               >
-                <Text style={styles.modalButtonText}>Close</Text>
+                <Text style={styles.modalButtonText}>{i18n.t('customer_details.close','Close')} </Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -799,13 +803,13 @@ export default function CustomerDetailsScreen() {
       <Modal visible={showMergeModal} transparent animationType="slide">
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
-            <Text style={styles.modalTitle}>Merge Duplicate Customer</Text>
+            <Text style={styles.modalTitle}>{i18n.t('customer_details.merge_duplicate_customer','Merge Duplicate Customer')} </Text>
             <Text style={styles.modalSubtitle}>
               Consolidate duplicate records. Enter the UUID of the duplicate customer record to merge into this master profile.
             </Text>
             <TextInput
               style={styles.modalInput}
-              placeholder="Enter Duplicate Customer UUID"
+              placeholder={i18n.t('customer_details.enter_duplicate_customer_uuid','Enter Duplicate Customer UUID')}
               placeholderTextColor={colors.textLight}
               value={mergeCustomerId}
               onChangeText={setMergeCustomerId}
@@ -818,7 +822,7 @@ export default function CustomerDetailsScreen() {
                   setMergeCustomerId('');
                 }}
               >
-                <Text style={styles.modalButtonText}>Cancel</Text>
+                <Text style={styles.modalButtonText}>{i18n.t('customer_details.cancel','Cancel')} </Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.modalButton, styles.modalButtonConfirm]}
@@ -828,7 +832,7 @@ export default function CustomerDetailsScreen() {
                 {submitting ? (
                   <ActivityIndicator color="#fff" />
                 ) : (
-                  <Text style={styles.modalButtonText}>Merge</Text>
+                  <Text style={styles.modalButtonText}>{i18n.t('customer_details.merge','Merge')} </Text>
                 )}
               </TouchableOpacity>
             </View>

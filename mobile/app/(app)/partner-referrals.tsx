@@ -19,6 +19,8 @@ import { useAuth } from '../../contexts/AuthContext';
 import apiClient from '../../services/api';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
 
 interface ReferralInfo {
   referral_code: string;
@@ -30,6 +32,7 @@ interface ReferralInfo {
 
 // Mobile port of website PartnerRefers.jsx
 export default function PartnerReferralsScreen() {
+  useTranslation(); // subscribe to language changes
   const { colors: themeColors } = useTheme();
   const { user } = useAuth();
   const isTeamMember = (user?.role || '').toUpperCase() === 'TEAM_MEMBER';
@@ -145,14 +148,14 @@ export default function PartnerReferralsScreen() {
     return (
       <View style={styles.loadingContainer}>
         <ActivityIndicator size="large" color={themeColors.primary} />
-        <Text style={styles.loadingText}>Loading referrals...</Text>
+        <Text style={styles.loadingText}>{i18n.t('partner_referrals.loading_referrals','Loading referrals...')} </Text>
       </View>
     );
   }
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <Text style={styles.pageTitle}>Refers</Text>
+      <Text style={styles.pageTitle}>{i18n.t('partner_referrals.refers','Refers')} </Text>
       <Text style={styles.pageSubtitle}>
         {isTeamMember ? 'Invite partners and track your referral network' : 'Invite partners and earn commissions'}
       </Text>
@@ -161,18 +164,18 @@ export default function PartnerReferralsScreen() {
       <View style={styles.statsRow}>
         <View style={styles.statItem}>
           <Text style={styles.statValue}>{totalInvitesCount}</Text>
-          <Text style={styles.statLabel}>Total Invites</Text>
-          <Text style={styles.statSublabel}>All Time</Text>
+          <Text style={styles.statLabel}>{i18n.t('partner_referrals.total_invites','Total Invites')} </Text>
+          <Text style={styles.statSublabel}>{i18n.t('partner_referrals.all_time','All Time')} </Text>
         </View>
         <View style={styles.statItem}>
           <Text style={styles.statValue}>{totalRegisteredCount}</Text>
-          <Text style={styles.statLabel}>Registered</Text>
-          <Text style={styles.statSublabel}>Joined</Text>
+          <Text style={styles.statLabel}>{i18n.t('partner_referrals.registered','Registered')} </Text>
+          <Text style={styles.statSublabel}>{i18n.t('partner_referrals.joined','Joined')} </Text>
         </View>
         <View style={styles.statItem}>
           <Text style={[styles.statValue, { color: '#10B981' }]}>{conversionRate}%</Text>
-          <Text style={styles.statLabel}>Conversion</Text>
-          <Text style={styles.statSublabel}>Rate</Text>
+          <Text style={styles.statLabel}>{i18n.t('partner_referrals.conversion','Conversion')} </Text>
+          <Text style={styles.statSublabel}>{i18n.t('partner_referrals.rate','Rate')} </Text>
         </View>
       </View>
 
@@ -185,16 +188,16 @@ export default function PartnerReferralsScreen() {
                 <Text style={styles.referralIcon}>🎁</Text>
               </View>
               <View style={styles.referralInfo}>
-                <Text style={styles.referralTitle}>Your Referral Code</Text>
+                <Text style={styles.referralTitle}>{i18n.t('partner_referrals.your_referral_code','Your Referral Code')} </Text>
                 <Text style={styles.referralCode}>{info?.referral_code || '—'}</Text>
               </View>
               <TouchableOpacity style={styles.copyBadge} onPress={() => referralLink && Clipboard.setString(info?.referral_code || '')}>
-                <Text style={styles.copyBadgeText}>COPY</Text>
+                <Text style={styles.copyBadgeText}>{i18n.t('partner_referrals.copy','COPY')} </Text>
               </TouchableOpacity>
             </View>
 
             <View style={styles.linkContainer}>
-              <Text style={styles.linkLabel}>Referral Link</Text>
+              <Text style={styles.linkLabel}>{i18n.t('partner_referrals.referral_link','Referral Link')} </Text>
               <Text style={styles.linkText} numberOfLines={2}>{referralLink || '—'}</Text>
             </View>
 
@@ -203,20 +206,20 @@ export default function PartnerReferralsScreen() {
                 <Text style={styles.shareBtnText}>{copied ? '✓ Copied' : 'Copy Link'}</Text>
               </TouchableOpacity>
               <TouchableOpacity style={[styles.shareBtn, styles.shareBtnGreen, !referralLink && { opacity: 0.5 }]} onPress={shareWhatsApp} disabled={!referralLink}>
-                <Text style={styles.shareBtnText}>WhatsApp</Text>
+                <Text style={styles.shareBtnText}>{i18n.t('partner_referrals.whatsapp','WhatsApp')} </Text>
               </TouchableOpacity>
               <TouchableOpacity style={[styles.shareBtn, styles.shareBtnBlue, !referralLink && { opacity: 0.5 }]} onPress={shareTelegram} disabled={!referralLink}>
-                <Text style={styles.shareBtnText}>Telegram</Text>
+                <Text style={styles.shareBtnText}>{i18n.t('partner_referrals.telegram','Telegram')} </Text>
               </TouchableOpacity>
             </View>
             <TouchableOpacity style={[styles.qrBtn, !referralLink && { opacity: 0.5 }]} onPress={() => setShowQrModal(true)} disabled={!referralLink}>
-              <Text style={styles.qrBtnText}>▦ Show QR Code</Text>
+              <Text style={styles.qrBtnText}>{i18n.t('partner_referrals.show_qr_code','▦ Show QR Code')} </Text>
             </TouchableOpacity>
           </View>
 
           {/* Benefits — mirrors "Why Invite Partners to GharKaPaisa?" */}
           <View style={styles.card}>
-            <Text style={styles.benefitsTitle}>Why Invite Partners to GharKaPaisa?</Text>
+            <Text style={styles.benefitsTitle}>{i18n.t('partner_referrals.why_invite_partners_to_gharkapaisa','Why Invite Partners to GharKaPaisa?')} </Text>
             {[
               { icon: '✨', title: 'Guaranteed Commission Share', desc: 'Earn overriding commission on every successful product application submitted by your referred team.' },
               { icon: '✅', title: 'Instant Automated Wallet Payouts', desc: 'Commissions are automatically calculated & credited to your wallet balance.' },
@@ -236,31 +239,31 @@ export default function PartnerReferralsScreen() {
         {/* RIGHT: invite form — partners only, hidden for TEAM_MEMBER (website parity) */}
         {!isTeamMember && (
           <View style={styles.card}>
-            <Text style={styles.formTitle}>Direct Invitation Dispatch</Text>
+            <Text style={styles.formTitle}>{i18n.t('partner_referrals.direct_invitation_dispatch','Direct Invitation Dispatch')} </Text>
             <Text style={styles.formSubtitle}>Send an official SMS & WhatsApp invitation directly to a prospective partner or team member.</Text>
 
-            <Text style={styles.fieldLabel}>Full Name (Optional)</Text>
+            <Text style={styles.fieldLabel}>{i18n.t('partner_referrals.full_name_optional','Full Name (Optional)')} </Text>
             <TextInput
               style={styles.input}
-              placeholder="E.g., Pratap Sanap"
+              placeholder={i18n.t('partner_referrals.e_g_pratap_sanap','E.g., Pratap Sanap')}
               placeholderTextColor={themeColors.textLight}
               value={form.name}
               onChangeText={(v) => setForm((p) => ({ ...p, name: v }))}
             />
-            <Text style={styles.fieldLabel}>Mobile Number *</Text>
+            <Text style={styles.fieldLabel}>{i18n.t('partner_referrals.mobile_number','Mobile Number *')} </Text>
             <TextInput
               style={styles.input}
-              placeholder="10-digit mobile number"
+              placeholder={i18n.t('partner_referrals.10_digit_mobile_number','10-digit mobile number')}
               placeholderTextColor={themeColors.textLight}
               keyboardType="phone-pad"
               maxLength={10}
               value={form.mobile}
               onChangeText={(v) => setForm((p) => ({ ...p, mobile: v.replace(/[^0-9]/g, '') }))}
             />
-            <Text style={styles.fieldLabel}>Email Address (Optional)</Text>
+            <Text style={styles.fieldLabel}>{i18n.t('partner_referrals.email_address_optional','Email Address (Optional)')} </Text>
             <TextInput
               style={styles.input}
-              placeholder="team@example.com"
+              placeholder={i18n.t('partner_referrals.team_example_com','team@example.com')}
               placeholderTextColor={themeColors.textLight}
               keyboardType="email-address"
               autoCapitalize="none"
@@ -272,10 +275,10 @@ export default function PartnerReferralsScreen() {
               <View style={[styles.resultBox, sendResult.type === 'success' ? styles.resultSuccess : styles.resultError]}>
                 {sendResult.type === 'success' ? (
                   <>
-                    <Text style={styles.resultSuccessText}>✅ Invitation logged & dispatched successfully!</Text>
+                    <Text style={styles.resultSuccessText}>{i18n.t('partner_referrals.invitation_logged_dispatched_successfully','✅ Invitation logged & dispatched successfully!')} </Text>
                     {!!sendResult.data?.whatsapp_link && (
                       <TouchableOpacity style={styles.waInviteBtn} onPress={() => openWhatsAppInvite(sendResult.data?.whatsapp_link)}>
-                        <Text style={styles.waInviteBtnText}>💬 Open WhatsApp to Send Invite</Text>
+                        <Text style={styles.waInviteBtnText}>{i18n.t('partner_referrals.open_whatsapp_to_send_invite','💬 Open WhatsApp to Send Invite')} </Text>
                       </TouchableOpacity>
                     )}
                   </>
@@ -293,7 +296,7 @@ export default function PartnerReferralsScreen() {
               {sending ? (
                 <ActivityIndicator size="small" color="#fff" />
               ) : (
-                <Text style={styles.submitBtnText}>📤 Send Partner Invite</Text>
+                <Text style={styles.submitBtnText}>{i18n.t('partner_referrals.send_partner_invite','📤 Send Partner Invite')} </Text>
               )}
             </TouchableOpacity>
           </View>
@@ -304,7 +307,7 @@ export default function PartnerReferralsScreen() {
       <View style={styles.card}>
         <View style={styles.historyHeader}>
           <View style={{ flex: 1 }}>
-            <Text style={styles.historyTitle}>Referral Network & Invitation History</Text>
+            <Text style={styles.historyTitle}>{i18n.t('partner_referrals.referral_network_invitation_history','Referral Network & Invitation History')} </Text>
             <Text style={styles.historySubtitle}>
               Showing {filteredInvites.length} of {allInvites.length} recorded invitations
             </Text>
@@ -332,7 +335,7 @@ export default function PartnerReferralsScreen() {
         <View style={styles.searchWrap}>
           <TextInput
             style={styles.searchInput}
-            placeholder="Search name, mobile..."
+            placeholder={i18n.t('partner_referrals.search_name_mobile','Search name, mobile...')}
             placeholderTextColor={themeColors.textLight}
             value={searchQuery}
             onChangeText={setSearchQuery}
@@ -342,7 +345,7 @@ export default function PartnerReferralsScreen() {
         {filteredInvites.length === 0 ? (
           <View style={styles.emptyBox}>
             <Text style={{ fontSize: 30, marginBottom: 8 }}>👥</Text>
-            <Text style={styles.emptyTitle}>No Invitations Found</Text>
+            <Text style={styles.emptyTitle}>{i18n.t('partner_referrals.no_invitations_found','No Invitations Found')} </Text>
             <Text style={styles.emptyText}>
               {searchQuery || statusFilter !== 'all'
                 ? 'No invitations match your search filter criteria.'
@@ -387,15 +390,15 @@ export default function PartnerReferralsScreen() {
       <Modal visible={showQrModal} transparent animationType="fade" onRequestClose={() => setShowQrModal(false)}>
         <View style={styles.modalOverlay}>
           <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Referral QR Code</Text>
+            <Text style={styles.modalTitle}>{i18n.t('partner_referrals.referral_qr_code','Referral QR Code')} </Text>
             <Text style={styles.modalSubtitle} numberOfLines={2}>{referralLink}</Text>
             {qrCodeUrl ? <Image source={{ uri: qrCodeUrl }} style={styles.qrImage} resizeMode="contain" /> : null}
             <View style={styles.modalActions}>
               <TouchableOpacity style={styles.modalBtnSecondary} onPress={() => setShowQrModal(false)}>
-                <Text style={styles.modalBtnSecondaryText}>Close</Text>
+                <Text style={styles.modalBtnSecondaryText}>{i18n.t('partner_referrals.close','Close')} </Text>
               </TouchableOpacity>
               <TouchableOpacity style={styles.modalBtnPrimary} onPress={() => { copyLink(); setShowQrModal(false); }}>
-                <Text style={styles.modalBtnPrimaryText}>Copy Link</Text>
+                <Text style={styles.modalBtnPrimaryText}>{i18n.t('partner_referrals.copy_link','Copy Link')} </Text>
               </TouchableOpacity>
             </View>
           </View>

@@ -25,8 +25,12 @@ import {
   WhatsAppMessage,
   WhatsAppDeliveryStatus,
 } from '../../types';
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
+
 
 export default function WhatsAppScreen() {
+  useTranslation(); // subscribe to language changes
   const [activeTab, setActiveTab] = useState<'compose' | 'history'>('compose');
 
   // Recipient Search State
@@ -293,7 +297,7 @@ export default function WhatsAppScreen() {
           <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
             <Icon name="arrow-left" size={18} color={colors.text} />
           </TouchableOpacity>
-          <Text style={styles.headerTitle}>WhatsApp Workspace</Text>
+          <Text style={styles.headerTitle}>{i18n.t('whatsapp.whatsapp_workspace','WhatsApp Workspace')} </Text>
         </View>
 
         {/* Tab Selector */}
@@ -324,7 +328,7 @@ export default function WhatsAppScreen() {
       {activeTab === 'compose' ? (
         <ScrollView style={styles.content} keyboardShouldPersistTaps="handled">
           {/* Recipient Type Pills */}
-          <Text style={styles.sectionTitle}>1. Select Recipient Type</Text>
+          <Text style={styles.sectionTitle}>{i18n.t('whatsapp.1_select_recipient_type','1. Select Recipient Type')} </Text>
           <View style={styles.pillRow}>
             <TouchableOpacity
               style={[styles.typePill, recipientType === 'CUSTOMER' && styles.activeTypePill]}
@@ -348,7 +352,7 @@ export default function WhatsAppScreen() {
           </View>
 
           {/* Recipient Search & Selection */}
-          <Text style={styles.sectionTitle}>2. Search Recipient</Text>
+          <Text style={styles.sectionTitle}>{i18n.t('whatsapp.2_search_recipient','2. Search Recipient')} </Text>
           {!selectedRecipient ? (
             <View>
               <View style={styles.searchBox}>
@@ -403,7 +407,7 @@ export default function WhatsAppScreen() {
                 </View>
 
                 <TouchableOpacity onPress={() => setSelectedRecipient(null)} style={styles.changeBtn}>
-                  <Text style={styles.changeText}>Change</Text>
+                  <Text style={styles.changeText}>{i18n.t('whatsapp.change','Change')} </Text>
                 </TouchableOpacity>
               </View>
 
@@ -415,7 +419,7 @@ export default function WhatsAppScreen() {
                     router.push({ pathname: '/application-details', params: { id: selectedRecipient.id } })
                   }
                 >
-                  <Text style={styles.navActionText}>View Full Application Details</Text>
+                  <Text style={styles.navActionText}>{i18n.t('whatsapp.view_full_application_details','View Full Application Details')} </Text>
                   <Icon name="arrow-up-right" size={12} color={colors.primary} />
                 </TouchableOpacity>
               )}
@@ -423,7 +427,7 @@ export default function WhatsAppScreen() {
           )}
 
           {/* Template Selection */}
-          <Text style={styles.sectionTitle}>3. Select Approved Template</Text>
+          <Text style={styles.sectionTitle}>{i18n.t('whatsapp.3_select_approved_template','3. Select Approved Template')} </Text>
           {loadingTemplates ? (
             <ActivityIndicator size="small" color={colors.primary} />
           ) : (
@@ -453,14 +457,14 @@ export default function WhatsAppScreen() {
           {/* Selected Template Preview */}
           {selectedTemplate && (
             <Card style={styles.previewCard}>
-              <Text style={styles.previewHeader}>Template Body Preview:</Text>
+              <Text style={styles.previewHeader}>{i18n.t('whatsapp.template_body_preview','Template Body Preview:')} </Text>
               <Text style={styles.previewBody}>{selectedTemplate.body}</Text>
             </Card>
           )}
 
           {/* Document Attachment Toggle */}
           <View style={styles.docToggleRow}>
-            <Text style={styles.sectionTitle}>4. Attach Document (Optional)</Text>
+            <Text style={styles.sectionTitle}>{i18n.t('whatsapp.4_attach_document_optional','4. Attach Document (Optional)')} </Text>
             <TouchableOpacity
               style={[styles.toggleBtn, includeDocument && styles.activeToggleBtn]}
               onPress={() => setIncludeDocument(!includeDocument)}
@@ -475,14 +479,14 @@ export default function WhatsAppScreen() {
             <Card style={styles.docInputCard}>
               <TextInput
                 style={styles.docInput}
-                placeholder="Document Title (e.g. Approved_Card_Report.pdf)"
+                placeholder={i18n.t('whatsapp.document_title_e_g_approved_card_report_pdf','Document Title (e.g. Approved_Card_Report.pdf)')}
                 placeholderTextColor={colors.textLight}
                 value={documentName}
                 onChangeText={setDocumentName}
               />
               <TextInput
                 style={styles.docInput}
-                placeholder="Document URL (https://...)"
+                placeholder={i18n.t('whatsapp.document_url_https','Document URL (https://...)')}
                 placeholderTextColor={colors.textLight}
                 value={documentUrl}
                 onChangeText={setDocumentUrl}
@@ -524,7 +528,7 @@ export default function WhatsAppScreen() {
               ListEmptyComponent={
                 <View style={styles.emptyContainer}>
                   <Icon name="inbox" size={48} color={colors.border} />
-                  <Text style={styles.emptyTitle}>No WhatsApp Messages Sent Yet</Text>
+                  <Text style={styles.emptyTitle}>{i18n.t('whatsapp.no_whatsapp_messages_sent_yet','No WhatsApp Messages Sent Yet')} </Text>
                   <Text style={styles.emptySubtitle}>
                     All dispatched template and document messages will appear in this audit log.
                   </Text>

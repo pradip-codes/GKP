@@ -17,6 +17,8 @@ import { typography } from '../../theme/typography';
 import { spacing } from '../../theme/spacing';
 import { Card } from '../../components/Card';
 import { Icon } from '../../components/Icon';
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
 
 interface ReferralData {
   id: string;
@@ -32,6 +34,7 @@ interface ReferralData {
 }
 
 export default function ReferralAnalyticsScreen() {
+  useTranslation(); // subscribe to language changes
   const { colors } = useTheme();
   const router = useRouter();
   const [loading, setLoading] = useState(true);
@@ -74,7 +77,7 @@ export default function ReferralAnalyticsScreen() {
     return (
       <View style={styles.loadingContainer}>
         <ActivityIndicator size="large" color={colors.primary} />
-        <Text style={styles.loadingText}>Loading referral analytics...</Text>
+        <Text style={styles.loadingText}>{i18n.t('referral_analytics.loading_referral_analytics','Loading referral analytics...')} </Text>
       </View>
     );
   }
@@ -85,28 +88,28 @@ export default function ReferralAnalyticsScreen() {
         <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
           <Icon name="arrow-left" size={24} color={colors.text} />
         </TouchableOpacity>
-        <Text style={styles.title}>Referral Analytics</Text>
+        <Text style={styles.title}>{i18n.t('referral_analytics.referral_analytics','Referral Analytics')} </Text>
       </View>
 
       <View style={styles.summaryCard}>
         <View style={styles.summaryItem}>
           <Text style={styles.summaryValue}>{totalReferrals}</Text>
-          <Text style={styles.summaryLabel}>Total Referrals</Text>
+          <Text style={styles.summaryLabel}>{i18n.t('referral_analytics.total_referrals','Total Referrals')} </Text>
         </View>
         <View style={styles.summaryDivider} />
         <View style={styles.summaryItem}>
           <Text style={styles.summaryValue}>{totalConversions}</Text>
-          <Text style={styles.summaryLabel}>Conversions</Text>
+          <Text style={styles.summaryLabel}>{i18n.t('referral_analytics.conversions','Conversions')} </Text>
         </View>
         <View style={styles.summaryDivider} />
         <View style={styles.summaryItem}>
           <Text style={styles.summaryValue}>{avgConversionRate}%</Text>
-          <Text style={styles.summaryLabel}>Avg Rate</Text>
+          <Text style={styles.summaryLabel}>{i18n.t('referral_analytics.avg_rate','Avg Rate')} </Text>
         </View>
         <View style={styles.summaryDivider} />
         <View style={styles.summaryItem}>
           <Text style={styles.summaryValue}>₹{Number(totalCommission).toLocaleString()}</Text>
-          <Text style={styles.summaryLabel}>Commission</Text>
+          <Text style={styles.summaryLabel}>{i18n.t('referral_analytics.commission','Commission')} </Text>
         </View>
       </View>
 
@@ -139,7 +142,7 @@ export default function ReferralAnalyticsScreen() {
           <Icon name="search" size={18} color={colors.textLight} />
           <TextInput
             style={styles.searchInput}
-            placeholder="Search referrers..."
+            placeholder={i18n.t('referral_analytics.search_referrers','Search referrers...')}
             value={searchText}
             onChangeText={setSearchText}
             placeholderTextColor={colors.textLight}
@@ -151,7 +154,7 @@ export default function ReferralAnalyticsScreen() {
         {filteredData.length === 0 ? (
           <View style={styles.emptyContainer}>
             <Icon name="users" size={48} color={colors.textLight} />
-            <Text style={styles.emptyText}>No referral data found</Text>
+            <Text style={styles.emptyText}>{i18n.t('referral_analytics.no_referral_data_found','No referral data found')} </Text>
           </View>
         ) : (
           filteredData.map((item) => (
@@ -172,30 +175,30 @@ export default function ReferralAnalyticsScreen() {
                 <View style={styles.metricItem}>
                   <Icon name="user-plus" size={16} color={colors.primary} />
                   <Text style={styles.metricValue}>{item.referral_count || 0}</Text>
-                  <Text style={styles.metricLabel}>Referrals</Text>
+                  <Text style={styles.metricLabel}>{i18n.t('referral_analytics.referrals','Referrals')} </Text>
                 </View>
                 <View style={styles.metricItem}>
                   <Icon name="check-circle" size={16} color={colors.success} />
                   <Text style={styles.metricValue}>{item.conversion_count || 0}</Text>
-                  <Text style={styles.metricLabel}>Converted</Text>
+                  <Text style={styles.metricLabel}>{i18n.t('referral_analytics.converted','Converted')} </Text>
                 </View>
                 <View style={styles.metricItem}>
                   <Icon name="credit-card" size={16} color={colors.accent} />
                   <Text style={styles.metricValue}>₹{Number(item.total_commission || 0).toLocaleString()}</Text>
-                  <Text style={styles.metricLabel}>Commission</Text>
+                  <Text style={styles.metricLabel}>{i18n.t('referral_analytics.commission','Commission')} </Text>
                 </View>
               </View>
 
               {item.top_product && (
                 <View style={styles.topProductRow}>
-                  <Text style={styles.topProductLabel}>Top Product:</Text>
+                  <Text style={styles.topProductLabel}>{i18n.t('referral_analytics.top_product','Top Product:')} </Text>
                   <Text style={styles.topProductValue}>{item.top_product}</Text>
                 </View>
               )}
 
               {item.recent_referrals && item.recent_referrals.length > 0 && (
                 <View style={styles.recentSection}>
-                  <Text style={styles.recentTitle}>Recent Referrals</Text>
+                  <Text style={styles.recentTitle}>{i18n.t('referral_analytics.recent_referrals','Recent Referrals')} </Text>
                   {item.recent_referrals.slice(0, 3).map((ref: any, idx: number) => (
                     <View key={idx} style={styles.recentItem}>
                       <Text style={styles.recentName}>{ref.customer_name || 'Customer'}</Text>

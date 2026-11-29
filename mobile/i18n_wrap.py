@@ -1,24 +1,47 @@
 import re, os
 
 SCREENS = [
- 'app/(app)/employee-dashboard.tsx',
- 'app/(app)/employee-referrals.tsx',
- 'app/(app)/employee-credit-cards.tsx',
- 'app/(app)/employee-loan-on-card.tsx',
- 'app/(app)/employee-smart-emi.tsx',
- 'app/(app)/employee-loans.tsx',
- 'app/(app)/employee-insurance.tsx',
- 'app/(app)/applications.tsx',
- 'app/(app)/messenger.tsx',
- 'app/(app)/employee-contests.tsx',
- 'app/(app)/employee-team.tsx',
- 'app/(app)/employee-settings.tsx',
- 'app/(app)/employee-payroll.tsx',
- 'app/(app)/employee-onboarding.tsx',
- 'app/(app)/employee-profile.tsx',
- 'app/(app)/employee-incentives.tsx',
- 'app/(app)/employee-sales-report.tsx',
- 'app/(app)/attendance/index.tsx',
+ 'app/(app)/partner-dashboard.tsx',
+ 'app/(app)/partner-referrals.tsx',
+ 'app/(app)/partner-kyc.tsx',
+ 'app/(app)/partner-settings.tsx',
+ 'app/(app)/wallet.tsx',
+ 'app/(app)/leads.tsx',
+ 'app/(app)/customers.tsx',
+ 'app/(app)/lead-details.tsx',
+ 'app/(app)/customer-details.tsx',
+ 'app/(app)/add-lead.tsx',
+ 'app/(app)/team.tsx',
+ 'app/(app)/team-dashboard.tsx',
+ 'app/(app)/reports.tsx',
+ 'app/(app)/share-tracking.tsx',
+ 'app/(app)/vault.tsx',
+ 'app/(app)/marketing.tsx',
+ 'app/(app)/training.tsx',
+ 'app/(app)/support.tsx',
+ 'app/(app)/notifications.tsx',
+ 'app/(app)/products.tsx',
+ 'app/(app)/travel-utilities.tsx',
+ 'app/(app)/hr-dashboard.tsx',
+ 'app/(app)/hr-candidates.tsx',
+ 'app/(app)/hr-payroll.tsx',
+ 'app/(app)/hr-attendance.tsx',
+ 'app/(app)/category-overview.tsx',
+ 'app/(app)/product-management.tsx',
+ 'app/(app)/product-links.tsx',
+ 'app/(app)/admin-partners.tsx',
+ 'app/(app)/admin-withdrawals.tsx',
+ 'app/(app)/admin-designation-rules.tsx',
+ 'app/(app)/manage-commissions.tsx',
+ 'app/(app)/commission-rules.tsx',
+ 'app/(app)/whatsapp.tsx',
+ 'app/(app)/bulk-sms-dashboard.tsx',
+ 'app/(app)/view-messages.tsx',
+ 'app/(app)/referral-analytics.tsx',
+ 'app/(app)/profile.tsx',
+ 'app/(app)/security.tsx',
+ 'app/(app)/more.tsx',
+ 'app/(app)/op-queue.tsx',
 ]
 
 def slug(t):
@@ -46,8 +69,8 @@ for path in SCREENS:
     base = os.path.splitext(os.path.basename(path))[0].replace('-', '_')
     if base == 'index':
         base = os.path.basename(os.path.dirname(path))
-    depth = path.count('/') - 1
-    rel = '../' * depth + 'i18n'
+    depth = path.count('/') - 1  # app/(app)/x -> ../../ ; app/(app)/sub/x -> ../../../
+    rel = '../' * path.count('/') + 'i18n'
 
     # ensure i18n import
     if f"from '{rel}'" not in s:

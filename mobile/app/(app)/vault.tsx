@@ -8,6 +8,8 @@ import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { spacing } from '../../theme/spacing';
 import { fetchPartnerKycDetails, uploadPartnerVaultDocument } from '../../services/partner.service';
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
 
 const VAULT_DOC_SLOTS = [
   { id: 'pan', name: 'PAN Card Document', desc: 'Required for tax & TDS compliance', icon: 'file-text' },
@@ -26,6 +28,7 @@ const UPLOADABLE_SLOTS: Record<string, 'pan' | 'aadhaar' | 'cancelled_cheque' | 
 };
 
 export default function VaultScreen() {
+  useTranslation(); // subscribe to language changes
   const router = useRouter();
 
   const [loading, setLoading] = useState<boolean>(true);
@@ -118,8 +121,8 @@ export default function VaultScreen() {
             <Icon name="arrow-left" size={20} color={colors.text} />
           </TouchableOpacity>
           <View style={styles.headerTextCol}>
-            <Text style={styles.title}>Partner Document Vault</Text>
-            <Text style={styles.subtitle}>Encrypted & tamper-proof compliance storage</Text>
+            <Text style={styles.title}>{i18n.t('vault.partner_document_vault','Partner Document Vault')} </Text>
+            <Text style={styles.subtitle}>{i18n.t('vault.encrypted_tamper_proof_compliance_storage','Encrypted & tamper-proof compliance storage')} </Text>
           </View>
         </View>
 
@@ -127,7 +130,7 @@ export default function VaultScreen() {
         <View style={styles.banner}>
           <Icon name="lock" size={20} color="#38BDF8" />
           <View style={{ flex: 1, marginLeft: 10 }}>
-            <Text style={styles.bannerTitle}>256-Bit Encrypted Storage</Text>
+            <Text style={styles.bannerTitle}>{i18n.t('vault.256_bit_encrypted_storage','256-Bit Encrypted Storage')} </Text>
             <Text style={styles.bannerDesc}>
               All uploaded partner credentials and agreements are securely vaulted in AWS cloud storage.
             </Text>
@@ -135,11 +138,11 @@ export default function VaultScreen() {
         </View>
 
         {/* Document Slots */}
-        <Text style={styles.sectionTitle}>Compliance Documents</Text>
+        <Text style={styles.sectionTitle}>{i18n.t('vault.compliance_documents','Compliance Documents')} </Text>
         {loading && (
           <View style={styles.loadingRow}>
             <ActivityIndicator size="small" color={colors.primary} />
-            <Text style={styles.loadingRowText}>Syncing vault...</Text>
+            <Text style={styles.loadingRowText}>{i18n.t('vault.syncing_vault','Syncing vault...')} </Text>
           </View>
         )}
         {VAULT_DOC_SLOTS.map(slot => {
@@ -170,12 +173,12 @@ export default function VaultScreen() {
                   {uploadingId === slot.id ? (
                     <>
                       <ActivityIndicator size="small" color={colors.primary} />
-                      <Text style={styles.actionBtnText}>Uploading...</Text>
+                      <Text style={styles.actionBtnText}>{i18n.t('vault.uploading','Uploading...')} </Text>
                     </>
                   ) : (
                     <>
                       <Icon name="upload-cloud" size={14} color={colors.primary} />
-                      <Text style={styles.actionBtnText}>Upload / Replace Document</Text>
+                      <Text style={styles.actionBtnText}>{i18n.t('vault.upload_replace_document','Upload / Replace Document')} </Text>
                     </>
                   )}
                 </TouchableOpacity>

@@ -20,8 +20,11 @@ import apiClient from '../../services/api';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { spacing } from '../../theme/spacing';
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
 
 export default function TeamScreen() {
+  useTranslation(); // subscribe to language changes
   const { user } = useAuth();
   const isTeamMember = (user?.role || '').toUpperCase() === 'TEAM_MEMBER';
 
@@ -202,32 +205,32 @@ export default function TeamScreen() {
               <Text style={{ fontSize: 24 }}>⭐</Text>
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.tmTitle}>Team Member Portal</Text>
-              <Text style={styles.tmSubtitle}>You are registered as a Team Member</Text>
+              <Text style={styles.tmTitle}>{i18n.t('team.team_member_portal','Team Member Portal')} </Text>
+              <Text style={styles.tmSubtitle}>{i18n.t('team.you_are_registered_as_a_team_member','You are registered as a Team Member')} </Text>
             </View>
           </View>
 
           <View style={styles.tmInfoCard}>
-            <Text style={styles.tmInfoTitle}>What you can do:</Text>
-            <Text style={styles.tmInfoLine}>• Sell products directly and earn product commissions.</Text>
+            <Text style={styles.tmInfoTitle}>{i18n.t('team.what_you_can_do','What you can do:')} </Text>
+            <Text style={styles.tmInfoLine}>{i18n.t('team.sell_products_directly_and_earn_product_commissi','• Sell products directly and earn product commissions.')} </Text>
             <Text style={styles.tmInfoLine}>
-              • Refer new partners and earn <Text style={{ color: '#10B981', fontWeight: '700' }}>₹500 bonus</Text> after 3 approvals.
+              • Refer new partners and earn <Text style={{ color: '#10B981', fontWeight: '700' }}>{i18n.t('team.500_bonus','₹500 bonus')} </Text> after 3 approvals.
             </Text>
-            <Text style={styles.tmInfoLine}>• Track applications and wallet earnings in real time.</Text>
+            <Text style={styles.tmInfoLine}>{i18n.t('team.track_applications_and_wallet_earnings_in_real_t','• Track applications and wallet earnings in real time.')} </Text>
           </View>
 
           <View style={styles.tmUpgradeCard}>
-            <Text style={styles.tmUpgradeTitle}>Upgrade to Partner</Text>
+            <Text style={styles.tmUpgradeTitle}>{i18n.t('team.upgrade_to_partner','Upgrade to Partner')} </Text>
             <Text style={styles.tmUpgradeText}>
               Build your own team network, manage downline partners, and earn multi-tier override commissions.
             </Text>
             {upgradeStatus === 'PENDING' ? (
               <View style={styles.tmPendingBox}>
-                <Text style={styles.tmPendingText}>⏳ Upgrade request is under review by Super Admin.</Text>
+                <Text style={styles.tmPendingText}>{i18n.t('team.upgrade_request_is_under_review_by_super_admin','⏳ Upgrade request is under review by Super Admin.')} </Text>
               </View>
             ) : upgradeStatus === 'APPROVED' ? (
               <View style={styles.tmApprovedBox}>
-                <Text style={styles.tmApprovedText}>✅ Upgrade approved! Please refresh your session.</Text>
+                <Text style={styles.tmApprovedText}>{i18n.t('team.upgrade_approved_please_refresh_your_session','✅ Upgrade approved! Please refresh your session.')} </Text>
               </View>
             ) : (
               <>
@@ -240,7 +243,7 @@ export default function TeamScreen() {
                   {upgradeLoading ? (
                     <ActivityIndicator size="small" color="#FFFFFF" />
                   ) : (
-                    <Text style={styles.tmUpgradeBtnText}>🚀 Request Partner Upgrade</Text>
+                    <Text style={styles.tmUpgradeBtnText}>{i18n.t('team.request_partner_upgrade','🚀 Request Partner Upgrade')} </Text>
                   )}
                 </TouchableOpacity>
                 {!!upgradeMsg && <Text style={styles.tmUpgradeMsg}>{upgradeMsg}</Text>}
@@ -257,8 +260,8 @@ export default function TeamScreen() {
       {/* Top Header */}
       <View style={styles.header}>
         <View style={{ flex: 1 }}>
-          <Text style={styles.title}>My Team</Text>
-          <Text style={styles.subtitle}>Direct Network & Team Members</Text>
+          <Text style={styles.title}>{i18n.t('team.my_team','My Team')} </Text>
+          <Text style={styles.subtitle}>{i18n.t('team.direct_network_team_members','Direct Network & Team Members')} </Text>
         </View>
         <TouchableOpacity 
           style={styles.addButton}
@@ -272,11 +275,11 @@ export default function TeamScreen() {
       {teamSummary ? (
         <View style={styles.summaryBar}>
           <View style={styles.summaryCol}>
-            <Text style={styles.summaryLabel}>Total Members</Text>
+            <Text style={styles.summaryLabel}>{i18n.t('team.total_members','Total Members')} </Text>
             <Text style={styles.summaryValue}>{teamSummary.total_members || teamMembers.length}</Text>
           </View>
           <View style={styles.summaryCol}>
-            <Text style={styles.summaryLabel}>Active</Text>
+            <Text style={styles.summaryLabel}>{i18n.t('team.active','Active')} </Text>
             <Text style={[styles.summaryValue, { color: '#059669' }]}>
               {teamSummary.active_members || teamMembers.filter((m: any) => m.is_active || m.status === 'ACTIVE').length}
             </Text>
@@ -304,12 +307,12 @@ export default function TeamScreen() {
           ListEmptyComponent={
             <View style={styles.emptyBox}>
               <Icon name="users" size={32} color="#94A3B8" />
-              <Text style={styles.emptyText}>No team members found.</Text>
+              <Text style={styles.emptyText}>{i18n.t('team.no_team_members_found','No team members found.')} </Text>
               <TouchableOpacity 
                 style={styles.emptyButton}
                 onPress={() => setShowAddMemberModal(true)}
               >
-                <Text style={styles.emptyButtonText}>Add Your First Team Member</Text>
+                <Text style={styles.emptyButtonText}>{i18n.t('team.add_your_first_team_member','Add Your First Team Member')} </Text>
               </TouchableOpacity>
             </View>
           }
@@ -326,43 +329,43 @@ export default function TeamScreen() {
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Add Team Member</Text>
+              <Text style={styles.modalTitle}>{i18n.t('team.add_team_member','Add Team Member')} </Text>
               <TouchableOpacity onPress={() => setShowAddMemberModal(false)}>
                 <Icon name="x" size={20} color="#64748B" />
               </TouchableOpacity>
             </View>
 
             <ScrollView style={styles.modalBody}>
-              <Text style={styles.formLabel}>First Name *</Text>
+              <Text style={styles.formLabel}>{i18n.t('team.first_name','First Name *')} </Text>
               <TextInput
                 style={styles.formInput}
-                placeholder="Enter first name"
+                placeholder={i18n.t('team.enter_first_name','Enter first name')}
                 value={inviteForm.first_name}
                 onChangeText={(text) => setInviteForm({ ...inviteForm, first_name: text })}
               />
 
-              <Text style={styles.formLabel}>Last Name</Text>
+              <Text style={styles.formLabel}>{i18n.t('team.last_name','Last Name')} </Text>
               <TextInput
                 style={styles.formInput}
-                placeholder="Enter last name (optional)"
+                placeholder={i18n.t('team.enter_last_name_optional','Enter last name (optional)')}
                 value={inviteForm.last_name}
                 onChangeText={(text) => setInviteForm({ ...inviteForm, last_name: text })}
               />
 
-              <Text style={styles.formLabel}>Email *</Text>
+              <Text style={styles.formLabel}>{i18n.t('team.email','Email *')} </Text>
               <TextInput
                 style={styles.formInput}
-                placeholder="Enter email address"
+                placeholder={i18n.t('team.enter_email_address','Enter email address')}
                 keyboardType="email-address"
                 autoCapitalize="none"
                 value={inviteForm.email}
                 onChangeText={(text) => setInviteForm({ ...inviteForm, email: text })}
               />
 
-              <Text style={styles.formLabel}>Mobile Number *</Text>
+              <Text style={styles.formLabel}>{i18n.t('team.mobile_number','Mobile Number *')} </Text>
               <TextInput
                 style={styles.formInput}
-                placeholder="Enter 10-digit mobile number"
+                placeholder={i18n.t('team.enter_10_digit_mobile_number','Enter 10-digit mobile number')}
                 keyboardType="phone-pad"
                 maxLength={10}
                 value={inviteForm.mobile}
@@ -382,7 +385,7 @@ export default function TeamScreen() {
                 style={[styles.modalButton, styles.cancelButton]}
                 onPress={() => setShowAddMemberModal(false)}
               >
-                <Text style={styles.cancelButtonText}>Cancel</Text>
+                <Text style={styles.cancelButtonText}>{i18n.t('team.cancel','Cancel')} </Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.modalButton, styles.submitButton]}
@@ -392,7 +395,7 @@ export default function TeamScreen() {
                 {submittingInvite ? (
                   <ActivityIndicator color="#FFFFFF" size="small" />
                 ) : (
-                  <Text style={styles.submitButtonText}>Send Invitation</Text>
+                  <Text style={styles.submitButtonText}>{i18n.t('team.send_invitation','Send Invitation')} </Text>
                 )}
               </TouchableOpacity>
             </View>

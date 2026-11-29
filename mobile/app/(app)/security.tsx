@@ -33,8 +33,11 @@ import {
   authenticateWithBiometrics,
 } from '../../services/biometric.service';
 import { SecurityDeviceSession, SecurityDashboardMetrics } from '../../types';
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
 
 export default function SecurityScreen() {
+  useTranslation(); // subscribe to language changes
   const { logout } = useAuth();
 
   // Password State
@@ -215,12 +218,12 @@ export default function SecurityScreen() {
     <ScrollView style={styles.container} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       {/* Security Overview Metrics */}
       <Card style={styles.card}>
-        <Text style={styles.sectionTitle}>Security Overview</Text>
+        <Text style={styles.sectionTitle}>{i18n.t('security.security_overview','Security Overview')} </Text>
 
         <View style={styles.metricRow}>
           <View style={styles.metricItem}>
             <Text style={styles.metricVal}>{metrics?.activeDevices ?? devices.length}</Text>
-            <Text style={styles.metricLabel}>Active Sessions</Text>
+            <Text style={styles.metricLabel}>{i18n.t('security.active_sessions','Active Sessions')} </Text>
           </View>
           <View style={styles.metricItem}>
             <Text style={styles.metricVal}>
@@ -228,7 +231,7 @@ export default function SecurityScreen() {
                 ? new Date(metrics.passwordChangedAt).toLocaleDateString()
                 : 'Not Changed'}
             </Text>
-            <Text style={styles.metricLabel}>Last Password Change</Text>
+            <Text style={styles.metricLabel}>{i18n.t('security.last_password_change','Last Password Change')} </Text>
           </View>
         </View>
       </Card>
@@ -255,33 +258,33 @@ export default function SecurityScreen() {
 
       {/* Change Password Card */}
       <Card style={styles.card}>
-        <Text style={styles.sectionTitle}>Change Password</Text>
+        <Text style={styles.sectionTitle}>{i18n.t('security.change_password','Change Password')} </Text>
 
-        <Text style={styles.inputLabel}>Current Password</Text>
+        <Text style={styles.inputLabel}>{i18n.t('security.current_password','Current Password')} </Text>
         <TextInput
           style={styles.textInput}
           secureTextEntry
-          placeholder="Enter current password..."
+          placeholder={i18n.t('security.enter_current_password','Enter current password...')}
           placeholderTextColor={colors.textLight}
           value={oldPassword}
           onChangeText={setOldPassword}
         />
 
-        <Text style={styles.inputLabel}>New Password</Text>
+        <Text style={styles.inputLabel}>{i18n.t('security.new_password','New Password')} </Text>
         <TextInput
           style={styles.textInput}
           secureTextEntry
-          placeholder="Enter new password..."
+          placeholder={i18n.t('security.enter_new_password','Enter new password...')}
           placeholderTextColor={colors.textLight}
           value={newPassword}
           onChangeText={setNewPassword}
         />
 
-        <Text style={styles.inputLabel}>Confirm New Password</Text>
+        <Text style={styles.inputLabel}>{i18n.t('security.confirm_new_password','Confirm New Password')} </Text>
         <TextInput
           style={styles.textInput}
           secureTextEntry
-          placeholder="Re-enter new password..."
+          placeholder={i18n.t('security.re_enter_new_password','Re-enter new password...')}
           placeholderTextColor={colors.textLight}
           value={confirmPassword}
           onChangeText={setConfirmPassword}
@@ -302,7 +305,7 @@ export default function SecurityScreen() {
       {/* Active Device Sessions Card */}
       <Card style={styles.card}>
         <View style={styles.headerBetween}>
-          <Text style={styles.sectionTitle}>Active Sessions & Devices</Text>
+          <Text style={styles.sectionTitle}>{i18n.t('security.active_sessions_devices','Active Sessions & Devices')} </Text>
           {devices.length > 1 && (
             <TouchableOpacity onPress={handleLogoutAllOther} disabled={revokingAll}>
               <Text style={styles.logoutAllText}>{revokingAll ? 'Logging out...' : 'Sign Out All Other'}</Text>
@@ -313,7 +316,7 @@ export default function SecurityScreen() {
         {loading ? (
           <ActivityIndicator color={colors.primary} style={{ marginVertical: spacing.md }} />
         ) : devices.length === 0 ? (
-          <Text style={styles.emptyText}>No active device sessions found.</Text>
+          <Text style={styles.emptyText}>{i18n.t('security.no_active_device_sessions_found','No active device sessions found.')} </Text>
         ) : (
           devices.map((item) => (
             <View key={item.id} style={styles.deviceRow}>
@@ -326,7 +329,7 @@ export default function SecurityScreen() {
                   <Text style={styles.deviceName}>{item.device_name || item.browser || 'Unknown Device'}</Text>
                   {item.is_current && (
                     <View style={styles.currentBadge}>
-                      <Text style={styles.currentBadgeText}>This Device</Text>
+                      <Text style={styles.currentBadgeText}>{i18n.t('security.this_device','This Device')} </Text>
                     </View>
                   )}
                 </View>
@@ -349,7 +352,7 @@ export default function SecurityScreen() {
                   {revokingId === item.id ? (
                     <ActivityIndicator size="small" color={colors.danger} />
                   ) : (
-                    <Text style={styles.revokeBtnText}>Revoke</Text>
+                    <Text style={styles.revokeBtnText}>{i18n.t('security.revoke','Revoke')} </Text>
                   )}
                 </TouchableOpacity>
               )}

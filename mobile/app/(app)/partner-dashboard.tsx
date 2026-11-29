@@ -25,6 +25,8 @@ import { fetchLeads } from '../../services/lead.service';
 import { API_BASE_URL } from '../../services/api';
 import { spacing } from '../../theme/spacing';
 import { typography } from '../../theme/typography';
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const CONTENT_WIDTH = SCREEN_WIDTH - spacing.md * 2;
@@ -171,7 +173,7 @@ function EarnCard({ title, value, valueColor, bg, color, icon, onPress, cardBg, 
         </View>
       </View>
       <View style={styles.earnCardBottom}>
-        <Text style={styles.earnUpto}>Earn upto</Text>
+        <Text style={styles.earnUpto}>{i18n.t('partner_dashboard.earn_upto','Earn upto')} </Text>
         <Text style={[styles.earnValue, { color: valueColor }]} numberOfLines={1}>{value}</Text>
       </View>
     </TouchableOpacity>
@@ -228,6 +230,7 @@ const SELL_EARN_CARDS = [
 ];
 
 export default function PartnerDashboardScreen() {
+  useTranslation(); // subscribe to language changes
   const router = useRouter();
   const { user, logout } = useAuth();
   const { colors, isDark } = useTheme();
@@ -295,7 +298,7 @@ export default function PartnerDashboardScreen() {
     return (
       <View style={[styles.centerContainer, { backgroundColor: colors.bg }]}>
         <ActivityIndicator size="large" color={colors.primary} />
-        <Text style={[styles.loadingText, { color: colors.textLight }]}>Loading Partner Workspace...</Text>
+        <Text style={[styles.loadingText, { color: colors.textLight }]}>{i18n.t('partner_dashboard.loading_partner_workspace','Loading Partner Workspace...')} </Text>
       </View>
     );
   }
@@ -427,7 +430,7 @@ export default function PartnerDashboardScreen() {
       <BannerSlider slides={offerSlides} height={175} borderRadius={8} fit="contain" bgColor={isDark ? '#0F172A' : '#F5F3FF'} />
 
       {/* SELL & EARN grid (website: 2-col on mobile) */}
-      <SectionHeader title="SELL & EARN" actionLabel="View All" onAction={() => router.push('/(app)/products' as any)} />
+      <SectionHeader title={i18n.t('partner_dashboard.sell_earn','SELL & EARN')} actionLabel="View All" onAction={() => router.push('/(app)/products' as any)} />
       <View style={styles.earnGrid}>
         {SELL_EARN_CARDS.map((card) => (
           <EarnCard
@@ -446,11 +449,11 @@ export default function PartnerDashboardScreen() {
       </View>
 
       {/* Team & Referral Banners — same dimensions as offer/home banner, images only */}
-      <Text style={[styles.teamSectionTitle, { color: isDark ? colors.text : '#111827' }]}>TEAM &amp; REFERRAL BANNERS</Text>
+      <Text style={[styles.teamSectionTitle, { color: isDark ? colors.text : '#111827' }]}>{i18n.t('partner_dashboard.team_amp_referral_banners','TEAM &amp; REFERRAL BANNERS')} </Text>
       <BannerSlider slides={teamSlides} height={175} borderRadius={20} fit="contain" bgColor={isDark ? '#0F172A' : '#F5F3FF'} />
 
       {/* Quick Access categories (website: QuickAccessSection) */}
-      <SectionHeader title="QUICK ACCESS" />
+      <SectionHeader title={i18n.t('partner_dashboard.quick_access','QUICK ACCESS')} />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.qaScroll}>
         {QUICK_ACCESS.map((item) => (
           <QuickAccessItem
@@ -468,7 +471,7 @@ export default function PartnerDashboardScreen() {
       <View style={styles.panelsWrap}>
         {/* Quick Actions */}
         <View style={[styles.panelCard, { backgroundColor: isDark ? colors.card : '#FFFFFF', borderColor: colors.border }]}>
-          <Text style={[styles.panelTitle, { color: isDark ? colors.text : '#111827' }]}>Quick Actions</Text>
+          <Text style={[styles.panelTitle, { color: isDark ? colors.text : '#111827' }]}>{i18n.t('partner_dashboard.quick_actions','Quick Actions')} </Text>
           <View style={{ gap: 10 }}>
             {quickActions.map((act) => (
               <TouchableOpacity
@@ -493,9 +496,9 @@ export default function PartnerDashboardScreen() {
         {/* Recent Applications */}
         <View style={[styles.panelCard, { backgroundColor: isDark ? colors.card : '#FFFFFF', borderColor: colors.border }]}>
           <View style={styles.panelHeaderRow}>
-            <Text style={[styles.panelTitle, { color: isDark ? colors.text : '#111827' }]}>Recent Applications</Text>
+            <Text style={[styles.panelTitle, { color: isDark ? colors.text : '#111827' }]}>{i18n.t('partner_dashboard.recent_applications','Recent Applications')} </Text>
             <TouchableOpacity onPress={() => router.push('/(app)/applications' as any)}>
-              <Text style={styles.panelLink}>View All</Text>
+              <Text style={styles.panelLink}>{i18n.t('partner_dashboard.view_all','View All')} </Text>
             </TouchableOpacity>
           </View>
           {recentApps.length === 0 ? (
@@ -503,12 +506,12 @@ export default function PartnerDashboardScreen() {
               <View style={styles.emptyIconCircle}>
                 <Icon name="people" size={20} color="#6E3FD6" />
               </View>
-              <Text style={[styles.emptyTitle, { color: isDark ? colors.text : '#111827' }]}>No recent applications yet</Text>
+              <Text style={[styles.emptyTitle, { color: isDark ? colors.text : '#111827' }]}>{i18n.t('partner_dashboard.no_recent_applications_yet','No recent applications yet')} </Text>
               <Text style={[styles.emptyDesc, { color: isDark ? colors.textLight : '#6B7280' }]}>
                 Share credit cards and loan links with customers to start earning commissions.
               </Text>
               <TouchableOpacity style={styles.exploreBtn} onPress={() => router.push('/(app)/products' as any)}>
-                <Text style={styles.exploreBtnText}>Explore Products</Text>
+                <Text style={styles.exploreBtnText}>{i18n.t('partner_dashboard.explore_products','Explore Products')} </Text>
                 <Icon name="chevron-right" size={14} color="#FFFFFF" />
               </TouchableOpacity>
             </View>

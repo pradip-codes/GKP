@@ -4,6 +4,8 @@ import { useTheme } from '../../contexts/ThemeContext';
 import apiClient from '../../services/api';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
 
 interface Commission {
   id: string;
@@ -23,6 +25,7 @@ interface Commission {
 }
 
 export default function ManageCommissionsScreen() {
+  useTranslation(); // subscribe to language changes
   const { colors } = useTheme();
   const [loading, setLoading] = useState(true);
   const [commissions, setCommissions] = useState<Commission[]>([]);
@@ -70,7 +73,7 @@ export default function ManageCommissionsScreen() {
     return (
       <View style={styles.loadingContainer}>
         <ActivityIndicator size="large" color={colors.primary} />
-        <Text style={styles.loadingText}>Loading commissions...</Text>
+        <Text style={styles.loadingText}>{i18n.t('manage_commissions.loading_commissions','Loading commissions...')} </Text>
       </View>
     );
   }
@@ -78,14 +81,14 @@ export default function ManageCommissionsScreen() {
   return (
     <ScrollView style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.title}>Manage Commissions</Text>
-        <Text style={styles.subtitle}>Pending commission approvals</Text>
+        <Text style={styles.title}>{i18n.t('manage_commissions.manage_commissions','Manage Commissions')} </Text>
+        <Text style={styles.subtitle}>{i18n.t('manage_commissions.pending_commission_approvals','Pending commission approvals')} </Text>
       </View>
 
       <View style={styles.commissionsContainer}>
         {commissions.length === 0 ? (
           <View style={styles.emptyContainer}>
-            <Text style={styles.emptyText}>No pending commissions</Text>
+            <Text style={styles.emptyText}>{i18n.t('manage_commissions.no_pending_commissions','No pending commissions')} </Text>
           </View>
         ) : (
           commissions.map((commission) => (
@@ -110,18 +113,18 @@ export default function ManageCommissionsScreen() {
 
               <View style={styles.commissionDetails}>
                 <View style={styles.detailItem}>
-                  <Text style={styles.detailLabel}>Amount</Text>
+                  <Text style={styles.detailLabel}>{i18n.t('manage_commissions.amount','Amount')} </Text>
                   <Text style={styles.detailValue}>
                     ₹{Number(commission.amount || commission.credit || 0).toLocaleString('en-IN')}
                   </Text>
                 </View>
                 <View style={styles.detailItem}>
-                  <Text style={styles.detailLabel}>Application</Text>
+                  <Text style={styles.detailLabel}>{i18n.t('manage_commissions.application','Application')} </Text>
                   <Text style={styles.detailValue}>{commission.app_number || 'N/A'}</Text>
                 </View>
                 {commission.role && (
                   <View style={styles.detailItem}>
-                    <Text style={styles.detailLabel}>Role</Text>
+                    <Text style={styles.detailLabel}>{i18n.t('manage_commissions.role','Role')} </Text>
                     <Text style={styles.detailValue}>{commission.role}</Text>
                   </View>
                 )}
@@ -136,13 +139,13 @@ export default function ManageCommissionsScreen() {
                   style={[styles.actionButton, styles.approveButton]}
                   onPress={() => handleProcessCommission(commission.id, 'release')}
                 >
-                  <Text style={styles.actionButtonText}>Release</Text>
+                  <Text style={styles.actionButtonText}>{i18n.t('manage_commissions.release','Release')} </Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   style={[styles.actionButton, styles.rejectButton]}
                   onPress={() => handleProcessCommission(commission.id, 'reject')}
                 >
-                  <Text style={styles.actionButtonText}>Reject</Text>
+                  <Text style={styles.actionButtonText}>{i18n.t('manage_commissions.reject','Reject')} </Text>
                 </TouchableOpacity>
               </View>
             </View>

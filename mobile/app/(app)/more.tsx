@@ -8,6 +8,8 @@ import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { spacing } from '../../theme/spacing';
 import { Icon } from '../../components/Icon';
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
 
 // Which roles may see each menu item (SUPER_ADMIN always sees everything)
 const ITEM_ROLES: Record<string, string[]> = {
@@ -80,6 +82,7 @@ interface MenuItem {
 }
 
 export default function MoreScreen() {
+  useTranslation(); // subscribe to language changes
   const { userRole, userDesignation, logout } = useAuth();
   const { colors, isDark } = useTheme();
 
@@ -459,7 +462,7 @@ export default function MoreScreen() {
         <View style={styles.header}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             <View style={{ flex: 1, paddingRight: 8 }}>
-              <Text style={[styles.headerTitle, { color: colors.text }]}>Workspace Features</Text>
+              <Text style={[styles.headerTitle, { color: colors.text }]}>{i18n.t('more.workspace_features','Workspace Features')} </Text>
               <Text style={[styles.headerSubtitle, { color: colors.textLight }]}>
                 Priority-ordered menu ({userRole || 'User'} {userDesignation ? `• ${userDesignation}` : ''})
               </Text>
@@ -484,7 +487,7 @@ export default function MoreScreen() {
 
         {/* Log Out */}
         <TouchableOpacity style={styles.logoutBtn} onPress={logout}>
-          <Text style={styles.logoutText}>Log Out</Text>
+          <Text style={styles.logoutText}>{i18n.t('more.log_out','Log Out')} </Text>
         </TouchableOpacity>
       </ScrollView>
     </SafeAreaView>

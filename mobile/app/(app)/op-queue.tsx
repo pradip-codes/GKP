@@ -37,8 +37,11 @@ import { QueueHeader } from '../../components/operations/QueueHeader';
 import { QueueFilterSheet } from '../../components/operations/QueueFilterSheet';
 import { LoadingState } from '../../components/LoadingState';
 import { Button } from '../../components/Button';
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
 
 export default function OperationalQueueScreen() {
+  useTranslation(); // subscribe to language changes
   const { user, userRole, userDesignation } = useAuth();
   const searchParams = useLocalSearchParams<{ queue?: string }>();
 
@@ -374,7 +377,7 @@ export default function OperationalQueueScreen() {
       ) : errorMsg ? (
         <View style={styles.errorBox}>
           <Text style={styles.errorText}>{errorMsg}</Text>
-          <Button title="Retry Queue" onPress={() => loadQueueData(1, true)} variant="outline" style={{ marginTop: spacing.sm }} />
+          <Button title={i18n.t('op_queue.retry_queue','Retry Queue')} onPress={() => loadQueueData(1, true)} variant="outline" style={{ marginTop: spacing.sm }} />
         </View>
       ) : (
         <FlatList
@@ -402,8 +405,8 @@ export default function OperationalQueueScreen() {
           onEndReachedThreshold={0.4}
           ListEmptyComponent={
             <View style={styles.emptyContainer}>
-              <Text style={styles.emptyTitle}>Operational Queue Empty</Text>
-              <Text style={styles.emptyText}>No applications currently match your assigned workspace filters.</Text>
+              <Text style={styles.emptyTitle}>{i18n.t('op_queue.operational_queue_empty','Operational Queue Empty')} </Text>
+              <Text style={styles.emptyText}>{i18n.t('op_queue.no_applications_currently_match_your_assigned_wo','No applications currently match your assigned workspace filters.')} </Text>
             </View>
           }
         />
@@ -437,10 +440,10 @@ export default function OperationalQueueScreen() {
 
             {actionType === 'UPDATE_KYC_STAGE' && (
               <View style={{ marginBottom: spacing.sm }}>
-                <Text style={styles.inputLabel}>VKYC / Bio Stage</Text>
+                <Text style={styles.inputLabel}>{i18n.t('op_queue.vkyc_bio_stage','VKYC / Bio Stage')} </Text>
                 <TextInput
                   style={styles.textInput}
-                  placeholder="e.g. VKYC_COMPLETED, Bio Pending..."
+                  placeholder={i18n.t('op_queue.e_g_vkyc_completed_bio_pending','e.g. VKYC_COMPLETED, Bio Pending...')}
                   placeholderTextColor={colors.textLight}
                   value={vkycStageInput}
                   onChangeText={setVkycStageInput}
@@ -450,10 +453,10 @@ export default function OperationalQueueScreen() {
 
             {(actionType === 'UPDATE_KYC_STAGE' || actionType === 'UPDATE_QD') && (
               <View style={{ marginBottom: spacing.sm }}>
-                <Text style={styles.inputLabel}>Bank Ref Number</Text>
+                <Text style={styles.inputLabel}>{i18n.t('op_queue.bank_ref_number','Bank Ref Number')} </Text>
                 <TextInput
                   style={styles.textInput}
-                  placeholder="Bank Application Number..."
+                  placeholder={i18n.t('op_queue.bank_application_number','Bank Application Number...')}
                   placeholderTextColor={colors.textLight}
                   value={bankRefInput}
                   onChangeText={setBankRefInput}
@@ -461,10 +464,10 @@ export default function OperationalQueueScreen() {
               </View>
             )}
 
-            <Text style={styles.inputLabel}>Remarks / Audit Note</Text>
+            <Text style={styles.inputLabel}>{i18n.t('op_queue.remarks_audit_note','Remarks / Audit Note')} </Text>
             <TextInput
               style={[styles.textInput, { height: 80 }]}
-              placeholder="Enter remarks or justification..."
+              placeholder={i18n.t('op_queue.enter_remarks_or_justification','Enter remarks or justification...')}
               placeholderTextColor={colors.textLight}
               value={actionRemarks}
               onChangeText={setActionRemarks}
@@ -472,7 +475,7 @@ export default function OperationalQueueScreen() {
             />
 
             <View style={styles.modalActions}>
-              <Button title="Cancel" onPress={() => setActionType(null)} variant="outline" style={{ flex: 1 }} />
+              <Button title={i18n.t('op_queue.cancel','Cancel')} onPress={() => setActionType(null)} variant="outline" style={{ flex: 1 }} />
               <Button
                 title={submittingAction ? 'Saving...' : 'Submit Action'}
                 onPress={submitOperatorAction}
@@ -491,9 +494,9 @@ export default function OperationalQueueScreen() {
             <Text style={styles.modalTitle}>{confirmDialog.title}</Text>
             <Text style={styles.modalSub}>{confirmDialog.message}</Text>
             <View style={styles.modalActions}>
-              <Button title="No, Cancel" onPress={() => setConfirmDialog(p => ({ ...p, visible: false }))} variant="outline" style={{ flex: 1 }} />
+              <Button title={i18n.t('op_queue.no_cancel','No, Cancel')} onPress={() => setConfirmDialog(p => ({ ...p, visible: false }))} variant="outline" style={{ flex: 1 }} />
               <Button
-                title="Yes, Confirm"
+                title={i18n.t('op_queue.yes_confirm','Yes, Confirm')}
                 onPress={async () => {
                   setConfirmDialog(p => ({ ...p, visible: false }));
                   await confirmDialog.actionPayload();

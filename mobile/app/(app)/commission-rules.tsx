@@ -18,6 +18,8 @@ import { typography } from '../../theme/typography';
 import { spacing } from '../../theme/spacing';
 import { Card } from '../../components/Card';
 import { Icon } from '../../components/Icon';
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
 
 interface CommissionRule {
   id: string;
@@ -37,6 +39,7 @@ interface CommissionRule {
 }
 
 export default function CommissionRulesScreen() {
+  useTranslation(); // subscribe to language changes
   const { colors } = useTheme();
   const router = useRouter();
   const [loading, setLoading] = useState(true);
@@ -198,7 +201,7 @@ export default function CommissionRulesScreen() {
     return (
       <View style={styles.loadingContainer}>
         <ActivityIndicator size="large" color={colors.primary} />
-        <Text style={styles.loadingText}>Loading commission rules...</Text>
+        <Text style={styles.loadingText}>{i18n.t('commission_rules.loading_commission_rules','Loading commission rules...')} </Text>
       </View>
     );
   }
@@ -209,7 +212,7 @@ export default function CommissionRulesScreen() {
         <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
           <Icon name="arrow-left" size={24} color={colors.text} />
         </TouchableOpacity>
-        <Text style={styles.title}>Commission Rules</Text>
+        <Text style={styles.title}>{i18n.t('commission_rules.commission_rules','Commission Rules')} </Text>
         <TouchableOpacity
           style={styles.addButton}
           onPress={openAddModal}
@@ -223,7 +226,7 @@ export default function CommissionRulesScreen() {
           <Icon name="search" size={18} color={colors.textLight} />
           <TextInput
             style={styles.searchInput}
-            placeholder="Search rules..."
+            placeholder={i18n.t('commission_rules.search_rules','Search rules...')}
             value={searchText}
             onChangeText={setSearchText}
             placeholderTextColor={colors.textLight}
@@ -235,7 +238,7 @@ export default function CommissionRulesScreen() {
         {filteredRules.length === 0 ? (
           <View style={styles.emptyContainer}>
             <Icon name="percent" size={48} color={colors.textLight} />
-            <Text style={styles.emptyText}>No commission rules found</Text>
+            <Text style={styles.emptyText}>{i18n.t('commission_rules.no_commission_rules_found','No commission rules found')} </Text>
           </View>
         ) : (
           filteredRules.map((rule) => (
@@ -263,15 +266,15 @@ export default function CommissionRulesScreen() {
 
               <View style={styles.ruleDetails}>
                 <View style={styles.detailItem}>
-                  <Text style={styles.detailLabel}>Product Category</Text>
+                  <Text style={styles.detailLabel}>{i18n.t('commission_rules.product_category','Product Category')} </Text>
                   <Text style={styles.detailValue}>{rule.product_category || 'All'}</Text>
                 </View>
                 <View style={styles.detailItem}>
-                  <Text style={styles.detailLabel}>Bank</Text>
+                  <Text style={styles.detailLabel}>{i18n.t('commission_rules.bank','Bank')} </Text>
                   <Text style={styles.detailValue}>{rule.bank_name || 'All Banks'}</Text>
                 </View>
                 <View style={styles.detailItem}>
-                  <Text style={styles.detailLabel}>Commission</Text>
+                  <Text style={styles.detailLabel}>{i18n.t('commission_rules.commission','Commission')} </Text>
                   <Text style={styles.detailValue}>
                     {rule.commission_type === 'percentage'
                       ? `${rule.commission_value ?? 0}%`
@@ -280,13 +283,13 @@ export default function CommissionRulesScreen() {
                 </View>
                 {rule.min_amount && (
                   <View style={styles.detailItem}>
-                    <Text style={styles.detailLabel}>Min Amount</Text>
+                    <Text style={styles.detailLabel}>{i18n.t('commission_rules.min_amount','Min Amount')} </Text>
                     <Text style={styles.detailValue}>₹{Number(rule.min_amount).toLocaleString()}</Text>
                   </View>
                 )}
                 {rule.max_amount && (
                   <View style={styles.detailItem}>
-                    <Text style={styles.detailLabel}>Max Amount</Text>
+                    <Text style={styles.detailLabel}>{i18n.t('commission_rules.max_amount','Max Amount')} </Text>
                     <Text style={styles.detailValue}>₹{Number(rule.max_amount).toLocaleString()}</Text>
                   </View>
                 )}
@@ -298,14 +301,14 @@ export default function CommissionRulesScreen() {
                   onPress={() => openEditModal(rule)}
                 >
                   <Icon name="edit" size={16} color={colors.primary} />
-                  <Text style={styles.actionButtonText}>Edit</Text>
+                  <Text style={styles.actionButtonText}>{i18n.t('commission_rules.edit','Edit')} </Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   style={[styles.actionButton, styles.deleteButton]}
                   onPress={() => handleDeleteRule(rule.id)}
                 >
                   <Icon name="trash-2" size={16} color="#EF4444" />
-                  <Text style={[styles.actionButtonText, styles.deleteButtonText]}>Delete</Text>
+                  <Text style={[styles.actionButtonText, styles.deleteButtonText]}>{i18n.t('commission_rules.delete','Delete')} </Text>
                 </TouchableOpacity>
               </View>
             </Card>
@@ -319,39 +322,39 @@ export default function CommissionRulesScreen() {
           <View style={styles.modalContent}>
             <Text style={styles.modalTitle}>{editingRule ? 'Edit Commission Rule' : 'Add Commission Rule'}</Text>
 
-            <Text style={styles.inputLabel}>Rule Name *</Text>
+            <Text style={styles.inputLabel}>{i18n.t('commission_rules.rule_name','Rule Name *')} </Text>
             <TextInput
               style={styles.modalInput}
-              placeholder="e.g. HDFC Credit Card Gold Commission"
+              placeholder={i18n.t('commission_rules.e_g_hdfc_credit_card_gold_commission','e.g. HDFC Credit Card Gold Commission')}
               value={formData.rule_name}
               onChangeText={(text) => setFormData({ ...formData, rule_name: text })}
             />
 
-            <Text style={styles.inputLabel}>Designation *</Text>
+            <Text style={styles.inputLabel}>{i18n.t('commission_rules.designation','Designation *')} </Text>
             <TextInput
               style={styles.modalInput}
-              placeholder="e.g. SD, DSA, FOS"
+              placeholder={i18n.t('commission_rules.e_g_sd_dsa_fos','e.g. SD, DSA, FOS')}
               value={formData.designation}
               onChangeText={(text) => setFormData({ ...formData, designation: text })}
             />
 
-            <Text style={styles.inputLabel}>Product Category</Text>
+            <Text style={styles.inputLabel}>{i18n.t('commission_rules.product_category','Product Category')} </Text>
             <TextInput
               style={styles.modalInput}
-              placeholder="e.g. credit-card"
+              placeholder={i18n.t('commission_rules.e_g_credit_card','e.g. credit-card')}
               value={formData.product_category}
               onChangeText={(text) => setFormData({ ...formData, product_category: text })}
             />
 
-            <Text style={styles.inputLabel}>Bank ID (Optional)</Text>
+            <Text style={styles.inputLabel}>{i18n.t('commission_rules.bank_id_optional','Bank ID (Optional)')} </Text>
             <TextInput
               style={styles.modalInput}
-              placeholder="Bank UUID"
+              placeholder={i18n.t('commission_rules.bank_uuid','Bank UUID')}
               value={formData.bank_id}
               onChangeText={(text) => setFormData({ ...formData, bank_id: text })}
             />
 
-            <Text style={styles.inputLabel}>Commission Type</Text>
+            <Text style={styles.inputLabel}>{i18n.t('commission_rules.commission_type','Commission Type')} </Text>
             <View style={styles.typeSelector}>
               {(['percentage', 'fixed'] as const).map((type) => (
                 <TouchableOpacity
@@ -374,7 +377,7 @@ export default function CommissionRulesScreen() {
               ))}
             </View>
 
-            <Text style={styles.inputLabel}>Commission Value *</Text>
+            <Text style={styles.inputLabel}>{i18n.t('commission_rules.commission_value','Commission Value *')} </Text>
             <TextInput
               style={styles.modalInput}
               placeholder={formData.commission_type === 'percentage' ? 'e.g. 1.5' : 'e.g. 500'}
@@ -383,19 +386,19 @@ export default function CommissionRulesScreen() {
               onChangeText={(text) => setFormData({ ...formData, commission_value: text })}
             />
 
-            <Text style={styles.inputLabel}>Min Amount (Optional)</Text>
+            <Text style={styles.inputLabel}>{i18n.t('commission_rules.min_amount_optional','Min Amount (Optional)')} </Text>
             <TextInput
               style={styles.modalInput}
-              placeholder="e.g. 10000"
+              placeholder={i18n.t('commission_rules.e_g_10000','e.g. 10000')}
               keyboardType="numeric"
               value={formData.min_amount}
               onChangeText={(text) => setFormData({ ...formData, min_amount: text })}
             />
 
-            <Text style={styles.inputLabel}>Max Amount (Optional)</Text>
+            <Text style={styles.inputLabel}>{i18n.t('commission_rules.max_amount_optional','Max Amount (Optional)')} </Text>
             <TextInput
               style={styles.modalInput}
-              placeholder="e.g. 1000000"
+              placeholder={i18n.t('commission_rules.e_g_1000000','e.g. 1000000')}
               keyboardType="numeric"
               value={formData.max_amount}
               onChangeText={(text) => setFormData({ ...formData, max_amount: text })}
@@ -406,7 +409,7 @@ export default function CommissionRulesScreen() {
                 style={[styles.modalButton, styles.modalButtonCancel]}
                 onPress={closeModal}
               >
-                <Text style={styles.modalButtonText}>Cancel</Text>
+                <Text style={styles.modalButtonText}>{i18n.t('commission_rules.cancel','Cancel')} </Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.modalButton, styles.modalButtonConfirm]}

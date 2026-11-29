@@ -4,6 +4,8 @@ import { useRouter } from 'expo-router';
 import apiClient from '../../services/api';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
 
 interface ProductLink {
   id: string;
@@ -27,6 +29,7 @@ interface ProductLink {
 }
 
 export default function ProductLinksScreen() {
+  useTranslation(); // subscribe to language changes
   const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [links, setLinks] = useState<ProductLink[]>([]);
@@ -157,7 +160,7 @@ export default function ProductLinksScreen() {
     return (
       <View style={styles.loadingContainer}>
         <ActivityIndicator size="large" color={colors.primary} />
-        <Text style={styles.loadingText}>Loading product links...</Text>
+        <Text style={styles.loadingText}>{i18n.t('product_links.loading_product_links','Loading product links...')} </Text>
       </View>
     );
   }
@@ -165,19 +168,19 @@ export default function ProductLinksScreen() {
   return (
     <ScrollView style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.title}>Product Links</Text>
+        <Text style={styles.title}>{i18n.t('product_links.product_links','Product Links')} </Text>
         <TouchableOpacity
           style={styles.addButton}
           onPress={handleCreateLink}
         >
-          <Text style={styles.addButtonText}>+ Create Link</Text>
+          <Text style={styles.addButtonText}>{i18n.t('product_links.create_link','+ Create Link')} </Text>
         </TouchableOpacity>
       </View>
 
       <View style={styles.searchContainer}>
         <TextInput
           style={styles.searchInput}
-          placeholder="Search links..."
+          placeholder={i18n.t('product_links.search_links','Search links...')}
           value={searchText}
           onChangeText={setSearchText}
           placeholderTextColor={colors.textLight}
@@ -187,7 +190,7 @@ export default function ProductLinksScreen() {
       <View style={styles.linksContainer}>
         {filteredLinks.length === 0 ? (
           <View style={styles.emptyContainer}>
-            <Text style={styles.emptyText}>No product links found</Text>
+            <Text style={styles.emptyText}>{i18n.t('product_links.no_product_links_found','No product links found')} </Text>
           </View>
         ) : (
           filteredLinks.map((link) => {
@@ -212,7 +215,7 @@ export default function ProductLinksScreen() {
               </View>
 
               <View style={styles.urlContainer}>
-                <Text style={styles.urlLabel}>Tracking URL:</Text>
+                <Text style={styles.urlLabel}>{i18n.t('product_links.tracking_url','Tracking URL:')} </Text>
                 <Text style={styles.urlText} numberOfLines={2}>
                   {trackingUrl || 'Not configured'}
                 </Text>
@@ -221,17 +224,17 @@ export default function ProductLinksScreen() {
               <View style={styles.linkStats}>
                 <View style={styles.statItem}>
                   <Text style={styles.statValue}>{link.priority ?? 0}</Text>
-                  <Text style={styles.statLabel}>Priority</Text>
+                  <Text style={styles.statLabel}>{i18n.t('product_links.priority','Priority')} </Text>
                 </View>
                 <View style={styles.statItem}>
                   <Text style={styles.statValue}>{link.redirect_type || '—'}</Text>
-                  <Text style={styles.statLabel}>Redirect</Text>
+                  <Text style={styles.statLabel}>{i18n.t('product_links.redirect','Redirect')} </Text>
                 </View>
                 <View style={styles.statItem}>
                   <Text style={styles.statValue}>
                     {link.tracking_enabled ? 'On' : 'Off'}
                   </Text>
-                  <Text style={styles.statLabel}>Tracking</Text>
+                  <Text style={styles.statLabel}>{i18n.t('product_links.tracking','Tracking')} </Text>
                 </View>
               </View>
 
@@ -240,13 +243,13 @@ export default function ProductLinksScreen() {
                   style={styles.actionButton}
                   onPress={() => handleCopyLink(trackingUrl)}
                 >
-                  <Text style={styles.actionButtonText}>Copy Link</Text>
+                  <Text style={styles.actionButtonText}>{i18n.t('product_links.copy_link','Copy Link')} </Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   style={[styles.actionButton, styles.editButton]}
                   onPress={() => handleEditLink(link)}
                 >
-                  <Text style={styles.actionButtonText}>Edit</Text>
+                  <Text style={styles.actionButtonText}>{i18n.t('product_links.edit','Edit')} </Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   style={[styles.actionButton, styles.toggleButton]}
@@ -260,7 +263,7 @@ export default function ProductLinksScreen() {
                   style={[styles.actionButton, styles.deleteButton]}
                   onPress={() => handleDeleteLink(link.id)}
                 >
-                  <Text style={[styles.actionButtonText, styles.deleteButtonText]}>Delete</Text>
+                  <Text style={[styles.actionButtonText, styles.deleteButtonText]}>{i18n.t('product_links.delete','Delete')} </Text>
                 </TouchableOpacity>
               </View>
             </View>
@@ -281,35 +284,35 @@ export default function ProductLinksScreen() {
 
           <ScrollView style={styles.modalContent}>
             <View style={styles.formSection}>
-              <Text style={styles.formLabel}>Public URL</Text>
+              <Text style={styles.formLabel}>{i18n.t('product_links.public_url','Public URL')} </Text>
               <TextInput
                 style={styles.formInput}
                 value={form.public_url}
                 onChangeText={(text) => setForm({ ...form, public_url: text })}
                 placeholderTextColor={colors.textLight}
               />
-              <Text style={styles.formLabel}>Partner URL</Text>
+              <Text style={styles.formLabel}>{i18n.t('product_links.partner_url','Partner URL')} </Text>
               <TextInput
                 style={styles.formInput}
                 value={form.partner_url}
                 onChangeText={(text) => setForm({ ...form, partner_url: text })}
                 placeholderTextColor={colors.textLight}
               />
-              <Text style={styles.formLabel}>Button Text</Text>
+              <Text style={styles.formLabel}>{i18n.t('product_links.button_text','Button Text')} </Text>
               <TextInput
                 style={styles.formInput}
                 value={form.button_text}
                 onChangeText={(text) => setForm({ ...form, button_text: text })}
                 placeholderTextColor={colors.textLight}
               />
-              <Text style={styles.formLabel}>Redirect Type</Text>
+              <Text style={styles.formLabel}>{i18n.t('product_links.redirect_type','Redirect Type')} </Text>
               <TextInput
                 style={styles.formInput}
                 value={form.redirect_type}
                 onChangeText={(text) => setForm({ ...form, redirect_type: text })}
                 placeholderTextColor={colors.textLight}
               />
-              <Text style={styles.formLabel}>Priority</Text>
+              <Text style={styles.formLabel}>{i18n.t('product_links.priority','Priority')} </Text>
               <TextInput
                 style={styles.formInput}
                 value={String(form.priority || 0)}
@@ -318,7 +321,7 @@ export default function ProductLinksScreen() {
                 placeholderTextColor={colors.textLight}
               />
               <View style={styles.toggleRow}>
-                <Text style={styles.formLabel}>Tracking Enabled</Text>
+                <Text style={styles.formLabel}>{i18n.t('product_links.tracking_enabled','Tracking Enabled')} </Text>
                 <TouchableOpacity
                   style={[styles.toggle, form.tracking_enabled && styles.toggleActive]}
                   onPress={() => setForm({ ...form, tracking_enabled: !form.tracking_enabled })}
@@ -327,7 +330,7 @@ export default function ProductLinksScreen() {
                 </TouchableOpacity>
               </View>
               <View style={styles.toggleRow}>
-                <Text style={styles.formLabel}>Active</Text>
+                <Text style={styles.formLabel}>{i18n.t('product_links.active','Active')} </Text>
                 <TouchableOpacity
                   style={[styles.toggle, form.is_active && styles.toggleActive]}
                   onPress={() => setForm({ ...form, is_active: !form.is_active })}
@@ -338,36 +341,36 @@ export default function ProductLinksScreen() {
             </View>
 
             <View style={styles.formSection}>
-              <Text style={styles.sectionTitle}>UTM Parameters</Text>
-              <Text style={styles.formLabel}>UTM Source</Text>
+              <Text style={styles.sectionTitle}>{i18n.t('product_links.utm_parameters','UTM Parameters')} </Text>
+              <Text style={styles.formLabel}>{i18n.t('product_links.utm_source','UTM Source')} </Text>
               <TextInput
                 style={styles.formInput}
                 value={form.utm_source}
                 onChangeText={(text) => setForm({ ...form, utm_source: text })}
                 placeholderTextColor={colors.textLight}
               />
-              <Text style={styles.formLabel}>UTM Medium</Text>
+              <Text style={styles.formLabel}>{i18n.t('product_links.utm_medium','UTM Medium')} </Text>
               <TextInput
                 style={styles.formInput}
                 value={form.utm_medium}
                 onChangeText={(text) => setForm({ ...form, utm_medium: text })}
                 placeholderTextColor={colors.textLight}
               />
-              <Text style={styles.formLabel}>UTM Campaign</Text>
+              <Text style={styles.formLabel}>{i18n.t('product_links.utm_campaign','UTM Campaign')} </Text>
               <TextInput
                 style={styles.formInput}
                 value={form.utm_campaign}
                 onChangeText={(text) => setForm({ ...form, utm_campaign: text })}
                 placeholderTextColor={colors.textLight}
               />
-              <Text style={styles.formLabel}>UTM Term</Text>
+              <Text style={styles.formLabel}>{i18n.t('product_links.utm_term','UTM Term')} </Text>
               <TextInput
                 style={styles.formInput}
                 value={form.utm_term}
                 onChangeText={(text) => setForm({ ...form, utm_term: text })}
                 placeholderTextColor={colors.textLight}
               />
-              <Text style={styles.formLabel}>UTM Content</Text>
+              <Text style={styles.formLabel}>{i18n.t('product_links.utm_content','UTM Content')} </Text>
               <TextInput
                 style={styles.formInput}
                 value={form.utm_content}
@@ -377,7 +380,7 @@ export default function ProductLinksScreen() {
             </View>
 
             <TouchableOpacity style={styles.saveButton} onPress={handleSaveLink}>
-              <Text style={styles.saveButtonText}>Save Link</Text>
+              <Text style={styles.saveButtonText}>{i18n.t('product_links.save_link','Save Link')} </Text>
             </TouchableOpacity>
           </ScrollView>
         </View>

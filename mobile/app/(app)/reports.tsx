@@ -25,8 +25,11 @@ import { getSecureItem } from '../../services/storage.service';
 import { ReportCategory, ReportFilterParams, SystemReportMetrics, UserProfile } from '../../types';
 import * as FileSystem from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
 
 export default function ReportsScreen() {
+  useTranslation(); // subscribe to language changes
   const [selectedCategory, setSelectedCategory] = useState<ReportCategory>('APPLICATIONS');
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
 
@@ -236,22 +239,22 @@ export default function ReportsScreen() {
 
             <View style={styles.metaGrid}>
               <View style={styles.metaItem}>
-                <Text style={styles.metaLabel}>Customer</Text>
+                <Text style={styles.metaLabel}>{i18n.t('reports.customer','Customer')} </Text>
                 <Text style={styles.metaValue}>{item.customer_name || 'N/A'}</Text>
               </View>
 
               <View style={styles.metaItem}>
-                <Text style={styles.metaLabel}>Bank & Product</Text>
+                <Text style={styles.metaLabel}>{i18n.t('reports.bank_product','Bank & Product')} </Text>
                 <Text style={styles.metaValue}>{`${item.bank || ''} - ${item.product || ''}`}</Text>
               </View>
 
               <View style={styles.metaItem}>
-                <Text style={styles.metaLabel}>Sanction Amount</Text>
+                <Text style={styles.metaLabel}>{i18n.t('reports.sanction_amount','Sanction Amount')} </Text>
                 <Text style={styles.metaValueHighlight}>₹{Number(item.sanction_amount || 0).toLocaleString('en-IN')}</Text>
               </View>
 
               <View style={styles.metaItem}>
-                <Text style={styles.metaLabel}>Application Date</Text>
+                <Text style={styles.metaLabel}>{i18n.t('reports.application_date','Application Date')} </Text>
                 <Text style={styles.metaValue}>{item.application_date || 'N/A'}</Text>
               </View>
             </View>
@@ -270,22 +273,22 @@ export default function ReportsScreen() {
 
           <View style={styles.metaGrid}>
             <View style={styles.metaItem}>
-              <Text style={styles.metaLabel}>Mobile</Text>
+              <Text style={styles.metaLabel}>{i18n.t('reports.mobile','Mobile')} </Text>
               <Text style={styles.metaValue}>{item.mobile_number || 'N/A'}</Text>
             </View>
 
             <View style={styles.metaItem}>
-              <Text style={styles.metaLabel}>City / State</Text>
+              <Text style={styles.metaLabel}>{i18n.t('reports.city_state','City / State')} </Text>
               <Text style={styles.metaValue}>{item.address || 'N/A'}</Text>
             </View>
 
             <View style={styles.metaItem}>
-              <Text style={styles.metaLabel}>Applications</Text>
+              <Text style={styles.metaLabel}>{i18n.t('reports.applications','Applications')} </Text>
               <Text style={styles.metaValue}>{item.application_count || 0}</Text>
             </View>
 
             <View style={styles.metaItem}>
-              <Text style={styles.metaLabel}>Total Disbursed</Text>
+              <Text style={styles.metaLabel}>{i18n.t('reports.total_disbursed','Total Disbursed')} </Text>
               <Text style={styles.metaValueHighlight}>₹{Number(item.total_loan_amount || 0).toLocaleString('en-IN')}</Text>
             </View>
           </View>
@@ -303,22 +306,22 @@ export default function ReportsScreen() {
 
           <View style={styles.metaGrid}>
             <View style={styles.metaItem}>
-              <Text style={styles.metaLabel}>Designation</Text>
+              <Text style={styles.metaLabel}>{i18n.t('reports.designation','Designation')} </Text>
               <Text style={styles.metaValue}>{item.designation || 'N/A'}</Text>
             </View>
 
             <View style={styles.metaItem}>
-              <Text style={styles.metaLabel}>Branch</Text>
+              <Text style={styles.metaLabel}>{i18n.t('reports.branch','Branch')} </Text>
               <Text style={styles.metaValue}>{item.branch || 'Head Office'}</Text>
             </View>
 
             <View style={styles.metaItem}>
-              <Text style={styles.metaLabel}>Applications Handled</Text>
+              <Text style={styles.metaLabel}>{i18n.t('reports.applications_handled','Applications Handled')} </Text>
               <Text style={styles.metaValue}>{item.total_applications || 0}</Text>
             </View>
 
             <View style={styles.metaItem}>
-              <Text style={styles.metaLabel}>Total Business</Text>
+              <Text style={styles.metaLabel}>{i18n.t('reports.total_business','Total Business')} </Text>
               <Text style={styles.metaValueHighlight}>₹{Number(item.total_business || 0).toLocaleString('en-IN')}</Text>
             </View>
           </View>
@@ -336,22 +339,22 @@ export default function ReportsScreen() {
 
           <View style={styles.metaGrid}>
             <View style={styles.metaItem}>
-              <Text style={styles.metaLabel}>Company / Pincode</Text>
+              <Text style={styles.metaLabel}>{i18n.t('reports.company_pincode','Company / Pincode')} </Text>
               <Text style={styles.metaValue}>{`${item.company_name || 'N/A'} (${item.pincode || 'N/A'})`}</Text>
             </View>
 
             <View style={styles.metaItem}>
-              <Text style={styles.metaLabel}>KYC Status</Text>
+              <Text style={styles.metaLabel}>{i18n.t('reports.kyc_status','KYC Status')} </Text>
               <Text style={styles.metaValue}>{item.kyc_status || 'PENDING'}</Text>
             </View>
 
             <View style={styles.metaItem}>
-              <Text style={styles.metaLabel}>Applications</Text>
+              <Text style={styles.metaLabel}>{i18n.t('reports.applications','Applications')} </Text>
               <Text style={styles.metaValue}>{item.total_applications || 0}</Text>
             </View>
 
             <View style={styles.metaItem}>
-              <Text style={styles.metaLabel}>Total Earnings</Text>
+              <Text style={styles.metaLabel}>{i18n.t('reports.total_earnings','Total Earnings')} </Text>
               <Text style={styles.metaValueHighlight}>₹{Number(item.total_earnings || 0).toLocaleString('en-IN')}</Text>
             </View>
           </View>
@@ -377,7 +380,7 @@ export default function ReportsScreen() {
             <Icon name="arrow-left" size={18} color={colors.text} />
           </TouchableOpacity>
           <View>
-            <Text style={styles.headerTitle}>Reports Workspace</Text>
+            <Text style={styles.headerTitle}>{i18n.t('reports.reports_workspace','Reports Workspace')} </Text>
             <Text style={styles.headerSub}>Role: {userProfile?.role || 'User'}</Text>
           </View>
         </View>
@@ -424,7 +427,7 @@ export default function ReportsScreen() {
             ) : (
               <>
                 <Icon name="download" size={14} color="#FFFFFF" />
-                <Text style={styles.exportBtnText}>Excel</Text>
+                <Text style={styles.exportBtnText}>{i18n.t('reports.excel','Excel')} </Text>
               </>
             )}
           </TouchableOpacity>
@@ -434,20 +437,20 @@ export default function ReportsScreen() {
         <View style={styles.dateFilterRow}>
           <TextInput
             style={styles.dateInput}
-            placeholder="From: YYYY-MM-DD"
+            placeholder={i18n.t('reports.from_yyyy_mm_dd','From: YYYY-MM-DD')}
             placeholderTextColor={colors.textLight}
             value={startDate}
             onChangeText={setStartDate}
           />
           <TextInput
             style={styles.dateInput}
-            placeholder="To: YYYY-MM-DD"
+            placeholder={i18n.t('reports.to_yyyy_mm_dd','To: YYYY-MM-DD')}
             placeholderTextColor={colors.textLight}
             value={endDate}
             onChangeText={setEndDate}
           />
           <TouchableOpacity style={styles.applyBtn} onPress={() => loadReport()} disabled={loading}>
-            <Text style={styles.applyBtnText}>Apply</Text>
+            <Text style={styles.applyBtnText}>{i18n.t('reports.apply','Apply')} </Text>
           </TouchableOpacity>
         </View>
 
@@ -455,15 +458,15 @@ export default function ReportsScreen() {
         {selectedCategory === 'SYSTEM' && systemMetrics && (
           <View style={styles.kpiGrid}>
             <View style={styles.kpiCard}>
-              <Text style={styles.kpiLabel}>Total Volume</Text>
+              <Text style={styles.kpiLabel}>{i18n.t('reports.total_volume','Total Volume')} </Text>
               <Text style={styles.kpiValue}>{systemMetrics.total_applications}</Text>
             </View>
             <View style={styles.kpiCard}>
-              <Text style={styles.kpiLabel}>Approved</Text>
+              <Text style={styles.kpiLabel}>{i18n.t('reports.approved','Approved')} </Text>
               <Text style={styles.kpiValue}>{systemMetrics.approved_applications}</Text>
             </View>
             <View style={styles.kpiCard}>
-              <Text style={styles.kpiLabel}>Total Business</Text>
+              <Text style={styles.kpiLabel}>{i18n.t('reports.total_business','Total Business')} </Text>
               <Text style={styles.kpiValueHighlight}>₹{Number(systemMetrics.total_disbursed_amount || 0).toLocaleString('en-IN')}</Text>
             </View>
           </View>
@@ -493,7 +496,7 @@ export default function ReportsScreen() {
             ListEmptyComponent={
               <View style={styles.emptyContainer}>
                 <Icon name="inbox" size={48} color={colors.border} />
-                <Text style={styles.emptyTitle}>No Report Data Available</Text>
+                <Text style={styles.emptyTitle}>{i18n.t('reports.no_report_data_available','No Report Data Available')} </Text>
                 <Text style={styles.emptySubtitle}>
                   Try adjusting search query or date range filters to view matching records.
                 </Text>

@@ -9,6 +9,7 @@ import { useTheme } from '../../contexts/ThemeContext';
 import apiClient from '../../services/api';
 import { spacing } from '../../theme/spacing';
 import { Icon } from '../../components/Icon';
+import i18n from '../../i18n';
 
 const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 const now = new Date();

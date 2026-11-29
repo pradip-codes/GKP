@@ -29,6 +29,8 @@ import { resolveMediaUrl } from '../../services/messenger.service';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { spacing } from '../../theme/spacing';
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
 
 // Mirrors the website PartnerProducts category grouping (loc_eoc variants → loan_on_credit_card)
 const CATEGORY_GROUPS: Record<string, string> = {
@@ -118,6 +120,7 @@ const getCategoryIcon = (group: string, size = 22, color = '#0EA5E9') => {
 };
 
 export default function ProductsScreen() {
+  useTranslation(); // subscribe to language changes
   const router = useRouter();
   const { category } = useLocalSearchParams<{ category?: string }>();
   const { user } = useAuth();
@@ -286,7 +289,7 @@ export default function ProductsScreen() {
             ))}
             {isComparing && (
               <View style={[styles.miniBadge, { backgroundColor: '#059669' }]}>
-                <Text style={[styles.miniBadgeText, { color: '#FFFFFF' }]}>✓ Compare</Text>
+                <Text style={[styles.miniBadgeText, { color: '#FFFFFF' }]}>{i18n.t('products.compare','✓ Compare')} </Text>
               </View>
             )}
           </View>
@@ -341,7 +344,7 @@ export default function ProductsScreen() {
               activeOpacity={0.8}
             >
               <Icon name="share-2" size={13} color={colors.text} />
-              <Text style={[styles.actionBtnText, { color: colors.text }]}>Share</Text>
+              <Text style={[styles.actionBtnText, { color: colors.text }]}>{i18n.t('products.share','Share')} </Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={[
@@ -367,14 +370,14 @@ export default function ProductsScreen() {
               activeOpacity={0.8}
             >
               <Icon name="gift" size={13} color={colors.textMid || colors.textLight} />
-              <Text style={[styles.actionBtnText, { color: colors.textMid || colors.textLight }]}>Benefits</Text>
+              <Text style={[styles.actionBtnText, { color: colors.textMid || colors.textLight }]}>{i18n.t('products.benefits','Benefits')} </Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.actionBtn, styles.actionBtnPrimary, { backgroundColor: colors.primary }]}
               onPress={() => handleApply(item)}
               activeOpacity={0.85}
             >
-              <Text style={styles.actionBtnPrimaryText}>Apply</Text>
+              <Text style={styles.actionBtnPrimaryText}>{i18n.t('products.apply','Apply')} </Text>
               <Icon name="chevron-right" size={14} color="#FFFFFF" />
             </TouchableOpacity>
           </View>
@@ -408,7 +411,7 @@ export default function ProductsScreen() {
           <Icon name="search" size={17} color={colors.textLight} />
           <TextInput
             style={[styles.searchInput, { color: colors.text }]}
-            placeholder="Search products or banks..."
+            placeholder={i18n.t('products.search_products_or_banks','Search products or banks...')}
             placeholderTextColor={colors.textLight}
             value={search}
             onChangeText={setSearch}
@@ -504,14 +507,14 @@ export default function ProductsScreen() {
       {loading ? (
         <View style={styles.centerContainer}>
           <ActivityIndicator size="large" color={colors.primary} />
-          <Text style={[styles.loadingText, { color: colors.textLight }]}>Loading products...</Text>
+          <Text style={[styles.loadingText, { color: colors.textLight }]}>{i18n.t('products.loading_products','Loading products...')} </Text>
         </View>
       ) : error ? (
         <View style={styles.centerContainer}>
           <Icon name="alert-circle" size={40} color={colors.error} />
           <Text style={[styles.errorText, { color: colors.error }]}>{error}</Text>
           <TouchableOpacity onPress={() => loadProducts()} style={[styles.retryBtn, { backgroundColor: colors.primary }]}>
-            <Text style={styles.retryBtnText}>Retry</Text>
+            <Text style={styles.retryBtnText}>{i18n.t('products.retry','Retry')} </Text>
           </TouchableOpacity>
         </View>
       ) : (
@@ -527,7 +530,7 @@ export default function ProductsScreen() {
           ListEmptyComponent={
             <View style={styles.emptyBox}>
               <Icon name="search" size={30} color={colors.textLight} />
-              <Text style={[styles.emptyTitle, { color: colors.text }]}>No products found</Text>
+              <Text style={[styles.emptyTitle, { color: colors.text }]}>{i18n.t('products.no_products_found','No products found')} </Text>
               <Text style={[styles.emptyText, { color: colors.textLight }]}>
                 Try adjusting your filters or search terms.
               </Text>
@@ -538,7 +541,7 @@ export default function ProductsScreen() {
                   setSearch('');
                 }}
               >
-                <Text style={[styles.clearFiltersText, { color: colors.primary }]}>Clear all filters</Text>
+                <Text style={[styles.clearFiltersText, { color: colors.primary }]}>{i18n.t('products.clear_all_filters','Clear all filters')} </Text>
               </TouchableOpacity>
             </View>
           }
@@ -549,7 +552,7 @@ export default function ProductsScreen() {
               activeOpacity={0.9}
             >
               <Icon name="swap-vertical" size={16} color="#FFFFFF" />
-              <Text style={styles.compareBarText}>Compare 2 Products</Text>
+              <Text style={styles.compareBarText}>{i18n.t('products.compare_2_products','Compare 2 Products')} </Text>
             </TouchableOpacity>
           ) : undefined}
         />
@@ -560,7 +563,7 @@ export default function ProductsScreen() {
         <View style={styles.modalOverlay}>
           <View style={[styles.modalCard, { backgroundColor: isDark ? colors.card : '#FFFFFF' }]}>
             <View style={styles.modalHeader}>
-              <Text style={[styles.modalTitle, { color: colors.text }]}>Compare Products</Text>
+              <Text style={[styles.modalTitle, { color: colors.text }]}>{i18n.t('products.compare_products','Compare Products')} </Text>
               <TouchableOpacity onPress={() => setCompareOpen(false)}>
                 <Icon name="x" size={20} color={colors.textLight} />
               </TouchableOpacity>
@@ -568,7 +571,7 @@ export default function ProductsScreen() {
             <ScrollView horizontal showsHorizontalScrollIndicator={false}>
               <View>
                 <View style={styles.compareRow}>
-                  <Text style={[styles.compareCellLabel, { color: colors.textLight }]}>Product</Text>
+                  <Text style={[styles.compareCellLabel, { color: colors.textLight }]}>{i18n.t('products.product','Product')} </Text>
                   {compareProducts.map((p) => (
                     <Text key={String(p.id)} style={[styles.compareCell, styles.compareCellValue, { color: colors.text }]} numberOfLines={2}>
                       {getName(p)}
@@ -576,7 +579,7 @@ export default function ProductsScreen() {
                   ))}
                 </View>
                 <View style={styles.compareRow}>
-                  <Text style={[styles.compareCellLabel, { color: colors.textLight }]}>Bank</Text>
+                  <Text style={[styles.compareCellLabel, { color: colors.textLight }]}>{i18n.t('products.bank','Bank')} </Text>
                   {compareProducts.map((p) => (
                     <Text key={String(p.id)} style={[styles.compareCell, styles.compareCellValue, { color: colors.text }]}>
                       {getBank(p)}
@@ -584,7 +587,7 @@ export default function ProductsScreen() {
                   ))}
                 </View>
                 <View style={styles.compareRow}>
-                  <Text style={[styles.compareCellLabel, { color: colors.textLight }]}>Category</Text>
+                  <Text style={[styles.compareCellLabel, { color: colors.textLight }]}>{i18n.t('products.category','Category')} </Text>
                   {compareProducts.map((p) => (
                     <Text key={String(p.id)} style={[styles.compareCell, styles.compareCellValue, { color: colors.text }]}>
                       {categoryLabel(categoryGroupOf(p.category || p.product_category))}
@@ -592,7 +595,7 @@ export default function ProductsScreen() {
                   ))}
                 </View>
                 <View style={styles.compareRow}>
-                  <Text style={[styles.compareCellLabel, { color: colors.textLight }]}>Payout</Text>
+                  <Text style={[styles.compareCellLabel, { color: colors.textLight }]}>{i18n.t('products.payout','Payout')} </Text>
                   {compareProducts.map((p) => (
                     <Text key={String(p.id)} style={[styles.compareCell, styles.compareCellValue, { color: '#059669' }]}>
                       ₹{getPayout(p).toLocaleString('en-IN')}
@@ -600,7 +603,7 @@ export default function ProductsScreen() {
                   ))}
                 </View>
                 <View style={styles.compareRow}>
-                  <Text style={[styles.compareCellLabel, { color: colors.textLight }]}>Top Feature</Text>
+                  <Text style={[styles.compareCellLabel, { color: colors.textLight }]}>{i18n.t('products.top_feature','Top Feature')} </Text>
                   {compareProducts.map((p) => (
                     <Text key={String(p.id)} style={[styles.compareCell, styles.compareCellValue, { color: colors.text }]} numberOfLines={2}>
                       {getFeatures(p)[0] || '—'}
@@ -664,7 +667,7 @@ export default function ProductsScreen() {
                 if (p) handleApply(p);
               }}
             >
-              <Text style={styles.modalApplyText}>Apply Now</Text>
+              <Text style={styles.modalApplyText}>{i18n.t('products.apply_now','Apply Now')} </Text>
             </TouchableOpacity>
           </View>
         </View>

@@ -4,6 +4,8 @@ import { useTheme } from '../../contexts/ThemeContext';
 import apiClient from '../../services/api';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
 
 interface Candidate {
   id: string;
@@ -36,6 +38,7 @@ const STATUS_OPTIONS = [
 ];
 
 export default function HrCandidatesScreen() {
+  useTranslation(); // subscribe to language changes
   const [loading, setLoading] = useState(true);
   const [candidates, setCandidates] = useState<Candidate[]>([]);
   const [searchText, setSearchText] = useState('');
@@ -144,7 +147,7 @@ export default function HrCandidatesScreen() {
     return (
       <View style={styles.loadingContainer}>
         <ActivityIndicator size="large" color={colors.primary} />
-        <Text style={styles.loadingText}>Loading candidates...</Text>
+        <Text style={styles.loadingText}>{i18n.t('hr_candidates.loading_candidates','Loading candidates...')} </Text>
       </View>
     );
   }
@@ -152,13 +155,13 @@ export default function HrCandidatesScreen() {
   return (
     <ScrollView style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.title}>Candidate Management</Text>
+        <Text style={styles.title}>{i18n.t('hr_candidates.candidate_management','Candidate Management')} </Text>
       </View>
 
       <View style={styles.searchContainer}>
         <TextInput
           style={styles.searchInput}
-          placeholder="Search candidates..."
+          placeholder={i18n.t('hr_candidates.search_candidates','Search candidates...')}
           value={searchText}
           onChangeText={setSearchText}
           placeholderTextColor={colors.textLight}
@@ -192,7 +195,7 @@ export default function HrCandidatesScreen() {
       <View style={styles.candidatesContainer}>
         {filteredCandidates.length === 0 ? (
           <View style={styles.emptyContainer}>
-            <Text style={styles.emptyText}>No candidates found</Text>
+            <Text style={styles.emptyText}>{i18n.t('hr_candidates.no_candidates_found','No candidates found')} </Text>
           </View>
         ) : (
           filteredCandidates.map((candidate) => {
@@ -219,22 +222,22 @@ export default function HrCandidatesScreen() {
 
                 <View style={styles.candidateDetails}>
                   <View style={styles.detailItem}>
-                    <Text style={styles.detailLabel}>Email</Text>
+                    <Text style={styles.detailLabel}>{i18n.t('hr_candidates.email','Email')} </Text>
                     <Text style={styles.detailValue}>{candidate.email_id}</Text>
                   </View>
                   <View style={styles.detailItem}>
-                    <Text style={styles.detailLabel}>Phone</Text>
+                    <Text style={styles.detailLabel}>{i18n.t('hr_candidates.phone','Phone')} </Text>
                     <Text style={styles.detailValue}>{candidate.mobile_number}</Text>
                   </View>
                   <View style={styles.detailItem}>
-                    <Text style={styles.detailLabel}>Experience</Text>
+                    <Text style={styles.detailLabel}>{i18n.t('hr_candidates.experience','Experience')} </Text>
                     <Text style={styles.detailValue}>
                       {Number(candidate.total_experience_years || 0)} yrs
                       {candidate.experience_type ? ` (${candidate.experience_type})` : ''}
                     </Text>
                   </View>
                   <View style={styles.detailItem}>
-                    <Text style={styles.detailLabel}>Applied</Text>
+                    <Text style={styles.detailLabel}>{i18n.t('hr_candidates.applied','Applied')} </Text>
                     <Text style={styles.detailValue}>
                       {candidate.created_at
                         ? new Date(candidate.created_at).toLocaleDateString()
@@ -243,13 +246,13 @@ export default function HrCandidatesScreen() {
                   </View>
                   {candidate.assigned_hr_name && (
                     <View style={styles.detailItem}>
-                      <Text style={styles.detailLabel}>Assigned HR</Text>
+                      <Text style={styles.detailLabel}>{i18n.t('hr_candidates.assigned_hr','Assigned HR')} </Text>
                       <Text style={styles.detailValue}>{candidate.assigned_hr_name}</Text>
                     </View>
                   )}
                   {candidate.current_company && (
                     <View style={styles.detailItem}>
-                      <Text style={styles.detailLabel}>Current Company</Text>
+                      <Text style={styles.detailLabel}>{i18n.t('hr_candidates.current_company','Current Company')} </Text>
                       <Text style={styles.detailValue}>{candidate.current_company}</Text>
                     </View>
                   )}
@@ -257,7 +260,7 @@ export default function HrCandidatesScreen() {
 
                 {candidate.interview_date && (
                   <View style={styles.interviewContainer}>
-                    <Text style={styles.interviewLabel}>Interview Date:</Text>
+                    <Text style={styles.interviewLabel}>{i18n.t('hr_candidates.interview_date','Interview Date:')} </Text>
                     <Text style={styles.interviewDate}>
                       {new Date(candidate.interview_date).toLocaleDateString()}
                     </Text>
@@ -266,7 +269,7 @@ export default function HrCandidatesScreen() {
 
                 {candidate.interview_feedback && (
                   <View style={styles.feedbackContainer}>
-                    <Text style={styles.feedbackLabel}>Feedback:</Text>
+                    <Text style={styles.feedbackLabel}>{i18n.t('hr_candidates.feedback','Feedback:')} </Text>
                     <Text style={styles.feedbackText} numberOfLines={2}>
                       {candidate.interview_feedback}
                     </Text>
@@ -275,7 +278,7 @@ export default function HrCandidatesScreen() {
 
                 {candidate.rejection_reason && (
                   <View style={styles.feedbackContainer}>
-                    <Text style={styles.feedbackLabel}>Rejection Reason:</Text>
+                    <Text style={styles.feedbackLabel}>{i18n.t('hr_candidates.rejection_reason','Rejection Reason:')} </Text>
                     <Text style={styles.feedbackText} numberOfLines={2}>
                       {candidate.rejection_reason}
                     </Text>
@@ -287,7 +290,7 @@ export default function HrCandidatesScreen() {
                     style={styles.resumeButton}
                     onPress={() => Linking.openURL(candidate.resume_url as string)}
                   >
-                    <Text style={styles.resumeButtonText}>View Resume</Text>
+                    <Text style={styles.resumeButtonText}>{i18n.t('hr_candidates.view_resume','View Resume')} </Text>
                   </TouchableOpacity>
                 ) : null}
 
@@ -301,7 +304,7 @@ export default function HrCandidatesScreen() {
                           style={styles.actionButton}
                           onPress={() => handleMarkInterviewed(candidate.id)}
                         >
-                          <Text style={styles.actionButtonText}>Mark Interviewed</Text>
+                          <Text style={styles.actionButtonText}>{i18n.t('hr_candidates.mark_interviewed','Mark Interviewed')} </Text>
                         </TouchableOpacity>
                       )}
                       {status === 'INTERVIEWED' && (
@@ -310,13 +313,13 @@ export default function HrCandidatesScreen() {
                             style={[styles.actionButton, styles.offerButton]}
                             onPress={() => handleSelect(candidate.id)}
                           >
-                            <Text style={styles.actionButtonText}>Select</Text>
+                            <Text style={styles.actionButtonText}>{i18n.t('hr_candidates.select','Select')} </Text>
                           </TouchableOpacity>
                           <TouchableOpacity
                             style={[styles.actionButton, styles.rejectButton]}
                             onPress={() => handleReject(candidate.id)}
                           >
-                            <Text style={styles.actionButtonText}>Reject</Text>
+                            <Text style={styles.actionButtonText}>{i18n.t('hr_candidates.reject','Reject')} </Text>
                           </TouchableOpacity>
                         </>
                       )}

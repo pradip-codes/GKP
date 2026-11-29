@@ -15,8 +15,11 @@ import { fetchEmployeeProfile } from '../../services/partner.service';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { spacing } from '../../theme/spacing';
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
 
 export default function TeamDashboardScreen() {
+  useTranslation(); // subscribe to language changes
   const router = useRouter();
   const { user, logout } = useAuth();
 
@@ -52,7 +55,7 @@ export default function TeamDashboardScreen() {
     return (
       <View style={styles.centerContainer}>
         <ActivityIndicator size="large" color={colors.primary} />
-        <Text style={styles.loadingText}>Loading Team Workspace...</Text>
+        <Text style={styles.loadingText}>{i18n.t('team_dashboard.loading_team_workspace','Loading Team Workspace...')} </Text>
       </View>
     );
   }
@@ -70,7 +73,7 @@ export default function TeamDashboardScreen() {
       {/* Header Card */}
       <View style={styles.headerCard}>
         <View style={styles.headerLeft}>
-          <Text style={styles.welcomeSubtitle}>TEAM MEMBER WORKSPACE</Text>
+          <Text style={styles.welcomeSubtitle}>{i18n.t('team_dashboard.team_member_workspace','TEAM MEMBER WORKSPACE')} </Text>
           <Text style={styles.welcomeTitle}>{user?.full_name || 'Team Member'}</Text>
           <Text style={styles.designationText}>
             Designation: {user?.designation || emp.designation || 'Team Member'}
@@ -89,7 +92,7 @@ export default function TeamDashboardScreen() {
             activeOpacity={0.7}
           >
             <Icon name="log-out" size={14} color={colors.error} />
-            <Text style={[styles.logoutText, { color: colors.error }]}>Logout</Text>
+            <Text style={[styles.logoutText, { color: colors.error }]}>{i18n.t('team_dashboard.logout','Logout')} </Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -102,54 +105,54 @@ export default function TeamDashboardScreen() {
       ) : null}
 
       {/* Quick Actions */}
-      <Text style={styles.sectionTitle}>Quick Actions</Text>
+      <Text style={styles.sectionTitle}>{i18n.t('team_dashboard.quick_actions','Quick Actions')} </Text>
       <View style={styles.quickActionGrid}>
         <TouchableOpacity style={styles.actionTile} onPress={() => router.push('/add-lead')}>
           <View style={[styles.actionIconBg, { backgroundColor: '#EEF2FF' }]}>
             <Icon name="user-plus" size={20} color="#4F46E5" />
           </View>
-          <Text style={styles.actionTileText}>Punch Lead</Text>
+          <Text style={styles.actionTileText}>{i18n.t('team_dashboard.punch_lead','Punch Lead')} </Text>
         </TouchableOpacity>
 
         <TouchableOpacity style={styles.actionTile} onPress={() => router.push('/leads')}>
           <View style={[styles.actionIconBg, { backgroundColor: '#F3E8FF' }]}>
             <Icon name="list" size={20} color="#9333EA" />
           </View>
-          <Text style={styles.actionTileText}>My Leads</Text>
+          <Text style={styles.actionTileText}>{i18n.t('team_dashboard.my_leads','My Leads')} </Text>
         </TouchableOpacity>
 
         <TouchableOpacity style={styles.actionTile} onPress={() => router.push('/applications')}>
           <View style={[styles.actionIconBg, { backgroundColor: '#ECFDF5' }]}>
             <Icon name="file-text" size={20} color="#10B981" />
           </View>
-          <Text style={styles.actionTileText}>Applications</Text>
+          <Text style={styles.actionTileText}>{i18n.t('team_dashboard.applications','Applications')} </Text>
         </TouchableOpacity>
 
         <TouchableOpacity style={styles.actionTile} onPress={() => router.push('/products')}>
           <View style={[styles.actionIconBg, { backgroundColor: '#FEF3C7' }]}>
             <Icon name="grid" size={20} color="#D97706" />
           </View>
-          <Text style={styles.actionTileText}>Products</Text>
+          <Text style={styles.actionTileText}>{i18n.t('team_dashboard.products','Products')} </Text>
         </TouchableOpacity>
       </View>
 
       {/* Assigned Activity KPIs */}
-      <Text style={styles.sectionTitle}>My Activity Overview</Text>
+      <Text style={styles.sectionTitle}>{i18n.t('team_dashboard.my_activity_overview','My Activity Overview')} </Text>
       <View style={styles.kpiGrid}>
         <View style={styles.kpiCard}>
-          <Text style={styles.kpiLabel}>Assigned Leads</Text>
+          <Text style={styles.kpiLabel}>{i18n.t('team_dashboard.assigned_leads','Assigned Leads')} </Text>
           <Text style={styles.kpiValue}>{emp.leads_count || 0}</Text>
         </View>
         <View style={styles.kpiCard}>
-          <Text style={styles.kpiLabel}>Total Applications</Text>
+          <Text style={styles.kpiLabel}>{i18n.t('team_dashboard.total_applications','Total Applications')} </Text>
           <Text style={styles.kpiValue}>{emp.total_applications || 0}</Text>
         </View>
         <View style={styles.kpiCard}>
-          <Text style={[styles.kpiLabel, { color: '#059669' }]}>Approved Cards</Text>
+          <Text style={[styles.kpiLabel, { color: '#059669' }]}>{i18n.t('team_dashboard.approved_cards','Approved Cards')} </Text>
           <Text style={[styles.kpiValue, { color: '#059669' }]}>{emp.approved_applications || 0}</Text>
         </View>
         <View style={styles.kpiCard}>
-          <Text style={[styles.kpiLabel, { color: '#D97706' }]}>Active Members</Text>
+          <Text style={[styles.kpiLabel, { color: '#D97706' }]}>{i18n.t('team_dashboard.active_members','Active Members')} </Text>
           <Text style={[styles.kpiValue, { color: '#D97706' }]}>{emp.active_members || 0}</Text>
         </View>
       </View>

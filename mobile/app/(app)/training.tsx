@@ -7,6 +7,8 @@ import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { spacing } from '../../theme/spacing';
 import { fetchPartnerTraining, completeTrainingModule } from '../../services/partner.service';
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
 
 const normalizeModule = (m: any) => ({
   id: m.id,
@@ -21,6 +23,7 @@ const normalizeModule = (m: any) => ({
 });
 
 export default function TrainingScreen() {
+  useTranslation(); // subscribe to language changes
   const router = useRouter();
 
   const [modules, setModules] = useState<any[]>([]);
@@ -77,15 +80,15 @@ export default function TrainingScreen() {
             <Icon name="arrow-left" size={20} color={colors.text} />
           </TouchableOpacity>
           <View style={styles.headerTextCol}>
-            <Text style={styles.title}>Partner Training Hub</Text>
-            <Text style={styles.subtitle}>Product tutorials & sales acceleration courses</Text>
+            <Text style={styles.title}>{i18n.t('training.partner_training_hub','Partner Training Hub')} </Text>
+            <Text style={styles.subtitle}>{i18n.t('training.product_tutorials_sales_acceleration_courses','Product tutorials & sales acceleration courses')} </Text>
           </View>
         </View>
 
         {/* Progress Card */}
         <View style={styles.progressCard}>
           <View style={styles.progressTop}>
-            <Text style={styles.progressHeading}>Training Completion</Text>
+            <Text style={styles.progressHeading}>{i18n.t('training.training_completion','Training Completion')} </Text>
             <Text style={styles.progressBadge}>{completedCount} / {modules.length} Done</Text>
           </View>
 
@@ -96,16 +99,16 @@ export default function TrainingScreen() {
         </View>
 
         {/* Module List */}
-        <Text style={styles.sectionTitle}>Course Modules</Text>
+        <Text style={styles.sectionTitle}>{i18n.t('training.course_modules','Course Modules')} </Text>
         {loading && modules.length === 0 ? (
           <View style={styles.emptyState}>
             <ActivityIndicator size="large" color={colors.primary} />
-            <Text style={styles.emptyText}>Loading training modules...</Text>
+            <Text style={styles.emptyText}>{i18n.t('training.loading_training_modules','Loading training modules...')} </Text>
           </View>
         ) : modules.length === 0 ? (
           <View style={styles.emptyState}>
             <Icon name="book-open" size={40} color={colors.textLight} />
-            <Text style={styles.emptyTitle}>No Modules Available</Text>
+            <Text style={styles.emptyTitle}>{i18n.t('training.no_modules_available','No Modules Available')} </Text>
             <Text style={styles.emptyText}>
               Training modules published for your partner level will appear here.
             </Text>
@@ -145,7 +148,7 @@ export default function TrainingScreen() {
                       }}
                     >
                       <Icon name="play" size={14} color={colors.primary} />
-                      <Text style={styles.mediaBtnText}>Watch Tutorial</Text>
+                      <Text style={styles.mediaBtnText}>{i18n.t('training.watch_tutorial','Watch Tutorial')} </Text>
                     </TouchableOpacity>
                   )}
                   {item.pdf_url && (
@@ -160,7 +163,7 @@ export default function TrainingScreen() {
                       }}
                     >
                       <Icon name="file-text" size={14} color="#0284C7" />
-                      <Text style={[styles.mediaBtnText, { color: '#0284C7' }]}>Study Guide</Text>
+                      <Text style={[styles.mediaBtnText, { color: '#0284C7' }]}>{i18n.t('training.study_guide','Study Guide')} </Text>
                     </TouchableOpacity>
                   )}
                 </View>
@@ -174,11 +177,11 @@ export default function TrainingScreen() {
                 {isDone ? (
                   <View style={styles.doneBadge}>
                     <Icon name="check-circle" size={14} color="#059669" />
-                    <Text style={styles.doneBadgeText}>COMPLETED</Text>
+                    <Text style={styles.doneBadgeText}>{i18n.t('training.completed','COMPLETED')} </Text>
                   </View>
                 ) : (
                   <TouchableOpacity style={styles.completeBtn} onPress={() => handleComplete(item)}>
-                    <Text style={styles.completeBtnText}>Mark Complete ✓</Text>
+                    <Text style={styles.completeBtnText}>{i18n.t('training.mark_complete','Mark Complete ✓')} </Text>
                   </TouchableOpacity>
                 )}
               </View>

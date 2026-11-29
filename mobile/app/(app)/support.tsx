@@ -8,6 +8,7 @@ import { getTickets, createTicket, SupportTicket } from '../../services/support.
 import { FaqAccordion } from '../../components/FaqAccordion';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTranslation } from 'react-i18next';
+import i18n from '../../i18n';
 
 // Role-specific FAQ categories shown on the Support screen
 const ROLE_FAQ_CATEGORIES: Record<string, string[]> = {
@@ -114,7 +115,7 @@ export default function SupportScreen() {
             contentContainerStyle={styles.list}
             ListHeaderComponent={
               <View style={{ marginBottom: spacing.md }}>
-                <FaqAccordion categories={faqCategories} title="Help & FAQ" />
+                <FaqAccordion categories={faqCategories} title={i18n.t('support.help_faq','Help & FAQ')} />
               </View>
             }
             refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
@@ -163,7 +164,7 @@ export default function SupportScreen() {
               <Text style={styles.inputLabel}>{t('support.subject')}</Text>
               <TextInput
                 style={styles.textInput}
-                placeholder="Brief summary of your issue..."
+                placeholder={i18n.t('support.brief_summary_of_your_issue','Brief summary of your issue...')}
                 value={subject}
                 onChangeText={setSubject}
               />
@@ -184,7 +185,7 @@ export default function SupportScreen() {
               <Text style={styles.inputLabel}>{t('support.description')}</Text>
               <TextInput
                 style={[styles.textInput, styles.textArea]}
-                placeholder="Describe your issue or request..."
+                placeholder={i18n.t('support.describe_your_issue_or_request','Describe your issue or request...')}
                 value={description}
                 onChangeText={setDescription}
                 multiline

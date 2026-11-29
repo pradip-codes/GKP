@@ -19,6 +19,8 @@ import { spacing } from '../../theme/spacing';
 import { Card, Button, StatusBadge, LoadingState, ErrorState } from '../../components';
 import { Icon } from '../../components/Icon';
 import { fetchLeadDetails, addLeadNote, updateLeadStatus, convertLeadToApplication } from '../../services/lead.service';
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
 
 const maskPan = (pan?: string) => {
   if (!pan || pan.length < 10) return pan || 'N/A';
@@ -31,6 +33,7 @@ const maskMobile = (mobile?: string) => {
 };
 
 export default function LeadDetailsScreen() {
+  useTranslation(); // subscribe to language changes
   const { id } = useLocalSearchParams<{ id: string }>();
 
   const [leadData, setLeadData] = useState<any | null>(null);
@@ -174,9 +177,9 @@ export default function LeadDetailsScreen() {
       <View style={styles.container}>
         <View style={styles.header}>
           <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
-            <Text style={styles.backBtnText}>← Back</Text>
+            <Text style={styles.backBtnText}>{i18n.t('lead_details.back','← Back')} </Text>
           </TouchableOpacity>
-          <Text style={styles.headerTitle}>Lead Details</Text>
+          <Text style={styles.headerTitle}>{i18n.t('lead_details.lead_details','Lead Details')} </Text>
         </View>
         <ErrorState
           message={error || 'Lead data unavailable'}
@@ -199,7 +202,7 @@ export default function LeadDetailsScreen() {
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
-          <Text style={styles.backBtnText}>← Back</Text>
+          <Text style={styles.backBtnText}>{i18n.t('lead_details.back','← Back')} </Text>
         </TouchableOpacity>
         <View style={styles.headerCenter}>
           <Text style={styles.headerTitle}>{overview.lead_number || 'LEAD'}</Text>
@@ -214,20 +217,20 @@ export default function LeadDetailsScreen() {
       <View style={styles.actionsBar}>
         <TouchableOpacity style={styles.actionBtn} onPress={() => openActionModal('note')}>
           <Icon name="file-text" size={18} color={colors.primary} />
-          <Text style={styles.actionBtnText}>Add Note</Text>
+          <Text style={styles.actionBtnText}>{i18n.t('lead_details.add_note','Add Note')} </Text>
         </TouchableOpacity>
         <TouchableOpacity style={styles.actionBtn} onPress={() => openActionModal('status')}>
           <Icon name="activity" size={18} color={colors.primary} />
-          <Text style={styles.actionBtnText}>Update Status</Text>
+          <Text style={styles.actionBtnText}>{i18n.t('lead_details.update_status','Update Status')} </Text>
         </TouchableOpacity>
         <TouchableOpacity style={styles.actionBtn} onPress={() => openActionModal('followup')}>
           <Icon name="clock" size={18} color={colors.primary} />
-          <Text style={styles.actionBtnText}>Follow-up</Text>
+          <Text style={styles.actionBtnText}>{i18n.t('lead_details.follow_up','Follow-up')} </Text>
         </TouchableOpacity>
         {!relatedApp && (
           <TouchableOpacity style={[styles.actionBtn, styles.primaryActionBtn]} onPress={() => openActionModal('convert')}>
             <Icon name="check-circle" size={18} color="#FFFFFF" />
-            <Text style={[styles.actionBtnText, styles.primaryActionBtnText]}>Convert</Text>
+            <Text style={[styles.actionBtnText, styles.primaryActionBtnText]}>{i18n.t('lead_details.convert','Convert')} </Text>
           </TouchableOpacity>
         )}
       </View>
@@ -244,35 +247,35 @@ export default function LeadDetailsScreen() {
       >
         {/* Customer Information */}
         <Card style={styles.sectionCard}>
-          <Text style={styles.cardHeaderTitle}>Customer Information</Text>
+          <Text style={styles.cardHeaderTitle}>{i18n.t('lead_details.customer_information','Customer Information')} </Text>
 
           <View style={styles.row}>
-            <Text style={styles.label}>Full Name:</Text>
+            <Text style={styles.label}>{i18n.t('lead_details.full_name','Full Name:')} </Text>
             <Text style={styles.val}>{overview.customer_name || 'N/A'}</Text>
           </View>
 
           <View style={styles.row}>
-            <Text style={styles.label}>Mobile:</Text>
+            <Text style={styles.label}>{i18n.t('lead_details.mobile','Mobile:')} </Text>
             <Text style={styles.val}>{maskMobile(overview.mobile)}</Text>
           </View>
 
           {overview.customer_email ? (
             <View style={styles.row}>
-              <Text style={styles.label}>Email:</Text>
+              <Text style={styles.label}>{i18n.t('lead_details.email','Email:')} </Text>
               <Text style={styles.val}>{overview.customer_email}</Text>
             </View>
           ) : null}
 
           {overview.pan_number ? (
             <View style={styles.row}>
-              <Text style={styles.label}>PAN Number:</Text>
+              <Text style={styles.label}>{i18n.t('lead_details.pan_number','PAN Number:')} </Text>
               <Text style={styles.val}>{maskPan(overview.pan_number)}</Text>
             </View>
           ) : null}
 
           {overview.city ? (
             <View style={styles.row}>
-              <Text style={styles.label}>City:</Text>
+              <Text style={styles.label}>{i18n.t('lead_details.city','City:')} </Text>
               <Text style={styles.val}>{overview.city}</Text>
             </View>
           ) : null}
@@ -280,56 +283,56 @@ export default function LeadDetailsScreen() {
 
         {/* Lead Metadata */}
         <Card style={styles.sectionCard}>
-          <Text style={styles.cardHeaderTitle}>Lead Metadata</Text>
+          <Text style={styles.cardHeaderTitle}>{i18n.t('lead_details.lead_metadata','Lead Metadata')} </Text>
 
           <View style={styles.row}>
-            <Text style={styles.label}>Lead ID:</Text>
+            <Text style={styles.label}>{i18n.t('lead_details.lead_id','Lead ID:')} </Text>
             <Text style={[styles.val, styles.highlightText]}>{overview.lead_number || overview.id}</Text>
           </View>
 
           <View style={styles.row}>
-            <Text style={styles.label}>Lead Status:</Text>
+            <Text style={styles.label}>{i18n.t('lead_details.lead_status','Lead Status:')} </Text>
             <StatusBadge status={overview.status || 'pending'} />
           </View>
 
           {overview.priority ? (
             <View style={styles.row}>
-              <Text style={styles.label}>Priority:</Text>
+              <Text style={styles.label}>{i18n.t('lead_details.priority','Priority:')} </Text>
               <Text style={styles.val}>{overview.priority.toUpperCase()}</Text>
             </View>
           ) : null}
 
           {overview.source ? (
             <View style={styles.row}>
-              <Text style={styles.label}>Source:</Text>
+              <Text style={styles.label}>{i18n.t('lead_details.source','Source:')} </Text>
               <Text style={styles.val}>{overview.source}</Text>
             </View>
           ) : null}
 
           {overview.process_type ? (
             <View style={styles.row}>
-              <Text style={styles.label}>Process Type:</Text>
+              <Text style={styles.label}>{i18n.t('lead_details.process_type','Process Type:')} </Text>
               <Text style={styles.val}>{overview.process_type.replace(/_/g, ' ')}</Text>
             </View>
           ) : null}
 
           <View style={styles.row}>
-            <Text style={styles.label}>Created At:</Text>
+            <Text style={styles.label}>{i18n.t('lead_details.created_at','Created At:')} </Text>
             <Text style={styles.val}>{new Date(overview.created_at).toLocaleString()}</Text>
           </View>
         </Card>
 
         {/* Product & Bank Details */}
         <Card style={styles.sectionCard}>
-          <Text style={styles.cardHeaderTitle}>Product & Bank</Text>
+          <Text style={styles.cardHeaderTitle}>{i18n.t('lead_details.product_bank','Product & Bank')} </Text>
 
           <View style={styles.row}>
-            <Text style={styles.label}>Product:</Text>
+            <Text style={styles.label}>{i18n.t('lead_details.product','Product:')} </Text>
             <Text style={styles.val}>{overview.product_name || 'Credit Card'}</Text>
           </View>
 
           <View style={styles.row}>
-            <Text style={styles.label}>Bank:</Text>
+            <Text style={styles.label}>{i18n.t('lead_details.bank','Bank:')} </Text>
             <Text style={styles.val}>
               {overview.bank_name || 'Bank'} {overview.bank_code ? `(${overview.bank_code})` : ''}
             </Text>
@@ -339,13 +342,13 @@ export default function LeadDetailsScreen() {
         {/* Related Application Navigation */}
         {relatedApp ? (
           <Card style={[styles.sectionCard, styles.appLinkCard]}>
-            <Text style={styles.cardHeaderTitle}>Converted Application</Text>
+            <Text style={styles.cardHeaderTitle}>{i18n.t('lead_details.converted_application','Converted Application')} </Text>
             <View style={styles.row}>
-              <Text style={styles.label}>Application #:</Text>
+              <Text style={styles.label}>{i18n.t('lead_details.application','Application #:')} </Text>
               <Text style={[styles.val, styles.highlightText]}>{relatedApp.app_number}</Text>
             </View>
             <View style={styles.row}>
-              <Text style={styles.label}>App Status:</Text>
+              <Text style={styles.label}>{i18n.t('lead_details.app_status','App Status:')} </Text>
               <StatusBadge status={relatedApp.status} />
             </View>
 
@@ -358,7 +361,7 @@ export default function LeadDetailsScreen() {
                 })
               }
             >
-              <Text style={styles.viewAppBtnText}>View Application 360° →</Text>
+              <Text style={styles.viewAppBtnText}>{i18n.t('lead_details.view_application_360','View Application 360° →')} </Text>
             </TouchableOpacity>
           </Card>
         ) : null}
@@ -366,7 +369,7 @@ export default function LeadDetailsScreen() {
         {/* Notes Section */}
         {notes.length > 0 && (
           <Card style={styles.sectionCard}>
-            <Text style={styles.cardHeaderTitle}>Notes</Text>
+            <Text style={styles.cardHeaderTitle}>{i18n.t('lead_details.notes','Notes')} </Text>
             {notes.map((note: any, idx: number) => (
               <View key={note.id || idx} style={styles.noteItem}>
                 <Text style={styles.noteText}>{note.note}</Text>
@@ -381,7 +384,7 @@ export default function LeadDetailsScreen() {
         {/* Lead Timeline */}
         {timeline.length > 0 && (
           <View style={{ marginTop: spacing.xs }}>
-            <Text style={styles.sectionTitle}>Lead Timeline Activity</Text>
+            <Text style={styles.sectionTitle}>{i18n.t('lead_details.lead_timeline_activity','Lead Timeline Activity')} </Text>
             {timeline.map((item: any, idx: number) => (
               <Card key={item.id || idx.toString()} style={styles.timelineCard}>
                 <View style={styles.timelineHeader}>
@@ -421,10 +424,10 @@ export default function LeadDetailsScreen() {
             <View style={styles.modalBody}>
               {actionType === 'note' && (
                 <>
-                  <Text style={styles.inputLabel}>Note</Text>
+                  <Text style={styles.inputLabel}>{i18n.t('lead_details.note','Note')} </Text>
                   <TextInput
                     style={styles.textInput}
-                    placeholder="Enter your note..."
+                    placeholder={i18n.t('lead_details.enter_your_note','Enter your note...')}
                     value={actionInput}
                     onChangeText={setActionInput}
                     multiline
@@ -435,7 +438,7 @@ export default function LeadDetailsScreen() {
 
               {actionType === 'status' && (
                 <>
-                  <Text style={styles.inputLabel}>Select Status</Text>
+                  <Text style={styles.inputLabel}>{i18n.t('lead_details.select_status','Select Status')} </Text>
                   <View style={styles.statusOptions}>
                     {['new', 'contacted', 'interested', 'not_interested', 'converted', 'lost'].map((status) => (
                       <TouchableOpacity
@@ -454,10 +457,10 @@ export default function LeadDetailsScreen() {
 
               {actionType === 'followup' && (
                 <>
-                  <Text style={styles.inputLabel}>Follow-up Date</Text>
+                  <Text style={styles.inputLabel}>{i18n.t('lead_details.follow_up_date','Follow-up Date')} </Text>
                   <TextInput
                     style={styles.textInput}
-                    placeholder="YYYY-MM-DD HH:MM"
+                    placeholder={i18n.t('lead_details.yyyy_mm_dd_hh_mm','YYYY-MM-DD HH:MM')}
                     value={actionInput}
                     onChangeText={setActionInput}
                   />
@@ -479,7 +482,7 @@ export default function LeadDetailsScreen() {
                 style={[styles.modalButton, styles.cancelButton]}
                 onPress={() => setShowActionModal(false)}
               >
-                <Text style={styles.cancelButtonText}>Cancel</Text>
+                <Text style={styles.cancelButtonText}>{i18n.t('lead_details.cancel','Cancel')} </Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.modalButton, styles.submitButton]}
@@ -489,7 +492,7 @@ export default function LeadDetailsScreen() {
                 {submittingAction ? (
                   <ActivityIndicator color="#FFFFFF" size="small" />
                 ) : (
-                  <Text style={styles.submitButtonText}>Submit</Text>
+                  <Text style={styles.submitButtonText}>{i18n.t('lead_details.submit','Submit')} </Text>
                 )}
               </TouchableOpacity>
             </View>

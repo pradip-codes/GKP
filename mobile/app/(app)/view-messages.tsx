@@ -3,6 +3,8 @@ import { View, Text, ScrollView, StyleSheet, TouchableOpacity, ActivityIndicator
 import apiClient from '../../services/api';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
 
 interface Announcement {
   id: string;
@@ -23,6 +25,7 @@ interface Announcement {
 }
 
 export default function ViewMessagesScreen() {
+  useTranslation(); // subscribe to language changes
   const [loading, setLoading] = useState(true);
   const [messages, setMessages] = useState<Announcement[]>([]);
   const [filter, setFilter] = useState<string>('all');
@@ -79,7 +82,7 @@ export default function ViewMessagesScreen() {
     return (
       <View style={styles.loadingContainer}>
         <ActivityIndicator size="large" color={colors.primary} />
-        <Text style={styles.loadingText}>Loading messages...</Text>
+        <Text style={styles.loadingText}>{i18n.t('view_messages.loading_messages','Loading messages...')} </Text>
       </View>
     );
   }
@@ -87,7 +90,7 @@ export default function ViewMessagesScreen() {
   return (
     <ScrollView style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.title}>Messages</Text>
+        <Text style={styles.title}>{i18n.t('view_messages.messages','Messages')} </Text>
       </View>
 
       <View style={styles.filterContainer}>
@@ -117,7 +120,7 @@ export default function ViewMessagesScreen() {
       <View style={styles.messagesContainer}>
         {filteredMessages.length === 0 ? (
           <View style={styles.emptyContainer}>
-            <Text style={styles.emptyText}>No messages found</Text>
+            <Text style={styles.emptyText}>{i18n.t('view_messages.no_messages_found','No messages found')} </Text>
           </View>
         ) : (
           filteredMessages.map((message) => (
@@ -164,7 +167,7 @@ export default function ViewMessagesScreen() {
                   style={styles.actionButton}
                   onPress={() => handleMarkAsRead(message.announcement_id || message.id)}
                 >
-                  <Text style={styles.actionButtonText}>Mark as Read</Text>
+                  <Text style={styles.actionButtonText}>{i18n.t('view_messages.mark_as_read','Mark as Read')} </Text>
                 </TouchableOpacity>
               </View>
             </View>

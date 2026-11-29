@@ -25,8 +25,11 @@ import {
   rejectCandidate,
 } from '../../services/super-admin.service';
 import apiClient from '../../services/api';
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
 
 export default function HRDashboardScreen() {
+  useTranslation(); // subscribe to language changes
   const { colors } = useTheme();
   const { logout } = useAuth();
   const [loading, setLoading] = useState(true);
@@ -173,8 +176,8 @@ export default function HRDashboardScreen() {
           <Icon name="chevron-left" size={24} color="#fff" />
         </TouchableOpacity>
         <View style={{ flex: 1 }}>
-          <Text style={styles.headerSubtitle}>TALENT ACQUISITION</Text>
-          <Text style={styles.headerTitle}>HR Recruitment Desk</Text>
+          <Text style={styles.headerSubtitle}>{i18n.t('hr_dashboard.talent_acquisition','TALENT ACQUISITION')} </Text>
+          <Text style={styles.headerTitle}>{i18n.t('hr_dashboard.hr_recruitment_desk','HR Recruitment Desk')} </Text>
         </View>
         <TouchableOpacity
           style={styles.logoutBtn}
@@ -185,7 +188,7 @@ export default function HRDashboardScreen() {
           activeOpacity={0.7}
         >
           <Icon name="log-out" size={15} color="#fff" />
-          <Text style={styles.logoutBtnText}>Logout</Text>
+          <Text style={styles.logoutBtnText}>{i18n.t('hr_dashboard.logout','Logout')} </Text>
         </TouchableOpacity>
       </View>
 
@@ -215,19 +218,19 @@ export default function HRDashboardScreen() {
       <View style={styles.kpiRow}>
         <View style={styles.kpiCard}>
           <Text style={styles.kpiValue}>{candidates.length}</Text>
-          <Text style={styles.kpiLabel}>Total Pipeline</Text>
+          <Text style={styles.kpiLabel}>{i18n.t('hr_dashboard.total_pipeline','Total Pipeline')} </Text>
         </View>
         <View style={[styles.kpiCard, { borderColor: '#3B82F6' }]}>
           <Text style={[styles.kpiValue, { color: '#3B82F6' }]}>
             {candidates.filter((c) => (c.status || '').toUpperCase().includes('INTERVIEW')).length}
           </Text>
-          <Text style={styles.kpiLabel}>Interviews</Text>
+          <Text style={styles.kpiLabel}>{i18n.t('hr_dashboard.interviews','Interviews')} </Text>
         </View>
         <View style={[styles.kpiCard, { borderColor: '#10B981' }]}>
           <Text style={[styles.kpiValue, { color: '#10B981' }]}>
             {candidates.filter((c) => (c.status || '').toUpperCase().includes('SELECT') || (c.status || '').toUpperCase().includes('APPROVED')).length}
           </Text>
-          <Text style={styles.kpiLabel}>Selected</Text>
+          <Text style={styles.kpiLabel}>{i18n.t('hr_dashboard.selected','Selected')} </Text>
         </View>
       </View>
 
@@ -250,7 +253,7 @@ export default function HRDashboardScreen() {
       {loading ? (
         <View style={styles.centered}>
           <ActivityIndicator size="large" color={colors.primary} />
-          <Text style={styles.loadingText}>Fetching candidates...</Text>
+          <Text style={styles.loadingText}>{i18n.t('hr_dashboard.fetching_candidates','Fetching candidates...')} </Text>
         </View>
       ) : (
         <ScrollView
@@ -261,8 +264,8 @@ export default function HRDashboardScreen() {
           {filteredCandidates.length === 0 ? (
             <View style={styles.emptyContainer}>
               <Icon name="users" size={48} color={colors.textLight} />
-              <Text style={styles.emptyTitle}>No Candidates Found</Text>
-              <Text style={styles.emptyDesc}>New career applicants will appear here.</Text>
+              <Text style={styles.emptyTitle}>{i18n.t('hr_dashboard.no_candidates_found','No Candidates Found')} </Text>
+              <Text style={styles.emptyDesc}>{i18n.t('hr_dashboard.new_career_applicants_will_appear_here','New career applicants will appear here.')} </Text>
             </View>
           ) : (
             filteredCandidates.map((cand) => (
@@ -300,7 +303,7 @@ export default function HRDashboardScreen() {
                     }}
                   >
                     <Icon name="calendar" size={14} color="#fff" />
-                    <Text style={styles.actionBtnText}>Schedule Interview</Text>
+                    <Text style={styles.actionBtnText}>{i18n.t('hr_dashboard.schedule_interview','Schedule Interview')} </Text>
                   </TouchableOpacity>
 
                   <TouchableOpacity
@@ -308,7 +311,7 @@ export default function HRDashboardScreen() {
                     onPress={() => handleSelectCandidate(cand)}
                   >
                     <Icon name="check" size={14} color="#fff" />
-                    <Text style={styles.actionBtnText}>Select</Text>
+                    <Text style={styles.actionBtnText}>{i18n.t('hr_dashboard.select','Select')} </Text>
                   </TouchableOpacity>
                 </View>
               </Card>
@@ -326,13 +329,13 @@ export default function HRDashboardScreen() {
           {kycLoading && kycList.length === 0 ? (
             <View style={styles.centered}>
               <ActivityIndicator size="large" color={colors.primary} />
-              <Text style={styles.loadingText}>Fetching KYC queue...</Text>
+              <Text style={styles.loadingText}>{i18n.t('hr_dashboard.fetching_kyc_queue','Fetching KYC queue...')} </Text>
             </View>
           ) : kycList.length === 0 ? (
             <View style={styles.emptyContainer}>
               <Icon name="shield" size={48} color={colors.textLight} />
-              <Text style={styles.emptyTitle}>No Pending KYC</Text>
-              <Text style={styles.emptyDesc}>Employee KYC submissions awaiting review will appear here.</Text>
+              <Text style={styles.emptyTitle}>{i18n.t('hr_dashboard.no_pending_kyc','No Pending KYC')} </Text>
+              <Text style={styles.emptyDesc}>{i18n.t('hr_dashboard.employee_kyc_submissions_awaiting_review_will_ap','Employee KYC submissions awaiting review will appear here.')} </Text>
             </View>
           ) : (
             kycList.map((rec) => (
@@ -365,7 +368,7 @@ export default function HRDashboardScreen() {
                     ) : (
                       <>
                         <Icon name="check" size={14} color="#fff" />
-                        <Text style={styles.actionBtnText}>Verify KYC</Text>
+                        <Text style={styles.actionBtnText}>{i18n.t('hr_dashboard.verify_kyc','Verify KYC')} </Text>
                       </>
                     )}
                   </TouchableOpacity>
@@ -376,7 +379,7 @@ export default function HRDashboardScreen() {
                     disabled={verifyingId === rec.id}
                   >
                     <Icon name="x" size={14} color="#fff" />
-                    <Text style={styles.actionBtnText}>Reject</Text>
+                    <Text style={styles.actionBtnText}>{i18n.t('hr_dashboard.reject','Reject')} </Text>
                   </TouchableOpacity>
                 </View>
               </Card>
@@ -389,26 +392,26 @@ export default function HRDashboardScreen() {
       <Modal visible={interviewModalVisible} transparent animationType="fade">
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Schedule Interview</Text>
+            <Text style={styles.modalTitle}>{i18n.t('hr_dashboard.schedule_interview','Schedule Interview')} </Text>
             <Text style={styles.modalSub}>
               Set interview date and notes for {selectedCandidate?.full_name}.
             </Text>
 
-            <Text style={styles.inputLabel}>Interview Date (YYYY-MM-DD)</Text>
+            <Text style={styles.inputLabel}>{i18n.t('hr_dashboard.interview_date_yyyy_mm_dd','Interview Date (YYYY-MM-DD)')} </Text>
             <TextInput
               style={styles.modalInput}
               value={interviewDate}
               onChangeText={setInterviewDate}
-              placeholder="e.g. 2026-10-06"
+              placeholder={i18n.t('hr_dashboard.e_g_2026_10_06','e.g. 2026-10-06')}
               placeholderTextColor={colors.textLight}
             />
 
-            <Text style={styles.inputLabel}>Interviewer Notes / Instructions</Text>
+            <Text style={styles.inputLabel}>{i18n.t('hr_dashboard.interviewer_notes_instructions','Interviewer Notes / Instructions')} </Text>
             <TextInput
               style={[styles.modalInput, { height: 70, textAlignVertical: 'top' }]}
               value={interviewNotes}
               onChangeText={setInterviewNotes}
-              placeholder="e.g. Telephonic round / Video KYC test"
+              placeholder={i18n.t('hr_dashboard.e_g_telephonic_round_video_kyc_test','e.g. Telephonic round / Video KYC test')}
               placeholderTextColor={colors.textLight}
               multiline
               numberOfLines={3}
@@ -420,7 +423,7 @@ export default function HRDashboardScreen() {
                 onPress={() => setInterviewModalVisible(false)}
                 disabled={scheduling}
               >
-                <Text style={styles.modalCancelText}>Cancel</Text>
+                <Text style={styles.modalCancelText}>{i18n.t('hr_dashboard.cancel','Cancel')} </Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={styles.modalConfirmBtn}
@@ -430,7 +433,7 @@ export default function HRDashboardScreen() {
                 {scheduling ? (
                   <ActivityIndicator size="small" color="#fff" />
                 ) : (
-                  <Text style={styles.modalConfirmText}>Confirm Schedule</Text>
+                  <Text style={styles.modalConfirmText}>{i18n.t('hr_dashboard.confirm_schedule','Confirm Schedule')} </Text>
                 )}
               </TouchableOpacity>
             </View>

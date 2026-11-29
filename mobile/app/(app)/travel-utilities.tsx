@@ -11,6 +11,9 @@ import {
   fetchTravelUtilityServices,
   createTravelUtilityTransaction,
 } from '../../services/partner.service';
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
+
 
 const SERVICES = [
   { id: 'flights', label: 'Flights', icon: 'send', desc: 'Flight Tickets' },
@@ -27,6 +30,7 @@ const UTILITIES = [
 ];
 
 export default function TravelUtilitiesScreen() {
+  useTranslation(); // subscribe to language changes
   const router = useRouter();
 
   const [activeTab, setActiveTab] = useState<string>('recharge');
@@ -154,13 +158,13 @@ export default function TravelUtilitiesScreen() {
             <Icon name="arrow-left" size={20} color={colors.text} />
           </TouchableOpacity>
           <View style={styles.headerTextCol}>
-            <Text style={styles.title}>Travel & Utilities</Text>
-            <Text style={styles.subtitle}>Recharge, bill payment & ticket booking margin</Text>
+            <Text style={styles.title}>{i18n.t('travel_utilities.travel_utilities','Travel & Utilities')} </Text>
+            <Text style={styles.subtitle}>{i18n.t('travel_utilities.recharge_bill_payment_ticket_booking_margin','Recharge, bill payment & ticket booking margin')} </Text>
           </View>
         </View>
 
         {/* Service Category Selector */}
-        <Text style={styles.sectionTitle}>Select Service</Text>
+        <Text style={styles.sectionTitle}>{i18n.t('travel_utilities.select_service','Select Service')} </Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tabsRow}>
           {allServices.map(item => {
             const isActive = activeTab === item.id;
@@ -189,7 +193,7 @@ export default function TravelUtilitiesScreen() {
           </View>
 
           <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>Identifier / Number *</Text>
+            <Text style={styles.inputLabel}>{i18n.t('travel_utilities.identifier_number','Identifier / Number *')} </Text>
             <TextInput
               style={styles.input}
               placeholder={getPlaceholder1()}
@@ -200,7 +204,7 @@ export default function TravelUtilitiesScreen() {
           </View>
 
           <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>Operator / Details (Optional)</Text>
+            <Text style={styles.inputLabel}>{i18n.t('travel_utilities.operator_details_optional','Operator / Details (Optional)')} </Text>
             <TextInput
               style={styles.input}
               placeholder={getPlaceholder2()}
@@ -211,10 +215,10 @@ export default function TravelUtilitiesScreen() {
           </View>
 
           <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>Amount (₹) *</Text>
+            <Text style={styles.inputLabel}>{i18n.t('travel_utilities.amount','Amount (₹) *')} </Text>
             <TextInput
               style={styles.input}
-              placeholder="Enter payment amount"
+              placeholder={i18n.t('travel_utilities.enter_payment_amount','Enter payment amount')}
               placeholderTextColor="#94A3B8"
               keyboardType="numeric"
               value={amount}
@@ -230,16 +234,16 @@ export default function TravelUtilitiesScreen() {
             {processing ? (
               <ActivityIndicator color="#FFFFFF" size="small" />
             ) : (
-              <Text style={styles.submitBtnText}>Process Instant Payment ⚡</Text>
+              <Text style={styles.submitBtnText}>{i18n.t('travel_utilities.process_instant_payment','Process Instant Payment ⚡')} </Text>
             )}
           </TouchableOpacity>
         </View>
 
         {/* Recent Transactions History */}
-        <Text style={[styles.sectionTitle, { marginTop: spacing.lg }]}>Recent Utility Earnings</Text>
+        <Text style={[styles.sectionTitle, { marginTop: spacing.lg }]}>{i18n.t('travel_utilities.recent_utility_earnings','Recent Utility Earnings')} </Text>
         {transactions.length === 0 && !loading && (
           <View style={styles.emptyCard}>
-            <Text style={styles.emptyText}>No transactions yet. Process a payment to start earning margins.</Text>
+            <Text style={styles.emptyText}>{i18n.t('travel_utilities.no_transactions_yet_process_a_payment_to_start_e','No transactions yet. Process a payment to start earning margins.')} </Text>
           </View>
         )}
         {transactions.map((item: any) => {

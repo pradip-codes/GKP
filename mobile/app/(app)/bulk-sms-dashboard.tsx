@@ -4,6 +4,8 @@ import { useTheme } from '../../contexts/ThemeContext';
 import apiClient from '../../services/api';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
 
 interface Campaign {
   id: string;
@@ -35,6 +37,7 @@ interface Template {
 }
 
 export default function BulkSmsDashboardScreen() {
+  useTranslation(); // subscribe to language changes
   const { colors } = useTheme();
   const [loading, setLoading] = useState(true);
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
@@ -93,7 +96,7 @@ export default function BulkSmsDashboardScreen() {
     return (
       <View style={styles.loadingContainer}>
         <ActivityIndicator size="large" color={colors.primary} />
-        <Text style={styles.loadingText}>Loading...</Text>
+        <Text style={styles.loadingText}>{i18n.t('bulk_sms_dashboard.loading','Loading...')} </Text>
       </View>
     );
   }
@@ -101,7 +104,7 @@ export default function BulkSmsDashboardScreen() {
   return (
     <ScrollView style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.title}>Bulk SMS Dashboard</Text>
+        <Text style={styles.title}>{i18n.t('bulk_sms_dashboard.bulk_sms_dashboard','Bulk SMS Dashboard')} </Text>
       </View>
 
       <View style={styles.tabContainer}>
@@ -127,7 +130,7 @@ export default function BulkSmsDashboardScreen() {
         <View style={styles.contentContainer}>
           {campaigns.length === 0 ? (
             <View style={styles.emptyContainer}>
-              <Text style={styles.emptyText}>No campaigns found</Text>
+              <Text style={styles.emptyText}>{i18n.t('bulk_sms_dashboard.no_campaigns_found','No campaigns found')} </Text>
             </View>
           ) : (
             campaigns.map((campaign) => (
@@ -154,15 +157,15 @@ export default function BulkSmsDashboardScreen() {
                 <View style={styles.statsGrid}>
                   <View style={styles.statItem}>
                     <Text style={styles.statValue}>{campaign.sent_count ?? 0}</Text>
-                    <Text style={styles.statLabel}>Sent</Text>
+                    <Text style={styles.statLabel}>{i18n.t('bulk_sms_dashboard.sent','Sent')} </Text>
                   </View>
                   <View style={styles.statItem}>
                     <Text style={styles.statValue}>{campaign.delivered_count ?? 0}</Text>
-                    <Text style={styles.statLabel}>Delivered</Text>
+                    <Text style={styles.statLabel}>{i18n.t('bulk_sms_dashboard.delivered','Delivered')} </Text>
                   </View>
                   <View style={styles.statItem}>
                     <Text style={styles.statValue}>{campaign.failed_count ?? 0}</Text>
-                    <Text style={styles.statLabel}>Failed</Text>
+                    <Text style={styles.statLabel}>{i18n.t('bulk_sms_dashboard.failed','Failed')} </Text>
                   </View>
                 </View>
 
@@ -176,7 +179,7 @@ export default function BulkSmsDashboardScreen() {
                   style={styles.sendButton}
                   onPress={() => handleSendCampaign(campaign.id)}
                 >
-                  <Text style={styles.sendButtonText}>Send Now</Text>
+                  <Text style={styles.sendButtonText}>{i18n.t('bulk_sms_dashboard.send_now','Send Now')} </Text>
                 </TouchableOpacity>
               </View>
             ))
@@ -186,7 +189,7 @@ export default function BulkSmsDashboardScreen() {
         <View style={styles.contentContainer}>
           {templates.length === 0 ? (
             <View style={styles.emptyContainer}>
-              <Text style={styles.emptyText}>No templates found</Text>
+              <Text style={styles.emptyText}>{i18n.t('bulk_sms_dashboard.no_templates_found','No templates found')} </Text>
             </View>
           ) : (
             templates.map((template) => (

@@ -26,8 +26,11 @@ import {
   verifyMobileChange,
 } from '../../services/auth.service';
 import { fetchPartnerProfile } from '../../services/partner.service';
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
 
 export default function ProfileScreen() {
+  useTranslation(); // subscribe to language changes
   const { user, userRole, logout, reloadUser } = useAuth();
   const [partner, setPartner] = useState<any>(null);
 
@@ -223,14 +226,14 @@ export default function ProfileScreen() {
 
       {/* Editable Profile Information */}
       <Card style={styles.card}>
-        <Text style={styles.sectionTitle}>Editable Profile Information</Text>
+        <Text style={styles.sectionTitle}>{i18n.t('profile.editable_profile_information','Editable Profile Information')} </Text>
 
-        <Text style={styles.inputLabel}>Full Name</Text>
+        <Text style={styles.inputLabel}>{i18n.t('profile.full_name','Full Name')} </Text>
         <TextInput
           style={styles.textInput}
           value={fullName}
           onChangeText={setFullName}
-          placeholder="Enter full name..."
+          placeholder={i18n.t('profile.enter_full_name','Enter full name...')}
           placeholderTextColor={colors.textLight}
         />
 
@@ -248,62 +251,62 @@ export default function ProfileScreen() {
 
       {/* Verified Contact Details (OTP Change Flow) */}
       <Card style={styles.card}>
-        <Text style={styles.sectionTitle}>Contact Identifiers (OTP Protected)</Text>
+        <Text style={styles.sectionTitle}>{i18n.t('profile.contact_identifiers_otp_protected','Contact Identifiers (OTP Protected)')} </Text>
 
         <View style={styles.contactRow}>
           <View style={styles.contactInfo}>
-            <Text style={styles.label}>Email Address</Text>
+            <Text style={styles.label}>{i18n.t('profile.email_address','Email Address')} </Text>
             <Text style={styles.val}>{displayEmail}</Text>
           </View>
           <TouchableOpacity style={styles.changeBtn} onPress={() => setEmailModalVisible(true)}>
-            <Text style={styles.changeBtnText}>Change Email</Text>
+            <Text style={styles.changeBtnText}>{i18n.t('profile.change_email','Change Email')} </Text>
           </TouchableOpacity>
         </View>
 
         <View style={styles.contactRow}>
           <View style={styles.contactInfo}>
-            <Text style={styles.label}>Mobile Number</Text>
+            <Text style={styles.label}>{i18n.t('profile.mobile_number','Mobile Number')} </Text>
             <Text style={styles.val}>{displayMobile}</Text>
           </View>
           <TouchableOpacity style={styles.changeBtn} onPress={() => setMobileModalVisible(true)}>
-            <Text style={styles.changeBtnText}>Change Mobile</Text>
+            <Text style={styles.changeBtnText}>{i18n.t('profile.change_mobile','Change Mobile')} </Text>
           </TouchableOpacity>
         </View>
       </Card>
 
       {/* Read-Only System Details */}
       <Card style={styles.card}>
-        <Text style={styles.sectionTitle}>System Authorization & Scope (Read-Only)</Text>
+        <Text style={styles.sectionTitle}>{i18n.t('profile.system_authorization_scope_read_only','System Authorization & Scope (Read-Only)')} </Text>
 
         <View style={styles.row}>
-          <Text style={styles.label}>Role / Level:</Text>
+          <Text style={styles.label}>{i18n.t('profile.role_level','Role / Level:')} </Text>
           <Text style={styles.valBold}>{userRole}</Text>
         </View>
 
         {(partner?.partner_code || user?.partner_code) ? (
           <View style={styles.row}>
-            <Text style={styles.label}>Partner Code:</Text>
+            <Text style={styles.label}>{i18n.t('profile.partner_code','Partner Code:')} </Text>
             <Text style={styles.valBold}>{partner?.partner_code || user?.partner_code}</Text>
           </View>
         ) : null}
 
         {partner?.company_name ? (
           <View style={styles.row}>
-            <Text style={styles.label}>Company:</Text>
+            <Text style={styles.label}>{i18n.t('profile.company','Company:')} </Text>
             <Text style={styles.val}>{partner.company_name}</Text>
           </View>
         ) : null}
 
         {partner?.kyc_status ? (
           <View style={styles.row}>
-            <Text style={styles.label}>KYC Status:</Text>
+            <Text style={styles.label}>{i18n.t('profile.kyc_status','KYC Status:')} </Text>
             <Text style={styles.valBold}>{String(partner.kyc_status).replace(/_/g, ' ')}</Text>
           </View>
         ) : null}
 
         {partner?.account_status || partner?.bank_name ? (
           <View style={styles.row}>
-            <Text style={styles.label}>Payout Account:</Text>
+            <Text style={styles.label}>{i18n.t('profile.payout_account','Payout Account:')} </Text>
             <Text style={styles.val}>
               {partner.bank_name ? `${partner.bank_name} · ` : ''}{partner.account_number || partner.ifsc_code || ''}
             </Text>
@@ -312,20 +315,20 @@ export default function ProfileScreen() {
 
         {user?.department ? (
           <View style={styles.row}>
-            <Text style={styles.label}>Department:</Text>
+            <Text style={styles.label}>{i18n.t('profile.department','Department:')} </Text>
             <Text style={styles.val}>{user.department}</Text>
           </View>
         ) : null}
 
         {user?.designation ? (
           <View style={styles.row}>
-            <Text style={styles.label}>Designation:</Text>
+            <Text style={styles.label}>{i18n.t('profile.designation','Designation:')} </Text>
             <Text style={styles.val}>{user.designation}</Text>
           </View>
         ) : null}
 
         <View style={styles.row}>
-          <Text style={styles.label}>Account Status:</Text>
+          <Text style={styles.label}>{i18n.t('profile.account_status','Account Status:')} </Text>
           <Text style={styles.val}>{partner?.account_status || user?.status || 'Active'}</Text>
         </View>
       </Card>
@@ -336,8 +339,8 @@ export default function ProfileScreen() {
           <View style={styles.securityInfo}>
             <Icon name="shield" size={18} color={colors.primary} />
             <View>
-              <Text style={styles.securityTitle}>Security & Active Sessions</Text>
-              <Text style={styles.securitySub}>Change password, view active devices & sessions</Text>
+              <Text style={styles.securityTitle}>{i18n.t('profile.security_active_sessions','Security & Active Sessions')} </Text>
+              <Text style={styles.securitySub}>{i18n.t('profile.change_password_view_active_devices_sessions','Change password, view active devices & sessions')} </Text>
             </View>
           </View>
           <Icon name="chevron-right" size={16} color={colors.textLight} />
@@ -345,19 +348,19 @@ export default function ProfileScreen() {
       </Card>
 
       {/* Sign Out Action Button */}
-      <Button title="Sign Out of Session" onPress={handleLogout} variant="danger" style={{ marginTop: spacing.md, marginBottom: spacing.xl }} />
+      <Button title={i18n.t('profile.sign_out_of_session','Sign Out of Session')} onPress={handleLogout} variant="danger" style={{ marginTop: spacing.md, marginBottom: spacing.xl }} />
 
       {/* Change Email Modal */}
       <Modal visible={emailModalVisible} transparent animationType="fade" onRequestClose={closeEmailModal}>
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
-            <Text style={styles.modalTitle}>Change Email Address</Text>
+            <Text style={styles.modalTitle}>{i18n.t('profile.change_email_address','Change Email Address')} </Text>
             {emailStep === 'request' ? (
               <View>
                 <Text style={styles.modalSub}>Enter your new email address. Verification codes will be sent to both old and new addresses.</Text>
                 <TextInput
                   style={styles.modalInput}
-                  placeholder="New Email Address"
+                  placeholder={i18n.t('profile.new_email_address','New Email Address')}
                   placeholderTextColor={colors.textLight}
                   value={newEmail}
                   onChangeText={setNewEmail}
@@ -366,17 +369,17 @@ export default function ProfileScreen() {
                 />
                 <View style={styles.modalBtnRow}>
                   <TouchableOpacity style={styles.modalCancelBtn} onPress={closeEmailModal}>
-                    <Text style={styles.modalCancelText}>Cancel</Text>
+                    <Text style={styles.modalCancelText}>{i18n.t('profile.cancel','Cancel')} </Text>
                   </TouchableOpacity>
                   <Button title={emailLoading ? 'Sending...' : 'Send Codes'} onPress={handleRequestEmailChange} loading={emailLoading} />
                 </View>
               </View>
             ) : (
               <View>
-                <Text style={styles.modalSub}>Enter OTP sent to your CURRENT email and OTP sent to your NEW email.</Text>
+                <Text style={styles.modalSub}>{i18n.t('profile.enter_otp_sent_to_your_current_email_and_otp_sen','Enter OTP sent to your CURRENT email and OTP sent to your NEW email.')} </Text>
                 <TextInput
                   style={styles.modalInput}
-                  placeholder="Old Email OTP"
+                  placeholder={i18n.t('profile.old_email_otp','Old Email OTP')}
                   placeholderTextColor={colors.textLight}
                   value={oldEmailOtp}
                   onChangeText={setOldEmailOtp}
@@ -384,7 +387,7 @@ export default function ProfileScreen() {
                 />
                 <TextInput
                   style={styles.modalInput}
-                  placeholder="New Email OTP"
+                  placeholder={i18n.t('profile.new_email_otp','New Email OTP')}
                   placeholderTextColor={colors.textLight}
                   value={newEmailOtp}
                   onChangeText={setNewEmailOtp}
@@ -392,7 +395,7 @@ export default function ProfileScreen() {
                 />
                 <View style={styles.modalBtnRow}>
                   <TouchableOpacity style={styles.modalCancelBtn} onPress={closeEmailModal}>
-                    <Text style={styles.modalCancelText}>Cancel</Text>
+                    <Text style={styles.modalCancelText}>{i18n.t('profile.cancel','Cancel')} </Text>
                   </TouchableOpacity>
                   <Button title={emailLoading ? 'Verifying...' : 'Verify & Update'} onPress={handleVerifyEmailChange} loading={emailLoading} />
                 </View>
@@ -406,13 +409,13 @@ export default function ProfileScreen() {
       <Modal visible={mobileModalVisible} transparent animationType="fade" onRequestClose={closeMobileModal}>
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
-            <Text style={styles.modalTitle}>Change Mobile Number</Text>
+            <Text style={styles.modalTitle}>{i18n.t('profile.change_mobile_number','Change Mobile Number')} </Text>
             {mobileStep === 'request' ? (
               <View>
-                <Text style={styles.modalSub}>Enter your new 10-digit mobile number. Verification codes will be sent via SMS.</Text>
+                <Text style={styles.modalSub}>{i18n.t('profile.enter_your_new_10_digit_mobile_number_verificati','Enter your new 10-digit mobile number. Verification codes will be sent via SMS.')} </Text>
                 <TextInput
                   style={styles.modalInput}
-                  placeholder="New 10-Digit Mobile"
+                  placeholder={i18n.t('profile.new_10_digit_mobile','New 10-Digit Mobile')}
                   placeholderTextColor={colors.textLight}
                   value={newMobile}
                   onChangeText={setNewMobile}
@@ -420,17 +423,17 @@ export default function ProfileScreen() {
                 />
                 <View style={styles.modalBtnRow}>
                   <TouchableOpacity style={styles.modalCancelBtn} onPress={closeMobileModal}>
-                    <Text style={styles.modalCancelText}>Cancel</Text>
+                    <Text style={styles.modalCancelText}>{i18n.t('profile.cancel','Cancel')} </Text>
                   </TouchableOpacity>
                   <Button title={mobileLoading ? 'Sending...' : 'Send Codes'} onPress={handleRequestMobileChange} loading={mobileLoading} />
                 </View>
               </View>
             ) : (
               <View>
-                <Text style={styles.modalSub}>Enter SMS OTP sent to your CURRENT mobile and SMS OTP sent to your NEW mobile.</Text>
+                <Text style={styles.modalSub}>{i18n.t('profile.enter_sms_otp_sent_to_your_current_mobile_and_sm','Enter SMS OTP sent to your CURRENT mobile and SMS OTP sent to your NEW mobile.')} </Text>
                 <TextInput
                   style={styles.modalInput}
-                  placeholder="Old Mobile SMS OTP"
+                  placeholder={i18n.t('profile.old_mobile_sms_otp','Old Mobile SMS OTP')}
                   placeholderTextColor={colors.textLight}
                   value={oldMobileOtp}
                   onChangeText={setOldMobileOtp}
@@ -438,7 +441,7 @@ export default function ProfileScreen() {
                 />
                 <TextInput
                   style={styles.modalInput}
-                  placeholder="New Mobile SMS OTP"
+                  placeholder={i18n.t('profile.new_mobile_sms_otp','New Mobile SMS OTP')}
                   placeholderTextColor={colors.textLight}
                   value={newMobileOtp}
                   onChangeText={setNewMobileOtp}
@@ -446,7 +449,7 @@ export default function ProfileScreen() {
                 />
                 <View style={styles.modalBtnRow}>
                   <TouchableOpacity style={styles.modalCancelBtn} onPress={closeMobileModal}>
-                    <Text style={styles.modalCancelText}>Cancel</Text>
+                    <Text style={styles.modalCancelText}>{i18n.t('profile.cancel','Cancel')} </Text>
                   </TouchableOpacity>
                   <Button title={mobileLoading ? 'Verifying...' : 'Verify & Update'} onPress={handleVerifyMobileChange} loading={mobileLoading} />
                 </View>

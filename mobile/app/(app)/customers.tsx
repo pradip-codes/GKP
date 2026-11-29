@@ -18,6 +18,8 @@ import { spacing } from '../../theme/spacing';
 import { Card, StatusBadge, LoadingState, ErrorState } from '../../components';
 import { fetchCustomers, CustomerQueryParams } from '../../services/customer.service';
 import { CustomerItem } from '../../types';
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
 
 const PIPELINE_STATUS_OPTIONS = ['all', 'new', 'interested', 'application_submitted', 'bank_verification', 'approved', 'rejected'];
 
@@ -32,6 +34,7 @@ const maskMobile = (mobile?: string) => {
 };
 
 export default function CustomersScreen() {
+  useTranslation(); // subscribe to language changes
   const { colors } = useTheme();
   const [customers, setCustomers] = useState<CustomerItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -167,17 +170,17 @@ export default function CustomersScreen() {
 
         <View style={styles.cardBody}>
           <View style={styles.infoRow}>
-            <Text style={styles.infoLabel}>Mobile:</Text>
+            <Text style={styles.infoLabel}>{i18n.t('customers.mobile','Mobile:')} </Text>
             <Text style={styles.infoValue}>{maskMobile(item.mobile)}</Text>
           </View>
 
           <View style={styles.infoRow}>
-            <Text style={styles.infoLabel}>PAN:</Text>
+            <Text style={styles.infoLabel}>{i18n.t('customers.pan','PAN:')} </Text>
             <Text style={styles.infoValue}>{maskPan(item.pan_number)}</Text>
           </View>
 
           <View style={styles.infoRow}>
-            <Text style={styles.infoLabel}>Applications:</Text>
+            <Text style={styles.infoLabel}>{i18n.t('customers.applications','Applications:')} </Text>
             <Text style={styles.infoValue}>
               {item.applications_count || 0} {item.latest_app_status ? `(Latest: ${item.latest_app_status})` : ''}
             </Text>
@@ -188,7 +191,7 @@ export default function CustomersScreen() {
           <Text style={styles.dateText}>
             Added: {new Date(item.created_at).toLocaleDateString()}
           </Text>
-          <Text style={styles.viewDetailText}>View Customer 360° →</Text>
+          <Text style={styles.viewDetailText}>{i18n.t('customers.view_customer_360','View Customer 360° →')} </Text>
         </View>
       </Card>
     </TouchableOpacity>
@@ -199,9 +202,9 @@ export default function CustomersScreen() {
       {/* Top Header */}
       <View style={styles.header}>
         <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
-          <Text style={styles.backBtnText}>← Back</Text>
+          <Text style={styles.backBtnText}>{i18n.t('customers.back','← Back')} </Text>
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Customers Database</Text>
+        <Text style={styles.headerTitle}>{i18n.t('customers.customers_database','Customers Database')} </Text>
         <TouchableOpacity
           style={styles.filterToggleBtn}
           onPress={() => setIsFilterModalVisible(true)}
@@ -216,7 +219,7 @@ export default function CustomersScreen() {
       <View style={styles.searchBarContainer}>
         <TextInput
           style={styles.searchInput}
-          placeholder="Search by Customer Name, Mobile, PAN, City..."
+          placeholder={i18n.t('customers.search_by_customer_name_mobile_pan_city','Search by Customer Name, Mobile, PAN, City...')}
           placeholderTextColor={colors.textLight}
           value={searchQuery}
           onChangeText={handleSearchChange}
@@ -263,20 +266,20 @@ export default function CustomersScreen() {
             loadingMore ? (
               <View style={styles.footerLoader}>
                 <ActivityIndicator size="small" color={colors.primary} />
-                <Text style={styles.footerLoaderText}>Loading more customers...</Text>
+                <Text style={styles.footerLoaderText}>{i18n.t('customers.loading_more_customers','Loading more customers...')} </Text>
               </View>
             ) : !hasMore && customers.length > 0 ? (
-              <Text style={styles.endListText}>— End of Customers List —</Text>
+              <Text style={styles.endListText}>{i18n.t('customers.end_of_customers_list','— End of Customers List —')} </Text>
             ) : undefined
           }
           ListEmptyComponent={
             <View style={styles.emptyContainer}>
-              <Text style={styles.emptyTitle}>No Customers Found</Text>
+              <Text style={styles.emptyTitle}>{i18n.t('customers.no_customers_found','No Customers Found')} </Text>
               <Text style={styles.emptySubtitle}>
                 No customer records match your search or filter selections.
               </Text>
               <TouchableOpacity style={styles.resetFilterBtn} onPress={clearFilters}>
-                <Text style={styles.resetFilterBtnText}>Clear Search & Filters</Text>
+                <Text style={styles.resetFilterBtnText}>{i18n.t('customers.clear_search_filters','Clear Search & Filters')} </Text>
               </TouchableOpacity>
             </View>
           }
@@ -293,13 +296,13 @@ export default function CustomersScreen() {
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Filter Customers</Text>
+              <Text style={styles.modalTitle}>{i18n.t('customers.filter_customers','Filter Customers')} </Text>
               <TouchableOpacity onPress={() => setIsFilterModalVisible(false)}>
                 <Text style={styles.modalCloseBtn}>✕</Text>
               </TouchableOpacity>
             </View>
 
-            <Text style={styles.filterSectionTitle}>Pipeline Status</Text>
+            <Text style={styles.filterSectionTitle}>{i18n.t('customers.pipeline_status','Pipeline Status')} </Text>
             <View style={styles.chipContainer}>
               {PIPELINE_STATUS_OPTIONS.map(st => (
                 <TouchableOpacity
@@ -316,13 +319,13 @@ export default function CustomersScreen() {
 
             <View style={styles.modalActions}>
               <TouchableOpacity style={styles.clearBtn} onPress={clearFilters}>
-                <Text style={styles.clearBtnText}>Reset All</Text>
+                <Text style={styles.clearBtnText}>{i18n.t('customers.reset_all','Reset All')} </Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={styles.applyBtn}
                 onPress={() => setIsFilterModalVisible(false)}
               >
-                <Text style={styles.applyBtnText}>Apply Filters</Text>
+                <Text style={styles.applyBtnText}>{i18n.t('customers.apply_filters','Apply Filters')} </Text>
               </TouchableOpacity>
             </View>
           </View>

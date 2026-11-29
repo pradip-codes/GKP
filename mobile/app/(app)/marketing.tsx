@@ -10,6 +10,8 @@ import { spacing } from '../../theme/spacing';
 import { useAuth } from '../../contexts/AuthContext';
 import { fetchMarketingMaterials } from '../../services/partner.service';
 import { Card } from '../../components/Card';
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
 
 interface MarketingAsset {
   id: string;
@@ -23,6 +25,7 @@ interface MarketingAsset {
 }
 
 export default function MarketingScreen() {
+  useTranslation(); // subscribe to language changes
   const router = useRouter();
   const { user } = useAuth();
 
@@ -112,14 +115,14 @@ export default function MarketingScreen() {
             <Icon name="arrow-left" size={20} color={colors.text} />
           </TouchableOpacity>
           <View style={styles.headerTextCol}>
-            <Text style={styles.title}>Marketing & Creatives</Text>
-            <Text style={styles.subtitle}>Branded posters & banners to boost customer leads</Text>
+            <Text style={styles.title}>{i18n.t('marketing.marketing_creatives','Marketing & Creatives')} </Text>
+            <Text style={styles.subtitle}>{i18n.t('marketing.branded_posters_banners_to_boost_customer_leads','Branded posters & banners to boost customer leads')} </Text>
           </View>
         </View>
 
         {/* Hero Card */}
         <View style={styles.heroCard}>
-          <Text style={styles.heroTitle}>Grow Your Partner Business 🚀</Text>
+          <Text style={styles.heroTitle}>{i18n.t('marketing.grow_your_partner_business','Grow Your Partner Business 🚀')} </Text>
           <Text style={styles.heroDescription}>
             Share high-converting promotional banners directly to WhatsApp Status, Facebook Groups, and Instagram stories with your embedded partner referral code.
           </Text>
@@ -145,21 +148,21 @@ export default function MarketingScreen() {
         {loading ? (
           <View style={styles.stateBox}>
             <ActivityIndicator size="large" color={colors.primary} />
-            <Text style={styles.stateText}>Loading marketing creatives...</Text>
+            <Text style={styles.stateText}>{i18n.t('marketing.loading_marketing_creatives','Loading marketing creatives...')} </Text>
           </View>
         ) : errorMsg ? (
           <View style={styles.stateBox}>
             <Icon name="alert-circle" size={40} color={colors.danger} />
-            <Text style={styles.stateTitle}>Could not load creatives</Text>
+            <Text style={styles.stateTitle}>{i18n.t('marketing.could_not_load_creatives','Could not load creatives')} </Text>
             <Text style={styles.stateText}>{errorMsg}</Text>
             <TouchableOpacity style={styles.retryBtn} onPress={() => loadAssets()}>
-              <Text style={styles.retryBtnText}>Retry</Text>
+              <Text style={styles.retryBtnText}>{i18n.t('marketing.retry','Retry')} </Text>
             </TouchableOpacity>
           </View>
         ) : filtered.length === 0 ? (
           <View style={styles.stateBox}>
             <Icon name="grid" size={40} color={colors.border} />
-            <Text style={styles.stateTitle}>No creatives available</Text>
+            <Text style={styles.stateTitle}>{i18n.t('marketing.no_creatives_available','No creatives available')} </Text>
             <Text style={styles.stateText}>
               {selectedCategory === 'ALL'
                 ? 'Marketing creatives will appear here once uploaded by the admin team.'
@@ -186,12 +189,12 @@ export default function MarketingScreen() {
               <View style={styles.cardFooter}>
                 <TouchableOpacity style={styles.typeBadge} onPress={() => handleOpenCreative(item)}>
                   <Icon name="download" size={12} color="#475569" />
-                  <Text style={styles.typeBadgeText}>View Creative</Text>
+                  <Text style={styles.typeBadgeText}>{i18n.t('marketing.view_creative','View Creative')} </Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity style={styles.shareBtn} onPress={() => handleShareAsset(item)}>
                   <Icon name="share-2" size={14} color="#FFFFFF" />
-                  <Text style={styles.shareBtnText}>Share Flyer</Text>
+                  <Text style={styles.shareBtnText}>{i18n.t('marketing.share_flyer','Share Flyer')} </Text>
                 </TouchableOpacity>
               </View>
             </View>

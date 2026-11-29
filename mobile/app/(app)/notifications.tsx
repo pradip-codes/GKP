@@ -21,8 +21,11 @@ import { Card, Button, LoadingState, ErrorState } from '../../components';
 import { Icon } from '../../components/Icon';
 import { notificationService } from '../../services/notification.service';
 import { NotificationItem, NotificationPreference } from '../../types';
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
 
 export default function NotificationsScreen() {
+  useTranslation(); // subscribe to language changes
   const { colors } = useTheme();
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [unreadCount, setUnreadCount] = useState<number>(0);
@@ -285,7 +288,7 @@ export default function NotificationsScreen() {
 
           {hasNavTarget && (
             <View style={styles.navRow}>
-              <Text style={styles.navText}>Tap to view details</Text>
+              <Text style={styles.navText}>{i18n.t('notifications.tap_to_view_details','Tap to view details')} </Text>
               <Icon name="chevron-right" size={12} color={colors.primary} />
             </View>
           )}
@@ -300,11 +303,11 @@ export default function NotificationsScreen() {
       <View style={styles.header}>
         <View style={styles.headerTop}>
           <View>
-            <Text style={styles.headerTitle}>Notifications</Text>
+            <Text style={styles.headerTitle}>{i18n.t('notifications.notifications','Notifications')} </Text>
             {unreadCount > 0 ? (
               <Text style={styles.unreadSubtitle}>{unreadCount} unread notification{unreadCount > 1 ? 's' : ''}</Text>
             ) : (
-              <Text style={styles.readSubtitle}>All caught up!</Text>
+              <Text style={styles.readSubtitle}>{i18n.t('notifications.all_caught_up','All caught up!')} </Text>
             )}
           </View>
 
@@ -327,7 +330,7 @@ export default function NotificationsScreen() {
                 {markingAllRead ? (
                   <ActivityIndicator size="small" color={colors.primary} />
                 ) : (
-                  <Text style={styles.markAllText}>Mark all read</Text>
+                  <Text style={styles.markAllText}>{i18n.t('notifications.mark_all_read','Mark all read')} </Text>
                 )}
               </TouchableOpacity>
             )}
@@ -341,7 +344,7 @@ export default function NotificationsScreen() {
             onPress={() => setFilter('all')}
             activeOpacity={0.8}
           >
-            <Text style={[styles.pillText, filter === 'all' && styles.activePillText]}>All</Text>
+            <Text style={[styles.pillText, filter === 'all' && styles.activePillText]}>{i18n.t('notifications.all','All')} </Text>
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -410,7 +413,7 @@ export default function NotificationsScreen() {
         <View style={styles.modalOverlay}>
           <View style={styles.modalContainer}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Notification Settings</Text>
+              <Text style={styles.modalTitle}>{i18n.t('notifications.notification_settings','Notification Settings')} </Text>
               <TouchableOpacity onPress={() => setShowPreferences(false)}>
                 <Icon name="x" size={20} color={colors.text} />
               </TouchableOpacity>
@@ -419,15 +422,15 @@ export default function NotificationsScreen() {
             {loadingPreferences ? (
               <View style={styles.modalLoading}>
                 <ActivityIndicator size="large" color={colors.primary} />
-                <Text style={styles.modalLoadingText}>Loading preferences...</Text>
+                <Text style={styles.modalLoadingText}>{i18n.t('notifications.loading_preferences','Loading preferences...')} </Text>
               </View>
             ) : preferences ? (
               <ScrollView style={styles.modalBody}>
-                <Text style={styles.sectionTitle}>Delivery Channels</Text>
+                <Text style={styles.sectionTitle}>{i18n.t('notifications.delivery_channels','Delivery Channels')} </Text>
                 <View style={styles.prefRow}>
                   <View style={styles.prefTextGroup}>
-                    <Text style={styles.prefLabel}>In-App Alerts</Text>
-                    <Text style={styles.prefDesc}>Receive popups and badges inside the app</Text>
+                    <Text style={styles.prefLabel}>{i18n.t('notifications.in_app_alerts','In-App Alerts')} </Text>
+                    <Text style={styles.prefDesc}>{i18n.t('notifications.receive_popups_and_badges_inside_the_app','Receive popups and badges inside the app')} </Text>
                   </View>
                   <Switch
                     value={preferences.app_enabled !== false}
@@ -439,8 +442,8 @@ export default function NotificationsScreen() {
 
                 <View style={styles.prefRow}>
                   <View style={styles.prefTextGroup}>
-                    <Text style={styles.prefLabel}>Email Notifications</Text>
-                    <Text style={styles.prefDesc}>Receive daily summaries and status changes</Text>
+                    <Text style={styles.prefLabel}>{i18n.t('notifications.email_notifications','Email Notifications')} </Text>
+                    <Text style={styles.prefDesc}>{i18n.t('notifications.receive_daily_summaries_and_status_changes','Receive daily summaries and status changes')} </Text>
                   </View>
                   <Switch
                     value={preferences.email_enabled !== false}
@@ -452,8 +455,8 @@ export default function NotificationsScreen() {
 
                 <View style={styles.prefRow}>
                   <View style={styles.prefTextGroup}>
-                    <Text style={styles.prefLabel}>SMS Alerts</Text>
-                    <Text style={styles.prefDesc}>Receive urgent verification SMS codes</Text>
+                    <Text style={styles.prefLabel}>{i18n.t('notifications.sms_alerts','SMS Alerts')} </Text>
+                    <Text style={styles.prefDesc}>{i18n.t('notifications.receive_urgent_verification_sms_codes','Receive urgent verification SMS codes')} </Text>
                   </View>
                   <Switch
                     value={preferences.sms_enabled !== false}
@@ -463,11 +466,11 @@ export default function NotificationsScreen() {
                   />
                 </View>
 
-                <Text style={styles.sectionTitle}>Notification Categories</Text>
+                <Text style={styles.sectionTitle}>{i18n.t('notifications.notification_categories','Notification Categories')} </Text>
                 <View style={styles.prefRow}>
                   <View style={styles.prefTextGroup}>
-                    <Text style={styles.prefLabel}>Application Updates</Text>
-                    <Text style={styles.prefDesc}>Status changes for submitted loan/card applications</Text>
+                    <Text style={styles.prefLabel}>{i18n.t('notifications.application_updates','Application Updates')} </Text>
+                    <Text style={styles.prefDesc}>{i18n.t('notifications.status_changes_for_submitted_loan_card_applicati','Status changes for submitted loan/card applications')} </Text>
                   </View>
                   <Switch
                     value={preferences.application_enabled !== false}
@@ -479,8 +482,8 @@ export default function NotificationsScreen() {
 
                 <View style={styles.prefRow}>
                   <View style={styles.prefTextGroup}>
-                    <Text style={styles.prefLabel}>KYC & Verification</Text>
-                    <Text style={styles.prefDesc}>VKYC scheduling and document verification alerts</Text>
+                    <Text style={styles.prefLabel}>{i18n.t('notifications.kyc_verification','KYC & Verification')} </Text>
+                    <Text style={styles.prefDesc}>{i18n.t('notifications.vkyc_scheduling_and_document_verification_alerts','VKYC scheduling and document verification alerts')} </Text>
                   </View>
                   <Switch
                     value={preferences.kyc_enabled !== false}
@@ -492,8 +495,8 @@ export default function NotificationsScreen() {
 
                 <View style={styles.prefRow}>
                   <View style={styles.prefTextGroup}>
-                    <Text style={styles.prefLabel}>Wallet & Commission</Text>
-                    <Text style={styles.prefDesc}>Payout releases, incentives, and wallet credits</Text>
+                    <Text style={styles.prefLabel}>{i18n.t('notifications.wallet_commission','Wallet & Commission')} </Text>
+                    <Text style={styles.prefDesc}>{i18n.t('notifications.payout_releases_incentives_and_wallet_credits','Payout releases, incentives, and wallet credits')} </Text>
                   </View>
                   <Switch
                     value={preferences.commission_enabled !== false}
@@ -505,8 +508,8 @@ export default function NotificationsScreen() {
 
                 <View style={styles.prefRow}>
                   <View style={styles.prefTextGroup}>
-                    <Text style={styles.prefLabel}>Marketing & Offers</Text>
-                    <Text style={styles.prefDesc}>New product launches and special bonus campaigns</Text>
+                    <Text style={styles.prefLabel}>{i18n.t('notifications.marketing_offers','Marketing & Offers')} </Text>
+                    <Text style={styles.prefDesc}>{i18n.t('notifications.new_product_launches_and_special_bonus_campaigns','New product launches and special bonus campaigns')} </Text>
                   </View>
                   <Switch
                     value={preferences.marketing_enabled !== false}
@@ -520,7 +523,7 @@ export default function NotificationsScreen() {
 
             <View style={styles.modalFooter}>
               <Button
-                title="Save Settings"
+                title={i18n.t('notifications.save_settings','Save Settings')}
                 onPress={handleSavePreferences}
                 loading={savingPreferences}
                 disabled={savingPreferences || loadingPreferences}

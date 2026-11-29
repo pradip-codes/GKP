@@ -18,6 +18,8 @@ import { typography } from '../../theme/typography';
 import { spacing } from '../../theme/spacing';
 import { Icon } from '../../components/Icon';
 import { useTheme } from '../../contexts/ThemeContext';
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
 
 // Mobile port of website HRPayroll.jsx — Payroll Management Console
 const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
@@ -35,6 +37,7 @@ const STATUS_TAGS: Record<string, { bg: string; color: string; border: string; l
 type TabId = 'records' | 'requests' | 'documents' | 'structure';
 
 export default function HRPayrollScreen() {
+  useTranslation(); // subscribe to language changes
   const { colors: tc, isDark } = useTheme() as any;
   const cardBg = isDark ? '#12121a' : '#ffffff';
   const bgSecondary = isDark ? '#181824' : '#f8faff';
@@ -201,7 +204,7 @@ export default function HRPayrollScreen() {
     return (
       <View style={styles.center}>
         <ActivityIndicator size="large" color={colors.primary} />
-        <Text style={{ color: textMuted, marginTop: 10 }}>Loading payroll…</Text>
+        <Text style={{ color: textMuted, marginTop: 10 }}>{i18n.t('hr_payroll.loading_payroll','Loading payroll…')} </Text>
       </View>
     );
   }
@@ -214,13 +217,13 @@ export default function HRPayrollScreen() {
     >
       {/* Top panel — "Payroll Management Console" */}
       <View style={[styles.card, { backgroundColor: cardBg, borderColor: border }]}>
-        <Text style={{ fontSize: 11, fontWeight: '600', color: textMuted, textTransform: 'uppercase', letterSpacing: 0.5 }}>Payroll Management Console</Text>
-        <Text style={{ fontSize: 18, fontWeight: '600', color: textPrimary, marginTop: 2 }}>Monthly Payroll & Compensation</Text>
-        <Text style={{ fontSize: 12, color: textMuted, marginTop: 2 }}>Compute monthly wages, disburse payslips, and manage statutory salary structures</Text>
+        <Text style={{ fontSize: 11, fontWeight: '600', color: textMuted, textTransform: 'uppercase', letterSpacing: 0.5 }}>{i18n.t('hr_payroll.payroll_management_console','Payroll Management Console')} </Text>
+        <Text style={{ fontSize: 18, fontWeight: '600', color: textPrimary, marginTop: 2 }}>{i18n.t('hr_payroll.monthly_payroll_compensation','Monthly Payroll & Compensation')} </Text>
+        <Text style={{ fontSize: 12, color: textMuted, marginTop: 2 }}>{i18n.t('hr_payroll.compute_monthly_wages_disburse_payslips_and_mana','Compute monthly wages, disburse payslips, and manage statutory salary structures')} </Text>
 
         <View style={{ flexDirection: 'row', gap: 8, marginTop: 14, flexWrap: 'wrap' }}>
           <View style={[styles.picker, { borderColor: border, backgroundColor: bgSecondary }]}>
-            <Text style={{ fontSize: 12, color: textMuted, marginRight: 6 }}>Month</Text>
+            <Text style={{ fontSize: 12, color: textMuted, marginRight: 6 }}>{i18n.t('hr_payroll.month','Month')} </Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false}>
               {MONTHS.map((m, i) => (
                 <TouchableOpacity key={m} onPress={() => setMonth(i + 1)} style={[styles.chip, month === i + 1 && styles.chipActive]}>
@@ -242,7 +245,7 @@ export default function HRPayrollScreen() {
           </TouchableOpacity>
           {tab === 'records' && records.some((r) => r.status === 'PENDING_APPROVAL') && (
             <TouchableOpacity style={styles.bulkBtn} onPress={handleBulkApprove} disabled={actionLoading === 'bulk'}>
-              <Text style={{ fontSize: 12, fontWeight: '700', color: '#065F46' }}>Approve Pending</Text>
+              <Text style={{ fontSize: 12, fontWeight: '700', color: '#065F46' }}>{i18n.t('hr_payroll.approve_pending','Approve Pending')} </Text>
             </TouchableOpacity>
           )}
         </View>
@@ -296,17 +299,17 @@ export default function HRPayrollScreen() {
                   <View style={{ flexDirection: 'row', gap: 6 }}>
                     {['PENDING_APPROVAL', 'DRAFT', 'REJECTED'].includes(r.status) && (
                       <TouchableOpacity style={styles.miniBtn} onPress={() => handleRecordAction(r.id, 'approve')} disabled={!!actionLoading}>
-                        <Text style={{ fontSize: 10, fontWeight: '700', color: '#065F46' }}>Approve</Text>
+                        <Text style={{ fontSize: 10, fontWeight: '700', color: '#065F46' }}>{i18n.t('hr_payroll.approve','Approve')} </Text>
                       </TouchableOpacity>
                     )}
                     {r.status === 'APPROVED' && (
                       <TouchableOpacity style={[styles.miniBtn, { backgroundColor: '#EFF6FF', borderColor: '#BFDBFE' }]} onPress={() => handleRecordAction(r.id, 'mark-paid')} disabled={!!actionLoading}>
-                        <Text style={{ fontSize: 10, fontWeight: '700', color: '#1E40AF' }}>Mark Paid</Text>
+                        <Text style={{ fontSize: 10, fontWeight: '700', color: '#1E40AF' }}>{i18n.t('hr_payroll.mark_paid','Mark Paid')} </Text>
                       </TouchableOpacity>
                     )}
                     {!['PAID', 'REJECTED'].includes(r.status) && (
                       <TouchableOpacity style={[styles.miniBtn, { borderColor: '#FECACA' }]} onPress={() => handleRecordAction(r.id, 'reject')} disabled={!!actionLoading}>
-                        <Text style={{ fontSize: 10, fontWeight: '700', color: '#991B1B' }}>Decline</Text>
+                        <Text style={{ fontSize: 10, fontWeight: '700', color: '#991B1B' }}>{i18n.t('hr_payroll.decline','Decline')} </Text>
                       </TouchableOpacity>
                     )}
                   </View>
@@ -321,7 +324,7 @@ export default function HRPayrollScreen() {
       {tab === 'requests' && (
         <View style={[styles.card, { backgroundColor: cardBg, borderColor: border }]}>
           {requests.length === 0 ? (
-            <Text style={{ color: textMuted, textAlign: 'center', paddingVertical: 30, fontSize: 13 }}>No pending payslip requests from employees.</Text>
+            <Text style={{ color: textMuted, textAlign: 'center', paddingVertical: 30, fontSize: 13 }}>{i18n.t('hr_payroll.no_pending_payslip_requests_from_employees','No pending payslip requests from employees.')} </Text>
           ) : requests.map((r) => (
             <View key={r.id} style={[styles.recordRow, { borderColor: border }]}>
               <View style={{ flex: 1 }}>
@@ -334,10 +337,10 @@ export default function HRPayrollScreen() {
               </View>
               <View style={{ flexDirection: 'row', gap: 6 }}>
                 <TouchableOpacity style={[styles.miniBtn, { backgroundColor: '#ECFDF5', borderColor: '#A7F3D0' }]} onPress={() => handleRequestAction(r.id, 'approve')} disabled={!!actionLoading}>
-                  <Text style={{ fontSize: 10, fontWeight: '700', color: '#065F46' }}>Approve</Text>
+                  <Text style={{ fontSize: 10, fontWeight: '700', color: '#065F46' }}>{i18n.t('hr_payroll.approve','Approve')} </Text>
                 </TouchableOpacity>
                 <TouchableOpacity style={[styles.miniBtn, { borderColor: '#FECACA' }]} onPress={() => handleRequestAction(r.id, 'reject')} disabled={!!actionLoading}>
-                  <Text style={{ fontSize: 10, fontWeight: '700', color: '#991B1B' }}>Reject</Text>
+                  <Text style={{ fontSize: 10, fontWeight: '700', color: '#991B1B' }}>{i18n.t('hr_payroll.reject','Reject')} </Text>
                 </TouchableOpacity>
               </View>
             </View>
@@ -350,13 +353,13 @@ export default function HRPayrollScreen() {
         <View style={{ gap: 12 }}>
           <TouchableOpacity style={[styles.card, { backgroundColor: cardBg, borderColor: border, borderStyle: 'dashed', alignItems: 'center', paddingVertical: 18 }]} onPress={() => setShowDocForm(true)}>
             <Icon name="cloud-upload" size={22} color={colors.primary} />
-            <Text style={{ fontSize: 13, fontWeight: '700', color: colors.primary, marginTop: 6 }}>Upload Document</Text>
-            <Text style={{ fontSize: 11, color: textMuted, marginTop: 2 }}>Salary letters, experience letters, tax proofs</Text>
+            <Text style={{ fontSize: 13, fontWeight: '700', color: colors.primary, marginTop: 6 }}>{i18n.t('hr_payroll.upload_document','Upload Document')} </Text>
+            <Text style={{ fontSize: 11, color: textMuted, marginTop: 2 }}>{i18n.t('hr_payroll.salary_letters_experience_letters_tax_proofs','Salary letters, experience letters, tax proofs')} </Text>
           </TouchableOpacity>
 
           {documents.length === 0 ? (
             <View style={[styles.card, { backgroundColor: cardBg, borderColor: border }]}>
-              <Text style={{ color: textMuted, textAlign: 'center', paddingVertical: 24, fontSize: 13 }}>No documents uploaded yet.</Text>
+              <Text style={{ color: textMuted, textAlign: 'center', paddingVertical: 24, fontSize: 13 }}>{i18n.t('hr_payroll.no_documents_uploaded_yet','No documents uploaded yet.')} </Text>
             </View>
           ) : documents.map((d) => (
             <View key={d.id} style={[styles.card, { backgroundColor: cardBg, borderColor: border, flexDirection: 'row', alignItems: 'center' }]}>
@@ -380,12 +383,12 @@ export default function HRPayrollScreen() {
       {/* ── STRUCTURE ── */}
       {tab === 'structure' && (
         <View style={[styles.card, { backgroundColor: cardBg, borderColor: border }]}>
-          <Text style={{ fontSize: 11, fontWeight: '600', color: textMuted, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 2 }}>Configuration</Text>
-          <Text style={{ fontSize: 15, fontWeight: '600', color: textPrimary, marginBottom: 4 }}>Salary Structure & Breakdown</Text>
+          <Text style={{ fontSize: 11, fontWeight: '600', color: textMuted, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 2 }}>{i18n.t('hr_payroll.configuration','Configuration')} </Text>
+          <Text style={{ fontSize: 15, fontWeight: '600', color: textPrimary, marginBottom: 4 }}>{i18n.t('hr_payroll.salary_structure_breakdown','Salary Structure & Breakdown')} </Text>
           <Text style={{ fontSize: 12, color: textMuted, lineHeight: 18, marginBottom: 14 }}>
             Default structure assigns candidate's offered salary as Basic. EPF: 12% of (Basic + DA) up to ₹15,000 ceiling. ESI: 0.75% gross up to ₹21,000.
           </Text>
-          <Text style={styles.fieldLabel}>Employee *</Text>
+          <Text style={styles.fieldLabel}>{i18n.t('hr_payroll.employee','Employee *')} </Text>
           <View style={[styles.input, { borderColor: border, backgroundColor: bgSecondary }]}>
             <ScrollView horizontal showsHorizontalScrollIndicator={false}>
               {employees.map((e) => (
@@ -413,7 +416,7 @@ export default function HRPayrollScreen() {
             ))}
           </View>
           <TouchableOpacity style={[styles.generateBtn, { alignSelf: 'flex-start', marginTop: 14 }]} onPress={handleSaveStructure} disabled={actionLoading === 'struct'}>
-            {actionLoading === 'struct' ? <ActivityIndicator size="small" color="#fff" /> : <Text style={{ color: '#fff', fontSize: 13, fontWeight: '600' }}>Update Salary Structure</Text>}
+            {actionLoading === 'struct' ? <ActivityIndicator size="small" color="#fff" /> : <Text style={{ color: '#fff', fontSize: 13, fontWeight: '600' }}>{i18n.t('hr_payroll.update_salary_structure','Update Salary Structure')} </Text>}
           </TouchableOpacity>
         </View>
       )}
@@ -423,10 +426,10 @@ export default function HRPayrollScreen() {
         <View style={styles.modalOverlay}>
           <View style={[styles.modalCard, { backgroundColor: cardBg }]}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-              <Text style={{ fontSize: 16, fontWeight: '700', color: textPrimary }}>Upload Document</Text>
+              <Text style={{ fontSize: 16, fontWeight: '700', color: textPrimary }}>{i18n.t('hr_payroll.upload_document','Upload Document')} </Text>
               <TouchableOpacity onPress={() => setShowDocForm(false)}><Icon name="x" size={20} color={textMuted} /></TouchableOpacity>
             </View>
-            <Text style={styles.fieldLabel}>Employee *</Text>
+            <Text style={styles.fieldLabel}>{i18n.t('hr_payroll.employee','Employee *')} </Text>
             <View style={[styles.input, { borderColor: border, backgroundColor: bgSecondary, maxHeight: 120 }]}>
               <ScrollView nestedScrollEnabled>
                 {employees.map((e) => (
@@ -438,7 +441,7 @@ export default function HRPayrollScreen() {
                 ))}
               </ScrollView>
             </View>
-            <Text style={styles.fieldLabel}>Document Type *</Text>
+            <Text style={styles.fieldLabel}>{i18n.t('hr_payroll.document_type','Document Type *')} </Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
               {['SALARY_SLIP', 'EXPERIENCE_LETTER', 'RELIEVING_LETTER', 'TAX_PROOF', 'ADDRESS_PROOF', 'OTHER'].map((t) => (
                 <TouchableOpacity key={t} onPress={() => setDocForm({ ...docForm, document_type: t })} style={[styles.chip, { borderWidth: 1, borderColor: border }, docForm.document_type === t && styles.chipActive]}>
@@ -446,25 +449,25 @@ export default function HRPayrollScreen() {
                 </TouchableOpacity>
               ))}
             </View>
-            <Text style={styles.fieldLabel}>Document Title *</Text>
-            <TextInput style={[styles.input, { borderColor: border, backgroundColor: bgSecondary }]} value={docForm.title} onChangeText={(v) => setDocForm({ ...docForm, title: v })} placeholder="e.g. Salary Letter Jan 2026" placeholderTextColor={textMuted} />
+            <Text style={styles.fieldLabel}>{i18n.t('hr_payroll.document_title','Document Title *')} </Text>
+            <TextInput style={[styles.input, { borderColor: border, backgroundColor: bgSecondary }]} value={docForm.title} onChangeText={(v) => setDocForm({ ...docForm, title: v })} placeholder={i18n.t('hr_payroll.e_g_salary_letter_jan_2026','e.g. Salary Letter Jan 2026')} placeholderTextColor={textMuted} />
             <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
               <View style={{ flex: 1 }}>
-                <Text style={styles.fieldLabel}>Period</Text>
+                <Text style={styles.fieldLabel}>{i18n.t('hr_payroll.period','Period')} </Text>
                 <TextInput style={[styles.input, { borderColor: border, backgroundColor: bgSecondary }]} value={docForm.period} onChangeText={(v) => setDocForm({ ...docForm, period: v })} placeholder="2026-01" placeholderTextColor={textMuted} />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={styles.fieldLabel}>Date of Issuance</Text>
-                <TextInput style={[styles.input, { borderColor: border, backgroundColor: bgSecondary }]} value={docForm.issue_date} onChangeText={(v) => setDocForm({ ...docForm, issue_date: v })} placeholder="YYYY-MM-DD" placeholderTextColor={textMuted} />
+                <Text style={styles.fieldLabel}>{i18n.t('hr_payroll.date_of_issuance','Date of Issuance')} </Text>
+                <TextInput style={[styles.input, { borderColor: border, backgroundColor: bgSecondary }]} value={docForm.issue_date} onChangeText={(v) => setDocForm({ ...docForm, issue_date: v })} placeholder={i18n.t('hr_payroll.yyyy_mm_dd','YYYY-MM-DD')} placeholderTextColor={textMuted} />
               </View>
             </View>
-            <Text style={styles.fieldLabel}>File Attachment (PDF / Images)</Text>
+            <Text style={styles.fieldLabel}>{i18n.t('hr_payroll.file_attachment_pdf_images','File Attachment (PDF / Images)')} </Text>
             <TouchableOpacity style={[styles.input, { borderColor: border, backgroundColor: bgSecondary, flexDirection: 'row', alignItems: 'center' }]} onPress={pickDocFile}>
               <Icon name="attach" size={16} color={textMuted} />
               <Text style={{ fontSize: 12, color: textMuted, marginLeft: 8, flex: 1 }} numberOfLines={1}>{docFile?.name || 'Choose file'}</Text>
             </TouchableOpacity>
             <TouchableOpacity style={[styles.generateBtn, { marginTop: 16, justifyContent: 'center' }]} onPress={handleUploadDoc} disabled={actionLoading === 'upload'}>
-              {actionLoading === 'upload' ? <ActivityIndicator size="small" color="#fff" /> : <Text style={{ color: '#fff', fontSize: 13, fontWeight: '600' }}>Upload Document</Text>}
+              {actionLoading === 'upload' ? <ActivityIndicator size="small" color="#fff" /> : <Text style={{ color: '#fff', fontSize: 13, fontWeight: '600' }}>{i18n.t('hr_payroll.upload_document','Upload Document')} </Text>}
             </TouchableOpacity>
           </View>
         </View>

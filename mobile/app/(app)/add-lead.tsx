@@ -25,6 +25,8 @@ import {
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { spacing } from '../../theme/spacing';
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
 
 const PROCESS_TYPES = [
   { id: 'lead_punching', title: 'Punching Only', description: 'Record lead directly into CRM', icon: 'user-plus' },
@@ -37,6 +39,7 @@ const PROCESS_TYPES = [
 const BUSINESS_TYPES = ['Micro-Enterprise', 'Small-Enterprise', 'Medium-Enterprise', 'Large-Enterprise', 'Self-Employed', 'Salaried'];
 
 export default function AddLeadScreen() {
+  useTranslation(); // subscribe to language changes
   const { colors } = useTheme();
   const router = useRouter();
 
@@ -327,7 +330,7 @@ export default function AddLeadScreen() {
         <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
           <Icon name="arrow-left" size={20} color="#1E293B" />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Punch a Lead</Text>
+        <Text style={styles.headerTitle}>{i18n.t('add_lead.punch_a_lead','Punch a Lead')} </Text>
       </View>
 
       {errorMessage ? (
@@ -339,11 +342,11 @@ export default function AddLeadScreen() {
 
       {/* Section 1: Product Selection */}
       <View style={styles.sectionCard}>
-        <Text style={styles.sectionHeading}>1. Select Product *</Text>
+        <Text style={styles.sectionHeading}>{i18n.t('add_lead.1_select_product','1. Select Product *')} </Text>
         {loadingProducts ? (
           <ActivityIndicator size="small" color={colors.primary} style={{ marginVertical: 10 }} />
         ) : products.length === 0 ? (
-          <Text style={styles.helperText}>No active products found.</Text>
+          <Text style={styles.helperText}>{i18n.t('add_lead.no_active_products_found','No active products found.')} </Text>
         ) : (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.productPickerRow}>
             {products.map((item: any) => {
@@ -367,7 +370,7 @@ export default function AddLeadScreen() {
 
       {/* Section 2: Process Type */}
       <View style={styles.sectionCard}>
-        <Text style={styles.sectionHeading}>2. Select Process Type *</Text>
+        <Text style={styles.sectionHeading}>{i18n.t('add_lead.2_select_process_type','2. Select Process Type *')} </Text>
         <View style={styles.processGrid}>
           {PROCESS_TYPES.map((process, index) => (
             <TouchableOpacity
@@ -392,22 +395,22 @@ export default function AddLeadScreen() {
 
       {/* Section 3: Customer Contact Info */}
       <View style={styles.sectionCard}>
-        <Text style={styles.sectionHeading}>3. Customer Information</Text>
+        <Text style={styles.sectionHeading}>{i18n.t('add_lead.3_customer_information','3. Customer Information')} </Text>
 
-        <Text style={styles.inputLabel}>Full Name *</Text>
+        <Text style={styles.inputLabel}>{i18n.t('add_lead.full_name','Full Name *')} </Text>
         <TextInput
           style={styles.textInput}
-          placeholder="e.g. Rahul Sharma"
+          placeholder={i18n.t('add_lead.e_g_rahul_sharma','e.g. Rahul Sharma')}
           value={customerName}
           onChangeText={setCustomerName}
         />
 
-        <Text style={styles.inputLabel}>Mobile Number *</Text>
+        <Text style={styles.inputLabel}>{i18n.t('add_lead.mobile_number','Mobile Number *')} </Text>
         <View style={styles.mobileInputContainer}>
           <Text style={styles.countryCode}>+91</Text>
           <TextInput
             style={[styles.textInput, styles.mobileInput]}
-            placeholder="10-digit mobile number"
+            placeholder={i18n.t('add_lead.10_digit_mobile_number','10-digit mobile number')}
             keyboardType="phone-pad"
             maxLength={10}
             value={mobile}
@@ -431,10 +434,10 @@ export default function AddLeadScreen() {
           if (!isHdfcCreditCard) return null;
           return (
             <>
-              <Text style={styles.inputLabel}>PAN Number *</Text>
+              <Text style={styles.inputLabel}>{i18n.t('add_lead.pan_number','PAN Number *')} </Text>
               <TextInput
                 style={[styles.textInput, { fontFamily: 'monospace', fontWeight: 'bold' }]}
-                placeholder="e.g. ABCDE1234F"
+                placeholder={i18n.t('add_lead.e_g_abcde1234f','e.g. ABCDE1234F')}
                 autoCapitalize="characters"
                 maxLength={10}
                 value={pan}
@@ -444,10 +447,10 @@ export default function AddLeadScreen() {
           );
         })()}
 
-        <Text style={styles.inputLabel}>Email Address (Optional)</Text>
+        <Text style={styles.inputLabel}>{i18n.t('add_lead.email_address_optional','Email Address (Optional)')} </Text>
         <TextInput
           style={styles.textInput}
-          placeholder="e.g. rahul@example.com"
+          placeholder={i18n.t('add_lead.e_g_rahul_example_com','e.g. rahul@example.com')}
           keyboardType="email-address"
           autoCapitalize="none"
           value={email}
@@ -457,12 +460,12 @@ export default function AddLeadScreen() {
 
       {/* Section 4: Address Details */}
       <View style={styles.sectionCard}>
-        <Text style={styles.sectionHeading}>4. Address Details</Text>
+        <Text style={styles.sectionHeading}>{i18n.t('add_lead.4_address_details','4. Address Details')} </Text>
 
-        <Text style={styles.inputLabel}>Pincode</Text>
+        <Text style={styles.inputLabel}>{i18n.t('add_lead.pincode','Pincode')} </Text>
         <TextInput
           style={styles.textInput}
-          placeholder="6-digit pincode"
+          placeholder={i18n.t('add_lead.6_digit_pincode','6-digit pincode')}
           keyboardType="numeric"
           maxLength={6}
           value={pincode}
@@ -471,18 +474,18 @@ export default function AddLeadScreen() {
         />
         {loadingPincode && <ActivityIndicator size="small" color={colors.primary} style={{ marginTop: 4 }} />}
 
-        <Text style={styles.inputLabel}>City</Text>
+        <Text style={styles.inputLabel}>{i18n.t('add_lead.city','City')} </Text>
         <TextInput
           style={styles.textInput}
-          placeholder="Auto-filled from pincode"
+          placeholder={i18n.t('add_lead.auto_filled_from_pincode','Auto-filled from pincode')}
           value={city}
           onChangeText={setCity}
         />
 
-        <Text style={styles.inputLabel}>State</Text>
+        <Text style={styles.inputLabel}>{i18n.t('add_lead.state','State')} </Text>
         <TextInput
           style={styles.textInput}
-          placeholder="Auto-filled from pincode"
+          placeholder={i18n.t('add_lead.auto_filled_from_pincode','Auto-filled from pincode')}
           value={state}
           onChangeText={setState}
         />
@@ -490,9 +493,9 @@ export default function AddLeadScreen() {
 
       {/* Section 5: Professional Details */}
       <View style={styles.sectionCard}>
-        <Text style={styles.sectionHeading}>5. Professional Details (Optional)</Text>
+        <Text style={styles.sectionHeading}>{i18n.t('add_lead.5_professional_details_optional','5. Professional Details (Optional)')} </Text>
 
-        <Text style={styles.inputLabel}>Business Type</Text>
+        <Text style={styles.inputLabel}>{i18n.t('add_lead.business_type','Business Type')} </Text>
         <View style={styles.businessTypeContainer}>
           {BUSINESS_TYPES.map((type) => (
             <TouchableOpacity
@@ -507,19 +510,19 @@ export default function AddLeadScreen() {
           ))}
         </View>
 
-        <Text style={styles.inputLabel}>Monthly Salary (₹)</Text>
+        <Text style={styles.inputLabel}>{i18n.t('add_lead.monthly_salary','Monthly Salary (₹)')} </Text>
         <TextInput
           style={styles.textInput}
-          placeholder="e.g. 45000"
+          placeholder={i18n.t('add_lead.e_g_45000','e.g. 45000')}
           keyboardType="numeric"
           value={monthlySalary}
           onChangeText={setMonthlySalary}
         />
 
-        <Text style={styles.inputLabel}>Company Name</Text>
+        <Text style={styles.inputLabel}>{i18n.t('add_lead.company_name','Company Name')} </Text>
         <TextInput
           style={styles.textInput}
-          placeholder="e.g. TCS, Infosys, Self-Employed"
+          placeholder={i18n.t('add_lead.e_g_tcs_infosys_self_employed','e.g. TCS, Infosys, Self-Employed')}
           value={companyName}
           onChangeText={setCompanyName}
         />
@@ -565,14 +568,14 @@ export default function AddLeadScreen() {
       <Modal visible={showOtpModal} transparent animationType="fade">
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
-            <Text style={styles.modalTitle}>Verify OTP</Text>
+            <Text style={styles.modalTitle}>{i18n.t('add_lead.verify_otp','Verify OTP')} </Text>
             <Text style={styles.modalSubtitle}>
               An OTP has been sent to +91 {mobile.replace(/\D/g, '').replace(/(\d{5})(\d{5})/, '$1-$2')}
             </Text>
             
             <TextInput
               style={styles.otpInput}
-              placeholder="Enter 6-digit OTP"
+              placeholder={i18n.t('add_lead.enter_6_digit_otp','Enter 6-digit OTP')}
               keyboardType="number-pad"
               maxLength={6}
               value={otpValue}
@@ -587,7 +590,7 @@ export default function AddLeadScreen() {
               {submitting ? (
                 <ActivityIndicator color="#FFFFFF" size="small" />
               ) : (
-                <Text style={styles.modalButtonText}>Verify</Text>
+                <Text style={styles.modalButtonText}>{i18n.t('add_lead.verify','Verify')} </Text>
               )}
             </TouchableOpacity>
             
@@ -595,7 +598,7 @@ export default function AddLeadScreen() {
               style={styles.resendButton}
               onPress={handleResendOtp}
             >
-              <Text style={styles.resendButtonText}>Resend OTP</Text>
+              <Text style={styles.resendButtonText}>{i18n.t('add_lead.resend_otp','Resend OTP')} </Text>
             </TouchableOpacity>
             
             <TouchableOpacity
@@ -606,7 +609,7 @@ export default function AddLeadScreen() {
                 setPendingLeadId(null);
               }}
             >
-              <Text style={styles.cancelButtonText}>Cancel</Text>
+              <Text style={styles.cancelButtonText}>{i18n.t('add_lead.cancel','Cancel')} </Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -647,7 +650,7 @@ export default function AddLeadScreen() {
                 router.replace('/leads');
               }}
             >
-              <Text style={styles.cancelButtonText}>Done</Text>
+              <Text style={styles.cancelButtonText}>{i18n.t('add_lead.done','Done')} </Text>
             </TouchableOpacity>
           </View>
         </View>

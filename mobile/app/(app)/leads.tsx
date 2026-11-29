@@ -18,6 +18,8 @@ import { spacing } from '../../theme/spacing';
 import { Card, StatusBadge, LoadingState, ErrorState } from '../../components';
 import { fetchLeads, LeadQueryParams } from '../../services/lead.service';
 import { LeadItem } from '../../types';
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
 
 const STATUS_OPTIONS = ['all', 'pending', 'confirmed', 'approved', 'rejected', 'cancelled'];
 const PERIOD_OPTIONS = ['all', 'today', 'this_week', 'this_month'];
@@ -28,6 +30,7 @@ const maskMobile = (mobile?: string) => {
 };
 
 export default function LeadsScreen() {
+  useTranslation(); // subscribe to language changes
   const { colors } = useTheme();
   const [leads, setLeads] = useState<LeadItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -166,12 +169,12 @@ export default function LeadsScreen() {
 
         <View style={styles.cardBody}>
           <View style={styles.infoRow}>
-            <Text style={styles.infoLabel}>Mobile:</Text>
+            <Text style={styles.infoLabel}>{i18n.t('leads.mobile','Mobile:')} </Text>
             <Text style={styles.infoValue}>{maskMobile(item.mobile)}</Text>
           </View>
 
           <View style={styles.infoRow}>
-            <Text style={styles.infoLabel}>Product / Bank:</Text>
+            <Text style={styles.infoLabel}>{i18n.t('leads.product_bank','Product / Bank:')} </Text>
             <Text style={styles.infoValue}>
               {item.product_name || 'Product'} • {item.bank_name || 'Bank'}
             </Text>
@@ -179,14 +182,14 @@ export default function LeadsScreen() {
 
           {item.city ? (
             <View style={styles.infoRow}>
-              <Text style={styles.infoLabel}>City:</Text>
+              <Text style={styles.infoLabel}>{i18n.t('leads.city','City:')} </Text>
               <Text style={styles.infoValue}>{item.city}</Text>
             </View>
           ) : null}
 
           {item.process_type ? (
             <View style={styles.infoRow}>
-              <Text style={styles.infoLabel}>Process Type:</Text>
+              <Text style={styles.infoLabel}>{i18n.t('leads.process_type','Process Type:')} </Text>
               <Text style={styles.infoValue}>{item.process_type.replace(/_/g, ' ')}</Text>
             </View>
           ) : null}
@@ -196,7 +199,7 @@ export default function LeadsScreen() {
           <Text style={styles.dateText}>
             Added: {new Date(item.created_at).toLocaleDateString()}
           </Text>
-          <Text style={styles.viewDetailText}>View Details →</Text>
+          <Text style={styles.viewDetailText}>{i18n.t('leads.view_details','View Details →')} </Text>
         </View>
       </Card>
     </TouchableOpacity>
@@ -207,9 +210,9 @@ export default function LeadsScreen() {
       {/* Top Header */}
       <View style={styles.header}>
         <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
-          <Text style={styles.backBtnText}>← Back</Text>
+          <Text style={styles.backBtnText}>{i18n.t('leads.back','← Back')} </Text>
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Leads Pipeline</Text>
+        <Text style={styles.headerTitle}>{i18n.t('leads.leads_pipeline','Leads Pipeline')} </Text>
         <TouchableOpacity
           style={styles.filterToggleBtn}
           onPress={() => setIsFilterModalVisible(true)}
@@ -224,7 +227,7 @@ export default function LeadsScreen() {
       <View style={styles.searchBarContainer}>
         <TextInput
           style={styles.searchInput}
-          placeholder="Search by Lead #, Customer Name, Mobile..."
+          placeholder={i18n.t('leads.search_by_lead_customer_name_mobile','Search by Lead #, Customer Name, Mobile...')}
           placeholderTextColor={colors.textLight}
           value={searchQuery}
           onChangeText={handleSearchChange}
@@ -271,20 +274,20 @@ export default function LeadsScreen() {
             loadingMore ? (
               <View style={styles.footerLoader}>
                 <ActivityIndicator size="small" color={colors.primary} />
-                <Text style={styles.footerLoaderText}>Loading more leads...</Text>
+                <Text style={styles.footerLoaderText}>{i18n.t('leads.loading_more_leads','Loading more leads...')} </Text>
               </View>
             ) : !hasMore && leads.length > 0 ? (
-              <Text style={styles.endListText}>— End of Leads Queue —</Text>
+              <Text style={styles.endListText}>{i18n.t('leads.end_of_leads_queue','— End of Leads Queue —')} </Text>
             ) : undefined
           }
           ListEmptyComponent={
             <View style={styles.emptyContainer}>
-              <Text style={styles.emptyTitle}>No Leads Found</Text>
+              <Text style={styles.emptyTitle}>{i18n.t('leads.no_leads_found','No Leads Found')} </Text>
               <Text style={styles.emptySubtitle}>
                 No lead records match your search or selected filters.
               </Text>
               <TouchableOpacity style={styles.resetFilterBtn} onPress={clearFilters}>
-                <Text style={styles.resetFilterBtnText}>Clear Search & Filters</Text>
+                <Text style={styles.resetFilterBtnText}>{i18n.t('leads.clear_search_filters','Clear Search & Filters')} </Text>
               </TouchableOpacity>
             </View>
           }
@@ -301,14 +304,14 @@ export default function LeadsScreen() {
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Filter Leads</Text>
+              <Text style={styles.modalTitle}>{i18n.t('leads.filter_leads','Filter Leads')} </Text>
               <TouchableOpacity onPress={() => setIsFilterModalVisible(false)}>
                 <Text style={styles.modalCloseBtn}>✕</Text>
               </TouchableOpacity>
             </View>
 
             {/* Status Filter */}
-            <Text style={styles.filterSectionTitle}>Lead Status</Text>
+            <Text style={styles.filterSectionTitle}>{i18n.t('leads.lead_status','Lead Status')} </Text>
             <View style={styles.chipContainer}>
               {STATUS_OPTIONS.map(st => (
                 <TouchableOpacity
@@ -326,13 +329,13 @@ export default function LeadsScreen() {
             {/* Actions */}
             <View style={styles.modalActions}>
               <TouchableOpacity style={styles.clearBtn} onPress={clearFilters}>
-                <Text style={styles.clearBtnText}>Reset All</Text>
+                <Text style={styles.clearBtnText}>{i18n.t('leads.reset_all','Reset All')} </Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={styles.applyBtn}
                 onPress={() => setIsFilterModalVisible(false)}
               >
-                <Text style={styles.applyBtnText}>Apply Filters</Text>
+                <Text style={styles.applyBtnText}>{i18n.t('leads.apply_filters','Apply Filters')} </Text>
               </TouchableOpacity>
             </View>
           </View>

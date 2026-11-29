@@ -4,6 +4,8 @@ import { useRouter } from 'expo-router';
 import apiClient from '../../services/api';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
 
 interface Product {
   id: string;
@@ -41,6 +43,7 @@ interface Product {
 }
 
 export default function ProductManagementScreen() {
+  useTranslation(); // subscribe to language changes
   const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [products, setProducts] = useState<Product[]>([]);
@@ -161,7 +164,7 @@ export default function ProductManagementScreen() {
     return (
       <View style={styles.loadingContainer}>
         <ActivityIndicator size="large" color={colors.primary} />
-        <Text style={styles.loadingText}>Loading products...</Text>
+        <Text style={styles.loadingText}>{i18n.t('product_management.loading_products','Loading products...')} </Text>
       </View>
     );
   }
@@ -169,19 +172,19 @@ export default function ProductManagementScreen() {
   return (
     <ScrollView style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.title}>Product Management</Text>
+        <Text style={styles.title}>{i18n.t('product_management.product_management','Product Management')} </Text>
         <TouchableOpacity
           style={styles.addButton}
           onPress={handleCreateProduct}
         >
-          <Text style={styles.addButtonText}>+ Add Product</Text>
+          <Text style={styles.addButtonText}>{i18n.t('product_management.add_product','+ Add Product')} </Text>
         </TouchableOpacity>
       </View>
 
       <View style={styles.searchContainer}>
         <TextInput
           style={styles.searchInput}
-          placeholder="Search products..."
+          placeholder={i18n.t('product_management.search_products','Search products...')}
           value={searchText}
           onChangeText={setSearchText}
           placeholderTextColor={colors.textLight}
@@ -189,13 +192,13 @@ export default function ProductManagementScreen() {
       </View>
 
       <View style={styles.filterContainer}>
-        <Text style={styles.filterLabel}>Category:</Text>
+        <Text style={styles.filterLabel}>{i18n.t('product_management.category','Category:')} </Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false}>
           <TouchableOpacity
             style={[styles.filterChip, categoryFilter === 'all' && styles.filterChipActive]}
             onPress={() => setCategoryFilter('all')}
           >
-            <Text style={[styles.filterChipText, categoryFilter === 'all' && styles.filterChipTextActive]}>All</Text>
+            <Text style={[styles.filterChipText, categoryFilter === 'all' && styles.filterChipTextActive]}>{i18n.t('product_management.all','All')} </Text>
           </TouchableOpacity>
           {categories.map((cat) => (
             <TouchableOpacity
@@ -212,7 +215,7 @@ export default function ProductManagementScreen() {
       </View>
 
       <View style={styles.filterContainer}>
-        <Text style={styles.filterLabel}>Status:</Text>
+        <Text style={styles.filterLabel}>{i18n.t('product_management.status','Status:')} </Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false}>
           {['all', 'Active', 'Inactive', 'Hidden'].map((status) => (
             <TouchableOpacity
@@ -229,7 +232,7 @@ export default function ProductManagementScreen() {
       </View>
 
       <View style={styles.filterContainer}>
-        <Text style={styles.filterLabel}>Featured:</Text>
+        <Text style={styles.filterLabel}>{i18n.t('product_management.featured','Featured:')} </Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false}>
           {['all', 'true', 'false'].map((feat) => (
             <TouchableOpacity
@@ -248,7 +251,7 @@ export default function ProductManagementScreen() {
       <View style={styles.productsContainer}>
         {filteredProducts.length === 0 ? (
           <View style={styles.emptyContainer}>
-            <Text style={styles.emptyText}>No products found</Text>
+            <Text style={styles.emptyText}>{i18n.t('product_management.no_products_found','No products found')} </Text>
           </View>
         ) : (
           filteredProducts.map((product) => (
@@ -273,19 +276,19 @@ export default function ProductManagementScreen() {
 
               <View style={styles.productDetails}>
                 <View style={styles.detailItem}>
-                  <Text style={styles.detailLabel}>Category</Text>
+                  <Text style={styles.detailLabel}>{i18n.t('product_management.category','Category')} </Text>
                   <Text style={styles.detailValue}>{product.category || '—'}</Text>
                 </View>
                 <View style={styles.detailItem}>
-                  <Text style={styles.detailLabel}>Sub-category</Text>
+                  <Text style={styles.detailLabel}>{i18n.t('product_management.sub_category','Sub-category')} </Text>
                   <Text style={styles.detailValue}>{product.sub_category || '—'}</Text>
                 </View>
                 <View style={styles.detailItem}>
-                  <Text style={styles.detailLabel}>Annual Fee</Text>
+                  <Text style={styles.detailLabel}>{i18n.t('product_management.annual_fee','Annual Fee')} </Text>
                   <Text style={styles.detailValue}>{product.annual_fee || '—'}</Text>
                 </View>
                 <View style={styles.detailItem}>
-                  <Text style={styles.detailLabel}>Commission</Text>
+                  <Text style={styles.detailLabel}>{i18n.t('product_management.commission','Commission')} </Text>
                   <Text style={styles.detailValue}>
                     {product.commission_type === 'percentage'
                       ? `${product.commission_value ?? 0}%`
@@ -299,13 +302,13 @@ export default function ProductManagementScreen() {
                   style={styles.actionButton}
                   onPress={() => handleEditProduct(product)}
                 >
-                  <Text style={styles.actionButtonText}>Edit</Text>
+                  <Text style={styles.actionButtonText}>{i18n.t('product_management.edit','Edit')} </Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   style={[styles.actionButton, styles.deleteButton]}
                   onPress={() => handleDeleteProduct(product.id)}
                 >
-                  <Text style={[styles.actionButtonText, styles.deleteButtonText]}>Delete</Text>
+                  <Text style={[styles.actionButtonText, styles.deleteButtonText]}>{i18n.t('product_management.delete','Delete')} </Text>
                 </TouchableOpacity>
               </View>
             </View>
@@ -340,42 +343,42 @@ export default function ProductManagementScreen() {
           <ScrollView style={styles.modalContent}>
             {activeTab === 'core' && (
               <View style={styles.formSection}>
-                <Text style={styles.formLabel}>Product Name *</Text>
+                <Text style={styles.formLabel}>{i18n.t('product_management.product_name','Product Name *')} </Text>
                 <TextInput
                   style={styles.formInput}
                   value={form.name}
                   onChangeText={(text) => setForm({ ...form, name: text })}
                   placeholderTextColor={colors.textLight}
                 />
-                <Text style={styles.formLabel}>Category *</Text>
+                <Text style={styles.formLabel}>{i18n.t('product_management.category','Category *')} </Text>
                 <TextInput
                   style={styles.formInput}
                   value={form.category}
                   onChangeText={(text) => setForm({ ...form, category: text })}
                   placeholderTextColor={colors.textLight}
                 />
-                <Text style={styles.formLabel}>Sub Category</Text>
+                <Text style={styles.formLabel}>{i18n.t('product_management.sub_category','Sub Category')} </Text>
                 <TextInput
                   style={styles.formInput}
                   value={form.sub_category}
                   onChangeText={(text) => setForm({ ...form, sub_category: text })}
                   placeholderTextColor={colors.textLight}
                 />
-                <Text style={styles.formLabel}>Bank Name</Text>
+                <Text style={styles.formLabel}>{i18n.t('product_management.bank_name','Bank Name')} </Text>
                 <TextInput
                   style={styles.formInput}
                   value={form.bank_name}
                   onChangeText={(text) => setForm({ ...form, bank_name: text })}
                   placeholderTextColor={colors.textLight}
                 />
-                <Text style={styles.formLabel}>Annual Fee</Text>
+                <Text style={styles.formLabel}>{i18n.t('product_management.annual_fee','Annual Fee')} </Text>
                 <TextInput
                   style={styles.formInput}
                   value={form.annual_fee}
                   onChangeText={(text) => setForm({ ...form, annual_fee: text })}
                   placeholderTextColor={colors.textLight}
                 />
-                <Text style={styles.formLabel}>Time Period</Text>
+                <Text style={styles.formLabel}>{i18n.t('product_management.time_period','Time Period')} </Text>
                 <TextInput
                   style={styles.formInput}
                   value={form.time_period}
@@ -383,7 +386,7 @@ export default function ProductManagementScreen() {
                   placeholderTextColor={colors.textLight}
                 />
                 <View style={styles.toggleRow}>
-                  <Text style={styles.formLabel}>Active</Text>
+                  <Text style={styles.formLabel}>{i18n.t('product_management.active','Active')} </Text>
                   <TouchableOpacity
                     style={[styles.toggle, form.is_active && styles.toggleActive]}
                     onPress={() => setForm({ ...form, is_active: !form.is_active })}
@@ -392,7 +395,7 @@ export default function ProductManagementScreen() {
                   </TouchableOpacity>
                 </View>
                 <View style={styles.toggleRow}>
-                  <Text style={styles.formLabel}>Featured</Text>
+                  <Text style={styles.formLabel}>{i18n.t('product_management.featured','Featured')} </Text>
                   <TouchableOpacity
                     style={[styles.toggle, form.featured && styles.toggleActive]}
                     onPress={() => setForm({ ...form, featured: !form.featured })}
@@ -400,7 +403,7 @@ export default function ProductManagementScreen() {
                     <Text style={styles.toggleText}>{form.featured ? 'ON' : 'OFF'}</Text>
                   </TouchableOpacity>
                 </View>
-                <Text style={styles.formLabel}>Priority</Text>
+                <Text style={styles.formLabel}>{i18n.t('product_management.priority','Priority')} </Text>
                 <TextInput
                   style={styles.formInput}
                   value={String(form.priority || 0)}
@@ -413,7 +416,7 @@ export default function ProductManagementScreen() {
 
             {activeTab === 'eligibility' && (
               <View style={styles.formSection}>
-                <Text style={styles.formLabel}>Min Age</Text>
+                <Text style={styles.formLabel}>{i18n.t('product_management.min_age','Min Age')} </Text>
                 <TextInput
                   style={styles.formInput}
                   value={String(form.min_age || 18)}
@@ -421,7 +424,7 @@ export default function ProductManagementScreen() {
                   keyboardType="numeric"
                   placeholderTextColor={colors.textLight}
                 />
-                <Text style={styles.formLabel}>Max Age</Text>
+                <Text style={styles.formLabel}>{i18n.t('product_management.max_age','Max Age')} </Text>
                 <TextInput
                   style={styles.formInput}
                   value={String(form.max_age || 60)}
@@ -429,7 +432,7 @@ export default function ProductManagementScreen() {
                   keyboardType="numeric"
                   placeholderTextColor={colors.textLight}
                 />
-                <Text style={styles.formLabel}>Min Income</Text>
+                <Text style={styles.formLabel}>{i18n.t('product_management.min_income','Min Income')} </Text>
                 <TextInput
                   style={styles.formInput}
                   value={String(form.min_income || 0)}
@@ -437,7 +440,7 @@ export default function ProductManagementScreen() {
                   keyboardType="numeric"
                   placeholderTextColor={colors.textLight}
                 />
-                <Text style={styles.formLabel}>Eligibility Criteria</Text>
+                <Text style={styles.formLabel}>{i18n.t('product_management.eligibility_criteria','Eligibility Criteria')} </Text>
                 <TextInput
                   style={[styles.formInput, styles.textArea]}
                   value={form.eligibility_criteria}
@@ -446,7 +449,7 @@ export default function ProductManagementScreen() {
                   numberOfLines={4}
                   placeholderTextColor={colors.textLight}
                 />
-                <Text style={styles.formLabel}>Documents Required</Text>
+                <Text style={styles.formLabel}>{i18n.t('product_management.documents_required','Documents Required')} </Text>
                 <TextInput
                   style={[styles.formInput, styles.textArea]}
                   value={form.documents_required}
@@ -455,7 +458,7 @@ export default function ProductManagementScreen() {
                   numberOfLines={4}
                   placeholderTextColor={colors.textLight}
                 />
-                <Text style={styles.formLabel}>Fees & Charges</Text>
+                <Text style={styles.formLabel}>{i18n.t('product_management.fees_charges','Fees & Charges')} </Text>
                 <TextInput
                   style={[styles.formInput, styles.textArea]}
                   value={form.fees_charges}
@@ -464,14 +467,14 @@ export default function ProductManagementScreen() {
                   numberOfLines={4}
                   placeholderTextColor={colors.textLight}
                 />
-                <Text style={styles.formLabel}>Interest Rate</Text>
+                <Text style={styles.formLabel}>{i18n.t('product_management.interest_rate','Interest Rate')} </Text>
                 <TextInput
                   style={styles.formInput}
                   value={form.interest_rate}
                   onChangeText={(text) => setForm({ ...form, interest_rate: text })}
                   placeholderTextColor={colors.textLight}
                 />
-                <Text style={styles.formLabel}>Processing Fee</Text>
+                <Text style={styles.formLabel}>{i18n.t('product_management.processing_fee','Processing Fee')} </Text>
                 <TextInput
                   style={styles.formInput}
                   value={form.processing_fee}
@@ -484,7 +487,7 @@ export default function ProductManagementScreen() {
             {activeTab === 'commission' && (
               <View style={styles.formSection}>
                 <View style={styles.toggleRow}>
-                  <Text style={styles.formLabel}>Commission Enabled</Text>
+                  <Text style={styles.formLabel}>{i18n.t('product_management.commission_enabled','Commission Enabled')} </Text>
                   <TouchableOpacity
                     style={[styles.toggle, form.commission_enabled && styles.toggleActive]}
                     onPress={() => setForm({ ...form, commission_enabled: !form.commission_enabled })}
@@ -492,14 +495,14 @@ export default function ProductManagementScreen() {
                     <Text style={styles.toggleText}>{form.commission_enabled ? 'ON' : 'OFF'}</Text>
                   </TouchableOpacity>
                 </View>
-                <Text style={styles.formLabel}>Commission Type</Text>
+                <Text style={styles.formLabel}>{i18n.t('product_management.commission_type','Commission Type')} </Text>
                 <TextInput
                   style={styles.formInput}
                   value={form.commission_type}
                   onChangeText={(text) => setForm({ ...form, commission_type: text })}
                   placeholderTextColor={colors.textLight}
                 />
-                <Text style={styles.formLabel}>Commission Value</Text>
+                <Text style={styles.formLabel}>{i18n.t('product_management.commission_value','Commission Value')} </Text>
                 <TextInput
                   style={styles.formInput}
                   value={String(form.commission_value || 0)}
@@ -507,7 +510,7 @@ export default function ProductManagementScreen() {
                   keyboardType="numeric"
                   placeholderTextColor={colors.textLight}
                 />
-                <Text style={styles.formLabel}>Partner Share Value</Text>
+                <Text style={styles.formLabel}>{i18n.t('product_management.partner_share_value','Partner Share Value')} </Text>
                 <TextInput
                   style={styles.formInput}
                   value={String(form.partner_share_value || 0)}
@@ -515,7 +518,7 @@ export default function ProductManagementScreen() {
                   keyboardType="numeric"
                   placeholderTextColor={colors.textLight}
                 />
-                <Text style={styles.formLabel}>Team Member Share Value</Text>
+                <Text style={styles.formLabel}>{i18n.t('product_management.team_member_share_value','Team Member Share Value')} </Text>
                 <TextInput
                   style={styles.formInput}
                   value={String(form.team_member_share_value || 0)}
@@ -523,7 +526,7 @@ export default function ProductManagementScreen() {
                   keyboardType="numeric"
                   placeholderTextColor={colors.textLight}
                 />
-                <Text style={styles.formLabel}>Min Commission</Text>
+                <Text style={styles.formLabel}>{i18n.t('product_management.min_commission','Min Commission')} </Text>
                 <TextInput
                   style={styles.formInput}
                   value={String(form.min_commission || 0)}
@@ -531,7 +534,7 @@ export default function ProductManagementScreen() {
                   keyboardType="numeric"
                   placeholderTextColor={colors.textLight}
                 />
-                <Text style={styles.formLabel}>Max Commission</Text>
+                <Text style={styles.formLabel}>{i18n.t('product_management.max_commission','Max Commission')} </Text>
                 <TextInput
                   style={styles.formInput}
                   value={String(form.max_commission || 0)}
@@ -544,14 +547,14 @@ export default function ProductManagementScreen() {
 
             {activeTab === 'seo' && (
               <View style={styles.formSection}>
-                <Text style={styles.formLabel}>SEO Title</Text>
+                <Text style={styles.formLabel}>{i18n.t('product_management.seo_title','SEO Title')} </Text>
                 <TextInput
                   style={styles.formInput}
                   value={form.seo_title}
                   onChangeText={(text) => setForm({ ...form, seo_title: text })}
                   placeholderTextColor={colors.textLight}
                 />
-                <Text style={styles.formLabel}>SEO Description</Text>
+                <Text style={styles.formLabel}>{i18n.t('product_management.seo_description','SEO Description')} </Text>
                 <TextInput
                   style={[styles.formInput, styles.textArea]}
                   value={form.seo_description}
@@ -560,7 +563,7 @@ export default function ProductManagementScreen() {
                   numberOfLines={4}
                   placeholderTextColor={colors.textLight}
                 />
-                <Text style={styles.formLabel}>SEO Keywords</Text>
+                <Text style={styles.formLabel}>{i18n.t('product_management.seo_keywords','SEO Keywords')} </Text>
                 <TextInput
                   style={[styles.formInput, styles.textArea]}
                   value={form.seo_keywords}
@@ -573,7 +576,7 @@ export default function ProductManagementScreen() {
             )}
 
             <TouchableOpacity style={styles.saveButton} onPress={handleSaveProduct}>
-              <Text style={styles.saveButtonText}>Save Product</Text>
+              <Text style={styles.saveButtonText}>{i18n.t('product_management.save_product','Save Product')} </Text>
             </TouchableOpacity>
           </ScrollView>
         </View>
