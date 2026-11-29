@@ -68,122 +68,234 @@ export default function CustomerTrackApplication() {
 
   // Helper Stage Map
   const stages = [
-    { id: 1, title: 'Submitted', desc: 'Application received successfully' },
-    { id: 2, title: 'Under Review', desc: 'Document & profile verification' },
-    { id: 3, title: 'Bank Processing', desc: 'Sent to bank for credit evaluation' },
-    { id: 4, title: 'Approved & Disbursed', desc: 'Application approved by bank' }
+    { id: 1, title: 'Submitted' },
+    { id: 2, title: 'Under Review' },
+    { id: 3, title: 'Bank Processing' },
+    { id: 4, title: 'Approved & Disbursed' }
   ];
 
   const getStageIcon = (stageId, currentStage, stageStatus) => {
     if (stageStatus === 'rejected') {
-      return <FaTimesCircle style={{ color: '#EF4444' }} />;
+      return <FaTimesCircle style={{ color: '#F04444' }} />;
     }
     if (stageId < currentStage || (stageId === currentStage && stageStatus === 'completed')) {
-      return <FaCheckCircle style={{ color: '#10B981' }} />;
+      return <FaCheckCircle style={{ color: '#008A60' }} />;
     }
     if (stageId === currentStage) {
       return <FaClock style={{ color: '#F59E0B', animation: 'spin 3s linear infinite' }} />;
     }
-    return <div style={{ width: 12, height: 12, borderRadius: '50%', background: '#CBD5E1' }} />;
+    return <div style={{ width: 12, height: 12, borderRadius: '8px', background: '#CBD5E1' }} />;
   };
 
   return (
-    <div style={{
-      minHeight: '100vh',
-      background: 'linear-gradient(135deg, #0F172A 0%, #1E293B 50%, #0F172A 100%)',
-      fontFamily: "'Inter', system-ui, -apple-system, sans-serif",
-      color: '#F8FAFC',
-      padding: '40px 16px 80px',
-      boxSizing: 'border-box'
-    }}>
+    <div className="track-page-root">
       <style>{`
         @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
-        @keyframes fadeIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
-        .glass-card {
-          background: rgba(30, 41, 59, 0.7);
-          backdrop-filter: blur(16px);
-          -webkit-backdrop-filter: blur(16px);
-          border: 1px solid rgba(255, 255, 255, 0.1);
-          box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4);
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .track-page-root {
+          min-height: 100vh;
+          background: #F5F8F7;
+          font-family: 'Inter', system-ui, -apple-system, sans-serif;
+          color: #101828;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          padding: 32px 16px;
+          box-sizing: border-box;
+        }
+        .track-container {
+          width: 100%;
+          max-width: 720px;
+          margin: 0 auto;
+        }
+        .track-header {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          flex-wrap: wrap;
+          gap: 12px;
+          margin-bottom: 20px;
+        }
+        .track-card {
+          background: #FFFFFF;
+          border: 1px solid #E3EBE8;
+          border-radius: 8px;
+          box-shadow: 0 4px 20px rgba(16, 24, 40, 0.06);
+          padding: 28px;
+          animation: fadeIn 0.35s ease-out;
+        }
+        .track-form-grid {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 16px;
+          margin-bottom: 20px;
+        }
+        .track-input {
+          width: 100%;
+          padding: 12px 14px;
+          background: #FFFFFF;
+          border: 1px solid #CBD5E1;
+          border-radius: 8px;
+          color: #101828;
+          font-size: 14px;
+          font-weight: 600;
+          outline: none;
+          box-sizing: border-box;
+          transition: border-color 0.2s, box-shadow 0.2s;
+        }
+        .track-input::placeholder {
+          color: #94A3B8;
+          font-weight: 400;
         }
         .track-input:focus {
-          border-color: #38BDF8 !important;
-          box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.25) !important;
+          border-color: #008A60 !important;
+          box-shadow: 0 0 0 3px rgba(0, 138, 96, 0.16) !important;
+        }
+        .track-submit-btn {
+          width: 100%;
+          padding: 13px 20px;
+          background: #008A60;
+          border: none;
+          border-radius: 8px;
+          color: #FFFFFF;
+          font-size: 15px;
+          font-weight: 700;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 8px;
+          transition: background-color 0.2s, transform 0.15s;
+        }
+        .track-submit-btn:hover:not(:disabled) {
+          background: #007F5B;
+        }
+        .track-overview-grid {
+          display: grid;
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          gap: 16px;
+          background: #F5F8F7;
+          border: 1px solid #E3EBE8;
+          border-radius: 8px;
+          padding: 18px;
+          margin-bottom: 24px;
+        }
+        .track-stages-grid {
+          display: grid;
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+          gap: 12px;
+        }
+        .track-banner {
+          display: flex;
+          flex-wrap: wrap;
+          justify-content: space-between;
+          align-items: center;
+          gap: 12px;
+          border-bottom: 1px solid #E3EBE8;
+          padding-bottom: 20px;
+          margin-bottom: 20px;
+        }
+        .track-status-align {
+          text-align: right;
+        }
+        @media (max-width: 640px) {
+          .track-page-root {
+            padding: 20px 12px;
+          }
+          .track-card {
+            padding: 20px 16px;
+          }
+          .track-form-grid {
+            grid-template-columns: 1fr;
+          }
+          .track-overview-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+          }
+          .track-stages-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+          }
+          .track-status-align {
+            text-align: left;
+          }
+        }
+        @media (max-width: 420px) {
+          .track-overview-grid,
+          .track-stages-grid {
+            grid-template-columns: 1fr;
+          }
         }
       `}</style>
 
-      <div style={{ maxWidth: '800px', margin: '0 auto' }}>
-        
+      <div className="track-container">
+
         {/* Header Bar */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '32px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+        <div className="track-header">
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
             <button
+              type="button"
               onClick={() => navigate('/')}
               style={{
-                background: 'rgba(255,255,255,0.08)',
-                border: '1px solid rgba(255,255,255,0.15)',
-                color: '#94A3B8',
-                borderRadius: '50%',
-                width: '40px',
-                height: '40px',
+                background: '#FFFFFF',
+                border: '1px solid #E3EBE8',
+                color: '#475569',
+                borderRadius: '8px',
+                width: '38px',
+                height: '38px',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 cursor: 'pointer',
-                transition: 'all 0.2s'
+                transition: 'all 0.2s',
+                flexShrink: 0
               }}
               title="Go Home"
             >
-              <FaArrowLeft size={16} />
+              <FaArrowLeft size={14} />
             </button>
             <div>
-              <div style={{ fontSize: '12px', fontWeight: 800, color: '#38BDF8', letterSpacing: '1px', textTransform: 'uppercase' }}>
-                GHARKAPAISA CUSTOMER PORTAL
+              <div style={{ fontSize: '11px', fontWeight: 800, color: '#008A60', letterSpacing: '0.8px', textTransform: 'uppercase' }}>
+                GHARKAPAISA CUSTOMER SELF-SERVICE
               </div>
-              <h1 style={{ fontSize: '24px', fontWeight: 800, margin: '2px 0 0', color: '#FFFFFF' }}>
+              <h1 style={{ fontSize: '22px', fontWeight: 800, margin: '2px 0 0', color: '#101828' }}>
                 Track Application Status
               </h1>
             </div>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', background: 'rgba(16, 185, 129, 0.15)', border: '1px solid rgba(16, 185, 129, 0.3)', padding: '6px 12px', borderRadius: '20px', color: '#34D399', fontSize: '12px', fontWeight: 700 }}>
-            <FaShieldAlt size={12} /> 100% Encrypted & Secure
+          <div style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '6px',
+            background: '#E8F7EF',
+            border: '1px solid #B7E4CE',
+            padding: '6px 12px',
+            borderRadius: '8px',
+            color: '#008A60',
+            fontSize: '12px',
+            fontWeight: 700
+          }}>
+            <FaShieldAlt size={12} /> Secure Portal
           </div>
         </div>
 
         {/* Input Form Card */}
-        <div className="glass-card" style={{ borderRadius: '24px', padding: '28px', marginBottom: '32px', animation: 'fadeIn 0.4s ease-out' }}>
+        <div className="track-card" style={{ marginBottom: trackResult || error ? '20px' : '0' }}>
           <form onSubmit={handleFormSubmit}>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '20px', marginBottom: '24px' }}>
+            <div className="track-form-grid">
               <div>
-                <label style={{ display: 'block', fontSize: '13px', fontWeight: 700, color: '#94A3B8', marginBottom: '8px' }}>
+                <label style={{ display: 'block', fontSize: '13px', fontWeight: 700, color: '#475569', marginBottom: '6px' }}>
                   Application Number / Lead ID
                 </label>
-                <div style={{ relative: 'relative' }}>
-                  <input
-                    type="text"
-                    placeholder="e.g. GKP100293 or LEAD-8812"
-                    value={appNumber}
-                    onChange={(e) => setAppNumber(e.target.value)}
-                    className="track-input"
-                    style={{
-                      width: '100%',
-                      padding: '14px 16px',
-                      background: 'rgba(15, 23, 42, 0.8)',
-                      border: '1px solid rgba(255, 255, 255, 0.15)',
-                      borderRadius: '12px',
-                      color: '#F8FAFC',
-                      fontSize: '15px',
-                      fontWeight: 600,
-                      outline: 'none',
-                      boxSizing: 'border-box',
-                      transition: 'all 0.2s'
-                    }}
-                  />
-                </div>
+                <input
+                  type="text"
+                  placeholder="e.g. GKP100293 or LEAD-8812"
+                  value={appNumber}
+                  onChange={(e) => setAppNumber(e.target.value)}
+                  className="track-input"
+                />
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '13px', fontWeight: 700, color: '#94A3B8', marginBottom: '8px' }}>
+                <label style={{ display: 'block', fontSize: '13px', fontWeight: 700, color: '#475569', marginBottom: '6px' }}>
                   Registered Mobile Number
                 </label>
                 <input
@@ -193,19 +305,6 @@ export default function CustomerTrackApplication() {
                   value={mobile}
                   onChange={(e) => setMobile(e.target.value.replace(/\D/g, ''))}
                   className="track-input"
-                  style={{
-                    width: '100%',
-                    padding: '14px 16px',
-                    background: 'rgba(15, 23, 42, 0.8)',
-                    border: '1px solid rgba(255, 255, 255, 0.15)',
-                    borderRadius: '12px',
-                    color: '#F8FAFC',
-                    fontSize: '15px',
-                    fontWeight: 600,
-                    outline: 'none',
-                    boxSizing: 'border-box',
-                    transition: 'all 0.2s'
-                  }}
                 />
               </div>
             </div>
@@ -213,32 +312,19 @@ export default function CustomerTrackApplication() {
             <button
               type="submit"
               disabled={loading}
+              className="track-submit-btn"
               style={{
-                width: '100%',
-                padding: '14px 24px',
-                background: 'linear-gradient(135deg, #0284C7 0%, #0369A1 100%)',
-                border: 'none',
-                borderRadius: '14px',
-                color: '#FFFFFF',
-                fontSize: '16px',
-                fontWeight: 800,
                 cursor: loading ? 'not-allowed' : 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '10px',
-                boxShadow: '0 8px 24px rgba(2, 132, 199, 0.35)',
-                transition: 'transform 0.2s, box-shadow 0.2s',
-                opacity: loading ? 0.7 : 1
+                opacity: loading ? 0.75 : 1
               }}
             >
               {loading ? (
                 <>
-                  <FaSync className="spin" size={16} /> Fetching Application Status...
+                  <FaSync style={{ animation: 'spin 1s linear infinite' }} size={14} /> Fetching Application Status...
                 </>
               ) : (
                 <>
-                  <FaSearch size={16} /> Track Application Status
+                  <FaSearch size={14} /> Track Application Status
                 </>
               )}
             </button>
@@ -248,163 +334,146 @@ export default function CustomerTrackApplication() {
         {/* Error Alert */}
         {error && (
           <div style={{
-            background: 'rgba(239, 68, 68, 0.15)',
-            border: '1px solid rgba(239, 68, 68, 0.3)',
-            borderRadius: '16px',
-            padding: '16px 20px',
-            marginBottom: '28px',
+            background: '#FEE2E2',
+            border: '1px solid #FECACA',
+            borderRadius: '8px',
+            padding: '14px 16px',
+            marginBottom: trackResult ? '20px' : '0',
             display: 'flex',
             alignItems: 'center',
-            gap: '12px',
-            color: '#FCA5A5',
+            gap: '10px',
+            color: '#991B1B',
             fontSize: '14px',
-            lineHeight: 1.5,
+            lineHeight: 1.45,
             animation: 'fadeIn 0.3s ease-out'
           }}>
-            <FaExclamationTriangle size={20} style={{ flexShrink: 0, color: '#EF4444' }} />
+            <FaExclamationTriangle size={18} style={{ flexShrink: 0, color: '#F04444' }} />
             <div>{error}</div>
           </div>
         )}
 
         {/* Tracking Details View */}
         {trackResult && (
-          <div className="glass-card" style={{ borderRadius: '24px', padding: '32px', animation: 'fadeIn 0.5s ease-out' }}>
-            
+          <div className="track-card">
+
             {/* Top Info Banner */}
-            <div style={{
-              display: 'flex',
-              flexWrap: 'wrap',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              gap: '16px',
-              borderBottom: '1px solid rgba(255, 255, 255, 0.1)',
-              paddingBottom: '24px',
-              marginBottom: '28px'
-            }}>
+            <div className="track-banner">
               <div>
-                <span style={{ fontSize: '12px', color: '#94A3B8', fontWeight: 700, textTransform: 'uppercase' }}>
+                <span style={{ fontSize: '11px', color: '#64748B', fontWeight: 700, textTransform: 'uppercase' }}>
                   Application Number
                 </span>
-                <div style={{ fontSize: '22px', fontWeight: 900, color: '#38BDF8', letterSpacing: '0.5px' }}>
+                <div style={{ fontSize: '20px', fontWeight: 800, color: '#008A60', letterSpacing: '0.3px', marginTop: '2px' }}>
                   {trackResult.app_number}
                 </div>
                 {trackResult.bank_application_number && (
-                  <div style={{ fontSize: '12px', color: '#CBD5E1', marginTop: '4px' }}>
+                  <div style={{ fontSize: '12px', color: '#475569', marginTop: '4px' }}>
                     Bank Ref #: <strong>{trackResult.bank_application_number}</strong>
                   </div>
                 )}
               </div>
 
-              <div style={{ textAlign: 'right' }}>
-                <span style={{ fontSize: '12px', color: '#94A3B8', fontWeight: 700, textTransform: 'uppercase' }}>
+              <div className="track-status-align">
+                <span style={{ fontSize: '11px', color: '#64748B', fontWeight: 700, textTransform: 'uppercase' }}>
                   Current Status
                 </span>
-                <div style={{
-                  marginTop: '4px',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '8px',
-                  padding: '8px 16px',
-                  borderRadius: '20px',
-                  fontSize: '13px',
-                  fontWeight: 800,
-                  background: trackResult.stage_status === 'rejected'
-                    ? 'rgba(239, 68, 68, 0.2)'
-                    : trackResult.current_stage === 4
-                    ? 'rgba(16, 185, 129, 0.2)'
-                    : 'rgba(245, 158, 11, 0.2)',
-                  color: trackResult.stage_status === 'rejected'
-                    ? '#FCA5A5'
-                    : trackResult.current_stage === 4
-                    ? '#34D399'
-                    : '#FCD34D',
-                  border: trackResult.stage_status === 'rejected'
-                    ? '1px solid rgba(239, 68, 68, 0.3)'
-                    : trackResult.current_stage === 4
-                    ? '1px solid rgba(16, 185, 129, 0.3)'
-                    : '1px solid rgba(245, 158, 11, 0.3)'
-                }}>
-                  {trackResult.stage_status === 'rejected' ? <FaTimesCircle /> : trackResult.current_stage === 4 ? <FaCheckCircle /> : <FaClock />}
-                  {trackResult.status_label}
+                <div style={{ marginTop: '4px' }}>
+                  <span style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    padding: '6px 12px',
+                    borderRadius: '8px',
+                    fontSize: '13px',
+                    fontWeight: 700,
+                    background: trackResult.stage_status === 'rejected'
+                      ? '#FEE2E2'
+                      : trackResult.current_stage === 4
+                      ? '#DDF8EA'
+                      : '#FEF3C7',
+                    color: trackResult.stage_status === 'rejected'
+                      ? '#B91C1C'
+                      : trackResult.current_stage === 4
+                      ? '#007F5B'
+                      : '#B45309',
+                    border: trackResult.stage_status === 'rejected'
+                      ? '1px solid #FECACA'
+                      : trackResult.current_stage === 4
+                      ? '1px solid #A7F3D0'
+                      : '1px solid #FDE68A'
+                  }}>
+                    {trackResult.stage_status === 'rejected' ? <FaTimesCircle /> : trackResult.current_stage === 4 ? <FaCheckCircle /> : <FaClock />}
+                    {trackResult.status_label}
+                  </span>
                 </div>
               </div>
             </div>
 
             {/* Application Overview Details */}
-            <div style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-              gap: '16px',
-              background: 'rgba(15, 23, 42, 0.5)',
-              border: '1px solid rgba(255, 255, 255, 0.08)',
-              borderRadius: '16px',
-              padding: '20px',
-              marginBottom: '32px'
-            }}>
+            <div className="track-overview-grid">
               <div>
-                <div style={{ fontSize: '12px', color: '#94A3B8', display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '4px' }}>
-                  <FaUser size={12} /> Customer Name
+                <div style={{ fontSize: '12px', color: '#64748B', display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '4px' }}>
+                  <FaUser size={11} /> Customer Name
                 </div>
-                <div style={{ fontSize: '15px', fontWeight: 700, color: '#F8FAFC' }}>
+                <div style={{ fontSize: '14px', fontWeight: 700, color: '#101828' }}>
                   {trackResult.customer_name_masked}
                 </div>
               </div>
 
               <div>
-                <div style={{ fontSize: '12px', color: '#94A3B8', display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '4px' }}>
-                  <FaPhoneAlt size={12} /> Mobile Number
+                <div style={{ fontSize: '12px', color: '#64748B', display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '4px' }}>
+                  <FaPhoneAlt size={11} /> Mobile Number
                 </div>
-                <div style={{ fontSize: '15px', fontWeight: 700, color: '#F8FAFC' }}>
+                <div style={{ fontSize: '14px', fontWeight: 700, color: '#101828' }}>
                   {trackResult.customer_mobile_masked}
                 </div>
               </div>
 
               <div>
-                <div style={{ fontSize: '12px', color: '#94A3B8', display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '4px' }}>
-                  <FaCreditCard size={12} /> Product
+                <div style={{ fontSize: '12px', color: '#64748B', display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '4px' }}>
+                  <FaCreditCard size={11} /> Product
                 </div>
-                <div style={{ fontSize: '15px', fontWeight: 700, color: '#F8FAFC' }}>
+                <div style={{ fontSize: '14px', fontWeight: 700, color: '#101828' }}>
                   {trackResult.product_name}
                 </div>
               </div>
 
               <div>
-                <div style={{ fontSize: '12px', color: '#94A3B8', display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '4px' }}>
-                  <FaBuilding size={12} /> Partner Bank
+                <div style={{ fontSize: '12px', color: '#64748B', display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '4px' }}>
+                  <FaBuilding size={11} /> Partner Bank
                 </div>
-                <div style={{ fontSize: '15px', fontWeight: 700, color: '#F8FAFC' }}>
+                <div style={{ fontSize: '14px', fontWeight: 700, color: '#101828' }}>
                   {trackResult.bank_name}
                 </div>
               </div>
 
               {trackResult.loan_amount && (
                 <div>
-                  <div style={{ fontSize: '12px', color: '#94A3B8', display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '4px' }}>
-                    <FaRupeeSign size={12} /> Requested / Limit
+                  <div style={{ fontSize: '12px', color: '#64748B', display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '4px' }}>
+                    <FaRupeeSign size={11} /> Requested / Limit
                   </div>
-                  <div style={{ fontSize: '15px', fontWeight: 800, color: '#34D399' }}>
+                  <div style={{ fontSize: '14px', fontWeight: 800, color: '#008A60' }}>
                     ₹{Number(trackResult.loan_amount).toLocaleString('en-IN')}
                   </div>
                 </div>
               )}
 
               <div>
-                <div style={{ fontSize: '12px', color: '#94A3B8', display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '4px' }}>
-                  <FaCalendarAlt size={12} /> Applied Date
+                <div style={{ fontSize: '12px', color: '#64748B', display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '4px' }}>
+                  <FaCalendarAlt size={11} /> Applied Date
                 </div>
-                <div style={{ fontSize: '14px', fontWeight: 600, color: '#F8FAFC' }}>
+                <div style={{ fontSize: '14px', fontWeight: 600, color: '#101828' }}>
                   {new Date(trackResult.applied_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
                 </div>
               </div>
             </div>
 
             {/* Visual 4-Stage Progress Stepper */}
-            <div style={{ marginBottom: '32px' }}>
-              <h3 style={{ fontSize: '16px', fontWeight: 800, color: '#FFFFFF', marginBottom: '20px' }}>
+            <div style={{ marginBottom: (trackResult.rejection_reason || (trackResult.timeline && trackResult.timeline.length > 0)) ? '24px' : '0' }}>
+              <h3 style={{ fontSize: '15px', fontWeight: 800, color: '#101828', marginBottom: '14px' }}>
                 Application Journey
               </h3>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '16px' }}>
+              <div className="track-stages-grid">
                 {stages.map((stage) => {
                   const isDone = stage.id < trackResult.current_stage || (stage.id === trackResult.current_stage && trackResult.stage_status === 'completed');
                   const isCurrent = stage.id === trackResult.current_stage && trackResult.stage_status !== 'completed' && trackResult.stage_status !== 'rejected';
@@ -415,35 +484,32 @@ export default function CustomerTrackApplication() {
                       key={stage.id}
                       style={{
                         background: isCurrent
-                          ? 'rgba(56, 189, 248, 0.12)'
+                          ? '#EAF2FF'
                           : isDone
-                          ? 'rgba(16, 185, 129, 0.1)'
+                          ? '#E8F7EF'
                           : isRejected
-                          ? 'rgba(239, 68, 68, 0.1)'
-                          : 'rgba(15, 23, 42, 0.4)',
+                          ? '#FEE2E2'
+                          : '#F5F8F7',
                         border: isCurrent
-                          ? '1px solid rgba(56, 189, 248, 0.4)'
+                          ? '1px solid #93C5FD'
                           : isDone
-                          ? '1px solid rgba(16, 185, 129, 0.3)'
+                          ? '1px solid #A7F3D0'
                           : isRejected
-                          ? '1px solid rgba(239, 68, 68, 0.3)'
-                          : '1px solid rgba(255, 255, 255, 0.08)',
-                        borderRadius: '16px',
-                        padding: '16px',
+                          ? '1px solid #FECACA'
+                          : '1px solid #E3EBE8',
+                        borderRadius: '8px',
+                        padding: '14px',
                         position: 'relative'
                       }}
                     >
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-                        <span style={{ fontSize: '11px', fontWeight: 800, color: isCurrent ? '#38BDF8' : isDone ? '#34D399' : '#64748B' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
+                        <span style={{ fontSize: '11px', fontWeight: 800, color: isCurrent ? '#1D4ED8' : isDone ? '#008A60' : isRejected ? '#B91C1C' : '#64748B' }}>
                           STAGE 0{stage.id}
                         </span>
                         {getStageIcon(stage.id, trackResult.current_stage, trackResult.stage_status)}
                       </div>
-                      <div style={{ fontSize: '14px', fontWeight: 800, color: isCurrent ? '#F8FAFC' : isDone ? '#F8FAFC' : '#94A3B8', marginBottom: '4px' }}>
+                      <div style={{ fontSize: '13px', fontWeight: 700, color: '#101828' }}>
                         {stage.title}
-                      </div>
-                      <div style={{ fontSize: '11px', color: '#64748B', lineHeight: 1.4 }}>
-                        {stage.desc}
                       </div>
                     </div>
                   );
@@ -454,51 +520,48 @@ export default function CustomerTrackApplication() {
             {/* Rejection Remarks Warning if Rejected */}
             {trackResult.rejection_reason && (
               <div style={{
-                background: 'rgba(239, 68, 68, 0.15)',
-                border: '1px solid rgba(239, 68, 68, 0.3)',
-                borderRadius: '16px',
-                padding: '18px 20px',
-                color: '#FCA5A5',
+                background: '#FEE2E2',
+                border: '1px solid #FECACA',
+                borderRadius: '8px',
+                padding: '14px 16px',
+                color: '#991B1B',
                 fontSize: '14px',
                 lineHeight: 1.5,
-                marginBottom: '28px'
+                marginBottom: (trackResult.timeline && trackResult.timeline.length > 0) ? '24px' : '0'
               }}>
-                <strong style={{ color: '#EF4444' }}>Status Remark:</strong> {trackResult.rejection_reason}
+                <strong style={{ color: '#B91C1C' }}>Status Remark:</strong> {trackResult.rejection_reason}
               </div>
             )}
 
             {/* Event Timeline History */}
             {trackResult.timeline && trackResult.timeline.length > 0 && (
               <div>
-                <h4 style={{ fontSize: '15px', fontWeight: 800, color: '#F8FAFC', marginBottom: '16px' }}>
+                <h4 style={{ fontSize: '14px', fontWeight: 800, color: '#101828', marginBottom: '12px' }}>
                   Activity Audit Logs
                 </h4>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                   {trackResult.timeline.map((evt, idx) => (
                     <div
                       key={idx}
                       style={{
                         display: 'flex',
-                        alignItems: 'flex-start',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
                         gap: '12px',
-                        background: 'rgba(15, 23, 42, 0.4)',
-                        border: '1px solid rgba(255, 255, 255, 0.05)',
-                        borderRadius: '12px',
-                        padding: '12px 16px'
+                        flexWrap: 'wrap',
+                        background: '#F5F8F7',
+                        border: '1px solid #E3EBE8',
+                        borderRadius: '8px',
+                        padding: '10px 14px'
                       }}
                     >
-                      <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#38BDF8', marginTop: '6px' }} />
-                      <div style={{ flex: 1 }}>
-                        <div style={{ fontSize: '13px', fontWeight: 700, color: '#F8FAFC' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                        <div style={{ width: '8px', height: '8px', borderRadius: '8px', background: '#008A60', flexShrink: 0 }} />
+                        <div style={{ fontSize: '13px', fontWeight: 600, color: '#101828' }}>
                           {evt.title || evt.event_type}
                         </div>
-                        {evt.description && (
-                          <div style={{ fontSize: '12px', color: '#94A3B8', marginTop: '2px' }}>
-                            {evt.description}
-                          </div>
-                        )}
                       </div>
-                      <div style={{ fontSize: '11px', color: '#64748B' }}>
+                      <div style={{ fontSize: '11px', color: '#64748B', fontWeight: 500 }}>
                         {new Date(evt.created_at).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' })}
                       </div>
                     </div>

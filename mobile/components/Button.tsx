@@ -8,7 +8,7 @@ import { Gradient } from './Gradient';
 interface ButtonProps {
   title: string;
   onPress: () => void;
-  variant?: 'primary' | 'secondary' | 'danger' | 'outline' | 'gold' | 'ghost';
+  variant?: 'primary' | 'secondary' | 'danger' | 'outline' | 'gold' | 'ghost' | 'teal';
   loading?: boolean;
   disabled?: boolean;
   style?: ViewStyle;
@@ -29,12 +29,13 @@ export const Button: React.FC<ButtonProps> = ({
   size = 'md',
 }) => {
   const { colors, isDark } = useTheme();
-  const isGradient = variant === 'primary' || variant === 'gold';
+  const isGradient = variant === 'primary' || variant === 'gold' || variant === 'teal';
 
   const getBackgroundColor = () => {
     if (disabled) return colors.inputBg;
     switch (variant) {
       case 'primary': return colors.primary;
+      case 'teal': return colors.teal;
       case 'secondary': return colors.bgSecondary;
       case 'danger': return colors.error;
       case 'outline': return 'transparent';
@@ -47,13 +48,14 @@ export const Button: React.FC<ButtonProps> = ({
   const getTextColor = () => {
     if (disabled) return colors.textLight;
     if (variant === 'outline' || variant === 'ghost') return colors.primary;
+    if (variant === 'teal') return '#FFFFFF';
     if (variant === 'secondary') return colors.text;
     if (variant === 'gold') return '#1A1207';
     return '#FFFFFF';
   };
 
   const getGradientColors = () => {
-    return variant === 'gold' ? colors.gradientGold : colors.gradientPrimary;
+    return variant === 'gold' ? colors.gradientGold : variant === 'teal' ? [colors.teal, colors.tealDim || colors.teal] : colors.gradientPrimary;
   };
 
   const paddingY = size === 'sm' ? 10 : size === 'lg' ? 18 : 14;
@@ -80,7 +82,7 @@ export const Button: React.FC<ButtonProps> = ({
           styles.button,
           {
             paddingVertical: paddingY,
-            shadowColor: variant === 'gold' ? colors.gold : colors.primary,
+            shadowColor: variant === 'gold' ? colors.gold : variant === 'teal' ? colors.teal : colors.primary,
             shadowOffset: { width: 0, height: 4 },
             shadowOpacity: isDark ? 0.35 : 0.2,
             shadowRadius: 8,

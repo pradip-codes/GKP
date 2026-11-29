@@ -685,6 +685,7 @@ export default function CareersScreen() {
               </View>
 
               <Button
+                variant="teal"
                 title={i18n.t('careers.apply_for_this_role','Apply for this Role')}
                 onPress={() => {
                   const role = job.role;
@@ -1035,6 +1036,7 @@ export default function CareersScreen() {
           />
 
           <Button
+            variant="teal"
             title={i18n.t('careers.complete_candidate_registration','Complete Candidate Registration')}
             onPress={handleApply}
             loading={submitting}
@@ -1066,6 +1068,7 @@ export default function CareersScreen() {
           </View>
 
           <Button
+            variant="teal"
             title={i18n.t('careers.search_candidate_record','Search Candidate Record')}
             onPress={handleCheckStatus}
             loading={searchingStatus}

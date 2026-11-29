@@ -226,7 +226,7 @@ const styles = StyleSheet.create({
   container: {
     flexGrow: 1,
     padding: spacing.md,
-    backgroundColor: '#0B1120',
+    backgroundColor: colors.bg,
   },
   header: {
     flexDirection: 'row',
@@ -241,25 +241,25 @@ const styles = StyleSheet.create({
   headerSubtitle: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#94A3B8',
+    color: colors.textLight,
     letterSpacing: 1.5,
   },
   headerTitle: {
     fontSize: 22,
     fontWeight: '800',
-    color: '#fff',
+    color: colors.text,
   },
   card: {
     padding: spacing.lg,
-    borderRadius: 20,
-    backgroundColor: '#1E293B',
+    borderRadius: 8,
+    backgroundColor: colors.card,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: colors.border,
   },
   cardTitle: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#fff',
+    color: colors.text,
     marginBottom: 4,
   },
   cardSubtitle: {
@@ -277,10 +277,10 @@ const styles = StyleSheet.create({
   searchBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#0F172A',
-    borderRadius: 10,
+    backgroundColor: colors.bgSecondary,
+    borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: colors.border,
     paddingHorizontal: spacing.md,
     paddingVertical: 10,
     gap: spacing.sm,
@@ -288,7 +288,7 @@ const styles = StyleSheet.create({
   searchInput: {
     flex: 1,
     fontSize: 13,
-    color: '#fff',
+    color: colors.text,
     padding: 0,
   },
   errorBox: {
@@ -313,13 +313,13 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'flex-start',
     borderBottomWidth: 1,
-    borderBottomColor: '#334155',
+    borderBottomColor: colors.border,
     paddingBottom: spacing.sm,
   },
   productName: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#fff',
+    color: colors.text,
   },
   bankName: {
     fontSize: 11,
@@ -342,7 +342,7 @@ const styles = StyleSheet.create({
   },
   detailItem: {
     flex: 1,
-    backgroundColor: '#0F172A',
+    backgroundColor: colors.bgSecondary,
     padding: spacing.sm,
     borderRadius: 8,
   },
@@ -354,21 +354,21 @@ const styles = StyleSheet.create({
   detailValue: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#fff',
+    color: colors.text,
     marginTop: 2,
   },
   remarkBox: {
-    backgroundColor: '#0F172A',
+    backgroundColor: colors.bgSecondary,
     borderRadius: 8,
     padding: spacing.sm,
     marginTop: spacing.sm,
     borderLeftWidth: 3,
-    borderLeftColor: colors.primary,
+    borderLeftColor: colors.teal,
   },
   remarkLabel: {
     fontSize: 10,
     fontWeight: '700',
-    color: colors.primaryLight,
+    color: colors.teal,
   },
   remarkText: {
     fontSize: 12,
@@ -379,7 +379,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.lg,
     paddingTop: spacing.sm,
     borderTopWidth: 1,
-    borderTopColor: '#334155',
+    borderTopColor: colors.border,
   },
   progressTitle: {
     fontSize: 12,
@@ -398,14 +398,14 @@ const styles = StyleSheet.create({
   stageDot: {
     width: 22,
     height: 22,
-    borderRadius: 11,
-    backgroundColor: '#334155',
+    borderRadius: 8,
+    backgroundColor: colors.border,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 4,
   },
   activeDot: {
-    backgroundColor: colors.primary,
+    backgroundColor: colors.teal,
   },
   rejectedDot: {
     backgroundColor: '#EF4444',
@@ -413,7 +413,7 @@ const styles = StyleSheet.create({
   stageDotText: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#fff',
+    color: colors.text,
   },
   stageStepName: {
     fontSize: 9,
