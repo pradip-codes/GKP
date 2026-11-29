@@ -151,7 +151,7 @@ export default function InstantApplyScreen() {
         {/* Header */}
         <View style={styles.header}>
           <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
-            <Icon name="chevron-left" size={24} color="#fff" />
+            <Icon name="chevron-left" size={24} color={colors.text} />
           </TouchableOpacity>
           <View style={{ flex: 1 }}>
             <Text style={styles.headerTitle}>{headerTitle}</Text>
@@ -199,7 +199,7 @@ export default function InstantApplyScreen() {
                   <Text style={styles.prefixText}>+91</Text>
                 </View>
                 <TextInput
-                  style={[styles.fieldInput, { flex: 1, borderTopLeftRadius: 0, borderBottomLeftRadius: 0 }]}
+                  style={[styles.fieldInput, { flex: 1, marginBottom: 0 }]}
                   value={mobile}
                   onChangeText={(t) => setMobile(t.replace(/\D/g, '').slice(0, 10))}
                   placeholder={i18n.t('apply.10_digit_mobile_number','10-digit mobile number')}

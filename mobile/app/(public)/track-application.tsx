@@ -67,7 +67,7 @@ export default function TrackApplicationScreen() {
   };
 
   return (
-    <ScrollView contentContainerStyle={[styles.container, { flexGrow: 1, justifyContent: 'center' }]} keyboardShouldPersistTaps="handled">
+    <ScrollView contentContainerStyle={[styles.container, { flexGrow: 1 }]} keyboardShouldPersistTaps="handled">
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
@@ -79,7 +79,8 @@ export default function TrackApplicationScreen() {
         </View>
       </View>
 
-      {/* Search Card */}
+      {/* Search Card — centered below header */}
+      <View style={{ flex: 1, justifyContent: 'center' }}>
       <Card style={[styles.card, { alignSelf: 'center', width: '100%', maxWidth: 480 }]}>
         <Text style={styles.cardTitle}>{i18n.t('track_application.application_status_tracker','Application Status Tracker')} </Text>
         <Text style={styles.inputLabel}>{i18n.t('track_application.application_number','Application Number')} </Text>
@@ -130,6 +131,8 @@ export default function TrackApplicationScreen() {
           style={{ marginTop: spacing.md }}
         />
       </Card>
+
+      </View>
 
       {/* Result Card */}
       {applicationData && (

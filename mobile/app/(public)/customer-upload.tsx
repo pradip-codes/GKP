@@ -198,7 +198,7 @@ export default function CustomerUploadScreen() {
   ];
 
   return (
-    <ScrollView contentContainerStyle={[styles.container, { flexGrow: 1, justifyContent: 'center' }]} keyboardShouldPersistTaps="handled">
+    <ScrollView contentContainerStyle={[styles.container, { flexGrow: 1 }]} keyboardShouldPersistTaps="handled">
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
@@ -210,7 +210,8 @@ export default function CustomerUploadScreen() {
         </View>
       </View>
 
-      {/* Main Card */}
+      {/* Main Card — centered below header */}
+      <View style={{ flex: 1, justifyContent: 'center' }}>
       <Card style={[styles.card, { alignSelf: 'center', width: '100%', maxWidth: 480 }]}>
         <Text style={styles.cardTitle}>{i18n.t('customer_upload.upload_verification_proofs','Upload Verification Proofs')} </Text>
         <Text style={styles.inputLabel}>{i18n.t('customer_upload.upload_token_application_reference_id','Upload Token / Application Reference ID *')} </Text>
@@ -315,7 +316,9 @@ export default function CustomerUploadScreen() {
           </View>
         </TouchableOpacity>
       </Modal>
-    </ScrollView>
+          </View>
+
+</ScrollView>
   );
 }
 
