@@ -145,7 +145,9 @@ const syncWalletBalance = async (partnerId, client) => {
         COALESCE(SUM(CASE WHEN transaction_type = 'TEAM_COMMISSION' THEN credit ELSE 0 END), 0.00)::numeric as team_earn,
         COALESCE(SUM(CASE WHEN transaction_type = 'PERSONAL_COMMISSION' THEN credit ELSE 0 END), 0.00)::numeric as personal_earn,
         COALESCE(SUM(CASE WHEN transaction_type = 'REFERRAL_BONUS' THEN credit ELSE 0 END), 0.00)::numeric as ref_bonus,
-        COALESCE(SUM(CASE WHEN transaction_type = 'OVERRIDE_COMMISSION' THEN credit ELSE 0 END), 0.00)::numeric as override_earn
+        COALESCE(SUM(CASE WHEN transaction_type = 'OVERRIDE_COMMISSION' THEN credit ELSE 0 END), 0.00)::numeric as override_earn,
+        COALESCE(SUM(CASE WHEN transaction_type = 'COMMISSION_RELEASE' THEN credit ELSE 0 END), 0.00)::numeric as release_earn,
+        COALESCE(SUM(CASE WHEN transaction_type NOT IN ('TEAM_COMMISSION','PERSONAL_COMMISSION','REFERRAL_BONUS','OVERRIDE_COMMISSION','COMMISSION_RELEASE','WITHDRAWAL','WITHDRAWAL_SETTLED','WITHDRAWAL_CANCELLED','WITHDRAWAL_REJECTED','ADJUSTMENT','PENALTY_DEDUCTION') AND credit > 0 THEN credit ELSE 0 END), 0.00)::numeric as other_commission_earn
       FROM wallet_ledger 
       WHERE (partner_id = $1::uuid OR ($2::uuid IS NOT NULL AND partner_id = $2::uuid) OR wallet_id IN (SELECT id FROM partner_wallets WHERE partner_id = ANY(ARRAY[$1::uuid, $2::uuid]))) 
         AND LOWER(status) IN ('released', 'approved', 'completed')
@@ -153,7 +155,8 @@ const syncWalletBalance = async (partnerId, client) => {
     ),
     debit_stats AS (
       SELECT 
-        COALESCE(SUM(debit), 0.00)::numeric as completed_debits
+        COALESCE(SUM(debit), 0.00)::numeric as completed_debits,
+        COALESCE(SUM(CASE WHEN transaction_type IN ('WITHDRAWAL_SETTLED','WITHDRAWAL') THEN debit ELSE 0 END), 0.00)::numeric as payout_debits
       FROM wallet_ledger 
       WHERE (partner_id = $1::uuid OR ($2::uuid IS NOT NULL AND partner_id = $2::uuid) OR wallet_id IN (SELECT id FROM partner_wallets WHERE partner_id = ANY(ARRAY[$1::uuid, $2::uuid]))) AND LOWER(status) IN ('released', 'approved', 'completed')
     ),
@@ -180,14 +183,14 @@ const syncWalletBalance = async (partnerId, client) => {
     UPDATE partner_wallets PW SET
       available_balance = GREATEST(0.00, (CS.completed_credits - DS.completed_debits - LS.locked_bal)::numeric),
       hold_balance = HS.hold_bal,
-      total_earned = (CS.team_earn + CS.personal_earn + CS.ref_bonus + CS.override_earn)::numeric,
-      total_withdrawn = DS.completed_debits,
+      total_earned = (CS.team_earn + CS.personal_earn + CS.ref_bonus + CS.override_earn + CS.release_earn + CS.other_commission_earn)::numeric,
+      total_withdrawn = DS.payout_debits,
       personal_earnings = CS.personal_earn,
       team_earnings = CS.team_earn,
       referral_bonus = CS.ref_bonus,
       pending_team_commission = HS.team_pending,
       pending_balance = HS.hold_bal,
-      withdrawn_balance = DS.completed_debits,
+      withdrawn_balance = DS.payout_debits,
       override_balance = CS.override_earn,
       locked_balance = LS.locked_bal,
       last_updated = NOW()
