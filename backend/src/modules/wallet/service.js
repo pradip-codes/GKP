@@ -147,7 +147,7 @@ const syncWalletBalance = async (partnerId, client) => {
         COALESCE(SUM(CASE WHEN transaction_type = 'REFERRAL_BONUS' THEN credit ELSE 0 END), 0.00)::numeric as ref_bonus,
         COALESCE(SUM(CASE WHEN transaction_type = 'OVERRIDE_COMMISSION' THEN credit ELSE 0 END), 0.00)::numeric as override_earn
       FROM wallet_ledger 
-      WHERE (partner_id = $1::uuid OR ($2::uuid IS NOT NULL AND partner_id = $2::uuid) OR wallet_id IN (SELECT id FROM partner_wallets WHERE partner_id = $1::uuid)) 
+      WHERE (partner_id = $1::uuid OR ($2::uuid IS NOT NULL AND partner_id = $2::uuid) OR wallet_id IN (SELECT id FROM partner_wallets WHERE partner_id = ANY(ARRAY[$1::uuid, $2::uuid]))) 
         AND LOWER(status) IN ('released', 'approved', 'completed')
         AND transaction_type NOT IN ('WITHDRAWAL_CANCELLED', 'WITHDRAWAL_REJECTED')
     ),
@@ -155,14 +155,14 @@ const syncWalletBalance = async (partnerId, client) => {
       SELECT 
         COALESCE(SUM(debit), 0.00)::numeric as completed_debits
       FROM wallet_ledger 
-      WHERE (partner_id = $1::uuid OR ($2::uuid IS NOT NULL AND partner_id = $2::uuid) OR wallet_id IN (SELECT id FROM partner_wallets WHERE partner_id = $1::uuid)) AND LOWER(status) IN ('released', 'approved', 'completed')
+      WHERE (partner_id = $1::uuid OR ($2::uuid IS NOT NULL AND partner_id = $2::uuid) OR wallet_id IN (SELECT id FROM partner_wallets WHERE partner_id = ANY(ARRAY[$1::uuid, $2::uuid]))) AND LOWER(status) IN ('released', 'approved', 'completed')
     ),
     hold_stats AS (
       SELECT 
         COALESCE(SUM(credit), 0.00)::numeric as hold_bal,
         COALESCE(SUM(CASE WHEN transaction_type = 'TEAM_COMMISSION' THEN credit ELSE 0 END), 0.00)::numeric as team_pending
       FROM wallet_ledger 
-      WHERE (partner_id = $1::uuid OR ($2::uuid IS NOT NULL AND partner_id = $2::uuid) OR wallet_id IN (SELECT id FROM partner_wallets WHERE partner_id = $1::uuid)) AND LOWER(status) IN ('pending approval', 'pending')
+      WHERE (partner_id = $1::uuid OR ($2::uuid IS NOT NULL AND partner_id = $2::uuid) OR wallet_id IN (SELECT id FROM partner_wallets WHERE partner_id = ANY(ARRAY[$1::uuid, $2::uuid]))) AND LOWER(status) IN ('pending approval', 'pending')
     ),
     locked_stats AS (
       SELECT 
@@ -192,7 +192,7 @@ const syncWalletBalance = async (partnerId, client) => {
       locked_balance = LS.locked_bal,
       last_updated = NOW()
     FROM credit_stats CS, debit_stats DS, hold_stats HS, locked_stats LS
-    WHERE PW.partner_id = $1::uuid
+    WHERE PW.partner_id = ANY(ARRAY[$1::uuid, $2::uuid])
     RETURNING available_balance, hold_balance, total_earned
   `, [pId, uId]);
 
