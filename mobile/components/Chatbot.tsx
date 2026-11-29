@@ -13,6 +13,7 @@ import { colors } from '../theme/colors';
 import { spacing } from '../theme/spacing';
 import { Card } from './Card';
 import { Icon } from './Icon';
+import apiClient from '../services/api';
 import { Button } from './Button';
 import i18n from '../i18n';
 import { useTranslation } from 'react-i18next';
@@ -74,18 +75,27 @@ export default function Chatbot() {
     setInputText('');
     setIsTyping(true);
 
-    // Simulate bot response
-    setTimeout(() => {
-      const response = getBotResponse(inputText.toLowerCase());
-      const botMessage: Message = {
-        id: (Date.now() + 1).toString(),
-        text: response,
-        sender: 'bot',
-        timestamp: new Date(),
-      };
-      setMessages((prev) => [...prev, botMessage]);
-      setIsTyping(false);
-    }, 1000);
+    // Real AI assistant — POST /chatbot/message, FAQ fallback on failure
+    (async () => {
+      let reply: string | null = null;
+      try {
+        const res = await apiClient.post('/chatbot/message', { message: inputText });
+        reply = res?.data?.reply || res?.data?.message || res?.data?.data?.reply || res?.data?.data?.message || null;
+      } catch {
+        reply = null;
+      }
+      if (!reply) reply = getBotResponse(inputText.toLowerCase());
+      setTimeout(() => {
+        const botMessage: Message = {
+          id: (Date.now() + 1).toString(),
+          text: reply as string,
+          sender: 'bot',
+          timestamp: new Date(),
+        };
+        setMessages((prev) => [...prev, botMessage]);
+        setIsTyping(false);
+      }, 500);
+    })();
   };
 
   const getBotResponse = (query: string): string => {
