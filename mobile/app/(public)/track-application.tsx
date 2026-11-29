@@ -67,11 +67,11 @@ export default function TrackApplicationScreen() {
   };
 
   return (
-    <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+    <ScrollView contentContainerStyle={[styles.container, { flexGrow: 1, justifyContent: 'center' }]} keyboardShouldPersistTaps="handled">
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
-          <Icon name="chevron-left" size={24} color="#fff" />
+          <Icon name="chevron-left" size={24} color={colors.text} />
         </TouchableOpacity>
         <View style={{ flex: 1 }}>
           <Text style={styles.headerSubtitle}>{i18n.t('track_application.customer_self_service','CUSTOMER SELF-SERVICE')} </Text>
@@ -80,12 +80,8 @@ export default function TrackApplicationScreen() {
       </View>
 
       {/* Search Card */}
-      <Card style={styles.card}>
+      <Card style={[styles.card, { alignSelf: 'center', width: '100%', maxWidth: 480 }]}>
         <Text style={styles.cardTitle}>{i18n.t('track_application.application_status_tracker','Application Status Tracker')} </Text>
-        <Text style={styles.cardSubtitle}>
-          Enter your Application Reference Number and 10-digit registered mobile number to check real-time approval status.
-        </Text>
-
         <Text style={styles.inputLabel}>{i18n.t('track_application.application_number','Application Number')} </Text>
         <View style={styles.searchBox}>
           <Icon name="search" size={18} color={colors.textLight} />
@@ -127,6 +123,7 @@ export default function TrackApplicationScreen() {
         )}
 
         <Button
+          variant="teal"
           title={i18n.t('track_application.track_status','Track Status')}
           onPress={handleTrack}
           loading={loading}
