@@ -28,8 +28,7 @@ const JOB_OPENINGS = [
     id: '1',
     role: 'Telecaller / Sales Associate (TC)',
     department: 'Sales & Telecalling Support',
-    location: 'Pune, Maharashtra / Hybrid',
-    salary: '₹18,000 - ₹28,000 / month + Incentives',
+    location: 'Pune / Patna',
     type: 'Full-Time',
     openings: 12,
   },
@@ -37,8 +36,7 @@ const JOB_OPENINGS = [
     id: '2',
     role: 'Team Leader (TL)',
     department: 'Sales & Team Management',
-    location: 'Pune / Mumbai',
-    salary: '₹35,000 - ₹50,000 / month + Team Override',
+    location: 'Pune / Patna',
     type: 'Full-Time',
     openings: 4,
   },
@@ -46,8 +44,7 @@ const JOB_OPENINGS = [
     id: '3',
     role: 'Operations & KYC Specialist',
     department: 'Verification & Banking Operations',
-    location: 'Pune, Maharashtra',
-    salary: '₹22,000 - ₹32,000 / month',
+    location: 'Pune / Patna',
     type: 'Full-Time',
     openings: 5,
   },
@@ -685,11 +682,6 @@ export default function CareersScreen() {
               <View style={styles.jobMetaRow}>
                 <Text style={styles.jobMeta}>📍 {job.location}</Text>
                 <Text style={styles.jobMeta}>💼 {job.type}</Text>
-              </View>
-
-              <View style={styles.salaryBox}>
-                <Text style={styles.salaryLabel}>{i18n.t('careers.package','Package')} </Text>
-                <Text style={styles.salaryValue}>{job.salary}</Text>
               </View>
 
               <Button
@@ -1394,23 +1386,6 @@ const styles = StyleSheet.create({
   jobMeta: {
     fontSize: 11,
     color: colors.textMid,
-  },
-  salaryBox: {
-    backgroundColor: colors.bgSecondary,
-    borderRadius: 8,
-    padding: spacing.sm,
-    marginTop: spacing.sm,
-  },
-  salaryLabel: {
-    fontSize: 10,
-    color: colors.textMid,
-    fontWeight: '600',
-  },
-  salaryValue: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: colors.primary,
-    marginTop: 1,
   },
   statusResultCard: {
     backgroundColor: colors.bgSecondary,
