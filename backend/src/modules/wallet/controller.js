@@ -2568,6 +2568,78 @@ const handleRazorpayWebhook = async (req, res, next) => {
   }
 };
 
+
+// GET /wallet/admin/audit-logs — wallet_audit_logs records
+const getWalletAuditLogs = async (req, res, next) => {
+  try {
+    const { page, limit, offset } = getPaginationParams(req.query);
+    const { partner_id, action } = req.query;
+    let where = 'WHERE 1=1';
+    const values = []; let idx = 1;
+    if (partner_id) { where += ` AND (pw.partner_id = $${idx} OR pw.user_id = $${idx})`; values.push(partner_id); idx++; }
+    if (action) { where += ` AND al.action = $${idx++}`; values.push(action); }
+    const [count, data] = await Promise.all([
+      query(`SELECT COUNT(*) FROM wallet_audit_logs al JOIN partner_wallets pw ON pw.id = al.wallet_id ${where}`, values),
+      query(`SELECT al.*, pw.partner_id, COALESCE(ap.partner_code,'') partner_code, COALESCE(ap.first_name,'') first_name, COALESCE(ap.last_name,'') last_name
+             FROM wallet_audit_logs al JOIN partner_wallets pw ON pw.id = al.wallet_id
+             LEFT JOIN partner_profiles ap ON (ap.id = pw.partner_id OR ap.user_id = pw.partner_id)
+             ${where} ORDER BY al.created_at DESC LIMIT $${idx++} OFFSET $${idx++}`, [...values, limit, offset])
+    ]);
+    return paginate(res, data.rows, parseInt(count.rows[0].count), page, limit);
+  } catch (err) { next(err); }
+};
+
+// GET /wallet/admin/bonuses — wallet_bonus records
+const getWalletBonuses = async (req, res, next) => {
+  try {
+    const { page, limit, offset } = getPaginationParams(req.query);
+    const { partner_id, status } = req.query;
+    let where = 'WHERE 1=1';
+    const values = []; let idx = 1;
+    if (partner_id) { where += ` AND (wb.partner_id = $${idx} OR ap.user_id = $${idx})`; values.push(partner_id); idx++; }
+    if (status) { where += ` AND wb.status = $${idx++}`; values.push(status); }
+    const [count, data] = await Promise.all([
+      query(`SELECT COUNT(*) FROM wallet_bonus wb LEFT JOIN partner_profiles ap ON ap.id = wb.partner_id ${where}`, values),
+      query(`SELECT wb.*, COALESCE(ap.partner_code,'') partner_code, COALESCE(ap.first_name,'') first_name, COALESCE(ap.last_name,'') last_name
+             FROM wallet_bonus wb LEFT JOIN partner_profiles ap ON ap.id = wb.partner_id ${where}
+             ORDER BY wb.created_at DESC LIMIT $${idx++} OFFSET $${idx++}`, [...values, limit, offset])
+    ]);
+    return paginate(res, data.rows, parseInt(count.rows[0].count), page, limit);
+  } catch (err) { next(err); }
+};
+
+// GET /wallet/admin/adjustments — wallet_adjustments records
+const getWalletAdjustments = async (req, res, next) => {
+  try {
+    const { page, limit, offset } = getPaginationParams(req.query);
+    const { partner_id } = req.query;
+    let where = 'WHERE 1=1';
+    const values = []; let idx = 1;
+    if (partner_id) { where += ` AND (wa.partner_id = $${idx} OR ap.user_id = $${idx})`; values.push(partner_id); idx++; }
+    const [count, data] = await Promise.all([
+      query(`SELECT COUNT(*) FROM wallet_adjustments wa LEFT JOIN partner_profiles ap ON ap.id = wa.partner_id ${where}`, values),
+      query(`SELECT wa.*, COALESCE(ap.partner_code,'') partner_code, COALESCE(ap.first_name,'') first_name, COALESCE(ap.last_name,'') last_name
+             FROM wallet_adjustments wa LEFT JOIN partner_profiles ap ON ap.id = wa.partner_id ${where}
+             ORDER BY wa.created_at DESC LIMIT $${idx++} OFFSET $${idx++}`, [...values, limit, offset])
+    ]);
+    return paginate(res, data.rows, parseInt(count.rows[0].count), page, limit);
+  } catch (err) { next(err); }
+};
+
+// GET /wallet/admin/reconciliation-records — wallet_reconciliation rows
+const getReconciliationRecords = async (req, res, next) => {
+  try {
+    const { page, limit, offset } = getPaginationParams(req.query);
+    const [count, data] = await Promise.all([
+      query(`SELECT COUNT(*) FROM wallet_reconciliation`),
+      query(`SELECT wr.*, COALESCE(ap.partner_code,'') partner_code, COALESCE(ap.first_name,'') first_name, COALESCE(ap.last_name,'') last_name
+             FROM wallet_reconciliation wr LEFT JOIN partner_profiles ap ON ap.id = wr.partner_id
+             ORDER BY wr.created_at DESC LIMIT $${1} OFFSET $${2}`, [limit, offset])
+    ]);
+    return paginate(res, data.rows, parseInt(count.rows[0].count), page, limit);
+  } catch (err) { next(err); }
+};
+
 module.exports = {
   getWallet,
   getTransactions,
@@ -2608,6 +2680,10 @@ module.exports = {
   getBankEditHistory,
   getWalletAnalyticsController,
   getWalletReconciliationController,
+  getWalletAuditLogs,
+  getWalletBonuses,
+  getWalletAdjustments,
+  getReconciliationRecords,
   getWalletStatementController,
   releaseCommission,
   rejectCommission,

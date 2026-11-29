@@ -21,6 +21,10 @@ router.put('/bank-details', requireApprovedPartnerOrAdmin, validateBankDetails, 
 
 // Withdrawals Routing (Admin & Polymorphic Partner Handlers)
 router.get('/admin/overview', authorize('ADMIN', 'SUPER_ADMIN'), walletCtrl.getWalletOverview);
+router.get('/admin/audit-logs', authorize('ADMIN', 'SUPER_ADMIN'), walletCtrl.getWalletAuditLogs);
+router.get('/admin/bonuses', authorize('ADMIN', 'SUPER_ADMIN'), walletCtrl.getWalletBonuses);
+router.get('/admin/adjustments', authorize('ADMIN', 'SUPER_ADMIN'), walletCtrl.getWalletAdjustments);
+router.get('/admin/reconciliation-records', authorize('ADMIN', 'SUPER_ADMIN'), walletCtrl.getReconciliationRecords);
 router.get('/admin/partners-overview', authorize('ADMIN', 'SUPER_ADMIN'), walletCtrl.getPartnersOverview);
 router.get('/admin/razorpay/balance', authorize('ADMIN', 'SUPER_ADMIN'), walletCtrl.getRazorpayAccountSummary);
 router.get('/admin/cashfree/balance', authorize('ADMIN', 'SUPER_ADMIN'), walletCtrl.getCashfreeAccountSummary);
