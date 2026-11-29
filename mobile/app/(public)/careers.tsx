@@ -1121,7 +1121,7 @@ const styles = StyleSheet.create({
   tabRow: {
     flexDirection: 'row',
     backgroundColor: '#fff',
-    borderRadius: 12,
+    borderRadius: 8,
     padding: 4,
     marginBottom: spacing.md,
     borderWidth: 1,
@@ -1134,7 +1134,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   activeTabBtn: {
-    backgroundColor: colors.primary,
+    backgroundColor: colors.teal,
   },
   tabBtnText: {
     fontSize: 12,
@@ -1147,7 +1147,7 @@ const styles = StyleSheet.create({
   },
   card: {
     padding: spacing.lg,
-    borderRadius: 20,
+    borderRadius: 8,
     backgroundColor: '#fff',
     borderWidth: 1,
     borderColor: colors.border,
@@ -1171,7 +1171,7 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 14,
     fontWeight: '800',
-    color: colors.primary,
+    color: colors.teal,
     marginTop: spacing.md,
     marginBottom: spacing.xs,
     borderTopWidth: 1,
@@ -1200,7 +1200,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.inputBg,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: 10,
+    borderRadius: 8,
     paddingHorizontal: spacing.md,
     paddingVertical: 10,
     fontSize: 13,
@@ -1216,8 +1216,8 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   otpBtn: {
-    backgroundColor: colors.primary,
-    borderRadius: 10,
+    backgroundColor: colors.teal,
+    borderRadius: 8,
     paddingHorizontal: 14,
     paddingVertical: 11,
     justifyContent: 'center',
@@ -1250,7 +1250,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#ECFDF5',
     borderWidth: 1,
     borderColor: '#6EE7B7',
-    borderRadius: 10,
+    borderRadius: 8,
     paddingHorizontal: 12,
     paddingVertical: 11,
   },
@@ -1274,7 +1274,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#ECFDF5',
     borderWidth: 1,
     borderColor: '#6EE7B7',
-    borderRadius: 20,
+    borderRadius: 8,
     paddingHorizontal: 10,
     paddingVertical: 4,
     marginTop: 4,
@@ -1288,7 +1288,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.inputBg,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: 10,
+    borderRadius: 8,
     paddingHorizontal: spacing.md,
     paddingVertical: 11,
     flexDirection: 'row',
@@ -1309,7 +1309,7 @@ const styles = StyleSheet.create({
   },
   modalCard: {
     backgroundColor: '#fff',
-    borderRadius: 16,
+    borderRadius: 8,
     maxHeight: '60%',
     paddingVertical: spacing.sm,
   },
@@ -1327,7 +1327,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: colors.inputBg,
-    borderRadius: 10,
+    borderRadius: 8,
     borderWidth: 1,
     borderColor: colors.border,
     paddingHorizontal: spacing.md,
@@ -1342,7 +1342,7 @@ const styles = StyleSheet.create({
   },
   jobCard: {
     padding: spacing.md,
-    borderRadius: 16,
+    borderRadius: 8,
     backgroundColor: '#fff',
     borderWidth: 1,
     borderColor: colors.border,
@@ -1376,7 +1376,7 @@ const styles = StyleSheet.create({
   openingText: {
     fontSize: 10,
     fontWeight: '700',
-    color: colors.primary,
+    color: colors.teal,
   },
   jobMetaRow: {
     flexDirection: 'row',
@@ -1389,7 +1389,7 @@ const styles = StyleSheet.create({
   },
   statusResultCard: {
     backgroundColor: colors.bgSecondary,
-    borderRadius: 12,
+    borderRadius: 8,
     padding: spacing.md,
     marginTop: spacing.md,
     borderWidth: 1,
@@ -1416,6 +1416,6 @@ const styles = StyleSheet.create({
   stagePillText: {
     fontSize: 11,
     fontWeight: '800',
-    color: colors.primary,
+    color: colors.teal,
   },
 });
