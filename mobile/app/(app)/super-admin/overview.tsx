@@ -18,6 +18,8 @@ import apiClient from '../../../services/api';
 import { colors } from '../../../theme/colors';
 import { typography } from '../../../theme/typography';
 import { spacing } from '../../../theme/spacing';
+import i18n from '../../../i18n';
+import { useTranslation } from 'react-i18next';
 
 // Mobile port of website SuperAdminOverview.jsx — Master Control Overview
 // Tabs: overview | customers | partners | employees | team | applications | admins | financials
@@ -28,6 +30,7 @@ const inr = (n: any) => `₹${parseFloat(n || 0).toLocaleString('en-IN')}`;
 const arr = (x: any): any[] => (Array.isArray(x) ? x : x?.data || x?.rows || x?.employees || x?.members || x?.applications || x?.partners || []);
 
 export default function SuperAdminOverviewScreen() {
+  useTranslation(); // subscribe to language changes
   const router = useRouter();
   const { colors: tc, isDark } = useTheme() as any;
   const cardBg = isDark ? '#12121a' : '#ffffff';
@@ -289,7 +292,7 @@ export default function SuperAdminOverviewScreen() {
                   </View>
                 ))
               ) : (
-                <Text style={{ color: textMuted, fontSize: 13 }}>No trace data available.</Text>
+                <Text style={{ color: textMuted, fontSize: 13 }}>{i18n.t('overview.no_trace_data_available','No trace data available.')} </Text>
               )}
             </ScrollView>
           ) : (
@@ -319,7 +322,7 @@ export default function SuperAdminOverviewScreen() {
                 </>
               )}
               <Text style={[styles.modalSectionTitle, { color: textPrimary }]}>Applications ({modalApps.length})</Text>
-              {modalApps.length === 0 && !modalLoading && <Text style={{ fontSize: 12, color: textMuted }}>No applications found.</Text>}
+              {modalApps.length === 0 && !modalLoading && <Text style={{ fontSize: 12, color: textMuted }}>{i18n.t('overview.no_applications_found','No applications found.')} </Text>}
               {modalApps.slice(0, 20).map((a: any, i: number) => (
                 <View key={a.id || i} style={[styles.modalAppRow, { borderColor }]}>
                   <View style={{ flex: 1 }}>
@@ -329,7 +332,7 @@ export default function SuperAdminOverviewScreen() {
                     <Text style={{ fontSize: 11, color: textMuted }}>{a.status} {a.commission_amount ? `• ${inr(a.commission_amount)}` : ''}</Text>
                   </View>
                   <TouchableOpacity onPress={() => handleViewTrace(a)}>
-                    <Text style={{ fontSize: 11, fontWeight: '800', color: colors.primary }}>TRACE</Text>
+                    <Text style={{ fontSize: 11, fontWeight: '800', color: colors.primary }}>{i18n.t('overview.trace','TRACE')} </Text>
                   </TouchableOpacity>
                 </View>
               ))}
@@ -364,7 +367,7 @@ export default function SuperAdminOverviewScreen() {
     return (
       <View style={styles.center}>
         <ActivityIndicator size="large" color={colors.primary} />
-        <Text style={{ color: textMuted, marginTop: 10 }}>Loading Master Overview...</Text>
+        <Text style={{ color: textMuted, marginTop: 10 }}>{i18n.t('overview.loading_master_overview','Loading Master Overview...')} </Text>
       </View>
     );
   }
@@ -378,12 +381,12 @@ export default function SuperAdminOverviewScreen() {
         {/* Header — website "Master Control Overview" */}
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <View>
-            <Text style={[styles.pageTitle, { color: textPrimary }]}>Master Control Overview</Text>
-            <Text style={{ fontSize: 12, color: textMuted }}>System-wide metrics & 360° directory</Text>
+            <Text style={[styles.pageTitle, { color: textPrimary }]}>{i18n.t('overview.master_control_overview','Master Control Overview')} </Text>
+            <Text style={{ fontSize: 12, color: textMuted }}>{i18n.t('overview.system_wide_metrics_360_directory','System-wide metrics & 360° directory')} </Text>
           </View>
           <TouchableOpacity style={styles.refreshBtn} onPress={() => fetchMasterData(true)}>
             <Icon name="refresh" size={16} color={colors.primary} />
-            <Text style={{ color: colors.primary, fontWeight: '700', fontSize: 12, marginLeft: 4 }}>Refresh</Text>
+            <Text style={{ color: colors.primary, fontWeight: '700', fontSize: 12, marginLeft: 4 }}>{i18n.t('overview.refresh','Refresh')} </Text>
           </TouchableOpacity>
         </View>
 
@@ -426,7 +429,7 @@ export default function SuperAdminOverviewScreen() {
         {/* ── OVERVIEW TAB ── */}
         {activeTab === 'overview' && (
           <View style={[styles.card, { backgroundColor: cardBg, borderColor }]}>
-            <Text style={[styles.sectionTitle, { color: textPrimary }]}>11-KPI System Metrics</Text>
+            <Text style={[styles.sectionTitle, { color: textPrimary }]}>{i18n.t('overview.11_kpi_system_metrics','11-KPI System Metrics')} </Text>
             <View style={styles.kpiGrid}>
               {kpis.map((k) => (
                 <TouchableOpacity
@@ -448,7 +451,7 @@ export default function SuperAdminOverviewScreen() {
           <View style={[styles.card, { backgroundColor: cardBg, borderColor }]}>
             {renderListHeader('Registered Customers Directory', 'View details of all customers and their applications across the system.',
               searchBox('Search customer name, mobile, email...', searchQuery, setSearchQuery))}
-            {filteredCustomers.length === 0 && <Text style={{ color: textMuted, fontSize: 12, textAlign: 'center', paddingVertical: 20 }}>No customers found.</Text>}
+            {filteredCustomers.length === 0 && <Text style={{ color: textMuted, fontSize: 12, textAlign: 'center', paddingVertical: 20 }}>{i18n.t('overview.no_customers_found','No customers found.')} </Text>}
             {filteredCustomers.map((c: any, i: number) => (
               <View key={c.id || i} style={[styles.row, { borderColor }]}>
                 <View style={{ flex: 1 }}>
@@ -461,7 +464,7 @@ export default function SuperAdminOverviewScreen() {
                   <Text style={{ fontSize: 11, fontWeight: '700', color: colors.success }}>{c.approved_cards || 0} approved</Text>
                 </View>
                 <TouchableOpacity style={styles.viewBtn} onPress={() => handleViewCustomer(c)}>
-                  <Text style={styles.viewBtnText}>View Details</Text>
+                  <Text style={styles.viewBtnText}>{i18n.t('overview.view_details','View Details')} </Text>
                 </TouchableOpacity>
               </View>
             ))}
@@ -473,7 +476,7 @@ export default function SuperAdminOverviewScreen() {
           <View style={[styles.card, { backgroundColor: cardBg, borderColor }]}>
             {renderListHeader('Partner Directory & 360 Info', 'View details, team members, total applications, and commission for each partner.',
               searchBox('Search partner code, name, mobile...', searchQuery, setSearchQuery))}
-            {filteredPartners.length === 0 && <Text style={{ color: textMuted, fontSize: 12, textAlign: 'center', paddingVertical: 20 }}>No partners found.</Text>}
+            {filteredPartners.length === 0 && <Text style={{ color: textMuted, fontSize: 12, textAlign: 'center', paddingVertical: 20 }}>{i18n.t('overview.no_partners_found','No partners found.')} </Text>}
             {filteredPartners.map((p: any, i: number) => (
               <View key={p.id || i} style={[styles.row, { borderColor }]}>
                 <View style={{ flex: 1 }}>
@@ -508,7 +511,7 @@ export default function SuperAdminOverviewScreen() {
           <View style={[styles.card, { backgroundColor: cardBg, borderColor }]}>
             {renderListHeader('Employees Directory', 'All registered employees, sales executives, and internal team staff across GharKaPaisa.',
               searchBox('Search name, employee ID, email...', searchQuery, setSearchQuery))}
-            {filteredEmployees.length === 0 && <Text style={{ color: textMuted, fontSize: 12, textAlign: 'center', paddingVertical: 20 }}>No employees found.</Text>}
+            {filteredEmployees.length === 0 && <Text style={{ color: textMuted, fontSize: 12, textAlign: 'center', paddingVertical: 20 }}>{i18n.t('overview.no_employees_found','No employees found.')} </Text>}
             {filteredEmployees.map((e: any, i: number) => (
               <View key={e.id || i} style={[styles.row, { borderColor }]}>
                 <View style={{ flex: 1 }}>
@@ -527,7 +530,7 @@ export default function SuperAdminOverviewScreen() {
           <View style={[styles.card, { backgroundColor: cardBg, borderColor }]}>
             {renderListHeader('Team Members Directory', 'Sub-agents, field executives, and network members.',
               searchBox('Search name, code, mobile...', searchQuery, setSearchQuery))}
-            {filteredTeam.length === 0 && <Text style={{ color: textMuted, fontSize: 12, textAlign: 'center', paddingVertical: 20 }}>No team members found.</Text>}
+            {filteredTeam.length === 0 && <Text style={{ color: textMuted, fontSize: 12, textAlign: 'center', paddingVertical: 20 }}>{i18n.t('overview.no_team_members_found','No team members found.')} </Text>}
             {filteredTeam.map((m: any, i: number) => (
               <View key={m.id || i} style={[styles.row, { borderColor }]}>
                 <View style={{ flex: 1 }}>
@@ -536,7 +539,7 @@ export default function SuperAdminOverviewScreen() {
                   <Text style={{ fontSize: 11, color: textMuted }} numberOfLines={1}>{m.email || ''} {m.mobile ? `• ${m.mobile}` : ''}</Text>
                 </View>
                 <TouchableOpacity style={styles.viewBtn} onPress={() => handleViewMember(m)}>
-                  <Text style={styles.viewBtnText}>Details</Text>
+                  <Text style={styles.viewBtnText}>{i18n.t('overview.details','Details')} </Text>
                 </TouchableOpacity>
               </View>
             ))}
@@ -548,7 +551,7 @@ export default function SuperAdminOverviewScreen() {
           <View style={[styles.card, { backgroundColor: cardBg, borderColor }]}>
             {renderListHeader('All Applications Tracking', 'Real-time 360° traceability across all application processes.',
               <TouchableOpacity style={styles.crmBtn} onPress={() => router.push('/(app)/super-admin/applications' as any)}>
-                <Text style={styles.crmBtnText}>Open Full CRM →</Text>
+                <Text style={styles.crmBtnText}>{i18n.t('overview.open_full_crm','Open Full CRM →')} </Text>
               </TouchableOpacity>)}
             {searchBox('Search app#, customer, partner, product...', searchQuery, setSearchQuery)}
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, marginTop: 8 }}>
@@ -571,7 +574,7 @@ export default function SuperAdminOverviewScreen() {
                 </TouchableOpacity>
               ))}
             </ScrollView>
-            {filteredApps.length === 0 && <Text style={{ color: textMuted, fontSize: 12, textAlign: 'center', paddingVertical: 20 }}>No applications found.</Text>}
+            {filteredApps.length === 0 && <Text style={{ color: textMuted, fontSize: 12, textAlign: 'center', paddingVertical: 20 }}>{i18n.t('overview.no_applications_found','No applications found.')} </Text>}
             {filteredApps.map((a: any, i: number) => (
               <View key={a.id || i} style={[styles.row, { borderColor }]}>
                 <View style={{ flex: 1 }}>
@@ -591,7 +594,7 @@ export default function SuperAdminOverviewScreen() {
                   </View>
                 </View>
                 <TouchableOpacity style={styles.viewBtn} onPress={() => handleViewTrace(a)}>
-                  <Text style={styles.viewBtnText}>Trace</Text>
+                  <Text style={styles.viewBtnText}>{i18n.t('overview.trace','Trace')} </Text>
                 </TouchableOpacity>
               </View>
             ))}
@@ -601,9 +604,9 @@ export default function SuperAdminOverviewScreen() {
         {/* ── ADMINS ── */}
         {activeTab === 'admins' && (
           <View style={[styles.card, { backgroundColor: cardBg, borderColor }]}>
-            <Text style={[styles.sectionTitle, { color: textPrimary }]}>System Administrators & Operations</Text>
+            <Text style={[styles.sectionTitle, { color: textPrimary }]}>{i18n.t('overview.system_administrators_operations','System Administrators & Operations')} </Text>
             {searchBox('Search admin...', searchQuery, setSearchQuery)}
-            {filteredAdmins.length === 0 && <Text style={{ color: textMuted, fontSize: 12, textAlign: 'center', paddingVertical: 20 }}>No admins found.</Text>}
+            {filteredAdmins.length === 0 && <Text style={{ color: textMuted, fontSize: 12, textAlign: 'center', paddingVertical: 20 }}>{i18n.t('overview.no_admins_found','No admins found.')} </Text>}
             {filteredAdmins.map((a: any, i: number) => (
               <View key={a.id || i} style={[styles.row, { borderColor }]}>
                 <View style={{ flex: 1 }}>
@@ -643,7 +646,7 @@ export default function SuperAdminOverviewScreen() {
                 ))}
               </View>
               {searchBox(finSubTab === 'ledger' ? 'Search transactions...' : 'Search withdrawals...', finSearch, setFinSearch)}
-              {finFiltered.length === 0 && <Text style={{ color: textMuted, fontSize: 12, textAlign: 'center', paddingVertical: 20 }}>No records found.</Text>}
+              {finFiltered.length === 0 && <Text style={{ color: textMuted, fontSize: 12, textAlign: 'center', paddingVertical: 20 }}>{i18n.t('overview.no_records_found','No records found.')} </Text>}
               {finFiltered.slice(0, 50).map((r: any, i: number) => (
                 <View key={r.id || i} style={[styles.row, { borderColor }]}>
                   <View style={{ flex: 1 }}>

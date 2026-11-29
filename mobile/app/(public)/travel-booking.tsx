@@ -8,6 +8,8 @@ import { Card } from '../../components/Card';
 import { Icon } from '../../components/Icon';
 import { Button } from '../../components/Button';
 import { fetchTravelServices } from '../../services/cms.service';
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
 
 interface TravelType {
   id: string;
@@ -59,6 +61,7 @@ const DEFAULT_TRAVEL_TYPES: TravelType[] = [
 ];
 
 export default function TravelBookingScreen() {
+  useTranslation(); // subscribe to language changes
   const [loading, setLoading] = useState(true);
   const [travelList, setTravelList] = useState<TravelType[]>(DEFAULT_TRAVEL_TYPES);
 
@@ -145,14 +148,14 @@ export default function TravelBookingScreen() {
         <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
           <Icon name="arrow-left" size={24} color={colors.text} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Travel Booking</Text>
+        <Text style={styles.headerTitle}>{i18n.t('travel_booking.travel_booking','Travel Booking')} </Text>
         <View style={{ width: 24 }} />
       </View>
 
       {/* Hero */}
       <View style={styles.hero}>
         <Icon name="map" size={48} color={colors.primary} />
-        <Text style={styles.heroTitle}>Book Your Travel</Text>
+        <Text style={styles.heroTitle}>{i18n.t('travel_booking.book_your_travel','Book Your Travel')} </Text>
         <Text style={styles.heroSubtitle}>
           Flights, trains, buses, and hotels at guaranteed lowest prices with instant cashbacks
         </Text>
@@ -180,7 +183,7 @@ export default function TravelBookingScreen() {
                 {travel.description}
               </Text>
               <View style={styles.cardFooter}>
-                <Text style={styles.exploreText}>Book Now</Text>
+                <Text style={styles.exploreText}>{i18n.t('travel_booking.book_now','Book Now')} </Text>
                 <Icon name="chevron-right" size={16} color={colors.primary} />
               </View>
             </Card>
@@ -213,47 +216,47 @@ export default function TravelBookingScreen() {
                 <View style={styles.confirmIconCircle}>
                   <Icon name="check" size={32} color="#fff" />
                 </View>
-                <Text style={styles.confirmTitle}>Reservation Request Created!</Text>
+                <Text style={styles.confirmTitle}>{i18n.t('travel_booking.reservation_request_created','Reservation Request Created!')} </Text>
                 <Text style={styles.confirmSubtitle}>
                   Your booking request has been confirmed. PNR tickets will be sent on WhatsApp.
                 </Text>
 
                 <Card style={styles.confirmCard}>
                   <View style={styles.confirmRow}>
-                    <Text style={styles.confirmLabel}>PNR Reference</Text>
+                    <Text style={styles.confirmLabel}>{i18n.t('travel_booking.pnr_reference','PNR Reference')} </Text>
                     <Text style={[styles.confirmVal, { color: colors.primary, fontWeight: '900' }]}>
                       {bookingConfirmation.pnr}
                     </Text>
                   </View>
                   <View style={styles.confirmRow}>
-                    <Text style={styles.confirmLabel}>Service</Text>
+                    <Text style={styles.confirmLabel}>{i18n.t('travel_booking.service','Service')} </Text>
                     <Text style={styles.confirmVal}>{bookingConfirmation.travelType}</Text>
                   </View>
                   <View style={styles.confirmRow}>
-                    <Text style={styles.confirmLabel}>Route / City</Text>
+                    <Text style={styles.confirmLabel}>{i18n.t('travel_booking.route_city','Route / City')} </Text>
                     <Text style={styles.confirmVal}>{bookingConfirmation.route}</Text>
                   </View>
                   <View style={styles.confirmRow}>
-                    <Text style={styles.confirmLabel}>Travel Date</Text>
+                    <Text style={styles.confirmLabel}>{i18n.t('travel_booking.travel_date','Travel Date')} </Text>
                     <Text style={styles.confirmVal}>{bookingConfirmation.date}</Text>
                   </View>
                   <View style={styles.confirmRow}>
-                    <Text style={styles.confirmLabel}>Primary Passenger</Text>
+                    <Text style={styles.confirmLabel}>{i18n.t('travel_booking.primary_passenger','Primary Passenger')} </Text>
                     <Text style={styles.confirmVal}>{bookingConfirmation.traveler}</Text>
                   </View>
                   <View style={styles.confirmRow}>
-                    <Text style={styles.confirmLabel}>Mobile Number</Text>
+                    <Text style={styles.confirmLabel}>{i18n.t('travel_booking.mobile_number','Mobile Number')} </Text>
                     <Text style={styles.confirmVal}>{bookingConfirmation.mobile}</Text>
                   </View>
                   <View style={styles.confirmRow}>
-                    <Text style={styles.confirmLabel}>Estimated Fare</Text>
+                    <Text style={styles.confirmLabel}>{i18n.t('travel_booking.estimated_fare','Estimated Fare')} </Text>
                     <Text style={[styles.confirmVal, { color: '#10B981', fontWeight: '800' }]}>
                       {bookingConfirmation.fare}
                     </Text>
                   </View>
                 </Card>
 
-                <Button title="Done" onPress={closeSheet} style={{ marginTop: spacing.lg }} />
+                <Button title={i18n.t('travel_booking.done','Done')} onPress={closeSheet} style={{ marginTop: spacing.lg }} />
               </View>
             ) : (
               <>
@@ -264,23 +267,23 @@ export default function TravelBookingScreen() {
                 </View>
 
                 <Card style={styles.searchCard}>
-                  <Text style={styles.formTitle}>Search Availability & Book</Text>
+                  <Text style={styles.formTitle}>{i18n.t('travel_booking.search_availability_book','Search Availability & Book')} </Text>
 
                   {selectedTravel?.id !== 'hotel' ? (
                     <>
-                      <Text style={styles.inputLabel}>From (Origin City) *</Text>
+                      <Text style={styles.inputLabel}>{i18n.t('travel_booking.from_origin_city','From (Origin City) *')} </Text>
                       <TextInput
                         style={styles.textInput}
-                        placeholder="e.g. Mumbai, Pune, Delhi"
+                        placeholder={i18n.t('travel_booking.e_g_mumbai_pune_delhi','e.g. Mumbai, Pune, Delhi')}
                         placeholderTextColor={colors.textLight}
                         value={fromCity}
                         onChangeText={setFromCity}
                       />
 
-                      <Text style={styles.inputLabel}>To (Destination City) *</Text>
+                      <Text style={styles.inputLabel}>{i18n.t('travel_booking.to_destination_city','To (Destination City) *')} </Text>
                       <TextInput
                         style={styles.textInput}
-                        placeholder="e.g. Bangalore, Goa, Jaipur"
+                        placeholder={i18n.t('travel_booking.e_g_bangalore_goa_jaipur','e.g. Bangalore, Goa, Jaipur')}
                         placeholderTextColor={colors.textLight}
                         value={toCity}
                         onChangeText={setToCity}
@@ -288,10 +291,10 @@ export default function TravelBookingScreen() {
                     </>
                   ) : (
                     <>
-                      <Text style={styles.inputLabel}>Destination City / Landmark *</Text>
+                      <Text style={styles.inputLabel}>{i18n.t('travel_booking.destination_city_landmark','Destination City / Landmark *')} </Text>
                       <TextInput
                         style={styles.textInput}
-                        placeholder="e.g. Goa, Manali, Mumbai, Ooty"
+                        placeholder={i18n.t('travel_booking.e_g_goa_manali_mumbai_ooty','e.g. Goa, Manali, Mumbai, Ooty')}
                         placeholderTextColor={colors.textLight}
                         value={toCity}
                         onChangeText={setToCity}
@@ -299,16 +302,16 @@ export default function TravelBookingScreen() {
                     </>
                   )}
 
-                  <Text style={styles.inputLabel}>Travel / Check-in Date</Text>
+                  <Text style={styles.inputLabel}>{i18n.t('travel_booking.travel_check_in_date','Travel / Check-in Date')} </Text>
                   <TextInput
                     style={styles.textInput}
-                    placeholder="YYYY-MM-DD"
+                    placeholder={i18n.t('travel_booking.yyyy_mm_dd','YYYY-MM-DD')}
                     placeholderTextColor={colors.textLight}
                     value={departDate}
                     onChangeText={setDepartDate}
                   />
 
-                  <Text style={styles.inputLabel}>Number of Passengers / Guests</Text>
+                  <Text style={styles.inputLabel}>{i18n.t('travel_booking.number_of_passengers_guests','Number of Passengers / Guests')} </Text>
                   <TextInput
                     style={styles.textInput}
                     placeholder="1"
@@ -318,19 +321,19 @@ export default function TravelBookingScreen() {
                     onChangeText={setPassengers}
                   />
 
-                  <Text style={styles.inputLabel}>Lead Traveler Name *</Text>
+                  <Text style={styles.inputLabel}>{i18n.t('travel_booking.lead_traveler_name','Lead Traveler Name *')} </Text>
                   <TextInput
                     style={styles.textInput}
-                    placeholder="Enter full name as per Aadhaar/Passport"
+                    placeholder={i18n.t('travel_booking.enter_full_name_as_per_aadhaar_passport','Enter full name as per Aadhaar/Passport')}
                     placeholderTextColor={colors.textLight}
                     value={travelerName}
                     onChangeText={setTravelerName}
                   />
 
-                  <Text style={styles.inputLabel}>Mobile Number (For PNR & Updates) *</Text>
+                  <Text style={styles.inputLabel}>{i18n.t('travel_booking.mobile_number_for_pnr_updates','Mobile Number (For PNR & Updates) *')} </Text>
                   <TextInput
                     style={styles.textInput}
-                    placeholder="10-digit mobile number"
+                    placeholder={i18n.t('travel_booking.10_digit_mobile_number','10-digit mobile number')}
                     placeholderTextColor={colors.textLight}
                     keyboardType="phone-pad"
                     maxLength={10}

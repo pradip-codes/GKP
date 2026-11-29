@@ -23,8 +23,12 @@ import {
   assignBankOperationHead,
   fetchAdminUsers,
 } from '../../../services/super-admin.service';
+import i18n from '../../../i18n';
+import { useTranslation } from 'react-i18next';
+
 
 export default function SuperAdminBanksScreen() {
+  useTranslation(); // subscribe to language changes
   const { colors } = useTheme();
   const router = useRouter();
   const [banks, setBanks] = useState<any[]>([]);
@@ -112,11 +116,11 @@ export default function SuperAdminBanksScreen() {
 
       <View style={styles.detailsRow}>
         <View style={styles.detailCol}>
-          <Text style={styles.label}>Operation Head</Text>
+          <Text style={styles.label}>{i18n.t('banks.operation_head','Operation Head')} </Text>
           <Text style={styles.val}>{item.operation_head_name || item.head_name || 'Unassigned'}</Text>
         </View>
         <View style={styles.detailCol}>
-          <Text style={styles.label}>Active Products</Text>
+          <Text style={styles.label}>{i18n.t('banks.active_products','Active Products')} </Text>
           <Text style={styles.val}>{item.product_count || item.products?.length || 0} Products</Text>
         </View>
       </View>
@@ -131,7 +135,7 @@ export default function SuperAdminBanksScreen() {
           }}
         >
           <Icon name="user-check" size={14} color="#2563EB" />
-          <Text style={styles.assignBtnText}>Assign Operation Head</Text>
+          <Text style={styles.assignBtnText}>{i18n.t('banks.assign_operation_head','Assign Operation Head')} </Text>
         </TouchableOpacity>
       </View>
     </Card>
@@ -145,8 +149,8 @@ export default function SuperAdminBanksScreen() {
           <Icon name="arrow-left" size={20} color="#fff" />
         </TouchableOpacity>
         <View style={styles.headerTitleWrap}>
-          <Text style={styles.headerTitle}>Bank Partners</Text>
-          <Text style={styles.headerSubtitle}>Manage bank integrations & operation heads</Text>
+          <Text style={styles.headerTitle}>{i18n.t('banks.bank_partners','Bank Partners')} </Text>
+          <Text style={styles.headerSubtitle}>{i18n.t('banks.manage_bank_integrations_operation_heads','Manage bank integrations & operation heads')} </Text>
         </View>
       </View>
 
@@ -156,7 +160,7 @@ export default function SuperAdminBanksScreen() {
           <Icon name="search" size={16} color="#94A3B8" />
           <TextInput
             style={styles.searchInput}
-            placeholder="Search banks..."
+            placeholder={i18n.t('banks.search_banks','Search banks...')}
             placeholderTextColor="#94A3B8"
             value={search}
             onChangeText={setSearch}
@@ -168,7 +172,7 @@ export default function SuperAdminBanksScreen() {
       {loading ? (
         <View style={styles.centerContainer}>
           <ActivityIndicator size="large" color={colors.primary} />
-          <Text style={styles.loadingText}>Fetching partner banks...</Text>
+          <Text style={styles.loadingText}>{i18n.t('banks.fetching_partner_banks','Fetching partner banks...')} </Text>
         </View>
       ) : (
         <FlatList
@@ -182,8 +186,8 @@ export default function SuperAdminBanksScreen() {
           ListEmptyComponent={
             <View style={styles.emptyWrap}>
               <Icon name="briefcase" size={40} color="#94A3B8" />
-              <Text style={styles.emptyTitle}>No banks found</Text>
-              <Text style={styles.emptySub}>No banks match your search criteria.</Text>
+              <Text style={styles.emptyTitle}>{i18n.t('banks.no_banks_found','No banks found')} </Text>
+              <Text style={styles.emptySub}>{i18n.t('banks.no_banks_match_your_search_criteria','No banks match your search criteria.')} </Text>
             </View>
           }
         />
@@ -194,7 +198,7 @@ export default function SuperAdminBanksScreen() {
         <View style={styles.modalOverlay}>
           <View style={styles.modalCard}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Assign Operation Head</Text>
+              <Text style={styles.modalTitle}>{i18n.t('banks.assign_operation_head','Assign Operation Head')} </Text>
               <TouchableOpacity onPress={() => setAssignModalVisible(false)}>
                 <Icon name="x" size={20} color="#64748B" />
               </TouchableOpacity>
@@ -204,7 +208,7 @@ export default function SuperAdminBanksScreen() {
               Bank: <Text style={styles.bold}>{selectedBank?.name || selectedBank?.bank_name}</Text>
             </Text>
 
-            <Text style={styles.selectLabel}>Select Administrator:</Text>
+            <Text style={styles.selectLabel}>{i18n.t('banks.select_administrator','Select Administrator:')} </Text>
             <FlatList
               data={admins}
               keyExtractor={(item) => item.id || item._id}
@@ -229,10 +233,10 @@ export default function SuperAdminBanksScreen() {
 
             <View style={styles.modalActions}>
               <TouchableOpacity style={styles.cancelBtn} onPress={() => setAssignModalVisible(false)}>
-                <Text style={styles.cancelBtnText}>Cancel</Text>
+                <Text style={styles.cancelBtnText}>{i18n.t('banks.cancel','Cancel')} </Text>
               </TouchableOpacity>
               <TouchableOpacity style={styles.saveBtn} onPress={handleAssignHead} disabled={assigning}>
-                {assigning ? <ActivityIndicator size="small" color="#fff" /> : <Text style={styles.saveBtnText}>Assign Head</Text>}
+                {assigning ? <ActivityIndicator size="small" color="#fff" /> : <Text style={styles.saveBtnText}>{i18n.t('banks.assign_head','Assign Head')} </Text>}
               </TouchableOpacity>
             </View>
           </View>

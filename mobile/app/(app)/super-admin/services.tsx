@@ -7,6 +7,8 @@ import { Icon } from '../../../components/Icon';
 import { colors } from '../../../theme/colors';
 import { spacing } from '../../../theme/spacing';
 import apiClient from '../../../services/api';
+import i18n from '../../../i18n';
+import { useTranslation } from 'react-i18next';
 
 interface ServiceItem {
   id: number | string;
@@ -36,6 +38,7 @@ const COMMON_ICONS = [
 ];
 
 export default function ManageServicesScreen() {
+  useTranslation(); // subscribe to language changes
   const { colors } = useTheme();
   const router = useRouter();
   const [services, setServices] = useState<ServiceItem[]>([]);
@@ -199,12 +202,12 @@ export default function ManageServicesScreen() {
             <Icon name="arrow-left" size={22} color={colors.text} />
           </TouchableOpacity>
           <View style={styles.headerTitleWrap}>
-            <Text style={styles.headerTitle}>Services Catalog</Text>
-            <Text style={styles.headerSubtitle}>Manage Homepage & Portal Service Offerings</Text>
+            <Text style={styles.headerTitle}>{i18n.t('services.services_catalog','Services Catalog')} </Text>
+            <Text style={styles.headerSubtitle}>{i18n.t('services.manage_homepage_portal_service_offerings','Manage Homepage & Portal Service Offerings')} </Text>
           </View>
           <TouchableOpacity onPress={handleOpenCreate} style={styles.addButton}>
             <Icon name="plus" size={18} color="#FFFFFF" />
-            <Text style={styles.addButtonText}>Add</Text>
+            <Text style={styles.addButtonText}>{i18n.t('services.add','Add')} </Text>
           </TouchableOpacity>
         </View>
 
@@ -213,7 +216,7 @@ export default function ManageServicesScreen() {
           <Icon name="search" size={18} color={colors.textLight} />
           <TextInput
             style={styles.searchInput}
-            placeholder="Search services by title or route..."
+            placeholder={i18n.t('services.search_services_by_title_or_route','Search services by title or route...')}
             placeholderTextColor={colors.textLight}
             value={searchQuery}
             onChangeText={setSearchQuery}
@@ -228,17 +231,17 @@ export default function ManageServicesScreen() {
         {/* Summary Badges */}
         <View style={styles.summaryRow}>
           <View style={styles.summaryBadge}>
-            <Text style={styles.summaryBadgeLabel}>Total</Text>
+            <Text style={styles.summaryBadgeLabel}>{i18n.t('services.total','Total')} </Text>
             <Text style={styles.summaryBadgeValue}>{services.length}</Text>
           </View>
           <View style={[styles.summaryBadge, { borderColor: '#10B98133' }]}>
-            <Text style={[styles.summaryBadgeLabel, { color: colors.success }]}>Active</Text>
+            <Text style={[styles.summaryBadgeLabel, { color: colors.success }]}>{i18n.t('services.active','Active')} </Text>
             <Text style={[styles.summaryBadgeValue, { color: colors.success }]}>
               {services.filter((s) => s.status === 'active').length}
             </Text>
           </View>
           <View style={[styles.summaryBadge, { borderColor: '#F59E0B33' }]}>
-            <Text style={[styles.summaryBadgeLabel, { color: '#F59E0B' }]}>Inactive</Text>
+            <Text style={[styles.summaryBadgeLabel, { color: '#F59E0B' }]}>{i18n.t('services.inactive','Inactive')} </Text>
             <Text style={[styles.summaryBadgeValue, { color: '#F59E0B' }]}>
               {services.filter((s) => s.status === 'inactive').length}
             </Text>
@@ -249,7 +252,7 @@ export default function ManageServicesScreen() {
         {loading ? (
           <View style={styles.centered}>
             <ActivityIndicator size="large" color={colors.primary} />
-            <Text style={styles.loadingText}>Loading catalog services...</Text>
+            <Text style={styles.loadingText}>{i18n.t('services.loading_catalog_services','Loading catalog services...')} </Text>
           </View>
         ) : (
           <ScrollView
@@ -266,7 +269,7 @@ export default function ManageServicesScreen() {
             {filteredServices.length === 0 ? (
               <View style={styles.emptyContainer}>
                 <Icon name="layers" size={48} color={colors.textLight} />
-                <Text style={styles.emptyTitle}>No Services Found</Text>
+                <Text style={styles.emptyTitle}>{i18n.t('services.no_services_found','No Services Found')} </Text>
                 <Text style={styles.emptySubtitle}>
                   {searchQuery
                     ? 'No service matches your search query.'
@@ -274,7 +277,7 @@ export default function ManageServicesScreen() {
                 </Text>
                 {!searchQuery && (
                   <TouchableOpacity style={styles.emptyAddBtn} onPress={handleOpenCreate}>
-                    <Text style={styles.emptyAddBtnText}>+ Add Service</Text>
+                    <Text style={styles.emptyAddBtnText}>{i18n.t('services.add_service','+ Add Service')} </Text>
                   </TouchableOpacity>
                 )}
               </View>
@@ -299,15 +302,15 @@ export default function ManageServicesScreen() {
 
                   <View style={styles.cardMetaRow}>
                     <View style={styles.metaItem}>
-                      <Text style={styles.metaLabel}>Order</Text>
+                      <Text style={styles.metaLabel}>{i18n.t('services.order','Order')} </Text>
                       <Text style={styles.metaValue}>#{svc.display_order}</Text>
                     </View>
                     <View style={styles.metaItem}>
-                      <Text style={styles.metaLabel}>Clicks</Text>
+                      <Text style={styles.metaLabel}>{i18n.t('services.clicks','Clicks')} </Text>
                       <Text style={styles.metaValue}>{svc.clicks ?? 0}</Text>
                     </View>
                     <View style={styles.metaItem}>
-                      <Text style={styles.metaLabel}>Status</Text>
+                      <Text style={styles.metaLabel}>{i18n.t('services.status','Status')} </Text>
                       <View
                         style={[
                           styles.statusBadge,
@@ -338,7 +341,7 @@ export default function ManageServicesScreen() {
                       onPress={() => handleOpenEdit(svc)}
                     >
                       <Icon name="edit-2" size={15} color="#3B82F6" />
-                      <Text style={styles.actionBtnEditText}>Edit</Text>
+                      <Text style={styles.actionBtnEditText}>{i18n.t('services.edit','Edit')} </Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity
@@ -346,7 +349,7 @@ export default function ManageServicesScreen() {
                       onPress={() => handleDelete(svc)}
                     >
                       <Icon name="trash-2" size={15} color="#EF4444" />
-                      <Text style={styles.actionBtnDeleteText}>Delete</Text>
+                      <Text style={styles.actionBtnDeleteText}>{i18n.t('services.delete','Delete')} </Text>
                     </TouchableOpacity>
                   </View>
                 </View>
@@ -375,20 +378,20 @@ export default function ManageServicesScreen() {
 
               <ScrollView style={styles.modalForm} showsVerticalScrollIndicator={false}>
                 {/* Service Name */}
-                <Text style={styles.inputLabel}>Service Name *</Text>
+                <Text style={styles.inputLabel}>{i18n.t('services.service_name','Service Name *')} </Text>
                 <TextInput
                   style={styles.input}
-                  placeholder="e.g. Mobile Recharge, Personal Loan"
+                  placeholder={i18n.t('services.e_g_mobile_recharge_personal_loan','e.g. Mobile Recharge, Personal Loan')}
                   placeholderTextColor={colors.textLight}
                   value={name}
                   onChangeText={setName}
                 />
 
                 {/* Route Path */}
-                <Text style={styles.inputLabel}>Application / Web Route</Text>
+                <Text style={styles.inputLabel}>{i18n.t('services.application_web_route','Application / Web Route')} </Text>
                 <TextInput
                   style={styles.input}
-                  placeholder="e.g. /recharge, /loans/personal"
+                  placeholder={i18n.t('services.e_g_recharge_loans_personal','e.g. /recharge, /loans/personal')}
                   placeholderTextColor={colors.textLight}
                   value={routePath}
                   onChangeText={setRoutePath}
@@ -396,10 +399,10 @@ export default function ManageServicesScreen() {
                 />
 
                 {/* Display Order */}
-                <Text style={styles.inputLabel}>Display Order (Priority)</Text>
+                <Text style={styles.inputLabel}>{i18n.t('services.display_order_priority','Display Order (Priority)')} </Text>
                 <TextInput
                   style={styles.input}
-                  placeholder="e.g. 10"
+                  placeholder={i18n.t('services.e_g_10','e.g. 10')}
                   placeholderTextColor={colors.textLight}
                   value={displayOrder}
                   onChangeText={setDisplayOrder}
@@ -407,7 +410,7 @@ export default function ManageServicesScreen() {
                 />
 
                 {/* Icon Selection */}
-                <Text style={styles.inputLabel}>Icon Symbol</Text>
+                <Text style={styles.inputLabel}>{i18n.t('services.icon_symbol','Icon Symbol')} </Text>
                 <View style={styles.iconPickerRow}>
                   {COMMON_ICONS.map((ic) => (
                     <TouchableOpacity
@@ -429,7 +432,7 @@ export default function ManageServicesScreen() {
 
                 {/* Status Toggle */}
                 <View style={styles.statusToggleRow}>
-                  <Text style={styles.statusToggleLabel}>Publish / Activate</Text>
+                  <Text style={styles.statusToggleLabel}>{i18n.t('services.publish_activate','Publish / Activate')} </Text>
                   <Switch
                     value={status === 'active'}
                     onValueChange={(val) => setStatus(val ? 'active' : 'inactive')}
@@ -446,7 +449,7 @@ export default function ManageServicesScreen() {
                   onPress={() => setModalVisible(false)}
                   disabled={saving}
                 >
-                  <Text style={styles.cancelBtnText}>Cancel</Text>
+                  <Text style={styles.cancelBtnText}>{i18n.t('services.cancel','Cancel')} </Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity

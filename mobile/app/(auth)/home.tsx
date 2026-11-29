@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { useTheme } from '../../contexts/ThemeContext';
 import { Icon } from '../../components/Icon';
 import apiClient, { API_BASE_URL } from '../../services/api';
+import i18n from '../../i18n';
 
 const { width } = Dimensions.get('window');
 
@@ -318,7 +319,7 @@ export default function HomeScreen() {
             activeOpacity={0.8}
           >
             <Icon name="user" size={14} color="#FFF" />
-            <Text style={styles.authPillText}>Register</Text>
+            <Text style={styles.authPillText}>{i18n.t('home.register','Register')} </Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -581,7 +582,7 @@ export default function HomeScreen() {
         {/* ── SECTION 5: Loans ── */}
         <View style={styles.sectionContainer}>
           <View style={styles.sectionHeaderRow}>
-            <Text style={[styles.sectionTitle, { color: colors.text }]}>Loans</Text>
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>{i18n.t('home.loans','Loans')} </Text>
             <TouchableOpacity onPress={() => router.push({ pathname: '/(auth)/products', params: { category: 'personal_loan' } })}>
               <Text style={[styles.viewAllText, { color: tealColor }]}>{t('home.see_all','See All →')}</Text>
             </TouchableOpacity>
@@ -620,7 +621,7 @@ export default function HomeScreen() {
 
         {/* ── SECTION 6: Insurance ── */}
         <View style={styles.sectionContainer}>
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>Insurance</Text>
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>{i18n.t('home.insurance','Insurance')} </Text>
           <View style={styles.gridRow2}>
             {[
               { id: 'health', label: 'Health Insurance', icon: 'medkit' },
@@ -719,7 +720,7 @@ export default function HomeScreen() {
               <View style={[styles.serviceIconCircle, { backgroundColor: cardBg, borderColor }]}>
                 <Icon name="chatbubble-ellipses" size={18} color={tealColor} />
               </View>
-              <Text style={[styles.serviceBtnText, { color: colors.text }]}>AI Assistant</Text>
+              <Text style={[styles.serviceBtnText, { color: colors.text }]}>{i18n.t('home.ai_assistant','AI Assistant')} </Text>
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -730,7 +731,7 @@ export default function HomeScreen() {
               <View style={[styles.serviceIconCircle, { backgroundColor: cardBg, borderColor }]}>
                 <Icon name="headset" size={18} color={tealColor} />
               </View>
-              <Text style={[styles.serviceBtnText, { color: colors.text }]}>Helpline</Text>
+              <Text style={[styles.serviceBtnText, { color: colors.text }]}>{i18n.t('home.helpline','Helpline')} </Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -738,7 +739,7 @@ export default function HomeScreen() {
         {/* ── MODERN BRANDED FOOTER ── */}
         <View style={[styles.footerContainer, { backgroundColor: isDark ? '#063F38' : '#E8F7EF', borderColor }]}>
           {/* Brand Column */}
-          <Text style={[styles.footerBrand, { color: isDark ? '#FFFFFF' : colors.text }]}>GharKaPaisa</Text>
+          <Text style={[styles.footerBrand, { color: isDark ? '#FFFFFF' : colors.text }]}>{i18n.t('home.gharkapaisa','GharKaPaisa')} </Text>
           <Text style={[styles.footerTagline, { color: colors.teal || '#008A60' }]}>{t('home.financial_product_discovery_application_','Financial Product Discovery & Application Platform')}</Text>
           <Text style={[styles.footerDesc, { color: isDark ? 'rgba(255,255,255,0.85)' : (colors.textMid || '#475569') }]}>
             India's trusted platform for Credit Cards, Loans, Insurance & Financial Services.
@@ -770,29 +771,29 @@ export default function HomeScreen() {
           {/* Products & Contact columns side by side */}
           <View style={styles.footerColumnsRow}>
             <View style={styles.footerColumn}>
-              <Text style={[styles.footerColTitle, { color: isDark ? '#FFFFFF' : colors.text }]}>Products</Text>
+              <Text style={[styles.footerColTitle, { color: isDark ? '#FFFFFF' : colors.text }]}>{i18n.t('home.products','Products')} </Text>
               <TouchableOpacity onPress={() => router.push('/(auth)/products')}>
                 <Text style={[styles.footerColLink, { color: isDark ? 'rgba(255,255,255,0.85)' : colors.textMid }]}>{t('home.credit_cards','Credit Cards')}</Text>
               </TouchableOpacity>
               <TouchableOpacity onPress={() => router.push({ pathname: '/(auth)/products', params: { category: 'personal_loan' } })}>
-                <Text style={[styles.footerColLink, { color: isDark ? 'rgba(255,255,255,0.85)' : colors.textMid }]}>Loans</Text>
+                <Text style={[styles.footerColLink, { color: isDark ? 'rgba(255,255,255,0.85)' : colors.textMid }]}>{i18n.t('home.loans','Loans')} </Text>
               </TouchableOpacity>
               <TouchableOpacity onPress={() => router.push('/(public)/insurance')}>
-                <Text style={[styles.footerColLink, { color: isDark ? 'rgba(255,255,255,0.85)' : colors.textMid }]}>Insurance</Text>
+                <Text style={[styles.footerColLink, { color: isDark ? 'rgba(255,255,255,0.85)' : colors.textMid }]}>{i18n.t('home.insurance','Insurance')} </Text>
               </TouchableOpacity>
             </View>
 
             <View style={styles.footerColumn}>
               <Text style={[styles.footerColTitle, { color: isDark ? '#FFFFFF' : colors.text }]}>{t('home.contact_us','Contact Us')}</Text>
-              <Text style={[styles.footerContactLabel, { color: isDark ? '#FFFFFF' : colors.text }]}>Phone:</Text>
+              <Text style={[styles.footerContactLabel, { color: isDark ? '#FFFFFF' : colors.text }]}>{i18n.t('home.phone','Phone:')} </Text>
               <TouchableOpacity onPress={() => Linking.openURL('tel:9270319438')}>
                 <Text style={[styles.footerColLink, { color: isDark ? 'rgba(255,255,255,0.85)' : colors.textMid }]}>9270319438</Text>
               </TouchableOpacity>
-              <Text style={[styles.footerContactLabel, { color: isDark ? '#FFFFFF' : colors.text, marginTop: 4 }]}>Email:</Text>
+              <Text style={[styles.footerContactLabel, { color: isDark ? '#FFFFFF' : colors.text, marginTop: 4 }]}>{i18n.t('home.email','Email:')} </Text>
               <TouchableOpacity onPress={() => Linking.openURL('mailto:support@gharkapaisa.in')}>
-                <Text style={[styles.footerColLink, { color: isDark ? 'rgba(255,255,255,0.85)' : colors.textMid }]}>support@gharkapaisa.in</Text>
+                <Text style={[styles.footerColLink, { color: isDark ? 'rgba(255,255,255,0.85)' : colors.textMid }]}>{i18n.t('home.support_gharkapaisa_in','support@gharkapaisa.in')} </Text>
               </TouchableOpacity>
-              <Text style={[styles.footerContactLabel, { color: isDark ? '#FFFFFF' : colors.text, marginTop: 4 }]}>Address:</Text>
+              <Text style={[styles.footerContactLabel, { color: isDark ? '#FFFFFF' : colors.text, marginTop: 4 }]}>{i18n.t('home.address','Address:')} </Text>
               <Text style={[styles.footerColLink, { color: isDark ? 'rgba(255,255,255,0.85)' : colors.textMid }]}>{t('home.rajnandini_tower_dighi_pune_411015','Rajnandini Tower Dighi, Pune 411015')}</Text>
             </View>
           </View>
@@ -832,13 +833,13 @@ export default function HomeScreen() {
           {/* Quick Links Strip */}
           <View style={[styles.footerDivider, { backgroundColor: isDark ? 'rgba(255,255,255,0.15)' : (colors.border || '#E3EBE8') }]} />
           <View style={styles.quickLinksRow}>
-            <Text style={[styles.quickLinksLabel, { color: isDark ? '#FFFFFF' : colors.text }]}>Quick Links: </Text>
+            <Text style={[styles.quickLinksLabel, { color: isDark ? '#FFFFFF' : colors.text }]}>{i18n.t('home.quick_links','Quick Links:')} </Text>
             <TouchableOpacity onPress={() => router.push('/(auth)/products')}>
-              <Text style={[styles.quickLink, { color: colors.teal || '#008A60' }]}>Products</Text>
+              <Text style={[styles.quickLink, { color: colors.teal || '#008A60' }]}>{i18n.t('home.products','Products')} </Text>
             </TouchableOpacity>
             <Text style={{ color: isDark ? 'rgba(255,255,255,0.4)' : colors.border }}> | </Text>
             <TouchableOpacity onPress={() => router.push('/(public)/careers' as any)}>
-              <Text style={[styles.quickLink, { color: colors.teal || '#008A60', fontWeight: '800', textDecorationLine: 'underline' }]}>Career</Text>
+              <Text style={[styles.quickLink, { color: colors.teal || '#008A60', fontWeight: '800', textDecorationLine: 'underline' }]}>{i18n.t('home.career','Career')} </Text>
             </TouchableOpacity>
             <Text style={{ color: isDark ? 'rgba(255,255,255,0.4)' : colors.border }}> | </Text>
             <TouchableOpacity onPress={() => router.push('/(public)/contact' as any)}>

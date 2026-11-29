@@ -21,6 +21,8 @@ import apiClient, { API_BASE_URL } from '../../../services/api';
 import { getSecureItem } from '../../../services/storage.service';
 import * as FileSystem from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
+import i18n from '../../../i18n';
+import { useTranslation } from 'react-i18next';
 
 interface ReportSummary {
   total_records: number;
@@ -33,6 +35,7 @@ interface ReportSummary {
 }
 
 export default function SuperAdminReportsScreen() {
+  useTranslation(); // subscribe to language changes
   const { colors } = useTheme();
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -151,7 +154,7 @@ export default function SuperAdminReportsScreen() {
     return (
       <View style={styles.centerContainer}>
         <ActivityIndicator size="large" color={colors.primary} />
-        <Text style={styles.loadingText}>Loading reports...</Text>
+        <Text style={styles.loadingText}>{i18n.t('reports.loading_reports','Loading reports...')} </Text>
       </View>
     );
   }
@@ -166,7 +169,7 @@ export default function SuperAdminReportsScreen() {
         <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
           <Icon name="arrow-left" size={24} color="#fff" />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Reports</Text>
+        <Text style={styles.headerTitle}>{i18n.t('reports.reports','Reports')} </Text>
         <View style={{ width: 24 }} />
       </View>
 
@@ -180,23 +183,23 @@ export default function SuperAdminReportsScreen() {
       {/* Summary Stats */}
       {summary && (
         <View style={styles.summaryContainer}>
-          <Text style={styles.summaryTitle}>Overview Summary</Text>
+          <Text style={styles.summaryTitle}>{i18n.t('reports.overview_summary','Overview Summary')} </Text>
           <View style={styles.summaryGrid}>
             <View style={styles.summaryItem}>
               <Text style={styles.summaryValue}>{summary.total_records}</Text>
-              <Text style={styles.summaryLabel}>Total Records</Text>
+              <Text style={styles.summaryLabel}>{i18n.t('reports.total_records','Total Records')} </Text>
             </View>
             <View style={styles.summaryItem}>
               <Text style={[styles.summaryValue, { color: colors.success }]}>{summary.present_count}</Text>
-              <Text style={styles.summaryLabel}>Present</Text>
+              <Text style={styles.summaryLabel}>{i18n.t('reports.present','Present')} </Text>
             </View>
             <View style={styles.summaryItem}>
               <Text style={[styles.summaryValue, { color: '#F59E0B' }]}>{summary.late_count}</Text>
-              <Text style={styles.summaryLabel}>Late</Text>
+              <Text style={styles.summaryLabel}>{i18n.t('reports.late','Late')} </Text>
             </View>
             <View style={styles.summaryItem}>
               <Text style={[styles.summaryValue, { color: colors.purple }]}>{summary.half_day_count}</Text>
-              <Text style={styles.summaryLabel}>Half Day</Text>
+              <Text style={styles.summaryLabel}>{i18n.t('reports.half_day','Half Day')} </Text>
             </View>
           </View>
         </View>
@@ -204,7 +207,7 @@ export default function SuperAdminReportsScreen() {
 
       {/* Report Types */}
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Available Reports</Text>
+        <Text style={styles.sectionTitle}>{i18n.t('reports.available_reports','Available Reports')} </Text>
         {reportTypes.map((report, index) => (
           <TouchableOpacity
             key={index}
@@ -227,10 +230,10 @@ export default function SuperAdminReportsScreen() {
 
       {/* Export Options */}
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Export Options</Text>
+        <Text style={styles.sectionTitle}>{i18n.t('reports.export_options','Export Options')} </Text>
         <View style={styles.exportGrid}>
           <Button
-            title="Export CSV"
+            title={i18n.t('reports.export_csv','Export CSV')}
             onPress={() => handleExport('csv')}
             variant="outline"
             loading={exporting === 'csv'}
@@ -238,7 +241,7 @@ export default function SuperAdminReportsScreen() {
             style={styles.exportBtn}
           />
           <Button
-            title="Export Excel"
+            title={i18n.t('reports.export_excel','Export Excel')}
             onPress={() => handleExport('excel')}
             variant="outline"
             loading={exporting === 'excel'}

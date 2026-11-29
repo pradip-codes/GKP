@@ -8,6 +8,8 @@ import { Card } from '../../components/Card';
 import { Icon } from '../../components/Icon';
 import { Button } from '../../components/Button';
 import { fetchPaymentMethods } from '../../services/cms.service';
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
 
 interface PaymentMethod {
   id: string;
@@ -54,6 +56,7 @@ const DEFAULT_METHODS: PaymentMethod[] = [
 ];
 
 export default function MoneyTransferScreen() {
+  useTranslation(); // subscribe to language changes
   const [loading, setLoading] = useState(true);
   const [methods, setMethods] = useState<PaymentMethod[]>(DEFAULT_METHODS);
 
@@ -151,13 +154,13 @@ export default function MoneyTransferScreen() {
         <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
           <Icon name="arrow-left" size={24} color={colors.text} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Money Transfer</Text>
+        <Text style={styles.headerTitle}>{i18n.t('money_transfer.money_transfer','Money Transfer')} </Text>
         <View style={{ width: 24 }} />
       </View>
 
       <View style={styles.hero}>
         <Icon name="send" size={48} color={colors.primary} />
-        <Text style={styles.heroTitle}>Send Money Instantly</Text>
+        <Text style={styles.heroTitle}>{i18n.t('money_transfer.send_money_instantly','Send Money Instantly')} </Text>
         <Text style={styles.heroSubtitle}>
           Fast, secure, and encrypted bank payouts powered by RBI-licensed payment networks
         </Text>
@@ -167,12 +170,12 @@ export default function MoneyTransferScreen() {
         {loading ? (
           <View style={styles.centered}>
             <ActivityIndicator size="large" color={colors.primary} />
-            <Text style={styles.loadingText}>Loading payment channels...</Text>
+            <Text style={styles.loadingText}>{i18n.t('money_transfer.loading_payment_channels','Loading payment channels...')} </Text>
           </View>
         ) : methods.length === 0 ? (
           <View style={styles.centered}>
             <Icon name="info-circle" size={48} color={colors.textLight} />
-            <Text style={styles.emptyTitle}>No payment methods available</Text>
+            <Text style={styles.emptyTitle}>{i18n.t('money_transfer.no_payment_methods_available','No payment methods available')} </Text>
           </View>
         ) : (
           methods.map((method) => (
@@ -228,35 +231,35 @@ export default function MoneyTransferScreen() {
                 <View style={styles.receiptIconCircle}>
                   <Icon name="check" size={32} color="#fff" />
                 </View>
-                <Text style={styles.receiptSuccessTitle}>Transfer Successful!</Text>
+                <Text style={styles.receiptSuccessTitle}>{i18n.t('money_transfer.transfer_successful','Transfer Successful!')} </Text>
                 <Text style={styles.receiptAmount}>₹{transferReceipt.amount}</Text>
 
                 <Card style={styles.receiptCard}>
                   <View style={styles.receiptRow}>
-                    <Text style={styles.receiptLabel}>Bank UTR Reference</Text>
+                    <Text style={styles.receiptLabel}>{i18n.t('money_transfer.bank_utr_reference','Bank UTR Reference')} </Text>
                     <Text style={[styles.receiptVal, { color: colors.primary, fontWeight: '900' }]}>
                       {transferReceipt.utr}
                     </Text>
                   </View>
                   <View style={styles.receiptRow}>
-                    <Text style={styles.receiptLabel}>Channel</Text>
+                    <Text style={styles.receiptLabel}>{i18n.t('money_transfer.channel','Channel')} </Text>
                     <Text style={styles.receiptVal}>{transferReceipt.method}</Text>
                   </View>
                   <View style={styles.receiptRow}>
-                    <Text style={styles.receiptLabel}>Beneficiary</Text>
+                    <Text style={styles.receiptLabel}>{i18n.t('money_transfer.beneficiary','Beneficiary')} </Text>
                     <Text style={styles.receiptVal}>{transferReceipt.beneficiary}</Text>
                   </View>
                   <View style={styles.receiptRow}>
-                    <Text style={styles.receiptLabel}>Credit Target</Text>
+                    <Text style={styles.receiptLabel}>{i18n.t('money_transfer.credit_target','Credit Target')} </Text>
                     <Text style={styles.receiptVal}>{transferReceipt.destination}</Text>
                   </View>
                   <View style={styles.receiptRow}>
-                    <Text style={styles.receiptLabel}>Timestamp</Text>
+                    <Text style={styles.receiptLabel}>{i18n.t('money_transfer.timestamp','Timestamp')} </Text>
                     <Text style={styles.receiptVal}>{transferReceipt.timestamp}</Text>
                   </View>
                 </Card>
 
-                <Button title="Done" onPress={closeSheet} style={{ marginTop: spacing.lg }} />
+                <Button title={i18n.t('money_transfer.done','Done')} onPress={closeSheet} style={{ marginTop: spacing.lg }} />
               </View>
             ) : (
               <>
@@ -267,14 +270,14 @@ export default function MoneyTransferScreen() {
                 </View>
 
                 <Card style={styles.formCard}>
-                  <Text style={styles.formTitle}>Enter Beneficiary Details</Text>
+                  <Text style={styles.formTitle}>{i18n.t('money_transfer.enter_beneficiary_details','Enter Beneficiary Details')} </Text>
 
                   {selectedMethod?.id === 'upi' ? (
                     <>
-                      <Text style={styles.inputLabel}>UPI ID (VPA) *</Text>
+                      <Text style={styles.inputLabel}>{i18n.t('money_transfer.upi_id_vpa','UPI ID (VPA) *')} </Text>
                       <TextInput
                         style={styles.textInput}
-                        placeholder="e.g. mobile@upi or username@okaxis"
+                        placeholder={i18n.t('money_transfer.e_g_mobile_upi_or_username_okaxis','e.g. mobile@upi or username@okaxis')}
                         placeholderTextColor={colors.textLight}
                         autoCapitalize="none"
                         value={upiId}
@@ -283,39 +286,39 @@ export default function MoneyTransferScreen() {
                     </>
                   ) : (
                     <>
-                      <Text style={styles.inputLabel}>Beneficiary Full Name *</Text>
+                      <Text style={styles.inputLabel}>{i18n.t('money_transfer.beneficiary_full_name','Beneficiary Full Name *')} </Text>
                       <TextInput
                         style={styles.textInput}
-                        placeholder="As registered in bank records"
+                        placeholder={i18n.t('money_transfer.as_registered_in_bank_records','As registered in bank records')}
                         placeholderTextColor={colors.textLight}
                         value={beneficiaryName}
                         onChangeText={setBeneficiaryName}
                       />
 
-                      <Text style={styles.inputLabel}>Bank Account Number *</Text>
+                      <Text style={styles.inputLabel}>{i18n.t('money_transfer.bank_account_number','Bank Account Number *')} </Text>
                       <TextInput
                         style={styles.textInput}
-                        placeholder="Enter full bank account number"
+                        placeholder={i18n.t('money_transfer.enter_full_bank_account_number','Enter full bank account number')}
                         placeholderTextColor={colors.textLight}
                         keyboardType="number-pad"
                         value={accountNumber}
                         onChangeText={setAccountNumber}
                       />
 
-                      <Text style={styles.inputLabel}>Confirm Account Number *</Text>
+                      <Text style={styles.inputLabel}>{i18n.t('money_transfer.confirm_account_number','Confirm Account Number *')} </Text>
                       <TextInput
                         style={styles.textInput}
-                        placeholder="Re-enter bank account number"
+                        placeholder={i18n.t('money_transfer.re_enter_bank_account_number','Re-enter bank account number')}
                         placeholderTextColor={colors.textLight}
                         keyboardType="number-pad"
                         value={confirmAccount}
                         onChangeText={setConfirmAccount}
                       />
 
-                      <Text style={styles.inputLabel}>Bank IFSC Code *</Text>
+                      <Text style={styles.inputLabel}>{i18n.t('money_transfer.bank_ifsc_code','Bank IFSC Code *')} </Text>
                       <TextInput
                         style={styles.textInput}
-                        placeholder="e.g. HDFC0001234, SBIN0000456"
+                        placeholder={i18n.t('money_transfer.e_g_hdfc0001234_sbin0000456','e.g. HDFC0001234, SBIN0000456')}
                         placeholderTextColor={colors.textLight}
                         autoCapitalize="characters"
                         maxLength={11}
@@ -325,20 +328,20 @@ export default function MoneyTransferScreen() {
                     </>
                   )}
 
-                  <Text style={styles.inputLabel}>Transfer Amount (₹) *</Text>
+                  <Text style={styles.inputLabel}>{i18n.t('money_transfer.transfer_amount','Transfer Amount (₹) *')} </Text>
                   <TextInput
                     style={styles.textInput}
-                    placeholder="Enter amount e.g. 5000, 25000"
+                    placeholder={i18n.t('money_transfer.enter_amount_e_g_5000_25000','Enter amount e.g. 5000, 25000')}
                     placeholderTextColor={colors.textLight}
                     keyboardType="numeric"
                     value={amount}
                     onChangeText={setAmount}
                   />
 
-                  <Text style={styles.inputLabel}>Purpose / Remarks (Optional)</Text>
+                  <Text style={styles.inputLabel}>{i18n.t('money_transfer.purpose_remarks_optional','Purpose / Remarks (Optional)')} </Text>
                   <TextInput
                     style={styles.textInput}
-                    placeholder="e.g. Bill reimbursement, Family support"
+                    placeholder={i18n.t('money_transfer.e_g_bill_reimbursement_family_support','e.g. Bill reimbursement, Family support')}
                     placeholderTextColor={colors.textLight}
                     value={remarks}
                     onChangeText={setRemarks}

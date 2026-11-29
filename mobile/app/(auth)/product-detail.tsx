@@ -5,6 +5,8 @@ import { useLocalSearchParams, router } from 'expo-router';
 import { useTheme } from '../../contexts/ThemeContext';
 import { Icon } from '../../components/Icon';
 import apiClient from '../../services/api';
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
 
 interface ProductDetail {
   id: string;
@@ -47,6 +49,7 @@ const bankLogos: Record<string, any> = {
 };
 
 export default function ProductDetailScreen() {
+  useTranslation(); // subscribe to language changes
   const { id } = useLocalSearchParams<{ id: string }>();
   const { colors, isDark } = useTheme();
 
@@ -149,7 +152,7 @@ export default function ProductDetailScreen() {
     return (
       <View style={[styles.centerContainer, { backgroundColor: colors.bg }]}>
         <ActivityIndicator size="large" color="#2563EB" />
-        <Text style={[styles.loadingText, { color: colors.textMid }]}>Loading card specifications...</Text>
+        <Text style={[styles.loadingText, { color: colors.textMid }]}>{i18n.t('product_detail.loading_card_specifications','Loading card specifications...')} </Text>
       </View>
     );
   }
@@ -160,7 +163,7 @@ export default function ProductDetailScreen() {
         <Icon name="alert-circle" size={48} color={colors.error} />
         <Text style={[styles.errorText, { color: colors.error }]}>{error || 'Product not found'}</Text>
         <TouchableOpacity onPress={() => router.back()} style={styles.goBackBtn}>
-          <Text style={styles.goBackBtnText}>Go Back</Text>
+          <Text style={styles.goBackBtnText}>{i18n.t('product_detail.go_back','Go Back')} </Text>
         </TouchableOpacity>
       </View>
     );
@@ -241,20 +244,20 @@ export default function ProductDetailScreen() {
             {/* Quick Metrics */}
             <View style={styles.kpiRow}>
               <View style={[styles.kpiBox, { backgroundColor: isDark ? '#1F2937' : '#F9FAFB' }]}>
-                <Text style={[styles.kpiLabel, { color: colors.textLight }]}>Annual Fee</Text>
+                <Text style={[styles.kpiLabel, { color: colors.textLight }]}>{i18n.t('product_detail.annual_fee','Annual Fee')} </Text>
                 <Text style={[styles.kpiVal, { color: isLTF ? '#059669' : colors.text }]}>
                   {product.annual_fee || (isLTF ? '₹0 Forever' : '₹499 + GST')}
                 </Text>
               </View>
               <View style={[styles.kpiBox, { backgroundColor: isDark ? '#1F2937' : '#F9FAFB' }]}>
-                <Text style={[styles.kpiLabel, { color: colors.textLight }]}>Joining Fee</Text>
+                <Text style={[styles.kpiLabel, { color: colors.textLight }]}>{i18n.t('product_detail.joining_fee','Joining Fee')} </Text>
                 <Text style={[styles.kpiVal, { color: '#059669' }]}>
                   {product.joining_fee || '₹0 Free'}
                 </Text>
               </View>
               <View style={[styles.kpiBox, { backgroundColor: isDark ? '#1F2937' : '#F9FAFB' }]}>
-                <Text style={[styles.kpiLabel, { color: colors.textLight }]}>Credit Limit</Text>
-                <Text style={[styles.kpiVal, { color: '#2563EB' }]}>Up to ₹5 Lakh</Text>
+                <Text style={[styles.kpiLabel, { color: colors.textLight }]}>{i18n.t('product_detail.credit_limit','Credit Limit')} </Text>
+                <Text style={[styles.kpiVal, { color: '#2563EB' }]}>{i18n.t('product_detail.up_to_5_lakh','Up to ₹5 Lakh')} </Text>
               </View>
             </View>
           </View>
@@ -337,20 +340,20 @@ export default function ProductDetailScreen() {
                 </Text>
                 <View style={styles.feeGrid}>
                   <View style={styles.feeRow}>
-                    <Text style={[styles.feeLabel, { color: colors.textMid }]}>1st Year Joining Fee</Text>
+                    <Text style={[styles.feeLabel, { color: colors.textMid }]}>{i18n.t('product_detail.1st_year_joining_fee','1st Year Joining Fee')} </Text>
                     <Text style={[styles.feeVal, { color: '#059669' }]}>{product.joining_fee || '₹0 (Free)'}</Text>
                   </View>
                   <View style={styles.feeRow}>
-                    <Text style={[styles.feeLabel, { color: colors.textMid }]}>Annual Renewal Fee</Text>
+                    <Text style={[styles.feeLabel, { color: colors.textMid }]}>{i18n.t('product_detail.annual_renewal_fee','Annual Renewal Fee')} </Text>
                     <Text style={[styles.feeVal, { color: colors.text }]}>{product.annual_fee || (isLTF ? '₹0 Nil' : '₹499 + GST')}</Text>
                   </View>
                   <View style={styles.feeRow}>
-                    <Text style={[styles.feeLabel, { color: colors.textMid }]}>Interest Rate (APR)</Text>
+                    <Text style={[styles.feeLabel, { color: colors.textMid }]}>{i18n.t('product_detail.interest_rate_apr','Interest Rate (APR)')} </Text>
                     <Text style={[styles.feeVal, { color: colors.text }]}>{product.interest_rate || '3.49% per month (41.88% p.a.)'}</Text>
                   </View>
                   <View style={styles.feeRow}>
-                    <Text style={[styles.feeLabel, { color: colors.textMid }]}>ATM Cash Advance Fee</Text>
-                    <Text style={[styles.feeVal, { color: colors.text }]}>2.5% or ₹500 whichever is higher</Text>
+                    <Text style={[styles.feeLabel, { color: colors.textMid }]}>{i18n.t('product_detail.atm_cash_advance_fee','ATM Cash Advance Fee')} </Text>
+                    <Text style={[styles.feeVal, { color: colors.text }]}>{i18n.t('product_detail.2_5_or_500_whichever_is_higher','2.5% or ₹500 whichever is higher')} </Text>
                   </View>
                 </View>
               </View>
@@ -415,14 +418,14 @@ export default function ProductDetailScreen() {
           ]}
         >
           <View style={styles.bottomPriceCol}>
-            <Text style={[styles.bottomFeeLabel, { color: colors.textLight }]}>Annual Maintenance</Text>
+            <Text style={[styles.bottomFeeLabel, { color: colors.textLight }]}>{i18n.t('product_detail.annual_maintenance','Annual Maintenance')} </Text>
             <Text style={[styles.bottomFeeValue, { color: isLTF ? '#059669' : colors.text }]}>
               {isLTF ? '₹0 FREE FOREVER' : product.annual_fee || '₹499/yr'}
             </Text>
           </View>
 
           <TouchableOpacity onPress={handleApply} style={styles.mainApplyBtn}>
-            <Text style={styles.mainApplyBtnText}>Apply Now</Text>
+            <Text style={styles.mainApplyBtnText}>{i18n.t('product_detail.apply_now','Apply Now')} </Text>
             <Icon name="arrow-right" size={16} color="#FFFFFF" />
           </TouchableOpacity>
         </View>

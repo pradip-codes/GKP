@@ -8,6 +8,8 @@ import { Icon } from '../../../components/Icon';
 import { colors } from '../../../theme/colors';
 import { spacing } from '../../../theme/spacing';
 import apiClient from '../../../services/api';
+import i18n from '../../../i18n';
+import { useTranslation } from 'react-i18next';
 
 interface Banner {
   id: string;
@@ -22,6 +24,7 @@ interface Banner {
 }
 
 export default function ManageBannersScreen() {
+  useTranslation(); // subscribe to language changes
   const { colors } = useTheme();
   const router = useRouter();
   const [banners, setBanners] = useState<Banner[]>([]);
@@ -202,12 +205,12 @@ export default function ManageBannersScreen() {
           <Icon name="arrow-left" size={20} color="#fff" />
         </TouchableOpacity>
         <View style={styles.headerTextCol}>
-          <Text style={styles.headerTitle}>Manage Banners</Text>
-          <Text style={styles.headerSub}>Promotional sliders, heroes & marketing creatives</Text>
+          <Text style={styles.headerTitle}>{i18n.t('banners.manage_banners','Manage Banners')} </Text>
+          <Text style={styles.headerSub}>{i18n.t('banners.promotional_sliders_heroes_marketing_creatives','Promotional sliders, heroes & marketing creatives')} </Text>
         </View>
         <TouchableOpacity style={styles.createHeaderBtn} onPress={openCreateModal}>
           <Icon name="plus" size={16} color="#fff" />
-          <Text style={styles.createHeaderBtnText}>Add</Text>
+          <Text style={styles.createHeaderBtnText}>{i18n.t('banners.add','Add')} </Text>
         </TouchableOpacity>
       </View>
 
@@ -219,18 +222,18 @@ export default function ManageBannersScreen() {
         {loading && !refreshing ? (
           <View style={styles.centerContainer}>
             <ActivityIndicator size="large" color={colors.primary} />
-            <Text style={styles.subtleText}>Loading banner directory...</Text>
+            <Text style={styles.subtleText}>{i18n.t('banners.loading_banner_directory','Loading banner directory...')} </Text>
           </View>
         ) : banners.length === 0 ? (
           <View style={styles.centerContainer}>
             <Icon name="image" size={48} color="#64748B" />
-            <Text style={styles.emptyTitle}>No Banners Found</Text>
+            <Text style={styles.emptyTitle}>{i18n.t('banners.no_banners_found','No Banners Found')} </Text>
             <Text style={styles.emptySubText}>
               Create your first promotional carousel banner to showcase offers and loans.
             </Text>
             <TouchableOpacity style={styles.emptyAddBtn} onPress={openCreateModal}>
               <Icon name="plus" size={16} color="#fff" />
-              <Text style={styles.emptyAddBtnText}>Create Banner</Text>
+              <Text style={styles.emptyAddBtnText}>{i18n.t('banners.create_banner','Create Banner')} </Text>
             </TouchableOpacity>
           </View>
         ) : (
@@ -272,11 +275,11 @@ export default function ManageBannersScreen() {
                   <View style={{ flexDirection: 'row', gap: 10 }}>
                     <TouchableOpacity style={styles.editBtn} onPress={() => openEditModal(item)}>
                       <Icon name="edit" size={14} color="#38BDF8" />
-                      <Text style={styles.editBtnText}>Edit</Text>
+                      <Text style={styles.editBtnText}>{i18n.t('banners.edit','Edit')} </Text>
                     </TouchableOpacity>
                     <TouchableOpacity style={styles.deleteBtn} onPress={() => handleDelete(item.id, item.title)}>
                       <Icon name="trash" size={14} color="#EF4444" />
-                      <Text style={styles.deleteBtnText}>Delete</Text>
+                      <Text style={styles.deleteBtnText}>{i18n.t('banners.delete','Delete')} </Text>
                     </TouchableOpacity>
                   </View>
                 </View>
@@ -299,7 +302,7 @@ export default function ManageBannersScreen() {
 
             <ScrollView showsVerticalScrollIndicator={false}>
               {/* Image Picker */}
-              <Text style={styles.inputLabel}>Banner Creative Image *</Text>
+              <Text style={styles.inputLabel}>{i18n.t('banners.banner_creative_image','Banner Creative Image *')} </Text>
               <TouchableOpacity style={styles.imagePickerBtn} onPress={pickBannerImage}>
                 {selectedImage ? (
                   <Image source={{ uri: selectedImage.uri }} style={styles.selectedPreview} resizeMode="cover" />
@@ -308,27 +311,27 @@ export default function ManageBannersScreen() {
                 ) : (
                   <View style={styles.uploadPrompt}>
                     <Icon name="upload-cloud" size={32} color={colors.primary} />
-                    <Text style={styles.uploadPromptTitle}>Tap to select 16:9 creative</Text>
-                    <Text style={styles.uploadPromptSub}>PNG, JPG, or WEBP</Text>
+                    <Text style={styles.uploadPromptTitle}>{i18n.t('banners.tap_to_select_16_9_creative','Tap to select 16:9 creative')} </Text>
+                    <Text style={styles.uploadPromptSub}>{i18n.t('banners.png_jpg_or_webp','PNG, JPG, or WEBP')} </Text>
                   </View>
                 )}
               </TouchableOpacity>
 
               {/* Title */}
-              <Text style={styles.inputLabel}>Banner Headline *</Text>
+              <Text style={styles.inputLabel}>{i18n.t('banners.banner_headline','Banner Headline *')} </Text>
               <TextInput
                 style={styles.textInput}
-                placeholder="e.g. Instant Personal Loans at 10.49%"
+                placeholder={i18n.t('banners.e_g_instant_personal_loans_at_10_49','e.g. Instant Personal Loans at 10.49%')}
                 placeholderTextColor="#64748B"
                 value={title}
                 onChangeText={setTitle}
               />
 
               {/* Description */}
-              <Text style={styles.inputLabel}>Sub-Text / Details</Text>
+              <Text style={styles.inputLabel}>{i18n.t('banners.sub_text_details','Sub-Text / Details')} </Text>
               <TextInput
                 style={[styles.textInput, { height: 60 }]}
-                placeholder="Optional promotional description..."
+                placeholder={i18n.t('banners.optional_promotional_description','Optional promotional description...')}
                 placeholderTextColor="#64748B"
                 value={description}
                 onChangeText={setDescription}
@@ -336,10 +339,10 @@ export default function ManageBannersScreen() {
               />
 
               {/* Link URL */}
-              <Text style={styles.inputLabel}>Redirect / Deep-link URL</Text>
+              <Text style={styles.inputLabel}>{i18n.t('banners.redirect_deep_link_url','Redirect / Deep-link URL')} </Text>
               <TextInput
                 style={styles.textInput}
-                placeholder="e.g. /products/credit-cards or https://..."
+                placeholder={i18n.t('banners.e_g_products_credit_cards_or_https','e.g. /products/credit-cards or https://...')}
                 placeholderTextColor="#64748B"
                 value={linkUrl}
                 onChangeText={setLinkUrl}
@@ -348,7 +351,7 @@ export default function ManageBannersScreen() {
               {/* Position & Active */}
               <View style={styles.rowBetweenModal}>
                 <View style={{ flex: 1, marginRight: 12 }}>
-                  <Text style={styles.inputLabel}>Display Position</Text>
+                  <Text style={styles.inputLabel}>{i18n.t('banners.display_position','Display Position')} </Text>
                   <TextInput
                     style={styles.textInput}
                     keyboardType="numeric"
@@ -357,7 +360,7 @@ export default function ManageBannersScreen() {
                   />
                 </View>
                 <View style={{ alignItems: 'center' }}>
-                  <Text style={styles.inputLabel}>Active Status</Text>
+                  <Text style={styles.inputLabel}>{i18n.t('banners.active_status','Active Status')} </Text>
                   <Switch
                     value={isActive}
                     onValueChange={setIsActive}
@@ -369,7 +372,7 @@ export default function ManageBannersScreen() {
               {/* Actions */}
               <View style={styles.modalActions}>
                 <TouchableOpacity style={styles.modalCancelBtn} onPress={() => setModalVisible(false)}>
-                  <Text style={styles.modalCancelText}>Cancel</Text>
+                  <Text style={styles.modalCancelText}>{i18n.t('banners.cancel','Cancel')} </Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   style={[styles.modalSubmitBtn, saving && { opacity: 0.7 }]}

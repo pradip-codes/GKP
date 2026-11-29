@@ -7,6 +7,8 @@ import { spacing } from '../../theme/spacing';
 import { Card } from '../../components/Card';
 import { Icon } from '../../components/Icon';
 import { Button } from '../../components/Button';
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
 
 const services = [
   {
@@ -78,6 +80,7 @@ const PROVIDERS: Record<string, string[]> = {
 };
 
 export default function ServicesScreen() {
+  useTranslation(); // subscribe to language changes
   const [activeService, setActiveService] = useState<any | null>(null);
   const [selectedProvider, setSelectedProvider] = useState<string>('');
   const [accountNumber, setAccountNumber] = useState<string>('');
@@ -131,7 +134,7 @@ export default function ServicesScreen() {
         <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
           <Icon name="arrow-left" size={24} color={colors.text} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Bill Payments & Recharge</Text>
+        <Text style={styles.headerTitle}>{i18n.t('services.bill_payments_recharge','Bill Payments & Recharge')} </Text>
         <View style={{ width: 24 }} />
       </View>
 
@@ -186,35 +189,35 @@ export default function ServicesScreen() {
                 <View style={styles.successBadge}>
                   <Icon name="check" size={32} color="#fff" />
                 </View>
-                <Text style={styles.receiptTitle}>Payment Successful!</Text>
+                <Text style={styles.receiptTitle}>{i18n.t('services.payment_successful','Payment Successful!')} </Text>
                 <Text style={styles.receiptAmount}>₹{receipt.amount}</Text>
 
                 <Card style={styles.receiptCard}>
                   <View style={styles.receiptRow}>
-                    <Text style={styles.receiptLabel}>Biller Service</Text>
+                    <Text style={styles.receiptLabel}>{i18n.t('services.biller_service','Biller Service')} </Text>
                     <Text style={styles.receiptValue}>{receipt.service}</Text>
                   </View>
                   <View style={styles.receiptRow}>
-                    <Text style={styles.receiptLabel}>Operator / Biller</Text>
+                    <Text style={styles.receiptLabel}>{i18n.t('services.operator_biller','Operator / Biller')} </Text>
                     <Text style={styles.receiptValue}>{receipt.provider}</Text>
                   </View>
                   <View style={styles.receiptRow}>
-                    <Text style={styles.receiptLabel}>Consumer / Account</Text>
+                    <Text style={styles.receiptLabel}>{i18n.t('services.consumer_account','Consumer / Account')} </Text>
                     <Text style={styles.receiptValue}>{receipt.account}</Text>
                   </View>
                   <View style={styles.receiptRow}>
-                    <Text style={styles.receiptLabel}>BBPS Ref ID</Text>
+                    <Text style={styles.receiptLabel}>{i18n.t('services.bbps_ref_id','BBPS Ref ID')} </Text>
                     <Text style={[styles.receiptValue, { color: colors.primary, fontWeight: '800' }]}>
                       {receipt.referenceId}
                     </Text>
                   </View>
                   <View style={styles.receiptRow}>
-                    <Text style={styles.receiptLabel}>Timestamp</Text>
+                    <Text style={styles.receiptLabel}>{i18n.t('services.timestamp','Timestamp')} </Text>
                     <Text style={styles.receiptValue}>{receipt.date}</Text>
                   </View>
                 </Card>
 
-                <Button title="Done" onPress={closeSheet} style={{ marginTop: spacing.lg }} />
+                <Button title={i18n.t('services.done','Done')} onPress={closeSheet} style={{ marginTop: spacing.lg }} />
               </View>
             ) : (
               <>
@@ -229,7 +232,7 @@ export default function ServicesScreen() {
                 </View>
 
                 <Card style={styles.formCard}>
-                  <Text style={styles.formSectionTitle}>Select Service Provider</Text>
+                  <Text style={styles.formSectionTitle}>{i18n.t('services.select_service_provider','Select Service Provider')} </Text>
                   <View style={styles.providerPills}>
                     {(PROVIDERS[activeService?.id] || ['General Operator']).map((p) => (
                       <TouchableOpacity
@@ -277,10 +280,10 @@ export default function ServicesScreen() {
                     onChangeText={setAccountNumber}
                   />
 
-                  <Text style={styles.fieldLabel}>Payment Amount (₹)</Text>
+                  <Text style={styles.fieldLabel}>{i18n.t('services.payment_amount','Payment Amount (₹)')} </Text>
                   <TextInput
                     style={styles.textInput}
-                    placeholder="Enter amount e.g. 299, 749"
+                    placeholder={i18n.t('services.enter_amount_e_g_299_749','Enter amount e.g. 299, 749')}
                     placeholderTextColor={colors.textLight}
                     keyboardType="numeric"
                     value={amount}

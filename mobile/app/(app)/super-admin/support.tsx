@@ -23,8 +23,11 @@ import {
   updateTicketStatus,
 } from '../../../services/super-admin.service';
 import { FaqAccordion } from '../../../components/FaqAccordion';
+import i18n from '../../../i18n';
+import { useTranslation } from 'react-i18next';
 
 export default function SuperAdminSupportScreen() {
+  useTranslation(); // subscribe to language changes
   const { colors } = useTheme();
   const router = useRouter();
   const [tickets, setTickets] = useState<any[]>([]);
@@ -127,7 +130,7 @@ export default function SuperAdminSupportScreen() {
             }}
           >
             <Icon name="message-square" size={14} color="#2563EB" />
-            <Text style={styles.replyBtnText}>Reply / Resolve</Text>
+            <Text style={styles.replyBtnText}>{i18n.t('support.reply_resolve','Reply / Resolve')} </Text>
           </TouchableOpacity>
         </View>
       </Card>
@@ -142,8 +145,8 @@ export default function SuperAdminSupportScreen() {
           <Icon name="arrow-left" size={20} color="#fff" />
         </TouchableOpacity>
         <View style={styles.headerTitleWrap}>
-          <Text style={styles.headerTitle}>Support Desk</Text>
-          <Text style={styles.headerSubtitle}>Resolve member & applicant inquiries</Text>
+          <Text style={styles.headerTitle}>{i18n.t('support.support_desk','Support Desk')} </Text>
+          <Text style={styles.headerSubtitle}>{i18n.t('support.resolve_member_applicant_inquiries','Resolve member & applicant inquiries')} </Text>
         </View>
       </View>
 
@@ -172,7 +175,7 @@ export default function SuperAdminSupportScreen() {
       {loading ? (
         <View style={styles.centerContainer}>
           <ActivityIndicator size="large" color={colors.primary} />
-          <Text style={styles.loadingText}>Fetching support tickets...</Text>
+          <Text style={styles.loadingText}>{i18n.t('support.fetching_support_tickets','Fetching support tickets...')} </Text>
         </View>
       ) : (
         <FlatList
@@ -182,7 +185,7 @@ export default function SuperAdminSupportScreen() {
           contentContainerStyle={styles.listContent}
           ListHeaderComponent={
             <View style={{ marginBottom: spacing.md }}>
-              <FaqAccordion categories={['general', 'super-admin', 'admin']} title="Support Knowledge Base — FAQ" />
+              <FaqAccordion categories={['general', 'super-admin', 'admin']} title={i18n.t('support.support_knowledge_base_faq','Support Knowledge Base — FAQ')} />
             </View>
           }
           refreshControl={
@@ -191,8 +194,8 @@ export default function SuperAdminSupportScreen() {
           ListEmptyComponent={
             <View style={styles.emptyWrap}>
               <Icon name="check-circle" size={40} color="#94A3B8" />
-              <Text style={styles.emptyTitle}>No support tickets</Text>
-              <Text style={styles.emptySub}>All inquiries are up to date.</Text>
+              <Text style={styles.emptyTitle}>{i18n.t('support.no_support_tickets','No support tickets')} </Text>
+              <Text style={styles.emptySub}>{i18n.t('support.all_inquiries_are_up_to_date','All inquiries are up to date.')} </Text>
             </View>
           }
         />
@@ -203,18 +206,18 @@ export default function SuperAdminSupportScreen() {
         <View style={styles.modalOverlay}>
           <View style={styles.modalCard}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Resolve Ticket</Text>
+              <Text style={styles.modalTitle}>{i18n.t('support.resolve_ticket','Resolve Ticket')} </Text>
               <TouchableOpacity onPress={() => setTicketModalVisible(false)}>
                 <Icon name="x" size={20} color="#64748B" />
               </TouchableOpacity>
             </View>
 
             <Text style={styles.queryPreview}>
-              <Text style={styles.bold}>Subject: </Text>
+              <Text style={styles.bold}>{i18n.t('support.subject','Subject:')} </Text>
               {selectedTicket?.subject || selectedTicket?.title}
             </Text>
 
-            <Text style={styles.label}>Set Status:</Text>
+            <Text style={styles.label}>{i18n.t('support.set_status','Set Status:')} </Text>
             <View style={styles.chipRow}>
               {['IN_PROGRESS', 'RESOLVED', 'CLOSED'].map((st) => (
                 <TouchableOpacity
@@ -227,10 +230,10 @@ export default function SuperAdminSupportScreen() {
               ))}
             </View>
 
-            <Text style={styles.label}>Resolution Remarks / Response Note:</Text>
+            <Text style={styles.label}>{i18n.t('support.resolution_remarks_response_note','Resolution Remarks / Response Note:')} </Text>
             <TextInput
               style={styles.input}
-              placeholder="Explain actions taken to resolve user request..."
+              placeholder={i18n.t('support.explain_actions_taken_to_resolve_user_request','Explain actions taken to resolve user request...')}
               placeholderTextColor="#94A3B8"
               multiline
               numberOfLines={3}
@@ -240,10 +243,10 @@ export default function SuperAdminSupportScreen() {
 
             <View style={styles.modalActions}>
               <TouchableOpacity style={styles.cancelBtn} onPress={() => setTicketModalVisible(false)}>
-                <Text style={styles.cancelBtnText}>Cancel</Text>
+                <Text style={styles.cancelBtnText}>{i18n.t('support.cancel','Cancel')} </Text>
               </TouchableOpacity>
               <TouchableOpacity style={styles.saveBtn} onPress={handleUpdateTicket} disabled={updating}>
-                {updating ? <ActivityIndicator size="small" color="#fff" /> : <Text style={styles.saveBtnText}>Save</Text>}
+                {updating ? <ActivityIndicator size="small" color="#fff" /> : <Text style={styles.saveBtnText}>{i18n.t('support.save','Save')} </Text>}
               </TouchableOpacity>
             </View>
           </View>

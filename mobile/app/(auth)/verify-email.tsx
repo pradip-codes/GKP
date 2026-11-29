@@ -16,8 +16,11 @@ import { Card } from '../../components/Card';
 import { Icon } from '../../components/Icon';
 import { Button } from '../../components/Button';
 import apiClient from '../../services/api';
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
 
 export default function VerifyEmailScreen() {
+  useTranslation(); // subscribe to language changes
   const params = useLocalSearchParams<{ token?: string; email?: string }>();
   const [token, setToken] = useState(params.token || '');
   const [email, setEmail] = useState(params.email || '');
@@ -56,13 +59,13 @@ export default function VerifyEmailScreen() {
           <View style={{ alignItems: 'center', marginBottom: spacing.md }}>
             <Icon name="check-circle" size={56} color="#10B981" />
           </View>
-          <Text style={styles.successTitle}>Email Verified!</Text>
+          <Text style={styles.successTitle}>{i18n.t('verify_email.email_verified','Email Verified!')} </Text>
           <Text style={styles.successSub}>
             Your email has been verified. You can now access all partner services.
           </Text>
 
           <Button
-            title="Proceed to Sign In"
+            title={i18n.t('verify_email.proceed_to_sign_in','Proceed to Sign In')}
             onPress={() => router.replace('/(auth)/login' as any)}
             style={{ marginTop: spacing.lg }}
           />
@@ -79,28 +82,28 @@ export default function VerifyEmailScreen() {
           <Icon name="chevron-left" size={24} color="#fff" />
         </TouchableOpacity>
         <View style={{ flex: 1 }}>
-          <Text style={styles.headerSubtitle}>SECURITY & COMPLIANCE</Text>
-          <Text style={styles.headerTitle}>Verify Email Address</Text>
+          <Text style={styles.headerSubtitle}>{i18n.t('verify_email.security_compliance','SECURITY & COMPLIANCE')} </Text>
+          <Text style={styles.headerTitle}>{i18n.t('verify_email.verify_email_address','Verify Email Address')} </Text>
         </View>
       </View>
 
       <Card style={styles.card}>
-        <Text style={styles.cardTitle}>Enter Verification Code</Text>
+        <Text style={styles.cardTitle}>{i18n.t('verify_email.enter_verification_code','Enter Verification Code')} </Text>
         <Text style={styles.cardSubtitle}>
           Please enter the OTP or verification token sent to {email || 'your registered email'}.
         </Text>
 
-        <Text style={styles.inputLabel}>Verification Code / Token *</Text>
+        <Text style={styles.inputLabel}>{i18n.t('verify_email.verification_code_token','Verification Code / Token *')} </Text>
         <TextInput
           style={styles.textInput}
-          placeholder="Enter code"
+          placeholder={i18n.t('verify_email.enter_code','Enter code')}
           placeholderTextColor={colors.textLight}
           value={token}
           onChangeText={setToken}
         />
 
         <Button
-          title="Verify Email"
+          title={i18n.t('verify_email.verify_email','Verify Email')}
           onPress={handleVerify}
           loading={loading}
           style={{ marginTop: spacing.md }}

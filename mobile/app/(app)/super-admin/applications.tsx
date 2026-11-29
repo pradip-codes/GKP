@@ -24,8 +24,12 @@ import {
   approveApplication,
   rejectApplication,
 } from '../../../services/super-admin.service';
+import i18n from '../../../i18n';
+import { useTranslation } from 'react-i18next';
+
 
 export default function SuperAdminApplicationsScreen() {
+  useTranslation(); // subscribe to language changes
   const router = useRouter();
   const [applications, setApplications] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -165,21 +169,21 @@ export default function SuperAdminApplicationsScreen() {
 
         <View style={styles.detailsGrid}>
           <View style={styles.gridCol}>
-            <Text style={styles.label}>Product & Bank</Text>
+            <Text style={styles.label}>{i18n.t('applications.product_bank','Product & Bank')} </Text>
             <Text style={styles.val} numberOfLines={1}>
               {item.bank_name || 'Bank'} • {item.product_name || item.product_type || 'Credit Card'}
             </Text>
           </View>
           <View style={styles.gridCol}>
-            <Text style={styles.label}>Partner / Agent</Text>
+            <Text style={styles.label}>{i18n.t('applications.partner_agent','Partner / Agent')} </Text>
             <Text style={styles.val} numberOfLines={1}>{item.partner_name || item.agent_name || 'Direct Lead'}</Text>
           </View>
           <View style={styles.gridCol}>
-            <Text style={styles.label}>Phone / Mobile</Text>
+            <Text style={styles.label}>{i18n.t('applications.phone_mobile','Phone / Mobile')} </Text>
             <Text style={styles.val}>{item.mobile || item.phone || 'N/A'}</Text>
           </View>
           <View style={styles.gridCol}>
-            <Text style={styles.label}>PAN / Income</Text>
+            <Text style={styles.label}>{i18n.t('applications.pan_income','PAN / Income')} </Text>
             <Text style={styles.val}>{item.pan_number || item.pan || 'N/A'}</Text>
           </View>
         </View>
@@ -193,7 +197,7 @@ export default function SuperAdminApplicationsScreen() {
             }}
           >
             <Icon name="eye" size={14} color="#475569" />
-            <Text style={styles.detailsBtnText}>Details</Text>
+            <Text style={styles.detailsBtnText}>{i18n.t('applications.details','Details')} </Text>
           </TouchableOpacity>
 
           <View style={styles.actionGroup}>
@@ -206,7 +210,7 @@ export default function SuperAdminApplicationsScreen() {
               }}
             >
               <Icon name="x" size={14} color="#DC2626" />
-              <Text style={styles.rejectBtnText}>Reject</Text>
+              <Text style={styles.rejectBtnText}>{i18n.t('applications.reject','Reject')} </Text>
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -218,7 +222,7 @@ export default function SuperAdminApplicationsScreen() {
               }}
             >
               <Icon name="check" size={14} color="#16A34A" />
-              <Text style={styles.approveBtnText}>Approve</Text>
+              <Text style={styles.approveBtnText}>{i18n.t('applications.approve','Approve')} </Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -234,8 +238,8 @@ export default function SuperAdminApplicationsScreen() {
           <Icon name="arrow-left" size={20} color="#fff" />
         </TouchableOpacity>
         <View style={styles.headerTitleWrap}>
-          <Text style={styles.headerTitle}>Applications Control</Text>
-          <Text style={styles.headerSubtitle}>Super admin loan & credit card review</Text>
+          <Text style={styles.headerTitle}>{i18n.t('applications.applications_control','Applications Control')} </Text>
+          <Text style={styles.headerSubtitle}>{i18n.t('applications.super_admin_loan_credit_card_review','Super admin loan & credit card review')} </Text>
         </View>
       </View>
 
@@ -265,7 +269,7 @@ export default function SuperAdminApplicationsScreen() {
           <Icon name="search" size={16} color="#94A3B8" />
           <TextInput
             style={styles.searchInput}
-            placeholder="Search by customer name, phone, PAN, or app #..."
+            placeholder={i18n.t('applications.search_by_customer_name_phone_pan_or_app','Search by customer name, phone, PAN, or app #...')}
             placeholderTextColor="#94A3B8"
             value={search}
             onChangeText={setSearch}
@@ -296,7 +300,7 @@ export default function SuperAdminApplicationsScreen() {
       {loading ? (
         <View style={styles.centerContainer}>
           <ActivityIndicator size="large" color={colors.primary} />
-          <Text style={styles.loadingText}>Fetching live applications...</Text>
+          <Text style={styles.loadingText}>{i18n.t('applications.fetching_live_applications','Fetching live applications...')} </Text>
         </View>
       ) : (
         <FlatList
@@ -310,8 +314,8 @@ export default function SuperAdminApplicationsScreen() {
           ListEmptyComponent={
             <View style={styles.emptyWrap}>
               <Icon name="inbox" size={40} color="#94A3B8" />
-              <Text style={styles.emptyTitle}>No applications found</Text>
-              <Text style={styles.emptySub}>No records match current filter criteria.</Text>
+              <Text style={styles.emptyTitle}>{i18n.t('applications.no_applications_found','No applications found')} </Text>
+              <Text style={styles.emptySub}>{i18n.t('applications.no_records_match_current_filter_criteria','No records match current filter criteria.')} </Text>
             </View>
           }
         />
@@ -335,28 +339,28 @@ export default function SuperAdminApplicationsScreen() {
             {actionType === 'DETAILS' && selectedApp && (
               <View style={styles.detailsModalBody}>
                 <Text style={styles.detailRow}>
-                  <Text style={styles.bold}>Applicant: </Text>
+                  <Text style={styles.bold}>{i18n.t('applications.applicant','Applicant:')} </Text>
                   {selectedApp.customer_name || selectedApp.fullName}
                 </Text>
                 <Text style={styles.detailRow}>
-                  <Text style={styles.bold}>Mobile: </Text>
+                  <Text style={styles.bold}>{i18n.t('applications.mobile','Mobile:')} </Text>
                   {selectedApp.mobile || selectedApp.phone}
                 </Text>
                 <Text style={styles.detailRow}>
-                  <Text style={styles.bold}>Email: </Text>
+                  <Text style={styles.bold}>{i18n.t('applications.email','Email:')} </Text>
                   {selectedApp.email || 'N/A'}
                 </Text>
                 <Text style={styles.detailRow}>
-                  <Text style={styles.bold}>Bank & Product: </Text>
+                  <Text style={styles.bold}>{i18n.t('applications.bank_product','Bank & Product:')} </Text>
                   {selectedApp.bank_name} - {selectedApp.product_name}
                 </Text>
                 <Text style={styles.detailRow}>
-                  <Text style={styles.bold}>Current Status: </Text>
+                  <Text style={styles.bold}>{i18n.t('applications.current_status','Current Status:')} </Text>
                   {selectedApp.status?.toUpperCase()}
                 </Text>
                 {selectedApp.remarks ? (
                   <Text style={styles.detailRow}>
-                    <Text style={styles.bold}>Remarks: </Text>
+                    <Text style={styles.bold}>{i18n.t('applications.remarks','Remarks:')} </Text>
                     {selectedApp.remarks}
                   </Text>
                 ) : null}
@@ -382,7 +386,7 @@ export default function SuperAdminApplicationsScreen() {
 
             <View style={styles.modalActions}>
               <TouchableOpacity style={styles.modalCancelBtn} onPress={() => setActionType(null)}>
-                <Text style={styles.modalCancelText}>Close</Text>
+                <Text style={styles.modalCancelText}>{i18n.t('applications.close','Close')} </Text>
               </TouchableOpacity>
 
               {actionType === 'APPROVE' && (
@@ -391,7 +395,7 @@ export default function SuperAdminApplicationsScreen() {
                   onPress={handleApprove}
                   disabled={actionLoading}
                 >
-                  {actionLoading ? <ActivityIndicator size="small" color="#fff" /> : <Text style={styles.modalSubmitText}>Confirm Approve</Text>}
+                  {actionLoading ? <ActivityIndicator size="small" color="#fff" /> : <Text style={styles.modalSubmitText}>{i18n.t('applications.confirm_approve','Confirm Approve')} </Text>}
                 </TouchableOpacity>
               )}
 
@@ -401,7 +405,7 @@ export default function SuperAdminApplicationsScreen() {
                   onPress={handleReject}
                   disabled={actionLoading}
                 >
-                  {actionLoading ? <ActivityIndicator size="small" color="#fff" /> : <Text style={styles.modalSubmitText}>Confirm Reject</Text>}
+                  {actionLoading ? <ActivityIndicator size="small" color="#fff" /> : <Text style={styles.modalSubmitText}>{i18n.t('applications.confirm_reject','Confirm Reject')} </Text>}
                 </TouchableOpacity>
               )}
             </View>

@@ -23,8 +23,12 @@ import {
   fetchContestsList,
   createContest,
 } from '../../../services/super-admin.service';
+import i18n from '../../../i18n';
+import { useTranslation } from 'react-i18next';
+
 
 export default function SuperAdminContestsScreen() {
+  useTranslation(); // subscribe to language changes
   const { colors } = useTheme();
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -102,15 +106,15 @@ export default function SuperAdminContestsScreen() {
           <Icon name="chevron-left" size={24} color="#fff" />
         </TouchableOpacity>
         <View style={{ flex: 1 }}>
-          <Text style={styles.headerSubtitle}>SUPER ADMIN</Text>
-          <Text style={styles.headerTitle}>Sales Contests</Text>
+          <Text style={styles.headerSubtitle}>{i18n.t('contests.super_admin','SUPER ADMIN')} </Text>
+          <Text style={styles.headerTitle}>{i18n.t('contests.sales_contests','Sales Contests')} </Text>
         </View>
         <TouchableOpacity
           style={styles.headerActionBtn}
           onPress={() => setCreateModalVisible(true)}
         >
           <Icon name="plus" size={18} color="#fff" />
-          <Text style={styles.headerActionText}>New</Text>
+          <Text style={styles.headerActionText}>{i18n.t('contests.new','New')} </Text>
         </TouchableOpacity>
       </View>
 
@@ -118,7 +122,7 @@ export default function SuperAdminContestsScreen() {
       {loading ? (
         <View style={styles.centered}>
           <ActivityIndicator size="large" color={colors.primary} />
-          <Text style={styles.loadingText}>Loading contests...</Text>
+          <Text style={styles.loadingText}>{i18n.t('contests.loading_contests','Loading contests...')} </Text>
         </View>
       ) : (
         <ScrollView
@@ -129,7 +133,7 @@ export default function SuperAdminContestsScreen() {
           {contests.length === 0 ? (
             <View style={styles.emptyContainer}>
               <Icon name="award" size={48} color={colors.textLight} />
-              <Text style={styles.emptyTitle}>No Active Contests</Text>
+              <Text style={styles.emptyTitle}>{i18n.t('contests.no_active_contests','No Active Contests')} </Text>
               <Text style={styles.emptyDesc}>
                 Tap the "+ New" button to launch a sales leaderboard or partner incentive contest.
               </Text>
@@ -172,13 +176,13 @@ export default function SuperAdminContestsScreen() {
 
                   <View style={styles.rewardRow}>
                     <View style={styles.rewardBox}>
-                      <Text style={styles.rewardLabel}>Grand Prize</Text>
+                      <Text style={styles.rewardLabel}>{i18n.t('contests.grand_prize','Grand Prize')} </Text>
                       <Text style={styles.rewardValue}>
                         ₹{(c.reward_amount || c.reward || 0).toLocaleString('en-IN')}
                       </Text>
                     </View>
                     <View style={styles.rewardBox}>
-                      <Text style={styles.rewardLabel}>Participants</Text>
+                      <Text style={styles.rewardLabel}>{i18n.t('contests.participants','Participants')} </Text>
                       <Text style={styles.rewardValue}>
                         {c.participants_count || c.total_participants || 0}
                       </Text>
@@ -211,32 +215,32 @@ export default function SuperAdminContestsScreen() {
       <Modal visible={createModalVisible} transparent animationType="fade">
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Create New Contest</Text>
+            <Text style={styles.modalTitle}>{i18n.t('contests.create_new_contest','Create New Contest')} </Text>
             <Text style={styles.modalSub}>
               Launch a motivational sales leaderboard with prizes for top performers.
             </Text>
 
-            <Text style={styles.inputLabel}>Contest Title</Text>
+            <Text style={styles.inputLabel}>{i18n.t('contests.contest_title','Contest Title')} </Text>
             <TextInput
               style={styles.modalInput}
               value={title}
               onChangeText={setTitle}
-              placeholder="e.g. Diwali Super Achiever Challenge"
+              placeholder={i18n.t('contests.e_g_diwali_super_achiever_challenge','e.g. Diwali Super Achiever Challenge')}
             />
 
-            <Text style={styles.inputLabel}>Description & Rules</Text>
+            <Text style={styles.inputLabel}>{i18n.t('contests.description_rules','Description & Rules')} </Text>
             <TextInput
               style={[styles.modalInput, { height: 80, textAlignVertical: 'top' }]}
               value={description}
               onChangeText={setDescription}
-              placeholder="e.g. Top 3 partners with max credit card disbursals get cash bonus."
+              placeholder={i18n.t('contests.e_g_top_3_partners_with_max_credit_card_disbursa','e.g. Top 3 partners with max credit card disbursals get cash bonus.')}
               multiline
               numberOfLines={3}
             />
 
             <View style={{ flexDirection: 'row', gap: spacing.sm }}>
               <View style={{ flex: 1 }}>
-                <Text style={styles.inputLabel}>Target Count</Text>
+                <Text style={styles.inputLabel}>{i18n.t('contests.target_count','Target Count')} </Text>
                 <TextInput
                   style={styles.modalInput}
                   value={targetCount}
@@ -246,7 +250,7 @@ export default function SuperAdminContestsScreen() {
                 />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={styles.inputLabel}>Reward Amount (₹)</Text>
+                <Text style={styles.inputLabel}>{i18n.t('contests.reward_amount','Reward Amount (₹)')} </Text>
                 <TextInput
                   style={styles.modalInput}
                   value={rewardAmount}
@@ -263,7 +267,7 @@ export default function SuperAdminContestsScreen() {
                 onPress={() => setCreateModalVisible(false)}
                 disabled={submitting}
               >
-                <Text style={styles.modalCancelText}>Cancel</Text>
+                <Text style={styles.modalCancelText}>{i18n.t('contests.cancel','Cancel')} </Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={styles.modalConfirmBtn}
@@ -273,7 +277,7 @@ export default function SuperAdminContestsScreen() {
                 {submitting ? (
                   <ActivityIndicator size="small" color="#fff" />
                 ) : (
-                  <Text style={styles.modalConfirmText}>Publish Contest</Text>
+                  <Text style={styles.modalConfirmText}>{i18n.t('contests.publish_contest','Publish Contest')} </Text>
                 )}
               </TouchableOpacity>
             </View>

@@ -9,6 +9,7 @@ import apiClient from '../../../services/api';
 import { spacing } from '../../../theme/spacing';
 import { Icon } from '../../../components/Icon';
 import { useTranslation } from 'react-i18next';
+import i18n from '../../../i18n';
 
 const TABS = [
   { id: 'OVERVIEW', label: 'Overview' },
@@ -172,7 +173,7 @@ export default function SuperAdminIncentivesScreen() {
       <View style={{ flexDirection: 'row', paddingHorizontal: spacing.md, gap: 8, marginBottom: 6 }}>
         <TextInput
           style={[styles.search, { borderColor: borderCol, color: colors.text, backgroundColor: cardBg }]}
-          placeholder="Search employee, product..."
+          placeholder={i18n.t('incentives.search_employee_product','Search employee, product...')}
           placeholderTextColor={colors.textLight}
           value={search}
           onChangeText={setSearch}

@@ -16,6 +16,8 @@ import { Card } from '../../components/Card';
 import { Icon } from '../../components/Icon';
 import { Button } from '../../components/Button';
 import { fetchBankCards } from '../../services/application.service';
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
 
 const POPULAR_BANKS = [
   { slug: 'sbi', name: 'SBI Cards', color: '#1E40AF' },
@@ -27,6 +29,7 @@ const POPULAR_BANKS = [
 ];
 
 export default function BankCardsShowcaseScreen() {
+  useTranslation(); // subscribe to language changes
   const params = useLocalSearchParams<{ bankSlug?: string }>();
   const [selectedBank, setSelectedBank] = useState(params.bankSlug || 'sbi');
   const [loading, setLoading] = useState(true);
@@ -72,7 +75,7 @@ export default function BankCardsShowcaseScreen() {
           <Icon name="chevron-left" size={24} color="#fff" />
         </TouchableOpacity>
         <View style={{ flex: 1 }}>
-          <Text style={styles.headerSubtitle}>BANK SHOWCASE</Text>
+          <Text style={styles.headerSubtitle}>{i18n.t('bank_cards.bank_showcase','BANK SHOWCASE')} </Text>
           <Text style={styles.headerTitle}>{activeBankObj.name} Portfolio</Text>
         </View>
       </View>
@@ -112,7 +115,7 @@ export default function BankCardsShowcaseScreen() {
           {cards.length === 0 ? (
             <View style={styles.emptyContainer}>
               <Icon name="credit-card" size={48} color={colors.textLight} />
-              <Text style={styles.emptyTitle}>No Cards Available</Text>
+              <Text style={styles.emptyTitle}>{i18n.t('bank_cards.no_cards_available','No Cards Available')} </Text>
               <Text style={styles.emptyDesc}>Check back soon for new offers from {activeBankObj.name}.</Text>
             </View>
           ) : (
@@ -148,11 +151,11 @@ export default function BankCardsShowcaseScreen() {
                       })
                     }
                   >
-                    <Text style={styles.detailBtnText}>View Features</Text>
+                    <Text style={styles.detailBtnText}>{i18n.t('bank_cards.view_features','View Features')} </Text>
                   </TouchableOpacity>
 
                   <Button
-                    title="Apply Now"
+                    title={i18n.t('bank_cards.apply_now','Apply Now')}
                     onPress={() =>
                       router.push({
                         pathname: '/(public)/apply' as any,

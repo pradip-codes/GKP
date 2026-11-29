@@ -24,8 +24,12 @@ import {
   createAnnouncement,
   deleteAnnouncement,
 } from '../../../services/super-admin.service';
+import i18n from '../../../i18n';
+import { useTranslation } from 'react-i18next';
+
 
 export default function SuperAdminAnnouncementsScreen() {
+  useTranslation(); // subscribe to language changes
   const { colors } = useTheme();
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -124,15 +128,15 @@ export default function SuperAdminAnnouncementsScreen() {
           <Icon name="chevron-left" size={24} color="#fff" />
         </TouchableOpacity>
         <View style={{ flex: 1 }}>
-          <Text style={styles.headerSubtitle}>SUPER ADMIN</Text>
-          <Text style={styles.headerTitle}>Broadcast Center</Text>
+          <Text style={styles.headerSubtitle}>{i18n.t('announcements.super_admin','SUPER ADMIN')} </Text>
+          <Text style={styles.headerTitle}>{i18n.t('announcements.broadcast_center','Broadcast Center')} </Text>
         </View>
         <TouchableOpacity
           style={styles.headerActionBtn}
           onPress={() => setCreateModalVisible(true)}
         >
           <Icon name="plus" size={18} color="#fff" />
-          <Text style={styles.headerActionText}>New</Text>
+          <Text style={styles.headerActionText}>{i18n.t('announcements.new','New')} </Text>
         </TouchableOpacity>
       </View>
 
@@ -140,7 +144,7 @@ export default function SuperAdminAnnouncementsScreen() {
       {loading ? (
         <View style={styles.centered}>
           <ActivityIndicator size="large" color={colors.primary} />
-          <Text style={styles.loadingText}>Fetching broadcasts...</Text>
+          <Text style={styles.loadingText}>{i18n.t('announcements.fetching_broadcasts','Fetching broadcasts...')} </Text>
         </View>
       ) : (
         <ScrollView
@@ -151,7 +155,7 @@ export default function SuperAdminAnnouncementsScreen() {
           {announcements.length === 0 ? (
             <View style={styles.emptyContainer}>
               <Icon name="bell" size={48} color={colors.textLight} />
-              <Text style={styles.emptyTitle}>No Broadcasts Yet</Text>
+              <Text style={styles.emptyTitle}>{i18n.t('announcements.no_broadcasts_yet','No Broadcasts Yet')} </Text>
               <Text style={styles.emptyDesc}>
                 Tap the "+ New" button above to publish an announcement to partners and employees.
               </Text>
@@ -215,30 +219,30 @@ export default function SuperAdminAnnouncementsScreen() {
       <Modal visible={createModalVisible} transparent animationType="fade">
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>New Broadcast</Text>
+            <Text style={styles.modalTitle}>{i18n.t('announcements.new_broadcast','New Broadcast')} </Text>
             <Text style={styles.modalSub}>
               Send an instant announcement to partners and staff.
             </Text>
 
-            <Text style={styles.inputLabel}>Title</Text>
+            <Text style={styles.inputLabel}>{i18n.t('announcements.title','Title')} </Text>
             <TextInput
               style={styles.modalInput}
               value={title}
               onChangeText={setTitle}
-              placeholder="e.g. System Maintenance / Payout Schedule"
+              placeholder={i18n.t('announcements.e_g_system_maintenance_payout_schedule','e.g. System Maintenance / Payout Schedule')}
             />
 
-            <Text style={styles.inputLabel}>Message</Text>
+            <Text style={styles.inputLabel}>{i18n.t('announcements.message','Message')} </Text>
             <TextInput
               style={[styles.modalInput, { height: 90, textAlignVertical: 'top' }]}
               value={message}
               onChangeText={setMessage}
-              placeholder="Type your broadcast message here..."
+              placeholder={i18n.t('announcements.type_your_broadcast_message_here','Type your broadcast message here...')}
               multiline
               numberOfLines={4}
             />
 
-            <Text style={styles.inputLabel}>Target Audience</Text>
+            <Text style={styles.inputLabel}>{i18n.t('announcements.target_audience','Target Audience')} </Text>
             <View style={styles.toggleRow}>
               {(['ALL', 'PARTNER', 'EMPLOYEE'] as const).map((aud) => (
                 <TouchableOpacity
@@ -261,7 +265,7 @@ export default function SuperAdminAnnouncementsScreen() {
               ))}
             </View>
 
-            <Text style={[styles.inputLabel, { marginTop: spacing.sm }]}>Priority Level</Text>
+            <Text style={[styles.inputLabel, { marginTop: spacing.sm }]}>{i18n.t('announcements.priority_level','Priority Level')} </Text>
             <View style={styles.toggleRow}>
               {(['NORMAL', 'HIGH', 'URGENT'] as const).map((pr) => (
                 <TouchableOpacity
@@ -290,7 +294,7 @@ export default function SuperAdminAnnouncementsScreen() {
                 onPress={() => setCreateModalVisible(false)}
                 disabled={submitting}
               >
-                <Text style={styles.modalCancelText}>Cancel</Text>
+                <Text style={styles.modalCancelText}>{i18n.t('announcements.cancel','Cancel')} </Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={styles.modalConfirmBtn}
@@ -300,7 +304,7 @@ export default function SuperAdminAnnouncementsScreen() {
                 {submitting ? (
                   <ActivityIndicator size="small" color="#fff" />
                 ) : (
-                  <Text style={styles.modalConfirmText}>Publish</Text>
+                  <Text style={styles.modalConfirmText}>{i18n.t('announcements.publish','Publish')} </Text>
                 )}
               </TouchableOpacity>
             </View>

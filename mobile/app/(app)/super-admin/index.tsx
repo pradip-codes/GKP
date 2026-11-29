@@ -6,8 +6,11 @@ import { spacing } from '../../../theme/spacing';
 import { Icon } from '../../../components/Icon';
 import { useAuth } from '../../../contexts/AuthContext';
 import { useTheme } from '../../../contexts/ThemeContext';
+import i18n from '../../../i18n';
+import { useTranslation } from 'react-i18next';
 
 export default function SuperAdminMenuScreen() {
+  useTranslation(); // subscribe to language changes
   const { user } = useAuth();
   const { colors } = useTheme();
 
@@ -75,8 +78,8 @@ export default function SuperAdminMenuScreen() {
     >
       {/* Header */}
       <View style={[styles.header, { backgroundColor: colors.sidebar }]}>
-        <Text style={styles.roleBadge}>SUPER ADMIN</Text>
-        <Text style={styles.headerTitle}>Control Center</Text>
+        <Text style={styles.roleBadge}>{i18n.t('super-admin.super_admin','SUPER ADMIN')} </Text>
+        <Text style={styles.headerTitle}>{i18n.t('super-admin.control_center','Control Center')} </Text>
         <Text style={styles.headerSubtitle}>Welcome, {user?.full_name || 'Administrator'}</Text>
         <View style={styles.headerMeta}>
           <Icon name="grid" size={16} color={colors.accent} />
@@ -121,7 +124,7 @@ export default function SuperAdminMenuScreen() {
           onPress={() => router.replace('/(auth)/login')}
         >
           <Icon name="x-circle" size={20} color={colors.error} />
-          <Text style={[styles.logoutText, { color: colors.error }]}>Logout</Text>
+          <Text style={[styles.logoutText, { color: colors.error }]}>{i18n.t('super-admin.logout','Logout')} </Text>
         </TouchableOpacity>
       </View>
     </ScrollView>

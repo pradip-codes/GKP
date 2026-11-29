@@ -16,8 +16,11 @@ import { Card } from '../../components/Card';
 import { Icon } from '../../components/Icon';
 import { Button } from '../../components/Button';
 import apiClient from '../../services/api';
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
 
 export default function TrackApplicationScreen() {
+  useTranslation(); // subscribe to language changes
   const [appNumber, setAppNumber] = useState('');
   const [mobile, setMobile] = useState('');
   const [loading, setLoading] = useState(false);
@@ -71,24 +74,24 @@ export default function TrackApplicationScreen() {
           <Icon name="chevron-left" size={24} color="#fff" />
         </TouchableOpacity>
         <View style={{ flex: 1 }}>
-          <Text style={styles.headerSubtitle}>CUSTOMER SELF-SERVICE</Text>
-          <Text style={styles.headerTitle}>Track Application</Text>
+          <Text style={styles.headerSubtitle}>{i18n.t('track_application.customer_self_service','CUSTOMER SELF-SERVICE')} </Text>
+          <Text style={styles.headerTitle}>{i18n.t('track_application.track_application','Track Application')} </Text>
         </View>
       </View>
 
       {/* Search Card */}
       <Card style={styles.card}>
-        <Text style={styles.cardTitle}>Application Status Tracker</Text>
+        <Text style={styles.cardTitle}>{i18n.t('track_application.application_status_tracker','Application Status Tracker')} </Text>
         <Text style={styles.cardSubtitle}>
           Enter your Application Reference Number and 10-digit registered mobile number to check real-time approval status.
         </Text>
 
-        <Text style={styles.inputLabel}>Application Number</Text>
+        <Text style={styles.inputLabel}>{i18n.t('track_application.application_number','Application Number')} </Text>
         <View style={styles.searchBox}>
           <Icon name="search" size={18} color={colors.textLight} />
           <TextInput
             style={styles.searchInput}
-            placeholder="e.g. APP100234"
+            placeholder={i18n.t('track_application.e_g_app100234','e.g. APP100234')}
             placeholderTextColor={colors.textLight}
             value={appNumber}
             onChangeText={(t) => {
@@ -99,12 +102,12 @@ export default function TrackApplicationScreen() {
           />
         </View>
 
-        <Text style={[styles.inputLabel, { marginTop: spacing.sm }]}>Registered Mobile Number</Text>
+        <Text style={[styles.inputLabel, { marginTop: spacing.sm }]}>{i18n.t('track_application.registered_mobile_number','Registered Mobile Number')} </Text>
         <View style={styles.searchBox}>
           <Icon name="device" size={18} color={colors.textLight} />
           <TextInput
             style={styles.searchInput}
-            placeholder="e.g. 9876543210"
+            placeholder={i18n.t('track_application.e_g_9876543210','e.g. 9876543210')}
             placeholderTextColor={colors.textLight}
             value={mobile}
             onChangeText={(t) => {
@@ -124,7 +127,7 @@ export default function TrackApplicationScreen() {
         )}
 
         <Button
-          title="Track Status"
+          title={i18n.t('track_application.track_status','Track Status')}
           onPress={handleTrack}
           loading={loading}
           style={{ marginTop: spacing.md }}
@@ -163,13 +166,13 @@ export default function TrackApplicationScreen() {
           {/* Details Grid */}
           <View style={styles.detailsGrid}>
             <View style={styles.detailItem}>
-              <Text style={styles.detailLabel}>Applicant Name</Text>
+              <Text style={styles.detailLabel}>{i18n.t('track_application.applicant_name','Applicant Name')} </Text>
               <Text style={styles.detailValue}>
                 {applicationData.customer_name_masked || applicationData.customer_name || applicationData.full_name || 'Customer'}
               </Text>
             </View>
             <View style={styles.detailItem}>
-              <Text style={styles.detailLabel}>Applied Date</Text>
+              <Text style={styles.detailLabel}>{i18n.t('track_application.applied_date','Applied Date')} </Text>
               <Text style={styles.detailValue}>
                 {new Date(applicationData.applied_at || applicationData.created_at || Date.now()).toLocaleDateString('en-IN', {
                   day: 'numeric',
@@ -182,14 +185,14 @@ export default function TrackApplicationScreen() {
 
           {!!(applicationData.rejection_reason || applicationData.remark) && (
             <View style={styles.remarkBox}>
-              <Text style={styles.remarkLabel}>Latest Bank Update</Text>
+              <Text style={styles.remarkLabel}>{i18n.t('track_application.latest_bank_update','Latest Bank Update')} </Text>
               <Text style={styles.remarkText}>{applicationData.rejection_reason || applicationData.remark}</Text>
             </View>
           )}
 
           {/* Live Progress Stage */}
           <View style={styles.progressTracker}>
-            <Text style={styles.progressTitle}>Application Lifecycle</Text>
+            <Text style={styles.progressTitle}>{i18n.t('track_application.application_lifecycle','Application Lifecycle')} </Text>
             <View style={styles.stagesRow}>
               {['Submitted', 'Document Verification', 'Bank Review', 'Final Decision'].map(
                 (st, i) => {

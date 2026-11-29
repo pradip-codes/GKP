@@ -5,6 +5,8 @@ import { router } from 'expo-router';
 import { useTheme } from '../../contexts/ThemeContext';
 import { Icon } from '../../components/Icon';
 import apiClient from '../../services/api';
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
 
 interface CardItem {
   id: string;
@@ -32,6 +34,7 @@ const bankLogos: Record<string, any> = {
 };
 
 export default function LTFCardsScreen() {
+  useTranslation(); // subscribe to language changes
   const { colors, isDark } = useTheme();
   const [cards, setCards] = useState<CardItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -83,8 +86,8 @@ export default function LTFCardsScreen() {
             <Icon name="arrow-left" size={22} color="#FFFFFF" />
           </TouchableOpacity>
           <View style={{ flex: 1, marginLeft: 12 }}>
-            <Text style={styles.headerTitle}>Lifetime Free Credit Cards</Text>
-            <Text style={styles.headerSubtitle}>₹0 Joining Fee • ₹0 Annual Fee Forever</Text>
+            <Text style={styles.headerTitle}>{i18n.t('ltf_cards.lifetime_free_credit_cards','Lifetime Free Credit Cards')} </Text>
+            <Text style={styles.headerSubtitle}>{i18n.t('ltf_cards.0_joining_fee_0_annual_fee_forever','₹0 Joining Fee • ₹0 Annual Fee Forever')} </Text>
           </View>
           <View style={{ width: 22 }} />
         </View>
@@ -97,7 +100,7 @@ export default function LTFCardsScreen() {
                 <Text style={styles.badgeEmoji}>⚡</Text>
               </View>
               <View style={{ flex: 1, marginLeft: 14 }}>
-                <Text style={[styles.bannerHeading, { color: colors.text }]}>No Annual Fees. Forever.</Text>
+                <Text style={[styles.bannerHeading, { color: colors.text }]}>{i18n.t('ltf_cards.no_annual_fees_forever','No Annual Fees. Forever.')} </Text>
                 <Text style={[styles.bannerSub, { color: colors.textMid }]}>
                   Keep credit lines open and enjoy unlimited airport lounge visits, cashback, and fuel surcharge waivers without paying recurring maintenance charges.
                 </Text>
@@ -110,14 +113,14 @@ export default function LTFCardsScreen() {
         {loading ? (
           <View style={styles.centerContainer}>
             <ActivityIndicator size="large" color="#059669" />
-            <Text style={[styles.loadingText, { color: colors.textMid }]}>Loading zero-fee card options...</Text>
+            <Text style={[styles.loadingText, { color: colors.textMid }]}>{i18n.t('ltf_cards.loading_zero_fee_card_options','Loading zero-fee card options...')} </Text>
           </View>
         ) : error ? (
           <View style={styles.centerContainer}>
             <Icon name="alert-circle" size={48} color={colors.error} />
             <Text style={[styles.errorText, { color: colors.error }]}>{error}</Text>
             <TouchableOpacity onPress={loadLTFCards} style={styles.retryBtn}>
-              <Text style={styles.retryBtnText}>Retry</Text>
+              <Text style={styles.retryBtnText}>{i18n.t('ltf_cards.retry','Retry')} </Text>
             </TouchableOpacity>
           </View>
         ) : (
@@ -153,7 +156,7 @@ export default function LTFCardsScreen() {
                     </View>
 
                     <View style={styles.ltfPill}>
-                      <Text style={styles.ltfPillText}>₹0 LIFETIME FREE</Text>
+                      <Text style={styles.ltfPillText}>{i18n.t('ltf_cards.0_lifetime_free','₹0 LIFETIME FREE')} </Text>
                     </View>
                   </View>
 
@@ -164,12 +167,12 @@ export default function LTFCardsScreen() {
 
                   <View style={styles.perksRow}>
                     <View style={[styles.perkBox, { backgroundColor: isDark ? '#1F2937' : '#F9FAFB' }]}>
-                      <Text style={[styles.perkLabel, { color: colors.textLight }]}>Joining Fee</Text>
-                      <Text style={[styles.perkVal, { color: '#059669' }]}>Nil (₹0)</Text>
+                      <Text style={[styles.perkLabel, { color: colors.textLight }]}>{i18n.t('ltf_cards.joining_fee','Joining Fee')} </Text>
+                      <Text style={[styles.perkVal, { color: '#059669' }]}>{i18n.t('ltf_cards.nil_0','Nil (₹0)')} </Text>
                     </View>
                     <View style={[styles.perkBox, { backgroundColor: isDark ? '#1F2937' : '#F9FAFB' }]}>
-                      <Text style={[styles.perkLabel, { color: colors.textLight }]}>Annual Fee</Text>
-                      <Text style={[styles.perkVal, { color: '#059669' }]}>Nil (₹0)</Text>
+                      <Text style={[styles.perkLabel, { color: colors.textLight }]}>{i18n.t('ltf_cards.annual_fee','Annual Fee')} </Text>
+                      <Text style={[styles.perkVal, { color: '#059669' }]}>{i18n.t('ltf_cards.nil_0','Nil (₹0)')} </Text>
                     </View>
                   </View>
 
@@ -178,14 +181,14 @@ export default function LTFCardsScreen() {
                       onPress={() => handleCardPress(card.id)}
                       style={styles.detailsBtn}
                     >
-                      <Text style={[styles.detailsBtnText, { color: colors.textMid }]}>View Details</Text>
+                      <Text style={[styles.detailsBtnText, { color: colors.textMid }]}>{i18n.t('ltf_cards.view_details','View Details')} </Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity
                       onPress={() => handleCardPress(card.id)}
                       style={styles.applyBtn}
                     >
-                      <Text style={styles.applyBtnText}>Apply Free</Text>
+                      <Text style={styles.applyBtnText}>{i18n.t('ltf_cards.apply_free','Apply Free')} </Text>
                       <Icon name="arrow-right" size={14} color="#FFFFFF" />
                     </TouchableOpacity>
                   </View>

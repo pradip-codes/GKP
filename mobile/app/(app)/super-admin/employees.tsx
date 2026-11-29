@@ -62,6 +62,9 @@ import {
   type BiometricStatus,
   type BiometricReminder,
 } from '../../../services/attendance-enrollment.service';
+import i18n from '../../../i18n';
+import { useTranslation } from 'react-i18next';
+
 
 const HIERARCHY_LEVELS = [
   { key: 'BRANCH_HEAD', label: 'Branch Head', short: 'BH', color: '#6366F1', bg: '#EEF2FF' },
@@ -78,6 +81,7 @@ const dashboardTabs = [
 ];
 
 export default function SuperAdminEmployeesScreen() {
+  useTranslation(); // subscribe to language changes
   const { colors } = useTheme();
   const [activeTab, setActiveTab] = useState<'employees' | 'hierarchy' | 'candidates'>('employees');
   const [loading, setLoading] = useState(true);
@@ -749,7 +753,7 @@ export default function SuperAdminEmployeesScreen() {
       return (
         <View style={styles.drawerCentered}>
           <ActivityIndicator size="large" color={colors.primary} />
-          <Text style={styles.drawerLoadingText}>Loading employee details...</Text>
+          <Text style={styles.drawerLoadingText}>{i18n.t('employees.loading_employee_details','Loading employee details...')} </Text>
         </View>
       );
     }
@@ -763,11 +767,11 @@ export default function SuperAdminEmployeesScreen() {
           <ScrollView style={styles.drawerScroll}>
             <View style={styles.drawerSection}>
               <View style={styles.drawerSectionHeader}>
-                <Text style={styles.drawerSectionTitle}>Employee Information</Text>
+                <Text style={styles.drawerSectionTitle}>{i18n.t('employees.employee_information','Employee Information')} </Text>
                 <View style={styles.drawerHeaderActions}>
                   <TouchableOpacity style={styles.actionsBtn}>
                     <Icon name="ellipsis-h" size={16} color={colors.text} />
-                    <Text style={styles.actionsBtnText}>Actions</Text>
+                    <Text style={styles.actionsBtnText}>{i18n.t('employees.actions','Actions')} </Text>
                   </TouchableOpacity>
                   <TouchableOpacity onPress={() => {
                     setEditForm({
@@ -787,19 +791,19 @@ export default function SuperAdminEmployeesScreen() {
               {!editingEmployee ? (
                 <>
                   <View style={styles.drawerInfoRow}>
-                    <Text style={styles.drawerLabel}>Full Name</Text>
+                    <Text style={styles.drawerLabel}>{i18n.t('employees.full_name','Full Name')} </Text>
                     <Text style={styles.drawerValue}>{emp?.full_name || 'N/A'}</Text>
                   </View>
                   <View style={styles.drawerInfoRow}>
-                    <Text style={styles.drawerLabel}>Date of Joining</Text>
+                    <Text style={styles.drawerLabel}>{i18n.t('employees.date_of_joining','Date of Joining')} </Text>
                     <Text style={styles.drawerValue}>{emp?.joining_date || emp?.date_of_joining || (emp?.created_at ? new Date(emp.created_at).toLocaleDateString() : 'N/A')}</Text>
                   </View>
                   <View style={styles.drawerInfoRow}>
-                    <Text style={styles.drawerLabel}>Employee Code</Text>
+                    <Text style={styles.drawerLabel}>{i18n.t('employees.employee_code','Employee Code')} </Text>
                     <Text style={styles.drawerValue}>{emp?.employee_code || emp?.employee_id || emp?.emp_code || emp?.code || (emp?.id ? String(emp.id).slice(0, 8) : 'N/A')}</Text>
                   </View>
                   <View style={styles.drawerInfoRow}>
-                    <Text style={styles.drawerLabel}>Account Status</Text>
+                    <Text style={styles.drawerLabel}>{i18n.t('employees.account_status','Account Status')} </Text>
                     <View style={[styles.statusBadge, { backgroundColor: emp?.activation_status === 'APPROVED' ? colors.successSoft : colors.warningSoft }]}>
                       <Text style={[styles.statusBadgeText, { color: emp?.activation_status === 'APPROVED' ? '#065F46' : '#92400E' }]}>
                         {emp?.activation_status === 'APPROVED' ? '✓ Active' : '● Pending'}
@@ -807,27 +811,27 @@ export default function SuperAdminEmployeesScreen() {
                     </View>
                   </View>
                   <View style={styles.drawerInfoRow}>
-                    <Text style={styles.drawerLabel}>Mobile Number</Text>
+                    <Text style={styles.drawerLabel}>{i18n.t('employees.mobile_number','Mobile Number')} </Text>
                     <Text style={styles.drawerValue}>{emp?.mobile_number || 'N/A'}</Text>
                   </View>
                   <View style={styles.drawerInfoRow}>
-                    <Text style={styles.drawerLabel}>Reporting Manager</Text>
+                    <Text style={styles.drawerLabel}>{i18n.t('employees.reporting_manager','Reporting Manager')} </Text>
                     <Text style={styles.drawerValue}>{emp?.manager_name || emp?.reporting_manager || emp?.team_leader_name || 'N/A'}</Text>
                   </View>
                   <View style={styles.drawerInfoRow}>
-                    <Text style={styles.drawerLabel}>Email Address</Text>
+                    <Text style={styles.drawerLabel}>{i18n.t('employees.email_address','Email Address')} </Text>
                     <Text style={styles.drawerValue}>{emp?.email_id || emp?.email || 'N/A'}</Text>
                   </View>
                   <View style={styles.drawerInfoRow}>
-                    <Text style={styles.drawerLabel}>Team</Text>
+                    <Text style={styles.drawerLabel}>{i18n.t('employees.team','Team')} </Text>
                     <Text style={styles.drawerValue}>{emp?.team_name || emp?.team || (emp?.team_leader_name ? `${emp.team_leader_name}'s Team` : 'N/A')}</Text>
                   </View>
                   <View style={styles.drawerInfoRow}>
-                    <Text style={styles.drawerLabel}>Designation</Text>
+                    <Text style={styles.drawerLabel}>{i18n.t('employees.designation','Designation')} </Text>
                     <Text style={styles.drawerValue}>{emp?.designation || emp?.role || 'N/A'}</Text>
                   </View>
                   <View style={styles.drawerInfoRow}>
-                    <Text style={styles.drawerLabel}>Attendance Access</Text>
+                    <Text style={styles.drawerLabel}>{i18n.t('employees.attendance_access','Attendance Access')} </Text>
                     <View style={[styles.statusBadge, { backgroundColor: (emp?.attendance_access === false || emp?.attendance_enabled === false) ? colors.errorSoft : colors.successSoft }]}>
                       <Text style={[styles.statusBadgeText, { color: (emp?.attendance_access === false || emp?.attendance_enabled === false) ? '#991B1B' : '#065F46' }]}>
                         {(emp?.attendance_access === false || emp?.attendance_enabled === false) ? '✕ Disabled' : '✓ Enabled'}
@@ -835,18 +839,18 @@ export default function SuperAdminEmployeesScreen() {
                     </View>
                   </View>
                   <View style={styles.drawerInfoRow}>
-                    <Text style={styles.drawerLabel}>Department</Text>
+                    <Text style={styles.drawerLabel}>{i18n.t('employees.department','Department')} </Text>
                     <Text style={styles.drawerValue}>{emp?.department || 'N/A'}</Text>
                   </View>
                   <View style={styles.drawerInfoRow}>
-                    <Text style={styles.drawerLabel}>Bank Access</Text>
+                    <Text style={styles.drawerLabel}>{i18n.t('employees.bank_access','Bank Access')} </Text>
                     <Text style={styles.drawerValue}>{emp?.active_links_count !== undefined ? `${emp.active_links_count} Products Assigned` : (emp?.bank_count !== undefined ? `${emp.bank_count} Banks Assigned` : 'N/A')}</Text>
                   </View>
                 </>
               ) : (
                 <>
                   <View style={styles.editRow}>
-                    <Text style={styles.drawerLabel}>Full Name *</Text>
+                    <Text style={styles.drawerLabel}>{i18n.t('employees.full_name','Full Name *')} </Text>
                     <TextInput
                       style={styles.editInput}
                       value={editForm.full_name}
@@ -854,7 +858,7 @@ export default function SuperAdminEmployeesScreen() {
                     />
                   </View>
                   <View style={styles.editRow}>
-                    <Text style={styles.drawerLabel}>Mobile Number *</Text>
+                    <Text style={styles.drawerLabel}>{i18n.t('employees.mobile_number','Mobile Number *')} </Text>
                     <TextInput
                       style={styles.editInput}
                       value={editForm.mobile_number}
@@ -863,7 +867,7 @@ export default function SuperAdminEmployeesScreen() {
                     />
                   </View>
                   <View style={styles.editRow}>
-                    <Text style={styles.drawerLabel}>Email Address *</Text>
+                    <Text style={styles.drawerLabel}>{i18n.t('employees.email_address','Email Address *')} </Text>
                     <TextInput
                       style={styles.editInput}
                       value={editForm.email_id}
@@ -872,7 +876,7 @@ export default function SuperAdminEmployeesScreen() {
                     />
                   </View>
                   <View style={styles.editRow}>
-                    <Text style={styles.drawerLabel}>Designation *</Text>
+                    <Text style={styles.drawerLabel}>{i18n.t('employees.designation','Designation *')} </Text>
                     <TextInput
                       style={styles.editInput}
                       value={editForm.designation}
@@ -880,7 +884,7 @@ export default function SuperAdminEmployeesScreen() {
                     />
                   </View>
                   <View style={styles.editRow}>
-                    <Text style={styles.drawerLabel}>Department</Text>
+                    <Text style={styles.drawerLabel}>{i18n.t('employees.department','Department')} </Text>
                     <TextInput
                       style={styles.editInput}
                       value={editForm.department}
@@ -889,10 +893,10 @@ export default function SuperAdminEmployeesScreen() {
                   </View>
                   <View style={styles.editActions}>
                     <TouchableOpacity style={styles.editCancelBtn} onPress={() => setEditingEmployee(false)}>
-                      <Text style={styles.editCancelText}>Cancel</Text>
+                      <Text style={styles.editCancelText}>{i18n.t('employees.cancel','Cancel')} </Text>
                     </TouchableOpacity>
                     <TouchableOpacity style={styles.editSaveBtn} onPress={handleSaveEmployeeEdit}>
-                      <Text style={styles.editSaveText}>Save Changes</Text>
+                      <Text style={styles.editSaveText}>{i18n.t('employees.save_changes','Save Changes')} </Text>
                     </TouchableOpacity>
                   </View>
                 </>
@@ -902,45 +906,45 @@ export default function SuperAdminEmployeesScreen() {
             {/* Status Summary Cards */}
             <View style={styles.statusCardsGrid}>
               <View style={styles.statusCard}>
-                <Text style={styles.statusCardLabel}>KYC Status</Text>
+                <Text style={styles.statusCardLabel}>{i18n.t('employees.kyc_status','KYC Status')} </Text>
                 <View style={styles.statusCardValueRow}>
                   <View style={[styles.statusCardIcon, { backgroundColor: colors.success }]}>
                     <Icon name="check" size={12} color="#FFFFFF" />
                   </View>
-                  <Text style={[styles.statusCardValue, { color: '#059669' }]}>Completed</Text>
+                  <Text style={[styles.statusCardValue, { color: '#059669' }]}>{i18n.t('employees.completed','Completed')} </Text>
                 </View>
-                <Text style={styles.statusCardSub}>All documents verified</Text>
+                <Text style={styles.statusCardSub}>{i18n.t('employees.all_documents_verified','All documents verified')} </Text>
               </View>
 
               <View style={styles.statusCard}>
-                <Text style={styles.statusCardLabel}>Face Verification</Text>
+                <Text style={styles.statusCardLabel}>{i18n.t('employees.face_verification','Face Verification')} </Text>
                 <View style={styles.statusCardValueRow}>
                   <View style={[styles.statusCardIcon, { backgroundColor: '#F59E0B' }]}>
                     <Icon name="exclamation-circle" size={12} color="#FFFFFF" />
                   </View>
-                  <Text style={[styles.statusCardValue, { color: '#D97706' }]}>Pending</Text>
+                  <Text style={[styles.statusCardValue, { color: '#D97706' }]}>{i18n.t('employees.pending','Pending')} </Text>
                 </View>
-                <Text style={styles.statusCardSub}>Biometric reference not captured</Text>
+                <Text style={styles.statusCardSub}>{i18n.t('employees.biometric_reference_not_captured','Biometric reference not captured')} </Text>
               </View>
 
               <View style={styles.statusCard}>
-                <Text style={styles.statusCardLabel}>Attendance</Text>
+                <Text style={styles.statusCardLabel}>{i18n.t('employees.attendance','Attendance')} </Text>
                 <View style={styles.statusCardValueRow}>
                   <View style={[styles.statusCardIcon, { backgroundColor: colors.success }]}>
                     <Icon name="check" size={12} color="#FFFFFF" />
                   </View>
-                  <Text style={[styles.statusCardValue, { color: '#059669' }]}>Enabled</Text>
+                  <Text style={[styles.statusCardValue, { color: '#059669' }]}>{i18n.t('employees.enabled','Enabled')} </Text>
                 </View>
-                <Text style={styles.statusCardSub}>Can mark attendance</Text>
+                <Text style={styles.statusCardSub}>{i18n.t('employees.can_mark_attendance','Can mark attendance')} </Text>
               </View>
 
               <View style={styles.statusCard}>
-                <Text style={styles.statusCardLabel}>Team Assignment</Text>
+                <Text style={styles.statusCardLabel}>{i18n.t('employees.team_assignment','Team Assignment')} </Text>
                 <View style={styles.statusCardValueRow}>
                   <View style={[styles.statusCardIcon, { backgroundColor: '#4F46E5' }]}>
                     <Icon name="users" size={12} color="#FFFFFF" />
                   </View>
-                  <Text style={[styles.statusCardValue, { color: '#4F46E5' }]}>Assigned</Text>
+                  <Text style={[styles.statusCardValue, { color: '#4F46E5' }]}>{i18n.t('employees.assigned','Assigned')} </Text>
                 </View>
                 <Text style={styles.statusCardSub}>{emp?.team_name || 'Team Alpha'}</Text>
               </View>
@@ -948,46 +952,46 @@ export default function SuperAdminEmployeesScreen() {
 
             {/* Additional Fields (Mobile additions) */}
             <View style={styles.drawerSection}>
-              <Text style={styles.drawerSectionTitle}>Additional Information</Text>
+              <Text style={styles.drawerSectionTitle}>{i18n.t('employees.additional_information','Additional Information')} </Text>
               <View style={styles.drawerInfoRow}>
-                <Text style={styles.drawerLabel}>Salary</Text>
+                <Text style={styles.drawerLabel}>{i18n.t('employees.salary','Salary')} </Text>
                 <Text style={styles.drawerValue}>₹{(emp?.offered_salary || 0).toLocaleString('en-IN')}</Text>
               </View>
               <View style={styles.drawerInfoRow}>
-                <Text style={styles.drawerLabel}>Work Anniversary</Text>
+                <Text style={styles.drawerLabel}>{i18n.t('employees.work_anniversary','Work Anniversary')} </Text>
                 <Text style={styles.drawerValue}>{emp?.joining_date ? `${Math.floor((new Date().getTime() - new Date(emp.joining_date).getTime()) / (1000 * 60 * 60 * 24 * 365))} years` : 'N/A'}</Text>
               </View>
               <View style={styles.drawerInfoRow}>
-                <Text style={styles.drawerLabel}>Performance Target</Text>
+                <Text style={styles.drawerLabel}>{i18n.t('employees.performance_target','Performance Target')} </Text>
                 <Text style={styles.drawerValue}>{emp?.performance_target || '₹0'}</Text>
               </View>
               <View style={styles.drawerInfoRow}>
-                <Text style={styles.drawerLabel}>Incentive Earned</Text>
+                <Text style={styles.drawerLabel}>{i18n.t('employees.incentive_earned','Incentive Earned')} </Text>
                 <Text style={[styles.drawerValue, { color: colors.success }]}>{emp?.incentive_earned ? `₹${emp.incentive_earned.toLocaleString('en-IN')}` : '₹0'}</Text>
               </View>
             </View>
 
             {/* Hierarchy Information */}
             <View style={styles.drawerSection}>
-              <Text style={styles.drawerSectionTitle}>Hierarchy Information</Text>
+              <Text style={styles.drawerSectionTitle}>{i18n.t('employees.hierarchy_information','Hierarchy Information')} </Text>
               <View style={styles.drawerInfoRow}>
-                <Text style={styles.drawerLabel}>Level</Text>
+                <Text style={styles.drawerLabel}>{i18n.t('employees.level','Level')} </Text>
                 <Text style={styles.drawerValue}>{emp?.hierarchy_level || 'Not Assigned'}</Text>
               </View>
               <View style={styles.drawerInfoRow}>
-                <Text style={styles.drawerLabel}>Branch Head</Text>
+                <Text style={styles.drawerLabel}>{i18n.t('employees.branch_head','Branch Head')} </Text>
                 <Text style={styles.drawerValue}>{emp?.branch_head_name || 'N/A'}</Text>
               </View>
               <View style={styles.drawerInfoRow}>
-                <Text style={styles.drawerLabel}>Senior Manager</Text>
+                <Text style={styles.drawerLabel}>{i18n.t('employees.senior_manager','Senior Manager')} </Text>
                 <Text style={styles.drawerValue}>{emp?.senior_manager_name || 'N/A'}</Text>
               </View>
               <View style={styles.drawerInfoRow}>
-                <Text style={styles.drawerLabel}>Manager</Text>
+                <Text style={styles.drawerLabel}>{i18n.t('employees.manager','Manager')} </Text>
                 <Text style={styles.drawerValue}>{emp?.manager_name || 'N/A'}</Text>
               </View>
               <View style={styles.drawerInfoRow}>
-                <Text style={styles.drawerLabel}>Team Leader</Text>
+                <Text style={styles.drawerLabel}>{i18n.t('employees.team_leader','Team Leader')} </Text>
                 <Text style={styles.drawerValue}>{emp?.team_leader_name || 'N/A'}</Text>
               </View>
             </View>
@@ -995,9 +999,9 @@ export default function SuperAdminEmployeesScreen() {
             {/* Recent Activity */}
             <View style={styles.drawerSection}>
               <View style={styles.drawerSectionHeader}>
-                <Text style={styles.drawerSectionTitle}>Recent Activity</Text>
+                <Text style={styles.drawerSectionTitle}>{i18n.t('employees.recent_activity','Recent Activity')} </Text>
                 <TouchableOpacity style={styles.viewAllBtn}>
-                  <Text style={styles.viewAllText}>View All</Text>
+                  <Text style={styles.viewAllText}>{i18n.t('employees.view_all','View All')} </Text>
                 </TouchableOpacity>
               </View>
               <View style={styles.activityTimeline}>
@@ -1006,12 +1010,12 @@ export default function SuperAdminEmployeesScreen() {
                     <Icon name="check" size={12} color="#059669" />
                   </View>
                   <View style={styles.activityContent}>
-                    <Text style={styles.activityTitle}>Employee account activated</Text>
-                    <Text style={styles.activitySubtitle}>by Super Admin</Text>
+                    <Text style={styles.activityTitle}>{i18n.t('employees.employee_account_activated','Employee account activated')} </Text>
+                    <Text style={styles.activitySubtitle}>{i18n.t('employees.by_super_admin','by Super Admin')} </Text>
                   </View>
                   <View style={styles.activityTime}>
-                    <Text style={styles.activityDate}>Oct 2, 2026</Text>
-                    <Text style={styles.activityTimeText}>10:30 AM</Text>
+                    <Text style={styles.activityDate}>{i18n.t('employees.oct_2_2026','Oct 2, 2026')} </Text>
+                    <Text style={styles.activityTimeText}>{i18n.t('employees.10_30_am','10:30 AM')} </Text>
                   </View>
                 </View>
                 <View style={styles.activityItem}>
@@ -1019,12 +1023,12 @@ export default function SuperAdminEmployeesScreen() {
                     <Icon name="file-text" size={12} color="#2563EB" />
                   </View>
                   <View style={styles.activityContent}>
-                    <Text style={styles.activityTitle}>KYC documents submitted</Text>
-                    <Text style={styles.activitySubtitle}>by Employee</Text>
+                    <Text style={styles.activityTitle}>{i18n.t('employees.kyc_documents_submitted','KYC documents submitted')} </Text>
+                    <Text style={styles.activitySubtitle}>{i18n.t('employees.by_employee','by Employee')} </Text>
                   </View>
                   <View style={styles.activityTime}>
-                    <Text style={styles.activityDate}>Oct 1, 2026</Text>
-                    <Text style={styles.activityTimeText}>04:15 PM</Text>
+                    <Text style={styles.activityDate}>{i18n.t('employees.oct_1_2026','Oct 1, 2026')} </Text>
+                    <Text style={styles.activityTimeText}>{i18n.t('employees.04_15_pm','04:15 PM')} </Text>
                   </View>
                 </View>
                 <View style={styles.activityItem}>
@@ -1032,12 +1036,12 @@ export default function SuperAdminEmployeesScreen() {
                     <Icon name="user" size={12} color="#7C3AED" />
                   </View>
                   <View style={styles.activityContent}>
-                    <Text style={styles.activityTitle}>Employee created</Text>
-                    <Text style={styles.activitySubtitle}>by Super Admin</Text>
+                    <Text style={styles.activityTitle}>{i18n.t('employees.employee_created','Employee created')} </Text>
+                    <Text style={styles.activitySubtitle}>{i18n.t('employees.by_super_admin','by Super Admin')} </Text>
                   </View>
                   <View style={styles.activityTime}>
-                    <Text style={styles.activityDate}>Sep 28, 2026</Text>
-                    <Text style={styles.activityTimeText}>11:20 AM</Text>
+                    <Text style={styles.activityDate}>{i18n.t('employees.sep_28_2026','Sep 28, 2026')} </Text>
+                    <Text style={styles.activityTimeText}>{i18n.t('employees.11_20_am','11:20 AM')} </Text>
                   </View>
                 </View>
               </View>
@@ -1071,63 +1075,63 @@ export default function SuperAdminEmployeesScreen() {
                     }
                   }}
                 >
-                  <Text style={styles.approveKycText}>✓ Approve KYC & Activate Account Now</Text>
+                  <Text style={styles.approveKycText}>{i18n.t('employees.approve_kyc_activate_account_now','✓ Approve KYC & Activate Account Now')} </Text>
                 </TouchableOpacity>
               )}
             </View>
 
             {/* 360° Identity Form Fields */}
             <View style={styles.identitySection}>
-              <Text style={styles.identitySectionTitle}>360° Profile & Identity Details</Text>
+              <Text style={styles.identitySectionTitle}>{i18n.t('employees.360_profile_identity_details','360° Profile & Identity Details')} </Text>
               
               <View style={styles.identityForm}>
                 <View style={styles.identityRow}>
-                  <Text style={styles.identityLabel}>Aadhaar Number</Text>
+                  <Text style={styles.identityLabel}>{i18n.t('employees.aadhaar_number','Aadhaar Number')} </Text>
                   <TextInput
                     style={styles.identityInput}
                     value={identityFields.aadhaar_number}
                     onChangeText={(t) => setIdentityFields({ ...identityFields, aadhaar_number: t })}
-                    placeholder="Enter Aadhaar number"
+                    placeholder={i18n.t('employees.enter_aadhaar_number','Enter Aadhaar number')}
                   />
                 </View>
 
                 <View style={styles.identityRow}>
-                  <Text style={styles.identityLabel}>PAN Number</Text>
+                  <Text style={styles.identityLabel}>{i18n.t('employees.pan_number','PAN Number')} </Text>
                   <TextInput
                     style={styles.identityInput}
                     value={identityFields.pan_number}
                     onChangeText={(t) => setIdentityFields({ ...identityFields, pan_number: t })}
-                    placeholder="Enter PAN number"
+                    placeholder={i18n.t('employees.enter_pan_number','Enter PAN number')}
                   />
                 </View>
 
                 <View style={styles.identityRow}>
-                  <Text style={styles.identityLabel}>Bank Account No.</Text>
+                  <Text style={styles.identityLabel}>{i18n.t('employees.bank_account_no','Bank Account No.')} </Text>
                   <TextInput
                     style={styles.identityInput}
                     value={identityFields.bank_account}
                     onChangeText={(t) => setIdentityFields({ ...identityFields, bank_account: t })}
-                    placeholder="Enter bank account number"
+                    placeholder={i18n.t('employees.enter_bank_account_number','Enter bank account number')}
                   />
                 </View>
 
                 <View style={styles.identityRow}>
-                  <Text style={styles.identityLabel}>IFSC Code</Text>
+                  <Text style={styles.identityLabel}>{i18n.t('employees.ifsc_code','IFSC Code')} </Text>
                   <TextInput
                     style={styles.identityInput}
                     value={identityFields.ifsc_code}
                     onChangeText={(t) => setIdentityFields({ ...identityFields, ifsc_code: t })}
-                    placeholder="Enter IFSC code"
+                    placeholder={i18n.t('employees.enter_ifsc_code','Enter IFSC code')}
                   />
                 </View>
 
                 <View style={styles.identityRowFull}>
-                  <Text style={styles.identityLabel}>Verification Notes / Inspection Remarks</Text>
+                  <Text style={styles.identityLabel}>{i18n.t('employees.verification_notes_inspection_remarks','Verification Notes / Inspection Remarks')} </Text>
                   <TextInput
                     style={[styles.identityInput, styles.identityTextarea]}
                     value={identityFields.admin_remarks}
                     onChangeText={(t) => setIdentityFields({ ...identityFields, admin_remarks: t })}
-                    placeholder="Add KYC notes or verification remarks..."
+                    placeholder={i18n.t('employees.add_kyc_notes_or_verification_remarks','Add KYC notes or verification remarks...')}
                     multiline
                     numberOfLines={3}
                   />
@@ -1152,7 +1156,7 @@ export default function SuperAdminEmployeesScreen() {
                   {savingIdentity ? (
                     <ActivityIndicator size="small" color="#FFFFFF" />
                   ) : (
-                    <Text style={styles.saveIdentityText}>💾 Save Identity Details</Text>
+                    <Text style={styles.saveIdentityText}>{i18n.t('employees.save_identity_details','💾 Save Identity Details')} </Text>
                   )}
                 </TouchableOpacity>
               </View>
@@ -1161,9 +1165,9 @@ export default function SuperAdminEmployeesScreen() {
             {/* 360° Document Inspection */}
             <View style={styles.docInspectionSection}>
               <View style={styles.docInspectionHeader}>
-                <Text style={styles.docInspectionTitle}>Required Documents Inspection</Text>
+                <Text style={styles.docInspectionTitle}>{i18n.t('employees.required_documents_inspection','Required Documents Inspection')} </Text>
                 <View style={styles.docCountBadge}>
-                  <Text style={styles.docCountText}>5 Required Files</Text>
+                  <Text style={styles.docCountText}>{i18n.t('employees.5_required_files','5 Required Files')} </Text>
                 </View>
               </View>
               
@@ -1218,7 +1222,7 @@ export default function SuperAdminEmployeesScreen() {
                           onPress={() => setViewingDocModal({ key: doc.key, label: doc.label, url: status.url })}
                         >
                           <Icon name="eye" size={14} color="#2563EB" />
-                          <Text style={styles.viewDocText}>View</Text>
+                          <Text style={styles.viewDocText}>{i18n.t('employees.view','View')} </Text>
                         </TouchableOpacity>
                       )}
                       
@@ -1228,7 +1232,7 @@ export default function SuperAdminEmployeesScreen() {
                             style={styles.approveDocBtn}
                             onPress={() => handleApproveDoc(doc.key)}
                           >
-                            <Text style={styles.approveDocText}>✓ Approve</Text>
+                            <Text style={styles.approveDocText}>{i18n.t('employees.approve','✓ Approve')} </Text>
                           </TouchableOpacity>
                           <TouchableOpacity 
                             style={styles.rejectDocBtn}
@@ -1241,7 +1245,7 @@ export default function SuperAdminEmployeesScreen() {
                               }
                             }}
                           >
-                            <Text style={styles.rejectDocText}>✕ Reject</Text>
+                            <Text style={styles.rejectDocText}>{i18n.t('employees.reject','✕ Reject')} </Text>
                           </TouchableOpacity>
                         </>
                       )}
@@ -1264,7 +1268,7 @@ export default function SuperAdminEmployeesScreen() {
                         <View style={styles.rejectInputRow}>
                           <TextInput
                             style={styles.rejectInput}
-                            placeholder="Enter custom rejection reason..."
+                            placeholder={i18n.t('employees.enter_custom_rejection_reason','Enter custom rejection reason...')}
                             value={rejectReason}
                             onChangeText={setRejectReason}
                           />
@@ -1278,7 +1282,7 @@ export default function SuperAdminEmployeesScreen() {
                               handleRejectDoc(doc.key);
                             }}
                           >
-                            <Text style={styles.rejectConfirmText}>Confirm</Text>
+                            <Text style={styles.rejectConfirmText}>{i18n.t('employees.confirm','Confirm')} </Text>
                           </TouchableOpacity>
                         </View>
                       </View>
@@ -1293,7 +1297,7 @@ export default function SuperAdminEmployeesScreen() {
       case 'biometric':
         return (
           <ScrollView style={styles.drawerScroll}>
-            <Text style={styles.drawerSectionTitle}>Face Biometric Verification</Text>
+            <Text style={styles.drawerSectionTitle}>{i18n.t('employees.face_biometric_verification','Face Biometric Verification')} </Text>
 
             {emp?.face_enrolled || emp?.face_verification_status === 'VERIFIED' ? (
               /* Enrolled & Verified Callout Box */
@@ -1307,7 +1311,7 @@ export default function SuperAdminEmployeesScreen() {
                       Attendance Biometric Reference Enrolled & Locked
                     </Text>
                     <Text style={[styles.biometricCalloutSub, { color: '#047857' }]}>
-                      Biometric Version: V1 | Enrolled Date: {emp?.activated_at ? new Date(emp.activated_at).toLocaleDateString() : 'Active'} | Status: <Text style={{ color: '#059669' }}>ACTIVE ✓</Text>
+                      Biometric Version: V1 | Enrolled Date: {emp?.activated_at ? new Date(emp.activated_at).toLocaleDateString() : 'Active'} | Status: <Text style={{ color: '#059669' }}>{i18n.t('employees.active','ACTIVE ✓')} </Text>
                     </Text>
                     <Text style={[styles.biometricCalloutNote, { color: '#065F46' }]}>
                       Your biometric reference is locked. Employees cannot replace it. Re-enrollment requires Super Admin authorization.
@@ -1319,7 +1323,7 @@ export default function SuperAdminEmployeesScreen() {
                   onPress={() => setReEnrollModalVisible(true)}
                 >
                   <Icon name="lock" size={16} color="#FFFFFF" />
-                  <Text style={styles.reenrollText}>🔒 Re-Enroll / Manage Biometric Reference</Text>
+                  <Text style={styles.reenrollText}>{i18n.t('employees.re_enroll_manage_biometric_reference','🔒 Re-Enroll / Manage Biometric Reference')} </Text>
                 </TouchableOpacity>
               </View>
             ) : (
@@ -1330,7 +1334,7 @@ export default function SuperAdminEmployeesScreen() {
                     <Icon name="exclamation-circle" size={18} color="#FFFFFF" />
                   </View>
                   <View style={styles.biometricCalloutContent}>
-                    <Text style={[styles.biometricCalloutTitle, { color: '#C2410C' }]}>Face Verification Pending</Text>
+                    <Text style={[styles.biometricCalloutTitle, { color: '#C2410C' }]}>{i18n.t('employees.face_verification_pending','Face Verification Pending')} </Text>
                     <Text style={[styles.biometricCalloutSub, { color: '#9A3412' }]}>
                       No authoritative face biometric reference captured yet.
                     </Text>
@@ -1349,14 +1353,14 @@ export default function SuperAdminEmployeesScreen() {
                     }}
                   >
                     <Icon name="bell" size={16} color="#FFFFFF" />
-                    <Text style={styles.sendReminderText}>🔔 Send Reminder</Text>
+                    <Text style={styles.sendReminderText}>{i18n.t('employees.send_reminder','🔔 Send Reminder')} </Text>
                   </TouchableOpacity>
                   <TouchableOpacity 
                     style={[styles.sendReminderBtn, { backgroundColor: colors.primary }]}
                     onPress={() => setReEnrollModalVisible(true)}
                   >
                     <Icon name="camera" size={16} color="#FFFFFF" />
-                    <Text style={styles.sendReminderText}>Capture / Upload Face</Text>
+                    <Text style={styles.sendReminderText}>{i18n.t('employees.capture_upload_face','Capture / Upload Face')} </Text>
                   </TouchableOpacity>
                   <TouchableOpacity 
                     style={styles.completeVerificationBtn}
@@ -1382,7 +1386,7 @@ export default function SuperAdminEmployeesScreen() {
                       );
                     }}
                   >
-                    <Text style={styles.completeVerificationText}>Complete Verification</Text>
+                    <Text style={styles.completeVerificationText}>{i18n.t('employees.complete_verification','Complete Verification')} </Text>
                   </TouchableOpacity>
                 </View>
               </View>
@@ -1392,14 +1396,14 @@ export default function SuperAdminEmployeesScreen() {
             <View style={styles.faceRefGrid}>
               {/* Captured Face Photo */}
               <View style={styles.faceRefCard}>
-                <Text style={styles.faceRefCardTitle}>Captured Profile Image</Text>
+                <Text style={styles.faceRefCardTitle}>{i18n.t('employees.captured_profile_image','Captured Profile Image')} </Text>
                 <View style={styles.faceImageContainer}>
                   {emp?.profile_photo_url ? (
                     <Image source={{ uri: emp.profile_photo_url }} style={styles.faceImgPreview} resizeMode="cover" />
                   ) : (
                     <View style={styles.faceImagePlaceholder}>
                       <Icon name="user" size={36} color="#64748B" />
-                      <Text style={styles.faceImageText}>Captured Face Image</Text>
+                      <Text style={styles.faceImageText}>{i18n.t('employees.captured_face_image','Captured Face Image')} </Text>
                     </View>
                   )}
                 </View>
@@ -1407,7 +1411,7 @@ export default function SuperAdminEmployeesScreen() {
 
               {/* Employee Face Reference Box */}
               <View style={styles.faceRefCard}>
-                <Text style={styles.faceRefCardTitle}>Biometric Reference Template</Text>
+                <Text style={styles.faceRefCardTitle}>{i18n.t('employees.biometric_reference_template','Biometric Reference Template')} </Text>
                 <View style={[styles.faceImageContainer, { 
                   borderColor: emp?.face_enrolled ? '#86EFAC' : colors.inputBorder,
                   backgroundColor: emp?.face_enrolled ? '#F0FDF4' : colors.bgTertiary
@@ -1418,8 +1422,8 @@ export default function SuperAdminEmployeesScreen() {
                     ) : (
                       <View style={styles.faceEnrolledBox}>
                         <Icon name="check-circle" size={28} color="#059669" />
-                        <Text style={styles.faceEnrolledTitle}>Face Reference Enrolled</Text>
-                        <Text style={styles.faceEnrolledSub}>Biometric active and locked for attendance.</Text>
+                        <Text style={styles.faceEnrolledTitle}>{i18n.t('employees.face_reference_enrolled','Face Reference Enrolled')} </Text>
+                        <Text style={styles.faceEnrolledSub}>{i18n.t('employees.biometric_active_and_locked_for_attendance','Biometric active and locked for attendance.')} </Text>
                       </View>
                     )
                   ) : (
@@ -1452,18 +1456,18 @@ export default function SuperAdminEmployeesScreen() {
             {/* Department & Bank Access Card */}
             <View style={styles.accessCard}>
               <View>
-                <Text style={styles.accessCardLabel}>Department & Bank Access</Text>
+                <Text style={styles.accessCardLabel}>{i18n.t('employees.department_bank_access','Department & Bank Access')} </Text>
                 <Text style={styles.accessCardValue}>{emp?.department || 'Sales & Support'}</Text>
               </View>
               <TouchableOpacity style={styles.manageBtn} onPress={() => openDeptModal(emp)}>
-                <Text style={styles.manageBtnText}>Manage Depts</Text>
+                <Text style={styles.manageBtnText}>{i18n.t('employees.manage_depts','Manage Depts')} </Text>
               </TouchableOpacity>
             </View>
 
             {/* Reporting Hierarchy Card */}
             <View style={styles.accessCard}>
               <View>
-                <Text style={styles.accessCardLabel}>Reporting Hierarchy</Text>
+                <Text style={styles.accessCardLabel}>{i18n.t('employees.reporting_hierarchy','Reporting Hierarchy')} </Text>
                 <Text style={styles.accessCardValue}>Manager: <Text style={{ fontWeight: '800' }}>{emp?.manager_name || 'Direct Super Admin'}</Text></Text>
                 <Text style={styles.accessCardValue}>Designation: <Text style={{ fontWeight: '800' }}>{emp?.designation || 'Telecaller'}</Text></Text>
               </View>
@@ -1471,7 +1475,7 @@ export default function SuperAdminEmployeesScreen() {
                 style={styles.manageBtn}
                 onPress={() => openHierarchyModal(emp)}
               >
-                <Text style={styles.manageBtnText}>Assign Team</Text>
+                <Text style={styles.manageBtnText}>{i18n.t('employees.assign_team','Assign Team')} </Text>
               </TouchableOpacity>
             </View>
           </ScrollView>
@@ -1483,7 +1487,7 @@ export default function SuperAdminEmployeesScreen() {
             {/* Attendance Access & Biometric Status Card */}
             <View style={styles.attendanceAccessCard}>
               <View>
-                <Text style={styles.attendanceAccessLabel}>Attendance Access & Biometric Status</Text>
+                <Text style={styles.attendanceAccessLabel}>{i18n.t('employees.attendance_access_biometric_status','Attendance Access & Biometric Status')} </Text>
                 <Text style={[styles.attendanceAccessValue, { 
                   color: (emp?.face_verification_status === 'VERIFIED' || emp?.biometric_enrolled) ? '#059669' : '#DC2626'
                 }]}>
@@ -1491,7 +1495,7 @@ export default function SuperAdminEmployeesScreen() {
                 </Text>
               </View>
               <TouchableOpacity style={styles.biometricSettingsBtn} onPress={() => setDrawerTab('biometric')}>
-                <Text style={styles.biometricSettingsText}>⚙ Biometric Settings</Text>
+                <Text style={styles.biometricSettingsText}>{i18n.t('employees.biometric_settings','⚙ Biometric Settings')} </Text>
               </TouchableOpacity>
             </View>
 
@@ -1499,7 +1503,7 @@ export default function SuperAdminEmployeesScreen() {
             <View style={styles.monthFilterBar}>
               <View style={styles.monthFilterLabel}>
                 <Icon name="calendar" size={16} color={colors.text} />
-                <Text style={styles.monthFilterText}>Monthly Attendance Overview</Text>
+                <Text style={styles.monthFilterText}>{i18n.t('employees.monthly_attendance_overview','Monthly Attendance Overview')} </Text>
               </View>
               <View style={styles.monthFilterSelectors}>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.monthDropdownScroll}>
@@ -1537,19 +1541,19 @@ export default function SuperAdminEmployeesScreen() {
             {attendanceData?.summary && (
               <View style={styles.attendanceSummaryCards}>
                 <View style={[styles.attSummaryCard, { backgroundColor: colors.successSoft, borderColor: '#A7F3D0' }]}>
-                  <Text style={[styles.attSummaryLabel, { color: '#065F46' }]}>PRESENT</Text>
+                  <Text style={[styles.attSummaryLabel, { color: '#065F46' }]}>{i18n.t('employees.present','PRESENT')} </Text>
                   <Text style={[styles.attSummaryValue, { color: '#047857' }]}>{attendanceData.summary.totalPresent || 0}</Text>
                 </View>
                 <View style={[styles.attSummaryCard, { backgroundColor: colors.warningSoft, borderColor: '#FDE68A' }]}>
-                  <Text style={[styles.attSummaryLabel, { color: '#92400E' }]}>LATE</Text>
+                  <Text style={[styles.attSummaryLabel, { color: '#92400E' }]}>{i18n.t('employees.late','LATE')} </Text>
                   <Text style={[styles.attSummaryValue, { color: '#D97706' }]}>{attendanceData.summary.totalLate || 0}</Text>
                 </View>
                 <View style={[styles.attSummaryCard, { backgroundColor: '#FFEDD5', borderColor: '#FED7AA' }]}>
-                  <Text style={[styles.attSummaryLabel, { color: '#9A3412' }]}>HALF DAY</Text>
+                  <Text style={[styles.attSummaryLabel, { color: '#9A3412' }]}>{i18n.t('employees.half_day','HALF DAY')} </Text>
                   <Text style={[styles.attSummaryValue, { color: '#C2410C' }]}>{attendanceData.summary.totalHalfDay || 0}</Text>
                 </View>
                 <View style={[styles.attSummaryCard, { backgroundColor: colors.errorSoft, borderColor: '#FCA5A5' }]}>
-                  <Text style={[styles.attSummaryLabel, { color: '#991B1B' }]}>ABSENT / LEAVE</Text>
+                  <Text style={[styles.attSummaryLabel, { color: '#991B1B' }]}>{i18n.t('employees.absent_leave','ABSENT / LEAVE')} </Text>
                   <Text style={[styles.attSummaryValue, { color: '#DC2626' }]}>
                     {(attendanceData.summary.totalAbsent || 0) + (attendanceData.summary.totalLeave || 0)}
                   </Text>
@@ -1560,18 +1564,18 @@ export default function SuperAdminEmployeesScreen() {
             {/* Total Working Hours Bar */}
             {attendanceData?.summary && (
               <View style={styles.workingHoursBar}>
-                <Text style={styles.workingHoursLabel}>⏱ Total Hours Logged this Month:</Text>
+                <Text style={styles.workingHoursLabel}>{i18n.t('employees.total_hours_logged_this_month','⏱ Total Hours Logged this Month:')} </Text>
                 <Text style={styles.workingHoursValue}>{attendanceData.summary.totalWorkingHoursFormatted || '0h 0m'}</Text>
               </View>
             )}
 
             {/* Detailed Daily Attendance Breakdown */}
-            <Text style={styles.dailyBreakdownTitle}>Detailed Daily Attendance Breakdown</Text>
+            <Text style={styles.dailyBreakdownTitle}>{i18n.t('employees.detailed_daily_attendance_breakdown','Detailed Daily Attendance Breakdown')} </Text>
 
             {!attendanceData?.records || attendanceData.records.length === 0 ? (
               <View style={styles.noDailyRecords}>
                 <Icon name="calendar" size={32} color={colors.textLight} />
-                <Text style={styles.noDailyRecordsText}>📅 No attendance records found for this month.</Text>
+                <Text style={styles.noDailyRecordsText}>{i18n.t('employees.no_attendance_records_found_for_this_month','📅 No attendance records found for this month.')} </Text>
               </View>
             ) : (
               <View style={styles.dailyRecordsList}>
@@ -1614,15 +1618,15 @@ export default function SuperAdminEmployeesScreen() {
                       {/* Time & Duration Grid */}
                       <View style={styles.dailyRecordTimeGrid}>
                         <View style={styles.timeGridItem}>
-                          <Text style={styles.timeGridLabel}>Check-In</Text>
+                          <Text style={styles.timeGridLabel}>{i18n.t('employees.check_in','Check-In')} </Text>
                           <Text style={styles.timeGridValue}>{checkInFmt}</Text>
                         </View>
                         <View style={styles.timeGridItem}>
-                          <Text style={styles.timeGridLabel}>Check-Out</Text>
+                          <Text style={styles.timeGridLabel}>{i18n.t('employees.check_out','Check-Out')} </Text>
                           <Text style={styles.timeGridValue}>{checkOutFmt}</Text>
                         </View>
                         <View style={styles.timeGridItem}>
-                          <Text style={styles.timeGridLabel}>Work Duration</Text>
+                          <Text style={styles.timeGridLabel}>{i18n.t('employees.work_duration','Work Duration')} </Text>
                           <Text style={[styles.timeGridValue, { color: colors.primary }]}>{duration}</Text>
                         </View>
                       </View>
@@ -1638,7 +1642,7 @@ export default function SuperAdminEmployeesScreen() {
                           style={styles.inspectDetailsBtn}
                           onPress={() => setSelectedDayAttendance(rec)}
                         >
-                          <Text style={styles.inspectDetailsText}>Inspect Full Day Details →</Text>
+                          <Text style={styles.inspectDetailsText}>{i18n.t('employees.inspect_full_day_details','Inspect Full Day Details →')} </Text>
                         </TouchableOpacity>
                       </View>
                     </View>
@@ -1652,7 +1656,7 @@ export default function SuperAdminEmployeesScreen() {
       case 'actions':
         return (
           <ScrollView style={styles.drawerScroll}>
-            <Text style={styles.drawerSectionTitle}>Administrative & Operational Actions</Text>
+            <Text style={styles.drawerSectionTitle}>{i18n.t('employees.administrative_operational_actions','Administrative & Operational Actions')} </Text>
 
             {/* Action Cards Grid */}
             <View style={styles.actionsGrid}>
@@ -1665,8 +1669,8 @@ export default function SuperAdminEmployeesScreen() {
                   <Icon name="building" size={20} color={colors.primary} />
                 </View>
                 <View style={styles.actionCardContent}>
-                  <Text style={styles.actionCardTitle}>Manage Depts</Text>
-                  <Text style={styles.actionCardSub}>Assign bank & department access</Text>
+                  <Text style={styles.actionCardTitle}>{i18n.t('employees.manage_depts','Manage Depts')} </Text>
+                  <Text style={styles.actionCardSub}>{i18n.t('employees.assign_bank_department_access','Assign bank & department access')} </Text>
                 </View>
               </TouchableOpacity>
 
@@ -1679,8 +1683,8 @@ export default function SuperAdminEmployeesScreen() {
                   <Icon name="dollar-sign" size={20} color="#B45309" />
                 </View>
                 <View style={styles.actionCardContent}>
-                  <Text style={styles.actionCardTitle}>Manage Bonus</Text>
-                  <Text style={styles.actionCardSub}>Set card targets & bonus rates</Text>
+                  <Text style={styles.actionCardTitle}>{i18n.t('employees.manage_bonus','Manage Bonus')} </Text>
+                  <Text style={styles.actionCardSub}>{i18n.t('employees.set_card_targets_bonus_rates','Set card targets & bonus rates')} </Text>
                 </View>
               </TouchableOpacity>
 
@@ -1693,8 +1697,8 @@ export default function SuperAdminEmployeesScreen() {
                   <Icon name="eye" size={20} color="#2563EB" />
                 </View>
                 <View style={styles.actionCardContent}>
-                  <Text style={styles.actionCardTitle}>360 View</Text>
-                  <Text style={styles.actionCardSub}>Inspect KYC, links & profile 360</Text>
+                  <Text style={styles.actionCardTitle}>{i18n.t('employees.360_view','360 View')} </Text>
+                  <Text style={styles.actionCardSub}>{i18n.t('employees.inspect_kyc_links_profile_360','Inspect KYC, links & profile 360')} </Text>
                 </View>
               </TouchableOpacity>
 
@@ -1707,8 +1711,8 @@ export default function SuperAdminEmployeesScreen() {
                   <Icon name="git-branch" size={20} color="#7C3AED" />
                 </View>
                 <View style={styles.actionCardContent}>
-                  <Text style={styles.actionCardTitle}>Assign Team</Text>
-                  <Text style={styles.actionCardSub}>Set reporting hierarchy & team</Text>
+                  <Text style={styles.actionCardTitle}>{i18n.t('employees.assign_team','Assign Team')} </Text>
+                  <Text style={styles.actionCardSub}>{i18n.t('employees.set_reporting_hierarchy_team','Set reporting hierarchy & team')} </Text>
                 </View>
               </TouchableOpacity>
             </View>
@@ -1731,8 +1735,8 @@ export default function SuperAdminEmployeesScreen() {
               >
                 <Icon name="edit-2" size={20} color="#4F46E5" />
                 <View style={styles.actionRowContent}>
-                  <Text style={styles.actionRowTitle}>Edit Employee Details</Text>
-                  <Text style={styles.actionRowSub}>Update designation, department, contact & manager</Text>
+                  <Text style={styles.actionRowTitle}>{i18n.t('employees.edit_employee_details','Edit Employee Details')} </Text>
+                  <Text style={styles.actionRowSub}>{i18n.t('employees.update_designation_department_contact_manager','Update designation, department, contact & manager')} </Text>
                 </View>
               </TouchableOpacity>
 
@@ -1749,8 +1753,8 @@ export default function SuperAdminEmployeesScreen() {
               >
                 <Icon name="envelope" size={20} color={colors.primary} />
                 <View style={styles.actionRowContent}>
-                  <Text style={styles.actionRowTitle}>Send KYC Re-verification Link</Text>
-                  <Text style={styles.actionRowSub}>Notify employee via in-app alert, SMS & WhatsApp</Text>
+                  <Text style={styles.actionRowTitle}>{i18n.t('employees.send_kyc_re_verification_link','Send KYC Re-verification Link')} </Text>
+                  <Text style={styles.actionRowSub}>{i18n.t('employees.notify_employee_via_in_app_alert_sms_whatsapp','Notify employee via in-app alert, SMS & WhatsApp')} </Text>
                 </View>
               </TouchableOpacity>
 
@@ -1760,8 +1764,8 @@ export default function SuperAdminEmployeesScreen() {
               >
                 <Icon name="key" size={20} color="#F59E0B" />
                 <View style={styles.actionRowContent}>
-                  <Text style={styles.actionRowTitle}>Send / Reset Login Credentials</Text>
-                  <Text style={styles.actionRowSub}>Generate temporary password and send via WhatsApp/SMS</Text>
+                  <Text style={styles.actionRowTitle}>{i18n.t('employees.send_reset_login_credentials','Send / Reset Login Credentials')} </Text>
+                  <Text style={styles.actionRowSub}>{i18n.t('employees.generate_temporary_password_and_send_via_whatsap','Generate temporary password and send via WhatsApp/SMS')} </Text>
                 </View>
               </TouchableOpacity>
 
@@ -1778,8 +1782,8 @@ export default function SuperAdminEmployeesScreen() {
               >
                 <Icon name="file-text" size={20} color="#10B981" />
                 <View style={styles.actionRowContent}>
-                  <Text style={styles.actionRowTitle}>Download Official Profile Summary</Text>
-                  <Text style={styles.actionRowSub}>Export comprehensive employee record text file</Text>
+                  <Text style={styles.actionRowTitle}>{i18n.t('employees.download_official_profile_summary','Download Official Profile Summary')} </Text>
+                  <Text style={styles.actionRowSub}>{i18n.t('employees.export_comprehensive_employee_record_text_file','Export comprehensive employee record text file')} </Text>
                 </View>
               </TouchableOpacity>
 
@@ -1827,8 +1831,8 @@ export default function SuperAdminEmployeesScreen() {
           <Icon name="chevron-left" size={24} color="#fff" />
         </TouchableOpacity>
         <View style={{ flex: 1 }}>
-          <Text style={styles.headerSubtitle}>SUPER ADMIN</Text>
-          <Text style={styles.headerTitle}>Staff & 5-Level Hierarchy</Text>
+          <Text style={styles.headerSubtitle}>{i18n.t('employees.super_admin','SUPER ADMIN')} </Text>
+          <Text style={styles.headerTitle}>{i18n.t('employees.staff_5_level_hierarchy','Staff & 5-Level Hierarchy')} </Text>
         </View>
       </View>
 
@@ -1868,23 +1872,23 @@ export default function SuperAdminEmployeesScreen() {
       <View style={styles.kpiContainer}>
         <View style={styles.kpiCard}>
           <Text style={styles.kpiNumber}>{stats?.total_employees || employees.length}</Text>
-          <Text style={styles.kpiLabel}>Total Staff</Text>
+          <Text style={styles.kpiLabel}>{i18n.t('employees.total_staff','Total Staff')} </Text>
         </View>
         <View style={[styles.kpiCard, { borderColor: colors.success }]}>
           <Text style={[styles.kpiNumber, { color: colors.success }]}>
             {stats?.active_employees || employees.filter(e => (e.employee_status || '').toLowerCase() === 'active').length}
           </Text>
-          <Text style={styles.kpiLabel}>Active</Text>
+          <Text style={styles.kpiLabel}>{i18n.t('employees.active','Active')} </Text>
         </View>
         <View style={[styles.kpiCard, { borderColor: '#6366F1' }]}>
           <Text style={[styles.kpiNumber, { color: '#6366F1' }]}>
             {branchHeads.length + seniorManagers.length + managers.length + teamLeaders.length}
           </Text>
-          <Text style={styles.kpiLabel}>Supervisors</Text>
+          <Text style={styles.kpiLabel}>{i18n.t('employees.supervisors','Supervisors')} </Text>
         </View>
         <View style={[styles.kpiCard, { borderColor: colors.primaryLight }]}>
           <Text style={[styles.kpiNumber, { color: colors.primaryLight }]}>{candidates.length}</Text>
-          <Text style={styles.kpiLabel}>Candidates</Text>
+          <Text style={styles.kpiLabel}>{i18n.t('employees.candidates','Candidates')} </Text>
         </View>
       </View>
 
@@ -1939,7 +1943,7 @@ export default function SuperAdminEmployeesScreen() {
           <Icon name="search" size={18} color={colors.textLight} />
           <TextInput
             style={styles.searchInput}
-            placeholder="Search by name, ID, mobile, or designation..."
+            placeholder={i18n.t('employees.search_by_name_id_mobile_or_designation','Search by name, ID, mobile, or designation...')}
             placeholderTextColor={colors.textLight}
             value={searchQuery}
             onChangeText={setSearchQuery}
@@ -1984,31 +1988,31 @@ export default function SuperAdminEmployeesScreen() {
               style={[styles.pill, actionRequiredFilter === '' && styles.activePill]}
               onPress={() => setActionRequiredFilter('')}
             >
-              <Text style={[styles.pillText, actionRequiredFilter === '' && styles.activePillText]}>All Status</Text>
+              <Text style={[styles.pillText, actionRequiredFilter === '' && styles.activePillText]}>{i18n.t('employees.all_status','All Status')} </Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.pill, actionRequiredFilter === 'face_missing' && styles.activePill]}
               onPress={() => setActionRequiredFilter('face_missing')}
             >
-              <Text style={[styles.pillText, actionRequiredFilter === 'face_missing' && styles.activePillText]}>⚠️ Face Missing</Text>
+              <Text style={[styles.pillText, actionRequiredFilter === 'face_missing' && styles.activePillText]}>{i18n.t('employees.face_missing','⚠️ Face Missing')} </Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.pill, actionRequiredFilter === 'kyc_pending' && styles.activePill]}
               onPress={() => setActionRequiredFilter('kyc_pending')}
             >
-              <Text style={[styles.pillText, actionRequiredFilter === 'kyc_pending' && styles.activePillText]}>⚠️ KYC Pending</Text>
+              <Text style={[styles.pillText, actionRequiredFilter === 'kyc_pending' && styles.activePillText]}>{i18n.t('employees.kyc_pending','⚠️ KYC Pending')} </Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.pill, actionRequiredFilter === 'docs_missing' && styles.activePill]}
               onPress={() => setActionRequiredFilter('docs_missing')}
             >
-              <Text style={[styles.pillText, actionRequiredFilter === 'docs_missing' && styles.activePillText]}>⚠️ Docs Missing</Text>
+              <Text style={[styles.pillText, actionRequiredFilter === 'docs_missing' && styles.activePillText]}>{i18n.t('employees.docs_missing','⚠️ Docs Missing')} </Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.pill, actionRequiredFilter === 'activation_pending' && styles.activePill]}
               onPress={() => setActionRequiredFilter('activation_pending')}
             >
-              <Text style={[styles.pillText, actionRequiredFilter === 'activation_pending' && styles.activePillText]}>⚠️ Activation Pending</Text>
+              <Text style={[styles.pillText, actionRequiredFilter === 'activation_pending' && styles.activePillText]}>{i18n.t('employees.activation_pending','⚠️ Activation Pending')} </Text>
             </TouchableOpacity>
           </ScrollView>
         </View>
@@ -2018,7 +2022,7 @@ export default function SuperAdminEmployeesScreen() {
       {loading ? (
         <View style={styles.centered}>
           <ActivityIndicator size="large" color={colors.primary} />
-          <Text style={styles.loadingText}>Fetching staff records & hierarchy...</Text>
+          <Text style={styles.loadingText}>{i18n.t('employees.fetching_staff_records_hierarchy','Fetching staff records & hierarchy...')} </Text>
         </View>
       ) : (
         <ScrollView
@@ -2030,8 +2034,8 @@ export default function SuperAdminEmployeesScreen() {
             employees.length === 0 ? (
               <View style={styles.emptyContainer}>
                 <Icon name="users" size={48} color={colors.textLight} />
-                <Text style={styles.emptyTitle}>No Employees Found</Text>
-                <Text style={styles.emptyDesc}>Try adjusting your search query or filter.</Text>
+                <Text style={styles.emptyTitle}>{i18n.t('employees.no_employees_found','No Employees Found')} </Text>
+                <Text style={styles.emptyDesc}>{i18n.t('employees.try_adjusting_your_search_query_or_filter','Try adjusting your search query or filter.')} </Text>
               </View>
             ) : (
               employees.map((emp) => {
@@ -2088,15 +2092,15 @@ export default function SuperAdminEmployeesScreen() {
 
                       <View style={styles.infoRow}>
                         <View style={styles.infoCol}>
-                          <Text style={styles.infoLabel}>Phone</Text>
+                          <Text style={styles.infoLabel}>{i18n.t('employees.phone','Phone')} </Text>
                           <Text style={styles.infoValue}>{emp.mobile_number || 'N/A'}</Text>
                         </View>
                         <View style={styles.infoCol}>
-                          <Text style={styles.infoLabel}>Department</Text>
+                          <Text style={styles.infoLabel}>{i18n.t('employees.department','Department')} </Text>
                           <Text style={styles.infoValue}>{emp.department || 'Sales & Support'}</Text>
                         </View>
                         <View style={styles.infoCol}>
-                          <Text style={styles.infoLabel}>Salary</Text>
+                          <Text style={styles.infoLabel}>{i18n.t('employees.salary','Salary')} </Text>
                           <Text style={styles.infoValue}>₹{(emp.offered_salary || 0).toLocaleString('en-IN')}</Text>
                         </View>
                       </View>
@@ -2145,7 +2149,7 @@ export default function SuperAdminEmployeesScreen() {
           {activeTab === 'hierarchy' && (
             <View style={styles.treeWrapper}>
               <View style={styles.treeOverviewCard}>
-                <Text style={styles.treeOverviewTitle}>5-Level Organizational Structure</Text>
+                <Text style={styles.treeOverviewTitle}>{i18n.t('employees.5_level_organizational_structure','5-Level Organizational Structure')} </Text>
                 <Text style={styles.treeOverviewSub}>
                   Branch Head ➔ Senior Manager ➔ Manager ➔ Team Leader ➔ TC
                 </Text>
@@ -2217,8 +2221,8 @@ export default function SuperAdminEmployeesScreen() {
             candidates.length === 0 ? (
               <View style={styles.emptyContainer}>
                 <Icon name="file-text" size={48} color={colors.textLight} />
-                <Text style={styles.emptyTitle}>No Candidates Found</Text>
-                <Text style={styles.emptyDesc}>Candidates who applied via the career portal will appear here.</Text>
+                <Text style={styles.emptyTitle}>{i18n.t('employees.no_candidates_found','No Candidates Found')} </Text>
+                <Text style={styles.emptyDesc}>{i18n.t('employees.candidates_who_applied_via_the_career_portal_wil','Candidates who applied via the career portal will appear here.')} </Text>
               </View>
             ) : (
               candidates.map((cand) => (
@@ -2244,15 +2248,15 @@ export default function SuperAdminEmployeesScreen() {
 
                   <View style={styles.infoRow}>
                     <View style={styles.infoCol}>
-                      <Text style={styles.infoLabel}>Mobile</Text>
+                      <Text style={styles.infoLabel}>{i18n.t('employees.mobile','Mobile')} </Text>
                       <Text style={styles.infoValue}>{cand.mobile_number || 'N/A'}</Text>
                     </View>
                     <View style={styles.infoCol}>
-                      <Text style={styles.infoLabel}>Exp. Salary</Text>
+                      <Text style={styles.infoLabel}>{i18n.t('employees.exp_salary','Exp. Salary')} </Text>
                       <Text style={styles.infoValue}>₹{(cand.expected_salary || 0).toLocaleString('en-IN')}</Text>
                     </View>
                     <View style={styles.infoCol}>
-                      <Text style={styles.infoLabel}>City</Text>
+                      <Text style={styles.infoLabel}>{i18n.t('employees.city','City')} </Text>
                       <Text style={styles.infoValue}>{cand.city || cand.current_city || 'N/A'}</Text>
                     </View>
                   </View>
@@ -2263,7 +2267,7 @@ export default function SuperAdminEmployeesScreen() {
                       onPress={() => handleRejectCandidate(cand.id, cand.full_name)}
                     >
                       <Icon name="x" size={14} color="#EF4444" />
-                      <Text style={[styles.smallBtnText, { color: '#EF4444' }]}>Reject</Text>
+                      <Text style={[styles.smallBtnText, { color: '#EF4444' }]}>{i18n.t('employees.reject','Reject')} </Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity
@@ -2294,7 +2298,7 @@ export default function SuperAdminEmployeesScreen() {
           <View style={styles.drawerContent}>
             <View style={styles.drawerHeader}>
               <View style={{ flex: 1 }}>
-                <Text style={styles.drawerTitle}>Employee 360°</Text>
+                <Text style={styles.drawerTitle}>{i18n.t('employees.employee_360','Employee 360°')} </Text>
                 <Text style={styles.drawerSubtitle}>{selectedEmployee?.full_name}</Text>
               </View>
               <TouchableOpacity onPress={() => setEmployeeDrawerVisible(false)}>
@@ -2340,7 +2344,7 @@ export default function SuperAdminEmployeesScreen() {
             <ScrollView showsVerticalScrollIndicator={false}>
               <View style={styles.modalHeaderRow}>
                 <View>
-                  <Text style={styles.modalTitle}>Assign Hierarchy</Text>
+                  <Text style={styles.modalTitle}>{i18n.t('employees.assign_hierarchy','Assign Hierarchy')} </Text>
                   <Text style={styles.modalSub}>
                     {selectedHierarchyEmp?.full_name} ({selectedHierarchyEmp?.employee_id || 'Staff'})
                   </Text>
@@ -2351,7 +2355,7 @@ export default function SuperAdminEmployeesScreen() {
               </View>
 
               {/* Hierarchy Level Picker */}
-              <Text style={styles.inputLabel}>1. Select Hierarchy Level</Text>
+              <Text style={styles.inputLabel}>{i18n.t('employees.1_select_hierarchy_level','1. Select Hierarchy Level')} </Text>
               <View style={styles.levelSelectorContainer}>
                 {HIERARCHY_LEVELS.map((lvl) => {
                   const isSelected = hierarchyLevel === lvl.key;
@@ -2378,7 +2382,7 @@ export default function SuperAdminEmployeesScreen() {
               </View>
 
               {/* Dependent Reporting Supervisor Selectors */}
-              <Text style={[styles.inputLabel, { marginTop: spacing.md }]}>2. Reporting Supervisor</Text>
+              <Text style={[styles.inputLabel, { marginTop: spacing.md }]}>{i18n.t('employees.2_reporting_supervisor','2. Reporting Supervisor')} </Text>
 
               {hierarchyLevel === 'BRANCH_HEAD' && (
                 <View style={styles.supervisoNoticeBox}>
@@ -2391,13 +2395,13 @@ export default function SuperAdminEmployeesScreen() {
 
               {hierarchyLevel === 'SENIOR_MANAGER' && (
                 <View style={styles.supervisorGroup}>
-                  <Text style={styles.subInputLabel}>Reporting Branch Head:</Text>
+                  <Text style={styles.subInputLabel}>{i18n.t('employees.reporting_branch_head','Reporting Branch Head:')} </Text>
                   <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.supervisorPills}>
                     <TouchableOpacity
                       style={[styles.supervisorPill, !selectedBranchHeadId && styles.supervisorPillActive]}
                       onPress={() => setSelectedBranchHeadId('')}
                     >
-                      <Text style={[styles.supervisorPillText, !selectedBranchHeadId && styles.supervisorPillTextActive]}>None</Text>
+                      <Text style={[styles.supervisorPillText, !selectedBranchHeadId && styles.supervisorPillTextActive]}>{i18n.t('employees.none','None')} </Text>
                     </TouchableOpacity>
                     {branchHeads.filter(b => b.id !== selectedHierarchyEmp?.id).map((b) => (
                       <TouchableOpacity
@@ -2417,13 +2421,13 @@ export default function SuperAdminEmployeesScreen() {
               {hierarchyLevel === 'MANAGER' && (
                 <>
                   <View style={styles.supervisorGroup}>
-                    <Text style={styles.subInputLabel}>Reporting Senior Manager:</Text>
+                    <Text style={styles.subInputLabel}>{i18n.t('employees.reporting_senior_manager','Reporting Senior Manager:')} </Text>
                     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.supervisorPills}>
                       <TouchableOpacity
                         style={[styles.supervisorPill, !selectedSeniorManagerId && styles.supervisorPillActive]}
                         onPress={() => setSelectedSeniorManagerId('')}
                       >
-                        <Text style={[styles.supervisorPillText, !selectedSeniorManagerId && styles.supervisorPillTextActive]}>None</Text>
+                        <Text style={[styles.supervisorPillText, !selectedSeniorManagerId && styles.supervisorPillTextActive]}>{i18n.t('employees.none','None')} </Text>
                       </TouchableOpacity>
                       {seniorManagers.filter(s => s.id !== selectedHierarchyEmp?.id).map((s) => (
                         <TouchableOpacity
@@ -2440,13 +2444,13 @@ export default function SuperAdminEmployeesScreen() {
                   </View>
 
                   <View style={styles.supervisorGroup}>
-                    <Text style={styles.subInputLabel}>Branch Head (Optional):</Text>
+                    <Text style={styles.subInputLabel}>{i18n.t('employees.branch_head_optional','Branch Head (Optional):')} </Text>
                     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.supervisorPills}>
                       <TouchableOpacity
                         style={[styles.supervisorPill, !selectedBranchHeadId && styles.supervisorPillActive]}
                         onPress={() => setSelectedBranchHeadId('')}
                       >
-                        <Text style={[styles.supervisorPillText, !selectedBranchHeadId && styles.supervisorPillTextActive]}>None</Text>
+                        <Text style={[styles.supervisorPillText, !selectedBranchHeadId && styles.supervisorPillTextActive]}>{i18n.t('employees.none','None')} </Text>
                       </TouchableOpacity>
                       {branchHeads.filter(b => b.id !== selectedHierarchyEmp?.id).map((b) => (
                         <TouchableOpacity
@@ -2467,13 +2471,13 @@ export default function SuperAdminEmployeesScreen() {
               {hierarchyLevel === 'TEAM_LEADER' && (
                 <>
                   <View style={styles.supervisorGroup}>
-                    <Text style={styles.subInputLabel}>Reporting Manager:</Text>
+                    <Text style={styles.subInputLabel}>{i18n.t('employees.reporting_manager','Reporting Manager:')} </Text>
                     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.supervisorPills}>
                       <TouchableOpacity
                         style={[styles.supervisorPill, !selectedManagerId && styles.supervisorPillActive]}
                         onPress={() => setSelectedManagerId('')}
                       >
-                        <Text style={[styles.supervisorPillText, !selectedManagerId && styles.supervisorPillTextActive]}>None</Text>
+                        <Text style={[styles.supervisorPillText, !selectedManagerId && styles.supervisorPillTextActive]}>{i18n.t('employees.none','None')} </Text>
                       </TouchableOpacity>
                       {managers.filter(m => m.id !== selectedHierarchyEmp?.id).map((m) => (
                         <TouchableOpacity
@@ -2494,13 +2498,13 @@ export default function SuperAdminEmployeesScreen() {
               {hierarchyLevel === 'TC' && (
                 <>
                   <View style={styles.supervisorGroup}>
-                    <Text style={styles.subInputLabel}>Reporting Team Leader:</Text>
+                    <Text style={styles.subInputLabel}>{i18n.t('employees.reporting_team_leader','Reporting Team Leader:')} </Text>
                     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.supervisorPills}>
                       <TouchableOpacity
                         style={[styles.supervisorPill, !selectedTeamLeaderId && styles.supervisorPillActive]}
                         onPress={() => setSelectedTeamLeaderId('')}
                       >
-                        <Text style={[styles.supervisorPillText, !selectedTeamLeaderId && styles.supervisorPillTextActive]}>None</Text>
+                        <Text style={[styles.supervisorPillText, !selectedTeamLeaderId && styles.supervisorPillTextActive]}>{i18n.t('employees.none','None')} </Text>
                       </TouchableOpacity>
                       {teamLeaders.filter(t => t.id !== selectedHierarchyEmp?.id).map((t) => (
                         <TouchableOpacity
@@ -2517,13 +2521,13 @@ export default function SuperAdminEmployeesScreen() {
                   </View>
 
                   <View style={styles.supervisorGroup}>
-                    <Text style={styles.subInputLabel}>Manager (Optional):</Text>
+                    <Text style={styles.subInputLabel}>{i18n.t('employees.manager_optional','Manager (Optional):')} </Text>
                     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.supervisorPills}>
                       <TouchableOpacity
                         style={[styles.supervisorPill, !selectedManagerId && styles.supervisorPillActive]}
                         onPress={() => setSelectedManagerId('')}
                       >
-                        <Text style={[styles.supervisorPillText, !selectedManagerId && styles.supervisorPillTextActive]}>None</Text>
+                        <Text style={[styles.supervisorPillText, !selectedManagerId && styles.supervisorPillTextActive]}>{i18n.t('employees.none','None')} </Text>
                       </TouchableOpacity>
                       {managers.filter(m => m.id !== selectedHierarchyEmp?.id).map((m) => (
                         <TouchableOpacity
@@ -2548,7 +2552,7 @@ export default function SuperAdminEmployeesScreen() {
                   onPress={handleUnassignHierarchy}
                   disabled={savingHierarchy}
                 >
-                  <Text style={styles.modalUnassignText}>Unassign</Text>
+                  <Text style={styles.modalUnassignText}>{i18n.t('employees.unassign','Unassign')} </Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
@@ -2556,7 +2560,7 @@ export default function SuperAdminEmployeesScreen() {
                   onPress={() => setHierarchyModalVisible(false)}
                   disabled={savingHierarchy}
                 >
-                  <Text style={styles.modalCancelText}>Cancel</Text>
+                  <Text style={styles.modalCancelText}>{i18n.t('employees.cancel','Cancel')} </Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
@@ -2567,7 +2571,7 @@ export default function SuperAdminEmployeesScreen() {
                   {savingHierarchy ? (
                     <ActivityIndicator size="small" color="#fff" />
                   ) : (
-                    <Text style={styles.modalConfirmText}>Save Hierarchy</Text>
+                    <Text style={styles.modalConfirmText}>{i18n.t('employees.save_hierarchy','Save Hierarchy')} </Text>
                   )}
                 </TouchableOpacity>
               </View>
@@ -2580,20 +2584,20 @@ export default function SuperAdminEmployeesScreen() {
       <Modal visible={convertModalVisible} transparent animationType="fade">
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Convert Candidate</Text>
+            <Text style={styles.modalTitle}>{i18n.t('employees.convert_candidate','Convert Candidate')} </Text>
             <Text style={styles.modalSub}>
               Convert {selectedCandidate?.full_name} to an active employee account.
             </Text>
 
-            <Text style={styles.inputLabel}>Offered Designation</Text>
+            <Text style={styles.inputLabel}>{i18n.t('employees.offered_designation','Offered Designation')} </Text>
             <TextInput
               style={styles.modalInput}
               value={offeredDesignation}
               onChangeText={setOfferedDesignation}
-              placeholder="e.g. TC, Team Leader, Manager"
+              placeholder={i18n.t('employees.e_g_tc_team_leader_manager','e.g. TC, Team Leader, Manager')}
             />
 
-            <Text style={styles.inputLabel}>Offered Salary (₹/month)</Text>
+            <Text style={styles.inputLabel}>{i18n.t('employees.offered_salary_month','Offered Salary (₹/month)')} </Text>
             <TextInput
               style={styles.modalInput}
               value={offeredSalary}
@@ -2608,7 +2612,7 @@ export default function SuperAdminEmployeesScreen() {
                 onPress={() => setConvertModalVisible(false)}
                 disabled={converting}
               >
-                <Text style={styles.modalCancelText}>Cancel</Text>
+                <Text style={styles.modalCancelText}>{i18n.t('employees.cancel','Cancel')} </Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={styles.modalConfirmBtn}
@@ -2618,7 +2622,7 @@ export default function SuperAdminEmployeesScreen() {
                 {converting ? (
                   <ActivityIndicator size="small" color="#fff" />
                 ) : (
-                  <Text style={styles.modalConfirmText}>Confirm & Convert</Text>
+                  <Text style={styles.modalConfirmText}>{i18n.t('employees.confirm_convert','Confirm & Convert')} </Text>
                 )}
               </TouchableOpacity>
             </View>
@@ -2632,7 +2636,7 @@ export default function SuperAdminEmployeesScreen() {
           <View style={[styles.modalCard, { maxHeight: '90%', padding: spacing.md }]}>
             <View style={styles.modalHeaderRow}>
               <View style={{ flex: 1 }}>
-                <Text style={styles.modalTitle}>📄 Document Inspection</Text>
+                <Text style={styles.modalTitle}>{i18n.t('employees.document_inspection','📄 Document Inspection')} </Text>
                 <Text style={styles.modalSub}>{viewingDocModal?.label}</Text>
               </View>
               <TouchableOpacity onPress={() => setViewingDocModal(null)} style={styles.modalCloseBtn}>
@@ -2650,7 +2654,7 @@ export default function SuperAdminEmployeesScreen() {
               ) : (
                 <View style={styles.docPreviewEmpty}>
                   <Icon name="file-text" size={48} color={colors.textLight} />
-                  <Text style={styles.docPreviewEmptyText}>Document file not uploaded or unavailable.</Text>
+                  <Text style={styles.docPreviewEmptyText}>{i18n.t('employees.document_file_not_uploaded_or_unavailable','Document file not uploaded or unavailable.')} </Text>
                 </View>
               )}
             </View>
@@ -2668,14 +2672,14 @@ export default function SuperAdminEmployeesScreen() {
                   }}
                 >
                   <Icon name="eye" size={14} color="#fff" />
-                  <Text style={styles.docOpenExternalText}>Open Full Size</Text>
+                  <Text style={styles.docOpenExternalText}>{i18n.t('employees.open_full_size','Open Full Size')} </Text>
                 </TouchableOpacity>
               )}
               <TouchableOpacity
                 style={styles.docCloseBtn}
                 onPress={() => setViewingDocModal(null)}
               >
-                <Text style={styles.docCloseText}>Close</Text>
+                <Text style={styles.docCloseText}>{i18n.t('employees.close','Close')} </Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -2688,7 +2692,7 @@ export default function SuperAdminEmployeesScreen() {
           <View style={[styles.modalCard, { maxHeight: '90%', padding: spacing.md }]}>
             <View style={styles.modalHeaderRow}>
               <View style={{ flex: 1 }}>
-                <Text style={styles.modalTitle}>📅 Attendance Audit Log</Text>
+                <Text style={styles.modalTitle}>{i18n.t('employees.attendance_audit_log','📅 Attendance Audit Log')} </Text>
                 <Text style={styles.modalSub}>
                   {selectedDayAttendance?.attendance_date ? new Date(selectedDayAttendance.attendance_date).toLocaleDateString('en-IN', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }) : 'Day Details'}
                 </Text>
@@ -2702,13 +2706,13 @@ export default function SuperAdminEmployeesScreen() {
               {/* Day Metrics Row */}
               <View style={styles.auditTimeGrid}>
                 <View style={styles.auditTimeCard}>
-                  <Text style={styles.auditTimeLabel}>Check-In Timestamp</Text>
+                  <Text style={styles.auditTimeLabel}>{i18n.t('employees.check_in_timestamp','Check-In Timestamp')} </Text>
                   <Text style={styles.auditTimeValue}>
                     {selectedDayAttendance?.check_in_time ? new Date(selectedDayAttendance.check_in_time).toLocaleString('en-IN') : 'N/A'}
                   </Text>
                 </View>
                 <View style={styles.auditTimeCard}>
-                  <Text style={styles.auditTimeLabel}>Check-Out Timestamp</Text>
+                  <Text style={styles.auditTimeLabel}>{i18n.t('employees.check_out_timestamp','Check-Out Timestamp')} </Text>
                   <Text style={styles.auditTimeValue}>
                     {selectedDayAttendance?.check_out_time ? new Date(selectedDayAttendance.check_out_time).toLocaleString('en-IN') : (selectedDayAttendance?.check_in_time ? '⏳ In Progress' : 'N/A')}
                   </Text>
@@ -2719,40 +2723,40 @@ export default function SuperAdminEmployeesScreen() {
               <View style={styles.auditTechnicalBox}>
                 <View style={styles.auditTechnicalHeader}>
                   <Icon name="shield" size={14} color={colors.teal} />
-                  <Text style={styles.auditTechnicalTitle}>Security & Verification Audit</Text>
+                  <Text style={styles.auditTechnicalTitle}>{i18n.t('employees.security_verification_audit','Security & Verification Audit')} </Text>
                 </View>
 
                 <View style={styles.auditTechnicalGrid}>
                   <View style={styles.auditTechnicalRow}>
-                    <Text style={styles.auditTechLabel}>Verification Ref:</Text>
+                    <Text style={styles.auditTechLabel}>{i18n.t('employees.verification_ref','Verification Ref:')} </Text>
                     <Text style={styles.auditTechValue}>{selectedDayAttendance?.verification_reference || 'N/A'}</Text>
                   </View>
                   <View style={styles.auditTechnicalRow}>
-                    <Text style={styles.auditTechLabel}>Verification Status:</Text>
+                    <Text style={styles.auditTechLabel}>{i18n.t('employees.verification_status','Verification Status:')} </Text>
                     <Text style={[styles.auditTechValue, { color: '#059669' }]}>{selectedDayAttendance?.verification_status || 'VERIFIED'}</Text>
                   </View>
                   <View style={styles.auditTechnicalRow}>
-                    <Text style={styles.auditTechLabel}>Face Match Status:</Text>
+                    <Text style={styles.auditTechLabel}>{i18n.t('employees.face_match_status','Face Match Status:')} </Text>
                     <Text style={[styles.auditTechValue, { color: '#059669' }]}>{selectedDayAttendance?.face_status || 'PASSED'}</Text>
                   </View>
                   <View style={styles.auditTechnicalRow}>
-                    <Text style={styles.auditTechLabel}>Liveness Check:</Text>
+                    <Text style={styles.auditTechLabel}>{i18n.t('employees.liveness_check','Liveness Check:')} </Text>
                     <Text style={[styles.auditTechValue, { color: '#059669' }]}>{selectedDayAttendance?.liveness_status || 'PASSED'}</Text>
                   </View>
                   <View style={styles.auditTechnicalRow}>
-                    <Text style={styles.auditTechLabel}>Environment Status:</Text>
+                    <Text style={styles.auditTechLabel}>{i18n.t('employees.environment_status','Environment Status:')} </Text>
                     <Text style={styles.auditTechValue}>{selectedDayAttendance?.environment_status || 'MATCHED'}</Text>
                   </View>
                   <View style={styles.auditTechnicalRow}>
-                    <Text style={styles.auditTechLabel}>Location Code:</Text>
+                    <Text style={styles.auditTechLabel}>{i18n.t('employees.location_code','Location Code:')} </Text>
                     <Text style={styles.auditTechValue}>{selectedDayAttendance?.matched_environment_code || 'OFFICE_HQ'}</Text>
                   </View>
                   <View style={styles.auditTechnicalRow}>
-                    <Text style={styles.auditTechLabel}>Channel / Source:</Text>
+                    <Text style={styles.auditTechLabel}>{i18n.t('employees.channel_source','Channel / Source:')} </Text>
                     <Text style={styles.auditTechValue}>{selectedDayAttendance?.source || 'WEB'}</Text>
                   </View>
                   <View style={styles.auditTechnicalRow}>
-                    <Text style={styles.auditTechLabel}>Attendance Result:</Text>
+                    <Text style={styles.auditTechLabel}>{i18n.t('employees.attendance_result','Attendance Result:')} </Text>
                     <Text style={[styles.auditTechValue, { fontWeight: '900', color: colors.primary }]}>{selectedDayAttendance?.attendance_status || 'PRESENT'}</Text>
                   </View>
                 </View>
@@ -2763,7 +2767,7 @@ export default function SuperAdminEmployeesScreen() {
               style={styles.auditCloseBtn}
               onPress={() => setSelectedDayAttendance(null)}
             >
-              <Text style={styles.auditCloseText}>Close Audit Details</Text>
+              <Text style={styles.auditCloseText}>{i18n.t('employees.close_audit_details','Close Audit Details')} </Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -2775,7 +2779,7 @@ export default function SuperAdminEmployeesScreen() {
           <View style={[styles.modalCard, { maxHeight: '85%' }]}>
             <View style={styles.modalHeaderRow}>
               <View style={{ flex: 1 }}>
-                <Text style={styles.modalTitle}>Manage Depts & Banks</Text>
+                <Text style={styles.modalTitle}>{i18n.t('employees.manage_depts_banks','Manage Depts & Banks')} </Text>
                 <Text style={styles.modalSub}>
                   Employee: <Text style={{ color: colors.primary, fontWeight: '800' }}>{deptModalEmp?.full_name}</Text>
                 </Text>
@@ -2785,12 +2789,12 @@ export default function SuperAdminEmployeesScreen() {
               </TouchableOpacity>
             </View>
 
-            <Text style={[styles.inputLabel, { marginTop: spacing.sm }]}>Assigned Departments / Banks</Text>
+            <Text style={[styles.inputLabel, { marginTop: spacing.sm }]}>{i18n.t('employees.assigned_departments_banks','Assigned Departments / Banks')} </Text>
 
             {loadingDepts ? (
               <View style={styles.deptLoadingContainer}>
                 <ActivityIndicator size="small" color={colors.primary} />
-                <Text style={styles.deptLoadingText}>Loading bank departments...</Text>
+                <Text style={styles.deptLoadingText}>{i18n.t('employees.loading_bank_departments','Loading bank departments...')} </Text>
               </View>
             ) : (
               <ScrollView style={styles.deptBanksList} showsVerticalScrollIndicator={false}>
@@ -2829,7 +2833,7 @@ export default function SuperAdminEmployeesScreen() {
                 onPress={() => setDeptModalVisible(false)}
                 disabled={savingDepts}
               >
-                <Text style={styles.modalCancelText}>Cancel</Text>
+                <Text style={styles.modalCancelText}>{i18n.t('employees.cancel','Cancel')} </Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={styles.modalConfirmBtn}
@@ -2839,7 +2843,7 @@ export default function SuperAdminEmployeesScreen() {
                 {savingDepts ? (
                   <ActivityIndicator size="small" color="#fff" />
                 ) : (
-                  <Text style={styles.modalConfirmText}>Save Assignments</Text>
+                  <Text style={styles.modalConfirmText}>{i18n.t('employees.save_assignments','Save Assignments')} </Text>
                 )}
               </TouchableOpacity>
             </View>
@@ -2853,8 +2857,8 @@ export default function SuperAdminEmployeesScreen() {
           <View style={[styles.modalCard, { maxHeight: '92%' }]}>
             <View style={styles.modalHeaderRow}>
               <View style={{ flex: 1 }}>
-                <Text style={styles.modalTitle}>Manage Bonus & Targets</Text>
-                <Text style={styles.modalSub}>Configure targets, date period & bonus per card</Text>
+                <Text style={styles.modalTitle}>{i18n.t('employees.manage_bonus_targets','Manage Bonus & Targets')} </Text>
+                <Text style={styles.modalSub}>{i18n.t('employees.configure_targets_date_period_bonus_per_card','Configure targets, date period & bonus per card')} </Text>
               </View>
               <TouchableOpacity onPress={() => setBonusModalVisible(false)} style={styles.modalCloseBtn}>
                 <Icon name="x" size={20} color={colors.textLight} />
@@ -2864,10 +2868,10 @@ export default function SuperAdminEmployeesScreen() {
             <ScrollView showsVerticalScrollIndicator={false}>
               {/* Form Card */}
               <View style={styles.bonusFormCard}>
-                <Text style={styles.bonusFormHeader}>🎯 Create Target & Bonus Rule</Text>
+                <Text style={styles.bonusFormHeader}>{i18n.t('employees.create_target_bonus_rule','🎯 Create Target & Bonus Rule')} </Text>
 
                 {/* Employee Selector */}
-                <Text style={styles.inputLabel}>Employee</Text>
+                <Text style={styles.inputLabel}>{i18n.t('employees.employee','Employee')} </Text>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bonusPickerScroll}>
                   {employees.slice(0, 10).map((e: any) => (
                     <TouchableOpacity
@@ -2889,7 +2893,7 @@ export default function SuperAdminEmployeesScreen() {
                 </ScrollView>
 
                 {/* Bank Department Selector */}
-                <Text style={styles.inputLabel}>Department / Bank</Text>
+                <Text style={styles.inputLabel}>{i18n.t('employees.department_bank','Department / Bank')} </Text>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bonusPickerScroll}>
                   {bonusEmployeeBanks.length > 0 ? (
                     bonusEmployeeBanks.map((b: any) => (
@@ -2907,13 +2911,13 @@ export default function SuperAdminEmployeesScreen() {
                       </TouchableOpacity>
                     ))
                   ) : (
-                    <Text style={styles.bonusNoBanksText}>No banks assigned. Bank will auto-assign.</Text>
+                    <Text style={styles.bonusNoBanksText}>{i18n.t('employees.no_banks_assigned_bank_will_auto_assign','No banks assigned. Bank will auto-assign.')} </Text>
                   )}
                 </ScrollView>
 
                 <View style={styles.bonusRow2}>
                   <View style={{ flex: 1, marginRight: spacing.xs }}>
-                    <Text style={styles.inputLabel}>Target Cards *</Text>
+                    <Text style={styles.inputLabel}>{i18n.t('employees.target_cards','Target Cards *')} </Text>
                     <TextInput
                       style={styles.modalInput}
                       value={bonusForm.target_count}
@@ -2923,7 +2927,7 @@ export default function SuperAdminEmployeesScreen() {
                     />
                   </View>
                   <View style={{ flex: 1, marginLeft: spacing.xs }}>
-                    <Text style={styles.inputLabel}>Bonus/Card (₹) *</Text>
+                    <Text style={styles.inputLabel}>{i18n.t('employees.bonus_card','Bonus/Card (₹) *')} </Text>
                     <TextInput
                       style={styles.modalInput}
                       value={bonusForm.bonus_per_card}
@@ -2936,21 +2940,21 @@ export default function SuperAdminEmployeesScreen() {
 
                 <View style={styles.bonusRow2}>
                   <View style={{ flex: 1, marginRight: spacing.xs }}>
-                    <Text style={styles.inputLabel}>From Date (YYYY-MM-DD)</Text>
+                    <Text style={styles.inputLabel}>{i18n.t('employees.from_date_yyyy_mm_dd','From Date (YYYY-MM-DD)')} </Text>
                     <TextInput
                       style={styles.modalInput}
                       value={bonusForm.start_date}
                       onChangeText={(t) => setBonusForm({ ...bonusForm, start_date: t })}
-                      placeholder="YYYY-MM-DD"
+                      placeholder={i18n.t('employees.yyyy_mm_dd','YYYY-MM-DD')}
                     />
                   </View>
                   <View style={{ flex: 1, marginLeft: spacing.xs }}>
-                    <Text style={styles.inputLabel}>To Date (YYYY-MM-DD)</Text>
+                    <Text style={styles.inputLabel}>{i18n.t('employees.to_date_yyyy_mm_dd','To Date (YYYY-MM-DD)')} </Text>
                     <TextInput
                       style={styles.modalInput}
                       value={bonusForm.end_date}
                       onChangeText={(t) => setBonusForm({ ...bonusForm, end_date: t })}
-                      placeholder="YYYY-MM-DD"
+                      placeholder={i18n.t('employees.yyyy_mm_dd','YYYY-MM-DD')}
                     />
                   </View>
                 </View>
@@ -2963,17 +2967,17 @@ export default function SuperAdminEmployeesScreen() {
                   {savingRule ? (
                     <ActivityIndicator size="small" color="#fff" />
                   ) : (
-                    <Text style={styles.bonusSaveBtnText}>Assign Target & Bonus</Text>
+                    <Text style={styles.bonusSaveBtnText}>{i18n.t('employees.assign_target_bonus','Assign Target & Bonus')} </Text>
                   )}
                 </TouchableOpacity>
               </View>
 
               {/* Existing Rules List */}
-              <Text style={styles.bonusRulesTitle}>Existing Active Rules</Text>
+              <Text style={styles.bonusRulesTitle}>{i18n.t('employees.existing_active_rules','Existing Active Rules')} </Text>
               {loadingRules ? (
                 <ActivityIndicator size="small" color={colors.primary} style={{ marginVertical: spacing.md }} />
               ) : bonusRulesList.length === 0 ? (
-                <Text style={styles.bonusNoRulesText}>No bonus rules created yet.</Text>
+                <Text style={styles.bonusNoRulesText}>{i18n.t('employees.no_bonus_rules_created_yet','No bonus rules created yet.')} </Text>
               ) : (
                 bonusRulesList.map((rule: any) => (
                   <View key={rule.id} style={styles.bonusRuleItem}>
@@ -3006,7 +3010,7 @@ export default function SuperAdminEmployeesScreen() {
           <View style={[styles.modalCard, { maxHeight: '90%', padding: spacing.md }]}>
             <View style={styles.modalHeaderRow}>
               <View style={{ flex: 1 }}>
-                <Text style={styles.modalTitle}>🔑 Send Login Credentials</Text>
+                <Text style={styles.modalTitle}>{i18n.t('employees.send_login_credentials','🔑 Send Login Credentials')} </Text>
                 <Text style={styles.modalSub}>
                   Recipient: <Text style={{ color: colors.primary, fontWeight: '800' }}>{credentialsModalEmp?.full_name}</Text>
                 </Text>
@@ -3017,14 +3021,14 @@ export default function SuperAdminEmployeesScreen() {
             </View>
 
             <ScrollView showsVerticalScrollIndicator={false}>
-              <Text style={styles.inputLabel}>Employee Code / Username</Text>
+              <Text style={styles.inputLabel}>{i18n.t('employees.employee_code_username','Employee Code / Username')} </Text>
               <TextInput
                 style={[styles.modalInput, { backgroundColor: colors.borderLight }]}
                 editable={false}
                 value={credentialsModalEmp?.employee_code || credentialsModalEmp?.employee_id || credentialsModalEmp?.id || 'EMP10001'}
               />
 
-              <Text style={styles.inputLabel}>Temporary Password</Text>
+              <Text style={styles.inputLabel}>{i18n.t('employees.temporary_password','Temporary Password')} </Text>
               <View style={{ flexDirection: 'row', gap: spacing.xs, marginBottom: spacing.sm }}>
                 <TextInput
                   style={[styles.modalInput, { flex: 1 }]}
@@ -3035,13 +3039,13 @@ export default function SuperAdminEmployeesScreen() {
                   style={styles.autoGenBtn}
                   onPress={() => setCredentialsTempPassword(`Pass#${Math.floor(1000 + Math.random() * 9000)}`)}
                 >
-                  <Text style={styles.autoGenText}>🎲 Auto</Text>
+                  <Text style={styles.autoGenText}>{i18n.t('employees.auto','🎲 Auto')} </Text>
                 </TouchableOpacity>
               </View>
 
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-                <Text style={styles.inputLabel}>Message Template Preview:</Text>
-                {credentialsCopied && <Text style={{ fontSize: 11, color: '#059669', fontWeight: '800' }}>✓ Copied!</Text>}
+                <Text style={styles.inputLabel}>{i18n.t('employees.message_template_preview','Message Template Preview:')} </Text>
+                {credentialsCopied && <Text style={{ fontSize: 11, color: '#059669', fontWeight: '800' }}>{i18n.t('employees.copied','✓ Copied!')} </Text>}
               </View>
 
               <TextInput
@@ -3061,7 +3065,7 @@ export default function SuperAdminEmployeesScreen() {
                   }}
                 >
                   <Icon name="message-square" size={16} color="#fff" />
-                  <Text style={styles.credBtnText}>Send via SMS</Text>
+                  <Text style={styles.credBtnText}>{i18n.t('employees.send_via_sms','Send via SMS')} </Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
@@ -3071,7 +3075,7 @@ export default function SuperAdminEmployeesScreen() {
                   }}
                 >
                   <Icon name="phone" size={16} color="#fff" />
-                  <Text style={styles.credBtnText}>Send WhatsApp</Text>
+                  <Text style={styles.credBtnText}>{i18n.t('employees.send_whatsapp','Send WhatsApp')} </Text>
                 </TouchableOpacity>
               </View>
 
@@ -3079,7 +3083,7 @@ export default function SuperAdminEmployeesScreen() {
                 style={styles.credCancelBtn}
                 onPress={() => setCredentialsModalEmp(null)}
               >
-                <Text style={styles.credCancelText}>Cancel</Text>
+                <Text style={styles.credCancelText}>{i18n.t('employees.cancel','Cancel')} </Text>
               </TouchableOpacity>
             </ScrollView>
           </View>

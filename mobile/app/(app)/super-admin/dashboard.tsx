@@ -28,6 +28,9 @@ import {
   updateAdminUser,
   deleteAdminUser,
 } from '../../../services/super-admin.service';
+import i18n from '../../../i18n';
+import { useTranslation } from 'react-i18next';
+
 
 interface StatCard {
   label: string;
@@ -50,6 +53,7 @@ interface AdminUser {
 }
 
 export default function SuperAdminDashboardScreen() {
+  useTranslation(); // subscribe to language changes
   const { user } = useAuth();
   const { colors } = useTheme();
   const [loading, setLoading] = useState(true);
@@ -249,8 +253,8 @@ export default function SuperAdminDashboardScreen() {
       {/* Header */}
       <View style={[styles.header, { backgroundColor: colors.sidebar }]}>
         <View style={styles.headerLeft}>
-          <Text style={styles.roleBadge}>SUPER ADMIN</Text>
-          <Text style={styles.headerTitle}>Dashboard</Text>
+          <Text style={styles.roleBadge}>{i18n.t('dashboard.super_admin','SUPER ADMIN')} </Text>
+          <Text style={styles.headerTitle}>{i18n.t('dashboard.dashboard','Dashboard')} </Text>
           <Text style={styles.headerSubtitle}>{user?.full_name || 'Administrator'}</Text>
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -319,9 +323,9 @@ export default function SuperAdminDashboardScreen() {
       {/* Admin Management Section */}
       <View style={styles.section}>
         <View style={styles.sectionHeader}>
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>Admin Management</Text>
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>{i18n.t('dashboard.admin_management','Admin Management')} </Text>
           <Button
-            title="Add Admin"
+            title={i18n.t('dashboard.add_admin','Add Admin')}
             onPress={() => setShowCreateModal(true)}
             style={styles.addBtn}
           />
@@ -329,7 +333,7 @@ export default function SuperAdminDashboardScreen() {
 
         {admins.length === 0 ? (
           <Card style={styles.emptyCard}>
-            <Text style={styles.emptyText}>No administrators found</Text>
+            <Text style={styles.emptyText}>{i18n.t('dashboard.no_administrators_found','No administrators found')} </Text>
           </Card>
         ) : (
           admins.map((admin) => (
@@ -356,14 +360,14 @@ export default function SuperAdminDashboardScreen() {
                   onPress={() => openEditModal(admin)}
                 >
                   <Icon name="check-circle" size={16} color={colors.primary} />
-                  <Text style={styles.actionText}>Edit</Text>
+                  <Text style={styles.actionText}>{i18n.t('dashboard.edit','Edit')} </Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   style={[styles.actionBtn, styles.deleteBtn]}
                   onPress={() => handleDeleteAdmin(admin.id)}
                 >
                   <Icon name="x-circle" size={16} color={colors.error} />
-                  <Text style={[styles.actionText, styles.deleteText]}>Delete</Text>
+                  <Text style={[styles.actionText, styles.deleteText]}>{i18n.t('dashboard.delete','Delete')} </Text>
                 </TouchableOpacity>
               </View>
             </Card>
@@ -376,61 +380,61 @@ export default function SuperAdminDashboardScreen() {
         <View style={styles.modalOverlay}>
           <View style={[styles.modalContent, { backgroundColor: colors.card }]}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Create New Admin</Text>
+              <Text style={styles.modalTitle}>{i18n.t('dashboard.create_new_admin','Create New Admin')} </Text>
               <TouchableOpacity onPress={() => setShowCreateModal(false)}>
                 <Icon name="x" size={24} color={colors.text} />
               </TouchableOpacity>
             </View>
 
             <ScrollView>
-              <Text style={styles.label}>Full Name *</Text>
+              <Text style={styles.label}>{i18n.t('dashboard.full_name','Full Name *')} </Text>
               <TextInput
                 style={styles.input}
-                placeholder="Enter full name"
+                placeholder={i18n.t('dashboard.enter_full_name','Enter full name')}
                 value={form.fullName}
                 onChangeText={(text) => setForm({ ...form, fullName: text })}
               />
 
-              <Text style={styles.label}>Email *</Text>
+              <Text style={styles.label}>{i18n.t('dashboard.email','Email *')} </Text>
               <TextInput
                 style={styles.input}
-                placeholder="Enter email"
+                placeholder={i18n.t('dashboard.enter_email','Enter email')}
                 keyboardType="email-address"
                 autoCapitalize="none"
                 value={form.email}
                 onChangeText={(text) => setForm({ ...form, email: text })}
               />
 
-              <Text style={styles.label}>Mobile *</Text>
+              <Text style={styles.label}>{i18n.t('dashboard.mobile','Mobile *')} </Text>
               <TextInput
                 style={styles.input}
-                placeholder="Enter mobile number"
+                placeholder={i18n.t('dashboard.enter_mobile_number','Enter mobile number')}
                 keyboardType="phone-pad"
                 value={form.mobile}
                 onChangeText={(text) => setForm({ ...form, mobile: text })}
               />
 
-              <Text style={styles.label}>Designation *</Text>
+              <Text style={styles.label}>{i18n.t('dashboard.designation','Designation *')} </Text>
               <TextInput
                 style={styles.input}
-                placeholder="e.g., Operational Head"
+                placeholder={i18n.t('dashboard.e_g_operational_head','e.g., Operational Head')}
                 value={form.designation}
                 onChangeText={(text) => setForm({ ...form, designation: text })}
               />
 
-              <Text style={styles.label}>Password *</Text>
+              <Text style={styles.label}>{i18n.t('dashboard.password','Password *')} </Text>
               <TextInput
                 style={styles.input}
-                placeholder="Min 8 characters"
+                placeholder={i18n.t('dashboard.min_8_characters','Min 8 characters')}
                 secureTextEntry
                 value={form.password}
                 onChangeText={(text) => setForm({ ...form, password: text })}
               />
 
-              <Text style={styles.label}>Confirm Password *</Text>
+              <Text style={styles.label}>{i18n.t('dashboard.confirm_password','Confirm Password *')} </Text>
               <TextInput
                 style={styles.input}
-                placeholder="Re-enter password"
+                placeholder={i18n.t('dashboard.re_enter_password','Re-enter password')}
                 secureTextEntry
                 value={form.confirmPassword}
                 onChangeText={(text) => setForm({ ...form, confirmPassword: text })}
@@ -454,21 +458,21 @@ export default function SuperAdminDashboardScreen() {
         <View style={styles.modalOverlay}>
           <View style={[styles.modalContent, { backgroundColor: colors.card }]}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Edit Admin</Text>
+              <Text style={styles.modalTitle}>{i18n.t('dashboard.edit_admin','Edit Admin')} </Text>
               <TouchableOpacity onPress={() => setShowEditModal(false)}>
                 <Icon name="x" size={24} color={colors.text} />
               </TouchableOpacity>
             </View>
 
             <ScrollView>
-              <Text style={styles.label}>Full Name</Text>
+              <Text style={styles.label}>{i18n.t('dashboard.full_name','Full Name')} </Text>
               <TextInput
                 style={styles.input}
                 value={form.fullName}
                 onChangeText={(text) => setForm({ ...form, fullName: text })}
               />
 
-              <Text style={styles.label}>Email</Text>
+              <Text style={styles.label}>{i18n.t('dashboard.email','Email')} </Text>
               <TextInput
                 style={styles.input}
                 keyboardType="email-address"
@@ -477,7 +481,7 @@ export default function SuperAdminDashboardScreen() {
                 onChangeText={(text) => setForm({ ...form, email: text })}
               />
 
-              <Text style={styles.label}>Mobile</Text>
+              <Text style={styles.label}>{i18n.t('dashboard.mobile','Mobile')} </Text>
               <TextInput
                 style={styles.input}
                 keyboardType="phone-pad"
@@ -485,17 +489,17 @@ export default function SuperAdminDashboardScreen() {
                 onChangeText={(text) => setForm({ ...form, mobile: text })}
               />
 
-              <Text style={styles.label}>Designation</Text>
+              <Text style={styles.label}>{i18n.t('dashboard.designation','Designation')} </Text>
               <TextInput
                 style={styles.input}
                 value={form.designation}
                 onChangeText={(text) => setForm({ ...form, designation: text })}
               />
 
-              <Text style={styles.label}>New Password (optional)</Text>
+              <Text style={styles.label}>{i18n.t('dashboard.new_password_optional','New Password (optional)')} </Text>
               <TextInput
                 style={styles.input}
-                placeholder="Leave blank to keep current"
+                placeholder={i18n.t('dashboard.leave_blank_to_keep_current','Leave blank to keep current')}
                 secureTextEntry
                 value={form.password}
                 onChangeText={(text) => setForm({ ...form, password: text })}

@@ -8,6 +8,8 @@ import { Card } from '../../components/Card';
 import { Icon } from '../../components/Icon';
 import { Button } from '../../components/Button';
 import { fetchGuides } from '../../services/cms.service';
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
 
 interface Guide {
   id: string;
@@ -19,6 +21,7 @@ interface Guide {
 }
 
 export default function GuidesScreen() {
+  useTranslation(); // subscribe to language changes
   const [loading, setLoading] = useState(true);
   const [guides, setGuides] = useState<Guide[]>([]);
   const [selectedCategory, setSelectedCategory] = useState('ALL');
@@ -52,13 +55,13 @@ export default function GuidesScreen() {
         <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
           <Icon name="arrow-left" size={24} color={colors.text} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Guides & Tutorials</Text>
+        <Text style={styles.headerTitle}>{i18n.t('guides.guides_tutorials','Guides & Tutorials')} </Text>
         <View style={{ width: 24 }} />
       </View>
 
       <View style={styles.hero}>
         <Icon name="book-open" size={48} color={colors.primary} />
-        <Text style={styles.heroTitle}>Learn with GharKaPaisa</Text>
+        <Text style={styles.heroTitle}>{i18n.t('guides.learn_with_gharkapaisa','Learn with GharKaPaisa')} </Text>
         <Text style={styles.heroSubtitle}>
           Step-by-step guides to help you make informed financial decisions
         </Text>
@@ -95,12 +98,12 @@ export default function GuidesScreen() {
       {loading ? (
         <View style={styles.centered}>
           <ActivityIndicator size="large" color={colors.primary} />
-          <Text style={styles.loadingText}>Loading guides...</Text>
+          <Text style={styles.loadingText}>{i18n.t('guides.loading_guides','Loading guides...')} </Text>
         </View>
       ) : filteredGuides.length === 0 ? (
         <View style={styles.centered}>
           <Icon name="info-circle" size={48} color={colors.textLight} />
-          <Text style={styles.emptyTitle}>No guides available</Text>
+          <Text style={styles.emptyTitle}>{i18n.t('guides.no_guides_available','No guides available')} </Text>
         </View>
       ) : (
         <View style={styles.guidesList}>
@@ -128,7 +131,7 @@ export default function GuidesScreen() {
                 {guide.description}
               </Text>
               <View style={styles.guideFooter}>
-                <Text style={styles.readMoreText}>Read Guide</Text>
+                <Text style={styles.readMoreText}>{i18n.t('guides.read_guide','Read Guide')} </Text>
                 <Icon name="chevron-right" size={16} color={colors.primary} />
               </View>
             </Card>
@@ -140,7 +143,7 @@ export default function GuidesScreen() {
       {/* Tips Card */}
       <Card style={styles.tipsCard}>
         <Icon name="lightbulb" size={24} color={colors.warning} />
-        <Text style={styles.tipsTitle}>Pro Tip</Text>
+        <Text style={styles.tipsTitle}>{i18n.t('guides.pro_tip','Pro Tip')} </Text>
         <Text style={styles.tipsText}>
           Start with "Getting Started" guides if you're new to credit cards and loans.
         </Text>
@@ -180,7 +183,7 @@ export default function GuidesScreen() {
                 <Text style={styles.readerIntro}>{selectedGuide.description}</Text>
 
                 <Card style={styles.sectionBlock}>
-                  <Text style={styles.sectionHeading}>🎯 Key Objectives & Summary</Text>
+                  <Text style={styles.sectionHeading}>{i18n.t('guides.key_objectives_summary','🎯 Key Objectives & Summary')} </Text>
                   <Text style={styles.sectionBody}>
                     Understanding this topic empowers you to build optimal creditworthiness, avoid costly hidden charges,
                     and maximize financial rewards on verified banking products across India.
@@ -188,7 +191,7 @@ export default function GuidesScreen() {
                 </Card>
 
                 <Card style={styles.sectionBlock}>
-                  <Text style={styles.sectionHeading}>📋 Step-by-Step Recommendations</Text>
+                  <Text style={styles.sectionHeading}>{i18n.t('guides.step_by_step_recommendations','📋 Step-by-Step Recommendations')} </Text>
                   <View style={styles.stepItem}>
                     <Text style={styles.stepNum}>1</Text>
                     <Text style={styles.stepText}>
@@ -210,7 +213,7 @@ export default function GuidesScreen() {
                 </Card>
 
                 <Card style={[styles.sectionBlock, { backgroundColor: '#FEF3C720', borderColor: '#F59E0B40' }]}>
-                  <Text style={[styles.sectionHeading, { color: '#D97706' }]}>⚠️ Common Traps to Avoid</Text>
+                  <Text style={[styles.sectionHeading, { color: '#D97706' }]}>{i18n.t('guides.common_traps_to_avoid','⚠️ Common Traps to Avoid')} </Text>
                   <Text style={styles.sectionBody}>
                     • Never withdraw cash from ATMs using a credit card (cash advance charges accrue daily from day one).{'\n'}
                     • Don't apply for multiple credit cards within short windows (each triggers a hard CIBIL pull).{'\n'}
@@ -220,7 +223,7 @@ export default function GuidesScreen() {
 
                 <View style={styles.readerActions}>
                   <Button
-                    title="Check My Card Offers"
+                    title={i18n.t('guides.check_my_card_offers','Check My Card Offers')}
                     onPress={() => {
                       setSelectedGuide(null);
                       router.push('/(public)/apply' as any);
@@ -228,7 +231,7 @@ export default function GuidesScreen() {
                     style={{ marginBottom: spacing.sm }}
                   />
                   <Button
-                    title="Compare Card Benefits"
+                    title={i18n.t('guides.compare_card_benefits','Compare Card Benefits')}
                     variant="outline"
                     onPress={() => {
                       setSelectedGuide(null);

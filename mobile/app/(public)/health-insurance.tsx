@@ -14,6 +14,8 @@ import { Card } from '../../components/Card';
 import { Icon } from '../../components/Icon';
 import { Button } from '../../components/Button';
 import apiClient from '../../services/api';
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
 
 interface HealthPlan {
   id: string;
@@ -25,6 +27,7 @@ interface HealthPlan {
 }
 
 export default function HealthInsuranceScreen() {
+  useTranslation(); // subscribe to language changes
   const [loading, setLoading] = useState(true);
   const [plans, setPlans] = useState<HealthPlan[]>([]);
 
@@ -51,13 +54,13 @@ export default function HealthInsuranceScreen() {
         <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
           <Icon name="arrow-left" size={24} color={colors.text} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Health Insurance</Text>
+        <Text style={styles.headerTitle}>{i18n.t('health_insurance.health_insurance','Health Insurance')} </Text>
         <View style={{ width: 24 }} />
       </View>
 
       <View style={styles.hero}>
         <Icon name="heart-pulse" size={48} color="#EF4444" />
-        <Text style={styles.heroTitle}>Protect Your Health</Text>
+        <Text style={styles.heroTitle}>{i18n.t('health_insurance.protect_your_health','Protect Your Health')} </Text>
         <Text style={styles.heroSubtitle}>
           Comprehensive health coverage for you and your family
         </Text>
@@ -67,12 +70,12 @@ export default function HealthInsuranceScreen() {
         {loading ? (
           <View style={styles.centered}>
             <ActivityIndicator size="large" color={colors.primary} />
-            <Text style={styles.loadingText}>Loading plans...</Text>
+            <Text style={styles.loadingText}>{i18n.t('health_insurance.loading_plans','Loading plans...')} </Text>
           </View>
         ) : plans.length === 0 ? (
           <View style={styles.centered}>
             <Icon name="info-circle" size={48} color={colors.textLight} />
-            <Text style={styles.emptyTitle}>No plans available</Text>
+            <Text style={styles.emptyTitle}>{i18n.t('health_insurance.no_plans_available','No plans available')} </Text>
           </View>
         ) : (
           plans.map((plan) => (
@@ -96,7 +99,7 @@ export default function HealthInsuranceScreen() {
             </View>
 
             <View style={styles.featuresSection}>
-              <Text style={styles.featuresTitle}>Key Features:</Text>
+              <Text style={styles.featuresTitle}>{i18n.t('health_insurance.key_features','Key Features:')} </Text>
               {plan.features.map((feature, idx) => (
                 <View key={idx} style={styles.featureItem}>
                   <Icon name="check" size={12} color={colors.success} />
@@ -106,7 +109,7 @@ export default function HealthInsuranceScreen() {
             </View>
 
             <Button
-              title="Get Quote"
+              title={i18n.t('health_insurance.get_quote','Get Quote')}
               style={styles.ctaButton}
               onPress={() => router.push({ pathname: '/(public)/apply', params: { productId: 'health-insurance', productName: plan.name } })}
             />

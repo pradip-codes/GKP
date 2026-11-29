@@ -26,8 +26,12 @@ import {
   approveWithdrawalRequest,
   rejectWithdrawalRequest,
 } from '../../../services/super-admin.service';
+import i18n from '../../../i18n';
+import { useTranslation } from 'react-i18next';
+
 
 export default function SuperAdminWalletScreen() {
+  useTranslation(); // subscribe to language changes
   const { colors } = useTheme();
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -129,8 +133,8 @@ export default function SuperAdminWalletScreen() {
           <Icon name="chevron-left" size={24} color="#fff" />
         </TouchableOpacity>
         <View style={{ flex: 1 }}>
-          <Text style={styles.headerSubtitle}>SUPER ADMIN</Text>
-          <Text style={styles.headerTitle}>Wallet & Settlements</Text>
+          <Text style={styles.headerSubtitle}>{i18n.t('wallet.super_admin','SUPER ADMIN')} </Text>
+          <Text style={styles.headerTitle}>{i18n.t('wallet.wallet_settlements','Wallet & Settlements')} </Text>
         </View>
       </View>
 
@@ -169,7 +173,7 @@ export default function SuperAdminWalletScreen() {
       {/* Financial KPI Banner */}
       <View style={styles.overviewContainer}>
         <View style={styles.overviewCard}>
-          <Text style={styles.overviewLabel}>Pending Settlements</Text>
+          <Text style={styles.overviewLabel}>{i18n.t('wallet.pending_settlements','Pending Settlements')} </Text>
           <Text style={[styles.overviewAmount, { color: '#F59E0B' }]}>
             ₹{(overview?.pending_payouts || overview?.pendingWithdrawalAmount || 0).toLocaleString('en-IN')}
           </Text>
@@ -180,13 +184,13 @@ export default function SuperAdminWalletScreen() {
 
         <View style={styles.kpiRow}>
           <View style={styles.miniKpi}>
-            <Text style={styles.miniKpiLabel}>Total Disbursed</Text>
+            <Text style={styles.miniKpiLabel}>{i18n.t('wallet.total_disbursed','Total Disbursed')} </Text>
             <Text style={styles.miniKpiValue}>
               ₹{(overview?.total_paid_out || overview?.totalPaidOut || 0).toLocaleString('en-IN')}
             </Text>
           </View>
           <View style={styles.miniKpi}>
-            <Text style={styles.miniKpiLabel}>System Escrow</Text>
+            <Text style={styles.miniKpiLabel}>{i18n.t('wallet.system_escrow','System Escrow')} </Text>
             <Text style={styles.miniKpiValue}>
               ₹{(overview?.system_balance || overview?.escrowBalance || 0).toLocaleString('en-IN')}
             </Text>
@@ -213,7 +217,7 @@ export default function SuperAdminWalletScreen() {
       {loading ? (
         <View style={styles.centered}>
           <ActivityIndicator size="large" color={colors.primary} />
-          <Text style={styles.loadingText}>Loading settlements...</Text>
+          <Text style={styles.loadingText}>{i18n.t('wallet.loading_settlements','Loading settlements...')} </Text>
         </View>
       ) : (
         <ScrollView
@@ -224,7 +228,7 @@ export default function SuperAdminWalletScreen() {
           {withdrawals.length === 0 ? (
             <View style={styles.emptyContainer}>
               <Icon name="credit-card" size={48} color={colors.textLight} />
-              <Text style={styles.emptyTitle}>No Withdrawal Requests</Text>
+              <Text style={styles.emptyTitle}>{i18n.t('wallet.no_withdrawal_requests','No Withdrawal Requests')} </Text>
               <Text style={styles.emptyDesc}>No requests match the {statusFilter.toLowerCase()} filter.</Text>
             </View>
           ) : (
@@ -265,13 +269,13 @@ export default function SuperAdminWalletScreen() {
                   </View>
 
                   <View style={styles.amountBox}>
-                    <Text style={styles.amountLabel}>Requested Amount</Text>
+                    <Text style={styles.amountLabel}>{i18n.t('wallet.requested_amount','Requested Amount')} </Text>
                     <Text style={styles.amountValue}>₹{(req.amount || 0).toLocaleString('en-IN')}</Text>
                   </View>
 
                   {/* Bank Info */}
                   <View style={styles.bankBox}>
-                    <Text style={styles.bankLabel}>Bank Details</Text>
+                    <Text style={styles.bankLabel}>{i18n.t('wallet.bank_details','Bank Details')} </Text>
                     <Text style={styles.bankValue}>
                       {req.bank_name || 'Bank'} • A/C: {req.account_number || '••••••••'}
                     </Text>
@@ -291,7 +295,7 @@ export default function SuperAdminWalletScreen() {
                         }}
                       >
                         <Icon name="x" size={14} color="#fff" />
-                        <Text style={styles.actionBtnText}>Reject</Text>
+                        <Text style={styles.actionBtnText}>{i18n.t('wallet.reject','Reject')} </Text>
                       </TouchableOpacity>
 
                       <TouchableOpacity
@@ -304,7 +308,7 @@ export default function SuperAdminWalletScreen() {
                         }}
                       >
                         <Icon name="check" size={14} color="#fff" />
-                        <Text style={styles.actionBtnText}>Approve & Pay</Text>
+                        <Text style={styles.actionBtnText}>{i18n.t('wallet.approve_pay','Approve & Pay')} </Text>
                       </TouchableOpacity>
                     </View>
                   )}
@@ -346,7 +350,7 @@ export default function SuperAdminWalletScreen() {
                 onPress={() => setActionModalVisible(false)}
                 disabled={processing}
               >
-                <Text style={styles.modalCancelText}>Cancel</Text>
+                <Text style={styles.modalCancelText}>{i18n.t('wallet.cancel','Cancel')} </Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[

@@ -21,6 +21,8 @@ import { Card } from '../../components/Card';
 import { Icon } from '../../components/Icon';
 import { Button } from '../../components/Button';
 import { uploadCustomerDocument } from '../../services/application.service';
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
 
 interface PickedFile {
   uri: string;
@@ -39,6 +41,7 @@ const formatFileSize = (bytes: number): string => {
 };
 
 export default function CustomerUploadScreen() {
+  useTranslation(); // subscribe to language changes
   const params = useLocalSearchParams<{ token?: string }>();
   const [tokenInput, setTokenInput] = useState(params.token || '');
   const [docType, setDocType] = useState('PAN_CARD');
@@ -202,29 +205,29 @@ export default function CustomerUploadScreen() {
           <Icon name="chevron-left" size={24} color="#fff" />
         </TouchableOpacity>
         <View style={{ flex: 1 }}>
-          <Text style={styles.headerSubtitle}>CUSTOMER SELF-SERVICE</Text>
-          <Text style={styles.headerTitle}>Document Upload Desk</Text>
+          <Text style={styles.headerSubtitle}>{i18n.t('customer_upload.customer_self_service','CUSTOMER SELF-SERVICE')} </Text>
+          <Text style={styles.headerTitle}>{i18n.t('customer_upload.document_upload_desk','Document Upload Desk')} </Text>
         </View>
       </View>
 
       {/* Main Card */}
       <Card style={styles.card}>
-        <Text style={styles.cardTitle}>Upload Verification Proofs</Text>
+        <Text style={styles.cardTitle}>{i18n.t('customer_upload.upload_verification_proofs','Upload Verification Proofs')} </Text>
         <Text style={styles.cardSubtitle}>
           Upload documents securely to fast-track your credit card or loan sanction.
         </Text>
 
-        <Text style={styles.inputLabel}>Upload Token / Application Reference ID *</Text>
+        <Text style={styles.inputLabel}>{i18n.t('customer_upload.upload_token_application_reference_id','Upload Token / Application Reference ID *')} </Text>
         <TextInput
           style={styles.textInput}
-          placeholder="e.g. APP100293 or token_xyz"
+          placeholder={i18n.t('customer_upload.e_g_app100293_or_token_xyz','e.g. APP100293 or token_xyz')}
           placeholderTextColor={colors.textLight}
           value={tokenInput}
           onChangeText={setTokenInput}
           autoCapitalize="characters"
         />
 
-        <Text style={[styles.inputLabel, { marginTop: spacing.md }]}>Select Document Type *</Text>
+        <Text style={[styles.inputLabel, { marginTop: spacing.md }]}>{i18n.t('customer_upload.select_document_type','Select Document Type *')} </Text>
         <View style={styles.docTypeGrid}>
           {docOptions.map((opt) => (
             <TouchableOpacity
@@ -261,12 +264,12 @@ export default function CustomerUploadScreen() {
               {formatFileSize(selectedFile.size)} • {selectedFile.type}
             </Text>
           ) : (
-            <Text style={styles.pickerSubtitle}>Camera Photo • PDF • JPG • PNG (Max 10MB)</Text>
+            <Text style={styles.pickerSubtitle}>{i18n.t('customer_upload.camera_photo_pdf_jpg_png_max_10mb','Camera Photo • PDF • JPG • PNG (Max 10MB)')} </Text>
           )}
         </TouchableOpacity>
 
         <Button
-          title="Upload Document"
+          title={i18n.t('customer_upload.upload_document','Upload Document')}
           onPress={handleUpload}
           loading={uploading}
           style={{ marginTop: spacing.md }}
@@ -277,7 +280,7 @@ export default function CustomerUploadScreen() {
       <Modal visible={showSourceModal} transparent animationType="fade" onRequestClose={() => setShowSourceModal(false)}>
         <TouchableOpacity style={styles.modalBackdrop} activeOpacity={1} onPress={() => setShowSourceModal(false)}>
           <View style={styles.sourceModalContent}>
-            <Text style={styles.sourceModalTitle}>Select Document Source</Text>
+            <Text style={styles.sourceModalTitle}>{i18n.t('customer_upload.select_document_source','Select Document Source')} </Text>
             <Text style={styles.sourceModalSubtitle}>Upload {docType.replace('_', ' ')}</Text>
 
             <TouchableOpacity style={styles.sourceOptionBtn} onPress={handleTakePhoto}>
@@ -285,8 +288,8 @@ export default function CustomerUploadScreen() {
                 <Icon name="camera" size={20} color="#3B82F6" />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={styles.sourceOptionTitle}>Take Photo</Text>
-                <Text style={styles.sourceOptionDesc}>Capture clear photo with device camera</Text>
+                <Text style={styles.sourceOptionTitle}>{i18n.t('customer_upload.take_photo','Take Photo')} </Text>
+                <Text style={styles.sourceOptionDesc}>{i18n.t('customer_upload.capture_clear_photo_with_device_camera','Capture clear photo with device camera')} </Text>
               </View>
             </TouchableOpacity>
 
@@ -295,8 +298,8 @@ export default function CustomerUploadScreen() {
                 <Icon name="image" size={20} color="#10B981" />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={styles.sourceOptionTitle}>Choose from Gallery</Text>
-                <Text style={styles.sourceOptionDesc}>Select an existing image from photos</Text>
+                <Text style={styles.sourceOptionTitle}>{i18n.t('customer_upload.choose_from_gallery','Choose from Gallery')} </Text>
+                <Text style={styles.sourceOptionDesc}>{i18n.t('customer_upload.select_an_existing_image_from_photos','Select an existing image from photos')} </Text>
               </View>
             </TouchableOpacity>
 
@@ -305,13 +308,13 @@ export default function CustomerUploadScreen() {
                 <Icon name="file-text" size={20} color="#8B5CF6" />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={styles.sourceOptionTitle}>Browse File / PDF</Text>
-                <Text style={styles.sourceOptionDesc}>Pick PDF document or scan from storage</Text>
+                <Text style={styles.sourceOptionTitle}>{i18n.t('customer_upload.browse_file_pdf','Browse File / PDF')} </Text>
+                <Text style={styles.sourceOptionDesc}>{i18n.t('customer_upload.pick_pdf_document_or_scan_from_storage','Pick PDF document or scan from storage')} </Text>
               </View>
             </TouchableOpacity>
 
             <TouchableOpacity style={styles.cancelSourceBtn} onPress={() => setShowSourceModal(false)}>
-              <Text style={styles.cancelSourceBtnText}>Cancel</Text>
+              <Text style={styles.cancelSourceBtnText}>{i18n.t('customer_upload.cancel','Cancel')} </Text>
             </TouchableOpacity>
           </View>
         </TouchableOpacity>

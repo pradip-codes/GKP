@@ -20,6 +20,8 @@ import { Button } from '../../components/Button';
 import { FloatingInput } from '../../components/FloatingInput';
 import apiClient from '../../services/api';
 import { INDIAN_STATES, getDistrictsForState } from '../../data/indianStatesDistricts';
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
 
 const JOB_OPENINGS = [
   {
@@ -207,6 +209,7 @@ function FormSelect({
 }
 
 export default function CareersScreen() {
+  useTranslation(); // subscribe to language changes
   const [activeTab, setActiveTab] = useState<'openings' | 'apply' | 'status'>('openings');
   const params = useLocalSearchParams();
 
@@ -631,8 +634,8 @@ export default function CareersScreen() {
           <Icon name="chevron-left" size={24} color="#fff" />
         </TouchableOpacity>
         <View style={{ flex: 1 }}>
-          <Text style={styles.headerSubtitle}>CAREERS & HIRING</Text>
-          <Text style={styles.headerTitle}>Join GharKaPaisa Team</Text>
+          <Text style={styles.headerSubtitle}>{i18n.t('careers.careers_hiring','CAREERS & HIRING')} </Text>
+          <Text style={styles.headerTitle}>{i18n.t('careers.join_gharkapaisa_team','Join GharKaPaisa Team')} </Text>
         </View>
       </View>
 
@@ -685,12 +688,12 @@ export default function CareersScreen() {
               </View>
 
               <View style={styles.salaryBox}>
-                <Text style={styles.salaryLabel}>Package</Text>
+                <Text style={styles.salaryLabel}>{i18n.t('careers.package','Package')} </Text>
                 <Text style={styles.salaryValue}>{job.salary}</Text>
               </View>
 
               <Button
-                title="Apply for this Role"
+                title={i18n.t('careers.apply_for_this_role','Apply for this Role')}
                 onPress={() => {
                   const role = job.role;
                   setField('target_role', role.includes('TC') ? 'Telecaller' : role.includes('TL') ? 'Team Leader' : 'Operations Associate');
@@ -706,23 +709,23 @@ export default function CareersScreen() {
       {/* TAB 2: Apply Form */}
       {activeTab === 'apply' && (
         <Card style={styles.card}>
-          <Text style={styles.formTitle}>Candidate Interview Registration</Text>
+          <Text style={styles.formTitle}>{i18n.t('careers.candidate_interview_registration','Candidate Interview Registration')} </Text>
           <Text style={styles.formSubtitle}>
             Submit your profile for instant review by our Talent Acquisition team.
           </Text>
 
           {/* 1. Personal Details */}
-          <Text style={styles.sectionTitle}>1. Personal Details & Contact Verification</Text>
+          <Text style={styles.sectionTitle}>{i18n.t('careers.1_personal_details_contact_verification','1. Personal Details & Contact Verification')} </Text>
 
-          <FloatingInput label="First Name *" icon="person" value={form.first_name} onChangeText={(v) => setField('first_name', v)} />
-          <FloatingInput label="Middle Name *" icon="person" value={form.middle_name} onChangeText={(v) => setField('middle_name', v)} />
-          <FloatingInput label="Last Name *" icon="person" value={form.last_name} onChangeText={(v) => setField('last_name', v)} />
+          <FloatingInput label={i18n.t('careers.first_name','First Name *')} icon="person" value={form.first_name} onChangeText={(v) => setField('first_name', v)} />
+          <FloatingInput label={i18n.t('careers.middle_name','Middle Name *')} icon="person" value={form.middle_name} onChangeText={(v) => setField('middle_name', v)} />
+          <FloatingInput label={i18n.t('careers.last_name','Last Name *')} icon="person" value={form.last_name} onChangeText={(v) => setField('last_name', v)} />
 
-          <Text style={styles.inputLabel}>Mobile Number *</Text>
+          <Text style={styles.inputLabel}>{i18n.t('careers.mobile_number','Mobile Number *')} </Text>
           <View style={styles.otpRow}>
             <TextInput
               style={[styles.textInput, styles.otpInput, mobileVerified && { opacity: 0.6 }]}
-              placeholder="10 digit mobile number"
+              placeholder={i18n.t('careers.10_digit_mobile_number','10 digit mobile number')}
               placeholderTextColor={colors.textLight}
               value={form.mobile_number}
               onChangeText={(v) => {
@@ -750,7 +753,7 @@ export default function CareersScreen() {
             ) : (
               <View style={styles.verifiedBadge}>
                 <Icon name="check" size={14} color="#059669" />
-                <Text style={styles.verifiedText}>Verified</Text>
+                <Text style={styles.verifiedText}>{i18n.t('careers.verified','Verified')} </Text>
               </View>
             )}
           </View>
@@ -758,7 +761,7 @@ export default function CareersScreen() {
             <>
               <TextInput
                 style={styles.textInput}
-                placeholder="Enter 6-digit Mobile OTP"
+                placeholder={i18n.t('careers.enter_6_digit_mobile_otp','Enter 6-digit Mobile OTP')}
                 placeholderTextColor={colors.textLight}
                 value={mobileOtp}
                 onChangeText={setMobileOtp}
@@ -773,16 +776,16 @@ export default function CareersScreen() {
                 }}
               >
                 <Icon name="close" size={12} color={colors.textLight} />
-                <Text style={styles.otpCancelText}>Cancel verification</Text>
+                <Text style={styles.otpCancelText}>{i18n.t('careers.cancel_verification','Cancel verification')} </Text>
               </TouchableOpacity>
             </>
           )}
 
-          <Text style={styles.inputLabel}>Email Address *</Text>
+          <Text style={styles.inputLabel}>{i18n.t('careers.email_address','Email Address *')} </Text>
           <View style={styles.otpRow}>
             <TextInput
               style={[styles.textInput, styles.otpInput, emailVerified && { opacity: 0.6 }]}
-              placeholder="name@example.com"
+              placeholder={i18n.t('careers.name_example_com','name@example.com')}
               placeholderTextColor={colors.textLight}
               value={form.email_id}
               onChangeText={(v) => {
@@ -810,7 +813,7 @@ export default function CareersScreen() {
             ) : (
               <View style={styles.verifiedBadge}>
                 <Icon name="check" size={14} color="#059669" />
-                <Text style={styles.verifiedText}>Verified</Text>
+                <Text style={styles.verifiedText}>{i18n.t('careers.verified','Verified')} </Text>
               </View>
             )}
           </View>
@@ -818,7 +821,7 @@ export default function CareersScreen() {
             <>
               <TextInput
                 style={styles.textInput}
-                placeholder="Enter 6-digit Email OTP"
+                placeholder={i18n.t('careers.enter_6_digit_email_otp','Enter 6-digit Email OTP')}
                 placeholderTextColor={colors.textLight}
                 value={emailOtp}
                 onChangeText={setEmailOtp}
@@ -833,17 +836,17 @@ export default function CareersScreen() {
                 }}
               >
                 <Icon name="close" size={12} color={colors.textLight} />
-                <Text style={styles.otpCancelText}>Cancel verification</Text>
+                <Text style={styles.otpCancelText}>{i18n.t('careers.cancel_verification','Cancel verification')} </Text>
               </TouchableOpacity>
             </>
           )}
 
-          <FloatingInput label="Date of Birth *" icon="calendar" value={form.date_of_birth} onChangeText={(v) => setField('date_of_birth', v)} maxLength={10} />
+          <FloatingInput label={i18n.t('careers.date_of_birth','Date of Birth *')} icon="calendar" value={form.date_of_birth} onChangeText={(v) => setField('date_of_birth', v)} maxLength={10} />
           {dobIsFuture && (
-            <Text style={styles.warnText}>⚠️ Date of Birth cannot be in the future.</Text>
+            <Text style={styles.warnText}>{i18n.t('careers.date_of_birth_cannot_be_in_the_future','⚠️ Date of Birth cannot be in the future.')} </Text>
           )}
           {!dobIsFuture && candidateAge !== null && candidateAge < 18 && (
-            <Text style={styles.warnText}>⚠️ Candidate must be at least 18 years old to apply.</Text>
+            <Text style={styles.warnText}>{i18n.t('careers.candidate_must_be_at_least_18_years_old_to_apply','⚠️ Candidate must be at least 18 years old to apply.')} </Text>
           )}
           {!dobIsFuture && candidateAge !== null && candidateAge >= 18 && (
             <View style={styles.ageBadge}>
@@ -853,23 +856,23 @@ export default function CareersScreen() {
           )}
 
           {/* 2. Address */}
-          <Text style={styles.sectionTitle}>2. Current Residential Address</Text>
-          <FloatingInput label="Flat No. / House No. *" icon="location" value={form.address_flat_no} onChangeText={(v) => setField('address_flat_no', v)} />
-          <FloatingInput label="Society / Apartment Name *" icon="location" value={form.address_society} onChangeText={(v) => setField('address_society', v)} />
-          <FloatingInput label="Area / Landmark *" icon="location" value={form.address_area} onChangeText={(v) => setField('address_area', v)} />
+          <Text style={styles.sectionTitle}>{i18n.t('careers.2_current_residential_address','2. Current Residential Address')} </Text>
+          <FloatingInput label={i18n.t('careers.flat_no_house_no','Flat No. / House No. *')} icon="location" value={form.address_flat_no} onChangeText={(v) => setField('address_flat_no', v)} />
+          <FloatingInput label={i18n.t('careers.society_apartment_name','Society / Apartment Name *')} icon="location" value={form.address_society} onChangeText={(v) => setField('address_society', v)} />
+          <FloatingInput label={i18n.t('careers.area_landmark','Area / Landmark *')} icon="location" value={form.address_area} onChangeText={(v) => setField('address_area', v)} />
           <FormSelect
-            label="State"
+            label={i18n.t('careers.state','State')}
             value={form.address_state}
             options={INDIAN_STATES.map((s) => s.name)}
             onSelect={(v) => {
               setField('address_state', v);
               setField('address_district', '');
             }}
-            placeholder="Select State"
+            placeholder={i18n.t('careers.select_state','Select State')}
             required
           />
           <FormSelect
-            label="District"
+            label={i18n.t('careers.district','District')}
             value={form.address_district}
             options={getDistrictsForState(form.address_state)}
             onSelect={(v) => setField('address_district', v)}
@@ -877,14 +880,14 @@ export default function CareersScreen() {
             required
             disabled={!form.address_state}
           />
-          <FloatingInput label="City / Town *" icon="location" value={form.address_city} onChangeText={(v) => setField('address_city', v)} />
-          <FloatingInput label="Pincode *" icon="map" value={form.pincode} onChangeText={(v) => setField('pincode', v.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" maxLength={6} />
+          <FloatingInput label={i18n.t('careers.city_town','City / Town *')} icon="location" value={form.address_city} onChangeText={(v) => setField('address_city', v)} />
+          <FloatingInput label={i18n.t('careers.pincode','Pincode *')} icon="map" value={form.pincode} onChangeText={(v) => setField('pincode', v.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" maxLength={6} />
 
           {/* 3. Education */}
-          <Text style={styles.sectionTitle}>3. Education</Text>
-          <Text style={styles.minQualNote}>Minimum educational qualification required: 12th Pass.</Text>
+          <Text style={styles.sectionTitle}>{i18n.t('careers.3_education','3. Education')} </Text>
+          <Text style={styles.minQualNote}>{i18n.t('careers.minimum_educational_qualification_required_12th_','Minimum educational qualification required: 12th Pass.')} </Text>
           <FormSelect
-            label="Highest Qualification"
+            label={i18n.t('careers.highest_qualification','Highest Qualification')}
             value={form.highest_qualification}
             options={QUALIFICATION_OPTIONS}
             onSelect={(v) => {
@@ -902,38 +905,38 @@ export default function CareersScreen() {
           />
           {form.highest_qualification === '12th' && (
             <>
-              <FormSelect label="Stream" value={form.twelfth_stream} options={TWELFTH_STREAMS} onSelect={(v) => { setField('twelfth_stream', v); setField('twelfth_stream_other', ''); }} required />
+              <FormSelect label={i18n.t('careers.stream','Stream')} value={form.twelfth_stream} options={TWELFTH_STREAMS} onSelect={(v) => { setField('twelfth_stream', v); setField('twelfth_stream_other', ''); }} required />
               {form.twelfth_stream === 'Other' && (
-                <FloatingInput label="Specify Stream" icon="pricetag" value={form.twelfth_stream_other} onChangeText={(v) => setField('twelfth_stream_other', v)} />
+                <FloatingInput label={i18n.t('careers.specify_stream','Specify Stream')} icon="pricetag" value={form.twelfth_stream_other} onChangeText={(v) => setField('twelfth_stream_other', v)} />
               )}
             </>
           )}
           {(form.highest_qualification === 'Graduate' || form.highest_qualification === 'Pursuing') && (
             <>
-              <FormSelect label="Degree Type" value={form.degree_type} options={degreeOptions} onSelect={(v) => { setField('degree_type', v); setField('degree_other', ''); }} required />
+              <FormSelect label={i18n.t('careers.degree_type','Degree Type')} value={form.degree_type} options={degreeOptions} onSelect={(v) => { setField('degree_type', v); setField('degree_other', ''); }} required />
               {form.degree_type === 'Other' && (
-                <FloatingInput label="Specify Degree" icon="pricetag" value={form.degree_other} onChangeText={(v) => setField('degree_other', v)} />
+                <FloatingInput label={i18n.t('careers.specify_degree','Specify Degree')} icon="pricetag" value={form.degree_other} onChangeText={(v) => setField('degree_other', v)} />
               )}
             </>
           )}
           {form.highest_qualification === 'Diploma' && (
             <>
-              <FormSelect label="Diploma Type" value={form.diploma_type} options={DIPLOMA_TYPES} onSelect={(v) => { setField('diploma_type', v); setField('diploma_other', ''); }} required />
+              <FormSelect label={i18n.t('careers.diploma_type','Diploma Type')} value={form.diploma_type} options={DIPLOMA_TYPES} onSelect={(v) => { setField('diploma_type', v); setField('diploma_other', ''); }} required />
               {form.diploma_type === 'Other' && (
-                <FloatingInput label="Specify Diploma Name" icon="pricetag" value={form.diploma_other} onChangeText={(v) => setField('diploma_other', v)} />
+                <FloatingInput label={i18n.t('careers.specify_diploma_name','Specify Diploma Name')} icon="pricetag" value={form.diploma_other} onChangeText={(v) => setField('diploma_other', v)} />
               )}
             </>
           )}
           {form.highest_qualification === 'Post Graduate' && (
             <>
-              <FormSelect label="Degree Type" value={form.degree_type} options={degreeOptions} onSelect={(v) => { setField('degree_type', v); setField('degree_other', ''); }} required />
+              <FormSelect label={i18n.t('careers.degree_type','Degree Type')} value={form.degree_type} options={degreeOptions} onSelect={(v) => { setField('degree_type', v); setField('degree_other', ''); }} required />
               {form.degree_type === 'Other' && (
-                <FloatingInput label="Specify Degree" icon="pricetag" value={form.degree_other} onChangeText={(v) => setField('degree_other', v)} />
+                <FloatingInput label={i18n.t('careers.specify_degree','Specify Degree')} icon="pricetag" value={form.degree_other} onChangeText={(v) => setField('degree_other', v)} />
               )}
             </>
           )}
           {form.highest_qualification === 'Pursuing' && (
-            <FormSelect label="Current Year of Study" value={form.pursuing_year} options={PURSUING_YEARS} onSelect={(v) => setField('pursuing_year', v)} required />
+            <FormSelect label={i18n.t('careers.current_year_of_study','Current Year of Study')} value={form.pursuing_year} options={PURSUING_YEARS} onSelect={(v) => setField('pursuing_year', v)} required />
           )}
           <FormSelect
             label={form.highest_qualification === 'Pursuing' ? 'Expected Passing Year' : 'Passing Year'}
@@ -944,16 +947,16 @@ export default function CareersScreen() {
           />
 
           {/* 4. Experience */}
-          <Text style={styles.sectionTitle}>4. Experience & Job Role</Text>
+          <Text style={styles.sectionTitle}>{i18n.t('careers.4_experience_job_role','4. Experience & Job Role')} </Text>
           <FormSelect
-            label="Target Job Role"
+            label={i18n.t('careers.target_job_role','Target Job Role')}
             value={form.target_role}
             options={TARGET_ROLE_OPTIONS}
             onSelect={(v) => setField('target_role', v)}
             required
           />
           <FormSelect
-            label="Fresher / Experienced"
+            label={i18n.t('careers.fresher_experienced','Fresher / Experienced')}
             value={form.experience_type}
             options={EXPERIENCE_OPTIONS}
             onSelect={(v) => {
@@ -964,10 +967,10 @@ export default function CareersScreen() {
           />
           {form.experience_type === 'Experienced' && (
             <>
-              <FloatingInput label="Total Experience (Years) *" icon="briefcase" value={form.total_experience_years} onChangeText={(v) => setField('total_experience_years', v)} keyboardType="decimal-pad" />
-              <FloatingInput label="Current / Last Company *" icon="storefront" value={form.current_company} onChangeText={(v) => setField('current_company', v)} />
-              <FloatingInput label="Current / Last Designation *" icon="person" value={form.current_designation} onChangeText={(v) => setField('current_designation', v)} />
-              <FloatingInput label="Last Annual CTC (₹)" icon="cash" value={form.last_salary_ctc} onChangeText={(v) => setField('last_salary_ctc', v)} keyboardType="numeric" />
+              <FloatingInput label={i18n.t('careers.total_experience_years','Total Experience (Years) *')} icon="briefcase" value={form.total_experience_years} onChangeText={(v) => setField('total_experience_years', v)} keyboardType="decimal-pad" />
+              <FloatingInput label={i18n.t('careers.current_last_company','Current / Last Company *')} icon="storefront" value={form.current_company} onChangeText={(v) => setField('current_company', v)} />
+              <FloatingInput label={i18n.t('careers.current_last_designation','Current / Last Designation *')} icon="person" value={form.current_designation} onChangeText={(v) => setField('current_designation', v)} />
+              <FloatingInput label={i18n.t('careers.last_annual_ctc','Last Annual CTC (₹)')} icon="cash" value={form.last_salary_ctc} onChangeText={(v) => setField('last_salary_ctc', v)} keyboardType="numeric" />
             </>
           )}
           {/* Previous Salary (Monthly ₹) — required for Experienced, disabled for Freshers (same as website) */}
@@ -980,7 +983,7 @@ export default function CareersScreen() {
             editable={form.experience_type !== 'Fresher'}
           />
           <FormSelect
-            label="Available for Immediate Joining?"
+            label={i18n.t('careers.available_for_immediate_joining','Available for Immediate Joining?')}
             value={form.immediate_joining}
             options={IMMEDIATE_JOINING_OPTIONS}
             onSelect={(v) => {
@@ -991,18 +994,18 @@ export default function CareersScreen() {
           />
           {form.immediate_joining === 'No' && (
             <>
-              <FloatingInput label="Notice Period (Days) *" icon="time" value={form.notice_period_days} onChangeText={(v) => setField('notice_period_days', v)} keyboardType="number-pad" />
+              <FloatingInput label={i18n.t('careers.notice_period_days','Notice Period (Days) *')} icon="time" value={form.notice_period_days} onChangeText={(v) => setField('notice_period_days', v)} keyboardType="number-pad" />
             </>
           )}
           <FormSelect
-            label="Comfortable with job location?"
+            label={i18n.t('careers.comfortable_with_job_location','Comfortable with job location?')}
             value={form.comfortable_with_location}
             options={LOCATION_OPTIONS}
             onSelect={(v) => setField('comfortable_with_location', v)}
             required
           />
           <FormSelect
-            label="Do you have relevant experience?"
+            label={i18n.t('careers.do_you_have_relevant_experience','Do you have relevant experience?')}
             value={form.relevant_experience}
             options={RELEVANT_EXPERIENCE_OPTIONS}
             onSelect={(v) => setField('relevant_experience', v)}
@@ -1010,9 +1013,9 @@ export default function CareersScreen() {
           />
 
           {/* 5. HR & Source */}
-          <Text style={styles.sectionTitle}>5. HR & Source</Text>
+          <Text style={styles.sectionTitle}>{i18n.t('careers.5_hr_source','5. HR & Source')} </Text>
           <FormSelect
-            label="Select HR"
+            label={i18n.t('careers.select_hr','Select HR')}
             value={form.selected_hr}
             options={HR_OPTIONS}
             onSelect={(v) => {
@@ -1032,7 +1035,7 @@ export default function CareersScreen() {
             </>
           )}
           <FormSelect
-            label="How did you hear about this job?"
+            label={i18n.t('careers.how_did_you_hear_about_this_job','How did you hear about this job?')}
             value={form.how_did_you_hear}
             options={SOURCE_OPTIONS}
             onSelect={(v) => setField('how_did_you_hear', v)}
@@ -1040,7 +1043,7 @@ export default function CareersScreen() {
           />
 
           <Button
-            title="Complete Candidate Registration"
+            title={i18n.t('careers.complete_candidate_registration','Complete Candidate Registration')}
             onPress={handleApply}
             loading={submitting}
             disabled={ageInvalid}
@@ -1052,17 +1055,17 @@ export default function CareersScreen() {
       {/* TAB 3: Status */}
       {activeTab === 'status' && (
         <Card style={styles.card}>
-          <Text style={styles.formTitle}>Track Candidate Application</Text>
+          <Text style={styles.formTitle}>{i18n.t('careers.track_candidate_application','Track Candidate Application')} </Text>
           <Text style={styles.formSubtitle}>
             Check your interview schedule and recruitment outcome.
           </Text>
 
-          <Text style={styles.inputLabel}>Candidate Reference Code or Mobile</Text>
+          <Text style={styles.inputLabel}>{i18n.t('careers.candidate_reference_code_or_mobile','Candidate Reference Code or Mobile')} </Text>
           <View style={styles.searchBox}>
             <Icon name="search" size={18} color={colors.textLight} />
             <TextInput
               style={styles.searchInput}
-              placeholder="e.g. CAND10072 or 9876543210"
+              placeholder={i18n.t('careers.e_g_cand10072_or_9876543210','e.g. CAND10072 or 9876543210')}
               placeholderTextColor={colors.textLight}
               value={statusSearch}
               onChangeText={setStatusSearch}
@@ -1071,7 +1074,7 @@ export default function CareersScreen() {
           </View>
 
           <Button
-            title="Search Candidate Record"
+            title={i18n.t('careers.search_candidate_record','Search Candidate Record')}
             onPress={handleCheckStatus}
             loading={searchingStatus}
             style={{ marginTop: spacing.md }}

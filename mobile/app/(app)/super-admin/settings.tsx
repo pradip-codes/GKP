@@ -25,8 +25,12 @@ import {
   createHolidayItem,
   deleteHolidayItem,
 } from '../../../services/super-admin.service';
+import i18n from '../../../i18n';
+import { useTranslation } from 'react-i18next';
+
 
 export default function SuperAdminSettingsScreen() {
+  useTranslation(); // subscribe to language changes
   const { colors } = useTheme();
   const router = useRouter();
   const [loading, setLoading] = useState(true);
@@ -146,8 +150,8 @@ export default function SuperAdminSettingsScreen() {
           <Icon name="arrow-left" size={20} color="#fff" />
         </TouchableOpacity>
         <View style={styles.headerTitleWrap}>
-          <Text style={styles.headerTitle}>System Configuration</Text>
-          <Text style={styles.headerSubtitle}>Operational shifts & company calendar</Text>
+          <Text style={styles.headerTitle}>{i18n.t('settings.system_configuration','System Configuration')} </Text>
+          <Text style={styles.headerSubtitle}>{i18n.t('settings.operational_shifts_company_calendar','Operational shifts & company calendar')} </Text>
         </View>
       </View>
 
@@ -157,13 +161,13 @@ export default function SuperAdminSettingsScreen() {
           style={[styles.tabBtn, activeTab === 'HOURS' && styles.activeTabBtn]}
           onPress={() => setActiveTab('HOURS')}
         >
-          <Text style={[styles.tabText, activeTab === 'HOURS' && styles.activeTabText]}>Working Shifts</Text>
+          <Text style={[styles.tabText, activeTab === 'HOURS' && styles.activeTabText]}>{i18n.t('settings.working_shifts','Working Shifts')} </Text>
         </TouchableOpacity>
         <TouchableOpacity
           style={[styles.tabBtn, activeTab === 'HOLIDAYS' && styles.activeTabBtn]}
           onPress={() => setActiveTab('HOLIDAYS')}
         >
-          <Text style={[styles.tabText, activeTab === 'HOLIDAYS' && styles.activeTabText]}>Holiday Calendar</Text>
+          <Text style={[styles.tabText, activeTab === 'HOLIDAYS' && styles.activeTabText]}>{i18n.t('settings.holiday_calendar','Holiday Calendar')} </Text>
         </TouchableOpacity>
       </View>
 
@@ -171,7 +175,7 @@ export default function SuperAdminSettingsScreen() {
       {loading ? (
         <View style={styles.centerContainer}>
           <ActivityIndicator size="large" color={colors.primary} />
-          <Text style={styles.loadingText}>Loading settings...</Text>
+          <Text style={styles.loadingText}>{i18n.t('settings.loading_settings','Loading settings...')} </Text>
         </View>
       ) : (
         <ScrollView
@@ -181,10 +185,10 @@ export default function SuperAdminSettingsScreen() {
           {activeTab === 'HOURS' ? (
             <View>
               <Card style={styles.card}>
-                <Text style={styles.cardHeading}>Office Shift & Timings</Text>
-                <Text style={styles.cardSub}>Define working hours enforced during GPS attendance.</Text>
+                <Text style={styles.cardHeading}>{i18n.t('settings.office_shift_timings','Office Shift & Timings')} </Text>
+                <Text style={styles.cardSub}>{i18n.t('settings.define_working_hours_enforced_during_gps_attenda','Define working hours enforced during GPS attendance.')} </Text>
 
-                <Text style={styles.inputLabel}>Shift Start Time (HH:MM)</Text>
+                <Text style={styles.inputLabel}>{i18n.t('settings.shift_start_time_hh_mm','Shift Start Time (HH:MM)')} </Text>
                 <TextInput
                   style={styles.input}
                   placeholder="09:30"
@@ -192,7 +196,7 @@ export default function SuperAdminSettingsScreen() {
                   onChangeText={setStartTime}
                 />
 
-                <Text style={styles.inputLabel}>Shift End Time (HH:MM)</Text>
+                <Text style={styles.inputLabel}>{i18n.t('settings.shift_end_time_hh_mm','Shift End Time (HH:MM)')} </Text>
                 <TextInput
                   style={styles.input}
                   placeholder="18:30"
@@ -200,7 +204,7 @@ export default function SuperAdminSettingsScreen() {
                   onChangeText={setEndTime}
                 />
 
-                <Text style={styles.inputLabel}>Late Arrival Grace Period (Minutes)</Text>
+                <Text style={styles.inputLabel}>{i18n.t('settings.late_arrival_grace_period_minutes','Late Arrival Grace Period (Minutes)')} </Text>
                 <TextInput
                   style={styles.input}
                   placeholder="15"
@@ -213,7 +217,7 @@ export default function SuperAdminSettingsScreen() {
                   {savingHours ? (
                     <ActivityIndicator size="small" color="#fff" />
                   ) : (
-                    <Text style={styles.saveBtnText}>Save Working Hours</Text>
+                    <Text style={styles.saveBtnText}>{i18n.t('settings.save_working_hours','Save Working Hours')} </Text>
                   )}
                 </TouchableOpacity>
               </Card>
@@ -224,15 +228,15 @@ export default function SuperAdminSettingsScreen() {
                 <Text style={styles.cardHeading}>Official Holidays ({holidays.length})</Text>
                 <TouchableOpacity style={styles.addBtn} onPress={() => setHolidayModalVisible(true)}>
                   <Icon name="plus" size={14} color="#fff" />
-                  <Text style={styles.addBtnText}>Add Holiday</Text>
+                  <Text style={styles.addBtnText}>{i18n.t('settings.add_holiday','Add Holiday')} </Text>
                 </TouchableOpacity>
               </View>
 
               {holidays.length === 0 ? (
                 <View style={styles.emptyWrap}>
                   <Icon name="calendar" size={40} color="#94A3B8" />
-                  <Text style={styles.emptyTitle}>No holidays declared</Text>
-                  <Text style={styles.emptySub}>Add gazetted and company holidays.</Text>
+                  <Text style={styles.emptyTitle}>{i18n.t('settings.no_holidays_declared','No holidays declared')} </Text>
+                  <Text style={styles.emptySub}>{i18n.t('settings.add_gazetted_and_company_holidays','Add gazetted and company holidays.')} </Text>
                 </View>
               ) : (
                 holidays.map((h, idx) => (
@@ -262,22 +266,22 @@ export default function SuperAdminSettingsScreen() {
         <View style={styles.modalOverlay}>
           <View style={styles.modalCard}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Add Calendar Holiday</Text>
+              <Text style={styles.modalTitle}>{i18n.t('settings.add_calendar_holiday','Add Calendar Holiday')} </Text>
               <TouchableOpacity onPress={() => setHolidayModalVisible(false)}>
                 <Icon name="x" size={20} color="#64748B" />
               </TouchableOpacity>
             </View>
 
-            <Text style={styles.inputLabel}>Holiday Title *</Text>
+            <Text style={styles.inputLabel}>{i18n.t('settings.holiday_title','Holiday Title *')} </Text>
             <TextInput
               style={styles.input}
-              placeholder="e.g. Diwali / Republic Day"
+              placeholder={i18n.t('settings.e_g_diwali_republic_day','e.g. Diwali / Republic Day')}
               placeholderTextColor="#94A3B8"
               value={holidayName}
               onChangeText={setHolidayName}
             />
 
-            <Text style={styles.inputLabel}>Holiday Date (YYYY-MM-DD) *</Text>
+            <Text style={styles.inputLabel}>{i18n.t('settings.holiday_date_yyyy_mm_dd','Holiday Date (YYYY-MM-DD) *')} </Text>
             <TextInput
               style={styles.input}
               placeholder="2026-11-01"
@@ -288,10 +292,10 @@ export default function SuperAdminSettingsScreen() {
 
             <View style={styles.modalActions}>
               <TouchableOpacity style={styles.cancelBtn} onPress={() => setHolidayModalVisible(false)}>
-                <Text style={styles.cancelBtnText}>Cancel</Text>
+                <Text style={styles.cancelBtnText}>{i18n.t('settings.cancel','Cancel')} </Text>
               </TouchableOpacity>
               <TouchableOpacity style={styles.saveBtnModal} onPress={handleAddHoliday} disabled={addingHoliday}>
-                {addingHoliday ? <ActivityIndicator size="small" color="#fff" /> : <Text style={styles.saveBtnText}>Save</Text>}
+                {addingHoliday ? <ActivityIndicator size="small" color="#fff" /> : <Text style={styles.saveBtnText}>{i18n.t('settings.save','Save')} </Text>}
               </TouchableOpacity>
             </View>
           </View>

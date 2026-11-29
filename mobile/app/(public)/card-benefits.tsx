@@ -14,8 +14,11 @@ import { Card } from '../../components/Card';
 import { Icon } from '../../components/Icon';
 import { Button } from '../../components/Button';
 import { fetchCardBenefits } from '../../services/application.service';
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
 
 export default function CardBenefitsScreen() {
+  useTranslation(); // subscribe to language changes
   const params = useLocalSearchParams<{ cardId?: string; bankId?: string }>();
   const [loading, setLoading] = useState(true);
   const [product, setProduct] = useState<any>(null);
@@ -46,15 +49,15 @@ export default function CardBenefitsScreen() {
           <Icon name="chevron-left" size={24} color="#fff" />
         </TouchableOpacity>
         <View style={{ flex: 1 }}>
-          <Text style={styles.headerSubtitle}>PRODUCT SPECIFICATION</Text>
-          <Text style={styles.headerTitle}>Card Benefits & Features</Text>
+          <Text style={styles.headerSubtitle}>{i18n.t('card_benefits.product_specification','PRODUCT SPECIFICATION')} </Text>
+          <Text style={styles.headerTitle}>{i18n.t('card_benefits.card_benefits_features','Card Benefits & Features')} </Text>
         </View>
       </View>
 
       {loading ? (
         <View style={styles.centered}>
           <ActivityIndicator size="large" color={colors.primary} />
-          <Text style={styles.loadingText}>Fetching card breakdown...</Text>
+          <Text style={styles.loadingText}>{i18n.t('card_benefits.fetching_card_breakdown','Fetching card breakdown...')} </Text>
         </View>
       ) : (
         <>
@@ -65,13 +68,13 @@ export default function CardBenefitsScreen() {
 
             <View style={styles.feeRow}>
               <View style={styles.feeBox}>
-                <Text style={styles.feeLabel}>Joining Fee</Text>
+                <Text style={styles.feeLabel}>{i18n.t('card_benefits.joining_fee','Joining Fee')} </Text>
                 <Text style={styles.feeValue}>
                   {product?.joining_fee === 0 || product?.is_ltf ? 'FREE' : `₹${product?.joining_fee || 500}`}
                 </Text>
               </View>
               <View style={styles.feeBox}>
-                <Text style={styles.feeLabel}>Annual Fee</Text>
+                <Text style={styles.feeLabel}>{i18n.t('card_benefits.annual_fee','Annual Fee')} </Text>
                 <Text style={styles.feeValue}>
                   {product?.annual_fee === 0 || product?.is_ltf ? 'LIFETIME FREE' : `₹${product?.annual_fee || 500}/yr`}
                 </Text>
@@ -81,7 +84,7 @@ export default function CardBenefitsScreen() {
 
           {/* Key Benefits List */}
           <Card style={[styles.mainCard, { marginTop: spacing.md }]}>
-            <Text style={styles.sectionHeading}>Reward Points & Cashback</Text>
+            <Text style={styles.sectionHeading}>{i18n.t('card_benefits.reward_points_cashback','Reward Points & Cashback')} </Text>
             <View style={styles.benefitItem}>
               <Icon name="gift" size={18} color={colors.primaryLight} />
               <Text style={styles.benefitText}>
@@ -104,23 +107,23 @@ export default function CardBenefitsScreen() {
 
           {/* Eligibility Criteria */}
           <Card style={[styles.mainCard, { marginTop: spacing.md }]}>
-            <Text style={styles.sectionHeading}>Eligibility Criteria</Text>
+            <Text style={styles.sectionHeading}>{i18n.t('card_benefits.eligibility_criteria','Eligibility Criteria')} </Text>
             <View style={styles.criteriaRow}>
-              <Text style={styles.criteriaLabel}>Age Limit</Text>
-              <Text style={styles.criteriaValue}>21 - 65 Years</Text>
+              <Text style={styles.criteriaLabel}>{i18n.t('card_benefits.age_limit','Age Limit')} </Text>
+              <Text style={styles.criteriaValue}>{i18n.t('card_benefits.21_65_years','21 - 65 Years')} </Text>
             </View>
             <View style={styles.criteriaRow}>
-              <Text style={styles.criteriaLabel}>Min. Monthly Income</Text>
-              <Text style={styles.criteriaValue}>₹25,000 / month (Salaried)</Text>
+              <Text style={styles.criteriaLabel}>{i18n.t('card_benefits.min_monthly_income','Min. Monthly Income')} </Text>
+              <Text style={styles.criteriaValue}>{i18n.t('card_benefits.25_000_month_salaried','₹25,000 / month (Salaried)')} </Text>
             </View>
             <View style={styles.criteriaRow}>
-              <Text style={styles.criteriaLabel}>Required CIBIL Score</Text>
-              <Text style={styles.criteriaValue}>720+ / Good credit history</Text>
+              <Text style={styles.criteriaLabel}>{i18n.t('card_benefits.required_cibil_score','Required CIBIL Score')} </Text>
+              <Text style={styles.criteriaValue}>{i18n.t('card_benefits.720_good_credit_history','720+ / Good credit history')} </Text>
             </View>
           </Card>
 
           <Button
-            title="Instant Apply for this Card"
+            title={i18n.t('card_benefits.instant_apply_for_this_card','Instant Apply for this Card')}
             onPress={() =>
               router.push({
                 pathname: '/(public)/apply' as any,

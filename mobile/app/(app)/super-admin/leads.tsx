@@ -21,8 +21,12 @@ import {
   fetchSuperAdminLeads,
   updateLeadStatus,
 } from '../../../services/super-admin.service';
+import i18n from '../../../i18n';
+import { useTranslation } from 'react-i18next';
+
 
 export default function SuperAdminLeadsScreen() {
+  useTranslation(); // subscribe to language changes
   const router = useRouter();
   const [leads, setLeads] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -146,15 +150,15 @@ export default function SuperAdminLeadsScreen() {
 
         <View style={styles.detailsRow}>
           <View style={styles.detailItem}>
-            <Text style={styles.detailLabel}>Product</Text>
+            <Text style={styles.detailLabel}>{i18n.t('leads.product','Product')} </Text>
             <Text style={styles.detailValue}>{item.product_name || item.category || 'Financial Product'}</Text>
           </View>
           <View style={styles.detailItem}>
-            <Text style={styles.detailLabel}>Partner / Source</Text>
+            <Text style={styles.detailLabel}>{i18n.t('leads.partner_source','Partner / Source')} </Text>
             <Text style={styles.detailValue}>{item.partner_name || item.source || 'Direct'}</Text>
           </View>
           <View style={styles.detailItem}>
-            <Text style={styles.detailLabel}>Date</Text>
+            <Text style={styles.detailLabel}>{i18n.t('leads.date','Date')} </Text>
             <Text style={styles.detailValue}>
               {item.created_at ? new Date(item.created_at).toLocaleDateString() : 'Recent'}
             </Text>
@@ -167,7 +171,7 @@ export default function SuperAdminLeadsScreen() {
             onPress={() => openStatusModal(item)}
           >
             <Icon name="edit" size={14} color="#2563EB" />
-            <Text style={styles.actionBtnText}>Update Status</Text>
+            <Text style={styles.actionBtnText}>{i18n.t('leads.update_status','Update Status')} </Text>
           </TouchableOpacity>
         </View>
       </Card>
@@ -182,8 +186,8 @@ export default function SuperAdminLeadsScreen() {
           <Icon name="arrow-left" size={20} color="#fff" />
         </TouchableOpacity>
         <View style={styles.headerTitleWrap}>
-          <Text style={styles.headerTitle}>Lead Management</Text>
-          <Text style={styles.headerSubtitle}>Real-time CRM customer pipeline</Text>
+          <Text style={styles.headerTitle}>{i18n.t('leads.lead_management','Lead Management')} </Text>
+          <Text style={styles.headerSubtitle}>{i18n.t('leads.real_time_crm_customer_pipeline','Real-time CRM customer pipeline')} </Text>
         </View>
       </View>
 
@@ -193,7 +197,7 @@ export default function SuperAdminLeadsScreen() {
           <Icon name="search" size={16} color="#94A3B8" />
           <TextInput
             style={styles.searchInput}
-            placeholder="Search by customer name or phone..."
+            placeholder={i18n.t('leads.search_by_customer_name_or_phone','Search by customer name or phone...')}
             placeholderTextColor="#94A3B8"
             value={search}
             onChangeText={setSearch}
@@ -243,7 +247,7 @@ export default function SuperAdminLeadsScreen() {
       {loading ? (
         <View style={styles.centerContainer}>
           <ActivityIndicator size="large" color={colors.primary} />
-          <Text style={styles.loadingText}>Fetching dynamic leads...</Text>
+          <Text style={styles.loadingText}>{i18n.t('leads.fetching_dynamic_leads','Fetching dynamic leads...')} </Text>
         </View>
       ) : (
         <FlatList
@@ -257,8 +261,8 @@ export default function SuperAdminLeadsScreen() {
           ListEmptyComponent={
             <View style={styles.emptyWrap}>
               <Icon name="inbox" size={40} color="#94A3B8" />
-              <Text style={styles.emptyTitle}>No leads found</Text>
-              <Text style={styles.emptySub}>Try searching with different criteria.</Text>
+              <Text style={styles.emptyTitle}>{i18n.t('leads.no_leads_found','No leads found')} </Text>
+              <Text style={styles.emptySub}>{i18n.t('leads.try_searching_with_different_criteria','Try searching with different criteria.')} </Text>
             </View>
           }
         />
@@ -269,13 +273,13 @@ export default function SuperAdminLeadsScreen() {
         <View style={styles.modalOverlay}>
           <View style={styles.modalCard}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Update Lead Status</Text>
+              <Text style={styles.modalTitle}>{i18n.t('leads.update_lead_status','Update Lead Status')} </Text>
               <TouchableOpacity onPress={() => setModalVisible(false)}>
                 <Icon name="x" size={20} color="#64748B" />
               </TouchableOpacity>
             </View>
 
-            <Text style={styles.modalLabel}>Select Status:</Text>
+            <Text style={styles.modalLabel}>{i18n.t('leads.select_status','Select Status:')} </Text>
             <View style={styles.statusOptions}>
               {['NEW', 'IN_PROGRESS', 'CONVERTED', 'REJECTED'].map((st) => (
                 <TouchableOpacity
@@ -290,10 +294,10 @@ export default function SuperAdminLeadsScreen() {
               ))}
             </View>
 
-            <Text style={styles.modalLabel}>Action Notes (Optional):</Text>
+            <Text style={styles.modalLabel}>{i18n.t('leads.action_notes_optional','Action Notes (Optional):')} </Text>
             <TextInput
               style={styles.notesInput}
-              placeholder="Add remark or follow up details..."
+              placeholder={i18n.t('leads.add_remark_or_follow_up_details','Add remark or follow up details...')}
               placeholderTextColor="#94A3B8"
               multiline
               numberOfLines={3}
@@ -306,7 +310,7 @@ export default function SuperAdminLeadsScreen() {
                 style={styles.cancelBtn}
                 onPress={() => setModalVisible(false)}
               >
-                <Text style={styles.cancelBtnText}>Cancel</Text>
+                <Text style={styles.cancelBtnText}>{i18n.t('leads.cancel','Cancel')} </Text>
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -317,7 +321,7 @@ export default function SuperAdminLeadsScreen() {
                 {actionLoading ? (
                   <ActivityIndicator size="small" color="#fff" />
                 ) : (
-                  <Text style={styles.saveBtnText}>Save Status</Text>
+                  <Text style={styles.saveBtnText}>{i18n.t('leads.save_status','Save Status')} </Text>
                 )}
               </TouchableOpacity>
             </View>

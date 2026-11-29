@@ -23,6 +23,8 @@ import { Button } from '../../../components/Button';
 import { Icon } from '../../../components/Icon';
 import { BiometricManagementModal } from '../../../components/BiometricManagementModal';
 import apiClient from '../../../services/api';
+import i18n from '../../../i18n';
+import { useTranslation } from 'react-i18next';
 
 interface AttendanceSummary {
   totalEmployees: number;
@@ -46,6 +48,7 @@ interface AttendanceRecord {
 }
 
 export default function SuperAdminAttendanceScreen() {
+  useTranslation(); // subscribe to language changes
   const { colors } = useTheme();
   const [activeTab, setActiveTab] = useState<'today' | 'history' | 'enrollment'>('today');
   const [loading, setLoading] = useState(true);
@@ -261,7 +264,7 @@ export default function SuperAdminAttendanceScreen() {
     return (
       <View style={styles.centerContainer}>
         <ActivityIndicator size="large" color={colors.primary} />
-        <Text style={styles.loadingText}>Loading attendance data...</Text>
+        <Text style={styles.loadingText}>{i18n.t('attendance.loading_attendance_data','Loading attendance data...')} </Text>
       </View>
     );
   }
@@ -276,7 +279,7 @@ export default function SuperAdminAttendanceScreen() {
         <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
           <Icon name="arrow-left" size={24} color="#fff" />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Attendance Dashboard</Text>
+        <Text style={styles.headerTitle}>{i18n.t('attendance.attendance_dashboard','Attendance Dashboard')} </Text>
         <View style={styles.headerActions}>
           <TouchableOpacity
             onPress={() => router.push('/super-admin/working-hours' as any)}
@@ -301,26 +304,26 @@ export default function SuperAdminAttendanceScreen() {
           style={[styles.tab, activeTab === 'today' && styles.activeTab]}
           onPress={() => setActiveTab('today')}
         >
-          <Text style={[styles.tabText, activeTab === 'today' && styles.activeTabText]}>Today</Text>
+          <Text style={[styles.tabText, activeTab === 'today' && styles.activeTabText]}>{i18n.t('attendance.today','Today')} </Text>
         </TouchableOpacity>
         <TouchableOpacity
           style={[styles.tab, activeTab === 'history' && styles.activeTab]}
           onPress={() => setActiveTab('history')}
         >
-          <Text style={[styles.tabText, activeTab === 'history' && styles.activeTabText]}>History</Text>
+          <Text style={[styles.tabText, activeTab === 'history' && styles.activeTabText]}>{i18n.t('attendance.history','History')} </Text>
         </TouchableOpacity>
         <TouchableOpacity
           style={[styles.tab, activeTab === 'enrollment' && styles.activeTab]}
           onPress={() => setActiveTab('enrollment')}
         >
-          <Text style={[styles.tabText, activeTab === 'enrollment' && styles.activeTabText]}>Biometric</Text>
+          <Text style={[styles.tabText, activeTab === 'enrollment' && styles.activeTabText]}>{i18n.t('attendance.biometric','Biometric')} </Text>
         </TouchableOpacity>
       </View>
 
       {/* Date Picker */}
       {activeTab !== 'enrollment' && (
         <View style={styles.dateContainer}>
-          <Text style={styles.dateLabel}>Date:</Text>
+          <Text style={styles.dateLabel}>{i18n.t('attendance.date','Date:')} </Text>
           <TouchableOpacity style={styles.dateButton}>
             <Text style={styles.dateText}>{selectedDate}</Text>
             <Icon name="calendar" size={16} color={colors.primary} />
@@ -340,19 +343,19 @@ export default function SuperAdminAttendanceScreen() {
         <View style={styles.summaryGrid}>
           <View style={styles.summaryCard}>
             <Text style={styles.summaryValue}>{summary.totalEmployees}</Text>
-            <Text style={styles.summaryLabel}>Total Employees</Text>
+            <Text style={styles.summaryLabel}>{i18n.t('attendance.total_employees','Total Employees')} </Text>
           </View>
           <View style={[styles.summaryCard, { borderLeftColor: colors.success }]}>
             <Text style={[styles.summaryValue, { color: colors.success }]}>{summary.totalPresent}</Text>
-            <Text style={styles.summaryLabel}>Present</Text>
+            <Text style={styles.summaryLabel}>{i18n.t('attendance.present','Present')} </Text>
           </View>
           <View style={[styles.summaryCard, { borderLeftColor: '#F59E0B' }]}>
             <Text style={[styles.summaryValue, { color: '#F59E0B' }]}>{summary.totalLate}</Text>
-            <Text style={styles.summaryLabel}>Late</Text>
+            <Text style={styles.summaryLabel}>{i18n.t('attendance.late','Late')} </Text>
           </View>
           <View style={[styles.summaryCard, { borderLeftColor: '#EF4444' }]}>
             <Text style={[styles.summaryValue, { color: '#EF4444' }]}>{summary.totalNotMarked}</Text>
-            <Text style={styles.summaryLabel}>Not Marked</Text>
+            <Text style={styles.summaryLabel}>{i18n.t('attendance.not_marked','Not Marked')} </Text>
           </View>
         </View>
       )}
@@ -360,17 +363,17 @@ export default function SuperAdminAttendanceScreen() {
       {/* Biometric Enrolment Queue */}
       {activeTab === 'enrollment' ? (
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Face Verification Pending</Text>
+          <Text style={styles.sectionTitle}>{i18n.t('attendance.face_verification_pending','Face Verification Pending')} </Text>
 
           {enrollmentLoading && missingList.length === 0 ? (
             <View style={styles.centerContainer}>
               <ActivityIndicator size="large" color={colors.primary} />
-              <Text style={styles.loadingText}>Loading employees...</Text>
+              <Text style={styles.loadingText}>{i18n.t('attendance.loading_employees','Loading employees...')} </Text>
             </View>
           ) : missingList.length === 0 ? (
             <Card style={styles.emptyCard}>
               <Icon name="shield-check" size={48} color={colors.textLight} />
-              <Text style={styles.emptyText}>All employees are enrolled</Text>
+              <Text style={styles.emptyText}>{i18n.t('attendance.all_employees_are_enrolled','All employees are enrolled')} </Text>
             </Card>
           ) : (
             missingList.map((emp) => (
@@ -382,7 +385,7 @@ export default function SuperAdminAttendanceScreen() {
                     <Text style={styles.recordDetail}>{emp.employee_id}</Text>
                   </View>
                   <View style={[styles.statusBadge, { backgroundColor: colors.warningSoft }]}>
-                    <Text style={[styles.statusText, { color: '#B45309' }]}>PENDING</Text>
+                    <Text style={[styles.statusText, { color: '#B45309' }]}>{i18n.t('attendance.pending','PENDING')} </Text>
                   </View>
                 </View>
 
@@ -393,14 +396,14 @@ export default function SuperAdminAttendanceScreen() {
                     disabled={enrollBusy}
                   >
                     <Icon name="camera" size={14} color="#fff" />
-                    <Text style={styles.enrollBtnText}>Enroll Face</Text>
+                    <Text style={styles.enrollBtnText}>{i18n.t('attendance.enroll_face','Enroll Face')} </Text>
                   </TouchableOpacity>
                   <TouchableOpacity
                     style={[styles.enrollBtn, { backgroundColor: '#F59E0B' }]}
                     onPress={() => sendReminder(emp)}
                   >
                     <Icon name="bell" size={14} color="#fff" />
-                    <Text style={styles.enrollBtnText}>Send Reminder</Text>
+                    <Text style={styles.enrollBtnText}>{i18n.t('attendance.send_reminder','Send Reminder')} </Text>
                   </TouchableOpacity>
                 </View>
               </Card>
@@ -417,7 +420,7 @@ export default function SuperAdminAttendanceScreen() {
         {records.length === 0 ? (
           <Card style={styles.emptyCard}>
             <Icon name="calendar" size={48} color={colors.textLight} />
-            <Text style={styles.emptyText}>No attendance records found</Text>
+            <Text style={styles.emptyText}>{i18n.t('attendance.no_attendance_records_found','No attendance records found')} </Text>
           </Card>
         ) : (
           records.map((record) => (
@@ -436,19 +439,19 @@ export default function SuperAdminAttendanceScreen() {
               </View>
               <View style={styles.recordTimes}>
                 <View style={styles.timeItem}>
-                  <Text style={styles.timeLabel}>Check-In:</Text>
+                  <Text style={styles.timeLabel}>{i18n.t('attendance.check_in','Check-In:')} </Text>
                   <Text style={styles.timeValue}>{formatTime(record.check_in_time)}</Text>
                 </View>
                 <View style={styles.timeItem}>
-                  <Text style={styles.timeLabel}>Check-Out:</Text>
+                  <Text style={styles.timeLabel}>{i18n.t('attendance.check_out','Check-Out:')} </Text>
                   <Text style={styles.timeValue}>{formatTime(record.check_out_time)}</Text>
                 </View>
                 <View style={styles.timeItem}>
-                  <Text style={styles.timeLabel}>Hours:</Text>
+                  <Text style={styles.timeLabel}>{i18n.t('attendance.hours','Hours:')} </Text>
                   <Text style={styles.timeValue}>{record.working_hours || '--'}</Text>
                 </View>
                 <View style={styles.timeItem}>
-                  <Text style={styles.timeLabel}>Source:</Text>
+                  <Text style={styles.timeLabel}>{i18n.t('attendance.source','Source:')} </Text>
                   <Text style={[styles.timeValue, { textTransform: 'uppercase' }]}>{record.source}</Text>
                 </View>
               </View>

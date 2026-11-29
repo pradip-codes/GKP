@@ -20,6 +20,7 @@ import {
 import { useAuth } from '../../contexts/AuthContext';
 import { FloatingInput } from '../../components/FloatingInput';
 import { useTranslation } from 'react-i18next';
+import i18n from '../../i18n';
 
 export default function LoginScreen() {
   const { loginSession } = useAuth();
@@ -269,7 +270,7 @@ export default function LoginScreen() {
             onPress={() => router.replace('/(auth)/home')}
             activeOpacity={0.7}
           >
-            <Text style={{ fontSize: 13, color: colors.text }}>← Home</Text>
+            <Text style={{ fontSize: 13, color: colors.text }}>{i18n.t('login.home','← Home')} </Text>
           </TouchableOpacity>
 
           <Image
@@ -625,7 +626,7 @@ export default function LoginScreen() {
 
               <TextInput
                 style={[styles.modalInput, { backgroundColor: colors.bgSecondary, borderColor: colors.border, color: colors.text }]}
-                placeholder="Enter your email"
+                placeholder={i18n.t('login.enter_your_email','Enter your email')}
                 placeholderTextColor={colors.textLight}
                 value={forgotEmail}
                 onChangeText={setForgotEmail}

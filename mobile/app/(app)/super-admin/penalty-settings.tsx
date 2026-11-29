@@ -18,6 +18,8 @@ import { Card } from '../../../components/Card';
 import { Button } from '../../../components/Button';
 import { Icon } from '../../../components/Icon';
 import apiClient from '../../../services/api';
+import i18n from '../../../i18n';
+import { useTranslation } from 'react-i18next';
 
 interface PenaltyRecord {
   id: string;
@@ -32,6 +34,7 @@ interface PenaltyRecord {
 }
 
 export default function PenaltySettingsScreen() {
+  useTranslation(); // subscribe to language changes
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [penaltyEnabled, setPenaltyEnabled] = useState(false);
@@ -114,7 +117,7 @@ export default function PenaltySettingsScreen() {
     return (
       <View style={styles.centerContainer}>
         <ActivityIndicator size="large" color={colors.primary} />
-        <Text style={styles.loadingText}>Loading penalty settings...</Text>
+        <Text style={styles.loadingText}>{i18n.t('penalty_settings.loading_penalty_settings','Loading penalty settings...')} </Text>
       </View>
     );
   }
@@ -129,7 +132,7 @@ export default function PenaltySettingsScreen() {
         <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
           <Icon name="arrow-left" size={24} color="#fff" />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Penalty Settings</Text>
+        <Text style={styles.headerTitle}>{i18n.t('penalty_settings.penalty_settings','Penalty Settings')} </Text>
         <View style={{ width: 24 }} />
       </View>
 
@@ -139,7 +142,7 @@ export default function PenaltySettingsScreen() {
           <View style={styles.toggleInfo}>
             <Icon name="alert-triangle" size={24} color={colors.warning} />
             <View style={styles.toggleTextContainer}>
-              <Text style={styles.toggleTitle}>Late Attendance Penalty</Text>
+              <Text style={styles.toggleTitle}>{i18n.t('penalty_settings.late_attendance_penalty','Late Attendance Penalty')} </Text>
               <Text style={styles.toggleDescription}>
                 Automatically deduct ₹50/hr (₹25/30min) for check-outs after 7 PM
               </Text>
@@ -165,34 +168,34 @@ export default function PenaltySettingsScreen() {
 
       {/* Penalty Rules */}
       <Card style={styles.rulesCard}>
-        <Text style={styles.sectionTitle}>Penalty Rules</Text>
+        <Text style={styles.sectionTitle}>{i18n.t('penalty_settings.penalty_rules','Penalty Rules')} </Text>
         <View style={styles.ruleItem}>
           <Icon name="clock" size={16} color={colors.primary} />
-          <Text style={styles.ruleText}>Penalty applies after 7:00 PM check-out</Text>
+          <Text style={styles.ruleText}>{i18n.t('penalty_settings.penalty_applies_after_7_00_pm_check_out','Penalty applies after 7:00 PM check-out')} </Text>
         </View>
         <View style={styles.ruleItem}>
           <Icon name="clock" size={16} color={colors.primary} />
-          <Text style={styles.ruleText}>₹50 per hour after 7 PM</Text>
+          <Text style={styles.ruleText}>{i18n.t('penalty_settings.50_per_hour_after_7_pm','₹50 per hour after 7 PM')} </Text>
         </View>
         <View style={styles.ruleItem}>
           <Icon name="clock" size={16} color={colors.primary} />
-          <Text style={styles.ruleText}>₹25 per 30 minutes after 7 PM</Text>
+          <Text style={styles.ruleText}>{i18n.t('penalty_settings.25_per_30_minutes_after_7_pm','₹25 per 30 minutes after 7 PM')} </Text>
         </View>
         <View style={styles.ruleItem}>
           <Icon name="wallet" size={16} color={colors.primary} />
-          <Text style={styles.ruleText}>Deduction logged in wallet transactions</Text>
+          <Text style={styles.ruleText}>{i18n.t('penalty_settings.deduction_logged_in_wallet_transactions','Deduction logged in wallet transactions')} </Text>
         </View>
       </Card>
 
       {/* Penalty Summary */}
       <Card style={styles.summaryCard}>
-        <Text style={styles.sectionTitle}>Penalty Summary</Text>
+        <Text style={styles.sectionTitle}>{i18n.t('penalty_settings.penalty_summary','Penalty Summary')} </Text>
         <View style={styles.summaryRow}>
-          <Text style={styles.summaryLabel}>Total Penalties Applied</Text>
+          <Text style={styles.summaryLabel}>{i18n.t('penalty_settings.total_penalties_applied','Total Penalties Applied')} </Text>
           <Text style={styles.summaryValue}>{penalties.length}</Text>
         </View>
         <View style={styles.summaryRow}>
-          <Text style={styles.summaryLabel}>Total Amount Deducted</Text>
+          <Text style={styles.summaryLabel}>{i18n.t('penalty_settings.total_amount_deducted','Total Amount Deducted')} </Text>
           <Text style={[styles.summaryValue, { color: colors.error }]}>
             {formatCurrency(totalPenaltyAmount)}
           </Text>
@@ -202,7 +205,7 @@ export default function PenaltySettingsScreen() {
       {/* Recent Penalties */}
       <Card style={styles.penaltiesCard}>
         <View style={styles.cardHeader}>
-          <Text style={styles.sectionTitle}>Recent Penalties</Text>
+          <Text style={styles.sectionTitle}>{i18n.t('penalty_settings.recent_penalties','Recent Penalties')} </Text>
           <TouchableOpacity onPress={onRefresh}>
             <Icon name="refresh-cw" size={20} color={colors.primary} />
           </TouchableOpacity>
@@ -211,7 +214,7 @@ export default function PenaltySettingsScreen() {
         {penalties.length === 0 ? (
           <View style={styles.emptyContainer}>
             <Icon name="shield-check" size={48} color={colors.textLight} />
-            <Text style={styles.emptyText}>No penalties applied yet</Text>
+            <Text style={styles.emptyText}>{i18n.t('penalty_settings.no_penalties_applied_yet','No penalties applied yet')} </Text>
           </View>
         ) : (
           penalties.map((penalty) => (

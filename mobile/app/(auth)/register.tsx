@@ -7,6 +7,8 @@ import { Icon } from '../../components/Icon';
 import { FloatingInput } from '../../components/FloatingInput';
 import { registerUser } from '../../services/auth.service';
 import { useAuth } from '../../contexts/AuthContext';
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
 
 const STEPS = ['Personal', 'Business', 'Bank', 'KYC'];
 
@@ -41,6 +43,7 @@ const INDIAN_BANKS = [
 ];
 
 export default function RegisterScreen() {
+  useTranslation(); // subscribe to language changes
   const { loginSession } = useAuth();
   const { colors, isDark } = useTheme();
 
@@ -238,7 +241,7 @@ export default function RegisterScreen() {
           <View style={styles.welcomeHeader}>
             <Text style={[styles.welcomeTitle, { color: colors.text }]}>
               Welcome to{' '}
-              <Text style={{ color: colors.primary }}>GharKaPaisa</Text>
+              <Text style={{ color: colors.primary }}>{i18n.t('register.gharkapaisa','GharKaPaisa')} </Text>
             </Text>
             <Text style={[styles.welcomeSubtitle, { color: colors.textLight }]}>
               India's Trusted Financial Partner Platform
@@ -264,7 +267,7 @@ export default function RegisterScreen() {
               onPress={() => setShowWelcome(false)}
               activeOpacity={0.85}
             >
-              <Text style={styles.welcomePrimaryBtnText}>Get Started</Text>
+              <Text style={styles.welcomePrimaryBtnText}>{i18n.t('register.get_started','Get Started')} </Text>
               <Text style={{ color: '#FFF', fontSize: 16, fontWeight: '800' }}> →</Text>
             </TouchableOpacity>
 
@@ -291,14 +294,14 @@ export default function RegisterScreen() {
             <View style={styles.successIconCircle}>
               <Icon name="check-circle" size={40} color={colors.primary} />
             </View>
-            <Text style={[styles.successTitle, { color: colors.text }]}>Welcome to GharKaPaisa!</Text>
+            <Text style={[styles.successTitle, { color: colors.text }]}>{i18n.t('register.welcome_to_gharkapaisa','Welcome to GharKaPaisa!')} </Text>
             <Text style={[styles.successSubtitle, { color: colors.textMid }]}>
               Your partner account has been created successfully. Start earning commissions today!
             </Text>
 
             {successData.partner_code && (
               <View style={[styles.codeBox, { backgroundColor: colors.bgSecondary, borderColor: colors.border }]}>
-                <Text style={[styles.codeBoxLabel, { color: colors.textLight }]}>YOUR PARTNER CODE</Text>
+                <Text style={[styles.codeBoxLabel, { color: colors.textLight }]}>{i18n.t('register.your_partner_code','YOUR PARTNER CODE')} </Text>
                 <Text style={[styles.codeBoxValue, { color: colors.primary }]}>{successData.partner_code}</Text>
               </View>
             )}
@@ -308,7 +311,7 @@ export default function RegisterScreen() {
               onPress={() => router.replace('/(app)/partner-dashboard')}
               activeOpacity={0.85}
             >
-              <Text style={styles.primaryActionBtnText}>Go to Partner Dashboard</Text>
+              <Text style={styles.primaryActionBtnText}>{i18n.t('register.go_to_partner_dashboard','Go to Partner Dashboard')} </Text>
               <Text style={{ color: '#FFF', fontSize: 16, fontWeight: '800' }}> →</Text>
             </TouchableOpacity>
           </View>
@@ -343,7 +346,7 @@ export default function RegisterScreen() {
             onPress={() => router.replace('/(auth)/login')}
             activeOpacity={0.7}
           >
-            <Text style={[styles.signInLink, { color: colors.primary }]}>Sign In</Text>
+            <Text style={[styles.signInLink, { color: colors.primary }]}>{i18n.t('register.sign_in','Sign In')} </Text>
           </TouchableOpacity>
         </View>
 
@@ -356,11 +359,11 @@ export default function RegisterScreen() {
           <View style={[styles.formCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <View style={styles.badgeRow}>
               <View style={styles.partnerBadge}>
-                <Text style={styles.partnerBadgeText}>Partner Program</Text>
+                <Text style={styles.partnerBadgeText}>{i18n.t('register.partner_program','Partner Program')} </Text>
               </View>
             </View>
 
-            <Text style={[styles.mainTitle, { color: colors.text }]}>Register as Partner / DSA</Text>
+            <Text style={[styles.mainTitle, { color: colors.text }]}>{i18n.t('register.register_as_partner_dsa','Register as Partner / DSA')} </Text>
             <Text style={[styles.mainSubtitle, { color: colors.textMid }]}>
               Earn top commissions, track leads in real-time, and expand your financial business
             </Text>
@@ -447,12 +450,12 @@ export default function RegisterScreen() {
             {/* ── STEP 0: Personal Details ── */}
             {currentStep === 0 && (
               <View style={styles.stepForm}>
-                <Text style={[styles.stepSectionHeading, { color: colors.text }]}>1. Personal Information</Text>
+                <Text style={[styles.stepSectionHeading, { color: colors.text }]}>{i18n.t('register.1_personal_information','1. Personal Information')} </Text>
 
                 <View style={styles.twoColRow}>
                   <View style={{ flex: 1 }}>
                     <FloatingInput
-                      label="First Name *"
+                      label={i18n.t('register.first_name','First Name *')}
                       icon="person"
                       value={form.firstName}
                       onChangeText={(t) => updateField('firstName', t)}
@@ -460,7 +463,7 @@ export default function RegisterScreen() {
                   </View>
                   <View style={{ flex: 1 }}>
                     <FloatingInput
-                      label="Last Name"
+                      label={i18n.t('register.last_name','Last Name')}
                       icon="person"
                       value={form.lastName}
                       onChangeText={(t) => updateField('lastName', t)}
@@ -470,7 +473,7 @@ export default function RegisterScreen() {
 
                 <View style={styles.fieldGroup}>
                   <FloatingInput
-                    label="Mobile Number *"
+                    label={i18n.t('register.mobile_number','Mobile Number *')}
                     icon="call"
                     prefix="+91"
                     value={form.mobile}
@@ -482,7 +485,7 @@ export default function RegisterScreen() {
 
                 <View style={styles.fieldGroup}>
                   <FloatingInput
-                    label="Email Address *"
+                    label={i18n.t('register.email_address','Email Address *')}
                     icon="mail"
                     value={form.email}
                     onChangeText={(t) => updateField('email', t)}
@@ -493,7 +496,7 @@ export default function RegisterScreen() {
 
                 <View style={styles.fieldGroup}>
                   <FloatingInput
-                    label="Password (Min. 6 chars) *"
+                    label={i18n.t('register.password_min_6_chars','Password (Min. 6 chars) *')}
                     icon="lock"
                     value={form.password}
                     onChangeText={(t) => updateField('password', t)}
@@ -508,7 +511,7 @@ export default function RegisterScreen() {
 
                 <View style={styles.fieldGroup}>
                   <FloatingInput
-                    label="Confirm Password *"
+                    label={i18n.t('register.confirm_password','Confirm Password *')}
                     icon="lock"
                     value={form.confirmPassword}
                     onChangeText={(t) => updateField('confirmPassword', t)}
@@ -523,7 +526,7 @@ export default function RegisterScreen() {
 
                 <View style={styles.fieldGroup}>
                   <FloatingInput
-                    label="Referral Code (Optional)"
+                    label={i18n.t('register.referral_code_optional','Referral Code (Optional)')}
                     icon="gift"
                     value={form.referralCode}
                     onChangeText={(t) => updateField('referralCode', t)}
@@ -536,10 +539,10 @@ export default function RegisterScreen() {
             {/* ── STEP 1: Business Details ── */}
             {currentStep === 1 && (
               <View style={styles.stepForm}>
-                <Text style={[styles.stepSectionHeading, { color: colors.text }]}>2. Business & Location</Text>
+                <Text style={[styles.stepSectionHeading, { color: colors.text }]}>{i18n.t('register.2_business_location','2. Business & Location')} </Text>
 
                 <View style={styles.fieldGroup}>
-                  <Text style={[styles.fieldLabel, { color: colors.text }]}>Entity / Company Type</Text>
+                  <Text style={[styles.fieldLabel, { color: colors.text }]}>{i18n.t('register.entity_company_type','Entity / Company Type')} </Text>
                   <View style={styles.pillsRow}>
                     {COMPANY_TYPES.map((type) => {
                       const selected = form.companyType === type.value;
@@ -571,7 +574,7 @@ export default function RegisterScreen() {
 
                 <View style={styles.fieldGroup}>
                   <FloatingInput
-                    label="Company / Agency Name"
+                    label={i18n.t('register.company_agency_name','Company / Agency Name')}
                     icon="storefront"
                     value={form.companyName}
                     onChangeText={(t) => updateField('companyName', t)}
@@ -580,7 +583,7 @@ export default function RegisterScreen() {
 
                 <View style={styles.fieldGroup}>
                   <FloatingInput
-                    label="Office / Current Address *"
+                    label={i18n.t('register.office_current_address','Office / Current Address *')}
                     icon="location"
                     value={form.currentAddress}
                     onChangeText={(t) => updateField('currentAddress', t)}
@@ -591,7 +594,7 @@ export default function RegisterScreen() {
                 <View style={styles.twoColRow}>
                   <View style={{ flex: 1 }}>
                     <FloatingInput
-                      label="PIN Code *"
+                      label={i18n.t('register.pin_code','PIN Code *')}
                       icon="map"
                       value={form.pincode}
                       onChangeText={(t) => updateField('pincode', t)}
@@ -601,7 +604,7 @@ export default function RegisterScreen() {
                   </View>
                   <View style={{ flex: 1 }}>
                     <FloatingInput
-                      label="City"
+                      label={i18n.t('register.city','City')}
                       icon="location"
                       value={form.city}
                       onChangeText={(t) => updateField('city', t)}
@@ -614,13 +617,13 @@ export default function RegisterScreen() {
             {/* ── STEP 2: Bank Details ── */}
             {currentStep === 2 && (
               <View style={styles.stepForm}>
-                <Text style={[styles.stepSectionHeading, { color: colors.text }]}>3. Payout & Bank Account</Text>
+                <Text style={[styles.stepSectionHeading, { color: colors.text }]}>{i18n.t('register.3_payout_bank_account','3. Payout & Bank Account')} </Text>
                 <Text style={[styles.stepSubDesc, { color: colors.textMid }]}>
                   Your commissions will be directly deposited into this verified bank account.
                 </Text>
 
                 <View style={styles.fieldGroup}>
-                  <Text style={[styles.fieldLabel, { color: colors.text }]}>Bank Name *</Text>
+                  <Text style={[styles.fieldLabel, { color: colors.text }]}>{i18n.t('register.bank_name','Bank Name *')} </Text>
                   <TouchableOpacity
                     style={[styles.dropdownTrigger, { backgroundColor: colors.bgSecondary, borderColor: colors.border }]}
                     onPress={() => setBankDropdownVisible(true)}
@@ -635,7 +638,7 @@ export default function RegisterScreen() {
 
                 <View style={styles.fieldGroup}>
                   <FloatingInput
-                    label="Account Number *"
+                    label={i18n.t('register.account_number','Account Number *')}
                     icon="wallet"
                     value={form.accountNumber}
                     onChangeText={(t) => updateField('accountNumber', t)}
@@ -645,7 +648,7 @@ export default function RegisterScreen() {
 
                 <View style={styles.fieldGroup}>
                   <FloatingInput
-                    label="Confirm Account Number"
+                    label={i18n.t('register.confirm_account_number','Confirm Account Number')}
                     icon="wallet"
                     value={form.confirmAccountNumber}
                     onChangeText={(t) => updateField('confirmAccountNumber', t)}
@@ -655,7 +658,7 @@ export default function RegisterScreen() {
 
                 <View style={styles.fieldGroup}>
                   <FloatingInput
-                    label="IFSC Code *"
+                    label={i18n.t('register.ifsc_code','IFSC Code *')}
                     icon="pricetag"
                     value={form.ifsc}
                     onChangeText={(t) => updateField('ifsc', t)}
@@ -665,7 +668,7 @@ export default function RegisterScreen() {
 
                 <View style={styles.fieldGroup}>
                   <FloatingInput
-                    label="Account Holder Name"
+                    label={i18n.t('register.account_holder_name','Account Holder Name')}
                     icon="person"
                     value={form.accountHolderName}
                     onChangeText={(t) => updateField('accountHolderName', t)}
@@ -677,11 +680,11 @@ export default function RegisterScreen() {
             {/* ── STEP 3: KYC Details ── */}
             {currentStep === 3 && (
               <View style={styles.stepForm}>
-                <Text style={[styles.stepSectionHeading, { color: colors.text }]}>4. Identity & Verification</Text>
+                <Text style={[styles.stepSectionHeading, { color: colors.text }]}>{i18n.t('register.4_identity_verification','4. Identity & Verification')} </Text>
 
                 <View style={styles.fieldGroup}>
                   <FloatingInput
-                    label="PAN Card Number *"
+                    label={i18n.t('register.pan_card_number','PAN Card Number *')}
                     icon="id-card"
                     value={form.pan}
                     onChangeText={(t) => updateField('pan', t.toUpperCase())}
@@ -692,7 +695,7 @@ export default function RegisterScreen() {
 
                 <View style={styles.fieldGroup}>
                   <FloatingInput
-                    label="Aadhaar Card Number"
+                    label={i18n.t('register.aadhaar_card_number','Aadhaar Card Number')}
                     icon="finger-print"
                     value={form.aadhaar}
                     onChangeText={(t) => updateField('aadhaar', t)}
@@ -703,7 +706,7 @@ export default function RegisterScreen() {
 
                 <View style={styles.fieldGroup}>
                   <FloatingInput
-                    label="Team Code (Optional)"
+                    label={i18n.t('register.team_code_optional','Team Code (Optional)')}
                     icon="people"
                     value={form.referralCode}
                     onChangeText={(t) => updateField('referralCode', t)}
@@ -729,8 +732,8 @@ export default function RegisterScreen() {
                   </View>
                   <Text style={[styles.termsText, { color: colors.textMid }]}>
                     I confirm that the details provided are accurate and I agree to the{' '}
-                    <Text style={{ color: colors.primary, fontWeight: '700' }}>Terms & Conditions</Text> and{' '}
-                    <Text style={{ color: colors.primary, fontWeight: '700' }}>Privacy Policy</Text>.
+                    <Text style={{ color: colors.primary, fontWeight: '700' }}>{i18n.t('register.terms_conditions','Terms & Conditions')} </Text> and{' '}
+                    <Text style={{ color: colors.primary, fontWeight: '700' }}>{i18n.t('register.privacy_policy','Privacy Policy')} </Text>.
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -744,7 +747,7 @@ export default function RegisterScreen() {
                   onPress={handlePrev}
                   activeOpacity={0.7}
                 >
-                  <Text style={[styles.prevBtnText, { color: colors.text }]}>Back</Text>
+                  <Text style={[styles.prevBtnText, { color: colors.text }]}>{i18n.t('register.back','Back')} </Text>
                 </TouchableOpacity>
               )}
 
@@ -779,7 +782,7 @@ export default function RegisterScreen() {
           <View style={styles.modalOverlay}>
             <View style={[styles.bankModalBox, { backgroundColor: colors.card, borderColor: colors.border }]}>
               <View style={styles.modalHeader}>
-                <Text style={[styles.modalTitle, { color: colors.text }]}>Select Bank</Text>
+                <Text style={[styles.modalTitle, { color: colors.text }]}>{i18n.t('register.select_bank','Select Bank')} </Text>
                 <TouchableOpacity onPress={() => setBankDropdownVisible(false)}>
                   <Icon name="close" size={18} color={colors.text} />
                 </TouchableOpacity>

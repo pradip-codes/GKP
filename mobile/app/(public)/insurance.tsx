@@ -8,6 +8,8 @@ import { Card } from '../../components/Card';
 import { Icon } from '../../components/Icon';
 import { Button } from '../../components/Button';
 import { submitCustomerApplication } from '../../services/application.service';
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
 
 const insuranceTypes = [
   {
@@ -61,6 +63,7 @@ const insuranceTypes = [
 ];
 
 export default function InsuranceScreen() {
+  useTranslation(); // subscribe to language changes
   const [selectedInsurance, setSelectedInsurance] = useState<any | null>(null);
   const [fullName, setFullName] = useState('');
   const [mobile, setMobile] = useState('');
@@ -112,13 +115,13 @@ export default function InsuranceScreen() {
         <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
           <Icon name="arrow-left" size={24} color={colors.text} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Insurance</Text>
+        <Text style={styles.headerTitle}>{i18n.t('insurance.insurance','Insurance')} </Text>
         <View style={{ width: 24 }} />
       </View>
 
       <View style={styles.hero}>
         <Icon name="shield" size={48} color={colors.primary} />
-        <Text style={styles.heroTitle}>Protect What Matters</Text>
+        <Text style={styles.heroTitle}>{i18n.t('insurance.protect_what_matters','Protect What Matters')} </Text>
         <Text style={styles.heroSubtitle}>
           Comprehensive insurance solutions for all your needs
         </Text>
@@ -150,7 +153,7 @@ export default function InsuranceScreen() {
                 {insurance.description}
               </Text>
               <View style={styles.cardFooter}>
-                <Text style={styles.exploreText}>Explore Plans</Text>
+                <Text style={styles.exploreText}>{i18n.t('insurance.explore_plans','Explore Plans')} </Text>
                 <Icon name="chevron-right" size={16} color={colors.primary} />
               </View>
             </Card>
@@ -182,18 +185,18 @@ export default function InsuranceScreen() {
             {successReference ? (
               <View style={styles.successBlock}>
                 <Icon name="check-circle" size={56} color="#10B981" />
-                <Text style={styles.successTitle}>Application Submitted!</Text>
+                <Text style={styles.successTitle}>{i18n.t('insurance.application_submitted','Application Submitted!')} </Text>
                 <Text style={styles.successSub}>
                   Your inquiry for {selectedInsurance?.title} has been received successfully.
                 </Text>
                 <View style={styles.refBox}>
-                  <Text style={styles.refLabel}>Application Reference</Text>
+                  <Text style={styles.refLabel}>{i18n.t('insurance.application_reference','Application Reference')} </Text>
                   <Text style={styles.refCode}>{successReference}</Text>
                 </View>
                 <Text style={styles.supportNote}>
                   An authorized insurance specialist will contact you on {mobile} to share customized policy quotes and cash-less garage/hospital networks.
                 </Text>
-                <Button title="Done" onPress={closeSheet} style={{ marginTop: spacing.lg }} />
+                <Button title={i18n.t('insurance.done','Done')} onPress={closeSheet} style={{ marginTop: spacing.lg }} />
               </View>
             ) : (
               <>
@@ -208,21 +211,21 @@ export default function InsuranceScreen() {
                 </View>
 
                 <Card style={styles.formCard}>
-                  <Text style={styles.formHeading}>Get Instant Policy Quotation</Text>
+                  <Text style={styles.formHeading}>{i18n.t('insurance.get_instant_policy_quotation','Get Instant Policy Quotation')} </Text>
 
-                  <Text style={styles.label}>Full Name *</Text>
+                  <Text style={styles.label}>{i18n.t('insurance.full_name','Full Name *')} </Text>
                   <TextInput
                     style={styles.input}
-                    placeholder="Enter applicant full name"
+                    placeholder={i18n.t('insurance.enter_applicant_full_name','Enter applicant full name')}
                     placeholderTextColor={colors.textLight}
                     value={fullName}
                     onChangeText={setFullName}
                   />
 
-                  <Text style={styles.label}>10-Digit Mobile Number *</Text>
+                  <Text style={styles.label}>{i18n.t('insurance.10_digit_mobile_number','10-Digit Mobile Number *')} </Text>
                   <TextInput
                     style={styles.input}
-                    placeholder="e.g. 9876543210"
+                    placeholder={i18n.t('insurance.e_g_9876543210','e.g. 9876543210')}
                     placeholderTextColor={colors.textLight}
                     keyboardType="phone-pad"
                     maxLength={10}
@@ -230,10 +233,10 @@ export default function InsuranceScreen() {
                     onChangeText={setMobile}
                   />
 
-                  <Text style={styles.label}>City of Residence</Text>
+                  <Text style={styles.label}>{i18n.t('insurance.city_of_residence','City of Residence')} </Text>
                   <TextInput
                     style={styles.input}
-                    placeholder="e.g. Mumbai, Pune, Delhi"
+                    placeholder={i18n.t('insurance.e_g_mumbai_pune_delhi','e.g. Mumbai, Pune, Delhi')}
                     placeholderTextColor={colors.textLight}
                     value={city}
                     onChangeText={setCity}
@@ -262,15 +265,15 @@ export default function InsuranceScreen() {
 
                   <View style={styles.perksRow}>
                     <Icon name="check" size={16} color="#10B981" />
-                    <Text style={styles.perkText}>Instant digital policy issuing within 5 minutes</Text>
+                    <Text style={styles.perkText}>{i18n.t('insurance.instant_digital_policy_issuing_within_5_minutes','Instant digital policy issuing within 5 minutes')} </Text>
                   </View>
                   <View style={styles.perksRow}>
                     <Icon name="check" size={16} color="#10B981" />
-                    <Text style={styles.perkText}>Cashless claims with 10,000+ verified network partners</Text>
+                    <Text style={styles.perkText}>{i18n.t('insurance.cashless_claims_with_10_000_verified_network_par','Cashless claims with 10,000+ verified network partners')} </Text>
                   </View>
                   <View style={styles.perksRow}>
                     <Icon name="check" size={16} color="#10B981" />
-                    <Text style={styles.perkText}>Zero paperwork & guaranteed lowest premium rate</Text>
+                    <Text style={styles.perkText}>{i18n.t('insurance.zero_paperwork_guaranteed_lowest_premium_rate','Zero paperwork & guaranteed lowest premium rate')} </Text>
                   </View>
 
                   <Button

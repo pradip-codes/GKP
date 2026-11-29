@@ -16,8 +16,11 @@ import { Card } from '../../components/Card';
 import { Icon } from '../../components/Icon';
 import { Button } from '../../components/Button';
 import { resetPassword } from '../../services/auth.service';
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
 
 export default function ResetPasswordScreen() {
+  useTranslation(); // subscribe to language changes
   const params = useLocalSearchParams<{ token?: string }>();
   const [token, setToken] = useState(params.token || '');
   const [password, setPassword] = useState('');
@@ -63,31 +66,31 @@ export default function ResetPasswordScreen() {
           <Icon name="chevron-left" size={24} color="#fff" />
         </TouchableOpacity>
         <View style={{ flex: 1 }}>
-          <Text style={styles.headerSubtitle}>ACCOUNT RECOVERY</Text>
-          <Text style={styles.headerTitle}>Reset Password</Text>
+          <Text style={styles.headerSubtitle}>{i18n.t('reset_password.account_recovery','ACCOUNT RECOVERY')} </Text>
+          <Text style={styles.headerTitle}>{i18n.t('reset_password.reset_password','Reset Password')} </Text>
         </View>
       </View>
 
       <Card style={styles.card}>
-        <Text style={styles.cardTitle}>Set New Password</Text>
+        <Text style={styles.cardTitle}>{i18n.t('reset_password.set_new_password','Set New Password')} </Text>
         <Text style={styles.cardSubtitle}>
           Enter the reset code sent to your email and choose a secure new password.
         </Text>
 
-        <Text style={styles.inputLabel}>Reset Token / Code *</Text>
+        <Text style={styles.inputLabel}>{i18n.t('reset_password.reset_token_code','Reset Token / Code *')} </Text>
         <TextInput
           style={styles.textInput}
-          placeholder="Paste token from email"
+          placeholder={i18n.t('reset_password.paste_token_from_email','Paste token from email')}
           placeholderTextColor={colors.textLight}
           value={token}
           onChangeText={setToken}
         />
 
-        <Text style={[styles.inputLabel, { marginTop: spacing.sm }]}>New Password *</Text>
+        <Text style={[styles.inputLabel, { marginTop: spacing.sm }]}>{i18n.t('reset_password.new_password','New Password *')} </Text>
         <View style={styles.passwordWrap}>
           <TextInput
             style={[styles.textInput, { flex: 1, borderWidth: 0, marginBottom: 0 }]}
-            placeholder="Min. 6 characters"
+            placeholder={i18n.t('reset_password.min_6_characters','Min. 6 characters')}
             placeholderTextColor={colors.textLight}
             value={password}
             onChangeText={setPassword}
@@ -98,10 +101,10 @@ export default function ResetPasswordScreen() {
           </TouchableOpacity>
         </View>
 
-        <Text style={[styles.inputLabel, { marginTop: spacing.sm }]}>Confirm New Password *</Text>
+        <Text style={[styles.inputLabel, { marginTop: spacing.sm }]}>{i18n.t('reset_password.confirm_new_password','Confirm New Password *')} </Text>
         <TextInput
           style={styles.textInput}
-          placeholder="Re-enter new password"
+          placeholder={i18n.t('reset_password.re_enter_new_password','Re-enter new password')}
           placeholderTextColor={colors.textLight}
           value={confirmPassword}
           onChangeText={setConfirmPassword}
@@ -109,7 +112,7 @@ export default function ResetPasswordScreen() {
         />
 
         <Button
-          title="Update Password"
+          title={i18n.t('reset_password.update_password','Update Password')}
           onPress={handleReset}
           loading={loading}
           style={{ marginTop: spacing.md }}

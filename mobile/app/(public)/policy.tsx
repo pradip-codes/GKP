@@ -11,6 +11,8 @@ import { colors } from '../../theme/colors';
 import { spacing } from '../../theme/spacing';
 import { Card } from '../../components/Card';
 import { Icon } from '../../components/Icon';
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
 
 const POLICIES = [
   {
@@ -36,6 +38,7 @@ const POLICIES = [
 ];
 
 export default function PolicyScreen() {
+  useTranslation(); // subscribe to language changes
   return (
     <ScrollView contentContainerStyle={styles.container}>
       {/* Header */}
@@ -44,8 +47,8 @@ export default function PolicyScreen() {
           <Icon name="chevron-left" size={24} color="#fff" />
         </TouchableOpacity>
         <View style={{ flex: 1 }}>
-          <Text style={styles.headerSubtitle}>LEGAL & COMPLIANCE</Text>
-          <Text style={styles.headerTitle}>Platform Policies</Text>
+          <Text style={styles.headerSubtitle}>{i18n.t('policy.legal_compliance','LEGAL & COMPLIANCE')} </Text>
+          <Text style={styles.headerTitle}>{i18n.t('policy.platform_policies','Platform Policies')} </Text>
         </View>
       </View>
 
@@ -61,7 +64,7 @@ export default function PolicyScreen() {
             style={[styles.readBtn, { backgroundColor: colors.primary }]}
             onPress={() => router.push(`/(public)/legal?doc=${p.key}`)}
           >
-            <Text style={styles.readBtnText}>Read Full Policy</Text>
+            <Text style={styles.readBtnText}>{i18n.t('policy.read_full_policy','Read Full Policy')} </Text>
             <Icon name="chevron-forward" size={16} color="#fff" />
           </TouchableOpacity>
         </Card>

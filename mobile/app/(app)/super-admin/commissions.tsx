@@ -24,8 +24,12 @@ import {
   createCommissionRule,
   fetchCommissionReports,
 } from '../../../services/super-admin.service';
+import i18n from '../../../i18n';
+import { useTranslation } from 'react-i18next';
+
 
 export default function SuperAdminCommissionsScreen() {
+  useTranslation(); // subscribe to language changes
   const { colors } = useTheme();
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<'RULES' | 'OVERVIEW'>('RULES');
@@ -132,8 +136,8 @@ export default function SuperAdminCommissionsScreen() {
           <Icon name="arrow-left" size={20} color="#fff" />
         </TouchableOpacity>
         <View style={styles.headerTitleWrap}>
-          <Text style={styles.headerTitle}>Commission Structure</Text>
-          <Text style={styles.headerSubtitle}>Configure payout rates & partner rewards</Text>
+          <Text style={styles.headerTitle}>{i18n.t('commissions.commission_structure','Commission Structure')} </Text>
+          <Text style={styles.headerSubtitle}>{i18n.t('commissions.configure_payout_rates_partner_rewards','Configure payout rates & partner rewards')} </Text>
         </View>
       </View>
 
@@ -173,7 +177,7 @@ export default function SuperAdminCommissionsScreen() {
       {loading ? (
         <View style={styles.centerContainer}>
           <ActivityIndicator size="large" color={colors.primary} />
-          <Text style={styles.loadingText}>Loading commission data...</Text>
+          <Text style={styles.loadingText}>{i18n.t('commissions.loading_commission_data','Loading commission data...')} </Text>
         </View>
       ) : activeTab === 'RULES' ? (
         <View style={styles.flex1}>
@@ -181,7 +185,7 @@ export default function SuperAdminCommissionsScreen() {
             <Text style={styles.sectionHeader}>Active Commission Matrix ({rules.length})</Text>
             <TouchableOpacity style={styles.addBtn} onPress={() => setModalVisible(true)}>
               <Icon name="plus" size={16} color="#fff" />
-              <Text style={styles.addBtnText}>Add Rule</Text>
+              <Text style={styles.addBtnText}>{i18n.t('commissions.add_rule','Add Rule')} </Text>
             </TouchableOpacity>
           </View>
 
@@ -196,8 +200,8 @@ export default function SuperAdminCommissionsScreen() {
             ListEmptyComponent={
               <View style={styles.emptyWrap}>
                 <Icon name="dollar-sign" size={40} color="#94A3B8" />
-                <Text style={styles.emptyTitle}>No rules configured</Text>
-                <Text style={styles.emptySub}>Click Add Rule to create commission tiers.</Text>
+                <Text style={styles.emptyTitle}>{i18n.t('commissions.no_rules_configured','No rules configured')} </Text>
+                <Text style={styles.emptySub}>{i18n.t('commissions.click_add_rule_to_create_commission_tiers','Click Add Rule to create commission tiers.')} </Text>
               </View>
             }
           />
@@ -210,17 +214,17 @@ export default function SuperAdminCommissionsScreen() {
           renderItem={() => (
             <View>
               <Card style={styles.metricCard}>
-                <Text style={styles.metricLabel}>Total Commission Disbursed</Text>
+                <Text style={styles.metricLabel}>{i18n.t('commissions.total_commission_disbursed','Total Commission Disbursed')} </Text>
                 <Text style={styles.metricValue}>₹{(overview?.total_paid || 0).toLocaleString('en-IN')}</Text>
               </Card>
               <Card style={styles.metricCard}>
-                <Text style={styles.metricLabel}>Pending Approval Payouts</Text>
+                <Text style={styles.metricLabel}>{i18n.t('commissions.pending_approval_payouts','Pending Approval Payouts')} </Text>
                 <Text style={[styles.metricValue, { color: '#D97706' }]}>
                   ₹{(overview?.pending_payouts || 0).toLocaleString('en-IN')}
                 </Text>
               </Card>
               <Card style={styles.metricCard}>
-                <Text style={styles.metricLabel}>Active Earning Partners</Text>
+                <Text style={styles.metricLabel}>{i18n.t('commissions.active_earning_partners','Active Earning Partners')} </Text>
                 <Text style={[styles.metricValue, { color: '#2563EB' }]}>
                   {overview?.active_earners || 0} Partners
                 </Text>
@@ -235,13 +239,13 @@ export default function SuperAdminCommissionsScreen() {
         <View style={styles.modalOverlay}>
           <View style={styles.modalCard}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>New Commission Rule</Text>
+              <Text style={styles.modalTitle}>{i18n.t('commissions.new_commission_rule','New Commission Rule')} </Text>
               <TouchableOpacity onPress={() => setModalVisible(false)}>
                 <Icon name="x" size={20} color="#64748B" />
               </TouchableOpacity>
             </View>
 
-            <Text style={styles.label}>Product Type</Text>
+            <Text style={styles.label}>{i18n.t('commissions.product_type','Product Type')} </Text>
             <View style={styles.chipRow}>
               {['CREDIT_CARD', 'PERSONAL_LOAN', 'BUSINESS_LOAN', 'HOME_LOAN'].map((pt) => (
                 <TouchableOpacity
@@ -256,7 +260,7 @@ export default function SuperAdminCommissionsScreen() {
               ))}
             </View>
 
-            <Text style={styles.label}>Partner Tier</Text>
+            <Text style={styles.label}>{i18n.t('commissions.partner_tier','Partner Tier')} </Text>
             <View style={styles.chipRow}>
               {['SILVER', 'GOLD', 'DIAMOND', 'PLATINUM'].map((tier) => (
                 <TouchableOpacity
@@ -269,10 +273,10 @@ export default function SuperAdminCommissionsScreen() {
               ))}
             </View>
 
-            <Text style={styles.label}>Payout Value (₹ or %)</Text>
+            <Text style={styles.label}>{i18n.t('commissions.payout_value_or','Payout Value (₹ or %)')} </Text>
             <TextInput
               style={styles.input}
-              placeholder="e.g. 1500 or 1.5"
+              placeholder={i18n.t('commissions.e_g_1500_or_1_5','e.g. 1500 or 1.5')}
               placeholderTextColor="#94A3B8"
               keyboardType="numeric"
               value={commissionAmount}
@@ -281,10 +285,10 @@ export default function SuperAdminCommissionsScreen() {
 
             <View style={styles.modalActions}>
               <TouchableOpacity style={styles.cancelBtn} onPress={() => setModalVisible(false)}>
-                <Text style={styles.cancelBtnText}>Cancel</Text>
+                <Text style={styles.cancelBtnText}>{i18n.t('commissions.cancel','Cancel')} </Text>
               </TouchableOpacity>
               <TouchableOpacity style={styles.saveBtn} onPress={handleCreateRule} disabled={submitting}>
-                {submitting ? <ActivityIndicator size="small" color="#fff" /> : <Text style={styles.saveBtnText}>Save Rule</Text>}
+                {submitting ? <ActivityIndicator size="small" color="#fff" /> : <Text style={styles.saveBtnText}>{i18n.t('commissions.save_rule','Save Rule')} </Text>}
               </TouchableOpacity>
             </View>
           </View>

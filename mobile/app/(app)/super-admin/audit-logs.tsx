@@ -18,8 +18,11 @@ import { spacing } from '../../../theme/spacing';
 import { Card } from '../../../components/Card';
 import { Icon } from '../../../components/Icon';
 import { fetchAuditLogs } from '../../../services/super-admin.service';
+import i18n from '../../../i18n';
+import { useTranslation } from 'react-i18next';
 
 export default function SuperAdminAuditLogsScreen() {
+  useTranslation(); // subscribe to language changes
   const { colors } = useTheme();
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -77,8 +80,8 @@ export default function SuperAdminAuditLogsScreen() {
           <Icon name="chevron-left" size={24} color="#fff" />
         </TouchableOpacity>
         <View style={{ flex: 1 }}>
-          <Text style={styles.headerSubtitle}>SUPER ADMIN</Text>
-          <Text style={styles.headerTitle}>Audit Trail & Security</Text>
+          <Text style={styles.headerSubtitle}>{i18n.t('audit_logs.super_admin','SUPER ADMIN')} </Text>
+          <Text style={styles.headerTitle}>{i18n.t('audit_logs.audit_trail_security','Audit Trail & Security')} </Text>
         </View>
       </View>
 
@@ -87,7 +90,7 @@ export default function SuperAdminAuditLogsScreen() {
         <Icon name="search" size={18} color={colors.textLight} />
         <TextInput
           style={styles.searchInput}
-          placeholder="Search by action, admin, IP, or details..."
+          placeholder={i18n.t('audit_logs.search_by_action_admin_ip_or_details','Search by action, admin, IP, or details...')}
           placeholderTextColor={colors.textLight}
           value={searchQuery}
           onChangeText={setSearchQuery}
@@ -120,7 +123,7 @@ export default function SuperAdminAuditLogsScreen() {
       {loading ? (
         <View style={styles.centered}>
           <ActivityIndicator size="large" color={colors.primary} />
-          <Text style={styles.loadingText}>Fetching audit records...</Text>
+          <Text style={styles.loadingText}>{i18n.t('audit_logs.fetching_audit_records','Fetching audit records...')} </Text>
         </View>
       ) : (
         <ScrollView
@@ -131,8 +134,8 @@ export default function SuperAdminAuditLogsScreen() {
           {logs.length === 0 ? (
             <View style={styles.emptyContainer}>
               <Icon name="shield" size={48} color={colors.textLight} />
-              <Text style={styles.emptyTitle}>No Audit Logs Found</Text>
-              <Text style={styles.emptyDesc}>System security actions and admin edits will appear here.</Text>
+              <Text style={styles.emptyTitle}>{i18n.t('audit_logs.no_audit_logs_found','No Audit Logs Found')} </Text>
+              <Text style={styles.emptyDesc}>{i18n.t('audit_logs.system_security_actions_and_admin_edits_will_app','System security actions and admin edits will appear here.')} </Text>
             </View>
           ) : (
             logs.map((log, index) => {

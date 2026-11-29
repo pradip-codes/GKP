@@ -5,6 +5,8 @@ import { useLocalSearchParams, router } from 'expo-router';
 import { useTheme } from '../../contexts/ThemeContext';
 import { Icon } from '../../components/Icon';
 import apiClient from '../../services/api';
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
 
 interface ProductItem {
   id: string;
@@ -36,6 +38,7 @@ const bankLogos: Record<string, any> = {
 const BANK_FILTERS = ['ALL', 'HDFC', 'SBI', 'ICICI', 'Axis', 'Kotak', 'IDFC', 'Yes Bank', 'BOB'];
 
 export default function ProductsScreen() {
+  useTranslation(); // subscribe to language changes
   const { colors, isDark } = useTheme();
   const { category } = useLocalSearchParams<{ category?: string }>();
   const [products, setProducts] = useState<ProductItem[]>([]);
@@ -119,7 +122,7 @@ export default function ProductsScreen() {
           </View>
           <TouchableOpacity onPress={() => router.push('/(public)/track-application' as any)} style={styles.trackPill}>
             <Icon name="clock" size={13} color="#2563EB" />
-            <Text style={styles.trackPillText}>Track</Text>
+            <Text style={styles.trackPillText}>{i18n.t('products.track','Track')} </Text>
           </TouchableOpacity>
         </View>
 
@@ -134,7 +137,7 @@ export default function ProductsScreen() {
             <Icon name="search" size={18} color={colors.textLight} />
             <TextInput
               style={[styles.searchInput, { color: colors.text }]}
-              placeholder="Search by card or bank name..."
+              placeholder={i18n.t('products.search_by_card_or_bank_name','Search by card or bank name...')}
               placeholderTextColor={colors.textLight}
               value={search}
               onChangeText={setSearch}
@@ -177,14 +180,14 @@ export default function ProductsScreen() {
         {loading ? (
           <View style={styles.centerContainer}>
             <ActivityIndicator size="large" color="#2563EB" />
-            <Text style={[styles.loadingText, { color: colors.textMid }]}>Fetching best verified products...</Text>
+            <Text style={[styles.loadingText, { color: colors.textMid }]}>{i18n.t('products.fetching_best_verified_products','Fetching best verified products...')} </Text>
           </View>
         ) : error ? (
           <View style={styles.centerContainer}>
             <Icon name="alert-circle" size={48} color={colors.error} />
             <Text style={[styles.errorText, { color: colors.error }]}>{error}</Text>
             <TouchableOpacity onPress={loadProducts} style={styles.retryBtn}>
-              <Text style={styles.retryBtnText}>Retry</Text>
+              <Text style={styles.retryBtnText}>{i18n.t('products.retry','Retry')} </Text>
             </TouchableOpacity>
           </View>
         ) : filteredProducts.length === 0 ? (
@@ -255,14 +258,14 @@ export default function ProductsScreen() {
                   {/* Pricing / Feature Pills */}
                   <View style={styles.metricsRow}>
                     <View style={[styles.metricPill, { backgroundColor: isDark ? '#1F2937' : '#F9FAFB' }]}>
-                      <Text style={[styles.metricLabel, { color: colors.textLight }]}>Annual Fee</Text>
+                      <Text style={[styles.metricLabel, { color: colors.textLight }]}>{i18n.t('products.annual_fee','Annual Fee')} </Text>
                       <Text style={[styles.metricVal, { color: isLTF ? '#059669' : colors.text }]}>
                         {product.annual_fee || '₹499'}
                       </Text>
                     </View>
                     <View style={[styles.metricPill, { backgroundColor: isDark ? '#1F2937' : '#F9FAFB' }]}>
-                      <Text style={[styles.metricLabel, { color: colors.textLight }]}>Approval Time</Text>
-                      <Text style={[styles.metricVal, { color: '#059669' }]}>Instant (2 Mins)</Text>
+                      <Text style={[styles.metricLabel, { color: colors.textLight }]}>{i18n.t('products.approval_time','Approval Time')} </Text>
+                      <Text style={[styles.metricVal, { color: '#059669' }]}>{i18n.t('products.instant_2_mins','Instant (2 Mins)')} </Text>
                     </View>
                   </View>
 
@@ -272,7 +275,7 @@ export default function ProductsScreen() {
                       onPress={() => handleProductPress(product.id)}
                       style={styles.detailsBtn}
                     >
-                      <Text style={[styles.detailsBtnText, { color: colors.textMid }]}>View Benefits</Text>
+                      <Text style={[styles.detailsBtnText, { color: colors.textMid }]}>{i18n.t('products.view_benefits','View Benefits')} </Text>
                       <Icon name="chevron-right" size={14} color={colors.textMid} />
                     </TouchableOpacity>
 
@@ -280,7 +283,7 @@ export default function ProductsScreen() {
                       onPress={() => handleProductPress(product.id)}
                       style={styles.applyBtn}
                     >
-                      <Text style={styles.applyBtnText}>Apply Now</Text>
+                      <Text style={styles.applyBtnText}>{i18n.t('products.apply_now','Apply Now')} </Text>
                       <Icon name="arrow-right" size={14} color="#FFFFFF" />
                     </TouchableOpacity>
                   </View>

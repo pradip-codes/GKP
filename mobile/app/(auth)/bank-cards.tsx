@@ -5,6 +5,8 @@ import { useLocalSearchParams, router } from 'expo-router';
 import { useTheme } from '../../contexts/ThemeContext';
 import { Icon } from '../../components/Icon';
 import apiClient from '../../services/api';
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
 
 interface CardItem {
   id: string;
@@ -53,6 +55,7 @@ const bankLogos: Record<string, any> = {
 };
 
 export default function BankCardsScreen() {
+  useTranslation(); // subscribe to language changes
   const { colors, isDark } = useTheme();
   const { bank } = useLocalSearchParams<{ bank?: string }>();
   const [cards, setCards] = useState<CardItem[]>([]);
@@ -160,7 +163,7 @@ export default function BankCardsScreen() {
         {isAllBanks ? (
           /* All Banks Grid View */
           <View style={styles.allBanksContainer}>
-            <Text style={[styles.allBanksTitle, { color: colors.text }]}>Choose Your Bank</Text>
+            <Text style={[styles.allBanksTitle, { color: colors.text }]}>{i18n.t('bank_cards.choose_your_bank','Choose Your Bank')} </Text>
             <Text style={[styles.allBanksSubtitle, { color: colors.textMid }]}>
               {allBanks.length} Partner Banks Available
             </Text>
@@ -205,11 +208,11 @@ export default function BankCardsScreen() {
                 <View style={styles.heroBadgeRow}>
                   <View style={styles.trustBadge}>
                     <Icon name="check-circle" size={12} color="#10B981" />
-                    <Text style={styles.trustBadgeText}>Instant Approval</Text>
+                    <Text style={styles.trustBadgeText}>{i18n.t('bank_cards.instant_approval','Instant Approval')} </Text>
                   </View>
                   <View style={[styles.trustBadge, { backgroundColor: '#EFF6FF' }]}>
                     <Icon name="shield" size={12} color="#2563EB" />
-                    <Text style={[styles.trustBadgeText, { color: '#2563EB' }]}>Zero Paperwork</Text>
+                    <Text style={[styles.trustBadgeText, { color: '#2563EB' }]}>{i18n.t('bank_cards.zero_paperwork','Zero Paperwork')} </Text>
                   </View>
                 </View>
               </View>
@@ -228,7 +231,7 @@ export default function BankCardsScreen() {
             <Icon name="alert-circle" size={48} color={colors.error} />
             <Text style={[styles.errorText, { color: colors.error }]}>{error}</Text>
             <TouchableOpacity onPress={loadBankCards} style={[styles.retryBtn, { backgroundColor: bankColor }]}>
-              <Text style={styles.retryBtnText}>Retry Loading</Text>
+              <Text style={styles.retryBtnText}>{i18n.t('bank_cards.retry_loading','Retry Loading')} </Text>
             </TouchableOpacity>
           </View>
         ) : cards.length === 0 ? (
@@ -290,12 +293,12 @@ export default function BankCardsScreen() {
                   {/* Pricing / Fee Pills */}
                   <View style={styles.specsRow}>
                     <View style={[styles.specPill, { backgroundColor: isDark ? '#1F2937' : '#F9FAFB' }]}>
-                      <Text style={[styles.specLabel, { color: colors.textLight }]}>1st Year Fee</Text>
+                      <Text style={[styles.specLabel, { color: colors.textLight }]}>{i18n.t('bank_cards.1st_year_fee','1st Year Fee')} </Text>
                       <Text style={[styles.specValue, { color: colors.text }]}>{card.annual_fee || '₹499 + GST'}</Text>
                     </View>
                     <View style={[styles.specPill, { backgroundColor: isDark ? '#1F2937' : '#F9FAFB' }]}>
-                      <Text style={[styles.specLabel, { color: colors.textLight }]}>Reward Value</Text>
-                      <Text style={[styles.specValue, { color: '#059669' }]}>Up to 5% Cashback</Text>
+                      <Text style={[styles.specLabel, { color: colors.textLight }]}>{i18n.t('bank_cards.reward_value','Reward Value')} </Text>
+                      <Text style={[styles.specValue, { color: '#059669' }]}>{i18n.t('bank_cards.up_to_5_cashback','Up to 5% Cashback')} </Text>
                     </View>
                   </View>
 
@@ -319,13 +322,13 @@ export default function BankCardsScreen() {
                       style={styles.detailsBtn}
                       onPress={() => handleCardPress(card.id)}
                     >
-                      <Text style={[styles.detailsBtnText, { color: colors.textMid }]}>Card Details</Text>
+                      <Text style={[styles.detailsBtnText, { color: colors.textMid }]}>{i18n.t('bank_cards.card_details','Card Details')} </Text>
                     </TouchableOpacity>
                     <TouchableOpacity
                       style={[styles.applyBtn, { backgroundColor: bankColor }]}
                       onPress={() => handleCardPress(card.id)}
                     >
-                      <Text style={styles.applyBtnText}>Apply Now</Text>
+                      <Text style={styles.applyBtnText}>{i18n.t('bank_cards.apply_now','Apply Now')} </Text>
                       <Icon name="arrow-right" size={14} color="#FFFFFF" />
                     </TouchableOpacity>
                   </View>

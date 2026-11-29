@@ -20,10 +20,14 @@ import {
   verifyCardApplicationOtp,
   submitCardApplication,
 } from '../../services/application.service';
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
+
 
 type Step = 'details' | 'otp' | 'success';
 
 export default function InstantApplyScreen() {
+  useTranslation(); // subscribe to language changes
   const params = useLocalSearchParams<{
     partnerCode?: string;
     partner_code?: string;
@@ -179,17 +183,17 @@ export default function InstantApplyScreen() {
 
           {step === 'details' && (
             <View style={styles.form}>
-              <Text style={styles.fieldLabel}>Name</Text>
+              <Text style={styles.fieldLabel}>{i18n.t('apply.name','Name')} </Text>
               <TextInput
                 style={styles.fieldInput}
                 value={customerName}
                 onChangeText={setCustomerName}
-                placeholder="Your name"
+                placeholder={i18n.t('apply.your_name','Your name')}
                 placeholderTextColor={colors.textLight}
                 autoComplete="name"
               />
 
-              <Text style={styles.fieldLabel}>Mobile number</Text>
+              <Text style={styles.fieldLabel}>{i18n.t('apply.mobile_number','Mobile number')} </Text>
               <View style={styles.mobileRow}>
                 <View style={styles.prefixBox}>
                   <Text style={styles.prefixText}>+91</Text>
@@ -198,7 +202,7 @@ export default function InstantApplyScreen() {
                   style={[styles.fieldInput, { flex: 1, borderTopLeftRadius: 0, borderBottomLeftRadius: 0 }]}
                   value={mobile}
                   onChangeText={(t) => setMobile(t.replace(/\D/g, '').slice(0, 10))}
-                  placeholder="10-digit mobile number"
+                  placeholder={i18n.t('apply.10_digit_mobile_number','10-digit mobile number')}
                   placeholderTextColor={colors.textLight}
                   keyboardType="phone-pad"
                   maxLength={10}
@@ -214,25 +218,25 @@ export default function InstantApplyScreen() {
                 {loading ? (
                   <ActivityIndicator size="small" color="#fff" />
                 ) : (
-                  <Text style={styles.primaryBtnText}>Send OTP</Text>
+                  <Text style={styles.primaryBtnText}>{i18n.t('apply.send_otp','Send OTP')} </Text>
                 )}
               </TouchableOpacity>
 
               <View style={styles.lockNote}>
                 <Icon name="lock" size={11} color={colors.textLight} />
-                <Text style={styles.lockNoteText}>Mobile verification is required to continue.</Text>
+                <Text style={styles.lockNoteText}>{i18n.t('apply.mobile_verification_is_required_to_continue','Mobile verification is required to continue.')} </Text>
               </View>
             </View>
           )}
 
           {step === 'otp' && (
             <View style={styles.form}>
-              <Text style={styles.fieldLabel}>6-digit OTP</Text>
+              <Text style={styles.fieldLabel}>{i18n.t('apply.6_digit_otp','6-digit OTP')} </Text>
               <TextInput
                 style={[styles.fieldInput, styles.otpInput]}
                 value={otp}
                 onChangeText={(t) => setOtp(t.replace(/\D/g, '').slice(0, 6))}
-                placeholder="Enter OTP"
+                placeholder={i18n.t('apply.enter_otp','Enter OTP')}
                 placeholderTextColor={colors.textLight}
                 keyboardType="number-pad"
                 maxLength={6}
@@ -247,7 +251,7 @@ export default function InstantApplyScreen() {
                 {loading ? (
                   <ActivityIndicator size="small" color="#fff" />
                 ) : (
-                  <Text style={styles.primaryBtnText}>Verify and continue</Text>
+                  <Text style={styles.primaryBtnText}>{i18n.t('apply.verify_and_continue','Verify and continue')} </Text>
                 )}
               </TouchableOpacity>
 
@@ -259,16 +263,16 @@ export default function InstantApplyScreen() {
                     setOtp('');
                   }}
                 >
-                  <Text style={styles.linkText}>Change number</Text>
+                  <Text style={styles.linkText}>{i18n.t('apply.change_number','Change number')} </Text>
                 </TouchableOpacity>
                 <TouchableOpacity onPress={() => router.back()}>
-                  <Text style={[styles.linkText, { color: '#F87171' }]}>Cancel</Text>
+                  <Text style={[styles.linkText, { color: '#F87171' }]}>{i18n.t('apply.cancel','Cancel')} </Text>
                 </TouchableOpacity>
                 {otpTimer > 0 ? (
                   <Text style={styles.timerText}>Resend in {otpTimer}s</Text>
                 ) : (
                   <TouchableOpacity onPress={handleResendOtp} disabled={loading}>
-                    <Text style={styles.linkText}>Resend OTP</Text>
+                    <Text style={styles.linkText}>{i18n.t('apply.resend_otp','Resend OTP')} </Text>
                   </TouchableOpacity>
                 )}
               </View>
@@ -280,12 +284,12 @@ export default function InstantApplyScreen() {
               <View style={styles.successIcon}>
                 <Icon name="check-circle" size={44} color="#10B981" />
               </View>
-              <Text style={styles.successTitle}>Application Submitted!</Text>
+              <Text style={styles.successTitle}>{i18n.t('apply.application_submitted','Application Submitted!')} </Text>
               <Text style={styles.successSub}>
                 Your {productName} application has been recorded successfully.
               </Text>
               <View style={styles.refBox}>
-                <Text style={styles.refLabel}>APPLICATION NUMBER</Text>
+                <Text style={styles.refLabel}>{i18n.t('apply.application_number','APPLICATION NUMBER')} </Text>
                 <Text style={styles.refNumber}>
                   {successApp.app_number || successApp.id || 'Pending'}
                 </Text>
@@ -297,7 +301,7 @@ export default function InstantApplyScreen() {
                 style={styles.primaryBtn}
                 onPress={() => router.replace('/(public)/track-application' as any)}
               >
-                <Text style={styles.primaryBtnText}>Track Application Status</Text>
+                <Text style={styles.primaryBtnText}>{i18n.t('apply.track_application_status','Track Application Status')} </Text>
               </TouchableOpacity>
             </View>
           )}

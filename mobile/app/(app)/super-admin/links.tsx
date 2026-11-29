@@ -7,6 +7,8 @@ import { Icon } from '../../../components/Icon';
 import { colors } from '../../../theme/colors';
 import { spacing } from '../../../theme/spacing';
 import apiClient from '../../../services/api';
+import i18n from '../../../i18n';
+import { useTranslation } from 'react-i18next';
 
 interface BankLink {
   id?: string;
@@ -25,6 +27,7 @@ interface BankOption {
 }
 
 export default function ManageLinksScreen() {
+  useTranslation(); // subscribe to language changes
   const { colors } = useTheme();
   const router = useRouter();
   const [bankLinks, setBankLinks] = useState<BankLink[]>([]);
@@ -159,12 +162,12 @@ export default function ManageLinksScreen() {
           <Icon name="arrow-left" size={20} color="#fff" />
         </TouchableOpacity>
         <View style={styles.headerTextCol}>
-          <Text style={styles.headerTitle}>Manage Direct Links</Text>
-          <Text style={styles.headerSub}>Bank-partner direct application journeys & tracking</Text>
+          <Text style={styles.headerTitle}>{i18n.t('links.manage_direct_links','Manage Direct Links')} </Text>
+          <Text style={styles.headerSub}>{i18n.t('links.bank_partner_direct_application_journeys_trackin','Bank-partner direct application journeys & tracking')} </Text>
         </View>
         <TouchableOpacity style={styles.createHeaderBtn} onPress={openCreateModal}>
           <Icon name="plus" size={16} color="#fff" />
-          <Text style={styles.createHeaderBtnText}>Add</Text>
+          <Text style={styles.createHeaderBtnText}>{i18n.t('links.add','Add')} </Text>
         </TouchableOpacity>
       </View>
 
@@ -176,13 +179,13 @@ export default function ManageLinksScreen() {
         {loading && !refreshing ? (
           <View style={styles.centerContainer}>
             <ActivityIndicator size="large" color={colors.primary} />
-            <Text style={styles.subtleText}>Loading bank direct links...</Text>
+            <Text style={styles.subtleText}>{i18n.t('links.loading_bank_direct_links','Loading bank direct links...')} </Text>
           </View>
         ) : (
           <>
             {/* Global Digital Journey */}
             <View style={styles.card}>
-              <Text style={styles.cardTitle}>Master Digital Journey Redirect URL</Text>
+              <Text style={styles.cardTitle}>{i18n.t('links.master_digital_journey_redirect_url','Master Digital Journey Redirect URL')} </Text>
               <Text style={styles.subtleText}>
                 Default fallback digital application destination for customer self-fulfillment.
               </Text>
@@ -203,7 +206,7 @@ export default function ManageLinksScreen() {
                 ) : (
                   <>
                     <Icon name="check" size={14} color="#fff" />
-                    <Text style={styles.saveGlobalBtnText}>Save Master Link</Text>
+                    <Text style={styles.saveGlobalBtnText}>{i18n.t('links.save_master_link','Save Master Link')} </Text>
                   </>
                 )}
               </TouchableOpacity>
@@ -214,7 +217,7 @@ export default function ManageLinksScreen() {
             {bankLinks.length === 0 ? (
               <View style={styles.centerContainer}>
                 <Icon name="link" size={42} color="#64748B" />
-                <Text style={styles.emptyTitle}>No Bank Direct Links</Text>
+                <Text style={styles.emptyTitle}>{i18n.t('links.no_bank_direct_links','No Bank Direct Links')} </Text>
                 <Text style={styles.emptySubText}>
                   Map specific bank partner application URLs for instant co-browsing and lead redirection.
                 </Text>
@@ -257,11 +260,11 @@ export default function ManageLinksScreen() {
                           onPress={() => handleShareLink(item.direct_process_url, bankName)}
                         >
                           <Icon name="share-2" size={13} color="#38BDF8" />
-                          <Text style={styles.actionBtnText}>Share</Text>
+                          <Text style={styles.actionBtnText}>{i18n.t('links.share','Share')} </Text>
                         </TouchableOpacity>
                         <TouchableOpacity style={styles.actionBtn} onPress={() => openEditModal(item)}>
                           <Icon name="edit" size={13} color="#38BDF8" />
-                          <Text style={styles.actionBtnText}>Edit</Text>
+                          <Text style={styles.actionBtnText}>{i18n.t('links.edit','Edit')} </Text>
                         </TouchableOpacity>
                       </View>
                     </View>
@@ -278,14 +281,14 @@ export default function ManageLinksScreen() {
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Configure Bank Link</Text>
+              <Text style={styles.modalTitle}>{i18n.t('links.configure_bank_link','Configure Bank Link')} </Text>
               <TouchableOpacity onPress={() => setModalVisible(false)}>
                 <Icon name="x" size={20} color="#94A3B8" />
               </TouchableOpacity>
             </View>
 
             {/* Select Bank */}
-            <Text style={styles.inputLabel}>Bank Partner</Text>
+            <Text style={styles.inputLabel}>{i18n.t('links.bank_partner','Bank Partner')} </Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bankPillRow}>
               {banks.map((b) => (
                 <TouchableOpacity
@@ -300,7 +303,7 @@ export default function ManageLinksScreen() {
               ))}
             </ScrollView>
 
-            <Text style={[styles.inputLabel, { marginTop: 12 }]}>Direct Application URL *</Text>
+            <Text style={[styles.inputLabel, { marginTop: 12 }]}>{i18n.t('links.direct_application_url','Direct Application URL *')} </Text>
             <TextInput
               style={styles.textInput}
               value={directUrl}
@@ -310,7 +313,7 @@ export default function ManageLinksScreen() {
             />
 
             <View style={styles.toggleRow}>
-              <Text style={styles.toggleLabel}>Enable Direct Redirection</Text>
+              <Text style={styles.toggleLabel}>{i18n.t('links.enable_direct_redirection','Enable Direct Redirection')} </Text>
               <Switch
                 value={isEnabled}
                 onValueChange={setIsEnabled}
@@ -320,14 +323,14 @@ export default function ManageLinksScreen() {
 
             <View style={styles.modalActions}>
               <TouchableOpacity style={styles.modalCancelBtn} onPress={() => setModalVisible(false)}>
-                <Text style={styles.modalCancelText}>Cancel</Text>
+                <Text style={styles.modalCancelText}>{i18n.t('links.cancel','Cancel')} </Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.modalSubmitBtn, savingLink && { opacity: 0.7 }]}
                 onPress={handleSaveBankLink}
                 disabled={savingLink}
               >
-                {savingLink ? <ActivityIndicator size="small" color="#fff" /> : <Text style={styles.modalSubmitText}>Save Link</Text>}
+                {savingLink ? <ActivityIndicator size="small" color="#fff" /> : <Text style={styles.modalSubmitText}>{i18n.t('links.save_link','Save Link')} </Text>}
               </TouchableOpacity>
             </View>
           </View>

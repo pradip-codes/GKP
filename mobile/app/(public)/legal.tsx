@@ -4,6 +4,8 @@ import { WebView } from 'react-native-webview';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useTheme } from '../../contexts/ThemeContext';
 import { Icon } from '../../components/Icon';
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
 
 const BASE = 'https://gharkapaisa.in';
 
@@ -15,6 +17,7 @@ const DOCS: Record<string, { path: string; title: string }> = {
 };
 
 export default function LegalScreen() {
+  useTranslation(); // subscribe to language changes
   const { colors } = useTheme();
   const { doc } = useLocalSearchParams<{ doc?: string }>();
   const key = String(doc || 'privacy');

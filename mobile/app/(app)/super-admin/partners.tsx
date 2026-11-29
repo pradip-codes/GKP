@@ -28,8 +28,12 @@ import {
   deletePartner,
   restoreAccount,
 } from '../../../services/super-admin.service';
+import i18n from '../../../i18n';
+import { useTranslation } from 'react-i18next';
+
 
 export default function SuperAdminPartnersScreen() {
+  useTranslation(); // subscribe to language changes
   const { colors } = useTheme();
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -224,8 +228,8 @@ export default function SuperAdminPartnersScreen() {
           <Icon name="chevron-left" size={24} color="#fff" />
         </TouchableOpacity>
         <View style={{ flex: 1 }}>
-          <Text style={styles.headerSubtitle}>SUPER ADMIN</Text>
-          <Text style={styles.headerTitle}>Partner Management</Text>
+          <Text style={styles.headerSubtitle}>{i18n.t('partners.super_admin','SUPER ADMIN')} </Text>
+          <Text style={styles.headerTitle}>{i18n.t('partners.partner_management','Partner Management')} </Text>
         </View>
       </View>
 
@@ -234,7 +238,7 @@ export default function SuperAdminPartnersScreen() {
         <Icon name="search" size={18} color={colors.textLight} />
         <TextInput
           style={styles.searchInput}
-          placeholder="Search partner name, code, phone, email..."
+          placeholder={i18n.t('partners.search_partner_name_code_phone_email','Search partner name, code, phone, email...')}
           placeholderTextColor={colors.textLight}
           value={searchQuery}
           onChangeText={setSearchQuery}
@@ -265,7 +269,7 @@ export default function SuperAdminPartnersScreen() {
       {loading ? (
         <View style={styles.centered}>
           <ActivityIndicator size="large" color={colors.primary} />
-          <Text style={styles.loadingText}>Loading partners...</Text>
+          <Text style={styles.loadingText}>{i18n.t('partners.loading_partners','Loading partners...')} </Text>
         </View>
       ) : (
         <ScrollView
@@ -276,8 +280,8 @@ export default function SuperAdminPartnersScreen() {
           {partners.length === 0 ? (
             <View style={styles.emptyContainer}>
               <Icon name="users" size={48} color={colors.textLight} />
-              <Text style={styles.emptyTitle}>No Partners Found</Text>
-              <Text style={styles.emptyDesc}>No partners match the selected filter criteria.</Text>
+              <Text style={styles.emptyTitle}>{i18n.t('partners.no_partners_found','No Partners Found')} </Text>
+              <Text style={styles.emptyDesc}>{i18n.t('partners.no_partners_match_the_selected_filter_criteria','No partners match the selected filter criteria.')} </Text>
             </View>
           ) : (
             partners.map((partner) => {
@@ -315,11 +319,11 @@ export default function SuperAdminPartnersScreen() {
 
                   <View style={styles.infoRow}>
                     <View style={styles.infoCol}>
-                      <Text style={styles.infoLabel}>Mobile</Text>
+                      <Text style={styles.infoLabel}>{i18n.t('partners.mobile','Mobile')} </Text>
                       <Text style={styles.infoValue}>{partner.mobile || partner.mobile_number || 'N/A'}</Text>
                     </View>
                     <View style={styles.infoCol}>
-                      <Text style={styles.infoLabel}>KYC Status</Text>
+                      <Text style={styles.infoLabel}>{i18n.t('partners.kyc_status','KYC Status')} </Text>
                       <Text
                         style={[
                           styles.infoValue,
@@ -332,7 +336,7 @@ export default function SuperAdminPartnersScreen() {
                       </Text>
                     </View>
                     <View style={styles.infoCol}>
-                      <Text style={styles.infoLabel}>Wallet Balance</Text>
+                      <Text style={styles.infoLabel}>{i18n.t('partners.wallet_balance','Wallet Balance')} </Text>
                       <Text style={styles.infoValue}>
                         ₹{(partner.wallet_balance || partner.balance || 0).toLocaleString('en-IN')}
                       </Text>
@@ -347,14 +351,14 @@ export default function SuperAdminPartnersScreen() {
                         onPress={() => handleKYCAction(partner.id, partner.full_name || partner.name, true)}
                       >
                         <Icon name="check" size={14} color="#fff" />
-                        <Text style={styles.kycBtnText}>Approve KYC</Text>
+                        <Text style={styles.kycBtnText}>{i18n.t('partners.approve_kyc','Approve KYC')} </Text>
                       </TouchableOpacity>
                       <TouchableOpacity
                         style={[styles.kycBtn, { backgroundColor: '#EF4444' }]}
                         onPress={() => handleKYCAction(partner.id, partner.full_name || partner.name, false)}
                       >
                         <Icon name="x" size={14} color="#fff" />
-                        <Text style={styles.kycBtnText}>Reject KYC</Text>
+                        <Text style={styles.kycBtnText}>{i18n.t('partners.reject_kyc','Reject KYC')} </Text>
                       </TouchableOpacity>
                     </View>
                   )}
@@ -396,7 +400,7 @@ export default function SuperAdminPartnersScreen() {
       <Modal visible={statusModalVisible} transparent animationType="fade">
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Manage Partner Access</Text>
+            <Text style={styles.modalTitle}>{i18n.t('partners.manage_partner_access','Manage Partner Access')} </Text>
             <Text style={styles.modalSub}>
               Update account status for {selectedPartner?.full_name || selectedPartner?.name}.
             </Text>
@@ -408,8 +412,8 @@ export default function SuperAdminPartnersScreen() {
             >
               <Icon name="check-circle" size={20} color="#10B981" />
               <View style={{ flex: 1, marginLeft: spacing.sm }}>
-                <Text style={[styles.statusOptionTitle, { color: '#15803D' }]}>Active</Text>
-                <Text style={styles.statusOptionDesc}>Full access to dashboard, payouts and links</Text>
+                <Text style={[styles.statusOptionTitle, { color: '#15803D' }]}>{i18n.t('partners.active','Active')} </Text>
+                <Text style={styles.statusOptionDesc}>{i18n.t('partners.full_access_to_dashboard_payouts_and_links','Full access to dashboard, payouts and links')} </Text>
               </View>
             </TouchableOpacity>
 
@@ -420,8 +424,8 @@ export default function SuperAdminPartnersScreen() {
             >
               <Icon name="alert-triangle" size={20} color="#F59E0B" />
               <View style={{ flex: 1, marginLeft: spacing.sm }}>
-                <Text style={[styles.statusOptionTitle, { color: '#B45309' }]}>Suspend Account</Text>
-                <Text style={styles.statusOptionDesc}>Temporarily hold payouts and lead submissions</Text>
+                <Text style={[styles.statusOptionTitle, { color: '#B45309' }]}>{i18n.t('partners.suspend_account','Suspend Account')} </Text>
+                <Text style={styles.statusOptionDesc}>{i18n.t('partners.temporarily_hold_payouts_and_lead_submissions','Temporarily hold payouts and lead submissions')} </Text>
               </View>
             </TouchableOpacity>
 
@@ -432,8 +436,8 @@ export default function SuperAdminPartnersScreen() {
             >
               <Icon name="x-circle" size={20} color="#EF4444" />
               <View style={{ flex: 1, marginLeft: spacing.sm }}>
-                <Text style={[styles.statusOptionTitle, { color: '#B91C1C' }]}>Block Partner</Text>
-                <Text style={styles.statusOptionDesc}>Permanently block login and commission access</Text>
+                <Text style={[styles.statusOptionTitle, { color: '#B91C1C' }]}>{i18n.t('partners.block_partner','Block Partner')} </Text>
+                <Text style={styles.statusOptionDesc}>{i18n.t('partners.permanently_block_login_and_commission_access','Permanently block login and commission access')} </Text>
               </View>
             </TouchableOpacity>
 
@@ -442,7 +446,7 @@ export default function SuperAdminPartnersScreen() {
               onPress={() => setStatusModalVisible(false)}
               disabled={updatingStatus}
             >
-              <Text style={styles.modalCloseText}>Cancel</Text>
+              <Text style={styles.modalCloseText}>{i18n.t('partners.cancel','Cancel')} </Text>
             </TouchableOpacity>
           </View>
         </View>

@@ -24,6 +24,9 @@ import {
   type HolidayItem,
   type WorkingDaySchedule,
 } from '../../../services/working-hours.service';
+import i18n from '../../../i18n';
+import { useTranslation } from 'react-i18next';
+
 
 const DAYS_OF_WEEK = [
   { key: 'monday', label: 'Monday' },
@@ -46,6 +49,7 @@ const DEFAULT_SCHEDULE: Record<string, WorkingDaySchedule> = {
 };
 
 export default function AdminWorkingHoursScreen() {
+  useTranslation(); // subscribe to language changes
   const { colors } = useTheme();
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<'schedule' | 'extensions' | 'policies' | 'holidays'>('schedule');
@@ -311,8 +315,8 @@ export default function AdminWorkingHoursScreen() {
           <Icon name="arrow-left" size={20} color="#fff" />
         </TouchableOpacity>
         <View style={styles.headerTextCol}>
-          <Text style={styles.headerTitle}>Working Hours & Shifts</Text>
-          <Text style={styles.headerSub}>Admin schedule & operating policy controls</Text>
+          <Text style={styles.headerTitle}>{i18n.t('working_hours.working_hours_shifts','Working Hours & Shifts')} </Text>
+          <Text style={styles.headerSub}>{i18n.t('working_hours.admin_schedule_operating_policy_controls','Admin schedule & operating policy controls')} </Text>
         </View>
       </View>
 
@@ -323,7 +327,7 @@ export default function AdminWorkingHoursScreen() {
           onPress={() => setActiveTab('schedule')}
         >
           <Icon name="clock" size={15} color={activeTab === 'schedule' ? colors.primary : colors.textLight} />
-          <Text style={[styles.tabLabel, activeTab === 'schedule' && styles.tabLabelActive]}>Schedule</Text>
+          <Text style={[styles.tabLabel, activeTab === 'schedule' && styles.tabLabelActive]}>{i18n.t('working_hours.schedule','Schedule')} </Text>
         </TouchableOpacity>
 
         <TouchableOpacity
@@ -365,7 +369,7 @@ export default function AdminWorkingHoursScreen() {
         {loading && !refreshing ? (
           <View style={styles.centerContainer}>
             <ActivityIndicator size="large" color={colors.primary} />
-            <Text style={styles.subtleText}>Loading working hours settings...</Text>
+            <Text style={styles.subtleText}>{i18n.t('working_hours.loading_working_hours_settings','Loading working hours settings...')} </Text>
           </View>
         ) : (
           <>
@@ -374,15 +378,15 @@ export default function AdminWorkingHoursScreen() {
               <View>
                 {/* Global Rules Card */}
                 <View style={styles.card}>
-                  <Text style={styles.cardTitle}>Global Working Hours Policy</Text>
+                  <Text style={styles.cardTitle}>{i18n.t('working_hours.global_working_hours_policy','Global Working Hours Policy')} </Text>
                   <Text style={styles.subtleText}>
                     Enforces strict check-in windows, late-arrival markers, and automatic checkout cutoffs.
                   </Text>
 
                   <View style={styles.toggleRow}>
                     <View style={{ flex: 1 }}>
-                      <Text style={styles.toggleLabel}>Enforce Strict Attendance Hours</Text>
-                      <Text style={styles.toggleSub}>Mark employees late after scheduled shift start</Text>
+                      <Text style={styles.toggleLabel}>{i18n.t('working_hours.enforce_strict_attendance_hours','Enforce Strict Attendance Hours')} </Text>
+                      <Text style={styles.toggleSub}>{i18n.t('working_hours.mark_employees_late_after_scheduled_shift_start','Mark employees late after scheduled shift start')} </Text>
                     </View>
                     <Switch
                       value={enforceStrict}
@@ -392,7 +396,7 @@ export default function AdminWorkingHoursScreen() {
                   </View>
 
                   <View style={styles.inputGroup}>
-                    <Text style={styles.inputLabel}>Grace Period Allowance (minutes)</Text>
+                    <Text style={styles.inputLabel}>{i18n.t('working_hours.grace_period_allowance_minutes','Grace Period Allowance (minutes)')} </Text>
                     <TextInput
                       style={styles.textInput}
                       keyboardType="numeric"
@@ -403,7 +407,7 @@ export default function AdminWorkingHoursScreen() {
                 </View>
 
                 {/* Day-by-Day Working Hours List */}
-                <Text style={styles.sectionHeading}>Weekly Working Days</Text>
+                <Text style={styles.sectionHeading}>{i18n.t('working_hours.weekly_working_days','Weekly Working Days')} </Text>
                 {DAYS_OF_WEEK.map((day) => {
                   const dayCfg = schedule[day.key] || { is_working: false, start_time: '09:00 AM', end_time: '06:00 PM' };
                   return (
@@ -428,12 +432,12 @@ export default function AdminWorkingHoursScreen() {
                       {dayCfg.is_working ? (
                         <View style={styles.timeInputsRow}>
                           <View style={{ flex: 1 }}>
-                            <Text style={styles.timeLabel}>Start Shift</Text>
+                            <Text style={styles.timeLabel}>{i18n.t('working_hours.start_shift','Start Shift')} </Text>
                             <TextInput
                               style={styles.timeInput}
                               value={dayCfg.start_time}
                               onChangeText={(v) => handleUpdateTime(day.key, 'start_time', v)}
-                              placeholder="09:00 AM"
+                              placeholder={i18n.t('working_hours.09_00_am','09:00 AM')}
                               placeholderTextColor="#64748B"
                             />
                           </View>
@@ -441,18 +445,18 @@ export default function AdminWorkingHoursScreen() {
                             <Text style={{ color: colors.textMid, fontWeight: '700' }}>→</Text>
                           </View>
                           <View style={{ flex: 1 }}>
-                            <Text style={styles.timeLabel}>End Shift</Text>
+                            <Text style={styles.timeLabel}>{i18n.t('working_hours.end_shift','End Shift')} </Text>
                             <TextInput
                               style={styles.timeInput}
                               value={dayCfg.end_time}
                               onChangeText={(v) => handleUpdateTime(day.key, 'end_time', v)}
-                              placeholder="06:00 PM"
+                              placeholder={i18n.t('working_hours.06_00_pm','06:00 PM')}
                               placeholderTextColor="#64748B"
                             />
                           </View>
                         </View>
                       ) : (
-                        <Text style={styles.offDayNotice}>Non-working weekend / designated off-day</Text>
+                        <Text style={styles.offDayNotice}>{i18n.t('working_hours.non_working_weekend_designated_off_day','Non-working weekend / designated off-day')} </Text>
                       )}
                     </View>
                   );
@@ -469,7 +473,7 @@ export default function AdminWorkingHoursScreen() {
                   ) : (
                     <>
                       <Icon name="check" size={16} color="#fff" />
-                      <Text style={styles.saveBtnText}>Save Working Hours Schedule</Text>
+                      <Text style={styles.saveBtnText}>{i18n.t('working_hours.save_working_hours_schedule','Save Working Hours Schedule')} </Text>
                     </>
                   )}
                 </TouchableOpacity>
@@ -481,19 +485,19 @@ export default function AdminWorkingHoursScreen() {
               <View>
                 <View style={styles.actionHeaderRow}>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.sectionHeading}>Daily Overtime Extensions</Text>
-                    <Text style={styles.subtleText}>Extend system check-out cutoffs for operations or sales pushes.</Text>
+                    <Text style={styles.sectionHeading}>{i18n.t('working_hours.daily_overtime_extensions','Daily Overtime Extensions')} </Text>
+                    <Text style={styles.subtleText}>{i18n.t('working_hours.extend_system_check_out_cutoffs_for_operations_o','Extend system check-out cutoffs for operations or sales pushes.')} </Text>
                   </View>
                   <TouchableOpacity style={styles.addBtn} onPress={() => setShowExtendModal(true)}>
                     <Icon name="plus" size={14} color="#fff" />
-                    <Text style={styles.addBtnText}>Grant Extension</Text>
+                    <Text style={styles.addBtnText}>{i18n.t('working_hours.grant_extension','Grant Extension')} </Text>
                   </TouchableOpacity>
                 </View>
 
                 {extensions.length === 0 ? (
                   <View style={styles.centerContainer}>
                     <Icon name="clock" size={42} color="#64748B" />
-                    <Text style={styles.emptyTitle}>No Active Extensions</Text>
+                    <Text style={styles.emptyTitle}>{i18n.t('working_hours.no_active_extensions','No Active Extensions')} </Text>
                     <Text style={styles.emptySubText}>
                       No temporary daily overtime hours currently active for staff.
                     </Text>
@@ -513,7 +517,7 @@ export default function AdminWorkingHoursScreen() {
                           onPress={() => handleRevokeExtension(ext.id)}
                         >
                           <Icon name="trash" size={14} color="#EF4444" />
-                          <Text style={styles.deleteSmallText}>Revoke</Text>
+                          <Text style={styles.deleteSmallText}>{i18n.t('working_hours.revoke','Revoke')} </Text>
                         </TouchableOpacity>
                       </View>
                       <Text style={styles.itemReason}>"{ext.reason}"</Text>
@@ -531,19 +535,19 @@ export default function AdminWorkingHoursScreen() {
               <View>
                 <View style={styles.actionHeaderRow}>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.sectionHeading}>Department Shift Policies</Text>
-                    <Text style={styles.subtleText}>Custom working schedules for Support, Operations, KYC & Sales.</Text>
+                    <Text style={styles.sectionHeading}>{i18n.t('working_hours.department_shift_policies','Department Shift Policies')} </Text>
+                    <Text style={styles.subtleText}>{i18n.t('working_hours.custom_working_schedules_for_support_operations_','Custom working schedules for Support, Operations, KYC & Sales.')} </Text>
                   </View>
                   <TouchableOpacity style={styles.addBtn} onPress={() => setShowPolicyModal(true)}>
                     <Icon name="plus" size={14} color="#fff" />
-                    <Text style={styles.addBtnText}>Add Shift</Text>
+                    <Text style={styles.addBtnText}>{i18n.t('working_hours.add_shift','Add Shift')} </Text>
                   </TouchableOpacity>
                 </View>
 
                 {policies.length === 0 ? (
                   <View style={styles.centerContainer}>
                     <Icon name="briefcase" size={42} color="#64748B" />
-                    <Text style={styles.emptyTitle}>No Department Shifts</Text>
+                    <Text style={styles.emptyTitle}>{i18n.t('working_hours.no_department_shifts','No Department Shifts')} </Text>
                     <Text style={styles.emptySubText}>
                       All departments currently follow the default global company schedule.
                     </Text>
@@ -577,20 +581,20 @@ export default function AdminWorkingHoursScreen() {
               <View>
                 <View style={styles.actionHeaderRow}>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.sectionHeading}>Company & Bank Holidays</Text>
-                    <Text style={styles.subtleText}>Automatic attendance exemptions and holiday calendar.</Text>
+                    <Text style={styles.sectionHeading}>{i18n.t('working_hours.company_bank_holidays','Company & Bank Holidays')} </Text>
+                    <Text style={styles.subtleText}>{i18n.t('working_hours.automatic_attendance_exemptions_and_holiday_cale','Automatic attendance exemptions and holiday calendar.')} </Text>
                   </View>
                   <TouchableOpacity style={styles.addBtn} onPress={() => setShowHolidayModal(true)}>
                     <Icon name="plus" size={14} color="#fff" />
-                    <Text style={styles.addBtnText}>Add Holiday</Text>
+                    <Text style={styles.addBtnText}>{i18n.t('working_hours.add_holiday','Add Holiday')} </Text>
                   </TouchableOpacity>
                 </View>
 
                 {holidays.length === 0 ? (
                   <View style={styles.centerContainer}>
                     <Icon name="calendar" size={42} color="#64748B" />
-                    <Text style={styles.emptyTitle}>No Holidays Configured</Text>
-                    <Text style={styles.emptySubText}>Add official holidays to exempt staff from check-ins.</Text>
+                    <Text style={styles.emptyTitle}>{i18n.t('working_hours.no_holidays_configured','No Holidays Configured')} </Text>
+                    <Text style={styles.emptySubText}>{i18n.t('working_hours.add_official_holidays_to_exempt_staff_from_check','Add official holidays to exempt staff from check-ins.')} </Text>
                   </View>
                 ) : (
                   holidays.map((h) => (
@@ -607,7 +611,7 @@ export default function AdminWorkingHoursScreen() {
                           <Icon name="trash" size={14} color="#EF4444" />
                         </TouchableOpacity>
                       </View>
-                      {h.is_optional && <Text style={styles.optionalBadge}>Optional / Restricted Holiday</Text>}
+                      {h.is_optional && <Text style={styles.optionalBadge}>{i18n.t('working_hours.optional_restricted_holiday','Optional / Restricted Holiday')} </Text>}
                     </View>
                   ))
                 )}
@@ -622,22 +626,22 @@ export default function AdminWorkingHoursScreen() {
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Grant Daily Extension</Text>
+              <Text style={styles.modalTitle}>{i18n.t('working_hours.grant_daily_extension','Grant Daily Extension')} </Text>
               <TouchableOpacity onPress={() => setShowExtendModal(false)}>
                 <Icon name="x" size={20} color="#94A3B8" />
               </TouchableOpacity>
             </View>
 
-            <Text style={styles.inputLabel}>Extended Until Time *</Text>
+            <Text style={styles.inputLabel}>{i18n.t('working_hours.extended_until_time','Extended Until Time *')} </Text>
             <TextInput
               style={styles.textInput}
               value={extendUntil}
               onChangeText={setExtendUntil}
-              placeholder="e.g. 08:30 PM"
+              placeholder={i18n.t('working_hours.e_g_08_30_pm','e.g. 08:30 PM')}
               placeholderTextColor="#64748B"
             />
 
-            <Text style={[styles.inputLabel, { marginTop: 12 }]}>Target Scope</Text>
+            <Text style={[styles.inputLabel, { marginTop: 12 }]}>{i18n.t('working_hours.target_scope','Target Scope')} </Text>
             <View style={styles.scopeRow}>
               {(['ALL', 'DEPARTMENT', 'USER'] as const).map((sc) => (
                 <TouchableOpacity
@@ -650,19 +654,19 @@ export default function AdminWorkingHoursScreen() {
               ))}
             </View>
 
-            <Text style={[styles.inputLabel, { marginTop: 12 }]}>Reason / Justification *</Text>
+            <Text style={[styles.inputLabel, { marginTop: 12 }]}>{i18n.t('working_hours.reason_justification','Reason / Justification *')} </Text>
             <TextInput
               style={[styles.textInput, { height: 70, textAlignVertical: 'top' }]}
               value={extendReason}
               onChangeText={setExtendReason}
-              placeholder="e.g. Month-end disbursement drive"
+              placeholder={i18n.t('working_hours.e_g_month_end_disbursement_drive','e.g. Month-end disbursement drive')}
               placeholderTextColor="#64748B"
               multiline
             />
 
             <View style={styles.modalActions}>
               <TouchableOpacity style={styles.modalCancelBtn} onPress={() => setShowExtendModal(false)}>
-                <Text style={styles.modalCancelText}>Cancel</Text>
+                <Text style={styles.modalCancelText}>{i18n.t('working_hours.cancel','Cancel')} </Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.modalSubmitBtn, submittingExtension && { opacity: 0.7 }]}
@@ -672,7 +676,7 @@ export default function AdminWorkingHoursScreen() {
                 {submittingExtension ? (
                   <ActivityIndicator size="small" color="#fff" />
                 ) : (
-                  <Text style={styles.modalSubmitText}>Authorize Extension</Text>
+                  <Text style={styles.modalSubmitText}>{i18n.t('working_hours.authorize_extension','Authorize Extension')} </Text>
                 )}
               </TouchableOpacity>
             </View>
@@ -685,45 +689,45 @@ export default function AdminWorkingHoursScreen() {
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Add Department Shift</Text>
+              <Text style={styles.modalTitle}>{i18n.t('working_hours.add_department_shift','Add Department Shift')} </Text>
               <TouchableOpacity onPress={() => setShowPolicyModal(false)}>
                 <Icon name="x" size={20} color="#94A3B8" />
               </TouchableOpacity>
             </View>
 
-            <Text style={styles.inputLabel}>Department Name *</Text>
+            <Text style={styles.inputLabel}>{i18n.t('working_hours.department_name','Department Name *')} </Text>
             <TextInput
               style={styles.textInput}
               value={policyDepartment}
               onChangeText={setPolicyDepartment}
-              placeholder="e.g. Customer Support"
+              placeholder={i18n.t('working_hours.e_g_customer_support','e.g. Customer Support')}
               placeholderTextColor="#64748B"
             />
 
             <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
               <View style={{ flex: 1 }}>
-                <Text style={styles.inputLabel}>Start Time</Text>
+                <Text style={styles.inputLabel}>{i18n.t('working_hours.start_time','Start Time')} </Text>
                 <TextInput
                   style={styles.textInput}
                   value={policyStartTime}
                   onChangeText={setPolicyStartTime}
-                  placeholder="09:30 AM"
+                  placeholder={i18n.t('working_hours.09_30_am','09:30 AM')}
                   placeholderTextColor="#64748B"
                 />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={styles.inputLabel}>End Time</Text>
+                <Text style={styles.inputLabel}>{i18n.t('working_hours.end_time','End Time')} </Text>
                 <TextInput
                   style={styles.textInput}
                   value={policyEndTime}
                   onChangeText={setPolicyEndTime}
-                  placeholder="06:30 PM"
+                  placeholder={i18n.t('working_hours.06_30_pm','06:30 PM')}
                   placeholderTextColor="#64748B"
                 />
               </View>
             </View>
 
-            <Text style={[styles.inputLabel, { marginTop: 12 }]}>Grace Period (minutes)</Text>
+            <Text style={[styles.inputLabel, { marginTop: 12 }]}>{i18n.t('working_hours.grace_period_minutes','Grace Period (minutes)')} </Text>
             <TextInput
               style={styles.textInput}
               value={policyGrace}
@@ -735,14 +739,14 @@ export default function AdminWorkingHoursScreen() {
 
             <View style={styles.modalActions}>
               <TouchableOpacity style={styles.modalCancelBtn} onPress={() => setShowPolicyModal(false)}>
-                <Text style={styles.modalCancelText}>Cancel</Text>
+                <Text style={styles.modalCancelText}>{i18n.t('working_hours.cancel','Cancel')} </Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.modalSubmitBtn, savingPolicy && { opacity: 0.7 }]}
                 onPress={handleSavePolicy}
                 disabled={savingPolicy}
               >
-                {savingPolicy ? <ActivityIndicator size="small" color="#fff" /> : <Text style={styles.modalSubmitText}>Save Shift</Text>}
+                {savingPolicy ? <ActivityIndicator size="small" color="#fff" /> : <Text style={styles.modalSubmitText}>{i18n.t('working_hours.save_shift','Save Shift')} </Text>}
               </TouchableOpacity>
             </View>
           </View>
@@ -754,22 +758,22 @@ export default function AdminWorkingHoursScreen() {
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Add Holiday</Text>
+              <Text style={styles.modalTitle}>{i18n.t('working_hours.add_holiday','Add Holiday')} </Text>
               <TouchableOpacity onPress={() => setShowHolidayModal(false)}>
                 <Icon name="x" size={20} color="#94A3B8" />
               </TouchableOpacity>
             </View>
 
-            <Text style={styles.inputLabel}>Holiday Name *</Text>
+            <Text style={styles.inputLabel}>{i18n.t('working_hours.holiday_name','Holiday Name *')} </Text>
             <TextInput
               style={styles.textInput}
               value={holidayTitle}
               onChangeText={setHolidayTitle}
-              placeholder="e.g. Diwali / Republic Day"
+              placeholder={i18n.t('working_hours.e_g_diwali_republic_day','e.g. Diwali / Republic Day')}
               placeholderTextColor="#64748B"
             />
 
-            <Text style={[styles.inputLabel, { marginTop: 12 }]}>Date (YYYY-MM-DD) *</Text>
+            <Text style={[styles.inputLabel, { marginTop: 12 }]}>{i18n.t('working_hours.date_yyyy_mm_dd','Date (YYYY-MM-DD) *')} </Text>
             <TextInput
               style={styles.textInput}
               value={holidayDate}
@@ -779,7 +783,7 @@ export default function AdminWorkingHoursScreen() {
             />
 
             <View style={[styles.toggleRow, { marginTop: 12 }]}>
-              <Text style={styles.toggleLabel}>Optional / Restricted Holiday</Text>
+              <Text style={styles.toggleLabel}>{i18n.t('working_hours.optional_restricted_holiday','Optional / Restricted Holiday')} </Text>
               <Switch
                 value={holidayOptional}
                 onValueChange={setHolidayOptional}
@@ -789,14 +793,14 @@ export default function AdminWorkingHoursScreen() {
 
             <View style={styles.modalActions}>
               <TouchableOpacity style={styles.modalCancelBtn} onPress={() => setShowHolidayModal(false)}>
-                <Text style={styles.modalCancelText}>Cancel</Text>
+                <Text style={styles.modalCancelText}>{i18n.t('working_hours.cancel','Cancel')} </Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.modalSubmitBtn, savingHoliday && { opacity: 0.7 }]}
                 onPress={handleSaveHoliday}
                 disabled={savingHoliday}
               >
-                {savingHoliday ? <ActivityIndicator size="small" color="#fff" /> : <Text style={styles.modalSubmitText}>Add Holiday</Text>}
+                {savingHoliday ? <ActivityIndicator size="small" color="#fff" /> : <Text style={styles.modalSubmitText}>{i18n.t('working_hours.add_holiday','Add Holiday')} </Text>}
               </TouchableOpacity>
             </View>
           </View>

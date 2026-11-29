@@ -15,8 +15,11 @@ import { Card } from '../../components/Card';
 import { Icon } from '../../components/Icon';
 import { Button } from '../../components/Button';
 import apiClient from '../../services/api';
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
 
 export default function ContactScreen() {
+  useTranslation(); // subscribe to language changes
   const [name, setName] = useState('');
   const [emailOrPhone, setEmailOrPhone] = useState('');
   const [subject, setSubject] = useState('');
@@ -65,19 +68,19 @@ export default function ContactScreen() {
           <Icon name="chevron-left" size={24} color="#fff" />
         </TouchableOpacity>
         <View style={{ flex: 1 }}>
-          <Text style={styles.headerSubtitle}>SUPPORT & INQUIRY</Text>
-          <Text style={styles.headerTitle}>Contact Us</Text>
+          <Text style={styles.headerSubtitle}>{i18n.t('contact.support_inquiry','SUPPORT & INQUIRY')} </Text>
+          <Text style={styles.headerTitle}>{i18n.t('contact.contact_us','Contact Us')} </Text>
         </View>
       </View>
 
       {/* Office Info Card */}
       <Card style={styles.card}>
-        <Text style={styles.cardTitle}>Headquarters & Office</Text>
+        <Text style={styles.cardTitle}>{i18n.t('contact.headquarters_office','Headquarters & Office')} </Text>
 
         <View style={styles.contactRow}>
           <Icon name="map-pin" size={18} color={colors.primaryLight} />
           <View style={{ flex: 1 }}>
-            <Text style={styles.contactLabel}>Main Office</Text>
+            <Text style={styles.contactLabel}>{i18n.t('contact.main_office','Main Office')} </Text>
             <Text style={styles.contactValue}>
               GharKaPaisa HQ, Financial Hub, Pune, Maharashtra - 411001
             </Text>
@@ -87,58 +90,58 @@ export default function ContactScreen() {
         <View style={styles.contactRow}>
           <Icon name="mail" size={18} color={colors.primaryLight} />
           <View style={{ flex: 1 }}>
-            <Text style={styles.contactLabel}>Official Email</Text>
-            <Text style={styles.contactValue}>support@gharkapaisa.in</Text>
+            <Text style={styles.contactLabel}>{i18n.t('contact.official_email','Official Email')} </Text>
+            <Text style={styles.contactValue}>{i18n.t('contact.support_gharkapaisa_in','support@gharkapaisa.in')} </Text>
           </View>
         </View>
 
         <View style={styles.contactRow}>
           <Icon name="phone" size={18} color={colors.primaryLight} />
           <View style={{ flex: 1 }}>
-            <Text style={styles.contactLabel}>Customer Helpline</Text>
-            <Text style={styles.contactValue}>+91 98765 43210 (Mon-Sat, 9:30 AM - 6:30 PM)</Text>
+            <Text style={styles.contactLabel}>{i18n.t('contact.customer_helpline','Customer Helpline')} </Text>
+            <Text style={styles.contactValue}>{i18n.t('contact.91_98765_43210_mon_sat_9_30_am_6_30_pm','+91 98765 43210 (Mon-Sat, 9:30 AM - 6:30 PM)')} </Text>
           </View>
         </View>
       </Card>
 
       {/* Query Form */}
       <Card style={[styles.card, { marginTop: spacing.md }]}>
-        <Text style={styles.cardTitle}>Send us a Message</Text>
+        <Text style={styles.cardTitle}>{i18n.t('contact.send_us_a_message','Send us a Message')} </Text>
         <Text style={styles.cardSubtitle}>
           Have questions about loans, partner earnings, or credit cards? Fill out the form below.
         </Text>
 
-        <Text style={styles.inputLabel}>Your Full Name *</Text>
+        <Text style={styles.inputLabel}>{i18n.t('contact.your_full_name','Your Full Name *')} </Text>
         <TextInput
           style={styles.textInput}
-          placeholder="e.g. Ramesh Kumar"
+          placeholder={i18n.t('contact.e_g_ramesh_kumar','e.g. Ramesh Kumar')}
           placeholderTextColor={colors.textLight}
           value={name}
           onChangeText={setName}
         />
 
-        <Text style={styles.inputLabel}>Email or Mobile Number *</Text>
+        <Text style={styles.inputLabel}>{i18n.t('contact.email_or_mobile_number','Email or Mobile Number *')} </Text>
         <TextInput
           style={styles.textInput}
-          placeholder="e.g. ramesh@gmail.com or 9876543210"
+          placeholder={i18n.t('contact.e_g_ramesh_gmail_com_or_9876543210','e.g. ramesh@gmail.com or 9876543210')}
           placeholderTextColor={colors.textLight}
           value={emailOrPhone}
           onChangeText={setEmailOrPhone}
         />
 
-        <Text style={styles.inputLabel}>Subject</Text>
+        <Text style={styles.inputLabel}>{i18n.t('contact.subject','Subject')} </Text>
         <TextInput
           style={styles.textInput}
-          placeholder="e.g. Partner onboarding inquiry"
+          placeholder={i18n.t('contact.e_g_partner_onboarding_inquiry','e.g. Partner onboarding inquiry')}
           placeholderTextColor={colors.textLight}
           value={subject}
           onChangeText={setSubject}
         />
 
-        <Text style={styles.inputLabel}>Message *</Text>
+        <Text style={styles.inputLabel}>{i18n.t('contact.message','Message *')} </Text>
         <TextInput
           style={[styles.textInput, { height: 90, textAlignVertical: 'top' }]}
-          placeholder="Describe your query in detail..."
+          placeholder={i18n.t('contact.describe_your_query_in_detail','Describe your query in detail...')}
           placeholderTextColor={colors.textLight}
           value={message}
           onChangeText={setMessage}
@@ -147,7 +150,7 @@ export default function ContactScreen() {
         />
 
         <Button
-          title="Send Message"
+          title={i18n.t('contact.send_message','Send Message')}
           onPress={handleSubmit}
           loading={submitting}
           style={{ marginTop: spacing.md }}

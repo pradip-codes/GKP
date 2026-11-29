@@ -7,6 +7,8 @@ import { Icon } from '../../../components/Icon';
 import { colors } from '../../../theme/colors';
 import { spacing } from '../../../theme/spacing';
 import apiClient from '../../../services/api';
+import i18n from '../../../i18n';
+import { useTranslation } from 'react-i18next';
 
 interface Section {
   id?: string;
@@ -20,6 +22,7 @@ interface Section {
 }
 
 export default function ManageSectionsScreen() {
+  useTranslation(); // subscribe to language changes
   const { colors } = useTheme();
   const router = useRouter();
   const [sections, setSections] = useState<Section[]>([]);
@@ -146,8 +149,8 @@ export default function ManageSectionsScreen() {
           <Icon name="arrow-left" size={20} color="#fff" />
         </TouchableOpacity>
         <View style={styles.headerTextCol}>
-          <Text style={styles.headerTitle}>Manage Sections</Text>
-          <Text style={styles.headerSub}>Homepage layout sections, visibility & branding</Text>
+          <Text style={styles.headerTitle}>{i18n.t('sections.manage_sections','Manage Sections')} </Text>
+          <Text style={styles.headerSub}>{i18n.t('sections.homepage_layout_sections_visibility_branding','Homepage layout sections, visibility & branding')} </Text>
         </View>
       </View>
 
@@ -159,7 +162,7 @@ export default function ManageSectionsScreen() {
         {loading && !refreshing ? (
           <View style={styles.centerContainer}>
             <ActivityIndicator size="large" color={colors.primary} />
-            <Text style={styles.subtleText}>Loading layout sections...</Text>
+            <Text style={styles.subtleText}>{i18n.t('sections.loading_layout_sections','Loading layout sections...')} </Text>
           </View>
         ) : (
           <>
@@ -168,7 +171,7 @@ export default function ManageSectionsScreen() {
             {sections.length === 0 ? (
               <View style={styles.centerContainer}>
                 <Icon name="layers" size={42} color="#64748B" />
-                <Text style={styles.emptyTitle}>No Sections Configured</Text>
+                <Text style={styles.emptyTitle}>{i18n.t('sections.no_sections_configured','No Sections Configured')} </Text>
               </View>
             ) : (
               sections.map((item, idx) => {
@@ -206,7 +209,7 @@ export default function ManageSectionsScreen() {
 
                       <TouchableOpacity style={styles.editBtn} onPress={() => openEditModal(item)}>
                         <Icon name="edit" size={14} color="#38BDF8" />
-                        <Text style={styles.editBtnText}>Edit Section</Text>
+                        <Text style={styles.editBtnText}>{i18n.t('sections.edit_section','Edit Section')} </Text>
                       </TouchableOpacity>
                     </View>
                   </View>
@@ -216,19 +219,19 @@ export default function ManageSectionsScreen() {
 
             {/* Global Company Branding */}
             <View style={styles.brandingCard}>
-              <Text style={styles.brandingTitle}>Global Company Branding</Text>
+              <Text style={styles.brandingTitle}>{i18n.t('sections.global_company_branding','Global Company Branding')} </Text>
               <Text style={styles.subtleText}>
                 Controls official contact coordinates and company name displayed in portal footers.
               </Text>
 
-              <Text style={styles.inputLabel}>Company Legal / Brand Name</Text>
+              <Text style={styles.inputLabel}>{i18n.t('sections.company_legal_brand_name','Company Legal / Brand Name')} </Text>
               <TextInput
                 style={styles.textInput}
                 value={companyName}
                 onChangeText={setCompanyName}
               />
 
-              <Text style={styles.inputLabel}>Support Helpline Phone</Text>
+              <Text style={styles.inputLabel}>{i18n.t('sections.support_helpline_phone','Support Helpline Phone')} </Text>
               <TextInput
                 style={styles.textInput}
                 value={companyPhone}
@@ -236,7 +239,7 @@ export default function ManageSectionsScreen() {
                 keyboardType="phone-pad"
               />
 
-              <Text style={styles.inputLabel}>Support Contact Email</Text>
+              <Text style={styles.inputLabel}>{i18n.t('sections.support_contact_email','Support Contact Email')} </Text>
               <TextInput
                 style={styles.textInput}
                 value={companyEmail}
@@ -254,7 +257,7 @@ export default function ManageSectionsScreen() {
                 ) : (
                   <>
                     <Icon name="check" size={16} color="#fff" />
-                    <Text style={styles.saveBrandingText}>Update Company Branding</Text>
+                    <Text style={styles.saveBrandingText}>{i18n.t('sections.update_company_branding','Update Company Branding')} </Text>
                   </>
                 )}
               </TouchableOpacity>
@@ -268,20 +271,20 @@ export default function ManageSectionsScreen() {
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Edit Section</Text>
+              <Text style={styles.modalTitle}>{i18n.t('sections.edit_section','Edit Section')} </Text>
               <TouchableOpacity onPress={() => setModalVisible(false)}>
                 <Icon name="x" size={20} color="#94A3B8" />
               </TouchableOpacity>
             </View>
 
-            <Text style={styles.inputLabel}>Section Key (Identifier)</Text>
+            <Text style={styles.inputLabel}>{i18n.t('sections.section_key_identifier','Section Key (Identifier)')} </Text>
             <TextInput
               style={[styles.textInput, { backgroundColor: '#0F172A80', color: colors.textLight }]}
               value={sectionKey}
               editable={false}
             />
 
-            <Text style={styles.inputLabel}>Display Title *</Text>
+            <Text style={styles.inputLabel}>{i18n.t('sections.display_title','Display Title *')} </Text>
             <TextInput
               style={styles.textInput}
               value={title}
@@ -289,7 +292,7 @@ export default function ManageSectionsScreen() {
             />
 
             <View style={styles.toggleRow}>
-              <Text style={styles.toggleLabel}>Display on Homepage</Text>
+              <Text style={styles.toggleLabel}>{i18n.t('sections.display_on_homepage','Display on Homepage')} </Text>
               <Switch
                 value={isActive}
                 onValueChange={setIsActive}
@@ -299,7 +302,7 @@ export default function ManageSectionsScreen() {
 
             <View style={styles.modalActions}>
               <TouchableOpacity style={styles.modalCancelBtn} onPress={() => setModalVisible(false)}>
-                <Text style={styles.modalCancelText}>Cancel</Text>
+                <Text style={styles.modalCancelText}>{i18n.t('sections.cancel','Cancel')} </Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.modalSubmitBtn, saving && { opacity: 0.7 }]}
@@ -309,7 +312,7 @@ export default function ManageSectionsScreen() {
                 {saving ? (
                   <ActivityIndicator size="small" color="#fff" />
                 ) : (
-                  <Text style={styles.modalSubmitText}>Save Changes</Text>
+                  <Text style={styles.modalSubmitText}>{i18n.t('sections.save_changes','Save Changes')} </Text>
                 )}
               </TouchableOpacity>
             </View>
