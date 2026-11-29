@@ -251,7 +251,7 @@ export default function CustomerUploadScreen() {
 
         {/* File Picker Box */}
         <TouchableOpacity style={styles.pickerBox} onPress={() => setShowSourceModal(true)}>
-          <Icon name="upload-cloud" size={32} color={colors.primaryLight} />
+          <Icon name="upload-cloud" size={32} color={colors.teal} />
           <Text style={styles.pickerTitle}>
             {selectedFile ? selectedFile.name : 'Tap to Choose / Capture Document'}
           </Text>
@@ -348,7 +348,7 @@ const styles = StyleSheet.create({
   },
   card: {
     padding: spacing.lg,
-    borderRadius: 20,
+    borderRadius: 8,
     backgroundColor: colors.card,
     borderWidth: 1,
     borderColor: colors.border,
@@ -374,7 +374,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bgSecondary,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: 10,
+    borderRadius: 8,
     paddingHorizontal: spacing.md,
     paddingVertical: 10,
     fontSize: 13,
@@ -396,8 +396,8 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   activeDocTypeBtn: {
-    borderColor: colors.primary,
-    backgroundColor: `${colors.primary}15`,
+    borderColor: colors.teal,
+    backgroundColor: `${colors.teal}15`,
   },
   docTypeBtnText: {
     fontSize: 12,
@@ -410,7 +410,7 @@ const styles = StyleSheet.create({
   },
   pickerBox: {
     backgroundColor: colors.bgSecondary,
-    borderRadius: 12,
+    borderRadius: 8,
     borderWidth: 1.5,
     borderStyle: 'dashed',
     borderColor: colors.border,
@@ -464,7 +464,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: colors.bgSecondary,
-    borderRadius: 14,
+    borderRadius: 8,
     padding: spacing.md,
     marginBottom: spacing.sm,
     borderWidth: 1,
@@ -474,7 +474,7 @@ const styles = StyleSheet.create({
   sourceIconWrap: {
     width: 44,
     height: 44,
-    borderRadius: 12,
+    borderRadius: 8,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -490,7 +490,7 @@ const styles = StyleSheet.create({
   },
   cancelSourceBtn: {
     backgroundColor: colors.border,
-    borderRadius: 12,
+    borderRadius: 8,
     paddingVertical: 12,
     alignItems: 'center',
     marginTop: spacing.xs,
