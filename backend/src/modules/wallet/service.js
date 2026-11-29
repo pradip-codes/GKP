@@ -1085,7 +1085,7 @@ const getWalletSummary = async (partnerId) => {
   // Resolve actual partner profile ID if user_id, code, or name was passed
   const searchStr = (partnerId || '').toString().trim();
   let { rows: [partner] } = await query(
-    `SELECT id FROM partner_profiles 
+    `SELECT id, user_id FROM partner_profiles 
      WHERE id::text = $1 
         OR user_id::text = $1 
         OR partner_code ILIKE $1 
@@ -1100,15 +1100,20 @@ const getWalletSummary = async (partnerId) => {
       [searchStr]
     );
     if (!userRow) return null;
-    partner = { id: userRow.id };
+    partner = { id: userRow.id, user_id: userRow.id };
   }
 
   const actualPartnerId = partner.id;
+  // Wallets/ledger rows may be keyed by either partner_profiles.id or users.id —
+  // query both so balances aren't missed.
+  const ownerIds = [...new Set([actualPartnerId, partner.user_id].filter(Boolean).map(String))];
 
   let { rows: [wallet] } = await query(`
     SELECT id, partner_id, total_earned, total_withdrawn, hold_balance, available_balance, pending_balance, withdrawn_balance, override_balance, locked_balance, last_updated
-    FROM partner_wallets WHERE partner_id = $1
-  `, [actualPartnerId]);
+    FROM partner_wallets WHERE partner_id = ANY($1::uuid[])
+    ORDER BY (available_balance + COALESCE(hold_balance,0) + COALESCE(total_earned,0)) DESC NULLS LAST
+    LIMIT 1
+  `, [ownerIds]);
 
   if (!wallet) {
     await query(`
