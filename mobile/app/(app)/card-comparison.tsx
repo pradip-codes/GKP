@@ -8,6 +8,8 @@ import { Button } from '../../components/Button';
 import { Icon } from '../../components/Icon';
 import CardComparison from '../../components/CardComparison';
 import apiClient from '../../services/api';
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
 
 interface CardItem {
   id: string;
@@ -69,6 +71,7 @@ const POPULAR_CARDS_FALLBACK: CardItem[] = [
 ];
 
 export default function CardComparisonScreen() {
+  useTranslation(); // subscribe to language changes
   const { colors } = useTheme();
   const [selectedCards, setSelectedCards] = useState<CardItem[]>([]);
   const [availableCards, setAvailableCards] = useState<CardItem[]>(POPULAR_CARDS_FALLBACK);
@@ -145,10 +148,10 @@ export default function CardComparisonScreen() {
         <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
           <Icon name="arrow-left" size={24} color={colors.text} />
         </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: colors.text }]}>Card Comparison</Text>
+        <Text style={[styles.headerTitle, { color: colors.text }]}>{i18n.t('card_comparison.card_comparison','Card Comparison')} </Text>
         {selectedCards.length > 0 ? (
           <TouchableOpacity onPress={handleClearAll} style={styles.clearButton}>
-            <Text style={styles.clearButtonText}>Clear</Text>
+            <Text style={styles.clearButtonText}>{i18n.t('card_comparison.clear','Clear')} </Text>
           </TouchableOpacity>
         ) : (
           <View style={{ width: 40 }} />
@@ -158,12 +161,12 @@ export default function CardComparisonScreen() {
       {selectedCards.length === 0 ? (
         <View style={styles.emptyContainer}>
           <Icon name="credit-card" size={56} color={colors.primary} />
-          <Text style={[styles.emptyTitle, { color: colors.text }]}>Compare Credit Cards</Text>
+          <Text style={[styles.emptyTitle, { color: colors.text }]}>{i18n.t('card_comparison.compare_credit_cards','Compare Credit Cards')} </Text>
           <Text style={[styles.emptySubtitle, { color: colors.textLight }]}>
             Select 2 or 3 cards side-by-side to compare fees, reward points, interest rates, and airport lounge perks.
           </Text>
           <Button
-            title="Choose Cards to Compare"
+            title={i18n.t('card_comparison.choose_cards_to_compare','Choose Cards to Compare')}
             onPress={() => setPickerVisible(true)}
             style={{ marginTop: 24, minWidth: 220 }}
           />
@@ -191,14 +194,14 @@ export default function CardComparisonScreen() {
             </TouchableOpacity>
             <Text style={[styles.modalHeaderTitle, { color: colors.text }]}>Select Cards ({selectedCards.length}/3)</Text>
             <TouchableOpacity onPress={() => setPickerVisible(false)} style={styles.doneBtn}>
-              <Text style={styles.doneText}>Done</Text>
+              <Text style={styles.doneText}>{i18n.t('card_comparison.done','Done')} </Text>
             </TouchableOpacity>
           </View>
 
           {loadingCards ? (
             <View style={styles.loaderCenter}>
               <ActivityIndicator size="large" color={colors.primary} />
-              <Text style={[styles.loadingText, { color: colors.textLight }]}>Loading cards catalog...</Text>
+              <Text style={[styles.loadingText, { color: colors.textLight }]}>{i18n.t('card_comparison.loading_cards_catalog','Loading cards catalog...')} </Text>
             </View>
           ) : (
             <FlatList

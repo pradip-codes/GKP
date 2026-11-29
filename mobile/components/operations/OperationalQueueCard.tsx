@@ -5,6 +5,8 @@ import { typography } from '../../theme/typography';
 import { spacing } from '../../theme/spacing';
 import { Card } from '../Card';
 import { StatusBadge } from '../StatusBadge';
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
 
 export interface OperationalQueueCardProps {
   item?: any;
@@ -76,18 +78,18 @@ export const OperationalQueueCard: React.FC<OperationalQueueCardProps> = ({
       <View style={styles.infoGrid}>
         {/* Customer & Contact */}
         <View style={styles.infoCol}>
-          <Text style={styles.label}>Customer Name</Text>
+          <Text style={styles.label}>{i18n.t('operationalqueuecard.customer_name','Customer Name')} </Text>
           <Text style={styles.valueText}>{appItem.customer_name || appItem.full_name || 'Customer'}</Text>
         </View>
 
         <View style={styles.infoCol}>
-          <Text style={styles.label}>Masked Mobile</Text>
+          <Text style={styles.label}>{i18n.t('operationalqueuecard.masked_mobile','Masked Mobile')} </Text>
           <Text style={styles.valueText}>{maskMobile(appItem.customer_mobile || appItem.mobile)}</Text>
         </View>
 
         {/* Bank & Product */}
         <View style={styles.infoCol}>
-          <Text style={styles.label}>Bank / Product</Text>
+          <Text style={styles.label}>{i18n.t('operationalqueuecard.bank_product','Bank / Product')} </Text>
           <Text style={styles.valueText} numberOfLines={1}>
             {appItem.bank_name || 'Bank'} • {appItem.product_name || 'Product'}
           </Text>
@@ -95,7 +97,7 @@ export const OperationalQueueCard: React.FC<OperationalQueueCardProps> = ({
 
         {/* PAN / Stage */}
         <View style={styles.infoCol}>
-          <Text style={styles.label}>Masked PAN</Text>
+          <Text style={styles.label}>{i18n.t('operationalqueuecard.masked_pan','Masked PAN')} </Text>
           <Text style={[styles.valueText, styles.panText]}>
             {maskPan(appItem.pan_number || appItem.pan)}
           </Text>
@@ -139,7 +141,7 @@ export const OperationalQueueCard: React.FC<OperationalQueueCardProps> = ({
               style={[styles.actionBtn, { backgroundColor: colors.primary }]}
               onPress={() => onAction('VERIFY_KYC')}
             >
-              <Text style={styles.actionBtnText}>Verify KYC</Text>
+              <Text style={styles.actionBtnText}>{i18n.t('operationalqueuecard.verify_kyc','Verify KYC')} </Text>
             </TouchableOpacity>
           )}
 
@@ -148,7 +150,7 @@ export const OperationalQueueCard: React.FC<OperationalQueueCardProps> = ({
               style={[styles.actionBtn, { backgroundColor: colors.info }]}
               onPress={() => onAction('VERIFY_PAN')}
             >
-              <Text style={styles.actionBtnText}>Check PAN</Text>
+              <Text style={styles.actionBtnText}>{i18n.t('operationalqueuecard.check_pan','Check PAN')} </Text>
             </TouchableOpacity>
           )}
 
@@ -157,7 +159,7 @@ export const OperationalQueueCard: React.FC<OperationalQueueCardProps> = ({
               style={[styles.actionBtn, { backgroundColor: '#8B5CF6' }]}
               onPress={() => onAction('UPDATE_QD')}
             >
-              <Text style={styles.actionBtnText}>QD Update</Text>
+              <Text style={styles.actionBtnText}>{i18n.t('operationalqueuecard.qd_update','QD Update')} </Text>
             </TouchableOpacity>
           )}
 
@@ -166,7 +168,7 @@ export const OperationalQueueCard: React.FC<OperationalQueueCardProps> = ({
               style={[styles.actionBtn, { backgroundColor: colors.warning }]}
               onPress={() => onAction('UPDATE_REMARK')}
             >
-              <Text style={styles.actionBtnText}>Add Remark</Text>
+              <Text style={styles.actionBtnText}>{i18n.t('operationalqueuecard.add_remark','Add Remark')} </Text>
             </TouchableOpacity>
           )}
 
@@ -175,12 +177,12 @@ export const OperationalQueueCard: React.FC<OperationalQueueCardProps> = ({
               style={[styles.actionBtn, { backgroundColor: colors.success }]}
               onPress={() => onAction('FINAL_STATUS')}
             >
-              <Text style={styles.actionBtnText}>Final Action</Text>
+              <Text style={styles.actionBtnText}>{i18n.t('operationalqueuecard.final_action','Final Action')} </Text>
             </TouchableOpacity>
           )}
 
           <TouchableOpacity style={styles.detailsBtn} onPress={onPress}>
-            <Text style={styles.detailsBtnText}>360° View →</Text>
+            <Text style={styles.detailsBtnText}>{i18n.t('operationalqueuecard.360_view','360° View →')} </Text>
           </TouchableOpacity>
         </View>
       </View>

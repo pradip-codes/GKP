@@ -5,6 +5,8 @@ import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
 import { spacing } from '../theme/spacing';
 import { Icon } from './Icon';
+import i18n from '../i18n';
+import { useTranslation } from 'react-i18next';
 
 interface EmployeeTopBarProps {
   onMenuPress: () => void;
@@ -63,8 +65,8 @@ export function EmployeeTopBar({ onMenuPress, unreadCount = 0, isManager = false
           </TouchableOpacity>
           <Image source={require('../assets/images/logo.png')} style={styles.navbarLogo} resizeMode="contain" />
           <View>
-            <Text style={[styles.navbarBrand, { color: isDark ? themeColors.text : '#111827' }]}>GharKaPaisa</Text>
-            <Text style={[styles.navbarSub, { color: themeColors.textLight }]}>Employee Portal</Text>
+            <Text style={[styles.navbarBrand, { color: isDark ? themeColors.text : '#111827' }]}>{i18n.t('employeetopbar.gharkapaisa','GharKaPaisa')} </Text>
+            <Text style={[styles.navbarSub, { color: themeColors.textLight }]}>{i18n.t('employeetopbar.employee_portal','Employee Portal')} </Text>
           </View>
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -139,7 +141,7 @@ export function EmployeeTopBar({ onMenuPress, unreadCount = 0, isManager = false
                 activeOpacity={0.7}
               >
                 <Icon name="log-out" size={18} color={themeColors.error} />
-                <Text style={[styles.menuItemText, { color: themeColors.error }]}>Logout</Text>
+                <Text style={[styles.menuItemText, { color: themeColors.error }]}>{i18n.t('employeetopbar.logout','Logout')} </Text>
               </TouchableOpacity>
             </ScrollView>
           </View>

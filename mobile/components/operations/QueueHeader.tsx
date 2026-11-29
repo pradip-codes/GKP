@@ -3,6 +3,8 @@ import { View, Text, StyleSheet, TextInput, TouchableOpacity } from 'react-nativ
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { spacing } from '../../theme/spacing';
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
 
 export interface QueueHeaderProps {
   title: string;
@@ -50,14 +52,14 @@ export const QueueHeader: React.FC<QueueHeaderProps> = ({
         <View style={styles.statsRow}>
           {pendingCount !== undefined && (
             <View style={[styles.statBox, { backgroundColor: '#FEF3C7' }]}>
-              <Text style={[styles.statLabel, { color: '#92400E' }]}>Pending</Text>
+              <Text style={[styles.statLabel, { color: '#92400E' }]}>{i18n.t('queueheader.pending','Pending')} </Text>
               <Text style={[styles.statValue, { color: '#92400E' }]}>{pendingCount}</Text>
             </View>
           )}
 
           {verifiedCount !== undefined && (
             <View style={[styles.statBox, { backgroundColor: '#DCFCE7' }]}>
-              <Text style={[styles.statLabel, { color: colors.success }]}>Verified</Text>
+              <Text style={[styles.statLabel, { color: colors.success }]}>{i18n.t('queueheader.verified','Verified')} </Text>
               <Text style={[styles.statValue, { color: colors.success }]}>{verifiedCount}</Text>
             </View>
           )}
@@ -70,7 +72,7 @@ export const QueueHeader: React.FC<QueueHeaderProps> = ({
           <Text style={styles.searchIcon}>🔍</Text>
           <TextInput
             style={styles.searchInput}
-            placeholder="Search App #, Name, Mobile, PAN..."
+            placeholder={i18n.t('queueheader.search_app_name_mobile_pan','Search App #, Name, Mobile, PAN...')}
             placeholderTextColor={colors.textLight}
             value={searchValue}
             onChangeText={onSearchChange}
@@ -88,7 +90,7 @@ export const QueueHeader: React.FC<QueueHeaderProps> = ({
           style={[styles.filterBtn, hasActiveFilters && styles.filterBtnActive]}
           onPress={onFilterPress}
         >
-          <Text style={[styles.filterIcon, hasActiveFilters && styles.filterIconActive]}>⚡ Filters</Text>
+          <Text style={[styles.filterIcon, hasActiveFilters && styles.filterIconActive]}>{i18n.t('queueheader.filters','⚡ Filters')} </Text>
         </TouchableOpacity>
       </View>
     </View>

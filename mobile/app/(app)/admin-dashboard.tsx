@@ -7,9 +7,12 @@ import { Icon } from '../../components/Icon';
 import apiClient from '../../services/api';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
 
 // Mobile port of website AdminDashboard.jsx — "Admin Dashboard Analytics"
 export default function AdminDashboardScreen() {
+  useTranslation(); // subscribe to language changes
   const { colors: tc, isDark } = useTheme() as any;
   const router = useRouter();
   const { user } = useAuth();
@@ -83,7 +86,7 @@ export default function AdminDashboardScreen() {
     return (
       <View style={styles.center}>
         <ActivityIndicator size="large" color={colors.primary} />
-        <Text style={{ color: textMuted, marginTop: 10 }}>Loading admin dashboard...</Text>
+        <Text style={{ color: textMuted, marginTop: 10 }}>{i18n.t('admin_dashboard.loading_admin_dashboard','Loading admin dashboard...')} </Text>
       </View>
     );
   }
@@ -97,12 +100,12 @@ export default function AdminDashboardScreen() {
       {/* Top banner — "Admin Dashboard Analytics" */}
       <View style={[styles.headerCard, { backgroundColor: cardBg, borderColor: border }]}>
         <View style={{ flex: 1 }}>
-          <Text style={{ fontSize: 20, fontWeight: '900', color: textPrimary }}>Admin Dashboard Analytics</Text>
+          <Text style={{ fontSize: 20, fontWeight: '900', color: textPrimary }}>{i18n.t('admin_dashboard.admin_dashboard_analytics','Admin Dashboard Analytics')} </Text>
           <Text style={{ fontSize: 12, color: textMuted, marginTop: 2 }}>{user?.full_name || 'Administrator'}</Text>
         </View>
         <TouchableOpacity style={[styles.refreshBtn, { backgroundColor: bgSecondary, borderColor: border }]} onPress={() => fetchData(true)}>
           <Icon name="refresh" size={15} color={textPrimary} />
-          <Text style={{ fontSize: 12, fontWeight: '800', color: textPrimary, marginLeft: 6 }}>Refresh Data</Text>
+          <Text style={{ fontSize: 12, fontWeight: '800', color: textPrimary, marginLeft: 6 }}>{i18n.t('admin_dashboard.refresh_data','Refresh Data')} </Text>
         </TouchableOpacity>
       </View>
 
@@ -130,9 +133,9 @@ export default function AdminDashboardScreen() {
       {isAdministrativeOperator && (
         <View style={[styles.section, { backgroundColor: cardBg, borderColor: border }]}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-            <Text style={{ fontSize: 15, fontWeight: '900', color: textPrimary }}>Lead pipeline</Text>
+            <Text style={{ fontSize: 15, fontWeight: '900', color: textPrimary }}>{i18n.t('admin_dashboard.lead_pipeline','Lead pipeline')} </Text>
             <TouchableOpacity onPress={() => router.push('/leads' as any)} style={[styles.smallBtn, { borderColor: border, backgroundColor: bgSecondary }]}>
-              <Text style={{ fontSize: 12, fontWeight: '800', color: textPrimary }}>Open leads</Text>
+              <Text style={{ fontSize: 12, fontWeight: '800', color: textPrimary }}>{i18n.t('admin_dashboard.open_leads','Open leads')} </Text>
             </TouchableOpacity>
           </View>
           {[
@@ -154,10 +157,10 @@ export default function AdminDashboardScreen() {
           <View style={[styles.section, { backgroundColor: cardBg, borderColor: border }]}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 }}>
               <Icon name="trophy" size={18} color="#10B981" />
-              <Text style={{ fontSize: 15, fontWeight: '900', color: textPrimary }}>Top Performing Partners</Text>
+              <Text style={{ fontSize: 15, fontWeight: '900', color: textPrimary }}>{i18n.t('admin_dashboard.top_performing_partners','Top Performing Partners')} </Text>
             </View>
             {topPartners.length === 0 ? (
-              <Text style={{ fontSize: 13, color: textMuted, textAlign: 'center', paddingVertical: 20 }}>No active partner activity logged.</Text>
+              <Text style={{ fontSize: 13, color: textMuted, textAlign: 'center', paddingVertical: 20 }}>{i18n.t('admin_dashboard.no_active_partner_activity_logged','No active partner activity logged.')} </Text>
             ) : topPartners.map((p: any, idx: number) => (
               <View key={idx} style={[styles.pipeRow, { borderColor: border }]}>
                 <View style={{ flex: 1 }}>
@@ -171,9 +174,9 @@ export default function AdminDashboardScreen() {
           </View>
 
           <View style={[styles.section, { backgroundColor: cardBg, borderColor: border }]}>
-            <Text style={{ fontSize: 15, fontWeight: '900', color: textPrimary, marginBottom: 12 }}>Applications by Product</Text>
+            <Text style={{ fontSize: 15, fontWeight: '900', color: textPrimary, marginBottom: 12 }}>{i18n.t('admin_dashboard.applications_by_product','Applications by Product')} </Text>
             {productStats.length === 0 ? (
-              <Text style={{ fontSize: 13, color: textMuted, textAlign: 'center', paddingVertical: 20 }}>No product data available.</Text>
+              <Text style={{ fontSize: 13, color: textMuted, textAlign: 'center', paddingVertical: 20 }}>{i18n.t('admin_dashboard.no_product_data_available','No product data available.')} </Text>
             ) : productStats.slice(0, 10).map((p: any, idx: number) => (
               <View key={idx} style={[styles.pipeRow, { borderColor: border }]}>
                 <Text style={{ flex: 1, fontSize: 13, fontWeight: '600', color: textPrimary }} numberOfLines={1}>{p.product_name || p.name || p.bank_name || 'Product'}</Text>
@@ -186,7 +189,7 @@ export default function AdminDashboardScreen() {
 
       {/* Quick actions — website equivalent navigation cards */}
       <View style={styles.section}>
-        <Text style={{ fontSize: 16, fontWeight: '900', color: textPrimary, marginBottom: 12 }}>Quick Actions</Text>
+        <Text style={{ fontSize: 16, fontWeight: '900', color: textPrimary, marginBottom: 12 }}>{i18n.t('admin_dashboard.quick_actions','Quick Actions')} </Text>
         {[
           { title: 'Manage Partners', desc: 'View and manage partner accounts', icon: 'people', path: '/admin-partners' },
           { title: 'Withdrawals', desc: 'Approve or reject withdrawal requests', icon: 'wallet', path: '/admin-withdrawals' },

@@ -14,8 +14,11 @@ import { Icon } from '../../components/Icon';
 import PartnerDashboardScreen from './partner-dashboard';
 import TeamDashboardScreen from './team-dashboard';
 import EmployeeDashboardScreen from './employee-dashboard';
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
 
 export default function DashboardScreen() {
+  useTranslation(); // subscribe to language changes
   const { user, userRole, userDesignation, reloadUser, logout } = useAuth();
   const { colors, isDark } = useTheme();
   const [refreshing, setRefreshing] = React.useState(false);
@@ -53,7 +56,7 @@ export default function DashboardScreen() {
           <Text style={styles.avatarText}>{(user?.full_name || user?.email || 'U')[0].toUpperCase()}</Text>
         </View>
         <View style={styles.headerTextContainer}>
-          <Text style={[styles.greeting, { color: colors.textLight }]}>Welcome back,</Text>
+          <Text style={[styles.greeting, { color: colors.textLight }]}>{i18n.t('dashboard.welcome_back','Welcome back,')} </Text>
           <Text style={[styles.userName, { color: colors.text }]}>{user?.full_name || user?.name || user?.email}</Text>
           <View style={styles.roleContainer}>
             <StatusBadge status={userRole} />
@@ -71,14 +74,14 @@ export default function DashboardScreen() {
             activeOpacity={0.7}
           >
             <Icon name="log-out" size={15} color={colors.error} />
-            <Text style={[styles.logoutText, { color: colors.error }]}>Logout</Text>
+            <Text style={[styles.logoutText, { color: colors.error }]}>{i18n.t('dashboard.logout','Logout')} </Text>
           </TouchableOpacity>
         </View>
       </View>
 
       {/* Role-Specific Overview Banner */}
       <Card style={styles.bannerCard}>
-        <Text style={styles.bannerTitle}>GharKaPaisa Operational Hub</Text>
+        <Text style={styles.bannerTitle}>{i18n.t('dashboard.gharkapaisa_operational_hub','GharKaPaisa Operational Hub')} </Text>
         <Text style={styles.bannerText}>
           {userRole === 'EMPLOYEE' && `Department: ${user?.department || 'Operations'}`}
           {['ADMIN', 'SUPER_ADMIN'].includes(userRole as string) && 'System Administrative & Queue Manager'}
@@ -88,10 +91,10 @@ export default function DashboardScreen() {
       {/* Designation-Based Queue Box */}
       {userDesignation ? (
         <Card style={styles.queueCard}>
-          <Text style={styles.queueTitle}>Assigned Operational Queue</Text>
+          <Text style={styles.queueTitle}>{i18n.t('dashboard.assigned_operational_queue','Assigned Operational Queue')} </Text>
           <Text style={styles.queueDesc}>Active Workspace Queue: {userDesignation}</Text>
           <Button
-            title="Open Operational Queue"
+            title={i18n.t('dashboard.open_operational_queue','Open Operational Queue')}
             onPress={() => router.push('/(app)/op-queue')}
             variant="outline"
             style={{ marginTop: spacing.sm }}
@@ -101,35 +104,35 @@ export default function DashboardScreen() {
 
       {/* Action Quick Launch */}
       <Card>
-        <Text style={styles.cardHeader}>Quick Actions</Text>
+        <Text style={styles.cardHeader}>{i18n.t('dashboard.quick_actions','Quick Actions')} </Text>
         <View style={styles.actionGrid}>
           {userDesignation ? (
             <Button
-              title="Operational Queue Desk"
+              title={i18n.t('dashboard.operational_queue_desk','Operational Queue Desk')}
               onPress={() => router.push('/(app)/op-queue')}
               style={styles.actionBtn}
             />
           ) : null}
           <Button
-            title="All Applications"
+            title={i18n.t('dashboard.all_applications','All Applications')}
             onPress={() => router.push('/(app)/applications')}
             variant={userDesignation ? 'secondary' : 'primary'}
             style={styles.actionBtn}
           />
           <Button
-            title="Leads & Customers"
+            title={i18n.t('dashboard.leads_customers','Leads & Customers')}
             onPress={() => router.push('/(app)/leads')}
             variant="secondary"
             style={styles.actionBtn}
           />
           <Button
-            title="Notifications"
+            title={i18n.t('dashboard.notifications','Notifications')}
             onPress={() => router.push('/(app)/notifications')}
             variant="secondary"
             style={styles.actionBtn}
           />
           <Button
-            title="My Profile"
+            title={i18n.t('dashboard.my_profile','My Profile')}
             onPress={() => router.push('/(app)/profile')}
             variant="outline"
             style={styles.actionBtn}

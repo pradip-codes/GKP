@@ -10,6 +10,8 @@ import { colors } from '../theme/colors';
 import { spacing } from '../theme/spacing';
 import { Card } from './Card';
 import { Icon } from './Icon';
+import i18n from '../i18n';
+import { useTranslation } from 'react-i18next';
 
 interface CardItem {
   id: string;
@@ -29,12 +31,13 @@ interface CardComparisonProps {
 }
 
 export default function CardComparison({ cards, onRemoveCard }: CardComparisonProps) {
+  useTranslation(); // subscribe to language changes
   if (cards.length === 0) {
     return (
       <View style={styles.emptyContainer}>
         <Icon name="credit-card" size={48} color={colors.textLight} />
-        <Text style={styles.emptyText}>No cards selected for comparison</Text>
-        <Text style={styles.emptySubtext}>Add at least 2 cards to compare</Text>
+        <Text style={styles.emptyText}>{i18n.t('cardcomparison.no_cards_selected_for_comparison','No cards selected for comparison')} </Text>
+        <Text style={styles.emptySubtext}>{i18n.t('cardcomparison.add_at_least_2_cards_to_compare','Add at least 2 cards to compare')} </Text>
       </View>
     );
   }
@@ -42,7 +45,7 @@ export default function CardComparison({ cards, onRemoveCard }: CardComparisonPr
   return (
     <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
       <View style={styles.header}>
-        <Text style={styles.title}>Compare Credit Cards</Text>
+        <Text style={styles.title}>{i18n.t('cardcomparison.compare_credit_cards','Compare Credit Cards')} </Text>
         <Text style={styles.subtitle}>{cards.length} cards selected</Text>
       </View>
 
@@ -64,7 +67,7 @@ export default function CardComparison({ cards, onRemoveCard }: CardComparisonPr
       <Card style={styles.comparisonTable}>
         <View style={styles.row}>
           <View style={styles.labelCell}>
-            <Text style={styles.label}>Annual Fee</Text>
+            <Text style={styles.label}>{i18n.t('cardcomparison.annual_fee','Annual Fee')} </Text>
           </View>
           {cards.map((card) => (
             <View key={card.id} style={styles.valueCell}>
@@ -75,7 +78,7 @@ export default function CardComparison({ cards, onRemoveCard }: CardComparisonPr
 
         <View style={styles.row}>
           <View style={styles.labelCell}>
-            <Text style={styles.label}>Interest Rate</Text>
+            <Text style={styles.label}>{i18n.t('cardcomparison.interest_rate','Interest Rate')} </Text>
           </View>
           {cards.map((card) => (
             <View key={card.id} style={styles.valueCell}>
@@ -86,7 +89,7 @@ export default function CardComparison({ cards, onRemoveCard }: CardComparisonPr
 
         <View style={styles.row}>
           <View style={styles.labelCell}>
-            <Text style={styles.label}>Rewards</Text>
+            <Text style={styles.label}>{i18n.t('cardcomparison.rewards','Rewards')} </Text>
           </View>
           {cards.map((card) => (
             <View key={card.id} style={styles.valueCell}>
@@ -97,7 +100,7 @@ export default function CardComparison({ cards, onRemoveCard }: CardComparisonPr
 
         <View style={styles.row}>
           <View style={styles.labelCell}>
-            <Text style={styles.label}>Key Features</Text>
+            <Text style={styles.label}>{i18n.t('cardcomparison.key_features','Key Features')} </Text>
           </View>
           {cards.map((card) => (
             <View key={card.id} style={styles.valueCell}>
@@ -109,7 +112,7 @@ export default function CardComparison({ cards, onRemoveCard }: CardComparisonPr
                   </View>
                 ))
               ) : (
-                <Text style={styles.value}>N/A</Text>
+                <Text style={styles.value}>{i18n.t('cardcomparison.n_a','N/A')} </Text>
               )}
             </View>
           ))}
@@ -117,7 +120,7 @@ export default function CardComparison({ cards, onRemoveCard }: CardComparisonPr
 
         <View style={styles.row}>
           <View style={styles.labelCell}>
-            <Text style={styles.label}>Description</Text>
+            <Text style={styles.label}>{i18n.t('cardcomparison.description','Description')} </Text>
           </View>
           {cards.map((card) => (
             <View key={card.id} style={styles.valueCell}>
@@ -128,7 +131,7 @@ export default function CardComparison({ cards, onRemoveCard }: CardComparisonPr
       </Card>
 
       <View style={styles.recommendationSection}>
-        <Text style={styles.recommendationTitle}>💡 Recommendation</Text>
+        <Text style={styles.recommendationTitle}>{i18n.t('cardcomparison.recommendation','💡 Recommendation')} </Text>
         <Card style={styles.recommendationCard}>
           <Text style={styles.recommendationText}>
             Based on the comparison, we recommend reviewing the annual fees and rewards programs to choose the card that best fits your spending habits.

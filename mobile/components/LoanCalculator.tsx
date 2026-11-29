@@ -12,8 +12,11 @@ import { spacing } from '../theme/spacing';
 import { Card } from './Card';
 import { Button } from './Button';
 import { Icon } from './Icon';
+import i18n from '../i18n';
+import { useTranslation } from 'react-i18next';
 
 export default function LoanCalculator() {
+  useTranslation(); // subscribe to language changes
   const [loanAmount, setLoanAmount] = useState('500000');
   const [interestRate, setInterestRate] = useState('12');
   const [tenure, setTenure] = useState('24');
@@ -50,48 +53,48 @@ export default function LoanCalculator() {
 
   return (
     <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
-      <Text style={styles.title}>Loan EMI Calculator</Text>
-      <Text style={styles.subtitle}>Calculate your monthly EMI instantly</Text>
+      <Text style={styles.title}>{i18n.t('loancalculator.loan_emi_calculator','Loan EMI Calculator')} </Text>
+      <Text style={styles.subtitle}>{i18n.t('loancalculator.calculate_your_monthly_emi_instantly','Calculate your monthly EMI instantly')} </Text>
 
       <Card style={styles.calculatorCard}>
         <View style={styles.inputGroup}>
-          <Text style={styles.label}>Loan Amount (₹)</Text>
+          <Text style={styles.label}>{i18n.t('loancalculator.loan_amount','Loan Amount (₹)')} </Text>
           <TextInput
             style={styles.input}
             value={loanAmount}
             onChangeText={setLoanAmount}
             keyboardType="numeric"
-            placeholder="Enter loan amount"
+            placeholder={i18n.t('loancalculator.enter_loan_amount','Enter loan amount')}
             placeholderTextColor={colors.textLight}
           />
         </View>
 
         <View style={styles.inputGroup}>
-          <Text style={styles.label}>Interest Rate (% p.a.)</Text>
+          <Text style={styles.label}>{i18n.t('loancalculator.interest_rate_p_a','Interest Rate (% p.a.)')} </Text>
           <TextInput
             style={styles.input}
             value={interestRate}
             onChangeText={setInterestRate}
             keyboardType="numeric"
-            placeholder="Enter interest rate"
+            placeholder={i18n.t('loancalculator.enter_interest_rate','Enter interest rate')}
             placeholderTextColor={colors.textLight}
           />
         </View>
 
         <View style={styles.inputGroup}>
-          <Text style={styles.label}>Loan Tenure (Months)</Text>
+          <Text style={styles.label}>{i18n.t('loancalculator.loan_tenure_months','Loan Tenure (Months)')} </Text>
           <TextInput
             style={styles.input}
             value={tenure}
             onChangeText={setTenure}
             keyboardType="numeric"
-            placeholder="Enter tenure in months"
+            placeholder={i18n.t('loancalculator.enter_tenure_in_months','Enter tenure in months')}
             placeholderTextColor={colors.textLight}
           />
         </View>
 
         <Button
-          title="Calculate EMI"
+          title={i18n.t('loancalculator.calculate_emi','Calculate EMI')}
           onPress={handleCalculate}
           style={styles.calculateButton}
         />
@@ -101,32 +104,32 @@ export default function LoanCalculator() {
         <Card style={styles.resultCard}>
           <View style={styles.resultHeader}>
             <Icon name="calculator" size={24} color={colors.primary} />
-            <Text style={styles.resultTitle}>EMI Calculation Result</Text>
+            <Text style={styles.resultTitle}>{i18n.t('loancalculator.emi_calculation_result','EMI Calculation Result')} </Text>
           </View>
 
           <View style={styles.resultRow}>
-            <Text style={styles.resultLabel}>Monthly EMI</Text>
+            <Text style={styles.resultLabel}>{i18n.t('loancalculator.monthly_emi','Monthly EMI')} </Text>
             <Text style={styles.resultValue}>₹{result.emi}</Text>
           </View>
 
           <View style={styles.resultRow}>
-            <Text style={styles.resultLabel}>Total Interest</Text>
+            <Text style={styles.resultLabel}>{i18n.t('loancalculator.total_interest','Total Interest')} </Text>
             <Text style={styles.resultValue}>₹{result.totalInterest}</Text>
           </View>
 
           <View style={styles.resultRow}>
-            <Text style={styles.resultLabel}>Total Payment</Text>
+            <Text style={styles.resultLabel}>{i18n.t('loancalculator.total_payment','Total Payment')} </Text>
             <Text style={[styles.resultValue, styles.resultValueHighlight]}>₹{result.totalPayment}</Text>
           </View>
 
           <View style={styles.resultBreakdown}>
             <View style={styles.breakdownItem}>
               <View style={[styles.breakdownBar, { backgroundColor: colors.primary, width: '70%' }]} />
-              <Text style={styles.breakdownLabel}>Principal: 70%</Text>
+              <Text style={styles.breakdownLabel}>{i18n.t('loancalculator.principal_70','Principal: 70%')} </Text>
             </View>
             <View style={styles.breakdownItem}>
               <View style={[styles.breakdownBar, { backgroundColor: colors.accent, width: '30%' }]} />
-              <Text style={styles.breakdownLabel}>Interest: 30%</Text>
+              <Text style={styles.breakdownLabel}>{i18n.t('loancalculator.interest_30','Interest: 30%')} </Text>
             </View>
           </View>
         </Card>

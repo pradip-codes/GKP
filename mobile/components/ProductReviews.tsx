@@ -13,6 +13,8 @@ import { spacing } from '../theme/spacing';
 import { Card } from './Card';
 import { Icon } from './Icon';
 import { Button } from './Button';
+import i18n from '../i18n';
+import { useTranslation } from 'react-i18next';
 
 interface Review {
   id: string;
@@ -24,6 +26,7 @@ interface Review {
 }
 
 export default function ProductReviews({ productId }: { productId: string }) {
+  useTranslation(); // subscribe to language changes
   const [reviews, setReviews] = useState<Review[]>([]);
   const [loading, setLoading] = useState(false);
   const [showAddReview, setShowAddReview] = useState(false);
@@ -137,13 +140,13 @@ export default function ProductReviews({ productId }: { productId: string }) {
         onPress={() => setShowAddReview(!showAddReview)}
       >
         <Icon name="plus-circle" size={20} color={colors.primary} />
-        <Text style={styles.addReviewText}>Write a Review</Text>
+        <Text style={styles.addReviewText}>{i18n.t('productreviews.write_a_review','Write a Review')} </Text>
       </TouchableOpacity>
 
       {/* Add Review Form */}
       {showAddReview && (
         <Card style={styles.reviewFormCard}>
-          <Text style={styles.formTitle}>Write Your Review</Text>
+          <Text style={styles.formTitle}>{i18n.t('productreviews.write_your_review','Write Your Review')} </Text>
           <View style={styles.ratingSelector}>
             {[1, 2, 3, 4, 5].map(star => (
               <TouchableOpacity
@@ -161,26 +164,26 @@ export default function ProductReviews({ productId }: { productId: string }) {
           </View>
           <TextInput
             style={styles.input}
-            placeholder="Review Title"
+            placeholder={i18n.t('productreviews.review_title','Review Title')}
             value={newTitle}
             onChangeText={setNewTitle}
             placeholderTextColor={colors.textLight}
           />
           <TextInput
             style={[styles.input, styles.textArea]}
-            placeholder="Write your review..."
+            placeholder={i18n.t('productreviews.write_your_review','Write your review...')}
             value={newComment}
             onChangeText={setNewComment}
             multiline
             numberOfLines={4}
             placeholderTextColor={colors.textLight}
           />
-          <Button title="Submit Review" onPress={handleSubmitReview} />
+          <Button title={i18n.t('productreviews.submit_review','Submit Review')} onPress={handleSubmitReview} />
         </Card>
       )}
 
       {/* Reviews List */}
-      <Text style={styles.sectionTitle}>Reviews</Text>
+      <Text style={styles.sectionTitle}>{i18n.t('productreviews.reviews','Reviews')} </Text>
       {[...reviews, ...mockReviews].map(review => (
         <Card key={review.id} style={styles.reviewCard}>
           <View style={styles.reviewHeader}>

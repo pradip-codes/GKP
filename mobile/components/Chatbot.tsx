@@ -14,6 +14,8 @@ import { spacing } from '../theme/spacing';
 import { Card } from './Card';
 import { Icon } from './Icon';
 import { Button } from './Button';
+import i18n from '../i18n';
+import { useTranslation } from 'react-i18next';
 
 interface Message {
   id: string;
@@ -35,6 +37,7 @@ const faqResponses: Record<string, string> = {
 };
 
 export default function Chatbot() {
+  useTranslation(); // subscribe to language changes
   const [messages, setMessages] = useState<Message[]>([
     {
       id: '1',
@@ -117,8 +120,8 @@ export default function Chatbot() {
             <Icon name="bot" size={24} color="#fff" />
           </View>
           <View>
-            <Text style={styles.headerTitle}>GharKaPaisa Assistant</Text>
-            <Text style={styles.headerSubtitle}>Online • Replying instantly</Text>
+            <Text style={styles.headerTitle}>{i18n.t('chatbot.gharkapaisa_assistant','GharKaPaisa Assistant')} </Text>
+            <Text style={styles.headerSubtitle}>{i18n.t('chatbot.online_replying_instantly','Online • Replying instantly')} </Text>
           </View>
         </View>
       </View>
@@ -157,7 +160,7 @@ export default function Chatbot() {
         )}
 
         <View style={styles.quickQuestions}>
-          <Text style={styles.quickQuestionsTitle}>Quick Questions:</Text>
+          <Text style={styles.quickQuestionsTitle}>{i18n.t('chatbot.quick_questions','Quick Questions:')} </Text>
           {quickQuestions.map((question, index) => (
             <TouchableOpacity
               key={index}
@@ -175,7 +178,7 @@ export default function Chatbot() {
           style={styles.input}
           value={inputText}
           onChangeText={setInputText}
-          placeholder="Type your message..."
+          placeholder={i18n.t('chatbot.type_your_message','Type your message...')}
           placeholderTextColor={colors.textLight}
           multiline
         />

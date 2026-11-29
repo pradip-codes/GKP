@@ -19,6 +19,8 @@ import { spacing } from '../theme/spacing';
 import apiClient from '../services/api';
 import { generatePartnerShareLink } from '../services/partner.service';
 import { resolveMediaUrl } from '../services/messenger.service';
+import i18n from '../i18n';
+import { useTranslation } from 'react-i18next';
 
 // ── Ported from frontend/src/modules/partner/dashboard/PartnerCategoryOverview.jsx ──
 
@@ -311,6 +313,7 @@ const CATEGORY_META: Record<CategoryKind, {
 };
 
 export default function EmployeeCategoryOverview({ category = 'credit_card' as CategoryKind }: { category?: CategoryKind }) {
+  useTranslation(); // subscribe to language changes
   const { colors, isDark } = useTheme();
   const router = useRouter();
   const meta = CATEGORY_META[category];
@@ -580,7 +583,7 @@ export default function EmployeeCategoryOverview({ category = 'credit_card' as C
             {payout > 0 ? `Earn ₹${payout.toLocaleString('en-IN')}` : 'Best Rate'}
           </Text>
           <View style={styles.matchApplyRow}>
-            <Text style={[styles.matchApply, { color: colors.primary }]}>View & Apply</Text>
+            <Text style={[styles.matchApply, { color: colors.primary }]}>{i18n.t('employeecategoryoverview.view_apply','View & Apply')} </Text>
             <Icon name="arrow-forward" size={13} color={colors.primary} />
           </View>
         </View>
@@ -909,7 +912,7 @@ export default function EmployeeCategoryOverview({ category = 'credit_card' as C
                             style={[styles.entityProductApply, { backgroundColor: colors.primary }]}
                             onPress={() => handleApplyProduct(p)}
                           >
-                            <Text style={styles.entityProductApplyText}>Apply</Text>
+                            <Text style={styles.entityProductApplyText}>{i18n.t('employeecategoryoverview.apply','Apply')} </Text>
                           </TouchableOpacity>
                         </View>
                       );

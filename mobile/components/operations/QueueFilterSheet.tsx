@@ -4,6 +4,8 @@ import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { spacing } from '../../theme/spacing';
 import { Button } from '../Button';
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
 
 export interface QueueFilterSheetProps {
   visible: boolean;
@@ -81,7 +83,7 @@ export const QueueFilterSheet: React.FC<QueueFilterSheetProps> = ({
         <View style={styles.sheetContainer}>
           {/* Header */}
           <View style={styles.sheetHeader}>
-            <Text style={styles.sheetTitle}>Filter Operational Queue</Text>
+            <Text style={styles.sheetTitle}>{i18n.t('queuefiltersheet.filter_operational_queue','Filter Operational Queue')} </Text>
             <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
               <Text style={styles.closeBtnText}>✕</Text>
             </TouchableOpacity>
@@ -89,7 +91,7 @@ export const QueueFilterSheet: React.FC<QueueFilterSheetProps> = ({
 
           <ScrollView style={styles.sheetContent}>
             {/* Application Status Filter */}
-            <Text style={styles.sectionLabel}>Application Status</Text>
+            <Text style={styles.sectionLabel}>{i18n.t('queuefiltersheet.application_status','Application Status')} </Text>
             <View style={styles.chipRow}>
               {STATUS_OPTIONS.map((opt) => (
                 <TouchableOpacity
@@ -105,7 +107,7 @@ export const QueueFilterSheet: React.FC<QueueFilterSheetProps> = ({
             </View>
 
             {/* KYC Status Filter */}
-            <Text style={styles.sectionLabel}>KYC Status</Text>
+            <Text style={styles.sectionLabel}>{i18n.t('queuefiltersheet.kyc_status','KYC Status')} </Text>
             <View style={styles.chipRow}>
               {KYC_STATUS_OPTIONS.map((opt) => (
                 <TouchableOpacity
@@ -121,28 +123,28 @@ export const QueueFilterSheet: React.FC<QueueFilterSheetProps> = ({
             </View>
 
             {/* Stage Search Input */}
-            <Text style={styles.sectionLabel}>VKYC Stage / Keyword</Text>
+            <Text style={styles.sectionLabel}>{i18n.t('queuefiltersheet.vkyc_stage_keyword','VKYC Stage / Keyword')} </Text>
             <TextInput
               style={styles.textInput}
-              placeholder="e.g. Vkyc pending, Bio pending..."
+              placeholder={i18n.t('queuefiltersheet.e_g_vkyc_pending_bio_pending','e.g. Vkyc pending, Bio pending...')}
               placeholderTextColor={colors.textLight}
               value={vkycStage}
               onChangeText={setVkycStage}
             />
 
             {/* Date Filters */}
-            <Text style={styles.sectionLabel}>Date Range (YYYY-MM-DD)</Text>
+            <Text style={styles.sectionLabel}>{i18n.t('queuefiltersheet.date_range_yyyy_mm_dd','Date Range (YYYY-MM-DD)')} </Text>
             <View style={styles.dateRow}>
               <TextInput
                 style={[styles.textInput, { flex: 1 }]}
-                placeholder="Start Date"
+                placeholder={i18n.t('queuefiltersheet.start_date','Start Date')}
                 placeholderTextColor={colors.textLight}
                 value={startDate}
                 onChangeText={setStartDate}
               />
               <TextInput
                 style={[styles.textInput, { flex: 1 }]}
-                placeholder="End Date"
+                placeholder={i18n.t('queuefiltersheet.end_date','End Date')}
                 placeholderTextColor={colors.textLight}
                 value={endDate}
                 onChangeText={setEndDate}
@@ -152,8 +154,8 @@ export const QueueFilterSheet: React.FC<QueueFilterSheetProps> = ({
 
           {/* Footer Actions */}
           <View style={styles.footerRow}>
-            <Button title="Reset" onPress={handleReset} variant="outline" style={{ flex: 1 }} />
-            <Button title="Apply Filters" onPress={handleApply} style={{ flex: 2 }} />
+            <Button title={i18n.t('queuefiltersheet.reset','Reset')} onPress={handleReset} variant="outline" style={{ flex: 1 }} />
+            <Button title={i18n.t('queuefiltersheet.apply_filters','Apply Filters')} onPress={handleApply} style={{ flex: 2 }} />
           </View>
         </View>
       </View>

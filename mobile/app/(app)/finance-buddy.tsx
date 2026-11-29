@@ -20,8 +20,11 @@ import { Icon } from '../../components/Icon';
 import { chatbotService } from '../../services/chatbot.service';
 import { fetchCurrentUser } from '../../services/auth.service';
 import { ChatMessage, ChatChipAction, UserProfile } from '../../types';
+import i18n from '../../i18n';
+import { useTranslation } from 'react-i18next';
 
 export default function FinanceBuddyScreen() {
+  useTranslation(); // subscribe to language changes
   const { colors } = useTheme();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [inputText, setInputText] = useState('');
@@ -239,7 +242,7 @@ export default function FinanceBuddyScreen() {
           {!isUser && (
             <View style={styles.botAvatarRow}>
               <Icon name="shield" size={14} color={colors.primary} />
-              <Text style={styles.botAvatarTitle}>Finance Buddy</Text>
+              <Text style={styles.botAvatarTitle}>{i18n.t('finance_buddy.finance_buddy','Finance Buddy')} </Text>
             </View>
           )}
 
@@ -285,17 +288,17 @@ export default function FinanceBuddyScreen() {
             <Icon name="arrow-left" size={18} color={colors.text} />
           </TouchableOpacity>
           <View>
-            <Text style={styles.headerTitle}>Finance Buddy</Text>
+            <Text style={styles.headerTitle}>{i18n.t('finance_buddy.finance_buddy','Finance Buddy')} </Text>
             <View style={styles.onlineBadgeRow}>
               <View style={styles.onlineDot} />
-              <Text style={styles.onlineText}>AI Assistant • Online</Text>
+              <Text style={styles.onlineText}>{i18n.t('finance_buddy.ai_assistant_online','AI Assistant • Online')} </Text>
             </View>
           </View>
         </View>
 
         <TouchableOpacity style={styles.resetBtn} onPress={handleResetChat} disabled={sending}>
           <Icon name="clock" size={14} color={colors.primary} />
-          <Text style={styles.resetText}>Reset</Text>
+          <Text style={styles.resetText}>{i18n.t('finance_buddy.reset','Reset')} </Text>
         </TouchableOpacity>
       </View>
 
@@ -313,7 +316,7 @@ export default function FinanceBuddyScreen() {
       {sending && (
         <View style={styles.typingIndicator}>
           <ActivityIndicator size="small" color={colors.primary} />
-          <Text style={styles.typingText}>Finance Buddy is thinking...</Text>
+          <Text style={styles.typingText}>{i18n.t('finance_buddy.finance_buddy_is_thinking','Finance Buddy is thinking...')} </Text>
         </View>
       )}
 
@@ -321,7 +324,7 @@ export default function FinanceBuddyScreen() {
       <View style={styles.inputContainer}>
         <TextInput
           style={styles.input}
-          placeholder="Ask Finance Buddy..."
+          placeholder={i18n.t('finance_buddy.ask_finance_buddy','Ask Finance Buddy...')}
           placeholderTextColor={colors.textLight}
           value={inputText}
           onChangeText={setInputText}

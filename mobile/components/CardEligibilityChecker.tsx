@@ -12,8 +12,11 @@ import { spacing } from '../theme/spacing';
 import { Card } from './Card';
 import { Button } from './Button';
 import { Icon } from './Icon';
+import i18n from '../i18n';
+import { useTranslation } from 'react-i18next';
 
 export default function CardEligibilityChecker() {
+  useTranslation(); // subscribe to language changes
   const [age, setAge] = useState('');
   const [income, setIncome] = useState('');
   const [employmentType, setEmploymentType] = useState('');
@@ -82,36 +85,36 @@ export default function CardEligibilityChecker() {
 
   return (
     <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
-      <Text style={styles.title}>Credit Card Eligibility Checker</Text>
-      <Text style={styles.subtitle}>Check if you qualify for premium credit cards</Text>
+      <Text style={styles.title}>{i18n.t('cardeligibilitychecker.credit_card_eligibility_checker','Credit Card Eligibility Checker')} </Text>
+      <Text style={styles.subtitle}>{i18n.t('cardeligibilitychecker.check_if_you_qualify_for_premium_credit_cards','Check if you qualify for premium credit cards')} </Text>
 
       <Card style={styles.formCard}>
         <View style={styles.inputGroup}>
-          <Text style={styles.label}>Age</Text>
+          <Text style={styles.label}>{i18n.t('cardeligibilitychecker.age','Age')} </Text>
           <TextInput
             style={styles.input}
             value={age}
             onChangeText={setAge}
             keyboardType="numeric"
-            placeholder="Enter your age"
+            placeholder={i18n.t('cardeligibilitychecker.enter_your_age','Enter your age')}
             placeholderTextColor={colors.textLight}
           />
         </View>
 
         <View style={styles.inputGroup}>
-          <Text style={styles.label}>Annual Income (₹)</Text>
+          <Text style={styles.label}>{i18n.t('cardeligibilitychecker.annual_income','Annual Income (₹)')} </Text>
           <TextInput
             style={styles.input}
             value={income}
             onChangeText={setIncome}
             keyboardType="numeric"
-            placeholder="Enter annual income"
+            placeholder={i18n.t('cardeligibilitychecker.enter_annual_income','Enter annual income')}
             placeholderTextColor={colors.textLight}
           />
         </View>
 
         <View style={styles.inputGroup}>
-          <Text style={styles.label}>Employment Type</Text>
+          <Text style={styles.label}>{i18n.t('cardeligibilitychecker.employment_type','Employment Type')} </Text>
           <View style={styles.employmentTypes}>
             {employmentTypes.map((type) => (
               <TouchableOpacity
@@ -135,19 +138,19 @@ export default function CardEligibilityChecker() {
         </View>
 
         <View style={styles.inputGroup}>
-          <Text style={styles.label}>Credit Score</Text>
+          <Text style={styles.label}>{i18n.t('cardeligibilitychecker.credit_score','Credit Score')} </Text>
           <TextInput
             style={styles.input}
             value={creditScore}
             onChangeText={setCreditScore}
             keyboardType="numeric"
-            placeholder="Enter credit score (300-900)"
+            placeholder={i18n.t('cardeligibilitychecker.enter_credit_score_300_900','Enter credit score (300-900)')}
             placeholderTextColor={colors.textLight}
           />
         </View>
 
         <Button
-          title="Check Eligibility"
+          title={i18n.t('cardeligibilitychecker.check_eligibility','Check Eligibility')}
           onPress={checkEligibility}
           style={styles.checkButton}
         />
@@ -171,14 +174,14 @@ export default function CardEligibilityChecker() {
 
           {result.status === 'eligible' || result.status === 'high_eligible' ? (
             <View style={styles.recommendationSection}>
-              <Text style={styles.recommendationTitle}>Recommended Cards:</Text>
+              <Text style={styles.recommendationTitle}>{i18n.t('cardeligibilitychecker.recommended_cards','Recommended Cards:')} </Text>
               <View style={styles.recommendationItem}>
                 <Icon name="credit-card" size={16} color={colors.primary} />
-                <Text style={styles.recommendationText}>Lifetime Free Cards</Text>
+                <Text style={styles.recommendationText}>{i18n.t('cardeligibilitychecker.lifetime_free_cards','Lifetime Free Cards')} </Text>
               </View>
               <View style={styles.recommendationItem}>
                 <Icon name="credit-card" size={16} color={colors.primary} />
-                <Text style={styles.recommendationText}>Rewards Cards</Text>
+                <Text style={styles.recommendationText}>{i18n.t('cardeligibilitychecker.rewards_cards','Rewards Cards')} </Text>
               </View>
             </View>
           ) : null}

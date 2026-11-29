@@ -7,6 +7,8 @@ import { colors } from '../theme/colors';
 import { spacing } from '../theme/spacing';
 import { Icon } from './Icon';
 import { fetchPartnerWallet } from '../services/partner.service';
+import i18n from '../i18n';
+import { useTranslation } from 'react-i18next';
 
 interface PartnerTopBarProps {
   name?: string;
@@ -71,7 +73,7 @@ export function PartnerTopBar({ name, code, balance }: PartnerTopBarProps) {
       <View style={[styles.navbar, { backgroundColor: isDark ? themeColors.card : '#FFFFFF', borderColor: themeColors.border }]}>
         <View style={styles.navbarLeft}>
           <Image source={require('../assets/images/logo.png')} style={styles.navbarLogo} resizeMode="contain" />
-          <Text style={[styles.navbarBrand, { color: isDark ? themeColors.text : '#111827' }]}>GharKaPaisa</Text>
+          <Text style={[styles.navbarBrand, { color: isDark ? themeColors.text : '#111827' }]}>{i18n.t('partnertopbar.gharkapaisa','GharKaPaisa')} </Text>
         </View>
         <TouchableOpacity
           style={[styles.profileBtn, { backgroundColor: isDark ? themeColors.bg : '#F3F4F6' }]}
@@ -102,7 +104,7 @@ export function PartnerTopBar({ name, code, balance }: PartnerTopBarProps) {
             <View style={[styles.menuBalanceRow, { backgroundColor: isDark ? themeColors.bg : '#F8FAFC', borderColor: themeColors.border }]}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <Icon name="wallet" size={16} color="#10B981" />
-                <Text style={[styles.menuBalanceLabel, { color: themeColors.textLight }]}>Available Balance</Text>
+                <Text style={[styles.menuBalanceLabel, { color: themeColors.textLight }]}>{i18n.t('partnertopbar.available_balance','Available Balance')} </Text>
               </View>
               <Text style={[styles.menuBalanceValue, { color: isDark ? themeColors.text : '#111827' }]}>{walletBalance ?? '—'}</Text>
             </View>
@@ -134,7 +136,7 @@ export function PartnerTopBar({ name, code, balance }: PartnerTopBarProps) {
               activeOpacity={0.7}
             >
               <Icon name="log-out" size={18} color={themeColors.error} />
-              <Text style={[styles.menuItemText, { color: themeColors.error }]}>Logout</Text>
+              <Text style={[styles.menuItemText, { color: themeColors.error }]}>{i18n.t('partnertopbar.logout','Logout')} </Text>
             </TouchableOpacity>
           </View>
         </View>
