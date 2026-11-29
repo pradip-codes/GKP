@@ -59,12 +59,11 @@ const getTransactions = async (req, res, next) => {
     const { page, limit, offset } = getPaginationParams(req.query);
     const { type, status, from_date, to_date, search } = req.query;
 
-    // For team members, only show their own wallet transactions
-    let where = isTeamMember 
-      ? `WHERE wl.partner_id = $1`
-      : `WHERE (wl.partner_id = $1 OR wl.partner_id = $2::uuid)`;
-    const values = isTeamMember ? [partnerId] : [partnerId, userId];
-    let idx = isTeamMember ? 2 : 3;
+    // Ledger rows may be keyed by partner_profiles.id or users.id — match both.
+    // partnerId already resolves to the caller's own profile, so no cross-user leak.
+    let where = `WHERE (wl.partner_id = $1 OR wl.partner_id = $2::uuid)`;
+    const values = [partnerId, userId];
+    let idx = 3;
 
     if (type) { 
       where += ` AND wl.transaction_type = $${idx++}`; 
