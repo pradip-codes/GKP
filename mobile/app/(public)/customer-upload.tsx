@@ -198,11 +198,11 @@ export default function CustomerUploadScreen() {
   ];
 
   return (
-    <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+    <ScrollView contentContainerStyle={[styles.container, { flexGrow: 1, justifyContent: 'center' }]} keyboardShouldPersistTaps="handled">
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
-          <Icon name="chevron-left" size={24} color="#fff" />
+          <Icon name="chevron-left" size={24} color={colors.text} />
         </TouchableOpacity>
         <View style={{ flex: 1 }}>
           <Text style={styles.headerSubtitle}>{i18n.t('customer_upload.customer_self_service','CUSTOMER SELF-SERVICE')} </Text>
@@ -211,12 +211,8 @@ export default function CustomerUploadScreen() {
       </View>
 
       {/* Main Card */}
-      <Card style={styles.card}>
+      <Card style={[styles.card, { alignSelf: 'center', width: '100%', maxWidth: 480 }]}>
         <Text style={styles.cardTitle}>{i18n.t('customer_upload.upload_verification_proofs','Upload Verification Proofs')} </Text>
-        <Text style={styles.cardSubtitle}>
-          Upload documents securely to fast-track your credit card or loan sanction.
-        </Text>
-
         <Text style={styles.inputLabel}>{i18n.t('customer_upload.upload_token_application_reference_id','Upload Token / Application Reference ID *')} </Text>
         <TextInput
           style={styles.textInput}
@@ -327,7 +323,7 @@ const styles = StyleSheet.create({
   container: {
     flexGrow: 1,
     padding: spacing.md,
-    backgroundColor: '#0B1120',
+    backgroundColor: colors.bg,
   },
   header: {
     flexDirection: 'row',
@@ -342,25 +338,25 @@ const styles = StyleSheet.create({
   headerSubtitle: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#94A3B8',
+    color: colors.textLight,
     letterSpacing: 1.5,
   },
   headerTitle: {
     fontSize: 20,
     fontWeight: '800',
-    color: '#fff',
+    color: colors.text,
   },
   card: {
     padding: spacing.lg,
     borderRadius: 20,
-    backgroundColor: '#1E293B',
+    backgroundColor: colors.card,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: colors.border,
   },
   cardTitle: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#fff',
+    color: colors.text,
     marginBottom: 4,
   },
   cardSubtitle: {
@@ -375,14 +371,14 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   textInput: {
-    backgroundColor: '#0F172A',
+    backgroundColor: colors.bgSecondary,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: colors.border,
     borderRadius: 10,
     paddingHorizontal: spacing.md,
     paddingVertical: 10,
     fontSize: 13,
-    color: '#fff',
+    color: colors.text,
     marginBottom: spacing.xs,
   },
   docTypeGrid: {
@@ -393,11 +389,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: '#0F172A',
+    backgroundColor: colors.bgSecondary,
     padding: spacing.sm,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: colors.border,
   },
   activeDocTypeBtn: {
     borderColor: colors.primary,
@@ -409,15 +405,15 @@ const styles = StyleSheet.create({
     color: colors.textLight,
   },
   activeDocTypeBtnText: {
-    color: '#fff',
+    color: colors.text,
     fontWeight: '700',
   },
   pickerBox: {
-    backgroundColor: '#0F172A',
+    backgroundColor: colors.bgSecondary,
     borderRadius: 12,
     borderWidth: 1.5,
     borderStyle: 'dashed',
-    borderColor: '#334155',
+    borderColor: colors.border,
     padding: spacing.lg,
     alignItems: 'center',
     marginVertical: spacing.xs,
@@ -425,7 +421,7 @@ const styles = StyleSheet.create({
   pickerTitle: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#fff',
+    color: colors.text,
     marginTop: spacing.xs,
     textAlign: 'center',
   },
@@ -445,18 +441,18 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   sourceModalContent: {
-    backgroundColor: '#1E293B',
+    backgroundColor: colors.card,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     padding: spacing.lg,
     paddingBottom: Platform.OS === 'ios' ? 36 : spacing.lg,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: colors.border,
   },
   sourceModalTitle: {
     fontSize: 18,
     fontWeight: '800',
-    color: '#fff',
+    color: colors.text,
     marginBottom: 2,
   },
   sourceModalSubtitle: {
@@ -467,12 +463,12 @@ const styles = StyleSheet.create({
   sourceOptionBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#0F172A',
+    backgroundColor: colors.bgSecondary,
     borderRadius: 14,
     padding: spacing.md,
     marginBottom: spacing.sm,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: colors.border,
     gap: spacing.md,
   },
   sourceIconWrap: {
@@ -485,7 +481,7 @@ const styles = StyleSheet.create({
   sourceOptionTitle: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#fff',
+    color: colors.text,
     marginBottom: 2,
   },
   sourceOptionDesc: {
@@ -493,7 +489,7 @@ const styles = StyleSheet.create({
     color: colors.textLight,
   },
   cancelSourceBtn: {
-    backgroundColor: '#334155',
+    backgroundColor: colors.border,
     borderRadius: 12,
     paddingVertical: 12,
     alignItems: 'center',
@@ -502,6 +498,6 @@ const styles = StyleSheet.create({
   cancelSourceBtnText: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#fff',
+    color: colors.text,
   },
 });
