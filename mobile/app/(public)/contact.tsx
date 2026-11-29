@@ -7,6 +7,7 @@ import {
   TouchableOpacity,
   TextInput,
   Alert,
+  Linking,
 } from 'react-native';
 import { router } from 'expo-router';
 import { colors } from '../../theme/colors';
@@ -82,7 +83,7 @@ export default function ContactScreen() {
           <View style={{ flex: 1 }}>
             <Text style={styles.contactLabel}>{i18n.t('contact.main_office','Main Office')} </Text>
             <Text style={styles.contactValue}>
-              GharKaPaisa HQ, Financial Hub, Pune, Maharashtra - 411001
+              Rajnandini Tower Dighi, Pune 411015
             </Text>
           </View>
         </View>
@@ -91,7 +92,7 @@ export default function ContactScreen() {
           <Icon name="mail" size={18} color={colors.teal} />
           <View style={{ flex: 1 }}>
             <Text style={styles.contactLabel}>{i18n.t('contact.official_email','Official Email')} </Text>
-            <Text style={styles.contactValue}>{i18n.t('contact.support_gharkapaisa_in','support@gharkapaisa.in')} </Text>
+            <Text style={[styles.contactValue, { color: colors.teal }]} onPress={() => Linking.openURL('mailto:support@gharkapaisa.in')}>support@gharkapaisa.in</Text>
           </View>
         </View>
 
@@ -99,7 +100,7 @@ export default function ContactScreen() {
           <Icon name="phone" size={18} color={colors.teal} />
           <View style={{ flex: 1 }}>
             <Text style={styles.contactLabel}>{i18n.t('contact.customer_helpline','Customer Helpline')} </Text>
-            <Text style={styles.contactValue}>{i18n.t('contact.91_98765_43210_mon_sat_9_30_am_6_30_pm','+91 98765 43210 (Mon-Sat, 9:30 AM - 6:30 PM)')} </Text>
+            <Text style={[styles.contactValue, { color: colors.teal }]} onPress={() => Linking.openURL('tel:9270319438')}>9270319438</Text>
           </View>
         </View>
       </Card>
