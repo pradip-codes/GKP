@@ -249,7 +249,8 @@
     "payroll": "ஊதியம்",
     "hrDashboardCandidates": "HR டாஷ்போர்டு & வேட்பாளர்கள்",
     "operationalQueue": "செயல்பாட்டு வரிசை",
-    "applicationsQueue": "விண்ணப்பங்கள் வரிசை"
+    "applicationsQueue": "விண்ணப்பங்கள் வரிசை",
+    "hrAttendance": "வருகை வரலாறு"
   },
   "app": {
     "name": "GharKaPaisa",

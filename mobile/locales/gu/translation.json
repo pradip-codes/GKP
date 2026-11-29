@@ -249,7 +249,8 @@
     "payroll": "પગારપત્રક",
     "hrDashboardCandidates": "એચઆર ડેશબોર્ડ અને ઉમેદવારો",
     "operationalQueue": "ઓપરેશનલ કતાર",
-    "applicationsQueue": "એપ્લિકેશન કતાર"
+    "applicationsQueue": "એપ્લિકેશન કતાર",
+    "hrAttendance": "હાજરી ઇતિહાસ"
   },
   "app": {
     "name": "GharKaPaisa",

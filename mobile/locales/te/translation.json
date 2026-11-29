@@ -249,7 +249,8 @@
     "payroll": "పేరోల్",
     "hrDashboardCandidates": "HR డాష్‌బోర్డ్ & అభ్యర్థులు",
     "operationalQueue": "ఆపరేషనల్ క్యూ",
-    "applicationsQueue": "అప్లికేషన్ల క్యూ"
+    "applicationsQueue": "అప్లికేషన్ల క్యూ",
+    "hrAttendance": "హాజరు చరిత్ర"
   },
   "app": {
     "name": "GharKaPaisa",

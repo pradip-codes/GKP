@@ -249,7 +249,8 @@
     "payroll": "पगार",
     "hrDashboardCandidates": "एचआर डॅशबोर्ड आणि उमेदवार",
     "operationalQueue": "ऑपरेशनल रांग",
-    "applicationsQueue": "अर्जांची रांग"
+    "applicationsQueue": "अर्जांची रांग",
+    "hrAttendance": "हजेरी इतिहास"
   },
   "app": {
     "name": "GharKaPaisa",

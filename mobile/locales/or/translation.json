@@ -249,7 +249,8 @@
     "payroll": "ଦରମା",
     "hrDashboardCandidates": "HR ଡ୍ୟାସବୋର୍ଡ ଏବଂ ପ୍ରାର୍ଥୀ |",
     "operationalQueue": "ଅପରେସନ୍ କ୍ୟୁ |",
-    "applicationsQueue": "ପ୍ରୟୋଗଗୁଡ଼ିକ କ୍ରମ |"
+    "applicationsQueue": "ପ୍ରୟୋଗଗୁଡ଼ିକ କ୍ରମ |",
+    "hrAttendance": "ହାଜର ଇତିହାସ"
   },
   "app": {
     "name": "GharKaPaisa",

@@ -4,6 +4,7 @@ import {
   TextInput, ActivityIndicator, RefreshControl,
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 import { useTheme } from '../../contexts/ThemeContext';
 import apiClient from '../../services/api';
 import { spacing } from '../../theme/spacing';
@@ -35,6 +36,7 @@ const statusColor = (s?: string) => {
 };
 
 export default function HRAttendanceScreen() {
+  const { t } = useTranslation();
   const { colors, isDark } = useTheme();
   const router = useRouter();
   const cardBg = isDark ? '#1E293B' : '#FFFFFF';
@@ -61,10 +63,10 @@ export default function HRAttendanceScreen() {
         setRecords(res.data.data?.data || []);
         setPagination(res.data.data?.pagination || { total: 0, total_pages: 1 });
       } else {
-        setError(res.data?.message || 'Unable to load attendance history.');
+        setError(res.data?.message || t('hr.loadAttendanceError','Unable to load attendance history.'));
       }
     } catch (e: any) {
-      setError(e?.response?.data?.message || 'Unable to load attendance history.');
+      setError(e?.response?.data?.message || t('hr.loadAttendanceError','Unable to load attendance history.'));
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -84,9 +86,9 @@ export default function HRAttendanceScreen() {
           <Icon name="arrow-left" size={22} color={colors.text} />
         </TouchableOpacity>
         <View style={{ flex: 1 }}>
-          <Text style={{ fontSize: 11, fontWeight: '800', color: colors.primary, letterSpacing: 1, textTransform: 'uppercase' }}>HR Department</Text>
-          <Text style={{ fontSize: 20, fontWeight: '900', color: colors.text }}>Attendance History</Text>
-          <Text style={{ fontSize: 11.5, color: colors.textMid }}>Employee check-ins, check-outs, hours & status</Text>
+          <Text style={{ fontSize: 11, fontWeight: '800', color: colors.primary, letterSpacing: 1, textTransform: 'uppercase' }}>{t('hr.attendanceDept', 'HR Department')}</Text>
+          <Text style={{ fontSize: 20, fontWeight: '900', color: colors.text }}>{t('hr.attendanceHistory', 'Attendance History')}</Text>
+          <Text style={{ fontSize: 11.5, color: colors.textMid }}>{t('hr.attendanceSubtitle', 'Employee check-ins, check-outs, hours & status')}</Text>
         </View>
       </View>
 
@@ -96,7 +98,7 @@ export default function HRAttendanceScreen() {
           <Icon name="search" size={15} color={colors.textLight} />
           <TextInput
             style={[styles.searchInput, { color: colors.text }]}
-            placeholder="Search employee name, ID, or email"
+            placeholder={t('hr.searchEmployees', 'Search employee name, ID, or email')}
             placeholderTextColor={colors.textLight}
             value={search}
             onChangeText={setSearch}
@@ -121,7 +123,7 @@ export default function HRAttendanceScreen() {
       {loading && page === 1 ? (
         <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
           <ActivityIndicator size="large" color={colors.primary} />
-          <Text style={{ color: colors.textMid, marginTop: 8, fontSize: 12.5 }}>Loading attendance records...</Text>
+          <Text style={{ color: colors.textMid, marginTop: 8, fontSize: 12.5 }}>{t('hr.loadingAttendance', 'Loading attendance records...')}</Text>
         </View>
       ) : (
         <ScrollView
@@ -135,7 +137,7 @@ export default function HRAttendanceScreen() {
           ) : records.length === 0 ? (
             <View style={[styles.card, { backgroundColor: cardBg, borderColor: borderCol, alignItems: 'center', paddingVertical: 36 }]}>
               <Icon name="calendar" size={36} color={colors.textLight} />
-              <Text style={{ color: colors.textMid, fontSize: 13, marginTop: 10 }}>No attendance records found for this month.</Text>
+              <Text style={{ color: colors.textMid, fontSize: 13, marginTop: 10 }}>{t('hr.noAttendance', 'No attendance records found for this month.')}</Text>
             </View>
           ) : (
             records.map((r: any) => (
@@ -152,10 +154,10 @@ export default function HRAttendanceScreen() {
                   </View>
                 </View>
                 <View style={styles.metaGrid}>
-                  <View><Text style={styles.metaLabel}>Date</Text><Text style={styles.metaValue}>{formatDate(r.date)}</Text></View>
-                  <View><Text style={styles.metaLabel}>Check-in</Text><Text style={styles.metaValue}>{formatTime(r.check_in_time)}</Text></View>
-                  <View><Text style={styles.metaLabel}>Check-out</Text><Text style={styles.metaValue}>{formatTime(r.check_out_time)}</Text></View>
-                  <View><Text style={styles.metaLabel}>Hours</Text><Text style={styles.metaValue}>{r.duration_display || '—'}</Text></View>
+                  <View><Text style={styles.metaLabel}>{t('hr.colDate', 'Date')}</Text><Text style={styles.metaValue}>{formatDate(r.date)}</Text></View>
+                  <View><Text style={styles.metaLabel}>{t('hr.colCheckIn', 'Check-in')}</Text><Text style={styles.metaValue}>{formatTime(r.check_in_time)}</Text></View>
+                  <View><Text style={styles.metaLabel}>{t('hr.colCheckOut', 'Check-out')}</Text><Text style={styles.metaValue}>{formatTime(r.check_out_time)}</Text></View>
+                  <View><Text style={styles.metaLabel}>{t('hr.colHours', 'Hours')}</Text><Text style={styles.metaValue}>{r.duration_display || '—'}</Text></View>
                 </View>
               </View>
             ))
@@ -164,13 +166,13 @@ export default function HRAttendanceScreen() {
           {/* Pagination */}
           {!loading && !error && (pagination.total_pages || 0) > 1 && (
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 6 }}>
-              <Text style={{ color: colors.textMid, fontSize: 12 }}>Page {pagination.page || 1} of {pagination.total_pages || 1}</Text>
+              <Text style={{ color: colors.textMid, fontSize: 12 }}>{t('hr.pageOf', 'Page')} {pagination.page || 1} {t('hr.of', 'of')} {pagination.total_pages || 1}</Text>
               <View style={{ flexDirection: 'row', gap: 8 }}>
                 <TouchableOpacity disabled={(pagination.page || 1) <= 1} onPress={() => setPage((p) => Math.max(1, p - 1))} style={[styles.pageBtn, { borderColor: borderCol, opacity: (pagination.page || 1) <= 1 ? 0.4 : 1 }]}>
-                  <Text style={{ color: colors.text, fontWeight: '700', fontSize: 12 }}>Previous</Text>
+                  <Text style={{ color: colors.text, fontWeight: '700', fontSize: 12 }}>{t('common.previous', 'Previous')}</Text>
                 </TouchableOpacity>
                 <TouchableOpacity disabled={(pagination.page || 1) >= (pagination.total_pages || 1)} onPress={() => setPage((p) => p + 1)} style={[styles.pageBtn, { borderColor: borderCol, opacity: (pagination.page || 1) >= (pagination.total_pages || 1) ? 0.4 : 1 }]}>
-                  <Text style={{ color: colors.text, fontWeight: '700', fontSize: 12 }}>Next</Text>
+                  <Text style={{ color: colors.text, fontWeight: '700', fontSize: 12 }}>{t('common.next', 'Next')}</Text>
                 </TouchableOpacity>
               </View>
             </View>

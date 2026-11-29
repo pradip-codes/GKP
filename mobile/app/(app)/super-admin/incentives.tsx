@@ -8,6 +8,7 @@ import { useTheme } from '../../../contexts/ThemeContext';
 import apiClient from '../../../services/api';
 import { spacing } from '../../../theme/spacing';
 import { Icon } from '../../../components/Icon';
+import { useTranslation } from 'react-i18next';
 
 const TABS = [
   { id: 'OVERVIEW', label: 'Overview' },
@@ -34,6 +35,7 @@ const STATUS_ACTIONS: Record<string, { label: string; status: string; color: str
 const inr = (n: any) => '₹' + (Number(n) || 0).toLocaleString('en-IN');
 
 export default function SuperAdminIncentivesScreen() {
+  const { t } = useTranslation();
   const { colors, isDark } = useTheme();
   const router = useRouter();
   const cardBg = isDark ? '#1E293B' : '#FFFFFF';
@@ -131,7 +133,7 @@ export default function SuperAdminIncentivesScreen() {
                 disabled={actionLoading === String(r.incentive_id || r.id)}
                 onPress={() => updateStatus(r, a.status)}
               >
-                <Text style={{ fontSize: 11, fontWeight: '800', color: a.color }}>{a.label}</Text>
+                <Text style={{ fontSize: 11, fontWeight: '800', color: a.color }}>{t('inc.act_'+a.label.toLowerCase().replace(' ','_'), a.label)}</Text>
               </TouchableOpacity>
             ))}
           </View>
@@ -148,20 +150,20 @@ export default function SuperAdminIncentivesScreen() {
           <Icon name="arrow-left" size={22} color={colors.text} />
         </TouchableOpacity>
         <View style={{ flex: 1 }}>
-          <Text style={{ fontSize: 18, fontWeight: '800', color: colors.text }}>Employee Incentives</Text>
-          <Text style={{ fontSize: 11.5, color: colors.textMid }}>Rules, earnings, targets & payout releases</Text>
+          <Text style={{ fontSize: 18, fontWeight: '800', color: colors.text }}>{t('inc.title',t('inc.title','Employee Incentives'))}</Text>
+          <Text style={{ fontSize: 11.5, color: colors.textMid }}>{t('inc.subtitle',t('inc.subtitle','Rules, earnings, targets & payout releases'))}</Text>
         </View>
       </View>
 
       {/* Tabs */}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ paddingHorizontal: spacing.md, gap: 6, paddingBottom: 8 }}>
-        {TABS.map((t) => (
+        {TABS.map((tab) => (
           <TouchableOpacity
-            key={t.id}
-            onPress={() => setActiveTab(t.id)}
-            style={[styles.tab, activeTab === t.id && { backgroundColor: colors.primary }]}
+            key={tab.id}
+            onPress={() => setActiveTab(tab.id)}
+            style={[styles.tab, activeTab === tab.id && { backgroundColor: colors.primary }]}
           >
-            <Text style={[styles.tabText, { color: activeTab === t.id ? '#fff' : colors.textMid }]}>{t.label}</Text>
+            <Text style={[styles.tabText, { color: activeTab === tab.id ? '#fff' : colors.textMid }]}>{t(`inc.tab_${tab.id.toLowerCase()}`, tab.label)}</Text>
           </TouchableOpacity>
         ))}
       </ScrollView>
@@ -187,7 +189,7 @@ export default function SuperAdminIncentivesScreen() {
       {loading && page === 1 ? (
         <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
           <ActivityIndicator size="large" color={colors.primary} />
-          <Text style={{ color: colors.textMid, marginTop: 8, fontSize: 12.5 }}>Loading incentives...</Text>
+          <Text style={{ color: colors.textMid, marginTop: 8, fontSize: 12.5 }}>{t('inc.loading',t('inc.loading','Loading incentives...'))}</Text>
         </View>
       ) : (
         <ScrollView
@@ -198,10 +200,10 @@ export default function SuperAdminIncentivesScreen() {
           {(activeTab === 'OVERVIEW' || activeTab === 'PAYOUTS' || activeTab === 'RELEASED') && (
             <View style={styles.kpiGrid}>
               {[
-                { label: 'Total Incentives', value: inr(kpi.total_incentives ?? kpi.total ?? kpi.gross), color: '#3B82F6' },
-                { label: 'Pending', value: inr(kpi.pending ?? kpi.pending_amount), color: '#F59E0B' },
-                { label: 'Approved', value: inr(kpi.approved ?? kpi.approved_amount), color: '#8B5CF6' },
-                { label: 'Released', value: inr(kpi.released ?? kpi.released_amount ?? kpi.paid), color: '#10B981' },
+                { label: t('inc.kpiTotal','Total Incentives'), value: inr(kpi.total_incentives ?? kpi.total ?? kpi.gross), color: '#3B82F6' },
+                { label: t('inc.kpiPending','Pending'), value: inr(kpi.pending ?? kpi.pending_amount), color: '#F59E0B' },
+                { label: t('inc.kpiApproved','Approved'), value: inr(kpi.approved ?? kpi.approved_amount), color: '#8B5CF6' },
+                { label: t('inc.kpiReleased','Released'), value: inr(kpi.released ?? kpi.released_amount ?? kpi.paid), color: '#10B981' },
               ].map((k) => (
                 <View key={k.label} style={[styles.kpiCard, { backgroundColor: cardBg, borderColor: borderCol, borderLeftColor: k.color }]}>
                   <Text style={{ fontSize: 10, fontWeight: '800', color: colors.textLight, textTransform: 'uppercase' }}>{k.label}</Text>
@@ -214,7 +216,7 @@ export default function SuperAdminIncentivesScreen() {
           {/* Status breakdown */}
           {activeTab === 'OVERVIEW' && Object.keys(byStatus).length > 0 && (
             <View style={[styles.card, { backgroundColor: cardBg, borderColor: borderCol }]}>
-              <Text style={[styles.cardTitle, { color: colors.text }]}>By Status</Text>
+              <Text style={[styles.cardTitle, { color: colors.text }]}>{t('inc.byStatus',t('inc.byStatus','By Status'))}</Text>
               {Object.entries(byStatus).map(([k, v]: any) => (
                 <View key={k} style={styles.miniRow}>
                   <Text style={{ fontSize: 12.5, color: colors.textMid }}>{k}</Text>
@@ -227,7 +229,7 @@ export default function SuperAdminIncentivesScreen() {
           {/* Role breakdown */}
           {activeTab === 'OVERVIEW' && Object.keys(byRole).length > 0 && (
             <View style={[styles.card, { backgroundColor: cardBg, borderColor: borderCol }]}>
-              <Text style={[styles.cardTitle, { color: colors.text }]}>By Role</Text>
+              <Text style={[styles.cardTitle, { color: colors.text }]}>{t('inc.byRole',t('inc.byRole','By Role'))}</Text>
               {Object.entries(byRole).slice(0, 8).map(([k, v]: any) => (
                 <View key={k} style={styles.miniRow}>
                   <Text style={{ fontSize: 12.5, color: colors.textMid }}>{k}</Text>
@@ -240,7 +242,7 @@ export default function SuperAdminIncentivesScreen() {
           {/* Top employees */}
           {activeTab === 'OVERVIEW' && topEmployees.length > 0 && (
             <View style={[styles.card, { backgroundColor: cardBg, borderColor: borderCol }]}>
-              <Text style={[styles.cardTitle, { color: colors.text }]}>Top Earners</Text>
+              <Text style={[styles.cardTitle, { color: colors.text }]}>{t('inc.topEarners',t('inc.topEarners','Top Earners'))}</Text>
               {topEmployees.slice(0, 5).map((e: any, i: number) => (
                 <View key={i} style={styles.miniRow}>
                   <Text style={{ fontSize: 12.5, color: colors.textMid, flex: 1 }} numberOfLines={1}>{e.employee_name || e.full_name || e.name}{e.employee_code ? ` · ${e.employee_code}` : ''}</Text>
@@ -253,7 +255,7 @@ export default function SuperAdminIncentivesScreen() {
           {/* Recent payouts */}
           {(activeTab === 'PAYOUTS' || activeTab === 'RELEASED') && recentPayouts.length > 0 && (
             <View style={[styles.card, { backgroundColor: cardBg, borderColor: borderCol }]}>
-              <Text style={[styles.cardTitle, { color: colors.text }]}>Recent Payouts</Text>
+              <Text style={[styles.cardTitle, { color: colors.text }]}>{t('inc.recentPayouts',t('inc.recentPayouts','Recent Payouts'))}</Text>
               {recentPayouts.slice(0, 10).map((p: any, i: number) => (
                 <View key={i} style={styles.miniRow}>
                   <Text style={{ fontSize: 12.5, color: colors.textMid, flex: 1 }} numberOfLines={1}>{p.employee_name || p.name || '—'}{p.reference || p.batch_id ? ` · ${p.reference || p.batch_id}` : ''}</Text>
@@ -266,7 +268,7 @@ export default function SuperAdminIncentivesScreen() {
           {/* Trend */}
           {activeTab === 'OVERVIEW' && trend && (
             <View style={[styles.card, { backgroundColor: cardBg, borderColor: borderCol }]}>
-              <Text style={[styles.cardTitle, { color: colors.text }]}>Incentive Trend</Text>
+              <Text style={[styles.cardTitle, { color: colors.text }]}>{t('inc.trend',t('inc.trend','Incentive Trend'))}</Text>
               <Text style={{ fontSize: 12, color: colors.textMid }}>
                 {typeof trend === 'object' ? JSON.stringify(trend).slice(0, 300) : String(trend)}
               </Text>
@@ -275,12 +277,12 @@ export default function SuperAdminIncentivesScreen() {
 
           {/* Main table — all tabs list incentives */}
           <Text style={[styles.sectionLabel, { color: colors.textMid }]}>
-            {TABS.find((t) => t.id === activeTab)?.label} Records{pagination.total ? ` (${pagination.total})` : ''}
+            {TABS.find((x) => x.id === activeTab)?.label} {t('inc.records','Records')}{pagination.total ? ` (${pagination.total})` : ''}
           </Text>
           {tableRows.length === 0 ? (
             <View style={[styles.card, { backgroundColor: cardBg, borderColor: borderCol, alignItems: 'center', paddingVertical: 30 }]}>
               <Icon name="gift" size={32} color={colors.textLight} />
-              <Text style={{ color: colors.textMid, fontSize: 12.5, marginTop: 8 }}>No records found</Text>
+              <Text style={{ color: colors.textMid, fontSize: 12.5, marginTop: 8 }}>{t('inc.empty',t('inc.empty','No records found'))}</Text>
             </View>
           ) : (
             tableRows.map(renderRow)
@@ -290,11 +292,11 @@ export default function SuperAdminIncentivesScreen() {
           {(pagination.totalPages || 0) > 1 && (
             <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 12, marginTop: 10 }}>
               <TouchableOpacity disabled={page <= 1} onPress={() => setPage((p) => p - 1)} style={[styles.pageBtn, { borderColor: borderCol, opacity: page <= 1 ? 0.4 : 1 }]}>
-                <Text style={{ color: colors.text, fontWeight: '700' }}>Prev</Text>
+                <Text style={{ color: colors.text, fontWeight: '700' }}>{t('common.prev',t('common.prev','Prev'))}</Text>
               </TouchableOpacity>
               <Text style={{ color: colors.textMid, fontSize: 12.5 }}>Page {page} / {pagination.totalPages}</Text>
               <TouchableOpacity disabled={page >= (pagination.totalPages || 1)} onPress={() => setPage((p) => p + 1)} style={[styles.pageBtn, { borderColor: borderCol, opacity: page >= (pagination.totalPages || 1) ? 0.4 : 1 }]}>
-                <Text style={{ color: colors.text, fontWeight: '700' }}>Next</Text>
+                <Text style={{ color: colors.text, fontWeight: '700' }}>{t('common.next',t('common.next','Next'))}</Text>
               </TouchableOpacity>
             </View>
           )}

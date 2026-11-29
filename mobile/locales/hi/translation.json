@@ -249,7 +249,8 @@
     "payroll": "पेरोल",
     "hrDashboardCandidates": "एचआर डैशबोर्ड और उम्मीदवार",
     "operationalQueue": "परिचालन कतार",
-    "applicationsQueue": "आवेदन कतार"
+    "applicationsQueue": "आवेदन कतार",
+    "hrAttendance": "उपस्थिति इतिहास"
   },
   "app": {
     "name": "घरका पैसा",

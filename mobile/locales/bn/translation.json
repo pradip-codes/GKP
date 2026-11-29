@@ -249,7 +249,8 @@
     "payroll": "বেতন",
     "hrDashboardCandidates": "এইচআর ড্যাশবোর্ড এবং প্রার্থী",
     "operationalQueue": "অপারেশনাল সারি",
-    "applicationsQueue": "অ্যাপ্লিকেশন সারি"
+    "applicationsQueue": "অ্যাপ্লিকেশন সারি",
+    "hrAttendance": "উপস্থিতি ইতিহাস"
   },
   "app": {
     "name": "ঘরকা পইসা",

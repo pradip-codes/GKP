@@ -249,7 +249,8 @@
     "payroll": "ವೇತನದಾರರ ಪಟ್ಟಿ",
     "hrDashboardCandidates": "HR ಡ್ಯಾಶ್‌ಬೋರ್ಡ್ ಮತ್ತು ಅಭ್ಯರ್ಥಿಗಳು",
     "operationalQueue": "ಕಾರ್ಯಾಚರಣೆಯ ಸಾಲು",
-    "applicationsQueue": "ಅಪ್ಲಿಕೇಶನ್‌ಗಳ ಸಾಲು"
+    "applicationsQueue": "ಅಪ್ಲಿಕೇಶನ್‌ಗಳ ಸಾಲು",
+    "hrAttendance": "ಹಾಜರಾತಿ ಇತಿಹಾಸ"
   },
   "app": {
     "name": "GharKaPaisa",

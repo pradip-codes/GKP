@@ -283,6 +283,7 @@
     "applicationsQueue": "Applications Queue",
     "leads": "Leads",
     "customers": "Customers",
-    "support": "Support"
+    "support": "Support",
+    "hrAttendance": "Attendance History"
   }
 }
