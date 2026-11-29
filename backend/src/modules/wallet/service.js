@@ -1127,6 +1127,20 @@ const getWalletSummary = async (partnerId) => {
     `, [actualPartnerId]);
     wallet = retry.rows[0];
   }
+
+  // Recalculate cached balances from wallet_ledger — the cache can drift to
+  // zeros/stale values when ledger entries exist but sync was skipped.
+  try {
+    await syncWalletBalance(actualPartnerId, { query });
+    const { rows: [fresh] } = await query(`
+      SELECT id, partner_id, total_earned, total_withdrawn, hold_balance, available_balance, pending_balance, withdrawn_balance, override_balance, locked_balance, last_updated
+      FROM partner_wallets WHERE partner_id = $1
+    `, [wallet?.partner_id || actualPartnerId]);
+    if (fresh) wallet = fresh;
+  } catch (syncErr) {
+    // Non-fatal — return whatever cached row we have
+  }
+
   return wallet;
 };
 
