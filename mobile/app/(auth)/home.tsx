@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Image, Dimensions, ActivityIndicator, TextInput, Linking, Animated, Easing } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 import { useTheme } from '../../contexts/ThemeContext';
 import { Icon } from '../../components/Icon';
 import apiClient, { API_BASE_URL } from '../../services/api';
@@ -177,6 +178,7 @@ interface ProductItem {
 }
 
 export default function HomeScreen() {
+  const { t } = useTranslation();
   const { colors, isDark, toggleTheme } = useTheme();
 
   const [loading, setLoading] = useState(false);
@@ -327,7 +329,7 @@ export default function HomeScreen() {
           <View style={[styles.searchInputWrapper, { backgroundColor: cardBg, borderColor }]}>
             <Icon name="search" size={16} color={colors.textLight} />
             <TextInput
-              placeholder="Search credit cards, loans, banks..."
+              placeholder={t('home.search_credit_cards_loans_banks','Search credit cards, loans, banks...')}
               placeholderTextColor={colors.textLight}
               value={searchQuery}
               onChangeText={setSearchQuery}
@@ -394,7 +396,7 @@ export default function HomeScreen() {
 
         {/* ── SECTION 1: Money Transfer & Payments ── */}
         <View style={styles.sectionContainer}>
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>Money Transfer & Payments</Text>
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>{t('home.money_transfer_payments','Money Transfer & Payments')}</Text>
           <View style={[styles.gridRow5, { gap: 6 }]}>
             {[
               { id: 'tomobile', label: 'To Mobile', img: utilityImages.upiTransfer, route: '/(public)/money-transfer' },
@@ -422,7 +424,7 @@ export default function HomeScreen() {
 
         {/* ── SECTION 8: Travel & Transit ── */}
         <View style={styles.sectionContainer}>
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>Travel & Transit</Text>
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>{t('home.travel_transit','Travel & Transit')}</Text>
           <View style={[styles.gridRow4, { gap: 6 }]}>
             {[
               { id: 'flight', label: 'Flight Booking', img: utilityImages.flight, route: '/(public)/travel-booking' },
@@ -450,9 +452,9 @@ export default function HomeScreen() {
         {/* ── SECTION 2: Attractive Cards & Loans ── */}
         <View style={styles.sectionContainer}>
           <View style={styles.sectionHeaderRow}>
-            <Text style={[styles.sectionTitle, { color: colors.text }]}>Attractive Cards & Loans</Text>
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>{t('home.attractive_cards_loans','Attractive Cards & Loans')}</Text>
             <TouchableOpacity onPress={() => router.push('/(auth)/products')}>
-              <Text style={[styles.viewAllText, { color: tealColor }]}>See All →</Text>
+              <Text style={[styles.viewAllText, { color: tealColor }]}>{t('home.see_all','See All →')}</Text>
             </TouchableOpacity>
           </View>
 
@@ -491,9 +493,9 @@ export default function HomeScreen() {
         {/* ── SECTION 3: Popular Credit Cards (Most Selling) ── */}
         <View style={styles.sectionContainer}>
           <View style={styles.sectionHeaderRow}>
-            <Text style={[styles.sectionTitle, { color: colors.text }]}>Popular Credit Cards</Text>
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>{t('home.popular_credit_cards','Popular Credit Cards')}</Text>
             <TouchableOpacity onPress={() => router.push('/(auth)/products')}>
-              <Text style={[styles.viewAllText, { color: tealColor }]}>View All Cards →</Text>
+              <Text style={[styles.viewAllText, { color: tealColor }]}>{t('home.view_all_cards','View All Cards →')}</Text>
             </TouchableOpacity>
           </View>
 
@@ -536,7 +538,7 @@ export default function HomeScreen() {
                     </Text>
 
                     <View style={[styles.applyBtn, { backgroundColor: `${tealColor}18`, borderColor: tealColor }]}>
-                      <Text style={[styles.applyBtnText, { color: tealColor }]}>Apply Now</Text>
+                      <Text style={[styles.applyBtnText, { color: tealColor }]}>{t('home.apply_now','Apply Now')}</Text>
                     </View>
                   </View>
                 </TouchableOpacity>
@@ -548,9 +550,9 @@ export default function HomeScreen() {
         {/* ── SECTION 4: Popular Credit Card Banks ── */}
         <View style={styles.sectionContainer}>
           <View style={styles.sectionHeaderRow}>
-            <Text style={[styles.sectionTitle, { color: colors.text }]}>Popular Credit Card Banks</Text>
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>{t('home.popular_credit_card_banks','Popular Credit Card Banks')}</Text>
             <TouchableOpacity onPress={() => router.push({ pathname: '/(auth)/bank-cards', params: { bank: 'ALL' } })}>
-              <Text style={[styles.viewAllText, { color: tealColor }]}>See All →</Text>
+              <Text style={[styles.viewAllText, { color: tealColor }]}>{t('home.see_all','See All →')}</Text>
             </TouchableOpacity>
           </View>
           <View style={styles.bankGrid}>
@@ -581,7 +583,7 @@ export default function HomeScreen() {
           <View style={styles.sectionHeaderRow}>
             <Text style={[styles.sectionTitle, { color: colors.text }]}>Loans</Text>
             <TouchableOpacity onPress={() => router.push({ pathname: '/(auth)/products', params: { category: 'personal_loan' } })}>
-              <Text style={[styles.viewAllText, { color: tealColor }]}>See All →</Text>
+              <Text style={[styles.viewAllText, { color: tealColor }]}>{t('home.see_all','See All →')}</Text>
             </TouchableOpacity>
           </View>
           <View style={[styles.gridRow4, { gap: 10 }]}>
@@ -645,7 +647,7 @@ export default function HomeScreen() {
 
         {/* ── SECTION 7: Business Services ── */}
         <View style={styles.sectionContainer}>
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>Business & Utility Services</Text>
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>{t('home.business_utility_services','Business & Utility Services')}</Text>
           <View style={[styles.gridRow4, { gap: 10 }]}>
             {[
               { id: 'gst', label: 'GST Returns', icon: 'document-text' },
@@ -676,7 +678,7 @@ export default function HomeScreen() {
 
         {/* ── SECTION 9: Partner Banks & NBFCs Ticker ── */}
         <View style={styles.sectionContainer}>
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>Our Partner Banks & NBFCs</Text>
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>{t('home.our_partner_banks_nbfcs','Our Partner Banks & NBFCs')}</Text>
           {/* Auto-rotating marquee — same as website (pauses while touched) */}
           <View style={styles.marqueeClip}>
             <Animated.View
@@ -696,7 +698,7 @@ export default function HomeScreen() {
 
         {/* ── CUSTOMER QUICK ASSISTANCE ── */}
         <View style={styles.sectionContainer}>
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>Customer Services</Text>
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>{t('home.customer_services','Customer Services')}</Text>
           <View style={styles.serviceRow}>
             <TouchableOpacity
               style={[styles.serviceBtn, { backgroundColor: softBg, borderColor }]}
@@ -706,7 +708,7 @@ export default function HomeScreen() {
               <View style={[styles.serviceIconCircle, { backgroundColor: cardBg, borderColor }]}>
                 <Icon name="search" size={18} color={tealColor} />
               </View>
-              <Text style={[styles.serviceBtnText, { color: colors.text }]}>Track Application</Text>
+              <Text style={[styles.serviceBtnText, { color: colors.text }]}>{t('home.track_application','Track Application')}</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -737,7 +739,7 @@ export default function HomeScreen() {
         <View style={[styles.footerContainer, { backgroundColor: isDark ? '#063F38' : '#E8F7EF', borderColor }]}>
           {/* Brand Column */}
           <Text style={[styles.footerBrand, { color: isDark ? '#FFFFFF' : colors.text }]}>GharKaPaisa</Text>
-          <Text style={[styles.footerTagline, { color: colors.teal || '#008A60' }]}>Financial Product Discovery & Application Platform</Text>
+          <Text style={[styles.footerTagline, { color: colors.teal || '#008A60' }]}>{t('home.financial_product_discovery_application_','Financial Product Discovery & Application Platform')}</Text>
           <Text style={[styles.footerDesc, { color: isDark ? 'rgba(255,255,255,0.85)' : (colors.textMid || '#475569') }]}>
             India's trusted platform for Credit Cards, Loans, Insurance & Financial Services.
           </Text>
@@ -770,7 +772,7 @@ export default function HomeScreen() {
             <View style={styles.footerColumn}>
               <Text style={[styles.footerColTitle, { color: isDark ? '#FFFFFF' : colors.text }]}>Products</Text>
               <TouchableOpacity onPress={() => router.push('/(auth)/products')}>
-                <Text style={[styles.footerColLink, { color: isDark ? 'rgba(255,255,255,0.85)' : colors.textMid }]}>Credit Cards</Text>
+                <Text style={[styles.footerColLink, { color: isDark ? 'rgba(255,255,255,0.85)' : colors.textMid }]}>{t('home.credit_cards','Credit Cards')}</Text>
               </TouchableOpacity>
               <TouchableOpacity onPress={() => router.push({ pathname: '/(auth)/products', params: { category: 'personal_loan' } })}>
                 <Text style={[styles.footerColLink, { color: isDark ? 'rgba(255,255,255,0.85)' : colors.textMid }]}>Loans</Text>
@@ -781,7 +783,7 @@ export default function HomeScreen() {
             </View>
 
             <View style={styles.footerColumn}>
-              <Text style={[styles.footerColTitle, { color: isDark ? '#FFFFFF' : colors.text }]}>Contact Us</Text>
+              <Text style={[styles.footerColTitle, { color: isDark ? '#FFFFFF' : colors.text }]}>{t('home.contact_us','Contact Us')}</Text>
               <Text style={[styles.footerContactLabel, { color: isDark ? '#FFFFFF' : colors.text }]}>Phone:</Text>
               <TouchableOpacity onPress={() => Linking.openURL('tel:9270319438')}>
                 <Text style={[styles.footerColLink, { color: isDark ? 'rgba(255,255,255,0.85)' : colors.textMid }]}>9270319438</Text>
@@ -791,7 +793,7 @@ export default function HomeScreen() {
                 <Text style={[styles.footerColLink, { color: isDark ? 'rgba(255,255,255,0.85)' : colors.textMid }]}>support@gharkapaisa.in</Text>
               </TouchableOpacity>
               <Text style={[styles.footerContactLabel, { color: isDark ? '#FFFFFF' : colors.text, marginTop: 4 }]}>Address:</Text>
-              <Text style={[styles.footerColLink, { color: isDark ? 'rgba(255,255,255,0.85)' : colors.textMid }]}>Rajnandini Tower Dighi, Pune 411015</Text>
+              <Text style={[styles.footerColLink, { color: isDark ? 'rgba(255,255,255,0.85)' : colors.textMid }]}>{t('home.rajnandini_tower_dighi_pune_411015','Rajnandini Tower Dighi, Pune 411015')}</Text>
             </View>
           </View>
 
@@ -799,31 +801,31 @@ export default function HomeScreen() {
           <View style={[styles.footerDivider, { backgroundColor: isDark ? 'rgba(255,255,255,0.15)' : (colors.border || '#E3EBE8') }]} />
 
           {/* Policies & Company */}
-          <Text style={[styles.footerColTitle, { color: isDark ? '#FFFFFF' : colors.text, marginBottom: 10 }]}>Policies & Company</Text>
+          <Text style={[styles.footerColTitle, { color: isDark ? '#FFFFFF' : colors.text, marginBottom: 10 }]}>{t('home.policies_company','Policies & Company')}</Text>
           <TouchableOpacity
             style={[styles.careersBtn, { backgroundColor: colors.teal || '#008A60' }]}
             onPress={() => router.push('/(public)/careers' as any)}
           >
-            <Text style={styles.careersBtnText}>Careers / Jobs</Text>
+            <Text style={styles.careersBtnText}>{t('home.careers_jobs','Careers / Jobs')}</Text>
           </TouchableOpacity>
           <View style={styles.policyLinks}>
             <TouchableOpacity onPress={() => router.push('/(public)/careers' as any)}>
-              <Text style={[styles.footerColLink, { color: isDark ? 'rgba(255,255,255,0.85)' : colors.textMid }]}>Career Opportunities</Text>
+              <Text style={[styles.footerColLink, { color: isDark ? 'rgba(255,255,255,0.85)' : colors.textMid }]}>{t('home.career_opportunities','Career Opportunities')}</Text>
             </TouchableOpacity>
             <TouchableOpacity onPress={() => router.push('/(public)/policy' as any)}>
-              <Text style={[styles.footerColLink, { color: isDark ? 'rgba(255,255,255,0.85)' : colors.textMid }]}>Terms & Conditions</Text>
+              <Text style={[styles.footerColLink, { color: isDark ? 'rgba(255,255,255,0.85)' : colors.textMid }]}>{t('home.terms_conditions','Terms & Conditions')}</Text>
             </TouchableOpacity>
             <TouchableOpacity onPress={() => router.push('/(public)/policy' as any)}>
-              <Text style={[styles.footerColLink, { color: isDark ? 'rgba(255,255,255,0.85)' : colors.textMid }]}>Privacy Policy</Text>
+              <Text style={[styles.footerColLink, { color: isDark ? 'rgba(255,255,255,0.85)' : colors.textMid }]}>{t('home.privacy_policy','Privacy Policy')}</Text>
             </TouchableOpacity>
             <TouchableOpacity onPress={() => router.push('/(public)/policy' as any)}>
-              <Text style={[styles.footerColLink, { color: isDark ? 'rgba(255,255,255,0.85)' : colors.textMid }]}>Shipping & Delivery Policy</Text>
+              <Text style={[styles.footerColLink, { color: isDark ? 'rgba(255,255,255,0.85)' : colors.textMid }]}>{t('home.shipping_delivery_policy','Shipping & Delivery Policy')}</Text>
             </TouchableOpacity>
             <TouchableOpacity onPress={() => router.push('/(public)/policy' as any)}>
-              <Text style={[styles.footerColLink, { color: isDark ? 'rgba(255,255,255,0.85)' : colors.textMid }]}>Cancellation & Refund Policy</Text>
+              <Text style={[styles.footerColLink, { color: isDark ? 'rgba(255,255,255,0.85)' : colors.textMid }]}>{t('home.cancellation_refund_policy','Cancellation & Refund Policy')}</Text>
             </TouchableOpacity>
             <TouchableOpacity onPress={() => router.push('/(public)/contact' as any)}>
-              <Text style={[styles.footerColLink, { color: isDark ? 'rgba(255,255,255,0.85)' : colors.textMid }]}>Contact Us</Text>
+              <Text style={[styles.footerColLink, { color: isDark ? 'rgba(255,255,255,0.85)' : colors.textMid }]}>{t('home.contact_us','Contact Us')}</Text>
             </TouchableOpacity>
           </View>
 
@@ -840,7 +842,7 @@ export default function HomeScreen() {
             </TouchableOpacity>
             <Text style={{ color: isDark ? 'rgba(255,255,255,0.4)' : colors.border }}> | </Text>
             <TouchableOpacity onPress={() => router.push('/(public)/contact' as any)}>
-              <Text style={[styles.quickLink, { color: colors.teal || '#008A60' }]}>Contact Us</Text>
+              <Text style={[styles.quickLink, { color: colors.teal || '#008A60' }]}>{t('home.contact_us','Contact Us')}</Text>
             </TouchableOpacity>
           </View>
 
