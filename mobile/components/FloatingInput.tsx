@@ -68,7 +68,7 @@ export const FloatingInput: React.FC<FloatingInputProps> = ({
           { color: colors.text },
           multiline && styles.inputMultiline,
         ]}
-        placeholder={label}
+        placeholder={floated ? '' : label}
         placeholderTextColor={colors.textLight}
         value={value}
         onChangeText={onChangeText}

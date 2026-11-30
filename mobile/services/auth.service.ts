@@ -8,9 +8,9 @@ import {
 } from '../types';
 import { setSecureItem, clearAuthStorage } from './storage.service';
 
-export const sendOtp = async (identity: string, role = 'PARTNER') => {
+export const sendOtp = async (identity: string, role?: string) => {
   try {
-    const res = await apiClient.post('/auth/send-otp', { identity, role });
+    const res = await apiClient.post('/auth/send-otp', { identity, role: role || undefined });
     return res.data;
   } catch (err: any) {
     throw err.response?.data || { success: false, message: 'Failed to send OTP' };
