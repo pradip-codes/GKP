@@ -2144,23 +2144,30 @@ const listApplications = async (req, res, next) => {
 
     let curableOperatorFilterSQL = '';
     if (isCurableOperatorUser && req.user?.id) {
+      // Email Curable codes/team are merged into Digital Curable
+      const effectiveCurableTeam = activeCurableTeam === 'EMAIL_CURABLE' ? 'DIGITAL_CURABLE' : activeCurableTeam;
+      const allowedDesignationTokens = effectiveCurableTeam === 'DIGITAL_CURABLE'
+        ? ["'DIGITAL_CURABLE'", "'DIGITAL_CURABLE_OPERATOR'", "'EMAIL_CURABLE'", "'EMAIL_CURABLE_OPERATOR'"]
+        : [`'${effectiveCurableTeam}'`, `'${effectiveCurableTeam}_OPERATOR'`];
+      const allowedDesignationSQL = `(${allowedDesignationTokens.join(', ')})`;
+
       const teamCodes = HDFC_DECLINE_CODES
-        .filter(c => c.designation === CURING_DESIGNATIONS[activeCurableTeam])
+        .filter(c => c.designation === CURING_DESIGNATIONS[effectiveCurableTeam])
         .map(c => `'${c.code.toUpperCase()}'`);
       const teamCodesSQL = `(${teamCodes.join(', ')})`;
 
       const teamTypes = HDFC_DECLINE_CODES
-        .filter(c => c.designation === CURING_DESIGNATIONS[activeCurableTeam])
+        .filter(c => c.designation === CURING_DESIGNATIONS[effectiveCurableTeam])
         .map(c => `'${c.type.toUpperCase().replace(/'/g, "''")}'`);
       const teamTypesSQL = `(${teamTypes.join(', ')})`;
 
       const otherTeamsCodes = HDFC_DECLINE_CODES
-        .filter(c => c.designation !== CURING_DESIGNATIONS[activeCurableTeam])
+        .filter(c => c.designation !== CURING_DESIGNATIONS[effectiveCurableTeam])
         .map(c => `'${c.code.toUpperCase()}'`);
       const otherTeamsCodesSQL = `(${otherTeamsCodes.join(', ')})`;
 
       const otherTeamsTypes = HDFC_DECLINE_CODES
-        .filter(c => c.designation !== CURING_DESIGNATIONS[activeCurableTeam])
+        .filter(c => c.designation !== CURING_DESIGNATIONS[effectiveCurableTeam])
         .map(c => `'${c.type.toUpperCase().replace(/'/g, "''")}'`);
       const otherTeamsTypesSQL = `(${otherTeamsTypes.join(', ')})`;
 
@@ -2181,8 +2188,8 @@ const listApplications = async (req, res, next) => {
               ${secondaryCodeSQL} IN ${teamCodesSQL}
               OR ${codePrefix(secondaryCodeSQL)} IN ${teamCodesSQL}
               OR ${secondaryCodeSQL} IN ${teamTypesSQL}
-              OR REPLACE(UPPER(TRIM(COALESCE(combined.primary_curing_designation, combined.curing_designation, combined.cureble_type, ''))), ' ', '_') IN ('${activeCurableTeam}', '${activeCurableTeam}_OPERATOR')
-              OR REPLACE(UPPER(TRIM(COALESCE(combined.secondary_curing_designation, ''))), ' ', '_') IN ('${activeCurableTeam}', '${activeCurableTeam}_OPERATOR')
+              OR REPLACE(UPPER(TRIM(COALESCE(combined.primary_curing_designation, combined.curing_designation, combined.cureble_type, ''))), ' ', '_') IN ${allowedDesignationSQL}
+              OR REPLACE(UPPER(TRIM(COALESCE(combined.secondary_curing_designation, ''))), ' ', '_') IN ${allowedDesignationSQL}
             )
           )
         )
@@ -7079,7 +7086,9 @@ const updateRemarkOperatorApplication = async (req, res, next) => {
       }) || null;
 
       if (ownCurableTeamForUpdate) {
-        const teamLabel = ownCurableTeamForUpdate === 'PHYSICAL_CURABLE' ? 'Physical' : ownCurableTeamForUpdate === 'DIGITAL_CURABLE' ? 'Digital' : 'Email';
+        // Email Curable codes/team are merged into Digital Curable
+        const resolvedCurableTeamForUpdate = ownCurableTeamForUpdate === 'EMAIL_CURABLE' ? 'DIGITAL_CURABLE' : ownCurableTeamForUpdate;
+        const teamLabel = resolvedCurableTeamForUpdate === 'PHYSICAL_CURABLE' ? 'Physical' : 'Digital';
 
         // HDFC only (a.* has no bank name, so resolve the bank from banks table)
         const curableBankId = app.bank_id || pRow?.bank_id;
@@ -7096,17 +7105,20 @@ const updateRemarkOperatorApplication = async (req, res, next) => {
 
         // Routed by decline code or curing designation
         const teamCodes = HDFC_DECLINE_CODES
-          .filter(c => c.designation === CURING_DESIGNATIONS[ownCurableTeamForUpdate])
+          .filter(c => c.designation === CURING_DESIGNATIONS[resolvedCurableTeamForUpdate])
           .map(c => c.code.toUpperCase());
         const teamTypes = HDFC_DECLINE_CODES
-          .filter(c => c.designation === CURING_DESIGNATIONS[ownCurableTeamForUpdate])
+          .filter(c => c.designation === CURING_DESIGNATIONS[resolvedCurableTeamForUpdate])
           .map(c => c.type.toUpperCase());
         const otherTeamsCodes = HDFC_DECLINE_CODES
-          .filter(c => c.designation !== CURING_DESIGNATIONS[ownCurableTeamForUpdate])
+          .filter(c => c.designation !== CURING_DESIGNATIONS[resolvedCurableTeamForUpdate])
           .map(c => c.code.toUpperCase());
         const otherTeamsTypes = HDFC_DECLINE_CODES
-          .filter(c => c.designation !== CURING_DESIGNATIONS[ownCurableTeamForUpdate])
+          .filter(c => c.designation !== CURING_DESIGNATIONS[resolvedCurableTeamForUpdate])
           .map(c => c.type.toUpperCase());
+        const allowedDesigForUpdate = resolvedCurableTeamForUpdate === 'DIGITAL_CURABLE'
+          ? ['DIGITAL_CURABLE', 'DIGITAL_CURABLE_OPERATOR', 'EMAIL_CURABLE', 'EMAIL_CURABLE_OPERATOR']
+          : [resolvedCurableTeamForUpdate, `${resolvedCurableTeamForUpdate}_OPERATOR`];
         const normalizeDeclineCode = (v) => String(v || '').trim().toUpperCase().replace(/[^A-Z0-9].*$/, '');
 
         // Decline codes can live on applications or physical_application_details (same fallback as the list query)
@@ -7144,8 +7156,7 @@ const updateRemarkOperatorApplication = async (req, res, next) => {
         } else if (!isPrimaryOtherMatch) {
           if (teamCodes.includes(appSecondaryDeclineCode) || teamTypes.includes(rawSecondary)) {
             isMatch = true;
-          } else if (rawCuringDesig === ownCurableTeamForUpdate || rawCuringDesig === `${ownCurableTeamForUpdate}_OPERATOR` ||
-                     rawSecondaryCuringDesig === ownCurableTeamForUpdate || rawSecondaryCuringDesig === `${ownCurableTeamForUpdate}_OPERATOR`) {
+          } else if (allowedDesigForUpdate.includes(rawCuringDesig) || allowedDesigForUpdate.includes(rawSecondaryCuringDesig)) {
             isMatch = true;
           }
         }

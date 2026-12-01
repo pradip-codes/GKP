@@ -3514,15 +3514,8 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
                                       </option>
                                     ))}
                                   </optgroup>
-                                  <optgroup label="Digital Curable (17 Codes)">
+                                  <optgroup label="Digital Curable (25 Codes)">
                                     {HDFC_DECLINE_CODES.filter(c => c.designation === CURING_DESIGNATIONS.DIGITAL_CURABLE).map(c => (
-                                      <option key={c.code} value={c.code}>
-                                        {c.code} - {c.type}
-                                      </option>
-                                    ))}
-                                  </optgroup>
-                                  <optgroup label="Email Curable (8 Codes)">
-                                    {HDFC_DECLINE_CODES.filter(c => c.designation === CURING_DESIGNATIONS.EMAIL_CURABLE).map(c => (
                                       <option key={c.code} value={c.code}>
                                         {c.code} - {c.type}
                                       </option>
@@ -4542,15 +4535,8 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
                                 </option>
                               ))}
                             </optgroup>
-                            <optgroup label="Digital Curable (17 Codes)">
+                            <optgroup label="Digital Curable (25 Codes)">
                               {HDFC_DECLINE_CODES.filter(c => c.designation === CURING_DESIGNATIONS.DIGITAL_CURABLE).map(c => (
-                                <option key={c.code} value={c.code}>
-                                  {c.code} - {c.type}
-                                </option>
-                              ))}
-                            </optgroup>
-                            <optgroup label="Email Curable (8 Codes)">
-                              {HDFC_DECLINE_CODES.filter(c => c.designation === CURING_DESIGNATIONS.EMAIL_CURABLE).map(c => (
                                 <option key={c.code} value={c.code}>
                                   {c.code} - {c.type}
                                 </option>
@@ -4602,15 +4588,8 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
                                 </option>
                               ))}
                             </optgroup>
-                            <optgroup label="Digital Curable (17 Codes)">
+                            <optgroup label="Digital Curable (25 Codes)">
                               {HDFC_DECLINE_CODES.filter(c => c.designation === CURING_DESIGNATIONS.DIGITAL_CURABLE).map(c => (
-                                <option key={c.code} value={c.code}>
-                                  {c.code} - {c.type}
-                                </option>
-                              ))}
-                            </optgroup>
-                            <optgroup label="Email Curable (8 Codes)">
-                              {HDFC_DECLINE_CODES.filter(c => c.designation === CURING_DESIGNATIONS.EMAIL_CURABLE).map(c => (
                                 <option key={c.code} value={c.code}>
                                   {c.code} - {c.type}
                                 </option>

@@ -1349,7 +1349,8 @@ export default function ManageApplications() {
                                 {badge.label}
                               </span>
                               {(app.curing_designation || app.decline_code) && (() => {
-                                const desig = app.curing_designation || getHdfcCuringDesignation(app.decline_code);
+                                const rawDesig = getHdfcCuringDesignation(app.decline_code) || app.curing_designation;
+                                const desig = rawDesig === 'EMAIL_CURABLE' ? 'DIGITAL_CURABLE' : rawDesig;
                                 const badgeInfo = CURING_DESIGNATION_BADGES[desig];
                                 if (!badgeInfo) return null;
                                 return (
@@ -1998,7 +1999,8 @@ export default function ManageApplications() {
                           </div>
                         )}
                         {(appDetail.curing_designation || appDetail.decline_code) && (() => {
-                          const desig = appDetail.curing_designation || getHdfcCuringDesignation(appDetail.decline_code);
+                          const rawDesig = getHdfcCuringDesignation(appDetail.decline_code) || appDetail.curing_designation;
+                          const desig = rawDesig === 'EMAIL_CURABLE' ? 'DIGITAL_CURABLE' : rawDesig;
                           const bInfo = CURING_DESIGNATION_BADGES[desig];
                           if (!bInfo) return null;
                           return (
