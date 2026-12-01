@@ -439,7 +439,7 @@ export default function EmployeeDashboardScreen() {
   if (loading && !refreshing) {
     return (
       <View style={styles.centerContainer}>
-        <ActivityIndicator size="large" color={colors.primary} />
+        <ActivityIndicator size="large" color={'#008A60'} />
         <Text style={styles.loadingText}>{i18n.t('employee_dashboard.loading_personal_performance_workspace','Loading Personal Performance Workspace...')} </Text>
       </View>
     );
@@ -451,7 +451,7 @@ export default function EmployeeDashboardScreen() {
       <ScrollView
         style={styles.container}
         contentContainerStyle={styles.content}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={'#008A60'} />}
       >
         <Card style={styles.onboardingCard}>
           <Text style={styles.onboardingTitle}>{i18n.t('employee_dashboard.complete_your_onboarding','⚠️ Complete Your Onboarding')} </Text>
@@ -490,7 +490,7 @@ export default function EmployeeDashboardScreen() {
     <ScrollView
       style={styles.container}
       contentContainerStyle={styles.content}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={'#008A60'} />}
     >
       {/* Welcome Section — mirrors website EmployeeDashboard */}
       <View style={styles.welcomeRow}>
@@ -506,7 +506,7 @@ export default function EmployeeDashboardScreen() {
           </View>
         </View>
         <View style={styles.dateChip}>
-          <Icon name="calendar" size={12} color={colors.primary} />
+          <Icon name="calendar" size={12} color={'#008A60'} />
           <Text style={styles.dateChipText} numberOfLines={1}>{currentDate}</Text>
         </View>
       </View>
@@ -584,7 +584,7 @@ export default function EmployeeDashboardScreen() {
               <TouchableOpacity
                 key={m.value}
                 onPress={() => setPerformanceMonth(m.value)}
-                style={[styles.monthChip, active && { backgroundColor: colors.primary, borderColor: colors.primary }]}
+                style={[styles.monthChip, active && { backgroundColor: '#008A60', borderColor: '#008A60' }]}
               >
                 <Text style={[styles.monthChipText, { color: active ? '#fff' : colors.textMid }]}>{m.label}</Text>
               </TouchableOpacity>
@@ -594,14 +594,14 @@ export default function EmployeeDashboardScreen() {
 
         {monthlyPerfLoading ? (
           <View style={styles.perfLoading}>
-            <ActivityIndicator size="small" color={colors.primary} />
+            <ActivityIndicator size="small" color={'#008A60'} />
             <Text style={[styles.perfLoadingText, { color: colors.textMid }]}>{i18n.t('employee_dashboard.loading_performance','Loading performance...')} </Text>
           </View>
         ) : monthlyPerfError ? (
           <View style={styles.perfLoading}>
             <Text style={[styles.perfLoadingText, { color: '#EF4444' }]}>{i18n.t('employee_dashboard.could_not_load_monthly_performance','Could not load monthly performance.')} </Text>
             <TouchableOpacity onPress={() => setPerformanceMonth((p) => p)}>
-              <Text style={{ color: colors.primary, fontWeight: '700', marginTop: 4 }}>{i18n.t('employee_dashboard.retry','Retry')} </Text>
+              <Text style={{ color: '#008A60', fontWeight: '700', marginTop: 4 }}>{i18n.t('employee_dashboard.retry','Retry')} </Text>
             </TouchableOpacity>
           </View>
         ) : monthlyApps.length === 0 ? (
@@ -632,7 +632,7 @@ export default function EmployeeDashboardScreen() {
                 return (
                   <View key={key} style={styles.trendDay}>
                     <Text style={[styles.trendCount, { color: colors.textLight }]}>{count > 0 ? count : ''}</Text>
-                    <View style={[styles.trendBar, { height: barHeight, backgroundColor: count > 0 ? colors.primary : (isDark ? '#334155' : '#E2E8F0') }]} />
+                    <View style={[styles.trendBar, { height: barHeight, backgroundColor: count > 0 ? '#008A60' : (isDark ? '#334155' : '#E2E8F0') }]} />
                     <Text style={[styles.trendDayLabel, { color: colors.textLight }]}>{i + 1}</Text>
                   </View>
                 );
@@ -685,8 +685,8 @@ export default function EmployeeDashboardScreen() {
             <Text style={[styles.serviceTitle, { color: colors.text }]}>{service.title}</Text>
             <Text style={[styles.serviceDesc, { color: colors.textMid }]} numberOfLines={2}>{service.desc}</Text>
             <View style={styles.serviceExploreRow}>
-              <Text style={[styles.serviceExplore, { color: colors.primary }]}>{i18n.t('employee_dashboard.explore','Explore')} </Text>
-              <Icon name="arrow-forward" size={11} color={colors.primary} />
+              <Text style={[styles.serviceExplore, { color: '#008A60' }]}>{i18n.t('employee_dashboard.explore','Explore')} </Text>
+              <Icon name="arrow-forward" size={11} color={'#008A60'} />
             </View>
           </TouchableOpacity>
         ))}
@@ -810,7 +810,7 @@ export default function EmployeeDashboardScreen() {
       {/* Tips / Action Required — mirrors website dashboard tip card */}
       <View style={[styles.tipCard, { backgroundColor: isDark ? colors.card : '#F0FDF4', borderColor: isDark ? colors.border : '#BBF7D0' }]}>
         <View style={styles.tipHeader}>
-          <View style={[styles.tipIcon, { backgroundColor: colors.primary }]}>
+          <View style={[styles.tipIcon, { backgroundColor: '#008A60' }]}>
             <Icon name="flash" size={16} color="#fff" />
           </View>
           <View>
@@ -828,7 +828,7 @@ export default function EmployeeDashboardScreen() {
               : 'Pre-approved lifetime free credit cards and instant personal loans are currently offering high payout rates. Recommend them to your clients today.'}
         </Text>
         <TouchableOpacity
-          style={[styles.tipBtn, { backgroundColor: colors.primary }]}
+          style={[styles.tipBtn, { backgroundColor: '#008A60' }]}
           onPress={() => {
             if (pendingTasksCount > 0) router.push('/(app)/profile' as any);
             else if (!isPunchedIn) router.push('/(app)/attendance' as any);
@@ -876,8 +876,8 @@ const styles = StyleSheet.create({
   avatar: {
     width: 50,
     height: 50,
-    borderRadius: 25,
-    backgroundColor: colors.primary,
+    borderRadius: 8,
+    backgroundColor: '#008A60',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -894,7 +894,7 @@ const styles = StyleSheet.create({
     top: 56,
     left: 0,
     backgroundColor: colors.card,
-    borderRadius: 12,
+    borderRadius: 8,
     paddingVertical: spacing.xs,
     minWidth: 140,
     shadowColor: '#000',
@@ -943,7 +943,7 @@ const styles = StyleSheet.create({
   iconCircle: {
     width: 36,
     height: 36,
-    borderRadius: 18,
+    borderRadius: 8,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -984,7 +984,7 @@ const styles = StyleSheet.create({
   perfValue: {
     fontSize: typography.sizes.lg,
     fontWeight: typography.weights.bold,
-    color: colors.primary,
+    color: '#008A60',
   },
   perfLabel: {
     fontSize: typography.sizes.xs,
@@ -998,7 +998,7 @@ const styles = StyleSheet.create({
   },
   incentiveCard: {
     backgroundColor: colors.card,
-    borderColor: colors.primary,
+    borderColor: '#008A60',
   },
   incentiveHeader: {
     flexDirection: 'row',
@@ -1087,7 +1087,7 @@ const styles = StyleSheet.create({
   appNumber: {
     fontSize: typography.sizes.xs,
     fontWeight: typography.weights.bold,
-    color: colors.primary,
+    color: '#008A60',
   },
   appCustomer: {
     fontSize: typography.sizes.sm,
@@ -1144,7 +1144,7 @@ const styles = StyleSheet.create({
   bannerCard: {
     width: SCREEN_WIDTH - spacing.md * 2,
     height: 140,
-    borderRadius: 16,
+    borderRadius: 8,
     marginHorizontal: spacing.md,
     padding: spacing.lg,
     justifyContent: 'center',
@@ -1194,7 +1194,7 @@ const styles = StyleSheet.create({
     marginHorizontal: 3,
   },
   bannerDotActive: {
-    backgroundColor: colors.primary,
+    backgroundColor: '#008A60',
     width: 20,
   },
   // Website-parity dashboard styles
@@ -1226,7 +1226,7 @@ const styles = StyleSheet.create({
     borderColor: '#7C3AED30',
     paddingHorizontal: 12,
     paddingVertical: 4,
-    borderRadius: 16,
+    borderRadius: 8,
   },
   appChipLabel: { fontSize: 12, fontWeight: '700', color: '#7C3AED' },
   appChipValue: {
@@ -1236,7 +1236,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     paddingHorizontal: 8,
     paddingVertical: 1,
-    borderRadius: 10,
+    borderRadius: 8,
     overflow: 'hidden',
   },
   welcomeSub: { fontSize: 11, color: colors.textMid, fontWeight: '500' },
@@ -1249,7 +1249,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     paddingHorizontal: 12,
     paddingVertical: 8,
-    borderRadius: 10,
+    borderRadius: 8,
     maxWidth: 190,
   },
   dateChipText: { fontSize: 11, color: colors.textMid, fontWeight: '600', flexShrink: 1 },
@@ -1261,19 +1261,19 @@ const styles = StyleSheet.create({
     backgroundColor: colors.card,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: 16,
+    borderRadius: 8,
     padding: 14,
   },
   summaryIcon: {
     width: 46,
     height: 46,
-    borderRadius: 12,
+    borderRadius: 8,
     justifyContent: 'center',
     alignItems: 'center',
   },
   summaryTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 3 },
   summaryTitle: { fontSize: 14, fontWeight: '700', color: colors.text },
-  summaryBadge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10 },
+  summaryBadge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8 },
   summaryBadgeText: { fontSize: 10, fontWeight: '800' },
   summarySub: { fontSize: 12, color: colors.textMid },
   sectionHeaderRow: {
@@ -1283,7 +1283,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.md,
     marginBottom: spacing.xs,
   },
-  sectionLink: { fontSize: 12, fontWeight: '600', color: colors.primary },
+  sectionLink: { fontSize: 12, fontWeight: '600', color: '#008A60' },
   servicesGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -1293,14 +1293,14 @@ const styles = StyleSheet.create({
   serviceCard: {
     width: '48.5%',
     borderWidth: 1,
-    borderRadius: 16,
+    borderRadius: 8,
     padding: 14,
     marginBottom: 2,
   },
   serviceIconBox: {
     width: 44,
     height: 44,
-    borderRadius: 12,
+    borderRadius: 8,
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 10,
@@ -1315,13 +1315,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
     borderWidth: 1,
-    borderRadius: 14,
+    borderRadius: 8,
     padding: 14,
   },
   actionIconBox: {
     width: 42,
     height: 42,
-    borderRadius: 12,
+    borderRadius: 8,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -1329,13 +1329,13 @@ const styles = StyleSheet.create({
   actionDesc: { fontSize: 11.5 },
   tipCard: {
     borderWidth: 1,
-    borderRadius: 16,
+    borderRadius: 8,
     padding: 18,
     marginTop: spacing.sm,
     marginBottom: spacing.lg,
   },
   tipHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 12 },
-  tipIcon: { width: 40, height: 40, borderRadius: 12, justifyContent: 'center', alignItems: 'center' },
+  tipIcon: { width: 40, height: 40, borderRadius: 8, justifyContent: 'center', alignItems: 'center' },
   tipTitle: { fontSize: 15, fontWeight: '700' },
   tipSub: { fontSize: 11, fontWeight: '600', marginTop: 1 },
   tipBody: { fontSize: 13, lineHeight: 20, marginBottom: 14 },
@@ -1344,14 +1344,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    borderRadius: 12,
+    borderRadius: 8,
     paddingVertical: 12,
   },
   tipBtnText: { color: '#fff', fontSize: 13.5, fontWeight: '600' },
   // Monthly Performance
   perfCard: {
     borderWidth: 1,
-    borderRadius: 18,
+    borderRadius: 8,
     padding: 16,
     marginBottom: spacing.md,
   },
@@ -1362,7 +1362,7 @@ const styles = StyleSheet.create({
   monthChip: {
     paddingHorizontal: 12,
     paddingVertical: 6,
-    borderRadius: 16,
+    borderRadius: 8,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.bg,
@@ -1376,7 +1376,7 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     borderWidth: 1.5,
-    borderRadius: 12,
+    borderRadius: 8,
     paddingVertical: 8,
     backgroundColor: colors.bg,
   },
@@ -1390,7 +1390,7 @@ const styles = StyleSheet.create({
   trendDayLabel: { fontSize: 8, marginTop: 3 },
   perfTable: {
     borderWidth: 1,
-    borderRadius: 12,
+    borderRadius: 8,
     padding: 10,
     marginBottom: 8,
   },
@@ -1406,7 +1406,7 @@ const styles = StyleSheet.create({
   // HR Department
   hrCard: {
     borderWidth: 1.5,
-    borderRadius: 20,
+    borderRadius: 8,
     padding: 16,
     marginBottom: spacing.md,
   },
@@ -1414,7 +1414,7 @@ const styles = StyleSheet.create({
   hrIconBox: {
     width: 46,
     height: 46,
-    borderRadius: 14,
+    borderRadius: 8,
     backgroundColor: '#008A60',
     alignItems: 'center',
     justifyContent: 'center',
@@ -1423,7 +1423,7 @@ const styles = StyleSheet.create({
   hrTitle: { fontSize: 18, fontWeight: '800' },
   hrBadge: {
     backgroundColor: '#E6F4EA',
-    borderRadius: 12,
+    borderRadius: 8,
     paddingHorizontal: 9,
     paddingVertical: 3,
     borderWidth: 1,
@@ -1436,13 +1436,13 @@ const styles = StyleSheet.create({
     width: '48%',
     flexGrow: 1,
     borderWidth: 1,
-    borderRadius: 14,
+    borderRadius: 8,
     padding: 12,
   },
   hrModuleIcon: {
     width: 34,
     height: 34,
-    borderRadius: 10,
+    borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 8,

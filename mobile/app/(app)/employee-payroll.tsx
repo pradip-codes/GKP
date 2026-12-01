@@ -216,7 +216,7 @@ export default function EmployeePayrollScreen() {
       </View>
 
       {loading ? (
-        <View style={styles.center}><ActivityIndicator size="large" color={colors.primary} /></View>
+        <View style={styles.center}><ActivityIndicator size="large" color={'#008A60'} /></View>
       ) : (
         <>
           {/* Tabs */}
@@ -229,7 +229,7 @@ export default function EmployeePayrollScreen() {
             ))}
           </ScrollView>
 
-          <ScrollView contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadAll(true)} colors={[colors.primary]} tintColor={colors.primary} />}>
+          <ScrollView contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadAll(true)} colors={['#008A60']} tintColor={'#008A60'} />}>
 
             {/* ── MY SALARY ── */}
             {activeTab === 'salary' && (
@@ -301,7 +301,7 @@ export default function EmployeePayrollScreen() {
                 {/* Payslip request status */}
                 {reqStatus && (
                   <View style={[styles.cardBox, card, { padding: 12, flexDirection: 'row', alignItems: 'center', gap: 10 }]}>
-                    <Icon name="document-text" size={18} color={colors.primary} />
+                    <Icon name="document-text" size={18} color={'#008A60'} />
                     <View style={{ flex: 1 }}>
                       <Text style={[styles.bold, { color: colors.text, fontSize: 12 }]}>Payslip request: {reqStatus}</Text>
                       {salary?.payslipRequest?.rejection_reason ? (
@@ -357,7 +357,7 @@ export default function EmployeePayrollScreen() {
                             {actionLoading === p.id ? <ActivityIndicator color="#FFF" size="small" /> : <><Icon name="download" size={13} color="#FFF" /><Text style={styles.actionBtnText}>{i18n.t('employee_payroll.download_pdf','Download PDF')} </Text></>}
                           </TouchableOpacity>
                         ) : p.requestStatus !== 'PENDING' && p.requestStatus !== 'APPROVED' ? (
-                          <TouchableOpacity style={[styles.actionBtn, { backgroundColor: colors.primary }]} onPress={() => handleRequestPayslip(p.id)} disabled={actionLoading === p.id}>
+                          <TouchableOpacity style={[styles.actionBtn, { backgroundColor: '#008A60' }]} onPress={() => handleRequestPayslip(p.id)} disabled={actionLoading === p.id}>
                             {actionLoading === p.id ? <ActivityIndicator color="#FFF" size="small" /> : <Text style={styles.actionBtnText}>{i18n.t('employee_payroll.request_payslip','Request Payslip')} </Text>}
                           </TouchableOpacity>
                         ) : (
@@ -390,7 +390,7 @@ export default function EmployeePayrollScreen() {
                   documents.map((d) => (
                     <View key={d.id} style={[styles.cardBox, card, { padding: 14, flexDirection: 'row', alignItems: 'center', gap: 10 }]}>
                       <View style={[styles.docIcon, { backgroundColor: colors.bg, borderColor: colors.border }]}>
-                        <Icon name="document-text" size={18} color={colors.primary} />
+                        <Icon name="document-text" size={18} color={'#008A60'} />
                       </View>
                       <View style={{ flex: 1 }}>
                         <Text style={[styles.bold, { color: colors.text, fontSize: 12 }]} numberOfLines={1}>{d.name || d.doc_type}</Text>
@@ -456,7 +456,7 @@ export default function EmployeePayrollScreen() {
         <View style={styles.modalOverlay}>
           <View style={[styles.modalBox, { backgroundColor: colors.card, borderColor: colors.border }]}>
             {detailLoading ? (
-              <ActivityIndicator color={colors.primary} style={{ marginVertical: 30 }} />
+              <ActivityIndicator color={'#008A60'} style={{ marginVertical: 30 }} />
             ) : detail ? (
               <ScrollView style={{ maxHeight: 480 }}>
                 <View style={styles.betweenRow}>
@@ -524,29 +524,29 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   pageHeader: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.md, paddingTop: spacing.md, paddingBottom: spacing.xs, gap: 10 },
-  backBtn: { width: 36, height: 36, borderRadius: 10, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  backBtn: { width: 36, height: 36, borderRadius: 8, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   pageTitle: { fontSize: typography.sizes.lg, fontWeight: '900' },
   pageSub: { fontSize: 11, marginTop: 1 },
   tabBar: { flexGrow: 0, marginBottom: 10, borderBottomWidth: 1, borderBottomColor: '#E2E8F0' },
   tabBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 8, borderBottomWidth: 2.5, borderBottomColor: 'transparent' },
   tabLabel: { fontSize: 11.5, fontWeight: '700' },
   content: { paddingHorizontal: spacing.md, paddingBottom: spacing.xxl },
-  cardBox: { borderWidth: 1, borderRadius: 12 },
+  cardBox: { borderWidth: 1, borderRadius: 8 },
   cardTitle: { fontSize: 13, fontWeight: '800', marginBottom: 10 },
   betweenRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   muted: { fontSize: 11.5 },
   bold: { fontWeight: '700' },
   note: { fontSize: 9.5, marginTop: 1 },
-  monthChip: { borderWidth: 1, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 6 },
+  monthChip: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 6 },
   statRow: { flexDirection: 'row', gap: 8 },
   statBox: { flex: 1, alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.12)', borderRadius: 8, paddingVertical: 8 },
   statVal: { fontSize: 15, fontWeight: '900', color: '#FFF' },
   actionBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8 },
   actionBtnText: { color: '#FFF', fontSize: 11, fontWeight: '800' },
-  docIcon: { width: 38, height: 38, borderRadius: 10, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  docIcon: { width: 38, height: 38, borderRadius: 8, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   divider: { height: 1 },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
   modalBox: { borderTopLeftRadius: 18, borderTopRightRadius: 18, borderWidth: 1, padding: 16, maxHeight: '85%' },
-  toast: { position: 'absolute', bottom: 100, alignSelf: 'center', backgroundColor: '#1E293B', paddingHorizontal: 16, paddingVertical: 10, borderRadius: 10 },
+  toast: { position: 'absolute', bottom: 100, alignSelf: 'center', backgroundColor: '#1E293B', paddingHorizontal: 16, paddingVertical: 10, borderRadius: 8 },
   toastText: { color: '#FFF', fontSize: 12, fontWeight: '600' },
 });

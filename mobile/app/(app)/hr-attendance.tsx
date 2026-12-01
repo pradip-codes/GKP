@@ -87,7 +87,7 @@ export default function HRAttendanceScreen() {
           <Icon name="arrow-left" size={22} color={colors.text} />
         </TouchableOpacity>
         <View style={{ flex: 1 }}>
-          <Text style={{ fontSize: 11, fontWeight: '800', color: colors.primary, letterSpacing: 1, textTransform: 'uppercase' }}>{t('hr.attendanceDept', 'HR Department')}</Text>
+          <Text style={{ fontSize: 11, fontWeight: '800', color: '#008A60', letterSpacing: 1, textTransform: 'uppercase' }}>{t('hr.attendanceDept', 'HR Department')}</Text>
           <Text style={{ fontSize: 20, fontWeight: '900', color: colors.text }}>{t('hr.attendanceHistory', 'Attendance History')}</Text>
           <Text style={{ fontSize: 11.5, color: colors.textMid }}>{t('hr.attendanceSubtitle', 'Employee check-ins, check-outs, hours & status')}</Text>
         </View>
@@ -107,12 +107,12 @@ export default function HRAttendanceScreen() {
         </View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
           {MONTHS.map((m, i) => (
-            <TouchableOpacity key={m} onPress={() => setMonth(String(i + 1))} style={[styles.pill, month === String(i + 1) && { backgroundColor: colors.primary }]}>
+            <TouchableOpacity key={m} onPress={() => setMonth(String(i + 1))} style={[styles.pill, month === String(i + 1) && { backgroundColor: '#008A60' }]}>
               <Text style={{ fontSize: 11, fontWeight: '700', color: month === String(i + 1) ? '#fff' : colors.textMid }}>{m.slice(0, 3)}</Text>
             </TouchableOpacity>
           ))}
           {years.map((y) => (
-            <TouchableOpacity key={y} onPress={() => setYear(String(y))} style={[styles.pill, year === String(y) && { backgroundColor: colors.primary }]}>
+            <TouchableOpacity key={y} onPress={() => setYear(String(y))} style={[styles.pill, year === String(y) && { backgroundColor: '#008A60' }]}>
               <Text style={{ fontSize: 11, fontWeight: '700', color: year === String(y) ? '#fff' : colors.textMid }}>{y}</Text>
             </TouchableOpacity>
           ))}
@@ -123,13 +123,13 @@ export default function HRAttendanceScreen() {
       {/* Records */}
       {loading && page === 1 ? (
         <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <ActivityIndicator size="large" color={'#008A60'} />
           <Text style={{ color: colors.textMid, marginTop: 8, fontSize: 12.5 }}>{t('hr.loadingAttendance', 'Loading attendance records...')}</Text>
         </View>
       ) : (
         <ScrollView
           contentContainerStyle={{ padding: spacing.md, paddingBottom: 60 }}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => fetchData(true)} tintColor={colors.primary} />}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => fetchData(true)} tintColor={'#008A60'} />}
         >
           {error ? (
             <View style={[styles.card, { backgroundColor: cardBg, borderColor: borderCol }]}>
@@ -185,11 +185,11 @@ export default function HRAttendanceScreen() {
 }
 
 const styles = StyleSheet.create({
-  searchBox: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 10, paddingHorizontal: 10, gap: 8 },
+  searchBox: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 8, paddingHorizontal: 10, gap: 8 },
   searchInput: { flex: 1, paddingVertical: 9, fontSize: 13 },
-  pill: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 14, backgroundColor: '#F1F5F9' },
-  card: { borderWidth: 1, borderRadius: 14, padding: 12, marginBottom: 8 },
-  statusPill: { borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3 },
+  pill: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, backgroundColor: '#F1F5F9' },
+  card: { borderWidth: 1, borderRadius: 8, padding: 12, marginBottom: 8 },
+  statusPill: { borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 },
   metaGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 10 },
   metaLabel: { fontSize: 9.5, fontWeight: '800', color: '#94A3B8', textTransform: 'uppercase', letterSpacing: 0.4, marginBottom: 2 },
   metaValue: { fontSize: 12.5, fontWeight: '700', color: '#1E293B' },

@@ -143,7 +143,7 @@ export default function AdminDesignationRulesScreen() {
   const desigB = designations.find((d) => d.id === compareB) || designations[designations.length - 1];
 
   const kpis = [
-    { label: 'Total Designations Found', value: summary.totalDesignationsFound || designations.length, sub: 'Across 5 Core DB Roles & Hierarchy', icon: 'people', color: '#2563EB', bg: '#EFF6FF' },
+    { label: 'Total Designations Found', value: summary.totalDesignationsFound || designations.length, sub: 'Across 5 Core DB Roles & Hierarchy', icon: 'people', color: '#008A60', bg: '#E8F5F0' },
     { label: 'Rules / Logic Identified', value: summary.totalRulesIdentified || rules.length, sub: 'Traceable to Source Files & Routes', icon: 'layers', color: '#059669', bg: '#ECFDF5' },
     { label: 'Unrestricted Access', value: summary.unrestrictedAdministrativeAccessCount ?? 0, sub: 'Super Admin Only (Global Bypass)', icon: 'lock-open', color: '#D97706', bg: '#FEF3C7' },
     { label: 'Conflicts & Review Items', value: summary.rulesRequiringReviewCount ?? conflicts.length, sub: 'Route Discrepancies & Client Masking', icon: 'warning', color: '#DC2626', bg: '#FEE2E2' },
@@ -245,7 +245,7 @@ export default function AdminDesignationRulesScreen() {
   if (loading) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator size="large" color={colors.primary} />
+        <ActivityIndicator size="large" color={'#008A60'} />
         <Text style={{ color: textMuted, marginTop: 10 }}>{i18n.t('admin_designation_rules.auditing_designations','Auditing designations...')} </Text>
       </View>
     );
@@ -255,7 +255,7 @@ export default function AdminDesignationRulesScreen() {
     <View style={{ flex: 1, backgroundColor: isDark ? '#0d1428' : colors.bg }}>
       <ScrollView
         contentContainerStyle={{ padding: 16, paddingBottom: 120, gap: 16 }}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => fetchData(true)} colors={[colors.primary]} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => fetchData(true)} colors={['#008A60']} />}
       >
         {/* Header — matches website */}
         <View style={{ gap: 10 }}>
@@ -271,7 +271,7 @@ export default function AdminDesignationRulesScreen() {
                 <Icon name="refresh" size={15} color={textPrimary} />
                 <Text style={{ fontSize: 12, fontWeight: '700', color: textPrimary, marginLeft: 4 }}>{i18n.t('admin_designation_rules.re_audit','Re-Audit')} </Text>
               </TouchableOpacity>
-              <TouchableOpacity onPress={handleExportCSV} disabled={exporting} style={[styles.headerBtn, { backgroundColor: '#2563EB', borderColor: '#2563EB' }]}>
+              <TouchableOpacity onPress={handleExportCSV} disabled={exporting} style={[styles.headerBtn, { backgroundColor: '#008A60', borderColor: '#008A60' }]}>
                 {exporting ? <ActivityIndicator size="small" color="#fff" /> : <Icon name="download" size={15} color="#fff" />}
                 <Text style={{ fontSize: 12, fontWeight: '800', color: '#fff', marginLeft: 4 }}>{i18n.t('admin_designation_rules.csv','CSV')} </Text>
               </TouchableOpacity>
@@ -283,7 +283,7 @@ export default function AdminDesignationRulesScreen() {
         </View>
 
         {!!error && (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 12, backgroundColor: '#FEF2F2', borderWidth: 1, borderColor: '#FECACA' }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 8, backgroundColor: '#FEF2F2', borderWidth: 1, borderColor: '#FECACA' }}>
             <Icon name="warning" size={16} color="#991B1B" />
             <Text style={{ flex: 1, fontSize: 12, fontWeight: '600', color: '#991B1B' }}>{error}</Text>
           </View>
@@ -313,7 +313,7 @@ export default function AdminDesignationRulesScreen() {
             <TouchableOpacity
               key={t.id}
               onPress={() => setActiveTab(t.id)}
-              style={[styles.tabBtn, { backgroundColor: activeTab === t.id ? '#2563EB' : cardBg, borderColor: activeTab === t.id ? '#2563EB' : border }]}
+              style={[styles.tabBtn, { backgroundColor: activeTab === t.id ? '#008A60' : cardBg, borderColor: activeTab === t.id ? '#008A60' : border }]}
             >
               <Icon name={t.id === 'matrix' ? 'grid' : t.id === 'rules' ? 'document-text' : t.id === 'conflicts' ? 'alert-circle' : 'git-compare'} size={14} color={activeTab === t.id ? '#fff' : textMuted} />
               <Text style={{ fontSize: 12, fontWeight: '800', color: activeTab === t.id ? '#fff' : textPrimary, marginLeft: 6 }}>{t.label}</Text>
@@ -340,7 +340,7 @@ export default function AdminDesignationRulesScreen() {
               />
             </View>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-              <FilterChip label={i18n.t('admin_designation_rules.all_modules','ALL MODULES')} value={filterModule} options={[{ v: 'ALL', l: 'All Modules' }, ...modules.map((m) => ({ v: m, l: m }))]} onSelect={setFilterModule} activeColor="#2563EB" bgSecondary={bgSecondary} border={border} textPrimary={textPrimary} textMuted={textMuted} />
+              <FilterChip label={i18n.t('admin_designation_rules.all_modules','ALL MODULES')} value={filterModule} options={[{ v: 'ALL', l: 'All Modules' }, ...modules.map((m) => ({ v: m, l: m }))]} onSelect={setFilterModule} activeColor="#008A60" bgSecondary={bgSecondary} border={border} textPrimary={textPrimary} textMuted={textMuted} />
               <FilterChip label={i18n.t('admin_designation_rules.all_status','ALL STATUS')} value={filterStatus} options={[{ v: 'ALL', l: 'All Status' }, ...statuses.map((s) => ({ v: s, l: s }))]} onSelect={setFilterStatus} activeColor="#7C3AED" bgSecondary={bgSecondary} border={border} textPrimary={textPrimary} textMuted={textMuted} />
               <FilterChip label={i18n.t('admin_designation_rules.all_perms','ALL PERMS')} value={filterPermission} options={[{ v: 'ALL', l: 'All Permissions' }, { v: 'view', l: 'View Allowed' }, { v: 'create', l: 'Create Allowed' }, { v: 'approve', l: 'Approve Allowed' }]} onSelect={setFilterPermission} activeColor="#059669" bgSecondary={bgSecondary} border={border} textPrimary={textPrimary} textMuted={textMuted} />
             </ScrollView>
@@ -363,7 +363,7 @@ export default function AdminDesignationRulesScreen() {
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                 <View style={{ flex: 1 }}>
                   <Text style={{ fontSize: 13, fontWeight: '800', color: textPrimary }}>
-                    Designation: <Text style={{ color: '#2563EB' }}>{r.designation}</Text>
+                    Designation: <Text style={{ color: '#008A60' }}>{r.designation}</Text>
                   </Text>
                   <Text style={{ fontSize: 12, color: textPrimary, marginTop: 2 }}>
                     Module: <Text style={{ fontWeight: '700' }}>{r.module}</Text>
@@ -401,7 +401,7 @@ export default function AdminDesignationRulesScreen() {
                   <Text style={{ fontSize: 13, fontWeight: '800', color: textPrimary, flex: 1 }} numberOfLines={1}>{c.title || c.module}</Text>
                 </View>
                 {!!c.description && <Text style={{ fontSize: 12, color: textMuted, lineHeight: 17 }}>{c.description}</Text>}
-                {!!c.module && <Text style={{ fontSize: 10, color: '#2563EB', fontWeight: '700', marginTop: 6 }}>Module: {c.module}</Text>}
+                {!!c.module && <Text style={{ fontSize: 10, color: '#008A60', fontWeight: '700', marginTop: 6 }}>Module: {c.module}</Text>}
               </View>
             ))}
           </View>
@@ -418,7 +418,7 @@ export default function AdminDesignationRulesScreen() {
                 <Text style={{ fontSize: 11, fontWeight: '800', color: textMuted, marginBottom: 6 }}>{i18n.t('admin_designation_rules.designation_a','DESIGNATION A')} </Text>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false}>
                   {designations.map((d) => (
-                    <TouchableOpacity key={d.id} onPress={() => setCompareA(d.id)} style={[styles.chip, { backgroundColor: compareA === d.id ? '#2563EB' : bgSecondary, marginRight: 6 }]}>
+                    <TouchableOpacity key={d.id} onPress={() => setCompareA(d.id)} style={[styles.chip, { backgroundColor: compareA === d.id ? '#008A60' : bgSecondary, marginRight: 6 }]}>
                       <Text style={{ fontSize: 11, fontWeight: '700', color: compareA === d.id ? '#fff' : textPrimary }}>{(d.name || d.id).slice(0, 18)}</Text>
                     </TouchableOpacity>
                   ))}
@@ -439,7 +439,7 @@ export default function AdminDesignationRulesScreen() {
             {desigA && desigB && (
               <View style={[styles.card, { backgroundColor: cardBg, borderColor: border }]}>
                 <View style={{ flexDirection: 'row', marginBottom: 12 }}>
-                  <Text style={{ flex: 1, fontSize: 13, fontWeight: '900', color: '#2563EB' }} numberOfLines={1}>{desigA.name}</Text>
+                  <Text style={{ flex: 1, fontSize: 13, fontWeight: '900', color: '#008A60' }} numberOfLines={1}>{desigA.name}</Text>
                   <Text style={{ flex: 1, fontSize: 13, fontWeight: '900', color: '#7C3AED' }} numberOfLines={1}>{desigB.name}</Text>
                 </View>
                 <Text style={{ fontSize: 11, fontWeight: '800', color: textMuted, marginBottom: 6 }}>{i18n.t('admin_designation_rules.permission','PERMISSION')} </Text>
@@ -494,7 +494,7 @@ function FilterChip({ label, value, options, onSelect, activeColor, bgSecondary,
         const idx = options.findIndex((o: any) => o.v === value);
         onSelect(options[(idx + 1) % options.length].v);
       }}
-      style={{ flexDirection: 'row', alignItems: 'center', borderRadius: 20, paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1, borderColor: border, backgroundColor: bgSecondary }}
+      style={{ flexDirection: 'row', alignItems: 'center', borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1, borderColor: border, backgroundColor: bgSecondary }}
     >
       <Text style={{ fontSize: 10, fontWeight: '800', color: textMuted }}>{label}: </Text>
       <Text style={{ fontSize: 11, fontWeight: '800', color: activeColor }} numberOfLines={1}>{current?.l || value}</Text>
@@ -504,14 +504,14 @@ function FilterChip({ label, value, options, onSelect, activeColor, bgSecondary,
 
 const styles = StyleSheet.create({
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: colors.bg },
-  engineBadge: { alignSelf: 'flex-start', borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4, borderWidth: 1 },
-  headerBtn: { flexDirection: 'row', alignItems: 'center', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 9, borderWidth: 1 },
-  kpiCard: { width: '48%', borderRadius: 16, padding: 16, borderWidth: 1 },
-  kpiIcon: { width: 40, height: 40, borderRadius: 12, justifyContent: 'center', alignItems: 'center' },
-  tabBtn: { flexDirection: 'row', alignItems: 'center', borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10, borderWidth: 1 },
+  engineBadge: { alignSelf: 'flex-start', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4, borderWidth: 1 },
+  headerBtn: { flexDirection: 'row', alignItems: 'center', borderRadius: 8, paddingHorizontal: 12, paddingVertical: 9, borderWidth: 1 },
+  kpiCard: { width: '48%', borderRadius: 8, padding: 16, borderWidth: 1 },
+  kpiIcon: { width: 40, height: 40, borderRadius: 8, justifyContent: 'center', alignItems: 'center' },
+  tabBtn: { flexDirection: 'row', alignItems: 'center', borderRadius: 8, paddingHorizontal: 14, paddingVertical: 10, borderWidth: 1 },
   tabCount: { borderRadius: 8, paddingHorizontal: 7, paddingVertical: 2, marginLeft: 6 },
-  searchBox: { flexDirection: 'row', alignItems: 'center', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, borderWidth: 1 },
-  card: { borderRadius: 16, padding: 16, borderWidth: 1 },
+  searchBox: { flexDirection: 'row', alignItems: 'center', borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10, borderWidth: 1 },
+  card: { borderRadius: 8, padding: 16, borderWidth: 1 },
   badge: { borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 },
   chip: { borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4 },
   permCell: { flex: 1, borderRadius: 8, paddingVertical: 6, alignItems: 'center' },
@@ -520,5 +520,5 @@ const styles = StyleSheet.create({
   detailPermRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 9, borderBottomWidth: 1 },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
   modalCard: { borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20 },
-  closeBtn: { width: 34, height: 34, borderRadius: 10, justifyContent: 'center', alignItems: 'center' },
+  closeBtn: { width: 34, height: 34, borderRadius: 8, justifyContent: 'center', alignItems: 'center' },
 });

@@ -79,7 +79,7 @@ export default function CategoryOverviewScreen() {
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={colors.primary} />
+        <ActivityIndicator size="large" color={'#008A60'} />
         <Text style={styles.loadingText}>{i18n.t('category_overview.loading_category_overview','Loading category overview...')} </Text>
       </View>
     );
@@ -185,7 +185,7 @@ const styles = StyleSheet.create({
   },
   categoryCard: {
     backgroundColor: colors.card,
-    borderRadius: 12,
+    borderRadius: 8,
     padding: 16,
     borderLeftWidth: 4,
     shadowColor: '#000',
@@ -234,7 +234,7 @@ const styles = StyleSheet.create({
   },
   viewDetails: {
     fontSize: typography.sizes.sm,
-    color: colors.primary,
+    color: '#008A60',
     fontWeight: typography.weights.semibold,
   },
 });

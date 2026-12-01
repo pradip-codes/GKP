@@ -32,11 +32,15 @@ export default function AdminDashboardScreen() {
   const [stats, setStats] = useState<any>(null);
   const [topPartners, setTopPartners] = useState<any[]>([]);
   const [productStats, setProductStats] = useState<any[]>([]);
+  const [dailyAnalytics, setDailyAnalytics] = useState<any[]>([]);
 
   const fetchData = useCallback(async (isRefresh = false) => {
     try {
       if (isRefresh) setRefreshing(true); else setLoading(true);
-      const jobs: Promise<any>[] = [apiClient.get('/reports/overview')];
+      const jobs: Promise<any>[] = [
+        apiClient.get('/reports/overview'),
+        apiClient.get('/reports/daily-analytics', { params: { days: 14 } }),
+      ];
       if (isSuperAdmin) {
         jobs.push(apiClient.get('/reports/top-partners', { params: { limit: 5 } }));
         jobs.push(apiClient.get('/reports/applications-by-product'));
@@ -44,11 +48,16 @@ export default function AdminDashboardScreen() {
       const results = await Promise.allSettled(jobs);
       const overview = results[0].status === 'fulfilled' ? results[0].value?.data?.data : null;
       setStats(overview);
-      if (isSuperAdmin && results[1]?.status === 'fulfilled') {
+      if (results[1]?.status === 'fulfilled') {
         const d = results[1].value?.data?.data;
-        setTopPartners(Array.isArray(d) ? d : d?.partners || d?.rows || []);
+        const rows = Array.isArray(d) ? d : d?.days || d?.analytics || d?.data || [];
+        setDailyAnalytics(rows);
       }
       if (isSuperAdmin && results[2]?.status === 'fulfilled') {
+        const d = results[2].value?.data?.data;
+        setTopPartners(Array.isArray(d) ? d : d?.partners || d?.rows || []);
+      }
+      if (isSuperAdmin && results[3]?.status === 'fulfilled') {
         const d = results[2].value?.data?.data;
         setProductStats(Array.isArray(d) ? d : d?.products || d?.rows || []);
       }
@@ -85,7 +94,7 @@ export default function AdminDashboardScreen() {
   if (loading) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator size="large" color={colors.primary} />
+        <ActivityIndicator size="large" color={'#008A60'} />
         <Text style={{ color: textMuted, marginTop: 10 }}>{i18n.t('admin_dashboard.loading_admin_dashboard','Loading admin dashboard...')} </Text>
       </View>
     );
@@ -95,7 +104,7 @@ export default function AdminDashboardScreen() {
     <ScrollView
       style={{ flex: 1, backgroundColor: isDark ? '#0d1428' : colors.bg }}
       contentContainerStyle={{ padding: 16, paddingBottom: 120, gap: 20 }}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => fetchData(true)} colors={[colors.primary]} />}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => fetchData(true)} colors={['#008A60']} />}
     >
       {/* Top banner — "Admin Dashboard Analytics" */}
       <View style={[styles.headerCard, { backgroundColor: cardBg, borderColor: border }]}>
@@ -128,6 +137,33 @@ export default function AdminDashboardScreen() {
           </TouchableOpacity>
         ))}
       </View>
+
+      {/* Daily Analytics — website DailyAnalyticsSection parity (last 14 days) */}
+      {dailyAnalytics.length > 0 && (() => {
+        const maxVal = Math.max(...dailyAnalytics.map((d: any) => Number(d.total ?? d.applications ?? d.count ?? d.leads ?? 0)), 1);
+        return (
+          <View style={[styles.section, { backgroundColor: cardBg, borderColor: border }]}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 }}>
+              <Icon name="stats-chart" size={18} color="#008A60" />
+              <Text style={{ fontSize: 15, fontWeight: '900', color: textPrimary }}>Daily Analytics (14 days)</Text>
+            </View>
+            <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 4, height: 90 }}>
+              {dailyAnalytics.slice(-14).map((d: any, i: number) => {
+                const val = Number(d.total ?? d.applications ?? d.count ?? d.leads ?? 0);
+                const h = Math.max(6, (val / maxVal) * 80);
+                const label = d.date ? new Date(d.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : `${i + 1}`;
+                return (
+                  <View key={i} style={{ flex: 1, alignItems: 'center', justifyContent: 'flex-end', height: '100%' }}>
+                    <Text style={{ fontSize: 8, fontWeight: '700', color: textMuted, marginBottom: 2 }}>{val || ''}</Text>
+                    <View style={{ width: '70%', height: h, borderRadius: 8, backgroundColor: '#008A60' }} />
+                    <Text style={{ fontSize: 8, color: textMuted, marginTop: 3 }}>{label}</Text>
+                  </View>
+                );
+              })}
+            </View>
+          </View>
+        );
+      })()}
 
       {/* Lead pipeline — administrative operators (website parity) */}
       {isAdministrativeOperator && (
@@ -199,7 +235,7 @@ export default function AdminDashboardScreen() {
         ].map((a) => (
           <TouchableOpacity key={a.title} style={[styles.actionCard, { backgroundColor: cardBg, borderColor: border }]} onPress={() => router.push(a.path as any)} activeOpacity={0.75}>
             <View style={[styles.actionIconWrap, { backgroundColor: bgSecondary }]}>
-              <Icon name={a.icon} size={20} color={colors.primary} />
+              <Icon name={a.icon} size={20} color={'#008A60'} />
             </View>
             <View style={{ flex: 1, marginLeft: 12 }}>
               <Text style={{ fontSize: 14, fontWeight: '700', color: textPrimary }}>{a.title}</Text>
@@ -215,14 +251,14 @@ export default function AdminDashboardScreen() {
 
 const styles = StyleSheet.create({
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: colors.bg },
-  headerCard: { borderRadius: 20, padding: 18, borderWidth: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  refreshBtn: { flexDirection: 'row', alignItems: 'center', borderRadius: 14, paddingHorizontal: 14, paddingVertical: 10, borderWidth: 1 },
+  headerCard: { borderRadius: 8, padding: 18, borderWidth: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  refreshBtn: { flexDirection: 'row', alignItems: 'center', borderRadius: 8, paddingHorizontal: 14, paddingVertical: 10, borderWidth: 1 },
   statGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  statCard: { width: '48%', borderRadius: 20, padding: 18, borderWidth: 1, borderTopWidth: 3, flexDirection: 'row', alignItems: 'center', gap: 14 },
-  statIcon: { width: 50, height: 50, borderRadius: 16, justifyContent: 'center', alignItems: 'center' },
-  section: { borderRadius: 20, padding: 18, borderWidth: 1 },
+  statCard: { width: '48%', borderRadius: 8, padding: 18, borderWidth: 1, borderTopWidth: 3, flexDirection: 'row', alignItems: 'center', gap: 14 },
+  statIcon: { width: 50, height: 50, borderRadius: 8, justifyContent: 'center', alignItems: 'center' },
+  section: { borderRadius: 8, padding: 18, borderWidth: 1 },
   pipeRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 11, borderBottomWidth: 1, gap: 10 },
-  smallBtn: { borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1 },
-  actionCard: { flexDirection: 'row', alignItems: 'center', borderRadius: 14, padding: 14, marginBottom: 10, borderWidth: 1 },
-  actionIconWrap: { width: 42, height: 42, borderRadius: 12, justifyContent: 'center', alignItems: 'center' },
+  smallBtn: { borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1 },
+  actionCard: { flexDirection: 'row', alignItems: 'center', borderRadius: 8, padding: 14, marginBottom: 10, borderWidth: 1 },
+  actionIconWrap: { width: 42, height: 42, borderRadius: 8, justifyContent: 'center', alignItems: 'center' },
 });

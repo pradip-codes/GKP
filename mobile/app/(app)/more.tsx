@@ -67,6 +67,7 @@ const ITEM_ROLES: Record<string, string[]> = {
   'admin-announcements': ['ADMIN'],
   'admin-support': ['ADMIN'],
   'admin-audit-logs': ['ADMIN'],
+  'admin-attendance': ['ADMIN'],
   'admin-referral-analytics': ['ADMIN'],
   'admin-applications-tracking': ['ADMIN'],
 };
@@ -420,6 +421,7 @@ export default function MoreScreen() {
     { id: 'admin-announcements', title: 'Announcements', subtitle: 'Broadcast notices to users', icon: 'megaphone', route: '/(app)/super-admin/announcements' },
     { id: 'admin-support', title: 'Support Tickets', subtitle: 'User support ticket management', icon: 'help-circle', route: '/(app)/super-admin/support' },
     { id: 'admin-audit-logs', title: 'Audit Logs', subtitle: 'System activity & change trail', icon: 'time', route: '/(app)/super-admin/audit-logs' },
+    { id: 'admin-attendance', title: 'Attendance', subtitle: 'Employee attendance monitoring & reports', icon: 'calendar', route: '/(app)/super-admin/attendance' },
     { id: 'admin-referral-analytics', title: 'Referral Analytics', subtitle: 'Referral funnel & conversion stats', icon: 'analytics', route: '/(app)/referral-analytics' },
   ];
 
