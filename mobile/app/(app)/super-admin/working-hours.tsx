@@ -326,7 +326,7 @@ export default function AdminWorkingHoursScreen() {
           style={[styles.tabItem, activeTab === 'schedule' && styles.tabItemActive]}
           onPress={() => setActiveTab('schedule')}
         >
-          <Icon name="clock" size={15} color={activeTab === 'schedule' ? colors.primary : colors.textLight} />
+          <Icon name="clock" size={15} color={activeTab === 'schedule' ? '#008A60' : colors.textLight} />
           <Text style={[styles.tabLabel, activeTab === 'schedule' && styles.tabLabelActive]}>{i18n.t('working_hours.schedule','Schedule')} </Text>
         </TouchableOpacity>
 
@@ -334,7 +334,7 @@ export default function AdminWorkingHoursScreen() {
           style={[styles.tabItem, activeTab === 'extensions' && styles.tabItemActive]}
           onPress={() => setActiveTab('extensions')}
         >
-          <Icon name="zap" size={15} color={activeTab === 'extensions' ? colors.primary : colors.textLight} />
+          <Icon name="zap" size={15} color={activeTab === 'extensions' ? '#008A60' : colors.textLight} />
           <Text style={[styles.tabLabel, activeTab === 'extensions' && styles.tabLabelActive]}>
             Extensions ({extensions.length})
           </Text>
@@ -344,7 +344,7 @@ export default function AdminWorkingHoursScreen() {
           style={[styles.tabItem, activeTab === 'policies' && styles.tabItemActive]}
           onPress={() => setActiveTab('policies')}
         >
-          <Icon name="briefcase" size={15} color={activeTab === 'policies' ? colors.primary : colors.textLight} />
+          <Icon name="briefcase" size={15} color={activeTab === 'policies' ? '#008A60' : colors.textLight} />
           <Text style={[styles.tabLabel, activeTab === 'policies' && styles.tabLabelActive]}>
             Shifts ({policies.length})
           </Text>
@@ -354,7 +354,7 @@ export default function AdminWorkingHoursScreen() {
           style={[styles.tabItem, activeTab === 'holidays' && styles.tabItemActive]}
           onPress={() => setActiveTab('holidays')}
         >
-          <Icon name="calendar" size={15} color={activeTab === 'holidays' ? colors.primary : colors.textLight} />
+          <Icon name="calendar" size={15} color={activeTab === 'holidays' ? '#008A60' : colors.textLight} />
           <Text style={[styles.tabLabel, activeTab === 'holidays' && styles.tabLabelActive]}>
             Holidays ({holidays.length})
           </Text>
@@ -364,11 +364,11 @@ export default function AdminWorkingHoursScreen() {
       <ScrollView
         style={styles.container}
         contentContainerStyle={styles.contentContainer}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadAllData(true)} colors={[colors.primary]} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadAllData(true)} colors={['#008A60']} />}
       >
         {loading && !refreshing ? (
           <View style={styles.centerContainer}>
-            <ActivityIndicator size="large" color={colors.primary} />
+            <ActivityIndicator size="large" color={'#008A60'} />
             <Text style={styles.subtleText}>{i18n.t('working_hours.loading_working_hours_settings','Loading working hours settings...')} </Text>
           </View>
         ) : (
@@ -391,7 +391,7 @@ export default function AdminWorkingHoursScreen() {
                     <Switch
                       value={enforceStrict}
                       onValueChange={setEnforceStrict}
-                      trackColor={{ false: '#334155', true: colors.primary }}
+                      trackColor={{ false: '#334155', true: '#008A60' }}
                     />
                   </View>
 
@@ -425,7 +425,7 @@ export default function AdminWorkingHoursScreen() {
                         <Switch
                           value={dayCfg.is_working}
                           onValueChange={() => handleToggleDay(day.key)}
-                          trackColor={{ false: '#334155', true: colors.primary }}
+                          trackColor={{ false: '#334155', true: '#008A60' }}
                         />
                       </View>
 
@@ -787,7 +787,7 @@ export default function AdminWorkingHoursScreen() {
               <Switch
                 value={holidayOptional}
                 onValueChange={setHolidayOptional}
-                trackColor={{ false: '#334155', true: colors.primary }}
+                trackColor={{ false: '#334155', true: '#008A60' }}
               />
             </View>
 
@@ -860,7 +860,7 @@ const styles = StyleSheet.create({
     borderBottomColor: 'transparent',
   },
   tabItemActive: {
-    borderBottomColor: colors.primary,
+    borderBottomColor: '#008A60',
   },
   tabLabel: {
     fontSize: 11,
@@ -891,7 +891,7 @@ const styles = StyleSheet.create({
   },
   card: {
     backgroundColor: '#1E293B',
-    borderRadius: 14,
+    borderRadius: 8,
     padding: spacing.md,
     borderWidth: 1,
     borderColor: '#334155',
@@ -932,7 +932,7 @@ const styles = StyleSheet.create({
   },
   textInput: {
     backgroundColor: '#0F172A',
-    borderRadius: 10,
+    borderRadius: 8,
     borderWidth: 1,
     borderColor: '#334155',
     padding: 10,
@@ -947,7 +947,7 @@ const styles = StyleSheet.create({
   },
   dayCard: {
     backgroundColor: '#1E293B',
-    borderRadius: 12,
+    borderRadius: 8,
     padding: spacing.md,
     borderWidth: 1,
     borderColor: '#334155',
@@ -1008,8 +1008,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: colors.primary,
-    borderRadius: 12,
+    backgroundColor: '#008A60',
+    borderRadius: 8,
     paddingVertical: 14,
     marginTop: spacing.md,
     marginBottom: spacing.xl,
@@ -1029,7 +1029,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: colors.primary,
+    backgroundColor: '#008A60',
     paddingVertical: 8,
     paddingHorizontal: 12,
     borderRadius: 8,
@@ -1041,7 +1041,7 @@ const styles = StyleSheet.create({
   },
   itemCard: {
     backgroundColor: '#1E293B',
-    borderRadius: 12,
+    borderRadius: 8,
     padding: spacing.md,
     borderWidth: 1,
     borderColor: '#334155',
@@ -1113,7 +1113,7 @@ const styles = StyleSheet.create({
   },
   modalCard: {
     backgroundColor: '#1E293B',
-    borderRadius: 16,
+    borderRadius: 8,
     padding: spacing.lg,
     borderWidth: 1,
     borderColor: '#334155',
@@ -1143,8 +1143,8 @@ const styles = StyleSheet.create({
     borderColor: '#334155',
   },
   scopeBtnActive: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
+    backgroundColor: '#008A60',
+    borderColor: '#008A60',
   },
   scopeBtnText: {
     fontSize: 11,
@@ -1175,7 +1175,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     paddingHorizontal: 16,
     borderRadius: 8,
-    backgroundColor: colors.primary,
+    backgroundColor: '#008A60',
   },
   modalSubmitText: {
     fontSize: 12,

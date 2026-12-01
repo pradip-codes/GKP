@@ -174,7 +174,7 @@ export default function SuperAdminSupportScreen() {
       {/* Content */}
       {loading ? (
         <View style={styles.centerContainer}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <ActivityIndicator size="large" color={'#008A60'} />
           <Text style={styles.loadingText}>{i18n.t('support.fetching_support_tickets','Fetching support tickets...')} </Text>
         </View>
       ) : (
@@ -189,7 +189,7 @@ export default function SuperAdminSupportScreen() {
             </View>
           }
           refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={() => loadTickets(true)} colors={[colors.primary]} />
+            <RefreshControl refreshing={refreshing} onRefresh={() => loadTickets(true)} colors={['#008A60']} />
           }
           ListEmptyComponent={
             <View style={styles.emptyWrap}>
@@ -299,7 +299,7 @@ const styles = StyleSheet.create({
   filterChip: {
     paddingHorizontal: spacing.md,
     paddingVertical: 6,
-    borderRadius: 20,
+    borderRadius: 8,
     backgroundColor: colors.borderLight,
     marginRight: 6,
   },
@@ -330,7 +330,7 @@ const styles = StyleSheet.create({
   },
   card: {
     backgroundColor: colors.card,
-    borderRadius: 12,
+    borderRadius: 8,
     padding: spacing.md,
     marginBottom: spacing.sm,
     borderWidth: 1,
@@ -422,7 +422,7 @@ const styles = StyleSheet.create({
   },
   modalCard: {
     backgroundColor: colors.card,
-    borderRadius: 16,
+    borderRadius: 8,
     padding: spacing.lg,
   },
   modalHeader: {

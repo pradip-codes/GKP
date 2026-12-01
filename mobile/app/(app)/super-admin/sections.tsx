@@ -157,11 +157,11 @@ export default function ManageSectionsScreen() {
       <ScrollView
         style={styles.container}
         contentContainerStyle={styles.contentContainer}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadData(true)} colors={[colors.primary]} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadData(true)} colors={['#008A60']} />}
       >
         {loading && !refreshing ? (
           <View style={styles.centerContainer}>
-            <ActivityIndicator size="large" color={colors.primary} />
+            <ActivityIndicator size="large" color={'#008A60'} />
             <Text style={styles.subtleText}>{i18n.t('sections.loading_layout_sections','Loading layout sections...')} </Text>
           </View>
         ) : (
@@ -186,7 +186,7 @@ export default function ManageSectionsScreen() {
                       <Switch
                         value={item.is_active}
                         onValueChange={() => handleToggleSectionActive(item)}
-                        trackColor={{ false: '#334155', true: colors.primary }}
+                        trackColor={{ false: '#334155', true: '#008A60' }}
                       />
                     </View>
 
@@ -296,7 +296,7 @@ export default function ManageSectionsScreen() {
               <Switch
                 value={isActive}
                 onValueChange={setIsActive}
-                trackColor={{ false: '#334155', true: colors.primary }}
+                trackColor={{ false: '#334155', true: '#008A60' }}
               />
             </View>
 
@@ -388,7 +388,7 @@ const styles = StyleSheet.create({
   },
   sectionCard: {
     backgroundColor: '#1E293B',
-    borderRadius: 12,
+    borderRadius: 8,
     padding: spacing.md,
     borderWidth: 1,
     borderColor: '#334155',
@@ -445,7 +445,7 @@ const styles = StyleSheet.create({
   },
   brandingCard: {
     backgroundColor: '#1E293B',
-    borderRadius: 14,
+    borderRadius: 8,
     padding: spacing.md,
     borderWidth: 1,
     borderColor: '#334155',
@@ -478,8 +478,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: colors.primary,
-    borderRadius: 10,
+    backgroundColor: '#008A60',
+    borderRadius: 8,
     paddingVertical: 12,
     marginTop: spacing.lg,
   },
@@ -496,7 +496,7 @@ const styles = StyleSheet.create({
   },
   modalCard: {
     backgroundColor: '#1E293B',
-    borderRadius: 16,
+    borderRadius: 8,
     padding: spacing.lg,
     borderWidth: 1,
     borderColor: '#334155',
@@ -547,7 +547,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     paddingHorizontal: 16,
     borderRadius: 8,
-    backgroundColor: colors.primary,
+    backgroundColor: '#008A60',
   },
   modalSubmitText: {
     fontSize: 12,

@@ -66,10 +66,15 @@ import i18n from '../../../i18n';
 import { useTranslation } from 'react-i18next';
 
 
+const TEAL = '#008A60';
+const TEAL_DARK = '#006B4F';
+const TEAL_MID = '#0E9F6E';
+const TEAL_LIGHT = '#20B486';
+
 const HIERARCHY_LEVELS = [
-  { key: 'BRANCH_HEAD', label: 'Branch Head', short: 'BH', color: '#6366F1', bg: '#EEF2FF' },
-  { key: 'SENIOR_MANAGER', label: 'Senior Manager', short: 'SM', color: colors.purple, bg: '#F5F3FF' },
-  { key: 'MANAGER', label: 'Manager', short: 'MGR', color: '#0284C7', bg: '#F0F9FF' },
+  { key: 'BRANCH_HEAD', label: 'Branch Head', short: 'BH', color: '#0E9F6E', bg: '#E8F5F0' },
+  { key: 'SENIOR_MANAGER', label: 'Senior Manager', short: 'SM', color: TEAL_DARK, bg: '#F5F3FF' },
+  { key: 'MANAGER', label: 'Manager', short: 'MGR', color: '#0284C7', bg: '#E8F5F0' },
   { key: 'TEAM_LEADER', label: 'Team Leader', short: 'TL', color: '#D97706', bg: '#FFFBEB' },
   { key: 'TC', label: 'TC / Telecaller', short: 'TC', color: '#059669', bg: '#ECFDF5' },
 ];
@@ -752,7 +757,7 @@ export default function SuperAdminEmployeesScreen() {
     if (loading360) {
       return (
         <View style={styles.drawerCentered}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <ActivityIndicator size="large" color={TEAL} />
           <Text style={styles.drawerLoadingText}>{i18n.t('employees.loading_employee_details','Loading employee details...')} </Text>
         </View>
       );
@@ -783,7 +788,7 @@ export default function SuperAdminEmployeesScreen() {
                     });
                     setEditingEmployee(true);
                   }}>
-                    <Icon name="edit-2" size={16} color={colors.primary} />
+                    <Icon name="edit-2" size={16} color={TEAL} />
                   </TouchableOpacity>
                 </View>
               </View>
@@ -941,10 +946,10 @@ export default function SuperAdminEmployeesScreen() {
               <View style={styles.statusCard}>
                 <Text style={styles.statusCardLabel}>{i18n.t('employees.team_assignment','Team Assignment')} </Text>
                 <View style={styles.statusCardValueRow}>
-                  <View style={[styles.statusCardIcon, { backgroundColor: '#4F46E5' }]}>
+                  <View style={[styles.statusCardIcon, { backgroundColor: '#006B4F' }]}>
                     <Icon name="users" size={12} color="#FFFFFF" />
                   </View>
-                  <Text style={[styles.statusCardValue, { color: '#4F46E5' }]}>{i18n.t('employees.assigned','Assigned')} </Text>
+                  <Text style={[styles.statusCardValue, { color: '#006B4F' }]}>{i18n.t('employees.assigned','Assigned')} </Text>
                 </View>
                 <Text style={styles.statusCardSub}>{emp?.team_name || 'Team Alpha'}</Text>
               </View>
@@ -1019,8 +1024,8 @@ export default function SuperAdminEmployeesScreen() {
                   </View>
                 </View>
                 <View style={styles.activityItem}>
-                  <View style={[styles.activityIcon, { backgroundColor: '#EFF6FF' }]}>
-                    <Icon name="file-text" size={12} color="#2563EB" />
+                  <View style={[styles.activityIcon, { backgroundColor: '#E8F5F0' }]}>
+                    <Icon name="file-text" size={12} color="#008A60" />
                   </View>
                   <View style={styles.activityContent}>
                     <Text style={styles.activityTitle}>{i18n.t('employees.kyc_documents_submitted','KYC documents submitted')} </Text>
@@ -1032,8 +1037,8 @@ export default function SuperAdminEmployeesScreen() {
                   </View>
                 </View>
                 <View style={styles.activityItem}>
-                  <View style={[styles.activityIcon, { backgroundColor: '#F3E8FF' }]}>
-                    <Icon name="user" size={12} color="#7C3AED" />
+                  <View style={[styles.activityIcon, { backgroundColor: '#E8F5F0' }]}>
+                    <Icon name="user" size={12} color="#006B4F" />
                   </View>
                   <View style={styles.activityContent}>
                     <Text style={styles.activityTitle}>{i18n.t('employees.employee_created','Employee created')} </Text>
@@ -1188,7 +1193,7 @@ export default function SuperAdminEmployeesScreen() {
                   <View key={doc.key} style={styles.docCard}>
                     <View style={styles.docHeader}>
                       <View style={styles.docTitleRow}>
-                        <Icon name={doc.icon as any} size={18} color={colors.primary} />
+                        <Icon name={doc.icon as any} size={18} color={TEAL} />
                         <Text style={styles.docLabel}>{doc.label}</Text>
                       </View>
                       <View style={[styles.docStatusBadge, { 
@@ -1221,7 +1226,7 @@ export default function SuperAdminEmployeesScreen() {
                           style={styles.viewDocBtn}
                           onPress={() => setViewingDocModal({ key: doc.key, label: doc.label, url: status.url })}
                         >
-                          <Icon name="eye" size={14} color="#2563EB" />
+                          <Icon name="eye" size={14} color="#008A60" />
                           <Text style={styles.viewDocText}>{i18n.t('employees.view','View')} </Text>
                         </TouchableOpacity>
                       )}
@@ -1356,7 +1361,7 @@ export default function SuperAdminEmployeesScreen() {
                     <Text style={styles.sendReminderText}>{i18n.t('employees.send_reminder','🔔 Send Reminder')} </Text>
                   </TouchableOpacity>
                   <TouchableOpacity 
-                    style={[styles.sendReminderBtn, { backgroundColor: colors.primary }]}
+                    style={[styles.sendReminderBtn, { backgroundColor: TEAL }]}
                     onPress={() => setReEnrollModalVisible(true)}
                   >
                     <Icon name="camera" size={16} color="#FFFFFF" />
@@ -1442,7 +1447,7 @@ export default function SuperAdminEmployeesScreen() {
 
             {/* Bottom Info Banner Callout */}
             <View style={styles.infoBanner}>
-              <Icon name="info" size={16} color="#2563EB" />
+              <Icon name="info" size={16} color="#008A60" />
               <Text style={styles.infoBannerText}>
                 This photo will be used to create the biometric reference for attendance face matching. It is separate from the profile photo.
               </Text>
@@ -1600,7 +1605,7 @@ export default function SuperAdminEmployeesScreen() {
                     PRESENT: { bg: colors.successSoft, color: '#065F46', label: '✓ PRESENT' },
                     LATE: { bg: colors.warningSoft, color: '#92400E', label: '⚠️ LATE' },
                     HALF_DAY: { bg: '#FFEDD5', color: '#C2410C', label: '🌗 HALF DAY' },
-                    LEAVE: { bg: '#F3E8FF', color: '#6B21A8', label: '🏖 LEAVE' },
+                    LEAVE: { bg: '#E8F5F0', color: '#6B21A8', label: '🏖 LEAVE' },
                     ABSENT: { bg: colors.errorSoft, color: '#991B1B', label: '✕ ABSENT' },
                   };
                   const st = statusColors[rec.attendance_status] || { bg: '#F3F4F6', color: '#374151', label: rec.attendance_status || 'NOT MARKED' };
@@ -1627,7 +1632,7 @@ export default function SuperAdminEmployeesScreen() {
                         </View>
                         <View style={styles.timeGridItem}>
                           <Text style={styles.timeGridLabel}>{i18n.t('employees.work_duration','Work Duration')} </Text>
-                          <Text style={[styles.timeGridValue, { color: colors.primary }]}>{duration}</Text>
+                          <Text style={[styles.timeGridValue, { color: TEAL }]}>{duration}</Text>
                         </View>
                       </View>
 
@@ -1665,8 +1670,8 @@ export default function SuperAdminEmployeesScreen() {
                 style={styles.actionCard}
                 onPress={() => openDeptModal(emp)}
               >
-                <View style={[styles.actionCardIcon, { backgroundColor: `${colors.primary}20` }]}>
-                  <Icon name="building" size={20} color={colors.primary} />
+                <View style={[styles.actionCardIcon, { backgroundColor: `${TEAL}20` }]}>
+                  <Icon name="building" size={20} color={TEAL} />
                 </View>
                 <View style={styles.actionCardContent}>
                   <Text style={styles.actionCardTitle}>{i18n.t('employees.manage_depts','Manage Depts')} </Text>
@@ -1690,11 +1695,11 @@ export default function SuperAdminEmployeesScreen() {
 
               {/* 360 View */}
               <TouchableOpacity 
-                style={[styles.actionCard, { backgroundColor: '#3B82F608', borderColor: '#3B82F630' }]}
+                style={[styles.actionCard, { backgroundColor: '#20B48608', borderColor: '#20B48630' }]}
                 onPress={() => setDrawerTab('overview')}
               >
-                <View style={[styles.actionCardIcon, { backgroundColor: '#3B82F620' }]}>
-                  <Icon name="eye" size={20} color="#2563EB" />
+                <View style={[styles.actionCardIcon, { backgroundColor: '#20B48620' }]}>
+                  <Icon name="eye" size={20} color="#008A60" />
                 </View>
                 <View style={styles.actionCardContent}>
                   <Text style={styles.actionCardTitle}>{i18n.t('employees.360_view','360 View')} </Text>
@@ -1704,11 +1709,11 @@ export default function SuperAdminEmployeesScreen() {
 
               {/* Assign Team */}
               <TouchableOpacity 
-                style={[styles.actionCard, { backgroundColor: '#8B5CF608', borderColor: '#8B5CF630' }]}
+                style={[styles.actionCard, { backgroundColor: '#0B7A5508', borderColor: '#0B7A5530' }]}
                 onPress={() => openHierarchyModal(emp)}
               >
-                <View style={[styles.actionCardIcon, { backgroundColor: '#8B5CF620' }]}>
-                  <Icon name="git-branch" size={20} color="#7C3AED" />
+                <View style={[styles.actionCardIcon, { backgroundColor: '#0B7A5520' }]}>
+                  <Icon name="git-branch" size={20} color="#006B4F" />
                 </View>
                 <View style={styles.actionCardContent}>
                   <Text style={styles.actionCardTitle}>{i18n.t('employees.assign_team','Assign Team')} </Text>
@@ -1733,7 +1738,7 @@ export default function SuperAdminEmployeesScreen() {
                   setEditingEmployee(true);
                 }}
               >
-                <Icon name="edit-2" size={20} color="#4F46E5" />
+                <Icon name="edit-2" size={20} color="#006B4F" />
                 <View style={styles.actionRowContent}>
                   <Text style={styles.actionRowTitle}>{i18n.t('employees.edit_employee_details','Edit Employee Details')} </Text>
                   <Text style={styles.actionRowSub}>{i18n.t('employees.update_designation_department_contact_manager','Update designation, department, contact & manager')} </Text>
@@ -1751,7 +1756,7 @@ export default function SuperAdminEmployeesScreen() {
                   }
                 }}
               >
-                <Icon name="envelope" size={20} color={colors.primary} />
+                <Icon name="envelope" size={20} color={TEAL} />
                 <View style={styles.actionRowContent}>
                   <Text style={styles.actionRowTitle}>{i18n.t('employees.send_kyc_re_verification_link','Send KYC Re-verification Link')} </Text>
                   <Text style={styles.actionRowSub}>{i18n.t('employees.notify_employee_via_in_app_alert_sms_whatsapp','Notify employee via in-app alert, SMS & WhatsApp')} </Text>
@@ -1848,8 +1853,8 @@ export default function SuperAdminEmployeesScreen() {
             style={[
               styles.tabButton,
               {
-                backgroundColor: activeTab === tab.id ? colors.primary : colors.card,
-                borderColor: activeTab === tab.id ? colors.primary : colors.border,
+                backgroundColor: activeTab === tab.id ? TEAL : colors.card,
+                borderColor: activeTab === tab.id ? TEAL : colors.border,
               },
             ]}
             onPress={() => setActiveTab(tab.id as any)}
@@ -1880,14 +1885,14 @@ export default function SuperAdminEmployeesScreen() {
           </Text>
           <Text style={styles.kpiLabel}>{i18n.t('employees.active','Active')} </Text>
         </View>
-        <View style={[styles.kpiCard, { borderColor: '#6366F1' }]}>
-          <Text style={[styles.kpiNumber, { color: '#6366F1' }]}>
+        <View style={[styles.kpiCard, { borderColor: '#0E9F6E' }]}>
+          <Text style={[styles.kpiNumber, { color: '#0E9F6E' }]}>
             {branchHeads.length + seniorManagers.length + managers.length + teamLeaders.length}
           </Text>
           <Text style={styles.kpiLabel}>{i18n.t('employees.supervisors','Supervisors')} </Text>
         </View>
-        <View style={[styles.kpiCard, { borderColor: colors.primaryLight }]}>
-          <Text style={[styles.kpiNumber, { color: colors.primaryLight }]}>{candidates.length}</Text>
+        <View style={[styles.kpiCard, { borderColor: TEAL_DARK }]}>
+          <Text style={[styles.kpiNumber, { color: TEAL_DARK }]}>{candidates.length}</Text>
           <Text style={styles.kpiLabel}>{i18n.t('employees.candidates','Candidates')} </Text>
         </View>
       </View>
@@ -1901,7 +1906,7 @@ export default function SuperAdminEmployeesScreen() {
           <Icon
             name="users"
             size={15}
-            color={activeTab === 'employees' ? colors.primary : colors.textLight}
+            color={activeTab === 'employees' ? TEAL : colors.textLight}
           />
           <Text style={[styles.tabText, activeTab === 'employees' && styles.activeTabText]}>
             Staff ({employees.length})
@@ -1915,7 +1920,7 @@ export default function SuperAdminEmployeesScreen() {
           <Icon
             name="git-branch"
             size={15}
-            color={activeTab === 'hierarchy' ? colors.primary : colors.textLight}
+            color={activeTab === 'hierarchy' ? TEAL : colors.textLight}
           />
           <Text style={[styles.tabText, activeTab === 'hierarchy' && styles.activeTabText]}>
             Hierarchy Tree
@@ -1929,7 +1934,7 @@ export default function SuperAdminEmployeesScreen() {
           <Icon
             name="file-text"
             size={15}
-            color={activeTab === 'candidates' ? colors.primary : colors.textLight}
+            color={activeTab === 'candidates' ? TEAL : colors.textLight}
           />
           <Text style={[styles.tabText, activeTab === 'candidates' && styles.activeTabText]}>
             Talent ({candidates.length})
@@ -2021,7 +2026,7 @@ export default function SuperAdminEmployeesScreen() {
       {/* Main Content */}
       {loading ? (
         <View style={styles.centered}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <ActivityIndicator size="large" color={TEAL} />
           <Text style={styles.loadingText}>{i18n.t('employees.fetching_staff_records_hierarchy','Fetching staff records & hierarchy...')} </Text>
         </View>
       ) : (
@@ -2109,11 +2114,11 @@ export default function SuperAdminEmployeesScreen() {
                     {/* Action Buttons */}
                     <View style={styles.actionButtonsRow}>
                       <TouchableOpacity
-                        style={[styles.smallBtn, { backgroundColor: '#EEF2FF', borderColor: '#6366F1' }]}
+                        style={[styles.smallBtn, { backgroundColor: '#E8F5F0', borderColor: '#0E9F6E' }]}
                         onPress={() => openHierarchyModal(emp)}
                       >
-                        <Icon name="git-branch" size={13} color="#6366F1" />
-                        <Text style={[styles.smallBtnText, { color: '#6366F1', fontWeight: '700' }]}>
+                        <Icon name="git-branch" size={13} color="#0E9F6E" />
+                        <Text style={[styles.smallBtnText, { color: '#0E9F6E', fontWeight: '700' }]}>
                           Assign Hierarchy
                         </Text>
                       </TouchableOpacity>
@@ -2203,7 +2208,7 @@ export default function SuperAdminEmployeesScreen() {
                                 style={styles.treeEditBtn}
                                 onPress={() => openHierarchyModal(m)}
                               >
-                                <Icon name="edit-2" size={13} color={colors.primary} />
+                                <Icon name="edit-2" size={13} color={TEAL} />
                               </TouchableOpacity>
                             </View>
                           ))
@@ -2228,8 +2233,8 @@ export default function SuperAdminEmployeesScreen() {
               candidates.map((cand) => (
                 <Card key={cand.id} style={styles.recordCard}>
                   <View style={styles.cardHeader}>
-                    <View style={[styles.avatarCircle, { backgroundColor: '#EDE9FE' }]}>
-                      <Text style={[styles.avatarText, { color: '#7C3AED' }]}>
+                    <View style={[styles.avatarCircle, { backgroundColor: '#E8F5F0' }]}>
+                      <Text style={[styles.avatarText, { color: '#006B4F' }]}>
                         {(cand.full_name || 'C').charAt(0).toUpperCase()}
                       </Text>
                     </View>
@@ -2239,8 +2244,8 @@ export default function SuperAdminEmployeesScreen() {
                         {cand.reference_code || cand.mobile_number} • {cand.target_role || 'Applicant'}
                       </Text>
                     </View>
-                    <View style={[styles.statusBadge, { backgroundColor: '#EFF6FF' }]}>
-                      <Text style={[styles.statusBadgeText, { color: '#1D4ED8' }]}>
+                    <View style={[styles.statusBadge, { backgroundColor: '#E8F5F0' }]}>
+                      <Text style={[styles.statusBadgeText, { color: '#006B4F' }]}>
                         {(cand.status || 'APPLIED').toUpperCase()}
                       </Text>
                     </View>
@@ -2321,7 +2326,7 @@ export default function SuperAdminEmployeesScreen() {
                   style={[styles.drawerTab, drawerTab === tab.key && styles.drawerTabActive]}
                   onPress={() => setDrawerTab(tab.key as any)}
                 >
-                  <Icon name={tab.icon as any} size={16} color={drawerTab === tab.key ? colors.primary : colors.textLight} />
+                  <Icon name={tab.icon as any} size={16} color={drawerTab === tab.key ? TEAL : colors.textLight} />
                   <Text style={[styles.drawerTabText, drawerTab === tab.key && styles.drawerTabTextActive]}>
                     {tab.label}
                   </Text>
@@ -2386,7 +2391,7 @@ export default function SuperAdminEmployeesScreen() {
 
               {hierarchyLevel === 'BRANCH_HEAD' && (
                 <View style={styles.supervisoNoticeBox}>
-                  <Icon name="info" size={16} color="#6366F1" />
+                  <Icon name="info" size={16} color="#0E9F6E" />
                   <Text style={styles.supervisoNoticeText}>
                     Branch Head is the top level in this operational hierarchy and reports directly to executive management.
                   </Text>
@@ -2757,7 +2762,7 @@ export default function SuperAdminEmployeesScreen() {
                   </View>
                   <View style={styles.auditTechnicalRow}>
                     <Text style={styles.auditTechLabel}>{i18n.t('employees.attendance_result','Attendance Result:')} </Text>
-                    <Text style={[styles.auditTechValue, { fontWeight: '900', color: colors.primary }]}>{selectedDayAttendance?.attendance_status || 'PRESENT'}</Text>
+                    <Text style={[styles.auditTechValue, { fontWeight: '900', color: TEAL }]}>{selectedDayAttendance?.attendance_status || 'PRESENT'}</Text>
                   </View>
                 </View>
               </View>
@@ -2781,7 +2786,7 @@ export default function SuperAdminEmployeesScreen() {
               <View style={{ flex: 1 }}>
                 <Text style={styles.modalTitle}>{i18n.t('employees.manage_depts_banks','Manage Depts & Banks')} </Text>
                 <Text style={styles.modalSub}>
-                  Employee: <Text style={{ color: colors.primary, fontWeight: '800' }}>{deptModalEmp?.full_name}</Text>
+                  Employee: <Text style={{ color: TEAL, fontWeight: '800' }}>{deptModalEmp?.full_name}</Text>
                 </Text>
               </View>
               <TouchableOpacity onPress={() => setDeptModalVisible(false)} style={styles.modalCloseBtn}>
@@ -2793,7 +2798,7 @@ export default function SuperAdminEmployeesScreen() {
 
             {loadingDepts ? (
               <View style={styles.deptLoadingContainer}>
-                <ActivityIndicator size="small" color={colors.primary} />
+                <ActivityIndicator size="small" color={TEAL} />
                 <Text style={styles.deptLoadingText}>{i18n.t('employees.loading_bank_departments','Loading bank departments...')} </Text>
               </View>
             ) : (
@@ -2975,7 +2980,7 @@ export default function SuperAdminEmployeesScreen() {
               {/* Existing Rules List */}
               <Text style={styles.bonusRulesTitle}>{i18n.t('employees.existing_active_rules','Existing Active Rules')} </Text>
               {loadingRules ? (
-                <ActivityIndicator size="small" color={colors.primary} style={{ marginVertical: spacing.md }} />
+                <ActivityIndicator size="small" color={TEAL} style={{ marginVertical: spacing.md }} />
               ) : bonusRulesList.length === 0 ? (
                 <Text style={styles.bonusNoRulesText}>{i18n.t('employees.no_bonus_rules_created_yet','No bonus rules created yet.')} </Text>
               ) : (
@@ -3012,7 +3017,7 @@ export default function SuperAdminEmployeesScreen() {
               <View style={{ flex: 1 }}>
                 <Text style={styles.modalTitle}>{i18n.t('employees.send_login_credentials','🔑 Send Login Credentials')} </Text>
                 <Text style={styles.modalSub}>
-                  Recipient: <Text style={{ color: colors.primary, fontWeight: '800' }}>{credentialsModalEmp?.full_name}</Text>
+                  Recipient: <Text style={{ color: TEAL, fontWeight: '800' }}>{credentialsModalEmp?.full_name}</Text>
                 </Text>
               </View>
               <TouchableOpacity onPress={() => setCredentialsModalEmp(null)} style={styles.modalCloseBtn}>
@@ -3122,7 +3127,7 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
-    borderRadius: 20,
+    borderRadius: 8,
     borderWidth: 1,
   },
   tabButtonText: {
@@ -3199,7 +3204,7 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   activeTabBtn: {
-    backgroundColor: `${colors.primary}12`,
+    backgroundColor: `${TEAL}12`,
   },
   tabText: {
     fontSize: 12,
@@ -3207,7 +3212,7 @@ const styles = StyleSheet.create({
     color: colors.textLight,
   },
   activeTabText: {
-    color: colors.primary,
+    color: TEAL,
     fontWeight: '700',
   },
   searchBox: {
@@ -3218,7 +3223,7 @@ const styles = StyleSheet.create({
     marginBottom: spacing.xs,
     paddingHorizontal: spacing.md,
     paddingVertical: 10,
-    borderRadius: 10,
+    borderRadius: 8,
     borderWidth: 1,
     borderColor: colors.border,
     gap: spacing.sm,
@@ -3241,7 +3246,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
     backgroundColor: colors.card,
-    borderRadius: 20,
+    borderRadius: 8,
     borderWidth: 1,
     borderColor: colors.border,
   },
@@ -3292,7 +3297,7 @@ const styles = StyleSheet.create({
   recordCard: {
     padding: spacing.md,
     marginBottom: spacing.sm,
-    borderRadius: 12,
+    borderRadius: 8,
   },
   cardHeader: {
     flexDirection: 'row',
@@ -3301,7 +3306,7 @@ const styles = StyleSheet.create({
   avatarCircle: {
     width: 38,
     height: 38,
-    borderRadius: 19,
+    borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -3397,7 +3402,7 @@ const styles = StyleSheet.create({
   },
   treeOverviewCard: {
     backgroundColor: '#0F172A',
-    borderRadius: 12,
+    borderRadius: 8,
     padding: spacing.md,
     marginBottom: spacing.xs,
   },
@@ -3413,7 +3418,7 @@ const styles = StyleSheet.create({
   },
   treeLevelCard: {
     padding: spacing.sm,
-    borderRadius: 12,
+    borderRadius: 8,
     marginBottom: spacing.xs,
   },
   treeLevelHeader: {
@@ -3487,7 +3492,7 @@ const styles = StyleSheet.create({
   },
   modalCard: {
     backgroundColor: colors.card,
-    borderRadius: 16,
+    borderRadius: 8,
     padding: spacing.lg,
   },
   modalHeaderRow: {
@@ -3539,7 +3544,7 @@ const styles = StyleSheet.create({
   },
   supervisoNoticeBox: {
     flexDirection: 'row',
-    backgroundColor: '#EEF2FF',
+    backgroundColor: '#E8F5F0',
     borderRadius: 8,
     padding: spacing.sm,
     gap: 8,
@@ -3547,7 +3552,7 @@ const styles = StyleSheet.create({
   },
   supervisoNoticeText: {
     fontSize: 11,
-    color: '#4338CA',
+    color: '#006B4F',
     flex: 1,
   },
   supervisorGroup: {
@@ -3560,14 +3565,14 @@ const styles = StyleSheet.create({
   supervisorPill: {
     paddingHorizontal: 12,
     paddingVertical: 6,
-    borderRadius: 20,
+    borderRadius: 8,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.card,
   },
   supervisorPillActive: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
+    backgroundColor: TEAL,
+    borderColor: TEAL,
   },
   supervisorPillText: {
     fontSize: 11,
@@ -3614,7 +3619,7 @@ const styles = StyleSheet.create({
     color: colors.textMid,
   },
   modalConfirmBtn: {
-    backgroundColor: colors.primary,
+    backgroundColor: TEAL,
     paddingVertical: 10,
     paddingHorizontal: 16,
     borderRadius: 8,
@@ -3632,8 +3637,8 @@ const styles = StyleSheet.create({
   },
   drawerContent: {
     backgroundColor: '#FFFFFF',
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
+    borderTopLeftRadius: 16,
+    borderTopRightRadius: 16,
     maxHeight: '90%',
   },
   drawerHeader: {
@@ -3673,7 +3678,7 @@ const styles = StyleSheet.create({
   },
   drawerTabActive: {
     borderBottomWidth: 2,
-    borderBottomColor: colors.primary,
+    borderBottomColor: TEAL,
   },
   drawerTabText: {
     fontSize: 11,
@@ -3681,7 +3686,7 @@ const styles = StyleSheet.create({
     color: colors.textLight,
   },
   drawerTabTextActive: {
-    color: colors.primary,
+    color: TEAL,
     fontWeight: '700',
   },
   drawerBody: {
@@ -3778,13 +3783,13 @@ const styles = StyleSheet.create({
   viewAllBtn: {
     paddingHorizontal: 10,
     paddingVertical: 4,
-    backgroundColor: '#EEF2FF',
+    backgroundColor: '#E8F5F0',
     borderRadius: 6,
   },
   viewAllText: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#4F46E5',
+    color: '#006B4F',
   },
   activityTimeline: {
     gap: 14,
@@ -3883,7 +3888,7 @@ const styles = StyleSheet.create({
   editSaveBtn: {
     flex: 1,
     paddingVertical: 10,
-    backgroundColor: colors.primary,
+    backgroundColor: TEAL,
     borderRadius: 8,
     alignItems: 'center',
   },
@@ -3895,7 +3900,7 @@ const styles = StyleSheet.create({
   // Document Verification Styles
   docCard: {
     backgroundColor: colors.bgTertiary,
-    borderRadius: 12,
+    borderRadius: 8,
     padding: spacing.md,
     marginBottom: spacing.sm,
     borderWidth: 1,
@@ -3935,14 +3940,14 @@ const styles = StyleSheet.create({
     marginTop: spacing.sm,
     paddingVertical: 6,
     paddingHorizontal: 10,
-    backgroundColor: '#EEF2FF',
+    backgroundColor: '#E8F5F0',
     borderRadius: 6,
     alignSelf: 'flex-start',
   },
   viewDocText: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#4338CA',
+    color: '#006B4F',
   },
   docActions: {
     flexDirection: 'row',
@@ -4025,10 +4030,10 @@ const styles = StyleSheet.create({
   biometricCard: {
     alignItems: 'center',
     padding: spacing.xl,
-    backgroundColor: '#F0F9FF',
-    borderRadius: 12,
+    backgroundColor: '#E8F5F0',
+    borderRadius: 8,
     borderWidth: 1,
-    borderColor: colors.primaryLight,
+    borderColor: TEAL_DARK,
   },
   biometricTitle: {
     fontSize: 14,
@@ -4039,7 +4044,7 @@ const styles = StyleSheet.create({
   biometricStatus: {
     fontSize: 16,
     fontWeight: '800',
-    color: colors.primary,
+    color: TEAL,
     marginTop: spacing.xs,
   },
   biometricActionBtn: {
@@ -4047,7 +4052,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     marginTop: spacing.md,
-    backgroundColor: colors.primary,
+    backgroundColor: TEAL,
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderRadius: 8,
@@ -4141,7 +4146,7 @@ const styles = StyleSheet.create({
   // KYC Tab Styles
   kycBanner: {
     padding: 14,
-    borderRadius: 12,
+    borderRadius: 8,
     borderWidth: 1,
     marginBottom: spacing.lg,
   },
@@ -4163,7 +4168,7 @@ const styles = StyleSheet.create({
   },
   identitySection: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 12,
+    borderRadius: 8,
     padding: 16,
     borderWidth: 1,
     borderColor: colors.border,
@@ -4208,7 +4213,7 @@ const styles = StyleSheet.create({
   saveIdentityBtn: {
     marginTop: 12,
     padding: 8,
-    backgroundColor: colors.primary,
+    backgroundColor: TEAL,
     borderRadius: 6,
     alignItems: 'center',
   },
@@ -4219,7 +4224,7 @@ const styles = StyleSheet.create({
   },
   docInspectionSection: {
     backgroundColor: colors.bgTertiary,
-    borderRadius: 14,
+    borderRadius: 8,
     padding: 18,
     borderWidth: 1,
     borderColor: colors.border,
@@ -4236,15 +4241,15 @@ const styles = StyleSheet.create({
     color: colors.text,
   },
   docCountBadge: {
-    backgroundColor: `${colors.primary}15`,
+    backgroundColor: `${TEAL}15`,
     paddingHorizontal: 10,
     paddingVertical: 3,
-    borderRadius: 12,
+    borderRadius: 8,
   },
   docCountText: {
     fontSize: 11,
     fontWeight: 900,
-    color: colors.primary,
+    color: TEAL,
   },
   docTitleRow: {
     flexDirection: 'row',
@@ -4280,7 +4285,7 @@ const styles = StyleSheet.create({
   },
   // Biometric Tab Styles
   biometricCallout: {
-    borderRadius: 12,
+    borderRadius: 8,
     padding: 16,
     borderWidth: 1,
     marginBottom: spacing.lg,
@@ -4293,7 +4298,7 @@ const styles = StyleSheet.create({
   biometricCalloutIcon: {
     width: 36,
     height: 36,
-    borderRadius: 18,
+    borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -4337,7 +4342,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     padding: 10,
-    backgroundColor: '#4F46E5',
+    backgroundColor: '#006B4F',
     borderRadius: 8,
     justifyContent: 'center',
   },
@@ -4351,14 +4356,14 @@ const styles = StyleSheet.create({
     padding: 10,
     backgroundColor: '#FFFFFF',
     borderWidth: 1.5,
-    borderColor: '#4F46E5',
+    borderColor: '#006B4F',
     borderRadius: 8,
     alignItems: 'center',
   },
   completeVerificationText: {
     fontSize: 12,
     fontWeight: 800,
-    color: '#4F46E5',
+    color: '#006B4F',
   },
   faceRefGrid: {
     flexDirection: 'row',
@@ -4367,7 +4372,7 @@ const styles = StyleSheet.create({
   faceRefCard: {
     flex: 1,
     backgroundColor: '#FFFFFF',
-    borderRadius: 12,
+    borderRadius: 8,
     padding: 14,
     borderWidth: 1,
     borderColor: colors.border,
@@ -4381,7 +4386,7 @@ const styles = StyleSheet.create({
   faceImageContainer: {
     width: '100%',
     height: 180,
-    borderRadius: 10,
+    borderRadius: 8,
     backgroundColor: colors.borderLight,
     borderWidth: 1,
     borderColor: colors.border,
@@ -4401,7 +4406,7 @@ const styles = StyleSheet.create({
   faceRefIcon: {
     width: 48,
     height: 48,
-    borderRadius: 24,
+    borderRadius: 8,
     borderWidth: 2,
     alignItems: 'center',
     justifyContent: 'center',
@@ -4409,23 +4414,23 @@ const styles = StyleSheet.create({
   infoBanner: {
     flexDirection: 'row',
     gap: 10,
-    backgroundColor: '#EFF6FF',
-    borderRadius: 10,
+    backgroundColor: '#E8F5F0',
+    borderRadius: 8,
     padding: 12,
     borderWidth: 1,
-    borderColor: '#BFDBFE',
+    borderColor: '#A7E8D0',
     alignItems: 'flex-start',
   },
   infoBannerText: {
     fontSize: 12,
-    color: '#1E40AF',
+    color: '#006B4F',
     lineHeight: 18,
     flex: 1,
   },
   // Access & Team Tab Styles
   accessCard: {
     backgroundColor: colors.bgTertiary,
-    borderRadius: 12,
+    borderRadius: 8,
     padding: 14,
     borderWidth: 1,
     borderColor: colors.border,
@@ -4437,7 +4442,7 @@ const styles = StyleSheet.create({
   accessCardLabel: {
     fontSize: 12,
     fontWeight: 800,
-    color: colors.primary,
+    color: TEAL,
     textTransform: 'uppercase',
     marginBottom: 4,
   },
@@ -4448,7 +4453,7 @@ const styles = StyleSheet.create({
   },
   manageBtn: {
     padding: 8,
-    backgroundColor: colors.primary,
+    backgroundColor: TEAL,
     borderRadius: 8,
   },
   manageBtnText: {
@@ -4459,7 +4464,7 @@ const styles = StyleSheet.create({
   // Attendance Tab Styles
   attendanceAccessCard: {
     backgroundColor: colors.bgTertiary,
-    borderRadius: 12,
+    borderRadius: 8,
     padding: 14,
     borderWidth: 1,
     borderColor: colors.border,
@@ -4481,19 +4486,19 @@ const styles = StyleSheet.create({
   biometricSettingsBtn: {
     paddingHorizontal: 12,
     paddingVertical: 6,
-    backgroundColor: `${colors.primary}15`,
+    backgroundColor: `${TEAL}15`,
     borderWidth: 1,
-    borderColor: `${colors.primary}40`,
+    borderColor: `${TEAL}40`,
     borderRadius: 6,
   },
   biometricSettingsText: {
     fontSize: 11,
     fontWeight: 800,
-    color: colors.primary,
+    color: TEAL,
   },
   monthFilterBar: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 10,
+    borderRadius: 8,
     padding: 10,
     borderWidth: 1,
     borderColor: colors.border,
@@ -4528,8 +4533,8 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   monthDropdownItemActive: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
+    backgroundColor: TEAL,
+    borderColor: TEAL,
   },
   monthDropdownText: {
     fontSize: 12,
@@ -4551,8 +4556,8 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   yearDropdownItemActive: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
+    backgroundColor: TEAL,
+    borderColor: TEAL,
   },
   yearDropdownText: {
     fontSize: 12,
@@ -4601,7 +4606,7 @@ const styles = StyleSheet.create({
   workingHoursValue: {
     fontSize: 13,
     fontWeight: 900,
-    color: colors.primary,
+    color: TEAL,
   },
   dailyBreakdownTitle: {
     fontSize: 13,
@@ -4613,7 +4618,7 @@ const styles = StyleSheet.create({
   noDailyRecords: {
     padding: 24,
     backgroundColor: '#FFFFFF',
-    borderRadius: 10,
+    borderRadius: 8,
     borderWidth: 1,
     borderStyle: 'dashed',
     borderColor: colors.border,
@@ -4629,7 +4634,7 @@ const styles = StyleSheet.create({
   },
   dailyRecordCard: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 10,
+    borderRadius: 8,
     padding: 12,
     borderWidth: 1,
     borderColor: colors.border,
@@ -4695,7 +4700,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
   },
   inspectDetailsText: {
-    color: colors.primary,
+    color: TEAL,
     fontWeight: 800,
     fontSize: 11,
     textDecorationLine: 'underline',
@@ -4710,10 +4715,10 @@ const styles = StyleSheet.create({
   actionCard: {
     flex: 1,
     minWidth: '45%',
-    backgroundColor: `${colors.primary}08`,
+    backgroundColor: `${TEAL}08`,
     borderWidth: 1,
-    borderColor: `${colors.primary}30`,
-    borderRadius: 16,
+    borderColor: `${TEAL}30`,
+    borderRadius: 8,
     padding: 14,
     flexDirection: 'row',
     gap: 8,
@@ -4722,7 +4727,7 @@ const styles = StyleSheet.create({
   actionCardIcon: {
     width: 38,
     height: 38,
-    borderRadius: 10,
+    borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -4750,7 +4755,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bgTertiary,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: 12,
+    borderRadius: 8,
     alignItems: 'center',
   },
   actionRowContent: {
@@ -4770,7 +4775,7 @@ const styles = StyleSheet.create({
   faceImgPreview: {
     width: '100%',
     height: '100%',
-    borderRadius: 10,
+    borderRadius: 8,
   },
   faceEnrolledBox: {
     alignItems: 'center',
@@ -4796,7 +4801,7 @@ const styles = StyleSheet.create({
     width: '100%',
     height: 320,
     backgroundColor: colors.bgTertiary,
-    borderRadius: 12,
+    borderRadius: 8,
     marginVertical: spacing.md,
     overflow: 'hidden',
     alignItems: 'center',
@@ -4829,7 +4834,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: colors.primary,
+    backgroundColor: TEAL,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     borderRadius: 8,
@@ -4944,15 +4949,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     padding: spacing.sm,
-    borderRadius: 10,
+    borderRadius: 8,
     borderWidth: 1,
     borderColor: colors.border,
     marginBottom: spacing.xs,
     backgroundColor: colors.bgTertiary,
   },
   deptBankRowChecked: {
-    borderColor: colors.primary,
-    backgroundColor: `${colors.primary}10`,
+    borderColor: TEAL,
+    backgroundColor: `${TEAL}10`,
   },
   checkboxSquare: {
     width: 20,
@@ -4965,8 +4970,8 @@ const styles = StyleSheet.create({
     marginRight: spacing.sm,
   },
   checkboxSquareChecked: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
+    backgroundColor: TEAL,
+    borderColor: TEAL,
   },
   deptBankName: {
     fontSize: 13,
@@ -4974,12 +4979,12 @@ const styles = StyleSheet.create({
     color: colors.text,
   },
   deptBankNameChecked: {
-    color: colors.primary,
+    color: TEAL,
     fontWeight: '800',
   },
   bonusFormCard: {
     backgroundColor: colors.bgTertiary,
-    borderRadius: 12,
+    borderRadius: 8,
     borderWidth: 1,
     borderColor: colors.border,
     padding: spacing.sm,
@@ -5004,8 +5009,8 @@ const styles = StyleSheet.create({
     marginRight: spacing.xs,
   },
   bonusPickerPillActive: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
+    backgroundColor: TEAL,
+    borderColor: TEAL,
   },
   bonusPickerText: {
     fontSize: 11,
@@ -5026,7 +5031,7 @@ const styles = StyleSheet.create({
     marginVertical: spacing.xs,
   },
   bonusSaveBtn: {
-    backgroundColor: colors.primary,
+    backgroundColor: TEAL,
     borderRadius: 8,
     paddingVertical: 10,
     alignItems: 'center',
@@ -5077,7 +5082,7 @@ const styles = StyleSheet.create({
     padding: spacing.xs,
   },
   autoGenBtn: {
-    backgroundColor: colors.primary,
+    backgroundColor: TEAL,
     borderRadius: 8,
     paddingHorizontal: 12,
     alignItems: 'center',
@@ -5110,7 +5115,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    backgroundColor: colors.primaryLight,
+    backgroundColor: TEAL_DARK,
     borderRadius: 8,
     paddingVertical: 10,
   },

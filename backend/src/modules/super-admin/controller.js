@@ -1319,6 +1319,49 @@ const getCommissionRules = async (req, res, next) => {
   }
 };
 
+const updateCommissionRule = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const { productId, partnerPercentage, parentPercentage, campaignBonus, status } = req.body;
+
+    const { rows: [existing] } = await query(`SELECT id FROM commission_rules WHERE id = $1`, [id]);
+    if (!existing) return notFound(res, 'Commission rule not found');
+
+    const { rows: [rule] } = await query(`
+      UPDATE commission_rules
+      SET product_id = COALESCE($2, product_id),
+          partner_percentage = COALESCE($3, partner_percentage),
+          parent_percentage = COALESCE($4, parent_percentage),
+          campaign_bonus = COALESCE($5, campaign_bonus),
+          status = COALESCE($6, status),
+          updated_at = NOW()
+      WHERE id = $1
+      RETURNING *
+    `, [id, productId || null, partnerPercentage ?? null, parentPercentage ?? null, campaignBonus ?? null, status || null]);
+
+    await logAction(req, 'UPDATE_COMMISSION_RULE', id, { productId, partnerPercentage, status });
+
+    return success(res, rule, 'Commission rule updated successfully');
+  } catch (err) {
+    next(err);
+  }
+};
+
+const deleteCommissionRule = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const { rows: [existing] } = await query(`SELECT id FROM commission_rules WHERE id = $1`, [id]);
+    if (!existing) return notFound(res, 'Commission rule not found');
+
+    await query(`DELETE FROM commission_rules WHERE id = $1`, [id]);
+    await logAction(req, 'DELETE_COMMISSION_RULE', id, {});
+
+    return success(res, {}, 'Commission rule deleted successfully');
+  } catch (err) {
+    next(err);
+  }
+};
+
 const approveKYC = async (req, res, next) => {
   const { partnerId } = req.body;
   if (!partnerId) return error(res, 'partnerId is required', 400);
@@ -1920,6 +1963,8 @@ const getDashboardStats = async (req, res, next) => {
 module.exports = {
   createCommissionRule,
   getCommissionRules,
+  updateCommissionRule,
+  deleteCommissionRule,
   getPartnersCommissionOverview,
   createAdmin,
   listAdmins,

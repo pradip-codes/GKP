@@ -250,9 +250,9 @@ export default function SuperAdminAttendanceScreen() {
       case 'LATE':
         return '#F59E0B';
       case 'HALF_DAY':
-        return colors.purple;
+        return '#006B4F';
       case 'LEAVE':
-        return colors.primaryLight;
+        return '#006B4F';
       case 'ABSENT':
         return '#EF4444';
       default:
@@ -263,7 +263,7 @@ export default function SuperAdminAttendanceScreen() {
   if (loading) {
     return (
       <View style={styles.centerContainer}>
-        <ActivityIndicator size="large" color={colors.primary} />
+        <ActivityIndicator size="large" color={'#008A60'} />
         <Text style={styles.loadingText}>{i18n.t('attendance.loading_attendance_data','Loading attendance data...')} </Text>
       </View>
     );
@@ -272,7 +272,7 @@ export default function SuperAdminAttendanceScreen() {
   return (
     <ScrollView
       style={styles.container}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.primary]} />}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#008A60']} />}
     >
       {/* Header */}
       <View style={styles.header}>
@@ -286,7 +286,7 @@ export default function SuperAdminAttendanceScreen() {
             style={{ padding: 4 }}
             accessibilityLabel="Working Hours Settings"
           >
-            <Icon name="clock" size={20} color="#38BDF8" />
+            <Icon name="clock" size={20} color="#008A60" />
           </TouchableOpacity>
           <TouchableOpacity
             onPress={() => router.push('/super-admin/penalty-settings' as any)}
@@ -326,7 +326,7 @@ export default function SuperAdminAttendanceScreen() {
           <Text style={styles.dateLabel}>{i18n.t('attendance.date','Date:')} </Text>
           <TouchableOpacity style={styles.dateButton}>
             <Text style={styles.dateText}>{selectedDate}</Text>
-            <Icon name="calendar" size={16} color={colors.primary} />
+            <Icon name="calendar" size={16} color={'#008A60'} />
           </TouchableOpacity>
         </View>
       )}
@@ -367,7 +367,7 @@ export default function SuperAdminAttendanceScreen() {
 
           {enrollmentLoading && missingList.length === 0 ? (
             <View style={styles.centerContainer}>
-              <ActivityIndicator size="large" color={colors.primary} />
+              <ActivityIndicator size="large" color={'#008A60'} />
               <Text style={styles.loadingText}>{i18n.t('attendance.loading_employees','Loading employees...')} </Text>
             </View>
           ) : missingList.length === 0 ? (
@@ -391,7 +391,7 @@ export default function SuperAdminAttendanceScreen() {
 
                 <View style={styles.enrollActions}>
                   <TouchableOpacity
-                    style={[styles.enrollBtn, { backgroundColor: colors.primary }]}
+                    style={[styles.enrollBtn, { backgroundColor: '#008A60' }]}
                     onPress={() => openBiometricModal(emp)}
                     disabled={enrollBusy}
                   >
@@ -522,7 +522,7 @@ const styles = StyleSheet.create({
     borderBottomColor: 'transparent',
   },
   activeTab: {
-    borderBottomColor: colors.primary,
+    borderBottomColor: '#008A60',
   },
   tabText: {
     fontSize: 14,
@@ -530,7 +530,7 @@ const styles = StyleSheet.create({
     color: colors.textMid,
   },
   activeTabText: {
-    color: colors.primary,
+    color: '#008A60',
   },
   dateContainer: {
     flexDirection: 'row',
@@ -585,10 +585,10 @@ const styles = StyleSheet.create({
   summaryCard: {
     width: '48%',
     backgroundColor: colors.card,
-    borderRadius: 12,
+    borderRadius: 8,
     padding: spacing.md,
     borderLeftWidth: 4,
-    borderLeftColor: colors.primary,
+    borderLeftColor: '#008A60',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,
@@ -650,7 +650,7 @@ const styles = StyleSheet.create({
   statusBadge: {
     paddingHorizontal: 10,
     paddingVertical: 4,
-    borderRadius: 12,
+    borderRadius: 8,
   },
   statusText: {
     fontSize: 11,
@@ -704,7 +704,7 @@ const styles = StyleSheet.create({
   },
   modalCard: {
     backgroundColor: '#1E293B',
-    borderRadius: 16,
+    borderRadius: 8,
     padding: spacing.lg,
     borderWidth: 1,
     borderColor: '#334155',
@@ -722,7 +722,7 @@ const styles = StyleSheet.create({
   },
   captureBox: {
     height: 170,
-    borderRadius: 12,
+    borderRadius: 8,
     borderWidth: 1,
     borderColor: '#334155',
     borderStyle: 'dashed',
@@ -774,7 +774,7 @@ const styles = StyleSheet.create({
     color: colors.textLight,
   },
   modalConfirmBtn: {
-    backgroundColor: colors.primary,
+    backgroundColor: '#008A60',
     paddingVertical: 10,
     paddingHorizontal: 18,
     borderRadius: 8,

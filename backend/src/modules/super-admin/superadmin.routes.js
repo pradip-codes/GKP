@@ -82,6 +82,8 @@ router.post('/kyc/verify-document', ctrl.verifyDocument);
 
 router.post('/commission-rules', ctrl.createCommissionRule);
 router.get('/commission-rules', ctrl.getCommissionRules);
+router.put('/commission-rules/:id', ctrl.updateCommissionRule);
+router.delete('/commission-rules/:id', ctrl.deleteCommissionRule);
 router.get('/partners-commission-overview', ctrl.getPartnersCommissionOverview);
 
 // Wallet Management & Settlements

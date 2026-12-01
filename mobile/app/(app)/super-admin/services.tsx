@@ -251,7 +251,7 @@ export default function ManageServicesScreen() {
         {/* List Content */}
         {loading ? (
           <View style={styles.centered}>
-            <ActivityIndicator size="large" color={colors.primary} />
+            <ActivityIndicator size="large" color={'#008A60'} />
             <Text style={styles.loadingText}>{i18n.t('services.loading_catalog_services','Loading catalog services...')} </Text>
           </View>
         ) : (
@@ -262,7 +262,7 @@ export default function ManageServicesScreen() {
               <RefreshControl
                 refreshing={refreshing}
                 onRefresh={() => loadServices(true)}
-                tintColor={colors.primary}
+                tintColor={'#008A60'}
               />
             }
           >
@@ -286,7 +286,7 @@ export default function ManageServicesScreen() {
                 <View key={String(svc.id)} style={styles.card}>
                   <View style={styles.cardHeader}>
                     <View style={styles.iconCircle}>
-                      <Icon name={(svc.icon as any) || 'zap'} size={20} color={colors.primary} />
+                      <Icon name={(svc.icon as any) || 'zap'} size={20} color={'#008A60'} />
                     </View>
                     <View style={styles.cardTitleWrap}>
                       <Text style={styles.cardTitle}>{svc.name}</Text>
@@ -513,7 +513,7 @@ const styles = StyleSheet.create({
   addButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.primary,
+    backgroundColor: '#008A60',
     paddingHorizontal: spacing.md,
     paddingVertical: 8,
     borderRadius: 8,
@@ -532,7 +532,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.md,
     paddingHorizontal: spacing.md,
     paddingVertical: 10,
-    borderRadius: 10,
+    borderRadius: 8,
     gap: 8,
   },
   searchInput: {
@@ -552,7 +552,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#1E293B',
     paddingVertical: 10,
     paddingHorizontal: 12,
-    borderRadius: 10,
+    borderRadius: 8,
     borderWidth: 1,
     borderColor: '#334155',
     alignItems: 'center',
@@ -607,7 +607,7 @@ const styles = StyleSheet.create({
   },
   emptyAddBtn: {
     marginTop: spacing.lg,
-    backgroundColor: colors.primary,
+    backgroundColor: '#008A60',
     paddingHorizontal: spacing.lg,
     paddingVertical: 10,
     borderRadius: 8,
@@ -619,7 +619,7 @@ const styles = StyleSheet.create({
   },
   card: {
     backgroundColor: '#1E293B',
-    borderRadius: 12,
+    borderRadius: 8,
     padding: spacing.md,
     marginBottom: spacing.md,
     borderWidth: 1,
@@ -633,7 +633,7 @@ const styles = StyleSheet.create({
   iconCircle: {
     width: 42,
     height: 42,
-    borderRadius: 21,
+    borderRadius: 8,
     backgroundColor: '#3B82F620',
     alignItems: 'center',
     justifyContent: 'center',
@@ -702,7 +702,7 @@ const styles = StyleSheet.create({
   },
   actionBtnEditText: {
     fontSize: 13,
-    color: colors.primaryLight,
+    color: '#006B4F',
     fontWeight: '600',
   },
   actionBtnDelete: {
@@ -726,8 +726,8 @@ const styles = StyleSheet.create({
   },
   modalContent: {
     backgroundColor: '#1E293B',
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
+    borderTopLeftRadius: 16,
+    borderTopRightRadius: 16,
     maxHeight: '85%',
     padding: spacing.lg,
   },
@@ -779,8 +779,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   iconChipSelected: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
+    backgroundColor: '#008A60',
+    borderColor: '#008A60',
   },
   statusToggleRow: {
     flexDirection: 'row',
@@ -819,7 +819,7 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 12,
     borderRadius: 8,
-    backgroundColor: colors.primary,
+    backgroundColor: '#008A60',
     alignItems: 'center',
   },
   saveBtnText: {

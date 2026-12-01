@@ -122,7 +122,7 @@ export default function SuperAdminAuditLogsScreen() {
       {/* Log List */}
       {loading ? (
         <View style={styles.centered}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <ActivityIndicator size="large" color={'#008A60'} />
           <Text style={styles.loadingText}>{i18n.t('audit_logs.fetching_audit_records','Fetching audit records...')} </Text>
         </View>
       ) : (
@@ -144,7 +144,7 @@ export default function SuperAdminAuditLogsScreen() {
                 <Card key={log.id || index} style={styles.logCard}>
                   <View style={styles.cardHeader}>
                     <View style={styles.actionBadge}>
-                      <Icon name="activity" size={12} color={colors.primary} />
+                      <Icon name="activity" size={12} color={'#008A60'} />
                       <Text style={styles.actionText}>{action.toUpperCase()}</Text>
                     </View>
                     <Text style={styles.timestamp}>
@@ -219,7 +219,7 @@ const styles = StyleSheet.create({
     marginBottom: spacing.xs,
     paddingHorizontal: spacing.md,
     paddingVertical: 10,
-    borderRadius: 10,
+    borderRadius: 8,
     borderWidth: 1,
     borderColor: colors.border,
     gap: spacing.sm,
@@ -242,7 +242,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 6,
     backgroundColor: colors.card,
-    borderRadius: 20,
+    borderRadius: 8,
     borderWidth: 1,
     borderColor: colors.border,
   },
@@ -293,7 +293,7 @@ const styles = StyleSheet.create({
   logCard: {
     padding: spacing.md,
     marginBottom: spacing.sm,
-    borderRadius: 12,
+    borderRadius: 8,
   },
   cardHeader: {
     flexDirection: 'row',
@@ -312,7 +312,7 @@ const styles = StyleSheet.create({
   actionText: {
     fontSize: 10,
     fontWeight: '700',
-    color: colors.primary,
+    color: '#008A60',
   },
   timestamp: {
     fontSize: 11,

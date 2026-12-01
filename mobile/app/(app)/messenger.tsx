@@ -799,7 +799,7 @@ export default function MessengerScreen() {
           {/* Messages Stream */}
           {loadingMsgs ? (
             <View style={styles.loaderContainer}>
-              <ActivityIndicator size="large" color={colors.primary} />
+              <ActivityIndicator size="large" color={'#008A60'} />
               <Text style={styles.loadingSubText}>{i18n.t('messenger.decrypting_loading_chat_history','Decrypting & loading chat history...')} </Text>
             </View>
           ) : (
@@ -936,7 +936,7 @@ export default function MessengerScreen() {
                 <Image source={{ uri: selectedImage }} style={styles.imagePreview} />
               ) : (
                 <View style={[styles.imagePreview, styles.docPreview]}>
-                  <Icon name="document-text" size={22} color={colors.primary} />
+                  <Icon name="document-text" size={22} color={'#008A60'} />
                 </View>
               )}
               <View style={{ flex: 1, marginLeft: spacing.sm }}>
@@ -956,7 +956,7 @@ export default function MessengerScreen() {
           {/* Message Composer */}
           <View style={styles.composerBar}>
             <TouchableOpacity onPress={() => setEmojiBarVisible((v) => !v)} style={styles.attachBtn}>
-              <Icon name="happy" size={20} color={emojiBarVisible ? colors.primary : colors.textMid} />
+              <Icon name="happy" size={20} color={emojiBarVisible ? '#008A60' : colors.textMid} />
             </TouchableOpacity>
             <TouchableOpacity onPress={pickImage} style={styles.attachBtn}>
               <Icon name="camera" size={20} color={colors.textMid} />
@@ -1002,7 +1002,7 @@ export default function MessengerScreen() {
                 </View>
 
                 {loadingMembers ? (
-                  <ActivityIndicator size="large" color={colors.primary} style={{ marginVertical: 30 }} />
+                  <ActivityIndicator size="large" color={'#008A60'} style={{ marginVertical: 30 }} />
                 ) : (
                   <>
                     <FlatList
@@ -1184,7 +1184,7 @@ export default function MessengerScreen() {
         {/* Conversations List */}
         {loadingConvs ? (
           <View style={styles.loaderContainer}>
-            <ActivityIndicator size="large" color={colors.primary} />
+            <ActivityIndicator size="large" color={'#008A60'} />
             <Text style={styles.loadingSubText}>{i18n.t('messenger.loading_conversations','Loading conversations...')} </Text>
           </View>
         ) : (
@@ -1192,7 +1192,7 @@ export default function MessengerScreen() {
             data={conversations}
             keyExtractor={(item) => item.id}
             contentContainerStyle={styles.convList}
-            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
+            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={'#008A60'} />}
             ListEmptyComponent={
               <View style={styles.emptyContainer}>
                 <Icon name="message-square" size={48} color={colors.textLight} />
@@ -1319,7 +1319,7 @@ export default function MessengerScreen() {
 
               {loadingContacts || startingChat ? (
                 <View style={{ paddingVertical: 40, alignItems: 'center' }}>
-                  <ActivityIndicator size="large" color={colors.primary} />
+                  <ActivityIndicator size="large" color={'#008A60'} />
                   <Text style={{ marginTop: 8, fontSize: 12, color: colors.textMid }}>
                     {startingChat ? 'Connecting channel...' : 'Searching contacts...'}
                   </Text>
@@ -1423,7 +1423,7 @@ const styles = StyleSheet.create({
   newChatBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.primary,
+    backgroundColor: '#008A60',
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 8,
@@ -1446,7 +1446,7 @@ const styles = StyleSheet.create({
   tabItem: {
     paddingHorizontal: 12,
     paddingVertical: 6,
-    borderRadius: 20,
+    borderRadius: 8,
     backgroundColor: '#F8FAFC',
     borderWidth: 1,
     borderColor: '#E2E8F0',
@@ -1472,7 +1472,7 @@ const styles = StyleSheet.create({
     marginBottom: spacing.xs,
     paddingHorizontal: spacing.md,
     paddingVertical: 8,
-    borderRadius: 10,
+    borderRadius: 8,
     borderWidth: 1,
     borderColor: '#E2E8F0',
     gap: spacing.sm,
@@ -1502,7 +1502,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: colors.card,
     padding: spacing.md,
-    borderRadius: 12,
+    borderRadius: 8,
     marginBottom: spacing.xs,
     borderWidth: 1,
     borderColor: '#F1F5F9',
@@ -1514,7 +1514,7 @@ const styles = StyleSheet.create({
   avatar: {
     width: 46,
     height: 46,
-    borderRadius: 23,
+    borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1524,7 +1524,7 @@ const styles = StyleSheet.create({
   avatarImg: {
     width: 46,
     height: 46,
-    borderRadius: 23,
+    borderRadius: 8,
   },
   avatarStatusDot: {
     position: 'absolute',
@@ -1574,7 +1574,7 @@ const styles = StyleSheet.create({
   },
   unreadBadge: {
     backgroundColor: '#EF4444',
-    borderRadius: 10,
+    borderRadius: 8,
     minWidth: 18,
     height: 18,
     alignItems: 'center',
@@ -1624,14 +1624,14 @@ const styles = StyleSheet.create({
   threadAvatar: {
     width: 40,
     height: 40,
-    borderRadius: 20,
+    borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
   },
   threadAvatarImg: {
     width: 40,
     height: 40,
-    borderRadius: 20,
+    borderRadius: 8,
   },
   statusDot: {
     position: 'absolute',
@@ -1680,7 +1680,7 @@ const styles = StyleSheet.create({
   msgBubble: {
     maxWidth: '82%',
     padding: 10,
-    borderRadius: 18,
+    borderRadius: 8,
   },
   msgBubbleMe: {
     backgroundColor: '#2563EB',
@@ -1701,7 +1701,7 @@ const styles = StyleSheet.create({
   attachmentImage: {
     width: 200,
     height: 150,
-    borderRadius: 12,
+    borderRadius: 8,
     marginBottom: 6,
   },
   msgText: {
@@ -1759,7 +1759,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#EF4444',
     width: 18,
     height: 18,
-    borderRadius: 9,
+    borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1781,7 +1781,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#F8FAFC',
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    borderRadius: 20,
+    borderRadius: 8,
     paddingHorizontal: 12,
     paddingVertical: 6,
     maxHeight: 80,
@@ -1789,10 +1789,10 @@ const styles = StyleSheet.create({
     color: colors.text,
   },
   sendBtn: {
-    backgroundColor: colors.primary,
+    backgroundColor: '#008A60',
     width: 36,
     height: 36,
-    borderRadius: 18,
+    borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1807,7 +1807,7 @@ const styles = StyleSheet.create({
   },
   modalCard: {
     backgroundColor: colors.card,
-    borderRadius: 16,
+    borderRadius: 8,
     padding: spacing.md,
     maxHeight: '80%',
   },
@@ -1850,7 +1850,7 @@ const styles = StyleSheet.create({
   contactAvatar: {
     width: 36,
     height: 36,
-    borderRadius: 18,
+    borderRadius: 8,
     backgroundColor: '#EEF2FF',
     alignItems: 'center',
     justifyContent: 'center',
@@ -1858,7 +1858,7 @@ const styles = StyleSheet.create({
   contactAvatarText: {
     fontSize: 14,
     fontWeight: '800',
-    color: colors.primary,
+    color: '#008A60',
   },
   contactName: {
     fontSize: 13,
@@ -1882,7 +1882,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#E0F2FE',
     paddingHorizontal: 12,
     paddingVertical: 4,
-    borderRadius: 12,
+    borderRadius: 8,
     overflow: 'hidden',
   },
   replyQuote: {
@@ -1917,7 +1917,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: colors.card,
-    borderRadius: 10,
+    borderRadius: 8,
     padding: 8,
     marginBottom: 6,
     borderWidth: 1,
@@ -1974,7 +1974,7 @@ const styles = StyleSheet.create({
   modeToggle: {
     flexDirection: 'row',
     backgroundColor: '#F1F5F9',
-    borderRadius: 10,
+    borderRadius: 8,
     padding: 4,
     marginBottom: spacing.sm,
     gap: 4,
@@ -2003,7 +2003,7 @@ const styles = StyleSheet.create({
   groupNameInput: {
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    borderRadius: 10,
+    borderRadius: 8,
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 13,
@@ -2014,7 +2014,7 @@ const styles = StyleSheet.create({
   checkCircle: {
     width: 22,
     height: 22,
-    borderRadius: 11,
+    borderRadius: 8,
     borderWidth: 2,
     borderColor: '#CBD5E1',
     alignItems: 'center',
@@ -2027,7 +2027,7 @@ const styles = StyleSheet.create({
   },
   createGroupBtn: {
     backgroundColor: '#2563EB',
-    borderRadius: 10,
+    borderRadius: 8,
     paddingVertical: 12,
     alignItems: 'center',
     marginTop: spacing.sm,
@@ -2040,7 +2040,7 @@ const styles = StyleSheet.create({
   editInput: {
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    borderRadius: 10,
+    borderRadius: 8,
     padding: 12,
     fontSize: 14,
     color: colors.text,

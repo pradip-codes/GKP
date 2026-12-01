@@ -25,7 +25,11 @@ import {
   fetchWithdrawalRequests,
   approveWithdrawalRequest,
   rejectWithdrawalRequest,
+  manualWalletAdjust,
+  fetchRazorpayBalance,
 } from '../../../services/super-admin.service';
+import * as FileSystem from 'expo-file-system/legacy';
+import * as Sharing from 'expo-sharing';
 import i18n from '../../../i18n';
 import { useTranslation } from 'react-i18next';
 
@@ -40,6 +44,16 @@ export default function SuperAdminWalletScreen() {
 
   const [overview, setOverview] = useState<any>(null);
   const [withdrawals, setWithdrawals] = useState<any[]>([]);
+  const [razorpayBalance, setRazorpayBalance] = useState<number | null>(null);
+  const [exporting, setExporting] = useState(false);
+
+  // Manual wallet adjustment modal (website parity)
+  const [manualModalVisible, setManualModalVisible] = useState(false);
+  const [manualPartnerId, setManualPartnerId] = useState('');
+  const [manualAmount, setManualAmount] = useState('');
+  const [manualType, setManualType] = useState<'credit' | 'debit'>('credit');
+  const [manualDesc, setManualDesc] = useState('');
+  const [manualLoading, setManualLoading] = useState(false);
 
   // Action Modal State
   const [actionModalVisible, setActionModalVisible] = useState(false);
@@ -57,11 +71,12 @@ export default function SuperAdminWalletScreen() {
   const loadWalletData = useCallback(async () => {
     try {
       setLoading(true);
-      const [overviewRes, withdrawalsRes] = await Promise.all([
+      const [overviewRes, withdrawalsRes, rzRes] = await Promise.all([
         fetchSuperAdminWalletOverview().catch(() => null),
         fetchWithdrawalRequests({
           status: statusFilter !== 'ALL' ? statusFilter : undefined,
         }).catch(() => ({ data: [] })),
+        fetchRazorpayBalance(),
       ]);
 
       if (overviewRes?.data || overviewRes) {
@@ -76,6 +91,7 @@ export default function SuperAdminWalletScreen() {
         ? withdrawalsRes
         : [];
       setWithdrawals(list);
+      if (rzRes?.available_balance != null) setRazorpayBalance(rzRes.available_balance);
     } catch (err: any) {
       Alert.alert('Error', err.message || 'Failed to load wallet data');
     } finally {
@@ -91,6 +107,54 @@ export default function SuperAdminWalletScreen() {
   const onRefresh = () => {
     setRefreshing(true);
     loadWalletData();
+  };
+
+  // Manual wallet adjustment — POST /superadmin/wallet/manual-credit|debit
+  const handleManualAdjust = async () => {
+    const amt = parseFloat(manualAmount);
+    if (!manualPartnerId.trim()) return Alert.alert('Partner ID required', 'Enter the partner profile ID.');
+    if (isNaN(amt) || amt <= 0) return Alert.alert('Invalid amount', 'Enter a valid amount greater than 0.');
+    try {
+      setManualLoading(true);
+      await manualWalletAdjust(manualPartnerId.trim(), amt, manualType, manualDesc.trim() || undefined);
+      Alert.alert('Success', `Wallet ${manualType === 'credit' ? 'credited' : 'debited'} by ₹${amt.toLocaleString('en-IN')}`);
+      setManualModalVisible(false);
+      setManualPartnerId(''); setManualAmount(''); setManualDesc('');
+      loadWalletData();
+    } catch (err: any) {
+      Alert.alert('Failed', err.message || 'Could not adjust wallet');
+    } finally {
+      setManualLoading(false);
+    }
+  };
+
+  // Export CSV — mirrors website wallet export
+  const handleExportCsv = async () => {
+    try {
+      setExporting(true);
+      const esc = (v: any) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      const headers = ['Partner', 'Amount', 'Status', 'Requested At', 'UTR', 'Notes'];
+      const rows = withdrawals.map((w: any) => [
+        w.partner_name || w.user_name || w.partner_code,
+        w.amount,
+        w.status,
+        w.created_at ? new Date(w.created_at).toLocaleDateString('en-IN') : '',
+        w.utr_number || w.transaction_reference || '',
+        w.admin_note || w.rejection_reason || w.notes || '',
+      ].map(esc).join(','));
+      const csv = [headers.map(esc).join(','), ...rows].join('\n');
+      const uri = `${FileSystem.cacheDirectory}wallet_withdrawals_${Date.now()}.csv`;
+      await FileSystem.writeAsStringAsync(uri, csv, { encoding: FileSystem.EncodingType.UTF8 });
+      if (await Sharing.isAvailableAsync()) {
+        await Sharing.shareAsync(uri, { mimeType: 'text/csv', dialogTitle: 'Export Withdrawals' });
+      } else {
+        Alert.alert('Export', `Saved to ${uri}`);
+      }
+    } catch (err: any) {
+      Alert.alert('Export Failed', err.message || 'Could not export');
+    } finally {
+      setExporting(false);
+    }
   };
 
   const handleAction = async () => {
@@ -150,8 +214,8 @@ export default function SuperAdminWalletScreen() {
             style={[
               styles.tabButton,
               {
-                backgroundColor: activeTab === tab.id ? colors.primary : colors.card,
-                borderColor: activeTab === tab.id ? colors.primary : colors.border,
+                backgroundColor: activeTab === tab.id ? '#008A60' : colors.card,
+                borderColor: activeTab === tab.id ? '#008A60' : colors.border,
               },
             ]}
             onPress={() => setActiveTab(tab.id as any)}
@@ -196,6 +260,26 @@ export default function SuperAdminWalletScreen() {
             </Text>
           </View>
         </View>
+
+        {/* RazorpayX live balance — website parity */}
+        <View style={styles.miniKpi}>
+          <Text style={styles.miniKpiLabel}>RazorpayX Live Balance</Text>
+          <Text style={[styles.miniKpiValue, { color: '#008A60' }]}>
+            {razorpayBalance !== null ? `₹${razorpayBalance.toLocaleString('en-IN')}` : '—'}
+          </Text>
+        </View>
+      </View>
+
+      {/* Action row — Manual Adjust + Export (website parity) */}
+      <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: spacing.md, marginBottom: 8 }}>
+        <TouchableOpacity style={styles.actionRowBtn} onPress={() => setManualModalVisible(true)}>
+          <Icon name="plus-circle" size={15} color="#008A60" />
+          <Text style={styles.actionRowBtnText}>Manual Adjust</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={[styles.actionRowBtn, { backgroundColor: '#008A60' }]} onPress={handleExportCsv} disabled={exporting}>
+          {exporting ? <ActivityIndicator size="small" color="#fff" /> : <Icon name="download" size={15} color="#fff" />}
+          <Text style={[styles.actionRowBtnText, { color: '#fff' }]}>Export CSV</Text>
+        </TouchableOpacity>
       </View>
 
       {/* Filter Tabs */}
@@ -216,7 +300,7 @@ export default function SuperAdminWalletScreen() {
       {/* Withdrawals List */}
       {loading ? (
         <View style={styles.centered}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <ActivityIndicator size="large" color={'#008A60'} />
           <Text style={styles.loadingText}>{i18n.t('wallet.loading_settlements','Loading settlements...')} </Text>
         </View>
       ) : (
@@ -320,6 +404,47 @@ export default function SuperAdminWalletScreen() {
       )}
 
       {/* Confirmation Modal */}
+      {/* Manual Wallet Adjustment Modal — website parity */}
+      <Modal visible={manualModalVisible} transparent animationType="fade" onRequestClose={() => setManualModalVisible(false)}>
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>Manual Wallet Adjustment</Text>
+            <Text style={styles.modalSub}>Credit or debit a partner wallet directly (creates a ledger entry).</Text>
+
+            <Text style={styles.modalLabel}>Type</Text>
+            <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
+              {(['credit', 'debit'] as const).map((t) => (
+                <TouchableOpacity
+                  key={t}
+                  style={[styles.typeBtn, manualType === t && { backgroundColor: t === 'credit' ? '#059669' : '#DC2626', borderColor: t === 'credit' ? '#059669' : '#DC2626' }]}
+                  onPress={() => setManualType(t)}
+                >
+                  <Text style={[styles.typeBtnText, manualType === t && { color: '#fff' }]}>{t === 'credit' ? 'Credit +' : 'Debit −'}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            <Text style={styles.modalLabel}>Partner Profile ID *</Text>
+            <TextInput style={styles.modalInput} placeholder="e.g. 51a9086a-..." placeholderTextColor={colors.textLight} value={manualPartnerId} onChangeText={setManualPartnerId} autoCapitalize="none" />
+
+            <Text style={styles.modalLabel}>Amount (₹) *</Text>
+            <TextInput style={styles.modalInput} placeholder="0.00" placeholderTextColor={colors.textLight} value={manualAmount} onChangeText={setManualAmount} keyboardType="decimal-pad" />
+
+            <Text style={styles.modalLabel}>Description</Text>
+            <TextInput style={styles.modalInput} placeholder="Reason for adjustment" placeholderTextColor={colors.textLight} value={manualDesc} onChangeText={setManualDesc} />
+
+            <View style={styles.modalActions}>
+              <TouchableOpacity style={styles.modalCancelBtn} onPress={() => setManualModalVisible(false)} disabled={manualLoading}>
+                <Text style={styles.modalCancelText}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={[styles.modalConfirmBtn, { backgroundColor: manualType === 'credit' ? '#059669' : '#DC2626' }]} onPress={handleManualAdjust} disabled={manualLoading}>
+                {manualLoading ? <ActivityIndicator size="small" color="#fff" /> : <Text style={styles.modalConfirmText}>{manualType === 'credit' ? 'Credit' : 'Debit'}</Text>}
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
       <Modal visible={actionModalVisible} transparent animationType="fade">
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
@@ -392,7 +517,7 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
-    borderRadius: 20,
+    borderRadius: 8,
     borderWidth: 1,
   },
   tabButtonText: {
@@ -429,7 +554,7 @@ const styles = StyleSheet.create({
   },
   overviewCard: {
     backgroundColor: '#1E293B',
-    borderRadius: 12,
+    borderRadius: 8,
     padding: spacing.md,
   },
   overviewLabel: {
@@ -453,7 +578,7 @@ const styles = StyleSheet.create({
   miniKpi: {
     flex: 1,
     backgroundColor: '#1E293B',
-    borderRadius: 10,
+    borderRadius: 8,
     padding: spacing.sm,
   },
   miniKpiLabel: {
@@ -482,7 +607,7 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   activeFilterBtn: {
-    backgroundColor: `${colors.primary}15`,
+    backgroundColor: `${'#008A60'}15`,
   },
   filterBtnText: {
     fontSize: 12,
@@ -490,7 +615,7 @@ const styles = StyleSheet.create({
     color: colors.textLight,
   },
   activeFilterBtnText: {
-    color: colors.primary,
+    color: '#008A60',
     fontWeight: '700',
   },
   centered: {
@@ -528,7 +653,7 @@ const styles = StyleSheet.create({
   reqCard: {
     padding: spacing.md,
     marginBottom: spacing.sm,
-    borderRadius: 12,
+    borderRadius: 8,
   },
   cardHeader: {
     flexDirection: 'row',
@@ -537,7 +662,7 @@ const styles = StyleSheet.create({
   avatarCircle: {
     width: 36,
     height: 36,
-    borderRadius: 18,
+    borderRadius: 8,
     backgroundColor: '#EEF2FF',
     alignItems: 'center',
     justifyContent: 'center',
@@ -545,7 +670,7 @@ const styles = StyleSheet.create({
   avatarText: {
     fontSize: 16,
     fontWeight: '800',
-    color: colors.primary,
+    color: '#008A60',
   },
   partnerName: {
     fontSize: 14,
@@ -583,7 +708,7 @@ const styles = StyleSheet.create({
   amountValue: {
     fontSize: 16,
     fontWeight: '800',
-    color: colors.primary,
+    color: '#008A60',
   },
   bankBox: {
     backgroundColor: colors.bgTertiary,
@@ -634,7 +759,7 @@ const styles = StyleSheet.create({
   },
   modalCard: {
     backgroundColor: colors.card,
-    borderRadius: 16,
+    borderRadius: 8,
     padding: spacing.lg,
   },
   modalTitle: {
@@ -688,5 +813,51 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
     color: '#fff',
+  },
+  actionRowBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: '#008A60',
+    borderRadius: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+  },
+  actionRowBtnText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#008A60',
+  },
+  typeBtn: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: 9,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  typeBtnText: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: colors.textMid,
+  },
+  modalLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.textMid,
+    marginBottom: 4,
+    marginTop: 8,
+  },
+  modalInput: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    fontSize: 13,
+    color: colors.text,
+    backgroundColor: colors.bg,
   },
 });

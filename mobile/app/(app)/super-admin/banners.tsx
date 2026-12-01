@@ -217,11 +217,11 @@ export default function ManageBannersScreen() {
       <ScrollView
         style={styles.container}
         contentContainerStyle={styles.contentContainer}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadBanners(true)} colors={[colors.primary]} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadBanners(true)} colors={['#008A60']} />}
       >
         {loading && !refreshing ? (
           <View style={styles.centerContainer}>
-            <ActivityIndicator size="large" color={colors.primary} />
+            <ActivityIndicator size="large" color={'#008A60'} />
             <Text style={styles.subtleText}>{i18n.t('banners.loading_banner_directory','Loading banner directory...')} </Text>
           </View>
         ) : banners.length === 0 ? (
@@ -258,7 +258,7 @@ export default function ManageBannersScreen() {
                   <Switch
                     value={item.is_active}
                     onValueChange={() => handleToggleActive(item)}
-                    trackColor={{ false: '#334155', true: colors.primary }}
+                    trackColor={{ false: '#334155', true: '#008A60' }}
                   />
                 </View>
 
@@ -310,7 +310,7 @@ export default function ManageBannersScreen() {
                   <Image source={{ uri: editingBanner.image_url }} style={styles.selectedPreview} resizeMode="cover" />
                 ) : (
                   <View style={styles.uploadPrompt}>
-                    <Icon name="upload-cloud" size={32} color={colors.primary} />
+                    <Icon name="upload-cloud" size={32} color={'#008A60'} />
                     <Text style={styles.uploadPromptTitle}>{i18n.t('banners.tap_to_select_16_9_creative','Tap to select 16:9 creative')} </Text>
                     <Text style={styles.uploadPromptSub}>{i18n.t('banners.png_jpg_or_webp','PNG, JPG, or WEBP')} </Text>
                   </View>
@@ -364,7 +364,7 @@ export default function ManageBannersScreen() {
                   <Switch
                     value={isActive}
                     onValueChange={setIsActive}
-                    trackColor={{ false: '#334155', true: colors.primary }}
+                    trackColor={{ false: '#334155', true: '#008A60' }}
                   />
                 </View>
               </View>
@@ -433,7 +433,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: colors.primary,
+    backgroundColor: '#008A60',
     paddingVertical: 7,
     paddingHorizontal: 12,
     borderRadius: 8,
@@ -477,7 +477,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: colors.primary,
+    backgroundColor: '#008A60',
     paddingVertical: 10,
     paddingHorizontal: 20,
     borderRadius: 8,
@@ -490,7 +490,7 @@ const styles = StyleSheet.create({
   },
   bannerCard: {
     backgroundColor: '#1E293B',
-    borderRadius: 14,
+    borderRadius: 8,
     borderWidth: 1,
     borderColor: '#334155',
     marginBottom: spacing.md,
@@ -601,7 +601,7 @@ const styles = StyleSheet.create({
   },
   modalCard: {
     backgroundColor: '#1E293B',
-    borderRadius: 16,
+    borderRadius: 8,
     padding: spacing.lg,
     borderWidth: 1,
     borderColor: '#334155',
@@ -641,7 +641,7 @@ const styles = StyleSheet.create({
     width: '100%',
     height: 150,
     backgroundColor: '#0F172A',
-    borderRadius: 10,
+    borderRadius: 8,
     borderWidth: 1,
     borderColor: '#334155',
     borderStyle: 'dashed',
@@ -694,7 +694,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     paddingHorizontal: 16,
     borderRadius: 8,
-    backgroundColor: colors.primary,
+    backgroundColor: '#008A60',
   },
   modalSubmitText: {
     fontSize: 12,

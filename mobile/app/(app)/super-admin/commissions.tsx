@@ -22,6 +22,7 @@ import { Icon } from '../../../components/Icon';
 import {
   fetchCommissionRules,
   createCommissionRule,
+  deleteCommissionRule,
   fetchCommissionReports,
 } from '../../../services/super-admin.service';
 import i18n from '../../../i18n';
@@ -105,6 +106,25 @@ export default function SuperAdminCommissionsScreen() {
     }
   };
 
+  const handleDeleteRule = (rule: any) => {
+    Alert.alert('Delete Rule', 'Delete this commission rule permanently?', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            await deleteCommissionRule(rule.id);
+            Alert.alert('Deleted', 'Commission rule removed');
+            loadData();
+          } catch (err: any) {
+            Alert.alert('Failed', err.message || 'Could not delete rule');
+          }
+        },
+      },
+    ]);
+  };
+
   const renderRuleCard = ({ item }: { item: any }) => (
     <Card style={styles.card}>
       <View style={styles.cardHeader}>
@@ -125,6 +145,16 @@ export default function SuperAdminCommissionsScreen() {
       {item.created_at ? (
         <Text style={styles.dateText}>Effective: {new Date(item.created_at).toLocaleDateString()}</Text>
       ) : null}
+
+      <View style={{ flexDirection: 'row', justifyContent: 'flex-end', marginTop: 8 }}>
+        <TouchableOpacity
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, backgroundColor: '#FEF2F2' }}
+          onPress={() => handleDeleteRule(item)}
+        >
+          <Icon name="trash-2" size={13} color="#DC2626" />
+          <Text style={{ fontSize: 11, fontWeight: '800', color: '#DC2626' }}>Delete</Text>
+        </TouchableOpacity>
+      </View>
     </Card>
   );
 
@@ -153,8 +183,8 @@ export default function SuperAdminCommissionsScreen() {
             style={[
               styles.tabButton,
               {
-                backgroundColor: activeTab === tab.id ? colors.primary : colors.card,
-                borderColor: activeTab === tab.id ? colors.primary : colors.border,
+                backgroundColor: activeTab === tab.id ? '#008A60' : colors.card,
+                borderColor: activeTab === tab.id ? '#008A60' : colors.border,
               },
             ]}
             onPress={() => setActiveTab(tab.id as any)}
@@ -176,7 +206,7 @@ export default function SuperAdminCommissionsScreen() {
       {/* Content */}
       {loading ? (
         <View style={styles.centerContainer}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <ActivityIndicator size="large" color={'#008A60'} />
           <Text style={styles.loadingText}>{i18n.t('commissions.loading_commission_data','Loading commission data...')} </Text>
         </View>
       ) : activeTab === 'RULES' ? (
@@ -195,7 +225,7 @@ export default function SuperAdminCommissionsScreen() {
             renderItem={renderRuleCard}
             contentContainerStyle={styles.listContent}
             refreshControl={
-              <RefreshControl refreshing={refreshing} onRefresh={() => loadData(true)} colors={[colors.primary]} />
+              <RefreshControl refreshing={refreshing} onRefresh={() => loadData(true)} colors={['#008A60']} />
             }
             ListEmptyComponent={
               <View style={styles.emptyWrap}>
@@ -317,7 +347,7 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
-    borderRadius: 20,
+    borderRadius: 8,
     borderWidth: 1,
   },
   tabButtonText: {
@@ -414,7 +444,7 @@ const styles = StyleSheet.create({
   },
   card: {
     backgroundColor: colors.card,
-    borderRadius: 12,
+    borderRadius: 8,
     padding: spacing.md,
     marginBottom: spacing.sm,
     borderWidth: 1,
@@ -468,7 +498,7 @@ const styles = StyleSheet.create({
   },
   metricCard: {
     backgroundColor: colors.card,
-    borderRadius: 12,
+    borderRadius: 8,
     padding: spacing.lg,
     marginBottom: spacing.md,
     borderWidth: 1,
@@ -510,7 +540,7 @@ const styles = StyleSheet.create({
   },
   modalCard: {
     backgroundColor: colors.card,
-    borderRadius: 16,
+    borderRadius: 8,
     padding: spacing.lg,
   },
   modalHeader: {

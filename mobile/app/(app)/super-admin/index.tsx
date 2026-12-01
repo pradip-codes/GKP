@@ -82,7 +82,7 @@ export default function SuperAdminMenuScreen() {
         <Text style={styles.headerTitle}>{i18n.t('super-admin.control_center','Control Center')} </Text>
         <Text style={styles.headerSubtitle}>Welcome, {user?.full_name || 'Administrator'}</Text>
         <View style={styles.headerMeta}>
-          <Icon name="grid" size={16} color={colors.accent} />
+          <Icon name="grid" size={16} color="#008A60" />
           <Text style={styles.headerMetaText}>{menuItems.length} management tools</Text>
         </View>
       </View>
@@ -101,8 +101,8 @@ export default function SuperAdminMenuScreen() {
                 onPress={() => router.push(item.path as any)}
                 activeOpacity={0.75}
               >
-                <View style={[styles.menuIcon, { backgroundColor: `${item.color}1A` }]}>
-                  <Icon name={item.icon} size={22} color={item.color} />
+                <View style={[styles.menuIcon, { backgroundColor: '#008A601A' }]}>
+                  <Icon name={item.icon} size={22} color="#008A60" />
                 </View>
                 <Text style={[styles.menuTitle, { color: colors.text }]} numberOfLines={2}>
                   {item.title}
@@ -142,8 +142,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.xxl,
     paddingBottom: spacing.xl,
-    borderBottomLeftRadius: 24,
-    borderBottomRightRadius: 24,
+    borderBottomLeftRadius: 16,
+    borderBottomRightRadius: 16,
   },
   roleBadge: {
     fontSize: 10,
@@ -196,7 +196,7 @@ const styles = StyleSheet.create({
   menuCard: {
     width: '48%',
     minHeight: 158,
-    borderRadius: 16,
+    borderRadius: 8,
     padding: spacing.md,
     borderWidth: 1,
     shadowColor: '#000',
@@ -208,7 +208,7 @@ const styles = StyleSheet.create({
   menuIcon: {
     width: 48,
     height: 48,
-    borderRadius: 12,
+    borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: spacing.sm,
@@ -237,7 +237,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     padding: spacing.md,
-    borderRadius: 14,
+    borderRadius: 8,
     borderWidth: 1,
   },
   logoutText: {

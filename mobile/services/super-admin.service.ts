@@ -181,6 +181,55 @@ export const rejectPartnerKYC = async (partnerId: string, reason: string): Promi
 };
 
 /**
+ * Verify a single KYC document (approve/reject) — mirrors website ManagePartners
+ */
+export const verifyKycDocument = async (partnerId: string, docType: string, status: 'approved' | 'rejected', rejectionReason?: string): Promise<{ success: boolean }> => {
+  try {
+    const res = await apiClient.post(`/superadmin/kyc/verify-document`, { partnerId, docType, status, rejectionReason });
+    return res.data;
+  } catch (err: any) {
+    throw err.response?.data || { success: false, message: 'Failed to verify document' };
+  }
+};
+
+/**
+ * Request KYC corrections — mark specific docs rejected, rest approved
+ */
+export const requestKycChanges = async (partnerId: string, rejection_reason: string, rejected_documents: string[]): Promise<{ success: boolean }> => {
+  try {
+    const res = await apiClient.post(`/superadmin/kyc/request-changes`, { partnerId, rejection_reason, rejected_documents });
+    return res.data;
+  } catch (err: any) {
+    throw err.response?.data || { success: false, message: 'Failed to request KYC changes' };
+  }
+};
+
+/**
+ * Manual wallet credit/debit — mirrors website ManageWallet manual adjustment
+ */
+export const manualWalletAdjust = async (partner_id: string, amount: number, txn_type: 'credit' | 'debit', description?: string): Promise<{ success: boolean }> => {
+  try {
+    const endpoint = txn_type === 'credit' ? '/superadmin/wallet/manual-credit' : '/superadmin/wallet/manual-debit';
+    const res = await apiClient.post(endpoint, { partner_id, amount, description });
+    return res.data;
+  } catch (err: any) {
+    throw err.response?.data || { success: false, message: 'Failed to adjust wallet' };
+  }
+};
+
+/**
+ * RazorpayX live balance — mirrors website wallet overview card
+ */
+export const fetchRazorpayBalance = async (): Promise<{ available_balance: number } | null> => {
+  try {
+    const res = await apiClient.get('/wallet/admin/razorpay/balance');
+    return res.data?.data ?? res.data;
+  } catch {
+    return null;
+  }
+};
+
+/**
  * Fetch Commission Reports
  */
 export const fetchCommissionReports = async (params: { startDate?: string; endDate?: string; partnerId?: string } = {}): Promise<any> => {
@@ -270,7 +319,7 @@ export const unassignEmployeeHierarchy = async (employeeId: string) => {
 /**
  * Fetch Partners List
  */
-export const fetchPartnersList = async (params: { search?: string; status?: string; page?: number; limit?: number } = {}) => {
+export const fetchPartnersList = async (params: { search?: string; status?: string; kyc_filter?: string; page?: number; limit?: number } = {}) => {
   try {
     const res = await apiClient.get('/admin/partners', { params });
     return res.data;
@@ -471,6 +520,24 @@ export const fetchCommissionRules = async () => {
   }
 };
 
+export const updateCommissionRule = async (ruleId: string, payload: any) => {
+  try {
+    const res = await apiClient.put(`/superadmin/commission-rules/${ruleId}`, payload);
+    return res.data;
+  } catch (err: any) {
+    throw err.response?.data || { success: false, message: 'Failed to update commission rule' };
+  }
+};
+
+export const deleteCommissionRule = async (ruleId: string) => {
+  try {
+    const res = await apiClient.delete(`/superadmin/commission-rules/${ruleId}`);
+    return res.data;
+  } catch (err: any) {
+    throw err.response?.data || { success: false, message: 'Failed to delete commission rule' };
+  }
+};
+
 export const createCommissionRule = async (payload: any) => {
   try {
     const res = await apiClient.post('/superadmin/commission-rules', payload);
@@ -489,6 +556,33 @@ export const fetchBanksList = async () => {
     return res.data;
   } catch (err: any) {
     throw err.response?.data || { success: false, message: 'Failed to fetch banks' };
+  }
+};
+
+export const createBank = async (data: { name: string; short_code: string; is_active?: boolean; display_order?: number }) => {
+  try {
+    const res = await apiClient.post('/banks', data);
+    return res.data;
+  } catch (err: any) {
+    throw err.response?.data || { success: false, message: 'Failed to create bank' };
+  }
+};
+
+export const updateBank = async (bankId: string, data: { name?: string; short_code?: string; is_active?: boolean; display_order?: number }) => {
+  try {
+    const res = await apiClient.put(`/banks/${bankId}`, data);
+    return res.data;
+  } catch (err: any) {
+    throw err.response?.data || { success: false, message: 'Failed to update bank' };
+  }
+};
+
+export const deleteBank = async (bankId: string) => {
+  try {
+    const res = await apiClient.delete(`/banks/${bankId}`);
+    return res.data;
+  } catch (err: any) {
+    throw err.response?.data || { success: false, message: 'Failed to delete bank' };
   }
 };
 

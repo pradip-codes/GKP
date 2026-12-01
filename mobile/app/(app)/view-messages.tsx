@@ -72,7 +72,7 @@ export default function ViewMessagesScreen() {
       case 'LOW':
         return '#10B981';
       default:
-        return colors.primary;
+        return '#008A60';
     }
   };
 
@@ -81,7 +81,7 @@ export default function ViewMessagesScreen() {
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={colors.primary} />
+        <ActivityIndicator size="large" color={'#008A60'} />
         <Text style={styles.loadingText}>{i18n.t('view_messages.loading_messages','Loading messages...')} </Text>
       </View>
     );
@@ -213,15 +213,15 @@ const styles = StyleSheet.create({
   filterChip: {
     paddingHorizontal: 16,
     paddingVertical: 8,
-    borderRadius: 20,
+    borderRadius: 8,
     backgroundColor: colors.bg,
     marginRight: 8,
     borderWidth: 1,
     borderColor: colors.border,
   },
   filterChipActive: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
+    backgroundColor: '#008A60',
+    borderColor: '#008A60',
   },
   filterChipText: {
     fontSize: typography.sizes.sm,
@@ -245,7 +245,7 @@ const styles = StyleSheet.create({
   },
   messageCard: {
     backgroundColor: colors.card,
-    borderRadius: 12,
+    borderRadius: 8,
     padding: 16,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
@@ -255,7 +255,7 @@ const styles = StyleSheet.create({
   },
   unreadCard: {
     borderWidth: 2,
-    borderColor: colors.primary,
+    borderColor: '#008A60',
   },
   messageHeader: {
     flexDirection: 'row',
@@ -277,7 +277,7 @@ const styles = StyleSheet.create({
     color: colors.textLight,
   },
   unreadBadge: {
-    backgroundColor: colors.primary,
+    backgroundColor: '#008A60',
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 8,
@@ -313,7 +313,7 @@ const styles = StyleSheet.create({
   },
   actionButton: {
     flex: 1,
-    backgroundColor: colors.primary,
+    backgroundColor: '#008A60',
     paddingVertical: 10,
     borderRadius: 8,
     alignItems: 'center',

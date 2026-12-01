@@ -505,7 +505,7 @@ export default function AppLayout() {
       <Tabs.Screen name="loan-calculator" />
       <Tabs.Screen name="partner-settings" />
       </Tabs>
-      {['SUPER_ADMIN', 'ADMIN', 'HR'].includes(role) ? (
+      {['ADMIN', 'HR'].includes(role) ? (
         <MinimalDock items={dockItems} />
       ) : (
         <PartnerDock items={dockItems as any} />
@@ -535,15 +535,15 @@ export default function AppLayout() {
                   return (
                     <TouchableOpacity
                       key={item.id}
-                      style={[sidebarStyles.item, isActive && { backgroundColor: colors.primary + '12' }]}
+                      style={[sidebarStyles.item, isActive && { backgroundColor: '#008A60' + '12' }]}
                       onPress={() => {
                         setPartnerMenuOpen(false);
                         router.push(item.route as any);
                       }}
                       activeOpacity={0.7}
                     >
-                      <Ionicons name={item.icon} size={20} color={isActive ? colors.primary : (colors.textMid || colors.textLight)} />
-                      <Text style={[sidebarStyles.itemLabel, { color: isActive ? colors.primary : (isDark ? colors.text : '#374151') }]}>
+                      <Ionicons name={item.icon} size={20} color={isActive ? '#008A60' : (colors.textMid || colors.textLight)} />
+                      <Text style={[sidebarStyles.itemLabel, { color: isActive ? '#008A60' : (isDark ? colors.text : '#374151') }]}>
                         {item.label}
                       </Text>
                       <Ionicons name="chevron-forward" size={16} color={colors.textLight} />
@@ -609,15 +609,15 @@ export default function AppLayout() {
                   return (
                     <TouchableOpacity
                       key={item.id}
-                      style={[sidebarStyles.item, isActive && { backgroundColor: colors.primary + '12' }]}
+                      style={[sidebarStyles.item, isActive && { backgroundColor: '#008A60' + '12' }]}
                       onPress={() => {
                         setEmployeeMenuOpen(false);
                         router.push(item.route as any);
                       }}
                       activeOpacity={0.7}
                     >
-                      <Ionicons name={item.icon} size={20} color={isActive ? colors.primary : (colors.textMid || colors.textLight)} />
-                      <Text style={[sidebarStyles.itemLabel, { color: isActive ? colors.primary : (isDark ? colors.text : '#374151') }]}>
+                      <Ionicons name={item.icon} size={20} color={isActive ? '#008A60' : (colors.textMid || colors.textLight)} />
+                      <Text style={[sidebarStyles.itemLabel, { color: isActive ? '#008A60' : (isDark ? colors.text : '#374151') }]}>
                         {item.label}
                       </Text>
                       <Ionicons name="chevron-forward" size={16} color={colors.textLight} />

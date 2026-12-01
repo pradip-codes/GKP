@@ -121,7 +121,7 @@ export default function SuperAdminContestsScreen() {
       {/* Contests List */}
       {loading ? (
         <View style={styles.centered}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <ActivityIndicator size="large" color={'#008A60'} />
           <Text style={styles.loadingText}>{i18n.t('contests.loading_contests','Loading contests...')} </Text>
         </View>
       ) : (
@@ -319,7 +319,7 @@ const styles = StyleSheet.create({
   headerActionBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.primary,
+    backgroundColor: '#008A60',
     paddingVertical: 6,
     paddingHorizontal: 12,
     borderRadius: 8,
@@ -366,7 +366,7 @@ const styles = StyleSheet.create({
   contestCard: {
     padding: spacing.md,
     marginBottom: spacing.sm,
-    borderRadius: 12,
+    borderRadius: 8,
   },
   cardHeader: {
     flexDirection: 'row',
@@ -375,7 +375,7 @@ const styles = StyleSheet.create({
   trophyIcon: {
     width: 40,
     height: 40,
-    borderRadius: 20,
+    borderRadius: 8,
     backgroundColor: colors.warningSoft,
     alignItems: 'center',
     justifyContent: 'center',
@@ -424,7 +424,7 @@ const styles = StyleSheet.create({
   rewardValue: {
     fontSize: 14,
     fontWeight: '800',
-    color: colors.primary,
+    color: '#008A60',
     marginTop: 2,
   },
   cardFooter: {
@@ -445,7 +445,7 @@ const styles = StyleSheet.create({
   },
   modalCard: {
     backgroundColor: colors.card,
-    borderRadius: 16,
+    borderRadius: 8,
     padding: spacing.lg,
   },
   modalTitle: {
@@ -492,7 +492,7 @@ const styles = StyleSheet.create({
     color: colors.textMid,
   },
   modalConfirmBtn: {
-    backgroundColor: colors.primary,
+    backgroundColor: '#008A60',
     paddingVertical: 10,
     paddingHorizontal: 20,
     borderRadius: 8,

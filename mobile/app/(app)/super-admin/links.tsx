@@ -174,11 +174,11 @@ export default function ManageLinksScreen() {
       <ScrollView
         style={styles.container}
         contentContainerStyle={styles.contentContainer}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadData(true)} colors={[colors.primary]} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadData(true)} colors={['#008A60']} />}
       >
         {loading && !refreshing ? (
           <View style={styles.centerContainer}>
-            <ActivityIndicator size="large" color={colors.primary} />
+            <ActivityIndicator size="large" color={'#008A60'} />
             <Text style={styles.subtleText}>{i18n.t('links.loading_bank_direct_links','Loading bank direct links...')} </Text>
           </View>
         ) : (
@@ -317,7 +317,7 @@ export default function ManageLinksScreen() {
               <Switch
                 value={isEnabled}
                 onValueChange={setIsEnabled}
-                trackColor={{ false: '#334155', true: colors.primary }}
+                trackColor={{ false: '#334155', true: '#008A60' }}
               />
             </View>
 
@@ -377,7 +377,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: colors.primary,
+    backgroundColor: '#008A60',
     paddingVertical: 7,
     paddingHorizontal: 12,
     borderRadius: 8,
@@ -407,7 +407,7 @@ const styles = StyleSheet.create({
   },
   card: {
     backgroundColor: '#1E293B',
-    borderRadius: 14,
+    borderRadius: 8,
     padding: spacing.md,
     borderWidth: 1,
     borderColor: '#334155',
@@ -432,7 +432,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    backgroundColor: colors.primary,
+    backgroundColor: '#008A60',
     borderRadius: 8,
     paddingVertical: 10,
     marginTop: 12,
@@ -450,7 +450,7 @@ const styles = StyleSheet.create({
   },
   linkCard: {
     backgroundColor: '#1E293B',
-    borderRadius: 12,
+    borderRadius: 8,
     padding: spacing.md,
     borderWidth: 1,
     borderColor: '#334155',
@@ -528,7 +528,7 @@ const styles = StyleSheet.create({
   },
   modalCard: {
     backgroundColor: '#1E293B',
-    borderRadius: 16,
+    borderRadius: 8,
     padding: spacing.lg,
     borderWidth: 1,
     borderColor: '#334155',
@@ -564,8 +564,8 @@ const styles = StyleSheet.create({
     marginRight: 8,
   },
   bankPillActive: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
+    backgroundColor: '#008A60',
+    borderColor: '#008A60',
   },
   bankPillText: {
     fontSize: 12,
@@ -611,7 +611,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     paddingHorizontal: 16,
     borderRadius: 8,
-    backgroundColor: colors.primary,
+    backgroundColor: '#008A60',
   },
   modalSubmitText: {
     fontSize: 12,

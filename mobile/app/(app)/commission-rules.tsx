@@ -200,7 +200,7 @@ export default function CommissionRulesScreen() {
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={colors.primary} />
+        <ActivityIndicator size="large" color={'#008A60'} />
         <Text style={styles.loadingText}>{i18n.t('commission_rules.loading_commission_rules','Loading commission rules...')} </Text>
       </View>
     );
@@ -300,7 +300,7 @@ export default function CommissionRulesScreen() {
                   style={styles.actionButton}
                   onPress={() => openEditModal(rule)}
                 >
-                  <Icon name="edit" size={16} color={colors.primary} />
+                  <Icon name="edit" size={16} color={'#008A60'} />
                   <Text style={styles.actionButtonText}>{i18n.t('commission_rules.edit','Edit')} </Text>
                 </TouchableOpacity>
                 <TouchableOpacity
@@ -465,10 +465,10 @@ const styles = StyleSheet.create({
     color: colors.text,
   },
   addButton: {
-    backgroundColor: colors.primary,
+    backgroundColor: '#008A60',
     width: 36,
     height: 36,
-    borderRadius: 18,
+    borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -530,7 +530,7 @@ const styles = StyleSheet.create({
   statusBadge: {
     paddingHorizontal: spacing.sm,
     paddingVertical: 4,
-    borderRadius: 12,
+    borderRadius: 8,
   },
   statusText: {
     color: '#FFFFFF',
@@ -578,7 +578,7 @@ const styles = StyleSheet.create({
   actionButtonText: {
     marginLeft: spacing.xs,
     fontSize: typography.sizes.sm,
-    color: colors.primary,
+    color: '#008A60',
     fontWeight: typography.weights.semibold,
   },
   deleteButton: {
@@ -596,7 +596,7 @@ const styles = StyleSheet.create({
   },
   modalContent: {
     backgroundColor: colors.card,
-    borderRadius: 16,
+    borderRadius: 8,
     padding: spacing.lg,
     width: '100%',
     maxHeight: '80%',
@@ -637,8 +637,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bg,
   },
   typeChoiceActive: {
-    borderColor: colors.primary,
-    backgroundColor: colors.primary + '15',
+    borderColor: '#008A60',
+    backgroundColor: '#008A60' + '15',
   },
   typeChoiceText: {
     fontSize: typography.sizes.sm,
@@ -646,7 +646,7 @@ const styles = StyleSheet.create({
     fontWeight: typography.weights.semibold,
   },
   typeChoiceTextActive: {
-    color: colors.primary,
+    color: '#008A60',
     fontWeight: typography.weights.bold,
   },
   modalButtons: {
@@ -666,7 +666,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   modalButtonConfirm: {
-    backgroundColor: colors.primary,
+    backgroundColor: '#008A60',
   },
   modalButtonText: {
     fontSize: typography.sizes.sm,

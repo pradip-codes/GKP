@@ -252,7 +252,7 @@ export default function HRDashboardScreen() {
       {/* Candidates List */}
       {loading ? (
         <View style={styles.centered}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <ActivityIndicator size="large" color={'#008A60'} />
           <Text style={styles.loadingText}>{i18n.t('hr_dashboard.fetching_candidates','Fetching candidates...')} </Text>
         </View>
       ) : (
@@ -328,7 +328,7 @@ export default function HRDashboardScreen() {
         >
           {kycLoading && kycList.length === 0 ? (
             <View style={styles.centered}>
-              <ActivityIndicator size="large" color={colors.primary} />
+              <ActivityIndicator size="large" color={'#008A60'} />
               <Text style={styles.loadingText}>{i18n.t('hr_dashboard.fetching_kyc_queue','Fetching KYC queue...')} </Text>
             </View>
           ) : kycList.length === 0 ? (
@@ -478,7 +478,7 @@ const styles = StyleSheet.create({
     gap: 4,
     paddingHorizontal: 10,
     paddingVertical: 7,
-    borderRadius: 10,
+    borderRadius: 8,
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.35)',
     backgroundColor: 'rgba(255,255,255,0.08)',
@@ -508,8 +508,8 @@ const styles = StyleSheet.create({
     borderColor: '#334155',
   },
   moduleTabActive: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
+    backgroundColor: '#008A60',
+    borderColor: '#008A60',
   },
   moduleTabText: {
     fontSize: 12,
@@ -560,7 +560,7 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   activeStageBtn: {
-    backgroundColor: colors.primary,
+    backgroundColor: '#008A60',
   },
   stageBtnText: {
     fontSize: 11,
@@ -605,7 +605,7 @@ const styles = StyleSheet.create({
   candCard: {
     padding: spacing.md,
     marginBottom: spacing.sm,
-    borderRadius: 14,
+    borderRadius: 8,
     backgroundColor: '#1E293B',
     borderWidth: 1,
     borderColor: '#334155',
@@ -617,7 +617,7 @@ const styles = StyleSheet.create({
   avatar: {
     width: 38,
     height: 38,
-    borderRadius: 19,
+    borderRadius: 8,
     backgroundColor: '#334155',
     alignItems: 'center',
     justifyContent: 'center',
@@ -646,7 +646,7 @@ const styles = StyleSheet.create({
   badgeText: {
     fontSize: 10,
     fontWeight: '800',
-    color: colors.primaryLight,
+    color: '#006B4F',
   },
   metaRow: {
     flexDirection: 'row',
@@ -687,7 +687,7 @@ const styles = StyleSheet.create({
   },
   modalCard: {
     backgroundColor: '#1E293B',
-    borderRadius: 16,
+    borderRadius: 8,
     padding: spacing.lg,
     borderWidth: 1,
     borderColor: '#334155',
@@ -735,7 +735,7 @@ const styles = StyleSheet.create({
     color: colors.textLight,
   },
   modalConfirmBtn: {
-    backgroundColor: colors.primary,
+    backgroundColor: '#008A60',
     paddingVertical: 10,
     paddingHorizontal: 18,
     borderRadius: 8,

@@ -119,7 +119,7 @@ export default function SuperAdminIncentivesScreen() {
               {r.employee_code || r.emp_code || ''} {r.product_name ? `· ${r.product_name}` : ''} {r.bank_name ? `· ${r.bank_name}` : ''}
             </Text>
           </View>
-          <Text style={[styles.rowAmount, { color: colors.primary }]}>{inr(r.amount ?? r.incentive_amount ?? r.commission_amount)}</Text>
+          <Text style={[styles.rowAmount, { color: '#008A60' }]}>{inr(r.amount ?? r.incentive_amount ?? r.commission_amount)}</Text>
         </View>
         <View style={styles.rowBottom}>
           <View style={[styles.statusPill, { backgroundColor: st === 'RELEASE' || st === 'RELEASED' || st === 'PAID' ? '#DCFCE7' : st === 'REJECTED' ? '#FEE2E2' : st === 'APPROVED' ? '#DBEAFE' : '#FEF3C7' }]}>
@@ -162,7 +162,7 @@ export default function SuperAdminIncentivesScreen() {
           <TouchableOpacity
             key={tab.id}
             onPress={() => setActiveTab(tab.id)}
-            style={[styles.tab, activeTab === tab.id && { backgroundColor: colors.primary }]}
+            style={[styles.tab, activeTab === tab.id && { backgroundColor: '#008A60' }]}
           >
             <Text style={[styles.tabText, { color: activeTab === tab.id ? '#fff' : colors.textMid }]}>{t(`inc.tab_${tab.id.toLowerCase()}`, tab.label)}</Text>
           </TouchableOpacity>
@@ -180,7 +180,7 @@ export default function SuperAdminIncentivesScreen() {
         />
         <ScrollView horizontal showsHorizontalScrollIndicator={false}>
           {['', 'PENDING', 'APPROVED', 'RELEASE', 'REJECTED'].map((s) => (
-            <TouchableOpacity key={s || 'all'} onPress={() => setStatusFilter(s)} style={[styles.filterChip, statusFilter === s && { backgroundColor: colors.primary }]}>
+            <TouchableOpacity key={s || 'all'} onPress={() => setStatusFilter(s)} style={[styles.filterChip, statusFilter === s && { backgroundColor: '#008A60' }]}>
               <Text style={{ fontSize: 11, fontWeight: '700', color: statusFilter === s ? '#fff' : colors.textMid }}>{s || 'All'}</Text>
             </TouchableOpacity>
           ))}
@@ -189,13 +189,13 @@ export default function SuperAdminIncentivesScreen() {
 
       {loading && page === 1 ? (
         <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <ActivityIndicator size="large" color={'#008A60'} />
           <Text style={{ color: colors.textMid, marginTop: 8, fontSize: 12.5 }}>{t('inc.loading',t('inc.loading','Loading incentives...'))}</Text>
         </View>
       ) : (
         <ScrollView
           contentContainerStyle={{ padding: spacing.md, paddingBottom: 60 }}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => fetchData(true)} tintColor={colors.primary} />}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => fetchData(true)} tintColor={'#008A60'} />}
         >
           {/* KPI cards — Overview tab */}
           {(activeTab === 'OVERVIEW' || activeTab === 'PAYOUTS' || activeTab === 'RELEASED') && (
@@ -247,7 +247,7 @@ export default function SuperAdminIncentivesScreen() {
               {topEmployees.slice(0, 5).map((e: any, i: number) => (
                 <View key={i} style={styles.miniRow}>
                   <Text style={{ fontSize: 12.5, color: colors.textMid, flex: 1 }} numberOfLines={1}>{e.employee_name || e.full_name || e.name}{e.employee_code ? ` · ${e.employee_code}` : ''}</Text>
-                  <Text style={{ fontSize: 12.5, fontWeight: '800', color: colors.primary }}>{inr(e.total_incentive ?? e.total ?? e.amount)}</Text>
+                  <Text style={{ fontSize: 12.5, fontWeight: '800', color: '#008A60' }}>{inr(e.total_incentive ?? e.total ?? e.amount)}</Text>
                 </View>
               ))}
             </View>
@@ -308,23 +308,23 @@ export default function SuperAdminIncentivesScreen() {
 }
 
 const styles = StyleSheet.create({
-  tab: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 16, backgroundColor: '#F1F5F9' },
+  tab: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 8, backgroundColor: '#F1F5F9' },
   tabText: { fontSize: 11.5, fontWeight: '700' },
-  search: { flex: 1, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, fontSize: 13 },
-  filterChip: { paddingHorizontal: 10, paddingVertical: 7, borderRadius: 12, backgroundColor: '#F1F5F9', justifyContent: 'center' },
+  search: { flex: 1, borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8, fontSize: 13 },
+  filterChip: { paddingHorizontal: 10, paddingVertical: 7, borderRadius: 8, backgroundColor: '#F1F5F9', justifyContent: 'center' },
   kpiGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 10 },
-  kpiCard: { flexGrow: 1, flexBasis: '47%', borderWidth: 1, borderLeftWidth: 4, borderRadius: 12, padding: 10 },
-  card: { borderWidth: 1, borderRadius: 14, padding: 12, marginBottom: 10 },
+  kpiCard: { flexGrow: 1, flexBasis: '47%', borderWidth: 1, borderLeftWidth: 4, borderRadius: 8, padding: 10 },
+  card: { borderWidth: 1, borderRadius: 8, padding: 12, marginBottom: 10 },
   cardTitle: { fontSize: 13.5, fontWeight: '800', marginBottom: 8 },
   miniRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 6, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#E2E8F0' },
   sectionLabel: { fontSize: 11, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 8, marginTop: 4 },
-  rowCard: { borderWidth: 1, borderRadius: 14, padding: 12, marginBottom: 8 },
+  rowCard: { borderWidth: 1, borderRadius: 8, padding: 12, marginBottom: 8 },
   rowTop: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: 8 },
   rowName: { fontSize: 13.5, fontWeight: '800' },
   rowMeta: { fontSize: 11, marginTop: 2 },
   rowAmount: { fontSize: 15, fontWeight: '900' },
   rowBottom: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  statusPill: { borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3 },
+  statusPill: { borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 },
   rowDate: { fontSize: 10.5, flex: 1 },
   actionBtn: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 9, paddingVertical: 5 },
   pageBtn: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 14, paddingVertical: 7 },

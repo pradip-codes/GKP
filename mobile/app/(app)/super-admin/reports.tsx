@@ -8,6 +8,8 @@ import {
   ActivityIndicator,
   RefreshControl,
   Alert,
+  TextInput,
+  FlatList,
 } from 'react-native';
 import { router } from 'expo-router';
 import { useTheme } from '../../../contexts/ThemeContext';
@@ -42,6 +44,47 @@ export default function SuperAdminReportsScreen() {
   const [summary, setSummary] = useState<ReportSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [exporting, setExporting] = useState<'csv' | 'excel' | null>(null);
+
+  // Report preview — mirrors website SuperAdminReports preview panel
+  const [previewType, setPreviewType] = useState<'employees' | 'customers' | 'admins' | 'partners' | 'applications' | 'complete'>('employees');
+  const [previewFrom, setPreviewFrom] = useState('');
+  const [previewTo, setPreviewTo] = useState('');
+  const [previewStatus, setPreviewStatus] = useState('ALL');
+  const [previewSearch, setPreviewSearch] = useState('');
+  const [previewRows, setPreviewRows] = useState<any[]>([]);
+  const [previewCols, setPreviewCols] = useState<string[]>([]);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [previewLoaded, setPreviewLoaded] = useState(false);
+
+  const previewTypes = [
+    { id: 'employees' as const, label: 'Employees' },
+    { id: 'customers' as const, label: 'Customers' },
+    { id: 'admins' as const, label: 'Admins' },
+    { id: 'partners' as const, label: 'Partners' },
+    { id: 'applications' as const, label: 'Applications' },
+    { id: 'complete' as const, label: 'Complete' },
+  ];
+
+  const fetchPreview = async () => {
+    try {
+      setPreviewLoading(true);
+      const params: any = {};
+      if (previewFrom) params.from_date = previewFrom;
+      if (previewTo) params.to_date = previewTo;
+      if (previewStatus !== 'ALL') params.status = previewStatus;
+      if (previewSearch.trim()) params.search = previewSearch.trim();
+      const res = await apiClient.get(`/super-admin/reports/${previewType}`, { params });
+      const data = res.data?.data ?? res.data;
+      const rows: any[] = Array.isArray(data) ? data : data?.rows || data?.data || data?.records || [];
+      setPreviewRows(rows.slice(0, 50));
+      if (rows.length) setPreviewCols(Object.keys(rows[0]).slice(0, 6));
+      setPreviewLoaded(true);
+    } catch (err: any) {
+      Alert.alert('Preview Failed', err.message || 'Could not load report preview');
+    } finally {
+      setPreviewLoading(false);
+    }
+  };
 
   const loadReports = async () => {
     try {
@@ -110,7 +153,7 @@ export default function SuperAdminReportsScreen() {
       title: 'Attendance Report',
       description: 'Employee attendance summary and detailed records',
       icon: 'calendar',
-      color: colors.primaryLight,
+      color: '#006B4F',
       path: '/super-admin/attendance',
     },
     {
@@ -124,7 +167,7 @@ export default function SuperAdminReportsScreen() {
       title: 'Leads Report',
       description: 'Lead generation and conversion metrics',
       icon: 'list',
-      color: colors.purple,
+      color: '#006B4F',
       path: '/super-admin/leads',
     },
     {
@@ -153,7 +196,7 @@ export default function SuperAdminReportsScreen() {
   if (loading) {
     return (
       <View style={styles.centerContainer}>
-        <ActivityIndicator size="large" color={colors.primary} />
+        <ActivityIndicator size="large" color={'#008A60'} />
         <Text style={styles.loadingText}>{i18n.t('reports.loading_reports','Loading reports...')} </Text>
       </View>
     );
@@ -162,7 +205,7 @@ export default function SuperAdminReportsScreen() {
   return (
     <ScrollView
       style={styles.container}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.primary]} />}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#008A60']} />}
     >
       {/* Header */}
       <View style={styles.header}>
@@ -198,7 +241,7 @@ export default function SuperAdminReportsScreen() {
               <Text style={styles.summaryLabel}>{i18n.t('reports.late','Late')} </Text>
             </View>
             <View style={styles.summaryItem}>
-              <Text style={[styles.summaryValue, { color: colors.purple }]}>{summary.half_day_count}</Text>
+              <Text style={[styles.summaryValue, { color: '#006B4F' }]}>{summary.half_day_count}</Text>
               <Text style={styles.summaryLabel}>{i18n.t('reports.half_day','Half Day')} </Text>
             </View>
           </View>
@@ -226,6 +269,63 @@ export default function SuperAdminReportsScreen() {
             </Card>
           </TouchableOpacity>
         ))}
+      </View>
+
+      {/* Report Preview — website parity */}
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Report Preview</Text>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, marginBottom: 10 }}>
+          {previewTypes.map((t) => (
+            <TouchableOpacity
+              key={t.id}
+              style={[styles.previewChip, previewType === t.id && styles.previewChipActive]}
+              onPress={() => { setPreviewType(t.id); setPreviewLoaded(false); setPreviewRows([]); }}
+            >
+              <Text style={[styles.previewChipText, previewType === t.id && { color: '#fff' }]}>{t.label}</Text>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
+
+        <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>
+          <TextInput style={[styles.previewInput, { flex: 1 }]} placeholder="From (YYYY-MM-DD)" placeholderTextColor={colors.textLight} value={previewFrom} onChangeText={setPreviewFrom} />
+          <TextInput style={[styles.previewInput, { flex: 1 }]} placeholder="To (YYYY-MM-DD)" placeholderTextColor={colors.textLight} value={previewTo} onChangeText={setPreviewTo} />
+        </View>
+        <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>
+          <TextInput style={[styles.previewInput, { flex: 1 }]} placeholder="Status (optional)" placeholderTextColor={colors.textLight} value={previewStatus === 'ALL' ? '' : previewStatus} onChangeText={(t) => setPreviewStatus(t || 'ALL')} />
+          <TextInput style={[styles.previewInput, { flex: 1 }]} placeholder="Search..." placeholderTextColor={colors.textLight} value={previewSearch} onChangeText={setPreviewSearch} />
+        </View>
+
+        <Button title={previewLoading ? 'Loading...' : 'Load Preview'} onPress={fetchPreview} loading={previewLoading} />
+
+        {previewLoaded && (
+          <Card style={{ marginTop: 12, padding: 0 }}>
+            {previewRows.length === 0 ? (
+              <Text style={{ padding: 16, color: colors.textMid, fontSize: 13 }}>No records found for these filters.</Text>
+            ) : (
+              <>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                  <View>
+                    <View style={{ flexDirection: 'row', backgroundColor: '#E8F5F0' }}>
+                      {previewCols.map((c) => (
+                        <Text key={c} style={styles.previewTh}>{c.replace(/_/g, ' ')}</Text>
+                      ))}
+                    </View>
+                    {previewRows.map((r, i) => (
+                      <View key={i} style={{ flexDirection: 'row', borderTopWidth: 1, borderTopColor: colors.borderLight }}>
+                        {previewCols.map((c) => (
+                          <Text key={c} style={styles.previewTd} numberOfLines={1}>{String(r[c] ?? '—')}</Text>
+                        ))}
+                      </View>
+                    ))}
+                  </View>
+                </ScrollView>
+                {previewRows.length >= 50 && (
+                  <Text style={{ padding: 10, fontSize: 11, color: colors.textLight, textAlign: 'center' }}>Showing first 50 records</Text>
+                )}
+              </>
+            )}
+          </Card>
+        )}
       </View>
 
       {/* Export Options */}
@@ -305,7 +405,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.card,
     margin: spacing.md,
     padding: spacing.lg,
-    borderRadius: 12,
+    borderRadius: 8,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,
@@ -364,7 +464,7 @@ const styles = StyleSheet.create({
   reportIcon: {
     width: 48,
     height: 48,
-    borderRadius: 12,
+    borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -388,5 +488,48 @@ const styles = StyleSheet.create({
   },
   exportBtn: {
     flex: 1,
+  },
+  previewChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 8,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  previewChipActive: {
+    backgroundColor: '#008A60',
+    borderColor: '#008A60',
+  },
+  previewChipText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: colors.textMid,
+  },
+  previewInput: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    fontSize: 12,
+    color: colors.text,
+    backgroundColor: colors.card,
+  },
+  previewTh: {
+    minWidth: 110,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#006B4F',
+    textTransform: 'uppercase',
+  },
+  previewTd: {
+    minWidth: 110,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    fontSize: 12,
+    color: colors.text,
   },
 });
