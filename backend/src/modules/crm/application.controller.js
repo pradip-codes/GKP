@@ -2116,9 +2116,7 @@ const listApplications = async (req, res, next) => {
       finalStatusOperatorFilterSQL = ` ${baseBankAccessFilterSQL} AND ${eligibleDispatchFilter} AND ${inProcessFinalStatusFilter}`;
     }
 
-    // ── Card Activation: ONLY HDFC credit-card applications whose Bank Final Status ("1. FINAL CARD APPROVE") is approved ──
-    // final_status is filled in the "Bank Remark & Final Status" tab by Final Status Operator / Administrative Operator /
-    // Operations Head / Admin / Super Admin (HDFC dropdown value = 'approve'; the header Approve button stores 'Approved').
+    // ── Card Activation: ONLY HDFC credit-card applications whose Card Approval (in Application Remark & Stage Tracking) is 'Approved' ──
     let cardActivationFilterSQL = '';
     if (isCardActivationUser && req.user?.id) {
       const cardActivationHdfcScopeSQL = `(
@@ -2130,11 +2128,11 @@ const listApplications = async (req, res, next) => {
         AND LOWER(COALESCE(combined.bank_name, '')) NOT LIKE '%tata%'
         AND LOWER(COALESCE(combined.bank_code, '')) NOT LIKE '%tata%'
       )`;
-      const cardActivationFinalApprovedSQL = `(
-        LOWER(TRIM(COALESCE(combined.final_status, ''))) IN ('approve', 'approved')
+      const cardActivationApprovedSQL = `(
+        LOWER(TRIM(COALESCE(combined.card_approval_stage, ''))) = 'approved'
         AND LOWER(COALESCE(combined.status::text, '')) NOT IN ('rejected', 'cancelled', 'canceled', 'cancel')
       )`;
-      cardActivationFilterSQL = ` ${baseBankAccessFilterSQL} AND ${creditCardAppSQL} AND ${cardActivationHdfcScopeSQL} AND ${cardActivationFinalApprovedSQL}`;
+      cardActivationFilterSQL = ` ${baseBankAccessFilterSQL} AND ${creditCardAppSQL} AND ${cardActivationHdfcScopeSQL} AND ${cardActivationApprovedSQL}`;
     }
 
     let querableOperatorFilterSQL = '';
@@ -2369,7 +2367,7 @@ const listApplications = async (req, res, next) => {
           COALESCE(NULLIF(a.bank_ref_number, ''), NULLIF(pad.bank_ref_number, ''), NULLIF(a.bank_application_number, ''), NULLIF(pad.bank_application_number, '')) as bank_ref_number,
           COALESCE(NULLIF(a.ipa_stage, ''), NULLIF(pad.ipa_stage, ''), NULLIF(a.iqa_stage, ''), NULLIF(pad.iqa_stage, '')) as ipa_stage,
           COALESCE(NULLIF(a.kyc_stage, ''), NULLIF(pad.kyc_stage, ''), NULLIF(a.vkyc_stage, ''), NULLIF(a.vkyc_status, ''), NULLIF(pad.vkyc_stage, '')) as kyc_stage,
-          a.card_approval_stage,
+          COALESCE(NULLIF(a.card_approval_stage, ''), NULLIF(pad.card_approval_stage, '')) as card_approval_stage,
           a.digital_card_issued,
           COALESCE(NULLIF(a.appcode_status, ''), NULLIF(pad.appcode_status, '')) as appcode_status,
           COALESCE(NULLIF(a.dispatch_status, ''), NULLIF(pad.dispatch_status, '')) as dispatch_status,
@@ -2625,6 +2623,7 @@ const listApplications = async (req, res, next) => {
         ${validSearch ? "COALESCE(NULLIF(l.mobile, ''), NULLIF(l.customer_mobile, ''), c.mobile)" : "a.customer_mobile"} as customer_mobile,
         COALESCE(a.process_type, a.source, 'lead_punching') as process_by, COALESCE(p.operation_head_id, b.operation_head_id) as operation_head_id, p.name as product_name, p.category::text as category, COALESCE(p.sub_category, (a.metadata->>'product_type')) as sub_category, a.created_at, b.short_code as bank_code, b.name as bank_name, a.bank_remark, COALESCE(NULLIF(a.pan_check, ''), NULLIF(pad.pan_check, ''), 'no') as pan_check, COALESCE(NULLIF(a.bank_current_lead_status, ''), NULLIF(pad.bank_current_lead_status, ''), 'None') as bank_current_lead_status, COALESCE(NULLIF(a.requery_date::text, ''), NULLIF(pad.requery_date::text, '')) as requery_date,
         COALESCE(NULLIF(a.final_status, ''), NULLIF(pad.final_status, '')) as final_status,
+        COALESCE(NULLIF(a.card_approval_stage, ''), NULLIF(pad.card_approval_stage, '')) as card_approval_stage,
         COALESCE(NULLIF(a.decline_reason, ''), NULLIF(pad.decline_reason, '')) as decline_reason,
         COALESCE(NULLIF(a.decline_code, ''), NULLIF(pad.decline_code, '')) as decline_code,
         COALESCE(NULLIF(a.decline_description, ''), NULLIF(pad.decline_description, '')) as decline_description,
@@ -2712,6 +2711,7 @@ const listApplications = async (req, res, next) => {
         ${validSearch ? "COALESCE(NULLIF(l.mobile, ''), NULLIF(l.customer_mobile, ''), c.mobile)" : "a.customer_mobile"} as customer_mobile,
         COALESCE(a.process_type, a.source, 'lead_punching') as process_by, COALESCE(p.operation_head_id, b.operation_head_id) as operation_head_id, p.name as product_name, p.category::text as category, COALESCE(p.sub_category, (a.metadata->>'product_type')) as sub_category, a.created_at, b.short_code as bank_code, b.name as bank_name, a.bank_remark, COALESCE(NULLIF(a.pan_check, ''), NULLIF(pad.pan_check, ''), 'no') as pan_check, COALESCE(NULLIF(a.bank_current_lead_status, ''), NULLIF(pad.bank_current_lead_status, ''), 'None') as bank_current_lead_status, COALESCE(NULLIF(a.requery_date::text, ''), NULLIF(pad.requery_date::text, '')) as requery_date,
         COALESCE(NULLIF(a.final_status, ''), NULLIF(pad.final_status, '')) as final_status,
+        COALESCE(NULLIF(a.card_approval_stage, ''), NULLIF(pad.card_approval_stage, '')) as card_approval_stage,
         COALESCE(NULLIF(a.decline_reason, ''), NULLIF(pad.decline_reason, '')) as decline_reason,
         COALESCE(NULLIF(a.decline_code, ''), NULLIF(pad.decline_code, '')) as decline_code,
         COALESCE(NULLIF(a.decline_description, ''), NULLIF(pad.decline_description, '')) as decline_description,
@@ -4524,6 +4524,7 @@ const exportApplicationsCSV = async (req, res, next) => {
           COALESCE(NULLIF(a.dispatch_status, ''), NULLIF(pad.dispatch_status, '')) as dispatch_status,
           COALESCE(NULLIF(a.bank_current_lead_status, ''), NULLIF(pad.bank_current_lead_status, ''), 'None') as bank_current_lead_status,
           COALESCE(NULLIF(a.final_status, ''), NULLIF(pad.final_status, '')) as final_status,
+        COALESCE(NULLIF(a.card_approval_stage, ''), NULLIF(pad.card_approval_stage, '')) as card_approval_stage,
           COALESCE(NULLIF(a.app_file_generated, ''), NULLIF(pad.app_file_generated, '')) as app_file_generated,
           COALESCE(
             NULLIF(a.user_remark, ''),
@@ -5101,14 +5102,19 @@ const updateApplicationDetails = async (req, res, next) => {
     }
 
     const userDesignation = (req.user?.designation || '').toUpperCase();
-    // Card Activation Operator is a view-only designation for application status / Final Card Approve
+    // Card Activation Operator cannot change application status, Final Card Approve, or Card Approval stage
     const isCardActivationUserLocal = ['CARD ACTIVATION', 'CARD_ACTIVATION', 'CARD ACTIVATION OPERATOR', 'CARD_ACTIVATION_OPERATOR'].includes(userDesignation) || ['CARD ACTIVATION', 'CARD_ACTIVATION', 'CARD ACTIVATION OPERATOR', 'CARD_ACTIVATION_OPERATOR'].includes(userRole);
+    const normStageVal = (v) => {
+      const s = String(v ?? '').trim().toLowerCase();
+      return s === 'none' ? '' : s;
+    };
     if (isCardActivationUserLocal && (
-      (final_status !== undefined && String(final_status || '').trim().toLowerCase() !== String(app.final_status || '').trim().toLowerCase()) ||
+      (final_status !== undefined && normStageVal(final_status) !== normStageVal(app.final_status)) ||
+      (card_approval_stage !== undefined && normStageVal(card_approval_stage) !== normStageVal(app.card_approval_stage)) ||
       (status && status !== app.status)
     )) {
       await client.query('ROLLBACK');
-      return forbidden(res, 'Card Activation Operator cannot change the application status or Final Card Approve.');
+      return forbidden(res, 'Card Activation Operator cannot change the application status, Card Approval, or Final Card Approve.');
     }
     const isPanCheckerUser = ['PAN CHECKER', 'PAN_CHECKER'].includes(userDesignation) || ['PAN CHECKER', 'PAN_CHECKER'].includes(userRole);
     const isOpsOrAdmin = ['SUPER_ADMIN', 'ADMIN', 'ADMINISTRATIVE_OPERATOR', 'ADMINISTRATIVE OPERATOR', 'OPERATIONS_HEAD', 'OPERATIONAL_HEAD', 'EMPLOYEE', 'TELECALLER', 'SALES_EXECUTIVE', 'MANAGER', 'TEAM_LEADER', 'FIELD_OPERATOR', 'PARTNER'].includes(userRole) || ['ADMINISTRATIVE OPERATOR', 'ADMINISTRATIVE_OPERATOR'].includes(userDesignation) || !!req.user;
