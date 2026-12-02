@@ -1861,9 +1861,13 @@ const deleteAccount = async (req, res, next) => {
   try {
     const userId = req.user.id;
     const mode = req.query.mode || req.body?.mode || 'temporary';
+    const convertTeamMembers =
+      req.query.convert_team_members === 'true' ||
+      req.body?.convert_team_members === true ||
+      req.body?.convertTeamMembers === true;
 
     if (mode === 'permanent') {
-      await deleteUserAccount(userId);
+      await deleteUserAccount(userId, {}, { convertTeamMembers });
     } else {
       await softDeleteUserAccount(userId);
     }
@@ -1875,6 +1879,15 @@ const deleteAccount = async (req, res, next) => {
       : 'Your account has been temporarily deactivated. Contact support to reactivate.';
     return success(res, {}, msg);
   } catch (err) {
+    if (err && err.code === 'TEAM_MEMBERS_LINKED') {
+      return res.status(409).json({
+        success: false,
+        code: 'TEAM_MEMBERS_LINKED',
+        team_member_count: err.teamMemberCount || 0,
+        message: err.message,
+        timestamp: new Date().toISOString(),
+      });
+    }
     next(err);
   }
 };

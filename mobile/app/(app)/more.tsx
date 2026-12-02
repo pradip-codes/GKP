@@ -326,10 +326,10 @@ export default function MoreScreen() {
   const panelLinks: MenuItem[] = [
     {
       id: 'super-admin-hub',
-      title: 'Super Admin Control Center',
-      subtitle: 'Master control center for all platform operations',
+      title: 'Super Admin Dashboard',
+      subtitle: 'Master overview for all platform operations',
       icon: 'star',
-      route: '/(app)/super-admin'
+      route: '/(app)/super-admin/overview'
     },
     {
       id: 'admin-dashboard',

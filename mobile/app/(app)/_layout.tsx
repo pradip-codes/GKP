@@ -193,7 +193,7 @@ export default function AppLayout() {
   const hasDesignation = !!userDesignation;
 
   const roleHome = (() => {
-    if (role === 'SUPER_ADMIN') return '/super-admin';
+    if (role === 'SUPER_ADMIN') return '/super-admin/overview';
     if (role === 'ADMIN') return isOperatorDesignation(userDesignation, role) ? '/op-queue' : '/admin-dashboard';
     if (role === 'HR') return '/hr-dashboard';
     if (role === 'EMPLOYEE') return hasDesignation ? '/dashboard' : '/employee-dashboard';
@@ -230,11 +230,17 @@ export default function AppLayout() {
     switch (role) {
       case 'SUPER_ADMIN':
         return [
-          dockItem('panel', 'Panel', 'home', '/super-admin', '/super-admin'),
-          dockItem('staff', 'Staff', 'people', '/super-admin/employees', '/employees'),
-          dockItem('apps', 'Apps', 'document-text', '/super-admin/applications', '/applications'),
-          chatItem,
-          moreItem,
+          dockItem('panel', 'Dashboard', 'home', '/super-admin/overview', '/overview'),
+          dockItem('attendance', 'Attendance', 'calendar', '/super-admin/attendance', '/attendance'),
+          dockItem('apps', 'Applications', 'document-text', '/super-admin/applications', '/applications'),
+          dockItem('messages', 'Messages', 'chatbubble', '/messenger', '/messenger', unreadCount),
+          {
+            id: 'menu',
+            label: 'More',
+            icon: 'menu',
+            active: false,
+            onPress: () => setSuperAdminMenuOpen(true),
+          },
         ];
       case 'ADMIN':
         return [

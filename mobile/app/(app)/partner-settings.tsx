@@ -64,22 +64,42 @@ export default function PartnerSettingsScreen() {
         {
           text: 'Confirm',
           style: 'destructive',
-          onPress: async () => {
-            setDeleteLoading(true);
-            try {
-              await apiClient.delete(`/auth/delete-account?mode=${mode}`);
-              Alert.alert('Done', 'Your account deletion request has been processed.');
-              await logout?.();
-              router.replace('/(auth)/login' as any);
-            } catch (err: any) {
-              Alert.alert('Error', err.response?.data?.message || 'Failed to process account deletion request.');
-            } finally {
-              setDeleteLoading(false);
-            }
-          },
+          onPress: () => executeDelete(mode, false),
         },
       ]
     );
+  };
+
+  const executeDelete = async (mode: 'temporary' | 'permanent', convertTeamMembers: boolean) => {
+    setDeleteLoading(true);
+    try {
+      const qs = convertTeamMembers ? `mode=${mode}&convert_team_members=true` : `mode=${mode}`;
+      await apiClient.delete(`/auth/delete-account?${qs}`);
+      Alert.alert('Done', 'Your account deletion request has been processed.');
+      await logout?.();
+      router.replace('/(auth)/login' as any);
+    } catch (err: any) {
+      const data = err.response?.data;
+      if (data?.code === 'TEAM_MEMBERS_LINKED' && mode === 'permanent') {
+        const count = data.team_member_count || 0;
+        Alert.alert(
+          'Team Members Linked',
+          `${data.message}\n\nConvert ${count} team member account(s) to independent Partner accounts and permanently delete this account?`,
+          [
+            { text: 'Cancel', style: 'cancel' },
+            {
+              text: 'Convert & Delete',
+              style: 'destructive',
+              onPress: () => executeDelete(mode, true),
+            },
+          ]
+        );
+      } else {
+        Alert.alert('Error', data?.message || 'Failed to process account deletion request.');
+      }
+    } finally {
+      setDeleteLoading(false);
+    }
   };
 
   return (
