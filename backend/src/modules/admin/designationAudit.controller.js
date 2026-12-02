@@ -225,6 +225,28 @@ const AUDITED_DESIGNATIONS = [
     unrestricted: false
   },
   {
+    id: 'card_activation_operator',
+    name: 'Card Activation Operator',
+    role: 'EMPLOYEE / ADMIN',
+    category: 'Card Activation',
+    modulesAccessible: [
+      'Applications CRM (Card Activation Queue)', 'Messenger'
+    ],
+    permissions: {
+      view: 'Conditional (Assigned HDFC bank only, Credit Card applications whose Bank Final Status / Final Card Approve is approved)',
+      create: 'Forbidden',
+      update: 'Forbidden (cannot change application status or Final Card Approve)',
+      delete: 'Forbidden',
+      approve: 'Forbidden',
+      export: 'Forbidden'
+    },
+    dataScope: 'Assigned HDFC bank + Credit Card category + final_status IN (approve, approved) and not rejected / cancelled',
+    restrictions: 'Sees only applications that are already approved by the bank; hides dashboard, loans and insurance menus.',
+    rulesCount: 2,
+    auditStatus: 'Verified',
+    unrestricted: false
+  },
+  {
     id: 'querable_operator',
     name: 'Querable Operator',
     role: 'EMPLOYEE / ADMIN',
@@ -728,6 +750,36 @@ const AUDITED_RULES = [
     sourceFile: 'frontend/src/modules/admin/reports/AdminDocumentVerificationModal.jsx',
     functionOrMiddleware: 'handleSubmitVerification / Header Approve',
     evidence: 'Lines 1180-1222: submits status: "approved", final_status: "Approved", bank_remark.',
+    auditStatus: 'Verified'
+  },
+
+  // Card Activation Operator Rules
+  {
+    id: 'R-CA1',
+    designation: 'Card Activation Operator',
+    module: 'CRM / Applications',
+    action: 'View Applications Queue',
+    accessResult: 'Conditional',
+    conditions: 'HDFC bank only (assigned), Credit Card category, final_status IN (approve, approved), status not rejected / cancelled',
+    backendEnforcement: 'cardActivationFilterSQL applied in application.controller.js (list, count and stats queries)',
+    frontendEnforcement: 'AdminLayout shows the Applications queue only; modal Final tab is read-only',
+    sourceFile: 'backend/src/modules/crm/application.controller.js',
+    functionOrMiddleware: 'listApplications (cardActivationFilterSQL)',
+    evidence: 'cardActivationFilterSQL = baseBankAccessFilterSQL AND creditCardAppSQL AND HDFC scope AND approved final_status.',
+    auditStatus: 'Verified'
+  },
+  {
+    id: 'R-CA2',
+    designation: 'Card Activation Operator',
+    module: 'CRM / Applications',
+    action: 'Change Status / Final Card Approve',
+    accessResult: 'Denied',
+    conditions: 'Any change of status or final_status returns 403',
+    backendEnforcement: 'updateApplicationDetails guard (isCardActivationUserLocal)',
+    frontendEnforcement: 'canEditFinal is false for Card Activation Operator',
+    sourceFile: 'backend/src/modules/crm/application.controller.js',
+    functionOrMiddleware: 'updateApplicationDetails',
+    evidence: 'forbidden(res, "Card Activation Operator cannot change the application status or Final Card Approve.")',
     auditStatus: 'Verified'
   },
 

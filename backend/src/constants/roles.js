@@ -22,6 +22,7 @@ const DESIGNATIONS = {
   REMARK_OPERATOR: 'Remark Operator',
   QD_OPERATOR: 'QD Operator',
   FINAL_STATUS_OPERATOR: 'Final Status Operator',
+  CARD_ACTIVATION_OPERATOR: 'Card Activation Operator',
   QUERABLE_OPERATOR: 'Querable Operator',
   PHYSICAL_CURABLE: 'Physical Curable',
   DIGITAL_CURABLE: 'Digital Curable',

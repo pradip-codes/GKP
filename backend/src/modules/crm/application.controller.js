@@ -564,6 +564,7 @@ const getApplicationsDashboard = async (req, res, next) => {
       'QD OPERATOR', 'QD_OPERATOR', 'QD CHECKER', 'QD_CHECKER',
       'REMARK OPERATOR', 'REMARK_OPERATOR',
       'FINAL STATUS OPERATOR', 'FINAL_STATUS_OPERATOR',
+      'CARD_ACTIVATION', 'CARD ACTIVATION', 'CARD_ACTIVATION_OPERATOR', 'CARD ACTIVATION OPERATOR',
       'QUERABLE OPERATOR', 'QUERABLE_OPERATOR', 'QUERYABLE OPERATOR', 'QUERYABLE_OPERATOR',
       'PHYSICAL CURABLE', 'PHYSICAL_CURABLE', 'PHYSICAL CURABLE OPERATOR', 'PHYSICAL_CURABLE_OPERATOR',
       'DIGITAL CURABLE', 'DIGITAL_CURABLE', 'DIGITAL CURABLE OPERATOR', 'DIGITAL_CURABLE_OPERATOR',
@@ -1733,6 +1734,7 @@ const listApplications = async (req, res, next) => {
       'QD OPERATOR', 'QD_OPERATOR', 'QD CHECKER', 'QD_CHECKER',
       'REMARK OPERATOR', 'REMARK_OPERATOR',
       'FINAL STATUS OPERATOR', 'FINAL_STATUS_OPERATOR',
+      'CARD_ACTIVATION', 'CARD ACTIVATION', 'CARD_ACTIVATION_OPERATOR', 'CARD ACTIVATION OPERATOR',
       'QUERABLE OPERATOR', 'QUERABLE_OPERATOR', 'QUERYABLE OPERATOR', 'QUERYABLE_OPERATOR',
       'PHYSICAL CURABLE', 'PHYSICAL_CURABLE', 'PHYSICAL CURABLE OPERATOR', 'PHYSICAL_CURABLE_OPERATOR',
       'DIGITAL CURABLE', 'DIGITAL_CURABLE', 'DIGITAL CURABLE OPERATOR', 'DIGITAL_CURABLE_OPERATOR',
@@ -1889,6 +1891,7 @@ const listApplications = async (req, res, next) => {
     const isQdOperatorUser = ['QD OPERATOR', 'QD_OPERATOR', 'QD CHECKER', 'QD_CHECKER'].includes(userDesignation) || ['QD OPERATOR', 'QD_OPERATOR', 'QD CHECKER', 'QD_CHECKER'].includes(userRole);
     const isRemarkOperatorUser = ['REMARK OPERATOR', 'REMARK_OPERATOR'].includes(userDesignation) || ['REMARK OPERATOR', 'REMARK_OPERATOR'].includes(userRole);
     const isFinalStatusOperatorUser = ['FINAL STATUS OPERATOR', 'FINAL_STATUS_OPERATOR'].includes(userDesignation) || ['FINAL STATUS OPERATOR', 'FINAL_STATUS_OPERATOR'].includes(userRole);
+    const isCardActivationUser = ['CARD ACTIVATION', 'CARD_ACTIVATION', 'CARD ACTIVATION OPERATOR', 'CARD_ACTIVATION_OPERATOR'].includes(userDesignation) || ['CARD ACTIVATION', 'CARD_ACTIVATION', 'CARD ACTIVATION OPERATOR', 'CARD_ACTIVATION_OPERATOR'].includes(userRole);
     const isQuerableOperatorUser = ['QUERABLE OPERATOR', 'QUERABLE_OPERATOR', 'QUERYABLE OPERATOR', 'QUERYABLE_OPERATOR'].includes(userDesignation) || ['QUERABLE OPERATOR', 'QUERABLE_OPERATOR', 'QUERYABLE OPERATOR', 'QUERYABLE_OPERATOR'].includes(userRole);
     const isCurableOperatorUserRole = [
       'PHYSICAL CURABLE', 'PHYSICAL_CURABLE', 'PHYSICAL CURABLE OPERATOR', 'PHYSICAL_CURABLE_OPERATOR',
@@ -1903,7 +1906,7 @@ const listApplications = async (req, res, next) => {
     const isAdministrativeOperatorUser = (
       ['ADMINISTRATIVE OPERATOR', 'ADMINISTRATIVE_OPERATOR', 'OPERATOR', 'BACKEND', 'BACKEND OPERATION', 'BACKEND_OPERATION', 'BACKEND OPERATOR', 'ADMIN', 'SUPER_ADMIN'].includes(userDesignation) ||
       ['ADMINISTRATIVE OPERATOR', 'ADMINISTRATIVE_OPERATOR', 'OPERATOR', 'BACKEND', 'BACKEND OPERATION', 'BACKEND_OPERATION', 'BACKEND OPERATOR', 'ADMIN', 'SUPER_ADMIN'].includes(userRole)
-    ) && !isSalesExecUser && !isPanCheckerUser && !isQdOperatorUser && !isRemarkOperatorUser && !isFinalStatusOperatorUser && !isQuerableOperatorUser && !isCurableOperatorUserRole;
+    ) && !isSalesExecUser && !isPanCheckerUser && !isQdOperatorUser && !isRemarkOperatorUser && !isFinalStatusOperatorUser && !isCardActivationUser && !isQuerableOperatorUser && !isCurableOperatorUserRole;
 
     const isOpHeadUser = ['OPERATIONAL HEAD', 'OPERATIONAL_HEAD', 'OPERATIONS HEAD', 'OPERATIONS_HEAD'].includes(userDesignation) || ['OPERATIONAL HEAD', 'OPERATIONAL_HEAD', 'OPERATIONS HEAD', 'OPERATIONS_HEAD'].includes(userRole) || isAdministrativeOperatorUser;
     let isLocEocAdmin = false;
@@ -2113,6 +2116,27 @@ const listApplications = async (req, res, next) => {
       finalStatusOperatorFilterSQL = ` ${baseBankAccessFilterSQL} AND ${eligibleDispatchFilter} AND ${inProcessFinalStatusFilter}`;
     }
 
+    // ── Card Activation: ONLY HDFC credit-card applications whose Bank Final Status ("1. FINAL CARD APPROVE") is approved ──
+    // final_status is filled in the "Bank Remark & Final Status" tab by Final Status Operator / Administrative Operator /
+    // Operations Head / Admin / Super Admin (HDFC dropdown value = 'approve'; the header Approve button stores 'Approved').
+    let cardActivationFilterSQL = '';
+    if (isCardActivationUser && req.user?.id) {
+      const cardActivationHdfcScopeSQL = `(
+        (
+          combined.bank_id = 'f0b5742d-f04d-4a91-b162-6009ddf6e345'::uuid
+          OR LOWER(COALESCE(combined.bank_name, '')) LIKE '%hdfc%'
+          OR LOWER(COALESCE(combined.bank_code, '')) LIKE '%hdfc%'
+        )
+        AND LOWER(COALESCE(combined.bank_name, '')) NOT LIKE '%tata%'
+        AND LOWER(COALESCE(combined.bank_code, '')) NOT LIKE '%tata%'
+      )`;
+      const cardActivationFinalApprovedSQL = `(
+        LOWER(TRIM(COALESCE(combined.final_status, ''))) IN ('approve', 'approved')
+        AND LOWER(COALESCE(combined.status::text, '')) NOT IN ('rejected', 'cancelled', 'canceled', 'cancel')
+      )`;
+      cardActivationFilterSQL = ` ${baseBankAccessFilterSQL} AND ${creditCardAppSQL} AND ${cardActivationHdfcScopeSQL} AND ${cardActivationFinalApprovedSQL}`;
+    }
+
     let querableOperatorFilterSQL = '';
     if (isQuerableOperatorUser && req.user?.id) {
       const rejectedCondition = `(
@@ -2223,7 +2247,7 @@ const listApplications = async (req, res, next) => {
     }
 
     if (!isPartnerOrTeam && !isSuperAdmin && req.user?.id) {
-      if (isSalesExecUser || isPanCheckerUser || isRemarkOperatorUser || isQdOperatorUser || isFinalStatusOperatorUser || isQuerableOperatorUser || isCurableOperatorUser) {
+      if (isSalesExecUser || isPanCheckerUser || isRemarkOperatorUser || isQdOperatorUser || isFinalStatusOperatorUser || isCardActivationUser || isQuerableOperatorUser || isCurableOperatorUser) {
         opHeadBankFilterSQL = ``;
         countOpHeadBankFilterSQL = ``;
       } else {
@@ -2536,6 +2560,7 @@ const listApplications = async (req, res, next) => {
         ${qdOperatorFilterSQL}
         ${remarkOperatorFilterSQL}
         ${finalStatusOperatorFilterSQL}
+        ${cardActivationFilterSQL}
         ${querableOperatorFilterSQL}
         ${curableOperatorFilterSQL}
       ORDER BY combined.created_at DESC, combined.id DESC
@@ -2668,6 +2693,7 @@ const listApplications = async (req, res, next) => {
         ${qdOperatorFilterSQL}
         ${remarkOperatorFilterSQL}
         ${finalStatusOperatorFilterSQL}
+        ${cardActivationFilterSQL}
         ${querableOperatorFilterSQL}
         ${curableOperatorFilterSQL}
     `;
@@ -2754,6 +2780,7 @@ const listApplications = async (req, res, next) => {
         ${qdOperatorFilterSQL}
         ${remarkOperatorFilterSQL}
         ${finalStatusOperatorFilterSQL}
+        ${cardActivationFilterSQL}
         ${querableOperatorFilterSQL}
         ${curableOperatorFilterSQL}
       GROUP BY combined.status, COALESCE(combined.final_status, ''), COALESCE(combined.bank_current_lead_status, ''), COALESCE(combined.decline_code, ''), COALESCE(combined.queryable_remark, '')
@@ -3067,7 +3094,7 @@ const getApplication = async (req, res, next) => {
 
     if (req.user && req.user.role !== 'SUPER_ADMIN' && req.user.role !== 'PARTNER') {
       const userDesig = (req.user.designation || '').toUpperCase();
-      const isRestrictedOperator = ['OPERATIONAL HEAD', 'OPERATIONAL_HEAD', 'ADMINISTRATIVE OPERATOR', 'ADMINISTRATIVE_OPERATOR', 'PAN CHECKER', 'PAN_CHECKER', 'REMARK OPERATOR', 'REMARK_OPERATOR', 'QD OPERATOR', 'QD_OPERATOR', 'FINAL STATUS OPERATOR', 'FINAL_STATUS_OPERATOR', 'QUERABLE OPERATOR', 'QUERABLE_OPERATOR', 'QUERYABLE OPERATOR', 'QUERYABLE_OPERATOR'].some(d => userDesig.includes(d));
+      const isRestrictedOperator = ['OPERATIONAL HEAD', 'OPERATIONAL_HEAD', 'ADMINISTRATIVE OPERATOR', 'ADMINISTRATIVE_OPERATOR', 'PAN CHECKER', 'PAN_CHECKER', 'REMARK OPERATOR', 'REMARK_OPERATOR', 'QD OPERATOR', 'QD_OPERATOR', 'FINAL STATUS OPERATOR', 'FINAL_STATUS_OPERATOR', 'CARD_ACTIVATION', 'CARD ACTIVATION', 'CARD_ACTIVATION_OPERATOR', 'CARD ACTIVATION OPERATOR', 'QUERABLE OPERATOR', 'QUERABLE_OPERATOR', 'QUERYABLE OPERATOR', 'QUERYABLE_OPERATOR'].some(d => userDesig.includes(d));
 
       if (isRestrictedOperator) {
         const { rows: abRows } = await query(`
@@ -5074,6 +5101,15 @@ const updateApplicationDetails = async (req, res, next) => {
     }
 
     const userDesignation = (req.user?.designation || '').toUpperCase();
+    // Card Activation Operator is a view-only designation for application status / Final Card Approve
+    const isCardActivationUserLocal = ['CARD ACTIVATION', 'CARD_ACTIVATION', 'CARD ACTIVATION OPERATOR', 'CARD_ACTIVATION_OPERATOR'].includes(userDesignation) || ['CARD ACTIVATION', 'CARD_ACTIVATION', 'CARD ACTIVATION OPERATOR', 'CARD_ACTIVATION_OPERATOR'].includes(userRole);
+    if (isCardActivationUserLocal && (
+      (final_status !== undefined && String(final_status || '').trim().toLowerCase() !== String(app.final_status || '').trim().toLowerCase()) ||
+      (status && status !== app.status)
+    )) {
+      await client.query('ROLLBACK');
+      return forbidden(res, 'Card Activation Operator cannot change the application status or Final Card Approve.');
+    }
     const isPanCheckerUser = ['PAN CHECKER', 'PAN_CHECKER'].includes(userDesignation) || ['PAN CHECKER', 'PAN_CHECKER'].includes(userRole);
     const isOpsOrAdmin = ['SUPER_ADMIN', 'ADMIN', 'ADMINISTRATIVE_OPERATOR', 'ADMINISTRATIVE OPERATOR', 'OPERATIONS_HEAD', 'OPERATIONAL_HEAD', 'EMPLOYEE', 'TELECALLER', 'SALES_EXECUTIVE', 'MANAGER', 'TEAM_LEADER', 'FIELD_OPERATOR', 'PARTNER'].includes(userRole) || ['ADMINISTRATIVE OPERATOR', 'ADMINISTRATIVE_OPERATOR'].includes(userDesignation) || !!req.user;
 

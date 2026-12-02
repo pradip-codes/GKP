@@ -2205,6 +2205,7 @@ Generated On        : ${new Date().toLocaleString()}
                       <option value="QD Operator">QD Operator</option>
                       <option value="Remark Operator">Remark Operator</option>
                       <option value="Final Status Operator">Final Status Operator</option>
+                      <option value="Card Activation Operator">Card Activation Operator</option>
                       <option value="Querable Operator">Querable Operator</option>
                       <option value="Physical Curable Operator">Physical Curable Operator</option>
                       <option value="Digital Curable Operator">Digital Curable Operator</option>
@@ -5807,6 +5808,7 @@ Generated On        : ${new Date().toLocaleString()}
                               <option value="QD Operator">QD Operator</option>
                               <option value="Remark Operator">Remark Operator</option>
                               <option value="Final Status Operator">Final Status Operator</option>
+                              <option value="Card Activation Operator">Card Activation Operator</option>
                               <option value="Querable Operator">Querable Operator</option>
                               <option value="Physical Curable Operator">Physical Curable Operator</option>
                               <option value="Digital Curable Operator">Digital Curable Operator</option>
