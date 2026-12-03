@@ -398,7 +398,7 @@ export default function EmployeeSmartEmiScreen() {
     <View style={[styles.container, { backgroundColor: colors.bg }]}>
       <ScrollView
         contentContainerStyle={styles.scrollContent}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => fetchDynamicSchemes(true)} tintColor={colors.primary} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => fetchDynamicSchemes(true)} tintColor={'#008A60'} />}
       >
         {/* Header */}
         <View style={styles.headerRow}>
@@ -765,31 +765,31 @@ const styles = StyleSheet.create({
   pageSub: { fontSize: 12.5, marginTop: 2 },
   calcToggle: {
     flexDirection: 'row', alignItems: 'center', gap: 8,
-    paddingHorizontal: 14, paddingVertical: 9, borderRadius: 12, borderWidth: 1,
+    paddingHorizontal: 14, paddingVertical: 9, borderRadius: 8, borderWidth: 1,
   },
   calcToggleText: { fontSize: 12.5, fontWeight: '800' },
-  calcCard: { borderRadius: 18, borderWidth: 1, padding: 18, gap: 14 },
+  calcCard: { borderRadius: 8, borderWidth: 1, padding: 18, gap: 14 },
   calcHead: { flexDirection: 'row', alignItems: 'center', gap: 10, borderBottomWidth: 1, paddingBottom: 12 },
-  calcIcon: { width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  calcIcon: { width: 36, height: 36, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   calcTitle: { fontSize: 16, fontWeight: '900' },
   calcSub: { fontSize: 12, marginTop: 2 },
   fieldLabel: { fontSize: 12.5, fontWeight: '700', marginBottom: 6 },
   amountRow: { marginBottom: 4 },
   amountValue: { fontSize: 18, fontWeight: '900' },
   calcInput: {
-    borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 9,
+    borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 9,
     fontSize: 14, fontWeight: '600',
   },
   rangeLabels: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 },
   rateGrid: { flexDirection: 'row', gap: 8 },
   rateCard: {
-    flex: 1, paddingVertical: 10, paddingHorizontal: 8, borderRadius: 12, borderWidth: 1,
+    flex: 1, paddingVertical: 10, paddingHorizontal: 8, borderRadius: 8, borderWidth: 1,
   },
   tenureWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   tenureChip: {
-    paddingHorizontal: 14, paddingVertical: 8, borderRadius: 10, borderWidth: 1,
+    paddingHorizontal: 14, paddingVertical: 8, borderRadius: 8, borderWidth: 1,
   },
-  resultBox: { borderRadius: 14, borderWidth: 1, padding: 16, gap: 10 },
+  resultBox: { borderRadius: 8, borderWidth: 1, padding: 16, gap: 10 },
   resultCap: { fontSize: 11, fontWeight: '800', letterSpacing: 0.5 },
   emiRow: { flexDirection: 'row', alignItems: 'baseline' },
   emiVal: { fontSize: 30, fontWeight: '900', letterSpacing: -0.5 },
@@ -797,37 +797,37 @@ const styles = StyleSheet.create({
   resultLine: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   noteBox: {
     flexDirection: 'row', alignItems: 'center', gap: 8,
-    paddingHorizontal: 12, paddingVertical: 10, borderRadius: 10,
+    paddingHorizontal: 12, paddingVertical: 10, borderRadius: 8,
   },
   noteText: { fontSize: 11.5, fontWeight: '700', flex: 1 },
   searchRow: { gap: 10 },
   searchBar: {
     flexDirection: 'row', alignItems: 'center', gap: 8,
-    borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8,
+    borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8,
   },
   searchInput: { flex: 1, fontSize: 13, fontWeight: '600' },
   bankChip: {
-    paddingHorizontal: 13, paddingVertical: 8, borderRadius: 10, borderWidth: 1,
+    paddingHorizontal: 13, paddingVertical: 8, borderRadius: 8, borderWidth: 1,
   },
   stateCard: {
-    borderRadius: 18, borderWidth: 1, padding: 40, alignItems: 'center', gap: 8,
+    borderRadius: 8, borderWidth: 1, padding: 40, alignItems: 'center', gap: 8,
   },
   stateTitle: { fontSize: 16, fontWeight: '800', textAlign: 'center' },
   stateSub: { fontSize: 13, textAlign: 'center', lineHeight: 19 },
   // Offer card
   offerCard: {
-    borderRadius: 18, borderWidth: 1, padding: 18, gap: 16,
+    borderRadius: 8, borderWidth: 1, padding: 18, gap: 16,
   },
   offerTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   offerBank: { flex: 1, textAlign: 'center', fontSize: 15, fontWeight: '900' },
-  badgeChip: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12 },
+  badgeChip: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 },
   logoFallback: {
     width: 32, height: 32, borderRadius: 8,
     alignItems: 'center', justifyContent: 'center',
   },
   titleWrap: { borderBottomWidth: 1, paddingBottom: 10, alignItems: 'center' },
   offerTitle: { fontSize: 14.5, fontWeight: '800', textAlign: 'center' },
-  metricsBox: { borderRadius: 12, padding: 12 },
+  metricsBox: { borderRadius: 8, padding: 12 },
   metricsGrid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 10, columnGap: 8 },
   featureRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   featureText: { fontSize: 12.5, fontWeight: '600', flex: 1, lineHeight: 17 },
@@ -835,22 +835,22 @@ const styles = StyleSheet.create({
   actionRow: { flexDirection: 'row', gap: 8 },
   actionBtn: {
     flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-    gap: 6, paddingVertical: 9, borderRadius: 10, borderWidth: 1,
+    gap: 6, paddingVertical: 9, borderRadius: 8, borderWidth: 1,
   },
   actionBtnText: { fontSize: 12.5, fontWeight: '700' },
   applyBtn: {
     flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-    gap: 6, paddingVertical: 9, borderRadius: 10,
+    gap: 6, paddingVertical: 9, borderRadius: 8,
   },
   applyBtnText: { color: '#fff', fontSize: 12.5, fontWeight: '800' },
   // Modals
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', padding: 16 },
-  modalCard: { borderRadius: 22, borderWidth: 1, maxHeight: '88%', overflow: 'hidden' },
+  modalCard: { borderRadius: 8, borderWidth: 1, maxHeight: '88%', overflow: 'hidden' },
   applyModal: { padding: 20 },
   modalHead: { paddingHorizontal: 20, paddingTop: 18, paddingBottom: 14, borderBottomWidth: 1, flexDirection: 'row', alignItems: 'center' },
   modalTitle: { fontSize: 16, fontWeight: '900' },
   modalCloseBtn: { padding: 4 },
-  benefitMetrics: { borderRadius: 12, padding: 12 },
+  benefitMetrics: { borderRadius: 8, padding: 12 },
   benefitHeading: { fontSize: 13.5, fontWeight: '800', marginBottom: 10 },
   modalFoot: {
     flexDirection: 'row', gap: 10, padding: 14,
@@ -858,20 +858,20 @@ const styles = StyleSheet.create({
   },
   modalBtn: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-    paddingVertical: 11, borderRadius: 12, borderWidth: 1, borderColor: 'transparent',
+    paddingVertical: 11, borderRadius: 8, borderWidth: 1, borderColor: 'transparent',
   },
   modalBtnText: { fontSize: 13, fontWeight: '700' },
   inputLabel: { fontSize: 12, fontWeight: '700', marginBottom: 4 },
   textInput: {
-    borderWidth: 1, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 10,
+    borderWidth: 1, borderRadius: 8, paddingHorizontal: 14, paddingVertical: 10,
     fontSize: 13, fontWeight: '600',
   },
   processOption: {
     flexDirection: 'row', alignItems: 'flex-start', gap: 12,
-    paddingHorizontal: 14, paddingVertical: 12, borderRadius: 12, borderWidth: 2,
+    paddingHorizontal: 14, paddingVertical: 12, borderRadius: 8, borderWidth: 2,
   },
   radioOuter: {
-    width: 18, height: 18, borderRadius: 9, borderWidth: 2,
+    width: 18, height: 18, borderRadius: 8, borderWidth: 2,
     alignItems: 'center', justifyContent: 'center', marginTop: 2,
   },
   radioInner: { width: 9, height: 9, borderRadius: 4.5 },

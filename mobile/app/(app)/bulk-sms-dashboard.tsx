@@ -95,7 +95,7 @@ export default function BulkSmsDashboardScreen() {
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={colors.primary} />
+        <ActivityIndicator size="large" color={'#008A60'} />
         <Text style={styles.loadingText}>{i18n.t('bulk_sms_dashboard.loading','Loading...')} </Text>
       </View>
     );
@@ -293,7 +293,7 @@ const styles = StyleSheet.create({
     borderBottomColor: 'transparent',
   },
   tabActive: {
-    borderBottomColor: colors.primary,
+    borderBottomColor: '#008A60',
   },
   tabText: {
     fontSize: typography.sizes.md,
@@ -301,7 +301,7 @@ const styles = StyleSheet.create({
     fontWeight: typography.weights.semibold,
   },
   tabTextActive: {
-    color: colors.primary,
+    color: '#008A60',
     fontWeight: typography.weights.bold,
   },
   contentContainer: {
@@ -318,7 +318,7 @@ const styles = StyleSheet.create({
   },
   card: {
     backgroundColor: colors.card,
-    borderRadius: 12,
+    borderRadius: 8,
     padding: 16,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
@@ -348,7 +348,7 @@ const styles = StyleSheet.create({
   statusBadge: {
     paddingHorizontal: 12,
     paddingVertical: 4,
-    borderRadius: 12,
+    borderRadius: 8,
   },
   statusText: {
     color: '#FFFFFF',
@@ -406,7 +406,7 @@ const styles = StyleSheet.create({
     fontWeight: typography.weights.bold,
   },
   sendButton: {
-    backgroundColor: colors.primary,
+    backgroundColor: '#008A60',
     paddingVertical: 10,
     borderRadius: 8,
     alignItems: 'center',

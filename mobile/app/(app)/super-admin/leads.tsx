@@ -21,6 +21,9 @@ import {
   fetchSuperAdminLeads,
   updateLeadStatus,
 } from '../../../services/super-admin.service';
+import apiClient from '../../../services/api';
+import * as FileSystem from 'expo-file-system/legacy';
+import * as Sharing from 'expo-sharing';
 import i18n from '../../../i18n';
 import { useTranslation } from 'react-i18next';
 
@@ -33,6 +36,33 @@ export default function SuperAdminLeadsScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
+  const [exporting, setExporting] = useState(false);
+
+  // Export CSV — same backend endpoint as website (/superadmin/crm/bulk-export)
+  const handleExportCsv = async () => {
+    try {
+      setExporting(true);
+      const res = await apiClient.get('/superadmin/crm/bulk-export', { responseType: 'arraybuffer' });
+      const bytes = new Uint8Array(res.data as ArrayBuffer);
+      let binary = '';
+      const chunk = 0x8000;
+      for (let i = 0; i < bytes.length; i += chunk) {
+        binary += String.fromCharCode.apply(null, Array.from(bytes.subarray(i, i + chunk)) as any);
+      }
+      const base64 = global.btoa ? global.btoa(binary) : binary;
+      const uri = `${FileSystem.cacheDirectory}direct_leads_export_${Date.now()}.csv`;
+      await FileSystem.writeAsStringAsync(uri, base64, { encoding: FileSystem.EncodingType.Base64 });
+      if (await Sharing.isAvailableAsync()) {
+        await Sharing.shareAsync(uri, { mimeType: 'text/csv', dialogTitle: 'Export Leads' });
+      } else {
+        Alert.alert('Export', `Saved to ${uri}`);
+      }
+    } catch (err: any) {
+      Alert.alert('Export Failed', err.message || 'Could not export leads');
+    } finally {
+      setExporting(false);
+    }
+  };
   const [sourceFilter, setSourceFilter] = useState('ALL');
   const [selectedLead, setSelectedLead] = useState<any>(null);
   const [modalVisible, setModalVisible] = useState(false);
@@ -205,6 +235,11 @@ export default function SuperAdminLeadsScreen() {
           />
         </View>
 
+        <TouchableOpacity style={styles.exportBtn} onPress={handleExportCsv} disabled={exporting}>
+          {exporting ? <ActivityIndicator size="small" color="#fff" /> : <Icon name="download" size={14} color="#fff" />}
+          <Text style={styles.exportBtnText}>Export CSV</Text>
+        </TouchableOpacity>
+
         <FlatList
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -246,7 +281,7 @@ export default function SuperAdminLeadsScreen() {
       {/* Leads List */}
       {loading ? (
         <View style={styles.centerContainer}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <ActivityIndicator size="large" color={'#008A60'} />
           <Text style={styles.loadingText}>{i18n.t('leads.fetching_dynamic_leads','Fetching dynamic leads...')} </Text>
         </View>
       ) : (
@@ -256,7 +291,7 @@ export default function SuperAdminLeadsScreen() {
           renderItem={renderLeadCard}
           contentContainerStyle={styles.listContent}
           refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={() => loadLeads(true)} colors={[colors.primary]} />
+            <RefreshControl refreshing={refreshing} onRefresh={() => loadLeads(true)} colors={['#008A60']} />
           }
           ListEmptyComponent={
             <View style={styles.emptyWrap}>
@@ -389,12 +424,28 @@ const styles = StyleSheet.create({
   filterChip: {
     paddingHorizontal: spacing.md,
     paddingVertical: 6,
-    borderRadius: 20,
+    borderRadius: 8,
     backgroundColor: colors.borderLight,
     marginRight: 6,
   },
   activeFilterChip: {
-    backgroundColor: '#2563EB',
+    backgroundColor: '#008A60',
+  },
+  exportBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#008A60',
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    marginLeft: 'auto',
+    alignSelf: 'center',
+  },
+  exportBtnText: {
+    color: '#fff',
+    fontSize: 12,
+    fontWeight: '800',
   },
   filterChipText: {
     fontSize: 12,
@@ -420,7 +471,7 @@ const styles = StyleSheet.create({
   },
   leadCard: {
     backgroundColor: colors.card,
-    borderRadius: 12,
+    borderRadius: 8,
     padding: spacing.md,
     marginBottom: spacing.sm,
     borderWidth: 1,
@@ -523,7 +574,7 @@ const styles = StyleSheet.create({
   },
   modalCard: {
     backgroundColor: colors.card,
-    borderRadius: 16,
+    borderRadius: 8,
     padding: spacing.lg,
   },
   modalHeader: {

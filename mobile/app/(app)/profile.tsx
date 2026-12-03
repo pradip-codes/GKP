@@ -337,7 +337,7 @@ export default function ProfileScreen() {
       <Card style={styles.card}>
         <TouchableOpacity style={styles.securityRow} onPress={() => router.push('/security')}>
           <View style={styles.securityInfo}>
-            <Icon name="shield" size={18} color={colors.primary} />
+            <Icon name="shield" size={18} color={'#008A60'} />
             <View>
               <Text style={styles.securityTitle}>{i18n.t('profile.security_active_sessions','Security & Active Sessions')} </Text>
               <Text style={styles.securitySub}>{i18n.t('profile.change_password_view_active_devices_sessions','Change password, view active devices & sessions')} </Text>
@@ -479,7 +479,7 @@ const styles = StyleSheet.create({
     width: 64,
     height: 64,
     borderRadius: 32,
-    backgroundColor: colors.primary,
+    backgroundColor: '#008A60',
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: spacing.xs,
@@ -498,7 +498,7 @@ const styles = StyleSheet.create({
   partnerCode: {
     fontSize: typography.sizes.xs,
     fontWeight: typography.weights.semibold,
-    color: colors.primary,
+    color: '#008A60',
     letterSpacing: 0.5,
     marginBottom: 4,
   },
@@ -555,7 +555,7 @@ const styles = StyleSheet.create({
   },
   valBold: {
     fontSize: typography.sizes.xs,
-    color: colors.primary,
+    color: '#008A60',
     fontWeight: typography.weights.bold,
     marginTop: 2,
   },
@@ -569,7 +569,7 @@ const styles = StyleSheet.create({
   },
   changeBtnText: {
     fontSize: 11,
-    color: colors.primary,
+    color: '#008A60',
     fontWeight: typography.weights.semibold,
   },
   row: {
@@ -609,7 +609,7 @@ const styles = StyleSheet.create({
   modalContent: {
     width: '100%',
     backgroundColor: colors.card,
-    borderRadius: 12,
+    borderRadius: 8,
     padding: spacing.md,
   },
   modalTitle: {

@@ -203,7 +203,7 @@ export default function HRPayrollScreen() {
   if (loading) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator size="large" color={colors.primary} />
+        <ActivityIndicator size="large" color={'#008A60'} />
         <Text style={{ color: textMuted, marginTop: 10 }}>{i18n.t('hr_payroll.loading_payroll','Loading payroll…')} </Text>
       </View>
     );
@@ -213,7 +213,7 @@ export default function HRPayrollScreen() {
     <ScrollView
       style={{ flex: 1, backgroundColor: isDark ? '#08080c' : colors.bg }}
       contentContainerStyle={{ padding: spacing.md, paddingBottom: 120, gap: 14 }}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => fetchAll(true)} colors={[colors.primary]} />}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => fetchAll(true)} colors={['#008A60']} />}
     >
       {/* Top panel — "Payroll Management Console" */}
       <View style={[styles.card, { backgroundColor: cardBg, borderColor: border }]}>
@@ -234,7 +234,7 @@ export default function HRPayrollScreen() {
           </View>
           <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
             {[now.getFullYear(), now.getFullYear() - 1].map((y) => (
-              <TouchableOpacity key={y} onPress={() => setYear(y)} style={[styles.yearChip, { borderColor: border, backgroundColor: bgSecondary }, year === y && { backgroundColor: colors.primary, borderColor: colors.primary }]}>
+              <TouchableOpacity key={y} onPress={() => setYear(y)} style={[styles.yearChip, { borderColor: border, backgroundColor: bgSecondary }, year === y && { backgroundColor: '#008A60', borderColor: '#008A60' }]}>
                 <Text style={{ fontSize: 12, fontWeight: '700', color: year === y ? '#fff' : textMuted }}>{y}</Text>
               </TouchableOpacity>
             ))}
@@ -250,7 +250,7 @@ export default function HRPayrollScreen() {
           )}
         </View>
 
-        {!!msg && <Text style={{ marginTop: 10, fontSize: 12, color: colors.primary }}>{msg}</Text>}
+        {!!msg && <Text style={{ marginTop: 10, fontSize: 12, color: '#008A60' }}>{msg}</Text>}
         {!!genResult && (
           <Text style={{ marginTop: 4, fontSize: 11, color: textMuted, fontFamily: 'monospace' }}>
             Processed: {genResult.generated}/{genResult.total} · Failed: {genResult.failed}
@@ -262,8 +262,8 @@ export default function HRPayrollScreen() {
       {/* Tabs — underline style like website */}
       <View style={{ flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: border, gap: 18 }}>
         {TABS.map((t) => (
-          <TouchableOpacity key={t.id} onPress={() => setTab(t.id)} style={{ paddingBottom: 10, borderBottomWidth: 2, borderBottomColor: tab === t.id ? colors.primary : 'transparent', marginBottom: -1 }}>
-            <Text style={{ fontSize: 13, fontWeight: tab === t.id ? '600' : '500', color: tab === t.id ? colors.primary : textMuted }}>{t.label}</Text>
+          <TouchableOpacity key={t.id} onPress={() => setTab(t.id)} style={{ paddingBottom: 10, borderBottomWidth: 2, borderBottomColor: tab === t.id ? '#008A60' : 'transparent', marginBottom: -1 }}>
+            <Text style={{ fontSize: 13, fontWeight: tab === t.id ? '600' : '500', color: tab === t.id ? '#008A60' : textMuted }}>{t.label}</Text>
           </TouchableOpacity>
         ))}
       </View>
@@ -285,7 +285,7 @@ export default function HRPayrollScreen() {
                   <View style={{ flexDirection: 'row', gap: 10, marginTop: 4 }}>
                     <Text style={{ fontSize: 11, color: textMuted }}>Gross {inr(r.gross_earnings)}</Text>
                     <Text style={{ fontSize: 11, color: '#991B1B' }}>Ded {inr(r.total_deductions)}</Text>
-                    <Text style={{ fontSize: 11, fontWeight: '700', color: colors.primary }}>{inr(r.net_pay)}</Text>
+                    <Text style={{ fontSize: 11, fontWeight: '700', color: '#008A60' }}>{inr(r.net_pay)}</Text>
                   </View>
                   <Text style={{ fontSize: 10, color: textMuted, marginTop: 2 }}>{r.lop_days || 0} LOP · {r.late_count || 0} late marks</Text>
                   {r.status === 'REJECTED' && !!r.rejection_reason && (
@@ -331,7 +331,7 @@ export default function HRPayrollScreen() {
                 <Text style={{ fontSize: 13, fontWeight: '600', color: textPrimary }}>{r.full_name}</Text>
                 <Text style={{ fontSize: 11, color: textMuted }}>{r.emp_code} • {MONTHS[(r.month || 1) - 1]} {r.year}</Text>
                 <Text style={{ fontSize: 11, color: textMuted, marginTop: 2 }}>
-                  Net: <Text style={{ color: colors.primary, fontWeight: '600' }}>{inr(r.net_pay)}</Text>
+                  Net: <Text style={{ color: '#008A60', fontWeight: '600' }}>{inr(r.net_pay)}</Text>
                   {r.created_at ? ` • Requested ${new Date(r.created_at).toLocaleDateString('en-IN')}` : ''}
                 </Text>
               </View>
@@ -352,8 +352,8 @@ export default function HRPayrollScreen() {
       {tab === 'documents' && (
         <View style={{ gap: 12 }}>
           <TouchableOpacity style={[styles.card, { backgroundColor: cardBg, borderColor: border, borderStyle: 'dashed', alignItems: 'center', paddingVertical: 18 }]} onPress={() => setShowDocForm(true)}>
-            <Icon name="cloud-upload" size={22} color={colors.primary} />
-            <Text style={{ fontSize: 13, fontWeight: '700', color: colors.primary, marginTop: 6 }}>{i18n.t('hr_payroll.upload_document','Upload Document')} </Text>
+            <Icon name="cloud-upload" size={22} color={'#008A60'} />
+            <Text style={{ fontSize: 13, fontWeight: '700', color: '#008A60', marginTop: 6 }}>{i18n.t('hr_payroll.upload_document','Upload Document')} </Text>
             <Text style={{ fontSize: 11, color: textMuted, marginTop: 2 }}>{i18n.t('hr_payroll.salary_letters_experience_letters_tax_proofs','Salary letters, experience letters, tax proofs')} </Text>
           </TouchableOpacity>
 
@@ -363,8 +363,8 @@ export default function HRPayrollScreen() {
             </View>
           ) : documents.map((d) => (
             <View key={d.id} style={[styles.card, { backgroundColor: cardBg, borderColor: border, flexDirection: 'row', alignItems: 'center' }]}>
-              <View style={{ width: 38, height: 38, borderRadius: 10, backgroundColor: '#EEF2FF', justifyContent: 'center', alignItems: 'center', marginRight: 10 }}>
-                <Icon name="document-text" size={18} color={colors.primary} />
+              <View style={{ width: 38, height: 38, borderRadius: 8, backgroundColor: '#EEF2FF', justifyContent: 'center', alignItems: 'center', marginRight: 10 }}>
+                <Icon name="document-text" size={18} color={'#008A60'} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={{ fontSize: 13, fontWeight: '700', color: textPrimary }} numberOfLines={1}>{d.title || d.document_type}</Text>
@@ -434,7 +434,7 @@ export default function HRPayrollScreen() {
               <ScrollView nestedScrollEnabled>
                 {employees.map((e) => (
                   <TouchableOpacity key={e.id} onPress={() => setDocForm({ ...docForm, employee_id: String(e.id) })} style={{ paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: border }}>
-                    <Text style={{ fontSize: 13, fontWeight: docForm.employee_id === String(e.id) ? '700' : '500', color: docForm.employee_id === String(e.id) ? colors.primary : textPrimary }}>
+                    <Text style={{ fontSize: 13, fontWeight: docForm.employee_id === String(e.id) ? '700' : '500', color: docForm.employee_id === String(e.id) ? '#008A60' : textPrimary }}>
                       {e.full_name} ({e.emp_code})
                     </Text>
                   </TouchableOpacity>
@@ -478,15 +478,15 @@ export default function HRPayrollScreen() {
 
 const styles = StyleSheet.create({
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: colors.bg },
-  card: { borderRadius: 16, padding: 16, borderWidth: 1 },
-  picker: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6, flexDirection: 'row', alignItems: 'center' },
+  card: { borderRadius: 8, padding: 16, borderWidth: 1 },
+  picker: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6, flexDirection: 'row', alignItems: 'center' },
   chip: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, marginRight: 6 },
-  chipActive: { backgroundColor: colors.primary },
+  chipActive: { backgroundColor: '#008A60' },
   yearChip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 8, borderWidth: 1 },
-  generateBtn: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.primary, borderRadius: 8, paddingHorizontal: 14, paddingVertical: 9 },
+  generateBtn: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#008A60', borderRadius: 8, paddingHorizontal: 14, paddingVertical: 9 },
   bulkBtn: { paddingHorizontal: 12, paddingVertical: 9, borderRadius: 8, borderWidth: 1, borderColor: '#A7F3D0', backgroundColor: '#ECFDF5' },
   fieldLabel: { fontSize: 12, fontWeight: '700', color: '#64748B', marginBottom: 6, marginTop: 4 },
-  input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 13, color: colors.text },
+  input: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10, fontSize: 13, color: colors.text },
   recordRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, borderBottomWidth: 1, gap: 10 },
   miniBtn: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 6, borderWidth: 1, borderColor: colors.border, backgroundColor: 'transparent' },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },

@@ -267,7 +267,7 @@ export default function WhatsAppScreen() {
 
         {item.document_name && (
           <View style={styles.docRow}>
-            <Icon name="file-text" size={12} color={colors.primary} />
+            <Icon name="file-text" size={12} color={'#008A60'} />
             <Text style={styles.docName} numberOfLines={1}>
               {item.document_name}
             </Text>
@@ -367,7 +367,7 @@ export default function WhatsAppScreen() {
                   value={searchQuery}
                   onChangeText={handleSearchChange}
                 />
-                {searching && <ActivityIndicator size="small" color={colors.primary} />}
+                {searching && <ActivityIndicator size="small" color={'#008A60'} />}
               </View>
 
               {/* Search Results Dropdown */}
@@ -387,7 +387,7 @@ export default function WhatsAppScreen() {
                             : `${rec.designation} | Mobile: ${rec.mobile_masked}`}
                         </Text>
                       </View>
-                      <Icon name="chevron-right" size={14} color={colors.primary} />
+                      <Icon name="chevron-right" size={14} color={'#008A60'} />
                     </TouchableOpacity>
                   ))}
                 </View>
@@ -420,7 +420,7 @@ export default function WhatsAppScreen() {
                   }
                 >
                   <Text style={styles.navActionText}>{i18n.t('whatsapp.view_full_application_details','View Full Application Details')} </Text>
-                  <Icon name="arrow-up-right" size={12} color={colors.primary} />
+                  <Icon name="arrow-up-right" size={12} color={'#008A60'} />
                 </TouchableOpacity>
               )}
             </Card>
@@ -429,7 +429,7 @@ export default function WhatsAppScreen() {
           {/* Template Selection */}
           <Text style={styles.sectionTitle}>{i18n.t('whatsapp.3_select_approved_template','3. Select Approved Template')} </Text>
           {loadingTemplates ? (
-            <ActivityIndicator size="small" color={colors.primary} />
+            <ActivityIndicator size="small" color={'#008A60'} />
           ) : (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.templateScroll}>
               {templates.map((tpl) => (
@@ -522,7 +522,7 @@ export default function WhatsAppScreen() {
                 <RefreshControl
                   refreshing={refreshingHistory}
                   onRefresh={handleRefreshHistory}
-                  tintColor={colors.primary}
+                  tintColor={'#008A60'}
                 />
               }
               ListEmptyComponent={
@@ -581,7 +581,7 @@ const styles = StyleSheet.create({
     borderBottomColor: 'transparent',
   },
   activeTabBtn: {
-    borderBottomColor: colors.primary,
+    borderBottomColor: '#008A60',
   },
   tabBtnText: {
     fontSize: typography.sizes.sm,
@@ -589,7 +589,7 @@ const styles = StyleSheet.create({
     color: colors.textMid,
   },
   activeTabBtnText: {
-    color: colors.primary,
+    color: '#008A60',
   },
   content: {
     flex: 1,
@@ -619,8 +619,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   activeTypePill: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
+    backgroundColor: '#008A60',
+    borderColor: '#008A60',
   },
   typePillText: {
     fontSize: typography.sizes.xs,
@@ -676,7 +676,7 @@ const styles = StyleSheet.create({
   },
   selectedCard: {
     backgroundColor: colors.card,
-    borderColor: colors.primary,
+    borderColor: '#008A60',
   },
   selectedHeader: {
     flexDirection: 'row',
@@ -693,7 +693,7 @@ const styles = StyleSheet.create({
   },
   selectedSub: {
     fontSize: typography.sizes.xs,
-    color: colors.primary,
+    color: '#008A60',
     marginTop: 2,
   },
   changeBtn: {
@@ -716,7 +716,7 @@ const styles = StyleSheet.create({
   },
   navActionText: {
     fontSize: typography.sizes.xs,
-    color: colors.primary,
+    color: '#008A60',
     fontWeight: typography.weights.semibold,
   },
   templateScroll: {
@@ -726,15 +726,15 @@ const styles = StyleSheet.create({
   templateChip: {
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.xs,
-    borderRadius: 16,
+    borderRadius: 8,
     backgroundColor: colors.card,
     borderWidth: 1,
     borderColor: colors.border,
     marginRight: spacing.xs,
   },
   activeTemplateChip: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
+    backgroundColor: '#008A60',
+    borderColor: '#008A60',
   },
   templateChipText: {
     fontSize: typography.sizes.xs,
@@ -774,8 +774,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.card,
   },
   activeToggleBtn: {
-    borderColor: colors.primary,
-    backgroundColor: colors.primary,
+    borderColor: '#008A60',
+    backgroundColor: '#008A60',
   },
   toggleBtnText: {
     fontSize: typography.sizes.xs,
@@ -850,7 +850,7 @@ const styles = StyleSheet.create({
   },
   docName: {
     fontSize: 11,
-    color: colors.primary,
+    color: '#008A60',
     fontWeight: typography.weights.semibold,
   },
   historyFooter: {

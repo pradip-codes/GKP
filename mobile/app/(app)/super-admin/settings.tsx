@@ -174,13 +174,13 @@ export default function SuperAdminSettingsScreen() {
       {/* Body */}
       {loading ? (
         <View style={styles.centerContainer}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <ActivityIndicator size="large" color={'#008A60'} />
           <Text style={styles.loadingText}>{i18n.t('settings.loading_settings','Loading settings...')} </Text>
         </View>
       ) : (
         <ScrollView
           style={styles.content}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadData(true)} colors={[colors.primary]} />}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadData(true)} colors={['#008A60']} />}
         >
           {activeTab === 'HOURS' ? (
             <View>
@@ -374,7 +374,7 @@ const styles = StyleSheet.create({
   },
   card: {
     backgroundColor: colors.card,
-    borderRadius: 12,
+    borderRadius: 8,
     padding: spacing.md,
     borderWidth: 1,
     borderColor: colors.border,
@@ -440,7 +440,7 @@ const styles = StyleSheet.create({
   },
   holidayCard: {
     backgroundColor: colors.card,
-    borderRadius: 10,
+    borderRadius: 8,
     padding: spacing.md,
     marginBottom: spacing.sm,
     flexDirection: 'row',
@@ -489,7 +489,7 @@ const styles = StyleSheet.create({
   },
   modalCard: {
     backgroundColor: colors.card,
-    borderRadius: 16,
+    borderRadius: 8,
     padding: spacing.lg,
   },
   modalHeader: {

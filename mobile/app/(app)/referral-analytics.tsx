@@ -76,7 +76,7 @@ export default function ReferralAnalyticsScreen() {
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={colors.primary} />
+        <ActivityIndicator size="large" color={'#008A60'} />
         <Text style={styles.loadingText}>{i18n.t('referral_analytics.loading_referral_analytics','Loading referral analytics...')} </Text>
       </View>
     );
@@ -173,7 +173,7 @@ export default function ReferralAnalyticsScreen() {
 
               <View style={styles.metricsRow}>
                 <View style={styles.metricItem}>
-                  <Icon name="user-plus" size={16} color={colors.primary} />
+                  <Icon name="user-plus" size={16} color={'#008A60'} />
                   <Text style={styles.metricValue}>{item.referral_count || 0}</Text>
                   <Text style={styles.metricLabel}>{i18n.t('referral_analytics.referrals','Referrals')} </Text>
                 </View>
@@ -183,7 +183,7 @@ export default function ReferralAnalyticsScreen() {
                   <Text style={styles.metricLabel}>{i18n.t('referral_analytics.converted','Converted')} </Text>
                 </View>
                 <View style={styles.metricItem}>
-                  <Icon name="credit-card" size={16} color={colors.accent} />
+                  <Icon name="credit-card" size={16} color={'#008A60'} />
                   <Text style={styles.metricValue}>₹{Number(item.total_commission || 0).toLocaleString()}</Text>
                   <Text style={styles.metricLabel}>{i18n.t('referral_analytics.commission','Commission')} </Text>
                 </View>
@@ -253,7 +253,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     margin: spacing.md,
     backgroundColor: colors.card,
-    borderRadius: 12,
+    borderRadius: 8,
     padding: spacing.lg,
     alignItems: 'center',
   },
@@ -264,7 +264,7 @@ const styles = StyleSheet.create({
   summaryValue: {
     fontSize: typography.sizes.xl,
     fontWeight: typography.weights.bold,
-    color: colors.primary,
+    color: '#008A60',
   },
   summaryLabel: {
     fontSize: typography.sizes.xs,
@@ -283,15 +283,15 @@ const styles = StyleSheet.create({
   filterChip: {
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
-    borderRadius: 20,
+    borderRadius: 8,
     backgroundColor: colors.bg,
     marginRight: spacing.sm,
     borderWidth: 1,
     borderColor: colors.border,
   },
   filterChipActive: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
+    backgroundColor: '#008A60',
+    borderColor: '#008A60',
   },
   filterChipText: {
     fontSize: typography.sizes.sm,
@@ -359,7 +359,7 @@ const styles = StyleSheet.create({
   conversionBadge: {
     paddingHorizontal: spacing.sm,
     paddingVertical: 4,
-    borderRadius: 12,
+    borderRadius: 8,
     backgroundColor: '#10B981',
   },
   conversionText: {

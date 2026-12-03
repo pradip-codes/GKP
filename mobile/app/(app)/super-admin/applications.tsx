@@ -26,12 +26,15 @@ import {
 } from '../../../services/super-admin.service';
 import i18n from '../../../i18n';
 import { useTranslation } from 'react-i18next';
+import * as FileSystem from 'expo-file-system/legacy';
+import * as Sharing from 'expo-sharing';
 
 
 export default function SuperAdminApplicationsScreen() {
   useTranslation(); // subscribe to language changes
   const router = useRouter();
   const [applications, setApplications] = useState<any[]>([]);
+  const [statusCounts, setStatusCounts] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [search, setSearch] = useState('');
@@ -53,6 +56,51 @@ export default function SuperAdminApplicationsScreen() {
   
   // Bulk selection
   const [selectedAppIds, setSelectedAppIds] = useState<string[]>([]);
+  const [exporting, setExporting] = useState(false);
+
+  // Export CSV — mirrors website Export CSV (client-side CSV from fetched records)
+  const handleExportCsv = async () => {
+    try {
+      setExporting(true);
+      const params: any = {};
+      if (search.trim()) params.search = search.trim();
+      if (statusFilter !== 'ALL') params.status = statusFilter.toLowerCase();
+      params.limit = 1000;
+      const res = await fetchSuperAdminApplications(params);
+      const list = Array.isArray(res) ? res : res.data || res.applications || [];
+      if (!list.length) return Alert.alert('Export', 'No applications to export.');
+
+      const esc = (v: any) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      const headers = ['App ID', 'Customer', 'Mobile', 'Email', 'Product', 'Bank', 'Partner', 'Process', 'Status', 'Amount', 'Commission', 'Created At'];
+      const rows = list.map((a: any) => [
+        a.application_number || a.app_number || a.id,
+        a.customer_name || a.name,
+        a.mobile || a.phone,
+        a.email,
+        a.product_name || a.product,
+        a.bank_name || a.bank,
+        a.partner_code || a.partner_name,
+        a.process_type,
+        a.status,
+        a.amount ?? a.loan_amount,
+        a.commission_amount,
+        a.created_at ? new Date(a.created_at).toLocaleDateString('en-IN') : '',
+      ].map(esc).join(','));
+      const csv = [headers.map(esc).join(','), ...rows].join('\n');
+
+      const uri = `${FileSystem.cacheDirectory}applications_${Date.now()}.csv`;
+      await FileSystem.writeAsStringAsync(uri, csv, { encoding: FileSystem.EncodingType.UTF8 });
+      if (await Sharing.isAvailableAsync()) {
+        await Sharing.shareAsync(uri, { mimeType: 'text/csv', dialogTitle: 'Export Applications' });
+      } else {
+        Alert.alert('Export', `Saved to ${uri}`);
+      }
+    } catch (err: any) {
+      Alert.alert('Export Failed', err.message || 'Could not export applications');
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const statuses = ['ALL', 'SUBMITTED', 'IN_REVIEW', 'APPROVED', 'REJECTED', 'DISBURSED'];
 
@@ -66,8 +114,10 @@ export default function SuperAdminApplicationsScreen() {
       if (statusFilter !== 'ALL') params.status = statusFilter.toLowerCase();
 
       const res = await fetchSuperAdminApplications(params);
-      const list = Array.isArray(res) ? res : res.data || res.applications || [];
+      const payload = res?.data || res;
+      const list = Array.isArray(res) ? res : payload.data || payload.applications || [];
       setApplications(list);
+      if (payload?.status_counts) setStatusCounts(payload.status_counts);
     } catch (err: any) {
       Alert.alert('Error', err.message || 'Failed to load applications');
     } finally {
@@ -149,8 +199,8 @@ export default function SuperAdminApplicationsScreen() {
               }
             }}>
               <View style={[styles.checkbox, { 
-                backgroundColor: isSelected ? colors.primary : colors.bgSecondary,
-                borderColor: isSelected ? colors.primary : colors.border 
+                backgroundColor: isSelected ? '#008A60' : colors.bgSecondary,
+                borderColor: isSelected ? '#008A60' : colors.border 
               }]}>
                 {isSelected && <Text style={{ color: '#FFF', fontSize: 12, fontWeight: '900' }}>✓</Text>}
               </View>
@@ -277,6 +327,11 @@ export default function SuperAdminApplicationsScreen() {
           />
         </View>
 
+        <TouchableOpacity style={styles.exportBtn} onPress={handleExportCsv} disabled={exporting}>
+          {exporting ? <ActivityIndicator size="small" color="#fff" /> : <Icon name="download" size={14} color="#fff" />}
+          <Text style={styles.exportBtnText}>Export CSV</Text>
+        </TouchableOpacity>
+
         <FlatList
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -291,6 +346,13 @@ export default function SuperAdminApplicationsScreen() {
               <Text style={[styles.filterChipText, statusFilter === item && styles.activeFilterChipText]}>
                 {item}
               </Text>
+              {(() => {
+                const key = item === 'ALL' ? 'all' : item.toLowerCase().replace(/ /g, '_');
+                const cnt = statusCounts[key];
+                return cnt !== undefined ? (
+                  <Text style={[styles.filterChipCount, statusFilter === item && { color: '#fff' }]}>{cnt}</Text>
+                ) : null;
+              })()}
             </TouchableOpacity>
           )}
         />
@@ -299,7 +361,7 @@ export default function SuperAdminApplicationsScreen() {
       {/* Main List */}
       {loading ? (
         <View style={styles.centerContainer}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <ActivityIndicator size="large" color={'#008A60'} />
           <Text style={styles.loadingText}>{i18n.t('applications.fetching_live_applications','Fetching live applications...')} </Text>
         </View>
       ) : (
@@ -309,7 +371,7 @@ export default function SuperAdminApplicationsScreen() {
           renderItem={renderAppCard}
           contentContainerStyle={styles.listContent}
           refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={() => loadApplications(true)} colors={[colors.primary]} />
+            <RefreshControl refreshing={refreshing} onRefresh={() => loadApplications(true)} colors={['#008A60']} />
           }
           ListEmptyComponent={
             <View style={styles.emptyWrap}>
@@ -473,12 +535,33 @@ const styles = StyleSheet.create({
   filterChip: {
     paddingHorizontal: spacing.md,
     paddingVertical: 6,
-    borderRadius: 20,
+    borderRadius: 8,
     backgroundColor: colors.borderLight,
     marginRight: 6,
   },
   activeFilterChip: {
-    backgroundColor: '#2563EB',
+    backgroundColor: '#008A60',
+  },
+  exportBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#008A60',
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    marginLeft: 'auto',
+  },
+  exportBtnText: {
+    color: '#fff',
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  filterChipCount: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: colors.textLight,
+    marginLeft: 5,
   },
   filterChipText: {
     fontSize: 12,
@@ -504,7 +587,7 @@ const styles = StyleSheet.create({
   },
   appCard: {
     backgroundColor: colors.card,
-    borderRadius: 12,
+    borderRadius: 8,
     padding: spacing.md,
     marginBottom: spacing.sm,
     borderWidth: 1,
@@ -637,7 +720,7 @@ const styles = StyleSheet.create({
   },
   modalCard: {
     backgroundColor: colors.card,
-    borderRadius: 16,
+    borderRadius: 8,
     padding: spacing.lg,
   },
   modalHeader: {
@@ -739,8 +822,8 @@ const styles = StyleSheet.create({
   },
   filterModalContent: {
     backgroundColor: colors.card,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
+    borderTopLeftRadius: 16,
+    borderTopRightRadius: 16,
     padding: 20,
     maxHeight: '80%',
   },

@@ -233,7 +233,7 @@ export default function EmployeeReferralsScreen() {
   if (loading) {
     return (
       <View style={styles.centerContainer}>
-        <ActivityIndicator size="large" color={colors.primary} />
+        <ActivityIndicator size="large" color={'#008A60'} />
         <Text style={styles.loadingText}>{i18n.t('employee_referrals.loading_referral_links','Loading Referral Links...')} </Text>
       </View>
     );
@@ -248,7 +248,7 @@ export default function EmployeeReferralsScreen() {
       style={styles.container}
       contentContainerStyle={styles.contentContainer}
       refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={() => loadData(true)} colors={[colors.primary]} />
+        <RefreshControl refreshing={refreshing} onRefresh={() => loadData(true)} colors={['#008A60']} />
       }
     >
       {/* Header Card */}
@@ -352,7 +352,7 @@ export default function EmployeeReferralsScreen() {
       {/* Add referral form — same fields as website */}
       <View style={[styles.refCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
         <TouchableOpacity style={styles.refAddHeader} onPress={() => setShowAddForm((v) => !v)}>
-          <Icon name="person-add" size={16} color={colors.primary} />
+          <Icon name="person-add" size={16} color={'#008A60'} />
           <Text style={[styles.refAddTitle, { color: colors.text }]}>{i18n.t('employee_referrals.add_referral_manually','Add Referral Manually')} </Text>
           <Icon name={showAddForm ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textLight} />
         </TouchableOpacity>
@@ -548,7 +548,7 @@ export default function EmployeeReferralsScreen() {
         productLinks.map((item) => (
           <View key={item.product_id} style={styles.productCard}>
             <View style={styles.productTop}>
-              <View style={[styles.iconCircle, { backgroundColor: '#CCFBF1', width: 44, height: 44, borderRadius: 22 }]}>
+              <View style={[styles.iconCircle, { backgroundColor: '#CCFBF1', width: 44, height: 44, borderRadius: 8 }]}>
                 <Icon name="credit-card" size={22} color="#0F766E" />
               </View>
               <View style={styles.productMeta}>
@@ -615,7 +615,7 @@ const styles = StyleSheet.create({
   },
   headerCard: {
     backgroundColor: '#0F766E',
-    borderRadius: 16,
+    borderRadius: 8,
     padding: spacing.md,
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -645,7 +645,7 @@ const styles = StyleSheet.create({
   backButton: {
     width: 36,
     height: 36,
-    borderRadius: 18,
+    borderRadius: 8,
     backgroundColor: 'rgba(255,255,255,0.2)',
     justifyContent: 'center',
     alignItems: 'center',
@@ -655,7 +655,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: '#FEE2E2',
     padding: spacing.sm,
-    borderRadius: 10,
+    borderRadius: 8,
     marginBottom: spacing.md,
   },
   errorText: {
@@ -681,7 +681,7 @@ const styles = StyleSheet.create({
   },
   codeCard: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 12,
+    borderRadius: 8,
     padding: spacing.md,
     flexDirection: 'row',
     alignItems: 'center',
@@ -693,7 +693,7 @@ const styles = StyleSheet.create({
   codeIconBg: {
     width: 48,
     height: 48,
-    borderRadius: 24,
+    borderRadius: 8,
     backgroundColor: '#CCFBF1',
     justifyContent: 'center',
     alignItems: 'center',
@@ -743,7 +743,7 @@ const styles = StyleSheet.create({
   iconCircle: {
     width: 36,
     height: 36,
-    borderRadius: 18,
+    borderRadius: 8,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -765,7 +765,7 @@ const styles = StyleSheet.create({
   },
   emptyCard: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 12,
+    borderRadius: 8,
     padding: spacing.lg,
     alignItems: 'center',
     marginTop: spacing.xs,
@@ -786,7 +786,7 @@ const styles = StyleSheet.create({
   },
   productCard: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 12,
+    borderRadius: 8,
     padding: spacing.md,
     marginBottom: spacing.sm,
     borderWidth: 1,
@@ -867,7 +867,7 @@ const styles = StyleSheet.create({
   // Invite card — website EmployeeLayout invite modal styles
   inviteCard: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 16,
+    borderRadius: 8,
     padding: spacing.md,
     marginBottom: spacing.md,
     borderWidth: 1,
@@ -876,7 +876,7 @@ const styles = StyleSheet.create({
   inviteToggleRow: {
     flexDirection: 'row',
     backgroundColor: '#F1F5F9',
-    borderRadius: 10,
+    borderRadius: 8,
     padding: 4,
     marginBottom: spacing.md,
   },
@@ -918,7 +918,7 @@ const styles = StyleSheet.create({
     borderColor: '#99F6E4',
     paddingHorizontal: 14,
     paddingVertical: 10,
-    borderRadius: 12,
+    borderRadius: 8,
     marginBottom: spacing.md,
   },
   inviteRefLabel: {
@@ -946,7 +946,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#F8FAFC',
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    borderRadius: 12,
+    borderRadius: 8,
     paddingHorizontal: 12,
     paddingVertical: 11,
     justifyContent: 'center',
@@ -962,7 +962,7 @@ const styles = StyleSheet.create({
     gap: 6,
     backgroundColor: '#0F766E',
     paddingHorizontal: 16,
-    borderRadius: 12,
+    borderRadius: 8,
   },
   inviteCopyText: {
     color: '#FFFFFF',
@@ -984,7 +984,7 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#25D366',
     paddingVertical: 12,
-    borderRadius: 12,
+    borderRadius: 8,
     alignItems: 'center',
   },
   inviteWaText: {
@@ -998,7 +998,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#E2E8F0',
     paddingVertical: 12,
-    borderRadius: 12,
+    borderRadius: 8,
     alignItems: 'center',
   },
   inviteShareText: {
@@ -1011,14 +1011,14 @@ const styles = StyleSheet.create({
   refStatCard: {
     minWidth: 130,
     borderWidth: 1,
-    borderRadius: 14,
+    borderRadius: 8,
     padding: 12,
   },
   refStatLabel: { fontSize: 10.5, fontWeight: '700', color: '#64748B', textTransform: 'uppercase', letterSpacing: 0.4 },
   refStatValue: { fontSize: 22, fontWeight: '900', color: '#1E293B', marginTop: 6 },
   refCard: {
     borderWidth: 1,
-    borderRadius: 16,
+    borderRadius: 8,
     padding: 14,
     marginBottom: spacing.sm,
   },
@@ -1027,7 +1027,7 @@ const styles = StyleSheet.create({
   refInputLabel: { fontSize: 11.5, fontWeight: '700', color: '#64748B', marginTop: 10, marginBottom: 4 },
   refInput: {
     borderWidth: 1,
-    borderRadius: 10,
+    borderRadius: 8,
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 13,
@@ -1037,7 +1037,7 @@ const styles = StyleSheet.create({
   refChip: {
     paddingHorizontal: 10,
     paddingVertical: 6,
-    borderRadius: 14,
+    borderRadius: 8,
     borderWidth: 1,
     borderColor: '#E2E8F0',
     backgroundColor: '#F8FAFC',
@@ -1047,7 +1047,7 @@ const styles = StyleSheet.create({
   refChipTextActive: { color: '#FFFFFF' },
   refSubmitBtn: {
     backgroundColor: '#0F766E',
-    borderRadius: 10,
+    borderRadius: 8,
     paddingVertical: 12,
     alignItems: 'center',
     marginTop: 14,
@@ -1055,18 +1055,18 @@ const styles = StyleSheet.create({
   refSubmitText: { color: '#fff', fontSize: 13.5, fontWeight: '800' },
   refSearch: {
     borderWidth: 1,
-    borderRadius: 10,
+    borderRadius: 8,
     paddingHorizontal: 12,
     paddingVertical: 9,
     fontSize: 13,
     backgroundColor: colors.card,
     marginBottom: spacing.sm,
   },
-  refBadge: { borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3, alignSelf: 'flex-start' },
+  refBadge: { borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3, alignSelf: 'flex-start' },
   refBadgeText: { fontSize: 10, fontWeight: '800' },
   refItemCard: {
     borderWidth: 1,
-    borderRadius: 14,
+    borderRadius: 8,
     padding: 12,
     marginBottom: 8,
   },

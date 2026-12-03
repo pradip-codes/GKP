@@ -16,13 +16,14 @@ import { Card } from '../../components/Card';
 import { Icon } from '../../components/Icon';
 import { FaqAccordion } from '../../components/FaqAccordion';
 import { useAuth } from '../../contexts/AuthContext';
+import apiClient from '../../services/api';
 import i18n from '../../i18n';
 import { useTranslation } from 'react-i18next';
 
 export default function PartnerSettingsScreen() {
   useTranslation(); // subscribe to language changes
   const { colors } = useTheme();
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
   const [loading, setLoading] = useState(false);
 
   const [notifications, setNotifications] = useState(true);
@@ -30,17 +31,75 @@ export default function PartnerSettingsScreen() {
   const [smsAlerts, setSmsAlerts] = useState(true);
   const [soundEnabled, setSoundEnabled] = useState(true);
 
+  const [deleteLoading, setDeleteLoading] = useState(false);
+
+  // Real account deletion — mirrors website SettingsPage (temporary deactivate or permanent delete)
   const handleDeleteAccount = () => {
     Alert.alert(
       'Delete Account',
-      'Are you sure you want to delete your account? This action cannot be undone.',
+      'Choose deletion type:',
       [
         { text: 'Cancel', style: 'cancel' },
-        { text: 'Delete', style: 'destructive', onPress: () => {
-          Alert.alert(i18n.t('app_app_partner_settings.alert_success','Success'), i18n.t('app_app_partner_settings.alertmsg_account_deletion_request_submi','Account deletion request submitted. Our team will contact you shortly.'));
-        }}
+        {
+          text: 'Temporary Deactivate',
+          onPress: () => confirmDelete('temporary'),
+        },
+        {
+          text: 'Delete Permanently',
+          style: 'destructive',
+          onPress: () => confirmDelete('permanent'),
+        },
       ]
     );
+  };
+
+  const confirmDelete = (mode: 'temporary' | 'permanent') => {
+    Alert.alert(
+      mode === 'permanent' ? 'Permanent Deletion' : 'Deactivate Account',
+      mode === 'permanent'
+        ? 'ARE YOU SURE? Permanent deletion will remove your account and associated data. THIS CANNOT BE UNDONE!'
+        : 'Are you sure you want to temporarily deactivate your account? Your profile data, wallet balance, and downline will remain safely saved.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Confirm',
+          style: 'destructive',
+          onPress: () => executeDelete(mode, false),
+        },
+      ]
+    );
+  };
+
+  const executeDelete = async (mode: 'temporary' | 'permanent', convertTeamMembers: boolean) => {
+    setDeleteLoading(true);
+    try {
+      const qs = convertTeamMembers ? `mode=${mode}&convert_team_members=true` : `mode=${mode}`;
+      await apiClient.delete(`/auth/delete-account?${qs}`);
+      Alert.alert('Done', 'Your account deletion request has been processed.');
+      await logout?.();
+      router.replace('/(auth)/login' as any);
+    } catch (err: any) {
+      const data = err.response?.data;
+      if (data?.code === 'TEAM_MEMBERS_LINKED' && mode === 'permanent') {
+        const count = data.team_member_count || 0;
+        Alert.alert(
+          'Team Members Linked',
+          `${data.message}\n\nConvert ${count} team member account(s) to independent Partner accounts and permanently delete this account?`,
+          [
+            { text: 'Cancel', style: 'cancel' },
+            {
+              text: 'Convert & Delete',
+              style: 'destructive',
+              onPress: () => executeDelete(mode, true),
+            },
+          ]
+        );
+      } else {
+        Alert.alert('Error', data?.message || 'Failed to process account deletion request.');
+      }
+    } finally {
+      setDeleteLoading(false);
+    }
   };
 
   return (

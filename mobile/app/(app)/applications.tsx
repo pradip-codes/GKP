@@ -348,7 +348,7 @@ export default function ApplicationsScreen() {
     if (loadingMore) {
       return (
         <View style={styles.footerLoader}>
-          <ActivityIndicator size="small" color={colors.primary} />
+          <ActivityIndicator size="small" color={'#008A60'} />
           <Text style={styles.footerLoaderText}>{i18n.t('applications.loading_more_applications','Loading more applications...')} </Text>
         </View>
       );
@@ -376,7 +376,7 @@ export default function ApplicationsScreen() {
     {
       label: 'Total Leads',
       value: stats?.total ?? stats?.total_applications ?? applications.length,
-      color: colors.primary,
+      color: '#008A60',
       commKey: '',
       statusKey: '',
     },
@@ -506,7 +506,7 @@ export default function ApplicationsScreen() {
             <RefreshControl
               refreshing={refreshing}
               onRefresh={handleRefresh}
-              tintColor={colors.primary}
+              tintColor={'#008A60'}
             />
           }
           onEndReached={handleLoadMore}
@@ -734,8 +734,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   filterBtnActive: {
-    borderColor: colors.primary,
-    backgroundColor: colors.primarySoft,
+    borderColor: '#008A60',
+    backgroundColor: '#E8F5F0',
   },
   filterBtnText: {
     fontSize: typography.sizes.xs,
@@ -743,7 +743,7 @@ const styles = StyleSheet.create({
     color: colors.textMid,
   },
   filterBtnTextActive: {
-    color: colors.primary,
+    color: '#008A60',
     fontWeight: typography.weights.bold,
   },
   exportBtn: {
@@ -777,8 +777,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   scopeBtnActive: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
+    backgroundColor: '#008A60',
+    borderColor: '#008A60',
   },
   scopeBtnText: {
     fontSize: typography.sizes.xs,
@@ -796,7 +796,7 @@ const styles = StyleSheet.create({
   statCard: {
     minWidth: 110,
     backgroundColor: colors.card,
-    borderRadius: 12,
+    borderRadius: 8,
     borderWidth: 1,
     borderColor: colors.border,
     borderLeftWidth: 4,
@@ -836,7 +836,7 @@ const styles = StyleSheet.create({
   appNumber: {
     fontSize: typography.sizes.sm,
     fontWeight: typography.weights.bold,
-    color: colors.primary,
+    color: '#008A60',
   },
   customerName: {
     fontSize: typography.sizes.md,
@@ -879,7 +879,7 @@ const styles = StyleSheet.create({
   viewLink: {
     fontSize: typography.sizes.xs,
     fontWeight: typography.weights.bold,
-    color: colors.primary,
+    color: '#008A60',
   },
   footerLoader: {
     flexDirection: 'row',
@@ -964,7 +964,7 @@ const styles = StyleSheet.create({
   chip: {
     paddingVertical: 6,
     paddingHorizontal: 12,
-    borderRadius: 16,
+    borderRadius: 8,
     backgroundColor: colors.card,
     borderWidth: 1,
     borderColor: colors.border,
@@ -972,8 +972,8 @@ const styles = StyleSheet.create({
     marginBottom: spacing.xs,
   },
   chipActive: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
+    backgroundColor: '#008A60',
+    borderColor: '#008A60',
   },
   chipText: {
     fontSize: typography.sizes.xs,

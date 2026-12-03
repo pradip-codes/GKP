@@ -10,16 +10,28 @@ import apiClient from '../../../services/api';
 import i18n from '../../../i18n';
 import { useTranslation } from 'react-i18next';
 
+interface SectionItem {
+  id: string;
+  label: string;
+  desc?: string;
+  icon?: string;
+  color?: string;
+}
+
 interface Section {
   id?: string;
   key?: string;
   section_key?: string;
   title: string;
+  subtitle?: string;
   is_active: boolean;
   content?: any;
-  items?: any[];
+  items?: SectionItem[];
   updated_at?: string;
 }
+
+const ITEM_ICONS = ['phone-portrait', 'flash', 'card', 'business', 'wallet', 'school', 'document-text', 'people', 'cash', 'home', 'calendar', 'shield', 'ribbon', 'stats-chart'];
+const ITEM_COLORS = ['#27ae60', '#2980b9', '#f39c12', '#8e44ad', '#3498db', '#008A60', '#DC2626', '#F59E0B'];
 
 export default function ManageSectionsScreen() {
   useTranslation(); // subscribe to language changes
@@ -33,9 +45,14 @@ export default function ManageSectionsScreen() {
   const [modalVisible, setModalVisible] = useState(false);
   const [activeSection, setActiveSection] = useState<Section | null>(null);
   const [title, setTitle] = useState('');
+  const [subtitle, setSubtitle] = useState('');
   const [sectionKey, setSectionKey] = useState('');
   const [isActive, setIsActive] = useState(true);
   const [saving, setSaving] = useState(false);
+
+  // Item designer — website ManageSections parity
+  const [designerItems, setDesignerItems] = useState<SectionItem[]>([]);
+  const [itemForm, setItemForm] = useState<SectionItem | null>(null);
 
   // Company Footer Branding Settings
   const [companyName, setCompanyName] = useState('GharKaPaisa');
@@ -79,8 +96,18 @@ export default function ManageSectionsScreen() {
   const openEditModal = (s: Section) => {
     setActiveSection(s);
     setTitle(s.title || '');
+    setSubtitle(s.subtitle || '');
     setSectionKey(s.key || s.section_key || '');
     setIsActive(s.is_active ?? true);
+    const rawItems = s.items || s.content?.items || [];
+    setDesignerItems(Array.isArray(rawItems) ? rawItems.map((it: any, i: number) => ({
+      id: it.id || `item_${i}`,
+      label: it.label || it.title || '',
+      desc: it.desc || it.description || '',
+      icon: it.icon || 'flash',
+      color: it.color || '#008A60',
+    })) : []);
+    setItemForm(null);
     setModalVisible(true);
   };
 
@@ -95,7 +122,9 @@ export default function ManageSectionsScreen() {
       const key = sectionKey || activeSection?.key || activeSection?.section_key;
       await apiClient.put(`/cms/sections/${key}`, {
         title: title.trim(),
+        subtitle: subtitle.trim() || null,
         is_active: isActive,
+        items: designerItems,
       });
 
       Alert.alert(i18n.t('app_app_super_admin_sections.alert_updated','Updated ✓'), i18n.t('app_app_super_admin_sections.alertmsg_layout_section_updated_success','Layout section updated successfully.'));
@@ -157,11 +186,11 @@ export default function ManageSectionsScreen() {
       <ScrollView
         style={styles.container}
         contentContainerStyle={styles.contentContainer}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadData(true)} colors={[colors.primary]} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadData(true)} colors={['#008A60']} />}
       >
         {loading && !refreshing ? (
           <View style={styles.centerContainer}>
-            <ActivityIndicator size="large" color={colors.primary} />
+            <ActivityIndicator size="large" color={'#008A60'} />
             <Text style={styles.subtleText}>{i18n.t('sections.loading_layout_sections','Loading layout sections...')} </Text>
           </View>
         ) : (
@@ -186,7 +215,7 @@ export default function ManageSectionsScreen() {
                       <Switch
                         value={item.is_active}
                         onValueChange={() => handleToggleSectionActive(item)}
-                        trackColor={{ false: '#334155', true: colors.primary }}
+                        trackColor={{ false: '#334155', true: '#008A60' }}
                       />
                     </View>
 
@@ -291,13 +320,55 @@ export default function ManageSectionsScreen() {
               onChangeText={setTitle}
             />
 
+            <Text style={styles.inputLabel}>Subtitle</Text>
+            <TextInput
+              style={styles.textInput}
+              value={subtitle}
+              onChangeText={setSubtitle}
+              placeholder="Section subtitle..."
+              placeholderTextColor={colors.textLight}
+            />
+
             <View style={styles.toggleRow}>
               <Text style={styles.toggleLabel}>{i18n.t('sections.display_on_homepage','Display on Homepage')} </Text>
               <Switch
                 value={isActive}
                 onValueChange={setIsActive}
-                trackColor={{ false: '#334155', true: colors.primary }}
+                trackColor={{ false: '#334155', true: '#008A60' }}
               />
+            </View>
+
+            {/* Items Designer — website parity */}
+            <View style={{ marginTop: 14, borderTopWidth: 1, borderTopColor: '#334155', paddingTop: 12 }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                <Text style={{ fontSize: 13, fontWeight: '800', color: '#fff' }}>Section Items ({designerItems.length})</Text>
+                <TouchableOpacity
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#008A60', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }}
+                  onPress={() => setItemForm({ id: `item_${Date.now()}`, label: '', desc: '', icon: 'flash', color: '#008A60' })}
+                >
+                  <Icon name="plus" size={13} color="#fff" />
+                  <Text style={{ fontSize: 11, fontWeight: '800', color: '#fff' }}>Add Item</Text>
+                </TouchableOpacity>
+              </View>
+
+              {designerItems.map((it, i) => (
+                <View key={it.id} style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#0F172A', borderRadius: 8, borderWidth: 1, borderColor: '#334155', padding: 10, marginBottom: 6 }}>
+                  <View style={{ width: 30, height: 30, borderRadius: 8, backgroundColor: `${it.color || '#008A60'}20`, alignItems: 'center', justifyContent: 'center' }}>
+                    <Icon name={(it.icon || 'flash') as any} size={15} color={it.color || '#008A60'} />
+                  </View>
+                  <View style={{ flex: 1, marginLeft: 10 }}>
+                    <Text style={{ fontSize: 12, fontWeight: '700', color: '#fff' }}>{it.label}</Text>
+                    {!!it.desc && <Text style={{ fontSize: 10, color: colors.textLight }} numberOfLines={1}>{it.desc}</Text>}
+                  </View>
+                  <TouchableOpacity onPress={() => setDesignerItems(designerItems.filter((_, j) => j !== i))} style={{ padding: 6 }}>
+                    <Icon name="trash" size={15} color="#EF4444" />
+                  </TouchableOpacity>
+                </View>
+              ))}
+
+              {designerItems.length === 0 && (
+                <Text style={{ fontSize: 11, color: colors.textLight, marginBottom: 8 }}>No items — add quick-action buttons shown inside this section.</Text>
+              )}
             </View>
 
             <View style={styles.modalActions}>
@@ -314,6 +385,67 @@ export default function ManageSectionsScreen() {
                 ) : (
                   <Text style={styles.modalSubmitText}>{i18n.t('sections.save_changes','Save Changes')} </Text>
                 )}
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* ITEM ADD/EDIT SUB-MODAL */}
+      <Modal visible={!!itemForm} transparent animationType="fade" onRequestClose={() => setItemForm(null)}>
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Section Item</Text>
+              <TouchableOpacity onPress={() => setItemForm(null)}>
+                <Icon name="x" size={20} color="#94A3B8" />
+              </TouchableOpacity>
+            </View>
+
+            <Text style={styles.inputLabel}>Label *</Text>
+            <TextInput style={styles.textInput} value={itemForm?.label || ''} onChangeText={(t) => setItemForm({ ...itemForm!, label: t })} placeholder="e.g. To Mobile" placeholderTextColor={colors.textLight} />
+
+            <Text style={styles.inputLabel}>Description</Text>
+            <TextInput style={styles.textInput} value={itemForm?.desc || ''} onChangeText={(t) => setItemForm({ ...itemForm!, desc: t })} placeholder="Short description" placeholderTextColor={colors.textLight} />
+
+            <Text style={styles.inputLabel}>Icon</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
+              {ITEM_ICONS.map((ic) => (
+                <TouchableOpacity
+                  key={ic}
+                  style={{ width: 36, height: 36, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: itemForm?.icon === ic ? '#008A60' : '#0F172A', borderWidth: 1, borderColor: itemForm?.icon === ic ? '#008A60' : '#334155' }}
+                  onPress={() => setItemForm({ ...itemForm!, icon: ic })}
+                >
+                  <Icon name={ic as any} size={16} color={itemForm?.icon === ic ? '#fff' : colors.textLight} />
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            <Text style={styles.inputLabel}>Color</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
+              {ITEM_COLORS.map((c) => (
+                <TouchableOpacity
+                  key={c}
+                  style={{ width: 30, height: 30, borderRadius: 8, backgroundColor: c, borderWidth: itemForm?.color === c ? 2 : 0, borderColor: '#fff' }}
+                  onPress={() => setItemForm({ ...itemForm!, color: c })}
+                />
+              ))}
+            </View>
+
+            <View style={styles.modalActions}>
+              <TouchableOpacity style={styles.modalCancelBtn} onPress={() => setItemForm(null)}>
+                <Text style={styles.modalCancelText}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.modalSubmitBtn}
+                onPress={() => {
+                  if (!itemForm?.label.trim()) return Alert.alert('Label required', 'Enter an item label.');
+                  const exists = designerItems.some((it) => it.id === itemForm.id);
+                  setDesignerItems(exists ? designerItems.map((it) => (it.id === itemForm.id ? itemForm : it)) : [...designerItems, itemForm]);
+                  setItemForm(null);
+                }}
+              >
+                <Text style={styles.modalSubmitText}>Done</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -388,7 +520,7 @@ const styles = StyleSheet.create({
   },
   sectionCard: {
     backgroundColor: '#1E293B',
-    borderRadius: 12,
+    borderRadius: 8,
     padding: spacing.md,
     borderWidth: 1,
     borderColor: '#334155',
@@ -445,7 +577,7 @@ const styles = StyleSheet.create({
   },
   brandingCard: {
     backgroundColor: '#1E293B',
-    borderRadius: 14,
+    borderRadius: 8,
     padding: spacing.md,
     borderWidth: 1,
     borderColor: '#334155',
@@ -478,8 +610,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: colors.primary,
-    borderRadius: 10,
+    backgroundColor: '#008A60',
+    borderRadius: 8,
     paddingVertical: 12,
     marginTop: spacing.lg,
   },
@@ -496,7 +628,7 @@ const styles = StyleSheet.create({
   },
   modalCard: {
     backgroundColor: '#1E293B',
-    borderRadius: 16,
+    borderRadius: 8,
     padding: spacing.lg,
     borderWidth: 1,
     borderColor: '#334155',
@@ -547,7 +679,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     paddingHorizontal: 16,
     borderRadius: 8,
-    backgroundColor: colors.primary,
+    backgroundColor: '#008A60',
   },
   modalSubmitText: {
     fontSize: 12,

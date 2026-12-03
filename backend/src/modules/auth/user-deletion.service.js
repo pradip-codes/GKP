@@ -438,7 +438,7 @@ const softDeleteUserAccount = async (inputId, extraIdentifiers = {}) => {
  * @param {string} inputId - UUID, employee_id, email, or mobile of team_member, partner_profile, employee, or user
  * @returns {Promise<Object>} Deleted user record info
  */
-const deleteUserAccount = async (inputId, extraIdentifiers = {}) => {
+const deleteUserAccount = async (inputId, extraIdentifiers = {}, options = {}) => {
   const client = await getClient();
   try {
     await client.query('BEGIN');
@@ -662,6 +662,69 @@ const deleteUserAccount = async (inputId, extraIdentifiers = {}) => {
 
     const empUuids = empIds.filter(id => isUuid(id));
     const partnerUuids = partnerIds.filter(id => isUuid(id));
+
+    // ── TEAM MEMBER GUARD ─────────────────────────────────────────────────────
+    // A partner account that still has team member accounts linked under it cannot
+    // be permanently deleted until the caller either converts those team members
+    // into independent Partner accounts (options.convertTeamMembers) or removes them.
+    if (partnerUuids.length > 0) {
+      const { rows: childProfiles } = await safeQuery(
+        `SELECT id, user_id FROM partner_profiles
+          WHERE parent_partner_id = ANY($1::uuid[]) AND id <> ALL($1::uuid[])`,
+        [partnerUuids]
+      );
+      const { rows: childRels } = await safeQuery(
+        `SELECT child_partner_id, member_partner_id FROM partner_team_relationships
+          WHERE parent_partner_id = ANY($1::uuid[])`,
+        [partnerUuids]
+      );
+
+      const linkedChildIds = new Set();
+      childProfiles.forEach((r) => { if (r.id) linkedChildIds.add(r.id); });
+      childRels.forEach((r) => {
+        if (r.child_partner_id) linkedChildIds.add(r.child_partner_id);
+        if (r.member_partner_id) linkedChildIds.add(r.member_partner_id);
+      });
+      partnerUuids.forEach((id) => linkedChildIds.delete(id));
+
+      const teamMemberIds = Array.from(linkedChildIds).filter(isUuid);
+      if (teamMemberIds.length > 0 && !options.convertTeamMembers) {
+        const blocked = new Error(
+          `This account has ${teamMemberIds.length} team member account(s) linked under it. ` +
+          'Team members must be converted to independent Partner accounts (or removed) before this account can be permanently deleted.'
+        );
+        blocked.statusCode = 409;
+        blocked.code = 'TEAM_MEMBERS_LINKED';
+        blocked.teamMemberCount = teamMemberIds.length;
+        throw blocked;
+      }
+
+      if (teamMemberIds.length > 0 && options.convertTeamMembers) {
+        logger.info(`Converting ${teamMemberIds.length} team member account(s) to partners before deleting ${inputId}`);
+        // Detach children from the partner being deleted
+        await safeExec(
+          `UPDATE partner_profiles SET parent_partner_id = NULL, partner_id = NULL WHERE id = ANY($1::uuid[])`,
+          [teamMemberIds]
+        );
+        // Remove their team relationship rows (parent-side rows are purged later anyway)
+        await safeExec(
+          `DELETE FROM partner_team_relationships WHERE child_partner_id = ANY($1::uuid[]) OR member_partner_id = ANY($1::uuid[])`,
+          [teamMemberIds]
+        );
+        // Promote their login role from TEAM_MEMBER to PARTNER
+        const { rows: childUsers } = await safeQuery(
+          `SELECT user_id FROM partner_profiles WHERE id = ANY($1::uuid[])`,
+          [teamMemberIds]
+        );
+        const childUserIds = Array.from(new Set(childUsers.map((r) => r.user_id).filter(isUuid)));
+        if (childUserIds.length > 0) {
+          await safeExec(
+            `UPDATE users SET role = 'PARTNER' WHERE id = ANY($1::uuid[]) AND role = 'TEAM_MEMBER'`,
+            [childUserIds]
+          );
+        }
+      }
+    }
 
     if (!actualUserId && empIds.length === 0 && partnerIds.length === 0 && codeList.length === 0) {
       throw new Error('User, employee, or partner account not found');
@@ -1378,12 +1441,26 @@ const deleteUserAccount = async (inputId, extraIdentifiers = {}) => {
     await client.query('ROLLBACK');
     logger.error(`Error permanently deleting account ${inputId}: ${err.message}`, { code: err.code, table: err.table, constraint: err.constraint, detail: err.detail });
     if (err && err.code === '23503') {
+      const friendlyFkMessages = {
+        'partner_profiles_parent_partner_id_fkey':
+          'This account has team member accounts linked under it. Team members must be converted to Partner accounts (or removed) before this account can be permanently deleted.',
+        'partner_profiles_partner_id_fkey':
+          'This account is still linked to other partner records. Please contact support to resolve the linkage before permanent deletion.',
+        'partner_team_relationships_parent_partner_id_fkey':
+          'This account has team member accounts linked under it. Team members must be converted to Partner accounts (or removed) before this account can be permanently deleted.',
+        'partner_team_relationships_child_partner_id_fkey':
+          'This account is linked as a team member under another partner. Leave the team or contact support before permanent deletion.',
+        'partner_team_relationships_member_partner_id_fkey':
+          'This account is linked as a team member under another partner. Leave the team or contact support before permanent deletion.',
+      };
+      const friendly = friendlyFkMessages[err.constraint];
       const blocked = new Error(
-        `Cannot permanently delete this account: it is still referenced by "${err.table || 'another table'}"` +
-        `${err.constraint ? ` (${err.constraint})` : ''}. Use Temporary Delete (Suspend) or transfer/remove those records first.`
+        friendly ||
+        'This account cannot be permanently deleted because other records are still linked to it. ' +
+        'Please contact support for help, or choose Temporary Delete (Suspend) instead.'
       );
       blocked.statusCode = 409;
-      blocked.code = 'FK_VIOLATION';
+      blocked.code = friendly ? 'TEAM_MEMBERS_LINKED' : 'FK_VIOLATION';
       throw blocked;
     }
     throw err;

@@ -146,7 +146,7 @@ export default function HrCandidatesScreen() {
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={colors.primary} />
+        <ActivityIndicator size="large" color={'#008A60'} />
         <Text style={styles.loadingText}>{i18n.t('hr_candidates.loading_candidates','Loading candidates...')} </Text>
       </View>
     );
@@ -296,7 +296,7 @@ export default function HrCandidatesScreen() {
 
                 <View style={styles.actionsContainer}>
                   {busy ? (
-                    <ActivityIndicator size="small" color={colors.primary} />
+                    <ActivityIndicator size="small" color={'#008A60'} />
                   ) : (
                     <>
                       {(status === 'REGISTERED' || status === 'INTERVIEW_PENDING') && (
@@ -395,15 +395,15 @@ const styles = StyleSheet.create({
   filterChip: {
     paddingHorizontal: 12,
     paddingVertical: 6,
-    borderRadius: 20,
+    borderRadius: 8,
     backgroundColor: colors.bg,
     marginRight: 8,
     borderWidth: 1,
     borderColor: colors.border,
   },
   filterChipActive: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
+    backgroundColor: '#008A60',
+    borderColor: '#008A60',
   },
   filterChipText: {
     fontSize: typography.sizes.xs,
@@ -427,7 +427,7 @@ const styles = StyleSheet.create({
   },
   candidateCard: {
     backgroundColor: colors.card,
-    borderRadius: 12,
+    borderRadius: 8,
     padding: 16,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
@@ -457,7 +457,7 @@ const styles = StyleSheet.create({
   statusBadge: {
     paddingHorizontal: 12,
     paddingVertical: 4,
-    borderRadius: 12,
+    borderRadius: 8,
   },
   statusText: {
     color: '#FFFFFF',
@@ -496,7 +496,7 @@ const styles = StyleSheet.create({
   },
   interviewDate: {
     fontSize: typography.sizes.sm,
-    color: colors.primary,
+    color: '#008A60',
     fontWeight: typography.weights.semibold,
   },
   feedbackContainer: {
@@ -516,14 +516,14 @@ const styles = StyleSheet.create({
   },
   resumeButton: {
     borderWidth: 1,
-    borderColor: colors.primary,
+    borderColor: '#008A60',
     borderRadius: 8,
     paddingVertical: 8,
     alignItems: 'center',
     marginBottom: 12,
   },
   resumeButtonText: {
-    color: colors.primary,
+    color: '#008A60',
     fontSize: typography.sizes.sm,
     fontWeight: typography.weights.bold,
   },
@@ -537,7 +537,7 @@ const styles = StyleSheet.create({
   },
   actionButton: {
     flex: 1,
-    backgroundColor: colors.primary,
+    backgroundColor: '#008A60',
     paddingVertical: 10,
     borderRadius: 8,
     alignItems: 'center',

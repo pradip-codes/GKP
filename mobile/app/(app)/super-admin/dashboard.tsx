@@ -58,7 +58,6 @@ export default function SuperAdminDashboardScreen() {
   const { colors } = useTheme();
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [activeTab, setActiveTab] = useState('overview');
   const [metrics, setMetrics] = useState<any>(null);
   const [businessStats, setBusinessStats] = useState<any>(null);
   const [admins, setAdmins] = useState<AdminUser[]>([]);
@@ -221,23 +220,14 @@ export default function SuperAdminDashboardScreen() {
     setShowEditModal(true);
   };
 
+  const TEAL = '#008A60';
   const statCards: StatCard[] = [
-    { label: 'Total Admins', value: admins.length, icon: 'users', color: colors.primaryLight, path: '/super-admin/dashboard' },
-    { label: 'Active Admins', value: admins.filter(a => a.status === 'active').length, icon: 'check-circle', color: colors.success, path: '/super-admin/dashboard' },
+    { label: 'Total Admins', value: admins.length, icon: 'users', color: TEAL, path: '/super-admin/dashboard' },
+    { label: 'Active Admins', value: admins.filter(a => a.status === 'active').length, icon: 'check-circle', color: '#0E9F6E', path: '/super-admin/dashboard' },
     { label: 'Pending KYC', value: businessStats?.Partners?.pending_kyc || 0, icon: 'clock', color: '#F59E0B', path: '/super-admin/partners' },
-    { label: 'Total Leads', value: businessStats?.leads?.total_leads || 0, icon: 'list', color: colors.purple, path: '/super-admin/leads' },
-    { label: 'Commission Paid', value: `₹${(businessStats?.withdrawal?.total_commission_paid || 0).toLocaleString('en-IN')}`, icon: 'credit-card', color: colors.success, path: '/super-admin/commissions' },
-    { label: 'Total Banks', value: businessStats?.banks?.total_banks || 0, icon: 'shield', color: colors.primaryLight, path: '/super-admin/banks' },
-  ];
-
-  const dashboardTabs = [
-    { id: 'overview', label: 'Overview', icon: '📊' },
-    { id: 'customers', label: 'Customers', icon: '👥' },
-    { id: 'partners', label: 'Partners', icon: '🤝' },
-    { id: 'team', label: 'Team', icon: '👔' },
-    { id: 'applications', label: 'Applications', icon: '📋' },
-    { id: 'admins', label: 'Admins', icon: '👨‍💼' },
-    { id: 'financials', label: 'Financials', icon: '💰' },
+    { label: 'Total Leads', value: businessStats?.leads?.total_leads || 0, icon: 'list', color: '#006B4F', path: '/super-admin/leads' },
+    { label: 'Commission Paid', value: `₹${(businessStats?.withdrawal?.total_commission_paid || 0).toLocaleString('en-IN')}`, icon: 'credit-card', color: '#20B486', path: '/super-admin/commissions' },
+    { label: 'Total Banks', value: businessStats?.banks?.total_banks || 0, icon: 'shield', color: '#0B7A55', path: '/super-admin/banks' },
   ];
 
   if (loading) {
@@ -248,7 +238,7 @@ export default function SuperAdminDashboardScreen() {
     <ScrollView
       style={[styles.container, { backgroundColor: colors.bg }]}
       contentContainerStyle={styles.content}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.primary]} />}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#008A60']} />}
     >
       {/* Header */}
       <View style={[styles.header, { backgroundColor: colors.sidebar }]}>
@@ -270,38 +260,6 @@ export default function SuperAdminDashboardScreen() {
           <Text style={styles.errorText}>{error}</Text>
         </View>
       )}
-
-      {/* Tab Navigation */}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.tabScroll}
-      >
-        {dashboardTabs.map((tab) => (
-          <TouchableOpacity
-            key={tab.id}
-            style={[
-              styles.tabButton,
-              {
-                backgroundColor: activeTab === tab.id ? colors.primary : colors.card,
-                borderColor: activeTab === tab.id ? colors.primary : colors.border,
-              },
-            ]}
-            onPress={() => setActiveTab(tab.id)}
-            activeOpacity={0.7}
-          >
-            <Text style={{ fontSize: 16 }}>{tab.icon}</Text>
-            <Text
-              style={[
-                styles.tabButtonText,
-                { color: activeTab === tab.id ? '#FFF' : colors.text },
-              ]}
-            >
-              {tab.label}
-            </Text>
-          </TouchableOpacity>
-        ))}
-      </ScrollView>
 
       {/* Stats Grid */}
       <View style={styles.statsGrid}>
@@ -359,7 +317,7 @@ export default function SuperAdminDashboardScreen() {
                   style={styles.actionBtn}
                   onPress={() => openEditModal(admin)}
                 >
-                  <Icon name="check-circle" size={16} color={colors.primary} />
+                  <Icon name="check-circle" size={16} color="#008A60" />
                   <Text style={styles.actionText}>{i18n.t('dashboard.edit','Edit')} </Text>
                 </TouchableOpacity>
                 <TouchableOpacity
@@ -535,8 +493,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    borderBottomLeftRadius: 22,
-    borderBottomRightRadius: 22,
+    borderBottomLeftRadius: 16,
+    borderBottomRightRadius: 16,
   },
   headerLeft: {
     flex: 1,
@@ -576,24 +534,6 @@ const styles = StyleSheet.create({
     marginLeft: spacing.xs,
     flex: 1,
   },
-  tabScroll: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    gap: spacing.sm,
-  },
-  tabButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderRadius: 20,
-    borderWidth: 1,
-  },
-  tabButtonText: {
-    fontSize: 12,
-    fontWeight: '700',
-  },
   statsGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -602,14 +542,14 @@ const styles = StyleSheet.create({
   },
   statCard: {
     width: '48%',
-    borderRadius: 16,
+    borderRadius: 8,
     padding: spacing.md,
     borderWidth: 1,
   },
   statIconWrap: {
     width: 36,
     height: 36,
-    borderRadius: 11,
+    borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: spacing.xs,
@@ -679,7 +619,7 @@ const styles = StyleSheet.create({
   statusBadge: {
     paddingHorizontal: 8,
     paddingVertical: 4,
-    borderRadius: 12,
+    borderRadius: 8,
   },
   statusText: {
     fontSize: 10,
@@ -708,7 +648,7 @@ const styles = StyleSheet.create({
   actionText: {
     fontSize: 12,
     fontWeight: '600',
-    color: colors.primary,
+    color: '#008A60',
     marginLeft: 4,
   },
   deleteBtn: {
@@ -726,7 +666,7 @@ const styles = StyleSheet.create({
   },
   modalContent: {
     backgroundColor: colors.card,
-    borderRadius: 16,
+    borderRadius: 8,
     padding: spacing.lg,
     width: '100%',
     maxHeight: '80%',

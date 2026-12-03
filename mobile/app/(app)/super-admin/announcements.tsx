@@ -143,7 +143,7 @@ export default function SuperAdminAnnouncementsScreen() {
       {/* Announcements List */}
       {loading ? (
         <View style={styles.centered}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <ActivityIndicator size="large" color={'#008A60'} />
           <Text style={styles.loadingText}>{i18n.t('announcements.fetching_broadcasts','Fetching broadcasts...')} </Text>
         </View>
       ) : (
@@ -180,7 +180,7 @@ export default function SuperAdminAnnouncementsScreen() {
                       <Text style={[styles.priorityText, { color: priorityColor }]}>{p}</Text>
                     </View>
                     <View style={styles.audienceBadge}>
-                      <Icon name="users" size={12} color={colors.primary} />
+                      <Icon name="users" size={12} color={'#008A60'} />
                       <Text style={styles.audienceText}>
                         {(ann.target_audience || 'ALL').toUpperCase()}
                       </Text>
@@ -346,7 +346,7 @@ const styles = StyleSheet.create({
   headerActionBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.primary,
+    backgroundColor: '#008A60',
     paddingVertical: 6,
     paddingHorizontal: 12,
     borderRadius: 8,
@@ -393,7 +393,7 @@ const styles = StyleSheet.create({
   annCard: {
     padding: spacing.md,
     marginBottom: spacing.sm,
-    borderRadius: 12,
+    borderRadius: 8,
   },
   cardHeader: {
     flexDirection: 'row',
@@ -421,7 +421,7 @@ const styles = StyleSheet.create({
   audienceText: {
     fontSize: 10,
     fontWeight: '700',
-    color: colors.primary,
+    color: '#008A60',
   },
   deleteBtn: {
     marginLeft: 'auto',
@@ -457,7 +457,7 @@ const styles = StyleSheet.create({
   },
   modalCard: {
     backgroundColor: colors.card,
-    borderRadius: 16,
+    borderRadius: 8,
     padding: spacing.lg,
   },
   modalTitle: {
@@ -502,8 +502,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bgTertiary,
   },
   activeToggleBtn: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
+    backgroundColor: '#008A60',
+    borderColor: '#008A60',
   },
   toggleText: {
     fontSize: 11,
@@ -531,7 +531,7 @@ const styles = StyleSheet.create({
     color: colors.textMid,
   },
   modalConfirmBtn: {
-    backgroundColor: colors.primary,
+    backgroundColor: '#008A60',
     paddingVertical: 10,
     paddingHorizontal: 20,
     borderRadius: 8,

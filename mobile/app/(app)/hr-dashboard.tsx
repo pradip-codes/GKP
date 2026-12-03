@@ -10,6 +10,7 @@ import {
   Alert,
   RefreshControl,
   Modal,
+  Linking,
 } from 'react-native';
 import { router } from 'expo-router';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -48,12 +49,23 @@ export default function HRDashboardScreen() {
   const [interviewNotes, setInterviewNotes] = useState('');
   const [scheduling, setScheduling] = useState(false);
 
+  const [candStats, setCandStats] = useState<any>(null);
+
   const loadCandidates = useCallback(async () => {
     try {
       setLoading(true);
-      const res = await fetchCandidatesList();
-      const list = Array.isArray(res?.data) ? res.data : Array.isArray(res) ? res : [];
-      setCandidates(list);
+      const [listRes, statsRes] = await Promise.allSettled([
+        fetchCandidatesList(),
+        apiClient.get('/hr/candidates/stats'),
+      ]);
+      if (statsRes.status === 'fulfilled') {
+        setCandStats(statsRes.value?.data?.data || statsRes.value?.data || null);
+      }
+      if (listRes.status === 'fulfilled') {
+        const res: any = listRes.value;
+        const list = Array.isArray(res?.data) ? res.data : Array.isArray(res) ? res : [];
+        setCandidates(list);
+      }
     } catch (err: any) {
       console.warn('Failed to load HR candidates:', err);
     } finally {
@@ -163,6 +175,21 @@ export default function HRDashboardScreen() {
     );
   };
 
+  // View candidate resume — GET /hr/candidates/:id/resume returns signed URL
+  const handleViewResume = async (candidate: any) => {
+    try {
+      const res = await apiClient.get(`/hr/candidates/${candidate.id}/resume`);
+      const url = res.data?.url || res.data?.data?.url;
+      if (url) {
+        await Linking.openURL(url);
+      } else {
+        Alert.alert('No Resume', 'No resume document found for this candidate.');
+      }
+    } catch (err: any) {
+      Alert.alert('Failed', err.response?.data?.message || 'Could not load resume');
+    }
+  };
+
   const filteredCandidates = candidates.filter((c) => {
     if (filterStage === 'ALL') return true;
     return (c.status || '').toUpperCase() === filterStage;
@@ -217,7 +244,7 @@ export default function HRDashboardScreen() {
       {/* KPI Counters */}
       <View style={styles.kpiRow}>
         <View style={styles.kpiCard}>
-          <Text style={styles.kpiValue}>{candidates.length}</Text>
+          <Text style={styles.kpiValue}>{candStats?.total_candidates ?? candidates.length}</Text>
           <Text style={styles.kpiLabel}>{i18n.t('hr_dashboard.total_pipeline','Total Pipeline')} </Text>
         </View>
         <View style={[styles.kpiCard, { borderColor: '#3B82F6' }]}>
@@ -252,7 +279,7 @@ export default function HRDashboardScreen() {
       {/* Candidates List */}
       {loading ? (
         <View style={styles.centered}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <ActivityIndicator size="large" color={'#008A60'} />
           <Text style={styles.loadingText}>{i18n.t('hr_dashboard.fetching_candidates','Fetching candidates...')} </Text>
         </View>
       ) : (
@@ -313,6 +340,14 @@ export default function HRDashboardScreen() {
                     <Icon name="check" size={14} color="#fff" />
                     <Text style={styles.actionBtnText}>{i18n.t('hr_dashboard.select','Select')} </Text>
                   </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={[styles.actionBtn, { backgroundColor: '#008A60' }]}
+                    onPress={() => handleViewResume(cand)}
+                  >
+                    <Icon name="eye" size={14} color="#fff" />
+                    <Text style={styles.actionBtnText}>Resume</Text>
+                  </TouchableOpacity>
                 </View>
               </Card>
             ))
@@ -328,7 +363,7 @@ export default function HRDashboardScreen() {
         >
           {kycLoading && kycList.length === 0 ? (
             <View style={styles.centered}>
-              <ActivityIndicator size="large" color={colors.primary} />
+              <ActivityIndicator size="large" color={'#008A60'} />
               <Text style={styles.loadingText}>{i18n.t('hr_dashboard.fetching_kyc_queue','Fetching KYC queue...')} </Text>
             </View>
           ) : kycList.length === 0 ? (
@@ -478,7 +513,7 @@ const styles = StyleSheet.create({
     gap: 4,
     paddingHorizontal: 10,
     paddingVertical: 7,
-    borderRadius: 10,
+    borderRadius: 8,
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.35)',
     backgroundColor: 'rgba(255,255,255,0.08)',
@@ -508,8 +543,8 @@ const styles = StyleSheet.create({
     borderColor: '#334155',
   },
   moduleTabActive: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
+    backgroundColor: '#008A60',
+    borderColor: '#008A60',
   },
   moduleTabText: {
     fontSize: 12,
@@ -560,7 +595,7 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   activeStageBtn: {
-    backgroundColor: colors.primary,
+    backgroundColor: '#008A60',
   },
   stageBtnText: {
     fontSize: 11,
@@ -605,7 +640,7 @@ const styles = StyleSheet.create({
   candCard: {
     padding: spacing.md,
     marginBottom: spacing.sm,
-    borderRadius: 14,
+    borderRadius: 8,
     backgroundColor: '#1E293B',
     borderWidth: 1,
     borderColor: '#334155',
@@ -617,7 +652,7 @@ const styles = StyleSheet.create({
   avatar: {
     width: 38,
     height: 38,
-    borderRadius: 19,
+    borderRadius: 8,
     backgroundColor: '#334155',
     alignItems: 'center',
     justifyContent: 'center',
@@ -646,7 +681,7 @@ const styles = StyleSheet.create({
   badgeText: {
     fontSize: 10,
     fontWeight: '800',
-    color: colors.primaryLight,
+    color: '#006B4F',
   },
   metaRow: {
     flexDirection: 'row',
@@ -687,7 +722,7 @@ const styles = StyleSheet.create({
   },
   modalCard: {
     backgroundColor: '#1E293B',
-    borderRadius: 16,
+    borderRadius: 8,
     padding: spacing.lg,
     borderWidth: 1,
     borderColor: '#334155',
@@ -735,7 +770,7 @@ const styles = StyleSheet.create({
     color: colors.textLight,
   },
   modalConfirmBtn: {
-    backgroundColor: colors.primary,
+    backgroundColor: '#008A60',
     paddingVertical: 10,
     paddingHorizontal: 18,
     borderRadius: 8,

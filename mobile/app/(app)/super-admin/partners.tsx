@@ -27,6 +27,8 @@ import {
   rejectPartnerKYC,
   deletePartner,
   restoreAccount,
+  verifyKycDocument,
+  requestKycChanges,
 } from '../../../services/super-admin.service';
 import i18n from '../../../i18n';
 import { useTranslation } from 'react-i18next';
@@ -40,8 +42,15 @@ export default function SuperAdminPartnersScreen() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedFilter, setSelectedFilter] = useState('ALL');
   const [kycFilter, setKycFilter] = useState('ALL');
+  const [kycTab, setKycTab] = useState<'new' | 'old'>('new');
   const [partners, setPartners] = useState<any[]>([]);
   const [selectedPartnerIds, setSelectedPartnerIds] = useState<string[]>([]);
+
+  // KYC Document Review Modal (website parity)
+  const [reviewPartner, setReviewPartner] = useState<any>(null);
+  const [rejectedDocs, setRejectedDocs] = useState<Record<string, string>>({});
+  const [reviewReason, setReviewReason] = useState('');
+  const [reviewLoading, setReviewLoading] = useState(false);
 
   // Status Action Modal
   const [statusModalVisible, setStatusModalVisible] = useState(false);
@@ -54,6 +63,7 @@ export default function SuperAdminPartnersScreen() {
       const res = await fetchPartnersList({
         search: searchQuery || undefined,
         status: selectedFilter !== 'ALL' ? selectedFilter.toLowerCase() : undefined,
+        kyc_filter: kycTab,
       });
 
       const partnerData = Array.isArray(res?.data)
@@ -70,7 +80,7 @@ export default function SuperAdminPartnersScreen() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [searchQuery, selectedFilter]);
+  }, [searchQuery, selectedFilter, kycTab]);
 
   useEffect(() => {
     loadPartners();
@@ -212,6 +222,62 @@ export default function SuperAdminPartnersScreen() {
     }
   };
 
+  // ── KYC Document Review (website parity: per-doc approve/reject + request changes) ──
+  const partnerDocs = (p: any): any[] => {
+    const docs = p?.kyc_documents || p?.documents || [];
+    return Array.isArray(docs) ? docs : [];
+  };
+
+  const openKycReview = (partner: any) => {
+    setReviewPartner(partner);
+    setRejectedDocs({});
+    setReviewReason('');
+  };
+
+  const toggleDocReject = (docType: string) => {
+    setRejectedDocs((prev) => {
+      const next = { ...prev };
+      if (next[docType]) delete next[docType];
+      else next[docType] = '';
+      return next;
+    });
+  };
+
+  const handleVerifyDoc = async (docType: string, status: 'approved' | 'rejected') => {
+    if (!reviewPartner) return;
+    const reason = rejectedDocs[docType];
+    if (status === 'rejected' && !reason?.trim()) {
+      return Alert.alert('Reason required', 'Enter a rejection reason for this document.');
+    }
+    try {
+      setReviewLoading(true);
+      await verifyKycDocument(reviewPartner.id || reviewPartner.user_id, docType, status, reason || undefined);
+      loadPartners();
+    } catch (err: any) {
+      Alert.alert('Failed', err.message || 'Could not verify document');
+    } finally {
+      setReviewLoading(false);
+    }
+  };
+
+  const handleRequestChanges = async () => {
+    if (!reviewPartner) return;
+    const docs = Object.keys(rejectedDocs);
+    if (docs.length === 0) return Alert.alert('Select documents', 'Mark at least one document for correction.');
+    if (!reviewReason.trim()) return Alert.alert('Reason required', 'Enter the reason for requesting changes.');
+    try {
+      setReviewLoading(true);
+      await requestKycChanges(reviewPartner.id || reviewPartner.user_id, reviewReason.trim(), docs);
+      Alert.alert('Success', 'KYC correction requested. Partner will be notified.');
+      setReviewPartner(null);
+      loadPartners();
+    } catch (err: any) {
+      Alert.alert('Failed', err.message || 'Could not request changes');
+    } finally {
+      setReviewLoading(false);
+    }
+  };
+
   const filterOptions = [
     { key: 'ALL', label: 'All', icon: 'users' },
     { key: 'ACTIVE', label: 'Active', icon: 'check-circle' },
@@ -250,6 +316,19 @@ export default function SuperAdminPartnersScreen() {
         )}
       </View>
 
+      {/* New / Processed split — mirrors website two-table layout */}
+      <View style={styles.segmentRow}>
+        {([['new', 'New Onboarding'], ['old', 'Processed Partners']] as const).map(([key, label]) => (
+          <TouchableOpacity
+            key={key}
+            style={[styles.segmentBtn, kycTab === key && styles.segmentBtnActive]}
+            onPress={() => setKycTab(key)}
+          >
+            <Text style={[styles.segmentText, kycTab === key && { color: '#fff' }]}>{label}</Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+
       {/* Filter Tabs */}
       <View style={styles.filterScrollWrapper}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterContainer}>
@@ -259,7 +338,7 @@ export default function SuperAdminPartnersScreen() {
               style={[styles.filterPill, selectedFilter === opt.key && styles.activeFilterPill]}
               onPress={() => setSelectedFilter(opt.key)}
             >
-              <Icon name={opt.icon as any} size={14} color={selectedFilter === opt.key ? colors.primary : colors.textMid} />
+              <Icon name={opt.icon as any} size={14} color={selectedFilter === opt.key ? '#008A60' : colors.textMid} />
             </TouchableOpacity>
           ))}
         </ScrollView>
@@ -268,7 +347,7 @@ export default function SuperAdminPartnersScreen() {
       {/* Partner List */}
       {loading ? (
         <View style={styles.centered}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <ActivityIndicator size="large" color={'#008A60'} />
           <Text style={styles.loadingText}>{i18n.t('partners.loading_partners','Loading partners...')} </Text>
         </View>
       ) : (
@@ -343,9 +422,16 @@ export default function SuperAdminPartnersScreen() {
                     </View>
                   </View>
 
-                  {/* KYC Verification Fast Action (if pending) */}
+                  {/* KYC Review — opens document-level review like website */}
                   {isKycPending && (
                     <View style={styles.kycActionRow}>
+                      <TouchableOpacity
+                        style={[styles.kycBtn, { backgroundColor: '#008A60' }]}
+                        onPress={() => openKycReview(partner)}
+                      >
+                        <Icon name="eye" size={14} color="#fff" />
+                        <Text style={styles.kycBtnText}>{i18n.t('partners.review_kyc','Review KYC')} </Text>
+                      </TouchableOpacity>
                       <TouchableOpacity
                         style={[styles.kycBtn, { backgroundColor: colors.success }]}
                         onPress={() => handleKYCAction(partner.id, partner.full_name || partner.name, true)}
@@ -395,6 +481,95 @@ export default function SuperAdminPartnersScreen() {
           )}
         </ScrollView>
       )}
+
+      {/* KYC Document Review Modal — website parity */}
+      <Modal visible={!!reviewPartner} transparent animationType="slide" onRequestClose={() => setReviewPartner(null)}>
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.modalCard, { maxHeight: '85%' }]}>
+            <ScrollView showsVerticalScrollIndicator={false}>
+              <Text style={styles.modalTitle}>Review KYC — {reviewPartner?.full_name || reviewPartner?.name}</Text>
+              <Text style={styles.modalSub}>
+                {(reviewPartner?.partner_code || '')} • {reviewPartner?.mobile || reviewPartner?.mobile_number || ''}
+              </Text>
+
+              {partnerDocs(reviewPartner).length === 0 ? (
+                <Text style={{ color: colors.textMid, fontSize: 13, marginVertical: 16 }}>
+                  No document records returned for this partner. Use Approve/Reject for overall KYC.
+                </Text>
+              ) : (
+                partnerDocs(reviewPartner).map((doc: any, i: number) => {
+                  const docType = doc.doc_type || doc.type || doc.document_type || `doc_${i}`;
+                  const isRejected = !!rejectedDocs[docType];
+                  const status = (doc.verification_status || doc.status || 'pending').toLowerCase();
+                  return (
+                    <View key={docType + i} style={[styles.docRow, { borderColor: colors.border }]}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={{ fontSize: 13, fontWeight: '700', color: colors.text }}>{docType.replace(/_/g, ' ').toUpperCase()}</Text>
+                        <Text style={{ fontSize: 11, color: colors.textMid }}>
+                          {(doc.file_name || doc.fileName || doc.document_name || 'Document')}
+                          {doc.rejection_reason ? ` • ${doc.rejection_reason}` : ''}
+                        </Text>
+                        <Text style={{ fontSize: 10, fontWeight: '800', color: status === 'approved' ? '#059669' : status === 'rejected' ? '#EF4444' : '#F59E0B', marginTop: 2 }}>
+                          {status.toUpperCase()}
+                        </Text>
+                      </View>
+                      <View style={{ alignItems: 'flex-end', gap: 6 }}>
+                        <TouchableOpacity
+                          style={[styles.docActionBtn, { backgroundColor: '#059669' }]}
+                          disabled={reviewLoading}
+                          onPress={() => handleVerifyDoc(docType, 'approved')}
+                        >
+                          <Text style={styles.docActionText}>Approve</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          style={[styles.docActionBtn, { backgroundColor: isRejected ? '#B45309' : '#EF4444' }]}
+                          disabled={reviewLoading}
+                          onPress={() => toggleDocReject(docType)}
+                        >
+                          <Text style={styles.docActionText}>{isRejected ? 'Unmark' : 'Reject'}</Text>
+                        </TouchableOpacity>
+                        {isRejected && (
+                          <TextInput
+                            style={[styles.docReasonInput, { borderColor: colors.border, color: colors.text }]}
+                            placeholder="Rejection reason..."
+                            placeholderTextColor={colors.textLight}
+                            value={rejectedDocs[docType] || ''}
+                            onChangeText={(t) => setRejectedDocs((p) => ({ ...p, [docType]: t }))}
+                          />
+                        )}
+                      </View>
+                    </View>
+                  );
+                })
+              )}
+
+              {Object.keys(rejectedDocs).length > 0 && (
+                <>
+                  <Text style={[styles.modalTitle, { fontSize: 14, marginTop: 14 }]}>Request Changes</Text>
+                  <TextInput
+                    style={[styles.docReasonInput, { borderColor: colors.border, color: colors.text, marginTop: 6 }]}
+                    placeholder="Overall reason for corrections..."
+                    placeholderTextColor={colors.textLight}
+                    value={reviewReason}
+                    onChangeText={setReviewReason}
+                    multiline
+                  />
+                  <Button
+                    title={reviewLoading ? 'Submitting...' : `Request Changes (${Object.keys(rejectedDocs).length} docs)`}
+                    onPress={handleRequestChanges}
+                    loading={reviewLoading}
+                    style={{ marginTop: 10 }}
+                  />
+                </>
+              )}
+
+              <TouchableOpacity style={styles.modalCloseBtn} onPress={() => setReviewPartner(null)}>
+                <Text style={styles.modalCloseText}>{i18n.t('partners.close','Close')} </Text>
+              </TouchableOpacity>
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
 
       {/* Status Modal */}
       <Modal visible={statusModalVisible} transparent animationType="fade">
@@ -491,7 +666,7 @@ const styles = StyleSheet.create({
     marginBottom: spacing.xs,
     paddingHorizontal: spacing.md,
     paddingVertical: 10,
-    borderRadius: 10,
+    borderRadius: 8,
     borderWidth: 1,
     borderColor: colors.border,
     gap: spacing.sm,
@@ -514,7 +689,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 6,
     backgroundColor: colors.card,
-    borderRadius: 20,
+    borderRadius: 8,
     borderWidth: 1,
     borderColor: colors.border,
   },
@@ -565,7 +740,7 @@ const styles = StyleSheet.create({
   partnerCard: {
     padding: spacing.md,
     marginBottom: spacing.sm,
-    borderRadius: 12,
+    borderRadius: 8,
   },
   cardHeader: {
     flexDirection: 'row',
@@ -574,7 +749,7 @@ const styles = StyleSheet.create({
   avatarCircle: {
     width: 38,
     height: 38,
-    borderRadius: 19,
+    borderRadius: 8,
     backgroundColor: '#EEF2FF',
     alignItems: 'center',
     justifyContent: 'center',
@@ -582,7 +757,7 @@ const styles = StyleSheet.create({
   avatarText: {
     fontSize: 15,
     fontWeight: '800',
-    color: colors.primary,
+    color: '#008A60',
   },
   partnerName: {
     fontSize: 14,
@@ -680,7 +855,7 @@ const styles = StyleSheet.create({
   },
   modalCard: {
     backgroundColor: colors.card,
-    borderRadius: 16,
+    borderRadius: 8,
     padding: spacing.lg,
   },
   modalTitle: {
@@ -698,7 +873,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     padding: spacing.md,
-    borderRadius: 10,
+    borderRadius: 8,
     borderWidth: 1,
     marginBottom: spacing.sm,
   },
@@ -720,5 +895,54 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
     color: colors.textMid,
+  },
+  segmentRow: {
+    flexDirection: 'row',
+    marginHorizontal: spacing.md,
+    marginTop: spacing.sm,
+    backgroundColor: colors.bgTertiary,
+    borderRadius: 8,
+    padding: 4,
+    gap: 4,
+  },
+  segmentBtn: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: 9,
+    borderRadius: 8,
+  },
+  segmentBtnActive: {
+    backgroundColor: '#008A60',
+  },
+  segmentText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: colors.textMid,
+  },
+  docRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    gap: 8,
+  },
+  docActionBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+  },
+  docActionText: {
+    color: '#fff',
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  docReasonInput: {
+    borderWidth: 1,
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    fontSize: 11,
+    marginTop: 4,
+    minWidth: 160,
   },
 });

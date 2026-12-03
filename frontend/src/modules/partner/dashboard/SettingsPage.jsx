@@ -328,8 +328,34 @@ export default function SettingsPage() {
     if (!window.confirm(confirmMsg)) return;
 
     setDeleteLoading(true);
+    const runDelete = async (convertTeamMembers = false) => {
+      const qs = convertTeamMembers
+        ? `mode=${deleteMode}&convert_team_members=true`
+        : `mode=${deleteMode}`;
+      return api.delete(`/auth/delete-account?${qs}`);
+    };
     try {
-      const res = await api.delete(`/auth/delete-account?mode=${deleteMode}`);
+      let res;
+      try {
+        res = await runDelete(false);
+      } catch (firstErr) {
+        const data = firstErr.response?.data;
+        if (data?.code === 'TEAM_MEMBERS_LINKED' && isPermanent) {
+          const count = data.team_member_count || 0;
+          const proceed = window.confirm(
+            `${data.message}\n\n` +
+            `This account has ${count} team member account(s). Do you want to convert them to independent Partner accounts and permanently delete this account?\n\n` +
+            `Click OK to convert team members to Partners and delete. Click Cancel to keep the account.`
+          );
+          if (!proceed) {
+            setDeleteLoading(false);
+            return;
+          }
+          res = await runDelete(true);
+        } else {
+          throw firstErr;
+        }
+      }
       alert(res.data?.message || 'Your request has been processed. You will now be redirected.');
       useAuthStore.getState().logout();
       window.location.href = '/login';

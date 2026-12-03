@@ -193,7 +193,7 @@ export default function AppLayout() {
   const hasDesignation = !!userDesignation;
 
   const roleHome = (() => {
-    if (role === 'SUPER_ADMIN') return '/super-admin';
+    if (role === 'SUPER_ADMIN') return '/super-admin/overview';
     if (role === 'ADMIN') return isOperatorDesignation(userDesignation, role) ? '/op-queue' : '/admin-dashboard';
     if (role === 'HR') return '/hr-dashboard';
     if (role === 'EMPLOYEE') return hasDesignation ? '/dashboard' : '/employee-dashboard';
@@ -230,11 +230,17 @@ export default function AppLayout() {
     switch (role) {
       case 'SUPER_ADMIN':
         return [
-          dockItem('panel', 'Panel', 'home', '/super-admin', '/super-admin'),
-          dockItem('staff', 'Staff', 'people', '/super-admin/employees', '/employees'),
-          dockItem('apps', 'Apps', 'document-text', '/super-admin/applications', '/applications'),
-          chatItem,
-          moreItem,
+          dockItem('panel', 'Dashboard', 'home', '/super-admin/overview', '/overview'),
+          dockItem('attendance', 'Attendance', 'calendar', '/super-admin/attendance', '/attendance'),
+          dockItem('apps', 'Applications', 'document-text', '/super-admin/applications', '/applications'),
+          dockItem('messages', 'Messages', 'chatbubble', '/messenger', '/messenger', unreadCount),
+          {
+            id: 'menu',
+            label: 'More',
+            icon: 'menu',
+            active: false,
+            onPress: () => setSuperAdminMenuOpen(true),
+          },
         ];
       case 'ADMIN':
         return [
@@ -505,7 +511,7 @@ export default function AppLayout() {
       <Tabs.Screen name="loan-calculator" />
       <Tabs.Screen name="partner-settings" />
       </Tabs>
-      {['SUPER_ADMIN', 'ADMIN', 'HR'].includes(role) ? (
+      {['ADMIN', 'HR'].includes(role) ? (
         <MinimalDock items={dockItems} />
       ) : (
         <PartnerDock items={dockItems as any} />
@@ -535,15 +541,15 @@ export default function AppLayout() {
                   return (
                     <TouchableOpacity
                       key={item.id}
-                      style={[sidebarStyles.item, isActive && { backgroundColor: colors.primary + '12' }]}
+                      style={[sidebarStyles.item, isActive && { backgroundColor: '#008A60' + '12' }]}
                       onPress={() => {
                         setPartnerMenuOpen(false);
                         router.push(item.route as any);
                       }}
                       activeOpacity={0.7}
                     >
-                      <Ionicons name={item.icon} size={20} color={isActive ? colors.primary : (colors.textMid || colors.textLight)} />
-                      <Text style={[sidebarStyles.itemLabel, { color: isActive ? colors.primary : (isDark ? colors.text : '#374151') }]}>
+                      <Ionicons name={item.icon} size={20} color={isActive ? '#008A60' : (colors.textMid || colors.textLight)} />
+                      <Text style={[sidebarStyles.itemLabel, { color: isActive ? '#008A60' : (isDark ? colors.text : '#374151') }]}>
                         {item.label}
                       </Text>
                       <Ionicons name="chevron-forward" size={16} color={colors.textLight} />
@@ -609,15 +615,15 @@ export default function AppLayout() {
                   return (
                     <TouchableOpacity
                       key={item.id}
-                      style={[sidebarStyles.item, isActive && { backgroundColor: colors.primary + '12' }]}
+                      style={[sidebarStyles.item, isActive && { backgroundColor: '#008A60' + '12' }]}
                       onPress={() => {
                         setEmployeeMenuOpen(false);
                         router.push(item.route as any);
                       }}
                       activeOpacity={0.7}
                     >
-                      <Ionicons name={item.icon} size={20} color={isActive ? colors.primary : (colors.textMid || colors.textLight)} />
-                      <Text style={[sidebarStyles.itemLabel, { color: isActive ? colors.primary : (isDark ? colors.text : '#374151') }]}>
+                      <Ionicons name={item.icon} size={20} color={isActive ? '#008A60' : (colors.textMid || colors.textLight)} />
+                      <Text style={[sidebarStyles.itemLabel, { color: isActive ? '#008A60' : (isDark ? colors.text : '#374151') }]}>
                         {item.label}
                       </Text>
                       <Ionicons name="chevron-forward" size={16} color={colors.textLight} />

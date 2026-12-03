@@ -26,6 +26,13 @@ import { useTranslation } from 'react-i18next';
 
 type TabId = 'overview' | 'customers' | 'partners' | 'employees' | 'team' | 'applications' | 'admins' | 'financials';
 
+// Home-page teal palette
+const TEAL = '#008A60';
+const TEAL_DARK = '#006B4F';
+const TEAL_MID = '#0E9F6E';
+const TEAL_LIGHT = '#20B486';
+const TEAL_DEEP = '#0B7A55';
+
 const inr = (n: any) => `₹${parseFloat(n || 0).toLocaleString('en-IN')}`;
 const arr = (x: any): any[] => (Array.isArray(x) ? x : x?.data || x?.rows || x?.employees || x?.members || x?.applications || x?.partners || []);
 
@@ -206,28 +213,28 @@ export default function SuperAdminOverviewScreen() {
   });
 
   const topMetrics = [
-    { tab: 'customers' as TabId, label: 'Total Customers', value: stats.customers.toLocaleString('en-IN'), sub: 'Registered Customer Network', color: colors.primaryLight },
-    { tab: 'partners' as TabId, label: 'Partners Network', value: stats.partners.toLocaleString('en-IN'), sub: `${stats.activePartners} Active Partners`, color: colors.success },
-    { tab: 'employees' as TabId, label: 'Employees Network', value: stats.employees.toLocaleString('en-IN'), sub: `${stats.activeEmployees} Active Employees`, color: '#6366F1' },
-    { tab: 'team' as TabId, label: 'Team Members', value: stats.teamMembers.toLocaleString('en-IN'), sub: 'Sub-agents & Field Network', color: '#06B6D4' },
-    { tab: 'applications' as TabId, label: 'Total Applications', value: stats.totalApps.toLocaleString('en-IN'), sub: `${stats.approvedApps} Approved Applications`, color: colors.purple },
-    { tab: 'admins' as TabId, label: 'System Admins', value: stats.admins.toLocaleString('en-IN'), sub: 'Operations Administrators', color: '#F59E0B' },
-    { tab: 'financials' as TabId, label: 'Payouts & Ledger', value: inr(stats.totalCommissionPaid), sub: `Pending: ${stats.pendingWithdrawals}`, color: '#EC4899' },
+    { tab: 'customers' as TabId, label: 'Total Customers', value: stats.customers.toLocaleString('en-IN'), sub: 'Registered Customer Network', color: TEAL },
+    { tab: 'partners' as TabId, label: 'Partners Network', value: stats.partners.toLocaleString('en-IN'), sub: `${stats.activePartners} Active Partners`, color: TEAL_DARK },
+    { tab: 'employees' as TabId, label: 'Employees Network', value: stats.employees.toLocaleString('en-IN'), sub: `${stats.activeEmployees} Active Employees`, color: TEAL_MID },
+    { tab: 'team' as TabId, label: 'Team Members', value: stats.teamMembers.toLocaleString('en-IN'), sub: 'Sub-agents & Field Network', color: TEAL_LIGHT },
+    { tab: 'applications' as TabId, label: 'Total Applications', value: stats.totalApps.toLocaleString('en-IN'), sub: `${stats.approvedApps} Approved Applications`, color: TEAL_DEEP },
+    { tab: 'admins' as TabId, label: 'System Admins', value: stats.admins.toLocaleString('en-IN'), sub: 'Operations Administrators', color: '#0B8F68' },
+    { tab: 'financials' as TabId, label: 'Payouts & Ledger', value: inr(stats.totalCommissionPaid), sub: `Pending: ${stats.pendingWithdrawals}`, color: '#12A77F' },
   ];
 
   const kpis = [
-    { label: 'Total Admins', value: stats.admins, color: '#F59E0B', tab: 'admins' as TabId },
+    { label: 'Total Admins', value: stats.admins, color: TEAL_DARK, tab: 'admins' as TabId },
     { label: 'Active Admins', value: stats.activeAdmins, color: colors.success, tab: 'admins' as TabId },
-    { label: 'Total Employees', value: stats.employees, color: '#6366F1', tab: 'employees' as TabId },
+    { label: 'Total Employees', value: stats.employees, color: TEAL_MID, tab: 'employees' as TabId },
     { label: 'Pending KYC', value: stats.pendingKycPartners, color: '#F97316', tab: 'partners' as TabId },
-    { label: 'Total Leads', value: stats.totalApps, color: colors.primaryLight, tab: 'applications' as TabId },
+    { label: 'Total Leads', value: stats.totalApps, color: TEAL, tab: 'applications' as TabId },
     { label: 'Pending Leads', value: stats.pendingApps, color: '#EAB308', tab: 'applications' as TabId },
     { label: 'Approved Leads', value: stats.approvedApps, color: '#059669', tab: 'applications' as TabId },
     { label: 'Rejected Leads', value: stats.rejectedApps, color: '#EF4444', tab: 'applications' as TabId },
-    { label: 'Total Withdrawals', value: inr(stats.totalWithdrawalAmount), color: colors.purple, tab: 'financials' as TabId },
+    { label: 'Total Withdrawals', value: inr(stats.totalWithdrawalAmount), color: TEAL_DEEP, tab: 'financials' as TabId },
     { label: 'Pending Withdrawals', value: stats.pendingWithdrawals, color: '#EC4899', tab: 'financials' as TabId },
-    { label: 'Total Banks', value: stats.banks, color: '#06B6D4', tab: null },
-    { label: 'Total Products', value: stats.products, color: '#6366F1', tab: null },
+    { label: 'Total Banks', value: stats.banks, color: TEAL_LIGHT, tab: null },
+    { label: 'Total Products', value: stats.products, color: '#0B8F68', tab: null },
   ];
 
   const tabs: { id: TabId; label: string }[] = [
@@ -243,9 +250,9 @@ export default function SuperAdminOverviewScreen() {
 
   const processBadge = (pt?: string) => {
     const map: Record<string, { label: string; color: string; bg: string }> = {
-      lead_punching: { label: 'Partner Punch', color: colors.primaryLight, bg: '#EFF6FF' },
-      linked_share: { label: 'Linked Share', color: colors.purple, bg: '#F5F3FF' },
-      direct_bank: { label: 'Direct Bank', color: '#06B6D4', bg: '#ECFEFF' },
+      lead_punching: { label: 'Partner Punch', color: TEAL, bg: '#E8F5F0' },
+      linked_share: { label: 'Linked Share', color: TEAL_DEEP, bg: '#E8F5F0' },
+      direct_bank: { label: 'Direct Bank', color: TEAL_MID, bg: '#E8F5F0' },
       physical_process: { label: 'Physical Process', color: '#F59E0B', bg: colors.warningSoft },
     };
     const b = map[pt || 'lead_punching'] || { label: pt || 'Partner Punch', color: '#6B7280', bg: '#F3F4F6' };
@@ -277,14 +284,14 @@ export default function SuperAdminOverviewScreen() {
             <TouchableOpacity onPress={() => setModal({ type: null })}><Icon name="x" size={20} color={textMuted} /></TouchableOpacity>
           </View>
           {modalLoading ? (
-            <ActivityIndicator size="large" color={colors.primary} style={{ marginVertical: 30 }} />
+            <ActivityIndicator size="large" color={TEAL} style={{ marginVertical: 30 }} />
           ) : modal.type === 'trace' ? (
             <ScrollView style={{ maxHeight: 420 }}>
               <Text style={[styles.modalSub, { color: textMuted }]}>{modal.item?.customer_name} • {modal.item?.application_number || modal.item?.app_number || modal.item?.id}</Text>
               {Array.isArray(traceData?.timeline || traceData?.events || traceData?.steps) ? (
                 (traceData.timeline || traceData.events || traceData.steps).map((t: any, i: number) => (
                   <View key={i} style={[styles.traceRow, { borderColor }]}>
-                    <View style={[styles.traceDot, { backgroundColor: colors.primary }]} />
+                    <View style={[styles.traceDot, { backgroundColor: TEAL }]} />
                     <View style={{ flex: 1 }}>
                       <Text style={{ fontSize: 13, fontWeight: '700', color: textPrimary }}>{t.status || t.stage || t.event || 'Step'}</Text>
                       <Text style={{ fontSize: 11, color: textMuted }}>{t.description || t.notes || t.created_at || ''}</Text>
@@ -332,7 +339,7 @@ export default function SuperAdminOverviewScreen() {
                     <Text style={{ fontSize: 11, color: textMuted }}>{a.status} {a.commission_amount ? `• ${inr(a.commission_amount)}` : ''}</Text>
                   </View>
                   <TouchableOpacity onPress={() => handleViewTrace(a)}>
-                    <Text style={{ fontSize: 11, fontWeight: '800', color: colors.primary }}>{i18n.t('overview.trace','TRACE')} </Text>
+                    <Text style={{ fontSize: 11, fontWeight: '800', color: TEAL }}>{i18n.t('overview.trace','TRACE')} </Text>
                   </TouchableOpacity>
                 </View>
               ))}
@@ -366,7 +373,7 @@ export default function SuperAdminOverviewScreen() {
   if (loading) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator size="large" color={colors.primary} />
+        <ActivityIndicator size="large" color={TEAL} />
         <Text style={{ color: textMuted, marginTop: 10 }}>{i18n.t('overview.loading_master_overview','Loading Master Overview...')} </Text>
       </View>
     );
@@ -376,7 +383,7 @@ export default function SuperAdminOverviewScreen() {
     <View style={{ flex: 1, backgroundColor: isDark ? '#08080c' : colors.bg }}>
       <ScrollView
         contentContainerStyle={{ padding: spacing.md, paddingBottom: 120, gap: 16 }}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => fetchMasterData(true)} colors={[colors.primary]} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => fetchMasterData(true)} colors={[TEAL]} />}
       >
         {/* Header — website "Master Control Overview" */}
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -385,8 +392,8 @@ export default function SuperAdminOverviewScreen() {
             <Text style={{ fontSize: 12, color: textMuted }}>{i18n.t('overview.system_wide_metrics_360_directory','System-wide metrics & 360° directory')} </Text>
           </View>
           <TouchableOpacity style={styles.refreshBtn} onPress={() => fetchMasterData(true)}>
-            <Icon name="refresh" size={16} color={colors.primary} />
-            <Text style={{ color: colors.primary, fontWeight: '700', fontSize: 12, marginLeft: 4 }}>{i18n.t('overview.refresh','Refresh')} </Text>
+            <Icon name="refresh" size={16} color={TEAL} />
+            <Text style={{ color: TEAL, fontWeight: '700', fontSize: 12, marginLeft: 4 }}>{i18n.t('overview.refresh','Refresh')} </Text>
           </TouchableOpacity>
         </View>
 
@@ -417,7 +424,7 @@ export default function SuperAdminOverviewScreen() {
             return (
               <TouchableOpacity
                 key={t.id}
-                style={[styles.tabChip, { backgroundColor: isActive ? colors.primary : bgSecondary, borderColor: isActive ? colors.primary : border }]}
+                style={[styles.tabChip, { backgroundColor: isActive ? TEAL : bgSecondary, borderColor: isActive ? TEAL : border }]}
                 onPress={() => setActiveTab(t.id)}
               >
                 <Text style={{ fontSize: 11, fontWeight: '800', color: isActive ? '#fff' : textMuted }}>{t.label}</Text>
@@ -480,7 +487,7 @@ export default function SuperAdminOverviewScreen() {
             {filteredPartners.map((p: any, i: number) => (
               <View key={p.id || i} style={[styles.row, { borderColor }]}>
                 <View style={{ flex: 1 }}>
-                  <Text style={{ fontSize: 13, fontWeight: '800', color: colors.primary }}>{p.partner_code || '—'}</Text>
+                  <Text style={{ fontSize: 13, fontWeight: '800', color: TEAL }}>{p.partner_code || '—'}</Text>
                   <Text style={{ fontSize: 13, fontWeight: '800', color: textPrimary }} numberOfLines={1}>
                     {p.first_name} {p.last_name}{p.company_name ? ` • 🏢 ${p.company_name}` : ''}
                   </Text>
@@ -562,14 +569,14 @@ export default function SuperAdminOverviewScreen() {
                 { key: 'direct_bank', label: `Direct Bank (${stats.directBankApps})` },
                 { key: 'physical_process', label: `Physical (${stats.physicalProcessApps})` },
               ].map((f) => (
-                <TouchableOpacity key={f.key} style={[styles.tabChip, { backgroundColor: processFilter === f.key ? colors.primary : bgSecondary, borderColor: processFilter === f.key ? colors.primary : border }]} onPress={() => setProcessFilter(f.key)}>
+                <TouchableOpacity key={f.key} style={[styles.tabChip, { backgroundColor: processFilter === f.key ? TEAL : bgSecondary, borderColor: processFilter === f.key ? TEAL : border }]} onPress={() => setProcessFilter(f.key)}>
                   <Text style={{ fontSize: 10, fontWeight: '800', color: processFilter === f.key ? '#fff' : textMuted }}>{f.label}</Text>
                 </TouchableOpacity>
               ))}
             </ScrollView>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, marginTop: 6, marginBottom: 8 }}>
               {['all', 'pending', 'details_submitted', 'operational_verified', 'approved', 'commission_released', 'rejected', 'cancelled'].map((s) => (
-                <TouchableOpacity key={s} style={[styles.tabChip, { backgroundColor: statusFilter === s ? colors.primary : bgSecondary, borderColor: statusFilter === s ? colors.primary : border }]} onPress={() => setStatusFilter(s)}>
+                <TouchableOpacity key={s} style={[styles.tabChip, { backgroundColor: statusFilter === s ? TEAL : bgSecondary, borderColor: statusFilter === s ? TEAL : border }]} onPress={() => setStatusFilter(s)}>
                   <Text style={{ fontSize: 10, fontWeight: '800', color: statusFilter === s ? '#fff' : textMuted }}>{s.replace(/_/g, ' ')}</Text>
                 </TouchableOpacity>
               ))}
@@ -611,7 +618,7 @@ export default function SuperAdminOverviewScreen() {
               <View key={a.id || i} style={[styles.row, { borderColor }]}>
                 <View style={{ flex: 1 }}>
                   <Text style={{ fontSize: 13, fontWeight: '800', color: textPrimary }}>{a.fullName || a.full_name || 'Admin'}</Text>
-                  <Text style={{ fontSize: 11, color: colors.primary, fontWeight: '700' }}>{a.role}</Text>
+                  <Text style={{ fontSize: 11, color: TEAL, fontWeight: '700' }}>{a.role}</Text>
                   <Text style={{ fontSize: 11, color: textMuted }}>{a.designation || 'Operation Head'}</Text>
                 </View>
                 {statusBadge(a.status || 'active')}
@@ -625,10 +632,10 @@ export default function SuperAdminOverviewScreen() {
           <View style={{ gap: 14 }}>
             <View style={styles.finGrid}>
               {[
-                { label: 'RazorpayX Live Balance', value: razorpayBalance !== null ? inr(razorpayBalance) : '₹0.00', color: colors.primaryLight },
+                { label: 'RazorpayX Live Balance', value: razorpayBalance !== null ? inr(razorpayBalance) : '₹0.00', color: TEAL },
                 { label: 'Total Withdrawals', value: inr(stats.totalWithdrawalAmount), color: colors.success },
                 { label: 'Pending Withdrawals', value: `${stats.pendingWithdrawals} Requests`, color: '#F59E0B' },
-                { label: 'Total Transactions', value: `${financialsLedger.length} Entries`, color: colors.purple },
+                { label: 'Total Transactions', value: `${financialsLedger.length} Entries`, color: TEAL_DARK },
               ].map((f) => (
                 <View key={f.label} style={[styles.finCell, { backgroundColor: cardBg, borderColor }]}>
                   <Text style={{ fontSize: 10, fontWeight: '700', color: textMuted }}>{f.label}</Text>
@@ -638,7 +645,7 @@ export default function SuperAdminOverviewScreen() {
             </View>
 
             <View style={[styles.card, { backgroundColor: cardBg, borderColor }]}>
-              <View style={{ flexDirection: 'row', gap: 8, backgroundColor: bgSecondary, padding: 4, borderRadius: 10, borderWidth: 1, borderColor, marginBottom: 12 }}>
+              <View style={{ flexDirection: 'row', gap: 8, backgroundColor: bgSecondary, padding: 4, borderRadius: 8, borderWidth: 1, borderColor, marginBottom: 12 }}>
                 {([['ledger', 'Ledger'], ['withdrawals', 'Withdrawals']] as const).map(([k, label]) => (
                   <TouchableOpacity key={k} style={{ flex: 1, paddingVertical: 8, borderRadius: 8, backgroundColor: finSubTab === k ? cardBg : 'transparent', alignItems: 'center' }} onPress={() => setFinSubTab(k)}>
                     <Text style={{ fontSize: 12, fontWeight: '800', color: finSubTab === k ? textPrimary : textMuted }}>{label}</Text>
@@ -677,36 +684,36 @@ export default function SuperAdminOverviewScreen() {
 const styles = StyleSheet.create({
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: colors.bg },
   pageTitle: { fontSize: 22, fontWeight: '900', letterSpacing: -0.5 },
-  refreshBtn: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, borderWidth: 1, borderColor: colors.primary + '40', backgroundColor: colors.primary + '10' },
-  warnBox: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.warningSoft, borderRadius: 12, padding: 12, borderWidth: 1, borderColor: '#FDE68A' },
-  metricCard: { width: 150, borderRadius: 16, padding: 14, borderWidth: 1 },
+  refreshBtn: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, borderWidth: 1, borderColor: TEAL + '40', backgroundColor: TEAL + '10' },
+  warnBox: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.warningSoft, borderRadius: 8, padding: 12, borderWidth: 1, borderColor: '#FDE68A' },
+  metricCard: { width: 150, borderRadius: 8, padding: 14, borderWidth: 1 },
   metricLabel: { fontSize: 11, fontWeight: '700' },
   metricValue: { fontSize: 18, fontWeight: '900', marginTop: 4 },
-  tabChip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 10, borderWidth: 1 },
-  card: { borderRadius: 16, padding: 16, borderWidth: 1 },
+  tabChip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 8, borderWidth: 1 },
+  card: { borderRadius: 8, padding: 16, borderWidth: 1 },
   sectionTitle: { fontSize: 15, fontWeight: '800', marginBottom: 12 },
   kpiGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  kpiCell: { width: '31.5%', borderRadius: 12, padding: 12, borderWidth: 1, alignItems: 'center' },
+  kpiCell: { width: '31.5%', borderRadius: 8, padding: 12, borderWidth: 1, alignItems: 'center' },
   listHeader: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10, marginBottom: 10 },
   listTitle: { fontSize: 16, fontWeight: '800' },
   listSubtitle: { fontSize: 11, marginTop: 2 },
-  searchInput: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 9, fontSize: 12, marginTop: 8 },
+  searchInput: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 9, fontSize: 12, marginTop: 8 },
   row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, borderBottomWidth: 1, gap: 8 },
-  badge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, alignSelf: 'flex-start' },
+  badge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, alignSelf: 'flex-start' },
   badgeText: { fontSize: 10, fontWeight: '800' },
-  viewBtn: { backgroundColor: colors.primary, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 7 },
+  viewBtn: { backgroundColor: TEAL, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 7 },
   viewBtnText: { color: '#fff', fontSize: 11, fontWeight: '800' },
-  crmBtn: { backgroundColor: colors.primary, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8 },
+  crmBtn: { backgroundColor: TEAL, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8 },
   crmBtnText: { color: '#fff', fontSize: 11, fontWeight: '800' },
   finGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  finCell: { width: '47%', borderRadius: 14, padding: 14, borderWidth: 1 },
+  finCell: { width: '47%', borderRadius: 8, padding: 14, borderWidth: 1 },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
-  modalCard: { borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, maxHeight: '85%' },
+  modalCard: { borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: 20, maxHeight: '85%' },
   modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
   modalTitle: { fontSize: 17, fontWeight: '800' },
   modalSub: { fontSize: 12, marginBottom: 10 },
   modalInfoGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
-  modalInfoCell: { width: '48%', borderRadius: 10, padding: 10, borderWidth: 1 },
+  modalInfoCell: { width: '48%', borderRadius: 8, padding: 10, borderWidth: 1 },
   modalSectionTitle: { fontSize: 13, fontWeight: '800', marginTop: 12, marginBottom: 6 },
   modalAppRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 8, borderBottomWidth: 1 },
   traceRow: { flexDirection: 'row', gap: 10, paddingVertical: 8, borderBottomWidth: 1 },

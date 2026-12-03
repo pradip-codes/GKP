@@ -79,15 +79,16 @@ export const SUPER_ADMIN_NAV_SECTIONS: { title: string; titleKey: string; items:
     title: 'OVERVIEW', titleKey: 'drawer.secOverview',
     items: [
       { label: 'Master Overview', k: 'drawer.masterOverview', icon: 'grid', route: '/(app)/super-admin/overview' },
-      { label: 'Admins', k: 'drawer.admins', icon: 'shield', route: '/(app)/super-admin/dashboard' },
     ],
   },
   {
     title: 'USERS & ACCOUNTS', titleKey: 'drawer.secUsersAccounts',
     items: [
+      { label: 'Admins', k: 'drawer.admins', icon: 'shield', route: '/(app)/super-admin/dashboard' },
       { label: 'Working Hours', k: 'drawer.workingHours', icon: 'clock', route: '/(app)/super-admin/working-hours' },
       { label: 'Partners', k: 'drawer.partners', icon: 'people', route: '/(app)/super-admin/partners' },
       { label: 'Employees', k: 'drawer.employees', icon: 'person', route: '/(app)/super-admin/employees' },
+      { label: 'Employee Referrals', k: 'drawer.employeeReferrals', icon: 'person-add', route: '/(app)/employee-referrals' },
       { label: 'Employee Attendance', k: 'drawer.employeeAttendance', icon: 'calendar', route: '/(app)/super-admin/attendance' },
       { label: 'HR', k: 'drawer.hr', icon: 'briefcase', route: '/(app)/hr-dashboard' },
     ],
@@ -96,7 +97,7 @@ export const SUPER_ADMIN_NAV_SECTIONS: { title: string; titleKey: string; items:
     title: 'LEAD & APPLICATIONS', titleKey: 'drawer.secLeadApplications',
     items: [
       { label: 'Direct Card Leads', k: 'drawer.directCardLeads', icon: 'card', route: '/(app)/super-admin/leads' },
-      { label: 'Loan Applications', k: 'drawer.loanApplications', icon: 'cash', route: '/(app)/applications' },
+      { label: 'Loan Applications', k: 'drawer.loanApplications', icon: 'wallet', route: '/(app)/super-admin/loan-applications' },
       { label: 'Applications Tracking', k: 'drawer.applicationsTracking', icon: 'check-circle', route: '/(app)/super-admin/applications' },
     ],
   },

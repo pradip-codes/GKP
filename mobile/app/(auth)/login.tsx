@@ -111,7 +111,7 @@ export default function LoginScreen() {
     const role = (user?.role || '').toUpperCase();
     const designation = user?.designation || '';
     if (role === 'SUPER_ADMIN') {
-      router.replace('/(app)/super-admin/dashboard');
+      router.replace('/(app)/super-admin/overview');
     } else if (role === 'ADMIN') {
       router.replace('/(app)/admin-dashboard');
     } else if (role === 'HR') {
