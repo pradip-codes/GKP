@@ -498,6 +498,7 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
   const [cardApprovalStage, setCardApprovalStage] = useState(sanitizeVal(application?.card_approval_stage) || sanitizeVal(application?.physical_details?.card_approval_stage) || 'None');
   const [digitalCardIssued, setDigitalCardIssued] = useState(sanitizeVal(application?.digital_card_issued) || sanitizeVal(application?.physical_details?.digital_card_issued) || 'None');
   const [cardActivationStage, setCardActivationStage] = useState(sanitizeVal(application?.card_activation_stage) || sanitizeVal(application?.physical_details?.card_activation_stage) || 'None');
+  const [callingStageRemark, setCallingStageRemark] = useState(sanitizeVal(application?.calling_stage_remark) || sanitizeVal(application?.physical_details?.calling_stage_remark) || '');
   const initialPrimaryDecline = sanitizeVal(application?.primary_decline_code) || sanitizeVal(application?.physical_details?.primary_decline_code) || sanitizeVal(application?.decline_code) || sanitizeVal(application?.physical_details?.decline_code) || (isHdfcCcApp ? 'None' : '');
   const initialSecondaryDecline = sanitizeVal(application?.secondary_decline_code) || sanitizeVal(application?.physical_details?.secondary_decline_code) || 'None';
   const [primaryDeclineCode, setPrimaryDeclineCode] = useState(initialPrimaryDecline);
@@ -835,6 +836,7 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
         setCardApprovalStage(sanitizeVal(app.card_approval_stage) || sanitizeVal(pd.card_approval_stage) || 'None');
         setDigitalCardIssued(sanitizeVal(app.digital_card_issued) || sanitizeVal(pd.digital_card_issued) || 'None');
         setCardActivationStage(sanitizeVal(app.card_activation_stage) || sanitizeVal(pd.card_activation_stage) || 'None');
+        setCallingStageRemark(sanitizeVal(app.calling_stage_remark) || sanitizeVal(pd.calling_stage_remark) || '');
         const fetchedPrimaryDecline = sanitizeVal(app.primary_decline_code) || sanitizeVal(pd.primary_decline_code) || sanitizeVal(app.decline_code) || sanitizeVal(pd.decline_code) || (isHdfcCcApp ? 'None' : '');
         const fetchedSecondaryDecline = sanitizeVal(app.secondary_decline_code) || sanitizeVal(pd.secondary_decline_code) || 'None';
         setPrimaryDeclineCode(fetchedPrimaryDecline);
@@ -1000,6 +1002,7 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
           card_approval_stage: cardApprovalStage || 'None',
           digital_card_issued: digitalCardIssued || 'None',
           card_activation_stage: cardActivationStage || 'None',
+          ...(isCardActivationOperator ? { calling_stage_remark: callingStageRemark || '' } : {}),
           decline_code: declineCode || (isHdfcCcApp ? 'None' : undefined),
           decline_description: getHdfcDeclineCodeInfo(declineCode)?.type || (declineCode === 'None' ? 'None' : (declineRemark || undefined)),
           curing_designation: getHdfcCuringDesignation(declineCode) || undefined,
@@ -1137,6 +1140,7 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
           card_approval_stage: cardApprovalStage,
           digital_card_issued: digitalCardIssued,
           card_activation_stage: cardActivationStage,
+          ...(isCardActivationOperator ? { calling_stage_remark: callingStageRemark || '' } : {}),
           decline_code: effPrimaryCode,
           decline_description: primaryCodeInfo?.type || (effPrimaryCode === 'None' ? 'None' : (declineRemark || declineReason || undefined)),
           curing_designation: primaryCuringDesig || undefined,
@@ -3123,6 +3127,21 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
                           )}
                         </select>
                       </div>
+
+                      {/* 8. CALLING STAGE REMARK (Card Activation Operator ONLY) */}
+                      {isCardActivationOperator && (
+                        <div>
+                          <label style={{ fontSize: '12px', fontWeight: 800, color: '#334155', display: 'block', marginBottom: '6px', textTransform: 'uppercase' }}>8. CALLING STAGE REMARK</label>
+                          <input
+                            type="text"
+                            disabled={!canEditRemark}
+                            value={callingStageRemark}
+                            onChange={(e) => setCallingStageRemark(e.target.value)}
+                            placeholder="Enter calling stage remark..."
+                            style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px', fontWeight: 600, background: !canEditRemark ? '#f8fafc' : '#fff' }}
+                          />
+                        </div>
+                      )}
 
                       {/* 8. ROLE-WISE EXECUTIVE CODE (manual / editable) */}
                       {(isKycOperator || isSalesExecUser || isCurableOperator) && activeExecField && (

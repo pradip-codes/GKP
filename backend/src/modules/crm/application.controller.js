@@ -2130,6 +2130,7 @@ const listApplications = async (req, res, next) => {
       )`;
       const cardActivationApprovedSQL = `(
         LOWER(TRIM(COALESCE(combined.card_approval_stage, ''))) = 'approved'
+        AND LOWER(TRIM(COALESCE(combined.card_activation_stage, ''))) IN ('inactive', 'not available', 'required')
         AND LOWER(COALESCE(combined.status::text, '')) NOT IN ('rejected', 'cancelled', 'canceled', 'cancel')
       )`;
       cardActivationFilterSQL = ` ${baseBankAccessFilterSQL} AND ${creditCardAppSQL} AND ${cardActivationHdfcScopeSQL} AND ${cardActivationApprovedSQL}`;
@@ -2369,6 +2370,7 @@ const listApplications = async (req, res, next) => {
           COALESCE(NULLIF(a.kyc_stage, ''), NULLIF(pad.kyc_stage, ''), NULLIF(a.vkyc_stage, ''), NULLIF(a.vkyc_status, ''), NULLIF(pad.vkyc_stage, '')) as kyc_stage,
           COALESCE(NULLIF(a.card_approval_stage, ''), NULLIF(pad.card_approval_stage, '')) as card_approval_stage,
           COALESCE(NULLIF(to_jsonb(a)->>'card_activation_stage', ''), NULLIF(to_jsonb(pad)->>'card_activation_stage', '')) as card_activation_stage,
+          COALESCE(NULLIF(to_jsonb(a)->>'calling_stage_remark', ''), NULLIF(to_jsonb(pad)->>'calling_stage_remark', '')) as calling_stage_remark,
           COALESCE(NULLIF(to_jsonb(a)->>'in_process_stage', ''), NULLIF(to_jsonb(pad)->>'in_process_stage', '')) as in_process_stage,
           a.digital_card_issued,
           COALESCE(NULLIF(a.appcode_status, ''), NULLIF(pad.appcode_status, '')) as appcode_status,
@@ -3217,6 +3219,7 @@ const getApplication = async (req, res, next) => {
       if (!isClean(app.curing_address_type) && (pd.curing_address_type || pd.address_type)) app.curing_address_type = pd.curing_address_type || pd.address_type;
       if (!isClean(app.curing_address) && pd.curing_address) app.curing_address = pd.curing_address;
       if (!isClean(app.card_activation_stage) && pd.card_activation_stage) app.card_activation_stage = pd.card_activation_stage;
+      if (!isClean(app.calling_stage_remark) && pd.calling_stage_remark) app.calling_stage_remark = pd.calling_stage_remark;
       if (!isClean(app.in_process_stage) && pd.in_process_stage) app.in_process_stage = pd.in_process_stage;
     }
 
@@ -5929,22 +5932,25 @@ const updateApplicationDetails = async (req, res, next) => {
     const effectiveAddressText = pickBodyStr(['curing_address', 'manual_address', 'address']);
     const effectiveCompanyAddress = pickBodyStr(['company_address']);
     const effectiveCardActivationStage = pickBodyStr(['card_activation_stage']);
+    const effectiveCallingStageRemark = pickBodyStr(['calling_stage_remark']);
     const effectiveInProcessStage = pickBodyStr(['in_process_stage']);
 
-    if (effectiveCardActivationStage !== undefined || effectiveInProcessStage !== undefined) {
+    if (effectiveCardActivationStage !== undefined || effectiveCallingStageRemark !== undefined || effectiveInProcessStage !== undefined) {
       const saveExtraStages = async () => {
         await client.query(`
           UPDATE applications SET
             card_activation_stage = COALESCE($1, card_activation_stage),
-            in_process_stage = COALESCE($2, in_process_stage)
-          WHERE id = $3
-        `, [orNull(effectiveCardActivationStage), orNull(effectiveInProcessStage), app.id]);
+            calling_stage_remark = COALESCE($2, calling_stage_remark),
+            in_process_stage = COALESCE($3, in_process_stage)
+          WHERE id = $4
+        `, [orNull(effectiveCardActivationStage), orNull(effectiveCallingStageRemark), orNull(effectiveInProcessStage), app.id]);
         await client.query(`
           UPDATE physical_application_details SET
             card_activation_stage = COALESCE($1, card_activation_stage),
-            in_process_stage = COALESCE($2, in_process_stage)
-          WHERE application_id = $3
-        `, [orNull(effectiveCardActivationStage), orNull(effectiveInProcessStage), app.id]);
+            calling_stage_remark = COALESCE($2, calling_stage_remark),
+            in_process_stage = COALESCE($3, in_process_stage)
+          WHERE application_id = $4
+        `, [orNull(effectiveCardActivationStage), orNull(effectiveCallingStageRemark), orNull(effectiveInProcessStage), app.id]);
       };
       try {
         await client.query('SAVEPOINT extra_stages_sp');
@@ -5955,16 +5961,16 @@ const updateApplicationDetails = async (req, res, next) => {
         if (extraStageErr.code === '42703') {
           try {
             await client.query('SAVEPOINT extra_stages_ddl_sp');
-            await client.query(`ALTER TABLE applications ADD COLUMN IF NOT EXISTS card_activation_stage VARCHAR(100), ADD COLUMN IF NOT EXISTS in_process_stage VARCHAR(100)`);
-            await client.query(`ALTER TABLE physical_application_details ADD COLUMN IF NOT EXISTS card_activation_stage VARCHAR(100), ADD COLUMN IF NOT EXISTS in_process_stage VARCHAR(100)`);
+            await client.query(`ALTER TABLE applications ADD COLUMN IF NOT EXISTS card_activation_stage VARCHAR(100), ADD COLUMN IF NOT EXISTS calling_stage_remark TEXT, ADD COLUMN IF NOT EXISTS in_process_stage VARCHAR(100)`);
+            await client.query(`ALTER TABLE physical_application_details ADD COLUMN IF NOT EXISTS card_activation_stage VARCHAR(100), ADD COLUMN IF NOT EXISTS calling_stage_remark TEXT, ADD COLUMN IF NOT EXISTS in_process_stage VARCHAR(100)`);
             await saveExtraStages();
             await client.query('RELEASE SAVEPOINT extra_stages_ddl_sp');
           } catch (ddlRetryErr) {
             await client.query('ROLLBACK TO SAVEPOINT extra_stages_ddl_sp').catch(() => {});
-            logger.warn('Failed to persist card_activation_stage / in_process_stage:', ddlRetryErr.message);
+            logger.warn('Failed to persist card_activation_stage / calling_stage_remark / in_process_stage:', ddlRetryErr.message);
           }
         } else {
-          logger.warn('Failed to persist card_activation_stage / in_process_stage:', extraStageErr.message);
+          logger.warn('Failed to persist card_activation_stage / calling_stage_remark / in_process_stage:', extraStageErr.message);
         }
       }
     }
