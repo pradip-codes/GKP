@@ -197,7 +197,7 @@ router.get('/payslip-requests', async (req, res, next) => {
        FROM payslip_requests ps
        JOIN employees e ON e.id = ps.employee_id
        LEFT JOIN users u ON u.id = e.user_id
-       JOIN payroll_records pr ON pr.id = ps.payroll_record_id
+       LEFT JOIN payroll_records pr ON pr.id = ps.payroll_record_id
        WHERE ps.status = $1
        ORDER BY ps.created_at DESC`,
       [status]

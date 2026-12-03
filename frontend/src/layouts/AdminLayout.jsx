@@ -267,6 +267,18 @@ const AdminLayout = () => {
               <span>Payslip Requests</span>
             </NavLink>
 
+            {/* Payroll */}
+            <NavLink to="/hr/payroll" style={navLinkStyle}>
+              <Icons.creditCard size={18} />
+              <span>Payroll</span>
+            </NavLink>
+
+            {/* HR Reports */}
+            <NavLink to="/hr/reports" style={navLinkStyle}>
+              <Icons.dashboard size={18} />
+              <span>HR Reports</span>
+            </NavLink>
+
             {/* HR Attendance */}
             <NavLink to="/hr/attendance" style={navLinkStyle}>
               <Icons.calendar size={18} />

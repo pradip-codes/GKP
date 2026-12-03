@@ -321,16 +321,20 @@ router.post(
       );
 
       await client.query(
-        `INSERT INTO audit_logs (user_id, role, module, action, old_data, new_data, ip, device)
-         VALUES ($1, $2, 'payslip_requests', $3, $4, $5, $6, $7)`,
+        `INSERT INTO audit_logs (user_id, role, action, target_id, details, ip_address)
+         VALUES ($1, $2, $3, $4, $5, $6)`,
         [
           req.user.id,
           req.user.role,
           action === 'APPROVE' ? 'PAYSLIP_REQUEST_APPROVED' : 'PAYSLIP_REQUEST_REJECTED',
-          JSON.stringify({ id: existing.id, status: existing.status, salary_month: existing.salary_month }),
-          JSON.stringify(updatedRows[0]),
-          req.ip || null,
-          req.headers['user-agent'] || null
+          existing.id,
+          JSON.stringify({
+            module: 'payslip_requests',
+            old_data: { id: existing.id, status: existing.status, salary_month: existing.salary_month },
+            new_data: updatedRows[0],
+            device: req.headers['user-agent'] || null
+          }),
+          req.ip || null
         ]
       );
 

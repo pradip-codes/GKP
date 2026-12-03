@@ -193,10 +193,12 @@ async function ensureEmployeeSchema() {
         CREATE TABLE IF NOT EXISTS employee_sales_report_banks (
           id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
           report_id UUID NOT NULL REFERENCES employee_sales_reports(id) ON DELETE CASCADE,
-          bank_id UUID NOT NULL REFERENCES banks(id) ON DELETE CASCADE,
+          bank_id UUID REFERENCES banks(id) ON DELETE SET NULL,
+          bank_name VARCHAR(100),
           cards_sold INTEGER NOT NULL DEFAULT 0,
           created_at TIMESTAMPTZ DEFAULT NOW()
         );
+        ALTER TABLE employee_sales_report_banks ADD COLUMN IF NOT EXISTS bank_name VARCHAR(100);
         CREATE TABLE IF NOT EXISTS employee_incentive_rules (
           id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
           employee_id UUID NOT NULL REFERENCES employees(id) ON DELETE CASCADE,

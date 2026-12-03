@@ -158,7 +158,7 @@ router.post('/payslips/:id/request', async (req, res, next) => {
 router.get('/payslips/:id/download', async (req, res, next) => {
   try {
     const { rows } = await query(
-      `SELECT pr.*, ps.status AS request_status
+      `SELECT pr.*, ps.status AS request_status, ps.rejection_reason AS request_rejection_reason
        FROM payroll_records pr
        LEFT JOIN payslip_requests ps ON ps.payroll_record_id = pr.id
        WHERE pr.id = $1 AND pr.employee_id = $2`,
@@ -171,7 +171,7 @@ router.get('/payslips/:id/download', async (req, res, next) => {
       return res.status(403).json({
         success: false,
         message: r.request_status === 'REJECTED'
-          ? `Payslip request rejected${r.rejection_reason ? ': ' + r.rejection_reason : ''}`
+          ? `Payslip request rejected${r.request_rejection_reason ? ': ' + r.request_rejection_reason : ''}`
           : 'Payslip download is not approved yet. Please request a payslip.'
       });
     }
