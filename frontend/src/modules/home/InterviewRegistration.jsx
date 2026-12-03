@@ -12,6 +12,14 @@ import {
 import { ALL_INDIAN_STATES, getDistrictsForState } from '../../data/indianStatesDistricts';
 import { useMsg91OTP } from '../../hooks/useMsg91OTP';
 
+// All Indian languages for the Fluent Languages multi-select
+const INDIAN_LANGUAGES = [
+  'Hindi', 'English', 'Bengali', 'Telugu', 'Marathi', 'Tamil', 'Gujarati', 'Urdu',
+  'Kannada', 'Odia', 'Malayalam', 'Punjabi', 'Assamese', 'Maithili', 'Santali',
+  'Kashmiri', 'Nepali', 'Sindhi', 'Dogri', 'Konkani', 'Bodo', 'Manipur (Meitei)',
+  'Dzongkha', 'Sanskrit', 'Konkani (Goan)', 'Tulu', 'Kodava', 'Mizo', 'Garo', 'Hmar'
+];
+
 export default function InterviewRegistration() {
   const { C } = useTheme();
   const navigate = useNavigate();
@@ -28,6 +36,7 @@ export default function InterviewRegistration() {
   const [infoMsg, setInfoMsg] = useState('');
   const [referenceCode, setReferenceCode] = useState('');
   const [copiedRef, setCopiedRef] = useState(false);
+  const [langSearch, setLangSearch] = useState('');
 
   // ── Form State ──
   const [formData, setFormData] = useState({
@@ -71,6 +80,7 @@ export default function InterviewRegistration() {
     notice_period_days: '0',
     comfortable_with_location: true,
     relevant_experience: true,
+    fluent_languages: [],
 
     // HR & Source
     how_did_you_hear: 'WorkIndia / Job Portal',
@@ -800,6 +810,7 @@ export default function InterviewRegistration() {
       notice_period_days: formData.notice_period_days || '0',
       comfortable_with_location: formData.comfortable_with_location,
       relevant_experience: formData.relevant_experience,
+      fluent_languages: formData.fluent_languages,
       how_did_you_hear: formData.how_did_you_hear,
       selected_hr: formData.selected_hr,
       hr_id: formData.hr_id || null,
@@ -1944,6 +1955,71 @@ export default function InterviewRegistration() {
                   <option value="Yes">Yes - Direct Financial / Domain Experience</option>
                   <option value="No">No - Related / Fresh Experience</option>
                 </select>
+              </div>
+
+              {/* Fluent Languages — searchable multi-select */}
+              <div style={{ gridColumn: '1 / -1' }}>
+                <label style={{ display: 'block', fontSize: '13px', fontWeight: 700, marginBottom: '6px' }}>
+                  Fluent Languages {formData.fluent_languages.length > 0 && <span style={{ color: C.teal || '#0F766E', fontWeight: 600 }}>({formData.fluent_languages.length} selected)</span>}
+                </label>
+                <input
+                  type="text"
+                  value={langSearch}
+                  onChange={(e) => setLangSearch(e.target.value)}
+                  placeholder="Search languages..."
+                  style={{ width: '100%', padding: '10px 14px', background: C.bgSecondary, border: `1px solid ${C.border}`, borderRadius: '10px', color: C.text, boxSizing: 'border-box', marginBottom: '10px', fontSize: '13px' }}
+                />
+                {/* Selected chips */}
+                {formData.fluent_languages.length > 0 && (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '10px' }}>
+                    {formData.fluent_languages.map(lang => (
+                      <span key={lang} style={{
+                        display: 'inline-flex', alignItems: 'center', gap: '6px',
+                        background: `${C.teal || '#0F766E'}18`, color: C.teal || '#0F766E',
+                        border: `1px solid ${C.teal || '#0F766E'}40`, borderRadius: '16px',
+                        padding: '4px 10px', fontSize: '12px', fontWeight: 700
+                      }}>
+                        {lang}
+                        <button type="button" onClick={() => setFormData(p => ({ ...p, fluent_languages: p.fluent_languages.filter(l => l !== lang) }))}
+                          style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', fontSize: '13px', fontWeight: 900, padding: 0 }}>×</button>
+                      </span>
+                    ))}
+                  </div>
+                )}
+                {/* Language options */}
+                <div style={{
+                  maxHeight: '180px', overflowY: 'auto', display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: '6px',
+                  padding: '10px', background: C.bgSecondary, border: `1px solid ${C.border}`, borderRadius: '10px'
+                }}>
+                  {INDIAN_LANGUAGES.filter(l => l.toLowerCase().includes(langSearch.trim().toLowerCase())).map(lang => {
+                    const selected = formData.fluent_languages.includes(lang);
+                    return (
+                      <button
+                        key={lang}
+                        type="button"
+                        onClick={() => setFormData(p => ({
+                          ...p,
+                          fluent_languages: selected
+                            ? p.fluent_languages.filter(l => l !== lang)
+                            : [...p.fluent_languages, lang]
+                        }))}
+                        style={{
+                          padding: '7px 10px', borderRadius: '8px', cursor: 'pointer', fontSize: '12px', fontWeight: 700,
+                          border: selected ? `1.5px solid ${C.teal || '#0F766E'}` : `1px solid ${C.border}`,
+                          background: selected ? `${C.teal || '#0F766E'}20` : C.card,
+                          color: selected ? (C.teal || '#0F766E') : C.text,
+                          textAlign: 'left', transition: 'all 0.15s ease'
+                        }}
+                      >
+                        {selected ? '✓ ' : ''}{lang}
+                      </button>
+                    );
+                  })}
+                  {INDIAN_LANGUAGES.filter(l => l.toLowerCase().includes(langSearch.trim().toLowerCase())).length === 0 && (
+                    <div style={{ gridColumn: '1 / -1', fontSize: '12px', color: C.textLight, padding: '8px' }}>No languages match your search</div>
+                  )}
+                </div>
               </div>
 
             </div>

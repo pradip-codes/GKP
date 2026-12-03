@@ -29,6 +29,8 @@ async function migrateCandidateExtendedFields() {
       `ALTER TABLE employee_candidates ADD COLUMN IF NOT EXISTS previous_salary DECIMAL(12,2)`,
       `ALTER TABLE employee_candidates ADD COLUMN IF NOT EXISTS selected_hr VARCHAR(100)`,
       `ALTER TABLE employee_candidates ADD COLUMN IF NOT EXISTS hr_reference VARCHAR(255)`,
+      `ALTER TABLE employee_candidates ADD COLUMN IF NOT EXISTS fluent_languages TEXT`,
+      `ALTER TABLE employees ADD COLUMN IF NOT EXISTS fluent_languages TEXT`,
     ];
 
     for (const stmt of columns) {

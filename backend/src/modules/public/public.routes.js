@@ -295,7 +295,7 @@ router.post('/register', upload.single('resume'), async (req, res, next) => {
       current_company, current_designation, last_salary_ctc, expected_salary, previous_salary,
       immediate_joining, notice_period_days, comfortable_with_location,
       relevant_experience, how_did_you_hear, referred_by_employee_id,
-      target_role, hr_name, selected_hr, hr_reference, hr_id, assigned_hr_id
+      target_role, hr_name, selected_hr, hr_reference, hr_id, assigned_hr_id, fluent_languages
     } = req.body;
 
     if (!full_name || !mobile_number || !email_id || !highest_qualification) {
@@ -367,7 +367,7 @@ router.post('/register', upload.single('resume'), async (req, res, next) => {
         resume_url, resume_file_name, target_role, hr_name, selected_hr, hr_reference,
         assigned_hr_id, assigned_hr_name,
         mobile_verified, email_verified, otp_verified,
-        interview_status
+        interview_status, fluent_languages
       ) VALUES (
         $1, $2, $3, $4, $5, $6,
         $7, $8, $9, $10,
@@ -380,7 +380,7 @@ router.post('/register', upload.single('resume'), async (req, res, next) => {
         $36, $37, $38, $39, $40, $41,
         $42, $43,
         true, true, true,
-        'REGISTERED'
+        'REGISTERED', $44
       ) RETURNING id, reference_code, interview_status, created_at
     `;
 
@@ -524,7 +524,10 @@ router.post('/register', upload.single('resume'), async (req, res, next) => {
       cleanSelectedHr,
       cleanStr(hr_reference) || (isOtherHr ? cleanHrName : null),
       isRealHrSelected ? assignedHrUser.id : null,
-      isRealHrSelected ? assignedHrUser.full_name : null
+      isRealHrSelected ? assignedHrUser.full_name : null,
+      Array.isArray(fluent_languages)
+        ? fluent_languages.map(l => String(l).trim()).filter(Boolean).join(', ') || null
+        : cleanStr(fluent_languages)
     ];
 
     const { rows } = await query(insertQuery, values);
@@ -547,16 +550,21 @@ router.post('/register', upload.single('resume'), async (req, res, next) => {
             `INSERT INTO employees (
               employee_id, user_id, candidate_id, full_name, mobile_number, email_id,
               date_of_birth, current_address, designation, department, joining_date,
-              employment_type, offered_salary, recruitment_source, employee_status, activation_status
+              employment_type, offered_salary, recruitment_source, employee_status, activation_status,
+              fluent_languages
             ) VALUES (
               $1, $2, $3, $4, $5, $6,
               $7, $8, $9, 'Sales & Support', CURRENT_DATE,
-              $10, $11, $12, 'ONBOARDING', 'PENDING'
+              $10, $11, $12, 'ONBOARDING', 'PENDING',
+              $13
             ) ON CONFLICT (mobile_number) DO NOTHING RETURNING id`,
             [
               empCode, uId, registeredCand.id, full_name.trim(), mobile_number.trim(), email_id.trim().toLowerCase(),
               parseDate(date_of_birth), finalAddress, target_role || 'TC',
-              experience_type === 'Fresher' ? 'Full-time' : 'Experienced', parseNum(expected_salary) || parseNum(previous_salary) || 18000, how_did_you_hear || 'Career Portal'
+              experience_type === 'Fresher' ? 'Full-time' : 'Experienced', parseNum(expected_salary) || parseNum(previous_salary) || 18000, how_did_you_hear || 'Career Portal',
+              Array.isArray(fluent_languages)
+                ? fluent_languages.map(l => String(l).trim()).filter(Boolean).join(', ') || null
+                : cleanStr(fluent_languages)
             ]
           );
           const eId = empRes.rows[0]?.id;

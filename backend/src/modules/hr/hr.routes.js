@@ -469,18 +469,19 @@ router.post('/candidates/:id/select', async (req, res, next) => {
         employee_id, user_id, candidate_id, full_name, mobile_number, email_id,
         date_of_birth, current_address, designation, department, joining_date,
         employment_type, offered_salary, recruitment_source, interviewer_id,
-        interview_feedback, interview_result, employee_status, activation_status, created_by
+        interview_feedback, interview_result, employee_status, activation_status, created_by,
+        fluent_languages
       ) VALUES (
         $1, $2, $3, $4, $5, $6,
         $7, $8, $9, $10, $11,
         $12, $13, $14, $15,
-        $16, 'SELECTED', 'ONBOARDING', 'PENDING', $17
+        $16, 'SELECTED', 'ONBOARDING', 'PENDING', $17, $18
       ) ON CONFLICT (user_id) DO UPDATE SET designation = EXCLUDED.designation RETURNING *`,
       [
         employee_id, userId, id, candidate.full_name, candidate.mobile_number, candidate.email_id,
         candidate.date_of_birth, candidate.current_address, offered_designation, offered_department, expected_joining_date || new Date(),
         employment_type, offered_salary, candidate.how_did_you_hear || 'Career Portal', req.user.id,
-        candidate.interview_feedback, req.user.id
+        candidate.interview_feedback, req.user.id, candidate.fluent_languages || null
       ]
     );
 

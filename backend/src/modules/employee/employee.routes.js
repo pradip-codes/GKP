@@ -595,7 +595,7 @@ router.get('/profile', async (req, res, next) => {
     ] = await Promise.all([
       // 1. Employee profile record (strict join on candidate_id or exact reference_code)
       query(`
-        SELECT e.*, c.resume_url
+        SELECT e.*, c.resume_url, COALESCE(e.fluent_languages, c.fluent_languages) AS fluent_languages
         FROM employees e
         LEFT JOIN employee_candidates c ON (e.candidate_id IS NOT NULL AND c.id = e.candidate_id) OR (e.candidate_id IS NULL AND c.reference_code = e.employee_id)
         WHERE e.id = $1

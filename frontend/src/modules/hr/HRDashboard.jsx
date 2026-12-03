@@ -1055,6 +1055,13 @@ export default function HRDashboard() {
                   <div style={{ fontSize: '11px', color: C.textMid, fontWeight: 500 }}>Address</div>
                   <div style={{ fontSize: '12px', color: C.text, marginTop: '2px' }}>{viewCandModal.current_address || '—'}</div>
                 </div>
+
+                <div style={{ background: C.bgSecondary, padding: '10px 12px', borderRadius: '6px', border: `1px solid ${C.border}` }}>
+                  <div style={{ fontSize: '11px', color: C.textMid, fontWeight: 500 }}>Fluent Languages</div>
+                  <div style={{ fontSize: '12px', color: C.text, marginTop: '2px', lineHeight: 1.5 }}>
+                    {viewCandModal.fluent_languages || '—'}
+                  </div>
+                </div>
               </div>
 
               {/* Offer Terms */}

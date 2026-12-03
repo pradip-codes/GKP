@@ -127,6 +127,7 @@ export const SUPER_ADMIN_NAV_SECTIONS: { title: string; titleKey: string; items:
       { label: 'Banners', k: 'drawer.banners', icon: 'image', route: '/(app)/super-admin/banners' },
       { label: 'Contest Manager', k: 'drawer.contestManager', icon: 'trophy', route: '/(app)/super-admin/contests' },
       { label: 'Homepage Sections', k: 'drawer.homepageSections', icon: 'albums', route: '/(app)/super-admin/sections' },
+      { label: 'Links', k: 'drawer.links', icon: 'link', route: '/(app)/super-admin/links' },
     ],
   },
   {

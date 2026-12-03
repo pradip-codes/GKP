@@ -241,6 +241,7 @@ export default function EmployeeProfileScreen() {
             <InfoRow label={i18n.t('employee_profile.gender','GENDER')} value={jDetails.gender || emp.gender || 'N/A'} />
             <InfoRow label={i18n.t('employee_profile.mobile_phone','MOBILE PHONE')} value={jDetails.mobile_number || emp.mobile_number || emp.mobile || 'N/A'} />
             <InfoRow label={i18n.t('employee_profile.email_address','EMAIL ADDRESS')} value={jDetails.email_id || emp.email_id || emp.email || 'N/A'} />
+            <InfoRow label="FLUENT LANGUAGES" value={emp.fluent_languages || jDetails.fluent_languages || 'N/A'} />
             <InfoRow label={i18n.t('employee_profile.current_residence_address','CURRENT RESIDENCE ADDRESS')} value={jDetails.current_address || emp.current_address || 'Registered Residential Address'} />
           </View>
         );

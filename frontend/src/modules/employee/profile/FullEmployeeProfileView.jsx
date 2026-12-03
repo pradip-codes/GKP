@@ -611,6 +611,10 @@ Generated On  : ${new Date().toLocaleString()}
               <span style={{ fontSize: '11px', color: C.textMid, fontWeight: 800, textTransform: 'uppercase' }}>Email Address</span>
               <strong style={{ display: 'block', marginTop: '2px' }}>{jDetails.email_id || emp.email_id || emp.email || 'N/A'}</strong>
             </div>
+            <div>
+              <span style={{ fontSize: '11px', color: C.textMid, fontWeight: 800, textTransform: 'uppercase' }}>Fluent Languages</span>
+              <strong style={{ display: 'block', marginTop: '2px' }}>{emp.fluent_languages || jDetails.fluent_languages || 'N/A'}</strong>
+            </div>
 
             <div style={{ gridColumn: '1 / -1' }}>
               <span style={{ fontSize: '11px', color: C.textMid, fontWeight: 800, textTransform: 'uppercase' }}>Current Residence Address</span>
