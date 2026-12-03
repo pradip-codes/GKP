@@ -13,6 +13,8 @@ import {
   Image,
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
+import * as FileSystem from 'expo-file-system/legacy';
+import * as Sharing from 'expo-sharing';
 import { router } from 'expo-router';
 import { useTheme } from '../../../contexts/ThemeContext';
 import { colors } from '../../../theme/colors';
@@ -54,6 +56,8 @@ export default function SuperAdminAttendanceScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0]);
+  const [period, setPeriod] = useState<'day' | 'week' | 'month'>('day');
+  const [exporting, setExporting] = useState(false);
   const [summary, setSummary] = useState<AttendanceSummary | null>(null);
   const [records, setRecords] = useState<AttendanceRecord[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -91,14 +95,22 @@ export default function SuperAdminAttendanceScreen() {
     }
   };
 
+  // Date range for the selected period ending on selectedDate
+  const getDateRange = () => {
+    const end = new Date(selectedDate + 'T00:00:00');
+    const start = new Date(end);
+    if (period === 'week') start.setDate(end.getDate() - 6);
+    else if (period === 'month') start.setDate(end.getDate() - 29);
+    const fmt = (d: Date) => d.toISOString().split('T')[0];
+    return { startDate: fmt(start), endDate: fmt(end) };
+  };
+
   const loadHistoryAttendance = async () => {
     try {
       setError(null);
+      const { startDate, endDate } = getDateRange();
       const res = await apiClient.get('/attendance/admin/history', {
-        params: {
-          startDate: selectedDate,
-          endDate: selectedDate,
-        }
+        params: { startDate, endDate }
       });
       if (res.data?.success) {
         setSummary(res.data.data.summary);
@@ -135,7 +147,41 @@ export default function SuperAdminAttendanceScreen() {
     } else {
       loadMissingEnrollments();
     }
-  }, [activeTab, selectedDate]);
+  }, [activeTab, selectedDate, period]);
+
+  const handleExport = async (format: 'csv' | 'xlsx') => {
+    try {
+      setExporting(true);
+      const { startDate, endDate } = getDateRange();
+      const res = await apiClient.get('/attendance/admin/reports/export', {
+        params: { format, start_date: startDate, end_date: endDate },
+        responseType: 'arraybuffer',
+      });
+      const buffer = res.data as ArrayBuffer;
+      const bytes = new Uint8Array(buffer);
+      let binary = '';
+      const chunk = 0x8000;
+      for (let i = 0; i < bytes.length; i += chunk) {
+        binary += String.fromCharCode.apply(null, Array.from(bytes.subarray(i, i + chunk)) as any);
+      }
+      const base64 = global.btoa ? global.btoa(binary) : binary;
+      const ext = format === 'xlsx' ? 'xlsx' : 'csv';
+      const mime = format === 'xlsx'
+        ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        : 'text/csv';
+      const uri = `${FileSystem.cacheDirectory}attendance-report-${startDate}-to-${endDate}.${ext}`;
+      await FileSystem.writeAsStringAsync(uri, base64, { encoding: FileSystem.EncodingType.Base64 });
+      if (await Sharing.isAvailableAsync()) {
+        await Sharing.shareAsync(uri, { mimeType: mime, dialogTitle: 'Export Attendance Report' });
+      } else {
+        Alert.alert('Export Ready', `File saved: ${uri}`);
+      }
+    } catch (err: any) {
+      Alert.alert('Export Failed', err.response?.data?.message || err.message || 'Could not export attendance report');
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const onRefresh = () => {
     setRefreshing(true);
@@ -413,9 +459,50 @@ export default function SuperAdminAttendanceScreen() {
       ) : (
       /* Attendance Records */
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>
-          {activeTab === 'today' ? 'Today\'s Attendance' : 'Attendance Records'}
-        </Text>
+        <View style={styles.sectionHeaderRow}>
+          <Text style={styles.sectionTitle}>
+            {activeTab === 'today' ? 'Today\'s Attendance' : 'Attendance Records'}
+          </Text>
+          {activeTab === 'history' && (
+            <View style={styles.exportRow}>
+              <TouchableOpacity
+                style={[styles.exportBtn, { backgroundColor: '#008A60' }]}
+                onPress={() => handleExport('csv')}
+                disabled={exporting}
+              >
+                {exporting ? <ActivityIndicator size="small" color="#fff" /> : <Icon name="download" size={13} color="#fff" />}
+                <Text style={styles.exportBtnText}>CSV</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.exportBtn, { backgroundColor: '#1D4ED8' }]}
+                onPress={() => handleExport('xlsx')}
+                disabled={exporting}
+              >
+                {exporting ? <ActivityIndicator size="small" color="#fff" /> : <Icon name="download" size={13} color="#fff" />}
+                <Text style={styles.exportBtnText}>Excel</Text>
+              </TouchableOpacity>
+            </View>
+          )}
+        </View>
+
+        {activeTab === 'history' && (
+          <View style={styles.periodRow}>
+            {(['day', 'week', 'month'] as const).map((p) => (
+              <TouchableOpacity
+                key={p}
+                style={[styles.periodChip, period === p && styles.periodChipActive]}
+                onPress={() => setPeriod(p)}
+              >
+                <Text style={[styles.periodChipText, period === p && styles.periodChipTextActive]}>
+                  {p === 'day' ? 'Day' : p === 'week' ? 'Week' : 'Month'}
+                </Text>
+              </TouchableOpacity>
+            ))}
+            <Text style={styles.periodRangeText}>
+              {getDateRange().startDate} → {getDateRange().endDate}
+            </Text>
+          </View>
+        )}
 
         {records.length === 0 ? (
           <Card style={styles.emptyCard}>
@@ -614,6 +701,62 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: colors.text,
     marginBottom: spacing.md,
+  },
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: spacing.sm,
+  },
+  exportRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  exportBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 8,
+  },
+  exportBtnText: {
+    color: '#fff',
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  periodRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: spacing.md,
+    flexWrap: 'wrap',
+  },
+  periodChip: {
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.card,
+  },
+  periodChipActive: {
+    backgroundColor: '#008A60',
+    borderColor: '#008A60',
+  },
+  periodChipText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.textMid,
+  },
+  periodChipTextActive: {
+    color: '#fff',
+  },
+  periodRangeText: {
+    fontSize: 11,
+    color: colors.textLight,
+    fontWeight: '600',
+    marginLeft: 'auto',
   },
   emptyCard: {
     padding: spacing.xl,
