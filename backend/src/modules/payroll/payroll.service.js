@@ -90,12 +90,19 @@ function computeProfessionalTax(grossEarnings, month, cfg) {
 // ── Salary structure resolution ───────────────────────────────────────────────
 // Priority: active employee_salary_structures → employees.offered_salary fallback
 async function resolveSalaryStructure(employeeId) {
-  const { rows } = await query(
-    `SELECT * FROM employee_salary_structures
-     WHERE employee_id = $1 AND is_active = true
-     ORDER BY effective_from DESC LIMIT 1`,
-    [employeeId]
-  );
+  let rows = [];
+  try {
+    const res = await query(
+      `SELECT * FROM employee_salary_structures
+       WHERE employee_id = $1 AND is_active = true
+       ORDER BY effective_from DESC LIMIT 1`,
+      [employeeId]
+    );
+    rows = res.rows;
+  } catch (e) {
+    if (e.code !== '42P01') throw e;
+    logger.warn('[PAYROLL] employee_salary_structures table missing, falling back to offered_salary');
+  }
   if (rows.length > 0) {
     const s = rows[0];
     return {
@@ -137,7 +144,10 @@ async function getAttendanceSummary(employeeId, year, month, joiningDate = null,
      WHERE employee_id = $1 AND attendance_date BETWEEN $2::date AND $3::date
      GROUP BY status`,
     [employeeId, start, end]
-  );
+  ).catch((e) => {
+    if (e.code === '42P01') return { rows: [] };
+    throw e;
+  });
   const summary = { PRESENT: 0, LATE: 0, HALF_DAY: 0, LEAVE: 0, ABSENT: 0, HOLIDAY: 0 };
   rows.forEach((r) => { summary[r.status] = (summary[r.status] || 0) + r.cnt; });
   const hasAttendanceData = rows.length > 0;
@@ -177,7 +187,10 @@ async function getMonthIncentive(employeeId, year, month) {
        AND status NOT IN ('CANCELLED','REVERSED','FAILED')
        AND created_at::date BETWEEN $2::date AND $3::date`,
     [employeeId, start, end]
-  );
+  ).catch((e) => {
+    if (e.code === '42P01') return { rows: [{ total: 0, cnt: 0 }] };
+    throw e;
+  });
   const bonusTx = await query(
     `SELECT COALESCE(SUM(bonus_amount),0)::float AS total
      FROM employee_bonus_transactions
@@ -226,7 +239,11 @@ const round2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
 async function computePayroll(employeeId, year, month) {
   const cfg = await getPayrollConfig();
   const structure = await resolveSalaryStructure(employeeId);
-  const { rows: empRows } = await query(`SELECT joining_date FROM employees WHERE id = $1`, [employeeId]);
+  const { rows: empRows } = await query(`SELECT joining_date FROM employees WHERE id = $1`, [employeeId])
+    .catch((e) => {
+      if (e.code === '42703') return { rows: [] };
+      throw e;
+    });
   const attendance = await getAttendanceSummary(employeeId, year, month, empRows[0]?.joining_date || null, cfg.workingDaysType);
   const incentive = await getMonthIncentive(employeeId, year, month);
   const overtime = await getMonthOvertime(employeeId, year, month);

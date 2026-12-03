@@ -327,49 +327,81 @@ router.post(
       }
 
       const nextStatus = action === 'APPROVE' ? 'APPROVED' : 'REJECTED';
-      const { rows: updatedRows } = await client.query(
-        `UPDATE payslip_requests
-         SET status = $2,
-             payroll_verified = $3,
-             review_note = $4,
-             rejection_reason = CASE WHEN $2 = 'REJECTED' THEN $4 ELSE NULL END,
-             reviewed_by = $5,
-             reviewed_at = NOW(),
-             payslip_file_key = COALESCE($6, payslip_file_key),
-             payslip_file_name = COALESCE($7, payslip_file_name),
-             payslip_file_url = COALESCE($8, payslip_file_url),
-             updated_at = NOW()
-         WHERE id = $1
-         RETURNING id, employee_id, salary_month, status, payroll_verified, review_note, reviewed_at, payslip_file_name`,
-        [
-          reqId,
-          nextStatus,
-          action === 'APPROVE' ? true : false,
-          reviewNote,
-          req.user.id,
-          storedFile?.key || null,
-          storedFile ? (req.file?.originalname || storedFile.originalFilename) : null,
-          storedFile?.url || null
-        ]
-      );
+      const updateParams = [
+        reqId,
+        nextStatus,
+        action === 'APPROVE' ? true : false,
+        reviewNote,
+        req.user.id,
+        storedFile?.key || null,
+        storedFile ? (req.file?.originalname || storedFile.originalFilename) : null,
+        storedFile?.url || null
+      ];
+      let updatedRows;
+      try {
+        const upd = await client.query(
+          `UPDATE payslip_requests
+           SET status = $2,
+               payroll_verified = $3,
+               review_note = $4,
+               rejection_reason = CASE WHEN $2 = 'REJECTED' THEN $4 ELSE NULL END,
+               reviewed_by = $5,
+               reviewed_at = NOW(),
+               payslip_file_key = COALESCE($6, payslip_file_key),
+               payslip_file_name = COALESCE($7, payslip_file_name),
+               payslip_file_url = COALESCE($8, payslip_file_url),
+               payroll_record_id = COALESCE($9, payroll_record_id),
+               updated_at = NOW()
+           WHERE id = $1
+           RETURNING id, employee_id, salary_month, status, payroll_verified, review_note, reviewed_at, payslip_file_name`,
+          [...updateParams, resolvedPayrollRecordId || null]
+        );
+        updatedRows = upd.rows;
+      } catch (updErr) {
+        if (updErr.code !== '42703') throw updErr;
+        const updFallback = await client.query(
+          `UPDATE payslip_requests
+           SET status = $2,
+               payroll_verified = $3,
+               review_note = $4,
+               rejection_reason = CASE WHEN $2 = 'REJECTED' THEN $4 ELSE NULL END,
+               reviewed_by = $5,
+               reviewed_at = NOW(),
+               payslip_file_key = COALESCE($6, payslip_file_key),
+               payslip_file_name = COALESCE($7, payslip_file_name),
+               payslip_file_url = COALESCE($8, payslip_file_url),
+               updated_at = NOW()
+           WHERE id = $1
+           RETURNING id, employee_id, salary_month, status, payroll_verified, review_note, reviewed_at, payslip_file_name`,
+          updateParams
+        );
+        updatedRows = updFallback.rows;
+      }
 
-      await client.query(
-        `INSERT INTO audit_logs (user_id, role, action, target_id, details, ip_address)
-         VALUES ($1, $2, $3, $4, $5, $6)`,
-        [
-          req.user.id,
-          req.user.role,
-          action === 'APPROVE' ? 'PAYSLIP_REQUEST_APPROVED' : 'PAYSLIP_REQUEST_REJECTED',
-          existing.id,
-          JSON.stringify({
-            module: 'payslip_requests',
-            old_data: { id: existing.id, status: existing.status, salary_month: existing.salary_month },
-            new_data: updatedRows[0],
-            device: req.headers['user-agent'] || null
-          }),
-          req.ip || null
-        ]
-      );
+      try {
+        await client.query('SAVEPOINT audit_log_sp');
+        await client.query(
+          `INSERT INTO audit_logs (user_id, role, action, target_id, details, ip_address)
+           VALUES ($1, $2, $3, $4, $5, $6)`,
+          [
+            req.user.id,
+            req.user.role,
+            action === 'APPROVE' ? 'PAYSLIP_REQUEST_APPROVED' : 'PAYSLIP_REQUEST_REJECTED',
+            existing.id,
+            JSON.stringify({
+              module: 'payslip_requests',
+              old_data: { id: existing.id, status: existing.status, salary_month: existing.salary_month },
+              new_data: updatedRows[0],
+              device: req.headers['user-agent'] || null
+            }),
+            req.ip || null
+          ]
+        );
+        await client.query('RELEASE SAVEPOINT audit_log_sp');
+      } catch (auditErr) {
+        await client.query('ROLLBACK TO SAVEPOINT audit_log_sp').catch(() => {});
+        logger.warn('[HR PAYSLIP] Audit log insert failed:', auditErr.message);
+      }
 
       await client.query('COMMIT');
 
@@ -390,6 +422,7 @@ router.post(
       return success(res, updatedRows[0], `Payslip request ${nextStatus.toLowerCase()}`);
     } catch (err) {
       if (client) await client.query('ROLLBACK').catch(() => {});
+      logger.error('[HR PAYSLIP] Review failed:', err);
       next(err);
     } finally {
       if (client) client.release();
