@@ -3388,7 +3388,8 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
                             <option value="V+ active">V+ active</option>
                             <option value="Inactive">Inactive</option>
                             <option value="Not Available">Not Available</option>
-                            {cardActivationStage && !['None', 'Transaction active', 'V+ active', 'Inactive', 'Not Available', ''].includes(cardActivationStage) && (
+                            <option value="Required">Required</option>
+                            {cardActivationStage && !['None', 'Transaction active', 'V+ active', 'Inactive', 'Not Available', 'Required', ''].includes(cardActivationStage) && (
                               <option value={cardActivationStage}>{cardActivationStage}</option>
                             )}
                           </select>

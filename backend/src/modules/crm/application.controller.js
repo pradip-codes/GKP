@@ -2087,7 +2087,7 @@ const listApplications = async (req, res, next) => {
     let remarkOperatorFilterSQL = '';
     if (isRemarkOperatorUser && req.user?.id) {
       const panCheckCondition = `(((LOWER(COALESCE(combined.bank_code, '')) <> 'sbi' AND LOWER(COALESCE(combined.bank_name, '')) NOT LIKE '%sbi%') OR LOWER(COALESCE(combined.bank_name, '')) LIKE '%tata%' OR LOWER(COALESCE(combined.bank_code, '')) LIKE '%tata%') OR LOWER(COALESCE(combined.pan_check, 'no')) = 'yes')`;
-      remarkOperatorFilterSQL = ` ${baseBankAccessFilterSQL} AND ${panCheckCondition} AND (COALESCE(combined.dispatch_status, '') = '' OR LOWER(COALESCE(combined.dispatch_status, 'none')) IN ('none', 'na', 'n/a')) AND combined.status NOT IN ('rejected', 'declined', 'cancelled') AND LOWER(COALESCE(combined.bank_remark, '')) NOT LIKE '%pan%reject%'`;
+      remarkOperatorFilterSQL = ` ${baseBankAccessFilterSQL} AND ${panCheckCondition} AND (LOWER(TRIM(COALESCE(combined.dispatch_status, ''))) IN ('', 'none', 'na', 'n/a')) AND LOWER(COALESCE(combined.status::text, '')) NOT IN ('rejected', 'declined', 'cancelled', 'canceled', 'cancel') AND LOWER(COALESCE(combined.bank_remark, '')) NOT LIKE '%pan%reject%'`;
     }
 
     let finalStatusOperatorFilterSQL = '';
@@ -2130,7 +2130,7 @@ const listApplications = async (req, res, next) => {
       )`;
       const cardActivationApprovedSQL = `(
         LOWER(TRIM(COALESCE(combined.card_approval_stage, ''))) = 'approved'
-        AND LOWER(TRIM(COALESCE(combined.card_activation_stage, ''))) IN ('inactive', 'not available', 'required')
+        AND LOWER(TRIM(COALESCE(combined.card_activation_stage, ''))) NOT IN ('transaction active', 'v+ active')
         AND LOWER(COALESCE(combined.status::text, '')) NOT IN ('rejected', 'cancelled', 'canceled', 'cancel')
       )`;
       cardActivationFilterSQL = ` ${baseBankAccessFilterSQL} AND ${creditCardAppSQL} AND ${cardActivationHdfcScopeSQL} AND ${cardActivationApprovedSQL}`;
