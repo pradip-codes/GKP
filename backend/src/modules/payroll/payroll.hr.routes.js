@@ -263,7 +263,10 @@ router.get('/documents', async (req, res, next) => {
       params
     );
     res.json({ success: true, data: rows });
-  } catch (err) { next(err); }
+  } catch (err) {
+    if (err.code === '42P01') return res.json({ success: true, data: [] });
+    next(err);
+  }
 });
 
 // POST /api/v1/hr/payroll/documents — upload document for an employee
@@ -320,7 +323,10 @@ router.get('/employees', async (req, res, next) => {
        ORDER BY e.full_name ASC LIMIT 500`
     );
     res.json({ success: true, data: rows });
-  } catch (err) { next(err); }
+  } catch (err) {
+    if (err.code === '42P01') return res.json({ success: true, data: [] });
+    next(err);
+  }
 });
 
 // ── Overtime Records ──────────────────────────────────────────────────────────
@@ -339,7 +345,10 @@ router.get('/overtime', async (req, res, next) => {
       [start, end]
     );
     res.json({ success: true, data: rows });
-  } catch (err) { next(err); }
+  } catch (err) {
+    if (err.code === '42P01') return res.json({ success: true, data: [] });
+    next(err);
+  }
 });
 
 router.post('/overtime', async (req, res, next) => {
@@ -399,7 +408,10 @@ router.get('/adjustments', async (req, res, next) => {
       [year, month]
     );
     res.json({ success: true, data: rows });
-  } catch (err) { next(err); }
+  } catch (err) {
+    if (err.code === '42P01') return res.json({ success: true, data: [] });
+    next(err);
+  }
 });
 
 router.post('/adjustments', async (req, res, next) => {

@@ -26,7 +26,8 @@ async function migratePayrollV2() {
         ADD COLUMN IF NOT EXISTS overtime_hours NUMERIC(6,2) NOT NULL DEFAULT 0,
         ADD COLUMN IF NOT EXISTS bonus_amount DECIMAL(12,2) NOT NULL DEFAULT 0,
         ADD COLUMN IF NOT EXISTS other_earnings_amount DECIMAL(12,2) NOT NULL DEFAULT 0,
-        ADD COLUMN IF NOT EXISTS advance_recovery_amount DECIMAL(12,2) NOT NULL DEFAULT 0
+        ADD COLUMN IF NOT EXISTS advance_recovery_amount DECIMAL(12,2) NOT NULL DEFAULT 0,
+        ADD COLUMN IF NOT EXISTS attendance_summary JSONB NOT NULL DEFAULT '{}'::jsonb
     `);
 
     // 3. Employee Overtime Records

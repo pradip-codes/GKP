@@ -34,7 +34,6 @@ export default function HRPayslipRequests() {
   const [action, setAction] = useState('APPROVE');
   const [payrollVerified, setPayrollVerified] = useState(false);
   const [reviewNote, setReviewNote] = useState('');
-  const [payslipFile, setPayslipFile] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
 
@@ -65,7 +64,6 @@ export default function HRPayslipRequests() {
     setAction('APPROVE');
     setPayrollVerified(false);
     setReviewNote('');
-    setPayslipFile(null);
     setError('');
   };
 
@@ -75,14 +73,10 @@ export default function HRPayslipRequests() {
     setError('');
     setMessage('');
     try {
-      const body = new FormData();
-      body.append('action', action);
-      body.append('payroll_verified', String(payrollVerified));
-      body.append('review_note', reviewNote);
-      if (payslipFile) body.append('payslip', payslipFile);
-
-      const response = await api.post(`/hr/payslip-requests/${encodeURIComponent(requestId)}/review`, body, {
-        headers: { 'Content-Type': 'multipart/form-data' }
+      const response = await api.post(`/hr/payslip-requests/${encodeURIComponent(requestId)}/review`, {
+        action,
+        payroll_verified: payrollVerified,
+        review_note: reviewNote
       });
       if (!response.data?.success) throw new Error(response.data?.message || 'Unable to update this request.');
       setMessage(`Payslip request ${action === 'APPROVE' ? 'approved' : 'rejected'}.`);
@@ -166,6 +160,14 @@ export default function HRPayslipRequests() {
                         Requested payslip: <strong style={{ color: C.text }}>{formatMonth(request.salary_month)}</strong>
                         {' · '}Submitted {formatDate(request.requested_at)}
                       </div>
+                      {request.net_pay != null && (
+                        <div style={{ color: C.textMid, fontSize: 12, marginTop: 6 }}>
+                          Auto-generated: <strong style={{ color: '#047857' }}>Net ₹{Number(request.net_pay || 0).toLocaleString('en-IN')}</strong>
+                          {' · '}Gross ₹{Number(request.gross_earnings || 0).toLocaleString('en-IN')}
+                          {' · '}Deductions ₹{Number(request.total_deductions || 0).toLocaleString('en-IN')}
+                          {request.working_days != null && ` · Attendance ${request.present_days ?? 0}/${request.working_days} (LOP ${request.lop_days ?? 0})`}
+                        </div>
+                      )}
                       {request.department && <div style={{ color: C.textMid, fontSize: 12, marginTop: 4 }}>{request.department}{request.designation ? ` · ${request.designation}` : ''}</div>}
                     </div>
                   </div>
@@ -202,10 +204,6 @@ export default function HRPayslipRequests() {
                         <label style={{ display: 'grid', gap: 6, color: C.textMid, fontSize: 13, fontWeight: 700 }}>
                           Payroll verification note
                           <textarea required minLength={5} maxLength={2000} value={reviewNote} onChange={(event) => setReviewNote(event.target.value)} rows={3} placeholder="Record the payroll source or verification details" style={{ ...inputStyle, resize: 'vertical' }} />
-                        </label>
-                        <label style={{ display: 'grid', gap: 6, color: C.textMid, fontSize: 13, fontWeight: 700 }}>
-                          Official payslip PDF
-                          <input type="file" accept="application/pdf,.pdf" required onChange={(event) => setPayslipFile(event.target.files?.[0] || null)} style={{ ...inputStyle, height: 'auto' }} />
                         </label>
                       </>
                     )}

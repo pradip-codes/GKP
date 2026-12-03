@@ -320,12 +320,7 @@ async function computePayroll(employeeId, year, month) {
   const totalDeductions = round2(deductions.reduce((t, d) => t + d.amount, 0));
   const netPay = round2(grossEarnings - totalDeductions);
 
-  return {
-    employeeId,
-    year,
-    month,
-    monthName: `${MONTH_NAMES[month - 1]} ${year}`,
-    salarySource: structure.source,
+  const attendanceSummaryObj = {
     workingDays: attendance.workingDays,
     presentDays: round2(attendance.presentDays),
     leaveDays: round2(attendance.leaveDays),
@@ -336,7 +331,17 @@ async function computePayroll(employeeId, year, month) {
     holidays: attendance.holidays,
     weekOffDays: attendance.weekOffDays,
     payableDays: round2(attendance.payableDays),
-    overtimeHours: round2(overtime.hours),
+    overtimeHours: round2(overtime.hours)
+  };
+
+  return {
+    employeeId,
+    year,
+    month,
+    monthName: `${MONTH_NAMES[month - 1]} ${year}`,
+    salarySource: structure.source,
+    ...attendanceSummaryObj,
+    attendanceSummary: attendanceSummaryObj,
     overtimeAmount,
     bonusAmount,
     otherEarningsAmount,
@@ -354,53 +359,97 @@ async function computePayroll(employeeId, year, month) {
 
 // ── Persist / upsert a payroll record ─────────────────────────────────────────
 async function upsertPayrollRecord(employeeId, computation, generatedBy, status = 'PENDING_APPROVAL') {
-  const { rows } = await query(
-    `INSERT INTO payroll_records (
-      employee_id, month, year, working_days, present_days, leave_days, lop_days, late_count,
-      incentive_amount, overtime_amount, overtime_hours, bonus_amount, other_earnings_amount, advance_recovery_amount,
-      earnings, deductions, employer_contributions,
-      gross_earnings, total_deductions, net_pay, status, generated_by
-    ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22)
-    ON CONFLICT (employee_id, year, month) DO UPDATE SET
-      working_days = EXCLUDED.working_days,
-      present_days = EXCLUDED.present_days,
-      leave_days = EXCLUDED.leave_days,
-      lop_days = EXCLUDED.lop_days,
-      late_count = EXCLUDED.late_count,
-      incentive_amount = EXCLUDED.incentive_amount,
-      overtime_amount = EXCLUDED.overtime_amount,
-      overtime_hours = EXCLUDED.overtime_hours,
-      bonus_amount = EXCLUDED.bonus_amount,
-      other_earnings_amount = EXCLUDED.other_earnings_amount,
-      advance_recovery_amount = EXCLUDED.advance_recovery_amount,
-      earnings = EXCLUDED.earnings,
-      deductions = EXCLUDED.deductions,
-      employer_contributions = EXCLUDED.employer_contributions,
-      gross_earnings = EXCLUDED.gross_earnings,
-      total_deductions = EXCLUDED.total_deductions,
-      net_pay = EXCLUDED.net_pay,
-      status = CASE WHEN payroll_records.status IN ('APPROVED','PAID') THEN payroll_records.status ELSE EXCLUDED.status END,
-      rejection_reason = CASE WHEN payroll_records.status IN ('APPROVED','PAID') THEN payroll_records.rejection_reason ELSE NULL END,
-      generated_by = EXCLUDED.generated_by,
-      updated_at = NOW()
-    RETURNING *`,
-    [
-      employeeId, computation.month, computation.year,
-      computation.workingDays, computation.presentDays, computation.leaveDays,
-      computation.lopDays, computation.lateCount,
-      computation.earnings.find((e) => e.label === 'Incentives')?.amount || 0,
-      computation.overtimeAmount || 0,
-      computation.overtimeHours || 0,
-      computation.bonusAmount || 0,
-      computation.otherEarningsAmount || 0,
-      computation.advanceRecoveryAmount || 0,
-      JSON.stringify(computation.earnings), JSON.stringify(computation.deductions),
-      JSON.stringify(computation.employerContributions),
-      computation.grossEarnings, computation.totalDeductions, computation.netPay,
-      status, generatedBy || null
-    ]
-  );
-  return rows[0];
+  const params = [
+    employeeId, computation.month, computation.year,
+    computation.workingDays, computation.presentDays, computation.leaveDays,
+    computation.lopDays, computation.lateCount,
+    computation.earnings.find((e) => e.label === 'Incentives')?.amount || 0,
+    computation.overtimeAmount || 0,
+    computation.overtimeHours || 0,
+    computation.bonusAmount || 0,
+    computation.otherEarningsAmount || 0,
+    computation.advanceRecoveryAmount || 0,
+    JSON.stringify(computation.earnings), JSON.stringify(computation.deductions),
+    JSON.stringify(computation.employerContributions),
+    JSON.stringify(computation.attendanceSummary || {}),
+    computation.grossEarnings, computation.totalDeductions, computation.netPay,
+    status, generatedBy || null
+  ];
+  try {
+    const { rows } = await query(
+      `INSERT INTO payroll_records (
+        employee_id, month, year, working_days, present_days, leave_days, lop_days, late_count,
+        incentive_amount, overtime_amount, overtime_hours, bonus_amount, other_earnings_amount, advance_recovery_amount,
+        earnings, deductions, employer_contributions, attendance_summary,
+        gross_earnings, total_deductions, net_pay, status, generated_by
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23)
+      ON CONFLICT (employee_id, year, month) DO UPDATE SET
+        working_days = EXCLUDED.working_days,
+        present_days = EXCLUDED.present_days,
+        leave_days = EXCLUDED.leave_days,
+        lop_days = EXCLUDED.lop_days,
+        late_count = EXCLUDED.late_count,
+        incentive_amount = EXCLUDED.incentive_amount,
+        overtime_amount = EXCLUDED.overtime_amount,
+        overtime_hours = EXCLUDED.overtime_hours,
+        bonus_amount = EXCLUDED.bonus_amount,
+        other_earnings_amount = EXCLUDED.other_earnings_amount,
+        advance_recovery_amount = EXCLUDED.advance_recovery_amount,
+        earnings = EXCLUDED.earnings,
+        deductions = EXCLUDED.deductions,
+        employer_contributions = EXCLUDED.employer_contributions,
+        attendance_summary = EXCLUDED.attendance_summary,
+        gross_earnings = EXCLUDED.gross_earnings,
+        total_deductions = EXCLUDED.total_deductions,
+        net_pay = EXCLUDED.net_pay,
+        status = CASE WHEN payroll_records.status IN ('APPROVED','PAID') THEN payroll_records.status ELSE EXCLUDED.status END,
+        rejection_reason = CASE WHEN payroll_records.status IN ('APPROVED','PAID') THEN payroll_records.rejection_reason ELSE NULL END,
+        generated_by = EXCLUDED.generated_by,
+        updated_at = NOW()
+      RETURNING *`,
+      params
+    );
+    return rows[0];
+  } catch (err) {
+    if (err.code !== '42703') throw err;
+    // Fallback if migrate_payroll_v2 columns have not been applied yet
+    const { rows } = await query(
+      `INSERT INTO payroll_records (
+        employee_id, month, year, working_days, present_days, leave_days, lop_days, late_count,
+        incentive_amount, earnings, deductions, employer_contributions,
+        gross_earnings, total_deductions, net_pay, status, generated_by
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
+      ON CONFLICT (employee_id, year, month) DO UPDATE SET
+        working_days = EXCLUDED.working_days,
+        present_days = EXCLUDED.present_days,
+        leave_days = EXCLUDED.leave_days,
+        lop_days = EXCLUDED.lop_days,
+        late_count = EXCLUDED.late_count,
+        incentive_amount = EXCLUDED.incentive_amount,
+        earnings = EXCLUDED.earnings,
+        deductions = EXCLUDED.deductions,
+        employer_contributions = EXCLUDED.employer_contributions,
+        gross_earnings = EXCLUDED.gross_earnings,
+        total_deductions = EXCLUDED.total_deductions,
+        net_pay = EXCLUDED.net_pay,
+        status = CASE WHEN payroll_records.status IN ('APPROVED','PAID') THEN payroll_records.status ELSE EXCLUDED.status END,
+        rejection_reason = CASE WHEN payroll_records.status IN ('APPROVED','PAID') THEN payroll_records.rejection_reason ELSE NULL END,
+        generated_by = EXCLUDED.generated_by,
+        updated_at = NOW()
+      RETURNING *`,
+      [
+        employeeId, computation.month, computation.year,
+        computation.workingDays, computation.presentDays, computation.leaveDays,
+        computation.lopDays, computation.lateCount,
+        computation.earnings.find((e) => e.label === 'Incentives')?.amount || 0,
+        JSON.stringify(computation.earnings), JSON.stringify(computation.deductions),
+        JSON.stringify(computation.employerContributions),
+        computation.grossEarnings, computation.totalDeductions, computation.netPay,
+        status, generatedBy || null
+      ]
+    );
+    return rows[0];
+  }
 }
 
 // Generate payroll for all active employees (or a subset) for a month

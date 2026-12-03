@@ -200,10 +200,19 @@ router.get('/payslip-requests', roleCheck('HR', 'SUPER_ADMIN'), async (req, res,
            COALESCE(pr_req.review_note, pr_req.rejection_reason) AS review_note,
            pr_req.reviewed_at,
            pr_req.payroll_verified,
-           pr_req.payslip_file_name
+           pr_req.payslip_file_name,
+           pr.gross_earnings,
+           pr.total_deductions,
+           pr.net_pay,
+           pr.working_days,
+           pr.present_days,
+           pr.lop_days
          FROM payslip_requests pr_req
          JOIN employees e ON e.id = pr_req.employee_id
          LEFT JOIN users u ON u.id = e.user_id
+         LEFT JOIN payroll_records pr
+           ON pr.id = pr_req.payroll_record_id
+           OR (pr_req.payroll_record_id IS NULL AND pr.employee_id = pr_req.employee_id AND pr.year = pr_req.year AND pr.month = pr_req.month)
          ${whereClause}
          ORDER BY COALESCE(pr_req.requested_at, pr_req.created_at) DESC
          LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
@@ -251,13 +260,12 @@ router.post(
       if (!reviewNote) {
         return error(res, 'Payroll verification note is required when approving', 400);
       }
-      if (!req.file) {
-        return error(res, 'An official payslip PDF file is required when approving', 400);
-      }
-      const ext = path.extname(String(req.file.originalname || '')).toLowerCase();
-      const mime = String(req.file.mimetype || '').toLowerCase();
-      if (mime !== 'application/pdf' || ext !== '.pdf') {
-        return error(res, 'Only valid PDF files are accepted for official payslips', 400);
+      if (req.file) {
+        const ext = path.extname(String(req.file.originalname || '')).toLowerCase();
+        const mime = String(req.file.mimetype || '').toLowerCase();
+        if (mime !== 'application/pdf' || ext !== '.pdf') {
+          return error(res, 'Only valid PDF files are accepted for official payslips', 400);
+        }
       }
     } else if (!reviewNote) {
       return error(res, 'A rejection reason is required when rejecting', 400);
@@ -289,8 +297,33 @@ router.post(
       }
 
       let storedFile = null;
+      let resolvedPayrollRecordId = existing.payroll_record_id || null;
       if (action === 'APPROVE') {
-        storedFile = await storeOfficialPayslipPdf(req.file);
+        if (req.file) {
+          storedFile = await storeOfficialPayslipPdf(req.file);
+        } else {
+          // Auto-generate payroll record & approve it so employee can download the 2-part PDF
+          const payrollService = require('../payroll/payroll.service');
+          const monthText = existing.salary_month || `${existing.year}-${String(existing.month).padStart(2, '0')}`;
+          const [yStr, mStr] = monthText.split('-');
+          const pYear = existing.year || parseInt(yStr, 10);
+          const pMonth = existing.month || parseInt(mStr, 10);
+          const comp = await payrollService.computePayroll(existing.employee_id, pYear, pMonth);
+          const savedPr = await payrollService.upsertPayrollRecord(existing.employee_id, comp, req.user.id, 'APPROVED');
+          resolvedPayrollRecordId = savedPr?.id || resolvedPayrollRecordId;
+          if (resolvedPayrollRecordId) {
+            await client.query(
+              `UPDATE payroll_records SET status = 'APPROVED', approved_by = $2, approved_at = NOW(), updated_at = NOW()
+               WHERE id = $1 AND status IN ('DRAFT','PENDING_APPROVAL','REJECTED')`,
+              [resolvedPayrollRecordId, req.user.id]
+            );
+            storedFile = {
+              key: null,
+              url: `/api/v1/employee/payroll/payslips/${resolvedPayrollRecordId}/download`,
+              originalFilename: `payslip-${monthText}.pdf`
+            };
+          }
+        }
       }
 
       const nextStatus = action === 'APPROVE' ? 'APPROVED' : 'REJECTED';
@@ -315,7 +348,7 @@ router.post(
           reviewNote,
           req.user.id,
           storedFile?.key || null,
-          storedFile ? req.file.originalname : null,
+          storedFile ? (req.file?.originalname || storedFile.originalFilename) : null,
           storedFile?.url || null
         ]
       );
