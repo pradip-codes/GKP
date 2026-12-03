@@ -2368,6 +2368,8 @@ const listApplications = async (req, res, next) => {
           COALESCE(NULLIF(a.ipa_stage, ''), NULLIF(pad.ipa_stage, ''), NULLIF(a.iqa_stage, ''), NULLIF(pad.iqa_stage, '')) as ipa_stage,
           COALESCE(NULLIF(a.kyc_stage, ''), NULLIF(pad.kyc_stage, ''), NULLIF(a.vkyc_stage, ''), NULLIF(a.vkyc_status, ''), NULLIF(pad.vkyc_stage, '')) as kyc_stage,
           COALESCE(NULLIF(a.card_approval_stage, ''), NULLIF(pad.card_approval_stage, '')) as card_approval_stage,
+          COALESCE(NULLIF(to_jsonb(a)->>'card_activation_stage', ''), NULLIF(to_jsonb(pad)->>'card_activation_stage', '')) as card_activation_stage,
+          COALESCE(NULLIF(to_jsonb(a)->>'in_process_stage', ''), NULLIF(to_jsonb(pad)->>'in_process_stage', '')) as in_process_stage,
           a.digital_card_issued,
           COALESCE(NULLIF(a.appcode_status, ''), NULLIF(pad.appcode_status, '')) as appcode_status,
           COALESCE(NULLIF(a.dispatch_status, ''), NULLIF(pad.dispatch_status, '')) as dispatch_status,
@@ -3214,6 +3216,8 @@ const getApplication = async (req, res, next) => {
       if (!isClean(app.address_type) && pd.address_type) app.address_type = pd.address_type;
       if (!isClean(app.curing_address_type) && (pd.curing_address_type || pd.address_type)) app.curing_address_type = pd.curing_address_type || pd.address_type;
       if (!isClean(app.curing_address) && pd.curing_address) app.curing_address = pd.curing_address;
+      if (!isClean(app.card_activation_stage) && pd.card_activation_stage) app.card_activation_stage = pd.card_activation_stage;
+      if (!isClean(app.in_process_stage) && pd.in_process_stage) app.in_process_stage = pd.in_process_stage;
     }
 
     if (!app.address_type && app.curing_address_type) app.address_type = app.curing_address_type;
@@ -5924,6 +5928,46 @@ const updateApplicationDetails = async (req, res, next) => {
     const effectiveAddressType = pickBodyStr(['address_type', 'curing_address_type']);
     const effectiveAddressText = pickBodyStr(['curing_address', 'manual_address', 'address']);
     const effectiveCompanyAddress = pickBodyStr(['company_address']);
+    const effectiveCardActivationStage = pickBodyStr(['card_activation_stage']);
+    const effectiveInProcessStage = pickBodyStr(['in_process_stage']);
+
+    if (effectiveCardActivationStage !== undefined || effectiveInProcessStage !== undefined) {
+      const saveExtraStages = async () => {
+        await client.query(`
+          UPDATE applications SET
+            card_activation_stage = COALESCE($1, card_activation_stage),
+            in_process_stage = COALESCE($2, in_process_stage)
+          WHERE id = $3
+        `, [orNull(effectiveCardActivationStage), orNull(effectiveInProcessStage), app.id]);
+        await client.query(`
+          UPDATE physical_application_details SET
+            card_activation_stage = COALESCE($1, card_activation_stage),
+            in_process_stage = COALESCE($2, in_process_stage)
+          WHERE application_id = $3
+        `, [orNull(effectiveCardActivationStage), orNull(effectiveInProcessStage), app.id]);
+      };
+      try {
+        await client.query('SAVEPOINT extra_stages_sp');
+        await saveExtraStages();
+        await client.query('RELEASE SAVEPOINT extra_stages_sp');
+      } catch (extraStageErr) {
+        await client.query('ROLLBACK TO SAVEPOINT extra_stages_sp').catch(() => {});
+        if (extraStageErr.code === '42703') {
+          try {
+            await client.query('SAVEPOINT extra_stages_ddl_sp');
+            await client.query(`ALTER TABLE applications ADD COLUMN IF NOT EXISTS card_activation_stage VARCHAR(100), ADD COLUMN IF NOT EXISTS in_process_stage VARCHAR(100)`);
+            await client.query(`ALTER TABLE physical_application_details ADD COLUMN IF NOT EXISTS card_activation_stage VARCHAR(100), ADD COLUMN IF NOT EXISTS in_process_stage VARCHAR(100)`);
+            await saveExtraStages();
+            await client.query('RELEASE SAVEPOINT extra_stages_ddl_sp');
+          } catch (ddlRetryErr) {
+            await client.query('ROLLBACK TO SAVEPOINT extra_stages_ddl_sp').catch(() => {});
+            logger.warn('Failed to persist card_activation_stage / in_process_stage:', ddlRetryErr.message);
+          }
+        } else {
+          logger.warn('Failed to persist card_activation_stage / in_process_stage:', extraStageErr.message);
+        }
+      }
+    }
 
     if (effectiveQueryableRemark !== undefined || effectiveQueryableSalesRemark !== undefined || effectiveDigitalRemark !== undefined || effectiveDeclineRemark !== undefined || effectiveAddressType !== undefined || effectiveAddressText !== undefined || effectiveCompanyAddress !== undefined) {
       try {
