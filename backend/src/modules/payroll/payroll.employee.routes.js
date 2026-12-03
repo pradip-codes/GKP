@@ -85,7 +85,10 @@ router.get('/payslips', async (req, res, next) => {
 router.get('/payslips/:id', async (req, res, next) => {
   try {
     const { rows } = await query(
-      `SELECT * FROM payroll_records WHERE id = $1 AND employee_id = $2`,
+      `SELECT pr.*, ps.status AS request_status, ps.rejection_reason AS request_rejection_reason
+       FROM payroll_records pr
+       LEFT JOIN payslip_requests ps ON ps.payroll_record_id = pr.id
+       WHERE pr.id = $1 AND pr.employee_id = $2`,
       [req.params.id, req.employee.id]
     );
     if (rows.length === 0) return res.status(404).json({ success: false, message: 'Payslip not found' });
@@ -111,6 +114,8 @@ router.get('/payslips/:id', async (req, res, next) => {
         leaveDays: parseFloat(r.leave_days),
         lopDays: parseFloat(r.lop_days),
         lateCount: r.late_count,
+        overtimeHours: parseFloat(r.overtime_hours || 0),
+        overtimeAmount: parseFloat(r.overtime_amount || 0),
         paidOn: r.paid_at || r.approved_at,
         earnings: r.earnings,
         deductions: r.deductions,
@@ -119,6 +124,8 @@ router.get('/payslips/:id', async (req, res, next) => {
         totalDeductions: parseFloat(r.total_deductions),
         netPay: parseFloat(r.net_pay),
         status: r.status,
+        requestStatus: r.request_status,
+        requestRejectionReason: r.request_rejection_reason,
         employee: emp[0] || {}
       }
     });
@@ -184,55 +191,187 @@ router.get('/payslips/:id/download', async (req, res, next) => {
     );
     const e = emp[0] || {};
     const monthName = new Date(r.year, r.month - 1, 1).toLocaleString('en-US', { month: 'long', year: 'numeric' });
-    const fmt = (n) => `Rs.${Number(n || 0).toLocaleString('en-IN')}`;
+    const lastDay = new Date(r.year, r.month, 0).getDate();
+    const fmt = (n) => `Rs. ${Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
-    const doc = new PDFDocument({ margin: 40, size: 'A4' });
+    function numberToIndianWords(num) {
+      const ones = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine',
+        'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
+      const tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+      const twoDigits = (n) => (n < 20 ? ones[n] : `${tens[Math.floor(n / 10)]}${n % 10 ? ' ' + ones[n % 10] : ''}`);
+      const threeDigits = (n) => (n >= 100 ? `${ones[Math.floor(n / 100)]} Hundred${n % 100 ? ' ' + twoDigits(n % 100) : ''}` : twoDigits(n));
+      const intWords = (n) => {
+        if (n === 0) return 'Zero';
+        let parts = [];
+        const crore = Math.floor(n / 10000000); n %= 10000000;
+        const lakh = Math.floor(n / 100000); n %= 100000;
+        const thousand = Math.floor(n / 1000); n %= 1000;
+        if (crore) parts.push(`${twoDigits(crore)} Crore`);
+        if (lakh) parts.push(`${twoDigits(lakh)} Lakh`);
+        if (thousand) parts.push(`${twoDigits(thousand)} Thousand`);
+        if (n) parts.push(threeDigits(n));
+        return parts.join(' ');
+      };
+      const val = Math.max(0, Number(num || 0));
+      const rupees = Math.floor(val);
+      const paise = Math.round((val - rupees) * 100);
+      return paise > 0 ? `${intWords(rupees)} and ${twoDigits(paise)} Paise only` : `${intWords(rupees)} only`;
+    }
+
+    const doc = new PDFDocument({ margin: 36, size: 'A4' });
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `attachment; filename="payslip-${r.year}-${String(r.month).padStart(2, '0')}.pdf"`);
     doc.pipe(res);
 
-    doc.fontSize(20).fillColor('#008A60').text('GharKaPaisa', { align: 'center' });
-    doc.fontSize(11).fillColor('#6B7280').text('Employee Payroll Statement', { align: 'center' });
-    doc.fontSize(12).fillColor('#111827').text(`Salary Slip for ${monthName}`, { align: 'center' });
-    doc.moveDown(1);
+    const left = 36;
+    const pageW = 595.28 - 72; // 523.28
 
-    doc.fontSize(10).fillColor('#374151');
-    const info = [
-      ['Employee Name', e.full_name || ''], ['Employee ID', e.emp_code || ''],
-      ['Designation', e.designation || ''], ['Department', e.department || ''],
-      ['Pay Period', `${r.year}-${String(r.month).padStart(2, '0')}-01 to month end`],
-      ['Working Days', String(r.working_days)], ['Days Present', String(parseFloat(r.present_days))],
-      ['LOP Days', String(parseFloat(r.lop_days))], ['Late Marks', String(r.late_count)]
+    // ── Header (Reference PDF 2 layout + PDF 1 company details) ──
+    doc.font('Helvetica-Bold').fontSize(15).fillColor('#111827')
+      .text('Yohesa Marketing And Consultation Pvt Ltd', left, 38, { width: 340 });
+    doc.font('Helvetica').fontSize(8.5).fillColor('#4B5563')
+      .text('Rajnandani Tower, 401-4010, Fourth Floor, Above HDFC Bank, Dighi, Pune - 411015', left, 58, { width: 340 });
+
+    doc.font('Helvetica').fontSize(9).fillColor('#6B7280')
+      .text('Payslip For the Month', left + 350, 38, { width: pageW - 350, align: 'right' });
+    doc.font('Helvetica-Bold').fontSize(12).fillColor('#111827')
+      .text(monthName, left + 350, 52, { width: pageW - 350, align: 'right' });
+
+    doc.moveTo(left, 82).lineTo(left + pageW, 82).strokeColor('#E5E7EB').lineWidth(1).stroke();
+
+    // ── Two Side-by-Side Rounded Boxes: EMPLOYEE SUMMARY & ATTENDANCE SUMMARY ──
+    const boxY = 96;
+    const boxGap = 14;
+    const boxW = (pageW - boxGap) / 2;
+    const boxH = 148;
+
+    doc.roundedRect(left, boxY, boxW, boxH, 8).strokeColor('#CBD5E1').lineWidth(1).stroke();
+    doc.roundedRect(left + boxW + boxGap, boxY, boxW, boxH, 8).strokeColor('#CBD5E1').lineWidth(1).stroke();
+
+    doc.font('Helvetica-Bold').fontSize(10.5).fillColor('#111827')
+      .text('EMPLOYEE SUMMARY', left + 14, boxY + 12);
+    const empRows = [
+      ['Employee Name', e.full_name || '—'],
+      ['Employee Code', e.emp_code || '—'],
+      ['Designation', e.designation || '—'],
+      ['Department', e.department || '—'],
+      ['Pay Period', monthName],
+      ['Pay Cycle', `From: 1 To: ${lastDay}`]
     ];
-    info.forEach(([k, v]) => doc.text(`${k}: ${v}`));
-    doc.moveDown(1);
+    let ey = boxY + 34;
+    empRows.forEach(([k, v]) => {
+      doc.font('Helvetica').fontSize(8.5).fillColor('#4B5563').text(k, left + 14, ey, { width: 92 });
+      doc.font('Helvetica-Bold').fontSize(8.5).fillColor('#111827').text(`: ${v}`, left + 106, ey, { width: boxW - 118 });
+      ey += 17;
+    });
 
-    const table = (title, rows, color) => {
-      doc.fontSize(12).fillColor(color).text(title);
-      doc.moveDown(0.3);
-      rows.forEach((row) => {
-        doc.fontSize(10).fillColor('#374151')
-          .text(row.label, 50, doc.y, { width: 300 })
-          .text(fmt(row.amount), 380, doc.y - 12, { width: 150, align: 'right' });
-        doc.moveDown(0.4);
-      });
-      doc.moveDown(0.5);
-    };
+    const rightBoxX = left + boxW + boxGap;
+    doc.font('Helvetica-Bold').fontSize(10.5).fillColor('#111827')
+      .text('ATTENDANCE SUMMARY', rightBoxX + 14, boxY + 12);
+    const attRows = [
+      ['Total Working Days', String(r.working_days ?? 0)],
+      ['Days Present', String(parseFloat(r.present_days || 0))],
+      ['Leave Days', String(parseFloat(r.leave_days || 0))],
+      ['LOP Days', String(parseFloat(r.lop_days || 0))],
+      ['Late Marks', String(r.late_count ?? 0)],
+      ['Overtime Hours', `${Number(r.overtime_hours || 0).toFixed(2)} hrs`]
+    ];
+    let ay = boxY + 34;
+    attRows.forEach(([k, v]) => {
+      doc.font('Helvetica').fontSize(8.5).fillColor('#4B5563').text(k, rightBoxX + 14, ay, { width: 112 });
+      doc.font('Helvetica-Bold').fontSize(8.5).fillColor('#111827').text(`: ${v}`, rightBoxX + 128, ay, { width: boxW - 140 });
+      ay += 17;
+    });
 
-    table('EARNINGS', Array.isArray(r.earnings) ? r.earnings : [], '#065F46');
-    table('DEDUCTIONS', (Array.isArray(r.deductions) ? r.deductions : []).filter(d => d.amount > 0), '#991B1B');
+    // ── EARNINGS & DEDUCTIONS Two-Column Table ──
+    const earningsList = Array.isArray(r.earnings) ? r.earnings : [];
+    const deductionsList = (Array.isArray(r.deductions) ? r.deductions : []).filter((d) => Number(d.amount || 0) > 0);
+    const maxRows = Math.max(earningsList.length, deductionsList.length, 1);
+    const rowH = 20;
+    const tableY = boxY + boxH + 18;
+    const headerH = 44;
+    const footerBarH = 28;
+    const tableH = headerH + maxRows * rowH + footerBarH + 8;
 
-    doc.fontSize(13).fillColor('#111827')
-      .text(`Gross Earnings: ${fmt(r.gross_earnings)}`)
-      .text(`Total Deductions: - ${fmt(r.total_deductions)}`)
-      .fontSize(16).fillColor('#008A60').text(`NET PAY: ${fmt(r.net_pay)}`);
-    doc.moveDown(0.5);
-    const er = Array.isArray(r.employer_contributions) ? r.employer_contributions : [];
-    if (er.length) {
-      doc.fontSize(11).fillColor('#374151').text('Employer Contributions (not deducted):');
-      er.forEach((c) => doc.fontSize(10).text(`  ${c.label}: ${fmt(c.amount)}`));
+    doc.roundedRect(left, tableY, pageW, tableH, 8).strokeColor('#CBD5E1').lineWidth(1).stroke();
+
+    const halfW = pageW / 2;
+    doc.font('Helvetica-Bold').fontSize(10).fillColor('#111827')
+      .text('EARNINGS', left + 14, tableY + 10)
+      .text('DEDUCTIONS', left + halfW + 14, tableY + 10);
+
+    doc.font('Helvetica-Bold').fontSize(8.5).fillColor('#4B5563')
+      .text('Particular', left + 14, tableY + 28)
+      .text('Amount', left + halfW - 95, tableY + 28, { width: 80, align: 'right' })
+      .text('Particular', left + halfW + 14, tableY + 28)
+      .text('Amount', left + pageW - 95, tableY + 28, { width: 80, align: 'right' });
+
+    doc.moveTo(left + 10, tableY + 42).lineTo(left + pageW - 10, tableY + 42).strokeColor('#E5E7EB').stroke();
+
+    for (let i = 0; i < maxRows; i++) {
+      const ry = tableY + headerH + 6 + i * rowH;
+      const earn = earningsList[i];
+      const ded = deductionsList[i];
+      if (earn) {
+        doc.font('Helvetica').fontSize(8.8).fillColor('#1F2937')
+          .text(earn.label, left + 14, ry, { width: halfW - 115 })
+          .text(fmt(earn.amount), left + halfW - 95, ry, { width: 80, align: 'right' });
+      }
+      if (ded) {
+        doc.font('Helvetica').fontSize(8.8).fillColor('#1F2937')
+          .text(ded.label, left + halfW + 14, ry, { width: halfW - 115 })
+          .text(fmt(ded.amount), left + pageW - 95, ry, { width: 80, align: 'right' });
+      }
     }
-    doc.fontSize(8).fillColor('#9CA3AF').text('Generated by GharKaPaisa Payroll', 40, 780, { align: 'center' });
+
+    // Blue bottom bar inside Earnings/Deductions box
+    const barY = tableY + tableH - footerBarH;
+    doc.rect(left + 1, barY, pageW - 2, footerBarH - 1).fill('#2563EB');
+    doc.font('Helvetica-Bold').fontSize(9.5).fillColor('#FFFFFF')
+      .text('Gross Earnings:', left + 14, barY + 8)
+      .text(fmt(r.gross_earnings), left + halfW - 110, barY + 8, { width: 95, align: 'right' })
+      .text('Total Deductions:', left + halfW + 14, barY + 8)
+      .text(fmt(r.total_deductions), left + pageW - 110, barY + 8, { width: 95, align: 'right' });
+
+    // ── NET AMOUNT DUE Rounded Box ──
+    const netY = tableY + tableH + 16;
+    const netH = 44;
+    doc.roundedRect(left, netY, pageW, netH, 8).strokeColor('#CBD5E1').lineWidth(1).stroke();
+    doc.rect(left + pageW - 145, netY + 1, 144, netH - 2).fill('#2563EB');
+
+    doc.font('Helvetica-Bold').fontSize(10).fillColor('#111827')
+      .text('NET AMOUNT DUE:', left + 14, netY + 9);
+    doc.font('Helvetica').fontSize(8).fillColor('#6B7280')
+      .text('Gross Earnings - Total Deductions', left + 14, netY + 24);
+    doc.font('Helvetica-Bold').fontSize(12).fillColor('#FFFFFF')
+      .text(fmt(r.net_pay), left + pageW - 140, netY + 14, { width: 130, align: 'center' });
+
+    // ── Amount in Words ──
+    const wordsY = netY + netH + 14;
+    doc.font('Helvetica-Bold').fontSize(9).fillColor('#111827')
+      .text(`Amount In Words: `, left, wordsY, { continued: true })
+      .font('Helvetica').text(numberToIndianWords(r.net_pay));
+
+    // ── Employer Contributions (displayed separately, not deducted) ──
+    const er = Array.isArray(r.employer_contributions) ? r.employer_contributions : [];
+    const empBoxY = wordsY + 22;
+    if (er.length > 0) {
+      const empBoxH = 26 + er.length * 15 + 8;
+      doc.roundedRect(left, empBoxY, pageW, empBoxH, 6).strokeColor('#E2E8F0').lineWidth(1).stroke();
+      doc.font('Helvetica-Bold').fontSize(9).fillColor('#334155')
+        .text('Employer Contributions (Displayed Separately — Not Deducted from Take-Home Pay)', left + 12, empBoxY + 8);
+      let cy = empBoxY + 24;
+      er.forEach((c) => {
+        doc.font('Helvetica').fontSize(8.5).fillColor('#475569')
+          .text(c.label, left + 12, cy, { width: 250 })
+          .text(fmt(c.amount), left + pageW - 110, cy, { width: 95, align: 'right' });
+        cy += 15;
+      });
+    }
+
+    // ── Footer ──
+    doc.font('Helvetica').fontSize(8.5).fillColor('#6B7280')
+      .text('--- This Is A Computer Generated Payslip, No Signature Required. ---', left, 780, { width: pageW, align: 'center' });
     doc.end();
   } catch (err) {
     next(err);

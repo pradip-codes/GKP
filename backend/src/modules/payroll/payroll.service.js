@@ -22,11 +22,16 @@ async function getPayrollConfig() {
     minSalary: num('payroll_min_salary_for_statutory', 16000),
     pfRate: num('payroll_pf_rate', 0.12),
     pfCeiling: num('payroll_pf_wage_ceiling', 15000),
+    epfEmployerRate: num('payroll_epf_employer_rate', 0.0367),
+    epsEmployerRate: num('payroll_eps_employer_rate', 0.0833),
     esiEmployeeRate: num('payroll_esi_employee_rate', 0.0075),
     esiEmployerRate: num('payroll_esi_employer_rate', 0.0325),
     esiCeiling: num('payroll_esi_wage_ceiling', 21000),
     professionalTax: num('payroll_professional_tax', 200),
-    lateFine: num('payroll_late_fine_per_day', 50)
+    ptPolicy: String(map.payroll_pt_policy || 'MAHARASHTRA').toUpperCase(),
+    lateFine: num('payroll_late_fine_per_day', 50),
+    workingDaysType: String(map.payroll_working_days_type || 'MON_SAT').toUpperCase(),
+    standardDailyHours: num('payroll_standard_daily_hours', 8)
   };
 }
 
@@ -39,18 +44,47 @@ function monthRange(year, month) {
   return { start, end, lastDay };
 }
 
-// Working days = Monday–Saturday in the month, prorated from joining_date if mid-month
-function countWorkingDays(year, month, joiningDate = null) {
-  const { start, end, lastDay } = monthRange(year, month);
-  let count = 0;
+// Working days policy: MON_SAT (default), CALENDAR, or FIXED_30, prorated from joining_date if mid-month
+function countWorkingDays(year, month, joiningDate = null, policy = 'MON_SAT') {
+  const { lastDay } = monthRange(year, month);
   const join = joiningDate ? new Date(joiningDate) : null;
+  const joinMidnight = join && !Number.isNaN(join.getTime())
+    ? new Date(join.getFullYear(), join.getMonth(), join.getDate())
+    : null;
+
+  if (policy === 'FIXED_30') {
+    if (!joinMidnight || joinMidnight <= new Date(year, month - 1, 1)) return 30;
+    if (joinMidnight.getFullYear() === year && joinMidnight.getMonth() === month - 1) {
+      return Math.max(0, 30 - (joinMidnight.getDate() - 1));
+    }
+    return 0;
+  }
+
+  let count = 0;
   for (let d = 1; d <= lastDay; d++) {
     const date = new Date(year, month - 1, d);
-    if (join && date < new Date(join.getFullYear(), join.getMonth(), join.getDate())) continue;
-    const day = date.getDay(); // 0=Sun
-    if (day !== 0) count++;
+    if (joinMidnight && date < joinMidnight) continue;
+    if (policy === 'CALENDAR' || date.getDay() !== 0) count++;
   }
   return count;
+}
+
+function countWeekOffs(year, month) {
+  const { lastDay } = monthRange(year, month);
+  let sundays = 0;
+  for (let d = 1; d <= lastDay; d++) {
+    if (new Date(year, month - 1, d).getDay() === 0) sundays++;
+  }
+  return sundays;
+}
+
+// Maharashtra Professional Tax slabs (including February ₹300)
+function computeProfessionalTax(grossEarnings, month, cfg) {
+  if (grossEarnings <= 0) return 0;
+  if (cfg.ptPolicy === 'FLAT') return round2(cfg.professionalTax);
+  if (grossEarnings <= 7500) return 0;
+  if (grossEarnings <= 10000) return 175;
+  return month === 2 ? 300 : 200;
 }
 
 // ── Salary structure resolution ───────────────────────────────────────────────
@@ -69,7 +103,10 @@ async function resolveSalaryStructure(employeeId) {
       basic: parseFloat(s.basic) || 0,
       da: parseFloat(s.da) || 0,
       hra: parseFloat(s.hra) || 0,
+      conveyance: parseFloat(s.conveyance) || 0,
+      medicalAllowance: parseFloat(s.medical_allowance) || 0,
       specialAllowance: parseFloat(s.special_allowance) || 0,
+      otherFixedAllowance: parseFloat(s.other_fixed_allowance) || 0,
       fixedGross: null
     };
   }
@@ -83,13 +120,16 @@ async function resolveSalaryStructure(employeeId) {
     basic: offered,
     da: 0,
     hra: 0,
+    conveyance: 0,
+    medicalAllowance: 0,
     specialAllowance: 0,
+    otherFixedAllowance: 0,
     fixedGross: offered
   };
 }
 
 // ── Attendance summary for the month ──────────────────────────────────────────
-async function getAttendanceSummary(employeeId, year, month, joiningDate = null) {
+async function getAttendanceSummary(employeeId, year, month, joiningDate = null, workingDaysType = 'MON_SAT') {
   const { start, end } = monthRange(year, month);
   const { rows } = await query(
     `SELECT status, COUNT(*)::int AS cnt
@@ -98,22 +138,35 @@ async function getAttendanceSummary(employeeId, year, month, joiningDate = null)
      GROUP BY status`,
     [employeeId, start, end]
   );
-  const summary = { PRESENT: 0, LATE: 0, HALF_DAY: 0, LEAVE: 0, ABSENT: 0 };
+  const summary = { PRESENT: 0, LATE: 0, HALF_DAY: 0, LEAVE: 0, ABSENT: 0, HOLIDAY: 0 };
   rows.forEach((r) => { summary[r.status] = (summary[r.status] || 0) + r.cnt; });
   const hasAttendanceData = rows.length > 0;
 
-  const workingDays = countWorkingDays(year, month, joiningDate);
+  const workingDays = countWorkingDays(year, month, joiningDate, workingDaysType);
   const presentDays = summary.PRESENT + summary.LATE + summary.HALF_DAY * 0.5;
   const leaveDays = summary.LEAVE;
-  const paidDays = presentDays + leaveDays;
+  const paidDays = presentDays + leaveDays + (summary.HOLIDAY || 0);
   // LOP only applies when the employee actually has attendance records for the month;
   // months with zero attendance data are treated as "not yet marked", not fully absent.
   const lopDays = hasAttendanceData ? Math.max(0, workingDays - paidDays) : 0;
 
-  return { workingDays, presentDays, leaveDays, lopDays, lateCount: summary.LATE, hasAttendanceData, raw: summary };
+  return {
+    workingDays,
+    presentDays,
+    leaveDays,
+    lopDays,
+    lateCount: summary.LATE,
+    halfDays: summary.HALF_DAY,
+    absentDays: summary.ABSENT,
+    holidays: summary.HOLIDAY || 0,
+    weekOffDays: countWeekOffs(year, month),
+    payableDays: hasAttendanceData ? Math.min(workingDays, paidDays) : workingDays,
+    hasAttendanceData,
+    raw: summary
+  };
 }
 
-// ── Incentive earned in the month (from incentive transactions) ───────────────
+// ── Incentive earned in the month (from incentive + bonus transactions) ───────
 async function getMonthIncentive(employeeId, year, month) {
   const { start, end } = monthRange(year, month);
   const { rows } = await query(
@@ -125,7 +178,45 @@ async function getMonthIncentive(employeeId, year, month) {
        AND created_at::date BETWEEN $2::date AND $3::date`,
     [employeeId, start, end]
   );
-  return { amount: rows[0]?.total || 0, count: rows[0]?.cnt || 0 };
+  const bonusTx = await query(
+    `SELECT COALESCE(SUM(bonus_amount),0)::float AS total
+     FROM employee_bonus_transactions
+     WHERE employee_id = $1
+       AND created_at::date BETWEEN $2::date AND $3::date`,
+    [employeeId, start, end]
+  ).catch(() => ({ rows: [{ total: 0 }] }));
+
+  return {
+    amount: (rows[0]?.total || 0) + (bonusTx.rows[0]?.total || 0),
+    count: rows[0]?.cnt || 0
+  };
+}
+
+// ── Approved Overtime for the month ───────────────────────────────────────────
+async function getMonthOvertime(employeeId, year, month) {
+  const { start, end } = monthRange(year, month);
+  const { rows } = await query(
+    `SELECT COALESCE(SUM(approved_hours),0)::float AS hours,
+            COALESCE(SUM(ROUND((approved_hours * hourly_rate * multiplier)::numeric, 2)),0)::float AS amount
+     FROM employee_overtime_records
+     WHERE employee_id = $1
+       AND status = 'APPROVED'
+       AND ot_date BETWEEN $2::date AND $3::date`,
+    [employeeId, start, end]
+  ).catch(() => ({ rows: [{ hours: 0, amount: 0 }] }));
+  return { hours: rows[0]?.hours || 0, amount: rows[0]?.amount || 0 };
+}
+
+// ── Approved Adjustments (Bonus, Special Incentives, Advances, Loan EMI, etc.)
+async function getMonthAdjustments(employeeId, year, month) {
+  const { rows } = await query(
+    `SELECT adjustment_type, label, amount::float AS amount
+     FROM employee_payroll_adjustments
+     WHERE employee_id = $1 AND year = $2 AND month = $3 AND status = 'APPROVED'
+     ORDER BY created_at ASC`,
+    [employeeId, year, month]
+  ).catch(() => ({ rows: [] }));
+  return rows;
 }
 
 const round2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
@@ -136,30 +227,51 @@ async function computePayroll(employeeId, year, month) {
   const cfg = await getPayrollConfig();
   const structure = await resolveSalaryStructure(employeeId);
   const { rows: empRows } = await query(`SELECT joining_date FROM employees WHERE id = $1`, [employeeId]);
-  const attendance = await getAttendanceSummary(employeeId, year, month, empRows[0]?.joining_date || null);
+  const attendance = await getAttendanceSummary(employeeId, year, month, empRows[0]?.joining_date || null, cfg.workingDaysType);
   const incentive = await getMonthIncentive(employeeId, year, month);
+  const overtime = await getMonthOvertime(employeeId, year, month);
+  const adjustments = await getMonthAdjustments(employeeId, year, month);
 
   const basic = structure.basic;
   const da = structure.da;
   const hra = structure.hra;
+  const conveyance = structure.conveyance;
+  const medical = structure.medicalAllowance;
   const special = structure.specialAllowance;
-  const incentives = incentive.amount;
+  const otherFixed = structure.otherFixedAllowance;
 
-  const grossEarnings = round2(basic + da + hra + special + incentives);
+  const specialIncentives = adjustments
+    .filter((a) => a.adjustment_type === 'SPECIAL_INCENTIVE')
+    .reduce((s, a) => s + (a.amount || 0), 0);
+  const bonusAmount = round2(
+    adjustments.filter((a) => a.adjustment_type === 'BONUS').reduce((s, a) => s + (a.amount || 0), 0)
+  );
+  const otherEarningsAmount = round2(
+    adjustments.filter((a) => a.adjustment_type === 'OTHER_EARNING').reduce((s, a) => s + (a.amount || 0), 0)
+  );
+
+  const incentives = round2(incentive.amount + specialIncentives);
+  const overtimeAmount = round2(overtime.amount);
+
+  const fixedEarnings = round2(basic + da + hra + conveyance + medical + special + otherFixed);
+  const grossEarnings = round2(fixedEarnings + incentives + overtimeAmount + bonusAmount + otherEarningsAmount);
   const statutoryApplies = grossEarnings >= cfg.minSalary;
 
-  // PF: 12% of (Basic + DA) capped at wage ceiling → max ₹1,800 employee side
+  // Employee PF: 12% of (Basic + DA) capped at ₹15,000 wage ceiling
   const pfBase = Math.min(basic + da, cfg.pfCeiling);
   const employeePF = statutoryApplies ? round2(pfBase * cfg.pfRate) : 0;
-  const employerPF = statutoryApplies ? round2(pfBase * cfg.pfRate) : 0;
 
-  // ESI: employee 0.75% / employer 3.25% of gross, only within wage ceiling
+  // Employer PF split: EPF 3.67% + EPS 8.33% (never deducted from take-home)
+  const employerEPF = statutoryApplies ? round2(pfBase * cfg.epfEmployerRate) : 0;
+  const employerEPS = statutoryApplies ? round2(pfBase * cfg.epsEmployerRate) : 0;
+
+  // ESI: employee 0.75% / employer 3.25% of gross, subject to ₹21,000 coverage ceiling
   const esiEligible = statutoryApplies && grossEarnings <= cfg.esiCeiling && grossEarnings > 0;
   const employeeESI = esiEligible ? round2(grossEarnings * cfg.esiEmployeeRate) : 0;
   const employerESI = esiEligible ? round2(grossEarnings * cfg.esiEmployerRate) : 0;
 
-  // Professional tax (flat monthly slab)
-  const professionalTax = grossEarnings > 0 ? round2(cfg.professionalTax) : 0;
+  // Professional tax (Maharashtra slabs including February ₹300)
+  const professionalTax = computeProfessionalTax(grossEarnings, month, cfg);
 
   // LOP: per-day basic rate × unpaid days
   const perDayBasic = attendance.workingDays > 0 ? (basic + da) / attendance.workingDays : 0;
@@ -168,25 +280,41 @@ async function computePayroll(employeeId, year, month) {
   // Late fine
   const lateFine = round2(attendance.lateCount * cfg.lateFine);
 
+  // Advance recovery, Loan EMI & Other permitted deductions
+  const deductionAdjustments = adjustments.filter((a) =>
+    ['SALARY_ADVANCE', 'LOAN_EMI', 'OTHER_DEDUCTION'].includes(a.adjustment_type)
+  );
+  const advanceRecoveryAmount = round2(
+    deductionAdjustments.reduce((s, a) => s + (a.amount || 0), 0)
+  );
+
   const earnings = [
     { label: 'Basic Salary', amount: round2(basic) },
     ...(da > 0 ? [{ label: 'Dearness Allowance', amount: round2(da) }] : []),
     ...(hra > 0 ? [{ label: 'House Rent Allowance', amount: round2(hra) }] : []),
+    ...(conveyance > 0 ? [{ label: 'Conveyance Allowance', amount: round2(conveyance) }] : []),
+    ...(medical > 0 ? [{ label: 'Medical Allowance', amount: round2(medical) }] : []),
     ...(special > 0 ? [{ label: 'Special Allowance', amount: round2(special) }] : []),
-    { label: 'Incentives', amount: round2(incentives) }
+    ...(otherFixed > 0 ? [{ label: 'Other Fixed Allowance', amount: round2(otherFixed) }] : []),
+    { label: 'Incentives', amount: incentives },
+    { label: 'Overtime', amount: overtimeAmount },
+    ...(bonusAmount > 0 ? [{ label: 'Bonus', amount: bonusAmount }] : []),
+    ...(otherEarningsAmount > 0 ? [{ label: 'Other Approved Earnings', amount: otherEarningsAmount }] : [])
   ];
 
   const deductions = [
     { label: 'Employee Provident Fund (PF)', amount: employeePF, note: statutoryApplies ? '12% of Basic+DA (ceiling ₹15,000)' : 'Below statutory threshold' },
     { label: 'Employee ESI', amount: employeeESI, note: esiEligible ? '0.75% of gross wages' : (grossEarnings > cfg.esiCeiling ? 'Above ESI wage ceiling' : 'Not applicable') },
-    { label: 'Professional Tax', amount: professionalTax },
+    ...(professionalTax > 0 ? [{ label: 'Professional Tax', amount: professionalTax, note: month === 2 && cfg.ptPolicy === 'MAHARASHTRA' ? 'Maharashtra PT (Feb slab)' : 'Maharashtra PT' }] : []),
     ...(attendance.lopDays > 0 ? [{ label: `Loss of Pay (${attendance.lopDays} day${attendance.lopDays > 1 ? 's' : ''})`, amount: lopAmount }] : []),
-    ...(attendance.lateCount > 0 ? [{ label: `Late Arrival Fine (${attendance.lateCount} mark${attendance.lateCount > 1 ? 's' : ''})`, amount: lateFine }] : [])
+    ...(attendance.lateCount > 0 ? [{ label: `Late Arrival Fine (${attendance.lateCount} mark${attendance.lateCount > 1 ? 's' : ''})`, amount: lateFine }] : []),
+    ...deductionAdjustments.map((d) => ({ label: d.label, amount: round2(d.amount) }))
   ];
 
   const employerContributions = [
-    { label: 'Employer PF', amount: employerPF },
-    { label: 'Employer ESI', amount: employerESI }
+    { label: 'Employer EPF (3.67%)', amount: employerEPF },
+    { label: 'Employer EPS (8.33%)', amount: employerEPS },
+    { label: 'Employer ESI (3.25%)', amount: employerESI }
   ];
 
   const totalDeductions = round2(deductions.reduce((t, d) => t + d.amount, 0));
@@ -203,6 +331,16 @@ async function computePayroll(employeeId, year, month) {
     leaveDays: round2(attendance.leaveDays),
     lopDays: round2(attendance.lopDays),
     lateCount: attendance.lateCount,
+    halfDays: attendance.halfDays,
+    absentDays: attendance.absentDays,
+    holidays: attendance.holidays,
+    weekOffDays: attendance.weekOffDays,
+    payableDays: round2(attendance.payableDays),
+    overtimeHours: round2(overtime.hours),
+    overtimeAmount,
+    bonusAmount,
+    otherEarningsAmount,
+    advanceRecoveryAmount,
     incentiveCount: incentive.count,
     earnings,
     deductions,
@@ -219,9 +357,10 @@ async function upsertPayrollRecord(employeeId, computation, generatedBy, status 
   const { rows } = await query(
     `INSERT INTO payroll_records (
       employee_id, month, year, working_days, present_days, leave_days, lop_days, late_count,
-      incentive_amount, earnings, deductions, employer_contributions,
+      incentive_amount, overtime_amount, overtime_hours, bonus_amount, other_earnings_amount, advance_recovery_amount,
+      earnings, deductions, employer_contributions,
       gross_earnings, total_deductions, net_pay, status, generated_by
-    ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
+    ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22)
     ON CONFLICT (employee_id, year, month) DO UPDATE SET
       working_days = EXCLUDED.working_days,
       present_days = EXCLUDED.present_days,
@@ -229,6 +368,11 @@ async function upsertPayrollRecord(employeeId, computation, generatedBy, status 
       lop_days = EXCLUDED.lop_days,
       late_count = EXCLUDED.late_count,
       incentive_amount = EXCLUDED.incentive_amount,
+      overtime_amount = EXCLUDED.overtime_amount,
+      overtime_hours = EXCLUDED.overtime_hours,
+      bonus_amount = EXCLUDED.bonus_amount,
+      other_earnings_amount = EXCLUDED.other_earnings_amount,
+      advance_recovery_amount = EXCLUDED.advance_recovery_amount,
       earnings = EXCLUDED.earnings,
       deductions = EXCLUDED.deductions,
       employer_contributions = EXCLUDED.employer_contributions,
@@ -243,7 +387,13 @@ async function upsertPayrollRecord(employeeId, computation, generatedBy, status 
     [
       employeeId, computation.month, computation.year,
       computation.workingDays, computation.presentDays, computation.leaveDays,
-      computation.lopDays, computation.lateCount, computation.earnings.find(e => e.label === 'Incentives')?.amount || 0,
+      computation.lopDays, computation.lateCount,
+      computation.earnings.find((e) => e.label === 'Incentives')?.amount || 0,
+      computation.overtimeAmount || 0,
+      computation.overtimeHours || 0,
+      computation.bonusAmount || 0,
+      computation.otherEarningsAmount || 0,
+      computation.advanceRecoveryAmount || 0,
       JSON.stringify(computation.earnings), JSON.stringify(computation.deductions),
       JSON.stringify(computation.employerContributions),
       computation.grossEarnings, computation.totalDeductions, computation.netPay,
@@ -320,7 +470,7 @@ async function getEmployeePfYtd(employeeId, year) {
     `SELECT
        COALESCE(SUM((SELECT COALESCE(SUM((d->>'amount')::numeric),0) FROM jsonb_array_elements(deductions) d WHERE d->>'label' ILIKE '%Provident%')),0)::float AS employee_pf_ytd,
        COALESCE(SUM((SELECT COALESCE(SUM((d->>'amount')::numeric),0) FROM jsonb_array_elements(deductions) d WHERE d->>'label' ILIKE '%ESI%')),0)::float AS employee_esi_ytd,
-       COALESCE(SUM((SELECT COALESCE(SUM((e->>'amount')::numeric),0) FROM jsonb_array_elements(employer_contributions) e WHERE e->>'label' ILIKE '%PF%')),0)::float AS employer_pf_ytd,
+       COALESCE(SUM((SELECT COALESCE(SUM((e->>'amount')::numeric),0) FROM jsonb_array_elements(employer_contributions) e WHERE e->>'label' ILIKE '%PF%' OR e->>'label' ILIKE '%EPS%')),0)::float AS employer_pf_ytd,
        COALESCE(SUM((SELECT COALESCE(SUM((e->>'amount')::numeric),0) FROM jsonb_array_elements(employer_contributions) e WHERE e->>'label' ILIKE '%ESI%')),0)::float AS employer_esi_ytd,
        COALESCE(SUM(gross_earnings),0)::float AS gross_ytd,
        COALESCE(SUM(net_pay),0)::float AS net_ytd,
@@ -336,9 +486,12 @@ module.exports = {
   getPayrollConfig,
   monthRange,
   countWorkingDays,
+  computeProfessionalTax,
   resolveSalaryStructure,
   getAttendanceSummary,
   getMonthIncentive,
+  getMonthOvertime,
+  getMonthAdjustments,
   computePayroll,
   upsertPayrollRecord,
   generateMonthlyPayroll,
