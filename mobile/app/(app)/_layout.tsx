@@ -208,6 +208,11 @@ export default function AppLayout() {
     return <Redirect href={roleHome as any} />;
   }
 
+  // Super admin has no "Workspace Features" page — More opens the nav drawer instead
+  if (role === 'SUPER_ADMIN' && pathname === '/more') {
+    return <Redirect href={roleHome as any} />;
+  }
+
   // Website PartnerLayout blocks TEAM_MEMBER from Manage Team and Reports
   if (role === 'TEAM_MEMBER' && (pathname === '/team' || pathname === '/reports' || pathname.startsWith('/team/') || pathname.startsWith('/reports/'))) {
     return <Redirect href={'/partner-dashboard' as any} />;

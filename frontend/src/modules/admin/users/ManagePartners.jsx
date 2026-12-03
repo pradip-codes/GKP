@@ -1101,8 +1101,24 @@ export default function ManagePartners() {
                             const targetId = profile.user_id || selectedPartner.user_id || selectedPartner.id;
                             if (window.confirm(`⚠️ Permanent deletion of partner "${selectedPartner.first_name || profile.first_name} ${selectedPartner.last_name || profile.last_name}"? Restore available for 24h.`)) {
                               setActionLoading(true);
+                              const doDelete = (convert) => api.delete(`/superadmin/users/${targetId}?mode=permanent${convert ? '&convert_team_members=true' : ''}`);
                               try {
-                                const res = await api.delete(`/superadmin/users/${targetId}?mode=permanent`);
+                                let res;
+                                try {
+                                  res = await doDelete(false);
+                                } catch (firstErr) {
+                                  const data = firstErr.response?.data;
+                                  if (data?.code === 'TEAM_MEMBERS_LINKED') {
+                                    const count = data.team_member_count || 0;
+                                    const proceed = window.confirm(
+                                      `${data.message}\n\nConvert ${count} team member account(s) to independent Partner accounts and permanently delete this partner?\n\nOK = convert team members to Partners & delete. Cancel = keep account.`
+                                    );
+                                    if (!proceed) { setActionLoading(false); return; }
+                                    res = await doDelete(true);
+                                  } else {
+                                    throw firstErr;
+                                  }
+                                }
                                 if (res.data?.success) {
                                   alert("🗑️ Partner deleted (restore available for 24 hours)");
                                   setSelectedPartner(null);

@@ -1148,20 +1148,33 @@ const deleteAdmin = async (req, res, next) => {
 
     // Delete user (temporary soft delete or permanent hard delete)
     const mode = req.query.mode || req.body?.mode || 'permanent';
+    const convertTeamMembers =
+      req.query.convert_team_members === 'true' ||
+      req.body?.convert_team_members === true ||
+      req.body?.convertTeamMembers === true;
     const { softDeleteUserAccount, deleteUserAccount } = require('../auth/user-deletion.service.js');
     let result;
     try {
       if (mode === 'temporary') {
         result = await softDeleteUserAccount(id, extraIdentifiers);
       } else {
-        result = await deleteUserAccount(id, extraIdentifiers);
+        result = await deleteUserAccount(id, extraIdentifiers, { convertTeamMembers });
         if (extraIdentifiers.userId && extraIdentifiers.userId !== id) {
-          await deleteUserAccount(extraIdentifiers.userId, extraIdentifiers).catch(() => {});
+          await deleteUserAccount(extraIdentifiers.userId, extraIdentifiers, { convertTeamMembers }).catch(() => {});
         }
       }
     } catch (svcErr) {
       // Return a readable error instead of a bare "Internal Server Error"
       const msg = String(svcErr?.message || '');
+      if (svcErr?.code === 'TEAM_MEMBERS_LINKED') {
+        return res.status(409).json({
+          success: false,
+          code: 'TEAM_MEMBERS_LINKED',
+          team_member_count: svcErr.teamMemberCount || 0,
+          message: msg,
+          timestamp: new Date().toISOString(),
+        });
+      }
       if (svcErr?.statusCode === 409 || svcErr?.code === 'FK_VIOLATION') return error(res, msg, 409);
       if (/Super Administrator/i.test(msg)) return error(res, msg, 403);
       if (/not found/i.test(msg)) return error(res, msg, 404);

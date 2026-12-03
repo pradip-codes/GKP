@@ -749,36 +749,18 @@ const exportAttendanceReports = async ({
       ];
 
       const empTasks = tasksByEmpAndDate.get(`${r.employee_id}_${r.attendance_date}`) || [];
+      empTasks.forEach(t => matchedTaskIds.add(t.task_id));
 
-      if (empTasks.length > 0) {
-        empTasks.forEach(t => {
-          matchedTaskIds.add(t.task_id);
-          const isCarry = Boolean(t.carried_from_date || (t.carry_count && Number(t.carry_count) > 0) || (t.task_type && String(t.task_type).toUpperCase() === 'CARRY_OVER'));
-          const isExtra = Boolean(t.task_type && String(t.task_type).toUpperCase() === 'EXTRA');
-          const taskType = isExtra ? 'EXTRA' : (isCarry ? 'CARRY_OVER' : 'STANDARD');
-          const taskCategory = isExtra ? 'Extra Task' : (isCarry ? 'Carry-Forward Task' : 'Morning Commitment');
-          const taskStatus = (t.task_status && String(t.task_status).toLowerCase() === 'completed') ? 'COMPLETED' : 'PENDING';
-
-          csvRows.push([
-            ...summaryFields,
-            escapeCsv(t.title || '-'),
-            escapeCsv(taskType),
-            escapeCsv(taskCategory),
-            escapeCsv(taskStatus),
-            escapeCsv(t.carried_from_date || '-')
-          ].join(','));
-        });
-      } else {
-        // Attendance record with no tasks: output 1 row with '-' for task fields
-        csvRows.push([
-          ...summaryFields,
-          escapeCsv('-'),
-          escapeCsv('-'),
-          escapeCsv('-'),
-          escapeCsv('-'),
-          escapeCsv('-')
-        ].join(','));
-      }
+      // One row per attendance record — task titles aggregated into a single field
+      const taskTitles = empTasks.map(t => t.title).filter(Boolean).join('; ');
+      csvRows.push([
+        ...summaryFields,
+        escapeCsv(taskTitles || '-'),
+        escapeCsv('-'),
+        escapeCsv('-'),
+        escapeCsv('-'),
+        escapeCsv('-')
+      ].join(','));
     });
 
     // Check if any tasks were not matched to an attendance record
