@@ -43,20 +43,20 @@ const detectSuspiciousLogin = async (userId, req) => {
 
 const assertPasswordPolicy = (password) => {
   if (typeof password !== 'string' || password.length < 8) {
-    const err = new Error('Password must be at least 8 characters long.'); err.status = 400; throw err;
+    const err = new Error('Password must be at least 8 characters long.'); err.status = 400; err.statusCode = 400; throw err;
   }
   if (password.length > 128) {
-    const err = new Error('Password cannot exceed 128 characters.'); err.status = 400; throw err;
+    const err = new Error('Password cannot exceed 128 characters.'); err.status = 400; err.statusCode = 400; throw err;
   }
   if (!/[a-z]/.test(password) || !/[A-Z]/.test(password) || !/\d/.test(password) || !/[^A-Za-z0-9]/.test(password)) {
-    const err = new Error('Password must include uppercase, lowercase, number, and special character.'); err.status = 400; throw err;
+    const err = new Error('Password must include uppercase, lowercase, number, and special character.'); err.status = 400; err.statusCode = 400; throw err;
   }
 };
 
 const assertNotReused = async (userId, password, currentHash) => {
   const { rows } = await query(`SELECT password_hash FROM password_history WHERE user_id=$1 ORDER BY created_at DESC LIMIT 5`, [userId]);
   const hashes = [currentHash, ...rows.map(r => r.password_hash)].filter(Boolean);
-  if (await Promise.all(hashes.map(hash => bcrypt.compare(password, hash))).then(x => x.some(Boolean))) { const err = new Error('You cannot reuse any of your last 5 passwords.'); err.status = 400; throw err; }
+  if (await Promise.all(hashes.map(hash => bcrypt.compare(password, hash))).then(x => x.some(Boolean))) { const err = new Error('You cannot reuse any of your last 5 passwords.'); err.status = 400; err.statusCode = 400; throw err; }
 };
 
 const savePassword = async (userId, password, currentHash, clearMustChange = false) => {
