@@ -50,6 +50,7 @@ const HRAttendanceHistory = lazy(() => import('../modules/hr/HRAttendanceHistory
 const HRPayslipRequests = lazy(() => import('../modules/hr/HRPayslipRequests'));
 const EmployeeReferralManagement = lazy(() => import('../modules/referrals/EmployeeReferralManagement'));
 const HRPayroll = lazy(() => import('../modules/hr/payroll/HRPayroll'));
+const SeniorHRReports = lazy(() => import('../modules/hr/SeniorHRReports'));
 const ManageContests = lazy(() => import('../modules/super-admin/contests/ManageContests'));
 const PartnerLogin = lazy(() => import('../modules/authentication/login/PartnerLogin'));
 const PartnerRegister = lazy(() => import('../modules/authentication/register/PartnerRegister'));
@@ -395,6 +396,7 @@ const AppRoutes = () => {
             <Route path="/hr/attendance-history" element={<HRAttendanceHistory />} />
             <Route path="/hr/payslip-requests" element={<HRPayslipRequests />} />
             <Route path="/hr/payroll" element={<HRPayroll />} />
+            <Route path="/hr/reports" element={<SeniorHRReports />} />
             <Route path="/hr/attendance" element={<EmployeeAttendance />} />
             <Route path="/admin/profile" element={<AdminProfile />} />
             <Route path="/hr/profile" element={<AdminProfile />} />

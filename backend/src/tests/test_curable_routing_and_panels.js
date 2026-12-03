@@ -27,42 +27,36 @@ const digitalCodes = HDFC_DECLINE_CODES.filter(c => c.designation === CURING_DES
 const emailCodes = HDFC_DECLINE_CODES.filter(c => c.designation === CURING_DESIGNATIONS.EMAIL_CURABLE).map(c => c.code.toUpperCase());
 
 assert.strictEqual(physicalCodes.length, 26, 'Physical Curable must have 26 codes');
-assert.strictEqual(digitalCodes.length, 17, 'Digital Curable must have 17 codes');
-assert.strictEqual(emailCodes.length, 8, 'Email Curable must have 8 codes');
+assert.strictEqual(digitalCodes.length, 25, 'Digital Curable must have 25 codes (17 Digital + 8 merged Email Curable)');
+assert.strictEqual(emailCodes.length, 0, 'Email Curable codes must be merged into Digital Curable (0 separate codes)');
 
-// Ensure no overlaps among the three curable sets
+// Ensure no overlaps among the curable sets
 const physicalSet = new Set(physicalCodes);
 const digitalSet = new Set(digitalCodes);
-const emailSet = new Set(emailCodes);
 
 for (const code of digitalCodes) {
   assert(!physicalSet.has(code), `Digital code ${code} must not overlap with Physical codes`);
-}
-for (const code of emailCodes) {
-  assert(!physicalSet.has(code), `Email code ${code} must not overlap with Physical codes`);
-  assert(!digitalSet.has(code), `Email code ${code} must not overlap with Digital codes`);
 }
 
 // Check helper lookups
 assert.strictEqual(getHdfcCuringDesignation('41'), 'PHYSICAL_CURABLE');
 assert.strictEqual(getHdfcCuringDesignation('86D'), 'DIGITAL_CURABLE');
-assert.strictEqual(getHdfcCuringDesignation('418'), 'EMAIL_CURABLE');
+assert.strictEqual(getHdfcCuringDesignation('418'), 'DIGITAL_CURABLE');
 assert.strictEqual(getHdfcCuringDesignation('None'), null);
 assert.strictEqual(getHdfcCuringDesignation('CIBIL decline'), null);
 
-console.log('✓ All 51 codes correctly mapped without overlaps (26 Physical, 17 Digital, 8 Email).\n');
+console.log('✓ All 51 codes correctly mapped without overlaps (26 Physical, 25 Digital including 8 merged Email Curable codes).\n');
 
 
 // ── Test 2: Simulate Application Controller Curable Panel Filter Logic ──
-console.log('Test 2: Simulate backend Curable Operator filter for all 3 panels');
+console.log('Test 2: Simulate backend Curable Operator filter for Curable panels');
 
 function matchesCurableOperatorPanel(application, operatorDesignation) {
   const normDesig = (operatorDesignation || '').toUpperCase().replace(/ /g, '_');
   const isPhysical = normDesig.includes('PHYSICAL_CURABLE');
-  const isDigital = normDesig.includes('DIGITAL_CURABLE');
-  const isEmail = normDesig.includes('EMAIL_CURABLE');
+  const isDigitalOrEmail = normDesig.includes('DIGITAL_CURABLE') || normDesig.includes('EMAIL_CURABLE');
 
-  if (!isPhysical && !isDigital && !isEmail) return false;
+  if (!isPhysical && !isDigitalOrEmail) return false;
 
   // Credit card check
   const isCC = application.category === 'credit_card' && !application.is_loc_eoc;
@@ -79,17 +73,15 @@ function matchesCurableOperatorPanel(application, operatorDesignation) {
   if (isPhysical) {
     return (
       physicalCodes.includes(appCode) ||
-      (!digitalCodes.includes(appCode) && !emailCodes.includes(appCode) && appCode !== 'NONE' && (appDesig === 'PHYSICAL_CURABLE' || appDesig === 'PHYSICAL_CURABLE_OPERATOR'))
+      (!digitalCodes.includes(appCode) && appCode !== 'NONE' && (appDesig === 'PHYSICAL_CURABLE' || appDesig === 'PHYSICAL_CURABLE_OPERATOR'))
     );
-  } else if (isDigital) {
+  } else if (isDigitalOrEmail) {
     return (
       digitalCodes.includes(appCode) ||
-      (!physicalCodes.includes(appCode) && !emailCodes.includes(appCode) && appCode !== 'NONE' && (appDesig === 'DIGITAL_CURABLE' || appDesig === 'DIGITAL_CURABLE_OPERATOR'))
-    );
-  } else if (isEmail) {
-    return (
-      emailCodes.includes(appCode) ||
-      (!physicalCodes.includes(appCode) && !digitalCodes.includes(appCode) && appCode !== 'NONE' && (appDesig === 'EMAIL_CURABLE' || appDesig === 'EMAIL_CURABLE_OPERATOR'))
+      (!physicalCodes.includes(appCode) && appCode !== 'NONE' && (
+        appDesig === 'DIGITAL_CURABLE' || appDesig === 'DIGITAL_CURABLE_OPERATOR' ||
+        appDesig === 'EMAIL_CURABLE' || appDesig === 'EMAIL_CURABLE_OPERATOR'
+      ))
     );
   }
 
@@ -117,7 +109,6 @@ const physicalApp = {
 
 assert.strictEqual(matchesCurableOperatorPanel(physicalApp, 'Physical Curable Operator'), true);
 assert.strictEqual(matchesCurableOperatorPanel(physicalApp, 'Digital Curable Operator'), false);
-assert.strictEqual(matchesCurableOperatorPanel(physicalApp, 'Email Curable Operator'), false);
 console.log('✓ Physical Curable application appears ONLY in Physical Curable Operator panel.');
 
 // Application with Digital code '86D' (ONL Income Docs Reqd)
@@ -130,10 +121,9 @@ const digitalApp = {
 
 assert.strictEqual(matchesCurableOperatorPanel(digitalApp, 'Physical Curable Operator'), false);
 assert.strictEqual(matchesCurableOperatorPanel(digitalApp, 'Digital Curable Operator'), true);
-assert.strictEqual(matchesCurableOperatorPanel(digitalApp, 'Email Curable Operator'), false);
-console.log('✓ Digital Curable application appears ONLY in Digital Curable Operator panel.');
+console.log('✓ Digital Curable application appears in Digital Curable Operator panel.');
 
-// Application with Email code '418' (Document Required As Per Promo)
+// Application with formerly-Email code '418' (Document Required As Per Promo) & legacy EMAIL_CURABLE designation
 const emailApp = {
   ...baseHdfcApp,
   decline_code: '418',
@@ -142,9 +132,8 @@ const emailApp = {
 };
 
 assert.strictEqual(matchesCurableOperatorPanel(emailApp, 'Physical Curable Operator'), false);
-assert.strictEqual(matchesCurableOperatorPanel(emailApp, 'Digital Curable Operator'), false);
-assert.strictEqual(matchesCurableOperatorPanel(emailApp, 'Email Curable Operator'), true);
-console.log('✓ Email Curable application appears ONLY in Email Curable Operator panel.');
+assert.strictEqual(matchesCurableOperatorPanel(emailApp, 'Digital Curable Operator'), true);
+console.log('✓ Formerly-Email Curable application (code 418) now appears in Digital Curable Operator panel.');
 
 
 // ── Test 3: Changing Decline Code Updates Team Routing Correctly ──
@@ -154,7 +143,6 @@ let testApp = { ...physicalApp };
 console.log('Initial code: 41 (Physical)');
 assert.strictEqual(matchesCurableOperatorPanel(testApp, 'Physical Curable Operator'), true);
 assert.strictEqual(matchesCurableOperatorPanel(testApp, 'Digital Curable Operator'), false);
-assert.strictEqual(matchesCurableOperatorPanel(testApp, 'Email Curable Operator'), false);
 
 // Change to Digital code 86D
 const digitalInfo = getHdfcDeclineCodeInfo('86D');
@@ -164,17 +152,16 @@ testApp.curing_designation = digitalInfo.designation;
 console.log('Changed code to: 86D (Digital)');
 assert.strictEqual(matchesCurableOperatorPanel(testApp, 'Physical Curable Operator'), false, 'Must be removed from Physical');
 assert.strictEqual(matchesCurableOperatorPanel(testApp, 'Digital Curable Operator'), true, 'Must appear in Digital');
-assert.strictEqual(matchesCurableOperatorPanel(testApp, 'Email Curable Operator'), false, 'Must not appear in Email');
 
-// Change to Email code 418
+// Change to merged code 418 (now Digital Curable)
 const emailInfo = getHdfcDeclineCodeInfo('418');
+assert.strictEqual(emailInfo.designation, 'DIGITAL_CURABLE');
 testApp.decline_code = emailInfo.code;
 testApp.decline_description = emailInfo.type;
 testApp.curing_designation = emailInfo.designation;
-console.log('Changed code to: 418 (Email)');
+console.log('Changed code to: 418 (Merged into Digital)');
 assert.strictEqual(matchesCurableOperatorPanel(testApp, 'Physical Curable Operator'), false, 'Must not appear in Physical');
-assert.strictEqual(matchesCurableOperatorPanel(testApp, 'Digital Curable Operator'), false, 'Must be removed from Digital');
-assert.strictEqual(matchesCurableOperatorPanel(testApp, 'Email Curable Operator'), true, 'Must appear in Email');
+assert.strictEqual(matchesCurableOperatorPanel(testApp, 'Digital Curable Operator'), true, 'Must appear in Digital');
 
 // Change to 'None'
 testApp.decline_code = 'None';
@@ -183,7 +170,6 @@ testApp.curing_designation = null;
 console.log('Changed code to: None');
 assert.strictEqual(matchesCurableOperatorPanel(testApp, 'Physical Curable Operator'), false, 'Must not appear in Physical');
 assert.strictEqual(matchesCurableOperatorPanel(testApp, 'Digital Curable Operator'), false, 'Must not appear in Digital');
-assert.strictEqual(matchesCurableOperatorPanel(testApp, 'Email Curable Operator'), false, 'Must not appear in Email');
 console.log('✓ Dynamic team routing and clearing verified across all operators.');
 
 
@@ -257,17 +243,11 @@ function checkCurableOperatorAccess(userDesignation, app) {
     } else if (!appCuringDesig.startsWith('PHYSICAL_CURABLE')) {
       return { allowed: false, reason: 'Not allocated to Physical Curable team' };
     }
-  } else if (isDigital) {
+  } else if (isDigital || isEmail) {
     if (appDeclineCode && appDeclineCode !== 'NONE') {
       if (!digitalCodes.includes(appDeclineCode)) return { allowed: false, reason: 'Not allocated to Digital Curable team' };
-    } else if (!appCuringDesig.startsWith('DIGITAL_CURABLE')) {
+    } else if (!appCuringDesig.startsWith('DIGITAL_CURABLE') && !appCuringDesig.startsWith('EMAIL_CURABLE')) {
       return { allowed: false, reason: 'Not allocated to Digital Curable team' };
-    }
-  } else if (isEmail) {
-    if (appDeclineCode && appDeclineCode !== 'NONE') {
-      if (!emailCodes.includes(appDeclineCode)) return { allowed: false, reason: 'Not allocated to Email Curable team' };
-    } else if (!appCuringDesig.startsWith('EMAIL_CURABLE')) {
-      return { allowed: false, reason: 'Not allocated to Email Curable team' };
     }
   }
 

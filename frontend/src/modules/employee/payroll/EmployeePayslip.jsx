@@ -192,40 +192,53 @@ export default function EmployeePayslip() {
       {detail && !detailLoading && (
         <div className="payslip-print-card" style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '20px', overflow: 'hidden' }}>
           {/* Header */}
-          <div style={{ background: 'linear-gradient(135deg, #008A60 0%, #0D9488 100%)', padding: isMobile ? '20px' : '24px 32px', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexDirection: isMobile ? 'column' : 'row', gap: '12px' }}>
+          <div style={{ background: '#FFFFFF', color: '#111827', padding: isMobile ? '20px' : '24px 32px', borderBottom: '1px solid #E5E7EB', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexDirection: isMobile ? 'column' : 'row', gap: '12px' }}>
             <div>
-              <h2 style={{ margin: '0 0 4px 0', fontSize: '20px', fontWeight: 900, color: '#FFFFFF' }}>GharKaPaisa</h2>
-              <p style={{ margin: '0 0 2px 0', fontSize: '12px', color: 'rgba(255,255,255,0.8)' }}>Employee Payroll Statement</p>
-              <p style={{ margin: 0, fontSize: '12px', color: 'rgba(255,255,255,0.7)' }}>Salary Slip for {detail.monthName}</p>
+              <h2 style={{ margin: '0 0 4px 0', fontSize: '19px', fontWeight: 900, color: '#111827' }}>Yohesa Marketing And Consultation Pvt Ltd</h2>
+              <p style={{ margin: 0, fontSize: '12px', color: '#4B5563' }}>Rajnandani Tower, 401-4010, Fourth Floor, Above HDFC Bank, Dighi, Pune - 411015</p>
             </div>
             <div style={{ textAlign: isMobile ? 'left' : 'right' }}>
-              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: detail.status === 'PAID' ? 'rgba(16,185,129,0.2)' : 'rgba(59,130,246,0.2)', border: `1px solid ${detail.status === 'PAID' ? 'rgba(16,185,129,0.4)' : 'rgba(59,130,246,0.4)'}`, borderRadius: '20px', padding: '5px 14px' }}>
-                {detail.status === 'PAID' ? <FaCheckCircle style={{ color: '#10B981', fontSize: '14px' }} /> : <FaCheckCircle style={{ color: '#60A5FA', fontSize: '14px' }} />}
-                <span style={{ color: '#FFFFFF', fontSize: '12px', fontWeight: 800 }}>Status: {detail.status}</span>
-              </div>
-              <p style={{ margin: '6px 0 0 0', fontSize: '12px', color: 'rgba(255,255,255,0.7)' }}>
-                {detail.paidAt ? `Paid on: ${new Date(detail.paidAt).toLocaleDateString('en-IN')}` : detail.approvedAt ? `Approved on: ${new Date(detail.approvedAt).toLocaleDateString('en-IN')}` : ''}
-              </p>
+              <p style={{ margin: '0 0 2px 0', fontSize: '11.5px', color: '#6B7280', fontWeight: 600 }}>Payslip For the Month</p>
+              <p style={{ margin: '0 0 6px 0', fontSize: '16px', fontWeight: 900, color: '#111827' }}>{detail.monthName}</p>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', background: detail.status === 'PAID' ? '#ECFDF5' : '#EFF6FF', border: `1px solid ${detail.status === 'PAID' ? '#A7F3D0' : '#BFDBFE'}`, borderRadius: '20px', padding: '3px 10px', color: detail.status === 'PAID' ? '#065F46' : '#1E40AF', fontSize: '11px', fontWeight: 800 }}>
+                <FaCheckCircle /> Status: {detail.status}
+              </span>
             </div>
           </div>
 
-          {/* Employee details */}
-          <div className="payslip-print-section" style={{ padding: isMobile ? '16px' : '20px 32px', borderBottom: `1px solid ${C.border}`, display: 'grid', gridTemplateColumns: isMobile ? '1fr 1fr' : 'repeat(4, 1fr)', gap: '14px' }}>
-            {[
-              { label: 'Employee Name', value: detail.employee?.full_name || '—' },
-              { label: 'Employee ID', value: detail.employee?.emp_code || '—' },
-              { label: 'Designation', value: detail.employee?.designation || '—' },
-              { label: 'Department', value: detail.employee?.department || '—' },
-              { label: 'Pay Period', value: `${detail.periodStart} – month end` },
-              { label: 'Working Days', value: String(detail.workingDays) },
-              { label: 'Days Present', value: String(detail.presentDays) },
-              { label: 'LOP Days', value: String(detail.lopDays) }
-            ].map((item, index) => (
-              <div key={index}>
-                <p style={{ margin: '0 0 2px 0', fontSize: '10.5px', fontWeight: 700, color: C.textMid, textTransform: 'uppercase', letterSpacing: '0.4px' }}>{item.label}</p>
-                <p style={{ margin: 0, fontSize: '13px', fontWeight: 700, color: C.text }}>{item.value}</p>
-              </div>
-            ))}
+          {/* Employee Summary & Attendance Summary Boxes */}
+          <div className="payslip-print-section" style={{ padding: isMobile ? '16px' : '20px 32px', borderBottom: `1px solid ${C.border}`, display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: '16px' }}>
+            <div style={{ border: `1px solid ${C.border}`, borderRadius: '12px', padding: '14px 16px' }}>
+              <h3 style={{ margin: '0 0 10px', fontSize: '13px', fontWeight: 800, color: C.text }}>EMPLOYEE SUMMARY</h3>
+              {[
+                ['Employee Name', detail.employee?.full_name || '—'],
+                ['Employee Code', detail.employee?.emp_code || '—'],
+                ['Designation', detail.employee?.designation || '—'],
+                ['Department', detail.employee?.department || '—'],
+                ['Pay Period', detail.monthName]
+              ].map(([k, v]) => (
+                <div key={k} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12.5px', padding: '3px 0' }}>
+                  <span style={{ color: C.textMid }}>{k}</span>
+                  <strong style={{ color: C.text }}>{v}</strong>
+                </div>
+              ))}
+            </div>
+            <div style={{ border: `1px solid ${C.border}`, borderRadius: '12px', padding: '14px 16px' }}>
+              <h3 style={{ margin: '0 0 10px', fontSize: '13px', fontWeight: 800, color: C.text }}>ATTENDANCE SUMMARY</h3>
+              {[
+                ['Total Working Days', String(detail.workingDays ?? 0)],
+                ['Days Present', String(detail.presentDays ?? 0)],
+                ['Leave Days', String(detail.leaveDays ?? 0)],
+                ['LOP Days', String(detail.lopDays ?? 0)],
+                ['Late Marks', String(detail.lateCount ?? 0)],
+                ['Overtime Hours', `${Number(detail.overtimeHours || 0).toFixed(2)} hrs`]
+              ].map(([k, v]) => (
+                <div key={k} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12.5px', padding: '3px 0' }}>
+                  <span style={{ color: C.textMid }}>{k}</span>
+                  <strong style={{ color: C.text }}>{v}</strong>
+                </div>
+              ))}
+            </div>
           </div>
 
           {/* Earnings / Deductions */}
@@ -266,7 +279,7 @@ export default function EmployeePayslip() {
           </div>
 
           {/* Net Pay */}
-          <div className="payslip-print-section" style={{ padding: isMobile ? '20px' : '20px 32px', background: 'linear-gradient(135deg, #008A60 0%, #065F46 100%)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexDirection: isMobile ? 'column' : 'row', gap: '8px', textAlign: isMobile ? 'center' : 'left' }}>
+          <div className="payslip-print-section" style={{ padding: isMobile ? '20px' : '20px 32px', background: '#2563EB', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexDirection: isMobile ? 'column' : 'row', gap: '8px', textAlign: isMobile ? 'center' : 'left' }}>
             <div>
               <p style={{ margin: '0 0 2px 0', fontSize: '12px', color: 'rgba(255,255,255,0.75)', fontWeight: 600 }}>NET PAY (TAKE HOME)</p>
               <p style={{ margin: 0, fontSize: isMobile ? '26px' : '32px', fontWeight: 900, color: '#FFFFFF' }}>{fmt(netPay)}</p>

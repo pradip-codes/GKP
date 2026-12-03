@@ -317,6 +317,7 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
   const role = (user?.role || '').toUpperCase();
   const userDesignation = (user?.designation || '').toUpperCase();
   const isFinalStatusOperator = ['FINAL STATUS OPERATOR', 'FINAL_STATUS_OPERATOR'].includes(userDesignation) || ['FINAL STATUS OPERATOR', 'FINAL_STATUS_OPERATOR'].includes(role);
+  const isCardActivationOperator = ['CARD ACTIVATION', 'CARD_ACTIVATION', 'CARD ACTIVATION OPERATOR', 'CARD_ACTIVATION_OPERATOR'].includes(userDesignation) || ['CARD ACTIVATION', 'CARD_ACTIVATION', 'CARD ACTIVATION OPERATOR', 'CARD_ACTIVATION_OPERATOR'].includes(role);
   const isPanChecker = ['PAN CHECKER', 'PAN_CHECKER'].includes(userDesignation) || ['PAN CHECKER', 'PAN_CHECKER'].includes(role);
   const isRemarkOperator = ['REMARK OPERATOR', 'REMARK_OPERATOR'].includes(userDesignation) || ['REMARK OPERATOR', 'REMARK_OPERATOR'].includes(role);
   const isQdOperator = ['QD OPERATOR', 'QD_OPERATOR'].includes(userDesignation) || ['QD OPERATOR', 'QD_OPERATOR'].includes(role);
@@ -404,7 +405,7 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
   // Role & Status Access Rules:
   const canEditQd = !isLockedStatus;
   const canEditRemark = !isLockedStatus || isQuerableOperator || isCurableOperator;
-  const canEditFinal = !isSalesExecUser && !isQdOperator && (isSuperAdminOrAdmin || isFinalStatusOperator || isCurableOperator || (!isPartner && !isLockedStatus));
+  const canEditFinal = !isSalesExecUser && !isQdOperator && !isCardActivationOperator && (isSuperAdminOrAdmin || isFinalStatusOperator || isCurableOperator || (!isPartner && !isLockedStatus));
 
   const sanitizeVal = (val) => {
     if (!val || val === 'null' || val === 'undefined') return '';
@@ -497,6 +498,7 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
   const [cardApprovalStage, setCardApprovalStage] = useState(sanitizeVal(application?.card_approval_stage) || sanitizeVal(application?.physical_details?.card_approval_stage) || 'None');
   const [digitalCardIssued, setDigitalCardIssued] = useState(sanitizeVal(application?.digital_card_issued) || sanitizeVal(application?.physical_details?.digital_card_issued) || 'None');
   const [cardActivationStage, setCardActivationStage] = useState(sanitizeVal(application?.card_activation_stage) || sanitizeVal(application?.physical_details?.card_activation_stage) || 'None');
+  const [callingStageRemark, setCallingStageRemark] = useState(sanitizeVal(application?.calling_stage_remark) || sanitizeVal(application?.physical_details?.calling_stage_remark) || '');
   const initialPrimaryDecline = sanitizeVal(application?.primary_decline_code) || sanitizeVal(application?.physical_details?.primary_decline_code) || sanitizeVal(application?.decline_code) || sanitizeVal(application?.physical_details?.decline_code) || (isHdfcCcApp ? 'None' : '');
   const initialSecondaryDecline = sanitizeVal(application?.secondary_decline_code) || sanitizeVal(application?.physical_details?.secondary_decline_code) || 'None';
   const [primaryDeclineCode, setPrimaryDeclineCode] = useState(initialPrimaryDecline);
@@ -834,6 +836,7 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
         setCardApprovalStage(sanitizeVal(app.card_approval_stage) || sanitizeVal(pd.card_approval_stage) || 'None');
         setDigitalCardIssued(sanitizeVal(app.digital_card_issued) || sanitizeVal(pd.digital_card_issued) || 'None');
         setCardActivationStage(sanitizeVal(app.card_activation_stage) || sanitizeVal(pd.card_activation_stage) || 'None');
+        setCallingStageRemark(sanitizeVal(app.calling_stage_remark) || sanitizeVal(pd.calling_stage_remark) || '');
         const fetchedPrimaryDecline = sanitizeVal(app.primary_decline_code) || sanitizeVal(pd.primary_decline_code) || sanitizeVal(app.decline_code) || sanitizeVal(pd.decline_code) || (isHdfcCcApp ? 'None' : '');
         const fetchedSecondaryDecline = sanitizeVal(app.secondary_decline_code) || sanitizeVal(pd.secondary_decline_code) || 'None';
         setPrimaryDeclineCode(fetchedPrimaryDecline);
@@ -999,6 +1002,7 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
           card_approval_stage: cardApprovalStage || 'None',
           digital_card_issued: digitalCardIssued || 'None',
           card_activation_stage: cardActivationStage || 'None',
+          ...(isCardActivationOperator ? { calling_stage_remark: callingStageRemark || '' } : {}),
           decline_code: declineCode || (isHdfcCcApp ? 'None' : undefined),
           decline_description: getHdfcDeclineCodeInfo(declineCode)?.type || (declineCode === 'None' ? 'None' : (declineRemark || undefined)),
           curing_designation: getHdfcCuringDesignation(declineCode) || undefined,
@@ -1136,6 +1140,7 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
           card_approval_stage: cardApprovalStage,
           digital_card_issued: digitalCardIssued,
           card_activation_stage: cardActivationStage,
+          ...(isCardActivationOperator ? { calling_stage_remark: callingStageRemark || '' } : {}),
           decline_code: effPrimaryCode,
           decline_description: primaryCodeInfo?.type || (effPrimaryCode === 'None' ? 'None' : (declineRemark || declineReason || undefined)),
           curing_designation: primaryCuringDesig || undefined,
@@ -3107,10 +3112,10 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
                       <div>
                         <label style={{ fontSize: '12px', fontWeight: 800, color: '#334155', display: 'block', marginBottom: '6px', textTransform: 'uppercase' }}>7. CARD APPROVAL</label>
                         <select
-                          disabled={!canEditRemark}
+                          disabled={!canEditRemark || isCardActivationOperator}
                           value={cardApprovalStage || 'None'}
                           onChange={(e) => setCardApprovalStage(e.target.value)}
-                          style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px', background: !canEditRemark ? '#f8fafc' : '#fff', fontWeight: 600 }}
+                          style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px', background: (!canEditRemark || isCardActivationOperator) ? '#f8fafc' : '#fff', fontWeight: 600 }}
                         >
                           <option value="None">None</option>
                           <option value="Approved">Approved</option>
@@ -3122,6 +3127,21 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
                           )}
                         </select>
                       </div>
+
+                      {/* 8. CALLING STAGE REMARK (Card Activation Operator ONLY) */}
+                      {isCardActivationOperator && (
+                        <div>
+                          <label style={{ fontSize: '12px', fontWeight: 800, color: '#334155', display: 'block', marginBottom: '6px', textTransform: 'uppercase' }}>8. CALLING STAGE REMARK</label>
+                          <input
+                            type="text"
+                            disabled={!canEditRemark}
+                            value={callingStageRemark}
+                            onChange={(e) => setCallingStageRemark(e.target.value)}
+                            placeholder="Enter calling stage remark..."
+                            style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px', fontWeight: 600, background: !canEditRemark ? '#f8fafc' : '#fff' }}
+                          />
+                        </div>
+                      )}
 
                       {/* 8. ROLE-WISE EXECUTIVE CODE (manual / editable) */}
                       {(isKycOperator || isSalesExecUser || isCurableOperator) && activeExecField && (
@@ -3248,10 +3268,10 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
                       <div>
                         <label style={{ fontSize: '12px', fontWeight: 800, color: '#334155', display: 'block', marginBottom: '6px', textTransform: 'uppercase' }}>5. CARD APPROVAL</label>
                         <select
-                          disabled={!canEditRemark}
+                          disabled={!canEditRemark || isCardActivationOperator}
                           value={cardApprovalStage || 'None'}
                           onChange={(e) => setCardApprovalStage(e.target.value)}
-                          style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px', background: !canEditRemark ? '#f8fafc' : '#fff', fontWeight: 600 }}
+                          style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px', background: (!canEditRemark || isCardActivationOperator) ? '#f8fafc' : '#fff', fontWeight: 600 }}
                         >
                           <option value="None">None</option>
                           <option value="Approved">Approved</option>
@@ -3334,10 +3354,10 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
                       <div>
                         <label style={{ fontSize: '12px', fontWeight: 800, color: '#334155', display: 'block', marginBottom: '6px', textTransform: 'uppercase' }}>CARD APPROVAL STAGE</label>
                         <select
-                          disabled={!canEditRemark}
+                          disabled={!canEditRemark || isCardActivationOperator}
                           value={cardApprovalStage || 'None'}
                           onChange={(e) => setCardApprovalStage(e.target.value)}
-                          style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px', background: !canEditRemark ? '#f8fafc' : '#fff', fontWeight: 600 }}
+                          style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px', background: (!canEditRemark || isCardActivationOperator) ? '#f8fafc' : '#fff', fontWeight: 600 }}
                         >
                           <option value="None">None</option>
                           <option value="instant approved">instant approved</option>
@@ -3368,7 +3388,8 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
                             <option value="V+ active">V+ active</option>
                             <option value="Inactive">Inactive</option>
                             <option value="Not Available">Not Available</option>
-                            {cardActivationStage && !['None', 'Transaction active', 'V+ active', 'Inactive', 'Not Available', ''].includes(cardActivationStage) && (
+                            <option value="Required">Required</option>
+                            {cardActivationStage && !['None', 'Transaction active', 'V+ active', 'Inactive', 'Not Available', 'Required', ''].includes(cardActivationStage) && (
                               <option value={cardActivationStage}>{cardActivationStage}</option>
                             )}
                           </select>
@@ -3514,15 +3535,8 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
                                       </option>
                                     ))}
                                   </optgroup>
-                                  <optgroup label="Digital Curable (17 Codes)">
+                                  <optgroup label="Digital Curable (25 Codes)">
                                     {HDFC_DECLINE_CODES.filter(c => c.designation === CURING_DESIGNATIONS.DIGITAL_CURABLE).map(c => (
-                                      <option key={c.code} value={c.code}>
-                                        {c.code} - {c.type}
-                                      </option>
-                                    ))}
-                                  </optgroup>
-                                  <optgroup label="Email Curable (8 Codes)">
-                                    {HDFC_DECLINE_CODES.filter(c => c.designation === CURING_DESIGNATIONS.EMAIL_CURABLE).map(c => (
                                       <option key={c.code} value={c.code}>
                                         {c.code} - {c.type}
                                       </option>
@@ -4542,15 +4556,8 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
                                 </option>
                               ))}
                             </optgroup>
-                            <optgroup label="Digital Curable (17 Codes)">
+                            <optgroup label="Digital Curable (25 Codes)">
                               {HDFC_DECLINE_CODES.filter(c => c.designation === CURING_DESIGNATIONS.DIGITAL_CURABLE).map(c => (
-                                <option key={c.code} value={c.code}>
-                                  {c.code} - {c.type}
-                                </option>
-                              ))}
-                            </optgroup>
-                            <optgroup label="Email Curable (8 Codes)">
-                              {HDFC_DECLINE_CODES.filter(c => c.designation === CURING_DESIGNATIONS.EMAIL_CURABLE).map(c => (
                                 <option key={c.code} value={c.code}>
                                   {c.code} - {c.type}
                                 </option>
@@ -4602,15 +4609,8 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
                                 </option>
                               ))}
                             </optgroup>
-                            <optgroup label="Digital Curable (17 Codes)">
+                            <optgroup label="Digital Curable (25 Codes)">
                               {HDFC_DECLINE_CODES.filter(c => c.designation === CURING_DESIGNATIONS.DIGITAL_CURABLE).map(c => (
-                                <option key={c.code} value={c.code}>
-                                  {c.code} - {c.type}
-                                </option>
-                              ))}
-                            </optgroup>
-                            <optgroup label="Email Curable (8 Codes)">
-                              {HDFC_DECLINE_CODES.filter(c => c.designation === CURING_DESIGNATIONS.EMAIL_CURABLE).map(c => (
                                 <option key={c.code} value={c.code}>
                                   {c.code} - {c.type}
                                 </option>

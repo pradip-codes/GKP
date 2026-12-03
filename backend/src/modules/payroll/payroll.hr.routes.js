@@ -55,7 +55,7 @@ router.get('/salary-structure/:employeeId', async (req, res, next) => {
 // PUT /api/v1/hr/payroll/salary-structure/:employeeId — upsert active structure
 router.put('/salary-structure/:employeeId', async (req, res, next) => {
   try {
-    const { basic, da, hra, special_allowance, effective_from } = req.body;
+    const { basic, da, hra, conveyance, medical_allowance, special_allowance, other_fixed_allowance, effective_from } = req.body;
     const num = (v) => { const n = parseFloat(v); return Number.isFinite(n) ? n : 0; };
 
     await query(
@@ -66,10 +66,15 @@ router.put('/salary-structure/:employeeId', async (req, res, next) => {
 
     const { rows } = await query(
       `INSERT INTO employee_salary_structures
-         (employee_id, basic, da, hra, special_allowance, effective_from, created_by)
-       VALUES ($1,$2,$3,$4,$5,COALESCE($6::date, CURRENT_DATE),$7)
+         (employee_id, basic, da, hra, conveyance, medical_allowance, special_allowance, other_fixed_allowance, effective_from, created_by)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,COALESCE($9::date, CURRENT_DATE),$10)
        RETURNING *`,
-      [req.params.employeeId, num(basic), num(da), num(hra), num(special_allowance), effective_from || null, req.user.id]
+      [
+        req.params.employeeId,
+        num(basic), num(da), num(hra), num(conveyance), num(medical_allowance),
+        num(special_allowance), num(other_fixed_allowance),
+        effective_from || null, req.user.id
+      ]
     );
     res.json({ success: true, message: 'Salary structure saved', data: rows[0] });
   } catch (err) { next(err); }
@@ -197,7 +202,7 @@ router.get('/payslip-requests', async (req, res, next) => {
        FROM payslip_requests ps
        JOIN employees e ON e.id = ps.employee_id
        LEFT JOIN users u ON u.id = e.user_id
-       JOIN payroll_records pr ON pr.id = ps.payroll_record_id
+       LEFT JOIN payroll_records pr ON pr.id = ps.payroll_record_id
        WHERE ps.status = $1
        ORDER BY ps.created_at DESC`,
       [status]
@@ -258,7 +263,10 @@ router.get('/documents', async (req, res, next) => {
       params
     );
     res.json({ success: true, data: rows });
-  } catch (err) { next(err); }
+  } catch (err) {
+    if (err.code === '42P01') return res.json({ success: true, data: [] });
+    next(err);
+  }
 });
 
 // POST /api/v1/hr/payroll/documents — upload document for an employee
@@ -315,6 +323,122 @@ router.get('/employees', async (req, res, next) => {
        ORDER BY e.full_name ASC LIMIT 500`
     );
     res.json({ success: true, data: rows });
+  } catch (err) {
+    if (err.code === '42P01') return res.json({ success: true, data: [] });
+    next(err);
+  }
+});
+
+// ── Overtime Records ──────────────────────────────────────────────────────────
+router.get('/overtime', async (req, res, next) => {
+  try {
+    const now = new Date();
+    const year = parseInt(req.query.year || now.getFullYear(), 10);
+    const month = parseInt(req.query.month || (now.getMonth() + 1), 10);
+    const { start, end } = payrollService.monthRange(year, month);
+    const { rows } = await query(
+      `SELECT ot.*, e.employee_id AS emp_code, e.full_name, e.designation
+       FROM employee_overtime_records ot
+       JOIN employees e ON e.id = ot.employee_id
+       WHERE ot.ot_date BETWEEN $1::date AND $2::date
+       ORDER BY ot.ot_date DESC, e.full_name ASC`,
+      [start, end]
+    );
+    res.json({ success: true, data: rows });
+  } catch (err) {
+    if (err.code === '42P01') return res.json({ success: true, data: [] });
+    next(err);
+  }
+});
+
+router.post('/overtime', async (req, res, next) => {
+  try {
+    const { employee_id, ot_date, approved_hours, hourly_rate, multiplier = 2, remarks } = req.body;
+    const hrs = parseFloat(approved_hours);
+    const mult = parseFloat(multiplier) || 2;
+    if (!employee_id || !ot_date || !Number.isFinite(hrs) || hrs <= 0) {
+      return res.status(400).json({ success: false, message: 'employee_id, ot_date and positive approved_hours are required' });
+    }
+    let rate = parseFloat(hourly_rate);
+    if (!Number.isFinite(rate) || rate <= 0) {
+      const cfg = await payrollService.getPayrollConfig();
+      const st = await payrollService.resolveSalaryStructure(employee_id);
+      const dt = new Date(ot_date);
+      const wd = payrollService.countWorkingDays(dt.getFullYear(), dt.getMonth() + 1, null, cfg.workingDaysType) || 26;
+      rate = Math.round((((st.basic + st.da) / wd / (cfg.standardDailyHours || 8)) + Number.EPSILON) * 100) / 100;
+    }
+    const otAmount = Math.round((hrs * rate * mult + Number.EPSILON) * 100) / 100;
+    const { rows } = await query(
+      `INSERT INTO employee_overtime_records
+         (employee_id, ot_date, approved_hours, hourly_rate, multiplier, ot_amount, status, approved_by, approved_at, remarks, created_by)
+       VALUES ($1,$2::date,$3,$4,$5,$6,'APPROVED',$7,NOW(),$8,$7)
+       RETURNING *`,
+      [employee_id, ot_date, hrs, rate, mult, otAmount, req.user.id, remarks || null]
+    );
+    res.json({ success: true, message: 'Overtime recorded and approved', data: rows[0] });
+  } catch (err) { next(err); }
+});
+
+router.post('/overtime/:id/:action(approve|reject)', async (req, res, next) => {
+  try {
+    const nextStatus = req.params.action === 'approve' ? 'APPROVED' : 'REJECTED';
+    const { rows } = await query(
+      `UPDATE employee_overtime_records
+       SET status = $2, approved_by = $3, approved_at = NOW(), updated_at = NOW()
+       WHERE id = $1 RETURNING *`,
+      [req.params.id, nextStatus, req.user.id]
+    );
+    if (rows.length === 0) return res.status(404).json({ success: false, message: 'Overtime record not found' });
+    res.json({ success: true, message: `Overtime ${nextStatus.toLowerCase()}`, data: rows[0] });
+  } catch (err) { next(err); }
+});
+
+// ── Payroll Adjustments (Bonus, Special Incentives, Advances, Loan EMI, etc.) ─
+router.get('/adjustments', async (req, res, next) => {
+  try {
+    const now = new Date();
+    const year = parseInt(req.query.year || now.getFullYear(), 10);
+    const month = parseInt(req.query.month || (now.getMonth() + 1), 10);
+    const { rows } = await query(
+      `SELECT adj.*, e.employee_id AS emp_code, e.full_name, e.designation
+       FROM employee_payroll_adjustments adj
+       JOIN employees e ON e.id = adj.employee_id
+       WHERE adj.year = $1 AND adj.month = $2
+       ORDER BY adj.created_at DESC`,
+      [year, month]
+    );
+    res.json({ success: true, data: rows });
+  } catch (err) {
+    if (err.code === '42P01') return res.json({ success: true, data: [] });
+    next(err);
+  }
+});
+
+router.post('/adjustments', async (req, res, next) => {
+  try {
+    const { employee_id, month, year, adjustment_type, label, amount, reference_id, remarks } = req.body;
+    const amt = parseFloat(amount);
+    const m = parseInt(month, 10);
+    const y = parseInt(year, 10);
+    if (!employee_id || !adjustment_type || !label || !Number.isFinite(amt) || amt <= 0 || !m || !y) {
+      return res.status(400).json({ success: false, message: 'employee_id, month, year, adjustment_type, label and positive amount are required' });
+    }
+    const { rows } = await query(
+      `INSERT INTO employee_payroll_adjustments
+         (employee_id, month, year, adjustment_type, label, amount, status, reference_id, approved_by, remarks)
+       VALUES ($1,$2,$3,$4,$5,$6,'APPROVED',$7,$8,$9)
+       RETURNING *`,
+      [employee_id, m, y, adjustment_type, label.trim(), amt, reference_id || null, req.user.id, remarks || null]
+    );
+    res.json({ success: true, message: 'Payroll adjustment added', data: rows[0] });
+  } catch (err) { next(err); }
+});
+
+router.delete('/adjustments/:id', async (req, res, next) => {
+  try {
+    const { rows } = await query(`DELETE FROM employee_payroll_adjustments WHERE id = $1 RETURNING id`, [req.params.id]);
+    if (rows.length === 0) return res.status(404).json({ success: false, message: 'Adjustment not found' });
+    res.json({ success: true, message: 'Adjustment removed' });
   } catch (err) { next(err); }
 });
 

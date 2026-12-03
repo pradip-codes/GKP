@@ -86,6 +86,9 @@ export default function ResetPassword() {
     if (password.length < 8) {
       return setErr("Password must be at least 8 characters long.");
     }
+    if (!/[a-z]/.test(password) || !/[A-Z]/.test(password) || !/\d/.test(password) || !/[^A-Za-z0-9]/.test(password)) {
+      return setErr("Password must include uppercase, lowercase, number, and special character.");
+    }
     if (password !== confirmPassword) {
       return setErr("Passwords do not match. Please verify.");
     }
@@ -204,6 +207,9 @@ export default function ResetPassword() {
               </div>
 
               <div style={{ marginBottom: "20px" }}>
+                <p style={{ fontSize: 11.5, color: C.textSecondary, margin: "-10px 0 14px" }}>
+                  Must be 8+ characters with uppercase, lowercase, number, and special character.
+                </p>
                 <label style={S.label}>Confirm New Password</label>
                 <div style={{ position: "relative" }}>
                   <div style={{ position: "absolute", left: "14px", top: "50%", transform: "translateY(-50%)", color: C.textSecondary }}>

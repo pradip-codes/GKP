@@ -5220,6 +5220,14 @@ const migrate = async () => {
     logger.error('Notification Preferences extend migration error note:', notifPrefErr.message);
   }
 
+  // Payroll v2 Migration (conveyance, medical, overtime, adjustments, EPF/EPS, MH PT)
+  try {
+    const { migratePayrollV2 } = require('./migrate_payroll_v2');
+    await migratePayrollV2();
+  } catch (payrollV2Err) {
+    logger.error('Payroll v2 migration error note:', payrollV2Err.message);
+  }
+
   if (require.main === module) {
     process.exit(0);
   }

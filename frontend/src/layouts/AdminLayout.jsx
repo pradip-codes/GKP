@@ -105,6 +105,7 @@ const AdminLayout = () => {
   const isQdOperator = ['QD Checker', 'QD Operator', 'QD OPERATOR', 'QD_OPERATOR'].includes(userDesignation) || ['QD OPERATOR', 'QD_OPERATOR'].includes(userRole);
   const isKycOperator = ['KYC Operator', 'KYC OPERATOR', 'KYC_OPERATOR'].includes(userDesignation) || userRole === 'KYC_OPERATOR';
   const isFinalStatusOperator = ['Final Status Operator', 'FINAL STATUS OPERATOR', 'FINAL_STATUS_OPERATOR'].includes(userDesignation) || ['FINAL STATUS OPERATOR', 'FINAL_STATUS_OPERATOR'].includes(userRole);
+  const isCardActivationOperator = ['Card Activation Operator', 'Card Activation', 'CARD ACTIVATION OPERATOR', 'CARD ACTIVATION', 'CARD_ACTIVATION_OPERATOR', 'CARD_ACTIVATION'].includes(userDesignation) || ['CARD ACTIVATION OPERATOR', 'CARD ACTIVATION', 'CARD_ACTIVATION_OPERATOR', 'CARD_ACTIVATION'].includes(userRole);
   const isQuerableOperator = ['Querable Operator', 'QUERABLE OPERATOR', 'QUERABLE_OPERATOR', 'Queryable Operator', 'QUERYABLE OPERATOR', 'QUERYABLE_OPERATOR'].includes(userDesignation) || ['QUERABLE OPERATOR', 'QUERABLE_OPERATOR', 'QUERYABLE OPERATOR', 'QUERYABLE_OPERATOR'].includes(userRole);
   const isPhysicalCurable = ['Physical Curable', 'PHYSICAL CURABLE', 'PHYSICAL_CURABLE', 'Physical Curable Operator', 'PHYSICAL CURABLE OPERATOR', 'PHYSICAL_CURABLE_OPERATOR'].includes(userDesignation) || ['PHYSICAL CURABLE', 'PHYSICAL_CURABLE', 'PHYSICAL CURABLE OPERATOR', 'PHYSICAL_CURABLE_OPERATOR'].includes(userRole);
   const isDigitalCurable = ['Digital Curable', 'DIGITAL CURABLE', 'DIGITAL_CURABLE', 'Digital Curable Operator', 'DIGITAL CURABLE OPERATOR', 'DIGITAL_CURABLE_OPERATOR'].includes(userDesignation) || ['DIGITAL CURABLE', 'DIGITAL_CURABLE', 'DIGITAL CURABLE OPERATOR', 'DIGITAL_CURABLE_OPERATOR'].includes(userRole);
@@ -234,7 +235,7 @@ const AdminLayout = () => {
             {t('adminLayout.title', 'GharKaPaisa')}
           </h2>
           <span style={{ fontSize: 10, fontWeight: 800, color: 'rgba(255,255,255,0.5)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-            {isHR ? 'HR Management Portal' : isKycOperator ? 'KYC Operator Portal' : isRemarkOperator ? 'Remark Operator' : isPanChecker ? 'PAN Checker' : isFinalStatusOperator ? 'Final Status Operator' : isQuerableOperator ? 'Querable Operator' : isPhysicalCurable ? 'Physical Curable Operator' : isDigitalCurable ? 'Digital Curable Operator' : isEmailCurable ? 'Email Curable Operator' : isSalesExec ? 'Administrative Sales Executive' : isBackend ? 'Administrative Operator' : 'Admin Operations Portal'}
+            {isHR ? 'HR Management Portal' : isKycOperator ? 'KYC Operator Portal' : isRemarkOperator ? 'Remark Operator' : isPanChecker ? 'PAN Checker' : isCardActivationOperator ? 'Card Activation' : isFinalStatusOperator ? 'Final Status Operator' : isQuerableOperator ? 'Querable Operator' : isPhysicalCurable ? 'Physical Curable Operator' : isDigitalCurable ? 'Digital Curable Operator' : isEmailCurable ? 'Email Curable Operator' : isSalesExec ? 'Administrative Sales Executive' : isBackend ? 'Administrative Operator' : 'Admin Operations Portal'}
           </span>
         </div>
       </div>
@@ -266,6 +267,18 @@ const AdminLayout = () => {
               <span>Payslip Requests</span>
             </NavLink>
 
+            {/* Payroll */}
+            <NavLink to="/hr/payroll" style={navLinkStyle}>
+              <Icons.creditCard size={18} />
+              <span>Payroll</span>
+            </NavLink>
+
+            {/* HR Reports */}
+            <NavLink to="/hr/reports" style={navLinkStyle}>
+              <Icons.dashboard size={18} />
+              <span>HR Reports</span>
+            </NavLink>
+
             {/* HR Attendance */}
             <NavLink to="/hr/attendance" style={navLinkStyle}>
               <Icons.calendar size={18} />
@@ -281,7 +294,7 @@ const AdminLayout = () => {
         ) : (
           <>
             {/* Dashboard (Available to all Admin Roles except Remark Operator, QD Operator, KYC Operator, Final Status Operator, Querable Operator, and Curable Operators) */}
-            {!isRemarkOperator && !isQdOperator && !isKycOperator && !isFinalStatusOperator && !isQuerableOperator && !isCurableOperator && (
+            {!isRemarkOperator && !isQdOperator && !isKycOperator && !isFinalStatusOperator && !isCardActivationOperator && !isQuerableOperator && !isCurableOperator && (
               <NavLink to="/admin/dashboard" style={navLinkStyle}>
                 <Icons.dashboard size={18} />
                 <span>Dashboard</span>
@@ -403,7 +416,7 @@ const AdminLayout = () => {
               style={navLinkStyle}
             >
               <Icons.creditCard size={18} />
-              <span>{isKycOperator ? 'KYC Operator' : isQdOperator ? 'QD Operator' : isRemarkOperator ? 'Remark Operator' : isPanChecker ? 'PAN Checker' : isFinalStatusOperator ? 'Final Status Operator' : isQuerableOperator ? 'Querable Operator' : isPhysicalCurable ? 'Physical Curable' : isDigitalCurable ? 'Digital Curable' : isEmailCurable ? 'Email Curable' : 'Applications'}</span>
+              <span>{isKycOperator ? 'KYC Operator' : isQdOperator ? 'QD Operator' : isRemarkOperator ? 'Remark Operator' : isPanChecker ? 'PAN Checker' : isCardActivationOperator ? 'Card Activation' : isFinalStatusOperator ? 'Final Status Operator' : isQuerableOperator ? 'Querable Operator' : isPhysicalCurable ? 'Physical Curable' : isDigitalCurable ? 'Digital Curable' : isEmailCurable ? 'Email Curable' : 'Applications'}</span>
             </NavLink>
 
             {/* Attendance */}
@@ -439,7 +452,7 @@ const AdminLayout = () => {
             )}
 
             {/* Additional Admin Nav Items */}
-            {!isBackend && !isSalesExec && !isPanChecker && !isRemarkOperator && !isQdOperator && !isKycOperator && !isFinalStatusOperator && !isQuerableOperator && !isCurableOperator && (
+            {!isBackend && !isSalesExec && !isPanChecker && !isRemarkOperator && !isQdOperator && !isKycOperator && !isFinalStatusOperator && !isCardActivationOperator && !isQuerableOperator && !isCurableOperator && (
               <>
                 {/* Customers */}
                 <NavLink to="/admin/leads" style={navLinkStyle}>

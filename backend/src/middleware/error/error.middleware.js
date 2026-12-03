@@ -99,8 +99,12 @@ const errorHandler = (err, req, res, next) => {
   }
 
   // Custom status code error handling
-  if (err.statusCode) {
-    return error(res, err.message, err.statusCode);
+  const statusCode = err.statusCode || err.status;
+  if (statusCode && statusCode >= 400 && statusCode < 500) {
+    return error(res, err.message, statusCode);
+  }
+  if (statusCode) {
+    return error(res, err.message, statusCode);
   }
 
   // Default

@@ -72,14 +72,27 @@ export default function EmployeePayslip() {
       if (!response.data?.success || !download?.url) {
         throw new Error(response.data?.message || 'Approved payslip is unavailable.');
       }
-      const link = document.createElement('a');
-      link.href = download.url;
-      link.target = '_blank';
-      link.rel = 'noopener noreferrer';
-      link.download = download.fileName || '';
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
+      if (download.streamViaApi || download.url.startsWith('/api/v1/')) {
+        const apiPath = download.url.replace(/^\/api\/v1/, '');
+        const blobRes = await api.get(apiPath, { responseType: 'blob' });
+        const blobUrl = window.URL.createObjectURL(new Blob([blobRes.data], { type: 'application/pdf' }));
+        const link = document.createElement('a');
+        link.href = blobUrl;
+        link.download = download.fileName || 'payslip.pdf';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.setTimeout(() => window.URL.revokeObjectURL(blobUrl), 1000);
+      } else {
+        const link = document.createElement('a');
+        link.href = download.url;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.download = download.fileName || '';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+      }
     } catch (err) {
       setError(err.response?.data?.message || err.message || 'Unable to download this payslip.');
     } finally {

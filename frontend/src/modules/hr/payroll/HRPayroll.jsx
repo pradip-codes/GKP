@@ -35,7 +35,13 @@ export default function HRPayroll() {
 
   // structure form
   const [structEmp, setStructEmp] = useState('');
-  const [structForm, setStructForm] = useState({ basic: '', da: '', hra: '', special_allowance: '' });
+  const [structForm, setStructForm] = useState({ basic: '', da: '', hra: '', conveyance: '', medical_allowance: '', special_allowance: '', other_fixed_allowance: '' });
+
+  // overtime & adjustments
+  const [overtimeList, setOvertimeList] = useState([]);
+  const [adjustmentsList, setAdjustmentsList] = useState([]);
+  const [otForm, setOtForm] = useState({ employee_id: '', ot_date: now.toISOString().slice(0, 10), approved_hours: '', hourly_rate: '', multiplier: '2', remarks: '' });
+  const [adjForm, setAdjForm] = useState({ employee_id: '', adjustment_type: 'BONUS', label: '', amount: '', remarks: '' });
 
   // document form
   const [docForm, setDocForm] = useState({ employee_id: '', doc_type: 'FORM16', name: '', period: '', issued_on: '' });
@@ -81,12 +87,24 @@ export default function HRPayroll() {
     } catch { /* ignore */ }
   }, []);
 
+  const fetchOvertimeAndAdjustments = useCallback(async () => {
+    try {
+      const [otRes, adjRes] = await Promise.all([
+        api.get('/hr/payroll/overtime', { params: { year, month } }),
+        api.get('/hr/payroll/adjustments', { params: { year, month } })
+      ]);
+      if (otRes.data?.success) setOvertimeList(otRes.data.data || []);
+      if (adjRes.data?.success) setAdjustmentsList(adjRes.data.data || []);
+    } catch { /* ignore */ }
+  }, [year, month]);
+
   useEffect(() => { 
     fetchRecords(); 
     fetchRequests(); 
     fetchDocuments(); 
     fetchEmployees(); 
-  }, [fetchRecords, fetchRequests, fetchDocuments, fetchEmployees]);
+    fetchOvertimeAndAdjustments();
+  }, [fetchRecords, fetchRequests, fetchDocuments, fetchEmployees, fetchOvertimeAndAdjustments]);
 
   const handleGenerate = async () => {
     setLoading(true); setGenResult(null);
@@ -134,9 +152,68 @@ export default function HRPayroll() {
       const res = await api.put(`/hr/payroll/salary-structure/${structEmp}`, structForm);
       if (res.data?.success) { 
         showMsg('Salary structure updated successfully'); 
-        setStructForm({ basic: '', da: '', hra: '', special_allowance: '' }); 
       }
     } catch (e) { showMsg(e.response?.data?.message || 'Save failed'); }
+  };
+
+  const handleLoadStructure = async (empId) => {
+    setStructEmp(empId);
+    if (!empId) {
+      setStructForm({ basic: '', da: '', hra: '', conveyance: '', medical_allowance: '', special_allowance: '', other_fixed_allowance: '' });
+      return;
+    }
+    try {
+      const res = await api.get(`/hr/payroll/salary-structure/${empId}`);
+      const r = res.data?.data?.resolved;
+      if (r) {
+        setStructForm({
+          basic: r.basic || '',
+          da: r.da || '',
+          hra: r.hra || '',
+          conveyance: r.conveyance || '',
+          medical_allowance: r.medicalAllowance || '',
+          special_allowance: r.specialAllowance || '',
+          other_fixed_allowance: r.otherFixedAllowance || ''
+        });
+      }
+    } catch { /* ignore */ }
+  };
+
+  const handleCreateOvertime = async () => {
+    if (!otForm.employee_id || !otForm.ot_date || !otForm.approved_hours) {
+      showMsg('Employee, date and approved hours required');
+      return;
+    }
+    try {
+      const res = await api.post('/hr/payroll/overtime', otForm);
+      if (res.data?.success) {
+        showMsg(res.data.message);
+        setOtForm({ ...otForm, approved_hours: '', hourly_rate: '', remarks: '' });
+        fetchOvertimeAndAdjustments();
+      }
+    } catch (e) { showMsg(e.response?.data?.message || 'Failed to save overtime'); }
+  };
+
+  const handleCreateAdjustment = async () => {
+    if (!adjForm.employee_id || !adjForm.label || !adjForm.amount) {
+      showMsg('Employee, label and amount required');
+      return;
+    }
+    try {
+      const res = await api.post('/hr/payroll/adjustments', { ...adjForm, month, year });
+      if (res.data?.success) {
+        showMsg(res.data.message);
+        setAdjForm({ ...adjForm, label: '', amount: '', remarks: '' });
+        fetchOvertimeAndAdjustments();
+      }
+    } catch (e) { showMsg(e.response?.data?.message || 'Failed to save adjustment'); }
+  };
+
+  const handleDeleteAdjustment = async (id) => {
+    try {
+      const res = await api.delete(`/hr/payroll/adjustments/${id}`);
+      if (res.data?.success) { showMsg(res.data.message); fetchOvertimeAndAdjustments(); }
+    } catch (e) { showMsg(e.response?.data?.message || 'Delete failed'); }
   };
 
   const handleDocUpload = async () => {
@@ -181,6 +258,7 @@ export default function HRPayroll() {
     { id: 'records', label: 'Payroll Records' },
     { id: 'requests', label: `Payslip Requests${requests.length ? ` (${requests.length})` : ''}` },
     { id: 'documents', label: 'Documents & Certificates' },
+    { id: 'adjustments', label: 'Overtime & Adjustments' },
     { id: 'structure', label: 'Salary Structure' }
   ];
 
@@ -507,9 +585,81 @@ export default function HRPayroll() {
         </div>
       )}
 
-      {/* ── TAB 4: Salary Structure ── */}
+      {/* ── TAB 4: Overtime & Adjustments ── */}
+      {tab === 'adjustments' && (
+        <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: '16px' }}>
+          <div style={cardStyle}>
+            <h3 style={{ margin: '0 0 12px', fontSize: '15px', fontWeight: 600, color: C.text }}>
+              Record Approved Overtime ({MONTHS[month - 1]} {year})
+            </h3>
+            <div style={{ display: 'grid', gap: '10px', marginBottom: '16px' }}>
+              <select value={otForm.employee_id} onChange={(e) => setOtForm({ ...otForm, employee_id: e.target.value })} style={inputStyle}>
+                <option value="">Select employee…</option>
+                {employees.map((e) => <option key={e.id} value={e.id}>{e.full_name} ({e.emp_code})</option>)}
+              </select>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                <input type="date" value={otForm.ot_date} onChange={(e) => setOtForm({ ...otForm, ot_date: e.target.value })} style={inputStyle} />
+                <input type="number" step="0.5" min="0.5" placeholder="Approved Hours *" value={otForm.approved_hours} onChange={(e) => setOtForm({ ...otForm, approved_hours: e.target.value })} style={inputStyle} />
+                <input type="number" min="0" placeholder="Hourly Rate (auto if blank)" value={otForm.hourly_rate} onChange={(e) => setOtForm({ ...otForm, hourly_rate: e.target.value })} style={inputStyle} />
+                <input type="number" step="0.5" min="1" placeholder="Multiplier (e.g. 2)" value={otForm.multiplier} onChange={(e) => setOtForm({ ...otForm, multiplier: e.target.value })} style={inputStyle} />
+              </div>
+              <button onClick={handleCreateOvertime} style={{ padding: '8px 14px', borderRadius: '6px', border: 'none', background: C.teal || '#0F766E', color: '#fff', fontSize: '13px', fontWeight: 600, cursor: 'pointer' }}>
+                Add Overtime
+              </button>
+            </div>
+            <div style={{ display: 'grid', gap: '6px', maxHeight: '260px', overflowY: 'auto' }}>
+              {overtimeList.map((ot) => (
+                <div key={ot.id} style={{ padding: '8px 10px', border: `1px solid ${C.border}`, borderRadius: '6px', background: C.bgSecondary, fontSize: '12px', display: 'flex', justifyContent: 'space-between' }}>
+                  <span><strong>{ot.full_name}</strong> · {String(ot.ot_date).slice(0, 10)} · {ot.approved_hours}h × {ot.multiplier}x</span>
+                  <strong style={{ fontFamily: MONO_FONT }}>{fmt(ot.ot_amount)}</strong>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div style={cardStyle}>
+            <h3 style={{ margin: '0 0 12px', fontSize: '15px', fontWeight: 600, color: C.text }}>
+              Bonus, Advances &amp; Deductions ({MONTHS[month - 1]} {year})
+            </h3>
+            <div style={{ display: 'grid', gap: '10px', marginBottom: '16px' }}>
+              <select value={adjForm.employee_id} onChange={(e) => setAdjForm({ ...adjForm, employee_id: e.target.value })} style={inputStyle}>
+                <option value="">Select employee…</option>
+                {employees.map((e) => <option key={e.id} value={e.id}>{e.full_name} ({e.emp_code})</option>)}
+              </select>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                <select value={adjForm.adjustment_type} onChange={(e) => setAdjForm({ ...adjForm, adjustment_type: e.target.value })} style={inputStyle}>
+                  <option value="BONUS">Bonus (+)</option>
+                  <option value="SPECIAL_INCENTIVE">Special Incentive (+)</option>
+                  <option value="OTHER_EARNING">Other Earning (+)</option>
+                  <option value="SALARY_ADVANCE">Salary Advance Recovery (-)</option>
+                  <option value="LOAN_EMI">Loan EMI Recovery (-)</option>
+                  <option value="OTHER_DEDUCTION">Other Deduction (-)</option>
+                </select>
+                <input type="number" min="1" placeholder="Amount (₹) *" value={adjForm.amount} onChange={(e) => setAdjForm({ ...adjForm, amount: e.target.value })} style={inputStyle} />
+              </div>
+              <input placeholder="Label (e.g. Festival Bonus / Salary Advance EMI) *" value={adjForm.label} onChange={(e) => setAdjForm({ ...adjForm, label: e.target.value })} style={inputStyle} />
+              <button onClick={handleCreateAdjustment} style={{ padding: '8px 14px', borderRadius: '6px', border: 'none', background: C.teal || '#0F766E', color: '#fff', fontSize: '13px', fontWeight: 600, cursor: 'pointer' }}>
+                Add Adjustment
+              </button>
+            </div>
+            <div style={{ display: 'grid', gap: '6px', maxHeight: '260px', overflowY: 'auto' }}>
+              {adjustmentsList.map((adj) => (
+                <div key={adj.id} style={{ padding: '8px 10px', border: `1px solid ${C.border}`, borderRadius: '6px', background: C.bgSecondary, fontSize: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                  <span><strong>{adj.full_name}</strong> · {adj.label} ({adj.adjustment_type.replace(/_/g, ' ')})</span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <strong style={{ fontFamily: MONO_FONT }}>{fmt(adj.amount)}</strong>
+                    <button onClick={() => handleDeleteAdjustment(adj.id)} style={{ border: 'none', background: 'transparent', color: '#991B1B', cursor: 'pointer', fontSize: '11px' }}>Remove</button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── TAB 5: Salary Structure ── */}
       {tab === 'structure' && (
-        <div style={{ ...cardStyle, maxWidth: '560px' }}>
+        <div style={{ ...cardStyle, maxWidth: '640px' }}>
           <div style={{ fontSize: '11px', fontWeight: 600, color: C.textMid, textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '2px' }}>
             Configuration
           </div>
@@ -518,12 +668,12 @@ export default function HRPayroll() {
           </h3>
           <p style={{ margin: '0 0 16px', fontSize: '12px', color: C.textMid, lineHeight: 1.5 }}>
             Default structure assigns candidate's offered salary as Basic. 
-            EPF: 12% of (Basic + DA) up to ₹15,000 ceiling. ESI: 0.75% gross up to ₹21,000.
+            Employee PF: 12% of (Basic + DA) up to ₹15,000 ceiling (Employer EPF 3.67% + EPS 8.33%). ESI: 0.75% / 3.25% up to ₹21,000.
           </p>
           <div style={{ display: 'grid', gap: '12px' }}>
             <div>
               <label style={labelStyle}>Employee *</label>
-              <select value={structEmp} onChange={(e) => setStructEmp(e.target.value)} style={inputStyle}>
+              <select value={structEmp} onChange={(e) => handleLoadStructure(e.target.value)} style={inputStyle}>
                 <option value="">Select employee…</option>
                 {employees.map((e) => (
                   <option key={e.id} value={e.id}>
@@ -533,7 +683,15 @@ export default function HRPayroll() {
               </select>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-              {[['basic', 'Basic Salary (Monthly) *'], ['da', 'Dearness Allowance (DA)'], ['hra', 'House Rent Allowance (HRA)'], ['special_allowance', 'Special Allowance']].map(([key, label]) => (
+              {[
+                ['basic', 'Basic Salary (Monthly) *'],
+                ['da', 'Dearness Allowance (DA)'],
+                ['hra', 'House Rent Allowance (HRA)'],
+                ['conveyance', 'Conveyance Allowance'],
+                ['medical_allowance', 'Medical Allowance'],
+                ['special_allowance', 'Special Allowance'],
+                ['other_fixed_allowance', 'Other Fixed Allowance']
+              ].map(([key, label]) => (
                 <div key={key}>
                   <label style={labelStyle}>{label}</label>
                   <input type="number" min="0" value={structForm[key]} onChange={(e) => setStructForm({ ...structForm, [key]: e.target.value })} style={inputStyle} />

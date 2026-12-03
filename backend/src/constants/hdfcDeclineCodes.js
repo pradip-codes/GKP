@@ -1,9 +1,9 @@
 /**
  * Centralized HDFC Credit Card Decline Codes and Curing Designation Mapping
- * Total 51 codes across 3 Curing Designations:
+ * Total 51 codes across Curable Designations (Email Curable codes merged into Digital Curable):
  * - PHYSICAL_CURABLE: 26 codes
- * - DIGITAL_CURABLE: 17 codes
- * - EMAIL_CURABLE: 8 codes
+ * - DIGITAL_CURABLE: 25 codes (17 Digital + 8 formerly Email Curable codes)
+ * - EMAIL_CURABLE: 0 codes (merged into DIGITAL_CURABLE; constant kept for legacy compatibility)
  */
 
 const CURING_DESIGNATIONS = {
@@ -66,15 +66,15 @@ const HDFC_DECLINE_CODES = [
   { code: '86F', type: 'ONL PAN MM WITH FLEX', designation: CURING_DESIGNATIONS.DIGITAL_CURABLE },
   { code: '86E', type: 'ONLY AUTOPAY MANDATE', designation: CURING_DESIGNATIONS.DIGITAL_CURABLE },
 
-  // --- EMAIL CURING (8 codes) ---
-  { code: '418', type: 'DOCUMENT REQUIRED AS PER PROMO', designation: CURING_DESIGNATIONS.EMAIL_CURABLE },
-  { code: '142', type: 'CHANGE IN BUSINESS ADDRESS', designation: CURING_DESIGNATIONS.EMAIL_CURABLE },
-  { code: '152', type: 'CHANGE IN RESIDENCE ADDRESS', designation: CURING_DESIGNATIONS.EMAIL_CURABLE },
-  { code: '92', type: 'NEVER APPLIED AS PER VERIFICAT', designation: CURING_DESIGNATIONS.EMAIL_CURABLE },
-  { code: '06A', type: 'SLC MNEMONIC CODE OR COMPANY COD', designation: CURING_DESIGNATIONS.EMAIL_CURABLE },
-  { code: '91', type: 'NOT INTERESTED', designation: CURING_DESIGNATIONS.EMAIL_CURABLE },
-  { code: '422', type: 'OFFICE LANDMARK REQUIRED', designation: CURING_DESIGNATIONS.EMAIL_CURABLE },
-  { code: '86L', type: 'NO ELIGIBILITY C4C LB PROGRAM', designation: CURING_DESIGNATIONS.EMAIL_CURABLE },
+  // --- EMAIL CURING (8 codes - merged into DIGITAL_CURABLE) ---
+  { code: '418', type: 'DOCUMENT REQUIRED AS PER PROMO', designation: CURING_DESIGNATIONS.DIGITAL_CURABLE },
+  { code: '142', type: 'CHANGE IN BUSINESS ADDRESS', designation: CURING_DESIGNATIONS.DIGITAL_CURABLE },
+  { code: '152', type: 'CHANGE IN RESIDENCE ADDRESS', designation: CURING_DESIGNATIONS.DIGITAL_CURABLE },
+  { code: '92', type: 'NEVER APPLIED AS PER VERIFICAT', designation: CURING_DESIGNATIONS.DIGITAL_CURABLE },
+  { code: '06A', type: 'SLC MNEMONIC CODE OR COMPANY COD', designation: CURING_DESIGNATIONS.DIGITAL_CURABLE },
+  { code: '91', type: 'NOT INTERESTED', designation: CURING_DESIGNATIONS.DIGITAL_CURABLE },
+  { code: '422', type: 'OFFICE LANDMARK REQUIRED', designation: CURING_DESIGNATIONS.DIGITAL_CURABLE },
+  { code: '86L', type: 'NO ELIGIBILITY C4C LB PROGRAM', designation: CURING_DESIGNATIONS.DIGITAL_CURABLE },
 ];
 
 // Normalized lookup map (case-insensitive & trimmed)

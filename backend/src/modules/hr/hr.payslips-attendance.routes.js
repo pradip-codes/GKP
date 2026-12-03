@@ -200,10 +200,19 @@ router.get('/payslip-requests', roleCheck('HR', 'SUPER_ADMIN'), async (req, res,
            COALESCE(pr_req.review_note, pr_req.rejection_reason) AS review_note,
            pr_req.reviewed_at,
            pr_req.payroll_verified,
-           pr_req.payslip_file_name
+           pr_req.payslip_file_name,
+           pr.gross_earnings,
+           pr.total_deductions,
+           pr.net_pay,
+           pr.working_days,
+           pr.present_days,
+           pr.lop_days
          FROM payslip_requests pr_req
          JOIN employees e ON e.id = pr_req.employee_id
          LEFT JOIN users u ON u.id = e.user_id
+         LEFT JOIN payroll_records pr
+           ON pr.id = pr_req.payroll_record_id
+           OR (pr_req.payroll_record_id IS NULL AND pr.employee_id = pr_req.employee_id AND pr.year = pr_req.year AND pr.month = pr_req.month)
          ${whereClause}
          ORDER BY COALESCE(pr_req.requested_at, pr_req.created_at) DESC
          LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
@@ -251,13 +260,12 @@ router.post(
       if (!reviewNote) {
         return error(res, 'Payroll verification note is required when approving', 400);
       }
-      if (!req.file) {
-        return error(res, 'An official payslip PDF file is required when approving', 400);
-      }
-      const ext = path.extname(String(req.file.originalname || '')).toLowerCase();
-      const mime = String(req.file.mimetype || '').toLowerCase();
-      if (mime !== 'application/pdf' || ext !== '.pdf') {
-        return error(res, 'Only valid PDF files are accepted for official payslips', 400);
+      if (req.file) {
+        const ext = path.extname(String(req.file.originalname || '')).toLowerCase();
+        const mime = String(req.file.mimetype || '').toLowerCase();
+        if (mime !== 'application/pdf' || ext !== '.pdf') {
+          return error(res, 'Only valid PDF files are accepted for official payslips', 400);
+        }
       }
     } else if (!reviewNote) {
       return error(res, 'A rejection reason is required when rejecting', 400);
@@ -289,50 +297,111 @@ router.post(
       }
 
       let storedFile = null;
+      let resolvedPayrollRecordId = existing.payroll_record_id || null;
       if (action === 'APPROVE') {
-        storedFile = await storeOfficialPayslipPdf(req.file);
+        if (req.file) {
+          storedFile = await storeOfficialPayslipPdf(req.file);
+        } else {
+          // Auto-generate payroll record & approve it so employee can download the 2-part PDF
+          const payrollService = require('../payroll/payroll.service');
+          const monthText = existing.salary_month || `${existing.year}-${String(existing.month).padStart(2, '0')}`;
+          const [yStr, mStr] = monthText.split('-');
+          const pYear = existing.year || parseInt(yStr, 10);
+          const pMonth = existing.month || parseInt(mStr, 10);
+          const comp = await payrollService.computePayroll(existing.employee_id, pYear, pMonth);
+          const savedPr = await payrollService.upsertPayrollRecord(existing.employee_id, comp, req.user.id, 'APPROVED');
+          resolvedPayrollRecordId = savedPr?.id || resolvedPayrollRecordId;
+          if (resolvedPayrollRecordId) {
+            await client.query(
+              `UPDATE payroll_records SET status = 'APPROVED', approved_by = $2, approved_at = NOW(), updated_at = NOW()
+               WHERE id = $1 AND status IN ('DRAFT','PENDING_APPROVAL','REJECTED')`,
+              [resolvedPayrollRecordId, req.user.id]
+            );
+            storedFile = {
+              key: null,
+              url: `/api/v1/employee/payroll/payslips/${resolvedPayrollRecordId}/download`,
+              originalFilename: `payslip-${monthText}.pdf`
+            };
+          }
+        }
       }
 
       const nextStatus = action === 'APPROVE' ? 'APPROVED' : 'REJECTED';
-      const { rows: updatedRows } = await client.query(
-        `UPDATE payslip_requests
-         SET status = $2,
-             payroll_verified = $3,
-             review_note = $4,
-             rejection_reason = CASE WHEN $2 = 'REJECTED' THEN $4 ELSE NULL END,
-             reviewed_by = $5,
-             reviewed_at = NOW(),
-             payslip_file_key = COALESCE($6, payslip_file_key),
-             payslip_file_name = COALESCE($7, payslip_file_name),
-             payslip_file_url = COALESCE($8, payslip_file_url),
-             updated_at = NOW()
-         WHERE id = $1
-         RETURNING id, employee_id, salary_month, status, payroll_verified, review_note, reviewed_at, payslip_file_name`,
-        [
-          reqId,
-          nextStatus,
-          action === 'APPROVE' ? true : false,
-          reviewNote,
-          req.user.id,
-          storedFile?.key || null,
-          storedFile ? req.file.originalname : null,
-          storedFile?.url || null
-        ]
-      );
+      const updateParams = [
+        reqId,
+        nextStatus,
+        action === 'APPROVE' ? true : false,
+        reviewNote,
+        req.user.id,
+        storedFile?.key || null,
+        storedFile ? (req.file?.originalname || storedFile.originalFilename) : null,
+        storedFile?.url || null
+      ];
+      let updatedRows;
+      try {
+        const upd = await client.query(
+          `UPDATE payslip_requests
+           SET status = $2,
+               payroll_verified = $3,
+               review_note = $4,
+               rejection_reason = CASE WHEN $2 = 'REJECTED' THEN $4 ELSE NULL END,
+               reviewed_by = $5,
+               reviewed_at = NOW(),
+               payslip_file_key = COALESCE($6, payslip_file_key),
+               payslip_file_name = COALESCE($7, payslip_file_name),
+               payslip_file_url = COALESCE($8, payslip_file_url),
+               payroll_record_id = COALESCE($9, payroll_record_id),
+               updated_at = NOW()
+           WHERE id = $1
+           RETURNING id, employee_id, salary_month, status, payroll_verified, review_note, reviewed_at, payslip_file_name`,
+          [...updateParams, resolvedPayrollRecordId || null]
+        );
+        updatedRows = upd.rows;
+      } catch (updErr) {
+        if (updErr.code !== '42703') throw updErr;
+        const updFallback = await client.query(
+          `UPDATE payslip_requests
+           SET status = $2,
+               payroll_verified = $3,
+               review_note = $4,
+               rejection_reason = CASE WHEN $2 = 'REJECTED' THEN $4 ELSE NULL END,
+               reviewed_by = $5,
+               reviewed_at = NOW(),
+               payslip_file_key = COALESCE($6, payslip_file_key),
+               payslip_file_name = COALESCE($7, payslip_file_name),
+               payslip_file_url = COALESCE($8, payslip_file_url),
+               updated_at = NOW()
+           WHERE id = $1
+           RETURNING id, employee_id, salary_month, status, payroll_verified, review_note, reviewed_at, payslip_file_name`,
+          updateParams
+        );
+        updatedRows = updFallback.rows;
+      }
 
-      await client.query(
-        `INSERT INTO audit_logs (user_id, role, module, action, old_data, new_data, ip, device)
-         VALUES ($1, $2, 'payslip_requests', $3, $4, $5, $6, $7)`,
-        [
-          req.user.id,
-          req.user.role,
-          action === 'APPROVE' ? 'PAYSLIP_REQUEST_APPROVED' : 'PAYSLIP_REQUEST_REJECTED',
-          JSON.stringify({ id: existing.id, status: existing.status, salary_month: existing.salary_month }),
-          JSON.stringify(updatedRows[0]),
-          req.ip || null,
-          req.headers['user-agent'] || null
-        ]
-      );
+      try {
+        await client.query('SAVEPOINT audit_log_sp');
+        await client.query(
+          `INSERT INTO audit_logs (user_id, role, action, target_id, details, ip_address)
+           VALUES ($1, $2, $3, $4, $5, $6)`,
+          [
+            req.user.id,
+            req.user.role,
+            action === 'APPROVE' ? 'PAYSLIP_REQUEST_APPROVED' : 'PAYSLIP_REQUEST_REJECTED',
+            existing.id,
+            JSON.stringify({
+              module: 'payslip_requests',
+              old_data: { id: existing.id, status: existing.status, salary_month: existing.salary_month },
+              new_data: updatedRows[0],
+              device: req.headers['user-agent'] || null
+            }),
+            req.ip || null
+          ]
+        );
+        await client.query('RELEASE SAVEPOINT audit_log_sp');
+      } catch (auditErr) {
+        await client.query('ROLLBACK TO SAVEPOINT audit_log_sp').catch(() => {});
+        logger.warn('[HR PAYSLIP] Audit log insert failed:', auditErr.message);
+      }
 
       await client.query('COMMIT');
 
@@ -353,6 +422,7 @@ router.post(
       return success(res, updatedRows[0], `Payslip request ${nextStatus.toLowerCase()}`);
     } catch (err) {
       if (client) await client.query('ROLLBACK').catch(() => {});
+      logger.error('[HR PAYSLIP] Review failed:', err);
       next(err);
     } finally {
       if (client) client.release();

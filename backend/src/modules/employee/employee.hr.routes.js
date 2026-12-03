@@ -219,17 +219,31 @@ router.post('/payslip-requests', roleCheck('EMPLOYEE'), async (req, res, next) =
       return error(res, 'A pending payslip request already exists for this salary month', 409);
     }
 
-    // Link matching payroll_record_id if one exists and isn't already linked
-    const { rows: payrollRecs } = await query(
-      `SELECT pr.id
-       FROM payroll_records pr
-       LEFT JOIN payslip_requests ps ON ps.payroll_record_id = pr.id
-       WHERE pr.employee_id = $1 AND pr.year = $2 AND pr.month = $3 AND ps.id IS NULL
-       LIMIT 1`,
-      [empId, year, month]
-    ).catch(() => ({ rows: [] }));
-
-    const payrollRecordId = payrollRecs[0]?.id || null;
+    // Auto-generate or link matching payroll_record_id for this employee & month
+    let payrollRecordId = null;
+    try {
+      const payrollService = require('../payroll/payroll.service');
+      const { rows: existingPr } = await query(
+        `SELECT id, status FROM payroll_records WHERE employee_id = $1 AND year = $2 AND month = $3 LIMIT 1`,
+        [empId, year, month]
+      );
+      if (existingPr.length === 0) {
+        const comp = await payrollService.computePayroll(empId, year, month);
+        const savedPr = await payrollService.upsertPayrollRecord(empId, comp, req.user?.id || null, 'PENDING_APPROVAL');
+        payrollRecordId = savedPr?.id || null;
+      } else {
+        payrollRecordId = existingPr[0].id;
+      }
+      if (payrollRecordId) {
+        const { rows: linked } = await query(
+          `SELECT id FROM payslip_requests WHERE payroll_record_id = $1 LIMIT 1`,
+          [payrollRecordId]
+        );
+        if (linked.length > 0) payrollRecordId = null;
+      }
+    } catch (autoGenErr) {
+      logger.warn('[PAYSLIP REQUEST] Auto-generate payroll record warning:', autoGenErr.message);
+    }
 
     const { rows: inserted } = await query(
       `INSERT INTO payslip_requests
@@ -271,9 +285,14 @@ router.get('/payslip-requests/:id/download', roleCheck('EMPLOYEE'), async (req, 
     }
 
     const { rows } = await query(
-      `SELECT id, salary_month, year, month, status, payslip_file_key, payslip_file_name, payslip_file_url
-       FROM payslip_requests
-       WHERE id = $1 AND employee_id = $2
+      `SELECT ps.id, ps.payroll_record_id, ps.salary_month, ps.year, ps.month, ps.status,
+              ps.payslip_file_key, ps.payslip_file_name, ps.payslip_file_url,
+              pr.id AS resolved_payroll_id
+       FROM payslip_requests ps
+       LEFT JOIN payroll_records pr
+         ON pr.id = ps.payroll_record_id
+         OR (ps.payroll_record_id IS NULL AND pr.employee_id = ps.employee_id AND pr.year = ps.year AND pr.month = ps.month)
+       WHERE ps.id = $1 AND ps.employee_id = $2
        LIMIT 1`,
       [reqId, req.employee.id]
     );
@@ -287,7 +306,21 @@ router.get('/payslip-requests/:id/download', roleCheck('EMPLOYEE'), async (req, 
       return forbidden(res, 'Payslip download is only available after HR approval');
     }
 
+    const monthLabel = reqRow.salary_month || `${reqRow.year}-${String(reqRow.month).padStart(2, '0')}`;
+    const fileName = reqRow.payslip_file_name || `payslip-${monthLabel}.pdf`;
+
+    // Auto-generated PDF stream endpoint when no external S3/local file is attached
+    if (reqRow.payslip_file_url && reqRow.payslip_file_url.startsWith('/api/v1/employee/payroll/payslips/')) {
+      return success(res, { url: reqRow.payslip_file_url, fileName, streamViaApi: true });
+    }
     if (!reqRow.payslip_file_key && !reqRow.payslip_file_url) {
+      if (reqRow.resolved_payroll_id) {
+        return success(res, {
+          url: `/api/v1/employee/payroll/payslips/${reqRow.resolved_payroll_id}/download`,
+          fileName,
+          streamViaApi: true
+        });
+      }
       return notFound(res, 'Official payslip file is not attached to this request');
     }
 
@@ -296,8 +329,6 @@ router.get('/payslip-requests/:id/download', roleCheck('EMPLOYEE'), async (req, 
       return notFound(res, 'Official payslip file is unavailable');
     }
 
-    const monthLabel = reqRow.salary_month || `${reqRow.year}-${String(reqRow.month).padStart(2, '0')}`;
-    const fileName = reqRow.payslip_file_name || `payslip-${monthLabel}.pdf`;
     return success(res, { url, fileName });
   } catch (err) {
     next(err);

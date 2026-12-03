@@ -85,7 +85,10 @@ router.get('/payslips', async (req, res, next) => {
 router.get('/payslips/:id', async (req, res, next) => {
   try {
     const { rows } = await query(
-      `SELECT * FROM payroll_records WHERE id = $1 AND employee_id = $2`,
+      `SELECT pr.*, ps.status AS request_status, ps.rejection_reason AS request_rejection_reason
+       FROM payroll_records pr
+       LEFT JOIN payslip_requests ps ON ps.payroll_record_id = pr.id
+       WHERE pr.id = $1 AND pr.employee_id = $2`,
       [req.params.id, req.employee.id]
     );
     if (rows.length === 0) return res.status(404).json({ success: false, message: 'Payslip not found' });
@@ -111,6 +114,8 @@ router.get('/payslips/:id', async (req, res, next) => {
         leaveDays: parseFloat(r.leave_days),
         lopDays: parseFloat(r.lop_days),
         lateCount: r.late_count,
+        overtimeHours: parseFloat(r.overtime_hours || 0),
+        overtimeAmount: parseFloat(r.overtime_amount || 0),
         paidOn: r.paid_at || r.approved_at,
         earnings: r.earnings,
         deductions: r.deductions,
@@ -119,6 +124,8 @@ router.get('/payslips/:id', async (req, res, next) => {
         totalDeductions: parseFloat(r.total_deductions),
         netPay: parseFloat(r.net_pay),
         status: r.status,
+        requestStatus: r.request_status,
+        requestRejectionReason: r.request_rejection_reason,
         employee: emp[0] || {}
       }
     });
@@ -158,7 +165,7 @@ router.post('/payslips/:id/request', async (req, res, next) => {
 router.get('/payslips/:id/download', async (req, res, next) => {
   try {
     const { rows } = await query(
-      `SELECT pr.*, ps.status AS request_status
+      `SELECT pr.*, ps.status AS request_status, ps.rejection_reason AS request_rejection_reason
        FROM payroll_records pr
        LEFT JOIN payslip_requests ps ON ps.payroll_record_id = pr.id
        WHERE pr.id = $1 AND pr.employee_id = $2`,
@@ -171,68 +178,28 @@ router.get('/payslips/:id/download', async (req, res, next) => {
       return res.status(403).json({
         success: false,
         message: r.request_status === 'REJECTED'
-          ? `Payslip request rejected${r.rejection_reason ? ': ' + r.rejection_reason : ''}`
+          ? `Payslip request rejected${r.request_rejection_reason ? ': ' + r.request_rejection_reason : ''}`
           : 'Payslip download is not approved yet. Please request a payslip.'
       });
     }
 
     const PDFDocument = require('pdfkit');
+    const { streamPayslipPdf } = require('./payslipPdf.service');
     const { rows: emp } = await query(
-      `SELECT e.employee_id AS emp_code, e.full_name, e.designation, e.department
+      `SELECT e.employee_id AS emp_code, e.full_name, e.designation, e.department, e.joining_date
        FROM employees e WHERE e.id = $1`,
       [req.employee.id]
     );
     const e = emp[0] || {};
-    const monthName = new Date(r.year, r.month - 1, 1).toLocaleString('en-US', { month: 'long', year: 'numeric' });
-    const fmt = (n) => `Rs.${Number(n || 0).toLocaleString('en-IN')}`;
+    let attSummary = (r.attendance_summary && typeof r.attendance_summary === 'object' && Object.keys(r.attendance_summary).length > 0)
+      ? r.attendance_summary
+      : await payrollService.getAttendanceSummary(req.employee.id, r.year, r.month, e.joining_date || null).catch(() => ({}));
 
-    const doc = new PDFDocument({ margin: 40, size: 'A4' });
+    const doc = new PDFDocument({ margin: 36, size: 'A4' });
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `attachment; filename="payslip-${r.year}-${String(r.month).padStart(2, '0')}.pdf"`);
     doc.pipe(res);
-
-    doc.fontSize(20).fillColor('#008A60').text('GharKaPaisa', { align: 'center' });
-    doc.fontSize(11).fillColor('#6B7280').text('Employee Payroll Statement', { align: 'center' });
-    doc.fontSize(12).fillColor('#111827').text(`Salary Slip for ${monthName}`, { align: 'center' });
-    doc.moveDown(1);
-
-    doc.fontSize(10).fillColor('#374151');
-    const info = [
-      ['Employee Name', e.full_name || ''], ['Employee ID', e.emp_code || ''],
-      ['Designation', e.designation || ''], ['Department', e.department || ''],
-      ['Pay Period', `${r.year}-${String(r.month).padStart(2, '0')}-01 to month end`],
-      ['Working Days', String(r.working_days)], ['Days Present', String(parseFloat(r.present_days))],
-      ['LOP Days', String(parseFloat(r.lop_days))], ['Late Marks', String(r.late_count)]
-    ];
-    info.forEach(([k, v]) => doc.text(`${k}: ${v}`));
-    doc.moveDown(1);
-
-    const table = (title, rows, color) => {
-      doc.fontSize(12).fillColor(color).text(title);
-      doc.moveDown(0.3);
-      rows.forEach((row) => {
-        doc.fontSize(10).fillColor('#374151')
-          .text(row.label, 50, doc.y, { width: 300 })
-          .text(fmt(row.amount), 380, doc.y - 12, { width: 150, align: 'right' });
-        doc.moveDown(0.4);
-      });
-      doc.moveDown(0.5);
-    };
-
-    table('EARNINGS', Array.isArray(r.earnings) ? r.earnings : [], '#065F46');
-    table('DEDUCTIONS', (Array.isArray(r.deductions) ? r.deductions : []).filter(d => d.amount > 0), '#991B1B');
-
-    doc.fontSize(13).fillColor('#111827')
-      .text(`Gross Earnings: ${fmt(r.gross_earnings)}`)
-      .text(`Total Deductions: - ${fmt(r.total_deductions)}`)
-      .fontSize(16).fillColor('#008A60').text(`NET PAY: ${fmt(r.net_pay)}`);
-    doc.moveDown(0.5);
-    const er = Array.isArray(r.employer_contributions) ? r.employer_contributions : [];
-    if (er.length) {
-      doc.fontSize(11).fillColor('#374151').text('Employer Contributions (not deducted):');
-      er.forEach((c) => doc.fontSize(10).text(`  ${c.label}: ${fmt(c.amount)}`));
-    }
-    doc.fontSize(8).fillColor('#9CA3AF').text('Generated by GharKaPaisa Payroll', 40, 780, { align: 'center' });
+    streamPayslipPdf(doc, r, e, attSummary);
     doc.end();
   } catch (err) {
     next(err);

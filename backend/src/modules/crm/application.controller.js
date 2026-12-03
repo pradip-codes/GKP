@@ -564,6 +564,7 @@ const getApplicationsDashboard = async (req, res, next) => {
       'QD OPERATOR', 'QD_OPERATOR', 'QD CHECKER', 'QD_CHECKER',
       'REMARK OPERATOR', 'REMARK_OPERATOR',
       'FINAL STATUS OPERATOR', 'FINAL_STATUS_OPERATOR',
+      'CARD_ACTIVATION', 'CARD ACTIVATION', 'CARD_ACTIVATION_OPERATOR', 'CARD ACTIVATION OPERATOR',
       'QUERABLE OPERATOR', 'QUERABLE_OPERATOR', 'QUERYABLE OPERATOR', 'QUERYABLE_OPERATOR',
       'PHYSICAL CURABLE', 'PHYSICAL_CURABLE', 'PHYSICAL CURABLE OPERATOR', 'PHYSICAL_CURABLE_OPERATOR',
       'DIGITAL CURABLE', 'DIGITAL_CURABLE', 'DIGITAL CURABLE OPERATOR', 'DIGITAL_CURABLE_OPERATOR',
@@ -1733,6 +1734,7 @@ const listApplications = async (req, res, next) => {
       'QD OPERATOR', 'QD_OPERATOR', 'QD CHECKER', 'QD_CHECKER',
       'REMARK OPERATOR', 'REMARK_OPERATOR',
       'FINAL STATUS OPERATOR', 'FINAL_STATUS_OPERATOR',
+      'CARD_ACTIVATION', 'CARD ACTIVATION', 'CARD_ACTIVATION_OPERATOR', 'CARD ACTIVATION OPERATOR',
       'QUERABLE OPERATOR', 'QUERABLE_OPERATOR', 'QUERYABLE OPERATOR', 'QUERYABLE_OPERATOR',
       'PHYSICAL CURABLE', 'PHYSICAL_CURABLE', 'PHYSICAL CURABLE OPERATOR', 'PHYSICAL_CURABLE_OPERATOR',
       'DIGITAL CURABLE', 'DIGITAL_CURABLE', 'DIGITAL CURABLE OPERATOR', 'DIGITAL_CURABLE_OPERATOR',
@@ -1889,6 +1891,7 @@ const listApplications = async (req, res, next) => {
     const isQdOperatorUser = ['QD OPERATOR', 'QD_OPERATOR', 'QD CHECKER', 'QD_CHECKER'].includes(userDesignation) || ['QD OPERATOR', 'QD_OPERATOR', 'QD CHECKER', 'QD_CHECKER'].includes(userRole);
     const isRemarkOperatorUser = ['REMARK OPERATOR', 'REMARK_OPERATOR'].includes(userDesignation) || ['REMARK OPERATOR', 'REMARK_OPERATOR'].includes(userRole);
     const isFinalStatusOperatorUser = ['FINAL STATUS OPERATOR', 'FINAL_STATUS_OPERATOR'].includes(userDesignation) || ['FINAL STATUS OPERATOR', 'FINAL_STATUS_OPERATOR'].includes(userRole);
+    const isCardActivationUser = ['CARD ACTIVATION', 'CARD_ACTIVATION', 'CARD ACTIVATION OPERATOR', 'CARD_ACTIVATION_OPERATOR'].includes(userDesignation) || ['CARD ACTIVATION', 'CARD_ACTIVATION', 'CARD ACTIVATION OPERATOR', 'CARD_ACTIVATION_OPERATOR'].includes(userRole);
     const isQuerableOperatorUser = ['QUERABLE OPERATOR', 'QUERABLE_OPERATOR', 'QUERYABLE OPERATOR', 'QUERYABLE_OPERATOR'].includes(userDesignation) || ['QUERABLE OPERATOR', 'QUERABLE_OPERATOR', 'QUERYABLE OPERATOR', 'QUERYABLE_OPERATOR'].includes(userRole);
     const isCurableOperatorUserRole = [
       'PHYSICAL CURABLE', 'PHYSICAL_CURABLE', 'PHYSICAL CURABLE OPERATOR', 'PHYSICAL_CURABLE_OPERATOR',
@@ -1903,7 +1906,7 @@ const listApplications = async (req, res, next) => {
     const isAdministrativeOperatorUser = (
       ['ADMINISTRATIVE OPERATOR', 'ADMINISTRATIVE_OPERATOR', 'OPERATOR', 'BACKEND', 'BACKEND OPERATION', 'BACKEND_OPERATION', 'BACKEND OPERATOR', 'ADMIN', 'SUPER_ADMIN'].includes(userDesignation) ||
       ['ADMINISTRATIVE OPERATOR', 'ADMINISTRATIVE_OPERATOR', 'OPERATOR', 'BACKEND', 'BACKEND OPERATION', 'BACKEND_OPERATION', 'BACKEND OPERATOR', 'ADMIN', 'SUPER_ADMIN'].includes(userRole)
-    ) && !isSalesExecUser && !isPanCheckerUser && !isQdOperatorUser && !isRemarkOperatorUser && !isFinalStatusOperatorUser && !isQuerableOperatorUser && !isCurableOperatorUserRole;
+    ) && !isSalesExecUser && !isPanCheckerUser && !isQdOperatorUser && !isRemarkOperatorUser && !isFinalStatusOperatorUser && !isCardActivationUser && !isQuerableOperatorUser && !isCurableOperatorUserRole;
 
     const isOpHeadUser = ['OPERATIONAL HEAD', 'OPERATIONAL_HEAD', 'OPERATIONS HEAD', 'OPERATIONS_HEAD'].includes(userDesignation) || ['OPERATIONAL HEAD', 'OPERATIONAL_HEAD', 'OPERATIONS HEAD', 'OPERATIONS_HEAD'].includes(userRole) || isAdministrativeOperatorUser;
     let isLocEocAdmin = false;
@@ -2084,7 +2087,7 @@ const listApplications = async (req, res, next) => {
     let remarkOperatorFilterSQL = '';
     if (isRemarkOperatorUser && req.user?.id) {
       const panCheckCondition = `(((LOWER(COALESCE(combined.bank_code, '')) <> 'sbi' AND LOWER(COALESCE(combined.bank_name, '')) NOT LIKE '%sbi%') OR LOWER(COALESCE(combined.bank_name, '')) LIKE '%tata%' OR LOWER(COALESCE(combined.bank_code, '')) LIKE '%tata%') OR LOWER(COALESCE(combined.pan_check, 'no')) = 'yes')`;
-      remarkOperatorFilterSQL = ` ${baseBankAccessFilterSQL} AND ${panCheckCondition} AND (COALESCE(combined.dispatch_status, '') = '' OR LOWER(COALESCE(combined.dispatch_status, 'none')) IN ('none', 'na', 'n/a')) AND combined.status NOT IN ('rejected', 'declined', 'cancelled') AND LOWER(COALESCE(combined.bank_remark, '')) NOT LIKE '%pan%reject%'`;
+      remarkOperatorFilterSQL = ` ${baseBankAccessFilterSQL} AND ${panCheckCondition} AND (LOWER(TRIM(COALESCE(combined.dispatch_status, ''))) IN ('', 'none', 'na', 'n/a')) AND LOWER(COALESCE(combined.status::text, '')) NOT IN ('rejected', 'declined', 'cancelled', 'canceled', 'cancel') AND LOWER(COALESCE(combined.bank_remark, '')) NOT LIKE '%pan%reject%'`;
     }
 
     let finalStatusOperatorFilterSQL = '';
@@ -2111,6 +2114,26 @@ const listApplications = async (req, res, next) => {
       )`;
 
       finalStatusOperatorFilterSQL = ` ${baseBankAccessFilterSQL} AND ${eligibleDispatchFilter} AND ${inProcessFinalStatusFilter}`;
+    }
+
+    // ── Card Activation: ONLY HDFC credit-card applications whose Card Approval (in Application Remark & Stage Tracking) is 'Approved' ──
+    let cardActivationFilterSQL = '';
+    if (isCardActivationUser && req.user?.id) {
+      const cardActivationHdfcScopeSQL = `(
+        (
+          combined.bank_id = 'f0b5742d-f04d-4a91-b162-6009ddf6e345'::uuid
+          OR LOWER(COALESCE(combined.bank_name, '')) LIKE '%hdfc%'
+          OR LOWER(COALESCE(combined.bank_code, '')) LIKE '%hdfc%'
+        )
+        AND LOWER(COALESCE(combined.bank_name, '')) NOT LIKE '%tata%'
+        AND LOWER(COALESCE(combined.bank_code, '')) NOT LIKE '%tata%'
+      )`;
+      const cardActivationApprovedSQL = `(
+        LOWER(TRIM(COALESCE(combined.card_approval_stage, ''))) = 'approved'
+        AND LOWER(TRIM(COALESCE(combined.card_activation_stage, ''))) NOT IN ('transaction active', 'v+ active')
+        AND LOWER(COALESCE(combined.status::text, '')) NOT IN ('rejected', 'cancelled', 'canceled', 'cancel')
+      )`;
+      cardActivationFilterSQL = ` ${baseBankAccessFilterSQL} AND ${creditCardAppSQL} AND ${cardActivationHdfcScopeSQL} AND ${cardActivationApprovedSQL}`;
     }
 
     let querableOperatorFilterSQL = '';
@@ -2144,23 +2167,30 @@ const listApplications = async (req, res, next) => {
 
     let curableOperatorFilterSQL = '';
     if (isCurableOperatorUser && req.user?.id) {
+      // Email Curable codes/team are merged into Digital Curable
+      const effectiveCurableTeam = activeCurableTeam === 'EMAIL_CURABLE' ? 'DIGITAL_CURABLE' : activeCurableTeam;
+      const allowedDesignationTokens = effectiveCurableTeam === 'DIGITAL_CURABLE'
+        ? ["'DIGITAL_CURABLE'", "'DIGITAL_CURABLE_OPERATOR'", "'EMAIL_CURABLE'", "'EMAIL_CURABLE_OPERATOR'"]
+        : [`'${effectiveCurableTeam}'`, `'${effectiveCurableTeam}_OPERATOR'`];
+      const allowedDesignationSQL = `(${allowedDesignationTokens.join(', ')})`;
+
       const teamCodes = HDFC_DECLINE_CODES
-        .filter(c => c.designation === CURING_DESIGNATIONS[activeCurableTeam])
+        .filter(c => c.designation === CURING_DESIGNATIONS[effectiveCurableTeam])
         .map(c => `'${c.code.toUpperCase()}'`);
       const teamCodesSQL = `(${teamCodes.join(', ')})`;
 
       const teamTypes = HDFC_DECLINE_CODES
-        .filter(c => c.designation === CURING_DESIGNATIONS[activeCurableTeam])
+        .filter(c => c.designation === CURING_DESIGNATIONS[effectiveCurableTeam])
         .map(c => `'${c.type.toUpperCase().replace(/'/g, "''")}'`);
       const teamTypesSQL = `(${teamTypes.join(', ')})`;
 
       const otherTeamsCodes = HDFC_DECLINE_CODES
-        .filter(c => c.designation !== CURING_DESIGNATIONS[activeCurableTeam])
+        .filter(c => c.designation !== CURING_DESIGNATIONS[effectiveCurableTeam])
         .map(c => `'${c.code.toUpperCase()}'`);
       const otherTeamsCodesSQL = `(${otherTeamsCodes.join(', ')})`;
 
       const otherTeamsTypes = HDFC_DECLINE_CODES
-        .filter(c => c.designation !== CURING_DESIGNATIONS[activeCurableTeam])
+        .filter(c => c.designation !== CURING_DESIGNATIONS[effectiveCurableTeam])
         .map(c => `'${c.type.toUpperCase().replace(/'/g, "''")}'`);
       const otherTeamsTypesSQL = `(${otherTeamsTypes.join(', ')})`;
 
@@ -2181,8 +2211,8 @@ const listApplications = async (req, res, next) => {
               ${secondaryCodeSQL} IN ${teamCodesSQL}
               OR ${codePrefix(secondaryCodeSQL)} IN ${teamCodesSQL}
               OR ${secondaryCodeSQL} IN ${teamTypesSQL}
-              OR REPLACE(UPPER(TRIM(COALESCE(combined.primary_curing_designation, combined.curing_designation, combined.cureble_type, ''))), ' ', '_') IN ('${activeCurableTeam}', '${activeCurableTeam}_OPERATOR')
-              OR REPLACE(UPPER(TRIM(COALESCE(combined.secondary_curing_designation, ''))), ' ', '_') IN ('${activeCurableTeam}', '${activeCurableTeam}_OPERATOR')
+              OR REPLACE(UPPER(TRIM(COALESCE(combined.primary_curing_designation, combined.curing_designation, combined.cureble_type, ''))), ' ', '_') IN ${allowedDesignationSQL}
+              OR REPLACE(UPPER(TRIM(COALESCE(combined.secondary_curing_designation, ''))), ' ', '_') IN ${allowedDesignationSQL}
             )
           )
         )
@@ -2216,7 +2246,7 @@ const listApplications = async (req, res, next) => {
     }
 
     if (!isPartnerOrTeam && !isSuperAdmin && req.user?.id) {
-      if (isSalesExecUser || isPanCheckerUser || isRemarkOperatorUser || isQdOperatorUser || isFinalStatusOperatorUser || isQuerableOperatorUser || isCurableOperatorUser) {
+      if (isSalesExecUser || isPanCheckerUser || isRemarkOperatorUser || isQdOperatorUser || isFinalStatusOperatorUser || isCardActivationUser || isQuerableOperatorUser || isCurableOperatorUser) {
         opHeadBankFilterSQL = ``;
         countOpHeadBankFilterSQL = ``;
       } else {
@@ -2338,7 +2368,10 @@ const listApplications = async (req, res, next) => {
           COALESCE(NULLIF(a.bank_ref_number, ''), NULLIF(pad.bank_ref_number, ''), NULLIF(a.bank_application_number, ''), NULLIF(pad.bank_application_number, '')) as bank_ref_number,
           COALESCE(NULLIF(a.ipa_stage, ''), NULLIF(pad.ipa_stage, ''), NULLIF(a.iqa_stage, ''), NULLIF(pad.iqa_stage, '')) as ipa_stage,
           COALESCE(NULLIF(a.kyc_stage, ''), NULLIF(pad.kyc_stage, ''), NULLIF(a.vkyc_stage, ''), NULLIF(a.vkyc_status, ''), NULLIF(pad.vkyc_stage, '')) as kyc_stage,
-          a.card_approval_stage,
+          COALESCE(NULLIF(a.card_approval_stage, ''), NULLIF(pad.card_approval_stage, '')) as card_approval_stage,
+          COALESCE(NULLIF(to_jsonb(a)->>'card_activation_stage', ''), NULLIF(to_jsonb(pad)->>'card_activation_stage', '')) as card_activation_stage,
+          COALESCE(NULLIF(to_jsonb(a)->>'calling_stage_remark', ''), NULLIF(to_jsonb(pad)->>'calling_stage_remark', '')) as calling_stage_remark,
+          COALESCE(NULLIF(to_jsonb(a)->>'in_process_stage', ''), NULLIF(to_jsonb(pad)->>'in_process_stage', '')) as in_process_stage,
           a.digital_card_issued,
           COALESCE(NULLIF(a.appcode_status, ''), NULLIF(pad.appcode_status, '')) as appcode_status,
           COALESCE(NULLIF(a.dispatch_status, ''), NULLIF(pad.dispatch_status, '')) as dispatch_status,
@@ -2529,6 +2562,7 @@ const listApplications = async (req, res, next) => {
         ${qdOperatorFilterSQL}
         ${remarkOperatorFilterSQL}
         ${finalStatusOperatorFilterSQL}
+        ${cardActivationFilterSQL}
         ${querableOperatorFilterSQL}
         ${curableOperatorFilterSQL}
       ORDER BY combined.created_at DESC, combined.id DESC
@@ -2593,6 +2627,8 @@ const listApplications = async (req, res, next) => {
         ${validSearch ? "COALESCE(NULLIF(l.mobile, ''), NULLIF(l.customer_mobile, ''), c.mobile)" : "a.customer_mobile"} as customer_mobile,
         COALESCE(a.process_type, a.source, 'lead_punching') as process_by, COALESCE(p.operation_head_id, b.operation_head_id) as operation_head_id, p.name as product_name, p.category::text as category, COALESCE(p.sub_category, (a.metadata->>'product_type')) as sub_category, a.created_at, b.short_code as bank_code, b.name as bank_name, a.bank_remark, COALESCE(NULLIF(a.pan_check, ''), NULLIF(pad.pan_check, ''), 'no') as pan_check, COALESCE(NULLIF(a.bank_current_lead_status, ''), NULLIF(pad.bank_current_lead_status, ''), 'None') as bank_current_lead_status, COALESCE(NULLIF(a.requery_date::text, ''), NULLIF(pad.requery_date::text, '')) as requery_date,
         COALESCE(NULLIF(a.final_status, ''), NULLIF(pad.final_status, '')) as final_status,
+        COALESCE(NULLIF(a.card_approval_stage, ''), NULLIF(pad.card_approval_stage, '')) as card_approval_stage,
+        COALESCE(NULLIF(to_jsonb(a)->>'card_activation_stage', ''), NULLIF(to_jsonb(pad)->>'card_activation_stage', '')) as card_activation_stage,
         COALESCE(NULLIF(a.decline_reason, ''), NULLIF(pad.decline_reason, '')) as decline_reason,
         COALESCE(NULLIF(a.decline_code, ''), NULLIF(pad.decline_code, '')) as decline_code,
         COALESCE(NULLIF(a.decline_description, ''), NULLIF(pad.decline_description, '')) as decline_description,
@@ -2661,6 +2697,7 @@ const listApplications = async (req, res, next) => {
         ${qdOperatorFilterSQL}
         ${remarkOperatorFilterSQL}
         ${finalStatusOperatorFilterSQL}
+        ${cardActivationFilterSQL}
         ${querableOperatorFilterSQL}
         ${curableOperatorFilterSQL}
     `;
@@ -2679,6 +2716,8 @@ const listApplications = async (req, res, next) => {
         ${validSearch ? "COALESCE(NULLIF(l.mobile, ''), NULLIF(l.customer_mobile, ''), c.mobile)" : "a.customer_mobile"} as customer_mobile,
         COALESCE(a.process_type, a.source, 'lead_punching') as process_by, COALESCE(p.operation_head_id, b.operation_head_id) as operation_head_id, p.name as product_name, p.category::text as category, COALESCE(p.sub_category, (a.metadata->>'product_type')) as sub_category, a.created_at, b.short_code as bank_code, b.name as bank_name, a.bank_remark, COALESCE(NULLIF(a.pan_check, ''), NULLIF(pad.pan_check, ''), 'no') as pan_check, COALESCE(NULLIF(a.bank_current_lead_status, ''), NULLIF(pad.bank_current_lead_status, ''), 'None') as bank_current_lead_status, COALESCE(NULLIF(a.requery_date::text, ''), NULLIF(pad.requery_date::text, '')) as requery_date,
         COALESCE(NULLIF(a.final_status, ''), NULLIF(pad.final_status, '')) as final_status,
+        COALESCE(NULLIF(a.card_approval_stage, ''), NULLIF(pad.card_approval_stage, '')) as card_approval_stage,
+        COALESCE(NULLIF(to_jsonb(a)->>'card_activation_stage', ''), NULLIF(to_jsonb(pad)->>'card_activation_stage', '')) as card_activation_stage,
         COALESCE(NULLIF(a.decline_reason, ''), NULLIF(pad.decline_reason, '')) as decline_reason,
         COALESCE(NULLIF(a.decline_code, ''), NULLIF(pad.decline_code, '')) as decline_code,
         COALESCE(NULLIF(a.decline_description, ''), NULLIF(pad.decline_description, '')) as decline_description,
@@ -2747,6 +2786,7 @@ const listApplications = async (req, res, next) => {
         ${qdOperatorFilterSQL}
         ${remarkOperatorFilterSQL}
         ${finalStatusOperatorFilterSQL}
+        ${cardActivationFilterSQL}
         ${querableOperatorFilterSQL}
         ${curableOperatorFilterSQL}
       GROUP BY combined.status, COALESCE(combined.final_status, ''), COALESCE(combined.bank_current_lead_status, ''), COALESCE(combined.decline_code, ''), COALESCE(combined.queryable_remark, '')
@@ -3060,7 +3100,7 @@ const getApplication = async (req, res, next) => {
 
     if (req.user && req.user.role !== 'SUPER_ADMIN' && req.user.role !== 'PARTNER') {
       const userDesig = (req.user.designation || '').toUpperCase();
-      const isRestrictedOperator = ['OPERATIONAL HEAD', 'OPERATIONAL_HEAD', 'ADMINISTRATIVE OPERATOR', 'ADMINISTRATIVE_OPERATOR', 'PAN CHECKER', 'PAN_CHECKER', 'REMARK OPERATOR', 'REMARK_OPERATOR', 'QD OPERATOR', 'QD_OPERATOR', 'FINAL STATUS OPERATOR', 'FINAL_STATUS_OPERATOR', 'QUERABLE OPERATOR', 'QUERABLE_OPERATOR', 'QUERYABLE OPERATOR', 'QUERYABLE_OPERATOR'].some(d => userDesig.includes(d));
+      const isRestrictedOperator = ['OPERATIONAL HEAD', 'OPERATIONAL_HEAD', 'ADMINISTRATIVE OPERATOR', 'ADMINISTRATIVE_OPERATOR', 'PAN CHECKER', 'PAN_CHECKER', 'REMARK OPERATOR', 'REMARK_OPERATOR', 'QD OPERATOR', 'QD_OPERATOR', 'FINAL STATUS OPERATOR', 'FINAL_STATUS_OPERATOR', 'CARD_ACTIVATION', 'CARD ACTIVATION', 'CARD_ACTIVATION_OPERATOR', 'CARD ACTIVATION OPERATOR', 'QUERABLE OPERATOR', 'QUERABLE_OPERATOR', 'QUERYABLE OPERATOR', 'QUERYABLE_OPERATOR'].some(d => userDesig.includes(d));
 
       if (isRestrictedOperator) {
         const { rows: abRows } = await query(`
@@ -3180,6 +3220,9 @@ const getApplication = async (req, res, next) => {
       if (!isClean(app.address_type) && pd.address_type) app.address_type = pd.address_type;
       if (!isClean(app.curing_address_type) && (pd.curing_address_type || pd.address_type)) app.curing_address_type = pd.curing_address_type || pd.address_type;
       if (!isClean(app.curing_address) && pd.curing_address) app.curing_address = pd.curing_address;
+      if (!isClean(app.card_activation_stage) && pd.card_activation_stage) app.card_activation_stage = pd.card_activation_stage;
+      if (!isClean(app.calling_stage_remark) && pd.calling_stage_remark) app.calling_stage_remark = pd.calling_stage_remark;
+      if (!isClean(app.in_process_stage) && pd.in_process_stage) app.in_process_stage = pd.in_process_stage;
     }
 
     if (!app.address_type && app.curing_address_type) app.address_type = app.curing_address_type;
@@ -4490,6 +4533,7 @@ const exportApplicationsCSV = async (req, res, next) => {
           COALESCE(NULLIF(a.dispatch_status, ''), NULLIF(pad.dispatch_status, '')) as dispatch_status,
           COALESCE(NULLIF(a.bank_current_lead_status, ''), NULLIF(pad.bank_current_lead_status, ''), 'None') as bank_current_lead_status,
           COALESCE(NULLIF(a.final_status, ''), NULLIF(pad.final_status, '')) as final_status,
+        COALESCE(NULLIF(a.card_approval_stage, ''), NULLIF(pad.card_approval_stage, '')) as card_approval_stage,
           COALESCE(NULLIF(a.app_file_generated, ''), NULLIF(pad.app_file_generated, '')) as app_file_generated,
           COALESCE(
             NULLIF(a.user_remark, ''),
@@ -5067,6 +5111,20 @@ const updateApplicationDetails = async (req, res, next) => {
     }
 
     const userDesignation = (req.user?.designation || '').toUpperCase();
+    // Card Activation Operator cannot change application status, Final Card Approve, or Card Approval stage
+    const isCardActivationUserLocal = ['CARD ACTIVATION', 'CARD_ACTIVATION', 'CARD ACTIVATION OPERATOR', 'CARD_ACTIVATION_OPERATOR'].includes(userDesignation) || ['CARD ACTIVATION', 'CARD_ACTIVATION', 'CARD ACTIVATION OPERATOR', 'CARD_ACTIVATION_OPERATOR'].includes(userRole);
+    const normStageVal = (v) => {
+      const s = String(v ?? '').trim().toLowerCase();
+      return s === 'none' ? '' : s;
+    };
+    if (isCardActivationUserLocal && (
+      (final_status !== undefined && normStageVal(final_status) !== normStageVal(app.final_status)) ||
+      (card_approval_stage !== undefined && normStageVal(card_approval_stage) !== normStageVal(app.card_approval_stage)) ||
+      (status && status !== app.status)
+    )) {
+      await client.query('ROLLBACK');
+      return forbidden(res, 'Card Activation Operator cannot change the application status, Card Approval, or Final Card Approve.');
+    }
     const isPanCheckerUser = ['PAN CHECKER', 'PAN_CHECKER'].includes(userDesignation) || ['PAN CHECKER', 'PAN_CHECKER'].includes(userRole);
     const isOpsOrAdmin = ['SUPER_ADMIN', 'ADMIN', 'ADMINISTRATIVE_OPERATOR', 'ADMINISTRATIVE OPERATOR', 'OPERATIONS_HEAD', 'OPERATIONAL_HEAD', 'EMPLOYEE', 'TELECALLER', 'SALES_EXECUTIVE', 'MANAGER', 'TEAM_LEADER', 'FIELD_OPERATOR', 'PARTNER'].includes(userRole) || ['ADMINISTRATIVE OPERATOR', 'ADMINISTRATIVE_OPERATOR'].includes(userDesignation) || !!req.user;
 
@@ -5875,6 +5933,49 @@ const updateApplicationDetails = async (req, res, next) => {
     const effectiveAddressType = pickBodyStr(['address_type', 'curing_address_type']);
     const effectiveAddressText = pickBodyStr(['curing_address', 'manual_address', 'address']);
     const effectiveCompanyAddress = pickBodyStr(['company_address']);
+    const effectiveCardActivationStage = pickBodyStr(['card_activation_stage']);
+    const effectiveCallingStageRemark = pickBodyStr(['calling_stage_remark']);
+    const effectiveInProcessStage = pickBodyStr(['in_process_stage']);
+
+    if (effectiveCardActivationStage !== undefined || effectiveCallingStageRemark !== undefined || effectiveInProcessStage !== undefined) {
+      const saveExtraStages = async () => {
+        await client.query(`
+          UPDATE applications SET
+            card_activation_stage = COALESCE($1, card_activation_stage),
+            calling_stage_remark = COALESCE($2, calling_stage_remark),
+            in_process_stage = COALESCE($3, in_process_stage)
+          WHERE id = $4
+        `, [orNull(effectiveCardActivationStage), orNull(effectiveCallingStageRemark), orNull(effectiveInProcessStage), app.id]);
+        await client.query(`
+          UPDATE physical_application_details SET
+            card_activation_stage = COALESCE($1, card_activation_stage),
+            calling_stage_remark = COALESCE($2, calling_stage_remark),
+            in_process_stage = COALESCE($3, in_process_stage)
+          WHERE application_id = $4
+        `, [orNull(effectiveCardActivationStage), orNull(effectiveCallingStageRemark), orNull(effectiveInProcessStage), app.id]);
+      };
+      try {
+        await client.query('SAVEPOINT extra_stages_sp');
+        await saveExtraStages();
+        await client.query('RELEASE SAVEPOINT extra_stages_sp');
+      } catch (extraStageErr) {
+        await client.query('ROLLBACK TO SAVEPOINT extra_stages_sp').catch(() => {});
+        if (extraStageErr.code === '42703') {
+          try {
+            await client.query('SAVEPOINT extra_stages_ddl_sp');
+            await client.query(`ALTER TABLE applications ADD COLUMN IF NOT EXISTS card_activation_stage VARCHAR(100), ADD COLUMN IF NOT EXISTS calling_stage_remark TEXT, ADD COLUMN IF NOT EXISTS in_process_stage VARCHAR(100)`);
+            await client.query(`ALTER TABLE physical_application_details ADD COLUMN IF NOT EXISTS card_activation_stage VARCHAR(100), ADD COLUMN IF NOT EXISTS calling_stage_remark TEXT, ADD COLUMN IF NOT EXISTS in_process_stage VARCHAR(100)`);
+            await saveExtraStages();
+            await client.query('RELEASE SAVEPOINT extra_stages_ddl_sp');
+          } catch (ddlRetryErr) {
+            await client.query('ROLLBACK TO SAVEPOINT extra_stages_ddl_sp').catch(() => {});
+            logger.warn('Failed to persist card_activation_stage / calling_stage_remark / in_process_stage:', ddlRetryErr.message);
+          }
+        } else {
+          logger.warn('Failed to persist card_activation_stage / calling_stage_remark / in_process_stage:', extraStageErr.message);
+        }
+      }
+    }
 
     if (effectiveQueryableRemark !== undefined || effectiveQueryableSalesRemark !== undefined || effectiveDigitalRemark !== undefined || effectiveDeclineRemark !== undefined || effectiveAddressType !== undefined || effectiveAddressText !== undefined || effectiveCompanyAddress !== undefined) {
       try {
@@ -7079,7 +7180,9 @@ const updateRemarkOperatorApplication = async (req, res, next) => {
       }) || null;
 
       if (ownCurableTeamForUpdate) {
-        const teamLabel = ownCurableTeamForUpdate === 'PHYSICAL_CURABLE' ? 'Physical' : ownCurableTeamForUpdate === 'DIGITAL_CURABLE' ? 'Digital' : 'Email';
+        // Email Curable codes/team are merged into Digital Curable
+        const resolvedCurableTeamForUpdate = ownCurableTeamForUpdate === 'EMAIL_CURABLE' ? 'DIGITAL_CURABLE' : ownCurableTeamForUpdate;
+        const teamLabel = resolvedCurableTeamForUpdate === 'PHYSICAL_CURABLE' ? 'Physical' : 'Digital';
 
         // HDFC only (a.* has no bank name, so resolve the bank from banks table)
         const curableBankId = app.bank_id || pRow?.bank_id;
@@ -7096,17 +7199,20 @@ const updateRemarkOperatorApplication = async (req, res, next) => {
 
         // Routed by decline code or curing designation
         const teamCodes = HDFC_DECLINE_CODES
-          .filter(c => c.designation === CURING_DESIGNATIONS[ownCurableTeamForUpdate])
+          .filter(c => c.designation === CURING_DESIGNATIONS[resolvedCurableTeamForUpdate])
           .map(c => c.code.toUpperCase());
         const teamTypes = HDFC_DECLINE_CODES
-          .filter(c => c.designation === CURING_DESIGNATIONS[ownCurableTeamForUpdate])
+          .filter(c => c.designation === CURING_DESIGNATIONS[resolvedCurableTeamForUpdate])
           .map(c => c.type.toUpperCase());
         const otherTeamsCodes = HDFC_DECLINE_CODES
-          .filter(c => c.designation !== CURING_DESIGNATIONS[ownCurableTeamForUpdate])
+          .filter(c => c.designation !== CURING_DESIGNATIONS[resolvedCurableTeamForUpdate])
           .map(c => c.code.toUpperCase());
         const otherTeamsTypes = HDFC_DECLINE_CODES
-          .filter(c => c.designation !== CURING_DESIGNATIONS[ownCurableTeamForUpdate])
+          .filter(c => c.designation !== CURING_DESIGNATIONS[resolvedCurableTeamForUpdate])
           .map(c => c.type.toUpperCase());
+        const allowedDesigForUpdate = resolvedCurableTeamForUpdate === 'DIGITAL_CURABLE'
+          ? ['DIGITAL_CURABLE', 'DIGITAL_CURABLE_OPERATOR', 'EMAIL_CURABLE', 'EMAIL_CURABLE_OPERATOR']
+          : [resolvedCurableTeamForUpdate, `${resolvedCurableTeamForUpdate}_OPERATOR`];
         const normalizeDeclineCode = (v) => String(v || '').trim().toUpperCase().replace(/[^A-Z0-9].*$/, '');
 
         // Decline codes can live on applications or physical_application_details (same fallback as the list query)
@@ -7144,8 +7250,7 @@ const updateRemarkOperatorApplication = async (req, res, next) => {
         } else if (!isPrimaryOtherMatch) {
           if (teamCodes.includes(appSecondaryDeclineCode) || teamTypes.includes(rawSecondary)) {
             isMatch = true;
-          } else if (rawCuringDesig === ownCurableTeamForUpdate || rawCuringDesig === `${ownCurableTeamForUpdate}_OPERATOR` ||
-                     rawSecondaryCuringDesig === ownCurableTeamForUpdate || rawSecondaryCuringDesig === `${ownCurableTeamForUpdate}_OPERATOR`) {
+          } else if (allowedDesigForUpdate.includes(rawCuringDesig) || allowedDesigForUpdate.includes(rawSecondaryCuringDesig)) {
             isMatch = true;
           }
         }
