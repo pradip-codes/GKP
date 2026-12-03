@@ -1315,98 +1315,47 @@ export default function SuperAdminAttendanceDashboard() {
                 <FaCalendarAlt size={12} color={C.teal} /> Quick Presets:
               </span>
 
-              {/* Special Requested Preset: 18 Sep – 30 Sep */}
-              <button
-                type="button"
-                onClick={() => {
-                  setStartDate('2026-09-18');
-                  setEndDate('2026-09-30');
-                  setPage(1);
-                }}
-                style={{
-                  padding: '6px 14px',
-                  borderRadius: '20px',
-                  border: startDate === '2026-09-18' && endDate === '2026-09-30'
-                    ? `1.5px solid ${C.teal}`
-                    : `1px solid ${C.border}`,
-                  background: startDate === '2026-09-18' && endDate === '2026-09-30'
-                    ? `${C.teal}20`
-                    : C.inputBg,
-                  color: startDate === '2026-09-18' && endDate === '2026-09-30'
-                    ? C.teal
-                    : C.text,
-                  fontSize: '12px',
-                  fontWeight: 800,
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  boxShadow: startDate === '2026-09-18' && endDate === '2026-09-30'
-                    ? `0 2px 8px ${C.teal}25`
-                    : 'none',
-                  transition: 'all 0.15s ease'
-                }}
-              >
-                <span>★ 18 Sep – 30 Sep</span>
-              </button>
-
-              {/* September Full Month */}
-              <button
-                type="button"
-                onClick={() => {
-                  setStartDate('2026-09-01');
-                  setEndDate('2026-09-30');
-                  setPage(1);
-                }}
-                style={{
-                  padding: '6px 14px',
-                  borderRadius: '20px',
-                  border: startDate === '2026-09-01' && endDate === '2026-09-30'
-                    ? `1.5px solid ${C.teal}`
-                    : `1px solid ${C.border}`,
-                  background: startDate === '2026-09-01' && endDate === '2026-09-30'
-                    ? `${C.teal}20`
-                    : C.inputBg,
-                  color: startDate === '2026-09-01' && endDate === '2026-09-30'
-                    ? C.teal
-                    : C.text,
-                  fontSize: '12px',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  transition: 'all 0.15s ease'
-                }}
-              >
-                September 2026
-              </button>
-
-              {/* October Month */}
-              <button
-                type="button"
-                onClick={() => {
-                  setStartDate('2026-10-01');
-                  setEndDate('2026-10-31');
-                  setPage(1);
-                }}
-                style={{
-                  padding: '6px 14px',
-                  borderRadius: '20px',
-                  border: startDate === '2026-10-01' && endDate === '2026-10-31'
-                    ? `1.5px solid ${C.teal}`
-                    : `1px solid ${C.border}`,
-                  background: startDate === '2026-10-01' && endDate === '2026-10-31'
-                    ? `${C.teal}20`
-                    : C.inputBg,
-                  color: startDate === '2026-10-01' && endDate === '2026-10-31'
-                    ? C.teal
-                    : C.text,
-                  fontSize: '12px',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  transition: 'all 0.15s ease'
-                }}
-              >
-                October 2026
-              </button>
+              {/* Dynamic Period Presets: Day / Week / Month */}
+              {[
+                { label: 'Today', days: 0 },
+                { label: 'This Week', days: 6 },
+                { label: 'This Month', days: 29 },
+              ].map((preset) => {
+                const endD = new Date();
+                const startD = new Date();
+                startD.setDate(startD.getDate() - preset.days);
+                const s = startD.toISOString().split('T')[0];
+                const e = endD.toISOString().split('T')[0];
+                const isActive = startDate === s && endDate === e;
+                return (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    onClick={() => {
+                      setStartDate(s);
+                      setEndDate(e);
+                      setPage(1);
+                    }}
+                    style={{
+                      padding: '6px 14px',
+                      borderRadius: '20px',
+                      border: isActive ? `1.5px solid ${C.teal}` : `1px solid ${C.border}`,
+                      background: isActive ? `${C.teal}20` : C.inputBg,
+                      color: isActive ? C.teal : C.text,
+                      fontSize: '12px',
+                      fontWeight: 800,
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      boxShadow: isActive ? `0 2px 8px ${C.teal}25` : 'none',
+                      transition: 'all 0.15s ease'
+                    }}
+                  >
+                    <span>{preset.label}</span>
+                  </button>
+                );
+              })}
 
               {/* Last 30 Days */}
               <button
