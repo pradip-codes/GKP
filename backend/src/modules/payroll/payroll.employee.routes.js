@@ -52,7 +52,14 @@ router.get('/payslips', async (req, res, next) => {
               ps.id AS request_id, ps.status AS request_status, ps.rejection_reason AS request_rejection_reason,
               ps.reviewed_at
        FROM payroll_records pr
-       LEFT JOIN payslip_requests ps ON ps.payroll_record_id = pr.id
+       LEFT JOIN LATERAL (
+         SELECT id, status, rejection_reason, reviewed_at
+         FROM payslip_requests
+         WHERE payroll_record_id = pr.id
+            OR (payroll_record_id IS NULL AND employee_id = pr.employee_id AND year = pr.year AND month = pr.month)
+         ORDER BY (payroll_record_id = pr.id) DESC, COALESCE(requested_at, created_at) DESC
+         LIMIT 1
+       ) ps ON true
        WHERE pr.employee_id = $1 AND pr.status IN ('APPROVED','PAID')
        ORDER BY pr.year DESC, pr.month DESC`,
       [req.employee.id]
@@ -87,7 +94,14 @@ router.get('/payslips/:id', async (req, res, next) => {
     const { rows } = await query(
       `SELECT pr.*, ps.status AS request_status, ps.rejection_reason AS request_rejection_reason
        FROM payroll_records pr
-       LEFT JOIN payslip_requests ps ON ps.payroll_record_id = pr.id
+       LEFT JOIN LATERAL (
+         SELECT status, rejection_reason
+         FROM payslip_requests
+         WHERE payroll_record_id = pr.id
+            OR (payroll_record_id IS NULL AND employee_id = pr.employee_id AND year = pr.year AND month = pr.month)
+         ORDER BY (payroll_record_id = pr.id) DESC, COALESCE(requested_at, created_at) DESC
+         LIMIT 1
+       ) ps ON true
        WHERE pr.id = $1 AND pr.employee_id = $2`,
       [req.params.id, req.employee.id]
     );
@@ -97,10 +111,13 @@ router.get('/payslips/:id', async (req, res, next) => {
       return res.status(403).json({ success: false, message: 'Payslip is not approved yet' });
     }
     const { rows: emp } = await query(
-      `SELECT e.employee_id AS emp_code, e.full_name, e.designation, e.department, u.email
+      `SELECT e.employee_id AS emp_code, e.full_name, e.designation, e.department, e.joining_date, u.email
        FROM employees e LEFT JOIN users u ON u.id = e.user_id WHERE e.id = $1`,
       [req.employee.id]
     );
+    const attSummary = (r.attendance_summary && typeof r.attendance_summary === 'object' && Object.keys(r.attendance_summary).length > 0)
+      ? r.attendance_summary
+      : await payrollService.getAttendanceSummary(req.employee.id, r.year, r.month, emp[0]?.joining_date || null).catch(() => ({}));
     res.json({
       success: true,
       data: {
@@ -116,6 +133,7 @@ router.get('/payslips/:id', async (req, res, next) => {
         lateCount: r.late_count,
         overtimeHours: parseFloat(r.overtime_hours || 0),
         overtimeAmount: parseFloat(r.overtime_amount || 0),
+        attendanceSummary: attSummary,
         paidOn: r.paid_at || r.approved_at,
         earnings: r.earnings,
         deductions: r.deductions,
@@ -167,7 +185,14 @@ router.get('/payslips/:id/download', async (req, res, next) => {
     const { rows } = await query(
       `SELECT pr.*, ps.status AS request_status, ps.rejection_reason AS request_rejection_reason
        FROM payroll_records pr
-       LEFT JOIN payslip_requests ps ON ps.payroll_record_id = pr.id
+       LEFT JOIN LATERAL (
+         SELECT status, rejection_reason
+         FROM payslip_requests
+         WHERE payroll_record_id = pr.id
+            OR (payroll_record_id IS NULL AND employee_id = pr.employee_id AND year = pr.year AND month = pr.month)
+         ORDER BY (payroll_record_id = pr.id) DESC, COALESCE(requested_at, created_at) DESC
+         LIMIT 1
+       ) ps ON true
        WHERE pr.id = $1 AND pr.employee_id = $2`,
       [req.params.id, req.employee.id]
     );

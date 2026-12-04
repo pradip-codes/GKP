@@ -219,22 +219,18 @@ router.post('/payslip-requests', roleCheck('EMPLOYEE'), async (req, res, next) =
       return error(res, 'A pending payslip request already exists for this salary month', 409);
     }
 
-    // Auto-generate or link matching payroll_record_id for this employee & month
+    // Auto-generate or refresh matching payroll_record_id for this employee & month (preserving APPROVED/PAID)
     let payrollRecordId = null;
     try {
       const payrollService = require('../payroll/payroll.service');
-      const { rows: existingPr } = await query(
-        `SELECT id, status FROM payroll_records WHERE employee_id = $1 AND year = $2 AND month = $3 LIMIT 1`,
-        [empId, year, month]
-      );
-      if (existingPr.length === 0) {
-        const comp = await payrollService.computePayroll(empId, year, month);
-        const savedPr = await payrollService.upsertPayrollRecord(empId, comp, req.user?.id || null, 'PENDING_APPROVAL');
-        payrollRecordId = savedPr?.id || null;
-      } else {
-        payrollRecordId = existingPr[0].id;
-      }
+      const comp = await payrollService.computePayroll(empId, year, month);
+      const savedPr = await payrollService.upsertPayrollRecord(empId, comp, req.user?.id || null, 'PENDING_APPROVAL');
+      payrollRecordId = savedPr?.id || null;
       if (payrollRecordId) {
+        await query(
+          `UPDATE payslip_requests SET payroll_record_id = NULL WHERE payroll_record_id = $1 AND status = 'REJECTED'`,
+          [payrollRecordId]
+        ).catch(() => {});
         const { rows: linked } = await query(
           `SELECT id FROM payslip_requests WHERE payroll_record_id = $1 LIMIT 1`,
           [payrollRecordId]

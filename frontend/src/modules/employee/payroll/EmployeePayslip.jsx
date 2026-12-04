@@ -226,12 +226,17 @@ export default function EmployeePayslip() {
             <div style={{ border: `1px solid ${C.border}`, borderRadius: '12px', padding: '14px 16px' }}>
               <h3 style={{ margin: '0 0 10px', fontSize: '13px', fontWeight: 800, color: C.text }}>ATTENDANCE SUMMARY</h3>
               {[
-                ['Total Working Days', String(detail.workingDays ?? 0)],
-                ['Days Present', String(detail.presentDays ?? 0)],
-                ['Leave Days', String(detail.leaveDays ?? 0)],
-                ['LOP Days', String(detail.lopDays ?? 0)],
-                ['Late Marks', String(detail.lateCount ?? 0)],
-                ['Overtime Hours', `${Number(detail.overtimeHours || 0).toFixed(2)} hrs`]
+                ['Total Working Days', Number(detail.workingDays ?? detail.attendanceSummary?.workingDays ?? 0).toFixed(1)],
+                ['Present Days', Number(detail.presentDays ?? detail.attendanceSummary?.presentDays ?? 0).toFixed(1)],
+                ['Paid Leave Days', String(detail.leaveDays ?? detail.attendanceSummary?.leaveDays ?? 0)],
+                ['Unpaid Leave Days', String(detail.lopDays ?? detail.attendanceSummary?.lopDays ?? 0)],
+                ['Absent Days', Number(detail.attendanceSummary?.absentDays ?? detail.attendanceSummary?.raw?.ABSENT ?? 0).toFixed(1)],
+                ['Half Days', Number(detail.attendanceSummary?.halfDays ?? detail.attendanceSummary?.raw?.HALF_DAY ?? 0).toFixed(1)],
+                ['Late Marks', String(detail.lateCount ?? detail.attendanceSummary?.lateCount ?? 0)],
+                ['Holidays', Number(detail.attendanceSummary?.holidays ?? detail.attendanceSummary?.raw?.HOLIDAY ?? 0).toFixed(1)],
+                ['Week Off Days', String(detail.attendanceSummary?.weekOffDays ?? 0)],
+                ['Total Overtime Hours', `${Number(detail.overtimeHours ?? detail.attendanceSummary?.overtimeHours ?? 0).toFixed(2)} hrs`],
+                ['Total Payable Days', Number(detail.attendanceSummary?.payableDays ?? Math.max(0, (detail.workingDays ?? 0) - (detail.lopDays ?? 0))).toFixed(1)]
               ].map(([k, v]) => (
                 <div key={k} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12.5px', padding: '3px 0' }}>
                   <span style={{ color: C.textMid }}>{k}</span>

@@ -156,46 +156,51 @@ function isLateCheckIn(checkInTimestamp) {
 }
 
 /**
- * Helper: Check whether check-out occurred between 11:00 AM and 5:00 PM IST (inclusive) -> Half Day
+ * Helper: Check whether check-in or check-out occurred between 11:00 AM and 5:00 PM IST (inclusive) -> Half Day
  */
-function isHalfDayCheckOut(checkOutTimestamp) {
-  if (!checkOutTimestamp) return false;
-  const { totalMinutes } = getKolkataClockParts(checkOutTimestamp);
+function isHalfDayWindow(timestamp) {
+  if (!timestamp) return false;
+  const { totalMinutes } = getKolkataClockParts(timestamp);
   if (isNaN(totalMinutes)) return false;
-  return totalMinutes >= (11 * 60) && totalMinutes <= (17 * 60 + 30);
+  return totalMinutes >= (11 * 60) && totalMinutes <= (17 * 60);
 }
 
+const isHalfDayCheckOut = isHalfDayWindow;
+
 /**
- * Helper: Determine Part-Time vs Full-Time and Late/Present status based on Asia/Kolkata check-in time
+ * Helper: Determine Part-Time vs Full-Time and Half-Day/Late/Present status based on Asia/Kolkata check-in time
  * Rules:
  *   - Check-in at or after 7:00 PM (19:00:00) IST -> PART_TIME
- *   - Check-in after 9:35 AM IST (09:36 - 18:59) -> FULL_TIME, status = 'LATE'
+ *   - Check-in between 11:00 AM and 5:00 PM IST (inclusive) -> FULL_TIME, status = 'HALF_DAY'
+ *   - Check-in after 9:35 AM IST (09:36 - 10:59, or 17:01 - 18:59) -> FULL_TIME, status = 'LATE'
  *   - Check-in up to 9:35 AM IST -> FULL_TIME, status = 'PRESENT'
  */
 function evaluateAttendanceType(checkInTimestamp = new Date()) {
   const { hour, minute, totalMinutes } = getKolkataClockParts(checkInTimestamp);
   const isPartTime = !isNaN(hour) && hour >= 19;
-  const isLate = !isPartTime && !isNaN(totalMinutes) && totalMinutes > (9 * 60 + 35);
+  const isHalfDay = !isPartTime && isHalfDayWindow(checkInTimestamp);
+  const isLate = !isPartTime && !isHalfDay && !isNaN(totalMinutes) && totalMinutes > (9 * 60 + 35);
   return {
     attendanceType: isPartTime ? 'PART_TIME' : 'FULL_TIME',
-    status: isPartTime ? 'PART_TIME' : (isLate ? 'LATE' : 'PRESENT'),
+    status: isPartTime ? 'PART_TIME' : (isHalfDay ? 'HALF_DAY' : (isLate ? 'LATE' : 'PRESENT')),
     hour,
     minute,
     isPartTime,
+    isHalfDay,
     isLate
   };
 }
 
 /**
  * Helper: Determine final attendance status on check-out based on Asia/Kolkata time
- * Rule: Check-out between 11:00 AM and 5:00 PM IST -> HALF_DAY (unless LEAVE / ABSENT / PART_TIME)
+ * Rule: Check-in or Check-out between 11:00 AM and 5:00 PM IST -> HALF_DAY (unless LEAVE / ABSENT / PART_TIME)
  */
 function evaluateCheckOutStatus(checkOutTimestamp = new Date(), currentStatus = 'PRESENT') {
   const normalized = String(currentStatus || 'PRESENT').toUpperCase();
   if (normalized === 'LEAVE' || normalized === 'ABSENT' || normalized === 'PART_TIME') {
     return normalized;
   }
-  if (isHalfDayCheckOut(checkOutTimestamp)) {
+  if (normalized === 'HALF_DAY' || isHalfDayWindow(checkOutTimestamp)) {
     return 'HALF_DAY';
   }
   return normalized;
