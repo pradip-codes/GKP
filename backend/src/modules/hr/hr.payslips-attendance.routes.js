@@ -207,8 +207,8 @@ router.get('/payslip-requests', roleCheck('HR', 'SUPER_ADMIN'), async (req, res,
            pr.working_days,
            pr.present_days,
            pr.lop_days,
-           pr.attendance_summary,
-           e.offered_salary
+           (to_jsonb(pr)->'attendance_summary') AS attendance_summary,
+           (to_jsonb(e)->>'offered_salary') AS offered_salary
          FROM payslip_requests pr_req
          JOIN employees e ON e.id = pr_req.employee_id
          LEFT JOIN users u ON u.id = e.user_id
