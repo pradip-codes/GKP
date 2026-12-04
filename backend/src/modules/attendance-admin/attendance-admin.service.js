@@ -272,9 +272,16 @@ const getAdminAttendanceHistory = async ({
   }
 
   if (status && status.trim() && status.toUpperCase() !== 'ALL') {
-    baseWhere += ` AND att.status = $${paramIdx}`;
-    params.push(status.trim().toUpperCase());
-    paramIdx++;
+    const normalizedStatus = status.trim().toUpperCase();
+    if (normalizedStatus === 'FULL_TIME' || normalizedStatus === 'PART_TIME') {
+      baseWhere += ` AND att.attendance_type = $${paramIdx}`;
+      params.push(normalizedStatus);
+      paramIdx++;
+    } else {
+      baseWhere += ` AND att.status = $${paramIdx}`;
+      params.push(normalizedStatus);
+      paramIdx++;
+    }
   }
 
   if (employeeId && employeeId.trim()) {

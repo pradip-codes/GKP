@@ -119,6 +119,10 @@ const getAttendanceReports = async ({
     const normalizedStatus = status.trim().toUpperCase();
     if (normalizedStatus === 'NOT_MARKED') {
       baseWhere += ` AND att.id IS NULL`;
+    } else if (normalizedStatus === 'FULL_TIME' || normalizedStatus === 'PART_TIME') {
+      baseWhere += ` AND att.attendance_type = $${paramIdx}`;
+      params.push(normalizedStatus);
+      paramIdx++;
     } else {
       baseWhere += ` AND att.status = $${paramIdx}`;
       params.push(normalizedStatus);
@@ -370,6 +374,10 @@ const exportAttendanceReports = async ({
     const normalizedStatus = status.trim().toUpperCase();
     if (normalizedStatus === 'NOT_MARKED') {
       baseWhere += ` AND att.id IS NULL`;
+    } else if (normalizedStatus === 'FULL_TIME' || normalizedStatus === 'PART_TIME') {
+      baseWhere += ` AND att.attendance_type = $${paramIdx}`;
+      params.push(normalizedStatus);
+      paramIdx++;
     } else {
       baseWhere += ` AND att.status = $${paramIdx}`;
       params.push(normalizedStatus);

@@ -391,7 +391,28 @@ export default function SuperAdminAttendanceDashboard() {
       });
 
       if (res.data?.success) {
-        setReportsData(res.data.data || {});
+        // Backend returns camelCase (same shape as /history) — normalize to the
+        // snake_case shape this tab's UI expects
+        const d = res.data.data || {};
+        setReportsData({
+          ...d,
+          data: d.records || [],
+          departments: d.departments || [],
+          summary: {
+            total_records: d.summary?.totalRecords ?? 0,
+            present_count: d.summary?.totalPresent ?? 0,
+            late_count: d.summary?.totalLate ?? 0,
+            half_day_count: d.summary?.totalHalfDay ?? 0,
+            leave_count: d.summary?.totalLeave ?? 0,
+            absent_count: d.summary?.totalAbsent ?? 0,
+            total_working_duration: d.summary?.totalWorkingHoursFormatted || '0h 0m',
+          },
+          pagination: {
+            page: d.pagination?.currentPage,
+            total_pages: d.pagination?.totalPages,
+            total: d.pagination?.totalRecords,
+          },
+        });
       }
     } catch (err) {
       console.error('Failed to fetch attendance reports:', err);
