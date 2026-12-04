@@ -400,11 +400,18 @@ router.post(
           const savedPr = await payrollService.upsertPayrollRecord(existing.employee_id, comp, req.user.id, 'APPROVED');
           resolvedPayrollRecordId = savedPr?.id || resolvedPayrollRecordId;
           if (resolvedPayrollRecordId) {
-            await client.query(
-              `UPDATE payroll_records SET status = 'APPROVED', approved_by = $2, approved_at = NOW(), updated_at = NOW()
-               WHERE id = $1 AND status IN ('DRAFT','PENDING_APPROVAL','REJECTED')`,
-              [resolvedPayrollRecordId, req.user.id]
-            );
+            try {
+              await client.query('SAVEPOINT appr_pr_sp');
+              await client.query(
+                `UPDATE payroll_records SET status = 'APPROVED', approved_by = $2, approved_at = NOW(), updated_at = NOW()
+                 WHERE id = $1 AND status IN ('DRAFT','PENDING_APPROVAL','REJECTED')`,
+                [resolvedPayrollRecordId, req.user.id]
+              );
+              await client.query('RELEASE SAVEPOINT appr_pr_sp');
+            } catch (apprErr) {
+              await client.query('ROLLBACK TO SAVEPOINT appr_pr_sp').catch(() => {});
+              logger.warn('[HR PAYSLIP] Approve payroll_records update warning:', apprErr.message);
+            }
             storedFile = {
               key: null,
               url: `/api/v1/employee/payroll/payslips/${resolvedPayrollRecordId}/download`,
@@ -416,20 +423,32 @@ router.post(
 
       const nextStatus = action === 'APPROVE' ? 'APPROVED' : 'REJECTED';
       if (nextStatus === 'APPROVED' && resolvedPayrollRecordId) {
-        await client.query(
-          `UPDATE payslip_requests
-           SET payroll_record_id = NULL
-           WHERE payroll_record_id = $1 AND id <> $2 AND status = 'REJECTED'`,
-          [resolvedPayrollRecordId, reqId]
-        ).catch(() => {});
+        try {
+          await client.query('SAVEPOINT clear_rej_sp');
+          await client.query(
+            `UPDATE payslip_requests
+             SET payroll_record_id = NULL
+             WHERE payroll_record_id = $1 AND id <> $2 AND status = 'REJECTED'`,
+            [resolvedPayrollRecordId, reqId]
+          );
+          await client.query('RELEASE SAVEPOINT clear_rej_sp');
+        } catch (clearErr) {
+          await client.query('ROLLBACK TO SAVEPOINT clear_rej_sp').catch(() => {});
+        }
       }
       if (nextStatus === 'REJECTED' && resolvedPayrollRecordId) {
-        await client.query(
-          `UPDATE payroll_records
-           SET status = 'REJECTED', rejection_reason = $2, updated_at = NOW()
-           WHERE id = $1 AND status IN ('DRAFT', 'PENDING_APPROVAL')`,
-          [resolvedPayrollRecordId, reviewNote]
-        ).catch(() => {});
+        try {
+          await client.query('SAVEPOINT rej_pr_sp');
+          await client.query(
+            `UPDATE payroll_records
+             SET status = 'REJECTED', rejection_reason = $2, updated_at = NOW()
+             WHERE id = $1 AND status IN ('DRAFT', 'PENDING_APPROVAL')`,
+            [resolvedPayrollRecordId, reviewNote]
+          );
+          await client.query('RELEASE SAVEPOINT rej_pr_sp');
+        } catch (rejErr) {
+          await client.query('ROLLBACK TO SAVEPOINT rej_pr_sp').catch(() => {});
+        }
       }
       const updateParams = [
         reqId,
@@ -443,6 +462,7 @@ router.post(
       ];
       let updatedRows;
       try {
+        await client.query('SAVEPOINT upd_pr_id_sp');
         const upd = await client.query(
           `UPDATE payslip_requests
            SET status = $2,
@@ -460,9 +480,11 @@ router.post(
            RETURNING id, employee_id, salary_month, status, payroll_verified, review_note, reviewed_at, payslip_file_name`,
           [...updateParams, resolvedPayrollRecordId || null]
         );
+        await client.query('RELEASE SAVEPOINT upd_pr_id_sp');
         updatedRows = upd.rows;
       } catch (updErr) {
-        if (updErr.code !== '42703') throw updErr;
+        await client.query('ROLLBACK TO SAVEPOINT upd_pr_id_sp').catch(() => {});
+        if (updErr.code !== '42703' && updErr.code !== '23505') throw updErr;
         const updFallback = await client.query(
           `UPDATE payslip_requests
            SET status = $2,
