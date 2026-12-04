@@ -44,12 +44,13 @@ export default function SuperAdminLeadsScreen() {
       setExporting(true);
       const res = await apiClient.get('/superadmin/crm/bulk-export', { responseType: 'arraybuffer' });
       const bytes = new Uint8Array(res.data as ArrayBuffer);
-      let binary = '';
-      const chunk = 0x8000;
-      for (let i = 0; i < bytes.length; i += chunk) {
-        binary += String.fromCharCode.apply(null, Array.from(bytes.subarray(i, i + chunk)) as any);
+      // Pure-JS base64 encode — global.btoa is unreliable in Hermes
+      const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+      let base64 = '';
+      for (let i = 0; i < bytes.length; i += 3) {
+        const b0 = bytes[i], b1 = i + 1 < bytes.length ? bytes[i + 1] : 0, b2 = i + 2 < bytes.length ? bytes[i + 2] : 0;
+        base64 += B64[b0 >> 2] + B64[((b0 & 3) << 4) | (b1 >> 4)] + (i + 1 < bytes.length ? B64[((b1 & 15) << 2) | (b2 >> 6)] : '=') + (i + 2 < bytes.length ? B64[b2 & 63] : '=');
       }
-      const base64 = global.btoa ? global.btoa(binary) : binary;
       const uri = `${FileSystem.cacheDirectory}direct_leads_export_${Date.now()}.csv`;
       await FileSystem.writeAsStringAsync(uri, base64, { encoding: FileSystem.EncodingType.Base64 });
       if (await Sharing.isAvailableAsync()) {
