@@ -241,10 +241,10 @@ const getAllPenalties = async (startDate, endDate, limit = 100) => {
 
 
 /**
- * Process penalty for late check-in (after 9:35 AM IST) — ₹50 per hour late
+ * Process penalty for late check-in (after 9:35 AM IST) — flat ₹50 per qualifying late mark
  */
 const LATE_CHECKIN_THRESHOLD_MIN = 9 * 60 + 35; // 09:35 IST
-const LATE_CHECKIN_RATE = 50; // ₹50 per hour
+const LATE_CHECKIN_RATE = 50; // ₹50 flat per late mark
 
 const processLateCheckInPenalty = async (attendanceId, checkInTime, employeeId, reqUser) => {
   try {
@@ -254,10 +254,11 @@ const processLateCheckInPenalty = async (attendanceId, checkInTime, employeeId, 
     const d = new Date(checkInTime);
     const ist = new Date(d.getTime() + (5.5 * 60 * 60 * 1000)); // UTC+5:30 approx via epoch shift
     const mins = ist.getUTCHours() * 60 + ist.getUTCMinutes();
-    if (mins <= LATE_CHECKIN_THRESHOLD_MIN) return { success: true, penalty_applied: false, reason: 'On time' };
+    if (mins <= LATE_CHECKIN_THRESHOLD_MIN || (mins >= 11 * 60 && mins <= 17 * 60) || mins >= 19 * 60) {
+      return { success: true, penalty_applied: false, reason: 'Not a qualifying LATE mark' };
+    }
 
-    const lateMinutes = mins - LATE_CHECKIN_THRESHOLD_MIN;
-    const penaltyAmount = Math.ceil(lateMinutes / 60) * LATE_CHECKIN_RATE;
+    const penaltyAmount = LATE_CHECKIN_RATE;
     if (penaltyAmount <= 0) return { success: true, penalty_applied: false };
 
     const { rows: [existing] } = await query(

@@ -36,6 +36,14 @@ export default function HRPayslipRequests() {
   const [reviewNote, setReviewNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [previewRequestId, setPreviewRequestId] = useState('');
+  const [previewUrl, setPreviewUrl] = useState('');
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [previewError, setPreviewError] = useState('');
+
+  useEffect(() => () => {
+    if (previewUrl) window.URL.revokeObjectURL(previewUrl);
+  }, [previewUrl]);
 
   useEffect(() => {
     let active = true;
@@ -59,12 +67,34 @@ export default function HRPayslipRequests() {
     return () => { active = false; };
   }, [status, month, search, page, refreshKey]);
 
+  const loadPdfPreview = async (requestId) => {
+    setPreviewRequestId(requestId);
+    setPreviewLoading(true);
+    setPreviewError('');
+    try {
+      const response = await api.get(`/hr/payslip-requests/${encodeURIComponent(requestId)}/pdf`, {
+        responseType: 'blob'
+      });
+      const nextUrl = window.URL.createObjectURL(new Blob([response.data], { type: 'application/pdf' }));
+      setPreviewUrl((prev) => {
+        if (prev) window.URL.revokeObjectURL(prev);
+        return nextUrl;
+      });
+    } catch (err) {
+      setPreviewError(err.response?.data?.message || err.message || 'Unable to generate PDF preview.');
+      setPreviewUrl('');
+    } finally {
+      setPreviewLoading(false);
+    }
+  };
+
   const openReview = (requestId) => {
     setReviewingId(requestId);
     setAction('APPROVE');
     setPayrollVerified(false);
     setReviewNote('');
     setError('');
+    loadPdfPreview(requestId);
   };
 
   const handleReview = async (event, requestId) => {
@@ -111,7 +141,7 @@ export default function HRPayslipRequests() {
         <header style={{ marginBottom: 20 }}>
           <div style={{ color: C.employeePrimary || C.teal || '#0F766E', fontSize: 12, fontWeight: 800, letterSpacing: 1, textTransform: 'uppercase' }}>HR Department</div>
           <h1 style={{ fontSize: 27, fontWeight: 900, margin: '6px 0' }}>Payslip Requests</h1>
-          <p style={{ color: C.textMid, margin: 0 }}>Review payroll records and attach an official payslip before approving a request.</p>
+          <p style={{ color: C.textMid, margin: 0 }}>Review auto-generated payroll records and preview the official 2-part PDF before approving or rejecting.</p>
         </header>
 
         <section style={{ ...cardStyle, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 16 }}>
@@ -168,19 +198,52 @@ export default function HRPayslipRequests() {
                           {request.working_days != null && ` · Attendance ${request.present_days ?? 0}/${request.working_days} (LOP ${request.lop_days ?? 0})`}
                         </div>
                       )}
+                      {Array.isArray(request.warnings) && request.warnings.length > 0 && (
+                        <div style={{ marginTop: 8, padding: '8px 10px', borderRadius: 8, background: '#FEF3C7', border: '1px solid #F59E0B', color: '#92400E', fontSize: 12, fontWeight: 700 }}>
+                          {request.warnings.map((w, i) => <div key={i}>⚠ {w}</div>)}
+                        </div>
+                      )}
                       {request.department && <div style={{ color: C.textMid, fontSize: 12, marginTop: 4 }}>{request.department}{request.designation ? ` · ${request.designation}` : ''}</div>}
                     </div>
                   </div>
-                  <div style={{ textAlign: 'right' }}>
+                  <div style={{ textAlign: 'right', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6 }}>
                     <div style={{ fontWeight: 900, color: request.status === 'APPROVED' ? '#047857' : request.status === 'REJECTED' ? '#B91C1C' : '#B45309' }}>{request.status}</div>
-                    {request.reviewed_at && <div style={{ color: C.textMid, fontSize: 11, marginTop: 4 }}>Reviewed {formatDate(request.reviewed_at)}</div>}
-                    {isPending && (
-                      <button type="button" onClick={() => isReviewing ? setReviewingId('') : openReview(request.id)} style={{ ...inputStyle, marginTop: 8, cursor: 'pointer', fontWeight: 800 }}>
-                        {isReviewing ? 'Close review' : 'Review request'}
+                    {request.reviewed_at && <div style={{ color: C.textMid, fontSize: 11 }}>Reviewed {formatDate(request.reviewed_at)}</div>}
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                      <button type="button" onClick={() => loadPdfPreview(request.id)} style={{ ...inputStyle, cursor: 'pointer', fontWeight: 800 }}>
+                        {previewLoading && previewRequestId === request.id ? 'Generating PDF...' : 'Preview Payslip PDF'}
                       </button>
-                    )}
+                      {isPending && (
+                        <button type="button" onClick={() => isReviewing ? setReviewingId('') : openReview(request.id)} style={{ ...inputStyle, cursor: 'pointer', fontWeight: 800 }}>
+                          {isReviewing ? 'Close review' : 'Review request'}
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
+
+                {previewRequestId === request.id && (
+                  <div style={{ marginTop: 14, padding: 12, borderRadius: 12, border: `1px solid ${C.border}`, background: C.bgSecondary }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, gap: 8, flexWrap: 'wrap' }}>
+                      <strong style={{ fontSize: 13 }}>Auto-Generated Payslip PDF Preview</strong>
+                      <div style={{ display: 'flex', gap: 8 }}>
+                        <button type="button" onClick={() => loadPdfPreview(request.id)} style={{ ...inputStyle, minHeight: 32, padding: '4px 10px', cursor: 'pointer', fontSize: 12, fontWeight: 700 }}>
+                          Refresh PDF
+                        </button>
+                        {previewUrl && (
+                          <a href={previewUrl} target="_blank" rel="noopener noreferrer" style={{ ...inputStyle, minHeight: 32, padding: '6px 10px', textDecoration: 'none', fontSize: 12, fontWeight: 700, display: 'inline-flex', alignItems: 'center' }}>
+                            Open in New Tab
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                    {previewLoading && <div style={{ padding: 20, textAlign: 'center', color: C.textMid, fontSize: 13 }}>Generating 2-part payslip PDF...</div>}
+                    {previewError && <div style={{ padding: 10, color: '#B91C1C', fontSize: 13 }}>{previewError}</div>}
+                    {!previewLoading && !previewError && previewUrl && (
+                      <iframe src={previewUrl} title={`Payslip Preview ${request.id}`} style={{ width: '100%', height: 520, border: `1px solid ${C.border}`, borderRadius: 8, background: '#fff' }} />
+                    )}
+                  </div>
+                )}
 
                 {request.review_note && !isReviewing && (
                   <div style={{ color: C.textMid, fontSize: 12, marginTop: 10 }}>HR note: {request.review_note}</div>
@@ -199,7 +262,7 @@ export default function HRPayslipRequests() {
                       <>
                         <label style={{ display: 'flex', gap: 9, alignItems: 'flex-start', color: C.text, fontSize: 13 }}>
                           <input type="checkbox" checked={payrollVerified} onChange={(event) => setPayrollVerified(event.target.checked)} required />
-                          I verified this employee’s payroll record for the requested month.
+                          I verified this employee’s payroll record and previewed the auto-generated payslip PDF.
                         </label>
                         <label style={{ display: 'grid', gap: 6, color: C.textMid, fontSize: 13, fontWeight: 700 }}>
                           Payroll verification note
@@ -214,7 +277,11 @@ export default function HRPayslipRequests() {
                       </label>
                     )}
                     <div>
-                      <button type="submit" disabled={submitting} style={{ border: 0, borderRadius: 9, padding: '10px 16px', background: action === 'APPROVE' ? '#047857' : '#B91C1C', color: '#fff', fontWeight: 800, cursor: submitting ? 'wait' : 'pointer', opacity: submitting ? 0.7 : 1 }}>
+                      <button
+                        type="submit"
+                        disabled={submitting || (action === 'APPROVE' && (previewRequestId !== request.id || !previewUrl || previewLoading))}
+                        style={{ border: 0, borderRadius: 9, padding: '10px 16px', background: action === 'APPROVE' ? '#047857' : '#B91C1C', color: '#fff', fontWeight: 800, cursor: submitting ? 'wait' : 'pointer', opacity: (submitting || (action === 'APPROVE' && (previewRequestId !== request.id || !previewUrl || previewLoading))) ? 0.6 : 1 }}
+                      >
                         {submitting ? 'Saving...' : action === 'APPROVE' ? 'Verify and Approve' : 'Reject Request'}
                       </button>
                     </div>

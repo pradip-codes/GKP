@@ -206,7 +206,9 @@ router.get('/payslip-requests', roleCheck('HR', 'SUPER_ADMIN'), async (req, res,
            pr.net_pay,
            pr.working_days,
            pr.present_days,
-           pr.lop_days
+           pr.lop_days,
+           pr.attendance_summary,
+           e.offered_salary
          FROM payslip_requests pr_req
          JOIN employees e ON e.id = pr_req.employee_id
          LEFT JOIN users u ON u.id = e.user_id
@@ -223,10 +225,97 @@ router.get('/payslip-requests', roleCheck('HR', 'SUPER_ADMIN'), async (req, res,
     const total = countRes.rows[0]?.total || 0;
     const totalPages = Math.max(1, Math.ceil(total / limit));
 
+    const enrichedRequests = rowsRes.rows.map((r) => {
+      const att = r.attendance_summary && typeof r.attendance_summary === 'object' ? r.attendance_summary : null;
+      const warnings = Array.isArray(att?.warnings) ? [...att.warnings] : [];
+      if (warnings.length === 0) {
+        if ((r.gross_earnings != null && Number(r.gross_earnings) <= 0) || (r.gross_earnings == null && Number(r.offered_salary || 0) <= 0)) {
+          warnings.push('Missing salary configuration (no active salary structure or offered salary > 0).');
+        }
+        if (att && att.hasAttendanceData === false) {
+          warnings.push('Zero attendance records found for this month — verify attendance before approving.');
+        }
+      }
+      return { ...r, warnings };
+    });
+
     return success(res, {
-      requests: rowsRes.rows,
+      requests: enrichedRequests,
       pagination: { total, page, limit, totalPages }
     });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// GET /api/v1/hr/payslip-requests/:id/pdf — auto-generate/retrieve and stream 2-part PDF preview for HR
+router.get('/payslip-requests/:id/pdf', roleCheck('HR', 'SUPER_ADMIN'), async (req, res, next) => {
+  try {
+    const reqId = String(req.params.id || '').trim();
+    if (!UUID_REGEX.test(reqId)) {
+      return error(res, 'Invalid payslip request ID', 400);
+    }
+
+    const { rows } = await query(
+      `SELECT pr_req.*, e.employee_id AS emp_code, e.full_name, e.designation, e.department, e.joining_date
+       FROM payslip_requests pr_req
+       JOIN employees e ON e.id = pr_req.employee_id
+       WHERE pr_req.id = $1
+       LIMIT 1`,
+      [reqId]
+    );
+    if (rows.length === 0) {
+      return notFound(res, 'Payslip request not found');
+    }
+
+    const existing = rows[0];
+    const monthText = existing.salary_month || `${existing.year}-${String(existing.month).padStart(2, '0')}`;
+    const [yStr, mStr] = monthText.split('-');
+    const pYear = existing.year || parseInt(yStr, 10);
+    const pMonth = existing.month || parseInt(mStr, 10);
+
+    const payrollService = require('../payroll/payroll.service');
+    const PDFDocument = require('pdfkit');
+    const { streamPayslipPdf } = require('../payroll/payslipPdf.service');
+
+    const { rows: existingPrRows } = await query(
+      `SELECT * FROM payroll_records WHERE employee_id = $1 AND year = $2 AND month = $3 LIMIT 1`,
+      [existing.employee_id, pYear, pMonth]
+    );
+    let prRecord = existingPrRows[0] || null;
+    if (!prRecord || !['APPROVED', 'PAID'].includes(String(prRecord.status || '').toUpperCase())) {
+      const comp = await payrollService.computePayroll(existing.employee_id, pYear, pMonth);
+      prRecord = await payrollService.upsertPayrollRecord(existing.employee_id, comp, req.user.id, 'PENDING_APPROVAL');
+    }
+
+    if (prRecord?.id && !existing.payroll_record_id) {
+      await query(
+        `UPDATE payslip_requests SET payroll_record_id = NULL WHERE payroll_record_id = $1 AND id <> $2 AND status = 'REJECTED'`,
+        [prRecord.id, reqId]
+      ).catch(() => {});
+      await query(
+        `UPDATE payslip_requests SET payroll_record_id = $2, updated_at = NOW() WHERE id = $1 AND payroll_record_id IS NULL`,
+        [reqId, prRecord.id]
+      ).catch(() => {});
+    }
+
+    const empObj = {
+      emp_code: existing.emp_code,
+      full_name: existing.full_name,
+      designation: existing.designation,
+      department: existing.department,
+      joining_date: existing.joining_date
+    };
+    const attSummary = (prRecord?.attendance_summary && typeof prRecord.attendance_summary === 'object' && Object.keys(prRecord.attendance_summary).length > 0)
+      ? prRecord.attendance_summary
+      : await payrollService.getAttendanceSummary(existing.employee_id, pYear, pMonth, existing.joining_date || null).catch(() => ({}));
+
+    const doc = new PDFDocument({ margin: 36, size: 'A4' });
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `inline; filename="payslip-${pYear}-${String(pMonth).padStart(2, '0')}.pdf"`);
+    doc.pipe(res);
+    streamPayslipPdf(doc, prRecord, empObj, attSummary);
+    doc.end();
   } catch (err) {
     next(err);
   }
@@ -236,7 +325,6 @@ router.get('/payslip-requests', roleCheck('HR', 'SUPER_ADMIN'), async (req, res,
 router.post(
   '/payslip-requests/:id/review',
   roleCheck('HR', 'SUPER_ADMIN'),
-  payslipUpload.single('payslip'),
   async (req, res, next) => {
     const reqId = String(req.params.id || '').trim();
     if (!UUID_REGEX.test(reqId)) {
@@ -327,6 +415,22 @@ router.post(
       }
 
       const nextStatus = action === 'APPROVE' ? 'APPROVED' : 'REJECTED';
+      if (nextStatus === 'APPROVED' && resolvedPayrollRecordId) {
+        await client.query(
+          `UPDATE payslip_requests
+           SET payroll_record_id = NULL
+           WHERE payroll_record_id = $1 AND id <> $2 AND status = 'REJECTED'`,
+          [resolvedPayrollRecordId, reqId]
+        ).catch(() => {});
+      }
+      if (nextStatus === 'REJECTED' && resolvedPayrollRecordId) {
+        await client.query(
+          `UPDATE payroll_records
+           SET status = 'REJECTED', rejection_reason = $2, updated_at = NOW()
+           WHERE id = $1 AND status IN ('DRAFT', 'PENDING_APPROVAL')`,
+          [resolvedPayrollRecordId, reviewNote]
+        ).catch(() => {});
+      }
       const updateParams = [
         reqId,
         nextStatus,

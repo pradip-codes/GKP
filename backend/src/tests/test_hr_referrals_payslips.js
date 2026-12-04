@@ -126,10 +126,50 @@ const nextUuid = () => `a0000000-0000-4000-8000-${String(uuidCounter++).padStart
 function mockQuery(sql, params = []) {
   const s = String(sql).replace(/\s+/g, ' ').trim();
 
-  if (s === 'BEGIN' || s === 'COMMIT' || s === 'ROLLBACK') return Promise.resolve({ rows: [] });
+  if (s === 'BEGIN' || s === 'COMMIT' || s === 'ROLLBACK' || s.startsWith('SAVEPOINT') || s.startsWith('RELEASE SAVEPOINT') || s.startsWith('ROLLBACK TO SAVEPOINT')) return Promise.resolve({ rows: [] });
+
+  // Payroll records mock for auto-generated payslips
+  if (/SELECT \* FROM payroll_records WHERE employee_id = \$1 AND year = \$2 AND month = \$3/i.test(s)) {
+    return Promise.resolve({
+      rows: store.payroll_records.filter((pr) => pr.employee_id === params[0] && pr.year === params[1] && pr.month === params[2])
+    });
+  }
+  if (/INSERT INTO payroll_records/i.test(s)) {
+    const existing = store.payroll_records.find((pr) => pr.employee_id === params[0] && pr.year === params[2] && pr.month === params[1]);
+    if (existing && ['APPROVED', 'PAID'].includes(existing.status)) return Promise.resolve({ rows: [existing] });
+    const rec = existing || { id: nextUuid(), employee_id: params[0], month: params[1], year: params[2] };
+    Object.assign(rec, {
+      working_days: params[3],
+      present_days: params[4],
+      leave_days: params[5],
+      lop_days: params[6],
+      late_count: params[7],
+      incentive_amount: params[8],
+      overtime_amount: params[9],
+      overtime_hours: params[10],
+      bonus_amount: params[11],
+      other_earnings_amount: params[12],
+      advance_recovery_amount: params[13],
+      earnings: typeof params[14] === 'string' ? JSON.parse(params[14]) : params[14],
+      deductions: typeof params[15] === 'string' ? JSON.parse(params[15]) : params[15],
+      employer_contributions: typeof params[16] === 'string' ? JSON.parse(params[16]) : params[16],
+      attendance_summary: typeof params[17] === 'string' ? JSON.parse(params[17]) : params[17],
+      gross_earnings: params[18],
+      total_deductions: params[19],
+      net_pay: params[20],
+      status: params[21] || 'PENDING_APPROVAL'
+    });
+    if (!existing) store.payroll_records.push(rec);
+    return Promise.resolve({ rows: [rec] });
+  }
+  if (/UPDATE payroll_records SET status = 'APPROVED'/i.test(s)) {
+    const rec = store.payroll_records.find((pr) => pr.id === params[0]);
+    if (rec && ['DRAFT', 'PENDING_APPROVAL', 'REJECTED'].includes(rec.status)) rec.status = 'APPROVED';
+    return Promise.resolve({ rows: rec ? [rec] : [] });
+  }
 
   // Wallet / payroll forbidden checks for bonus-credit
-  if (/INTO\s+(wallets|wallet_ledger|payroll_records|employee_incentive_transactions)/i.test(s)) {
+  if (/INTO\s+(wallets|wallet_ledger|employee_incentive_transactions)/i.test(s)) {
     throw new Error(`Unexpected financial write in query: ${s}`);
   }
 
@@ -210,14 +250,40 @@ function mockQuery(sql, params = []) {
     const rows = store.payslip_requests.filter((p) => p.employee_id === params[0]);
     return Promise.resolve({ rows });
   }
-  if (/FROM payslip_requests WHERE id = \$1 AND employee_id = \$2/i.test(s)) {
-    return Promise.resolve({ rows: store.payslip_requests.filter((p) => p.id === params[0] && p.employee_id === params[1]) });
+  if (/FROM payslip_requests ps LEFT JOIN payroll_records pr[\s\S]*WHERE ps\.id = \$1 AND ps\.employee_id = \$2/i.test(s) || /FROM payslip_requests WHERE id = \$1 AND employee_id = \$2/i.test(s)) {
+    const rows = store.payslip_requests.filter((p) => p.id === params[0] && p.employee_id === params[1]).map((p) => {
+      const pr = store.payroll_records.find((r) => r.id === p.payroll_record_id || (r.employee_id === p.employee_id && r.year === p.year && r.month === p.month));
+      return { ...p, resolved_payroll_id: pr?.id || null };
+    });
+    return Promise.resolve({ rows });
   }
-  if (/FROM payslip_requests pr_req JOIN employees e ON e\.id = pr_req\.employee_id .* FOR UPDATE/i.test(s)) {
+  if (/FROM payslip_requests pr_req JOIN employees e ON e\.id = pr_req\.employee_id WHERE pr_req\.id = \$1/i.test(s)) {
     const found = store.payslip_requests.find((p) => p.id === params[0]);
     if (!found) return Promise.resolve({ rows: [] });
     const emp = store.employees.find((e) => e.id === found.employee_id);
-    return Promise.resolve({ rows: [{ ...found, emp_user_id: emp?.user_id, emp_full_name: emp?.full_name }] });
+    return Promise.resolve({
+      rows: [{
+        ...found,
+        emp_code: emp?.employee_id || 'CAND10001',
+        emp_user_id: emp?.user_id,
+        emp_full_name: emp?.full_name,
+        full_name: emp?.full_name,
+        designation: emp?.designation || 'Executive',
+        department: emp?.department || 'Sales',
+        joining_date: emp?.joining_date || '2025-01-01'
+      }]
+    });
+  }
+  if (/UPDATE payslip_requests SET payroll_record_id = NULL/i.test(s)) {
+    store.payslip_requests.forEach((p) => {
+      if (p.payroll_record_id === params[0] && p.status === 'REJECTED') p.payroll_record_id = null;
+    });
+    return Promise.resolve({ rows: [] });
+  }
+  if (/UPDATE payslip_requests SET payroll_record_id = \$2/i.test(s)) {
+    const found = store.payslip_requests.find((p) => p.id === params[0]);
+    if (found && !found.payroll_record_id) found.payroll_record_id = params[1];
+    return Promise.resolve({ rows: found ? [found] : [] });
   }
   if (/UPDATE payslip_requests SET status = \$2/i.test(s)) {
     const found = store.payslip_requests.find((p) => p.id === params[0]);
@@ -230,6 +296,7 @@ function mockQuery(sql, params = []) {
     if (params[5]) found.payslip_file_key = params[5];
     if (params[6]) found.payslip_file_name = params[6];
     if (params[7]) found.payslip_file_url = params[7];
+    if (params[8]) found.payroll_record_id = params[8];
     return Promise.resolve({ rows: [found] });
   }
 
@@ -512,57 +579,43 @@ app.use(errorHandler);
     assert.strictEqual(dlPending.status, 403);
     console.log('✓ Test 2 Passed: Payslip request format, future-month, and duplicate PENDING checks');
 
-    // 3. HR Payslip review requires payroll_verified === true AND PDF file
-    const formNoVerify = new FormData();
-    formNoVerify.append('action', 'APPROVE');
-    formNoVerify.append('payroll_verified', 'false');
-    formNoVerify.append('review_note', 'Checked payroll');
-    formNoVerify.append('payslip', new Blob(['%PDF-1.4 mock'], { type: 'application/pdf' }), 'slip.pdf');
-    const unverifiedApprove = await fetch(`${base}/hr/payslip-requests/${createdReqId}/review`, {
-      method: 'POST', headers: { 'x-test-user': HR1_USER_UUID }, body: formNoVerify
+    // 3. HR Payslip PDF preview + review (auto-generated PDF, no manual upload required)
+    const hrPdfPreview = await fetch(`${base}/hr/payslip-requests/${createdReqId}/pdf`, {
+      headers: { 'x-test-user': HR1_USER_UUID }
+    });
+    assert.strictEqual(hrPdfPreview.status, 200);
+    assert(String(hrPdfPreview.headers.get('content-type') || '').includes('application/pdf'));
+    const previewBuf = Buffer.from(await hrPdfPreview.arrayBuffer());
+    assert.strictEqual(previewBuf.slice(0, 5).toString('utf8'), '%PDF-');
+
+    const unverifiedApprove = await reqJson(`/hr/payslip-requests/${createdReqId}/review`, {
+      method: 'POST',
+      userId: HR1_USER_UUID,
+      body: { action: 'APPROVE', payroll_verified: false, review_note: 'Checked payroll' }
     });
     assert.strictEqual(unverifiedApprove.status, 400);
 
-    const formNoPdf = new FormData();
-    formNoPdf.append('action', 'APPROVE');
-    formNoPdf.append('payroll_verified', 'true');
-    formNoPdf.append('review_note', 'Checked payroll');
-    const noPdfApprove = await fetch(`${base}/hr/payslip-requests/${createdReqId}/review`, {
-      method: 'POST', headers: { 'x-test-user': HR1_USER_UUID }, body: formNoPdf
-    });
-    assert.strictEqual(noPdfApprove.status, 400);
-
-    const formNonPdf = new FormData();
-    formNonPdf.append('action', 'APPROVE');
-    formNonPdf.append('payroll_verified', 'true');
-    formNonPdf.append('review_note', 'Checked payroll');
-    formNonPdf.append('payslip', new Blob(['not pdf'], { type: 'text/plain' }), 'slip.txt');
-    const wrongTypeApprove = await fetch(`${base}/hr/payslip-requests/${createdReqId}/review`, {
-      method: 'POST', headers: { 'x-test-user': HR1_USER_UUID }, body: formNonPdf
-    });
-    assert.strictEqual(wrongTypeApprove.status, 400);
-
-    const formValid = new FormData();
-    formValid.append('action', 'APPROVE');
-    formValid.append('payroll_verified', 'true');
-    formValid.append('review_note', 'Payroll verified in sheet');
-    formValid.append('payslip', new Blob(['%PDF-1.4 valid'], { type: 'application/pdf' }), 'payslip.pdf');
-    const validApprove = await fetch(`${base}/hr/payslip-requests/${createdReqId}/review`, {
-      method: 'POST', headers: { 'x-test-user': HR1_USER_UUID }, body: formValid
+    const validApprove = await reqJson(`/hr/payslip-requests/${createdReqId}/review`, {
+      method: 'POST',
+      userId: HR1_USER_UUID,
+      body: { action: 'APPROVE', payroll_verified: true, review_note: 'Payroll verified in sheet' }
     });
     assert.strictEqual(validApprove.status, 200);
 
-    // Employee can now download own approved payslip
+    // Employee can now download own approved auto-generated payslip
     const dlApproved = await reqJson(`/employee/payslip-requests/${createdReqId}/download`, { userId: EMP1_USER_UUID });
     assert.strictEqual(dlApproved.status, 200);
-    assert(dlApproved.json.data.url.startsWith('https://signed.mock.s3/'));
+    assert.strictEqual(dlApproved.json.data.streamViaApi, true);
+    assert(dlApproved.json.data.url.startsWith('/api/v1/employee/payroll/payslips/'));
 
     // Already-reviewed request cannot be reviewed again
-    const reReview = await fetch(`${base}/hr/payslip-requests/${createdReqId}/review`, {
-      method: 'POST', headers: { 'x-test-user': HR1_USER_UUID }, body: formValid
+    const reReview = await reqJson(`/hr/payslip-requests/${createdReqId}/review`, {
+      method: 'POST',
+      userId: HR1_USER_UUID,
+      body: { action: 'APPROVE', payroll_verified: true, review_note: 'Payroll verified in sheet' }
     });
     assert.strictEqual(reReview.status, 409);
-    console.log('✓ Test 3 Passed: HR Payslip review requires verified + PDF, creates audit log, prevents re-review');
+    console.log('✓ Test 3 Passed: HR PDF preview, verified auto-PDF approval, audit log, and re-review guard');
 
     // 4. Referral role scoping & direct candidate link merge
     const emp1Meta = await reqJson('/employee-referrals/meta', { userId: EMP1_USER_UUID });

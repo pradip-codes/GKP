@@ -105,15 +105,24 @@ async function resolveSalaryStructure(employeeId) {
   }
   if (rows.length > 0) {
     const s = rows[0];
+    const basicVal = parseFloat(s.basic) || 0;
+    const daVal = parseFloat(s.da) || 0;
+    const hraVal = parseFloat(s.hra) || 0;
+    const convVal = parseFloat(s.conveyance) || 0;
+    const medVal = parseFloat(s.medical_allowance) || 0;
+    const specVal = parseFloat(s.special_allowance) || 0;
+    const otherVal = parseFloat(s.other_fixed_allowance) || 0;
+    const totalStruct = basicVal + daVal + hraVal + convVal + medVal + specVal + otherVal;
     return {
       source: 'structure',
-      basic: parseFloat(s.basic) || 0,
-      da: parseFloat(s.da) || 0,
-      hra: parseFloat(s.hra) || 0,
-      conveyance: parseFloat(s.conveyance) || 0,
-      medicalAllowance: parseFloat(s.medical_allowance) || 0,
-      specialAllowance: parseFloat(s.special_allowance) || 0,
-      otherFixedAllowance: parseFloat(s.other_fixed_allowance) || 0,
+      hasSalaryConfig: totalStruct > 0,
+      basic: basicVal,
+      da: daVal,
+      hra: hraVal,
+      conveyance: convVal,
+      medicalAllowance: medVal,
+      specialAllowance: specVal,
+      otherFixedAllowance: otherVal,
       fixedGross: null
     };
   }
@@ -124,6 +133,7 @@ async function resolveSalaryStructure(employeeId) {
   const offered = parseFloat(emp[0]?.offered_salary) || 0;
   return {
     source: 'offered_salary',
+    hasSalaryConfig: offered > 0,
     basic: offered,
     da: 0,
     hra: 0,
@@ -232,6 +242,24 @@ async function getMonthAdjustments(employeeId, year, month) {
   return rows;
 }
 
+// ── Wallet late penalties already deducted in the month (prevents double ₹50 charge)
+async function getMonthWalletLatePenalties(employeeId, year, month) {
+  const { start, end } = monthRange(year, month);
+  const { rows } = await query(
+    `SELECT COUNT(*)::int AS cnt, COALESCE(SUM(ap.penalty_amount), 0)::float AS total
+     FROM attendance_penalties ap
+     JOIN employee_attendance ea ON ea.id = ap.attendance_id
+     WHERE ap.employee_id = $1
+       AND ea.attendance_date BETWEEN $2::date AND $3::date
+       AND ea.status = 'LATE'`,
+    [employeeId, start, end]
+  ).catch((e) => {
+    if (e.code === '42P01') return { rows: [{ cnt: 0, total: 0 }] };
+    throw e;
+  });
+  return { count: rows[0]?.cnt || 0, amount: rows[0]?.total || 0 };
+}
+
 const round2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
 
 // ── Core computation ──────────────────────────────────────────────────────────
@@ -248,6 +276,7 @@ async function computePayroll(employeeId, year, month) {
   const incentive = await getMonthIncentive(employeeId, year, month);
   const overtime = await getMonthOvertime(employeeId, year, month);
   const adjustments = await getMonthAdjustments(employeeId, year, month);
+  const walletLate = await getMonthWalletLatePenalties(employeeId, year, month);
 
   const basic = structure.basic;
   const da = structure.da;
@@ -290,12 +319,17 @@ async function computePayroll(employeeId, year, month) {
   // Professional tax (Maharashtra slabs including February ₹300)
   const professionalTax = computeProfessionalTax(grossEarnings, month, cfg);
 
-  // LOP: per-day basic rate × unpaid days
-  const perDayBasic = attendance.workingDays > 0 ? (basic + da) / attendance.workingDays : 0;
-  const lopAmount = round2(perDayBasic * attendance.lopDays);
+  // LOP: proportional per-day fixed salary × unpaid days (split cleanly into Absent/Unpaid & Half-Day)
+  const perDaySalary = attendance.workingDays > 0 ? fixedEarnings / attendance.workingDays : 0;
+  const halfDayLopDays = round2((attendance.halfDays || 0) * 0.5);
+  const absentLopDays = round2(Math.max(0, attendance.lopDays - halfDayLopDays));
+  const halfDayDeduction = round2(perDaySalary * halfDayLopDays);
+  const absentDeduction = round2(perDaySalary * absentLopDays);
+  const lopAmount = round2(halfDayDeduction + absentDeduction);
 
-  // Late fine
-  const lateFine = round2(attendance.lateCount * cfg.lateFine);
+  // Late fine: ₹50 per qualifying late mark, excluding marks already deducted from wallet
+  const payrollLateCount = Math.max(0, attendance.lateCount - (walletLate.count || 0));
+  const lateFine = round2(payrollLateCount * cfg.lateFine);
 
   // Advance recovery, Loan EMI & Other permitted deductions
   const deductionAdjustments = adjustments.filter((a) =>
@@ -323,8 +357,9 @@ async function computePayroll(employeeId, year, month) {
     { label: 'Employee Provident Fund (PF)', amount: employeePF, note: statutoryApplies ? '12% of Basic+DA (ceiling ₹15,000)' : 'Below statutory threshold' },
     { label: 'Employee ESI', amount: employeeESI, note: esiEligible ? '0.75% of gross wages' : (grossEarnings > cfg.esiCeiling ? 'Above ESI wage ceiling' : 'Not applicable') },
     ...(professionalTax > 0 ? [{ label: 'Professional Tax', amount: professionalTax, note: month === 2 && cfg.ptPolicy === 'MAHARASHTRA' ? 'Maharashtra PT (Feb slab)' : 'Maharashtra PT' }] : []),
-    ...(attendance.lopDays > 0 ? [{ label: `Loss of Pay (${attendance.lopDays} day${attendance.lopDays > 1 ? 's' : ''})`, amount: lopAmount }] : []),
-    ...(attendance.lateCount > 0 ? [{ label: `Late Arrival Fine (${attendance.lateCount} mark${attendance.lateCount > 1 ? 's' : ''})`, amount: lateFine }] : []),
+    ...(absentLopDays > 0 ? [{ label: `Absent / Unpaid Leave (${absentLopDays} day${absentLopDays > 1 ? 's' : ''})`, amount: absentDeduction }] : []),
+    ...(halfDayLopDays > 0 ? [{ label: `Half-Day Deduction (${attendance.halfDays} half day${attendance.halfDays > 1 ? 's' : ''})`, amount: halfDayDeduction }] : []),
+    ...(payrollLateCount > 0 ? [{ label: `Late Arrival Fine (${payrollLateCount} mark${payrollLateCount > 1 ? 's' : ''})`, amount: lateFine }] : []),
     ...deductionAdjustments.map((d) => ({ label: d.label, amount: round2(d.amount) }))
   ];
 
@@ -337,18 +372,30 @@ async function computePayroll(employeeId, year, month) {
   const totalDeductions = round2(deductions.reduce((t, d) => t + d.amount, 0));
   const netPay = round2(grossEarnings - totalDeductions);
 
+  const warnings = [];
+  if (!structure.hasSalaryConfig || fixedEarnings <= 0) {
+    warnings.push('Missing salary configuration (no active salary structure or offered salary > 0).');
+  }
+  if (!attendance.hasAttendanceData) {
+    warnings.push('Zero attendance records found for this month — verify attendance before approving.');
+  }
+
   const attendanceSummaryObj = {
     workingDays: attendance.workingDays,
     presentDays: round2(attendance.presentDays),
     leaveDays: round2(attendance.leaveDays),
     lopDays: round2(attendance.lopDays),
     lateCount: attendance.lateCount,
+    walletLatePenaltyCount: walletLate.count || 0,
     halfDays: attendance.halfDays,
     absentDays: attendance.absentDays,
     holidays: attendance.holidays,
     weekOffDays: attendance.weekOffDays,
     payableDays: round2(attendance.payableDays),
-    overtimeHours: round2(overtime.hours)
+    overtimeHours: round2(overtime.hours),
+    hasAttendanceData: attendance.hasAttendanceData,
+    hasSalaryConfig: structure.hasSalaryConfig,
+    warnings
   };
 
   return {
@@ -376,6 +423,15 @@ async function computePayroll(employeeId, year, month) {
 
 // ── Persist / upsert a payroll record ─────────────────────────────────────────
 async function upsertPayrollRecord(employeeId, computation, generatedBy, status = 'PENDING_APPROVAL') {
+  // Never overwrite existing APPROVED or PAID payroll records
+  const { rows: existingLocked } = await query(
+    `SELECT * FROM payroll_records WHERE employee_id = $1 AND year = $2 AND month = $3 LIMIT 1`,
+    [employeeId, computation.year, computation.month]
+  );
+  if (existingLocked.length > 0 && ['APPROVED', 'PAID'].includes(String(existingLocked[0].status || '').toUpperCase())) {
+    return existingLocked[0];
+  }
+
   const params = [
     employeeId, computation.month, computation.year,
     computation.workingDays, computation.presentDays, computation.leaveDays,
