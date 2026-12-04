@@ -441,6 +441,16 @@ const exportAttendanceReports = async ({
 
   const { rows: rawRecords } = await query(exportQuery, params);
 
+  // Keep only the latest attendance row per employee per date —
+  // re-attendance can create multiple rows for the same employee+date
+  const seenEmpDate = new Set();
+  const dedupedRecords = (rawRecords || []).filter(r => {
+    const key = `${r.employee_id}_${r.attendance_date}`;
+    if (seenEmpDate.has(key)) return false;
+    seenEmpDate.add(key);
+    return true;
+  });
+
   // Fetch individual tasks for the matching date range and filters in a single query (Zero N+1)
   const taskParams = [validStartDate, validEndDate];
   let taskParamIdx = 3;
@@ -580,7 +590,7 @@ const exportAttendanceReports = async ({
     };
     headerRow1.alignment = { vertical: 'middle', horizontal: 'center' };
 
-    rawRecords.forEach(r => {
+    dedupedRecords.forEach(r => {
       const durDisp = formatDurationDisplay(r.duration_minutes) || (r.check_in_time && !r.check_out_time ? 'In Progress' : '-');
       const checkInStr = formatKolkataTime(r.check_in_time);
       const checkOutStr = formatKolkataTime(r.check_out_time);
@@ -718,7 +728,7 @@ const exportAttendanceReports = async ({
     const csvRows = [];
 
     // Iterate through attendance records and emit row for each task, or 1 row if 0 tasks
-    rawRecords.forEach(r => {
+    dedupedRecords.forEach(r => {
       const durDisp = formatDurationDisplay(r.duration_minutes) || (r.check_in_time && !r.check_out_time ? 'In Progress' : '-');
       const checkInStr = formatKolkataTime(r.check_in_time);
       const checkOutStr = formatKolkataTime(r.check_out_time);
@@ -771,45 +781,8 @@ const exportAttendanceReports = async ({
       ].join(','));
     });
 
-    // Check if any tasks were not matched to an attendance record
-    (rawTasks || []).forEach(t => {
-      if (!matchedTaskIds.has(t.task_id)) {
-        const isCarry = Boolean(t.carried_from_date || (t.carry_count && Number(t.carry_count) > 0) || (t.task_type && String(t.task_type).toUpperCase() === 'CARRY_OVER'));
-        const isExtra = Boolean(t.task_type && String(t.task_type).toUpperCase() === 'EXTRA');
-        const taskType = isExtra ? 'EXTRA' : (isCarry ? 'CARRY_OVER' : 'STANDARD');
-        const taskCategory = isExtra ? 'Extra Task' : (isCarry ? 'Carry-Forward Task' : 'Morning Commitment');
-        const taskStatus = (t.task_status && String(t.task_status).toLowerCase() === 'completed') ? 'COMPLETED' : 'PENDING';
-
-        csvRows.push([
-          escapeCsv(t.task_date),
-          escapeCsv(t.employee_code || '-'),
-          escapeCsv(t.employee_name || '-'),
-          escapeCsv(t.department || '-'),
-          escapeCsv(t.designation || '-'),
-          escapeCsv('-'), // Check in
-          escapeCsv('-'), // Check out
-          escapeCsv('-'), // Duration
-          escapeCsv('NOT_MARKED'),
-          escapeCsv('FULL_TIME'),
-          escapeCsv(1),
-          escapeCsv(taskStatus === 'COMPLETED' ? 1 : 0),
-          escapeCsv(taskStatus === 'PENDING' ? 1 : 0),
-          escapeCsv(isExtra ? 1 : 0),
-          escapeCsv(isCarry ? 1 : 0),
-          escapeCsv(taskStatus === 'COMPLETED' ? '100%' : '0%'),
-          escapeCsv('NOT_MARKED'),
-          escapeCsv('-'),
-          escapeCsv('-'),
-          escapeCsv('-'),
-          escapeCsv('WEB'),
-          escapeCsv(t.title || '-'),
-          escapeCsv(taskType),
-          escapeCsv(taskCategory),
-          escapeCsv(taskStatus),
-          escapeCsv(t.carried_from_date || '-')
-        ].join(','));
-      }
-    });
+    // Task-only rows (no attendance record) are intentionally excluded —
+    // the CSV is an attendance report, not a task export (tasks are in Excel Sheet 2)
 
     // Prepend UTF-8 BOM so Excel on Windows recognizes UTF-8 cleanly
     const csvContent = '\uFEFF' + [csvHeaders.join(','), ...csvRows].join('\r\n');
