@@ -20,7 +20,7 @@ import { useAttendanceGate } from './attendance/AttendanceGate';
 const MyIncentives = React.lazy(() => import('./incentives/MyIncentives'));
 const EmployeeMySalary = React.lazy(() => import('./payroll/EmployeeMySalary'));
 const EmployeePayslip = React.lazy(() => import('./payroll/EmployeePayslip'));
-const EmployeeDocumentsReports = React.lazy(() => import('./payroll/EmployeeDocumentsReports'));
+const EmployeeDocumentsReports = React.lazy(() => import('./hr/EmployeeDocumentsReports'));
 const EmployeeSalesReports = React.lazy(() => import('./reports/EmployeeSalesReports'));
 
 // Static Banner Image Assets

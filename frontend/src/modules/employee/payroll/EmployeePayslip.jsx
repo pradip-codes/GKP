@@ -8,6 +8,27 @@ import {
 
 const fmt = (n) => '₹' + Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
 
+function currentMonthValue() {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+}
+
+function formatReqMonth(value) {
+  if (!value) return '—';
+  const date = new Date(`${String(value).slice(0, 7)}-01T12:00:00`);
+  return Number.isNaN(date.getTime())
+    ? '—'
+    : date.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+}
+
+function formatReqDate(value) {
+  if (!value) return '—';
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? '—'
+    : date.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+}
+
 export default function EmployeePayslip() {
   const { C } = useTheme();
 
@@ -18,6 +39,14 @@ export default function EmployeePayslip() {
   const [detailLoading, setDetailLoading] = useState(false);
   const [error, setError] = useState('');
   const [actionMsg, setActionMsg] = useState('');
+
+  const [requests, setRequests] = useState([]);
+  const [salaryMonth, setSalaryMonth] = useState(currentMonthValue);
+  const [reqLoading, setReqLoading] = useState(true);
+  const [reqSubmitting, setReqSubmitting] = useState(false);
+  const [reqDownloadingId, setReqDownloadingId] = useState('');
+  const [reqError, setReqError] = useState('');
+  const [reqMessage, setReqMessage] = useState('');
 
   const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
 
@@ -40,7 +69,83 @@ export default function EmployeePayslip() {
     }
   }, [selectedId]);
 
-  useEffect(() => { fetchPayslips(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const fetchRequests = useCallback(async ({ showLoading = true } = {}) => {
+    if (showLoading) setReqLoading(true);
+    setReqError('');
+    try {
+      const response = await api.get('/employee/payslip-requests');
+      if (!response.data?.success) throw new Error(response.data?.message || 'Unable to load payslip requests.');
+      setRequests(response.data.data || []);
+    } catch (err) {
+      setReqError(err.response?.data?.message || err.message || 'Unable to load payslip requests.');
+    } finally {
+      if (showLoading) setReqLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchPayslips();
+    fetchRequests();
+    const refreshTimer = window.setInterval(() => {
+      fetchRequests({ showLoading: false });
+      fetchPayslips();
+    }, 30000);
+    return () => window.clearInterval(refreshTimer);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const handleSubmitMonthRequest = async (event) => {
+    event.preventDefault();
+    setReqSubmitting(true);
+    setReqError('');
+    setReqMessage('');
+    try {
+      const response = await api.post('/employee/payslip-requests', { salary_month: salaryMonth });
+      if (!response.data?.success) throw new Error(response.data?.message || 'Unable to submit your request.');
+      setReqMessage('Payslip request submitted to HR.');
+      await Promise.all([fetchRequests({ showLoading: false }), fetchPayslips()]);
+    } catch (err) {
+      setReqError(err.response?.data?.message || err.message || 'Unable to submit your request.');
+    } finally {
+      setReqSubmitting(false);
+    }
+  };
+
+  const handleDownloadRequestPdf = async (request) => {
+    setReqDownloadingId(request.id);
+    setReqError('');
+    try {
+      const response = await api.get(`/employee/payslip-requests/${encodeURIComponent(request.id)}/download`);
+      const download = response.data?.data;
+      if (!response.data?.success || !download?.url) {
+        throw new Error(response.data?.message || 'Approved payslip is unavailable.');
+      }
+      if (download.streamViaApi || download.url.startsWith('/api/v1/')) {
+        const apiPath = download.url.replace(/^\/api\/v1/, '');
+        const blobRes = await api.get(apiPath, { responseType: 'blob' });
+        const blobUrl = window.URL.createObjectURL(new Blob([blobRes.data], { type: 'application/pdf' }));
+        const link = document.createElement('a');
+        link.href = blobUrl;
+        link.download = download.fileName || 'payslip.pdf';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.setTimeout(() => window.URL.revokeObjectURL(blobUrl), 1000);
+      } else {
+        const link = document.createElement('a');
+        link.href = download.url;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.download = download.fileName || '';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+      }
+    } catch (err) {
+      setReqError(err.response?.data?.message || err.message || 'Unable to download this payslip.');
+    } finally {
+      setReqDownloadingId('');
+    }
+  };
 
   const fetchDetail = useCallback(async (id) => {
     if (!id) return;
@@ -131,6 +236,74 @@ export default function EmployeePayslip() {
           * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
         }
       `}</style>
+
+      {/* Request Payslip Form & History (Unified HR Request Flow) */}
+      <div className="payslip-no-print" style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '18px', padding: isMobile ? '16px' : '20px 24px', marginBottom: '20px' }}>
+        <div style={{ marginBottom: '14px' }}>
+          <h2 style={{ fontSize: isMobile ? '16px' : '18px', fontWeight: 900, margin: '0 0 4px 0', color: C.text }}>Request Monthly Payslip</h2>
+          <p style={{ margin: 0, fontSize: '12.5px', color: C.textMid }}>Select any salary month to send a payslip request to HR and track approval status.</p>
+        </div>
+
+        <form onSubmit={handleSubmitMonthRequest} style={{ display: 'flex', alignItems: 'end', gap: '12px', flexWrap: 'wrap', marginBottom: '14px' }}>
+          <label style={{ color: C.textMid, display: 'grid', gap: '6px', fontSize: '12.5px', fontWeight: 700 }}>
+            Salary month
+            <input
+              type="month"
+              required
+              max={currentMonthValue()}
+              value={salaryMonth}
+              onChange={(event) => setSalaryMonth(event.target.value)}
+              style={{ minHeight: '40px', padding: '8px 10px', border: `1px solid ${C.border}`, borderRadius: '10px', background: C.bgSecondary, color: C.text, fontWeight: 700 }}
+            />
+          </label>
+          <button
+            type="submit"
+            disabled={reqSubmitting}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', border: 'none', borderRadius: '10px', padding: '10px 16px', minHeight: '40px', background: '#0F766E', color: '#fff', fontSize: '13px', fontWeight: 800, cursor: reqSubmitting ? 'wait' : 'pointer', opacity: reqSubmitting ? 0.7 : 1 }}
+          >
+            <FaPaperPlane style={{ fontSize: '11px' }} /> {reqSubmitting ? 'Submitting...' : 'Request Payslip'}
+          </button>
+        </form>
+
+        {reqError && <div role="alert" style={{ color: '#B91C1C', fontSize: '13px', fontWeight: 700, marginBottom: '10px' }}>{reqError}</div>}
+        {reqMessage && <div role="status" style={{ color: '#047857', fontSize: '13px', fontWeight: 700, marginBottom: '10px' }}>{reqMessage}</div>}
+
+        {reqLoading ? (
+          <p style={{ color: C.textMid, fontSize: '13px', margin: 0 }}>Loading payslip requests…</p>
+        ) : requests.length > 0 && (
+          <div style={{ display: 'grid', gap: '8px', marginTop: '10px' }}>
+            {requests.map((request) => {
+              const reqSt = String(request.status || '').toUpperCase();
+              const reqColor = reqSt === 'APPROVED' ? '#047857' : reqSt === 'REJECTED' ? '#B91C1C' : '#B45309';
+              return (
+                <div key={request.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap', padding: '10px 14px', border: `1px solid ${C.border}`, borderRadius: '12px', background: C.bgSecondary }}>
+                  <div>
+                    <div style={{ color: C.text, fontWeight: 800, fontSize: '13.5px' }}>{formatReqMonth(request.salary_month)}</div>
+                    <div style={{ color: C.textMid, fontSize: '11.5px', marginTop: '2px' }}>
+                      Requested {formatReqDate(request.requested_at)}
+                      {request.reviewed_at ? ` · Reviewed ${formatReqDate(request.reviewed_at)}` : ''}
+                      {' · '}<strong style={{ color: reqColor }}>{reqSt || 'PENDING'}</strong>
+                    </div>
+                    {reqSt === 'REJECTED' && request.review_note && (
+                      <div style={{ color: '#B91C1C', fontSize: '11.5px', marginTop: '3px' }}>HR note: {request.review_note}</div>
+                    )}
+                  </div>
+                  {reqSt === 'APPROVED' && (
+                    <button
+                      type="button"
+                      onClick={() => handleDownloadRequestPdf(request)}
+                      disabled={reqDownloadingId === request.id}
+                      style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', border: 'none', borderRadius: '9px', padding: '8px 13px', background: '#008A60', color: '#fff', fontSize: '12px', fontWeight: 800, cursor: reqDownloadingId === request.id ? 'wait' : 'pointer', opacity: reqDownloadingId === request.id ? 0.7 : 1 }}
+                    >
+                      <FaDownload style={{ fontSize: '11px' }} /> {reqDownloadingId === request.id ? 'Preparing...' : 'Download Payslip'}
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
 
       {/* Status + actions bar */}
       <div className="payslip-no-print" style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '14px', padding: '12px 18px', marginBottom: '20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap' }}>

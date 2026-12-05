@@ -31,7 +31,6 @@ export default function EmployeeLayout() {
   const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
-  const [hrDepartmentOpen, setHrDepartmentOpen] = useState(() => location.pathname.startsWith('/employee/hr/'));
   const [isMobile, setIsMobile] = useState(typeof window !== 'undefined' ? window.innerWidth < 1024 : false);
   const [imgError, setImgError] = useState(false);
   const dropdownRef = useRef(null);
@@ -157,19 +156,6 @@ export default function EmployeeLayout() {
     { path: '/employee/settings', label: 'Settings & Preferences', icon: <FaCog /> }
   ];
 
-  const hrDepartmentItems = [
-    { path: '/employee/hr/documents', label: 'Documents & Reports', icon: <FaFolderOpen /> },
-    { path: '/employee/hr/salary', label: 'My Salary', icon: <FaRupeeSign /> },
-    { path: '/employee/hr/payslips', label: 'My Payslip Requests', icon: <FaFileInvoiceDollar /> }
-  ];
-  const showHrDepartment = isApproved && String(user?.role || '').toUpperCase() === 'EMPLOYEE';
-
-  useEffect(() => {
-    if (location.pathname.startsWith('/employee/hr/')) {
-      setHrDepartmentOpen(true);
-    }
-  }, [location.pathname]);
-
   return (
     <>
       <SEO noIndex />
@@ -274,76 +260,6 @@ export default function EmployeeLayout() {
               </Link>
             );
           })}
-          {showHrDepartment && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-              <button
-                type="button"
-                onClick={() => setHrDepartmentOpen((open) => !open)}
-                aria-expanded={hrDepartmentOpen}
-                style={{
-                  width: '100%',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '12px',
-                  padding: '11px 14px',
-                  border: location.pathname.startsWith('/employee/hr/') ? '1px solid rgba(255,255,255,0.15)' : '1px solid transparent',
-                  borderRadius: '12px',
-                  background: location.pathname.startsWith('/employee/hr/') ? C.navyMid : 'transparent',
-                  color: location.pathname.startsWith('/employee/hr/') ? '#FFFFFF' : C.sidebarInactive,
-                  fontSize: '14px',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  textAlign: 'left',
-                  transition: 'background-color 0.18s ease'
-                }}
-                onMouseEnter={(e) => {
-                  if (!location.pathname.startsWith('/employee/hr/')) {
-                    e.currentTarget.style.background = 'rgba(255,255,255,0.08)';
-                  }
-                }}
-                onMouseLeave={(e) => {
-                  if (!location.pathname.startsWith('/employee/hr/')) {
-                    e.currentTarget.style.background = 'transparent';
-                  }
-                }}
-              >
-                <span style={{ fontSize: '18px', color: location.pathname.startsWith('/employee/hr/') ? '#FFFFFF' : C.sidebarIconInactive }}><FaBuilding /></span>
-                <span style={{ flex: 1 }}>HR Department</span>
-                <FaChevronDown style={{ fontSize: '12px', transform: hrDepartmentOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }} />
-              </button>
-              {hrDepartmentOpen && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', paddingLeft: '14px', marginTop: '2px' }}>
-                  {hrDepartmentItems.map((item) => {
-                    const active = location.pathname === item.path;
-                    return (
-                      <Link
-                        key={item.path}
-                        to={item.path}
-                        onClick={() => isMobile && setMobileMenuOpen(false)}
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '10px',
-                          padding: '9px 12px',
-                          borderRadius: '10px',
-                          fontSize: '13px',
-                          fontWeight: active ? 600 : 500,
-                          color: active ? '#FFFFFF' : C.sidebarInactive,
-                          background: active ? C.navyMid : 'transparent',
-                          textDecoration: 'none',
-                          border: active ? '1px solid rgba(255,255,255,0.15)' : '1px solid transparent',
-                          transition: 'background-color 0.18s ease'
-                        }}
-                      >
-                        <span style={{ fontSize: '14px', color: active ? '#FFFFFF' : C.sidebarIconInactive }}>{item.icon}</span>
-                        <span>{item.label}</span>
-                      </Link>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          )}
         </nav>
 
         {/* Sidebar Footer */}
