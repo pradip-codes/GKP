@@ -431,11 +431,11 @@ export default function EmployeeLayout() {
             )}
             <h2 style={{ fontSize: isMobile ? '15px' : '18px', fontWeight: 700, color: C.text, margin: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: isMobile ? '140px' : 'none' }}>
               {navItems.find(n => n.path === location.pathname)?.label || 
-                hrDepartmentItems.find(n => n.path === location.pathname)?.label ||
+                productSubItems.find(n => n.path === location.pathname)?.label ||
                 (location.pathname === '/employee/incentives' ? 'My Incentive' :
-                 location.pathname === '/employee/salary' ? 'My Salary' :
-                 location.pathname === '/employee/payslip' ? 'Payslip' :
-                 location.pathname === '/employee/documents' ? 'Document' :
+                 (location.pathname === '/employee/salary' || location.pathname === '/employee/hr/salary') ? 'My Salary' :
+                 (location.pathname === '/employee/payslip' || location.pathname === '/employee/hr/payslips') ? 'Payslip' :
+                 (location.pathname === '/employee/documents' || location.pathname === '/employee/hr/documents') ? 'Document' :
                  location.pathname === '/employee/sales-reports' ? 'Report' :
                  location.pathname === '/employee/hr-department' ? 'HR Department' :
                  'Employee Workspace')}
