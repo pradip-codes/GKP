@@ -751,18 +751,27 @@ export default function UnifiedEmployeeOnboarding({ initialStep = 1 }) {
               </div>
             </div>
 
-            {/* Employment Grid */}
-            <h4 style={{ fontSize: '15px', fontWeight: 800, color: C.text, marginBottom: '14px', borderTop: `1px dashed ${C.border}`, paddingTop: '20px' }}>Employment & Role Details</h4>
+            {/* Employment Grid (Read-Only / Locked) */}
+            <h4 style={{ fontSize: '15px', fontWeight: 800, color: C.text, marginBottom: '14px', borderTop: `1px dashed ${C.border}`, paddingTop: '20px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+              Employment & Role Details
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '11px', fontWeight: 700, color: C.textMid, background: C.bgSecondary, border: `1px solid ${C.border}`, borderRadius: '999px', padding: '2px 8px' }}>
+                <FaLock size={10} /> Read-only
+              </span>
+            </h4>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px', marginBottom: '28px' }}>
               <div>
                 <label style={{ display: 'block', fontSize: '12.5px', fontWeight: 700, marginBottom: '6px' }}>Designation *</label>
                 <select
                   name="designation"
                   required
+                  disabled
                   value={joiningForm.designation}
                   onChange={handleJoiningChange}
-                  style={{ width: '100%', padding: '10px 14px', background: C.bgSecondary, border: `1px solid ${C.border}`, borderRadius: '10px', color: C.text, fontWeight: 700, cursor: 'pointer' }}
+                  style={{ width: '100%', padding: '10px 14px', background: C.bgSecondary, border: `1px solid ${C.border}`, borderRadius: '10px', color: C.textMid, fontWeight: 700, cursor: 'not-allowed', opacity: 0.75 }}
                 >
+                  {joiningForm.designation && !['Manager', 'Team Leader', 'Telecaller'].includes(joiningForm.designation) && (
+                    <option value={joiningForm.designation}>{joiningForm.designation}</option>
+                  )}
                   <option value="Manager">Manager</option>
                   <option value="Team Leader">Team Leader</option>
                   <option value="Telecaller">Telecaller</option>
@@ -771,17 +780,17 @@ export default function UnifiedEmployeeOnboarding({ initialStep = 1 }) {
 
               <div>
                 <label style={{ display: 'block', fontSize: '12.5px', fontWeight: 700, marginBottom: '6px' }}>Department *</label>
-                <input type="text" name="department" required value={joiningForm.department} onChange={handleJoiningChange} style={{ width: '100%', padding: '10px 14px', background: C.bgSecondary, border: `1px solid ${C.border}`, borderRadius: '10px', color: C.text }} />
+                <input type="text" name="department" required readOnly disabled value={joiningForm.department} onChange={handleJoiningChange} style={{ width: '100%', padding: '10px 14px', background: C.bgSecondary, border: `1px solid ${C.border}`, borderRadius: '10px', color: C.textMid, cursor: 'not-allowed', opacity: 0.75 }} />
               </div>
 
               <div>
                 <label style={{ display: 'block', fontSize: '12.5px', fontWeight: 700, marginBottom: '6px' }}>Date of Joining *</label>
-                <input type="date" name="joining_date" required value={joiningForm.joining_date} onChange={handleJoiningChange} style={{ width: '100%', padding: '10px 14px', background: C.bgSecondary, border: `1px solid ${C.border}`, borderRadius: '10px', color: C.text }} />
+                <input type="date" name="joining_date" required readOnly disabled value={joiningForm.joining_date} onChange={handleJoiningChange} style={{ width: '100%', padding: '10px 14px', background: C.bgSecondary, border: `1px solid ${C.border}`, borderRadius: '10px', color: C.textMid, cursor: 'not-allowed', opacity: 0.75 }} />
               </div>
 
               <div>
                 <label style={{ display: 'block', fontSize: '12.5px', fontWeight: 700, marginBottom: '6px' }}>Offered Monthly Salary (₹) *</label>
-                <input type="number" name="offered_salary" required value={joiningForm.offered_salary} onChange={handleJoiningChange} style={{ width: '100%', padding: '10px 14px', background: C.bgSecondary, border: `1px solid ${C.border}`, borderRadius: '10px', color: C.text, fontWeight: 700 }} />
+                <input type="number" name="offered_salary" required readOnly disabled value={joiningForm.offered_salary} onChange={handleJoiningChange} style={{ width: '100%', padding: '10px 14px', background: C.bgSecondary, border: `1px solid ${C.border}`, borderRadius: '10px', color: C.textMid, fontWeight: 700, cursor: 'not-allowed', opacity: 0.75 }} />
               </div>
             </div>
 
