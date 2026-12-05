@@ -134,14 +134,26 @@ export default function EmployeeLayout() {
     navigate('/login');
   };
 
+  const productSubItems = [
+    { path: '/employee/credit-cards', label: 'Credit Cards', icon: <FaCreditCard /> },
+    { path: '/employee/loan-on-credit-card', label: 'Loan on Credit Card', icon: <FaCoins /> },
+    { path: '/employee/smart-emi', label: 'Smart EMI on Credit Card', icon: <FaCreditCard /> },
+    { path: '/employee/loans', label: 'Loans', icon: <FaCoins /> }
+  ];
+  const isProductRouteActive = productSubItems.some((item) => location.pathname === item.path);
+  const [productsMenuOpen, setProductsMenuOpen] = useState(() => isProductRouteActive);
+
+  useEffect(() => {
+    if (isProductRouteActive) {
+      setProductsMenuOpen(true);
+    }
+  }, [isProductRouteActive]);
+
   const navItems = isApproved ? [
     { path: '/employee/dashboard', label: 'Dashboard', icon: <FaChartPie /> },
     { path: '/employee/attendance', label: 'My Attendance', icon: <FaCalendarCheck /> },
     { path: '/employee/referrals', label: 'My Referrals', icon: <FaUserPlus /> },
-    { path: '/employee/credit-cards', label: 'Credit Cards', icon: <FaCreditCard /> },
-    { path: '/employee/loan-on-credit-card', label: 'Loan on Credit Card', icon: <FaCoins /> },
-    { path: '/employee/smart-emi', label: 'Smart EMI on Credit Card', icon: <FaCreditCard /> },
-    { path: '/employee/loans', label: 'Loans', icon: <FaCoins /> },
+    { type: 'products_dropdown', label: 'Products', icon: <FaCreditCard /> },
     { path: '/employee/insurance', label: 'Insurance', icon: <FaShieldAlt /> },
     { path: '/employee/applications', label: 'My Applications', icon: <FaFileAlt /> },
     { path: '/employee/messenger', label: 'Messenger', icon: <FaFileAlt /> },
@@ -210,6 +222,78 @@ export default function EmployeeLayout() {
         {/* Navigation Menu */}
         <nav style={{ flex: 1, padding: '12px 18px', display: 'flex', flexDirection: 'column', gap: '8px', overflowY: 'auto' }}>
           {navItems.map((item) => {
+            if (item.type === 'products_dropdown') {
+              return (
+                <div key="products-dropdown" style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                  <button
+                    type="button"
+                    onClick={() => setProductsMenuOpen((open) => !open)}
+                    aria-expanded={productsMenuOpen}
+                    style={{
+                      width: '100%',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '12px',
+                      padding: '11px 14px',
+                      border: isProductRouteActive ? '1px solid rgba(255,255,255,0.15)' : '1px solid transparent',
+                      borderRadius: '12px',
+                      background: isProductRouteActive ? C.navyMid : 'transparent',
+                      color: isProductRouteActive ? '#FFFFFF' : C.sidebarInactive,
+                      fontSize: '14px',
+                      fontWeight: isProductRouteActive ? 600 : 500,
+                      cursor: 'pointer',
+                      textAlign: 'left',
+                      transition: 'background-color 0.18s ease'
+                    }}
+                    onMouseEnter={(e) => {
+                      if (!isProductRouteActive) {
+                        e.currentTarget.style.background = 'rgba(255,255,255,0.08)';
+                      }
+                    }}
+                    onMouseLeave={(e) => {
+                      if (!isProductRouteActive) {
+                        e.currentTarget.style.background = 'transparent';
+                      }
+                    }}
+                  >
+                    <span style={{ fontSize: '18px', color: isProductRouteActive ? '#FFFFFF' : C.sidebarIconInactive }}>{item.icon}</span>
+                    <span style={{ flex: 1 }}>{item.label}</span>
+                    <FaChevronDown style={{ fontSize: '12px', transform: productsMenuOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }} />
+                  </button>
+                  {productsMenuOpen && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', paddingLeft: '14px', marginTop: '2px' }}>
+                      {productSubItems.map((sub) => {
+                        const subActive = location.pathname === sub.path;
+                        return (
+                          <Link
+                            key={sub.path}
+                            to={sub.path}
+                            onClick={() => isMobile && setMobileMenuOpen(false)}
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: '10px',
+                              padding: '9px 12px',
+                              borderRadius: '10px',
+                              fontSize: '13px',
+                              fontWeight: subActive ? 600 : 500,
+                              color: subActive ? '#FFFFFF' : C.sidebarInactive,
+                              background: subActive ? C.navyMid : 'transparent',
+                              textDecoration: 'none',
+                              border: subActive ? '1px solid rgba(255,255,255,0.15)' : '1px solid transparent',
+                              transition: 'background-color 0.18s ease'
+                            }}
+                          >
+                            <span style={{ fontSize: '14px', color: subActive ? '#FFFFFF' : C.sidebarIconInactive }}>{sub.icon}</span>
+                            <span>{sub.label}</span>
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            }
             const active = location.pathname === item.path;
             const isMessenger = item.path === '/employee/messenger';
             return (

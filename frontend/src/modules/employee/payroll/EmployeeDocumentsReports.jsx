@@ -60,12 +60,23 @@ export default function EmployeeDocumentsReports() {
     setLoading(true);
     setError('');
     try {
-      const [docsRes, pfRes] = await Promise.all([
-        api.get('/employee/payroll/documents'),
-        api.get('/employee/payroll/pf-summary', { params: { year } })
+      const [docsRes, pfRes, hrDataRes] = await Promise.all([
+        api.get('/employee/payroll/documents').catch(() => null),
+        api.get('/employee/payroll/pf-summary', { params: { year } }).catch(() => null),
+        api.get('/employee/hr-data').catch(() => null)
       ]);
-      if (docsRes.data?.success) setDocuments(docsRes.data.data || []);
-      if (pfRes.data?.success) setPfSummary(pfRes.data.data);
+      const officialDocs = (docsRes?.data?.success ? (docsRes.data.data || []) : []).map((d) => ({ ...d, source: 'payroll' }));
+      const hrDocs = (hrDataRes?.data?.success ? (hrDataRes.data.data?.documents || []) : []).map((d) => ({
+        id: d.id,
+        name: d.title || d.document_type || 'Employee Document',
+        doc_type: String(d.document_type || 'OTHER').toUpperCase(),
+        issued_on: d.created_at,
+        file_url: d.file_url,
+        mime_type: d.mime_type,
+        source: 'hr'
+      }));
+      setDocuments([...officialDocs, ...hrDocs]);
+      if (pfRes?.data?.success) setPfSummary(pfRes.data.data);
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to load documents');
     } finally {
@@ -91,6 +102,14 @@ export default function EmployeeDocumentsReports() {
 
   const handleDownload = async (doc) => {
     try {
+      if (doc.source === 'hr') {
+        const hrRes = await api.get(`/employee/hr-documents/${encodeURIComponent(doc.id)}/download`);
+        const dl = hrRes.data?.data;
+        if (hrRes.data?.success && dl?.url) {
+          window.open(dl.url, '_blank', 'noopener,noreferrer');
+          return;
+        }
+      }
       const res = await api.get(`/employee/payroll/documents/${doc.id}/download`, {
         responseType: 'blob',
         maxRedirects: 0,

@@ -20,7 +20,7 @@ import { useAttendanceGate } from './attendance/AttendanceGate';
 const MyIncentives = React.lazy(() => import('./incentives/MyIncentives'));
 const EmployeeMySalary = React.lazy(() => import('./payroll/EmployeeMySalary'));
 const EmployeePayslip = React.lazy(() => import('./payroll/EmployeePayslip'));
-const EmployeeDocumentsReports = React.lazy(() => import('./hr/EmployeeDocumentsReports'));
+const EmployeeDocumentsReports = React.lazy(() => import('./payroll/EmployeeDocumentsReports'));
 const EmployeeSalesReports = React.lazy(() => import('./reports/EmployeeSalesReports'));
 
 // Static Banner Image Assets
@@ -2491,28 +2491,30 @@ export default function EmployeeDashboardRedesigned() {
                       </h3>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const target = hrDepartmentModules.find(m => m.id === activeHrModule)?.route;
-                        if (target) navigate(target);
-                      }}
-                      style={{
-                        background: C.card,
-                        border: `1px solid ${C.border}`,
-                        color: C.primary,
-                        padding: '6px 12px',
-                        borderRadius: '8px',
-                        fontSize: '12px',
-                        fontWeight: 700,
-                        cursor: 'pointer',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '6px'
-                      }}
-                    >
-                      <FaExternalLinkAlt size={10} /> Open in Dedicated Full Page
-                    </button>
+                    {activeHrModule !== 'payslip' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const target = hrDepartmentModules.find(m => m.id === activeHrModule)?.route;
+                          if (target) navigate(target);
+                        }}
+                        style={{
+                          background: C.card,
+                          border: `1px solid ${C.border}`,
+                          color: C.primary,
+                          padding: '6px 12px',
+                          borderRadius: '8px',
+                          fontSize: '12px',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '6px'
+                        }}
+                      >
+                        <FaExternalLinkAlt size={10} /> Open in Dedicated Full Page
+                      </button>
+                    )}
                   </div>
 
                   {/* Render the Existing Component */}
