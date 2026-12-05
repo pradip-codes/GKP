@@ -687,8 +687,54 @@ const getMyAttendance = async ({ reqUser, month, year, limit = 31, page = 1 }) =
     };
   }
 
-  const offset = (parseInt(page, 10) - 1) * parseInt(limit, 10);
+  const pageNum = Math.max(1, parseInt(page, 10) || 1);
+  const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10) || 30));
+  const offset = (pageNum - 1) * limitNum;
   const todayDate = await getKolkataDateString();
+
+  const { rows: empMetaRows } = await query(
+    `SELECT e.joining_date::TEXT AS joining_date, e.user_id, e.designation, u.role
+     FROM employees e
+     LEFT JOIN users u ON u.id = e.user_id
+     WHERE e.id = $1 LIMIT 1`,
+    [authEmpId]
+  ).catch(() => ({ rows: [] }));
+  const empMeta = empMetaRows[0] || {};
+  const joiningDateStr = empMeta.joining_date ? String(empMeta.joining_date).slice(0, 10) : null;
+
+  // Resolve employee-specific weekly off schedule and configured holidays
+  let schedConfig = null;
+  let holidayDateSet = new Set();
+  try {
+    const { resolvePolicyForUser } = require('../auth/workingHours.service');
+    const userCtx = {
+      id: empMeta.user_id || reqUser?.id || null,
+      role: empMeta.role || reqUser?.role || 'EMPLOYEE',
+      designation: empMeta.designation || reqUser?.designation || '',
+      employee_id: authEmpId
+    };
+    const pol = await resolvePolicyForUser(userCtx, 'MONDAY');
+    schedConfig = pol?.scheduleConfig || null;
+
+    const startMonthStr = `${targetYear}-${String(targetMonth).padStart(2, '0')}-01`;
+    const endMonthStr = `${targetYear}-${String(targetMonth).padStart(2, '0')}-${String(new Date(targetYear, targetMonth, 0).getDate()).padStart(2, '0')}`;
+    const { rows: holidayRows } = await query(
+      `SELECT holiday_date::TEXT AS holiday_date
+       FROM admin_working_hour_holidays
+       WHERE is_active = TRUE
+         AND holiday_date >= $1::date AND holiday_date <= $2::date
+         AND (
+           (scope_type = 'USER' AND user_id = $3)
+           OR (scope_type = 'DESIGNATION' AND $4 = ANY(designations))
+           OR (scope_type = 'ROLE' AND $5 = ANY(roles))
+           OR (scope_type = 'GLOBAL')
+         )`,
+      [startMonthStr, endMonthStr, userCtx.id, userCtx.designation, String(userCtx.role).toUpperCase()]
+    );
+    holidayDateSet = new Set((holidayRows || []).map((h) => String(h.holiday_date).slice(0, 10)));
+  } catch (whErr) {
+    logger.warn('[ATTENDANCE HISTORY] Weekly-off/holiday lookup skipped:', whErr.message);
+  }
 
   const { rows } = await query(
     `SELECT 
@@ -717,9 +763,8 @@ const getMyAttendance = async ({ reqUser, month, year, limit = 31, page = 1 }) =
      WHERE employee_id = $1 
        AND EXTRACT(MONTH FROM attendance_date) = $2 
        AND EXTRACT(YEAR FROM attendance_date) = $3 
-     ORDER BY attendance_date DESC 
-     LIMIT $4 OFFSET $5`,
-    [authEmpId, targetMonth, targetYear, limit, offset]
+     ORDER BY attendance_date DESC`,
+    [authEmpId, targetMonth, targetYear]
   );
 
   const enrichedRecords = rows.map(r => {
@@ -760,21 +805,56 @@ const getMyAttendance = async ({ reqUser, month, year, limit = 31, page = 1 }) =
     };
   });
 
-  const { rows: [countRow] } = await query(
-    `SELECT COUNT(*)::INT AS total 
-     FROM employee_attendance 
-     WHERE employee_id = $1 
-       AND EXTRACT(MONTH FROM attendance_date) = $2 
-       AND EXTRACT(YEAR FROM attendance_date) = $3`,
-    [authEmpId, targetMonth, targetYear]
-  );
+  // Fill missed past working days (respecting employee weekly-off schedule, holidays, >= joining_date, < todayDate) as ABSENT
+  const dayNames = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+  const existingDates = new Set(enrichedRecords.map((r) => r.attendance_date));
+  const lastDayOfMonth = new Date(targetYear, targetMonth, 0).getDate();
+  for (let d = 1; d <= lastDayOfMonth; d++) {
+    const dateStr = `${targetYear}-${String(targetMonth).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    if (dateStr >= todayDate) continue;
+    if (joiningDateStr && dateStr < joiningDateStr) continue;
+    const dayOfWeek = new Date(Date.UTC(targetYear, targetMonth - 1, d)).getUTCDay();
+    const dayKey = dayNames[dayOfWeek];
+    const isWorkingDay = schedConfig?.[dayKey] ? schedConfig[dayKey].is_working !== false : (dayOfWeek !== 0);
+    if (!isWorkingDay) continue;
+    if (holidayDateSet.has(dateStr)) continue;
+    if (!existingDates.has(dateStr)) {
+      enrichedRecords.push({
+        id: `absent-${dateStr}`,
+        attendance_date: dateStr,
+        date: dateStr,
+        check_in_time: null,
+        check_out_time: null,
+        status: 'ABSENT',
+        verification_status: null,
+        verification_reference: null,
+        source: null,
+        matched_environment_code: null,
+        created_at: null,
+        duration_seconds: null,
+        total_hours: null,
+        is_late: false,
+        is_half_day: false,
+        duration_formatted: '--',
+        display_status: 'ABSENT',
+        is_active: false,
+        is_completed: false,
+        is_missing_checkout: false,
+        is_synthetic_absent: true
+      });
+    }
+  }
+
+  enrichedRecords.sort((a, b) => String(b.attendance_date).localeCompare(String(a.attendance_date)));
+  const totalCount = enrichedRecords.length;
+  const pagedRecords = enrichedRecords.slice(offset, offset + limitNum);
 
   return {
     month: targetMonth,
     year: targetYear,
-    totalRecords: countRow ? countRow.total : 0,
-    total: countRow ? countRow.total : 0,
-    records: enrichedRecords,
+    totalRecords: totalCount,
+    total: totalCount,
+    records: pagedRecords,
   };
 };
 
@@ -850,7 +930,7 @@ const getMySummary = async ({ reqUser, month, year }) => {
   let emp = null;
   try {
     const { rows } = await query(
-      `SELECT e.id, e.employee_id, e.user_id, e.designation, e.department, u.role
+      `SELECT e.id, e.employee_id, e.user_id, e.designation, e.department, e.joining_date::TEXT AS joining_date, u.role
        FROM employees e
        LEFT JOIN users u ON u.id = e.user_id
        WHERE e.id = $1 LIMIT 1`,
@@ -909,9 +989,12 @@ const getMySummary = async ({ reqUser, month, year }) => {
   let elapsedWorkingDays = 0;
 
   const currentKolkataDay = isCurrentMonth ? parseInt(kolkataNow.dateStr.split('-')[2], 10) : daysInMonth;
+  const joiningDateStr = emp?.joining_date ? String(emp.joining_date).slice(0, 10) : null;
+  let pastElapsedWorkingDays = 0;
 
   for (let day = 1; day <= daysInMonth; day++) {
     const dayDateStr = `${targetYear}-${String(targetMonth).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    if (joiningDateStr && dayDateStr < joiningDateStr) continue;
     const dateObj = new Date(Date.UTC(targetYear, targetMonth - 1, day));
     const dayName = dayNames[dateObj.getUTCDay()];
     const dayKey = dayName.toLowerCase();
@@ -927,6 +1010,9 @@ const getMySummary = async ({ reqUser, month, year }) => {
       totalWorkingDays++;
       if (day <= currentKolkataDay) {
         elapsedWorkingDays++;
+      }
+      if (dayDateStr < todayDate) {
+        pastElapsedWorkingDays++;
       }
     }
   }
@@ -987,6 +1073,23 @@ const getMySummary = async ({ reqUser, month, year }) => {
       totalWorkingSeconds += Number(rec.working_seconds || 0);
     }
   }
+
+  // Count missed past working days (< todayDate) that have no attendance record as ABSENT
+  const pastRecordedWorkingDates = new Set(
+    attRecords
+      .filter((rec) => {
+        const dStr = String(rec.attendance_date || '').slice(0, 10);
+        if (!dStr || dStr >= todayDate) return false;
+        if (joiningDateStr && dStr < joiningDateStr) return false;
+        if (holidayDateSet.has(dStr)) return false;
+        const dt = new Date(`${dStr}T12:00:00Z`);
+        const dKey = dayNames[dt.getUTCDay()].toLowerCase();
+        return schedConfig[dKey] ? schedConfig[dKey].is_working !== false : (dKey !== 'sunday');
+      })
+      .map((rec) => String(rec.attendance_date).slice(0, 10))
+  );
+  const unmarkedPastWorkingDays = Math.max(0, pastElapsedWorkingDays - pastRecordedWorkingDates.size);
+  absentCount += unmarkedPastWorkingDays;
 
   // 5. Calculate Attendance Rate % respecting calendar, assigned working days, holidays, weekly offs, and approved leaves
   const activeWorkingDaysDenominator = isCurrentMonth 

@@ -166,9 +166,39 @@ async function getAttendanceSummary(employeeId, year, month, joiningDate = null,
   const presentDays = summary.PRESENT + summary.LATE + summary.HALF_DAY * 0.5;
   const leaveDays = summary.LEAVE;
   const paidDays = presentDays + leaveDays + (summary.HOLIDAY || 0);
-  // LOP only applies when the employee actually has attendance records for the month;
-  // months with zero attendance data are treated as "not yet marked", not fully absent.
-  const lopDays = hasAttendanceData ? Math.max(0, workingDays - paidDays) : 0;
+
+  // Elapsed past working days (< today IST) so zero-attendance past months deduct accurately
+  const todayIstStr = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit'
+  }).format(new Date());
+  const [curY, curM, curD] = todayIstStr.split('-').map(Number);
+  const ymVal = year * 12 + month;
+  const curYmVal = curY * 12 + curM;
+  let elapsedWorkingDays = 0;
+  if (ymVal < curYmVal) {
+    elapsedWorkingDays = workingDays;
+  } else if (ymVal === curYmVal) {
+    const joinMid = joiningDate ? new Date(joiningDate) : null;
+    const joinValid = joinMid && !Number.isNaN(joinMid.getTime())
+      ? new Date(joinMid.getFullYear(), joinMid.getMonth(), joinMid.getDate()) : null;
+    const { lastDay } = monthRange(year, month);
+    for (let d = 1; d < Math.min(curD, lastDay + 1); d++) {
+      const dt = new Date(year, month - 1, d);
+      if (joinValid && dt < joinValid) continue;
+      if (workingDaysType === 'CALENDAR' || workingDaysType === 'FIXED_30' || dt.getDay() !== 0) {
+        elapsedWorkingDays++;
+      }
+    }
+    elapsedWorkingDays = Math.min(workingDays, elapsedWorkingDays);
+  }
+
+  const lopDays = hasAttendanceData
+    ? Math.max(0, workingDays - paidDays)
+    : elapsedWorkingDays;
+  const markedTotalDays = summary.PRESENT + summary.LATE + summary.HALF_DAY + summary.LEAVE + summary.ABSENT + (summary.HOLIDAY || 0);
+  const unmarkedAbsentDays = hasAttendanceData
+    ? Math.max(0, workingDays - markedTotalDays)
+    : elapsedWorkingDays;
 
   return {
     workingDays,
@@ -177,10 +207,10 @@ async function getAttendanceSummary(employeeId, year, month, joiningDate = null,
     lopDays,
     lateCount: summary.LATE,
     halfDays: summary.HALF_DAY,
-    absentDays: summary.ABSENT,
+    absentDays: summary.ABSENT + unmarkedAbsentDays,
     holidays: summary.HOLIDAY || 0,
     weekOffDays: countWeekOffs(year, month),
-    payableDays: hasAttendanceData ? Math.min(workingDays, paidDays) : workingDays,
+    payableDays: Math.max(0, workingDays - lopDays),
     hasAttendanceData,
     raw: summary
   };
@@ -527,7 +557,7 @@ async function upsertPayrollRecord(employeeId, computation, generatedBy, status 
 
 // Generate payroll for all active employees (or a subset) for a month
 async function generateMonthlyPayroll(year, month, employeeIds = null, generatedBy = null) {
-  let empQuery = `SELECT id FROM employees WHERE employee_status IN ('ACTIVE','ONBOARDING')`;
+  let empQuery = `SELECT id FROM employees WHERE employee_status = 'ACTIVE'`;
   const params = [];
   if (Array.isArray(employeeIds) && employeeIds.length > 0) {
     params.push(employeeIds);

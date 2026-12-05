@@ -71,7 +71,7 @@ router.get('/attendance-history', roleCheck('HR', 'SUPER_ADMIN'), async (req, re
     const lastDay = new Date(year, month, 0).getDate();
     const endDate = `${year}-${String(month).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
 
-    const conditions = ['att.attendance_date BETWEEN $1::date AND $2::date'];
+    const conditions = ['1=1'];
     const params = [startDate, endDate];
 
     if (search) {
@@ -82,33 +82,121 @@ router.get('/attendance-history', roleCheck('HR', 'SUPER_ADMIN'), async (req, re
 
     const whereClause = `WHERE ${conditions.join(' AND ')}`;
 
+    const historyCte = `
+      WITH deduped_active_employees AS (
+        SELECT DISTINCT ON (
+          COALESCE(
+            NULLIF(CASE WHEN LENGTH(REGEXP_REPLACE(COALESCE(u.mobile, e.mobile_number, ''), '[^0-9]', '', 'g')) >= 10
+              THEN RIGHT(REGEXP_REPLACE(COALESCE(u.mobile, e.mobile_number, ''), '[^0-9]', '', 'g'), 10)
+            END, ''),
+            NULLIF(LOWER(TRIM(COALESCE(u.email, e.email_id, ''))), ''),
+            e.user_id::TEXT,
+            e.id::TEXT
+          )
+        )
+          e.id,
+          e.employee_id,
+          e.user_id,
+          e.full_name,
+          e.email_id,
+          e.department,
+          e.designation,
+          UPPER(COALESCE(u.role::text, 'EMPLOYEE')) AS user_role,
+          e.joining_date
+        FROM employees e
+        LEFT JOIN users u ON u.id = e.user_id
+        WHERE e.employee_status = 'ACTIVE'
+        ORDER BY
+          COALESCE(
+            NULLIF(CASE WHEN LENGTH(REGEXP_REPLACE(COALESCE(u.mobile, e.mobile_number, ''), '[^0-9]', '', 'g')) >= 10
+              THEN RIGHT(REGEXP_REPLACE(COALESCE(u.mobile, e.mobile_number, ''), '[^0-9]', '', 'g'), 10)
+            END, ''),
+            NULLIF(LOWER(TRIM(COALESCE(u.email, e.email_id, ''))), ''),
+            e.user_id::TEXT,
+            e.id::TEXT
+          ),
+          CASE WHEN e.employee_id ~ '^CAND' THEN 0 WHEN e.employee_id ~ '^EMP' THEN 1 ELSE 2 END,
+          e.created_at ASC NULLS LAST,
+          e.id ASC
+      ),
+      working_dates AS (
+        SELECT d::date AS dt
+        FROM generate_series($1::date, LEAST($2::date, (NOW() AT TIME ZONE 'Asia/Kolkata')::date), '1 day'::interval) d
+      ),
+      combined_history AS (
+        SELECT
+          att.id AS attendance_id,
+          wd.dt AS date,
+          e.employee_id AS employee_code,
+          e.full_name AS employee_name,
+          e.department,
+          att.check_in_time,
+          att.check_out_time,
+          CASE
+            WHEN att.check_in_time IS NOT NULL AND att.check_out_time IS NOT NULL AND att.check_out_time >= att.check_in_time
+            THEN ROUND(EXTRACT(EPOCH FROM (att.check_out_time - att.check_in_time)) / 60)::INT
+            ELSE NULL
+          END AS duration_minutes,
+          COALESCE(att.status, 'ABSENT') AS status
+        FROM deduped_active_employees e
+        CROSS JOIN working_dates wd
+        LEFT JOIN LATERAL (
+          SELECT p.schedule_config
+          FROM admin_working_hour_policies p
+          WHERE p.is_enabled = TRUE
+            AND (
+              (p.scope_type = 'USER' AND (p.user_id = e.user_id OR e.user_id = ANY(p.user_ids)))
+              OR (p.scope_type = 'DESIGNATION' AND (e.designation = ANY(p.designations) OR EXISTS (SELECT 1 FROM unnest(p.designations) dg WHERE LOWER(dg) = LOWER(COALESCE(e.designation, '')))))
+              OR (p.scope_type = 'ROLE' AND e.user_role = ANY(p.roles))
+              OR p.scope_type = 'GLOBAL'
+            )
+          ORDER BY
+            CASE
+              WHEN p.scope_type = 'USER' AND (p.user_id = e.user_id OR e.user_id = ANY(p.user_ids)) THEN 1
+              WHEN p.scope_type = 'DESIGNATION' AND (e.designation = ANY(p.designations) OR EXISTS (SELECT 1 FROM unnest(p.designations) dg WHERE LOWER(dg) = LOWER(COALESCE(e.designation, '')))) THEN 2
+              WHEN p.scope_type = 'ROLE' AND e.user_role = ANY(p.roles) THEN 3
+              ELSE 4
+            END ASC,
+            p.priority DESC,
+            p.created_at DESC
+          LIMIT 1
+        ) pol ON TRUE
+        LEFT JOIN employee_attendance att
+          ON att.employee_id = e.id AND att.attendance_date = wd.dt
+        ${whereClause}
+          AND (e.joining_date IS NULL OR wd.dt >= e.joining_date::date)
+          AND (
+            att.id IS NOT NULL
+            OR (
+              wd.dt < (NOW() AT TIME ZONE 'Asia/Kolkata')::date
+              AND COALESCE(((pol.schedule_config -> TRIM(LOWER(TO_CHAR(wd.dt, 'Day')))) ->> 'is_working')::boolean, EXTRACT(DOW FROM wd.dt) <> 0) = TRUE
+              AND NOT EXISTS (
+                SELECT 1 FROM admin_working_hour_holidays h
+                WHERE h.is_active = TRUE
+                  AND h.holiday_date = wd.dt
+                  AND (
+                    (h.scope_type = 'USER' AND h.user_id = e.user_id)
+                    OR (h.scope_type = 'DESIGNATION' AND e.designation = ANY(h.designations))
+                    OR (h.scope_type = 'ROLE' AND e.user_role = ANY(h.roles))
+                    OR h.scope_type = 'GLOBAL'
+                  )
+              )
+            )
+          )
+      )
+    `;
+
     const [countRes, rowsRes] = await Promise.all([
       query(
-        `SELECT COUNT(att.id)::INT AS total
-         FROM employee_attendance att
-         JOIN employees e ON e.id = att.employee_id
-         ${whereClause}`,
+        `${historyCte}
+         SELECT COUNT(*)::INT AS total FROM combined_history`,
         params
       ),
       query(
-        `SELECT
-           att.id AS attendance_id,
-           att.attendance_date AS date,
-           e.employee_id AS employee_code,
-           e.full_name AS employee_name,
-           e.department,
-           att.check_in_time,
-           att.check_out_time,
-           CASE
-             WHEN att.check_in_time IS NOT NULL AND att.check_out_time IS NOT NULL AND att.check_out_time >= att.check_in_time
-             THEN ROUND(EXTRACT(EPOCH FROM (att.check_out_time - att.check_in_time)) / 60)::INT
-             ELSE NULL
-           END AS duration_minutes,
-           att.status
-         FROM employee_attendance att
-         JOIN employees e ON e.id = att.employee_id
-         ${whereClause}
-         ORDER BY att.attendance_date DESC, att.check_in_time DESC NULLS LAST, e.full_name ASC
+        `${historyCte}
+         SELECT *
+         FROM combined_history
+         ORDER BY date DESC, check_in_time DESC NULLS LAST, employee_name ASC
          LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
         [...params, limit, offset]
       )
