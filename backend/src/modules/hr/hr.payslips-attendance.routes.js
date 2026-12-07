@@ -150,7 +150,7 @@ router.get('/attendance-history', roleCheck('HR', 'SUPER_ADMIN'), async (req, re
       combined_history AS (
         SELECT
           att.id AS attendance_id,
-          wd.dt AS date,
+          TO_CHAR(wd.dt, 'YYYY-MM-DD') AS date,
           e.employee_id AS employee_code,
           e.full_name AS employee_name,
           e.department,
@@ -214,7 +214,7 @@ router.get('/attendance-history', roleCheck('HR', 'SUPER_ADMIN'), async (req, re
     const finalParams = [...params];
     if (rawStatus && rawStatus !== 'ALL') {
       finalParams.push(rawStatus);
-      statusFilterClause = `WHERE UPPER(status) = $${finalParams.length}`;
+      statusFilterClause = `WHERE UPPER(REPLACE(REPLACE(TRIM(status), ' ', '_'), '-', '_')) = $${finalParams.length}`;
     }
 
     const [countRes, rowsRes] = await Promise.all([

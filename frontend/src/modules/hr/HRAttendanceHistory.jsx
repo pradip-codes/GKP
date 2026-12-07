@@ -39,8 +39,12 @@ function getAvatarColor(name) {
   return AVATAR_COLORS[Math.abs(hash) % AVATAR_COLORS.length];
 }
 
+function normalizeStatusKey(status) {
+  return String(status || '').trim().toUpperCase().replace(/[\s-]+/g, '_');
+}
+
 function getStatusBadgeStyle(status) {
-  const normalized = String(status || '').toUpperCase();
+  const normalized = normalizeStatusKey(status);
   if (normalized === 'PRESENT') return { background: '#ECFDF5', color: '#065F46', border: '1px solid #A7F3D0' };
   if (normalized === 'LATE') return { background: '#FFFBEB', color: '#92400E', border: '1px solid #FDE68A' };
   if (normalized === 'HALF_DAY') return { background: '#FFF7ED', color: '#C2410C', border: '1px solid #FDBA74' };
@@ -83,8 +87,18 @@ export default function HRAttendanceHistory() {
     setLoading(true);
     setError('');
 
+    const [selYear, selMonth] = String(selectedDate || '').split('-');
+
     api.get('/hr/attendance-history', {
-      params: { date: selectedDate, status: statusFilter, search, page, limit: 50 }
+      params: {
+        date: selectedDate,
+        month: selMonth ? String(Number(selMonth)) : undefined,
+        year: selYear || undefined,
+        status: statusFilter,
+        search,
+        page,
+        limit: 50
+      }
     })
       .then((response) => {
         if (active && response.data?.success) setResult(response.data.data);
@@ -116,7 +130,12 @@ export default function HRAttendanceHistory() {
     fontSize: 14
   };
   const pagination = result?.pagination || {};
-  const records = result?.data || [];
+  const rawRecords = result?.data || [];
+  const records = rawRecords.filter((record) => {
+    const matchesDate = !selectedDate || String(record.date || '').slice(0, 10) === selectedDate;
+    const matchesStatus = statusFilter === 'ALL' || normalizeStatusKey(record.status) === statusFilter;
+    return matchesDate && matchesStatus;
+  });
 
   return (
     <div style={{ background: C.bg, minHeight: '100%', padding: '22px 24px', color: C.text }}>
@@ -212,7 +231,6 @@ export default function HRAttendanceHistory() {
                 </thead>
                 <tbody>
                   {records.map((record) => {
-                    const isCurrentlyWorking = Boolean(record.check_in_time && !record.check_out_time);
                     return (
                       <tr key={record.attendance_id || `${record.employee_code}-${record.date}`} style={{ color: C.text, fontSize: 13 }}>
                         <td style={{ padding: '13px 15px', borderBottom: `1px solid ${C.border}`, fontWeight: 800 }}>
@@ -245,26 +263,7 @@ export default function HRAttendanceHistory() {
                         <td style={{ padding: '13px 15px', borderBottom: `1px solid ${C.border}` }}>{formatDate(record.date)}</td>
                         <td style={{ padding: '13px 15px', borderBottom: `1px solid ${C.border}` }}>{formatTime(record.check_in_time)}</td>
                         <td style={{ padding: '13px 15px', borderBottom: `1px solid ${C.border}` }}>
-                          {isCurrentlyWorking ? (
-                            <span
-                              style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                padding: '3px 9px',
-                                borderRadius: 999,
-                                fontSize: 11,
-                                fontWeight: 700,
-                                background: '#EFF6FF',
-                                color: '#1D4ED8',
-                                border: '1px solid #BFDBFE',
-                                whiteSpace: 'nowrap'
-                              }}
-                            >
-                              Currently Working
-                            </span>
-                          ) : (
-                            formatTime(record.check_out_time)
-                          )}
+                          {formatTime(record.check_out_time)}
                         </td>
                         <td style={{ padding: '13px 15px', borderBottom: `1px solid ${C.border}` }}>{record.duration_display || '—'}</td>
                         <td style={{ padding: '13px 15px', borderBottom: `1px solid ${C.border}` }}>
