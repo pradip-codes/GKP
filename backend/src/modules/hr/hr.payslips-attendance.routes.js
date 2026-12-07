@@ -517,7 +517,7 @@ router.post(
           const pYear = existing.year || parseInt(yStr, 10);
           const pMonth = existing.month || parseInt(mStr, 10);
           const comp = await payrollService.computePayroll(existing.employee_id, pYear, pMonth);
-          const savedPr = await payrollService.upsertPayrollRecord(existing.employee_id, comp, req.user.id, 'APPROVED');
+          const savedPr = await payrollService.upsertPayrollRecord(existing.employee_id, comp, req.user.id, 'APPROVED', client);
           resolvedPayrollRecordId = savedPr?.id || resolvedPayrollRecordId;
           if (resolvedPayrollRecordId) {
             try {
@@ -585,10 +585,10 @@ router.post(
         await client.query('SAVEPOINT upd_pr_id_sp');
         const upd = await client.query(
           `UPDATE payslip_requests
-           SET status = $2,
+           SET status = $2::varchar,
                payroll_verified = $3,
                review_note = $4,
-               rejection_reason = CASE WHEN $2 = 'REJECTED' THEN $4 ELSE NULL END,
+               rejection_reason = CASE WHEN $2::varchar = 'REJECTED' THEN $4 ELSE NULL END,
                reviewed_by = $5,
                reviewed_at = NOW(),
                payslip_file_key = COALESCE($6, payslip_file_key),
@@ -607,10 +607,10 @@ router.post(
         if (updErr.code !== '42703' && updErr.code !== '23505') throw updErr;
         const updFallback = await client.query(
           `UPDATE payslip_requests
-           SET status = $2,
+           SET status = $2::varchar,
                payroll_verified = $3,
                review_note = $4,
-               rejection_reason = CASE WHEN $2 = 'REJECTED' THEN $4 ELSE NULL END,
+               rejection_reason = CASE WHEN $2::varchar = 'REJECTED' THEN $4 ELSE NULL END,
                reviewed_by = $5,
                reviewed_at = NOW(),
                payslip_file_key = COALESCE($6, payslip_file_key),

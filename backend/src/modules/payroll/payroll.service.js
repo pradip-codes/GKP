@@ -452,9 +452,11 @@ async function computePayroll(employeeId, year, month) {
 }
 
 // ── Persist / upsert a payroll record ─────────────────────────────────────────
-async function upsertPayrollRecord(employeeId, computation, generatedBy, status = 'PENDING_APPROVAL') {
+async function upsertPayrollRecord(employeeId, computation, generatedBy, status = 'PENDING_APPROVAL', dbClient = null) {
+  const execQuery = dbClient ? (text, p) => dbClient.query(text, p) : query;
+
   // Never overwrite existing APPROVED or PAID payroll records
-  const { rows: existingLocked } = await query(
+  const { rows: existingLocked } = await execQuery(
     `SELECT * FROM payroll_records WHERE employee_id = $1 AND year = $2 AND month = $3 LIMIT 1`,
     [employeeId, computation.year, computation.month]
   );
@@ -479,7 +481,8 @@ async function upsertPayrollRecord(employeeId, computation, generatedBy, status 
     status, generatedBy || null
   ];
   try {
-    const { rows } = await query(
+    if (dbClient) await dbClient.query('SAVEPOINT upsert_pr_sp');
+    const { rows } = await execQuery(
       `INSERT INTO payroll_records (
         employee_id, month, year, working_days, present_days, leave_days, lop_days, late_count,
         incentive_amount, overtime_amount, overtime_hours, bonus_amount, other_earnings_amount, advance_recovery_amount,
@@ -512,11 +515,13 @@ async function upsertPayrollRecord(employeeId, computation, generatedBy, status 
       RETURNING *`,
       params
     );
+    if (dbClient) await dbClient.query('RELEASE SAVEPOINT upsert_pr_sp');
     return rows[0];
   } catch (err) {
+    if (dbClient) await dbClient.query('ROLLBACK TO SAVEPOINT upsert_pr_sp').catch(() => {});
     if (err.code !== '42703') throw err;
     // Fallback if migrate_payroll_v2 columns have not been applied yet
-    const { rows } = await query(
+    const { rows } = await execQuery(
       `INSERT INTO payroll_records (
         employee_id, month, year, working_days, present_days, leave_days, lop_days, late_count,
         incentive_amount, earnings, deductions, employer_contributions,
