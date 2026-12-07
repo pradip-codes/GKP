@@ -379,11 +379,23 @@ router.post('/candidates/:id/interview', async (req, res, next) => {
       }).catch(e => logger.warn(`[SELECT-FEEDBACK-EMAIL] Failed to send selection email to ${updatedCandidate.email_id}: ${e.message}`));
     }
 
+    if (normalizedStatus === 'REJECTED' && updatedCandidate.email_id && typeof sendCandidateRejectionEmail === 'function') {
+      sendCandidateRejectionEmail({
+        candidateEmail: updatedCandidate.email_id,
+        candidateName: updatedCandidate.full_name,
+        referenceCode: updatedCandidate.reference_code,
+        targetRole: updatedCandidate.target_role || updatedCandidate.current_designation,
+        rejectionReason: interview_feedback || updatedCandidate.interview_feedback || 'Not meeting selection criteria'
+      }).catch(e => logger.warn(`[REJECT-FEEDBACK-EMAIL] Failed to send rejection email to ${updatedCandidate.email_id}: ${e.message}`));
+    }
+
     res.json({
       success: true,
       message: normalizedStatus === 'SELECTED'
         ? 'Interview details updated and selection notification email sent.'
-        : 'Interview details updated',
+        : normalizedStatus === 'REJECTED'
+          ? 'Candidate marked as Rejected and rejection notification email sent.'
+          : 'Interview details updated',
       data: updatedCandidate
     });
   } catch (err) {

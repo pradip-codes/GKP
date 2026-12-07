@@ -293,28 +293,13 @@ export default function HRDashboard() {
     }
   };
 
-  const handleRejectCandidate = async (cand) => {
-    const reason = window.prompt(`Reject candidate ${cand.full_name} (${cand.reference_code})?\n\nEnter reason for rejection:`, 'Not meeting selection criteria');
-    if (reason === null) return;
-    if (!window.confirm(`Are you sure you want to reject and archive ${cand.full_name}'s application? A formal notification email will be dispatched.`)) return;
-    try {
-      const res = await api.post(`/hr/candidates/${cand.id}/reject`, { rejection_reason: reason || 'Not meeting selection criteria' });
-      if (res.data.success) {
-        alert('Candidate record updated and notification email sent.');
-        fetchHRData();
-      }
-    } catch (err) {
-      alert(err.response?.data?.message || 'Rejection failed');
-    }
-  };
-
   const handleFeedbackSubmit = async (e) => {
     e.preventDefault();
     if (!interviewModal) return;
     try {
       const res = await api.post(`/hr/candidates/${interviewModal.id}/interview`, feedbackForm);
       if (res.data.success) {
-        alert('Interview feedback recorded successfully.');
+        alert(res.data.message || 'Interview feedback recorded successfully.');
         setInterviewModal(null);
         fetchHRData();
       }
@@ -838,27 +823,6 @@ export default function HRDashboard() {
                                   </button>
                                 );
                               })()}
-                              {!isSuperAdmin && (
-                                <button 
-                                  onClick={() => handleRejectCandidate(cand)}
-                                  title="Archive application and dispatch rejection notification"
-                                  style={{ 
-                                    background: 'transparent', 
-                                    color: '#991B1B', 
-                                    border: '1px solid rgba(239, 68, 68, 0.3)', 
-                                    padding: '5px 8px', 
-                                    borderRadius: '4px', 
-                                    fontSize: '12px', 
-                                    fontWeight: 500, 
-                                    cursor: 'pointer', 
-                                    display: 'inline-flex', 
-                                    alignItems: 'center', 
-                                    gap: '4px' 
-                                  }}
-                                >
-                                  <FaTimesCircle style={{ fontSize: '11px' }} /> Reject
-                                </button>
-                              )}
                             </div>
                           </td>
                         </tr>
