@@ -70,17 +70,10 @@ export default function SeniorHRReports() {
 
     (async () => {
       try {
-        let page = 1;
-        let totalPages = 1;
-        const all = [];
-        do {
-          const res = await api.get('/employees', { params: { page, limit: 100 } });
-          if (!res.data?.success) break;
-          all.push(...(res.data.data || []));
-          totalPages = res.data.totalPages || 1;
-          page += 1;
-        } while (page <= totalPages);
-        if (active) setEmployees(all);
+        const res = await api.get('/hr/employees');
+        if (active && res.data?.success) {
+          setEmployees(res.data.data || []);
+        }
       } catch (err) {
         if (active) setEmpError(err.response?.data?.message || 'Unable to load employee records.');
       } finally {
