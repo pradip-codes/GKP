@@ -52,24 +52,48 @@ async function storeOfficialPayslipPdf(file) {
   return { url: `/uploads/official-payslips/${filename}`, key: null, originalFilename: file.originalname };
 }
 
-// GET /api/v1/hr/attendance-history?month&year&search&page&limit
+// GET /api/v1/hr/attendance-history?date&month&year&status&search&page&limit
 router.get('/attendance-history', roleCheck('HR', 'SUPER_ADMIN'), async (req, res, next) => {
   try {
     const now = new Date();
-    const month = parseInt(req.query.month || (now.getMonth() + 1), 10);
-    const year = parseInt(req.query.year || now.getFullYear(), 10);
+    const rawDate = String(req.query.date || '').trim();
+    const rawStatus = String(req.query.status || 'ALL').trim().toUpperCase();
     const page = Math.max(1, parseInt(req.query.page || '1', 10) || 1);
     const limit = Math.min(100, Math.max(1, parseInt(req.query.limit || '50', 10) || 50));
     const offset = (page - 1) * limit;
     const search = String(req.query.search || '').trim();
 
-    if (!Number.isInteger(month) || month < 1 || month > 12 || !Number.isInteger(year) || year < 2000 || year > 2100) {
-      return error(res, 'Invalid month or year', 400);
+    let startDate;
+    let endDate;
+
+    if (rawDate) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(rawDate)) {
+        return error(res, 'Invalid date format. Expected YYYY-MM-DD', 400);
+      }
+      const [y, m, d] = rawDate.split('-').map(Number);
+      const parsed = new Date(Date.UTC(y, m - 1, d));
+      if (parsed.getUTCFullYear() !== y || parsed.getUTCMonth() + 1 !== m || parsed.getUTCDate() !== d) {
+        return error(res, 'Invalid calendar date', 400);
+      }
+      startDate = rawDate;
+      endDate = rawDate;
+    } else {
+      const month = parseInt(req.query.month || (now.getMonth() + 1), 10);
+      const year = parseInt(req.query.year || now.getFullYear(), 10);
+
+      if (!Number.isInteger(month) || month < 1 || month > 12 || !Number.isInteger(year) || year < 2000 || year > 2100) {
+        return error(res, 'Invalid month or year', 400);
+      }
+
+      startDate = `${year}-${String(month).padStart(2, '0')}-01`;
+      const lastDay = new Date(year, month, 0).getDate();
+      endDate = `${year}-${String(month).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
     }
 
-    const startDate = `${year}-${String(month).padStart(2, '0')}-01`;
-    const lastDay = new Date(year, month, 0).getDate();
-    const endDate = `${year}-${String(month).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+    const ALLOWED_STATUS_FILTERS = ['ALL', 'LATE', 'HALF_DAY', 'ABSENT', 'PRESENT', 'PART_TIME', 'LEAVE'];
+    if (rawStatus && !ALLOWED_STATUS_FILTERS.includes(rawStatus)) {
+      return error(res, 'Invalid status filter', 400);
+    }
 
     const conditions = ['1=1'];
     const params = [startDate, endDate];
@@ -186,19 +210,27 @@ router.get('/attendance-history', roleCheck('HR', 'SUPER_ADMIN'), async (req, re
       )
     `;
 
+    let statusFilterClause = '';
+    const finalParams = [...params];
+    if (rawStatus && rawStatus !== 'ALL') {
+      finalParams.push(rawStatus);
+      statusFilterClause = `WHERE UPPER(status) = $${finalParams.length}`;
+    }
+
     const [countRes, rowsRes] = await Promise.all([
       query(
         `${historyCte}
-         SELECT COUNT(*)::INT AS total FROM combined_history`,
-        params
+         SELECT COUNT(*)::INT AS total FROM combined_history ${statusFilterClause}`,
+        finalParams
       ),
       query(
         `${historyCte}
          SELECT *
          FROM combined_history
+         ${statusFilterClause}
          ORDER BY date DESC, check_in_time DESC NULLS LAST, employee_name ASC
-         LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
-        [...params, limit, offset]
+         LIMIT $${finalParams.length + 1} OFFSET $${finalParams.length + 2}`,
+        [...finalParams, limit, offset]
       )
     ]);
 
