@@ -334,6 +334,24 @@ export default function HRDashboard() {
     );
   });
 
+  // Helper: format registration date & check if registered today
+  const getRegistrationDateInfo = (dateVal) => {
+    if (!dateVal) return null;
+    const d = new Date(dateVal);
+    if (Number.isNaN(d.getTime())) return null;
+    const now = new Date();
+    const isToday =
+      d.getFullYear() === now.getFullYear() &&
+      d.getMonth() === now.getMonth() &&
+      d.getDate() === now.getDate();
+    const formatted = d.toLocaleDateString('en-IN', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric'
+    });
+    return { formatted, isToday };
+  };
+
   // Calm semantic status pill mapper
   const renderStatusBadge = (status) => {
     let bg = 'rgba(100, 116, 139, 0.08)';
@@ -664,7 +682,33 @@ export default function HRDashboard() {
                           style={{ borderBottom: `1px solid ${C.border}` }}
                         >
                           <td style={{ padding: '12px 16px', fontFamily: MONO_FONT, fontWeight: 600, color: C.teal || '#0F766E' }}>
-                            {cand.reference_code}
+                            <div>{cand.reference_code}</div>
+                            {(() => {
+                              const regInfo = getRegistrationDateInfo(cand.created_at);
+                              if (!regInfo) return null;
+                              return (
+                                <div
+                                  style={{
+                                    marginTop: '4px',
+                                    fontFamily: 'inherit',
+                                    fontSize: '11px',
+                                    fontWeight: regInfo.isToday ? 600 : 400,
+                                    color: regInfo.isToday ? '#15803D' : C.textMid,
+                                    display: 'inline-block',
+                                    ...(regInfo.isToday
+                                      ? {
+                                          background: '#DCFCE7',
+                                          border: '1px solid #86EFAC',
+                                          padding: '1px 6px',
+                                          borderRadius: '4px'
+                                        }
+                                      : {})
+                                  }}
+                                >
+                                  {regInfo.formatted}
+                                </div>
+                              );
+                            })()}
                           </td>
                           <td style={{ padding: '12px 16px' }}>
                             <div style={{ fontWeight: 600, color: C.text }}>{cand.full_name}</div>
@@ -768,27 +812,32 @@ export default function HRDashboard() {
                                   <FaStar style={{ fontSize: '11px', color: '#D97706' }} /> Feedback
                                 </button>
                               )}
-                              {!isSuperAdmin && cand.interview_status !== 'EMPLOYEE_CREATED' && (
-                                <button 
-                                  onClick={() => handleOpenSelectModal(cand)}
-                                  title="Allocate Employee ID and complete onboarding"
-                                  style={{ 
-                                    background: C.teal || '#0F766E', 
-                                    color: '#ffffff', 
-                                    border: 'none', 
-                                    padding: '5px 10px', 
-                                    borderRadius: '4px', 
-                                    fontSize: '12px', 
-                                    fontWeight: 600, 
-                                    cursor: 'pointer', 
-                                    display: 'inline-flex', 
-                                    alignItems: 'center', 
-                                    gap: '4px' 
-                                  }}
-                                >
-                                  <FaUserCheck style={{ fontSize: '11px' }} /> Onboard
-                                </button>
-                              )}
+                              {!isSuperAdmin && cand.interview_status !== 'EMPLOYEE_CREATED' && (() => {
+                                const canOnboard = (cand.interview_status || '').toUpperCase() === 'SELECTED';
+                                return (
+                                  <button 
+                                    disabled={!canOnboard}
+                                    onClick={() => canOnboard && handleOpenSelectModal(cand)}
+                                    title={canOnboard ? 'Allocate Employee ID and complete onboarding' : 'Candidate must be Selected before onboarding'}
+                                    style={{ 
+                                      background: canOnboard ? '#16A34A' : '#E2E8F0', 
+                                      color: canOnboard ? '#ffffff' : '#64748B', 
+                                      border: canOnboard ? 'none' : '1px solid #CBD5E1', 
+                                      padding: '5px 10px', 
+                                      borderRadius: '4px', 
+                                      fontSize: '12px', 
+                                      fontWeight: 600, 
+                                      cursor: canOnboard ? 'pointer' : 'not-allowed', 
+                                      opacity: canOnboard ? 1 : 0.75,
+                                      display: 'inline-flex', 
+                                      alignItems: 'center', 
+                                      gap: '4px' 
+                                    }}
+                                  >
+                                    <FaUserCheck style={{ fontSize: '11px' }} /> Onboard
+                                  </button>
+                                );
+                              })()}
                               {!isSuperAdmin && (
                                 <button 
                                   onClick={() => handleRejectCandidate(cand)}
@@ -1135,18 +1184,34 @@ export default function HRDashboard() {
                 >
                   Dismiss
                 </button>
-                {viewCandModal.interview_status !== 'EMPLOYEE_CREATED' && !isSuperAdmin && (
-                  <button 
-                    onClick={() => { 
-                      const cand = viewCandModal; 
-                      setViewCandModal(null); 
-                      handleOpenSelectModal(cand); 
-                    }} 
-                    style={{ background: C.teal || '#0F766E', color: '#fff', border: 'none', padding: '7px 16px', borderRadius: '6px', fontSize: '13px', fontWeight: 600, cursor: 'pointer' }}
-                  >
-                    Onboard Candidate
-                  </button>
-                )}
+                {viewCandModal.interview_status !== 'EMPLOYEE_CREATED' && !isSuperAdmin && (() => {
+                  const canOnboard = (viewCandModal.interview_status || '').toUpperCase() === 'SELECTED';
+                  return (
+                    <button 
+                      disabled={!canOnboard}
+                      onClick={() => { 
+                        if (!canOnboard) return;
+                        const cand = viewCandModal; 
+                        setViewCandModal(null); 
+                        handleOpenSelectModal(cand); 
+                      }} 
+                      title={canOnboard ? 'Allocate Employee ID and complete onboarding' : 'Candidate must be Selected before onboarding'}
+                      style={{ 
+                        background: canOnboard ? '#16A34A' : '#E2E8F0', 
+                        color: canOnboard ? '#fff' : '#64748B', 
+                        border: canOnboard ? 'none' : '1px solid #CBD5E1', 
+                        padding: '7px 16px', 
+                        borderRadius: '6px', 
+                        fontSize: '13px', 
+                        fontWeight: 600, 
+                        cursor: canOnboard ? 'pointer' : 'not-allowed',
+                        opacity: canOnboard ? 1 : 0.75
+                      }}
+                    >
+                      Onboard Candidate
+                    </button>
+                  );
+                })()}
               </div>
             </div>
           </div>
