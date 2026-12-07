@@ -107,7 +107,14 @@ export default function EmployeeLayout() {
     return () => { isMounted = false; };
   }, []);
 
-  const isManagerOrTL = user?.designation === 'Manager' || user?.designation === 'Team Leader' || user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN';
+  const desgUpper = String(user?.designation || '').toUpperCase();
+  const hLevelUpper = String(user?.hierarchy_level || '').toUpperCase();
+  const isManagerOrTL =
+    desgUpper.includes('BRANCH HEAD') || desgUpper.includes('BRANCH_HEAD') || hLevelUpper === 'BRANCH_HEAD' ||
+    desgUpper.includes('SENIOR MANAGER') || desgUpper.includes('SENIOR_MANAGER') || hLevelUpper === 'SENIOR_MANAGER' ||
+    desgUpper.includes('MANAGER') || hLevelUpper === 'MANAGER' ||
+    desgUpper.includes('TEAM LEADER') || desgUpper === 'TL' || hLevelUpper === 'TEAM_LEADER' || hLevelUpper === 'TL' ||
+    user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN';
   const status = (user?.employee_status || user?.status || user?.activation_status || '').toUpperCase();
   const isApproved = status === 'APPROVED' || status === 'ACTIVE';
 
