@@ -144,7 +144,7 @@ console.log('\nTest 3: PostgreSQL Parameter Mapping & Type Casting Integrity');
   // queryParams has 16 elements ($1 - $16, appending limit and offset)
   // countQueryParams has 14 elements ($1 - $14)
 
-  // Extract interpolated helper clauses: statusFilterBlockSQL and partnerTeamScopeSQL
+  // Extract interpolated helper clauses: statusFilterBlockSQL, partnerTeamScopeSQL, and selectedBankFilterSQL
   const statusFilterBlockMatch = appControllerFile.match(/const statusFilterBlockSQL = `([\s\S]*?)`;/);
   assert.ok(statusFilterBlockMatch, 'statusFilterBlockSQL must be defined in application.controller.js');
   const statusFilterBlockSQL = statusFilterBlockMatch[1];
@@ -153,11 +153,24 @@ console.log('\nTest 3: PostgreSQL Parameter Mapping & Type Casting Integrity');
   assert.ok(partnerTeamScopeMatch, 'partnerTeamScopeSQL must be defined in application.controller.js');
   const partnerTeamScopeSQL = partnerTeamScopeMatch[1];
 
+  const selectedBankFilterMatch = appControllerFile.match(/let selectedBankFilterSQL = `([\s\S]*?)`;/);
+  assert.ok(selectedBankFilterMatch, 'selectedBankFilterSQL must be defined in application.controller.js');
+  const selectedBankFilterSQL = selectedBankFilterMatch[1];
+
+  // Verify every branch of selectedBankFilterSQL references $4::uuid
+  const selectedBankBlockMatch = appControllerFile.match(/let selectedBankFilterSQL = [\s\S]*?if \(!isPartnerOrTeam/);
+  assert.ok(selectedBankBlockMatch, 'selectedBankFilterSQL block must exist');
+  const selectedBankAssignments = [...selectedBankBlockMatch[0].matchAll(/selectedBankFilterSQL = `([\s\S]*?)`;/g)];
+  assert.ok(selectedBankAssignments.length >= 3, 'All selectedBankFilterSQL branches must be present');
+  for (const branch of selectedBankAssignments) {
+    assert.ok(branch[1].includes('$4::uuid'), 'Every selectedBankFilterSQL branch must cast $4::uuid');
+  }
+
   // Verify listQuerySQL parameter references:
   // Must contain $1 through $16 without skipping any number
   const listQueryMatch = appControllerFile.match(/const listQuerySQL = `([\s\S]*?)`;/);
   assert.ok(listQueryMatch, 'listQuerySQL must be defined in application.controller.js');
-  const fullListSQL = listQueryMatch[1] + '\n' + statusFilterBlockSQL + '\n' + partnerTeamScopeSQL;
+  const fullListSQL = listQueryMatch[1] + '\n' + statusFilterBlockSQL + '\n' + partnerTeamScopeSQL + '\n' + selectedBankFilterSQL;
 
   for (let i = 1; i <= 16; i++) {
     const placeholder = `$${i}`;
@@ -177,7 +190,7 @@ console.log('\nTest 3: PostgreSQL Parameter Mapping & Type Casting Integrity');
   // Must contain $1 through $14 without skipping any number
   const countQueryMatch = appControllerFile.match(/const countQuerySQL = `([\s\S]*?)`;/);
   assert.ok(countQueryMatch, 'countQuerySQL must be defined in application.controller.js');
-  const fullCountSQL = countQueryMatch[1] + '\n' + statusFilterBlockSQL + '\n' + partnerTeamScopeSQL;
+  const fullCountSQL = countQueryMatch[1] + '\n' + statusFilterBlockSQL + '\n' + partnerTeamScopeSQL + '\n' + selectedBankFilterSQL;
 
   for (let i = 1; i <= 14; i++) {
     const placeholder = `$${i}`;
@@ -195,7 +208,7 @@ console.log('\nTest 3: PostgreSQL Parameter Mapping & Type Casting Integrity');
   // Verify statusCountsSQL parameter references:
   const statusCountsMatch = appControllerFile.match(/const statusCountsSQL = `([\s\S]*?)`;/);
   assert.ok(statusCountsMatch, 'statusCountsSQL must be defined in application.controller.js');
-  const fullStatusCountsSQL = statusCountsMatch[1] + '\n' + statusFilterBlockSQL + '\n' + partnerTeamScopeSQL;
+  const fullStatusCountsSQL = statusCountsMatch[1] + '\n' + statusFilterBlockSQL + '\n' + partnerTeamScopeSQL + '\n' + selectedBankFilterSQL;
 
   for (let i = 1; i <= 14; i++) {
     const placeholder = `$${i}`;

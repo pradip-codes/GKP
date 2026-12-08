@@ -155,7 +155,7 @@ export default function ManageApplications() {
     };
     fetchAgents();
 
-    api.get('/banks')
+    api.get('/banks', { params: { limit: 1000 } })
       .then(res => {
         let bArr = res.data?.data || res.data || [];
         if (!Array.isArray(bArr) && typeof bArr === 'object') {
@@ -1097,11 +1097,27 @@ export default function ManageApplications() {
                   onChange={e => { setBankFilter(e.target.value); setPage(1); }}
                 >
                   <option value="all">All Banks</option>
-                  {(banksList.length > 0 ? banksList : assignedList).map(b => (
-                    <option key={b.id || b.bank_id} value={b.id || b.bank_id}>
-                      {b.name || b.bank_name || b.short_code} {b.short_code ? `(${b.short_code})` : ''}
-                    </option>
-                  ))}
+                  {(() => {
+                    const sourceBanks = (isRemarkOperatorUser && assignedList.length > 0)
+                      ? assignedList
+                      : (banksList.length > 0 ? banksList : assignedList);
+                    const seenBankIds = new Set();
+                    return sourceBanks
+                      .filter((b) => {
+                        const id = b.bank_id || b.id;
+                        if (!id || seenBankIds.has(id)) return false;
+                        seenBankIds.add(id);
+                        return true;
+                      })
+                      .map((b) => {
+                        const bankId = b.bank_id || b.id;
+                        return (
+                          <option key={bankId} value={bankId}>
+                            {b.name || b.bank_name || b.short_code} {b.short_code ? `(${b.short_code})` : ''}
+                          </option>
+                        );
+                      });
+                  })()}
                 </select>
               </div>
 
