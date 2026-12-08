@@ -82,6 +82,10 @@ export default function SuperAdminAttendanceDashboard() {
   // Super Admin Manual Attendance & Verification Exemption State
   const [manualModalOpen, setManualModalOpen] = useState(false);
   const [manualTarget, setManualTarget] = useState(null);
+  const [allAccounts, setAllAccounts] = useState([]);
+  const [loadingAccounts, setLoadingAccounts] = useState(false);
+  const [accountSearch, setAccountSearch] = useState('');
+  const [accountDropdownOpen, setAccountDropdownOpen] = useState(false);
   const [manualTab, setManualTab] = useState('manual'); // 'manual' | 'exemption'
   const [manualForm, setManualForm] = useState({
     date: new Date().toISOString().split('T')[0],
@@ -102,11 +106,45 @@ export default function SuperAdminAttendanceDashboard() {
   const [manualSubmitting, setManualSubmitting] = useState(false);
   const [manualMsg, setManualMsg] = useState(null);
 
-  const handleOpenManualModal = async (row) => {
-    const targetRow = row || (records && records.length > 0 ? records[0] : null);
+  const loadAllAccounts = async () => {
+    if (allAccounts.length > 0 || loadingAccounts) return;
+    setLoadingAccounts(true);
+    try {
+      const res = await api.get('/employees', { params: { limit: 1000, lite: true } });
+      const list = Array.isArray(res.data?.data) ? res.data.data : [];
+      setAllAccounts(list.map(emp => ({
+        employee_id: emp.id,
+        employee_code: emp.employee_id || '',
+        employee_name: emp.full_name || '',
+        full_name: emp.full_name || '',
+        email_id: emp.email_id || emp.email || '',
+        mobile_number: emp.mobile_number || emp.mobile || '',
+        designation: emp.designation || 'Employee',
+        department: emp.department || 'General',
+        status: emp.employee_status || 'Active'
+      })));
+    } catch {
+      // Fallback to currently loaded attendance records if /employees fails
+      if (Array.isArray(records) && records.length > 0) {
+        setAllAccounts(records);
+      }
+    } finally {
+      setLoadingAccounts(false);
+    }
+  };
+
+  const handleOpenManualModal = async (row, options = {}) => {
+    const matchedRecord = row?.employee_id && Array.isArray(records)
+      ? records.find(r => r.employee_id === row.employee_id)
+      : null;
+    const targetRow = matchedRecord ? { ...row, ...matchedRecord } : (row || null);
     setManualTarget(targetRow);
-    setManualTab('manual');
+    if (!options.keepTab) setManualTab('manual');
     setManualMsg(null);
+    if (!options.fromAccountSelect) {
+      setAccountSearch('');
+      setAccountDropdownOpen(!targetRow);
+    }
     const rowDate = targetRow?.date || targetRow?.attendance_date || selectedDate || new Date().toISOString().split('T')[0];
     setManualForm({
       date: rowDate,
@@ -125,6 +163,7 @@ export default function SuperAdminAttendanceDashboard() {
       reason: 'Super Admin location exemption approved'
     });
     setManualModalOpen(true);
+    loadAllAccounts();
 
     if (targetRow?.employee_id) {
       try {
@@ -3136,56 +3175,175 @@ export default function SuperAdminAttendanceDashboard() {
               </button>
             </div>
 
-            {/* Employee Target Banner / Selector */}
+            {/* Employee Target Banner / Searchable Account Selector */}
             <div style={{
               padding: '12px 14px', borderRadius: '12px',
               background: C.inputBg, border: `1px solid ${C.border}`,
-              display: 'flex', flexDirection: 'column', gap: '8px'
+              display: 'flex', flexDirection: 'column', gap: '10px',
+              position: 'relative'
             }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <span style={{ fontSize: '11.5px', fontWeight: 800, color: C.teal, textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                  Target Employee
+                  Select Account
                 </span>
                 <span style={{ fontSize: '12px', color: C.textLight, fontWeight: 600 }}>
                   Date: {manualForm.date}
                 </span>
               </div>
-              {records && records.length > 1 && !manualTarget?.attendance_id ? (
-                <select
-                  value={manualTarget?.employee_id || ''}
+
+              {/* Searchable Account Input */}
+              <div style={{ position: 'relative' }}>
+                <FaSearch size={13} style={{ position: 'absolute', left: '11px', top: '50%', transform: 'translateY(-50%)', color: C.textLight, pointerEvents: 'none' }} />
+                <input
+                  type="text"
+                  value={accountSearch}
+                  onFocus={() => setAccountDropdownOpen(true)}
                   onChange={(e) => {
-                    const sel = records.find(r => r.employee_id === e.target.value);
-                    if (sel) handleOpenManualModal(sel);
+                    setAccountSearch(e.target.value);
+                    setAccountDropdownOpen(true);
                   }}
+                  placeholder="Search account by name, ID, email, or mobile number..."
                   style={{
-                    padding: '8px 12px', borderRadius: '8px',
-                    border: `1px solid ${C.border}`, background: C.card, color: C.text,
-                    fontSize: '13px', fontWeight: 700, width: '100%'
+                    width: '100%',
+                    boxSizing: 'border-box',
+                    padding: '9px 32px 9px 34px',
+                    borderRadius: '8px',
+                    border: `1px solid ${accountDropdownOpen ? C.teal : C.border}`,
+                    background: C.card,
+                    color: C.text,
+                    fontSize: '13px',
+                    fontWeight: 600,
+                    outline: 'none'
                   }}
-                >
-                  {records.map(r => (
-                    <option key={r.employee_id} value={r.employee_id}>
-                      {r.employee_name || r.full_name} ({r.employee_code || r.employee_id}) — {r.designation || 'Staff'}
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                />
+                {accountSearch && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAccountSearch('');
+                      setAccountDropdownOpen(true);
+                    }}
+                    title="Clear search"
+                    style={{
+                      position: 'absolute', right: '8px', top: '50%', transform: 'translateY(-50%)',
+                      background: 'none', border: 'none', color: C.textLight, cursor: 'pointer',
+                      fontSize: '14px', padding: '2px 4px'
+                    }}
+                  >
+                    ✕
+                  </button>
+                )}
+
+                {accountDropdownOpen && (() => {
+                  const pool = allAccounts.length > 0 ? allAccounts : (Array.isArray(records) ? records : []);
+                  const term = accountSearch.trim().toLowerCase();
+                  const filteredAccounts = pool.filter(acc => {
+                    if (!term) return true;
+                    const name = String(acc.employee_name || acc.full_name || '').toLowerCase();
+                    const code = String(acc.employee_code || acc.employee_id || '').toLowerCase();
+                    const email = String(acc.email_id || acc.email || '').toLowerCase();
+                    const mobile = String(acc.mobile_number || acc.mobile || '').toLowerCase();
+                    return name.includes(term) || code.includes(term) || email.includes(term) || mobile.includes(term);
+                  }).slice(0, 50);
+
+                  return (
+                    <div style={{
+                      position: 'absolute',
+                      top: 'calc(100% + 4px)',
+                      left: 0,
+                      right: 0,
+                      zIndex: 30,
+                      maxHeight: '220px',
+                      overflowY: 'auto',
+                      background: C.card,
+                      border: `1px solid ${C.border}`,
+                      borderRadius: '10px',
+                      boxShadow: '0 12px 28px rgba(0,0,0,0.22)'
+                    }}>
+                      {loadingAccounts && pool.length === 0 ? (
+                        <div style={{ padding: '12px', textAlign: 'center', fontSize: '12.5px', color: C.textLight }}>
+                          Loading employee accounts...
+                        </div>
+                      ) : filteredAccounts.length === 0 ? (
+                        <div style={{ padding: '12px', textAlign: 'center', fontSize: '12.5px', color: C.textLight }}>
+                          No matching accounts found
+                        </div>
+                      ) : (
+                        filteredAccounts.map(acc => {
+                          const isSelected = manualTarget?.employee_id === acc.employee_id;
+                          return (
+                            <button
+                              key={acc.employee_id}
+                              type="button"
+                              onClick={() => {
+                                setAccountSearch(`${acc.employee_name || acc.full_name} (${acc.employee_code || acc.employee_id})`);
+                                setAccountDropdownOpen(false);
+                                handleOpenManualModal(acc, { keepTab: true, fromAccountSelect: true });
+                              }}
+                              style={{
+                                width: '100%',
+                                textAlign: 'left',
+                                padding: '9px 12px',
+                                border: 'none',
+                                borderBottom: `1px solid ${C.border}`,
+                                background: isSelected ? `${C.teal}15` : 'transparent',
+                                cursor: 'pointer',
+                                display: 'flex',
+                                justifyContent: 'space-between',
+                                alignItems: 'center',
+                                gap: '8px'
+                              }}
+                            >
+                              <div style={{ minWidth: 0 }}>
+                                <div style={{ fontSize: '13px', fontWeight: 800, color: C.text, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                  {acc.employee_name || acc.full_name}
+                                  <span style={{ marginLeft: '6px', fontSize: '11.5px', fontWeight: 700, color: C.teal }}>
+                                    ({acc.employee_code || acc.employee_id})
+                                  </span>
+                                </div>
+                                <div style={{ fontSize: '11px', color: C.textLight, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                  {[acc.email_id || acc.email, acc.mobile_number || acc.mobile, acc.designation].filter(Boolean).join(' • ')}
+                                </div>
+                              </div>
+                              {isSelected && (
+                                <span style={{ fontSize: '11px', fontWeight: 800, color: C.teal, flexShrink: 0 }}>Selected</span>
+                              )}
+                            </button>
+                          );
+                        })
+                      )}
+                    </div>
+                  );
+                })()}
+              </div>
+
+              {/* Selected Account Summary */}
+              {manualTarget?.employee_id ? (
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: '2px' }}>
                   <div>
                     <div style={{ fontSize: '14.5px', fontWeight: 900, color: C.text }}>
-                      {manualTarget?.employee_name || manualTarget?.full_name || 'Selected Employee'}
+                      {manualTarget.employee_name || manualTarget.full_name}
                     </div>
                     <div style={{ fontSize: '12px', color: C.textLight }}>
-                      {manualTarget?.employee_code || manualTarget?.employee_id} • {manualTarget?.designation || 'Employee'} ({manualTarget?.department || 'General'})
+                      {[
+                        manualTarget.employee_code || manualTarget.employee_id,
+                        `${manualTarget.designation || 'Employee'} (${manualTarget.department || 'General'})`,
+                        manualTarget.mobile_number || manualTarget.mobile,
+                        manualTarget.email_id || manualTarget.email
+                      ].filter(Boolean).join(' • ')}
                     </div>
                   </div>
                   <div style={{
                     padding: '3px 8px', borderRadius: '6px',
                     background: `${C.teal}15`, color: C.teal,
-                    fontSize: '11px', fontWeight: 800
+                    fontSize: '11px', fontWeight: 800, flexShrink: 0
                   }}>
-                    {manualTarget?.attendance_status || manualTarget?.status || 'Active'}
+                    {manualTarget.attendance_status || manualTarget.status || 'Active'}
                   </div>
+                </div>
+              ) : (
+                <div style={{ fontSize: '12px', color: C.textLight, fontWeight: 600 }}>
+                  Search and select an employee account above to mark attendance or configure exemptions.
                 </div>
               )}
             </div>
@@ -3474,13 +3632,13 @@ export default function SuperAdminAttendanceDashboard() {
                 <button
                   type="button"
                   onClick={handleSubmitManualAttendance}
-                  disabled={manualSubmitting}
+                  disabled={manualSubmitting || !manualTarget?.employee_id}
                   style={{
                     padding: '9px 20px', borderRadius: '8px',
                     border: 'none', background: '#10B981', color: '#FFFFFF',
-                    fontSize: '13px', fontWeight: 800, cursor: manualSubmitting ? 'not-allowed' : 'pointer',
+                    fontSize: '13px', fontWeight: 800, cursor: (manualSubmitting || !manualTarget?.employee_id) ? 'not-allowed' : 'pointer',
                     display: 'inline-flex', alignItems: 'center', gap: '6px',
-                    opacity: manualSubmitting ? 0.7 : 1,
+                    opacity: (manualSubmitting || !manualTarget?.employee_id) ? 0.55 : 1,
                     boxShadow: '0 2px 8px rgba(16, 185, 129, 0.3)'
                   }}
                 >
@@ -3490,13 +3648,13 @@ export default function SuperAdminAttendanceDashboard() {
                 <button
                   type="button"
                   onClick={handleSubmitExemption}
-                  disabled={manualSubmitting}
+                  disabled={manualSubmitting || !manualTarget?.employee_id}
                   style={{
                     padding: '9px 20px', borderRadius: '8px',
                     border: 'none', background: '#10B981', color: '#FFFFFF',
-                    fontSize: '13px', fontWeight: 800, cursor: manualSubmitting ? 'not-allowed' : 'pointer',
+                    fontSize: '13px', fontWeight: 800, cursor: (manualSubmitting || !manualTarget?.employee_id) ? 'not-allowed' : 'pointer',
                     display: 'inline-flex', alignItems: 'center', gap: '6px',
-                    opacity: manualSubmitting ? 0.7 : 1,
+                    opacity: (manualSubmitting || !manualTarget?.employee_id) ? 0.55 : 1,
                     boxShadow: '0 2px 8px rgba(16, 185, 129, 0.3)'
                   }}
                 >
