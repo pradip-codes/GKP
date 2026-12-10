@@ -4,6 +4,7 @@ const { query, getClient } = require('../../config/database');
 const { logAction } = require('../admin/audit.service.js');
 const { getPaginationParams, sanitizeMobile, normalizeAssignmentCategory } = require('../../utils/helpers/helpers');
 const { success, created, error, paginate, notFound } = require('../../utils/response/response');
+const { normalizeBranchOffice, isValidBranchOffice } = require('../../constants/branches');
 const logger = require('../../config/logger');
 const cache = require('../../services/cache.service');
 const isUuid = (str) => typeof str === 'string' && /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(str.trim());
@@ -268,6 +269,15 @@ const createAdmin = async (req, res, next) => {
       }
     }
 
+    let normBranch = null;
+    const rawBranch = req.body.branch_office ?? req.body.branchOffice;
+    if (normRole === 'HR' && rawBranch !== undefined && rawBranch !== null && String(rawBranch).trim() !== '') {
+      if (!isValidBranchOffice(rawBranch, { activeOnly: true })) {
+        return error(res, 'Please select a valid active Branch Office for HR role', 400);
+      }
+      normBranch = normalizeBranchOffice(rawBranch);
+    }
+
     // Hash password
     const hashedPassword = await bcrypt.hash(password, 10);
 
@@ -275,11 +285,11 @@ const createAdmin = async (req, res, next) => {
     const { rows: [dbUser] } = await query(
       `INSERT INTO users (
         email, mobile, password_hash, role, status, 
-        full_name, employee_id, department, designation, created_by, is_active, email_verified
+        full_name, employee_id, department, designation, created_by, is_active, email_verified, branch_office
       )
-      VALUES ($1, $2, $3, $9::user_role, 'active'::user_status, $4, $5, $6, $7, $8, true, true)
-      RETURNING id, email, role, status`,
-      [email, formattedMobile, hashedPassword, fullName, uniqueEmployeeId, department, designation || null, req.user?.id || null, normRole]
+      VALUES ($1, $2, $3, $9::user_role, 'active'::user_status, $4, $5, $6, $7, $8, true, true, $10)
+      RETURNING id, email, role, status, branch_office`,
+      [email, formattedMobile, hashedPassword, fullName, uniqueEmployeeId, department, designation || null, req.user?.id || null, normRole, normBranch]
     );
 
     logger.info(`Super admin ${req.user.email} created new user: ${email} with role: ${role}`);
@@ -301,8 +311,8 @@ const createAdmin = async (req, res, next) => {
     } else if (role === 'HR') {
       await query(`
         INSERT INTO hr_profiles (
-          user_id, employee_id, full_name, email, mobile_number, designation, department, status
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, 'active')
+          user_id, employee_id, full_name, email, mobile_number, designation, department, branch_office, status
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'active')
         ON CONFLICT (employee_id) DO UPDATE SET
           user_id = EXCLUDED.user_id,
           full_name = EXCLUDED.full_name,
@@ -310,8 +320,9 @@ const createAdmin = async (req, res, next) => {
           mobile_number = EXCLUDED.mobile_number,
           designation = EXCLUDED.designation,
           department = EXCLUDED.department,
+          branch_office = EXCLUDED.branch_office,
           status = 'active'
-      `, [dbUser.id, uniqueEmployeeId, fullName, email, formattedMobile, designation || 'HR Manager', department || 'Human Resources']).catch(e => logger.warn('HR profile sync note:', e.message));
+      `, [dbUser.id, uniqueEmployeeId, fullName, email, formattedMobile, designation || 'HR Manager', department || 'Human Resources', normBranch]).catch(e => logger.warn('HR profile sync note:', e.message));
 
       // Ensure HR is also registered in employees table for full attendance connection
       await query(`
@@ -436,6 +447,7 @@ const listAdmins = async (req, res, next) => {
         employee_id as "employeeId", 
         department, 
         designation, 
+        branch_office,
         is_active as "isActive", 
         is_active,
         deactivated_at,
@@ -534,6 +546,7 @@ const updateAdmin = async (req, res, next) => {
   try {
     const { id } = req.params;
     let { fullName, email, mobile, designation, role, status, password, bank_ids, bankIds } = req.body || {};
+    const rawBranch = req.body?.branch_office ?? req.body?.branchOffice;
     const onlyStr = (v) => (typeof v === 'string' ? v : undefined);
     fullName = onlyStr(fullName);
     email = onlyStr(email);
@@ -615,6 +628,19 @@ const updateAdmin = async (req, res, next) => {
       updates.push(`password_hash = $${pIdx++}`);
       params.push(hash);
     }
+    let normBranchUpdate;
+    if (rawBranch !== undefined) {
+      if (rawBranch === null || String(rawBranch).trim() === '') {
+        normBranchUpdate = null;
+      } else {
+        if (!isValidBranchOffice(String(rawBranch), { activeOnly: true })) {
+          return error(res, 'Please select a valid active Branch Office', 400);
+        }
+        normBranchUpdate = normalizeBranchOffice(String(rawBranch));
+      }
+      updates.push(`branch_office = $${pIdx++}`);
+      params.push(normBranchUpdate);
+    }
 
     if (updates.length > 0) {
       updates.push(`updated_at = NOW()`);
@@ -640,17 +666,21 @@ const updateAdmin = async (req, res, next) => {
         
         await query(`
           INSERT INTO hr_profiles (
-            user_id, employee_id, full_name, email, mobile_number, designation, department, status
-          ) VALUES ($1, $2, $3, $4, $5, $6, 'Human Resources', 'active')
+            user_id, employee_id, full_name, email, mobile_number, designation, department, branch_office, status
+          ) VALUES ($1, $2, $3, $4, $5, $6, 'Human Resources', $7, 'active')
           ON CONFLICT (employee_id) DO UPDATE SET
             user_id = EXCLUDED.user_id,
             full_name = EXCLUDED.full_name,
             email = EXCLUDED.email,
             mobile_number = EXCLUDED.mobile_number,
             designation = EXCLUDED.designation,
+            branch_office = COALESCE(EXCLUDED.branch_office, hr_profiles.branch_office),
             status = 'active'
-        `, [existing.id, existing.employee_id || `HR-${Date.now()}`, fullNameVal, emailVal, mobileVal, designationVal]).catch(() => {});
+        `, [existing.id, existing.employee_id || `HR-${Date.now()}`, fullNameVal, emailVal, mobileVal, designationVal, normBranchUpdate !== undefined ? normBranchUpdate : null]).catch(() => {});
       }
+    }
+    if (normBranchUpdate !== undefined && ((normRole || existing.role || '').toUpperCase() === 'HR')) {
+      await query(`UPDATE hr_profiles SET branch_office = $1 WHERE user_id = $2`, [normBranchUpdate, existing.id]).catch(() => {});
     }
 
     // Handle bank assignments

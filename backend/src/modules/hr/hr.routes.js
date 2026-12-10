@@ -9,6 +9,7 @@ const { sendSms, sendEmployeeInviteSms } = require('../../services/sms/sms.servi
 const logger = require('../../config/logger');
 const { getSignedDownloadUrl } = require('../../services/aws/s3.service');
 const { resolveActiveHr, isUuid } = require('../../services/hrDirectory.service');
+const { normalizeBranchOffice } = require('../../constants/branches');
 
 // HR Endpoints protected by auth and role (HR, ADMIN, SUPER_ADMIN)
 router.use(jwtAuth);
@@ -77,10 +78,15 @@ router.get('/candidates', async (req, res, next) => {
     let queryStr = `SELECT * FROM employee_candidates WHERE 1=1`;
     const params = [];
 
-    // HR users see ONLY candidates assigned specifically to them
+    // HR users see ONLY candidates assigned specifically to them (within their branch if assigned)
     if (userRole === 'HR') {
+      const hrBranch = normalizeBranchOffice(req.user?.branch_office);
       params.push(userId, userName);
       queryStr += ` AND (assigned_hr_id = $1 OR (assigned_hr_id IS NULL AND NULLIF(TRIM($2::text), '') IS NOT NULL AND (LOWER(TRIM(assigned_hr_name)) = LOWER(TRIM($2::text)) OR LOWER(TRIM(hr_name)) = LOWER(TRIM($2::text)))))`;
+      if (hrBranch) {
+        params.push(hrBranch);
+        queryStr += ` AND (branch_office IS NULL OR UPPER(TRIM(branch_office)) = $${params.length})`;
+      }
     }
 
     if (status) {
@@ -102,8 +108,13 @@ router.get('/candidates', async (req, res, next) => {
     let countStr = `SELECT COUNT(*) FROM employee_candidates WHERE 1=1`;
     const countParams = [];
     if (userRole === 'HR') {
+      const hrBranch = normalizeBranchOffice(req.user?.branch_office);
       countParams.push(userId, userName);
       countStr += ` AND (assigned_hr_id = $1 OR (assigned_hr_id IS NULL AND NULLIF(TRIM($2::text), '') IS NOT NULL AND (LOWER(TRIM(assigned_hr_name)) = LOWER(TRIM($2::text)) OR LOWER(TRIM(hr_name)) = LOWER(TRIM($2::text)))))`;
+      if (hrBranch) {
+        countParams.push(hrBranch);
+        countStr += ` AND (branch_office IS NULL OR UPPER(TRIM(branch_office)) = $${countParams.length})`;
+      }
     }
     if (status) {
       countParams.push(status);
@@ -313,8 +324,13 @@ router.get('/candidates/stats', async (req, res, next) => {
     const params = [];
 
     if (userRole === 'HR') {
+      const hrBranch = normalizeBranchOffice(req.user?.branch_office);
       params.push(userId, userName);
       whereClause += ` AND (assigned_hr_id = $1 OR (assigned_hr_id IS NULL AND NULLIF(TRIM($2::text), '') IS NOT NULL AND (LOWER(TRIM(assigned_hr_name)) = LOWER(TRIM($2::text)) OR LOWER(TRIM(hr_name)) = LOWER(TRIM($2::text)))))`;
+      if (hrBranch) {
+        params.push(hrBranch);
+        whereClause += ` AND (branch_office IS NULL OR UPPER(TRIM(branch_office)) = $${params.length})`;
+      }
     }
 
     const { rows } = await query(`
@@ -482,18 +498,19 @@ router.post('/candidates/:id/select', async (req, res, next) => {
         date_of_birth, current_address, designation, department, joining_date,
         employment_type, offered_salary, recruitment_source, interviewer_id,
         interview_feedback, interview_result, employee_status, activation_status, created_by,
-        fluent_languages
+        fluent_languages, branch_office
       ) VALUES (
         $1, $2, $3, $4, $5, $6,
         $7, $8, $9, $10, $11,
         $12, $13, $14, $15,
-        $16, 'SELECTED', 'ONBOARDING', 'PENDING', $17, $18
-      ) ON CONFLICT (user_id) DO UPDATE SET designation = EXCLUDED.designation RETURNING *`,
+        $16, 'SELECTED', 'ONBOARDING', 'PENDING', $17, $18, $19
+      ) ON CONFLICT (user_id) DO UPDATE SET designation = EXCLUDED.designation, branch_office = COALESCE(EXCLUDED.branch_office, employees.branch_office) RETURNING *`,
       [
         employee_id, userId, id, candidate.full_name, candidate.mobile_number, candidate.email_id,
         candidate.date_of_birth, candidate.current_address, offered_designation, offered_department, expected_joining_date || new Date(),
         employment_type, offered_salary, candidate.how_did_you_hear || 'Career Portal', req.user.id,
-        candidate.interview_feedback, req.user.id, candidate.fluent_languages || null
+        candidate.interview_feedback, req.user.id, candidate.fluent_languages || null,
+        normalizeBranchOffice(candidate.branch_office)
       ]
     );
 

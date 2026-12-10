@@ -10,6 +10,7 @@ const { uploadToS3 } = require('../../services/aws/s3.service');
 const { createNotification } = require('../notifications/service');
 const { success, error, notFound } = require('../../utils/response/response');
 const logger = require('../../config/logger');
+const { normalizeBranchOffice } = require('../../constants/branches');
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SALARY_MONTH_REGEX = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -97,6 +98,13 @@ router.get('/attendance-history', roleCheck('HR', 'SUPER_ADMIN'), async (req, re
 
     const conditions = ['1=1'];
     const params = [startDate, endDate];
+
+    const userRole = String(req.user?.role || '').toUpperCase();
+    const hrBranch = userRole === 'HR' ? normalizeBranchOffice(req.user?.branch_office) : null;
+    if (hrBranch) {
+      params.push(hrBranch);
+      conditions.push(`UPPER(TRIM(COALESCE(e.branch_office, ''))) = $${params.length}`);
+    }
 
     if (search) {
       params.push(`%${search}%`);
@@ -270,6 +278,13 @@ router.get('/payslip-requests', roleCheck('HR', 'SUPER_ADMIN'), async (req, res,
 
     const conditions = ['1=1'];
     const params = [];
+
+    const userRole = String(req.user?.role || '').toUpperCase();
+    const hrBranch = userRole === 'HR' ? normalizeBranchOffice(req.user?.branch_office) : null;
+    if (hrBranch) {
+      params.push(hrBranch);
+      conditions.push(`UPPER(TRIM(COALESCE(e.branch_office, ''))) = $${params.length}`);
+    }
 
     if (rawStatus && rawStatus !== 'ALL') {
       if (!['PENDING', 'APPROVED', 'REJECTED'].includes(rawStatus)) {

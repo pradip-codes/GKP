@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../../../services/api';
+import { ACTIVE_BRANCHES } from '../../../constants/branches';
 import { useAuthStore } from '../../../app/store/authStore';
 import * as accountApi from '../../../services/accountStatus.api';
 import { useTheme, makeS } from '../../../contexts/ThemeContext';
@@ -793,7 +794,8 @@ export default function SuperAdminDashboard() {
     role: 'ADMIN',
     password: '',
     confirmPassword: '',
-    designation: ''
+    designation: '',
+    branch_office: ''
   });
   
   const [formLoading, setFormLoading] = useState(false);
@@ -815,6 +817,7 @@ export default function SuperAdminDashboard() {
     mobile: '',
     role: 'ADMIN',
     designation: '',
+    branch_office: '',
     status: 'active',
     bank_ids: [],
     password: ''
@@ -842,6 +845,7 @@ export default function SuperAdminDashboard() {
       mobile: admin.mobile || '',
       role: currentRole,
       designation: admin.designation || 'Operational Head',
+      branch_office: admin.branch_office || '',
       status: String(admin.status || 'active').toLowerCase(),
       bank_ids: catAssignments.map(a => a.bank_id),
       password: ''
@@ -873,6 +877,7 @@ export default function SuperAdminDashboard() {
         mobile: editForm.mobile,
         role: editForm.role,
         designation: editForm.designation,
+        ...(editForm.role === 'HR' ? { branch_office: editForm.branch_office || '' } : {}),
         status: String(editForm.status || 'active').toLowerCase(),
         category_assignments: editCategoryAssignments,
         bank_ids: editCategoryAssignments.map(a => a.bank_id)
@@ -1109,7 +1114,8 @@ export default function SuperAdminDashboard() {
           role: 'ADMIN',
           password: '',
           confirmPassword: '',
-          designation: ''
+          designation: '',
+          branch_office: ''
         });
         setCreateCategoryAssignments([]);
         fetchAdmins(); // Refresh
@@ -2186,6 +2192,25 @@ export default function SuperAdminDashboard() {
 
 
 
+              {/* Branch Office (for HR Role) */}
+              {form.role === 'HR' && (
+                <div>
+                  <label style={{ display: "block", fontSize: "13px", fontWeight: 600, color: "#374151", marginBottom: "6px" }}>Branch Office *</label>
+                  <select
+                    name="branch_office"
+                    value={form.branch_office}
+                    onChange={handleChange}
+                    style={{ width: "100%", padding: "10px 12px", border: "1px solid #D1D5DB", borderRadius: "8px", fontSize: "14px", color: "#111827", outline: "none", boxSizing: "border-box", background: "#FFFFFF" }}
+                    required
+                  >
+                    <option value="">Select Branch Office...</option>
+                    {ACTIVE_BRANCHES.map((b) => (
+                      <option key={b.name} value={b.name}>{b.name}</option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
               {/* Designation */}
               {!['HR', 'SUPER_ADMIN', 'PARTNER'].includes(form.role) && (
               <div>
@@ -2352,7 +2377,26 @@ export default function SuperAdminDashboard() {
                   </select>
                 </div>
 
-                {/* Designation */}
+                {/* Branch Office (for HR Role) */}
+              {form.role === 'HR' && (
+                <div>
+                  <label style={{ display: "block", fontSize: "13px", fontWeight: 600, color: "#374151", marginBottom: "6px" }}>Branch Office *</label>
+                  <select
+                    name="branch_office"
+                    value={form.branch_office}
+                    onChange={handleChange}
+                    style={{ width: "100%", padding: "10px 12px", border: "1px solid #D1D5DB", borderRadius: "8px", fontSize: "14px", color: "#111827", outline: "none", boxSizing: "border-box", background: "#FFFFFF" }}
+                    required
+                  >
+                    <option value="">Select Branch Office...</option>
+                    {ACTIVE_BRANCHES.map((b) => (
+                      <option key={b.name} value={b.name}>{b.name}</option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              {/* Designation */}
                 <div>
                   <label style={{ display: "block", fontSize: "13px", fontWeight: 600, color: "#374151", marginBottom: "6px" }}>Designation *</label>
                   <select
@@ -2395,6 +2439,23 @@ export default function SuperAdminDashboard() {
                     )}
                   </select>
                 </div>
+
+                {/* Branch Office (for HR Role) */}
+                {editForm.role === 'HR' && (
+                  <div>
+                    <label style={{ display: "block", fontSize: "13px", fontWeight: 600, color: "#374151", marginBottom: "6px" }}>Branch Office</label>
+                    <select
+                      value={editForm.branch_office || ''}
+                      onChange={e => setEditForm({ ...editForm, branch_office: e.target.value })}
+                      style={{ width: "100%", padding: "10px 12px", border: "1px solid #D1D5DB", borderRadius: "8px", fontSize: "14px", outline: "none", boxSizing: "border-box", background: "#FFFFFF" }}
+                    >
+                      <option value="">-- Unassigned --</option>
+                      {ACTIVE_BRANCHES.map((b) => (
+                        <option key={b.name} value={b.name}>{b.name}</option>
+                      ))}
+                    </select>
+                  </div>
+                )}
 
                 {/* Status */}
                 <div>

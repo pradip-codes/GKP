@@ -616,6 +616,14 @@ const startServer = async () => {
       logger.warn(`Employee account status columns auto migration note: ${accStatusColsErr.message}`);
     }
 
+    // Always ensure branch_office columns exist on boot
+    try {
+      const { migrateBranchOffice } = require('./database/migrations/migrate_branch_office.js');
+      await migrateBranchOffice();
+    } catch (branchErr) {
+      logger.warn(`Branch office auto migration note: ${branchErr.message}`);
+    }
+
     // Always ensure HR rename -> candidate name sync trigger + assigned_hr_id index exist on boot
     try {
       const { migrateHrCandidateNameSync } = require('./database/migrations/migrate_hr_candidate_name_sync.js');

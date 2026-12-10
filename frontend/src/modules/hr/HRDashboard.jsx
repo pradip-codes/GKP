@@ -8,6 +8,7 @@ import {
   FaArrowRight
 } from 'react-icons/fa';
 import api from '../../services/api';
+import { ACTIVE_BRANCHES } from '../../constants/branches';
 
 const MONO_FONT = "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace";
 
@@ -73,7 +74,8 @@ export default function HRDashboard() {
     password: '',
     confirmPassword: '',
     designation: 'HR Manager',
-    department: 'Human Resources'
+    department: 'Human Resources',
+    branch_office: ''
   });
 
   // Fetch HR Accounts list from SuperAdmin API
@@ -199,7 +201,8 @@ export default function HRDashboard() {
           password: '',
           confirmPassword: '',
           designation: 'HR Manager',
-          department: 'Human Resources'
+          department: 'Human Resources',
+          branch_office: ''
         });
         fetchHRAccounts();
         setActiveTab('hr_team');
@@ -911,6 +914,7 @@ export default function HRDashboard() {
                         <th style={{ padding: '10px 16px', fontWeight: 600 }}>Employee ID</th>
                         <th style={{ padding: '10px 16px', fontWeight: 600 }}>Contact Info</th>
                         <th style={{ padding: '10px 16px', fontWeight: 600 }}>Designation / Department</th>
+                        <th style={{ padding: '10px 16px', fontWeight: 600 }}>Branch Office</th>
                         <th style={{ padding: '10px 16px', fontWeight: 600 }}>Status</th>
                         <th style={{ padding: '10px 16px', fontWeight: 600, textAlign: 'right' }}>Actions</th>
                       </tr>
@@ -934,6 +938,26 @@ export default function HRDashboard() {
                           <td style={{ padding: '12px 16px' }}>
                             <div>{hr.designation || 'HR Manager'}</div>
                             <div style={{ fontSize: '11px', color: C.textMid }}>{hr.department || 'Human Resources'}</div>
+                          </td>
+                          <td style={{ padding: '12px 16px' }}>
+                            <select
+                              value={hr.branch_office || ''}
+                              onChange={async (e) => {
+                                const nextBranch = e.target.value;
+                                try {
+                                  const res = await api.put(`/superadmin/admins/${hr.id || hr._id}`, { branch_office: nextBranch });
+                                  if (res.data?.success) fetchHRAccounts();
+                                } catch (err) {
+                                  alert(err.response?.data?.message || 'Failed to update HR branch');
+                                }
+                              }}
+                              style={{ padding: '4px 8px', borderRadius: '4px', fontSize: '12px', background: C.bgSecondary, border: `1px solid ${C.border}`, color: C.text, cursor: 'pointer' }}
+                            >
+                              <option value="">-- Select Branch --</option>
+                              {ACTIVE_BRANCHES.map((b) => (
+                                <option key={b.name} value={b.name}>{b.name}</option>
+                              ))}
+                            </select>
                           </td>
                           <td style={{ padding: '12px 16px' }}>
                             {hr.status === 'active' || hr.isActive ? (
@@ -1391,6 +1415,16 @@ export default function HRDashboard() {
                   <div>
                     <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: C.text, marginBottom: '4px' }}>Designation *</label>
                     <input type="text" required value={hrForm.designation} onChange={(e) => setHrForm({ ...hrForm, designation: e.target.value })} placeholder="HR Manager" style={{ width: '100%', padding: '8px 12px', background: C.bgSecondary, border: `1px solid ${C.border}`, borderRadius: '6px', fontSize: '13px', color: C.text, boxSizing: 'border-box' }} />
+                  </div>
+
+                  <div>
+                    <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: C.text, marginBottom: '4px' }}>Branch Office *</label>
+                    <select required value={hrForm.branch_office} onChange={(e) => setHrForm({ ...hrForm, branch_office: e.target.value })} style={{ width: '100%', padding: '8px 12px', background: C.bgSecondary, border: `1px solid ${C.border}`, borderRadius: '6px', fontSize: '13px', color: C.text, boxSizing: 'border-box' }}>
+                      <option value="">Select Branch Office</option>
+                      {ACTIVE_BRANCHES.map((b) => (
+                        <option key={b.name} value={b.name}>{b.name}</option>
+                      ))}
+                    </select>
                   </div>
 
                   <div>
