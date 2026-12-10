@@ -504,7 +504,12 @@ router.post('/candidates/:id/select', async (req, res, next) => {
         $7, $8, $9, $10, $11,
         $12, $13, $14, $15,
         $16, 'SELECTED', 'ONBOARDING', 'PENDING', $17, $18, $19
-      ) ON CONFLICT (user_id) DO UPDATE SET designation = EXCLUDED.designation, branch_office = COALESCE(EXCLUDED.branch_office, employees.branch_office) RETURNING *`,
+      ) ON CONFLICT (user_id) DO UPDATE SET
+          designation = EXCLUDED.designation,
+          offered_salary = EXCLUDED.offered_salary,
+          branch_office = COALESCE(EXCLUDED.branch_office, employees.branch_office),
+          updated_at = NOW()
+        RETURNING *`,
       [
         employee_id, userId, id, candidate.full_name, candidate.mobile_number, candidate.email_id,
         candidate.date_of_birth, candidate.current_address, offered_designation, offered_department, expected_joining_date || new Date(),
@@ -515,6 +520,11 @@ router.post('/candidates/:id/select', async (req, res, next) => {
     );
 
     const createdEmp = empInsert.rows[0];
+
+    await query(
+      `UPDATE employee_joining_details SET offered_salary = $1, updated_at = NOW() WHERE employee_id = $2`,
+      [offered_salary, createdEmp.id]
+    ).catch(() => {});
 
     // Create Onboarding Checklist
     await query(

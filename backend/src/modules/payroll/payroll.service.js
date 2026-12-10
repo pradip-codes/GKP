@@ -88,8 +88,29 @@ function computeProfessionalTax(grossEarnings, month, cfg) {
 }
 
 // ── Salary structure resolution ───────────────────────────────────────────────
-// Priority: active employee_salary_structures → employees.offered_salary fallback
+// Authoritative source: employees.offered_salary (HR onboarding / Super Admin Edit),
+// falling back to active employee_salary_structures only if offered_salary <= 0.
 async function resolveSalaryStructure(employeeId) {
+  const { rows: emp } = await query(
+    `SELECT offered_salary FROM employees WHERE id = $1`,
+    [employeeId]
+  );
+  const offered = parseFloat(emp[0]?.offered_salary) || 0;
+  if (offered > 0) {
+    return {
+      source: 'offered_salary',
+      hasSalaryConfig: true,
+      basic: offered,
+      da: 0,
+      hra: 0,
+      conveyance: 0,
+      medicalAllowance: 0,
+      specialAllowance: 0,
+      otherFixedAllowance: 0,
+      fixedGross: offered
+    };
+  }
+
   let rows = [];
   try {
     const res = await query(
@@ -123,25 +144,21 @@ async function resolveSalaryStructure(employeeId) {
       medicalAllowance: medVal,
       specialAllowance: specVal,
       otherFixedAllowance: otherVal,
-      fixedGross: null
+      fixedGross: totalStruct
     };
   }
-  const { rows: emp } = await query(
-    `SELECT offered_salary FROM employees WHERE id = $1`,
-    [employeeId]
-  );
-  const offered = parseFloat(emp[0]?.offered_salary) || 0;
+
   return {
     source: 'offered_salary',
-    hasSalaryConfig: offered > 0,
-    basic: offered,
+    hasSalaryConfig: false,
+    basic: 0,
     da: 0,
     hra: 0,
     conveyance: 0,
     medicalAllowance: 0,
     specialAllowance: 0,
     otherFixedAllowance: 0,
-    fixedGross: offered
+    fixedGross: 0
   };
 }
 
@@ -341,14 +358,6 @@ async function computePayroll(employeeId, year, month) {
   const employerEPF = statutoryApplies ? round2(pfBase * cfg.epfEmployerRate) : 0;
   const employerEPS = statutoryApplies ? round2(pfBase * cfg.epsEmployerRate) : 0;
 
-  // ESI: employee 0.75% / employer 3.25% of gross, subject to ₹21,000 coverage ceiling
-  const esiEligible = statutoryApplies && grossEarnings <= cfg.esiCeiling && grossEarnings > 0;
-  const employeeESI = esiEligible ? round2(grossEarnings * cfg.esiEmployeeRate) : 0;
-  const employerESI = esiEligible ? round2(grossEarnings * cfg.esiEmployerRate) : 0;
-
-  // Professional tax (Maharashtra slabs including February ₹300)
-  const professionalTax = computeProfessionalTax(grossEarnings, month, cfg);
-
   // LOP: proportional per-day fixed salary × unpaid days (split cleanly into Absent/Unpaid & Half-Day)
   const perDaySalary = attendance.workingDays > 0 ? fixedEarnings / attendance.workingDays : 0;
   const halfDayLopDays = round2((attendance.halfDays || 0) * 0.5);
@@ -356,6 +365,17 @@ async function computePayroll(employeeId, year, month) {
   const halfDayDeduction = round2(perDaySalary * halfDayLopDays);
   const absentDeduction = round2(perDaySalary * absentLopDays);
   const lopAmount = round2(halfDayDeduction + absentDeduction);
+
+  // ESI: employee 0.75% / employer 3.25% of earned gross (after Absent & Half-Day LOP, excluding Late Fine),
+  // eligible whenever fixed offered_salary > 0 and <= ₹21,000 ceiling (no ₹16,000 minimum floor).
+  const fixedBaseForEsi = structure.fixedGross != null ? structure.fixedGross : fixedEarnings;
+  const esiWageBase = Math.max(0, round2(grossEarnings - lopAmount));
+  const esiEligible = fixedBaseForEsi > 0 && fixedBaseForEsi <= cfg.esiCeiling && esiWageBase > 0;
+  const employeeESI = esiEligible ? round2(esiWageBase * cfg.esiEmployeeRate) : 0;
+  const employerESI = esiEligible ? round2(esiWageBase * cfg.esiEmployerRate) : 0;
+
+  // Professional tax (Maharashtra slabs including February ₹300)
+  const professionalTax = computeProfessionalTax(grossEarnings, month, cfg);
 
   // Late fine: ₹50 per qualifying late mark, excluding marks already deducted from wallet
   const payrollLateCount = Math.max(0, attendance.lateCount - (walletLate.count || 0));
@@ -385,7 +405,7 @@ async function computePayroll(employeeId, year, month) {
 
   const deductions = [
     { label: 'Employee Provident Fund (PF)', amount: employeePF, note: statutoryApplies ? '12% of Basic+DA (ceiling ₹15,000)' : 'Below statutory threshold' },
-    { label: 'Employee ESI', amount: employeeESI, note: esiEligible ? '0.75% of gross wages' : (grossEarnings > cfg.esiCeiling ? 'Above ESI wage ceiling' : 'Not applicable') },
+    { label: 'Employee ESI', amount: employeeESI, note: esiEligible ? '0.75% of earned gross wages' : (fixedBaseForEsi > cfg.esiCeiling ? 'Above ESI wage ceiling' : 'Not applicable') },
     ...(professionalTax > 0 ? [{ label: 'Professional Tax', amount: professionalTax, note: month === 2 && cfg.ptPolicy === 'MAHARASHTRA' ? 'Maharashtra PT (Feb slab)' : 'Maharashtra PT' }] : []),
     ...(absentLopDays > 0 ? [{ label: `Absent / Unpaid Leave (${absentLopDays} day${absentLopDays > 1 ? 's' : ''})`, amount: absentDeduction }] : []),
     ...(halfDayLopDays > 0 ? [{ label: `Half-Day Deduction (${attendance.halfDays} half day${attendance.halfDays > 1 ? 's' : ''})`, amount: halfDayDeduction }] : []),

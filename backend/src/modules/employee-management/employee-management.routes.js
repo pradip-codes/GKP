@@ -1479,6 +1479,16 @@ router.put('/:id', async (req, res, next) => {
       ]
     ).catch(err => logger.warn('Silent catch warning:', err.message));
 
+    const parsedOffered = (offered_salary !== undefined && offered_salary !== null && String(offered_salary).trim() !== '') ? parseFloat(offered_salary) : null;
+    if (Number.isFinite(parsedOffered)) {
+      await query(
+        `UPDATE employee_candidates
+         SET offered_salary = $1, updated_at = NOW()
+         WHERE id = $2 OR ($2 IS NULL AND reference_code = $3)`,
+        [parsedOffered, rows[0].candidate_id || null, rows[0].employee_id]
+      ).catch(err => logger.warn('Candidate offered_salary sync note:', err.message));
+    }
+
     // Update employee_kyc table if identity fields provided (UPSERT)
     if (aadhaar_number || pan_number || bankAccVal || bank_account_holder_name || ifsc_code || admin_remarks) {
       await query(
