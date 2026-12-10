@@ -6,7 +6,7 @@ const { sendSmsOtp } = require('../../services/otp/msg91.service');
 const { sendOtpEmail, sendCandidateAssignedToHrEmail, sendCandidateRegistrationSuccessEmail } = require('../../services/email/email.service');
 const { uploadToS3 } = require('../../services/aws/s3.service');
 const { listActiveHrAccounts, resolveActiveHr } = require('../../services/hrDirectory.service');
-const { getActiveBranches, normalizeBranchOffice, isValidBranchOffice } = require('../../constants/branches');
+const { getAllBranches, normalizeBranchOffice, isValidBranchOffice } = require('../../constants/branches');
 const multer = require('multer');
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 
@@ -272,10 +272,10 @@ router.post('/verify-otp', async (req, res, next) => {
   }
 });
 
-// GET /api/v1/public/careers/branches — Active branch offices for candidate registration
+// GET /api/v1/public/careers/branches — All master branch offices for candidate registration
 router.get('/branches', async (req, res) => {
   res.set('Cache-Control', 'no-store');
-  res.json({ success: true, data: getActiveBranches() });
+  res.json({ success: true, data: getAllBranches() });
 });
 
 // GET /api/v1/public/careers/hr-list — Active HR accounts for the interview registration "Select HR" dropdown.
@@ -311,8 +311,8 @@ router.post('/register', upload.single('resume'), async (req, res, next) => {
     }
 
     const normalizedBranch = normalizeBranchOffice(branch_office);
-    if (!normalizedBranch || !isValidBranchOffice(normalizedBranch, { activeOnly: true })) {
-      return res.status(400).json({ success: false, message: 'Please select a valid active Branch Office' });
+    if (!normalizedBranch || !isValidBranchOffice(normalizedBranch)) {
+      return res.status(400).json({ success: false, message: 'Please select a valid Branch Office' });
     }
 
     const cleanMob = mobile_number.trim();

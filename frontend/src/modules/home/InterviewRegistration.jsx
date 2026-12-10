@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { getApiV1Url } from '../../config/api';
-import { ACTIVE_BRANCHES } from '../../constants/branches';
+import { MASTER_BRANCHES } from '../../constants/branches';
 import { useTheme } from '../../contexts/ThemeContext';
 import FloatingField from '../../components/FloatingField/FloatingField';
 import {
@@ -91,8 +91,8 @@ export default function InterviewRegistration() {
     hr_name: ''
   });
 
-  // Active branches and branch-filtered HR accounts fetched from backend
-  const [branchOptions, setBranchOptions] = useState(ACTIVE_BRANCHES);
+  // Master branches and branch-filtered HR accounts fetched from backend
+  const [branchOptions, setBranchOptions] = useState(MASTER_BRANCHES);
   const [hrOptions, setHrOptions] = useState([]);
 
   // ── Three Mandatory Supporting Documents State ──
@@ -1575,7 +1575,7 @@ export default function InterviewRegistration() {
                     <option value="Commerce">Commerce</option>
                     <option value="Science">Science</option>
                     <option value="Arts">Arts</option>
-                    <option value="Other">Other</option>
+                    <option value="Other">Other HR / Reference</option>
                   </select>
                 </div>
               )}
@@ -2112,7 +2112,7 @@ export default function InterviewRegistration() {
                   {hrOptions.map((hr) => (
                     <option key={hr.id} value={hr.id}>{hr.full_name}</option>
                   ))}
-                  <option value="Other">Other</option>
+                  <option value="Other">Other HR / Reference</option>
                 </select>
               </div>
 
