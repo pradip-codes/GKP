@@ -64,6 +64,218 @@ const formatKolkataTime = (isoString) => {
 };
 
 /**
+ * Shared CTE builder for active-employee attendance reports & exports.
+ * Synthesizes ABSENT rows for past working dates (Mon-Sat, >= joining_date, < kolkataToday)
+ * where an ACTIVE employee has no attendance record, and computes daily Active/Present/Absent counts.
+ */
+function buildAttendanceReportCte({ validStartDate, validEndDate, kolkataToday, search, department, status, source, employeeId }) {
+  const params = [validStartDate, validEndDate, kolkataToday];
+  let paramIdx = 4;
+
+  let empFilter = `1=1`;
+  let recordFilter = `1=1`;
+
+  if (search && search.trim()) {
+    const searchPattern = `%${search.trim()}%`;
+    empFilter += ` AND (e.full_name ILIKE $${paramIdx} OR e.employee_id ILIKE $${paramIdx} OR e.email_id ILIKE $${paramIdx} OR e.mobile_number ILIKE $${paramIdx})`;
+    params.push(searchPattern);
+    paramIdx++;
+  }
+
+  if (department && department.trim() && department.toUpperCase() !== 'ALL') {
+    empFilter += ` AND e.department = $${paramIdx}`;
+    params.push(department.trim());
+    paramIdx++;
+  }
+
+  if (employeeId && employeeId.trim()) {
+    const isEmpUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(employeeId.trim());
+    if (isEmpUuid) {
+      empFilter += ` AND (e.id = $${paramIdx} OR e.employee_id = $${paramIdx} OR e.user_id = $${paramIdx})`;
+    } else {
+      empFilter += ` AND (e.employee_id = $${paramIdx} OR e.mobile_number = $${paramIdx})`;
+    }
+    params.push(employeeId.trim());
+    paramIdx++;
+  }
+
+  if (status && status.trim() && status.toUpperCase() !== 'ALL') {
+    const normalizedStatus = status.trim().toUpperCase();
+    if (normalizedStatus === 'NOT_MARKED') {
+      recordFilter += ` AND b.attendance_id IS NULL`;
+    } else if (normalizedStatus === 'FULL_TIME' || normalizedStatus === 'PART_TIME') {
+      recordFilter += ` AND b.attendance_type = $${paramIdx}`;
+      params.push(normalizedStatus);
+      paramIdx++;
+    } else {
+      recordFilter += ` AND b.status = $${paramIdx}`;
+      params.push(normalizedStatus);
+      paramIdx++;
+    }
+  }
+
+  if (source && source.trim() && source.toUpperCase() !== 'ALL') {
+    recordFilter += ` AND b.source = $${paramIdx}`;
+    params.push(source.trim().toUpperCase());
+    paramIdx++;
+  }
+
+  const cte = `
+    WITH deduped_active_employees AS (
+      SELECT DISTINCT ON (
+        COALESCE(
+          NULLIF(CASE WHEN LENGTH(REGEXP_REPLACE(COALESCE(u.mobile, e.mobile_number, ''), '[^0-9]', '', 'g')) >= 10
+            THEN RIGHT(REGEXP_REPLACE(COALESCE(u.mobile, e.mobile_number, ''), '[^0-9]', '', 'g'), 10)
+          END, ''),
+          NULLIF(LOWER(TRIM(COALESCE(u.email, e.email_id, ''))), ''),
+          e.user_id::TEXT,
+          e.id::TEXT
+        )
+      )
+        e.id,
+        e.employee_id,
+        e.user_id,
+        e.full_name,
+        e.email_id,
+        e.mobile_number,
+        e.department,
+        e.designation,
+        UPPER(COALESCE(u.role::text, 'EMPLOYEE')) AS user_role,
+        e.work_location,
+        e.joining_date
+      FROM employees e
+      LEFT JOIN users u ON u.id = e.user_id
+      WHERE e.employee_status = 'ACTIVE'
+      ORDER BY
+        COALESCE(
+          NULLIF(CASE WHEN LENGTH(REGEXP_REPLACE(COALESCE(u.mobile, e.mobile_number, ''), '[^0-9]', '', 'g')) >= 10
+            THEN RIGHT(REGEXP_REPLACE(COALESCE(u.mobile, e.mobile_number, ''), '[^0-9]', '', 'g'), 10)
+          END, ''),
+          NULLIF(LOWER(TRIM(COALESCE(u.email, e.email_id, ''))), ''),
+          e.user_id::TEXT,
+          e.id::TEXT
+        ),
+        CASE WHEN e.employee_id ~ '^CAND' THEN 0 WHEN e.employee_id ~ '^EMP' THEN 1 ELSE 2 END,
+        e.created_at ASC NULLS LAST,
+        e.id ASC
+    ),
+    working_dates AS (
+      SELECT d::date AS dt
+      FROM generate_series($1::date, LEAST($2::date, $3::date), '1 day'::interval) d
+    ),
+    latest_att AS (
+      SELECT DISTINCT ON (att.employee_id, att.attendance_date)
+        att.*
+      FROM employee_attendance att
+      WHERE att.attendance_date >= $1::date AND att.attendance_date <= $2::date
+      ORDER BY att.employee_id, att.attendance_date, att.created_at DESC NULLS LAST, att.id DESC
+    ),
+    report_base AS (
+      SELECT
+        att.id AS attendance_id,
+        e.id AS employee_uuid,
+        e.id AS employee_id,
+        wd.dt::TEXT AS attendance_date,
+        e.employee_id AS employee_code,
+        e.full_name AS employee_name,
+        e.email_id,
+        e.mobile_number,
+        e.department,
+        e.designation,
+        e.work_location,
+        att.check_in_time,
+        att.check_out_time,
+        CASE
+          WHEN att.check_in_time IS NOT NULL AND att.check_out_time IS NOT NULL AND att.check_out_time >= att.check_in_time
+          THEN ROUND(EXTRACT(EPOCH FROM (att.check_out_time - att.check_in_time)) / 60)::INT
+          ELSE NULL
+        END AS duration_minutes,
+        COALESCE(att.status, 'ABSENT') AS status,
+        COALESCE(att.status, 'ABSENT') AS attendance_status,
+        COALESCE(att.attendance_type, 'FULL_TIME') AS attendance_type,
+        COALESCE(att.is_re_attendance, FALSE) AS is_re_attendance,
+        COALESCE(att.source, CASE WHEN att.id IS NULL THEN 'SYSTEM' ELSE 'WEB' END) AS source,
+        att.verification_status,
+        att.verification_reference,
+        att.matched_environment_code,
+        att.liveness_status,
+        att.face_status,
+        att.environment_status,
+        att.created_at
+      FROM deduped_active_employees e
+      CROSS JOIN working_dates wd
+      LEFT JOIN LATERAL (
+        SELECT p.schedule_config
+        FROM admin_working_hour_policies p
+        WHERE p.is_enabled = TRUE
+          AND (
+            (p.scope_type = 'USER' AND (p.user_id = e.user_id OR e.user_id = ANY(p.user_ids)))
+            OR (p.scope_type = 'DESIGNATION' AND (e.designation = ANY(p.designations) OR EXISTS (SELECT 1 FROM unnest(p.designations) dg WHERE LOWER(dg) = LOWER(COALESCE(e.designation, '')))))
+            OR (p.scope_type = 'ROLE' AND e.user_role = ANY(p.roles))
+            OR p.scope_type = 'GLOBAL'
+          )
+        ORDER BY
+          CASE
+            WHEN p.scope_type = 'USER' AND (p.user_id = e.user_id OR e.user_id = ANY(p.user_ids)) THEN 1
+            WHEN p.scope_type = 'DESIGNATION' AND (e.designation = ANY(p.designations) OR EXISTS (SELECT 1 FROM unnest(p.designations) dg WHERE LOWER(dg) = LOWER(COALESCE(e.designation, '')))) THEN 2
+            WHEN p.scope_type = 'ROLE' AND e.user_role = ANY(p.roles) THEN 3
+            ELSE 4
+          END ASC,
+          p.priority DESC,
+          p.created_at DESC
+        LIMIT 1
+      ) pol ON TRUE
+      LEFT JOIN latest_att att
+        ON att.employee_id = e.id AND att.attendance_date = wd.dt
+      WHERE ${empFilter}
+        AND (e.joining_date IS NULL OR wd.dt >= e.joining_date::date)
+        AND (
+          att.id IS NOT NULL
+          OR (
+            wd.dt < $3::date
+            AND COALESCE(((pol.schedule_config -> TRIM(LOWER(TO_CHAR(wd.dt, 'Day')))) ->> 'is_working')::boolean, EXTRACT(DOW FROM wd.dt) <> 0) = TRUE
+            AND NOT EXISTS (
+              SELECT 1 FROM admin_working_hour_holidays h
+              WHERE h.is_active = TRUE
+                AND h.holiday_date = wd.dt
+                AND (
+                  (h.scope_type = 'USER' AND h.user_id = e.user_id)
+                  OR (h.scope_type = 'DESIGNATION' AND e.designation = ANY(h.designations))
+                  OR (h.scope_type = 'ROLE' AND e.user_role = ANY(h.roles))
+                  OR h.scope_type = 'GLOBAL'
+                )
+            )
+          )
+        )
+    ),
+    daily_counts AS (
+      SELECT
+        b.attendance_date,
+        COUNT(*)::INT AS total_active_employees,
+        COUNT(*) FILTER (WHERE b.status IN ('PRESENT', 'LATE', 'HALF_DAY', 'PART_TIME', 'FULL_TIME'))::INT AS present_count,
+        COUNT(*) FILTER (WHERE b.status = 'LATE')::INT AS late_count,
+        COUNT(*) FILTER (WHERE b.status = 'HALF_DAY')::INT AS half_day_count,
+        COUNT(*) FILTER (WHERE b.status = 'LEAVE')::INT AS leave_count,
+        COUNT(*) FILTER (WHERE b.status = 'ABSENT')::INT AS absent_count
+      FROM report_base b
+      GROUP BY b.attendance_date
+    ),
+    filtered_report AS (
+      SELECT
+        b.*,
+        dc.total_active_employees AS daily_active_employees,
+        dc.present_count AS daily_present_count,
+        dc.absent_count AS daily_absent_count
+      FROM report_base b
+      JOIN daily_counts dc ON dc.attendance_date = b.attendance_date
+      WHERE ${recordFilter}
+    )
+  `;
+
+  return { cte, params, nextParamIdx: paramIdx };
+}
+
+/**
  * 1. Get Attendance Reports (Paginated with Aggregations)
  */
 const getAttendanceReports = async ({
@@ -93,125 +305,39 @@ const getAttendanceReports = async ({
   const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10) || 25));
   const offset = (pageNum - 1) * limitNum;
 
-  // Build parameterized WHERE conditions
-  const params = [validStartDate, validEndDate];
-  let paramIdx = 3;
-
-  let baseWhere = `
-    WHERE att.attendance_date >= $1 AND att.attendance_date <= $2
-      AND e.employee_status != 'TERMINATED'
-  `;
-
-  if (search && search.trim()) {
-    const searchPattern = `%${search.trim()}%`;
-    baseWhere += ` AND (e.full_name ILIKE $${paramIdx} OR e.employee_id ILIKE $${paramIdx} OR e.email_id ILIKE $${paramIdx} OR e.mobile_number ILIKE $${paramIdx})`;
-    params.push(searchPattern);
-    paramIdx++;
-  }
-
-  if (department && department.trim() && department.toUpperCase() !== 'ALL') {
-    baseWhere += ` AND e.department = $${paramIdx}`;
-    params.push(department.trim());
-    paramIdx++;
-  }
-
-  if (status && status.trim() && status.toUpperCase() !== 'ALL') {
-    const normalizedStatus = status.trim().toUpperCase();
-    if (normalizedStatus === 'NOT_MARKED') {
-      baseWhere += ` AND att.id IS NULL`;
-    } else if (normalizedStatus === 'FULL_TIME' || normalizedStatus === 'PART_TIME') {
-      baseWhere += ` AND att.attendance_type = $${paramIdx}`;
-      params.push(normalizedStatus);
-      paramIdx++;
-    } else {
-      baseWhere += ` AND att.status = $${paramIdx}`;
-      params.push(normalizedStatus);
-      paramIdx++;
-    }
-  }
-
-  if (source && source.trim() && source.toUpperCase() !== 'ALL') {
-    baseWhere += ` AND att.source = $${paramIdx}`;
-    params.push(source.trim().toUpperCase());
-    paramIdx++;
-  }
-
-  if (employeeId && employeeId.trim()) {
-    const isEmpUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(employeeId.trim());
-    if (isEmpUuid) {
-      baseWhere += ` AND (att.employee_id = $${paramIdx} OR e.employee_id = $${paramIdx} OR e.user_id = $${paramIdx})`;
-    } else {
-      baseWhere += ` AND (e.employee_id = $${paramIdx} OR e.mobile_number = $${paramIdx})`;
-    }
-    params.push(employeeId.trim());
-    paramIdx++;
-  }
+  const { cte, params, nextParamIdx } = buildAttendanceReportCte({
+    validStartDate, validEndDate, kolkataToday, search, department, status, source, employeeId
+  });
 
   // Count total filtered records
-  const countQuery = `
-    SELECT COUNT(att.id)::INT AS total
-    FROM employee_attendance att
-    JOIN employees e ON e.id = att.employee_id
-    LEFT JOIN users u ON u.id = e.user_id
-    ${baseWhere}
-  `;
+  const countQuery = `${cte} SELECT COUNT(*)::INT AS total FROM filtered_report`;
   const { rows: [countRow] } = await query(countQuery, params);
   const totalFiltered = countRow ? countRow.total : 0;
 
   // Validate sort parameters
   const allowedSortFields = {
-    attendance_date: 'att.attendance_date',
-    check_in_time: 'att.check_in_time',
-    check_out_time: 'att.check_out_time',
-    status: 'att.status',
-    source: 'att.source',
-    full_name: 'e.full_name'
+    attendance_date: 'fr.attendance_date',
+    check_in_time: 'fr.check_in_time',
+    check_out_time: 'fr.check_out_time',
+    status: 'fr.status',
+    source: 'fr.source',
+    full_name: 'fr.employee_name'
   };
-  const sortColumn = allowedSortFields[sortBy] || 'att.attendance_date';
+  const sortColumn = allowedSortFields[sortBy] || 'fr.attendance_date';
   const sortDirection = String(sortOrder).toUpperCase() === 'ASC' ? 'ASC' : 'DESC';
 
-  // Fetch paginated report records
   const listParams = [...params, limitNum, offset];
   const listQuery = `
+    ${cte}
     SELECT
-      att.id AS attendance_id,
-      att.attendance_date::TEXT AS attendance_date,
-      e.id AS employee_uuid,
-      e.employee_id AS employee_code,
-      e.full_name AS employee_name,
-      e.email_id,
-      e.mobile_number,
-      e.department,
-      e.designation,
-      e.work_location,
-      att.check_in_time,
-      att.check_out_time,
-      CASE 
-        WHEN att.check_in_time IS NOT NULL AND att.check_out_time IS NOT NULL AND att.check_out_time >= att.check_in_time
-        THEN ROUND(EXTRACT(EPOCH FROM (att.check_out_time - att.check_in_time)) / 60)::INT
-        ELSE NULL 
-      END AS duration_minutes,
-      att.status,
-      att.attendance_type,
-      att.is_re_attendance,
-      att.source,
-      att.verification_status,
-      att.verification_reference,
-      att.matched_environment_code,
-      att.liveness_status,
-      att.face_status,
-      att.environment_status,
-      att.created_at,
-      COALESCE((SELECT COUNT(*)::INT FROM employee_tasks et WHERE et.employee_id = att.employee_id AND et.task_date = att.attendance_date), 0) AS total_tasks,
-      COALESCE((SELECT COUNT(*)::INT FROM employee_tasks et WHERE et.employee_id = att.employee_id AND et.task_date = att.attendance_date AND et.status = 'completed'), 0) AS completed_tasks,
-      COALESCE((SELECT COUNT(*)::INT FROM employee_tasks et WHERE et.employee_id = att.employee_id AND et.task_date = att.attendance_date AND et.task_type = 'EXTRA'), 0) AS extra_tasks_count,
-      COALESCE((SELECT COUNT(*)::INT FROM employee_tasks et WHERE et.employee_id = att.employee_id AND et.task_date = att.attendance_date AND (et.carried_from_date IS NOT NULL OR et.carry_count > 0 OR et.task_type = 'CARRY_OVER')), 0) AS carry_forward_tasks_count
-    FROM employee_attendance att
-    JOIN employees e ON e.id = att.employee_id
-    LEFT JOIN users u ON u.id = e.user_id
-    ${baseWhere}
-    ORDER BY ${sortColumn} ${sortDirection}, att.check_in_time DESC NULLS LAST
-    LIMIT $${paramIdx} OFFSET $${paramIdx + 1}
+      fr.*,
+      COALESCE((SELECT COUNT(*)::INT FROM employee_tasks et WHERE et.employee_id = fr.employee_id AND et.task_date = fr.attendance_date::date), 0) AS total_tasks,
+      COALESCE((SELECT COUNT(*)::INT FROM employee_tasks et WHERE et.employee_id = fr.employee_id AND et.task_date = fr.attendance_date::date AND et.status = 'completed'), 0) AS completed_tasks,
+      COALESCE((SELECT COUNT(*)::INT FROM employee_tasks et WHERE et.employee_id = fr.employee_id AND et.task_date = fr.attendance_date::date AND et.task_type = 'EXTRA'), 0) AS extra_tasks_count,
+      COALESCE((SELECT COUNT(*)::INT FROM employee_tasks et WHERE et.employee_id = fr.employee_id AND et.task_date = fr.attendance_date::date AND (et.carried_from_date IS NOT NULL OR et.carry_count > 0 OR et.task_type = 'CARRY_OVER')), 0) AS carry_forward_tasks_count
+    FROM filtered_report fr
+    ORDER BY ${sortColumn} ${sortDirection}, fr.check_in_time DESC NULLS LAST, fr.employee_name ASC
+    LIMIT $${nextParamIdx} OFFSET $${nextParamIdx + 1}
   `;
 
   const { rows: rawRecords } = await query(listQuery, listParams);
@@ -267,36 +393,37 @@ const getAttendanceReports = async ({
     };
   });
 
-  // Summary aggregated stats for the selected date range and filters
+  // Summary aggregated stats + daily active/present/absent breakdown
   const summaryQuery = `
+    ${cte}
     SELECT
-      COUNT(att.id)::INT AS total_records,
-      COUNT(att.id) FILTER (WHERE att.status = 'PRESENT')::INT AS present_count,
-      COUNT(att.id) FILTER (WHERE att.status = 'LATE')::INT AS late_count,
-      COUNT(att.id) FILTER (WHERE att.status = 'HALF_DAY')::INT AS half_day_count,
-      COUNT(att.id) FILTER (WHERE att.status = 'LEAVE')::INT AS leave_count,
-      COUNT(att.id) FILTER (WHERE att.status = 'ABSENT')::INT AS absent_count,
-      COALESCE(SUM(
-        CASE WHEN att.check_in_time IS NOT NULL AND att.check_out_time IS NOT NULL AND att.check_out_time >= att.check_in_time
-        THEN EXTRACT(EPOCH FROM (att.check_out_time - att.check_in_time))
-        ELSE 0 END
-      ), 0)::BIGINT AS total_working_seconds
-    FROM employee_attendance att
-    JOIN employees e ON e.id = att.employee_id
-    LEFT JOIN users u ON u.id = e.user_id
-    ${baseWhere}
+      COUNT(*)::INT AS total_records,
+      COUNT(*) FILTER (WHERE fr.status = 'PRESENT')::INT AS present_count,
+      COUNT(*) FILTER (WHERE fr.status = 'LATE')::INT AS late_count,
+      COUNT(*) FILTER (WHERE fr.status = 'HALF_DAY')::INT AS half_day_count,
+      COUNT(*) FILTER (WHERE fr.status = 'LEAVE')::INT AS leave_count,
+      COUNT(*) FILTER (WHERE fr.status = 'ABSENT')::INT AS absent_count,
+      COALESCE(SUM(fr.duration_minutes), 0)::BIGINT AS total_working_minutes
+    FROM filtered_report fr
   `;
-  const { rows: [summaryRow] } = await query(summaryQuery, params);
+  const dailySummaryQuery = `
+    ${cte}
+    SELECT * FROM daily_counts ORDER BY attendance_date DESC
+  `;
+  const [{ rows: [summaryRow] }, { rows: dailySummaryRows }] = await Promise.all([
+    query(summaryQuery, params),
+    query(dailySummaryQuery, params)
+  ]);
 
-  const totalSeconds = Number(summaryRow?.total_working_seconds || 0);
-  const totalHours = Math.floor(totalSeconds / 3600);
-  const totalMins = Math.floor((totalSeconds % 3600) / 60);
+  const totalMinsAll = Number(summaryRow?.total_working_minutes || 0);
+  const totalHours = Math.floor(totalMinsAll / 60);
+  const totalMins = totalMinsAll % 60;
 
   // Fetch departments list for filtering dropdown
   const { rows: deptRows } = await query(`
     SELECT DISTINCT department 
     FROM employees 
-    WHERE department IS NOT NULL AND employee_status != 'TERMINATED' 
+    WHERE department IS NOT NULL AND employee_status = 'ACTIVE' 
     ORDER BY department ASC
   `);
 
@@ -312,6 +439,7 @@ const getAttendanceReports = async ({
       absent_count: summaryRow?.absent_count || 0,
       total_working_duration: `${totalHours}h ${totalMins}m`
     },
+    daily_summary: dailySummaryRows,
     departments: deptRows.map(d => d.department),
     pagination: {
       page: pageNum,
@@ -349,114 +477,36 @@ const exportAttendanceReports = async ({
   }
 
   // Build parameterized WHERE conditions
-  const params = [validStartDate, validEndDate];
-  let paramIdx = 3;
+  const { cte, params } = buildAttendanceReportCte({
+    validStartDate, validEndDate, kolkataToday, search, department, status, source, employeeId
+  });
 
-  let baseWhere = `
-    WHERE att.attendance_date >= $1 AND att.attendance_date <= $2
-      AND e.employee_status != 'TERMINATED'
-  `;
-
-  if (search && search.trim()) {
-    const searchPattern = `%${search.trim()}%`;
-    baseWhere += ` AND (e.full_name ILIKE $${paramIdx} OR e.employee_id ILIKE $${paramIdx} OR e.email_id ILIKE $${paramIdx} OR e.mobile_number ILIKE $${paramIdx})`;
-    params.push(searchPattern);
-    paramIdx++;
-  }
-
-  if (department && department.trim() && department.toUpperCase() !== 'ALL') {
-    baseWhere += ` AND e.department = $${paramIdx}`;
-    params.push(department.trim());
-    paramIdx++;
-  }
-
-  if (status && status.trim() && status.toUpperCase() !== 'ALL') {
-    const normalizedStatus = status.trim().toUpperCase();
-    if (normalizedStatus === 'NOT_MARKED') {
-      baseWhere += ` AND att.id IS NULL`;
-    } else if (normalizedStatus === 'FULL_TIME' || normalizedStatus === 'PART_TIME') {
-      baseWhere += ` AND att.attendance_type = $${paramIdx}`;
-      params.push(normalizedStatus);
-      paramIdx++;
-    } else {
-      baseWhere += ` AND att.status = $${paramIdx}`;
-      params.push(normalizedStatus);
-      paramIdx++;
-    }
-  }
-
-  if (source && source.trim() && source.toUpperCase() !== 'ALL') {
-    baseWhere += ` AND att.source = $${paramIdx}`;
-    params.push(source.trim().toUpperCase());
-    paramIdx++;
-  }
-
-  if (employeeId && employeeId.trim()) {
-    const isEmpUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(employeeId.trim());
-    if (isEmpUuid) {
-      baseWhere += ` AND (att.employee_id = $${paramIdx} OR e.employee_id = $${paramIdx} OR e.user_id = $${paramIdx})`;
-    } else {
-      baseWhere += ` AND (e.employee_id = $${paramIdx} OR e.mobile_number = $${paramIdx})`;
-    }
-    params.push(employeeId.trim());
-    paramIdx++;
-  }
-
-  // Fetch all matching attendance records up to 10,000 for safe export
+  // Fetch all matching attendance records (including synthesized ABSENT working days) + daily counts
   const exportQuery = `
+    ${cte}
     SELECT
-      att.id AS attendance_id,
-      att.employee_id,
-      att.attendance_date::TEXT AS attendance_date,
-      e.full_name AS employee_name,
-      e.employee_id AS employee_code,
-      e.department,
-      e.designation,
-      att.check_in_time,
-      att.check_out_time,
-      CASE 
-        WHEN att.check_in_time IS NOT NULL AND att.check_out_time IS NOT NULL AND att.check_out_time >= att.check_in_time
-        THEN ROUND(EXTRACT(EPOCH FROM (att.check_out_time - att.check_in_time)) / 60)::INT
-        ELSE NULL 
-      END AS duration_minutes,
-      att.status AS attendance_status,
-      att.attendance_type,
-      att.is_re_attendance,
-      att.source,
-      att.verification_status,
-      att.face_status,
-      att.environment_status,
-      att.matched_environment_code,
-      COALESCE((SELECT COUNT(*)::INT FROM employee_tasks et WHERE et.employee_id = att.employee_id AND et.task_date = att.attendance_date), 0) AS total_tasks,
-      COALESCE((SELECT COUNT(*)::INT FROM employee_tasks et WHERE et.employee_id = att.employee_id AND et.task_date = att.attendance_date AND et.status = 'completed'), 0) AS completed_tasks,
-      COALESCE((SELECT COUNT(*)::INT FROM employee_tasks et WHERE et.employee_id = att.employee_id AND et.task_date = att.attendance_date AND et.task_type = 'EXTRA'), 0) AS extra_tasks_count,
-      COALESCE((SELECT COUNT(*)::INT FROM employee_tasks et WHERE et.employee_id = att.employee_id AND et.task_date = att.attendance_date AND (et.carried_from_date IS NOT NULL OR et.carry_count > 0 OR et.task_type = 'CARRY_OVER')), 0) AS carry_forward_tasks_count
-    FROM employee_attendance att
-    JOIN employees e ON e.id = att.employee_id
-    LEFT JOIN users u ON u.id = e.user_id
-    ${baseWhere}
-    ORDER BY att.attendance_date DESC, att.check_in_time DESC NULLS LAST
+      fr.*,
+      COALESCE((SELECT COUNT(*)::INT FROM employee_tasks et WHERE et.employee_id = fr.employee_id AND et.task_date = fr.attendance_date::date), 0) AS total_tasks,
+      COALESCE((SELECT COUNT(*)::INT FROM employee_tasks et WHERE et.employee_id = fr.employee_id AND et.task_date = fr.attendance_date::date AND et.status = 'completed'), 0) AS completed_tasks,
+      COALESCE((SELECT COUNT(*)::INT FROM employee_tasks et WHERE et.employee_id = fr.employee_id AND et.task_date = fr.attendance_date::date AND et.task_type = 'EXTRA'), 0) AS extra_tasks_count,
+      COALESCE((SELECT COUNT(*)::INT FROM employee_tasks et WHERE et.employee_id = fr.employee_id AND et.task_date = fr.attendance_date::date AND (et.carried_from_date IS NOT NULL OR et.carry_count > 0 OR et.task_type = 'CARRY_OVER')), 0) AS carry_forward_tasks_count
+    FROM filtered_report fr
+    ORDER BY fr.attendance_date DESC, fr.check_in_time DESC NULLS LAST, fr.employee_name ASC
     LIMIT 10000
   `;
 
-  const { rows: rawRecords } = await query(exportQuery, params);
-
-  // Keep only the latest attendance row per employee per date —
-  // re-attendance can create multiple rows for the same employee+date
-  const seenEmpDate = new Set();
-  const dedupedRecords = (rawRecords || []).filter(r => {
-    const key = `${r.employee_id}_${r.attendance_date}`;
-    if (seenEmpDate.has(key)) return false;
-    seenEmpDate.add(key);
-    return true;
-  });
+  const [{ rows: dedupedRecords }, { rows: dailyCountsRows }] = await Promise.all([
+    query(exportQuery, params),
+    query(`${cte} SELECT * FROM daily_counts ORDER BY attendance_date DESC`, params)
+  ]);
+  const rawRecords = dedupedRecords;
 
   // Fetch individual tasks for the matching date range and filters in a single query (Zero N+1)
   const taskParams = [validStartDate, validEndDate];
   let taskParamIdx = 3;
   let taskBaseWhere = `
     WHERE et.task_date >= $1 AND et.task_date <= $2
-      AND e.employee_status != 'TERMINATED'
+      AND e.employee_status = 'ACTIVE'
   `;
 
   if (search && search.trim()) {
@@ -577,7 +627,10 @@ const exportAttendanceReports = async ({
       { header: 'Face Verification Status', key: 'face_verification', width: 22 },
       { header: 'Location Verification Status', key: 'location_verification', width: 24 },
       { header: 'Office Environment', key: 'office_environment', width: 18 },
-      { header: 'Source', key: 'source', width: 12 }
+      { header: 'Source', key: 'source', width: 12 },
+      { header: 'Daily Active Employees', key: 'daily_active_employees', width: 22 },
+      { header: 'Daily Present', key: 'daily_present_count', width: 15 },
+      { header: 'Daily Absent', key: 'daily_absent_count', width: 15 }
     ];
 
     // Format Sheet 1 Header Row
@@ -625,9 +678,31 @@ const exportAttendanceReports = async ({
         face_verification: faceStatus,
         location_verification: locStatus,
         office_environment: sanitizeCsvField(r.matched_environment_code || '-'),
-        source: r.source || 'WEB'
+        source: r.source || 'WEB',
+        daily_active_employees: r.daily_active_employees ?? 0,
+        daily_present_count: r.daily_present_count ?? 0,
+        daily_absent_count: r.daily_absent_count ?? 0
       });
     });
+
+    // ── SHEET 1B: Daily Counts Summary ──
+    const dailyCountsSheet = workbook.addWorksheet('Daily Counts', {
+      views: [{ state: 'frozen', ySplit: 1 }]
+    });
+    dailyCountsSheet.columns = [
+      { header: 'Date', key: 'attendance_date', width: 14 },
+      { header: 'Total Active Employees', key: 'total_active_employees', width: 22 },
+      { header: 'Present (Incl. Late/Half-Day)', key: 'present_count', width: 28 },
+      { header: 'Late', key: 'late_count', width: 12 },
+      { header: 'Half Day', key: 'half_day_count', width: 12 },
+      { header: 'Leave', key: 'leave_count', width: 12 },
+      { header: 'Absent', key: 'absent_count', width: 12 }
+    ];
+    const dcHeader = dailyCountsSheet.getRow(1);
+    dcHeader.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+    dcHeader.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F172A' } };
+    dcHeader.alignment = { vertical: 'middle', horizontal: 'center' };
+    (dailyCountsRows || []).forEach((dc) => dailyCountsSheet.addRow(dc));
 
     // ── SHEET 2: Individual Task Details ──
     const taskSheet = workbook.addWorksheet('Individual Task Details', {
@@ -707,6 +782,9 @@ const exportAttendanceReports = async ({
       'Location Verification Status',
       'Office Environment',
       'Source',
+      'Daily Active Employees',
+      'Daily Present',
+      'Daily Absent',
       'Task Title',
       'Task Type',
       'Task Category',
@@ -763,7 +841,10 @@ const exportAttendanceReports = async ({
         escapeCsv(faceStatus),
         escapeCsv(locStatus),
         escapeCsv(r.matched_environment_code || '-'),
-        escapeCsv(r.source || 'WEB')
+        escapeCsv(r.source || 'WEB'),
+        escapeCsv(r.daily_active_employees ?? 0),
+        escapeCsv(r.daily_present_count ?? 0),
+        escapeCsv(r.daily_absent_count ?? 0)
       ];
 
       const empTasks = tasksByEmpAndDate.get(`${r.employee_id}_${r.attendance_date}`) || [];

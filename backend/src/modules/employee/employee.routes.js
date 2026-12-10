@@ -595,7 +595,9 @@ router.get('/profile', async (req, res, next) => {
     ] = await Promise.all([
       // 1. Employee profile record (strict join on candidate_id or exact reference_code)
       query(`
-        SELECT e.*, c.resume_url, COALESCE(e.fluent_languages, c.fluent_languages) AS fluent_languages
+        SELECT e.*, c.resume_url,
+               COALESCE(e.fluent_languages, c.fluent_languages) AS fluent_languages,
+               COALESCE(NULLIF(TRIM(e.branch_office), ''), NULLIF(TRIM(c.branch_office), '')) AS branch_office
         FROM employees e
         LEFT JOIN employee_candidates c ON (e.candidate_id IS NOT NULL AND c.id = e.candidate_id) OR (e.candidate_id IS NULL AND c.reference_code = e.employee_id)
         WHERE e.id = $1
@@ -627,8 +629,14 @@ router.get('/profile', async (req, res, next) => {
 
       // 6. Hierarchy
       query(`
-        SELECT h.*, tl.full_name as team_leader_name, mgr.full_name as manager_name
+        SELECT h.*,
+               bh.full_name as branch_head_name,
+               sm.full_name as senior_manager_name,
+               tl.full_name as team_leader_name,
+               mgr.full_name as manager_name
         FROM employee_hierarchy h
+        LEFT JOIN employees bh ON bh.id = h.branch_head_id
+        LEFT JOIN employees sm ON sm.id = h.senior_manager_id
         LEFT JOIN employees tl ON tl.id = h.team_leader_id
         LEFT JOIN employees mgr ON mgr.id = h.manager_id
         WHERE h.employee_id = $1 AND h.is_active = true
@@ -660,13 +668,20 @@ router.get('/profile', async (req, res, next) => {
         WHERE created_by = $1
       `, [req.user.id]),
 
-      // 10. Team size
+      // 10. Team size (across all hierarchy tiers)
       query(`
         SELECT 
           COUNT(*) as team_size,
           COUNT(*) FILTER (WHERE is_active = true) as active_members
         FROM employee_hierarchy
-        WHERE manager_id = $1 OR team_leader_id = $1
+        WHERE is_active = true
+          AND employee_id <> $1
+          AND (
+            branch_head_id = $1
+            OR senior_manager_id = $1
+            OR manager_id = $1
+            OR team_leader_id = $1
+          )
       `, [empId])
     ]);
 
@@ -1505,7 +1520,7 @@ router.get('/applications', async (req, res, next) => {
   }
 });
 
-// GET /api/v1/employee/team — Manager & TL Team Members view
+// GET /api/v1/employee/team — Branch Head, Senior Manager, Manager & TL Team Members view
 router.get('/team', async (req, res, next) => {
   try {
     const empId = req.employee.id;
@@ -1515,34 +1530,60 @@ router.get('/team', async (req, res, next) => {
     const { rows: ownH } = await query(`SELECT hierarchy_level FROM employee_hierarchy WHERE employee_id = $1 AND is_active = true LIMIT 1`, [empId]);
     const hLevel = (ownH[0]?.hierarchy_level || '').toUpperCase();
 
+    const isSupervisor =
+      desgUpper.includes('BRANCH HEAD') || desgUpper.includes('BRANCH_HEAD') || hLevel === 'BRANCH_HEAD' ||
+      desgUpper.includes('SENIOR MANAGER') || desgUpper.includes('SENIOR_MANAGER') || hLevel === 'SENIOR_MANAGER' ||
+      desgUpper.includes('MANAGER') || hLevel === 'MANAGER' ||
+      desgUpper.includes('TEAM LEADER') || desgUpper === 'TL' || hLevel === 'TEAM_LEADER' || hLevel === 'TL';
+
     let teamMembers = [];
-    if (desgUpper.includes('MANAGER') || hLevel === 'MANAGER') {
+    if (isSupervisor) {
       const { rows } = await query(`
-        SELECT e.*, h.hierarchy_level, c.overall_progress,
-               tl.full_name as team_leader_name
+        SELECT e.*,
+               h.hierarchy_level,
+               h.branch_head_id,
+               h.senior_manager_id,
+               h.manager_id,
+               h.team_leader_id,
+               c.overall_progress,
+               bh.full_name AS branch_head_name,
+               sm.full_name AS senior_manager_name,
+               mgr.full_name AS manager_name,
+               tl.full_name AS team_leader_name
         FROM employees e
         JOIN employee_hierarchy h ON h.employee_id = e.id AND h.is_active = true
         LEFT JOIN employee_onboarding_checklist c ON c.employee_id = e.id
-        LEFT JOIN employees tl ON tl.id = h.team_leader_id
-        WHERE h.manager_id = $1
-        ORDER BY e.created_at DESC
-      `, [empId]);
-      teamMembers = rows;
-    } else if (desgUpper.includes('TEAM LEADER') || desgUpper.includes('TL') || hLevel === 'TEAM_LEADER') {
-      const { rows } = await query(`
-        SELECT e.*, h.hierarchy_level, c.overall_progress,
-               mgr.full_name as manager_name
-        FROM employees e
-        JOIN employee_hierarchy h ON h.employee_id = e.id AND h.is_active = true
-        LEFT JOIN employee_onboarding_checklist c ON c.employee_id = e.id
+        LEFT JOIN employees bh ON bh.id = h.branch_head_id
+        LEFT JOIN employees sm ON sm.id = h.senior_manager_id
         LEFT JOIN employees mgr ON mgr.id = h.manager_id
-        WHERE h.team_leader_id = $1
-        ORDER BY e.created_at DESC
+        LEFT JOIN employees tl ON tl.id = h.team_leader_id
+        WHERE e.id <> $1
+          AND (
+            h.branch_head_id = $1
+            OR h.senior_manager_id = $1
+            OR h.manager_id = $1
+            OR h.team_leader_id = $1
+          )
+        ORDER BY
+          CASE UPPER(COALESCE(h.hierarchy_level, ''))
+            WHEN 'BRANCH_HEAD' THEN 1
+            WHEN 'SENIOR_MANAGER' THEN 2
+            WHEN 'MANAGER' THEN 3
+            WHEN 'TEAM_LEADER' THEN 4
+            WHEN 'TL' THEN 4
+            ELSE 5
+          END ASC,
+          e.created_at DESC
       `, [empId]);
       teamMembers = rows;
     }
 
-    res.json({ success: true, designation: designation || hLevel, team: teamMembers });
+    res.json({
+      success: true,
+      designation: designation || hLevel,
+      hierarchy_level: hLevel || desgUpper,
+      team: teamMembers
+    });
   } catch (err) {
     next(err);
   }

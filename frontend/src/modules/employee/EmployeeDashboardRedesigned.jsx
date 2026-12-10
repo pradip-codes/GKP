@@ -2490,29 +2490,6 @@ export default function EmployeeDashboardRedesigned() {
                         {hrDepartmentModules.find(m => m.id === activeHrModule)?.title}
                       </h3>
                     </div>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const target = hrDepartmentModules.find(m => m.id === activeHrModule)?.route;
-                        if (target) navigate(target);
-                      }}
-                      style={{
-                        background: C.card,
-                        border: `1px solid ${C.border}`,
-                        color: C.primary,
-                        padding: '6px 12px',
-                        borderRadius: '8px',
-                        fontSize: '12px',
-                        fontWeight: 700,
-                        cursor: 'pointer',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '6px'
-                      }}
-                    >
-                      <FaExternalLinkAlt size={10} /> Open in Dedicated Full Page
-                    </button>
                   </div>
 
                   {/* Render the Existing Component */}

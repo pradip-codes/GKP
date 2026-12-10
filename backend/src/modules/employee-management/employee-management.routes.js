@@ -2441,9 +2441,15 @@ router.get('/incentives/overview', async (req, res, next) => {
     `;
     const payoutsRes = await query(payoutsQuery, params);
 
-    // 8. Hierarchy Tree View (Managers -> TLs -> TCs) - Uses overview dashboard filters
+    // 8. Hierarchy Tree View (Branch Head -> Senior Manager -> Manager -> TL -> TC) - Uses overview dashboard filters
     const hierarchyQuery = `
       SELECT 
+        bh.id as branch_head_id,
+        bh.full_name as branch_head_name,
+        bh.employee_id as branch_head_code,
+        sm.id as senior_manager_id,
+        sm.full_name as senior_manager_name,
+        sm.employee_id as senior_manager_code,
         m.id as manager_id,
         m.full_name as manager_name,
         m.employee_id as manager_code,
@@ -2454,6 +2460,7 @@ router.get('/incentives/overview', async (req, res, next) => {
         e.full_name as emp_name,
         e.employee_id as emp_code,
         e.designation,
+        h.hierarchy_level,
         COALESCE(SUM(it.amount), 0) as total_incentives,
         COALESCE(SUM(CASE WHEN UPPER(it.status::text) IN ('RELEASE', 'RELEASED', 'PAID', 'COMPLETED') THEN it.amount ELSE 0 END), 0) as paid_incentives,
         COALESCE(SUM(CASE WHEN UPPER(it.status::text) = 'PENDING' THEN it.amount ELSE 0 END), 0) as pending_incentives,
@@ -2461,25 +2468,81 @@ router.get('/incentives/overview', async (req, res, next) => {
         COUNT(DISTINCT it.application_id) as total_apps
       FROM employees e
       JOIN employee_hierarchy h ON h.employee_id = e.id AND h.is_active = true
-      LEFT JOIN employees tl ON tl.id = h.team_leader_id
+      LEFT JOIN employees bh ON bh.id = h.branch_head_id
+      LEFT JOIN employees sm ON sm.id = h.senior_manager_id
       LEFT JOIN employees m ON m.id = h.manager_id
+      LEFT JOIN employees tl ON tl.id = h.team_leader_id
       LEFT JOIN employee_incentive_transactions it ON it.employee_id = e.id
       LEFT JOIN products p ON p.id = it.product_id
       LEFT JOIN applications a ON a.id = it.application_id
       ${whereClause}
-      GROUP BY m.id, m.full_name, m.employee_id, tl.id, tl.full_name, tl.employee_id, e.id, e.full_name, e.employee_id, e.designation
-      ORDER BY m.full_name ASC, tl.full_name ASC, e.full_name ASC
+      GROUP BY bh.id, bh.full_name, bh.employee_id, sm.id, sm.full_name, sm.employee_id, m.id, m.full_name, m.employee_id, tl.id, tl.full_name, tl.employee_id, e.id, e.full_name, e.employee_id, e.designation, h.hierarchy_level
+      ORDER BY bh.full_name ASC NULLS LAST, sm.full_name ASC NULLS LAST, m.full_name ASC NULLS LAST, tl.full_name ASC NULLS LAST, e.full_name ASC
     `;
     const hierarchyRes = await query(hierarchyQuery, params);
 
-    // Group hierarchy into structured tree
+    // Group hierarchy into structured 5-level tree without duplicate employees or duplicate totals
     const hierarchyTree = [];
-    const managerMap = {};
+    const bhMap = {};
+    const seenEmpIds = new Set();
+
+    const addMetrics = (target, metrics) => {
+      target.total_incentives += metrics.total_incentives;
+      target.paid_incentives += metrics.paid_incentives;
+      target.pending_incentives += metrics.pending_incentives;
+      target.hold_incentives += metrics.hold_incentives;
+      target.total_apps += metrics.total_apps;
+    };
+
     (hierarchyRes.rows || []).forEach(row => {
+      if (!row.emp_id || seenEmpIds.has(row.emp_id)) return;
+      seenEmpIds.add(row.emp_id);
+
+      const metrics = {
+        total_incentives: parseFloat(row.total_incentives || 0),
+        paid_incentives: parseFloat(row.paid_incentives || 0),
+        pending_incentives: parseFloat(row.pending_incentives || 0),
+        hold_incentives: parseFloat(row.hold_incentives || 0),
+        total_apps: parseInt(row.total_apps || 0)
+      };
+
+      const bhKey = row.branch_head_id || 'unassigned_bh';
+      if (!bhMap[bhKey]) {
+        bhMap[bhKey] = {
+          id: row.branch_head_id || null,
+          name: row.branch_head_name || 'Direct / Unassigned Branch Head',
+          code: row.branch_head_code || 'N/A',
+          total_incentives: 0,
+          paid_incentives: 0,
+          pending_incentives: 0,
+          hold_incentives: 0,
+          total_apps: 0,
+          senior_managers: {}
+        };
+        hierarchyTree.push(bhMap[bhKey]);
+      }
+      addMetrics(bhMap[bhKey], metrics);
+
+      const smKey = row.senior_manager_id || 'unassigned_sm';
+      if (!bhMap[bhKey].senior_managers[smKey]) {
+        bhMap[bhKey].senior_managers[smKey] = {
+          id: row.senior_manager_id || null,
+          name: row.senior_manager_name || 'Direct / Unassigned Senior Manager',
+          code: row.senior_manager_code || 'N/A',
+          total_incentives: 0,
+          paid_incentives: 0,
+          pending_incentives: 0,
+          hold_incentives: 0,
+          total_apps: 0,
+          managers: {}
+        };
+      }
+      addMetrics(bhMap[bhKey].senior_managers[smKey], metrics);
+
       const mgrKey = row.manager_id || 'unassigned_mgr';
-      if (!managerMap[mgrKey]) {
-        managerMap[mgrKey] = {
-          id: row.manager_id,
+      if (!bhMap[bhKey].senior_managers[smKey].managers[mgrKey]) {
+        bhMap[bhKey].senior_managers[smKey].managers[mgrKey] = {
+          id: row.manager_id || null,
           name: row.manager_name || 'Direct / Unassigned Manager',
           code: row.manager_code || 'N/A',
           total_incentives: 0,
@@ -2489,19 +2552,13 @@ router.get('/incentives/overview', async (req, res, next) => {
           total_apps: 0,
           team_leaders: {}
         };
-        hierarchyTree.push(managerMap[mgrKey]);
       }
-
-      managerMap[mgrKey].total_incentives += parseFloat(row.total_incentives || 0);
-      managerMap[mgrKey].paid_incentives += parseFloat(row.paid_incentives || 0);
-      managerMap[mgrKey].pending_incentives += parseFloat(row.pending_incentives || 0);
-      managerMap[mgrKey].hold_incentives += parseFloat(row.hold_incentives || 0);
-      managerMap[mgrKey].total_apps += parseInt(row.total_apps || 0);
+      addMetrics(bhMap[bhKey].senior_managers[smKey].managers[mgrKey], metrics);
 
       const tlKey = row.tl_id || 'unassigned_tl';
-      if (!managerMap[mgrKey].team_leaders[tlKey]) {
-        managerMap[mgrKey].team_leaders[tlKey] = {
-          id: row.tl_id,
+      if (!bhMap[bhKey].senior_managers[smKey].managers[mgrKey].team_leaders[tlKey]) {
+        bhMap[bhKey].senior_managers[smKey].managers[mgrKey].team_leaders[tlKey] = {
+          id: row.tl_id || null,
           name: row.tl_name || 'Direct / Unassigned TL',
           code: row.tl_code || 'N/A',
           total_incentives: 0,
@@ -2512,29 +2569,27 @@ router.get('/incentives/overview', async (req, res, next) => {
           telecallers: []
         };
       }
+      addMetrics(bhMap[bhKey].senior_managers[smKey].managers[mgrKey].team_leaders[tlKey], metrics);
 
-      managerMap[mgrKey].team_leaders[tlKey].total_incentives += parseFloat(row.total_incentives || 0);
-      managerMap[mgrKey].team_leaders[tlKey].paid_incentives += parseFloat(row.paid_incentives || 0);
-      managerMap[mgrKey].team_leaders[tlKey].pending_incentives += parseFloat(row.pending_incentives || 0);
-      managerMap[mgrKey].team_leaders[tlKey].hold_incentives += parseFloat(row.hold_incentives || 0);
-      managerMap[mgrKey].team_leaders[tlKey].total_apps += parseInt(row.total_apps || 0);
-
-      managerMap[mgrKey].team_leaders[tlKey].telecallers.push({
+      bhMap[bhKey].senior_managers[smKey].managers[mgrKey].team_leaders[tlKey].telecallers.push({
         id: row.emp_id,
         name: row.emp_name,
         code: row.emp_code,
         designation: row.designation,
-        total_incentives: parseFloat(row.total_incentives || 0),
-        paid_incentives: parseFloat(row.paid_incentives || 0),
-        pending_incentives: parseFloat(row.pending_incentives || 0),
-        hold_incentives: parseFloat(row.hold_incentives || 0),
-        total_apps: parseInt(row.total_apps || 0)
+        hierarchy_level: row.hierarchy_level,
+        ...metrics
       });
     });
 
-    // Convert team_leaders dictionary to array for frontend
-    hierarchyTree.forEach(m => {
-      m.team_leaders = Object.values(m.team_leaders);
+    // Convert nested dictionaries to arrays for frontend
+    hierarchyTree.forEach(bh => {
+      bh.senior_managers = Object.values(bh.senior_managers);
+      bh.senior_managers.forEach(sm => {
+        sm.managers = Object.values(sm.managers);
+        sm.managers.forEach(m => {
+          m.team_leaders = Object.values(m.team_leaders);
+        });
+      });
     });
 
     // 9. Paginated Main Incentive Details Table Query

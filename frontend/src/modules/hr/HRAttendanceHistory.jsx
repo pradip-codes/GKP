@@ -3,11 +3,55 @@ import { FaCalendarAlt, FaSearch } from 'react-icons/fa';
 import { useTheme } from '../../contexts/ThemeContext';
 import api from '../../services/api';
 
-const currentDate = new Date();
-const MONTHS = [
-  'January', 'February', 'March', 'April', 'May', 'June',
-  'July', 'August', 'September', 'October', 'November', 'December'
+const AVATAR_COLORS = [
+  '#0F766E', '#1D4ED8', '#7C3AED', '#B45309', '#BE185D', '#047857', '#4338CA', '#0369A1'
 ];
+
+const STATUS_TABS = [
+  { key: 'ALL', label: 'All' },
+  { key: 'LATE', label: 'Late' },
+  { key: 'HALF_DAY', label: 'Half-Day' },
+  { key: 'ABSENT', label: 'Absent' }
+];
+
+function getTodayInputDate() {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function getInitials(name) {
+  const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return '?';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
+function getAvatarColor(name) {
+  const text = String(name || '');
+  let hash = 0;
+  for (let i = 0; i < text.length; i += 1) {
+    hash = ((hash << 5) - hash) + text.charCodeAt(i);
+    hash |= 0;
+  }
+  return AVATAR_COLORS[Math.abs(hash) % AVATAR_COLORS.length];
+}
+
+function normalizeStatusKey(status) {
+  return String(status || '').trim().toUpperCase().replace(/[\s-]+/g, '_');
+}
+
+function getStatusBadgeStyle(status) {
+  const normalized = normalizeStatusKey(status);
+  if (normalized === 'PRESENT') return { background: '#ECFDF5', color: '#065F46', border: '1px solid #A7F3D0' };
+  if (normalized === 'LATE') return { background: '#FFFBEB', color: '#92400E', border: '1px solid #FDE68A' };
+  if (normalized === 'HALF_DAY') return { background: '#FFF7ED', color: '#C2410C', border: '1px solid #FDBA74' };
+  if (normalized === 'ABSENT') return { background: '#FEF2F2', color: '#991B1B', border: '1px solid #FECACA' };
+  if (normalized === 'LEAVE') return { background: '#F5F3FF', color: '#5B21B6', border: '1px solid #DDD6FE' };
+  return { background: 'rgba(100, 116, 139, 0.1)', color: '#475569', border: '1px solid rgba(100, 116, 139, 0.25)' };
+}
 
 function formatTime(value) {
   if (!value) return '—';
@@ -30,8 +74,8 @@ function formatDate(value) {
 
 export default function HRAttendanceHistory() {
   const { C } = useTheme();
-  const [month, setMonth] = useState(String(currentDate.getMonth() + 1));
-  const [year, setYear] = useState(String(currentDate.getFullYear()));
+  const [selectedDate, setSelectedDate] = useState(getTodayInputDate);
+  const [statusFilter, setStatusFilter] = useState('ALL');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [result, setResult] = useState({ data: [], pagination: { total: 0, total_pages: 1 } });
@@ -43,7 +87,19 @@ export default function HRAttendanceHistory() {
     setLoading(true);
     setError('');
 
-    api.get('/hr/attendance-history', { params: { month, year, search, page, limit: 50 } })
+    const [selYear, selMonth] = String(selectedDate || '').split('-');
+
+    api.get('/hr/attendance-history', {
+      params: {
+        date: selectedDate,
+        month: selMonth ? String(Number(selMonth)) : undefined,
+        year: selYear || undefined,
+        status: statusFilter,
+        search,
+        page,
+        limit: 50
+      }
+    })
       .then((response) => {
         if (active && response.data?.success) setResult(response.data.data);
         else if (active) setError(response.data?.message || 'Unable to load attendance history.');
@@ -56,7 +112,7 @@ export default function HRAttendanceHistory() {
       });
 
     return () => { active = false; };
-  }, [month, year, search, page]);
+  }, [selectedDate, statusFilter, search, page]);
 
   const cardStyle = {
     background: C.card,
@@ -74,7 +130,12 @@ export default function HRAttendanceHistory() {
     fontSize: 14
   };
   const pagination = result?.pagination || {};
-  const records = result?.data || [];
+  const rawRecords = result?.data || [];
+  const records = rawRecords.filter((record) => {
+    const matchesDate = !selectedDate || String(record.date || '').slice(0, 10) === selectedDate;
+    const matchesStatus = statusFilter === 'ALL' || normalizeStatusKey(record.status) === statusFilter;
+    return matchesDate && matchesStatus;
+  });
 
   return (
     <div style={{ background: C.bg, minHeight: '100%', padding: '22px 24px', color: C.text }}>
@@ -98,19 +159,56 @@ export default function HRAttendanceHistory() {
           </label>
           <label style={{ display: 'flex', alignItems: 'center', gap: 8, color: C.textMid }}>
             <FaCalendarAlt />
-            <select aria-label="Attendance month" value={month} onChange={(event) => { setMonth(event.target.value); setPage(1); }} style={inputStyle}>
-              {MONTHS.map((name, index) => <option key={name} value={index + 1}>{name}</option>)}
-            </select>
+            <input
+              type="date"
+              aria-label="Attendance date"
+              value={selectedDate}
+              onChange={(event) => {
+                if (event.target.value) {
+                  setSelectedDate(event.target.value);
+                  setPage(1);
+                }
+              }}
+              style={inputStyle}
+            />
           </label>
-          <select aria-label="Attendance year" value={year} onChange={(event) => { setYear(event.target.value); setPage(1); }} style={inputStyle}>
-            {Array.from({ length: 7 }, (_, index) => currentDate.getFullYear() - index).map((value) => (
-              <option key={value} value={value}>{value}</option>
-            ))}
-          </select>
           <span style={{ color: C.textMid, fontSize: 13, fontWeight: 700 }}>
             {pagination.total || 0} records
           </span>
         </section>
+
+        <div
+          role="tablist"
+          aria-label="Attendance status filter"
+          style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 14 }}
+        >
+          {STATUS_TABS.map((tab) => {
+            const isActive = statusFilter === tab.key;
+            const activeColor = C.employeePrimary || C.teal || '#0F766E';
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => { setStatusFilter(tab.key); setPage(1); }}
+                style={{
+                  padding: '8px 16px',
+                  borderRadius: 999,
+                  fontSize: 13,
+                  fontWeight: isActive ? 700 : 600,
+                  cursor: 'pointer',
+                  border: isActive ? `1px solid ${activeColor}` : `1px solid ${C.border}`,
+                  background: isActive ? activeColor : C.card,
+                  color: isActive ? '#FFFFFF' : C.textMid,
+                  transition: 'all 0.15s ease'
+                }}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
 
         <section style={{ ...cardStyle, padding: 0, overflow: 'hidden' }}>
           {loading ? (
@@ -118,7 +216,9 @@ export default function HRAttendanceHistory() {
           ) : error ? (
             <div role="alert" style={{ padding: 24, color: '#B91C1C' }}>{error}</div>
           ) : records.length === 0 ? (
-            <div style={{ padding: 36, textAlign: 'center', color: C.textMid }}>No attendance records found for this month.</div>
+            <div style={{ padding: 36, textAlign: 'center', color: C.textMid }}>
+              No attendance records found for {formatDate(selectedDate)}.
+            </div>
           ) : (
             <div style={{ overflowX: 'auto' }}>
               <table style={{ width: '100%', minWidth: 880, borderCollapse: 'collapse', textAlign: 'left' }}>
@@ -130,20 +230,60 @@ export default function HRAttendanceHistory() {
                   </tr>
                 </thead>
                 <tbody>
-                  {records.map((record) => (
-                    <tr key={record.attendance_id} style={{ color: C.text, fontSize: 13 }}>
-                      <td style={{ padding: '13px 15px', borderBottom: `1px solid ${C.border}`, fontWeight: 800 }}>
-                        {record.employee_name || '—'}
-                        <div style={{ color: C.textMid, fontSize: 11, fontWeight: 500, marginTop: 3 }}>{record.department || '—'}</div>
-                      </td>
-                      <td style={{ padding: '13px 15px', borderBottom: `1px solid ${C.border}` }}>{record.employee_code || '—'}</td>
-                      <td style={{ padding: '13px 15px', borderBottom: `1px solid ${C.border}` }}>{formatDate(record.date)}</td>
-                      <td style={{ padding: '13px 15px', borderBottom: `1px solid ${C.border}` }}>{formatTime(record.check_in_time)}</td>
-                      <td style={{ padding: '13px 15px', borderBottom: `1px solid ${C.border}` }}>{formatTime(record.check_out_time)}</td>
-                      <td style={{ padding: '13px 15px', borderBottom: `1px solid ${C.border}` }}>{record.duration_display || '—'}</td>
-                      <td style={{ padding: '13px 15px', borderBottom: `1px solid ${C.border}`, fontWeight: 800 }}>{record.status || '—'}</td>
-                    </tr>
-                  ))}
+                  {records.map((record) => {
+                    return (
+                      <tr key={record.attendance_id || `${record.employee_code}-${record.date}`} style={{ color: C.text, fontSize: 13 }}>
+                        <td style={{ padding: '13px 15px', borderBottom: `1px solid ${C.border}`, fontWeight: 800 }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                            <span
+                              aria-hidden="true"
+                              style={{
+                                width: 34,
+                                height: 34,
+                                borderRadius: '50%',
+                                background: getAvatarColor(record.employee_name),
+                                color: '#FFFFFF',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                fontSize: 12,
+                                fontWeight: 800,
+                                flexShrink: 0
+                              }}
+                            >
+                              {getInitials(record.employee_name)}
+                            </span>
+                            <div>
+                              <div>{record.employee_name || '—'}</div>
+                              <div style={{ color: C.textMid, fontSize: 11, fontWeight: 500, marginTop: 2 }}>{record.department || '—'}</div>
+                            </div>
+                          </div>
+                        </td>
+                        <td style={{ padding: '13px 15px', borderBottom: `1px solid ${C.border}` }}>{record.employee_code || '—'}</td>
+                        <td style={{ padding: '13px 15px', borderBottom: `1px solid ${C.border}` }}>{formatDate(record.date)}</td>
+                        <td style={{ padding: '13px 15px', borderBottom: `1px solid ${C.border}` }}>{formatTime(record.check_in_time)}</td>
+                        <td style={{ padding: '13px 15px', borderBottom: `1px solid ${C.border}` }}>
+                          {formatTime(record.check_out_time)}
+                        </td>
+                        <td style={{ padding: '13px 15px', borderBottom: `1px solid ${C.border}` }}>{record.duration_display || '—'}</td>
+                        <td style={{ padding: '13px 15px', borderBottom: `1px solid ${C.border}` }}>
+                          <span
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              padding: '3px 9px',
+                              borderRadius: 6,
+                              fontSize: 11,
+                              fontWeight: 800,
+                              ...getStatusBadgeStyle(record.status)
+                            }}
+                          >
+                            {record.status || '—'}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

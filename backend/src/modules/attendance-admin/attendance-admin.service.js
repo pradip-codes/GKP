@@ -58,7 +58,7 @@ const getTodayAdminAttendance = async ({
       FROM employees e
       LEFT JOIN users u ON u.id = e.user_id
       LEFT JOIN employee_attendance att ON att.employee_id = e.id AND att.attendance_date = $1
-      WHERE e.employee_status != 'TERMINATED'
+      WHERE e.employee_status = 'ACTIVE'
     ),
     deduped_employees AS (
       SELECT * FROM ranked_employees WHERE _rn = 1
@@ -192,7 +192,7 @@ const getTodayAdminAttendance = async ({
   const { rows: deptRows } = await query(`
     SELECT DISTINCT department 
     FROM employees 
-    WHERE department IS NOT NULL AND employee_status != 'TERMINATED' 
+    WHERE department IS NOT NULL AND employee_status = 'ACTIVE' 
     ORDER BY department ASC
   `);
 
@@ -255,7 +255,7 @@ const getAdminAttendanceHistory = async ({
 
   let baseWhere = `
     WHERE att.attendance_date >= $1 AND att.attendance_date <= $2
-      AND e.employee_status != 'TERMINATED'
+      AND e.employee_status = 'ACTIVE'
   `;
 
   if (search && search.trim()) {

@@ -8,6 +8,7 @@ import {
   FaArrowRight
 } from 'react-icons/fa';
 import api from '../../services/api';
+import { ACTIVE_BRANCHES } from '../../constants/branches';
 
 const MONO_FONT = "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace";
 
@@ -74,7 +75,8 @@ export default function HRDashboard() {
     password: '',
     confirmPassword: '',
     designation: 'HR Manager',
-    department: 'Human Resources'
+    department: 'Human Resources',
+    branch_office: ''
   });
 
   // Fetch HR Accounts list from SuperAdmin API
@@ -200,7 +202,8 @@ export default function HRDashboard() {
           password: '',
           confirmPassword: '',
           designation: 'HR Manager',
-          department: 'Human Resources'
+          department: 'Human Resources',
+          branch_office: ''
         });
         fetchHRAccounts();
         setActiveTab('hr_team');
@@ -294,28 +297,13 @@ export default function HRDashboard() {
     }
   };
 
-  const handleRejectCandidate = async (cand) => {
-    const reason = window.prompt(`Reject candidate ${cand.full_name} (${cand.reference_code})?\n\nEnter reason for rejection:`, 'Not meeting selection criteria');
-    if (reason === null) return;
-    if (!window.confirm(`Are you sure you want to reject and archive ${cand.full_name}'s application? A formal notification email will be dispatched.`)) return;
-    try {
-      const res = await api.post(`/hr/candidates/${cand.id}/reject`, { rejection_reason: reason || 'Not meeting selection criteria' });
-      if (res.data.success) {
-        alert('Candidate record updated and notification email sent.');
-        fetchHRData();
-      }
-    } catch (err) {
-      alert(err.response?.data?.message || 'Rejection failed');
-    }
-  };
-
   const handleFeedbackSubmit = async (e) => {
     e.preventDefault();
     if (!interviewModal) return;
     try {
       const res = await api.post(`/hr/candidates/${interviewModal.id}/interview`, feedbackForm);
       if (res.data.success) {
-        alert('Interview feedback recorded successfully.');
+        alert(res.data.message || 'Interview feedback recorded successfully.');
         setInterviewModal(null);
         fetchHRData();
       }
@@ -334,6 +322,24 @@ export default function HRDashboard() {
       (hr.employeeId && hr.employeeId.toLowerCase().includes(term))
     );
   });
+
+  // Helper: format registration date & check if registered today
+  const getRegistrationDateInfo = (dateVal) => {
+    if (!dateVal) return null;
+    const d = new Date(dateVal);
+    if (Number.isNaN(d.getTime())) return null;
+    const now = new Date();
+    const isToday =
+      d.getFullYear() === now.getFullYear() &&
+      d.getMonth() === now.getMonth() &&
+      d.getDate() === now.getDate();
+    const formatted = d.toLocaleDateString('en-IN', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric'
+    });
+    return { formatted, isToday };
+  };
 
   // Calm semantic status pill mapper
   const renderStatusBadge = (status) => {
@@ -665,7 +671,33 @@ export default function HRDashboard() {
                           style={{ borderBottom: `1px solid ${C.border}` }}
                         >
                           <td style={{ padding: '12px 16px', fontFamily: MONO_FONT, fontWeight: 600, color: C.teal || '#0F766E' }}>
-                            {cand.reference_code}
+                            <div>{cand.reference_code}</div>
+                            {(() => {
+                              const regInfo = getRegistrationDateInfo(cand.created_at);
+                              if (!regInfo) return null;
+                              return (
+                                <div
+                                  style={{
+                                    marginTop: '4px',
+                                    fontFamily: 'inherit',
+                                    fontSize: '11px',
+                                    fontWeight: regInfo.isToday ? 600 : 400,
+                                    color: regInfo.isToday ? '#15803D' : C.textMid,
+                                    display: 'inline-block',
+                                    ...(regInfo.isToday
+                                      ? {
+                                          background: '#DCFCE7',
+                                          border: '1px solid #86EFAC',
+                                          padding: '1px 6px',
+                                          borderRadius: '4px'
+                                        }
+                                      : {})
+                                  }}
+                                >
+                                  {regInfo.formatted}
+                                </div>
+                              );
+                            })()}
                           </td>
                           <td style={{ padding: '12px 16px' }}>
                             <div style={{ fontWeight: 600, color: C.text }}>{cand.full_name}</div>
@@ -790,48 +822,32 @@ export default function HRDashboard() {
                                   <FaStar style={{ fontSize: '11px', color: '#D97706' }} /> Feedback
                                 </button>
                               )}
-                              {!isSuperAdmin && cand.interview_status !== 'EMPLOYEE_CREATED' && (
-                                <button 
-                                  onClick={() => handleOpenSelectModal(cand)}
-                                  title="Allocate Employee ID and complete onboarding"
-                                  style={{ 
-                                    background: C.teal || '#0F766E', 
-                                    color: '#ffffff', 
-                                    border: 'none', 
-                                    padding: '5px 10px', 
-                                    borderRadius: '4px', 
-                                    fontSize: '12px', 
-                                    fontWeight: 600, 
-                                    cursor: 'pointer', 
-                                    display: 'inline-flex', 
-                                    alignItems: 'center', 
-                                    gap: '4px' 
-                                  }}
-                                >
-                                  <FaUserCheck style={{ fontSize: '11px' }} /> Onboard
-                                </button>
-                              )}
-                              {!isSuperAdmin && (
-                                <button 
-                                  onClick={() => handleRejectCandidate(cand)}
-                                  title="Archive application and dispatch rejection notification"
-                                  style={{ 
-                                    background: 'transparent', 
-                                    color: '#991B1B', 
-                                    border: '1px solid rgba(239, 68, 68, 0.3)', 
-                                    padding: '5px 8px', 
-                                    borderRadius: '4px', 
-                                    fontSize: '12px', 
-                                    fontWeight: 500, 
-                                    cursor: 'pointer', 
-                                    display: 'inline-flex', 
-                                    alignItems: 'center', 
-                                    gap: '4px' 
-                                  }}
-                                >
-                                  <FaTimesCircle style={{ fontSize: '11px' }} /> Reject
-                                </button>
-                              )}
+                              {!isSuperAdmin && cand.interview_status !== 'EMPLOYEE_CREATED' && (() => {
+                                const canOnboard = (cand.interview_status || '').toUpperCase() === 'SELECTED';
+                                return (
+                                  <button 
+                                    disabled={!canOnboard}
+                                    onClick={() => canOnboard && handleOpenSelectModal(cand)}
+                                    title={canOnboard ? 'Allocate Employee ID and complete onboarding' : 'Candidate must be Selected before onboarding'}
+                                    style={{ 
+                                      background: canOnboard ? '#16A34A' : '#E2E8F0', 
+                                      color: canOnboard ? '#ffffff' : '#64748B', 
+                                      border: canOnboard ? 'none' : '1px solid #CBD5E1', 
+                                      padding: '5px 10px', 
+                                      borderRadius: '4px', 
+                                      fontSize: '12px', 
+                                      fontWeight: 600, 
+                                      cursor: canOnboard ? 'pointer' : 'not-allowed', 
+                                      opacity: canOnboard ? 1 : 0.75,
+                                      display: 'inline-flex', 
+                                      alignItems: 'center', 
+                                      gap: '4px' 
+                                    }}
+                                  >
+                                    <FaUserCheck style={{ fontSize: '11px' }} /> Onboard
+                                  </button>
+                                );
+                              })()}
                             </div>
                           </td>
                         </tr>
@@ -920,6 +936,7 @@ export default function HRDashboard() {
                         <th style={{ padding: '10px 16px', fontWeight: 600 }}>Employee ID</th>
                         <th style={{ padding: '10px 16px', fontWeight: 600 }}>Contact Info</th>
                         <th style={{ padding: '10px 16px', fontWeight: 600 }}>Designation / Department</th>
+                        <th style={{ padding: '10px 16px', fontWeight: 600 }}>Branch Office</th>
                         <th style={{ padding: '10px 16px', fontWeight: 600 }}>Status</th>
                         <th style={{ padding: '10px 16px', fontWeight: 600, textAlign: 'right' }}>Actions</th>
                       </tr>
@@ -943,6 +960,26 @@ export default function HRDashboard() {
                           <td style={{ padding: '12px 16px' }}>
                             <div>{hr.designation || 'HR Manager'}</div>
                             <div style={{ fontSize: '11px', color: C.textMid }}>{hr.department || 'Human Resources'}</div>
+                          </td>
+                          <td style={{ padding: '12px 16px' }}>
+                            <select
+                              value={hr.branch_office || ''}
+                              onChange={async (e) => {
+                                const nextBranch = e.target.value;
+                                try {
+                                  const res = await api.put(`/superadmin/admins/${hr.id || hr._id}`, { branch_office: nextBranch });
+                                  if (res.data?.success) fetchHRAccounts();
+                                } catch (err) {
+                                  alert(err.response?.data?.message || 'Failed to update HR branch');
+                                }
+                              }}
+                              style={{ padding: '4px 8px', borderRadius: '4px', fontSize: '12px', background: C.bgSecondary, border: `1px solid ${C.border}`, color: C.text, cursor: 'pointer' }}
+                            >
+                              <option value="">-- Select Branch --</option>
+                              {ACTIVE_BRANCHES.map((b) => (
+                                <option key={b.name} value={b.name}>{b.name}</option>
+                              ))}
+                            </select>
                           </td>
                           <td style={{ padding: '12px 16px' }}>
                             {hr.status === 'active' || hr.isActive ? (
@@ -1158,18 +1195,34 @@ export default function HRDashboard() {
                 >
                   Dismiss
                 </button>
-                {viewCandModal.interview_status !== 'EMPLOYEE_CREATED' && !isSuperAdmin && (
-                  <button 
-                    onClick={() => { 
-                      const cand = viewCandModal; 
-                      setViewCandModal(null); 
-                      handleOpenSelectModal(cand); 
-                    }} 
-                    style={{ background: C.teal || '#0F766E', color: '#fff', border: 'none', padding: '7px 16px', borderRadius: '6px', fontSize: '13px', fontWeight: 600, cursor: 'pointer' }}
-                  >
-                    Onboard Candidate
-                  </button>
-                )}
+                {viewCandModal.interview_status !== 'EMPLOYEE_CREATED' && !isSuperAdmin && (() => {
+                  const canOnboard = (viewCandModal.interview_status || '').toUpperCase() === 'SELECTED';
+                  return (
+                    <button 
+                      disabled={!canOnboard}
+                      onClick={() => { 
+                        if (!canOnboard) return;
+                        const cand = viewCandModal; 
+                        setViewCandModal(null); 
+                        handleOpenSelectModal(cand); 
+                      }} 
+                      title={canOnboard ? 'Allocate Employee ID and complete onboarding' : 'Candidate must be Selected before onboarding'}
+                      style={{ 
+                        background: canOnboard ? '#16A34A' : '#E2E8F0', 
+                        color: canOnboard ? '#fff' : '#64748B', 
+                        border: canOnboard ? 'none' : '1px solid #CBD5E1', 
+                        padding: '7px 16px', 
+                        borderRadius: '6px', 
+                        fontSize: '13px', 
+                        fontWeight: 600, 
+                        cursor: canOnboard ? 'pointer' : 'not-allowed',
+                        opacity: canOnboard ? 1 : 0.75
+                      }}
+                    >
+                      Onboard Candidate
+                    </button>
+                  );
+                })()}
               </div>
             </div>
           </div>
@@ -1426,6 +1479,16 @@ export default function HRDashboard() {
                   <div>
                     <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: C.text, marginBottom: '4px' }}>Designation *</label>
                     <input type="text" required value={hrForm.designation} onChange={(e) => setHrForm({ ...hrForm, designation: e.target.value })} placeholder="HR Manager" style={{ width: '100%', padding: '8px 12px', background: C.bgSecondary, border: `1px solid ${C.border}`, borderRadius: '6px', fontSize: '13px', color: C.text, boxSizing: 'border-box' }} />
+                  </div>
+
+                  <div>
+                    <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: C.text, marginBottom: '4px' }}>Branch Office *</label>
+                    <select required value={hrForm.branch_office} onChange={(e) => setHrForm({ ...hrForm, branch_office: e.target.value })} style={{ width: '100%', padding: '8px 12px', background: C.bgSecondary, border: `1px solid ${C.border}`, borderRadius: '6px', fontSize: '13px', color: C.text, boxSizing: 'border-box' }}>
+                      <option value="">Select Branch Office</option>
+                      {ACTIVE_BRANCHES.map((b) => (
+                        <option key={b.name} value={b.name}>{b.name}</option>
+                      ))}
+                    </select>
                   </div>
 
                   <div>

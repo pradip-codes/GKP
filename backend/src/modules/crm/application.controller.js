@@ -1791,13 +1791,25 @@ const listApplications = async (req, res, next) => {
     const validPartnerId = isUuid(partnerId) ? partnerId : null;
     const validProductId = isUuid(product_id) ? product_id : null;
     let targetBankId = bank_id || req.query.bank;
-    if (targetBankId && !isUuid(targetBankId) && targetBankId !== 'all') {
+    let selectedBankRow = null;
+    if (targetBankId && targetBankId !== 'all') {
       try {
-        const { rows: bRows } = await query(
-          `SELECT id FROM banks WHERE LOWER(short_code) = LOWER($1) OR LOWER(name) = LOWER($1) OR LOWER(name) LIKE '%' || LOWER($1) || '%' OR LOWER(short_code) LIKE '%' || LOWER($1) || '%' LIMIT 1`,
-          [targetBankId.trim()]
-        );
-        if (bRows.length > 0) targetBankId = bRows[0].id;
+        if (isUuid(targetBankId)) {
+          const { rows: bRows } = await query(
+            `SELECT id, short_code, name FROM banks WHERE id = $1 LIMIT 1`,
+            [targetBankId.trim()]
+          );
+          if (bRows.length > 0) selectedBankRow = bRows[0];
+        } else {
+          const { rows: bRows } = await query(
+            `SELECT id, short_code, name FROM banks WHERE LOWER(short_code) = LOWER($1) OR LOWER(name) = LOWER($1) OR LOWER(name) LIKE '%' || LOWER($1) || '%' OR LOWER(short_code) LIKE '%' || LOWER($1) || '%' LIMIT 1`,
+            [targetBankId.trim()]
+          );
+          if (bRows.length > 0) {
+            targetBankId = bRows[0].id;
+            selectedBankRow = bRows[0];
+          }
+        }
       } catch (bErr) {}
     }
     const validBankId = isUuid(targetBankId) ? targetBankId : null;
@@ -1954,6 +1966,29 @@ const listApplications = async (req, res, next) => {
       )
     )`;
 
+    let selectedBankFilterSQL = `($4::uuid IS NULL OR combined.bank_id = $4)`;
+    if (validBankId && selectedBankRow) {
+      const isVirtualLocBank = (selectedBankRow.short_code || '').toUpperCase() === 'LOC_EOC' || /loc[\s/_]*eoc|loan\s+on\s+card/i.test(selectedBankRow.name || '');
+      if (isVirtualLocBank) {
+        selectedBankFilterSQL = `($4::uuid IS NULL OR ${locEocAppSQL})`;
+      } else {
+        const hasTata = (selectedBankRow.name || '').toLowerCase().includes('tata') || (selectedBankRow.short_code || '').toLowerCase().includes('tata');
+        const tataClause = hasTata ? '' : ` AND NOT (LOWER(COALESCE(combined.bank_name, '')) LIKE '%tata%' OR LOWER(COALESCE(combined.bank_code, '')) LIKE '%tata%')`;
+        const sCode = (selectedBankRow.short_code || '').trim().toLowerCase().replace(/'/g, "''");
+        const bName = (selectedBankRow.name || '').trim().toLowerCase().replace(/'/g, "''");
+
+        const matchParts = [`combined.bank_id = $4`];
+        if (sCode) {
+          matchParts.push(`LOWER(COALESCE(combined.bank_code, '')) = '${sCode}'`);
+          matchParts.push(`LOWER(COALESCE(combined.bank_name, '')) LIKE '%${sCode}%'`);
+        }
+        if (bName && bName !== sCode) {
+          matchParts.push(`LOWER(COALESCE(combined.bank_name, '')) LIKE '%${bName}%'`);
+        }
+        selectedBankFilterSQL = `($4::uuid IS NULL OR ((${matchParts.join(' OR ')})${tataClause}))`;
+      }
+    }
+
     if (!isPartnerOrTeam && !isSuperAdmin && req.user?.id) {
       let resAssignments;
       
@@ -2086,8 +2121,7 @@ const listApplications = async (req, res, next) => {
 
     let remarkOperatorFilterSQL = '';
     if (isRemarkOperatorUser && req.user?.id) {
-      const panCheckCondition = `(((LOWER(COALESCE(combined.bank_code, '')) <> 'sbi' AND LOWER(COALESCE(combined.bank_name, '')) NOT LIKE '%sbi%') OR LOWER(COALESCE(combined.bank_name, '')) LIKE '%tata%' OR LOWER(COALESCE(combined.bank_code, '')) LIKE '%tata%') OR LOWER(COALESCE(combined.pan_check, 'no')) = 'yes')`;
-      remarkOperatorFilterSQL = ` ${baseBankAccessFilterSQL} AND ${panCheckCondition} AND (LOWER(TRIM(COALESCE(combined.dispatch_status, ''))) IN ('', 'none', 'na', 'n/a')) AND LOWER(COALESCE(combined.status::text, '')) NOT IN ('rejected', 'declined', 'cancelled', 'canceled', 'cancel') AND LOWER(COALESCE(combined.bank_remark, '')) NOT LIKE '%pan%reject%'`;
+      remarkOperatorFilterSQL = ` ${baseBankAccessFilterSQL} AND (LOWER(TRIM(COALESCE(combined.dispatch_status, ''))) IN ('', 'none', 'na', 'n/a')) AND LOWER(COALESCE(combined.status::text, '')) NOT IN ('rejected', 'declined', 'cancelled', 'canceled', 'cancel') AND LOWER(COALESCE(combined.bank_remark, '')) NOT LIKE '%pan%reject%'`;
     }
 
     let finalStatusOperatorFilterSQL = '';
@@ -2453,8 +2487,8 @@ const listApplications = async (req, res, next) => {
           p.name as product_name,
           COALESCE(NULLIF(a.metadata->>'category', ''), p.category::text) as category,
           COALESCE(p.sub_category, (a.metadata->>'product_type')) as sub_category,
-          b.name as bank_name,
-          b.short_code as bank_code,
+          COALESCE(NULLIF(b.name, ''), NULLIF(a.metadata->>'bank_name', ''), NULLIF(a.metadata->>'bankName', '')) as bank_name,
+          COALESCE(NULLIF(b.short_code, ''), NULLIF(a.metadata->>'bank_code', ''), NULLIF(a.metadata->>'bankCode', '')) as bank_code,
           ap.partner_code,
           ap.first_name as partner_first_name,
           ap.last_name as partner_last_name,
@@ -2520,7 +2554,7 @@ const listApplications = async (req, res, next) => {
       ${effectivePartnerTeamScopeSQL}
         AND ${effectiveStatusFilterSQL}
         AND ($3::uuid IS NULL OR combined.product_id = $3)
-        AND ($4::uuid IS NULL OR combined.bank_id = $4)
+        AND ${selectedBankFilterSQL}
         AND ($5::text IS NULL OR (combined.app_number ILIKE $5 OR combined.customer_name ILIKE $5 OR combined.customer_mobile ILIKE $5 OR combined.bank_application_number ILIKE $5 OR combined.bank_ref_number ILIKE $5 OR combined.pan_number ILIKE $5))
         AND ($7::text IS NULL OR combined.process_by = $7 OR combined.submitted_by::text = $7)
         AND ($8::uuid IS NULL OR combined.operation_head_id = $8::uuid)
@@ -2625,7 +2659,7 @@ const listApplications = async (req, res, next) => {
         ${validSearch ? "COALESCE(NULLIF(a.pan_number, ''), NULLIF(c.pan_number, ''), NULLIF(l.pan_number, ''))" : "a.pan_number"} as pan_number,
         ${validSearch ? "COALESCE(NULLIF(l.customer_name, ''), NULLIF(c.full_name, ''), NULLIF(a.customer_name, ''), 'Customer')" : "COALESCE(NULLIF(a.customer_name, ''), 'Customer')"} as customer_name,
         ${validSearch ? "COALESCE(NULLIF(l.mobile, ''), NULLIF(l.customer_mobile, ''), c.mobile)" : "a.customer_mobile"} as customer_mobile,
-        COALESCE(a.process_type, a.source, 'lead_punching') as process_by, COALESCE(p.operation_head_id, b.operation_head_id) as operation_head_id, p.name as product_name, p.category::text as category, COALESCE(p.sub_category, (a.metadata->>'product_type')) as sub_category, a.created_at, b.short_code as bank_code, b.name as bank_name, a.bank_remark, COALESCE(NULLIF(a.pan_check, ''), NULLIF(pad.pan_check, ''), 'no') as pan_check, COALESCE(NULLIF(a.bank_current_lead_status, ''), NULLIF(pad.bank_current_lead_status, ''), 'None') as bank_current_lead_status, COALESCE(NULLIF(a.requery_date::text, ''), NULLIF(pad.requery_date::text, '')) as requery_date,
+        COALESCE(a.process_type, a.source, 'lead_punching') as process_by, COALESCE(p.operation_head_id, b.operation_head_id) as operation_head_id, p.name as product_name, p.category::text as category, COALESCE(p.sub_category, (a.metadata->>'product_type')) as sub_category, a.created_at, COALESCE(NULLIF(b.short_code, ''), NULLIF(a.metadata->>'bank_code', ''), NULLIF(a.metadata->>'bankCode', '')) as bank_code, COALESCE(NULLIF(b.name, ''), NULLIF(a.metadata->>'bank_name', ''), NULLIF(a.metadata->>'bankName', '')) as bank_name, a.bank_remark, COALESCE(NULLIF(a.pan_check, ''), NULLIF(pad.pan_check, ''), 'no') as pan_check, COALESCE(NULLIF(a.bank_current_lead_status, ''), NULLIF(pad.bank_current_lead_status, ''), 'None') as bank_current_lead_status, COALESCE(NULLIF(a.requery_date::text, ''), NULLIF(pad.requery_date::text, '')) as requery_date,
         COALESCE(NULLIF(a.final_status, ''), NULLIF(pad.final_status, '')) as final_status,
         COALESCE(NULLIF(a.card_approval_stage, ''), NULLIF(pad.card_approval_stage, '')) as card_approval_stage,
         COALESCE(NULLIF(to_jsonb(a)->>'card_activation_stage', ''), NULLIF(to_jsonb(pad)->>'card_activation_stage', '')) as card_activation_stage,
@@ -2655,7 +2689,7 @@ const listApplications = async (req, res, next) => {
       ${effectiveCountScopeSQL}
         AND ${effectiveStatusFilterSQL}
         AND ($3::uuid IS NULL OR combined.product_id = $3)
-        AND ($4::uuid IS NULL OR combined.bank_id = $4)
+        AND ${selectedBankFilterSQL}
         AND ($5::text IS NULL OR (combined.app_number ILIKE $5 OR combined.customer_name ILIKE $5 OR combined.customer_mobile ILIKE $5 OR combined.bank_application_number ILIKE $5 OR combined.bank_ref_number ILIKE $5 OR combined.pan_number ILIKE $5))
         AND ($7::text IS NULL OR combined.process_by = $7 OR combined.submitted_by::text = $7)
         AND ($8::uuid IS NULL OR combined.operation_head_id = $8::uuid)
@@ -2714,7 +2748,7 @@ const listApplications = async (req, res, next) => {
         ${validSearch ? "COALESCE(NULLIF(a.pan_number, ''), NULLIF(c.pan_number, ''), NULLIF(l.pan_number, ''))" : "a.pan_number"} as pan_number,
         ${validSearch ? "COALESCE(NULLIF(l.customer_name, ''), NULLIF(c.full_name, ''), NULLIF(a.customer_name, ''), 'Customer')" : "COALESCE(NULLIF(a.customer_name, ''), 'Customer')"} as customer_name,
         ${validSearch ? "COALESCE(NULLIF(l.mobile, ''), NULLIF(l.customer_mobile, ''), c.mobile)" : "a.customer_mobile"} as customer_mobile,
-        COALESCE(a.process_type, a.source, 'lead_punching') as process_by, COALESCE(p.operation_head_id, b.operation_head_id) as operation_head_id, p.name as product_name, p.category::text as category, COALESCE(p.sub_category, (a.metadata->>'product_type')) as sub_category, a.created_at, b.short_code as bank_code, b.name as bank_name, a.bank_remark, COALESCE(NULLIF(a.pan_check, ''), NULLIF(pad.pan_check, ''), 'no') as pan_check, COALESCE(NULLIF(a.bank_current_lead_status, ''), NULLIF(pad.bank_current_lead_status, ''), 'None') as bank_current_lead_status, COALESCE(NULLIF(a.requery_date::text, ''), NULLIF(pad.requery_date::text, '')) as requery_date,
+        COALESCE(a.process_type, a.source, 'lead_punching') as process_by, COALESCE(p.operation_head_id, b.operation_head_id) as operation_head_id, p.name as product_name, p.category::text as category, COALESCE(p.sub_category, (a.metadata->>'product_type')) as sub_category, a.created_at, COALESCE(NULLIF(b.short_code, ''), NULLIF(a.metadata->>'bank_code', ''), NULLIF(a.metadata->>'bankCode', '')) as bank_code, COALESCE(NULLIF(b.name, ''), NULLIF(a.metadata->>'bank_name', ''), NULLIF(a.metadata->>'bankName', '')) as bank_name, a.bank_remark, COALESCE(NULLIF(a.pan_check, ''), NULLIF(pad.pan_check, ''), 'no') as pan_check, COALESCE(NULLIF(a.bank_current_lead_status, ''), NULLIF(pad.bank_current_lead_status, ''), 'None') as bank_current_lead_status, COALESCE(NULLIF(a.requery_date::text, ''), NULLIF(pad.requery_date::text, '')) as requery_date,
         COALESCE(NULLIF(a.final_status, ''), NULLIF(pad.final_status, '')) as final_status,
         COALESCE(NULLIF(a.card_approval_stage, ''), NULLIF(pad.card_approval_stage, '')) as card_approval_stage,
         COALESCE(NULLIF(to_jsonb(a)->>'card_activation_stage', ''), NULLIF(to_jsonb(pad)->>'card_activation_stage', '')) as card_activation_stage,
@@ -2744,7 +2778,7 @@ const listApplications = async (req, res, next) => {
       ${effectiveCountScopeSQL}
         AND ${effectiveStatusFilterSQL}
         AND ($3::uuid IS NULL OR combined.product_id = $3)
-        AND ($4::uuid IS NULL OR combined.bank_id = $4)
+        AND ${selectedBankFilterSQL}
         AND ($5::text IS NULL OR (combined.app_number ILIKE $5 OR combined.customer_name ILIKE $5 OR combined.customer_mobile ILIKE $5 OR combined.bank_application_number ILIKE $5 OR combined.bank_ref_number ILIKE $5 OR combined.pan_number ILIKE $5))
         AND ($7::text IS NULL OR combined.process_by = $7 OR combined.submitted_by::text = $7)
         AND ($8::uuid IS NULL OR combined.operation_head_id = $8::uuid)

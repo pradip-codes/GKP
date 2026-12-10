@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { getApiV1Url } from '../../config/api';
+import { MASTER_BRANCHES } from '../../constants/branches';
 import { useTheme } from '../../contexts/ThemeContext';
 import FloatingField from '../../components/FloatingField/FloatingField';
 import {
@@ -83,13 +84,15 @@ export default function InterviewRegistration() {
     fluent_languages: [],
 
     // HR & Source
+    branch_office: '',
     how_did_you_hear: 'WorkIndia / Job Portal',
     selected_hr: '',
     hr_id: '',
     hr_name: ''
   });
 
-  // Active HR accounts fetched from backend for the "Select HR" dropdown
+  // Master branches and branch-filtered HR accounts fetched from backend
+  const [branchOptions, setBranchOptions] = useState(MASTER_BRANCHES);
   const [hrOptions, setHrOptions] = useState([]);
 
   // ── Three Mandatory Supporting Documents State ──
@@ -143,21 +146,43 @@ export default function InterviewRegistration() {
     }
   }, []);
 
-  // Fetch active HR accounts for the Select HR dropdown
+  // Fetch active branch offices on mount
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
-        const res = await axios.get(`${getApiV1Url()}/public/careers/hr-list`);
-        if (!cancelled && res.data?.success && Array.isArray(res.data.data)) {
-          setHrOptions(res.data.data);
+        const res = await axios.get(`${getApiV1Url()}/public/careers/branches`);
+        if (!cancelled && res.data?.success && Array.isArray(res.data.data) && res.data.data.length > 0) {
+          setBranchOptions(res.data.data);
         }
       } catch (e) {
-        // Fallback: leave dropdown with just "Other" if HR list is unavailable
+        // Fallback to ACTIVE_BRANCHES constant
       }
     })();
     return () => { cancelled = true; };
   }, []);
+
+  // Fetch active HR accounts filtered by the selected Branch Office
+  useEffect(() => {
+    if (!formData.branch_office) {
+      setHrOptions([]);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await axios.get(`${getApiV1Url()}/public/careers/hr-list`, {
+          params: { branch: formData.branch_office }
+        });
+        if (!cancelled && res.data?.success && Array.isArray(res.data.data)) {
+          setHrOptions(res.data.data);
+        }
+      } catch (e) {
+        if (!cancelled) setHrOptions([]);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [formData.branch_office]);
 
   // OTP Countdown Timers
   useEffect(() => {
@@ -758,7 +783,12 @@ export default function InterviewRegistration() {
       return;
     }
 
-    // HR & Reference validation
+    // Branch & HR Reference validation
+    if (!formData.branch_office) {
+      setError('Please select a Branch Office.');
+      return;
+    }
+
     if (!formData.selected_hr) {
       setError('Please select an HR reference.');
       return;
@@ -812,6 +842,7 @@ export default function InterviewRegistration() {
       relevant_experience: formData.relevant_experience,
       fluent_languages: formData.fluent_languages,
       how_did_you_hear: formData.how_did_you_hear,
+      branch_office: formData.branch_office,
       selected_hr: formData.selected_hr,
       hr_id: formData.hr_id || null,
       hr_name: formData.hr_name,
@@ -1544,7 +1575,7 @@ export default function InterviewRegistration() {
                     <option value="Commerce">Commerce</option>
                     <option value="Science">Science</option>
                     <option value="Arts">Arts</option>
-                    <option value="Other">Other</option>
+                    <option value="Other">Other HR / Reference</option>
                   </select>
                 </div>
               )}
@@ -2033,12 +2064,38 @@ export default function InterviewRegistration() {
 
             <div style={{ marginBottom: '24px' }}>
 
-              {/* Select HR Dropdown — populated live from HR accounts; "Other" routes to Super Admin assignment */}
+              {/* Branch Office Dropdown — Active branches only; filters Select HR dropdown */}
+              <div style={{ marginBottom: '18px' }}>
+                <label style={{ display: 'block', fontSize: '13px', fontWeight: 700, marginBottom: '6px' }}>Branch Office *</label>
+                <select
+                  name="branch_office"
+                  required
+                  value={formData.branch_office}
+                  onChange={(e) => {
+                    const nextBranch = e.target.value;
+                    setFormData(prev => ({
+                      ...prev,
+                      branch_office: nextBranch,
+                      selected_hr: '',
+                      hr_id: ''
+                    }));
+                  }}
+                  style={{ width: '100%', padding: '10px 14px', background: C.bgSecondary, border: `1px solid ${C.border}`, borderRadius: '10px', color: C.text, boxSizing: 'border-box' }}
+                >
+                  <option value="" disabled>Select Branch Office</option>
+                  {branchOptions.map((b) => (
+                    <option key={b.name} value={b.name}>{b.name}</option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Select HR Dropdown — populated live from active HRs assigned to the selected branch */}
               <div style={{ marginBottom: '18px' }}>
                 <label style={{ display: 'block', fontSize: '13px', fontWeight: 700, marginBottom: '6px' }}>Select HR *</label>
                 <select
                   name="selected_hr"
                   required
+                  disabled={!formData.branch_office}
                   value={formData.hr_id || (formData.selected_hr === 'Other' ? 'Other' : '')}
                   onChange={(e) => {
                     const val = e.target.value;
@@ -2049,13 +2106,13 @@ export default function InterviewRegistration() {
                       setFormData(prev => ({ ...prev, selected_hr: hr ? hr.full_name : val, hr_id: val }));
                     }
                   }}
-                  style={{ width: '100%', padding: '10px 14px', background: C.bgSecondary, border: `1px solid ${C.border}`, borderRadius: '10px', color: C.text, boxSizing: 'border-box' }}
+                  style={{ width: '100%', padding: '10px 14px', background: C.bgSecondary, border: `1px solid ${C.border}`, borderRadius: '10px', color: C.text, boxSizing: 'border-box', opacity: formData.branch_office ? 1 : 0.7 }}
                 >
-                  <option value="" disabled>Select an HR</option>
+                  <option value="" disabled>{formData.branch_office ? 'Select an HR' : 'Select Branch Office first'}</option>
                   {hrOptions.map((hr) => (
                     <option key={hr.id} value={hr.id}>{hr.full_name}</option>
                   ))}
-                  <option value="Other">Other</option>
+                  <option value="Other">Other HR / Reference</option>
                 </select>
               </div>
 

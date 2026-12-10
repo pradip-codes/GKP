@@ -52,26 +52,50 @@ async function storeOfficialPayslipPdf(file) {
   return { url: `/uploads/official-payslips/${filename}`, key: null, originalFilename: file.originalname };
 }
 
-// GET /api/v1/hr/attendance-history?month&year&search&page&limit
+// GET /api/v1/hr/attendance-history?date&month&year&status&search&page&limit
 router.get('/attendance-history', roleCheck('HR', 'SUPER_ADMIN'), async (req, res, next) => {
   try {
     const now = new Date();
-    const month = parseInt(req.query.month || (now.getMonth() + 1), 10);
-    const year = parseInt(req.query.year || now.getFullYear(), 10);
+    const rawDate = String(req.query.date || '').trim();
+    const rawStatus = String(req.query.status || 'ALL').trim().toUpperCase();
     const page = Math.max(1, parseInt(req.query.page || '1', 10) || 1);
     const limit = Math.min(100, Math.max(1, parseInt(req.query.limit || '50', 10) || 50));
     const offset = (page - 1) * limit;
     const search = String(req.query.search || '').trim();
 
-    if (!Number.isInteger(month) || month < 1 || month > 12 || !Number.isInteger(year) || year < 2000 || year > 2100) {
-      return error(res, 'Invalid month or year', 400);
+    let startDate;
+    let endDate;
+
+    if (rawDate) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(rawDate)) {
+        return error(res, 'Invalid date format. Expected YYYY-MM-DD', 400);
+      }
+      const [y, m, d] = rawDate.split('-').map(Number);
+      const parsed = new Date(Date.UTC(y, m - 1, d));
+      if (parsed.getUTCFullYear() !== y || parsed.getUTCMonth() + 1 !== m || parsed.getUTCDate() !== d) {
+        return error(res, 'Invalid calendar date', 400);
+      }
+      startDate = rawDate;
+      endDate = rawDate;
+    } else {
+      const month = parseInt(req.query.month || (now.getMonth() + 1), 10);
+      const year = parseInt(req.query.year || now.getFullYear(), 10);
+
+      if (!Number.isInteger(month) || month < 1 || month > 12 || !Number.isInteger(year) || year < 2000 || year > 2100) {
+        return error(res, 'Invalid month or year', 400);
+      }
+
+      startDate = `${year}-${String(month).padStart(2, '0')}-01`;
+      const lastDay = new Date(year, month, 0).getDate();
+      endDate = `${year}-${String(month).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
     }
 
-    const startDate = `${year}-${String(month).padStart(2, '0')}-01`;
-    const lastDay = new Date(year, month, 0).getDate();
-    const endDate = `${year}-${String(month).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+    const ALLOWED_STATUS_FILTERS = ['ALL', 'LATE', 'HALF_DAY', 'ABSENT', 'PRESENT', 'PART_TIME', 'LEAVE'];
+    if (rawStatus && !ALLOWED_STATUS_FILTERS.includes(rawStatus)) {
+      return error(res, 'Invalid status filter', 400);
+    }
 
-    const conditions = ['att.attendance_date BETWEEN $1::date AND $2::date'];
+    const conditions = ['1=1'];
     const params = [startDate, endDate];
 
     if (search) {
@@ -82,35 +106,131 @@ router.get('/attendance-history', roleCheck('HR', 'SUPER_ADMIN'), async (req, re
 
     const whereClause = `WHERE ${conditions.join(' AND ')}`;
 
+    const historyCte = `
+      WITH deduped_active_employees AS (
+        SELECT DISTINCT ON (
+          COALESCE(
+            NULLIF(CASE WHEN LENGTH(REGEXP_REPLACE(COALESCE(u.mobile, e.mobile_number, ''), '[^0-9]', '', 'g')) >= 10
+              THEN RIGHT(REGEXP_REPLACE(COALESCE(u.mobile, e.mobile_number, ''), '[^0-9]', '', 'g'), 10)
+            END, ''),
+            NULLIF(LOWER(TRIM(COALESCE(u.email, e.email_id, ''))), ''),
+            e.user_id::TEXT,
+            e.id::TEXT
+          )
+        )
+          e.id,
+          e.employee_id,
+          e.user_id,
+          e.full_name,
+          e.email_id,
+          e.department,
+          e.designation,
+          UPPER(COALESCE(u.role::text, 'EMPLOYEE')) AS user_role,
+          e.joining_date
+        FROM employees e
+        LEFT JOIN users u ON u.id = e.user_id
+        WHERE e.employee_status = 'ACTIVE'
+        ORDER BY
+          COALESCE(
+            NULLIF(CASE WHEN LENGTH(REGEXP_REPLACE(COALESCE(u.mobile, e.mobile_number, ''), '[^0-9]', '', 'g')) >= 10
+              THEN RIGHT(REGEXP_REPLACE(COALESCE(u.mobile, e.mobile_number, ''), '[^0-9]', '', 'g'), 10)
+            END, ''),
+            NULLIF(LOWER(TRIM(COALESCE(u.email, e.email_id, ''))), ''),
+            e.user_id::TEXT,
+            e.id::TEXT
+          ),
+          CASE WHEN e.employee_id ~ '^CAND' THEN 0 WHEN e.employee_id ~ '^EMP' THEN 1 ELSE 2 END,
+          e.created_at ASC NULLS LAST,
+          e.id ASC
+      ),
+      working_dates AS (
+        SELECT d::date AS dt
+        FROM generate_series($1::date, LEAST($2::date, (NOW() AT TIME ZONE 'Asia/Kolkata')::date), '1 day'::interval) d
+      ),
+      combined_history AS (
+        SELECT
+          att.id AS attendance_id,
+          TO_CHAR(wd.dt, 'YYYY-MM-DD') AS date,
+          e.employee_id AS employee_code,
+          e.full_name AS employee_name,
+          e.department,
+          att.check_in_time,
+          att.check_out_time,
+          CASE
+            WHEN att.check_in_time IS NOT NULL AND att.check_out_time IS NOT NULL AND att.check_out_time >= att.check_in_time
+            THEN ROUND(EXTRACT(EPOCH FROM (att.check_out_time - att.check_in_time)) / 60)::INT
+            ELSE NULL
+          END AS duration_minutes,
+          COALESCE(att.status, 'ABSENT') AS status
+        FROM deduped_active_employees e
+        CROSS JOIN working_dates wd
+        LEFT JOIN LATERAL (
+          SELECT p.schedule_config
+          FROM admin_working_hour_policies p
+          WHERE p.is_enabled = TRUE
+            AND (
+              (p.scope_type = 'USER' AND (p.user_id = e.user_id OR e.user_id = ANY(p.user_ids)))
+              OR (p.scope_type = 'DESIGNATION' AND (e.designation = ANY(p.designations) OR EXISTS (SELECT 1 FROM unnest(p.designations) dg WHERE LOWER(dg) = LOWER(COALESCE(e.designation, '')))))
+              OR (p.scope_type = 'ROLE' AND e.user_role = ANY(p.roles))
+              OR p.scope_type = 'GLOBAL'
+            )
+          ORDER BY
+            CASE
+              WHEN p.scope_type = 'USER' AND (p.user_id = e.user_id OR e.user_id = ANY(p.user_ids)) THEN 1
+              WHEN p.scope_type = 'DESIGNATION' AND (e.designation = ANY(p.designations) OR EXISTS (SELECT 1 FROM unnest(p.designations) dg WHERE LOWER(dg) = LOWER(COALESCE(e.designation, '')))) THEN 2
+              WHEN p.scope_type = 'ROLE' AND e.user_role = ANY(p.roles) THEN 3
+              ELSE 4
+            END ASC,
+            p.priority DESC,
+            p.created_at DESC
+          LIMIT 1
+        ) pol ON TRUE
+        LEFT JOIN employee_attendance att
+          ON att.employee_id = e.id AND att.attendance_date = wd.dt
+        ${whereClause}
+          AND (e.joining_date IS NULL OR wd.dt >= e.joining_date::date)
+          AND (
+            att.id IS NOT NULL
+            OR (
+              wd.dt < (NOW() AT TIME ZONE 'Asia/Kolkata')::date
+              AND COALESCE(((pol.schedule_config -> TRIM(LOWER(TO_CHAR(wd.dt, 'Day')))) ->> 'is_working')::boolean, EXTRACT(DOW FROM wd.dt) <> 0) = TRUE
+              AND NOT EXISTS (
+                SELECT 1 FROM admin_working_hour_holidays h
+                WHERE h.is_active = TRUE
+                  AND h.holiday_date = wd.dt
+                  AND (
+                    (h.scope_type = 'USER' AND h.user_id = e.user_id)
+                    OR (h.scope_type = 'DESIGNATION' AND e.designation = ANY(h.designations))
+                    OR (h.scope_type = 'ROLE' AND e.user_role = ANY(h.roles))
+                    OR h.scope_type = 'GLOBAL'
+                  )
+              )
+            )
+          )
+      )
+    `;
+
+    let statusFilterClause = '';
+    const finalParams = [...params];
+    if (rawStatus && rawStatus !== 'ALL') {
+      finalParams.push(rawStatus);
+      statusFilterClause = `WHERE UPPER(REPLACE(REPLACE(TRIM(status), ' ', '_'), '-', '_')) = $${finalParams.length}`;
+    }
+
     const [countRes, rowsRes] = await Promise.all([
       query(
-        `SELECT COUNT(att.id)::INT AS total
-         FROM employee_attendance att
-         JOIN employees e ON e.id = att.employee_id
-         ${whereClause}`,
-        params
+        `${historyCte}
+         SELECT COUNT(*)::INT AS total FROM combined_history ${statusFilterClause}`,
+        finalParams
       ),
       query(
-        `SELECT
-           att.id AS attendance_id,
-           att.attendance_date AS date,
-           e.employee_id AS employee_code,
-           e.full_name AS employee_name,
-           e.department,
-           att.check_in_time,
-           att.check_out_time,
-           CASE
-             WHEN att.check_in_time IS NOT NULL AND att.check_out_time IS NOT NULL AND att.check_out_time >= att.check_in_time
-             THEN ROUND(EXTRACT(EPOCH FROM (att.check_out_time - att.check_in_time)) / 60)::INT
-             ELSE NULL
-           END AS duration_minutes,
-           att.status
-         FROM employee_attendance att
-         JOIN employees e ON e.id = att.employee_id
-         ${whereClause}
-         ORDER BY att.attendance_date DESC, att.check_in_time DESC NULLS LAST, e.full_name ASC
-         LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
-        [...params, limit, offset]
+        `${historyCte}
+         SELECT *
+         FROM combined_history
+         ${statusFilterClause}
+         ORDER BY date DESC, check_in_time DESC NULLS LAST, employee_name ASC
+         LIMIT $${finalParams.length + 1} OFFSET $${finalParams.length + 2}`,
+        [...finalParams, limit, offset]
       )
     ]);
 
@@ -397,7 +517,7 @@ router.post(
           const pYear = existing.year || parseInt(yStr, 10);
           const pMonth = existing.month || parseInt(mStr, 10);
           const comp = await payrollService.computePayroll(existing.employee_id, pYear, pMonth);
-          const savedPr = await payrollService.upsertPayrollRecord(existing.employee_id, comp, req.user.id, 'APPROVED');
+          const savedPr = await payrollService.upsertPayrollRecord(existing.employee_id, comp, req.user.id, 'APPROVED', client);
           resolvedPayrollRecordId = savedPr?.id || resolvedPayrollRecordId;
           if (resolvedPayrollRecordId) {
             try {
@@ -465,10 +585,10 @@ router.post(
         await client.query('SAVEPOINT upd_pr_id_sp');
         const upd = await client.query(
           `UPDATE payslip_requests
-           SET status = $2,
+           SET status = $2::varchar,
                payroll_verified = $3,
                review_note = $4,
-               rejection_reason = CASE WHEN $2 = 'REJECTED' THEN $4 ELSE NULL END,
+               rejection_reason = CASE WHEN $2::varchar = 'REJECTED' THEN $4 ELSE NULL END,
                reviewed_by = $5,
                reviewed_at = NOW(),
                payslip_file_key = COALESCE($6, payslip_file_key),
@@ -487,10 +607,10 @@ router.post(
         if (updErr.code !== '42703' && updErr.code !== '23505') throw updErr;
         const updFallback = await client.query(
           `UPDATE payslip_requests
-           SET status = $2,
+           SET status = $2::varchar,
                payroll_verified = $3,
                review_note = $4,
-               rejection_reason = CASE WHEN $2 = 'REJECTED' THEN $4 ELSE NULL END,
+               rejection_reason = CASE WHEN $2::varchar = 'REJECTED' THEN $4 ELSE NULL END,
                reviewed_by = $5,
                reviewed_at = NOW(),
                payslip_file_key = COALESCE($6, payslip_file_key),

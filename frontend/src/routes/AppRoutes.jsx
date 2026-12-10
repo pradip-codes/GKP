@@ -44,7 +44,7 @@ const EmployeeSalesReports = lazy(() => import('../modules/employee/reports/Empl
 const EmployeeVerification = lazy(() => import('../modules/employee/profile/EmployeeVerification'));
 const EmployeeContests = lazy(() => import('../modules/employee/contests/EmployeeContests'));
 const EmployeeMySalary = lazy(() => import('../modules/employee/hr/EmployeeMySalary'));
-const EmployeePayslip = lazy(() => import('../modules/employee/hr/EmployeePayslip'));
+const EmployeePayslip = lazy(() => import('../modules/employee/payroll/EmployeePayslip'));
 const EmployeeDocumentsReports = lazy(() => import('../modules/employee/hr/EmployeeDocumentsReports'));
 const HRAttendanceHistory = lazy(() => import('../modules/hr/HRAttendanceHistory'));
 const HRPayslipRequests = lazy(() => import('../modules/hr/HRPayslipRequests'));

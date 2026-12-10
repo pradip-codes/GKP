@@ -615,6 +615,10 @@ Generated On  : ${new Date().toLocaleString()}
               <span style={{ fontSize: '11px', color: C.textMid, fontWeight: 800, textTransform: 'uppercase' }}>Fluent Languages</span>
               <strong style={{ display: 'block', marginTop: '2px' }}>{emp.fluent_languages || jDetails.fluent_languages || 'N/A'}</strong>
             </div>
+            <div>
+              <span style={{ fontSize: '11px', color: C.textMid, fontWeight: 800, textTransform: 'uppercase' }}>Branch Office</span>
+              <strong style={{ display: 'block', marginTop: '2px', color: emp.branch_office ? C.teal : C.text }}>{emp.branch_office || 'Not Assigned'}</strong>
+            </div>
 
             <div style={{ gridColumn: '1 / -1' }}>
               <span style={{ fontSize: '11px', color: C.textMid, fontWeight: 800, textTransform: 'uppercase' }}>Current Residence Address</span>
