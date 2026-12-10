@@ -1,6 +1,7 @@
 import i18n from '../i18n';
 import React from 'react';
-import { Modal, View, Text, StyleSheet, TouchableOpacity, SafeAreaView } from 'react-native';
+import { Modal, View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 const WorkingHoursNotice = ({ visible, onClose, noticeMessage }) => {
   if (!visible) return null;

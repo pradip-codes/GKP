@@ -1,19 +1,10 @@
 import i18n from '../i18n';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-  Modal,
-  ActivityIndicator,
-  SafeAreaView,
-  Platform,
-  Alert,
-  Linking
-} from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Modal, ActivityIndicator, Platform, Alert, Linking } from 'react-native';
 import { WebView } from 'react-native-webview';
 import * as Location from 'expo-location';
+import * as ImagePicker from 'expo-image-picker';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
   createVerificationSession,
@@ -180,6 +171,37 @@ export default function MobileAttendanceVerificationModal({
       setLoading(true);
       setErrorMsg('');
       setLivenessStatus('IN_PROGRESS');
+
+      // Request camera + location permissions upfront (website parity: location checked first, then camera/liveness)
+      const locPerm = await Location.requestForegroundPermissionsAsync();
+      if (locPerm.status !== 'granted') {
+        setLoading(false);
+        setLivenessStatus('PENDING');
+        Alert.alert(
+          'Location Permission Required',
+          'Location access is required to verify you are inside office premises during attendance.',
+          [
+            { text: 'Cancel', style: 'cancel' },
+            { text: 'Open Settings', onPress: () => Linking.openSettings() }
+          ]
+        );
+        return;
+      }
+
+      const camPerm = await ImagePicker.requestCameraPermissionsAsync();
+      if (!camPerm.granted) {
+        setLoading(false);
+        setLivenessStatus('PENDING');
+        Alert.alert(
+          'Camera Permission Required',
+          'Camera access is required for face verification during attendance. Please enable it in Settings.',
+          [
+            { text: 'Cancel', style: 'cancel' },
+            { text: 'Open Settings', onPress: () => Linking.openSettings() }
+          ]
+        );
+        return;
+      }
 
       // Step 1: Create Server-Side Verification Session
       const sessionRes = await createVerificationSession().catch((err) => {
@@ -433,15 +455,21 @@ export default function MobileAttendanceVerificationModal({
                 mediaPlaybackRequiresUserAction={false}
                 allowsInlineMediaPlayback={true}
                 mediaCapturePermissionGrantType="grant"
+                onError={(e) => handleVerificationFailure('Camera challenge failed to load. Please check your connection and try again.', 'WEBVIEW_ERROR')}
+                onHttpError={(e) => handleVerificationFailure(`Camera challenge failed to load (HTTP ${e.nativeEvent.statusCode}).`, 'WEBVIEW_ERROR')}
               />
             ) : (
               <View style={styles.placeholderBox}>
-                <Text style={styles.cameraIcon}>🎥</Text>
+                {(loading || step === 'VERIFYING') ? (
+                  <ActivityIndicator size="large" color="#38BDF8" style={{ marginBottom: 12 }} />
+                ) : (
+                  <Text style={styles.cameraIcon}>🎥</Text>
+                )}
                 <Text style={styles.placeholderText}>
                   {loading
                     ? 'Creating Verification Session...'
                     : step === 'VERIFYING'
-                    ? 'Matching with your registered KYC identity...'
+                    ? 'Verifying face & location... This can take up to 30 seconds.'
                     : step === 'FAILED'
                     ? 'Verification Failed'
                     : step === 'SUCCESS'
@@ -462,7 +490,7 @@ export default function MobileAttendanceVerificationModal({
               <Text style={[styles.stepLabel, livenessStatus === 'PASSED' && styles.stepPassed]}>
                 1. Face Liveness Challenge
               </Text>
-              {livenessStatus === 'IN_PROGRESS' && <ActivityIndicator size="small" color="#0284C7" />}
+              {loading && livenessStatus === 'IN_PROGRESS' && <ActivityIndicator size="small" color="#0284C7" />}
             </View>
 
             {/* 2. KYC Face Match Step */}
