@@ -40,7 +40,7 @@ export default function EmployeeSettingsPortal() {
 
   // Account Deletion State
   const [showDeleteModal, setShowDeleteModal] = useState(false);
-  const [deleteMode, setDeleteMode] = useState<'temporary' | 'permanent'>('temporary');
+  const [deleteMode, setDeleteMode] = useState('temporary');
   const [deleteAcknowledged, setDeleteAcknowledged] = useState(false);
   const [deleteLoading, setDeleteLoading] = useState(false);
 
