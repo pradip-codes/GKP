@@ -10,36 +10,61 @@ import {
   RefreshControl,
 } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { colors } from '../../theme/colors';
+import { useTheme } from '../../contexts/ThemeContext';
 import { spacing } from '../../theme/spacing';
 import { Card } from '../../components/Card';
 import { Icon } from '../../components/Icon';
 import { Button } from '../../components/Button';
-import { fetchBankCards } from '../../services/application.service';
+import { fetchBankCards, fetchBanks } from '../../services/application.service';
 import i18n from '../../i18n';
 import { useTranslation } from 'react-i18next';
 
-const POPULAR_BANKS = [
-  { slug: 'sbi', name: 'SBI Cards', color: '#1E40AF' },
-  { slug: 'hdfc', name: 'HDFC Bank', color: '#004C8F' },
-  { slug: 'icici', name: 'ICICI Bank', color: '#B91C1C' },
-  { slug: 'axis', name: 'Axis Bank', color: '#831843' },
-  { slug: 'kotak', name: 'Kotak Bank', color: '#DC2626' },
-  { slug: 'indusind', name: 'IndusInd Bank', color: '#7C2D12' },
-];
+// Deterministic brand accents assigned per bank (banks come from the API).
+const BANK_COLORS = ['#1E40AF', '#004C8F', '#B91C1C', '#831843', '#DC2626', '#7C2D12'];
 
 export default function BankCardsShowcaseScreen() {
   useTranslation(); // subscribe to language changes
+  const { colors, isDark } = useTheme();
+  const styles = React.useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const params = useLocalSearchParams<{ bankSlug?: string }>();
-  const [selectedBank, setSelectedBank] = useState(params.bankSlug || 'sbi');
+  const [banks, setBanks] = useState<any[]>([]);
+  const [selectedBankId, setSelectedBankId] = useState<string>('');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [cards, setCards] = useState<any[]>([]);
 
+  // Load the real, active bank list once, honouring the requested slug if any.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetchBanks();
+        const list = Array.isArray(res?.data) ? res.data : Array.isArray(res) ? res : [];
+        if (cancelled) return;
+        setBanks(list);
+        if (list.length > 0) {
+          const preferred = params.bankSlug
+            ? list.find(
+                (b: any) =>
+                  String(b.short_code || '').toLowerCase() === String(params.bankSlug).toLowerCase()
+              )
+            : null;
+          setSelectedBankId((preferred || list[0]).id);
+        }
+      } catch (err: any) {
+        console.warn('Failed to load banks:', err);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [params.bankSlug]);
+
   const loadCards = useCallback(async () => {
+    if (!selectedBankId) return;
     try {
       setLoading(true);
-      const res = await fetchBankCards(selectedBank);
+      const res = await fetchBankCards(selectedBankId);
       const list = Array.isArray(res?.data)
         ? res.data
         : Array.isArray(res?.products)
@@ -54,7 +79,7 @@ export default function BankCardsShowcaseScreen() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [selectedBank]);
+  }, [selectedBankId]);
 
   useEffect(() => {
     loadCards();
@@ -65,12 +90,17 @@ export default function BankCardsShowcaseScreen() {
     loadCards();
   };
 
-  const activeBankObj = POPULAR_BANKS.find((b) => b.slug === selectedBank) || POPULAR_BANKS[0];
+  const activeIndex = Math.max(
+    0,
+    banks.findIndex((b) => b.id === selectedBankId)
+  );
+  const activeBankObj = banks[activeIndex] || { id: '', name: 'Bank', short_code: '' };
+  const activeColor = BANK_COLORS[activeIndex % BANK_COLORS.length];
 
   return (
     <View style={styles.container}>
       {/* Header */}
-      <View style={[styles.header, { backgroundColor: activeBankObj.color }]}>
+      <View style={[styles.header, { backgroundColor: activeColor }]}>
         <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
           <Icon name="chevron-left" size={24} color="#fff" />
         </TouchableOpacity>
@@ -83,16 +113,19 @@ export default function BankCardsShowcaseScreen() {
       {/* Bank Selector Horizontal Scroll */}
       <View style={styles.bankScrollWrap}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.bankScroll}>
-          {POPULAR_BANKS.map((b) => (
+          {banks.map((b, index) => (
             <TouchableOpacity
-              key={b.slug}
+              key={b.id}
               style={[
                 styles.bankPill,
-                selectedBank === b.slug && { backgroundColor: b.color, borderColor: b.color },
+                selectedBankId === b.id && {
+                  backgroundColor: BANK_COLORS[index % BANK_COLORS.length],
+                  borderColor: BANK_COLORS[index % BANK_COLORS.length],
+                },
               ]}
-              onPress={() => setSelectedBank(b.slug)}
+              onPress={() => setSelectedBankId(b.id)}
             >
-              <Text style={[styles.bankPillText, selectedBank === b.slug && styles.activeBankPillText]}>
+              <Text style={[styles.bankPillText, selectedBankId === b.id && styles.activeBankPillText]}>
                 {b.name}
               </Text>
             </TouchableOpacity>
@@ -147,7 +180,7 @@ export default function BankCardsShowcaseScreen() {
                     onPress={() =>
                       router.push({
                         pathname: '/(public)/card-benefits' as any,
-                        params: { bankId: selectedBank, cardId: card.id },
+                        params: { bankId: selectedBankId, cardId: card.id },
                       })
                     }
                   >
@@ -174,10 +207,10 @@ export default function BankCardsShowcaseScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0B1120',
+    backgroundColor: colors.bg,
   },
   header: {
     paddingHorizontal: spacing.md,
@@ -202,9 +235,9 @@ const styles = StyleSheet.create({
     color: '#fff',
   },
   bankScrollWrap: {
-    backgroundColor: '#0F172A',
+    backgroundColor: colors.card,
     borderBottomWidth: 1,
-    borderBottomColor: '#334155',
+    borderBottomColor: colors.border,
   },
   bankScroll: {
     paddingHorizontal: spacing.md,
@@ -214,15 +247,15 @@ const styles = StyleSheet.create({
   bankPill: {
     paddingHorizontal: 14,
     paddingVertical: 8,
-    borderRadius: 20,
-    backgroundColor: '#1E293B',
+    borderRadius: 8,
+    backgroundColor: colors.bgTertiary,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: colors.border,
   },
   bankPillText: {
     fontSize: 12,
     fontWeight: '600',
-    color: colors.textLight,
+    color: colors.textMid,
   },
   activeBankPillText: {
     color: '#fff',
@@ -251,7 +284,7 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#fff',
+    color: colors.text,
     marginTop: spacing.md,
   },
   emptyDesc: {
@@ -261,10 +294,10 @@ const styles = StyleSheet.create({
   },
   cardCard: {
     padding: spacing.md,
-    borderRadius: 16,
-    backgroundColor: '#1E293B',
+    borderRadius: 8,
+    backgroundColor: colors.card,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: colors.border,
     marginBottom: spacing.sm,
   },
   cardHeader: {
@@ -275,7 +308,7 @@ const styles = StyleSheet.create({
   cardTitle: {
     fontSize: 15,
     fontWeight: '800',
-    color: '#fff',
+    color: colors.text,
   },
   cardCategory: {
     fontSize: 11,
@@ -310,12 +343,12 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#334155',
-    backgroundColor: '#0F172A',
+    borderColor: colors.border,
+    backgroundColor: colors.bgTertiary,
   },
   detailBtnText: {
     fontSize: 12,
     fontWeight: '700',
-    color: colors.textLight,
+    color: colors.textMid,
   },
 });

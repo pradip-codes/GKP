@@ -17,7 +17,7 @@ export default function AttendanceCamera({
   ].includes(currentState);
 
   const guideColor = isVerifying
-    ? '#2563EB'
+    ? '#059669'
     : currentState === 'CAMERA_READY'
     ? '#16A34A'
     : '#F59E0B';

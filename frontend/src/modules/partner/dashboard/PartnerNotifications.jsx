@@ -25,7 +25,7 @@ const STATUS_FILTERS = [
 const CAT_COLORS = {
   applications: '#6366f1',
   wallet:       '#10b981',
-  commission:   '#3b82f6',
+  commission:   '#10b981',
   withdrawal:   '#f59e0b',
   kyc:          '#a855f7',
   system:       '#64748b',
@@ -34,7 +34,7 @@ const CAT_COLORS = {
 const PRIO_CONFIG = {
   urgent:      { color: '#ef4444', dot: '🔴' },
   important:   { color: '#f59e0b', dot: '🟡' },
-  information: { color: '#3b82f6', dot: '🔵' },
+  information: { color: '#10b981', dot: '🔵' },
 };
 
 function Toggle({ value, onChange, accent }) {

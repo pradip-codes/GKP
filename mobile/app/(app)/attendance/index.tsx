@@ -12,10 +12,11 @@ import {
   Platform,
   RefreshControl,
   TextInput,
+  useWindowDimensions,
 } from 'react-native';
 import apiClient from '../../../services/api';
 import { useAuth } from '../../../contexts/AuthContext';
-import { colors } from '../../../theme/colors';
+import { useTheme } from '../../../contexts/ThemeContext';
 import { typography } from '../../../theme/typography';
 import { spacing } from '../../../theme/spacing';
 import { Button, Card, LoadingState, ErrorState } from '../../../components';
@@ -34,6 +35,7 @@ import notificationService from '../../../services/notification.service';
 import { isAttendanceEnabledForEmployee } from '../../../config/attendanceRollout';
 import i18n from '../../../i18n';
 import { useTranslation } from 'react-i18next';
+import { buildCsvString, exportCsvFile } from '../../../utils/csvExport';
 
 interface AttendanceRecord {
   id: string;
@@ -72,6 +74,10 @@ interface MonthlySummary {
 }
 
 export default function AttendanceScreen() {
+  const { colors, isDark } = useTheme();
+  const { width, height } = useWindowDimensions();
+  const isTablet = width >= 768;
+  const styles = React.useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   useTranslation(); // subscribe to language changes
   const { user } = useAuth();
   const router = useRouter();
@@ -358,6 +364,44 @@ export default function AttendanceScreen() {
     return `${rate}%`;
   };
 
+  // Export attendance history to CSV (website parity — EmployeeAttendance.exportCSV)
+  const [exportingAttendance, setExportingAttendance] = useState(false);
+  const handleExportAttendanceCSV = async () => {
+    if (!attendanceHistory || attendanceHistory.length === 0) {
+      Alert.alert('No Data', 'No attendance records available to export.');
+      return;
+    }
+    if (exportingAttendance) return;
+    setExportingAttendance(true);
+    try {
+      const headers = ['Date', 'Status', 'Check-In', 'Check-Out', 'Total Duration', 'Verification'];
+      const rows = attendanceHistory.map((item) => [
+        item.attendance_date ? new Date(item.attendance_date).toLocaleDateString('en-US') : '--',
+        item.display_status === 'COMPLETED' ? 'Work Completed'
+          : item.display_status === 'HALF_DAY' || String(item.status || '').toUpperCase() === 'HALF_DAY' ? 'Half Day'
+          : item.display_status === 'LATE' || String(item.status || '').toUpperCase() === 'LATE' ? 'Late'
+          : item.display_status === 'WORKING' ? 'Working'
+          : item.display_status === 'CHECKOUT_MISSING' ? 'Checkout Missing'
+          : item.check_in_time && item.check_out_time ? 'Work Completed'
+          : item.check_in_time ? 'Working' : 'Not Started',
+        item.check_in_time ? new Date(item.check_in_time).toLocaleTimeString('en-US') : '--',
+        item.check_out_time ? new Date(item.check_out_time).toLocaleTimeString('en-US') : '--',
+        item.duration_formatted || item.working_hours || '--',
+        item.verification_status || 'VERIFIED',
+      ]);
+      const csv = buildCsvString(headers, rows);
+      await exportCsvFile(
+        `attendance_report_${selectedMonth}_${selectedYear}.csv`,
+        csv,
+        'Export Attendance Report'
+      );
+    } catch (e: any) {
+      Alert.alert('Export Failed', e?.message || 'Could not export attendance report');
+    } finally {
+      setExportingAttendance(false);
+    }
+  };
+
   if (!checkAttendanceAccess()) {
     return (
       <View style={styles.container}>
@@ -569,6 +613,14 @@ export default function AttendanceScreen() {
               <Text style={styles.viewTitle}>{i18n.t('attendance.attendance_history','Attendance History')} </Text>
               <Text style={styles.viewSubtitle}>{i18n.t('attendance.your_daily_check_in_records','Your daily check-in records')} </Text>
             </View>
+            <TouchableOpacity
+              style={[styles.exportButton, { opacity: exportingAttendance ? 0.6 : 1 }]}
+              onPress={handleExportAttendanceCSV}
+              disabled={exportingAttendance || attendanceHistory.length === 0}
+            >
+              <Icon name="download" size={13} color="#fff" />
+              <Text style={styles.exportText}>{exportingAttendance ? '...' : 'CSV'}</Text>
+            </TouchableOpacity>
           </View>
 
           <MonthYearPicker
@@ -974,7 +1026,7 @@ function MonthYearPicker({ month, year, onMonth, onYear, colors }: {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.bg,
@@ -1145,6 +1197,9 @@ const styles = StyleSheet.create({
     fontWeight: typography.weights.semibold,
   },
   exportButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xs,
     backgroundColor: colors.primary,
@@ -1246,10 +1301,11 @@ const styles = StyleSheet.create({
   },
   modalContent: {
     width: '100%',
+    maxWidth: 520,
     backgroundColor: colors.card,
     borderRadius: 16,
     padding: spacing.md,
-    maxHeight: '80%',
+    maxHeight: '85%',
   },
   modalHeader: {
     flexDirection: 'row',

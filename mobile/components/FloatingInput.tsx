@@ -39,6 +39,7 @@ export const FloatingInput: React.FC<FloatingInputProps> = ({
   ...inputProps
 }) => {
   const { colors } = useTheme();
+  const teal = colors.teal || '#008A60';
   const [focused, setFocused] = useState(false);
   const floated = focused || value.length > 0;
 
@@ -47,7 +48,7 @@ export const FloatingInput: React.FC<FloatingInputProps> = ({
       style={[
         styles.wrap,
         {
-          borderColor: focused ? colors.primary : colors.border,
+          borderColor: focused ? teal : colors.border,
           backgroundColor: colors.card,
         },
         multiline && styles.wrapMultiline,
@@ -60,7 +61,7 @@ export const FloatingInput: React.FC<FloatingInputProps> = ({
         </View>
       ) : null}
       {icon ? (
-        <Icon name={icon} size={16} color={focused ? colors.primary : colors.textLight} />
+        <Icon name={icon} size={16} color={focused ? teal : colors.textLight} />
       ) : null}
       <TextInput
         style={[
@@ -82,7 +83,7 @@ export const FloatingInput: React.FC<FloatingInputProps> = ({
           style={[
             styles.floatingLabel,
             {
-              color: focused ? colors.primary : colors.textMid,
+              color: focused ? teal : colors.textMid,
               backgroundColor: colors.card,
               left: prefix ? 62 : icon ? 38 : 10,
             },

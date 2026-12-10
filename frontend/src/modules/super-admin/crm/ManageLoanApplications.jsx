@@ -495,8 +495,8 @@ export default function ManageLoanApplications() {
     let label = 'Pending';
 
     if (s === 'verified' || s === 'approved') {
-      bg = '#DCFCE7';
-      color = '#15803D';
+      bg = '#dbeafe';
+      color = '#1d4ed8';
       label = 'Verified';
     } else if (s === 'in_review' || s === 'in review' || s === 'pending') {
       bg = '#FEF3C7';
@@ -619,12 +619,12 @@ export default function ManageLoanApplications() {
               gap: '6px',
               padding: '6px 14px',
               borderRadius: '9999px',
-              background: '#DCFCE7',
-              color: '#15803D',
+              background: '#dbeafe',
+              color: '#1d4ed8',
               fontSize: '12.5px',
               fontWeight: 800
             }}>
-              <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#16A34A' }}></span>
+              <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#2563eb' }}></span>
               Verified
             </div>
           )}
@@ -733,15 +733,15 @@ export default function ManageLoanApplications() {
         <div style={{
           padding: '12px 18px',
           borderRadius: '12px',
-          background: '#DCFCE7',
-          color: '#15803D',
+          background: '#dbeafe',
+          color: '#1d4ed8',
           fontSize: '13.5px',
           fontWeight: 700,
           marginBottom: '20px',
           display: 'flex',
           alignItems: 'center',
           gap: '8px',
-          border: '1px solid #BBF7D0'
+          border: '1px solid #bfdbfe'
         }}>
           <CheckCircle2 size={16} />
           <span>{successMsg}</span>
@@ -831,8 +831,8 @@ export default function ManageLoanApplications() {
               <span style={{
                 padding: '6px 14px',
                 borderRadius: '9999px',
-                background: '#DCFCE7',
-                color: '#15803D',
+                background: '#dbeafe',
+                color: '#1d4ed8',
                 fontSize: '12px',
                 fontWeight: 800
               }}>
@@ -1274,7 +1274,7 @@ export default function ManageLoanApplications() {
                     padding: '20px'
                   }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '16px' }}>
-                      <Briefcase size={18} color="#10B981" />
+                      <Briefcase size={18} color="#3b82f6" />
                       <span style={{ fontSize: '14.5px', fontWeight: 800, color: textDark }}>Credit Card & Loan Details</span>
                     </div>
 
@@ -1497,7 +1497,7 @@ export default function ManageLoanApplications() {
                           value={processForm.disbursed_amount ? `₹${Number(processForm.disbursed_amount).toLocaleString('en-IN')}` : ''}
                           style={{
                             width: '100%', height: '42px', borderRadius: '10px',
-                            border: `1px solid ${borderCol}`, background: isDark ? '#1F2937' : '#F1F5F9', color: '#10B981',
+                            border: `1px solid ${borderCol}`, background: isDark ? '#1F2937' : '#F1F5F9', color: '#3b82f6',
                             padding: '0 12px', fontSize: '14px', fontWeight: 900, boxSizing: 'border-box'
                           }}
                         />
@@ -1512,7 +1512,7 @@ export default function ManageLoanApplications() {
                     padding: '20px'
                   }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '16px' }}>
-                      <Building2 size={18} color="#059669" />
+                      <Building2 size={18} color="#2563eb" />
                       <span style={{ fontSize: '14.5px', fontWeight: 800, color: textDark }}>Disbursal Bank Repayment Details</span>
                     </div>
 
@@ -1621,7 +1621,7 @@ export default function ManageLoanApplications() {
                     padding: '20px'
                   }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '16px' }}>
-                      <CheckCircle2 size={18} color="#10B981" />
+                      <CheckCircle2 size={18} color="#3b82f6" />
                       <span style={{ fontSize: '14.5px', fontWeight: 800, color: textDark }}>Status Determination & Workflow</span>
                     </div>
 
@@ -1734,7 +1734,7 @@ export default function ManageLoanApplications() {
                         padding: '12px 32px',
                         borderRadius: '12px',
                         border: 'none',
-                        background: '#10B981',
+                        background: '#3b82f6',
                         color: '#FFFFFF',
                         fontWeight: 900,
                         fontSize: '14px',
@@ -1742,7 +1742,7 @@ export default function ManageLoanApplications() {
                         display: 'flex',
                         alignItems: 'center',
                         gap: '8px',
-                        boxShadow: '0 4px 14px rgba(16, 185, 129, 0.35)',
+                        boxShadow: '0 4px 14px rgba(59, 130, 246, 0.35)',
                         opacity: savingProcess ? 0.7 : 1
                       }}
                     >
@@ -2142,7 +2142,7 @@ export default function ManageLoanApplications() {
                 <div style={{ fontSize: '28px', fontWeight: 900, color: textDark, lineHeight: 1.15, marginTop: '2px' }}>
                   {counts.total}
                 </div>
-                <div style={{ fontSize: '12px', fontWeight: 700, color: '#10B981', display: 'flex', alignItems: 'center', gap: '4px', marginTop: '4px' }}>
+                <div style={{ fontSize: '12px', fontWeight: 700, color: '#3b82f6', display: 'flex', alignItems: 'center', gap: '4px', marginTop: '4px' }}>
                   <span>▲ 12%</span>
                   <span style={{ color: textMuted, fontWeight: 500 }}>from last month</span>
                 </div>
@@ -2178,7 +2178,7 @@ export default function ManageLoanApplications() {
                 <div style={{ fontSize: '28px', fontWeight: 900, color: textDark, lineHeight: 1.15, marginTop: '2px' }}>
                   {counts.totalLoan}
                 </div>
-                <div style={{ fontSize: '12px', fontWeight: 700, color: '#10B981', display: 'flex', alignItems: 'center', gap: '4px', marginTop: '4px' }}>
+                <div style={{ fontSize: '12px', fontWeight: 700, color: '#3b82f6', display: 'flex', alignItems: 'center', gap: '4px', marginTop: '4px' }}>
                   <span>▲ 10%</span>
                 </div>
               </div>
@@ -2213,7 +2213,7 @@ export default function ManageLoanApplications() {
                 <div style={{ fontSize: '28px', fontWeight: 900, color: textDark, lineHeight: 1.15, marginTop: '2px' }}>
                   {counts.totalLocEoc}
                 </div>
-                <div style={{ fontSize: '12px', fontWeight: 700, color: '#10B981', display: 'flex', alignItems: 'center', gap: '4px', marginTop: '4px' }}>
+                <div style={{ fontSize: '12px', fontWeight: 700, color: '#3b82f6', display: 'flex', alignItems: 'center', gap: '4px', marginTop: '4px' }}>
                   <span>▲ 10%</span>
                 </div>
               </div>
@@ -2740,7 +2740,7 @@ export default function ManageLoanApplications() {
               { id: 'all', label: 'All', count: counts.loansStatuses.all, pillBg: '#3B82F6', pillText: '#FFFFFF' },
               { id: 'new', label: 'New', count: counts.loansStatuses.new, pillBg: '#DBEAFE', pillText: '#1D4ED8' },
               { id: 'in_review', label: 'In Review', count: counts.loansStatuses.in_review, pillBg: '#FEF3C7', pillText: '#B45309' },
-              { id: 'verified', label: 'Verified', count: counts.loansStatuses.verified, pillBg: '#DCFCE7', pillText: '#15803D' },
+              { id: 'verified', label: 'Verified', count: counts.loansStatuses.verified, pillBg: '#dbeafe', pillText: '#1d4ed8' },
               { id: 'disbursed', label: 'Disbursed', count: counts.loansStatuses.disbursed, pillBg: '#F3E8FF', pillText: '#7E22CE' },
               { id: 'rejected', label: 'Rejected', count: counts.loansStatuses.rejected, pillBg: '#FEE2E2', pillText: '#B91C1C' }
             ].map(tab => {
@@ -3244,7 +3244,7 @@ export default function ManageLoanApplications() {
               { id: 'all', label: 'All', count: counts.locEocStatuses.all, pillBg: '#3B82F6', pillText: '#FFFFFF' },
               { id: 'new', label: 'New', count: counts.locEocStatuses.new, pillBg: '#DBEAFE', pillText: '#1D4ED8' },
               { id: 'in_review', label: 'In Review', count: counts.locEocStatuses.in_review, pillBg: '#FEF3C7', pillText: '#B45309' },
-              { id: 'verified', label: 'Verified', count: counts.locEocStatuses.verified, pillBg: '#DCFCE7', pillText: '#15803D' },
+              { id: 'verified', label: 'Verified', count: counts.locEocStatuses.verified, pillBg: '#dbeafe', pillText: '#1d4ed8' },
               { id: 'disbursed', label: 'Disbursed', count: counts.locEocStatuses.disbursed, pillBg: '#F3E8FF', pillText: '#7E22CE' },
               { id: 'rejected', label: 'Rejected', count: counts.locEocStatuses.rejected, pillBg: '#FEE2E2', pillText: '#B91C1C' }
             ].map(tab => {
@@ -3638,7 +3638,7 @@ export default function ManageLoanApplications() {
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 {activeQuickModal === 'docs' && <FileText size={18} color="#2563EB" />}
                 {activeQuickModal === 'cibil' && <CheckCircle2 size={18} color="#7C3AED" />}
-                {activeQuickModal === 'history' && <Clock size={18} color="#059669" />}
+                {activeQuickModal === 'history' && <Clock size={18} color="#2563eb" />}
                 <span style={{ fontSize: '16px', fontWeight: 900, color: textDark }}>
                   {activeQuickModal === 'docs' && 'Customer Verification Documents'}
                   {activeQuickModal === 'cibil' && 'Live CIBIL Credit Report'}
@@ -3670,7 +3670,7 @@ export default function ManageLoanApplications() {
                           <div style={{ fontSize: '11px', color: textMuted }}>{doc.type} • {doc.size}</div>
                         </div>
                       </div>
-                      <span style={{ fontSize: '12px', fontWeight: 700, color: '#16A34A', background: '#DCFCE7', padding: '3px 8px', borderRadius: '6px' }}>
+                      <span style={{ fontSize: '12px', fontWeight: 700, color: '#2563eb', background: '#dbeafe', padding: '3px 8px', borderRadius: '6px' }}>
                         Attached
                       </span>
                     </div>
@@ -3684,21 +3684,21 @@ export default function ManageLoanApplications() {
                     width: '90px',
                     height: '90px',
                     borderRadius: '50%',
-                    background: '#DCFCE7',
-                    border: '4px solid #16A34A',
-                    color: '#15803D',
+                    background: '#dbeafe',
+                    border: '4px solid #2563eb',
+                    color: '#1d4ed8',
                     fontSize: '28px',
                     fontWeight: 900,
                     margin: '0 auto',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    boxShadow: '0 6px 16px rgba(22, 163, 74, 0.2)'
+                    boxShadow: '0 6px 16px rgba(37, 99, 235, 0.2)'
                   }}>
                     785
                   </div>
                   <div>
-                    <div style={{ fontSize: '16px', fontWeight: 900, color: '#15803D' }}>Excellent Credit Score</div>
+                    <div style={{ fontSize: '16px', fontWeight: 900, color: '#1d4ed8' }}>Excellent Credit Score</div>
                     <div style={{ fontSize: '12.5px', color: textMuted, marginTop: '4px' }}>
                       CIBIL report verified on PAN: <b>{processForm.pan_number}</b>
                     </div>

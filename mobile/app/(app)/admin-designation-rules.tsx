@@ -1,14 +1,13 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   View, Text, ScrollView, StyleSheet, TouchableOpacity, ActivityIndicator,
-  TextInput, RefreshControl, Modal,
+  TextInput, RefreshControl, Modal, Alert,
 } from 'react-native';
-import * as FileSystem from 'expo-file-system';
+import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import { useTheme } from '../../contexts/ThemeContext';
 import { Icon } from '../../components/Icon';
 import apiClient from '../../services/api';
-import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import i18n from '../../i18n';
 import { useTranslation } from 'react-i18next';
@@ -26,7 +25,8 @@ function permBadge(value: string | undefined) {
 
 export default function AdminDesignationRulesScreen() {
   useTranslation(); // subscribe to language changes
-  const { isDark } = useTheme() as any;
+  const { colors,  isDark  } = useTheme() as any;
+  const styles = React.useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const cardBg = isDark ? '#111c35' : '#ffffff';
   const bgSecondary = isDark ? '#1a2744' : '#f1f5f9';
   const border = isDark ? '#1e2b4a' : '#e5e7eb';
@@ -126,14 +126,16 @@ export default function AdminDesignationRulesScreen() {
         `"${(r.status || r.permission || '').replace(/"/g, '""')}"`,
         `"${(r.source || '').replace(/"/g, '""')}"`,
       ]);
-      const csv = [header.join(','), ...rows.map((r) => r.join(','))].join('\n');
+      const csv = '\uFEFF' + [header.join(','), ...rows.map((r) => r.join(','))].join('\n');
       const fileUri = `${(FileSystem as any).cacheDirectory || ''}designation_rules_audit_${Date.now()}.csv`;
-      await FileSystem.writeAsStringAsync(fileUri, csv);
+      await FileSystem.writeAsStringAsync(fileUri, csv, { encoding: (FileSystem as any).EncodingType?.UTF8 ?? 'utf8' });
       if (await Sharing.isAvailableAsync()) {
         await Sharing.shareAsync(fileUri, { mimeType: 'text/csv', dialogTitle: 'Export Designation Rules' });
+      } else {
+        Alert.alert('Export Ready', `Saved to:\n${fileUri}`);
       }
     } catch (e: any) {
-      console.error('CSV export failed', e);
+      Alert.alert('Export Failed', e?.message || 'Could not export designation rules');
     } finally {
       setExporting(false);
     }
@@ -502,7 +504,7 @@ function FilterChip({ label, value, options, onSelect, activeColor, bgSecondary,
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: colors.bg },
   engineBadge: { alignSelf: 'flex-start', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4, borderWidth: 1 },
   headerBtn: { flexDirection: 'row', alignItems: 'center', borderRadius: 8, paddingHorizontal: 12, paddingVertical: 9, borderWidth: 1 },

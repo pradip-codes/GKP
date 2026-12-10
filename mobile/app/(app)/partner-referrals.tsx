@@ -17,7 +17,6 @@ import {
 import { useTheme } from '../../contexts/ThemeContext';
 import { useAuth } from '../../contexts/AuthContext';
 import apiClient from '../../services/api';
-import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import i18n from '../../i18n';
 import { useTranslation } from 'react-i18next';
@@ -33,7 +32,8 @@ interface ReferralInfo {
 // Mobile port of website PartnerRefers.jsx
 export default function PartnerReferralsScreen() {
   useTranslation(); // subscribe to language changes
-  const { colors: themeColors } = useTheme();
+  const { isDark,  colors: themeColors  } = useTheme();
+  const styles = React.useMemo(() => createStyles(themeColors, isDark), [themeColors, isDark]);
   const { user } = useAuth();
   const isTeamMember = (user?.role || '').toUpperCase() === 'TEAM_MEMBER';
 
@@ -408,7 +408,7 @@ export default function PartnerReferralsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   content: { padding: 16, paddingBottom: 40 },
   loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: colors.bg },

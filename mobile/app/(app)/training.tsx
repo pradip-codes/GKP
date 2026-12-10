@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, ActivityIn
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Icon } from '../../components/Icon';
-import { colors } from '../../theme/colors';
+import { useTheme } from '../../contexts/ThemeContext';
 import { typography } from '../../theme/typography';
 import { spacing } from '../../theme/spacing';
 import { fetchPartnerTraining, completeTrainingModule } from '../../services/partner.service';
@@ -23,6 +23,8 @@ const normalizeModule = (m: any) => ({
 });
 
 export default function TrainingScreen() {
+  const { colors, isDark } = useTheme();
+  const styles = React.useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   useTranslation(); // subscribe to language changes
   const router = useRouter();
 
@@ -194,7 +196,7 @@ export default function TrainingScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   mediaRow: {
     flexDirection: 'row',
     gap: 8,

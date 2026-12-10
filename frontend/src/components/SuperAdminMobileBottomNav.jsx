@@ -30,7 +30,7 @@ export default function SuperAdminMobileBottomNav({ menuOpen, onToggleMenu, mess
     return location.pathname.startsWith(path);
   };
 
-  const activeColor = C?.teal || (isDark ? '#00D4AA' : '#008A60');
+  const activeColor = C?.teal || (isDark ? '#60a5fa' : '#166397');
   const inactiveColor = isDark ? '#94A3B8' : '#64748B';
 
   const handleNav = (path) => {
@@ -127,7 +127,7 @@ export default function SuperAdminMobileBottomNav({ menuOpen, onToggleMenu, mess
               width: '50px',
               height: '50px',
               borderRadius: '50%',
-              background: 'linear-gradient(135deg, #0F766E, #0D9488)',
+              background: 'linear-gradient(135deg, #1e40af, #0284c7)',
               border: `3px solid ${isDark ? '#1E293B' : '#FFFFFF'}`,
               display: 'flex',
               alignItems: 'center',

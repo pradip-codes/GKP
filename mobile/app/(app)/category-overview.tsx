@@ -3,7 +3,6 @@ import { View, Text, ScrollView, StyleSheet, TouchableOpacity, ActivityIndicator
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../contexts/ThemeContext';
 import apiClient from '../../services/api';
-import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import i18n from '../../i18n';
 import { useTranslation } from 'react-i18next';
@@ -33,7 +32,8 @@ const CATEGORY_GROUPS: Record<string, string[]> = {
 
 export default function CategoryOverviewScreen() {
   useTranslation(); // subscribe to language changes
-  const { colors } = useTheme();
+  const { isDark,  colors  } = useTheme();
+  const styles = React.useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState<CategoryStats[]>([]);
@@ -147,7 +147,7 @@ export default function CategoryOverviewScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.bg,

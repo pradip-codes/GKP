@@ -58,7 +58,7 @@ export default function TeamTreeTab({ onSelectMember }) {
     const isExpanded = !!expandedNodes[node.id];
     const isLoading = !!loadingMap[node.id];
     const children = childrenMap[node.id] || [];
-    const levelColors = ['#6366f1', '#10b981', '#f59e0b', '#3b82f6', '#a855f7', '#ef4444'];
+    const levelColors = ['#6366f1', '#10b981', '#f59e0b', '#10b981', '#a855f7', '#ef4444'];
     const lc = levelColors[level % levelColors.length];
 
     return (

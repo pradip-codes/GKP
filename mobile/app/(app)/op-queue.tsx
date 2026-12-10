@@ -14,7 +14,6 @@ import {
 import { router, useLocalSearchParams } from 'expo-router';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTheme } from '../../contexts/ThemeContext';
-import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { spacing } from '../../theme/spacing';
 import { ApplicationItem } from '../../types';
@@ -37,10 +36,13 @@ import { QueueHeader } from '../../components/operations/QueueHeader';
 import { QueueFilterSheet } from '../../components/operations/QueueFilterSheet';
 import { LoadingState } from '../../components/LoadingState';
 import { Button } from '../../components/Button';
+import { isOperatorDesignation } from '../../components/PanelChrome';
 import i18n from '../../i18n';
 import { useTranslation } from 'react-i18next';
 
 export default function OperationalQueueScreen() {
+  const { colors, isDark } = useTheme();
+  const styles = React.useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   useTranslation(); // subscribe to language changes
   const { user, userRole, userDesignation } = useAuth();
   const searchParams = useLocalSearchParams<{ queue?: string }>();
@@ -48,19 +50,22 @@ export default function OperationalQueueScreen() {
   // Determine active workspace mode
   const desigUpper = (userDesignation || '').toUpperCase();
   const roleUpper = (userRole || '').toUpperCase();
+  const opIdentity = `${desigUpper} ${roleUpper}`;
   const isSuperAdmin = roleUpper === 'SUPER_ADMIN';
+  const isRestrictedOperator = isOperatorDesignation(userDesignation, userRole);
 
   // State for active queue tab (for Admins / Super Admins)
   const initialMode = searchParams.queue || (
-    desigUpper.includes('KYC') ? 'KYC' :
-    desigUpper.includes('PAN') ? 'PAN' :
-    desigUpper.includes('QD') ? 'QD' :
-    desigUpper.includes('REMARK') ? 'REMARK' :
-    desigUpper.includes('FINAL') ? 'FINAL' :
-    desigUpper.includes('QUERABLE') || desigUpper.includes('QUERYABLE') ? 'QUERABLE' :
-    desigUpper.includes('PHYSICAL_CURABLE') ? 'PHYSICAL' :
-    desigUpper.includes('DIGITAL_CURABLE') ? 'DIGITAL' :
-    desigUpper.includes('EMAIL_CURABLE') ? 'EMAIL' : 'ALL'
+    opIdentity.includes('KYC') ? 'KYC' :
+    opIdentity.includes('PAN') ? 'PAN' :
+    opIdentity.includes('QD') ? 'QD' :
+    opIdentity.includes('REMARK') ? 'REMARK' :
+    opIdentity.includes('FINAL') ? 'FINAL' :
+    opIdentity.includes('CARD ACTIVATION') || opIdentity.includes('CARD_ACTIVATION') ? 'CARD_ACTIVATION' :
+    opIdentity.includes('QUERABLE') || opIdentity.includes('QUERYABLE') ? 'QUERABLE' :
+    opIdentity.includes('PHYSICAL_CURABLE') || opIdentity.includes('PHYSICAL CURABLE') ? 'PHYSICAL' :
+    opIdentity.includes('DIGITAL_CURABLE') || opIdentity.includes('DIGITAL CURABLE') ? 'DIGITAL' :
+    opIdentity.includes('EMAIL_CURABLE') || opIdentity.includes('EMAIL CURABLE') ? 'EMAIL' : 'ALL'
   );
   const [activeQueueTab, setActiveQueueTab] = useState<string>(initialMode);
 
@@ -130,26 +135,32 @@ export default function OperationalQueueScreen() {
       };
 
       let result;
-      if (activeQueueTab === 'KYC' || desigUpper.includes('KYC')) {
+      if (activeQueueTab === 'KYC' || opIdentity.includes('KYC')) {
         result = await fetchKycApplications(params);
         setKycStats(result.stats);
-      } else if (activeQueueTab === 'QUERABLE' || desigUpper.includes('QUERABLE') || desigUpper.includes('QUERYABLE')) {
+      } else if (activeQueueTab === 'QUERABLE' || opIdentity.includes('QUERABLE') || opIdentity.includes('QUERYABLE')) {
         // Querable Operator sees rejected applications
         result = await fetchGeneralApplicationsQueue({
           ...params,
           status: 'rejected',
         });
-      } else if (activeQueueTab === 'PHYSICAL' || desigUpper.includes('PHYSICAL_CURABLE')) {
+      } else if (activeQueueTab === 'CARD_ACTIVATION' || opIdentity.includes('CARD ACTIVATION') || opIdentity.includes('CARD_ACTIVATION')) {
+        result = await fetchGeneralApplicationsQueue({
+          ...params,
+          card_approval_stage: 'Approved',
+          category: 'credit_card',
+        });
+      } else if (activeQueueTab === 'PHYSICAL' || opIdentity.includes('PHYSICAL_CURABLE') || opIdentity.includes('PHYSICAL CURABLE')) {
         result = await fetchGeneralApplicationsQueue({
           ...params,
           curing_designation: 'PHYSICAL_CURABLE',
         });
-      } else if (activeQueueTab === 'DIGITAL' || desigUpper.includes('DIGITAL_CURABLE')) {
+      } else if (activeQueueTab === 'DIGITAL' || opIdentity.includes('DIGITAL_CURABLE') || opIdentity.includes('DIGITAL CURABLE')) {
         result = await fetchGeneralApplicationsQueue({
           ...params,
           curing_designation: 'DIGITAL_CURABLE',
         });
-      } else if (activeQueueTab === 'EMAIL' || desigUpper.includes('EMAIL_CURABLE')) {
+      } else if (activeQueueTab === 'EMAIL' || opIdentity.includes('EMAIL_CURABLE') || opIdentity.includes('EMAIL CURABLE')) {
         result = await fetchGeneralApplicationsQueue({
           ...params,
           curing_designation: 'EMAIL_CURABLE',
@@ -195,7 +206,7 @@ export default function OperationalQueueScreen() {
       setRefreshing(false);
       isFetchingRef.current = false;
     }
-  }, [activeQueueTab, appliedSearch, activeFilters, desigUpper]);
+  }, [activeQueueTab, appliedSearch, activeFilters, opIdentity]);
 
   useEffect(() => {
     loadQueueData(1, true);
@@ -327,15 +338,16 @@ export default function OperationalQueueScreen() {
   };
 
   const getWorkspaceTitle = () => {
-    if (desigUpper.includes('KYC')) return 'KYC Operator Queue';
-    if (desigUpper.includes('PAN')) return 'PAN Checker Review Desk';
-    if (desigUpper.includes('QD')) return 'QD Operator Verification Queue';
-    if (desigUpper.includes('REMARK')) return 'Remark Operator Desk';
-    if (desigUpper.includes('FINAL')) return 'Final Status Approval Desk';
-    if (desigUpper.includes('QUERABLE') || desigUpper.includes('QUERYABLE')) return 'Querable Operator Queue';
-    if (desigUpper.includes('PHYSICAL_CURABLE')) return 'Physical Curable Operator Queue';
-    if (desigUpper.includes('DIGITAL_CURABLE')) return 'Digital Curable Operator Queue';
-    if (desigUpper.includes('EMAIL_CURABLE')) return 'Email Curable Operator Queue';
+    if (opIdentity.includes('KYC')) return 'KYC Operator Queue';
+    if (opIdentity.includes('PAN')) return 'PAN Checker Review Desk';
+    if (opIdentity.includes('QD')) return 'QD Operator Verification Queue';
+    if (opIdentity.includes('REMARK')) return 'Remark Operator Desk';
+    if (opIdentity.includes('FINAL')) return 'Final Status Approval Desk';
+    if (opIdentity.includes('CARD ACTIVATION') || opIdentity.includes('CARD_ACTIVATION')) return 'Card Activation Queue';
+    if (opIdentity.includes('QUERABLE') || opIdentity.includes('QUERYABLE')) return 'Querable Operator Queue';
+    if (opIdentity.includes('PHYSICAL_CURABLE') || opIdentity.includes('PHYSICAL CURABLE')) return 'Physical Curable Operator Queue';
+    if (opIdentity.includes('DIGITAL_CURABLE') || opIdentity.includes('DIGITAL CURABLE')) return 'Digital Curable Operator Queue';
+    if (opIdentity.includes('EMAIL_CURABLE') || opIdentity.includes('EMAIL CURABLE')) return 'Email Curable Operator Queue';
     return 'Operational Applications Hub';
   };
 
@@ -354,10 +366,10 @@ export default function OperationalQueueScreen() {
         hasActiveFilters={Object.keys(activeFilters).length > 0}
       />
 
-      {/* Admin Queue Selector Bar */}
-      {(isSuperAdmin || roleUpper === 'ADMIN') && (
+      {/* Admin Queue Selector Bar — hidden for designation-locked operators */}
+      {(isSuperAdmin || (roleUpper === 'ADMIN' && !isRestrictedOperator)) && (
         <View style={styles.adminBar}>
-          {['ALL', 'KYC', 'PAN', 'QD', 'REMARK', 'FINAL', 'QUERABLE', 'PHYSICAL', 'DIGITAL', 'EMAIL'].map(q => (
+          {['ALL', 'KYC', 'PAN', 'QD', 'REMARK', 'FINAL', 'CARD_ACTIVATION', 'QUERABLE', 'PHYSICAL', 'DIGITAL', 'EMAIL'].map(q => (
             <TouchableOpacity
               key={q}
               style={[styles.adminTab, activeQueueTab === q && styles.adminTabActive]}
@@ -511,7 +523,7 @@ export default function OperationalQueueScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.bg,

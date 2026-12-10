@@ -3,6 +3,7 @@ import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import api from '../../services/api';
 import { useTheme, makeS } from '../../contexts/ThemeContext';
 import { Icons } from '../../components/Icon/PartnerIcons';
+import { setPageSEO } from '../../components/SEO';
 
 export default function ApplyForm() {
   const { id, slug, category } = useParams();
@@ -56,6 +57,17 @@ export default function ApplyForm() {
             setProduct(prod);
             const targetUrl = prod?.partner_url || prod?.application_url || prod?.public_url || prod?.apply_url || prod?.redirect_url || '';
             if (targetUrl) setRedirectUrl(targetUrl);
+
+            // Product-specific Open Graph tags for shared apply links
+            const ogTitle = prod?.seo_metadata?.meta_title || `Apply for ${prod?.name || 'Product'}${prod?.bank_name ? ` – ${prod.bank_name}` : ''} | GharKaPaisa`;
+            const ogDesc = (prod?.seo_metadata?.meta_description || prod?.short_description || prod?.description || `Apply online for ${prod?.name || 'this product'} at GharKaPaisa.`)
+              .toString().replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200);
+            setPageSEO({
+              title: ogTitle,
+              description: ogDesc,
+              image: prod?.image_url || prod?.card_image_url || prod?.banner_url || prod?.bank_logo || undefined,
+              noIndex: true,
+            });
           }
         })
         .catch(err => console.error('Fetch product error:', err));
@@ -164,12 +176,12 @@ export default function ApplyForm() {
                 boxSizing: 'border-box',
                 padding: '14px 20px',
                 borderRadius: '14px',
-                background: `linear-gradient(135deg, ${C.primary || '#2563eb'}, #1d4ed8)`,
+                background: `linear-gradient(135deg, ${C.primary || '#059669'}, #047857)`,
                 color: '#ffffff',
                 fontSize: isMobile ? '14px' : '15px',
                 fontWeight: 900,
                 textDecoration: 'none',
-                boxShadow: '0 6px 20px rgba(37,99,235,0.35)'
+                boxShadow: '0 6px 20px rgba(5, 150, 105,0.35)'
               }}
             >
               2. OPEN QD (QUICK DETAILS) FORM IN NEW TAB ↗
@@ -193,7 +205,7 @@ export default function ApplyForm() {
         
         {/* HEADER / PRODUCT CARD */}
         <div style={{ marginBottom: isMobile ? "20px" : "28px", borderBottom: `1px solid ${borderCol}`, paddingBottom: '16px' }}>
-          <div style={{ fontSize: '11px', fontWeight: 800, color: C.primary || '#2563eb', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '4px' }}>
+          <div style={{ fontSize: '11px', fontWeight: 800, color: C.primary || '#059669', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '4px' }}>
             📋 OFFICIAL APPLICATION PORTAL
           </div>
           <h1 style={{ fontSize: isMobile ? "20px" : "24px", fontWeight: 900, color: C.text, margin: "0 0 6px 0" }}>
@@ -377,12 +389,12 @@ export default function ApplyForm() {
               padding: '16px',
               border: 'none',
               borderRadius: '14px',
-              background: loading ? '#64748b' : `linear-gradient(135deg, ${C.primary || '#2563eb'}, #1d4ed8)`,
+              background: loading ? '#64748b' : `linear-gradient(135deg, ${C.primary || '#059669'}, #047857)`,
               color: '#ffffff',
               fontSize: isMobile ? '14.5px' : '16px',
               fontWeight: 900,
               cursor: loading ? 'not-allowed' : 'pointer',
-              boxShadow: '0 6px 20px rgba(37,99,235,0.35)',
+              boxShadow: '0 6px 20px rgba(5, 150, 105,0.35)',
               marginTop: '10px'
             }}
           >

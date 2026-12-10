@@ -7,8 +7,68 @@ import CircularImageCropperModal from '../../../components/common/CircularImageC
 import { 
   MdPerson, MdSecurity, MdEmail, MdPhone, MdShield, MdCheckCircle,
   MdAccountBalanceWallet, MdAdd, MdContentCopy, MdQrCode2, MdCreditCard,
-  MdAccountBalance, MdSettings, MdTrendingUp, MdSwapHoriz, MdLock, MdRefresh, MdCameraAlt
+  MdAccountBalance, MdSettings, MdTrendingUp, MdSwapHoriz, MdLock, MdRefresh, MdCameraAlt,
+  MdVisibility, MdVisibilityOff, MdSaveAlt, MdNotifications, MdOutlineAccountBalanceWallet
 } from 'react-icons/md';
+
+// iOS-style toggle switch
+const ToggleSwitch = ({ checked, onChange, disabled, activeColor = '#059669' }) => (
+  <button
+    type="button"
+    role="switch"
+    aria-checked={checked}
+    disabled={disabled}
+    onClick={() => !disabled && onChange(!checked)}
+    style={{
+      width: '46px', height: '26px', borderRadius: '999px', border: 'none',
+      background: checked ? activeColor : '#CBD5E1',
+      position: 'relative', cursor: disabled ? 'not-allowed' : 'pointer',
+      transition: 'background 0.2s ease', flexShrink: 0, padding: 0,
+      opacity: disabled ? 0.6 : 1
+    }}
+  >
+    <span style={{
+      position: 'absolute', top: '3px',
+      left: checked ? '23px' : '3px',
+      width: '20px', height: '20px', borderRadius: '50%',
+      background: '#fff', transition: 'left 0.2s ease',
+      boxShadow: '0 1px 3px rgba(0,0,0,0.3)', display: 'block'
+    }} />
+  </button>
+);
+
+// Password input with show/hide toggle
+const PasswordField = ({ label, value, onChange, show, onToggleShow, placeholder, autoComplete }) => (
+  <div>
+    <label style={{ fontSize: '13px', fontWeight: 600, color: '#475569', marginBottom: '6px', display: 'block' }}>{label}</label>
+    <div style={{ position: 'relative' }}>
+      <input
+        type={show ? 'text' : 'password'}
+        required
+        value={value}
+        onChange={onChange}
+        placeholder={placeholder}
+        autoComplete={autoComplete}
+        style={{
+          width: '100%', padding: '12px 42px 12px 16px', borderRadius: '10px',
+          border: '1.5px solid #CBD5E1', fontSize: '14px', color: '#101828',
+          background: '#fff', outline: 'none', boxSizing: 'border-box', fontFamily: 'inherit'
+        }}
+      />
+      <button
+        type="button"
+        onClick={onToggleShow}
+        style={{
+          position: 'absolute', right: '10px', top: '50%', transform: 'translateY(-50%)',
+          background: 'none', border: 'none', cursor: 'pointer', color: '#64748B',
+          display: 'flex', alignItems: 'center', padding: '4px'
+        }}
+      >
+        {show ? <MdVisibilityOff size={18} /> : <MdVisibility size={18} />}
+      </button>
+    </div>
+  </div>
+);
 
 export default function AdminProfilePage() {
   const { C } = useTheme();
@@ -82,6 +142,25 @@ export default function AdminProfilePage() {
     newPassword: '',
     confirmPassword: ''
   });
+  const [showPasswords, setShowPasswords] = useState({ old: false, new: false, confirm: false });
+
+  const passwordStrength = (() => {
+    const p = passwordForm.newPassword;
+    if (!p) return { score: 0, label: '', color: C.textLight };
+    let score = 0;
+    if (p.length >= 8) score++;
+    if (/[A-Z]/.test(p) && /[a-z]/.test(p)) score++;
+    if (/\d/.test(p)) score++;
+    if (/[^A-Za-z0-9]/.test(p)) score++;
+    const levels = [
+      { label: 'Too weak', color: C.red },
+      { label: 'Weak', color: '#F59E0B' },
+      { label: 'Fair', color: '#F59E0B' },
+      { label: 'Good', color: C.teal },
+      { label: 'Strong', color: C.green }
+    ];
+    return { score, ...levels[score] };
+  })();
 
   // Razorpay Account & Top-up States
   const [razorpayData, setRazorpayData] = useState(null);
@@ -113,6 +192,43 @@ export default function AdminProfilePage() {
   const [emailNotifications, setEmailNotifications] = useState(true);
   const [smsNotifications, setSmsNotifications] = useState(true);
   const [savingSettings, setSavingSettings] = useState(false);
+  const [settingsMsg, setSettingsMsg] = useState({ text: '', type: '' });
+  const [settingsLoaded, setSettingsLoaded] = useState(false);
+
+  // Load persisted system settings when the Settings tab opens
+  useEffect(() => {
+    if (activeTab !== 'settings' || settingsLoaded) return;
+    api.get('/settings')
+      .then(res => {
+        const d = res.data?.data || {};
+        setPrivacyMode(d.admin_privacy_mode === 'on');
+        setEmailNotifications(d.admin_email_payout_alerts !== 'off');
+        setSmsNotifications(d.admin_sms_payout_notifications !== 'off');
+        if (d.auto_payout_limit) setAutoPayoutLimit(String(d.auto_payout_limit));
+        setSettingsLoaded(true);
+      })
+      .catch(() => setSettingsLoaded(true));
+  }, [activeTab, settingsLoaded]);
+
+  const handleSaveSettings = async () => {
+    setSavingSettings(true);
+    setSettingsMsg({ text: '', type: '' });
+    try {
+      await api.post('/settings', {
+        settings: {
+          admin_privacy_mode: privacyMode ? 'on' : 'off',
+          admin_email_payout_alerts: emailNotifications ? 'on' : 'off',
+          admin_sms_payout_notifications: smsNotifications ? 'on' : 'off',
+          auto_payout_limit: autoPayoutLimit || '0'
+        }
+      });
+      setSettingsMsg({ text: 'Settings saved successfully.', type: 'success' });
+    } catch (err) {
+      setSettingsMsg({ text: err.response?.data?.message || 'Failed to save settings.', type: 'error' });
+    } finally {
+      setSavingSettings(false);
+    }
+  };
 
   const [loading, setLoading] = useState(false);
   const [msg, setMsg] = useState({ text: '', type: '' });
@@ -268,7 +384,7 @@ export default function AdminProfilePage() {
               {profilePhoto ? (
                 <img src={profilePhoto} alt="Admin Profile" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
               ) : (
-                '👤'
+                <MdPerson size={40} />
               )}
             </div>
             <button
@@ -276,7 +392,7 @@ export default function AdminProfilePage() {
               onClick={() => adminPhotoInputRef.current?.click()}
               title="Update Profile Photo"
               style={{
-                position: 'absolute', bottom: '2px', right: '2px', background: C.teal || '#0F766E', color: '#FFF',
+                position: 'absolute', bottom: '2px', right: '2px', background: C.teal || '#1e40af', color: '#FFF',
                 border: `2px solid ${C.card}`, borderRadius: '50%', width: '28px', height: '28px',
                 display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer',
                 boxShadow: '0 4px 10px rgba(0,0,0,0.25)'
@@ -387,9 +503,13 @@ export default function AdminProfilePage() {
               </h3>
 
               <form onSubmit={handleProfileSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: '16px' }}>
-                  <div>
-                    <label style={S.label}>Email Address (System Primary)</label>
+                <div>
+                  <div style={{ fontSize: '12px', fontWeight: 800, color: C.textLight, textTransform: 'uppercase', letterSpacing: '0.6px', marginBottom: '10px' }}>
+                    Account Information
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: '16px' }}>
+                    <div>
+                      <label style={S.label}>Email Address (System Primary)</label>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px', background: C.bgSecondary, border: `1px solid ${C.border}`, borderRadius: '10px', padding: '10px 14px', color: C.textLight, fontSize: '13.5px', wordBreak: 'break-all' }}>
                       <MdEmail size={16} /> {user?.email}
                     </div>
@@ -401,7 +521,12 @@ export default function AdminProfilePage() {
                     </div>
                   </div>
                 </div>
+                </div>
 
+                <div>
+                  <div style={{ fontSize: '12px', fontWeight: 800, color: C.textLight, textTransform: 'uppercase', letterSpacing: '0.6px', marginBottom: '10px' }}>
+                    Editable Details
+                  </div>
                 <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: '16px' }}>
                   <div>
                     <label style={S.label}>Full Name *</label>
@@ -428,6 +553,7 @@ export default function AdminProfilePage() {
                       <MdPhone style={{ position: 'absolute', left: '12px', top: '13px', color: C.textLight }} size={16} />
                     </div>
                   </div>
+                </div>
                 </div>
 
                 <button 
@@ -467,7 +593,7 @@ export default function AdminProfilePage() {
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '14px' }}>
                   <div style={{ background: C.bg, padding: '14px', borderRadius: '12px', border: `1px solid ${C.border}` }}>
                     <span style={{ fontSize: '11px', fontWeight: 700, color: C.textLight, textTransform: 'uppercase' }}>RazorpayX Live Balance</span>
-                    <div style={{ fontSize: '24px', fontWeight: 900, color: '#10B981', marginTop: '4px' }}>
+                    <div style={{ fontSize: '24px', fontWeight: 900, color: '#3b82f6', marginTop: '4px' }}>
                       ₹{razorpayData ? parseFloat(razorpayData.available_balance ?? razorpayData.balance ?? 0).toLocaleString('en-IN', { minimumFractionDigits: 2 }) : '0.00'}
                     </div>
                   </div>
@@ -481,8 +607,8 @@ export default function AdminProfilePage() {
 
                   <div style={{ background: C.bg, padding: '14px', borderRadius: '12px', border: `1px solid ${C.border}` }}>
                     <span style={{ fontSize: '11px', fontWeight: 700, color: C.textLight, textTransform: 'uppercase' }}>Connection Status</span>
-                    <div style={{ fontSize: '14px', fontWeight: 800, color: '#10B981', marginTop: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <span style={{ width: '10px', height: '10px', borderRadius: '50%', background: '#10B981', display: 'inline-block' }} />
+                    <div style={{ fontSize: '14px', fontWeight: 800, color: '#3b82f6', marginTop: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <span style={{ width: '10px', height: '10px', borderRadius: '50%', background: '#3b82f6', display: 'inline-block' }} />
                       <span>{razorpayData?.account_status || 'Active & Connected'}</span>
                     </div>
                   </div>
@@ -752,50 +878,98 @@ export default function AdminProfilePage() {
 
           {/* TAB 3: SYSTEM SETTINGS */}
           {activeTab === 'settings' && (
-            <div style={{ ...S.card, padding: '24px', borderRadius: '16px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
-              <h3 style={{ fontSize: '16px', fontWeight: 800, color: C.text, margin: 0, paddingBottom: '12px', borderBottom: `1px solid ${C.border}` }}>
-                System Configuration & Preferences
-              </h3>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '14px', background: C.bgSecondary, borderRadius: '12px' }}>
-                  <div>
+              {/* Privacy & Data Masking */}
+              <div style={{ ...S.card, padding: '20px', borderRadius: '16px' }}>
+                <h4 style={{ fontSize: '15px', fontWeight: 900, color: C.text, margin: '0 0 4px 0', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <MdShield style={{ color: C.teal, fontSize: '20px' }} />
+                  <span>Privacy & Data Masking</span>
+                </h4>
+                <p style={{ fontSize: '12px', color: C.textLight, margin: '0 0 14px 0' }}>
+                  Control what sensitive information is visible across the admin panel.
+                </p>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', padding: '14px', background: C.bgSecondary, borderRadius: '12px' }}>
+                  <div style={{ minWidth: 0 }}>
                     <strong style={{ fontSize: '14px', color: C.text, display: 'block' }}>Super Admin Privacy Mode</strong>
                     <span style={{ fontSize: '12px', color: C.textLight }}>Mask sensitive partner payout bank account details on admin tables</span>
                   </div>
-                  <button
-                    onClick={() => setPrivacyMode(!privacyMode)}
-                    style={{ padding: '6px 14px', borderRadius: '8px', border: `1px solid ${privacyMode ? C.green : C.border}`, background: privacyMode ? `${C.green}15` : C.card, color: privacyMode ? C.green : C.text, fontWeight: 800, fontSize: '12px', cursor: 'pointer' }}
-                  >
-                    {privacyMode ? 'ON' : 'OFF'}
-                  </button>
+                  <ToggleSwitch checked={privacyMode} onChange={setPrivacyMode} activeColor={C.teal} />
                 </div>
+              </div>
 
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '14px', background: C.bgSecondary, borderRadius: '12px' }}>
-                  <div>
-                    <strong style={{ fontSize: '14px', color: C.text, display: 'block' }}>Email Payout Alerts</strong>
-                    <span style={{ fontSize: '12px', color: C.textLight }}>Receive real-time email notifications for pending partner withdrawals</span>
+              {/* Notification Preferences */}
+              <div style={{ ...S.card, padding: '20px', borderRadius: '16px' }}>
+                <h4 style={{ fontSize: '15px', fontWeight: 900, color: C.text, margin: '0 0 4px 0', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <MdNotifications style={{ color: C.teal, fontSize: '20px' }} />
+                  <span>Notification Preferences</span>
+                </h4>
+                <p style={{ fontSize: '12px', color: C.textLight, margin: '0 0 14px 0' }}>
+                  Choose which payout and system alerts are sent to the super admin.
+                </p>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', padding: '14px', background: C.bgSecondary, borderRadius: '12px' }}>
+                    <div style={{ minWidth: 0 }}>
+                      <strong style={{ fontSize: '14px', color: C.text, display: 'block' }}>Email Payout Alerts</strong>
+                      <span style={{ fontSize: '12px', color: C.textLight }}>Receive real-time email notifications for pending partner withdrawals</span>
+                    </div>
+                    <ToggleSwitch checked={emailNotifications} onChange={setEmailNotifications} activeColor={C.teal} />
                   </div>
-                  <button
-                    onClick={() => setEmailNotifications(!emailNotifications)}
-                    style={{ padding: '6px 14px', borderRadius: '8px', border: `1px solid ${emailNotifications ? C.teal : C.border}`, background: emailNotifications ? `${C.teal}15` : C.card, color: emailNotifications ? C.teal : C.text, fontWeight: 800, fontSize: '12px', cursor: 'pointer' }}
-                  >
-                    {emailNotifications ? 'ENABLED' : 'DISABLED'}
-                  </button>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', padding: '14px', background: C.bgSecondary, borderRadius: '12px' }}>
+                    <div style={{ minWidth: 0 }}>
+                      <strong style={{ fontSize: '14px', color: C.text, display: 'block' }}>SMS System Notifications</strong>
+                      <span style={{ fontSize: '12px', color: C.textLight }}>Send SMS updates to partners when commission payouts are released</span>
+                    </div>
+                    <ToggleSwitch checked={smsNotifications} onChange={setSmsNotifications} activeColor={C.teal} />
+                  </div>
                 </div>
+              </div>
 
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '14px', background: C.bgSecondary, borderRadius: '12px' }}>
-                  <div>
-                    <strong style={{ fontSize: '14px', color: C.text, display: 'block' }}>SMS System Notifications</strong>
-                    <span style={{ fontSize: '12px', color: C.textLight }}>Send SMS updates to partners when commission payouts are released</span>
-                  </div>
-                  <button
-                    onClick={() => setSmsNotifications(!smsNotifications)}
-                    style={{ padding: '6px 14px', borderRadius: '8px', border: `1px solid ${smsNotifications ? C.teal : C.border}`, background: smsNotifications ? `${C.teal}15` : C.card, color: smsNotifications ? C.teal : C.text, fontWeight: 800, fontSize: '12px', cursor: 'pointer' }}
-                  >
-                    {smsNotifications ? 'ENABLED' : 'DISABLED'}
-                  </button>
+              {/* Payout Controls */}
+              <div style={{ ...S.card, padding: '20px', borderRadius: '16px' }}>
+                <h4 style={{ fontSize: '15px', fontWeight: 900, color: C.text, margin: '0 0 4px 0', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <MdOutlineAccountBalanceWallet style={{ color: C.teal, fontSize: '20px' }} />
+                  <span>Payout Controls</span>
+                </h4>
+                <p style={{ fontSize: '12px', color: C.textLight, margin: '0 0 14px 0' }}>
+                  Configure thresholds for automated partner commission payouts.
+                </p>
+                <div style={{ maxWidth: '320px' }}>
+                  <label style={S.label}>Auto-Payout Limit (₹)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="100"
+                    value={autoPayoutLimit}
+                    onChange={e => setAutoPayoutLimit(e.target.value)}
+                    style={S.input}
+                    placeholder="e.g. 5000"
+                  />
+                  <span style={{ fontSize: '11.5px', color: C.textLight, marginTop: '6px', display: 'block' }}>
+                    Payouts at or below this amount can be released automatically.
+                  </span>
                 </div>
+              </div>
+
+              {/* Save bar */}
+              <div style={{ ...S.card, padding: '16px 20px', borderRadius: '16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
+                <div style={{ fontSize: '13px', color: C.textLight, fontWeight: 600 }}>
+                  {settingsMsg.text
+                    ? <span style={{ color: settingsMsg.type === 'success' ? C.green : C.red, fontWeight: 800 }}>{settingsMsg.text}</span>
+                    : 'Changes are not applied until you save.'}
+                </div>
+                <button
+                  onClick={handleSaveSettings}
+                  disabled={savingSettings || !settingsLoaded}
+                  style={{
+                    ...S.btn('primary'), padding: '10px 22px', border: 'none', borderRadius: '10px',
+                    fontSize: '13px', cursor: savingSettings || !settingsLoaded ? 'not-allowed' : 'pointer',
+                    opacity: savingSettings || !settingsLoaded ? 0.7 : 1
+                  }}
+                >
+                  <MdSaveAlt size={16} />
+                  {savingSettings ? 'Saving...' : 'Save Settings'}
+                </button>
               </div>
             </div>
           )}
@@ -808,40 +982,62 @@ export default function AdminProfilePage() {
               </h3>
 
               <form onSubmit={handlePasswordSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px', maxWidth: '460px' }}>
+                <PasswordField
+                  label="Current Password *"
+                  value={passwordForm.oldPassword}
+                  onChange={e => setPasswordForm({ ...passwordForm, oldPassword: e.target.value })}
+                  show={showPasswords.old}
+                  onToggleShow={() => setShowPasswords(p => ({ ...p, old: !p.old }))}
+                  autoComplete="current-password"
+                />
                 <div>
-                  <label style={S.label}>Current Password *</label>
-                  <input 
-                    type="password" 
-                    required 
-                    value={passwordForm.oldPassword} 
-                    onChange={e => setPasswordForm({ ...passwordForm, oldPassword: e.target.value })} 
-                    style={S.input} 
+                  <PasswordField
+                    label="New Password *"
+                    value={passwordForm.newPassword}
+                    onChange={e => setPasswordForm({ ...passwordForm, newPassword: e.target.value })}
+                    show={showPasswords.new}
+                    onToggleShow={() => setShowPasswords(p => ({ ...p, new: !p.new }))}
+                    placeholder="Min. 8 characters"
+                    autoComplete="new-password"
                   />
+                  {passwordForm.newPassword && (
+                    <div style={{ marginTop: '8px' }}>
+                      <div style={{ display: 'flex', gap: '4px', marginBottom: '4px' }}>
+                        {[1, 2, 3, 4].map(i => (
+                          <div key={i} style={{
+                            flex: 1, height: '4px', borderRadius: '2px',
+                            background: i <= passwordStrength.score ? passwordStrength.color : C.border
+                          }} />
+                        ))}
+                      </div>
+                      <span style={{ fontSize: '11.5px', fontWeight: 700, color: passwordStrength.color }}>
+                        Password strength: {passwordStrength.label}
+                      </span>
+                    </div>
+                  )}
                 </div>
                 <div>
-                  <label style={S.label}>New Password *</label>
-                  <input 
-                    type="password" 
-                    required 
-                    value={passwordForm.newPassword} 
-                    onChange={e => setPasswordForm({ ...passwordForm, newPassword: e.target.value })} 
-                    style={S.input} 
+                  <PasswordField
+                    label="Confirm New Password *"
+                    value={passwordForm.confirmPassword}
+                    onChange={e => setPasswordForm({ ...passwordForm, confirmPassword: e.target.value })}
+                    show={showPasswords.confirm}
+                    onToggleShow={() => setShowPasswords(p => ({ ...p, confirm: !p.confirm }))}
+                    autoComplete="new-password"
                   />
-                </div>
-                <div>
-                  <label style={S.label}>Confirm New Password *</label>
-                  <input 
-                    type="password" 
-                    required 
-                    value={passwordForm.confirmPassword} 
-                    onChange={e => setPasswordForm({ ...passwordForm, confirmPassword: e.target.value })} 
-                    style={S.input} 
-                  />
+                  {passwordForm.confirmPassword && (
+                    <span style={{
+                      fontSize: '11.5px', fontWeight: 700, marginTop: '6px', display: 'inline-block',
+                      color: passwordForm.newPassword === passwordForm.confirmPassword ? C.green : C.red
+                    }}>
+                      {passwordForm.newPassword === passwordForm.confirmPassword ? '✓ Passwords match' : '✗ Passwords do not match'}
+                    </span>
+                  )}
                 </div>
 
                 <button 
                   type="submit" 
-                  disabled={loading}
+                  disabled={loading || (passwordForm.confirmPassword && passwordForm.newPassword !== passwordForm.confirmPassword)}
                   style={{ ...S.btn('primary'), alignSelf: 'flex-start', padding: '10px 24px', border: 'none', borderRadius: '10px', fontSize: '13px', cursor: loading ? 'not-allowed' : 'pointer' }}
                 >
                   {loading ? 'Resetting...' : 'Update Password'}

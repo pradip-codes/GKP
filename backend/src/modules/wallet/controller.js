@@ -1315,16 +1315,18 @@ const sendWithdrawalOTP = async (req, res, next) => {
 
     if (!targetEmail) targetEmail = 'partner@gharkapaisa.com';
 
-    // Generate 6-digit OTP
+    // Generate 6-digit OTP — bound to the requested amount so it cannot be
+    // replayed for a different (larger) withdrawal within its validity window.
     const otp = Math.floor(100000 + Math.random() * 900000).toString();
     const otpHash = crypto.createHash('sha256').update(otp).digest('hex');
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 min
+    const otpIdentity = `withdrawal:${partnerId}:${parsedAmount.toFixed(2)}`;
 
     await query(`
       INSERT INTO otp_verifications (identity, otp_hash, expires_at)
       VALUES ($1, $2, $3)
       ON CONFLICT (identity) DO UPDATE SET otp_hash = $2, expires_at = $3
-    `, [`withdrawal:${partnerId}`, otpHash, expiresAt]);
+    `, [otpIdentity, otpHash, expiresAt]);
 
     // Send OTP via email
     try {
@@ -1332,7 +1334,7 @@ const sendWithdrawalOTP = async (req, res, next) => {
       await sendOtpEmail(targetEmail, otp);
     } catch (emailErr) {
       logger.error('Failed to send withdrawal OTP email:', emailErr.message);
-      await query(`DELETE FROM otp_verifications WHERE identity = $1`, [`withdrawal:${partnerId}`]);
+      await query(`DELETE FROM otp_verifications WHERE identity = $1`, [otpIdentity]);
       return error(res, 'Could not deliver the withdrawal verification code. Please try again.', 502);
     }
 
@@ -1357,13 +1359,17 @@ const verifyWithdrawalOTP = async (req, res, next) => {
 
     if (!partnerId) return error(res, 'Partner profile not found');
 
-    const { otp } = req.body;
+    const { otp, amount } = req.body;
     if (!otp) return error(res, 'OTP is required');
+    const parsedAmount = parseFloat(amount);
+    if (isNaN(parsedAmount) || parsedAmount < 100) return error(res, 'A valid withdrawal amount is required to verify the OTP');
 
+    // OTP identity is bound to the amount it was issued for
+    const otpIdentity = `withdrawal:${partnerId}:${parsedAmount.toFixed(2)}`;
     const otpHash = crypto.createHash('sha256').update(otp.toString().trim()).digest('hex');
     const { rows: [record] } = await query(
       `SELECT * FROM otp_verifications WHERE identity = $1 AND otp_hash = $2 AND expires_at > NOW()`,
-      [`withdrawal:${partnerId}`, otpHash]
+      [otpIdentity, otpHash]
     );
 
     if (!record) return error(res, 'Invalid or expired OTP', 401);
@@ -1406,11 +1412,21 @@ const cancelWithdrawal = async (req, res, next) => {
     );
     await client.query(`INSERT INTO wallet_withdrawal_events (withdrawal_id,status,remarks,changed_by) VALUES ($1,'cancelled',$2,$3)`, [id, 'Cancelled by partner', req.user?.id || null]);
 
-    // Append-Only Financial Entry for Withdrawal Cancellation - Credit back the cancelled amount
+    // Append-Only Financial Entry for Withdrawal Cancellation.
+    // Refund ONLY if a settlement debit was actually booked — a pending
+    // request never debited completed balance. Type is 'REVERSAL' because
+    // syncWalletBalance excludes WITHDRAWAL_CANCELLED credits; REVERSAL counts.
     await client.query(`
       INSERT INTO wallet_ledger (
         wallet_id, partner_id, transaction_type, credit, debit, description, reference_number, status, created_by
-      ) VALUES ($1, $2, 'WITHDRAWAL_CANCELLED', $3, 0, $4, $5, 'Released', $6)
+      )
+      SELECT $1::uuid, $2::uuid, 'REVERSAL'::varchar, $3::numeric, 0, $4::text, $5::text, 'Released'::varchar, $6::uuid
+      WHERE EXISTS (
+        SELECT 1 FROM wallet_ledger
+        WHERE transaction_type = 'WITHDRAWAL_SETTLED'
+          AND reference_number = $5::text
+          AND LOWER(status) IN ('released', 'approved', 'completed')
+      )
     `, [
       wr.wallet_id || (await client.query(`SELECT id FROM partner_wallets WHERE partner_id = $1`, [partnerId])).rows[0]?.id,
       partnerId,
@@ -2059,7 +2075,7 @@ const getWalletStatementController = async (req, res, next) => {
 // ── Super Admin: Create Razorpay Add Funds Request ───────────────────────
 const createAddFundsRequest = async (req, res, next) => {
   try {
-    const { amount, payment_method = 'bank_transfer', notes, purpose, partner_id } = req.body;
+    const { amount, payment_method = 'bank_transfer', notes, purpose, partner_id, reference_number } = req.body;
     const parsedAmount = parseFloat(amount);
     if (isNaN(parsedAmount) || parsedAmount <= 0) {
       return error(res, 'Valid fund request amount is required');
@@ -2069,10 +2085,10 @@ const createAddFundsRequest = async (req, res, next) => {
     if (!userId) return error(res, 'User identity not found');
 
     const { rows: [fundReq] } = await query(`
-      INSERT INTO razorpay_fund_requests (amount, requested_by, payment_method, status, notes)
-      VALUES ($1, $2, $3, 'PENDING', $4)
+      INSERT INTO razorpay_fund_requests (amount, requested_by, payment_method, status, notes, reference_number)
+      VALUES ($1, $2, $3, 'PENDING', $4, $5)
       RETURNING *
-    `, [parsedAmount, userId, payment_method, notes || purpose || 'Super Admin Manual Add Funds']);
+    `, [parsedAmount, userId, payment_method, notes || purpose || 'Super Admin Manual Add Funds', reference_number?.trim() || null]);
 
     // Ensure partner_id resolution
     let resolvedPartnerId = partner_id || null;
@@ -2376,6 +2392,26 @@ const handleRazorpayWebhook = async (req, res, next) => {
           `, [amountInr, partnerId]);
 
           // Append-Only Settlement Record (Zero UPDATE on wallet_ledger)
+          // The payout debit MUST be booked here — without it syncWalletBalance
+          // recomputes available_balance with no deduction and the partner is
+          // paid out AND keeps the balance.
+          await client.query(`
+            INSERT INTO wallet_ledger (
+              wallet_id, partner_id, transaction_type, credit, debit, description, reference_number, status, created_by
+            )
+            SELECT $1::uuid, $2::uuid, 'WITHDRAWAL_SETTLED'::varchar, 0, $3::numeric, $4::text, $5::text, 'Released'::varchar, NULL::uuid
+            WHERE NOT EXISTS (
+              SELECT 1 FROM wallet_ledger
+              WHERE transaction_type = 'WITHDRAWAL_SETTLED'
+                AND reference_number = $5::text
+                AND LOWER(status) IN ('released', 'approved', 'completed')
+            )
+          `, [
+            wr.wallet_id, partnerId, amountInr,
+            `Withdrawal payout settled via Razorpay webhook - UTR: ${utr || payoutId}`,
+            withdrawalId.toString()
+          ]);
+
           await client.query(`
             INSERT INTO wallet_withdrawal_events (withdrawal_id, status, remarks, changed_by)
             VALUES ($1, 'RAZORPAY_PAYOUT_SUCCESS', $2, NULL)

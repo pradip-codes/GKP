@@ -14,6 +14,7 @@ import {
   Modal,
   ScrollView,
   Dimensions,
+  Keyboard,
 } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useAuth } from '../../contexts/AuthContext';
@@ -26,7 +27,6 @@ import {
   generatePartnerShareLink,
 } from '../../services/partner.service';
 import { resolveMediaUrl } from '../../services/messenger.service';
-import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { spacing } from '../../theme/spacing';
 import i18n from '../../i18n';
@@ -93,38 +93,13 @@ const getFeatures = (p: any): string[] => {
   return desc ? [desc] : [];
 };
 
-// Mirrors website getMarketingBadges()
-const getMarketingBadges = (p: any, isEmployee: boolean): string[] => {
-  const val = getPayout(p);
-  const cat = String(p.category || p.product_category || '').toLowerCase();
-  const badges: string[] = [];
-  if (val >= 1200) badges.push(isEmployee ? 'High Incentive' : 'High Commission');
-  if (cat.includes('card')) {
-    const n = getName(p).toLowerCase();
-    badges.push(n.includes('pixel') || n.includes('zone') ? 'Lifetime Free' : 'Co Branded');
-  }
-  if (cat.includes('loan')) badges.push('Instant Loan');
-  if (badges.length === 0) badges.push('Trending');
-  return badges.slice(0, 2);
-};
-
-const getCategoryIcon = (group: string, size = 22, color = '#0EA5E9') => {
-  switch (group) {
-    case 'credit_card': return 'card';
-    case 'loans':
-    case 'loan_on_credit_card':
-    case 'smart_emi': return 'cash';
-    case 'insurance': return 'shield';
-    default: return 'wallet';
-  }
-};
-
 export default function ProductsScreen() {
   useTranslation(); // subscribe to language changes
   const router = useRouter();
   const { category } = useLocalSearchParams<{ category?: string }>();
   const { user } = useAuth();
   const { colors, isDark } = useTheme();
+  const styles = React.useMemo(() => createStyles(colors, isDark), [colors, isDark]);
 
   const [products, setProducts] = useState<any[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
@@ -141,8 +116,10 @@ export default function ProductsScreen() {
   const [compareIds, setCompareIds] = useState<string[]>([]);
   const [compareOpen, setCompareOpen] = useState(false);
   const [benefitsProduct, setBenefitsProduct] = useState<any | null>(null);
+  const [filterOpen, setFilterOpen] = useState(false);
 
   const isEmployee = user?.role === 'TEAM_MEMBER' || user?.role === 'EMPLOYEE';
+  const isPartnerPanel = user?.role === 'PARTNER' || user?.role === 'TEAM_MEMBER';
 
   const loadProducts = useCallback(async (isRefresh = false) => {
     try {
@@ -151,7 +128,9 @@ export default function ProductsScreen() {
       setError(null);
 
       // Fetch the full catalog once — filtering is client-side like the website
-      const res = isEmployee ? await fetchEmployeeProducts() : await fetchProductsList({});
+      const res = isEmployee
+        ? await fetchEmployeeProducts()
+        : await fetchProductsList({ is_active: 'true', limit: 1000 });
       const list = Array.isArray(res) ? res : res?.data || res?.products || [];
       setProducts(Array.isArray(list) ? list : []);
     } catch (err: any) {
@@ -254,13 +233,9 @@ export default function ProductsScreen() {
   const renderProductCard = ({ item }: { item: any }) => {
     const pId = String(item.id || item.product_id || '');
     const name = getName(item);
-    const bankName = getBank(item);
-    const bankCode = item.bank_code || bankName;
     const payout = getPayout(item);
-    const group = categoryGroupOf(item.category || item.product_category);
     const imgUri = getImage(item);
-    const features = getFeatures(item);
-    const badges = getMarketingBadges(item, isEmployee);
+    const features = getFeatures(item).slice(0, 3);
     const isComparing = compareIds.includes(pId);
 
     return (
@@ -274,37 +249,13 @@ export default function ProductsScreen() {
           },
         ]}
       >
-        {/* Top badges row — category tag + bank code (website parity) */}
-        <View style={styles.cardTopRow}>
-          <View style={styles.cardTopLeft}>
-            <View style={[styles.categoryTag, { backgroundColor: colors.primary + '14' }]}>
-              <Text style={[styles.categoryTagText, { color: colors.primary }]}>
-                {group === 'all' ? 'Finance' : categoryLabel(group).toUpperCase()}
-              </Text>
-            </View>
-            {badges.map((b) => (
-              <View key={b} style={[styles.miniBadge, { backgroundColor: colors.bgTertiary || colors.bg }]}>
-                <Text style={[styles.miniBadgeText, { color: colors.textMid }]}>{b}</Text>
-              </View>
-            ))}
-            {isComparing && (
-              <View style={[styles.miniBadge, { backgroundColor: '#059669' }]}>
-                <Text style={[styles.miniBadgeText, { color: '#FFFFFF' }]}>{i18n.t('products.compare','✓ Compare')} </Text>
-              </View>
-            )}
-          </View>
-          <View style={[styles.bankCodeBadge, { backgroundColor: colors.bgTertiary || colors.bg, borderColor: colors.border }]}>
-            <Text style={[styles.bankCodeText, { color: colors.textMid }]}>{bankCode}</Text>
-          </View>
-        </View>
-
-        {/* Logo + name */}
+        {/* Compact header — photo + name only */}
         <View style={styles.cardHeader}>
           <View style={[styles.logoBox, { backgroundColor: colors.bgTertiary || colors.bg, borderColor: colors.border }]}>
             {imgUri ? (
               <Image source={{ uri: imgUri }} style={styles.logoImg} resizeMode="contain" />
             ) : (
-              <Icon name={getCategoryIcon(group) as any} size={22} color={colors.primary} />
+              <Icon name="card" size={20} color={colors.primary} />
             )}
           </View>
           <Text style={[styles.productTitle, { color: colors.text }]} numberOfLines={2}>
@@ -312,12 +263,12 @@ export default function ProductsScreen() {
           </Text>
         </View>
 
-        {/* Key features */}
+        {/* Top 3 features */}
         {features.length > 0 && (
           <View style={styles.featuresWrap}>
             {features.map((f, i) => (
               <View key={i} style={styles.featureRow}>
-                <Icon name="check-circle" size={13} color="#059669" />
+                <Icon name="check-circle" size={12} color="#059669" />
                 <Text style={[styles.featureText, { color: colors.textMid }]} numberOfLines={1}>
                   {f}
                 </Text>
@@ -326,61 +277,57 @@ export default function ProductsScreen() {
           </View>
         )}
 
-        {/* Footer — payout + actions (website parity) */}
-        <View style={[styles.cardFooter, { borderTopColor: colors.border }]}>
-          <View style={styles.payoutRow}>
-            <Text style={[styles.payoutLabel, { color: colors.textLight }]}>
-              {isEmployee ? 'INCENTIVES' : 'PARTNER PAYOUT'}
-            </Text>
-            <Text style={[styles.payoutValue, { color: '#059669' }]}>
-              ₹{payout.toLocaleString('en-IN')}
-            </Text>
-          </View>
+        {/* Payout */}
+        <View style={styles.payoutRow}>
+          <Text style={[styles.payoutLabel, { color: colors.textLight }]}>
+            {isEmployee ? 'INCENTIVES' : 'PARTNER PAYOUT'}
+          </Text>
+          <Text style={[styles.payoutValue, { color: '#059669' }]}>
+            ₹{payout.toLocaleString('en-IN')}
+          </Text>
+        </View>
 
-          <View style={styles.actionRow}>
-            <TouchableOpacity
-              style={[styles.actionBtn, styles.actionBtnOutline, { borderColor: colors.border }]}
-              onPress={() => handleShareProduct(item)}
-              activeOpacity={0.8}
-            >
-              <Icon name="share-2" size={13} color={colors.text} />
-              <Text style={[styles.actionBtnText, { color: colors.text }]}>{i18n.t('products.share','Share')} </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[
-                styles.actionBtn,
-                styles.actionBtnOutline,
-                { borderColor: isComparing ? colors.primary : colors.border },
-                isComparing && { backgroundColor: colors.primary },
-              ]}
-              onPress={() => toggleCompare(item)}
-              activeOpacity={0.8}
-            >
-              <Icon name="swap-vertical" size={13} color={isComparing ? '#FFFFFF' : colors.primary} />
-              <Text style={[styles.actionBtnText, { color: isComparing ? '#FFFFFF' : colors.primary }]}>
-                Compare
-              </Text>
-            </TouchableOpacity>
-          </View>
-
-          <View style={styles.actionRow}>
-            <TouchableOpacity
-              style={[styles.actionBtn, styles.actionBtnOutline, { borderColor: colors.border }]}
-              onPress={() => setBenefitsProduct(item)}
-              activeOpacity={0.8}
-            >
-              <Icon name="gift" size={13} color={colors.textMid || colors.textLight} />
-              <Text style={[styles.actionBtnText, { color: colors.textMid || colors.textLight }]}>{i18n.t('products.benefits','Benefits')} </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.actionBtn, styles.actionBtnPrimary, { backgroundColor: colors.primary }]}
-              onPress={() => handleApply(item)}
-              activeOpacity={0.85}
-            >
-              <Text style={styles.actionBtnPrimaryText}>{i18n.t('products.apply','Apply')} </Text>
-              <Icon name="chevron-right" size={14} color="#FFFFFF" />
-            </TouchableOpacity>
-          </View>
+        {/* 4 compact action buttons */}
+        <View style={styles.actionRow}>
+          <TouchableOpacity
+            style={[styles.actionBtn, styles.actionBtnOutline, { borderColor: colors.border }]}
+            onPress={() => handleShareProduct(item)}
+            activeOpacity={0.8}
+          >
+            <Icon name="share-2" size={12} color={colors.text} />
+            <Text style={[styles.actionBtnText, { color: colors.text }]} numberOfLines={1}>{i18n.t('products.share','Share')}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[
+              styles.actionBtn,
+              styles.actionBtnOutline,
+              { borderColor: isComparing ? colors.primary : colors.border },
+              isComparing && { backgroundColor: colors.primary },
+            ]}
+            onPress={() => toggleCompare(item)}
+            activeOpacity={0.8}
+          >
+            <Icon name="swap-vertical" size={12} color={isComparing ? '#FFFFFF' : colors.primary} />
+            <Text style={[styles.actionBtnText, { color: isComparing ? '#FFFFFF' : colors.primary }]} numberOfLines={1}>
+              {i18n.t('products.compare','Compare')}
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.actionBtn, styles.actionBtnOutline, { borderColor: colors.border }]}
+            onPress={() => setBenefitsProduct(item)}
+            activeOpacity={0.8}
+          >
+            <Icon name="gift" size={12} color={colors.textMid || colors.textLight} />
+            <Text style={[styles.actionBtnText, { color: colors.textMid || colors.textLight }]} numberOfLines={1}>{i18n.t('products.benefits','Benefits')}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.actionBtn, styles.actionBtnPrimary, { backgroundColor: colors.primary }]}
+            onPress={() => handleApply(item)}
+            activeOpacity={0.85}
+          >
+            <Text style={styles.actionBtnPrimaryText} numberOfLines={1}>{i18n.t('products.apply','Apply')}</Text>
+            <Icon name="chevron-right" size={13} color="#FFFFFF" />
+          </TouchableOpacity>
         </View>
       </View>
     );
@@ -402,25 +349,43 @@ export default function ProductsScreen() {
             {filteredProducts.length} products • Share links & punch leads
           </Text>
         </View>
-        <ThemeToggle size="sm" />
+        {!isPartnerPanel && <ThemeToggle size="sm" />}
       </View>
 
-      {/* Search */}
+      {/* Search + Filter */}
       <View style={styles.searchWrap}>
-        <View style={[styles.searchBar, { backgroundColor: isDark ? colors.card : '#F3F4F6', borderColor: colors.border }]}>
-          <Icon name="search" size={17} color={colors.textLight} />
-          <TextInput
-            style={[styles.searchInput, { color: colors.text }]}
-            placeholder={i18n.t('products.search_products_or_banks','Search products or banks...')}
-            placeholderTextColor={colors.textLight}
-            value={search}
-            onChangeText={setSearch}
-          />
-          {search.length > 0 && (
-            <TouchableOpacity onPress={() => setSearch('')}>
-              <Icon name="x" size={15} color={colors.textLight} />
-            </TouchableOpacity>
-          )}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <View style={[styles.searchBar, { backgroundColor: isDark ? colors.card : '#F3F4F6', borderColor: colors.border, flex: 1 }]}>
+            <Icon name="search" size={17} color={colors.textLight} />
+            <TextInput
+              style={[styles.searchInput, { color: colors.text }]}
+              placeholder={i18n.t('products.search_products_or_banks','Search products or banks...')}
+              placeholderTextColor={colors.textLight}
+              value={search}
+              onChangeText={setSearch}
+              returnKeyType="search"
+              onSubmitEditing={() => Keyboard.dismiss()}
+            />
+            {search.length > 0 && (
+              <TouchableOpacity onPress={() => setSearch('')}>
+                <Icon name="x" size={15} color={colors.textLight} />
+              </TouchableOpacity>
+            )}
+          </View>
+          <TouchableOpacity
+            style={[
+              styles.filterBtn,
+              {
+                backgroundColor: (activeBank !== 'All Banks' || sortBy !== 'featured') ? colors.primary : (isDark ? colors.card : '#F3F4F6'),
+                borderColor: (activeBank !== 'All Banks' || sortBy !== 'featured') ? colors.primary : colors.border,
+              },
+            ]}
+            onPress={() => setFilterOpen(true)}
+            activeOpacity={0.8}
+            accessibilityLabel="Open filters"
+          >
+            <Icon name="options" size={17} color={(activeBank !== 'All Banks' || sortBy !== 'featured') ? '#FFFFFF' : colors.text} />
+          </TouchableOpacity>
         </View>
       </View>
 
@@ -448,59 +413,6 @@ export default function ProductsScreen() {
             );
           })}
         </ScrollView>
-      </View>
-
-      {/* Bank chips */}
-      {bankChips.length > 2 && (
-        <View style={styles.chipsWrap}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsScroll}>
-            {bankChips.slice(0, 15).map((b) => {
-              const active = activeBank === b;
-              return (
-                <TouchableOpacity
-                  key={b}
-                  style={[
-                    styles.chipSmall,
-                    {
-                      backgroundColor: active ? colors.primary : isDark ? colors.card : '#FFFFFF',
-                      borderColor: active ? colors.primary : colors.border,
-                    },
-                  ]}
-                  onPress={() => setActiveBank(b)}
-                >
-                  <Text style={[styles.chipText, { color: active ? '#FFFFFF' : colors.text, fontSize: 11 }]} numberOfLines={1}>
-                    {b}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
-        </View>
-      )}
-
-      {/* Sort row */}
-      <View style={styles.sortRow}>
-        {([
-          ['featured', 'Featured'],
-          ['payout', 'Payout: High → Low'],
-          ['name', 'Name A–Z'],
-        ] as const).map(([key, label]) => (
-          <TouchableOpacity
-            key={key}
-            style={[
-              styles.sortChip,
-              {
-                backgroundColor: sortBy === key ? colors.primary + '14' : 'transparent',
-                borderColor: sortBy === key ? colors.primary : colors.border,
-              },
-            ]}
-            onPress={() => setSortBy(key)}
-          >
-            <Text style={[styles.sortChipText, { color: sortBy === key ? colors.primary : colors.textLight }]}>
-              {label}
-            </Text>
-          </TouchableOpacity>
-        ))}
       </View>
 
       {/* List */}
@@ -545,15 +457,47 @@ export default function ProductsScreen() {
               </TouchableOpacity>
             </View>
           }
-          ListFooterComponent={compareIds.length === 2 ? (
-            <TouchableOpacity
-              style={[styles.compareBar, { backgroundColor: colors.primary }]}
-              onPress={() => setCompareOpen(true)}
-              activeOpacity={0.9}
-            >
-              <Icon name="swap-vertical" size={16} color="#FFFFFF" />
-              <Text style={styles.compareBarText}>{i18n.t('products.compare_2_products','Compare 2 Products')} </Text>
-            </TouchableOpacity>
+          ListFooterComponent={compareIds.length > 0 ? (
+            <View style={[styles.compareBarWrap, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              <View style={styles.compareBarTop}>
+                <Text style={[styles.compareBarTitle, { color: colors.textLight }]}>
+                  {i18n.t('products.comparing','Comparing')} ({compareIds.length}/2)
+                </Text>
+                <TouchableOpacity onPress={() => setCompareIds([])} hitSlop={8}>
+                  <Icon name="x" size={16} color={colors.textLight} />
+                </TouchableOpacity>
+              </View>
+              <View style={styles.compareBarNames}>
+                {compareIds.map((id) => {
+                  const p = products.find((x) => String(x.id || x.product_id) === id);
+                  return (
+                    <View key={id} style={[styles.compareChip, { backgroundColor: colors.primary + '12', borderColor: colors.primary }]}>
+                      <Text style={[styles.compareChipText, { color: colors.primary }]} numberOfLines={1}>
+                        {p ? getName(p) : id}
+                      </Text>
+                    </View>
+                  );
+                })}
+                {compareIds.length < 2 && (
+                  <Text style={[styles.compareHint, { color: colors.textLight }]}>
+                    {i18n.t('products.select_one_more','Select 1 more to compare')}
+                  </Text>
+                )}
+              </View>
+              <TouchableOpacity
+                style={[styles.compareBar, { backgroundColor: compareIds.length === 2 ? colors.primary : colors.primary + '55' }]}
+                onPress={() => compareIds.length === 2 && setCompareOpen(true)}
+                activeOpacity={0.9}
+                disabled={compareIds.length !== 2}
+              >
+                <Icon name="swap-vertical" size={16} color="#FFFFFF" />
+                <Text style={styles.compareBarText}>
+                  {compareIds.length === 2
+                    ? i18n.t('products.compare_2_products', 'Compare 2 Products')
+                    : `${compareIds.length}/2 ${i18n.t('products.selected','selected')}`}
+                </Text>
+              </TouchableOpacity>
+            </View>
           ) : undefined}
         />
       )}
@@ -567,6 +511,22 @@ export default function ProductsScreen() {
               <TouchableOpacity onPress={() => setCompareOpen(false)}>
                 <Icon name="x" size={20} color={colors.textLight} />
               </TouchableOpacity>
+            </View>
+            {/* Selected products with remove buttons */}
+            <View style={styles.compareSelRow}>
+              {compareProducts.map((p) => {
+                const id = String(p.id || p.product_id);
+                return (
+                  <View key={id} style={[styles.compareSelChip, { backgroundColor: colors.primary + '12', borderColor: colors.primary }]}>
+                    <Text style={[styles.compareSelChipText, { color: colors.primary }]} numberOfLines={1}>
+                      {getName(p)}
+                    </Text>
+                    <TouchableOpacity onPress={() => setCompareIds((prev) => prev.filter((x) => x !== id))} hitSlop={6}>
+                      <Icon name="x" size={12} color={colors.primary} />
+                    </TouchableOpacity>
+                  </View>
+                );
+              })}
             </View>
             <ScrollView horizontal showsHorizontalScrollIndicator={false}>
               <View>
@@ -625,6 +585,96 @@ export default function ProductsScreen() {
                   <Text style={styles.modalApplyText}>Apply: {getName(p).slice(0, 18)}{getName(p).length > 18 ? '…' : ''}</Text>
                 </TouchableOpacity>
               ))}
+              <TouchableOpacity
+                style={[styles.modalClearBtn, { borderColor: colors.border }]}
+                onPress={() => { setCompareIds([]); setCompareOpen(false); }}
+              >
+                <Icon name="x-circle" size={14} color={colors.textLight} />
+                <Text style={[styles.modalClearText, { color: colors.textLight }]}>{i18n.t('products.clear','Clear')}</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Filter popup */}
+      <Modal visible={filterOpen} transparent animationType="slide" onRequestClose={() => setFilterOpen(false)}>
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalCard, { backgroundColor: isDark ? colors.card : '#FFFFFF' }]}>
+            <View style={styles.modalHeader}>
+              <Text style={[styles.modalTitle, { color: colors.text }]}>{i18n.t('products.filters','Filters')}</Text>
+              <TouchableOpacity onPress={() => setFilterOpen(false)}>
+                <Icon name="x" size={20} color={colors.textLight} />
+              </TouchableOpacity>
+            </View>
+            <ScrollView style={{ maxHeight: Dimensions.get('window').height * 0.5 }}>
+              {/* Bank filter */}
+              <Text style={[styles.filterLabel, { color: colors.textLight }]}>{i18n.t('products.bank','Bank')}</Text>
+              <View style={styles.filterChipsWrap}>
+                {bankChips.map((b) => {
+                  const active = activeBank === b;
+                  return (
+                    <TouchableOpacity
+                      key={b}
+                      style={[
+                        styles.filterChip,
+                        {
+                          backgroundColor: active ? colors.primary : (isDark ? colors.bg : '#F3F4F6'),
+                          borderColor: active ? colors.primary : colors.border,
+                        },
+                      ]}
+                      onPress={() => setActiveBank(b)}
+                    >
+                      <Text style={[styles.filterChipText, { color: active ? '#FFFFFF' : colors.text }]} numberOfLines={1}>
+                        {b}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+              {/* Sort filter */}
+              <Text style={[styles.filterLabel, { color: colors.textLight, marginTop: 16 }]}>{i18n.t('products.sort_by','Sort By')}</Text>
+              <View style={styles.filterChipsWrap}>
+                {([
+                  ['featured', 'Featured'],
+                  ['payout', 'Payout: High → Low'],
+                  ['name', 'Name A–Z'],
+                ] as const).map(([key, label]) => {
+                  const active = sortBy === key;
+                  return (
+                    <TouchableOpacity
+                      key={key}
+                      style={[
+                        styles.filterChip,
+                        {
+                          backgroundColor: active ? colors.primary : (isDark ? colors.bg : '#F3F4F6'),
+                          borderColor: active ? colors.primary : colors.border,
+                        },
+                      ]}
+                      onPress={() => setSortBy(key)}
+                    >
+                      <Text style={[styles.filterChipText, { color: active ? '#FFFFFF' : colors.text }]} numberOfLines={1}>
+                        {label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </ScrollView>
+            <View style={styles.modalActions}>
+              <TouchableOpacity
+                style={[styles.modalClearBtn, { borderColor: colors.border, flex: 1 }]}
+                onPress={() => { setActiveBank('All Banks'); setSortBy('featured'); }}
+              >
+                <Icon name="refresh-ccw" size={14} color={colors.textLight} />
+                <Text style={[styles.modalClearText, { color: colors.textLight }]}>{i18n.t('products.reset','Reset')}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.modalApplyBtn, { backgroundColor: colors.primary, flex: 1 }]}
+                onPress={() => { Keyboard.dismiss(); setFilterOpen(false); }}
+              >
+                <Text style={styles.modalApplyText}>{i18n.t('products.apply','Apply')} ({filteredProducts.length})</Text>
+              </TouchableOpacity>
             </View>
           </View>
         </View>
@@ -676,7 +726,7 @@ export default function ProductsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F9FAFB' },
   header: {
     flexDirection: 'row',
@@ -707,13 +757,6 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     borderWidth: 1,
   },
-  chipSmall: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 16,
-    borderWidth: 1,
-    maxWidth: 140,
-  },
   chipText: { fontSize: 12, fontWeight: '700' },
   sortRow: {
     flexDirection: 'row',
@@ -729,6 +772,29 @@ const styles = StyleSheet.create({
     borderColor: '#E2E8F0',
   },
   sortChipText: { fontSize: 11, fontWeight: '700', color: '#64748B' },
+  filterBtn: {
+    width: 42,
+    height: 42,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  filterLabel: {
+    fontSize: 11,
+    fontWeight: '800',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+    marginBottom: 8,
+  },
+  filterChipsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  filterChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 16,
+    borderWidth: 1,
+  },
+  filterChipText: { fontSize: 11.5, fontWeight: '700' },
   centerContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: spacing.md },
   loadingText: { marginTop: 10, fontSize: typography.sizes.sm },
   errorText: { marginTop: 10, fontSize: typography.sizes.sm, textAlign: 'center' },
@@ -747,42 +813,11 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     elevation: 2,
   },
-  cardTopRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: 10,
-    gap: 6,
-  },
-  cardTopLeft: { flexDirection: 'row', alignItems: 'center', gap: 4, flexWrap: 'wrap', flex: 1 },
-  categoryTag: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 8,
-    backgroundColor: '#0D6EFD14',
-  },
-  categoryTagText: { fontSize: 10, fontWeight: '800', letterSpacing: 0.5, color: '#0D6EFD' },
-  miniBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 8,
-    backgroundColor: '#F1F5F9',
-  },
-  miniBadgeText: { fontSize: 10, fontWeight: '700', color: '#475569' },
-  bankCodeBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    backgroundColor: '#F8FAFC',
-  },
-  bankCodeText: { fontSize: 10, fontWeight: '700', letterSpacing: 0.5, textTransform: 'uppercase', color: '#64748B' },
-  cardHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 10 },
+  cardHeader: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 },
   logoBox: {
-    width: 46,
-    height: 46,
-    borderRadius: 12,
+    width: 40,
+    height: 40,
+    borderRadius: 10,
     borderWidth: 1,
     borderColor: '#E2E8F0',
     backgroundColor: '#F8FAFC',
@@ -791,12 +826,11 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   logoImg: { width: '100%', height: '100%', padding: 3 },
-  productTitle: { flex: 1, fontSize: 15, fontWeight: '800', color: '#0F172A', lineHeight: 20 },
-  featuresWrap: { gap: 4, marginTop: 4, marginBottom: 10 },
-  featureRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  featureText: { flex: 1, fontSize: 11.5, fontWeight: '600', color: '#475569' },
-  cardFooter: { borderTopWidth: 1, borderTopColor: '#F1F5F9', paddingTop: 12, gap: 10 },
-  payoutRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  productTitle: { flex: 1, fontSize: 14, fontWeight: '800', color: '#0F172A', lineHeight: 19 },
+  featuresWrap: { gap: 3, marginBottom: 8 },
+  featureRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  featureText: { flex: 1, fontSize: 11, fontWeight: '600', color: '#475569' },
+  payoutRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
   payoutLabel: {
     fontSize: 11,
     color: '#94A3B8',
@@ -804,37 +838,81 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
     textTransform: 'uppercase',
   },
-  payoutValue: { fontSize: 24, fontWeight: '800', color: '#059669' },
-  actionRow: { flexDirection: 'row', gap: 6 },
+  payoutValue: { fontSize: 18, fontWeight: '800', color: '#059669' },
+  actionRow: { flexDirection: 'row', gap: 5 },
   actionBtn: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 4,
-    paddingVertical: 9,
-    borderRadius: 10,
+    gap: 3,
+    paddingVertical: 7,
+    borderRadius: 9,
     borderWidth: 1,
   },
   actionBtnOutline: { borderColor: '#E2E8F0', backgroundColor: 'transparent' },
-  actionBtnPrimary: { flex: 1.5, borderWidth: 0 },
-  actionBtnText: { fontSize: 12, fontWeight: '700' },
-  actionBtnPrimaryText: { fontSize: 12.5, fontWeight: '800', color: '#FFFFFF' },
+  actionBtnPrimary: { flex: 1.4, borderWidth: 0 },
+  actionBtnText: { fontSize: 10.5, fontWeight: '700' },
+  actionBtnPrimaryText: { fontSize: 11.5, fontWeight: '800', color: '#FFFFFF' },
   emptyBox: { alignItems: 'center', paddingVertical: 50, paddingHorizontal: 24 },
   emptyTitle: { fontSize: 16, fontWeight: '800', color: '#0F172A', marginTop: 12, marginBottom: 4 },
   emptyText: { fontSize: 12.5, color: '#64748B', textAlign: 'center' },
   clearFiltersText: { fontSize: 13, fontWeight: '700', marginTop: 14 },
-  compareBar: {
+  compareBarWrap: {
     margin: spacing.md,
     marginTop: 4,
     borderRadius: 12,
-    paddingVertical: 13,
+    borderWidth: 1,
+    padding: 10,
+    gap: 8,
+  },
+  compareBarTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  compareBarTitle: { fontSize: 11, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.5 },
+  compareBarNames: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'center' },
+  compareChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 14,
+    borderWidth: 1,
+    maxWidth: 200,
+  },
+  compareChipText: { fontSize: 11, fontWeight: '700', flexShrink: 1 },
+  compareHint: { fontSize: 11, fontWeight: '600' },
+  compareBar: {
+    borderRadius: 10,
+    paddingVertical: 11,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
   },
-  compareBarText: { color: '#FFFFFF', fontSize: 14, fontWeight: '800' },
+  compareBarText: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' },
+  compareSelRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 12 },
+  compareSelChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 14,
+    borderWidth: 1,
+    maxWidth: 220,
+  },
+  compareSelChipText: { fontSize: 11.5, fontWeight: '700', flexShrink: 1 },
+  modalClearBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingVertical: 11,
+    paddingHorizontal: 10,
+  },
+  modalClearText: { fontSize: 12.5, fontWeight: '700' },
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.45)',

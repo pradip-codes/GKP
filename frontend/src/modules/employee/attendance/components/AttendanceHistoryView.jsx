@@ -89,7 +89,7 @@ export default function AttendanceHistoryView({
       return { label: 'Half Day', bg: '#FEF9C3', color: '#854D0E' };
     }
     if (rawStatus === 'LEAVE') {
-      return { label: 'Leave', bg: '#E0E7FF', color: '#4338CA' };
+      return { label: 'Leave', bg: '#D1FAE5', color: '#065F46' };
     }
     if (rawStatus === 'ABSENT') {
       return { label: 'Absent', bg: '#FEE2E2', color: '#DC2626' };
@@ -108,7 +108,7 @@ export default function AttendanceHistoryView({
       if (row.is_missing_checkout || isHistorical) {
         return { label: 'Checkout Missing', bg: '#FEE2E2', color: '#DC2626' };
       }
-      return { label: 'Working', bg: '#DBEAFE', color: '#2563EB' };
+      return { label: 'Working', bg: '#d1fae5', color: '#059669' };
     }
 
     return { label: 'Not Started', bg: '#F3F4F6', color: '#6B7280' };
@@ -233,7 +233,7 @@ export default function AttendanceHistoryView({
         <div style={{ background: '#FFFFFF', border: '1px solid #E5E7EB', borderRadius: '16px', padding: '16px 18px', boxShadow: '0 2px 8px rgba(0,0,0,0.02)' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
             <span style={{ fontSize: '13px', color: '#6B7280', fontWeight: 600 }}>Total Days</span>
-            <div style={{ width: '32px', height: '32px', borderRadius: '8px', background: '#EFF6FF', color: '#0B74F6', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <div style={{ width: '32px', height: '32px', borderRadius: '8px', background: '#ecfdf5', color: '#10b981', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <Calendar size={17} />
             </div>
           </div>
@@ -255,7 +255,7 @@ export default function AttendanceHistoryView({
         <div style={{ background: '#FFFFFF', border: '1px solid #E5E7EB', borderRadius: '16px', padding: '18px 20px', boxShadow: '0 2px 8px rgba(0,0,0,0.02)' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
             <span style={{ fontSize: '13px', color: '#6B7280', fontWeight: 600 }}>Work Hours</span>
-            <div style={{ width: '32px', height: '32px', borderRadius: '8px', background: '#F3E8FF', color: '#9333EA', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <div style={{ width: '32px', height: '32px', borderRadius: '8px', background: '#ECFDF5', color: '#9333EA', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <Clock size={17} />
             </div>
           </div>
@@ -327,8 +327,8 @@ export default function AttendanceHistoryView({
                       </td>
                       <td style={{ padding: '14px 16px' }}>
                         <span style={{
-                          background: '#EFF6FF',
-                          color: '#0B74F6',
+                          background: '#ecfdf5',
+                          color: '#10b981',
                           padding: '4px 10px',
                           borderRadius: '12px',
                           fontSize: '12px',

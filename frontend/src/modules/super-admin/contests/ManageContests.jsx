@@ -187,7 +187,7 @@ export default function ManageContests() {
         <button
           onClick={openAddModal}
           style={{
-            background: 'linear-gradient(135deg, #0F766E, #0D9488)',
+            background: 'linear-gradient(135deg, #1e40af, #0284c7)',
             color: '#FFFFFF',
             border: 'none',
             padding: '12px 20px',
@@ -223,7 +223,7 @@ export default function ManageContests() {
               padding: '8px 16px',
               borderRadius: '10px',
               border: 'none',
-              background: activeTab === tab ? (C.employeePrimary || '#0F766E') : 'transparent',
+              background: activeTab === tab ? (C.employeePrimary || '#1e40af') : 'transparent',
               color: activeTab === tab ? '#FFFFFF' : (isDark ? '#94A3B8' : '#64748B'),
               fontSize: '13px',
               fontWeight: activeTab === tab ? 800 : 600,
@@ -294,7 +294,7 @@ export default function ManageContests() {
                     position: 'absolute',
                     top: '10px',
                     right: '10px',
-                    background: contest.status === 'ACTIVE' ? '#10B981' : contest.status === 'UPCOMING' ? '#F59E0B' : '#64748B',
+                    background: contest.status === 'ACTIVE' ? '#3b82f6' : contest.status === 'UPCOMING' ? '#F59E0B' : '#64748B',
                     color: '#FFFFFF',
                     fontSize: '11px',
                     fontWeight: 800,
@@ -674,7 +674,7 @@ export default function ManageContests() {
                     padding: '12px',
                     borderRadius: '10px',
                     border: 'none',
-                    background: 'linear-gradient(135deg, #0F766E, #0D9488)',
+                    background: 'linear-gradient(135deg, #1e40af, #0284c7)',
                     color: '#FFFFFF',
                     fontSize: '14px',
                     fontWeight: 800,

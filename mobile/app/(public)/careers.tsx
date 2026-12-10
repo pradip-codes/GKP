@@ -12,7 +12,7 @@ import {
   FlatList,
 } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { colors } from '../../theme/colors';
+import { useTheme } from '../../contexts/ThemeContext';
 import { spacing } from '../../theme/spacing';
 import { Card } from '../../components/Card';
 import { Icon } from '../../components/Icon';
@@ -161,6 +161,8 @@ function FormSelect({
   required?: boolean;
   disabled?: boolean;
 }) {
+  const { colors, isDark } = useTheme();
+  const styles = React.useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const [open, setOpen] = useState(false);
   const normalized = options.map((o) => (typeof o === 'string' ? { label: o, value: o } : o));
   const selectedLabel = normalized.find((o) => o.value === value)?.label;
@@ -207,6 +209,8 @@ function FormSelect({
 
 export default function CareersScreen() {
   useTranslation(); // subscribe to language changes
+  const { colors, isDark } = useTheme();
+  const styles = React.useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const [activeTab, setActiveTab] = useState<'openings' | 'apply' | 'status'>('openings');
   const params = useLocalSearchParams();
 
@@ -628,7 +632,7 @@ export default function CareersScreen() {
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
-          <Icon name="chevron-left" size={24} color="#fff" />
+          <Icon name="chevron-left" size={24} color={colors.text} />
         </TouchableOpacity>
         <View style={{ flex: 1 }}>
           <Text style={styles.headerSubtitle}>{i18n.t('careers.careers_hiring','CAREERS & HIRING')} </Text>
@@ -1094,7 +1098,7 @@ export default function CareersScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   container: {
     flexGrow: 1,
     padding: spacing.md,
@@ -1374,7 +1378,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primarySoft,
     paddingHorizontal: 8,
     paddingVertical: 4,
-    borderRadius: 6,
+    borderRadius: 8,
   },
   openingText: {
     fontSize: 10,
@@ -1412,7 +1416,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primarySoft,
     paddingHorizontal: 10,
     paddingVertical: 5,
-    borderRadius: 6,
+    borderRadius: 8,
     alignSelf: 'flex-start',
     marginTop: spacing.sm,
   },

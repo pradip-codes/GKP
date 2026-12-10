@@ -4,10 +4,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTheme } from '../../contexts/ThemeContext';
-import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { spacing } from '../../theme/spacing';
 import { Icon } from '../../components/Icon';
+import { isOperatorDesignation } from '../../components/PanelChrome';
 import i18n from '../../i18n';
 import { useTranslation } from 'react-i18next';
 
@@ -21,7 +21,7 @@ const ITEM_ROLES: Record<string, string[]> = {
   'employee-credit-cards': ['EMPLOYEE', 'ADMIN'],
   'employee-loan-on-card': ['EMPLOYEE', 'ADMIN'],
   'employee-smart-emi': ['EMPLOYEE', 'ADMIN'],
-  'referrals': ['EMPLOYEE', 'ADMIN'],
+  'referrals': ['EMPLOYEE', 'HR', 'ADMIN'],
   'wallet': ['PARTNER', 'TEAM_MEMBER', 'EMPLOYEE', 'ADMIN'],
   'incentives': ['EMPLOYEE', 'ADMIN'],
   'employee-incentives': ['EMPLOYEE', 'ADMIN'],
@@ -38,38 +38,40 @@ const ITEM_ROLES: Record<string, string[]> = {
   'hr-dashboard': ['HR', 'ADMIN'],
   'hr-attendance': ['HR', 'ADMIN'],
   'hr-payroll': ['HR', 'ADMIN'],
+  'hr-reports': ['HR', 'ADMIN'],
+  'hr-help': ['HR', 'ADMIN'],
   // Role panels
   'admin-dashboard': ['ADMIN'],
+  'admin-bank-applications': ['ADMIN'],
+  'admin-loans': ['ADMIN'],
+  'admin-insurance': ['ADMIN'],
   'admin-partners': ['ADMIN'],
   'admin-withdrawals': ['ADMIN'],
   'admin-designation-rules': ['ADMIN', 'SUPER_ADMIN'],
   'hr-candidates': ['HR', 'ADMIN'],
-  'attendance': ['EMPLOYEE', 'ADMIN'],
+  'attendance': ['EMPLOYEE', 'HR', 'ADMIN'],
   'employee-dashboard': ['EMPLOYEE'],
   'employee-payroll': ['EMPLOYEE', 'HR', 'ADMIN'],
   'partner-dashboard': ['PARTNER', 'TEAM_MEMBER'],
   'team-dashboard': ['TEAM_MEMBER'],
   'super-admin-hub': ['SUPER_ADMIN'],
-  // Admin CMS & operations (website /admin/* parity)
-  'admin-banks': ['ADMIN'],
-  'admin-products-cms': ['ADMIN'],
-  'admin-product-links': ['ADMIN'],
-  'admin-commissions': ['ADMIN'],
-  'admin-commission-rules': ['ADMIN'],
-  'admin-banners': ['ADMIN'],
-  'admin-sections': ['ADMIN'],
-  'admin-contests': ['ADMIN'],
-  'admin-wallet': ['ADMIN'],
-  'admin-reports': ['ADMIN'],
-  'admin-bulk-sms': ['ADMIN'],
-  'admin-whatsapp': ['ADMIN'],
-  'admin-view-messages': ['ADMIN'],
-  'admin-announcements': ['ADMIN'],
-  'admin-support': ['ADMIN'],
-  'admin-audit-logs': ['ADMIN'],
-  'admin-attendance': ['ADMIN'],
-  'admin-referral-analytics': ['ADMIN'],
-  'admin-applications-tracking': ['ADMIN'],
+  // Super Admin CMS & operations (restricted to SUPER_ADMIN matching website SuperAdminLayout)
+  'admin-banks': ['SUPER_ADMIN'],
+  'admin-products-cms': ['SUPER_ADMIN'],
+  'admin-product-links': ['SUPER_ADMIN'],
+  'admin-commission-rules': ['SUPER_ADMIN'],
+  'admin-contests': ['SUPER_ADMIN'],
+  'admin-wallet': ['SUPER_ADMIN'],
+  'admin-reports': ['SUPER_ADMIN'],
+  'admin-bulk-sms': ['ADMIN', 'SUPER_ADMIN'],
+  'admin-whatsapp': ['ADMIN', 'SUPER_ADMIN'],
+  'admin-view-messages': ['SUPER_ADMIN'],
+  'admin-announcements': ['SUPER_ADMIN'],
+  'admin-support': ['SUPER_ADMIN'],
+  'admin-audit-logs': ['SUPER_ADMIN'],
+  'admin-attendance': ['SUPER_ADMIN'],
+  'admin-referral-analytics': ['SUPER_ADMIN'],
+  'admin-applications-tracking': ['SUPER_ADMIN'],
 };
 
 interface MenuItem {
@@ -86,12 +88,24 @@ export default function MoreScreen() {
   useTranslation(); // subscribe to language changes
   const { userRole, userDesignation, logout } = useAuth();
   const { colors, isDark } = useTheme();
+  const styles = React.useMemo(() => createStyles(colors, isDark), [colors, isDark]);
 
   // ── Role-based visibility (mirrors website role layouts) ──
   // SUPER_ADMIN bypasses all filters and sees everything.
   const role = (userRole || '').toUpperCase();
+  const isOp = isOperatorDesignation(userDesignation, role);
+  const isOpHead = /OPERATIONAL[\s_]*HEAD|OPERATIONS[\s_]*HEAD/i.test(userDesignation || '');
+  const isBackend = /BACKEND|ADMINISTRATIVE[\s_]*OPERATOR/i.test(userDesignation || '');
+  const isSalesExec = /ADMINISTRATIVE[\s_]*SALES[\s_]*EXECUTIVE/i.test(userDesignation || '');
+  const OPERATOR_ALLOWED_IDS = new Set([
+    'op-queue', 'attendance', 'notifications', 'support', 'settings', 'profile', 'security',
+    ...(isSalesExec ? ['admin-dashboard', 'leads', 'products'] : []),
+    ...(isBackend ? ['admin-dashboard', 'admin-bank-applications', 'admin-loans', 'admin-insurance', 'leads', 'products'] : []),
+  ]);
   const canSee = (id: string) => {
     if (role === 'SUPER_ADMIN') return true;
+    if (isOp) return OPERATOR_ALLOWED_IDS.has(id);
+    if (isOpHead && ['admin-withdrawals', 'admin-designation-rules'].includes(id)) return false;
     const allowed = ITEM_ROLES[id];
     return !allowed || allowed.includes(role);
   };
@@ -175,7 +189,7 @@ export default function MoreScreen() {
       title: 'Operational Reports',
       subtitle: 'Analytical summaries & daily performance breakdown',
       icon: 'analytics',
-      route: '/(app)/reports'
+      route: role === 'PARTNER' ? '/(app)/partner-reports' : '/(app)/reports'
     },
     {
       id: 'whatsapp',
@@ -293,6 +307,20 @@ export default function MoreScreen() {
       route: '/(app)/hr-payroll'
     },
     {
+      id: 'hr-reports',
+      title: 'Senior HR Reports',
+      subtitle: 'Employee, recruitment, attendance & payroll analytics',
+      icon: 'bar-chart',
+      route: '/(app)/hr-reports'
+    },
+    {
+      id: 'hr-help',
+      title: 'HR Help & FAQ',
+      subtitle: 'Candidate pipeline, payroll & onboarding guides',
+      icon: 'help-circle',
+      route: '/(app)/hr-help'
+    },
+    {
       id: 'support',
       title: 'Support Tickets',
       subtitle: 'Connect to support desk & manage open tickets',
@@ -304,7 +332,7 @@ export default function MoreScreen() {
       title: 'App Settings',
       subtitle: 'Customize notification preferences & theme',
       icon: 'settings',
-      route: '/(app)/settings'
+      route: ['PARTNER', 'TEAM_MEMBER'].includes(role) ? '/(app)/partner-settings' : '/(app)/settings'
     },
     {
       id: 'profile',
@@ -337,6 +365,27 @@ export default function MoreScreen() {
       subtitle: 'Partner, KYC & withdrawal overview',
       icon: 'shield',
       route: '/(app)/admin-dashboard'
+    },
+    {
+      id: 'admin-bank-applications',
+      title: 'Bank-wise Card Apps',
+      subtitle: 'Credit card queue & stage updates by bank',
+      icon: 'card',
+      route: '/(app)/admin-bank-applications'
+    },
+    {
+      id: 'admin-loans',
+      title: 'Admin Loans Module',
+      subtitle: 'Personal, home, business & gold loan apps',
+      icon: 'cash',
+      route: '/(app)/admin-loans'
+    },
+    {
+      id: 'admin-insurance',
+      title: 'Admin Insurance Module',
+      subtitle: 'Health, life & general insurance policies',
+      icon: 'shield',
+      route: '/(app)/admin-insurance'
     },
     {
       id: 'admin-partners',
@@ -408,12 +457,9 @@ export default function MoreScreen() {
     { id: 'admin-banks', title: 'Manage Banks', subtitle: 'Bank catalog, categories & partner links', icon: 'business', route: '/(app)/super-admin/banks' },
     { id: 'admin-products-cms', title: 'Products CMS', subtitle: 'Create & manage financial product listings', icon: 'grid', route: '/(app)/product-management' },
     { id: 'admin-product-links', title: 'Product & Employee Links', subtitle: 'Direct links assigned to employees & partners', icon: 'link', route: '/(app)/product-links' },
-    { id: 'admin-commissions', title: 'Manage Commissions', subtitle: 'Commission payouts & approval workflow', icon: 'cash', route: '/(app)/manage-commissions' },
     { id: 'admin-commission-rules', title: 'Commission Rules', subtitle: 'Rule engine for payout calculations', icon: 'options', route: '/(app)/commission-rules' },
     { id: 'admin-wallet', title: 'Wallet & Settlements', subtitle: 'Platform wallet, ledger & withdrawals', icon: 'wallet', route: '/(app)/super-admin/wallet' },
     { id: 'admin-reports', title: 'Reports', subtitle: 'Operational & financial report exports', icon: 'stats-chart', route: '/(app)/super-admin/reports' },
-    { id: 'admin-banners', title: 'Banners', subtitle: 'Homepage & in-app banner management', icon: 'image', route: '/(app)/super-admin/banners' },
-    { id: 'admin-sections', title: 'Homepage Sections', subtitle: 'Landing page section ordering & content', icon: 'file-tray', route: '/(app)/super-admin/sections' },
     { id: 'admin-contests', title: 'Contest Manager', subtitle: 'Sales contests, targets & rewards', icon: 'trophy', route: '/(app)/super-admin/contests' },
     { id: 'admin-bulk-sms', title: 'Bulk SMS', subtitle: 'Campaign SMS dispatch & delivery logs', icon: 'chatbox', route: '/(app)/bulk-sms-dashboard' },
     { id: 'admin-whatsapp', title: 'WhatsApp Business', subtitle: 'Official WhatsApp messaging channel', icon: 'logo-whatsapp', route: '/(app)/whatsapp' },
@@ -496,7 +542,7 @@ export default function MoreScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: colors.bg

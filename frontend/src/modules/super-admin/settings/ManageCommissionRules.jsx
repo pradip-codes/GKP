@@ -317,7 +317,7 @@ const ManageCommissionRules = () => {
                                           style={{ ...S.input, width: '80px', padding: '4px 8px', fontSize: '13px' }}
                                         />
                                       ) : (
-                                        <span style={{ fontWeight: 800, color: '#10b981' }}>{m.commission_rate}%</span>
+                                        <span style={{ fontWeight: 800, color: '#3b82f6' }}>{m.commission_rate}%</span>
                                       )}
                                     </td>
                                     <td style={tdStyle}>
@@ -335,7 +335,7 @@ const ManageCommissionRules = () => {
                                           <button 
                                             onClick={() => handleSaveMemberRate(m.id)}
                                             disabled={savingRate}
-                                            style={{ padding: '4px 8px', background: '#10b981', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer' }}>
+                                            style={{ padding: '4px 8px', background: '#3b82f6', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer' }}>
                                             <Check size={14} />
                                           </button>
                                           <button 

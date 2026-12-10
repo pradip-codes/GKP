@@ -1,13 +1,14 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
-  ActivityIndicator, RefreshControl, Modal, Image,
+  ActivityIndicator, RefreshControl, Modal, Image, Alert, useWindowDimensions,
 } from 'react-native';
 import { useTheme } from '../../contexts/ThemeContext';
 import { Icon } from '../../components/Icon';
 import { spacing } from '../../theme/spacing';
 import apiClient from '../../services/api';
 import { fetchEmployeeIncentives } from '../../services/employee.service';
+import { buildCsvString, exportCsvFile, maskMobileLast4 } from '../../utils/csvExport';
 import i18n from '../../i18n';
 import { useTranslation } from 'react-i18next';
 
@@ -27,7 +28,7 @@ function StatusBadge({ status }: { status?: string }) {
   );
 }
 
-function MonthlyReport({ isDark, cardBg, bgSecondary, borderCol, colors }: any) {
+function MonthlyReport({ isDark, cardBg, bgSecondary, borderCol, colors, isTablet }: any) {
   const [report, setReport] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -68,12 +69,39 @@ function MonthlyReport({ isDark, cardBg, bgSecondary, borderCol, colors }: any) 
     || `${period.month_name || ''} ${period.year || ''}`.trim();
 
   const kpi = (icon: string, label: string, value: string, color: string) => (
-    <View style={[styles.kpiCard, { backgroundColor: cardBg, borderColor: borderCol }]}>
+    <View style={[styles.kpiCard, { backgroundColor: cardBg, borderColor: borderCol, flexBasis: isTablet ? '23%' : '47%' }]}>
       <View style={[styles.kpiIcon, { backgroundColor: `${color}15` }]}><Icon name={icon as any} size={16} color={color} /></View>
       <Text style={[styles.kpiLabel, { color: colors.textMid }]}>{label}</Text>
       <Text style={[styles.kpiValue, { color }]}>{value}</Text>
     </View>
   );
+
+  const exportMonthlyCsv = async () => {
+    if (!applications.length && !bankBreakdown.length) {
+      Alert.alert('Export', 'No monthly incentive records available to export.');
+      return;
+    }
+    try {
+      const headers = ['App #', 'Customer', 'Mobile', 'Product', 'Bank', 'Status', 'App File Generated', 'Incentive Earned'];
+      const rows = applications.map((a: any) => [
+        a.app_number || 'N/A',
+        a.customer_name || 'Customer',
+        maskMobileLast4(a.customer_mobile, false),
+        a.product_name || 'N/A',
+        a.bank_name || 'N/A',
+        a.status || 'pending',
+        a.app_file_generated || 'NO',
+        a.tx_amount || 0,
+      ]);
+      await exportCsvFile(
+        `incentive_report_${period.month_name || month}_${period.year || year}.csv`,
+        buildCsvString(headers, rows),
+        'Export Monthly Incentives CSV'
+      );
+    } catch (e: any) {
+      Alert.alert('Export Failed', e?.message || 'Could not export incentive report');
+    }
+  };
 
   return (
     <View style={{ gap: 14 }}>
@@ -86,10 +114,16 @@ function MonthlyReport({ isDark, cardBg, bgSecondary, borderCol, colors }: any) 
         <Text style={{ fontSize: 12, color: colors.textMid, lineHeight: 17, marginBottom: 12 }}>
           Inspect historical bank incentive structures, department targets, and card approval performance for <Text style={{ color: ACCENT, fontWeight: '800' }}>{period.month_name} {period.year}</Text>.
         </Text>
-        <TouchableOpacity style={[styles.monthPicker, { borderColor: ACCENT, backgroundColor: bgSecondary }]} onPress={() => setPickerOpen(true)}>
-          <Text style={{ fontSize: 13, fontWeight: '800', color: colors.text }}>{currentLabel || 'Select Month'}{availableMonths.find((m: any) => m.is_current) ? ' (Current Month)' : ''}</Text>
-          <Icon name="chevron-down" size={14} color={ACCENT} />
-        </TouchableOpacity>
+        <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+          <TouchableOpacity style={[styles.monthPicker, { borderColor: ACCENT, backgroundColor: bgSecondary, flex: 1 }]} onPress={() => setPickerOpen(true)}>
+            <Text style={{ fontSize: 13, fontWeight: '800', color: colors.text }}>{currentLabel || 'Select Month'}{availableMonths.find((m: any) => m.is_current) ? ' (Current Month)' : ''}</Text>
+            <Icon name="chevron-down" size={14} color={ACCENT} />
+          </TouchableOpacity>
+          <TouchableOpacity onPress={exportMonthlyCsv} style={{ backgroundColor: ACCENT, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 11, flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+            <Icon name="download" size={14} color="#fff" />
+            <Text style={{ fontSize: 12, fontWeight: '800', color: '#fff' }}>CSV</Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
       <Modal visible={pickerOpen} transparent animationType="fade" onRequestClose={() => setPickerOpen(false)}>
@@ -213,6 +247,8 @@ function MonthlyReport({ isDark, cardBg, bgSecondary, borderCol, colors }: any) 
 export default function EmployeeIncentivesScreen() {
   useTranslation(); // subscribe to language changes
   const { colors, isDark } = useTheme();
+  const { width } = useWindowDimensions();
+  const isTablet = width >= 768;
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [stats, setStats] = useState<any>(null);
@@ -243,7 +279,33 @@ export default function EmployeeIncentivesScreen() {
   const cardBg = isDark ? '#1E293B' : '#FFFFFF';
   const bgSecondary = isDark ? '#0F172A' : '#F8FAFC';
   const borderCol = colors.border;
-  const styles2 = { cardBg, bgSecondary, borderCol, colors };
+  const styles2 = { cardBg, bgSecondary, borderCol, colors, isTablet };
+
+  const exportLedgerCsv = async () => {
+    if (!transactions.length) {
+      Alert.alert('Export', 'No incentive transactions available to export.');
+      return;
+    }
+    try {
+      const headers = ['App #', 'Customer', 'Product', 'Amount', 'Status', 'Payment Ref', 'Date'];
+      const rows = transactions.map((tx: any) => [
+        tx.app_number || 'N/A',
+        tx.customer_name || 'Customer',
+        tx.product_name || 'Financial Product',
+        tx.amount || 0,
+        tx.status || 'PENDING',
+        tx.payment_reference || 'N/A',
+        tx.created_at ? new Date(tx.created_at).toLocaleDateString('en-IN') : '',
+      ]);
+      await exportCsvFile(
+        `incentives_ledger_${new Date().toISOString().split('T')[0]}.csv`,
+        buildCsvString(headers, rows),
+        'Export Incentives Ledger'
+      );
+    } catch (e: any) {
+      Alert.alert('Export Failed', e?.message || 'Could not export ledger');
+    }
+  };
 
   return (
     <ScrollView
@@ -252,9 +314,17 @@ export default function EmployeeIncentivesScreen() {
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); loadIncentives(); }} tintColor={ACCENT} />}
     >
       {/* Header — website: eyebrow + title */}
-      <View style={{ marginBottom: 18 }}>
-        <Text style={{ fontSize: 11, fontWeight: '800', color: ACCENT, textTransform: 'uppercase', letterSpacing: 0.5 }}>{i18n.t('employee_incentives.financial_ledger','Financial Ledger')} </Text>
-        <Text style={{ fontSize: 24, fontWeight: '900', color: colors.text }}>{i18n.t('employee_incentives.my_incentives_earnings','My Incentives & Earnings')} </Text>
+      <View style={{ marginBottom: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
+        <View style={{ flex: 1, minWidth: 180 }}>
+          <Text style={{ fontSize: 11, fontWeight: '800', color: ACCENT, textTransform: 'uppercase', letterSpacing: 0.5 }}>{i18n.t('employee_incentives.financial_ledger','Financial Ledger')} </Text>
+          <Text style={{ fontSize: 24, fontWeight: '900', color: colors.text }}>{i18n.t('employee_incentives.my_incentives_earnings','My Incentives & Earnings')} </Text>
+        </View>
+        {activeView === 'ledger' && (
+          <TouchableOpacity onPress={exportLedgerCsv} style={{ backgroundColor: ACCENT, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 9, flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+            <Icon name="download" size={14} color="#fff" />
+            <Text style={{ fontSize: 12, fontWeight: '800', color: '#fff' }}>Export CSV</Text>
+          </TouchableOpacity>
+        )}
       </View>
 
       {/* View switcher */}

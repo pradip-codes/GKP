@@ -316,7 +316,7 @@ export default function TeamMembersTab({ onSelectMember, onOpenInvite }) {
                         </div>
                       ) : (
                         <div onClick={() => { setEditingCommId(m.id); setCommInput(m.commission_rate || 90); }} style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                          <span style={{ fontSize: 11, padding: '3px 8px', borderRadius: 6, fontWeight: 700, background: '#3b82f615', color: '#3b82f6', border: '1px solid #3b82f630' }}>
+                          <span style={{ fontSize: 11, padding: '3px 8px', borderRadius: 6, fontWeight: 700, background: '#10b98115', color: '#10b981', border: '1px solid #10b98130' }}>
                             {m.commission_rate || 90}% Member / {100 - (m.commission_rate || 90)}% You
                           </span>
                         </div>

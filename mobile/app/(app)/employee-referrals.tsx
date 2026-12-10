@@ -12,6 +12,8 @@ import {
   Clipboard,
   Linking,
   TextInput,
+  Modal,
+  useWindowDimensions,
 } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useAuth } from '../../contexts/AuthContext';
@@ -23,13 +25,14 @@ import {
   fetchEmployeeReferrals,
   fetchEmployeeReferralMeta,
   createEmployeeReferral,
+  assignEmployeeReferralToHr,
+  markReferralBonusCredited,
   EmployeeProfileData,
   EmployeeProductLink,
   EmployeeReferralItem,
   EmployeeReferralSummary,
   EmployeeReferralMeta,
 } from '../../services/employee.service';
-import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { spacing } from '../../theme/spacing';
 import i18n from '../../i18n';
@@ -37,10 +40,17 @@ import { useTranslation } from 'react-i18next';
 
 export default function EmployeeReferralsScreen() {
   useTranslation(); // subscribe to language changes
-  const { colors } = useTheme();
+  const { isDark,  colors  } = useTheme();
+  const { width } = useWindowDimensions();
+  const isTablet = width >= 768;
+  const styles = React.useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const router = useRouter();
   const { user } = useAuth();
   const { type: typeParam } = useLocalSearchParams<{ type?: string }>();
+  const role = String((user as any)?.role || '').toUpperCase();
+  const isSuperAdmin = role === 'SUPER_ADMIN';
+  const isHR = role === 'HR';
+  const isAdminOrHr = isSuperAdmin || isHR;
 
   // Website EmployeeLayout invite modal — EMPLOYEE (careers) or PARTNER register link
   const [inviteType, setInviteType] = useState<'EMPLOYEE' | 'PARTNER'>(
@@ -66,12 +76,23 @@ export default function EmployeeReferralsScreen() {
   const [refForm, setRefForm] = useState({ candidate_name: '', mobile_number: '', relationship: '', preferred_hr_id: '' });
   const [refSubmitting, setRefSubmitting] = useState(false);
   const [refFormMsg, setRefFormMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [actionId, setActionId] = useState<string | null>(null);
+  const [assignModalReferral, setAssignModalReferral] = useState<EmployeeReferralItem | null>(null);
+  const [refPage, setRefPage] = useState(1);
+  const [refPageSize, setRefPageSize] = useState<number | 'ALL'>(15);
 
   const loadData = useCallback(async (isRefresh = false) => {
     try {
       if (isRefresh) setRefreshing(true);
       else setLoading(true);
       setError(null);
+
+      if (isAdminOrHr) {
+        await loadReferrals();
+        setLoading(false);
+        setRefreshing(false);
+        return;
+      }
 
       const [profileRes, cardsRes] = await Promise.all([
         fetchEmployeeProfile(),
@@ -90,7 +111,7 @@ export default function EmployeeReferralsScreen() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [isAdminOrHr]);
 
   useEffect(() => {
     loadData();
@@ -230,11 +251,281 @@ export default function EmployeeReferralsScreen() {
     }
   };
 
+  const handleAssignHr = async (referralId: string, preferredHrId: string) => {
+    try {
+      setActionId(referralId);
+      const res = await assignEmployeeReferralToHr(referralId, preferredHrId);
+      if (!res?.success) throw new Error(res?.message || 'Referral could not be assigned.');
+      setAssignModalReferral(null);
+      await loadReferrals();
+    } catch (err: any) {
+      Alert.alert('Error', err?.message || 'Referral could not be assigned.');
+    } finally {
+      setActionId(null);
+    }
+  };
+
+  const handleMarkBonusCredited = (referral: EmployeeReferralItem) => {
+    Alert.alert(
+      'Mark Bonus Credited',
+      'Mark this ₹1,000 referral bonus as manually credited? This only records the status; it will not transfer money or create a wallet/payroll transaction.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Confirm',
+          onPress: async () => {
+            try {
+              setActionId(referral.id);
+              const res = await markReferralBonusCredited(referral.id);
+              if (!res?.success) throw new Error(res?.message || 'Bonus status could not be updated.');
+              await loadReferrals();
+            } catch (err: any) {
+              Alert.alert('Error', err?.message || 'Bonus status could not be updated.');
+            } finally {
+              setActionId(null);
+            }
+          },
+        },
+      ]
+    );
+  };
+
   if (loading) {
     return (
       <View style={styles.centerContainer}>
-        <ActivityIndicator size="large" color={'#008A60'} />
-        <Text style={styles.loadingText}>{i18n.t('employee_referrals.loading_referral_links','Loading Referral Links...')} </Text>
+        <ActivityIndicator size="large" color={isAdminOrHr ? '#1B74BB' : '#008A60'} />
+        <Text style={styles.loadingText}>{i18n.t('employee_referrals.loading_referral_links','Loading Referrals...')} </Text>
+      </View>
+    );
+  }
+
+  if (isAdminOrHr) {
+    const totalRefs = referrals.length;
+    const effRefSize = refPageSize === 'ALL' ? Math.max(totalRefs, 1) : refPageSize;
+    const refTotalPages = Math.max(1, Math.ceil(totalRefs / effRefSize));
+    const refSafePage = Math.min(refPage, refTotalPages);
+    const pagedReferrals = refPageSize === 'ALL'
+      ? referrals
+      : referrals.slice((refSafePage - 1) * effRefSize, refSafePage * effRefSize);
+
+    return (
+      <View style={styles.container}>
+        {/* Super Admin / HR Header */}
+        <View style={styles.saHeader}>
+          <TouchableOpacity onPress={() => router.back()} style={styles.saBackBtn}>
+            <Icon name="chevron-left" size={24} color={colors.text} />
+          </TouchableOpacity>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.saHeaderTitle}>
+              {isHR ? 'Referrals Assigned to You' : 'Employee Referrals'}
+            </Text>
+          </View>
+          <TouchableOpacity onPress={() => loadData(true)} style={styles.saRefreshBtn}>
+            <Icon name="refresh-cw" size={17} color="#1B74BB" />
+          </TouchableOpacity>
+        </View>
+
+        <ScrollView
+          style={{ flex: 1 }}
+          contentContainerStyle={styles.contentContainer}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadData(true)} colors={['#1B74BB']} />}
+          keyboardShouldPersistTaps="handled"
+        >
+          {/* 5 Summary KPI Cards (Website Parity, Super Admin Theme) */}
+          <View style={styles.saKpiGrid}>
+            {[
+              { label: 'Total Referrals', value: refSummary.total ?? referrals.length, color: '#1B74BB' },
+              { label: 'Link Verified', value: refSummary.verified ?? 0, color: '#008A60' },
+              { label: 'Interview in Progress', value: refSummary.inPipeline ?? 0, color: '#D97706' },
+              { label: 'Bonus Eligible', value: refSummary.bonusEligible ?? 0, color: '#6366F1' },
+              { label: 'Manually Credited', value: refSummary.bonusCredited ?? 0, color: '#059669' },
+            ].map((s) => (
+              <View key={s.label} style={[styles.saKpiCard, isTablet && { width: '18.8%', flexGrow: 1 }]}>
+                <Text style={styles.saKpiLabel}>{s.label}</Text>
+                <Text style={[styles.saKpiValue, { color: s.color }]}>{s.value}</Text>
+              </View>
+            ))}
+          </View>
+
+          {/* Referral Activity */}
+          <View style={styles.sectionHeader}>
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>
+              {i18n.t('employee_referrals.referral_activity','Referral Activity')}
+            </Text>
+          </View>
+
+          <View style={[styles.saSearchBox, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <Icon name="search" size={16} color={colors.textLight} />
+            <TextInput
+              style={[styles.saSearchInput, { color: colors.text }]}
+              placeholder="Search name, mobile, or employee code..."
+              placeholderTextColor={colors.textLight}
+              value={refSearch}
+              onChangeText={(t) => {
+                setRefSearch(t);
+                setRefPage(1);
+              }}
+            />
+            {refSearch.length > 0 && (
+              <TouchableOpacity onPress={() => { setRefSearch(''); setRefPage(1); }}>
+                <Icon name="x" size={15} color={colors.textLight} />
+              </TouchableOpacity>
+            )}
+          </View>
+
+          {pagedReferrals.length === 0 ? (
+            <View style={[styles.emptyCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              <Icon name="people" size={28} color={colors.textLight} />
+              <Text style={[styles.emptyTitle, { color: colors.text }]}>{i18n.t('employee_referrals.no_referrals_found','No referrals found')} </Text>
+              <Text style={[styles.emptyDesc, { color: colors.textMid }]}>No employee referral records match your search.</Text>
+            </View>
+          ) : (
+            pagedReferrals.map((r) => (
+              <View key={r.id} style={[styles.refItemCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                <View style={styles.refItemTop}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.refItemName, { color: colors.text }]}>{r.candidate_name}</Text>
+                    <Text style={[styles.refItemMeta, { color: colors.textMid }]}>
+                      {r.mobile_number || '—'}{r.relationship ? ` · ${r.relationship}` : ''}
+                    </Text>
+                  </View>
+                  {refStatusBadge(r.recruitment_status || r.link_status)}
+                </View>
+
+                <View style={styles.refItemGrid}>
+                  <View style={{ minWidth: '45%' }}>
+                    <Text style={styles.refItemLabel}>Referral source</Text>
+                    <Text style={[styles.refItemValue, { color: colors.text }]}>{r.referring_employee_name || '—'}</Text>
+                    {r.referral_code ? <Text style={[styles.refItemSub, { color: '#1B74BB', fontWeight: '700' }]}>{r.referral_code}</Text> : null}
+                  </View>
+                  <View style={{ minWidth: '45%' }}>
+                    <Text style={styles.refItemLabel}>Assigned HR</Text>
+                    <Text style={[styles.refItemValue, { color: colors.text }]}>{r.preferred_hr_name || 'Other (unassigned)'}</Text>
+                  </View>
+                  <View style={{ minWidth: '45%' }}>
+                    <Text style={styles.refItemLabel}>Link status</Text>
+                    {refStatusBadge(r.link_status)}
+                  </View>
+                  <View style={{ minWidth: '45%' }}>
+                    <Text style={styles.refItemLabel}>Bonus status</Text>
+                    <Text style={[styles.refItemValue, { color: colors.text }]}>{bonusStatusText(r.bonus_status)}</Text>
+                    {r.bonus_status === 'credited' && r.bonus_credited_at ? (
+                      <Text style={styles.refItemSub}>{new Date(r.bonus_credited_at).toLocaleDateString('en-IN')}</Text>
+                    ) : null}
+                  </View>
+                </View>
+
+                {/* Super Admin Actions (Website Parity) */}
+                {isSuperAdmin && (!r.preferred_hr_id || r.bonus_status === 'eligible') && (
+                  <View style={styles.saActionRow}>
+                    {!r.preferred_hr_id && (
+                      <TouchableOpacity
+                        style={styles.saAssignBtn}
+                        disabled={actionId === r.id}
+                        onPress={() => setAssignModalReferral(r)}
+                      >
+                        <Icon name="user-plus" size={13} color="#1B74BB" />
+                        <Text style={styles.saAssignBtnText}>Assign to HR</Text>
+                      </TouchableOpacity>
+                    )}
+                    {r.bonus_status === 'eligible' && (
+                      <TouchableOpacity
+                        style={styles.saCreditBtn}
+                        disabled={actionId === r.id}
+                        onPress={() => handleMarkBonusCredited(r)}
+                      >
+                        {actionId === r.id ? (
+                          <ActivityIndicator size="small" color="#FFFFFF" />
+                        ) : (
+                          <>
+                            <Icon name="check-circle" size={13} color="#FFFFFF" />
+                            <Text style={styles.saCreditBtnText}>Mark Credited (₹1,000)</Text>
+                          </>
+                        )}
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                )}
+              </View>
+            ))
+          )}
+
+          {/* Pagination */}
+          {totalRefs > 0 && (
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 12, flexWrap: 'wrap', gap: 8 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <Text style={{ fontSize: 11, fontWeight: '700', color: colors.textLight }}>Show:</Text>
+                {([10, 15, 25, 50, 'ALL'] as const).map((n) => (
+                  <TouchableOpacity
+                    key={String(n)}
+                    onPress={() => { setRefPageSize(n); setRefPage(1); }}
+                    style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, backgroundColor: refPageSize === n ? '#1B74BB' : (isDark ? '#1E293B' : '#E2E8F0') }}
+                  >
+                    <Text style={{ fontSize: 11, fontWeight: '700', color: refPageSize === n ? '#fff' : colors.text }}>{n === 'ALL' ? 'All' : n}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+              <Text style={{ fontSize: 12, fontWeight: '700', color: colors.text }}>Page {refSafePage} of {refTotalPages} • {totalRefs} records</Text>
+              {refPageSize !== 'ALL' && refTotalPages > 1 && (
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  <TouchableOpacity
+                    disabled={refSafePage <= 1}
+                    onPress={() => setRefPage((p) => Math.max(1, p - 1))}
+                    style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 8, backgroundColor: refSafePage <= 1 ? (isDark ? '#1E293B' : '#E2E8F0') : '#1B74BB' }}
+                  >
+                    <Text style={{ color: refSafePage <= 1 ? colors.textLight : '#fff', fontWeight: '700', fontSize: 12 }}>Previous</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    disabled={refSafePage >= refTotalPages}
+                    onPress={() => setRefPage((p) => Math.min(refTotalPages, p + 1))}
+                    style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 8, backgroundColor: refSafePage >= refTotalPages ? (isDark ? '#1E293B' : '#E2E8F0') : '#1B74BB' }}
+                  >
+                    <Text style={{ color: refSafePage >= refTotalPages ? colors.textLight : '#fff', fontWeight: '700', fontSize: 12 }}>Next</Text>
+                  </TouchableOpacity>
+                </View>
+              )}
+            </View>
+          )}
+
+          <Text style={styles.refFootnote}>
+            Bonus eligibility is based on verified referral attribution, employee selection, and one month from the recorded joining date. Marking credited is tracking only; no payment is made here.
+          </Text>
+        </ScrollView>
+
+        {/* Assign to HR Modal */}
+        <Modal visible={!!assignModalReferral} transparent animationType="fade" onRequestClose={() => setAssignModalReferral(null)}>
+          <View style={styles.modalBackdrop}>
+            <View style={[styles.modalCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              <Text style={[styles.modalTitle, { color: colors.text }]}>Assign Referral to HR</Text>
+              <Text style={[styles.modalSub, { color: colors.textMid }]}>
+                Select an HR representative for {assignModalReferral?.candidate_name}.
+              </Text>
+              <ScrollView style={{ maxHeight: 280 }}>
+                {!(refMeta.hrOptions || []).length ? (
+                  <Text style={{ color: colors.textMid, fontSize: 13, paddingVertical: 12 }}>No active HR accounts available.</Text>
+                ) : (
+                  (refMeta.hrOptions || []).map((hr) => (
+                    <TouchableOpacity
+                      key={hr.id}
+                      style={[styles.hrOptionBtn, { borderColor: colors.border, backgroundColor: colors.bg }]}
+                      disabled={actionId === assignModalReferral?.id}
+                      onPress={() => assignModalReferral && handleAssignHr(assignModalReferral.id, hr.id)}
+                    >
+                      <Icon name="user-check" size={16} color="#1B74BB" />
+                      <Text style={[styles.hrOptionText, { color: colors.text }]}>{hr.full_name}</Text>
+                    </TouchableOpacity>
+                  ))
+                )}
+              </ScrollView>
+              <TouchableOpacity
+                style={[styles.modalCloseBtn, { borderColor: colors.border }]}
+                onPress={() => setAssignModalReferral(null)}
+              >
+                <Text style={[styles.modalCloseText, { color: colors.text }]}>Cancel</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </Modal>
       </View>
     );
   }
@@ -594,19 +885,168 @@ export default function EmployeeReferralsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: colors.bg,
   },
   contentContainer: {
     padding: spacing.md,
+    paddingBottom: 40,
   },
   centerContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: colors.bg,
+  },
+  saHeader: {
+    backgroundColor: colors.card,
+    paddingHorizontal: spacing.md,
+    paddingTop: 10,
+    paddingBottom: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  saBackBtn: {
+    marginRight: spacing.sm,
+    padding: 4,
+  },
+  saHeaderTitle: {
+    fontSize: 19,
+    fontWeight: '800',
+    color: colors.text,
+  },
+  saRefreshBtn: {
+    padding: 7,
+    borderRadius: 8,
+    backgroundColor: colors.bg,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  saKpiGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginBottom: spacing.md,
+  },
+  saKpiCard: {
+    width: '48.5%',
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 8,
+    padding: 12,
+  },
+  saKpiLabel: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: colors.textLight,
+  },
+  saKpiValue: {
+    fontSize: 20,
+    fontWeight: '800',
+    marginTop: 4,
+  },
+  saSearchBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    marginBottom: spacing.sm,
+    gap: 8,
+  },
+  saSearchInput: {
+    flex: 1,
+    fontSize: 13,
+    padding: 0,
+  },
+  saActionRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 10,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  saAssignBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#1B74BB',
+    backgroundColor: '#1B74BB15',
+  },
+  saAssignBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#1B74BB',
+  },
+  saCreditBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 8,
+    backgroundColor: '#008A60',
+  },
+  saCreditBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.6)',
+    justifyContent: 'center',
+    padding: spacing.lg,
+  },
+  modalCard: {
+    borderRadius: 8,
+    borderWidth: 1,
+    padding: spacing.md,
+  },
+  modalTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+  },
+  modalSub: {
+    fontSize: 12,
+    marginTop: 4,
+    marginBottom: spacing.sm,
+  },
+  hrOptionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 12,
+    borderRadius: 8,
+    borderWidth: 1,
+    marginBottom: 8,
+  },
+  hrOptionText: {
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  modalCloseBtn: {
+    marginTop: 6,
+    paddingVertical: 10,
+    borderRadius: 8,
+    borderWidth: 1,
+    alignItems: 'center',
+  },
+  modalCloseText: {
+    fontSize: 13,
+    fontWeight: '700',
   },
   loadingText: {
     marginTop: spacing.sm,
@@ -672,7 +1112,7 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#1E293B',
+    color: '#172B43',
     marginBottom: spacing.xs,
     marginTop: spacing.xs,
   },
@@ -750,7 +1190,7 @@ const styles = StyleSheet.create({
   statValue: {
     fontSize: 17,
     fontWeight: '800',
-    color: '#0F172A',
+    color: '#172B43',
     marginTop: 4,
   },
   statLabel: {
@@ -775,7 +1215,7 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#334155',
+    color: '#64748B',
     marginTop: spacing.sm,
   },
   emptyDesc: {
@@ -804,7 +1244,7 @@ const styles = StyleSheet.create({
   productName: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#0F172A',
+    color: '#172B43',
   },
   bankName: {
     fontSize: 11,
@@ -830,7 +1270,7 @@ const styles = StyleSheet.create({
   },
   urlText: {
     fontSize: 11,
-    color: '#334155',
+    color: '#64748B',
     fontFamily: 'monospace',
   },
   cardActions: {
@@ -900,7 +1340,7 @@ const styles = StyleSheet.create({
   inviteTitle: {
     fontSize: 18,
     fontWeight: '900',
-    color: '#0F172A',
+    color: '#172B43',
     marginBottom: 4,
   },
   inviteDesc: {
@@ -934,7 +1374,7 @@ const styles = StyleSheet.create({
   inviteLinkLabel: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#0F172A',
+    color: '#172B43',
     marginBottom: 6,
   },
   inviteLinkRow: {
@@ -954,7 +1394,7 @@ const styles = StyleSheet.create({
   inviteLinkText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#0F172A',
+    color: '#172B43',
   },
   inviteCopyBtn: {
     flexDirection: 'row',
@@ -1002,7 +1442,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   inviteShareText: {
-    color: '#334155',
+    color: '#64748B',
     fontSize: 14,
     fontWeight: '800',
   },
@@ -1015,7 +1455,7 @@ const styles = StyleSheet.create({
     padding: 12,
   },
   refStatLabel: { fontSize: 10.5, fontWeight: '700', color: '#64748B', textTransform: 'uppercase', letterSpacing: 0.4 },
-  refStatValue: { fontSize: 22, fontWeight: '900', color: '#1E293B', marginTop: 6 },
+  refStatValue: { fontSize: 22, fontWeight: '900', color: '#172B43', marginTop: 6 },
   refCard: {
     borderWidth: 1,
     borderRadius: 8,
@@ -1043,7 +1483,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#F8FAFC',
   },
   refChipActive: { backgroundColor: '#0F766E', borderColor: '#0F766E' },
-  refChipText: { fontSize: 11.5, fontWeight: '700', color: '#475569' },
+  refChipText: { fontSize: 11.5, fontWeight: '700', color: '#64748B' },
   refChipTextActive: { color: '#FFFFFF' },
   refSubmitBtn: {
     backgroundColor: '#0F766E',
@@ -1075,7 +1515,7 @@ const styles = StyleSheet.create({
   refItemMeta: { fontSize: 11.5, marginTop: 2 },
   refItemGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   refItemLabel: { fontSize: 9.5, fontWeight: '700', color: '#94A3B8', textTransform: 'uppercase', letterSpacing: 0.4, marginBottom: 3 },
-  refItemValue: { fontSize: 12, fontWeight: '700', color: '#1E293B' },
+  refItemValue: { fontSize: 12, fontWeight: '700', color: '#172B43' },
   refItemSub: { fontSize: 10.5, color: '#64748B', marginTop: 2 },
   refFootnote: { fontSize: 10.5, color: '#94A3B8', lineHeight: 15, marginTop: 4, marginBottom: spacing.sm },
 });

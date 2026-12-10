@@ -10,32 +10,32 @@ export default function AttendanceInstructions({ onContinue, onClose, loading, a
 
   const instructions = [
     {
-      icon: <Sun size={18} color="#2563EB" />,
+      icon: <Sun size={18} color="#059669" />,
       title: 'Good lighting',
       desc: 'Make sure your face is clearly visible.'
     },
     {
-      icon: <Eye size={18} color="#2563EB" />,
+      icon: <Eye size={18} color="#059669" />,
       title: 'Look at the camera',
       desc: 'Keep your face centered and visible.'
     },
     {
-      icon: <Frame size={18} color="#2563EB" />,
+      icon: <Frame size={18} color="#059669" />,
       title: 'Keep your face inside the frame',
       desc: 'Follow the face guide shown by the camera.'
     },
     {
-      icon: <Glasses size={18} color="#2563EB" />,
+      icon: <Glasses size={18} color="#059669" />,
       title: 'Remove sunglasses or face covering',
       desc: 'Your face must be clearly visible.'
     },
     {
-      icon: <Camera size={18} color="#2563EB" />,
+      icon: <Camera size={18} color="#059669" />,
       title: 'Keep the camera steady',
       desc: 'Avoid unnecessary movement.'
     },
     {
-      icon: <Sun size={18} color="#2563EB" />,
+      icon: <Sun size={18} color="#059669" />,
       title: 'Avoid strong backlighting',
       desc: 'Make sure light is on your face.'
     }
@@ -65,8 +65,8 @@ export default function AttendanceInstructions({ onContinue, onClose, loading, a
             width: '40px',
             height: '40px',
             borderRadius: '12px',
-            background: isCheckIn ? '#EFF6FF' : '#FFF7ED',
-            color: isCheckIn ? '#2563EB' : '#EA580C',
+            background: isCheckIn ? '#ecfdf5' : '#FFF7ED',
+            color: isCheckIn ? '#059669' : '#EA580C',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center'
@@ -108,13 +108,13 @@ export default function AttendanceInstructions({ onContinue, onClose, loading, a
           width: '68px',
           height: '68px',
           borderRadius: '50%',
-          background: isCheckIn ? '#EFF6FF' : '#FFF7ED',
-          border: `1px solid ${isCheckIn ? '#DBEAFE' : '#FFEDD5'}`,
-          color: isCheckIn ? '#2563EB' : '#EA580C',
+          background: isCheckIn ? '#ecfdf5' : '#FFF7ED',
+          border: `1px solid ${isCheckIn ? '#d1fae5' : '#FFEDD5'}`,
+          color: isCheckIn ? '#059669' : '#EA580C',
           display: 'inline-flex',
           alignItems: 'center',
           justifyContent: 'center',
-          boxShadow: `0 4px 12px ${isCheckIn ? 'rgba(37, 99, 235, 0.12)' : 'rgba(234, 88, 12, 0.12)'}`
+          boxShadow: `0 4px 12px ${isCheckIn ? 'rgba(5, 150, 105, 0.12)' : 'rgba(234, 88, 12, 0.12)'}`
         }}>
           <ScanFace size={34} />
         </div>
@@ -155,8 +155,8 @@ export default function AttendanceInstructions({ onContinue, onClose, loading, a
 
       {/* Information Box */}
       <div style={{
-        background: isCheckIn ? '#EFF6FF' : '#FFF7ED',
-        border: `1px solid ${isCheckIn ? '#DBEAFE' : '#FFEDD5'}`,
+        background: isCheckIn ? '#ecfdf5' : '#FFF7ED',
+        border: `1px solid ${isCheckIn ? '#d1fae5' : '#FFEDD5'}`,
         borderRadius: '12px',
         padding: '12px 14px',
         marginBottom: '20px',
@@ -164,7 +164,7 @@ export default function AttendanceInstructions({ onContinue, onClose, loading, a
         alignItems: 'center',
         gap: '10px'
       }}>
-        <Info size={16} color={isCheckIn ? '#2563EB' : '#EA580C'} style={{ flexShrink: 0 }} />
+        <Info size={16} color={isCheckIn ? '#059669' : '#EA580C'} style={{ flexShrink: 0 }} />
         <span style={{ fontSize: '12.5px', color: isCheckIn ? '#1E3A5F' : '#7C2D12', fontWeight: 500, lineHeight: 1.4 }}>
           Live biometric verification is required before {isCheckIn ? 'starting work' : 'ending work'}.
         </span>
@@ -200,7 +200,7 @@ export default function AttendanceInstructions({ onContinue, onClose, loading, a
             height: '48px',
             borderRadius: '12px',
             border: 'none',
-            background: isCheckIn ? '#2563EB' : '#EA580C',
+            background: isCheckIn ? '#059669' : '#EA580C',
             color: '#FFFFFF',
             fontSize: '14px',
             fontWeight: 600,
@@ -209,7 +209,7 @@ export default function AttendanceInstructions({ onContinue, onClose, loading, a
             alignItems: 'center',
             justifyContent: 'center',
             gap: '8px',
-            boxShadow: isCheckIn ? '0 4px 14px rgba(37, 99, 235, 0.25)' : '0 4px 14px rgba(234, 88, 12, 0.25)'
+            boxShadow: isCheckIn ? '0 4px 14px rgba(5, 150, 105, 0.25)' : '0 4px 14px rgba(234, 88, 12, 0.25)'
           }}
         >
           {loading ? 'Starting Camera...' : 'Continue'} <ArrowRight size={16} />

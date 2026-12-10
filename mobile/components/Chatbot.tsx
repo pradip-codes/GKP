@@ -9,7 +9,7 @@ import {
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
-import { colors } from '../theme/colors';
+import { useTheme } from '../contexts/ThemeContext';
 import { spacing } from '../theme/spacing';
 import { Card } from './Card';
 import { Icon } from './Icon';
@@ -38,6 +38,8 @@ const faqResponses: Record<string, string> = {
 };
 
 export default function Chatbot() {
+  const { colors, isDark } = useTheme();
+  const styles = React.useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   useTranslation(); // subscribe to language changes
   const [messages, setMessages] = useState<Message[]>([
     {
@@ -204,7 +206,7 @@ export default function Chatbot() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.bg,

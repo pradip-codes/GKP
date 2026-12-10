@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Outlet, Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuthStore } from '../app/store/authStore';
-import { useTheme } from '../contexts/ThemeContext';
+import { useTheme, ThemeScope, EMPLOYEE_GREEN_LIGHT, EMPLOYEE_GREEN_DARK } from '../contexts/ThemeContext';
 import { 
   FaChartPie, FaCreditCard, FaCoins, FaShieldAlt, FaFileAlt, FaUsers, 
   FaGift, FaUserCircle, FaCheckCircle, FaFileContract, FaCog,
@@ -171,7 +171,7 @@ export default function EmployeeLayout() {
   }, [location.pathname]);
 
   return (
-    <>
+    <ThemeScope theme={isDark ? EMPLOYEE_GREEN_DARK : EMPLOYEE_GREEN_LIGHT}>
       <SEO noIndex />
       <div style={{ display: 'flex', height: '100vh', width: '100vw', overflow: 'hidden', background: C.bg, fontFamily: "'Inter', sans-serif", color: C.text }}>
       
@@ -501,7 +501,7 @@ export default function EmployeeLayout() {
                 outline: 'none'
               }}
             >
-              <FaComments size={16} color={C.employeePrimary || '#0F766E'} />
+              <FaComments size={16} color={C.employeePrimary || '#047857'} />
               {messengerUnread > 0 && (
                 <span style={{
                   position: 'absolute',
@@ -533,7 +533,7 @@ export default function EmployeeLayout() {
                 title="Notifications"
                 style={{
                   background: C.bgSecondary,
-                  border: `1px solid ${notifMenuOpen ? (C.employeePrimary || '#0F766E') : C.border}`,
+                  border: `1px solid ${notifMenuOpen ? (C.employeePrimary || '#047857') : C.border}`,
                   borderRadius: '50%',
                   width: '38px',
                   height: '38px',
@@ -547,7 +547,7 @@ export default function EmployeeLayout() {
                   outline: 'none'
                 }}
               >
-                <FaBell size={16} color={systemUnreadCount > 0 ? (C.employeePrimary || '#0F766E') : C.textMid} />
+                <FaBell size={16} color={systemUnreadCount > 0 ? (C.employeePrimary || '#047857') : C.textMid} />
                 {systemUnreadCount > 0 && (
                   <span style={{
                     position: 'absolute',
@@ -595,7 +595,7 @@ export default function EmployeeLayout() {
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                       <h4 style={{ margin: 0, fontSize: '15px', fontWeight: 800, color: C.text }}>Notifications</h4>
                       {systemUnreadCount > 0 && (
-                        <span style={{ background: `${C.employeePrimary || '#0F766E'}20`, color: C.employeePrimary || '#0F766E', fontSize: '11px', fontWeight: 800, padding: '2px 8px', borderRadius: '12px' }}>
+                        <span style={{ background: `${C.employeePrimary || '#047857'}20`, color: C.employeePrimary || '#047857', fontSize: '11px', fontWeight: 800, padding: '2px 8px', borderRadius: '12px' }}>
                           {systemUnreadCount} Unread
                         </span>
                       )}
@@ -603,7 +603,7 @@ export default function EmployeeLayout() {
                     {systemUnreadCount > 0 && (
                       <button
                         onClick={handleMarkAllRead}
-                        style={{ background: 'transparent', border: 'none', color: C.employeePrimary || '#0F766E', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}
+                        style={{ background: 'transparent', border: 'none', color: C.employeePrimary || '#047857', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}
                       >
                         Mark all read
                       </button>
@@ -645,7 +645,7 @@ export default function EmployeeLayout() {
                           <div style={{ fontSize: '13px', fontWeight: 800, color: C.text, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                             <span>{notif.title || 'Notification'}</span>
                             {!notif.is_read && (
-                              <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: C.employeePrimary || '#0F766E' }} />
+                              <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: C.employeePrimary || '#047857' }} />
                             )}
                           </div>
                           <p style={{ margin: 0, fontSize: '12px', color: C.textMid, lineHeight: 1.4 }}>
@@ -689,7 +689,7 @@ export default function EmployeeLayout() {
                 return (
                   <div style={{ 
                     width: `${size}px`, height: `${size}px`, borderRadius: '50%', 
-                    background: 'linear-gradient(135deg, #0F766E 0%, #0D9488 100%)', 
+                    background: 'linear-gradient(135deg, #047857 0%, #059669 100%)', 
                     color: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', 
                     fontSize: `${Math.round(size * 0.42)}px`, fontWeight: 900, textTransform: 'uppercase',
                     boxShadow: '0 2px 8px rgba(15, 118, 110, 0.3)', flexShrink: 0
@@ -705,7 +705,7 @@ export default function EmployeeLayout() {
                   title="Profile Menu & Account Options"
                   style={{
                     background: C.bgSecondary,
-                    border: `2px solid ${profileMenuOpen ? (C.employeePrimary || '#0F766E') : C.border}`,
+                    border: `2px solid ${profileMenuOpen ? (C.employeePrimary || '#047857') : C.border}`,
                     borderRadius: '50%',
                     padding: '2px',
                     display: 'flex',
@@ -755,7 +755,7 @@ export default function EmployeeLayout() {
                         <img 
                           src={savedPhoto} 
                           alt="Profile" 
-                          style={{ width: '42px', height: '42px', borderRadius: '50%', objectFit: 'cover', flexShrink: 0, border: `2px solid ${C.employeePrimary || '#0F766E'}` }}
+                          style={{ width: '42px', height: '42px', borderRadius: '50%', objectFit: 'cover', flexShrink: 0, border: `2px solid ${C.employeePrimary || '#047857'}` }}
                           onError={() => setImgError(true)}
                         />
                       );
@@ -763,7 +763,7 @@ export default function EmployeeLayout() {
                     return (
                       <div style={{ 
                         width: '42px', height: '42px', borderRadius: '50%', 
-                        background: 'linear-gradient(135deg, #0F766E 0%, #0D9488 100%)', 
+                        background: 'linear-gradient(135deg, #047857 0%, #059669 100%)', 
                         color: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', 
                         fontSize: '18px', fontWeight: 900, textTransform: 'uppercase',
                         boxShadow: '0 2px 8px rgba(15, 118, 110, 0.3)', flexShrink: 0
@@ -776,7 +776,7 @@ export default function EmployeeLayout() {
                     <div style={{ fontSize: '13.5px', fontWeight: 800, color: C.text, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{user?.full_name || user?.name}</div>
                     <div style={{ fontSize: '11px', color: C.textMid, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{user?.email_id || user?.email}</div>
                     {empCode && (
-                      <div style={{ fontSize: '11px', fontWeight: 800, color: C.employeePrimary || '#0F766E', marginTop: '2px' }}>
+                      <div style={{ fontSize: '11px', fontWeight: 800, color: C.employeePrimary || '#047857', marginTop: '2px' }}>
                         Ref Code: {empCode}
                       </div>
                     )}
@@ -844,7 +844,7 @@ export default function EmployeeLayout() {
                     textAlign: 'left'
                   }}
                 >
-                  <FaUserPlus style={{ color: C.employeePrimary || '#0F766E', fontSize: '15px' }} /> Invite Employee / Candidate
+                  <FaUserPlus style={{ color: C.employeePrimary || '#047857', fontSize: '15px' }} /> Invite Employee / Candidate
                 </button>
 
                 {/* Invite Partner Option */}
@@ -970,7 +970,7 @@ export default function EmployeeLayout() {
                 style={{
                   flex: 1, padding: '10px', borderRadius: '8px', fontSize: '13px', fontWeight: 800,
                   border: 'none', cursor: 'pointer',
-                  background: inviteType === 'EMPLOYEE' ? (C.employeePrimary || '#0F766E') : 'transparent',
+                  background: inviteType === 'EMPLOYEE' ? (C.employeePrimary || '#047857') : 'transparent',
                   color: inviteType === 'EMPLOYEE' ? '#ffffff' : C.textMid
                 }}
               >
@@ -1023,7 +1023,7 @@ export default function EmployeeLayout() {
                 <button
                   onClick={() => handleCopyLink(currentInviteLink)}
                   style={{
-                    background: C.employeePrimary || '#0F766E', color: '#ffffff', border: 'none',
+                    background: C.employeePrimary || '#047857', color: '#ffffff', border: 'none',
                     padding: '0 18px', borderRadius: '12px', fontSize: '13px', fontWeight: 800,
                     cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px'
                   }}
@@ -1068,6 +1068,6 @@ export default function EmployeeLayout() {
       <EmployeeMobileBottomNav />
       <Chatbot />
       </div>
-    </>
+    </ThemeScope>
   );
 }

@@ -14,7 +14,7 @@ import {
 } from 'react-native';
 import { router } from 'expo-router';
 import { useTheme } from '../../../contexts/ThemeContext';
-import { colors } from '../../../theme/colors';
+import { colors, darkColors } from '../../../theme/colors';
 import { typography } from '../../../theme/typography';
 import { spacing } from '../../../theme/spacing';
 import { Card } from '../../../components/Card';
@@ -28,6 +28,7 @@ import {
   manualWalletAdjust,
   fetchRazorpayBalance,
 } from '../../../services/super-admin.service';
+import apiClient from '../../../services/api';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import i18n from '../../../i18n';
@@ -36,14 +37,17 @@ import { useTranslation } from 'react-i18next';
 
 export default function SuperAdminWalletScreen() {
   useTranslation(); // subscribe to language changes
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
+  const styles = createThemedStyles(isDark);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [activeTab, setActiveTab] = useState<'overview' | 'withdrawals' | 'ledger'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'commissions' | 'withdrawals' | 'incentives' | 'team' | 'partners' | 'add_funds' | 'ledger'>('overview');
   const [statusFilter, setStatusFilter] = useState<'PENDING' | 'APPROVED' | 'REJECTED' | 'ALL'>('PENDING');
 
   const [overview, setOverview] = useState<any>(null);
   const [withdrawals, setWithdrawals] = useState<any[]>([]);
+  const [wPage, setWPage] = useState(1);
+  const [wPageSize, setWPageSize] = useState<number | 'ALL'>(15);
   const [razorpayBalance, setRazorpayBalance] = useState<number | null>(null);
   const [exporting, setExporting] = useState(false);
 
@@ -62,11 +66,112 @@ export default function SuperAdminWalletScreen() {
   const [noteOrReason, setNoteOrReason] = useState('');
   const [processing, setProcessing] = useState(false);
 
+  const [commissions, setCommissions] = useState<any[]>([]);
+  const [commSubTab, setCommSubTab] = useState<'pending' | 'approved'>('pending');
+  const [incentives, setIncentives] = useState<any[]>([]);
+  const [incSubTab, setIncSubTab] = useState<'pending' | 'paid' | 'all'>('pending');
+  const [incKpi, setIncKpi] = useState<any>({});
+  const [teamCommissions, setTeamCommissions] = useState<any[]>([]);
+  const [partnersOverview, setPartnersOverview] = useState<any[]>([]);
+  const [fundRequests, setFundRequests] = useState<any[]>([]);
+  const [ledgerEntries, setLedgerEntries] = useState<any[]>([]);
+  const [tabLoading, setTabLoading] = useState(false);
+
   const walletTabs = [
     { id: 'overview', label: 'Overview', icon: '📊' },
+    { id: 'commissions', label: 'Commissions', icon: '💰' },
     { id: 'withdrawals', label: 'Withdrawals', icon: '💳' },
+    { id: 'incentives', label: 'Incentives', icon: '🎁' },
+    { id: 'team', label: 'Team', icon: '👥' },
+    { id: 'partners', label: 'Partners', icon: '🤝' },
+    { id: 'add_funds', label: 'Add Funds', icon: '➕' },
     { id: 'ledger', label: 'Ledger', icon: '📜' },
   ];
+
+  // Lazy-load tab data — same endpoints as website ManageWallet
+  useEffect(() => {
+    if (activeTab === 'overview') return;
+    const load = async () => {
+      setTabLoading(true);
+      try {
+        switch (activeTab) {
+          case 'commissions': {
+            const res = await apiClient.get(commSubTab === 'pending' ? '/wallet/admin/commissions/pending' : '/wallet/admin/commissions/approved', { params: { limit: 200 } });
+            setCommissions(res.data?.data || res.data || []);
+            break;
+          }
+          case 'incentives': {
+            const res = await apiClient.get('/employees/incentives/overview', { params: { limit: 500 } });
+            const d = res.data?.data || res.data || {};
+            setIncKpi(d.kpi || {});
+            const table = d.table?.data || d.data || [];
+            const arr = Array.isArray(table) ? table : [];
+            setIncentives(incSubTab === 'pending'
+              ? arr.filter((r: any) => ['PENDING','HOLD','ON_HOLD','HELD','HELD_APPFILE_PENDING','HELD_TARGET_PENDING','IN_REVIEW'].includes((r.status||'').toUpperCase()))
+              : incSubTab === 'paid'
+              ? arr.filter((r: any) => ['RELEASE','RELEASED','PAID','COMPLETED'].includes((r.status||'').toUpperCase()))
+              : arr);
+            break;
+          }
+          case 'team': {
+            const res = await apiClient.get('/wallet/admin/team-commissions', { params: { limit: 200 } });
+            setTeamCommissions(res.data?.data || res.data || []);
+            break;
+          }
+          case 'partners': {
+            const res = await apiClient.get('/wallet/admin/partners-overview');
+            setPartnersOverview(res.data?.data || res.data || []);
+            break;
+          }
+          case 'add_funds': {
+            const res = await apiClient.get('/wallet/admin/fund-requests', { params: { limit: 200 } });
+            setFundRequests(res.data?.data || res.data || []);
+            break;
+          }
+          case 'ledger': {
+            const res = await apiClient.get('/wallet/ledger', { params: { limit: 200 } });
+            setLedgerEntries(res.data?.data || res.data || []);
+            break;
+          }
+        }
+      } catch (e) {
+        console.warn('Tab load failed', e);
+      } finally {
+        setTabLoading(false);
+      }
+    };
+    load();
+  }, [activeTab, commSubTab, incSubTab]);
+
+  const releaseCommission = async (id: any) => {
+    try {
+      await apiClient.post(`/wallet/admin/commissions/${id}/release`);
+      Alert.alert('Released', 'Commission released');
+      setActiveTab('overview'); setTimeout(() => setActiveTab('commissions'), 50);
+    } catch (e: any) {
+      Alert.alert('Error', e?.response?.data?.message || 'Release failed');
+    }
+  };
+
+  const processWithdrawal = async (id: any, action: 'transfer' | 'reject') => {
+    try {
+      await apiClient.post(`/wallet/admin/withdrawals/${id}/process`, { action, approved: action === 'transfer' });
+      Alert.alert('Done', `Withdrawal ${action === 'transfer' ? 'transferred' : 'rejected'}`);
+      loadWalletData();
+    } catch (e: any) {
+      Alert.alert('Error', e?.response?.data?.message || 'Process failed');
+    }
+  };
+
+  const updateIncentiveStatus = async (id: any, status: string) => {
+    try {
+      await apiClient.post(`/employees/incentives/${id}/update-status`, { status });
+      Alert.alert('Updated', 'Incentive status updated');
+      setActiveTab('overview'); setTimeout(() => setActiveTab('incentives'), 50);
+    } catch (e: any) {
+      Alert.alert('Error', e?.response?.data?.message || 'Update failed');
+    }
+  };
 
   const loadWalletData = useCallback(async () => {
     try {
@@ -132,6 +237,7 @@ export default function SuperAdminWalletScreen() {
   const handleExportCsv = async () => {
     try {
       setExporting(true);
+      if (!withdrawals.length) return Alert.alert('Export', 'No withdrawal records to export.');
       const esc = (v: any) => `"${String(v ?? '').replace(/"/g, '""')}"`;
       const headers = ['Partner', 'Amount', 'Status', 'Requested At', 'UTR', 'Notes'];
       const rows = withdrawals.map((w: any) => [
@@ -142,9 +248,9 @@ export default function SuperAdminWalletScreen() {
         w.utr_number || w.transaction_reference || '',
         w.admin_note || w.rejection_reason || w.notes || '',
       ].map(esc).join(','));
-      const csv = [headers.map(esc).join(','), ...rows].join('\n');
+      const csv = '\uFEFF' + [headers.map(esc).join(','), ...rows].join('\n');
       const uri = `${FileSystem.cacheDirectory}wallet_withdrawals_${Date.now()}.csv`;
-      await FileSystem.writeAsStringAsync(uri, csv, { encoding: FileSystem.EncodingType.UTF8 });
+      await FileSystem.writeAsStringAsync(uri, csv, { encoding: (FileSystem as any).EncodingType?.UTF8 ?? 'utf8' });
       if (await Sharing.isAvailableAsync()) {
         await Sharing.shareAsync(uri, { mimeType: 'text/csv', dialogTitle: 'Export Withdrawals' });
       } else {
@@ -163,6 +269,8 @@ export default function SuperAdminWalletScreen() {
       setProcessing(true);
       if (isApproving) {
         await approveWithdrawalRequest(selectedWithdrawal.id, noteOrReason || 'Approved by Super Admin');
+        // Website parity: trigger RazorpayX transfer via process endpoint
+        try { await processWithdrawal(selectedWithdrawal.id, 'transfer'); } catch {}
         Alert.alert('Approved', `Withdrawal of ₹${selectedWithdrawal.amount} approved`);
       } else {
         if (!noteOrReason.trim()) {
@@ -194,18 +302,30 @@ export default function SuperAdminWalletScreen() {
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
-          <Icon name="chevron-left" size={24} color="#fff" />
+          <Icon name="chevron-left" size={24} color={colors.text} />
         </TouchableOpacity>
         <View style={{ flex: 1 }}>
-          <Text style={styles.headerSubtitle}>{i18n.t('wallet.super_admin','SUPER ADMIN')} </Text>
           <Text style={styles.headerTitle}>{i18n.t('wallet.wallet_settlements','Wallet & Settlements')} </Text>
         </View>
+        <TouchableOpacity
+          style={{ padding: 7, borderRadius: 8, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.border }}
+          onPress={onRefresh}
+        >
+          <Icon name="refresh-cw" size={16} color="#1B74BB" />
+        </TouchableOpacity>
       </View>
 
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={{ paddingBottom: 48 }}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#1B74BB']} />}
+        keyboardShouldPersistTaps="handled"
+      >
       {/* Tab Navigation */}
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
+        style={{ flexGrow: 0 }}
         contentContainerStyle={styles.tabScroll}
       >
         {walletTabs.map((tab) => (
@@ -214,14 +334,14 @@ export default function SuperAdminWalletScreen() {
             style={[
               styles.tabButton,
               {
-                backgroundColor: activeTab === tab.id ? '#008A60' : colors.card,
-                borderColor: activeTab === tab.id ? '#008A60' : colors.border,
+                backgroundColor: activeTab === tab.id ? '#1B74BB' : colors.card,
+                borderColor: activeTab === tab.id ? '#1B74BB' : colors.border,
               },
             ]}
             onPress={() => setActiveTab(tab.id as any)}
             activeOpacity={0.7}
           >
-            <Text style={{ fontSize: 16 }}>{tab.icon}</Text>
+            <Text style={{ fontSize: 15 }}>{tab.icon}</Text>
             <Text
               style={[
                 styles.tabButtonText,
@@ -234,6 +354,9 @@ export default function SuperAdminWalletScreen() {
         ))}
       </ScrollView>
 
+      {/* Tab content — overview/withdrawals vs new tabs */}
+      {(activeTab === 'overview' || activeTab === 'withdrawals') ? (
+      <>
       {/* Financial KPI Banner */}
       <View style={styles.overviewContainer}>
         <View style={styles.overviewCard}>
@@ -249,7 +372,7 @@ export default function SuperAdminWalletScreen() {
         <View style={styles.kpiRow}>
           <View style={styles.miniKpi}>
             <Text style={styles.miniKpiLabel}>{i18n.t('wallet.total_disbursed','Total Disbursed')} </Text>
-            <Text style={styles.miniKpiValue}>
+            <Text style={[styles.miniKpiValue, { color: '#008A60' }]}>
               ₹{(overview?.total_paid_out || overview?.totalPaidOut || 0).toLocaleString('en-IN')}
             </Text>
           </View>
@@ -264,7 +387,7 @@ export default function SuperAdminWalletScreen() {
         {/* RazorpayX live balance — website parity */}
         <View style={styles.miniKpi}>
           <Text style={styles.miniKpiLabel}>RazorpayX Live Balance</Text>
-          <Text style={[styles.miniKpiValue, { color: '#008A60' }]}>
+          <Text style={[styles.miniKpiValue, { color: '#1B74BB' }]}>
             {razorpayBalance !== null ? `₹${razorpayBalance.toLocaleString('en-IN')}` : '—'}
           </Text>
         </View>
@@ -273,10 +396,10 @@ export default function SuperAdminWalletScreen() {
       {/* Action row — Manual Adjust + Export (website parity) */}
       <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: spacing.md, marginBottom: 8 }}>
         <TouchableOpacity style={styles.actionRowBtn} onPress={() => setManualModalVisible(true)}>
-          <Icon name="plus-circle" size={15} color="#008A60" />
+          <Icon name="plus-circle" size={15} color="#1B74BB" />
           <Text style={styles.actionRowBtnText}>Manual Adjust</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={[styles.actionRowBtn, { backgroundColor: '#008A60' }]} onPress={handleExportCsv} disabled={exporting}>
+        <TouchableOpacity style={[styles.actionRowBtn, { backgroundColor: '#1B74BB', borderColor: '#1B74BB' }]} onPress={handleExportCsv} disabled={exporting}>
           {exporting ? <ActivityIndicator size="small" color="#fff" /> : <Icon name="download" size={15} color="#fff" />}
           <Text style={[styles.actionRowBtnText, { color: '#fff' }]}>Export CSV</Text>
         </TouchableOpacity>
@@ -288,7 +411,7 @@ export default function SuperAdminWalletScreen() {
           <TouchableOpacity
             key={tab.key}
             style={[styles.filterBtn, statusFilter === tab.key && styles.activeFilterBtn]}
-            onPress={() => setStatusFilter(tab.key as any)}
+            onPress={() => { setStatusFilter(tab.key as any); setWPage(1); }}
           >
             <Text style={[styles.filterBtnText, statusFilter === tab.key && styles.activeFilterBtnText]}>
               {tab.label}
@@ -300,23 +423,29 @@ export default function SuperAdminWalletScreen() {
       {/* Withdrawals List */}
       {loading ? (
         <View style={styles.centered}>
-          <ActivityIndicator size="large" color={'#008A60'} />
+          <ActivityIndicator size="large" color={'#1B74BB'} />
           <Text style={styles.loadingText}>{i18n.t('wallet.loading_settlements','Loading settlements...')} </Text>
         </View>
       ) : (
-        <ScrollView
-          style={styles.contentList}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-          contentContainerStyle={{ paddingBottom: 40 }}
-        >
+        <View style={styles.contentList}>
           {withdrawals.length === 0 ? (
             <View style={styles.emptyContainer}>
               <Icon name="credit-card" size={48} color={colors.textLight} />
               <Text style={styles.emptyTitle}>{i18n.t('wallet.no_withdrawal_requests','No Withdrawal Requests')} </Text>
               <Text style={styles.emptyDesc}>No requests match the {statusFilter.toLowerCase()} filter.</Text>
             </View>
-          ) : (
-            withdrawals.map((req) => {
+          ) : (() => {
+            const totalW = withdrawals.length;
+            const effWSize = wPageSize === 'ALL' ? Math.max(totalW, 1) : wPageSize;
+            const wTotalPages = Math.max(1, Math.ceil(totalW / effWSize));
+            const wSafePage = Math.min(wPage, wTotalPages);
+            const pagedWithdrawals = wPageSize === 'ALL'
+              ? withdrawals
+              : withdrawals.slice((wSafePage - 1) * effWSize, wSafePage * effWSize);
+
+            return (
+            <>
+            {pagedWithdrawals.map((req) => {
               const status = (req.status || 'PENDING').toUpperCase();
               const isPending = status === 'PENDING';
 
@@ -398,10 +527,198 @@ export default function SuperAdminWalletScreen() {
                   )}
                 </Card>
               );
-            })
-          )}
-        </ScrollView>
+            })}
+
+            {/* Pagination */}
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, paddingVertical: 10 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <Text style={{ fontSize: 11, fontWeight: '700', color: colors.textLight }}>Show:</Text>
+                {([10, 15, 25, 50, 'ALL'] as const).map((n) => (
+                  <TouchableOpacity
+                    key={String(n)}
+                    onPress={() => { setWPageSize(n); setWPage(1); }}
+                    style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, backgroundColor: wPageSize === n ? '#1B74BB' : (isDark ? '#1E293B' : '#E2E8F0') }}
+                  >
+                    <Text style={{ fontSize: 11, fontWeight: '700', color: wPageSize === n ? '#fff' : colors.text }}>{n === 'ALL' ? 'All' : n}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+              <Text style={{ fontSize: 12, fontWeight: '700', color: colors.text }}>Page {wSafePage} of {wTotalPages} • {totalW} requests</Text>
+              {wPageSize !== 'ALL' && wTotalPages > 1 && (
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  <TouchableOpacity
+                    disabled={wSafePage <= 1}
+                    onPress={() => setWPage((p) => Math.max(1, p - 1))}
+                    style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 8, backgroundColor: wSafePage <= 1 ? (isDark ? '#1E293B' : '#E2E8F0') : '#1B74BB' }}
+                  >
+                    <Text style={{ color: wSafePage <= 1 ? colors.textLight : '#fff', fontWeight: '700', fontSize: 12 }}>Previous</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    disabled={wSafePage >= wTotalPages}
+                    onPress={() => setWPage((p) => Math.min(wTotalPages, p + 1))}
+                    style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 8, backgroundColor: wSafePage >= wTotalPages ? (isDark ? '#1E293B' : '#E2E8F0') : '#1B74BB' }}
+                  >
+                    <Text style={{ color: wSafePage >= wTotalPages ? colors.textLight : '#fff', fontWeight: '700', fontSize: 12 }}>Next</Text>
+                  </TouchableOpacity>
+                </View>
+              )}
+            </View>
+            </>
+            );
+          })()}
+        </View>
       )}
+      </>
+      ) : (
+      <View style={[styles.contentList, { padding: spacing.md }]}>
+        {tabLoading ? (
+          <ActivityIndicator size="large" color="#1B74BB" style={{ marginTop: 40 }} />
+        ) : activeTab === 'commissions' ? (
+          <>
+            <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
+              {(['pending', 'approved'] as const).map((t) => (
+                <TouchableOpacity key={t} style={[styles.filterBtn, commSubTab === t && styles.activeFilterBtn]} onPress={() => setCommSubTab(t)}>
+                  <Text style={[styles.filterBtnText, commSubTab === t && styles.activeFilterBtnText]}>{t.toUpperCase()}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+            {commissions.length === 0 ? <Text style={styles.emptyDesc}>No {commSubTab} commissions</Text> : commissions.map((c: any, i: number) => (
+              <Card key={c.id || i} style={styles.reqCard}>
+                <View style={styles.cardHeader}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.partnerName}>{c.partner_name || c.name || c.partner_id || 'Commission'}</Text>
+                    <Text style={styles.reqSub}>{c.product || c.type || c.source || ''} • {c.created_at ? new Date(c.created_at).toLocaleDateString('en-IN') : ''}</Text>
+                  </View>
+                  <Text style={{ fontSize: 15, fontWeight: '800', color: '#1B74BB' }}>₹{(c.amount || c.commission_amount || 0).toLocaleString('en-IN')}</Text>
+                </View>
+                {commSubTab === 'pending' && (
+                  <TouchableOpacity style={[styles.actionBtn, { backgroundColor: '#059669', alignSelf: 'flex-end', marginTop: 8 }]} onPress={() => releaseCommission(c.id)}>
+                    <Icon name="check" size={13} color="#fff" />
+                    <Text style={styles.actionBtnText}>Release</Text>
+                  </TouchableOpacity>
+                )}
+              </Card>
+            ))}
+          </>
+        ) : activeTab === 'incentives' ? (
+          <>
+            {/* KPI row — website incPayload.kpi parity */}
+            <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
+              {[
+                ['Pending', incKpi.pending ?? incKpi.pending_count ?? '—'],
+                ['Paid', incKpi.paid ?? incKpi.paid_count ?? '—'],
+                ['Total', incKpi.total ?? incKpi.total_count ?? incentives.length],
+              ].map(([l, v]) => (
+                <View key={l as string} style={{ flex: 1, backgroundColor: colors.card, borderRadius: 8, borderWidth: 1, borderColor: colors.border, padding: 10, alignItems: 'center' }}>
+                  <Text style={{ fontSize: 15, fontWeight: '800', color: '#1B74BB' }}>{v}</Text>
+                  <Text style={{ fontSize: 9, fontWeight: '700', color: colors.textLight }}>{l}</Text>
+                </View>
+              ))}
+            </View>
+            <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
+              {(['pending', 'paid', 'all'] as const).map((t) => (
+                <TouchableOpacity key={t} style={[styles.filterBtn, incSubTab === t && styles.activeFilterBtn]} onPress={() => setIncSubTab(t)}>
+                  <Text style={[styles.filterBtnText, incSubTab === t && styles.activeFilterBtnText]}>{t.toUpperCase()}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+            {incentives.length === 0 ? <Text style={styles.emptyDesc}>No incentives</Text> : incentives.map((inc: any, i: number) => (
+              <Card key={inc.id || i} style={styles.reqCard}>
+                <View style={styles.cardHeader}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.partnerName}>{inc.employee_name || inc.name || inc.employee_id || 'Incentive'}</Text>
+                    <Text style={styles.reqSub}>{inc.type || inc.reason || ''} • {(inc.status || '').toUpperCase()}</Text>
+                  </View>
+                  <Text style={{ fontSize: 15, fontWeight: '800', color: '#1B74BB' }}>₹{(inc.amount || 0).toLocaleString('en-IN')}</Text>
+                </View>
+                {['PENDING', 'HOLD', 'ON_HOLD', 'IN_REVIEW'].includes((inc.status || '').toUpperCase()) && (
+                  <TouchableOpacity style={[styles.actionBtn, { backgroundColor: '#059669', alignSelf: 'flex-end', marginTop: 8 }]} onPress={() => updateIncentiveStatus(inc.id, 'RELEASED')}>
+                    <Text style={styles.actionBtnText}>Mark Paid</Text>
+                  </TouchableOpacity>
+                )}
+              </Card>
+            ))}
+          </>
+        ) : activeTab === 'team' ? (
+          <>
+            {teamCommissions.length === 0 ? <Text style={styles.emptyDesc}>No team commissions</Text> : teamCommissions.map((t: any, i: number) => (
+              <Card key={t.id || i} style={styles.reqCard}>
+                <View style={styles.cardHeader}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.partnerName}>{t.member_name || t.name || t.team_member_id || 'Member'}</Text>
+                    <Text style={styles.reqSub}>{t.role || t.level || ''} • {t.created_at ? new Date(t.created_at).toLocaleDateString('en-IN') : ''}</Text>
+                  </View>
+                  <Text style={{ fontSize: 15, fontWeight: '800', color: '#1B74BB' }}>₹{(t.amount || t.commission || 0).toLocaleString('en-IN')}</Text>
+                </View>
+                <Text style={styles.reqSub}>Rate: {t.commission_rate ?? t.rate ?? '—'}% • Status: {(t.status || 'PENDING').toUpperCase()}</Text>
+              </Card>
+            ))}
+          </>
+        ) : activeTab === 'partners' ? (
+          <>
+            {partnersOverview.length === 0 ? <Text style={styles.emptyDesc}>No partner wallets</Text> : partnersOverview.map((p: any, i: number) => (
+              <Card key={p.id || p.partner_id || i} style={styles.reqCard}>
+                <View style={styles.cardHeader}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.partnerName}>{p.partner_name || p.name || 'Partner'}</Text>
+                    <Text style={styles.reqSub}>{p.partner_code || p.mobile || ''}</Text>
+                  </View>
+                </View>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-around', marginTop: 8 }}>
+                  {[['Balance', p.balance ?? p.wallet_balance], ['Earned', p.total_earned], ['Pending', p.pending_amount]].map(([l, v]) => (
+                    <View key={l as string} style={{ alignItems: 'center' }}>
+                      <Text style={{ fontSize: 14, fontWeight: '800', color: colors.text }}>₹{(Number(v) || 0).toLocaleString('en-IN')}</Text>
+                      <Text style={{ fontSize: 9, fontWeight: '700', color: colors.textLight }}>{l}</Text>
+                    </View>
+                  ))}
+                </View>
+              </Card>
+            ))}
+          </>
+        ) : activeTab === 'add_funds' ? (
+          <>
+            <Text style={styles.sectionTitle}>Fund Requests</Text>
+            {fundRequests.length === 0 ? <Text style={styles.emptyDesc}>No fund requests</Text> : fundRequests.map((f: any, i: number) => (
+              <Card key={f.id || i} style={styles.reqCard}>
+                <View style={styles.cardHeader}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.partnerName}>{f.partner_name || f.requested_by || 'Request'}</Text>
+                    <Text style={styles.reqSub}>{f.created_at ? new Date(f.created_at).toLocaleDateString('en-IN') : ''} • {(f.status || 'PENDING').toUpperCase()}</Text>
+                  </View>
+                  <Text style={{ fontSize: 15, fontWeight: '800', color: '#1B74BB' }}>₹{(f.amount || 0).toLocaleString('en-IN')}</Text>
+                </View>
+                {['PENDING', 'REQUESTED'].includes((f.status || '').toUpperCase()) && (
+                  <TouchableOpacity style={[styles.actionBtn, { backgroundColor: '#059669', alignSelf: 'flex-end', marginTop: 8 }]} onPress={() => Alert.alert('Approve', 'Approve this fund request?', [
+                    { text: 'Cancel', style: 'cancel' },
+                    { text: 'Approve', onPress: async () => { try { await apiClient.post(`/wallet/admin/fund-requests/${f.id}/approve`); loadWalletData(); } catch (e: any) { Alert.alert('Error', e?.response?.data?.message || 'Failed'); } } },
+                  ])}>
+                    <Text style={styles.actionBtnText}>Approve</Text>
+                  </TouchableOpacity>
+                )}
+              </Card>
+            ))}
+          </>
+        ) : activeTab === 'ledger' ? (
+          <>
+            {ledgerEntries.length === 0 ? <Text style={styles.emptyDesc}>No ledger entries</Text> : ledgerEntries.map((l: any, i: number) => (
+              <Card key={l.id || i} style={styles.reqCard}>
+                <View style={styles.cardHeader}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.partnerName}>{l.description || l.type || 'Transaction'}</Text>
+                    <Text style={styles.reqSub}>{l.partner_name || l.user_name || ''} • {l.created_at ? new Date(l.created_at).toLocaleDateString('en-IN') : ''}</Text>
+                  </View>
+                  <Text style={{ fontSize: 15, fontWeight: '800', color: (l.type || '').toLowerCase() === 'credit' ? '#059669' : '#DC2626' }}>
+                    {(l.type || '').toLowerCase() === 'credit' ? '+' : '−'}₹{(Math.abs(l.amount || 0)).toLocaleString('en-IN')}
+                  </Text>
+                </View>
+                <Text style={styles.reqSub}>Balance: ₹{(l.balance_after ?? l.running_balance ?? 0).toLocaleString('en-IN')}</Text>
+              </Card>
+            ))}
+          </>
+        ) : null}
+      </View>
+      )}
+      </ScrollView>
 
       {/* Confirmation Modal */}
       {/* Manual Wallet Adjustment Modal — website parity */}
@@ -501,10 +818,12 @@ export default function SuperAdminWalletScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createThemedStyles = (dark: boolean) => {
+  const C = dark ? darkColors : colors;
+  return StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.bg,
+    backgroundColor: C.bg,
   },
   tabScroll: {
     paddingHorizontal: spacing.md,
@@ -525,51 +844,61 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   header: {
-    backgroundColor: '#0F172A',
+    backgroundColor: C.card,
     paddingHorizontal: spacing.md,
-    paddingTop: spacing.xl + 8,
-    paddingBottom: spacing.md,
+    paddingTop: 10,
+    paddingBottom: 12,
     flexDirection: 'row',
     alignItems: 'center',
+    borderBottomWidth: 1,
+    borderBottomColor: C.border,
   },
   backBtn: {
-    marginRight: spacing.md,
+    marginRight: spacing.sm,
     padding: 4,
   },
   headerSubtitle: {
     fontSize: 10,
     fontWeight: '800',
-    color: colors.textLight,
+    color: C.textLight,
     letterSpacing: 1.5,
   },
   headerTitle: {
-    fontSize: 20,
+    fontSize: 19,
     fontWeight: '800',
-    color: '#fff',
+    color: C.text,
+  },
+  sectionTitle: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: C.text,
+    marginBottom: 8,
   },
   overviewContainer: {
-    padding: spacing.md,
-    backgroundColor: '#0F172A',
+    paddingHorizontal: spacing.md,
+    paddingBottom: spacing.sm,
     gap: spacing.sm,
   },
   overviewCard: {
-    backgroundColor: '#1E293B',
+    backgroundColor: C.card,
     borderRadius: 8,
     padding: spacing.md,
+    borderWidth: 1,
+    borderColor: C.border,
   },
   overviewLabel: {
     fontSize: 11,
-    color: colors.textLight,
+    color: C.textLight,
     fontWeight: '600',
   },
   overviewAmount: {
-    fontSize: 26,
+    fontSize: 24,
     fontWeight: '800',
     marginVertical: 4,
   },
   overviewSub: {
     fontSize: 11,
-    color: colors.inputBorder,
+    color: C.textMid,
   },
   kpiRow: {
     flexDirection: 'row',
@@ -577,27 +906,29 @@ const styles = StyleSheet.create({
   },
   miniKpi: {
     flex: 1,
-    backgroundColor: '#1E293B',
+    backgroundColor: C.card,
     borderRadius: 8,
     padding: spacing.sm,
+    borderWidth: 1,
+    borderColor: C.border,
   },
   miniKpiLabel: {
     fontSize: 10,
-    color: colors.textLight,
+    color: C.textLight,
     fontWeight: '600',
   },
   miniKpiValue: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#fff',
+    fontSize: 15,
+    fontWeight: '800',
+    color: C.text,
     marginTop: 2,
   },
   filterRow: {
     flexDirection: 'row',
-    backgroundColor: colors.card,
+    backgroundColor: C.card,
     padding: spacing.xs,
     borderBottomWidth: 1,
-    borderBottomColor: colors.border,
+    borderBottomColor: C.border,
     gap: 4,
   },
   filterBtn: {
@@ -607,15 +938,15 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   activeFilterBtn: {
-    backgroundColor: `${'#008A60'}15`,
+    backgroundColor: `${'#1B74BB'}15`,
   },
   filterBtnText: {
     fontSize: 12,
     fontWeight: '600',
-    color: colors.textLight,
+    color: C.textLight,
   },
   activeFilterBtnText: {
-    color: '#008A60',
+    color: '#1B74BB',
     fontWeight: '700',
   },
   centered: {
@@ -627,7 +958,7 @@ const styles = StyleSheet.create({
   loadingText: {
     marginTop: spacing.md,
     fontSize: 13,
-    color: colors.textMid,
+    color: C.textMid,
   },
   contentList: {
     flex: 1,
@@ -641,12 +972,12 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 16,
     fontWeight: '700',
-    color: colors.text,
+    color: C.text,
     marginTop: spacing.md,
   },
   emptyDesc: {
     fontSize: 12,
-    color: colors.textMid,
+    color: C.textMid,
     marginTop: 4,
     textAlign: 'center',
   },
@@ -670,16 +1001,16 @@ const styles = StyleSheet.create({
   avatarText: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#008A60',
+    color: '#1B74BB',
   },
   partnerName: {
     fontSize: 14,
     fontWeight: '700',
-    color: colors.text,
+    color: C.text,
   },
   reqSub: {
     fontSize: 11,
-    color: colors.textMid,
+    color: C.textMid,
     marginTop: 1,
   },
   statusBadge: {
@@ -695,41 +1026,41 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: colors.bgTertiary,
+    backgroundColor: C.bgTertiary,
     borderRadius: 8,
     padding: spacing.sm,
     marginTop: spacing.sm,
   },
   amountLabel: {
     fontSize: 12,
-    color: colors.textMid,
+    color: C.textMid,
     fontWeight: '600',
   },
   amountValue: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#008A60',
+    color: '#1B74BB',
   },
   bankBox: {
-    backgroundColor: colors.bgTertiary,
+    backgroundColor: C.bgTertiary,
     borderRadius: 8,
     padding: spacing.sm,
     marginTop: spacing.xs,
   },
   bankLabel: {
     fontSize: 10,
-    color: colors.textLight,
+    color: C.textLight,
     fontWeight: '600',
   },
   bankValue: {
     fontSize: 12,
     fontWeight: '700',
-    color: colors.text,
+    color: C.text,
     marginTop: 2,
   },
   bankSub: {
     fontSize: 11,
-    color: colors.textMid,
+    color: C.textMid,
     marginTop: 1,
   },
   actionRow: {
@@ -758,36 +1089,36 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
   },
   modalCard: {
-    backgroundColor: colors.card,
+    backgroundColor: C.card,
     borderRadius: 8,
     padding: spacing.lg,
   },
   modalTitle: {
     fontSize: 18,
     fontWeight: '800',
-    color: colors.text,
+    color: C.text,
   },
   modalSub: {
     fontSize: 12,
-    color: colors.textMid,
+    color: C.textMid,
     marginTop: 4,
     marginBottom: spacing.md,
   },
   inputLabel: {
     fontSize: 12,
     fontWeight: '700',
-    color: colors.text,
+    color: C.text,
     marginBottom: 4,
   },
   modalInput: {
-    backgroundColor: colors.bgTertiary,
+    backgroundColor: C.bgTertiary,
     borderWidth: 1,
-    borderColor: colors.inputBorder,
+    borderColor: C.inputBorder,
     borderRadius: 8,
     padding: 10,
     fontSize: 13,
     marginBottom: spacing.md,
-    color: colors.text,
+    color: C.text,
   },
   modalActions: {
     flexDirection: 'row',
@@ -802,7 +1133,7 @@ const styles = StyleSheet.create({
   modalCancelText: {
     fontSize: 13,
     fontWeight: '700',
-    color: colors.textMid,
+    color: C.textMid,
   },
   modalConfirmBtn: {
     paddingVertical: 10,
@@ -818,9 +1149,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: colors.card,
+    backgroundColor: C.card,
     borderWidth: 1,
-    borderColor: '#008A60',
+    borderColor: '#1B74BB',
     borderRadius: 8,
     paddingHorizontal: 14,
     paddingVertical: 9,
@@ -828,7 +1159,7 @@ const styles = StyleSheet.create({
   actionRowBtnText: {
     fontSize: 12,
     fontWeight: '800',
-    color: '#008A60',
+    color: '#1B74BB',
   },
   typeBtn: {
     flex: 1,
@@ -836,28 +1167,19 @@ const styles = StyleSheet.create({
     paddingVertical: 9,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: C.border,
   },
   typeBtnText: {
     fontSize: 13,
     fontWeight: '800',
-    color: colors.textMid,
+    color: C.textMid,
   },
   modalLabel: {
     fontSize: 12,
     fontWeight: '700',
-    color: colors.textMid,
+    color: C.textMid,
     marginBottom: 4,
     marginTop: 8,
   },
-  modalInput: {
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    fontSize: 13,
-    color: colors.text,
-    backgroundColor: colors.bg,
-  },
 });
+};;

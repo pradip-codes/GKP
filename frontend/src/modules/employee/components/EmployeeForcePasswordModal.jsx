@@ -68,7 +68,7 @@ export default function EmployeeForcePasswordModal({ isOpen, onClose }) {
   };
 
   const headerStyle = {
-    background: `linear-gradient(135deg, ${C.employeePrimary || '#0F766E'}, #0D9488)`,
+    background: `linear-gradient(135deg, ${C.employeePrimary || '#047857'}, #059669)`,
     padding: 'clamp(18px, 4vw, 28px)', textAlign: 'center'
   };
 
@@ -140,7 +140,7 @@ export default function EmployeeForcePasswordModal({ isOpen, onClose }) {
                 disabled={loading}
                 style={{
                   ...S.btn('primary'),
-                  background: C.employeePrimary || '#0F766E',
+                  background: C.employeePrimary || '#047857',
                   width: '100%', padding: '14px',
                   fontSize: '15px', borderRadius: '12px', border: 'none',
                   cursor: loading ? 'not-allowed' : 'pointer', opacity: loading ? 0.7 : 1,
@@ -161,7 +161,7 @@ export default function EmployeeForcePasswordModal({ isOpen, onClose }) {
                 onClick={handleProceedToForm}
                 style={{
                   ...S.btn('primary'),
-                  background: C.employeePrimary || '#0F766E',
+                  background: C.employeePrimary || '#047857',
                   width: '100%', padding: '14px',
                   fontSize: '15px', borderRadius: '12px', border: 'none', cursor: 'pointer', fontWeight: 800
                 }}

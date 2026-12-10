@@ -32,10 +32,10 @@ export default function CustomerCard({ customer, onOpenProfile, onEditCustomer, 
         };
       case 'interested':
         return {
-          bg: isThemeDark ? 'rgba(59, 130, 246, 0.15)' : '#EFF6FF',
-          color: isThemeDark ? '#3B82F6' : '#2563EB',
+          bg: isThemeDark ? 'rgba(16, 185, 129, 0.15)' : '#ecfdf5',
+          color: isThemeDark ? '#10b981' : '#059669',
           label: `🔵 ${t("crm.status.interested", "Interested")}`,
-          border: isThemeDark ? '#3B82F640' : '#3B82F640'
+          border: isThemeDark ? '#10b98140' : '#10b98140'
         };
       case 'documents_pending':
         return {

@@ -62,9 +62,9 @@ export default function LivenessPreparation({ onCancel }) {
         <span style={{
           fontSize: '13px',
           fontWeight: 700,
-          color: '#0B74F6',
-          background: '#EFF6FF',
-          border: '1px solid #DBEAFE',
+          color: '#10b981',
+          background: '#ecfdf5',
+          border: '1px solid #d1fae5',
           padding: '4px 10px',
           borderRadius: '12px'
         }}>
@@ -88,7 +88,7 @@ export default function LivenessPreparation({ onCancel }) {
             height: '64px',
             borderRadius: '50%',
             border: '4px solid #E5E7EB',
-            borderTopColor: '#0B74F6',
+            borderTopColor: '#10b981',
             marginBottom: '16px'
           }}
         />
@@ -148,8 +148,8 @@ export default function LivenessPreparation({ onCancel }) {
             width: '20px',
             height: '20px',
             borderRadius: '50%',
-            background: '#EFF6FF',
-            color: '#0B74F6',
+            background: '#ecfdf5',
+            color: '#10b981',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -157,7 +157,7 @@ export default function LivenessPreparation({ onCancel }) {
           }}>
             <Loader2 size={12} className="animate-spin" />
           </div>
-          <span style={{ fontSize: '13.5px', fontWeight: 600, color: '#0B74F6' }}>
+          <span style={{ fontSize: '13.5px', fontWeight: 600, color: '#10b981' }}>
             Please wait...
           </span>
         </div>

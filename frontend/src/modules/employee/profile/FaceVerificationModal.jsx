@@ -342,8 +342,8 @@ export default function FaceVerificationModal({
           >
             {/* Step 1 indicator */}
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', marginBottom: '18px' }}>
-              <span style={{ width: '24px', height: '24px', borderRadius: '50%', background: '#0B74F6', color: '#FFFFFF', fontSize: '12px', fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>1</span>
-              <span style={{ fontSize: '13px', fontWeight: 600, color: '#0B74F6' }}>Instructions</span>
+              <span style={{ width: '24px', height: '24px', borderRadius: '50%', background: '#10b981', color: '#FFFFFF', fontSize: '12px', fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>1</span>
+              <span style={{ fontSize: '13px', fontWeight: 600, color: '#10b981' }}>Instructions</span>
               <span style={{ color: '#D1D5DB' }}>──</span>
               <span style={{ width: '24px', height: '24px', borderRadius: '50%', background: '#F3F4F6', color: '#9CA3AF', fontSize: '12px', fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>2</span>
               <span style={{ fontSize: '13px', color: '#9CA3AF' }}>Camera</span>
@@ -377,8 +377,8 @@ export default function FaceVerificationModal({
 
             {/* Security Notice */}
             <div style={{
-              background: '#EFF6FF',
-              border: '1px solid #DBEAFE',
+              background: '#ecfdf5',
+              border: '1px solid #d1fae5',
               borderRadius: '12px',
               padding: '12px 14px',
               marginBottom: '22px',
@@ -386,8 +386,8 @@ export default function FaceVerificationModal({
               alignItems: 'flex-start',
               gap: '10px'
             }}>
-              <ShieldCheck size={18} color="#0B74F6" style={{ flexShrink: 0, marginTop: '2px' }} />
-              <span style={{ fontSize: '12.5px', color: '#1E40AF', lineHeight: 1.4 }}>
+              <ShieldCheck size={18} color="#10b981" style={{ flexShrink: 0, marginTop: '2px' }} />
+              <span style={{ fontSize: '12.5px', color: '#065f46', lineHeight: 1.4 }}>
                 This photo will be used only as your registered KYC face reference for identity verification and future attendance.
               </span>
             </div>
@@ -421,7 +421,7 @@ export default function FaceVerificationModal({
                   height: '46px',
                   borderRadius: '12px',
                   border: 'none',
-                  background: '#0B74F6',
+                  background: '#10b981',
                   color: '#FFFFFF',
                   fontSize: '14px',
                   fontWeight: 700,
@@ -430,7 +430,7 @@ export default function FaceVerificationModal({
                   alignItems: 'center',
                   justifyContent: 'center',
                   gap: '8px',
-                  boxShadow: '0 4px 14px rgba(11, 116, 246, 0.25)'
+                  boxShadow: '0 4px 14px rgba(16, 185, 129, 0.25)'
                 }}
               >
                 {loading ? <Loader2 size={16} className="animate-spin" /> : 'Continue'} <ArrowRight size={16} />
@@ -449,7 +449,7 @@ export default function FaceVerificationModal({
           >
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
               <span style={{ fontSize: '13.5px', fontWeight: 700, color: '#111827' }}>Capture Face Photo</span>
-              <span style={{ fontSize: '12px', fontWeight: 700, color: '#0B74F6', background: '#EFF6FF', padding: '2px 8px', borderRadius: '10px' }}>2 of 4</span>
+              <span style={{ fontSize: '12px', fontWeight: 700, color: '#10b981', background: '#ecfdf5', padding: '2px 8px', borderRadius: '10px' }}>2 of 4</span>
             </div>
 
             {/* Live Camera View with Face Oval Overlay */}
@@ -550,7 +550,7 @@ export default function FaceVerificationModal({
                   height: '46px',
                   borderRadius: '12px',
                   border: 'none',
-                  background: '#0B74F6',
+                  background: '#10b981',
                   color: '#FFFFFF',
                   fontSize: '14px',
                   fontWeight: 700,
@@ -559,7 +559,7 @@ export default function FaceVerificationModal({
                   alignItems: 'center',
                   justifyContent: 'center',
                   gap: '8px',
-                  boxShadow: '0 4px 14px rgba(11, 116, 246, 0.25)'
+                  boxShadow: '0 4px 14px rgba(16, 185, 129, 0.25)'
                 }}
               >
                 <Camera size={16} /> Capture Photo
@@ -578,7 +578,7 @@ export default function FaceVerificationModal({
           >
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
               <span style={{ fontSize: '13.5px', fontWeight: 700, color: '#111827' }}>Review Photo</span>
-              <span style={{ fontSize: '12px', fontWeight: 700, color: '#0B74F6', background: '#EFF6FF', padding: '2px 8px', borderRadius: '10px' }}>3 of 4</span>
+              <span style={{ fontSize: '12px', fontWeight: 700, color: '#10b981', background: '#ecfdf5', padding: '2px 8px', borderRadius: '10px' }}>3 of 4</span>
             </div>
 
             {/* Captured Preview Image */}
@@ -650,7 +650,7 @@ export default function FaceVerificationModal({
                   height: '46px',
                   borderRadius: '12px',
                   border: 'none',
-                  background: '#0B74F6',
+                  background: '#10b981',
                   color: '#FFFFFF',
                   fontSize: '14px',
                   fontWeight: 700,
@@ -659,7 +659,7 @@ export default function FaceVerificationModal({
                   alignItems: 'center',
                   justifyContent: 'center',
                   gap: '8px',
-                  boxShadow: '0 4px 14px rgba(11, 116, 246, 0.25)'
+                  boxShadow: '0 4px 14px rgba(16, 185, 129, 0.25)'
                 }}
               >
                 Use This Photo <ArrowRight size={16} />
@@ -683,7 +683,7 @@ export default function FaceVerificationModal({
                 height: '64px',
                 borderRadius: '50%',
                 border: '4px solid #E5E7EB',
-                borderTopColor: '#0B74F6',
+                borderTopColor: '#10b981',
                 marginBottom: '18px'
               }}
             />
@@ -714,7 +714,7 @@ export default function FaceVerificationModal({
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', color: '#111827', fontWeight: 600 }}>
                 <Check size={14} color="#16A34A" /> Storing securely
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', color: '#0B74F6', fontWeight: 600 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', color: '#10b981', fontWeight: 600 }}>
                 <Loader2 size={14} className="animate-spin" /> Finalizing enrollment...
               </div>
             </div>
@@ -776,7 +776,7 @@ export default function FaceVerificationModal({
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px' }}>
                 <span style={{ color: '#6B7280' }}>Reference</span>
-                <strong style={{ color: '#0B74F6' }}>KYC Biometric</strong>
+                <strong style={{ color: '#10b981' }}>KYC Biometric</strong>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px' }}>
                 <span style={{ color: '#6B7280' }}>Status</span>
@@ -793,12 +793,12 @@ export default function FaceVerificationModal({
                 height: '48px',
                 borderRadius: '12px',
                 border: 'none',
-                background: '#0B74F6',
+                background: '#10b981',
                 color: '#FFFFFF',
                 fontSize: '15px',
                 fontWeight: 700,
                 cursor: 'pointer',
-                boxShadow: '0 4px 14px rgba(11, 116, 246, 0.25)'
+                boxShadow: '0 4px 14px rgba(16, 185, 129, 0.25)'
               }}
             >
               Continue to Dashboard
@@ -862,7 +862,7 @@ export default function FaceVerificationModal({
                   height: '46px',
                   borderRadius: '12px',
                   border: 'none',
-                  background: '#0B74F6',
+                  background: '#10b981',
                   color: '#FFFFFF',
                   fontSize: '14px',
                   fontWeight: 700,

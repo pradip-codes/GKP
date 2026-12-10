@@ -1,10 +1,10 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, ActivityIndicator, Alert, Switch, RefreshControl, Modal } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../../contexts/ThemeContext';
 import { Icon } from '../../../components/Icon';
-import { colors } from '../../../theme/colors';
+import { colors, darkColors } from '../../../theme/colors';
 import { spacing } from '../../../theme/spacing';
 import {
   fetchWorkingHoursConfig,
@@ -24,8 +24,23 @@ import {
   type HolidayItem,
   type WorkingDaySchedule,
 } from '../../../services/working-hours.service';
+import { fetchEmployeesList, toggleEmployeeStatus, deleteEmployee } from '../../../services/super-admin.service';
 import i18n from '../../../i18n';
 import { useTranslation } from 'react-i18next';
+
+interface User {
+  id: string;
+  employee_code?: string;
+  user_code?: string;
+  name: string;
+  email?: string;
+  mobile?: string;
+  role: string;
+  starting_time?: string;
+  ending_time?: string;
+  weekly_working_days?: string;
+  status: 'active' | 'inactive' | 'scheduled';
+}
 
 
 const DAYS_OF_WEEK = [
@@ -50,14 +65,21 @@ const DEFAULT_SCHEDULE: Record<string, WorkingDaySchedule> = {
 
 export default function AdminWorkingHoursScreen() {
   useTranslation(); // subscribe to language changes
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
+  const C = isDark ? darkColors : colors;
   const router = useRouter();
-  const [activeTab, setActiveTab] = useState<'schedule' | 'extensions' | 'policies' | 'holidays'>('schedule');
+  const [activeTab, setActiveTab] = useState<'users' | 'extensions' | 'policies' | 'holidays'>('users');
+  const [userPage, setUserPage] = useState(1);
+  const [userPageSize, setUserPageSize] = useState<number | 'ALL'>(10);
 
   // Loading & refresh
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [savingSchedule, setSavingSchedule] = useState(false);
+
+  // Users state
+  const [users, setUsers] = useState<User[]>([]);
+  const [extensionsToday, setExtensionsToday] = useState<ExtensionItem[]>([]);
 
   // Schedule state
   const [schedule, setSchedule] = useState<Record<string, WorkingDaySchedule>>(DEFAULT_SCHEDULE);
@@ -73,7 +95,7 @@ export default function AdminWorkingHoursScreen() {
   const [submittingExtension, setSubmittingExtension] = useState(false);
 
   // Policies state
-  const [policies, setPolicies] = useState<DepartmentPolicyItem[]>([]);
+  const [policies, setPolicies] = useState<any[]>([]);
   const [showPolicyModal, setShowPolicyModal] = useState(false);
   const [policyDepartment, setPolicyDepartment] = useState('');
   const [policyStartTime, setPolicyStartTime] = useState('09:30 AM');
@@ -81,8 +103,15 @@ export default function AdminWorkingHoursScreen() {
   const [policyGrace, setPolicyGrace] = useState('15');
   const [savingPolicy, setSavingPolicy] = useState(false);
 
+  // Global Working Days modal state
+  const [showGlobalDaysModal, setShowGlobalDaysModal] = useState(false);
+  const [globalStartTime, setGlobalStartTime] = useState('09:00 AM');
+  const [globalEndTime, setGlobalEndTime] = useState('06:00 PM');
+  const [globalDays, setGlobalDays] = useState<string[]>(['Mon', 'Tue', 'Wed', 'Thu', 'Fri']);
+  const [savingGlobalDays, setSavingGlobalDays] = useState(false);
+
   // Holidays state
-  const [holidays, setHolidays] = useState<HolidayItem[]>([]);
+  const [holidays, setHolidays] = useState<any[]>([]);
   const [showHolidayModal, setShowHolidayModal] = useState(false);
   const [holidayTitle, setHolidayTitle] = useState('');
   const [holidayDate, setHolidayDate] = useState(new Date().toISOString().split('T')[0]);
@@ -94,13 +123,15 @@ export default function AdminWorkingHoursScreen() {
     else setLoading(true);
 
     try {
-      const [cfgRes, extRes, polRes, holRes] = await Promise.allSettled([
+      const [cfgRes, extRes, polRes, holRes, empRes] = await Promise.allSettled([
         fetchWorkingHoursConfig(),
         fetchExtensionHistory(),
         fetchPolicies(),
         fetchHolidays(),
+        fetchEmployeesList({ limit: 100 }),
       ]);
 
+      let hasCfgUsers = false;
       if (cfgRes.status === 'fulfilled' && cfgRes.value) {
         if (cfgRes.value.schedule) {
           setSchedule({ ...DEFAULT_SCHEDULE, ...cfgRes.value.schedule });
@@ -111,16 +142,53 @@ export default function AdminWorkingHoursScreen() {
         if (typeof cfgRes.value.enforce_strict_hours === 'boolean') {
           setEnforceStrict(cfgRes.value.enforce_strict_hours);
         }
+        // Extract users and extensionsToday from working-hours config if available
+        if (Array.isArray(cfgRes.value.users) && cfgRes.value.users.length > 0) {
+          setUsers(cfgRes.value.users);
+          hasCfgUsers = true;
+        }
+        if (cfgRes.value.extensionsToday) {
+          setExtensionsToday(cfgRes.value.extensionsToday);
+        }
+        if (Array.isArray(cfgRes.value.policies) && cfgRes.value.policies.length > 0) {
+          setPolicies(cfgRes.value.policies);
+        }
+        if (Array.isArray(cfgRes.value.holidays) && cfgRes.value.holidays.length > 0) {
+          setHolidays(cfgRes.value.holidays);
+        }
       }
 
       if (extRes.status === 'fulfilled') {
         setExtensions(extRes.value);
       }
-      if (polRes.status === 'fulfilled') {
-        setPolicies(polRes.value);
+      if (polRes.status === 'fulfilled' && Array.isArray(polRes.value) && polRes.value.length > 0) {
+        setPolicies((prev) => (prev.length > 0 ? prev : polRes.value));
       }
-      if (holRes.status === 'fulfilled') {
-        setHolidays(holRes.value);
+      if (holRes.status === 'fulfilled' && Array.isArray(holRes.value) && holRes.value.length > 0) {
+        setHolidays((prev) => (prev.length > 0 ? prev : holRes.value));
+      }
+      if (!hasCfgUsers && empRes.status === 'fulfilled' && empRes.value) {
+        // Fallback: use employees list only if working-hours didn't return users
+        const empData = empRes.value?.data || empRes.value?.employees || empRes.value;
+        if (Array.isArray(empData) && empData.length > 0) {
+          setUsers(empData.map((e: any, idx: number) => {
+            const formattedCode = e.displayUserId || e.employeeId || e.candidate_code || e.employee_code || e.user_code || `CAND${String(idx + 1).padStart(5, '0')}`;
+            return {
+              id: e.id,
+              displayUserId: formattedCode,
+              employee_code: formattedCode,
+              user_code: formattedCode,
+              name: e.name || e.full_name || e.user,
+              email: e.email,
+              mobile: e.mobile,
+              role: e.role || e.designation,
+              starting_time: e.starting_time || e.startTime || e.start_time,
+              ending_time: e.ending_time || e.endTime || e.end_time,
+              weekly_working_days: e.weekly_working_days || e.weeklyWorkingDays,
+              status: e.status || (e.is_active ? 'active' : 'inactive'),
+            };
+          }));
+        }
       }
     } catch (e) {
       console.warn('Error loading working hours data:', e);
@@ -128,7 +196,7 @@ export default function AdminWorkingHoursScreen() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [users.length]);
 
   useEffect(() => {
     loadAllData();
@@ -307,8 +375,628 @@ export default function AdminWorkingHoursScreen() {
     ]);
   };
 
+  // Toggle User Status
+  const handleToggleUserStatus = async (userId: string, currentStatus: string) => {
+    try {
+      await toggleEmployeeStatus(userId);
+      Alert.alert('Success', 'User status updated successfully.');
+      loadAllData();
+    } catch (err: any) {
+      Alert.alert('Error', err?.message || 'Could not update user status.');
+    }
+  };
+
+  // Delete User
+  const handleDeleteUser = (userId: string, userName: string) => {
+    Alert.alert('Delete User', `Are you sure you want to delete ${userName}?`, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            await deleteEmployee(userId);
+            Alert.alert('Deleted', 'User deleted successfully.');
+            loadAllData();
+          } catch (err: any) {
+            Alert.alert('Error', err?.message || 'Could not delete user.');
+          }
+        },
+      },
+    ]);
+  };
+
+  const styles = useMemo(() => StyleSheet.create({
+    safeArea: {
+    flex: 1,
+    backgroundColor: C.bg,
+    },
+    header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: spacing.md,
+    paddingVertical: 10,
+    backgroundColor: C.card,
+    borderBottomWidth: 1,
+    borderBottomColor: C.border,
+    },
+    backBtn: {
+    padding: 8,
+    borderRadius: 8,
+    backgroundColor: C.border,
+    marginRight: spacing.sm,
+    },
+    headerTextCol: {
+    flex: 1,
+    },
+    headerTitle: {
+    fontSize: 17,
+    fontWeight: '800',
+    color: C.text,
+    },
+    headerSub: {
+    fontSize: 12,
+    color: colors.textLight,
+    marginTop: 2,
+    },
+    actionRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    gap: 8,
+    },
+    actionBtn: {
+    flexBasis: '48%',
+    flexGrow: 1,
+    minHeight: 40,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    justifyContent: 'center',
+    },
+    actionBtnText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: colors.text,
+    },
+    kpiGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    paddingHorizontal: 12,
+    gap: 8,
+    paddingTop: 2,
+    paddingBottom: 8,
+    backgroundColor: C.card,
+    borderBottomWidth: 1,
+    borderBottomColor: C.border,
+    },
+    kpiCard: {
+    flexBasis: '48%',
+    flexGrow: 1,
+    padding: 10,
+    borderRadius: 8,
+    backgroundColor: C.bgSecondary,
+    borderWidth: 1,
+    borderColor: C.border,
+    alignItems: 'center',
+    },
+    kpiValue: {
+    fontSize: 17,
+    fontWeight: '800',
+    color: C.text,
+    },
+    kpiLabel: {
+    fontSize: 9,
+    fontWeight: '600',
+    color: C.text,
+    marginTop: 2,
+    },
+    tabBar: {
+    flexDirection: 'row',
+    backgroundColor: C.card,
+    borderBottomWidth: 1,
+    borderBottomColor: C.border,
+    height: 50,
+    },
+    tabItem: {
+    minWidth: 110,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderBottomWidth: 2,
+    borderBottomColor: 'transparent',
+    },
+    tabItemActive: {
+    borderBottomColor: '#008A60',
+    },
+    tabLabel: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: colors.textLight,
+    },
+    tabLabelActive: {
+    color: C.text,
+    fontWeight: '700',
+    },
+    container: {
+    flex: 1,
+    },
+    contentContainer: {
+    padding: spacing.md,
+    paddingBottom: 120,
+    },
+    centerContainer: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 40,
+    },
+    tableContainer: {
+    borderWidth: 1,
+    borderColor: C.border,
+    borderRadius: 8,
+    backgroundColor: C.card,
+    overflow: 'hidden',
+    },
+    tableWrapper: {
+    minWidth: 1080,
+    },
+    tableRow: {
+    flexDirection: 'row',
+    paddingVertical: 12,
+    paddingHorizontal: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: C.border,
+    alignItems: 'center',
+    },
+    tableHeader: {
+    backgroundColor: C.bg,
+    },
+    tableHeaderText: {
+    flex: 1,
+    fontSize: 11,
+    fontWeight: '700',
+    color: C.text,
+    textAlign: 'center',
+    },
+    tableRowEven: {
+    backgroundColor: C.card,
+    },
+    tableRowOdd: {
+    backgroundColor: isDark ? '#162032' : '#F1F5F9',
+    },
+    tableCell: {
+    flex: 1,
+    alignItems: 'center',
+    },
+    tableCellText: {
+    flex: 1,
+    fontSize: 11,
+    fontWeight: '600',
+    color: C.text,
+    textAlign: 'center',
+    },
+    tableCellSubText: {
+    fontSize: 9,
+    color: colors.textLight,
+    textAlign: 'center',
+    },
+    statusBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 12,
+    },
+    statusText: {
+    fontSize: 10,
+    fontWeight: '700',
+    textTransform: 'capitalize',
+    },
+    tableActions: {
+    flex: 2.2,
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 6,
+    },
+    tableActionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: C.border,
+    backgroundColor: C.bg,
+    },
+    tableActionLabel: {
+    fontSize: 10,
+    fontWeight: '600',
+    },
+    recordsBar: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginBottom: 10,
+    },
+    recordsSummaryText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: C.textLight,
+    },
+    pageSizeGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    },
+    pageSizeChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: C.border,
+    backgroundColor: C.card,
+    },
+    pageSizeChipActive: {
+    backgroundColor: '#1B74BB',
+    borderColor: '#1B74BB',
+    },
+    pageSizeText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: C.textLight,
+    },
+    pageSizeTextActive: {
+    color: '#FFFFFF',
+    },
+    paginationRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 12,
+    paddingVertical: 8,
+    paddingHorizontal: 4,
+    },
+    pageBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: C.border,
+    backgroundColor: C.card,
+    },
+    pageBtnDisabled: {
+    opacity: 0.45,
+    },
+    pageBtnText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: C.text,
+    },
+    pageInfoText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: C.textLight,
+    },
+    subtleText: {
+    fontSize: 12,
+    color: colors.textLight,
+    marginTop: 4,
+    lineHeight: 18,
+    },
+    card: {
+    backgroundColor: C.card,
+    borderRadius: 8,
+    padding: spacing.md,
+    borderWidth: 1,
+    borderColor: C.border,
+    marginBottom: spacing.md,
+    },
+    cardTitle: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: C.text,
+    },
+    toggleRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: spacing.md,
+    paddingTop: spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: C.border,
+    },
+    toggleLabel: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: C.text,
+    },
+    toggleSub: {
+    fontSize: 11,
+    color: colors.textLight,
+    marginTop: 2,
+    },
+    inputGroup: {
+    marginTop: spacing.md,
+    },
+    inputLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.border,
+    marginBottom: 6,
+    },
+    textInput: {
+    backgroundColor: C.bg,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: C.border,
+    padding: 10,
+    color: C.text,
+    fontSize: 13,
+    },
+    sectionHeading: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: C.text,
+    marginBottom: spacing.xs,
+    },
+    dayCard: {
+    backgroundColor: C.card,
+    borderRadius: 8,
+    padding: spacing.md,
+    borderWidth: 1,
+    borderColor: C.border,
+    marginBottom: 10,
+    },
+    dayCardOff: {
+    backgroundColor: '#1E293B80',
+    borderColor: '#33415560',
+    },
+    dayTopRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    },
+    dayIndicator: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    },
+    dayLabel: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: C.text,
+    },
+    timeInputsRow: {
+    flexDirection: 'row',
+    gap: 12,
+    marginTop: 12,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: C.border,
+    },
+    timeLabel: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: colors.textLight,
+    marginBottom: 4,
+    },
+    timeInput: {
+    backgroundColor: C.bg,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: C.border,
+    padding: 8,
+    color: C.text,
+    fontSize: 13,
+    fontWeight: '700',
+    textAlign: 'center',
+    },
+    offDayNotice: {
+    fontSize: 11,
+    color: colors.textLight,
+    marginTop: 8,
+    fontStyle: 'italic',
+    },
+    saveBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: '#008A60',
+    borderRadius: 8,
+    paddingVertical: 14,
+    marginTop: spacing.md,
+    marginBottom: spacing.xl,
+    },
+    saveBtnText: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: C.text,
+    },
+    actionHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginBottom: spacing.md,
+    },
+    addBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#008A60',
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+    },
+    addBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: C.text,
+    },
+    itemCard: {
+    backgroundColor: C.card,
+    borderRadius: 8,
+    padding: spacing.md,
+    borderWidth: 1,
+    borderColor: C.border,
+    marginBottom: 10,
+    },
+    itemTopRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    },
+    itemTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: C.text,
+    },
+    itemDate: {
+    fontSize: 11,
+    color: colors.textLight,
+    marginTop: 2,
+    },
+    itemReason: {
+    fontSize: 12,
+    color: colors.border,
+    fontStyle: 'italic',
+    marginTop: 8,
+    },
+    itemMeta: {
+    fontSize: 11,
+    color: '#38BDF8',
+    marginTop: 6,
+    },
+    deleteSmallBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingVertical: 4,
+    paddingHorizontal: 8,
+    borderRadius: 6,
+    backgroundColor: '#EF444415',
+    },
+    deleteSmallText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#EF4444',
+    },
+    optionalBadge: {
+    fontSize: 11,
+    color: '#F59E0B',
+    fontWeight: '700',
+    marginTop: 6,
+    },
+    emptyTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: C.text,
+    marginTop: 10,
+    },
+    emptySubText: {
+    fontSize: 12,
+    color: colors.textLight,
+    marginTop: 4,
+    textAlign: 'center',
+    },
+    modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.7)',
+    justifyContent: 'center',
+    padding: spacing.lg,
+    },
+    modalCard: {
+    backgroundColor: C.card,
+    borderRadius: 8,
+    padding: spacing.lg,
+    borderWidth: 1,
+    borderColor: C.border,
+    },
+    modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: spacing.md,
+    },
+    modalTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: C.text,
+    },
+    scopeRow: {
+    flexDirection: 'row',
+    gap: 8,
+    },
+    scopeBtn: {
+    flex: 1,
+    paddingVertical: 8,
+    alignItems: 'center',
+    borderRadius: 8,
+    backgroundColor: C.bg,
+    borderWidth: 1,
+    borderColor: C.border,
+    },
+    scopeBtnActive: {
+    backgroundColor: '#008A60',
+    borderColor: '#008A60',
+    },
+    scopeBtnText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: colors.textLight,
+    },
+    scopeBtnTextActive: {
+    color: C.text,
+    },
+    modalActions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: 10,
+    marginTop: spacing.lg,
+    },
+    modalCancelBtn: {
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    borderRadius: 8,
+    backgroundColor: C.border,
+    },
+    modalCancelText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: C.text,
+    },
+    modalSubmitBtn: {
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    borderRadius: 8,
+    backgroundColor: '#008A60',
+    },
+    modalSubmitText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: C.text,
+    },
+  }), [isDark, colors]);
+
+
+
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView style={styles.safeArea} edges={[]}>
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
@@ -320,52 +1008,108 @@ export default function AdminWorkingHoursScreen() {
         </View>
       </View>
 
-      {/* Tabs */}
-      <View style={styles.tabBar}>
-        <TouchableOpacity
-          style={[styles.tabItem, activeTab === 'schedule' && styles.tabItemActive]}
-          onPress={() => setActiveTab('schedule')}
-        >
-          <Icon name="clock" size={15} color={activeTab === 'schedule' ? '#008A60' : colors.textLight} />
-          <Text style={[styles.tabLabel, activeTab === 'schedule' && styles.tabLabelActive]}>{i18n.t('working_hours.schedule','Schedule')} </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[styles.tabItem, activeTab === 'extensions' && styles.tabItemActive]}
-          onPress={() => setActiveTab('extensions')}
-        >
-          <Icon name="zap" size={15} color={activeTab === 'extensions' ? '#008A60' : colors.textLight} />
-          <Text style={[styles.tabLabel, activeTab === 'extensions' && styles.tabLabelActive]}>
-            Extensions ({extensions.length})
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[styles.tabItem, activeTab === 'policies' && styles.tabItemActive]}
-          onPress={() => setActiveTab('policies')}
-        >
-          <Icon name="briefcase" size={15} color={activeTab === 'policies' ? '#008A60' : colors.textLight} />
-          <Text style={[styles.tabLabel, activeTab === 'policies' && styles.tabLabelActive]}>
-            Shifts ({policies.length})
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[styles.tabItem, activeTab === 'holidays' && styles.tabItemActive]}
-          onPress={() => setActiveTab('holidays')}
-        >
-          <Icon name="calendar" size={15} color={activeTab === 'holidays' ? '#008A60' : colors.textLight} />
-          <Text style={[styles.tabLabel, activeTab === 'holidays' && styles.tabLabelActive]}>
-            Holidays ({holidays.length})
-          </Text>
-        </TouchableOpacity>
-      </View>
-
       <ScrollView
         style={styles.container}
         contentContainerStyle={styles.contentContainer}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadAllData(true)} colors={['#008A60']} />}
       >
+        {/* Action Buttons */}
+        <View style={styles.actionRow}>
+          <TouchableOpacity
+            style={styles.actionBtn}
+            onPress={() => setShowGlobalDaysModal(true)}
+          >
+            <Icon name="calendar" size={18} color="#008A60" />
+            <Text style={styles.actionBtnText}>Global Working Days</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.actionBtn}
+            onPress={() => {
+              setActiveTab('holidays');
+              setShowHolidayModal(true);
+            }}
+          >
+            <Icon name="plus-circle" size={18} color="#008A60" />
+            <Text style={styles.actionBtnText}>Add Holiday</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.actionBtn}
+            onPress={() => router.push('/super-admin/employees')}
+          >
+            <Icon name="people" size={18} color="#008A60" />
+            <Text style={styles.actionBtnText}>Manage Users</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.actionBtn}
+            onPress={() => setShowExtendModal(true)}
+          >
+            <Icon name="time" size={18} color="#008A60" />
+            <Text style={styles.actionBtnText}>Extend Time</Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* KPI Cards */}
+        <View style={styles.kpiGrid}>
+          <View style={styles.kpiCard}>
+            <Text style={styles.kpiValue}>{users.length}</Text>
+            <Text style={styles.kpiLabel}>Total Staff Records</Text>
+          </View>
+          <View style={styles.kpiCard}>
+            <Text style={styles.kpiValue}>{users.filter((u: any) => String(u.accountStatus || u.status || '').toLowerCase() === 'active').length}</Text>
+            <Text style={styles.kpiLabel}>Active Accounts</Text>
+          </View>
+          <View style={styles.kpiCard}>
+            <Text style={styles.kpiValue}>{users.filter((u: any) => String(u.accountStatus || u.status || '').toLowerCase() !== 'active').length}</Text>
+            <Text style={styles.kpiLabel}>Inactive Accounts</Text>
+          </View>
+          <View style={styles.kpiCard}>
+            <Text style={styles.kpiValue}>{extensionsToday.length}</Text>
+            <Text style={styles.kpiLabel}>Extensions Today</Text>
+          </View>
+        </View>
+
+        {/* Tabs */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, marginBottom: spacing.sm }} contentContainerStyle={styles.tabBar}>
+          <TouchableOpacity
+            style={[styles.tabItem, activeTab === 'users' && styles.tabItemActive]}
+            onPress={() => setActiveTab('users')}
+          >
+            <Icon name="people" size={15} color={activeTab === 'users' ? '#1B74BB' : colors.textLight} />
+            <Text style={[styles.tabLabel, activeTab === 'users' && styles.tabLabelActive]}>
+              Users ({users.length})
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.tabItem, activeTab === 'policies' && styles.tabItemActive]}
+            onPress={() => setActiveTab('policies')}
+          >
+            <Icon name="briefcase" size={15} color={activeTab === 'policies' ? '#1B74BB' : colors.textLight} />
+            <Text style={[styles.tabLabel, activeTab === 'policies' && styles.tabLabelActive]}>
+              Weekly Policies ({policies.length})
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.tabItem, activeTab === 'holidays' && styles.tabItemActive]}
+            onPress={() => setActiveTab('holidays')}
+          >
+            <Icon name="calendar" size={15} color={activeTab === 'holidays' ? '#1B74BB' : colors.textLight} />
+            <Text style={[styles.tabLabel, activeTab === 'holidays' && styles.tabLabelActive]}>
+              Holidays Calendar ({holidays.length})
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.tabItem, activeTab === 'extensions' && styles.tabItemActive]}
+            onPress={() => setActiveTab('extensions')}
+          >
+            <Icon name="time" size={15} color={activeTab === 'extensions' ? '#1B74BB' : colors.textLight} />
+            <Text style={[styles.tabLabel, activeTab === 'extensions' && styles.tabLabelActive]}>
+              Extension Logs ({extensions.length})
+            </Text>
+          </TouchableOpacity>
+        </ScrollView>
         {loading && !refreshing ? (
           <View style={styles.centerContainer}>
             <ActivityIndicator size="large" color={'#008A60'} />
@@ -373,215 +1117,254 @@ export default function AdminWorkingHoursScreen() {
           </View>
         ) : (
           <>
-            {/* TAB 1: WEEKLY SCHEDULE */}
-            {activeTab === 'schedule' && (
+            {/* TAB 1: USERS */}
+            {activeTab === 'users' && (() => {
+              const totalUsers = users.length;
+              const effectiveSize = userPageSize === 'ALL' ? Math.max(totalUsers, 1) : userPageSize;
+              const totalPages = Math.max(1, Math.ceil(totalUsers / effectiveSize));
+              const safePage = Math.min(userPage, totalPages);
+              const startIdx = userPageSize === 'ALL' ? 0 : (safePage - 1) * effectiveSize;
+              const endIdx = userPageSize === 'ALL' ? totalUsers : Math.min(startIdx + effectiveSize, totalUsers);
+              const pagedUsers = users.slice(startIdx, endIdx);
+
+              return (
               <View>
-                {/* Global Rules Card */}
-                <View style={styles.card}>
-                  <Text style={styles.cardTitle}>{i18n.t('working_hours.global_working_hours_policy','Global Working Hours Policy')} </Text>
-                  <Text style={styles.subtleText}>
-                    Enforces strict check-in windows, late-arrival markers, and automatic checkout cutoffs.
+                {/* Records count & Page Size Selector */}
+                <View style={styles.recordsBar}>
+                  <Text style={styles.recordsSummaryText}>
+                    {totalUsers === 0
+                      ? 'Showing 0 records'
+                      : `Showing ${startIdx + 1}-${endIdx} of ${totalUsers} records`}
                   </Text>
-
-                  <View style={styles.toggleRow}>
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.toggleLabel}>{i18n.t('working_hours.enforce_strict_attendance_hours','Enforce Strict Attendance Hours')} </Text>
-                      <Text style={styles.toggleSub}>{i18n.t('working_hours.mark_employees_late_after_scheduled_shift_start','Mark employees late after scheduled shift start')} </Text>
-                    </View>
-                    <Switch
-                      value={enforceStrict}
-                      onValueChange={setEnforceStrict}
-                      trackColor={{ false: '#334155', true: '#008A60' }}
-                    />
-                  </View>
-
-                  <View style={styles.inputGroup}>
-                    <Text style={styles.inputLabel}>{i18n.t('working_hours.grace_period_allowance_minutes','Grace Period Allowance (minutes)')} </Text>
-                    <TextInput
-                      style={styles.textInput}
-                      keyboardType="numeric"
-                      value={String(gracePeriod)}
-                      onChangeText={(val) => setGracePeriod(parseInt(val, 10) || 0)}
-                    />
+                  <View style={styles.pageSizeGroup}>
+                    <Text style={styles.recordsSummaryText}>Show:</Text>
+                    {([10, 25, 50, 'ALL'] as const).map((opt) => {
+                      const active = userPageSize === opt;
+                      return (
+                        <TouchableOpacity
+                          key={String(opt)}
+                          style={[styles.pageSizeChip, active && styles.pageSizeChipActive]}
+                          onPress={() => {
+                            setUserPageSize(opt);
+                            setUserPage(1);
+                          }}
+                        >
+                          <Text style={[styles.pageSizeText, active && styles.pageSizeTextActive]}>
+                            {opt === 'ALL' ? 'All' : String(opt)}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
                   </View>
                 </View>
 
-                {/* Day-by-Day Working Hours List */}
-                <Text style={styles.sectionHeading}>{i18n.t('working_hours.weekly_working_days','Weekly Working Days')} </Text>
-                {DAYS_OF_WEEK.map((day) => {
-                  const dayCfg = schedule[day.key] || { is_working: false, start_time: '09:00 AM', end_time: '06:00 PM' };
-                  return (
-                    <View key={day.key} style={[styles.dayCard, !dayCfg.is_working && styles.dayCardOff]}>
-                      <View style={styles.dayTopRow}>
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                          <View
-                            style={[
-                              styles.dayIndicator,
-                              { backgroundColor: dayCfg.is_working ? colors.success : colors.textMid },
-                            ]}
-                          />
-                          <Text style={styles.dayLabel}>{day.label}</Text>
-                        </View>
-                        <Switch
-                          value={dayCfg.is_working}
-                          onValueChange={() => handleToggleDay(day.key)}
-                          trackColor={{ false: '#334155', true: '#008A60' }}
-                        />
+                <View style={styles.tableContainer}>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                    <View style={styles.tableWrapper}>
+                      {/* Table Header */}
+                      <View style={[styles.tableRow, styles.tableHeader]}>
+                        <Text style={styles.tableHeaderText}>User ID</Text>
+                        <Text style={[styles.tableHeaderText, { flex: 1.8 }]}>User Name</Text>
+                        <Text style={styles.tableHeaderText}>Role</Text>
+                        <Text style={styles.tableHeaderText}>Starting Time</Text>
+                        <Text style={styles.tableHeaderText}>Ending Time</Text>
+                        <Text style={styles.tableHeaderText}>Weekly Working Days</Text>
+                        <Text style={styles.tableHeaderText}>Status</Text>
+                        <Text style={[styles.tableHeaderText, { flex: 2.2 }]}>Actions</Text>
                       </View>
-
-                      {dayCfg.is_working ? (
-                        <View style={styles.timeInputsRow}>
-                          <View style={{ flex: 1 }}>
-                            <Text style={styles.timeLabel}>{i18n.t('working_hours.start_shift','Start Shift')} </Text>
-                            <TextInput
-                              style={styles.timeInput}
-                              value={dayCfg.start_time}
-                              onChangeText={(v) => handleUpdateTime(day.key, 'start_time', v)}
-                              placeholder={i18n.t('working_hours.09_00_am','09:00 AM')}
-                              placeholderTextColor="#64748B"
-                            />
-                          </View>
-                          <View style={{ justifyContent: 'center', paddingTop: 16 }}>
-                            <Text style={{ color: colors.textMid, fontWeight: '700' }}>→</Text>
-                          </View>
-                          <View style={{ flex: 1 }}>
-                            <Text style={styles.timeLabel}>{i18n.t('working_hours.end_shift','End Shift')} </Text>
-                            <TextInput
-                              style={styles.timeInput}
-                              value={dayCfg.end_time}
-                              onChangeText={(v) => handleUpdateTime(day.key, 'end_time', v)}
-                              placeholder={i18n.t('working_hours.06_00_pm','06:00 PM')}
-                              placeholderTextColor="#64748B"
-                            />
-                          </View>
-                        </View>
-                      ) : (
-                        <Text style={styles.offDayNotice}>{i18n.t('working_hours.non_working_weekend_designated_off_day','Non-working weekend / designated off-day')} </Text>
-                      )}
-                    </View>
-                  );
-                })}
-
-                {/* Save Button */}
-                <TouchableOpacity
-                  style={[styles.saveBtn, savingSchedule && { opacity: 0.7 }]}
-                  onPress={handleSaveSchedule}
-                  disabled={savingSchedule}
-                >
-                  {savingSchedule ? (
-                    <ActivityIndicator size="small" color="#fff" />
-                  ) : (
-                    <>
-                      <Icon name="check" size={16} color="#fff" />
-                      <Text style={styles.saveBtnText}>{i18n.t('working_hours.save_working_hours_schedule','Save Working Hours Schedule')} </Text>
-                    </>
-                  )}
-                </TouchableOpacity>
-              </View>
-            )}
-
-            {/* TAB 2: EXTENSIONS */}
-            {activeTab === 'extensions' && (
-              <View>
-                <View style={styles.actionHeaderRow}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.sectionHeading}>{i18n.t('working_hours.daily_overtime_extensions','Daily Overtime Extensions')} </Text>
-                    <Text style={styles.subtleText}>{i18n.t('working_hours.extend_system_check_out_cutoffs_for_operations_o','Extend system check-out cutoffs for operations or sales pushes.')} </Text>
-                  </View>
-                  <TouchableOpacity style={styles.addBtn} onPress={() => setShowExtendModal(true)}>
-                    <Icon name="plus" size={14} color="#fff" />
-                    <Text style={styles.addBtnText}>{i18n.t('working_hours.grant_extension','Grant Extension')} </Text>
-                  </TouchableOpacity>
-                </View>
-
-                {extensions.length === 0 ? (
-                  <View style={styles.centerContainer}>
-                    <Icon name="clock" size={42} color="#64748B" />
-                    <Text style={styles.emptyTitle}>{i18n.t('working_hours.no_active_extensions','No Active Extensions')} </Text>
-                    <Text style={styles.emptySubText}>
-                      No temporary daily overtime hours currently active for staff.
-                    </Text>
-                  </View>
-                ) : (
-                  extensions.map((ext) => (
-                    <View key={ext.id} style={styles.itemCard}>
-                      <View style={styles.itemTopRow}>
-                        <View>
-                          <Text style={styles.itemTitle}>Extended until {ext.extended_until}</Text>
-                          <Text style={styles.itemDate}>
-                            Date: {ext.extension_date} • Target: {ext.target_type}
+                      {/* Table Body */}
+                      {totalUsers === 0 ? (
+                        <View style={styles.centerContainer}>
+                          <Icon name="people" size={42} color="#64748B" />
+                          <Text style={styles.emptyTitle}>No Users Found</Text>
+                          <Text style={styles.emptySubText}>
+                            No staff records available.
                           </Text>
                         </View>
-                        <TouchableOpacity
-                          style={styles.deleteSmallBtn}
-                          onPress={() => handleRevokeExtension(ext.id)}
-                        >
-                          <Icon name="trash" size={14} color="#EF4444" />
-                          <Text style={styles.deleteSmallText}>{i18n.t('working_hours.revoke','Revoke')} </Text>
-                        </TouchableOpacity>
-                      </View>
-                      <Text style={styles.itemReason}>"{ext.reason}"</Text>
-                      {ext.granted_by_name && (
-                        <Text style={styles.itemMeta}>Authorized by: {ext.granted_by_name}</Text>
+                      ) : (
+                        pagedUsers.map((user: any, index: number) => {
+                          const displayId = user.employee_id || user.candidate_code || user.partner_code || user.employee_code || user.user_code || user.displayUserId || user.employeeId || `CAND${String(startIdx + index + 1).padStart(5, '0')}`;
+                          const displayName = user.user || user.full_name || user.name || '—';
+                          const displayEmail = user.email || user.mobile || '';
+                          const startT = user.startTime || user.start_time || user.starting_time || '-';
+                          const endT = user.endTime || user.end_time || user.ending_time || '-';
+                          const rawDays = user.weeklyWorkingDays ?? user.weekly_working_days;
+                          const daysStr = Array.isArray(rawDays) ? rawDays.join(', ') : (rawDays || '-');
+                          const st = String(user.accountStatus || user.status || 'active').toLowerCase();
+                          return (
+                          <View key={user.id || `${displayId}-${startIdx + index}`} style={[styles.tableRow, index % 2 === 0 ? styles.tableRowEven : styles.tableRowOdd]}>
+                            <Text style={[styles.tableCellText, { color: '#1B74BB', fontWeight: '700' }]} numberOfLines={1}>
+                              {displayId}
+                            </Text>
+                            <View style={[styles.tableCell, { flex: 1.8, paddingHorizontal: 4 }]}>
+                              <Text style={[styles.tableCellText, { flex: 0 }]} numberOfLines={1}>
+                                {displayName}
+                              </Text>
+                              {displayEmail ? (
+                                <Text style={styles.tableCellSubText} numberOfLines={1}>
+                                  {displayEmail}
+                                </Text>
+                              ) : null}
+                            </View>
+                            <Text style={styles.tableCellText} numberOfLines={1}>{user.role || '-'}</Text>
+                            <Text style={styles.tableCellText} numberOfLines={1}>{startT}</Text>
+                            <Text style={styles.tableCellText} numberOfLines={1}>{endT}</Text>
+                            <Text style={styles.tableCellText} numberOfLines={2}>{daysStr}</Text>
+                            <View style={[styles.statusBadge, { backgroundColor: st === 'active' ? '#10B98120' : '#EF444420' }]}>
+                              <Text style={[styles.statusText, { color: st === 'active' ? '#10B981' : '#EF4444' }]}>
+                                {st}
+                              </Text>
+                            </View>
+                            <View style={styles.tableActions}>
+                              <TouchableOpacity
+                                style={styles.tableActionBtn}
+                                onPress={() => router.push(`/super-admin/employees`)}
+                              >
+                                <Icon name="create" size={13} color="#38BDF8" />
+                                <Text style={[styles.tableActionLabel, { color: '#38BDF8' }]}>Edit</Text>
+                              </TouchableOpacity>
+                              <TouchableOpacity
+                                style={styles.tableActionBtn}
+                                onPress={() => handleToggleUserStatus(user.id, st)}
+                              >
+                                <Icon name={st === 'active' ? 'close-circle' : 'checkmark-circle'} size={13} color={st === 'active' ? '#F59E0B' : '#10B981'} />
+                                <Text style={[styles.tableActionLabel, { color: st === 'active' ? '#F59E0B' : '#10B981' }]}>
+                                  {st === 'active' ? 'Deactivate' : 'Activate'}
+                                </Text>
+                              </TouchableOpacity>
+                              <TouchableOpacity
+                                style={styles.tableActionBtn}
+                                onPress={() => handleDeleteUser(user.id, displayName)}
+                              >
+                                <Icon name="trash" size={13} color="#EF4444" />
+                                <Text style={[styles.tableActionLabel, { color: '#EF4444' }]}>Delete</Text>
+                              </TouchableOpacity>
+                            </View>
+                          </View>
+                          );
+                        })
                       )}
                     </View>
-                  ))
+                  </ScrollView>
+                </View>
+
+                {/* Prev / Next Pagination Controls */}
+                {userPageSize !== 'ALL' && totalUsers > 0 && (
+                  <View style={styles.paginationRow}>
+                    <TouchableOpacity
+                      style={[styles.pageBtn, safePage <= 1 && styles.pageBtnDisabled]}
+                      disabled={safePage <= 1}
+                      onPress={() => setUserPage((p) => Math.max(1, p - 1))}
+                    >
+                      <Icon name="chevron-back" size={14} color={colors.text} />
+                      <Text style={styles.pageBtnText}>Prev</Text>
+                    </TouchableOpacity>
+                    <Text style={styles.pageInfoText}>
+                      Page {safePage} of {totalPages}
+                    </Text>
+                    <TouchableOpacity
+                      style={[styles.pageBtn, safePage >= totalPages && styles.pageBtnDisabled]}
+                      disabled={safePage >= totalPages}
+                      onPress={() => setUserPage((p) => Math.min(totalPages, p + 1))}
+                    >
+                      <Text style={styles.pageBtnText}>Next</Text>
+                      <Icon name="chevron-forward" size={14} color={colors.text} />
+                    </TouchableOpacity>
+                  </View>
                 )}
               </View>
-            )}
+              );
+            })()}
 
-            {/* TAB 3: POLICIES */}
+            {/* TAB 2: WEEKLY POLICIES */}
             {activeTab === 'policies' && (
               <View>
                 <View style={styles.actionHeaderRow}>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.sectionHeading}>{i18n.t('working_hours.department_shift_policies','Department Shift Policies')} </Text>
-                    <Text style={styles.subtleText}>{i18n.t('working_hours.custom_working_schedules_for_support_operations_','Custom working schedules for Support, Operations, KYC & Sales.')} </Text>
+                    <Text style={styles.sectionHeading}>Organization Shift Policies</Text>
+                    <Text style={styles.subtleText}>Precedence: Specific User &gt; Designation &gt; Role &gt; Global Default</Text>
                   </View>
                   <TouchableOpacity style={styles.addBtn} onPress={() => setShowPolicyModal(true)}>
                     <Icon name="plus" size={14} color="#fff" />
-                    <Text style={styles.addBtnText}>{i18n.t('working_hours.add_shift','Add Shift')} </Text>
+                    <Text style={styles.addBtnText}>Create Policy</Text>
                   </TouchableOpacity>
                 </View>
 
                 {policies.length === 0 ? (
                   <View style={styles.centerContainer}>
                     <Icon name="briefcase" size={42} color="#64748B" />
-                    <Text style={styles.emptyTitle}>{i18n.t('working_hours.no_department_shifts','No Department Shifts')} </Text>
+                    <Text style={styles.emptyTitle}>{i18n.t('working_hours.no_department_shifts','No Shift Policies')} </Text>
                     <Text style={styles.emptySubText}>
-                      All departments currently follow the default global company schedule.
+                      All staff currently follow the default global company schedule.
                     </Text>
                   </View>
                 ) : (
-                  policies.map((p) => (
+                  policies.map((p: any) => {
+                    const scopeType = String(p.scope_type || 'DEPARTMENT').toUpperCase();
+                    const policyName = p.name || p.department || 'Shift Policy';
+                    const sched = p.schedule_config;
+                    return (
                     <View key={p.id} style={styles.itemCard}>
                       <View style={styles.itemTopRow}>
-                        <View>
-                          <Text style={styles.itemTitle}>{p.department}</Text>
-                          <Text style={styles.itemDate}>
-                            Shift Hours: {p.start_time} - {p.end_time}
-                          </Text>
+                        <View style={{ flex: 1 }}>
+                          <View style={{ alignSelf: 'flex-start', backgroundColor: scopeType === 'GLOBAL' ? '#EEF2FF' : scopeType === 'USER' ? '#FEF3C7' : '#F0FDF4', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6, marginBottom: 4 }}>
+                            <Text style={{ fontSize: 10, fontWeight: '800', color: scopeType === 'GLOBAL' ? '#4F46E5' : scopeType === 'USER' ? '#D97706' : '#166534' }}>SCOPE: {scopeType}</Text>
+                          </View>
+                          <Text style={styles.itemTitle}>{policyName}</Text>
+                          {scopeType === 'ROLE' && Array.isArray(p.roles) && (
+                            <Text style={styles.itemDate}>Roles: {p.roles.join(', ')}</Text>
+                          )}
+                          {scopeType === 'DESIGNATION' && Array.isArray(p.designations) && (
+                            <Text style={styles.itemDate}>Designations: {p.designations.join(', ')}</Text>
+                          )}
+                          {scopeType === 'USER' && (
+                            <Text style={styles.itemDate}>User: {p.user_name || p.user_email || 'Specific User'}</Text>
+                          )}
+                          {scopeType === 'GLOBAL' && (
+                            <Text style={styles.itemDate}>Default organizational schedule applied to all staff</Text>
+                          )}
                         </View>
-                        <TouchableOpacity
-                          style={styles.deleteSmallBtn}
-                          onPress={() => handleDeletePolicy(p.id, p.department)}
-                        >
-                          <Icon name="trash" size={14} color="#EF4444" />
-                        </TouchableOpacity>
+                        {scopeType !== 'GLOBAL' && (
+                          <TouchableOpacity
+                            style={styles.deleteSmallBtn}
+                            onPress={() => handleDeletePolicy(p.id, policyName)}
+                          >
+                            <Icon name="trash" size={14} color="#EF4444" />
+                          </TouchableOpacity>
+                        )}
                       </View>
-                      <Text style={styles.itemMeta}>Grace period: {p.grace_period_mins} mins</Text>
+                      {sched && typeof sched === 'object' ? (
+                        <View style={{ marginTop: 10, backgroundColor: C.bgSecondary, padding: 10, borderRadius: 8, gap: 4 }}>
+                          {DAYS_OF_WEEK.map((d) => {
+                            const item = sched[d.key] || { is_working: true, start_time: '09:00 AM', end_time: '06:00 PM' };
+                            return (
+                              <View key={d.key} style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                                <Text style={{ fontSize: 11.5, fontWeight: '600', color: item.is_working ? C.text : C.textLight }}>{d.label}</Text>
+                                {item.is_working ? (
+                                  <Text style={{ fontSize: 11.5, fontWeight: '700', color: '#4F46E5' }}>{item.start_time} - {item.end_time}</Text>
+                                ) : (
+                                  <Text style={{ fontSize: 11.5, fontWeight: '700', color: '#EF4444' }}>Off</Text>
+                                )}
+                              </View>
+                            );
+                          })}
+                        </View>
+                      ) : (
+                        <Text style={styles.itemMeta}>Shift Hours: {p.start_time || '09:00 AM'} - {p.end_time || '06:00 PM'} • Grace: {p.grace_period_mins ?? 15} mins</Text>
+                      )}
                     </View>
-                  ))
+                    );
+                  })
                 )}
               </View>
             )}
 
-            {/* TAB 4: HOLIDAYS */}
+            {/* TAB 3: HOLIDAYS CALENDAR */}
             {activeTab === 'holidays' && (
               <View>
                 <View style={styles.actionHeaderRow}>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.sectionHeading}>{i18n.t('working_hours.company_bank_holidays','Company & Bank Holidays')} </Text>
+                    <Text style={styles.sectionHeading}>Holiday Calendar & Scheduled Days Off</Text>
                     <Text style={styles.subtleText}>{i18n.t('working_hours.automatic_attendance_exemptions_and_holiday_cale','Automatic attendance exemptions and holiday calendar.')} </Text>
                   </View>
                   <TouchableOpacity style={styles.addBtn} onPress={() => setShowHolidayModal(true)}>
@@ -593,27 +1376,108 @@ export default function AdminWorkingHoursScreen() {
                 {holidays.length === 0 ? (
                   <View style={styles.centerContainer}>
                     <Icon name="calendar" size={42} color="#64748B" />
-                    <Text style={styles.emptyTitle}>{i18n.t('working_hours.no_holidays_configured','No Holidays Configured')} </Text>
+                    <Text style={styles.emptyTitle}>{i18n.t('working_hours.no_holidays_configured','No Holiday Records Configured')} </Text>
                     <Text style={styles.emptySubText}>{i18n.t('working_hours.add_official_holidays_to_exempt_staff_from_check','Add official holidays to exempt staff from check-ins.')} </Text>
                   </View>
                 ) : (
-                  holidays.map((h) => (
+                  holidays.map((h: any) => {
+                    const hName = h.holiday_name || h.title || 'Holiday';
+                    const hDate = h.holiday_date ? String(h.holiday_date).split('T')[0] : '';
+                    const hScope = h.scope_type || 'GLOBAL';
+                    const hActive = h.is_active !== false;
+                    return (
                     <View key={h.id} style={styles.itemCard}>
                       <View style={styles.itemTopRow}>
-                        <View>
-                          <Text style={styles.itemTitle}>{h.title}</Text>
-                          <Text style={styles.itemDate}>📅 {h.holiday_date}</Text>
+                        <View style={{ flex: 1 }}>
+                          <Text style={styles.itemTitle}>{hName}</Text>
+                          <Text style={styles.itemDate}>📅 {hDate}</Text>
+                          <View style={{ flexDirection: 'row', gap: 6, marginTop: 6 }}>
+                            <View style={{ backgroundColor: hScope === 'GLOBAL' ? '#EEF2FF' : '#F0FDF4', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6 }}>
+                              <Text style={{ fontSize: 10, fontWeight: '800', color: hScope === 'GLOBAL' ? '#4F46E5' : '#166534' }}>{hScope}</Text>
+                            </View>
+                            <View style={{ backgroundColor: hActive ? '#DCFCE7' : '#FEE2E2', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6 }}>
+                              <Text style={{ fontSize: 10, fontWeight: '800', color: hActive ? '#15803D' : '#B91C1C' }}>{hActive ? 'Active' : 'Inactive'}</Text>
+                            </View>
+                          </View>
                         </View>
                         <TouchableOpacity
                           style={styles.deleteSmallBtn}
-                          onPress={() => handleDeleteHoliday(h.id, h.title)}
+                          onPress={() => handleDeleteHoliday(h.id, hName)}
                         >
                           <Icon name="trash" size={14} color="#EF4444" />
                         </TouchableOpacity>
                       </View>
                       {h.is_optional && <Text style={styles.optionalBadge}>{i18n.t('working_hours.optional_restricted_holiday','Optional / Restricted Holiday')} </Text>}
                     </View>
-                  ))
+                    );
+                  })
+                )}
+              </View>
+            )}
+
+            {/* TAB 4: EXTENSION LOGS */}
+            {activeTab === 'extensions' && (
+              <View>
+                <View style={styles.actionHeaderRow}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.sectionHeading}>Working Hour Extensions History</Text>
+                    <Text style={styles.subtleText}>{i18n.t('working_hours.extend_system_check_out_cutoffs_for_operations_o','Extend system check-out cutoffs for operations or sales pushes.')} </Text>
+                  </View>
+                  <TouchableOpacity style={styles.addBtn} onPress={() => setShowExtendModal(true)}>
+                    <Icon name="plus" size={14} color="#fff" />
+                    <Text style={styles.addBtnText}>{i18n.t('working_hours.grant_extension','Grant Extension')} </Text>
+                  </TouchableOpacity>
+                </View>
+
+                {extensions.length === 0 ? (
+                  <View style={styles.centerContainer}>
+                    <Icon name="clock" size={42} color="#64748B" />
+                    <Text style={styles.emptyTitle}>{i18n.t('working_hours.no_active_extensions','No Extensions Recorded')} </Text>
+                    <Text style={styles.emptySubText}>
+                      No temporary daily overtime hours currently active for staff.
+                    </Text>
+                  </View>
+                ) : (
+                  extensions.map((ext: any) => {
+                    const extDate = ext.start_date && ext.end_date
+                      ? `${String(ext.start_date).split('T')[0]} to ${String(ext.end_date).split('T')[0]}`
+                      : (ext.extension_date ? String(ext.extension_date).split('T')[0] : 'Today');
+                    const appliedTo = (ext.apply_to === 'ALL' || ext.target_type === 'ALL')
+                      ? 'All Staff'
+                      : (ext.target_user_name || ext.target_user_email || ext.target_name || ext.apply_to || ext.target_type);
+                    const extHours = ext.extended_start_time && ext.extended_end_time
+                      ? `${ext.extended_start_time} - ${ext.extended_end_time}`
+                      : `Until ${ext.extended_until || ext.extended_end_time || '—'}`;
+                    return (
+                    <View key={ext.id} style={styles.itemCard}>
+                      <View style={styles.itemTopRow}>
+                        <View style={{ flex: 1 }}>
+                          <Text style={styles.itemTitle}>{appliedTo}</Text>
+                          <Text style={styles.itemDate}>Date: {extDate}</Text>
+                          <Text style={[styles.itemMeta, { color: '#059669', fontWeight: '700' }]}>Extended Hours: {extHours}</Text>
+                        </View>
+                        <View style={{ alignItems: 'flex-end', gap: 6 }}>
+                          <View style={{ backgroundColor: ext.is_revoked ? '#F1F5F9' : '#DCFCE7', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6 }}>
+                            <Text style={{ fontSize: 10, fontWeight: '800', color: ext.is_revoked ? '#64748B' : '#15803D' }}>{ext.is_revoked ? 'Revoked' : 'Active'}</Text>
+                          </View>
+                          {!ext.is_revoked && (
+                            <TouchableOpacity
+                              style={styles.deleteSmallBtn}
+                              onPress={() => handleRevokeExtension(ext.id)}
+                            >
+                              <Icon name="trash" size={14} color="#EF4444" />
+                              <Text style={styles.deleteSmallText}>{i18n.t('working_hours.revoke','Revoke')} </Text>
+                            </TouchableOpacity>
+                          )}
+                        </View>
+                      </View>
+                      {!!ext.reason && <Text style={styles.itemReason}>"{ext.reason}"</Text>}
+                      {ext.granted_by_name && (
+                        <Text style={styles.itemMeta}>Authorized by: {ext.granted_by_name}</Text>
+                      )}
+                    </View>
+                    );
+                  })
                 )}
               </View>
             )}
@@ -787,7 +1651,7 @@ export default function AdminWorkingHoursScreen() {
               <Switch
                 value={holidayOptional}
                 onValueChange={setHolidayOptional}
-                trackColor={{ false: '#334155', true: '#008A60' }}
+                trackColor={{ false: C.border, true: '#008A60' }}
               />
             </View>
 
@@ -806,380 +1670,96 @@ export default function AdminWorkingHoursScreen() {
           </View>
         </View>
       </Modal>
+      {/* MODAL 4: GLOBAL WORKING DAYS */}
+      <Modal visible={showGlobalDaysModal} transparent animationType="fade" onRequestClose={() => setShowGlobalDaysModal(false)}>
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Global Working Days & Shift</Text>
+              <TouchableOpacity onPress={() => setShowGlobalDaysModal(false)}>
+                <Icon name="x" size={20} color="#94A3B8" />
+              </TouchableOpacity>
+            </View>
+
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.inputLabel}>Start Time</Text>
+                <TextInput
+                  style={styles.textInput}
+                  value={globalStartTime}
+                  onChangeText={setGlobalStartTime}
+                  placeholder="09:00 AM"
+                  placeholderTextColor="#64748B"
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.inputLabel}>End Time</Text>
+                <TextInput
+                  style={styles.textInput}
+                  value={globalEndTime}
+                  onChangeText={setGlobalEndTime}
+                  placeholder="06:00 PM"
+                  placeholderTextColor="#64748B"
+                />
+              </View>
+            </View>
+
+            <Text style={[styles.inputLabel, { marginTop: 12 }]}>Weekly Working Days ({globalDays.length} selected)</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+              {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((day) => {
+                const selected = globalDays.includes(day);
+                return (
+                  <TouchableOpacity
+                    key={day}
+                    onPress={() => setGlobalDays((prev) => selected ? prev.filter((d) => d !== day) : [...prev, day])}
+                    style={{
+                      paddingHorizontal: 10,
+                      paddingVertical: 7,
+                      borderRadius: 8,
+                      borderWidth: 1,
+                      borderColor: selected ? '#008A60' : C.border,
+                      backgroundColor: selected ? '#008A60' : C.bgSecondary,
+                    }}
+                  >
+                    <Text style={{ fontSize: 12, fontWeight: '700', color: selected ? '#FFFFFF' : C.text }}>{day}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            <View style={styles.modalActions}>
+              <TouchableOpacity style={styles.modalCancelBtn} onPress={() => setShowGlobalDaysModal(false)}>
+                <Text style={styles.modalCancelText}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.modalSubmitBtn, savingGlobalDays && { opacity: 0.7 }]}
+                disabled={savingGlobalDays}
+                onPress={async () => {
+                  setSavingGlobalDays(true);
+                  try {
+                    await updateWorkingHours({
+                      startTime: globalStartTime,
+                      endTime: globalEndTime,
+                      weeklyWorkingDays: globalDays,
+                    });
+                    setShowGlobalDaysModal(false);
+                    Alert.alert('Saved', 'Global working days updated.');
+                    loadAllData();
+                  } catch (err: any) {
+                    Alert.alert('Error', err?.message || 'Could not update global working days.');
+                  } finally {
+                    setSavingGlobalDays(false);
+                  }
+                }}
+              >
+                {savingGlobalDays ? <ActivityIndicator size="small" color="#fff" /> : <Text style={styles.modalSubmitText}>Save Global Shift</Text>}
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
 
-const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: '#0F172A',
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.md,
-    backgroundColor: '#1E293B',
-    borderBottomWidth: 1,
-    borderBottomColor: '#334155',
-  },
-  backBtn: {
-    padding: 8,
-    borderRadius: 8,
-    backgroundColor: '#334155',
-    marginRight: spacing.sm,
-  },
-  headerTextCol: {
-    flex: 1,
-  },
-  headerTitle: {
-    fontSize: 17,
-    fontWeight: '800',
-    color: '#FFFFFF',
-  },
-  headerSub: {
-    fontSize: 12,
-    color: colors.textLight,
-    marginTop: 2,
-  },
-  tabBar: {
-    flexDirection: 'row',
-    backgroundColor: '#1E293B',
-    borderBottomWidth: 1,
-    borderBottomColor: '#334155',
-  },
-  tabItem: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 4,
-    paddingVertical: 12,
-    borderBottomWidth: 2,
-    borderBottomColor: 'transparent',
-  },
-  tabItemActive: {
-    borderBottomColor: '#008A60',
-  },
-  tabLabel: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: colors.textLight,
-  },
-  tabLabelActive: {
-    color: '#FFFFFF',
-    fontWeight: '700',
-  },
-  container: {
-    flex: 1,
-  },
-  contentContainer: {
-    padding: spacing.md,
-    paddingBottom: 40,
-  },
-  centerContainer: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 40,
-  },
-  subtleText: {
-    fontSize: 12,
-    color: colors.textLight,
-    marginTop: 4,
-    lineHeight: 18,
-  },
-  card: {
-    backgroundColor: '#1E293B',
-    borderRadius: 8,
-    padding: spacing.md,
-    borderWidth: 1,
-    borderColor: '#334155',
-    marginBottom: spacing.md,
-  },
-  cardTitle: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: '#FFFFFF',
-  },
-  toggleRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: spacing.md,
-    paddingTop: spacing.sm,
-    borderTopWidth: 1,
-    borderTopColor: '#334155',
-  },
-  toggleLabel: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
-  toggleSub: {
-    fontSize: 11,
-    color: colors.textLight,
-    marginTop: 2,
-  },
-  inputGroup: {
-    marginTop: spacing.md,
-  },
-  inputLabel: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: colors.border,
-    marginBottom: 6,
-  },
-  textInput: {
-    backgroundColor: '#0F172A',
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#334155',
-    padding: 10,
-    color: '#FFFFFF',
-    fontSize: 13,
-  },
-  sectionHeading: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: '#FFFFFF',
-    marginBottom: spacing.xs,
-  },
-  dayCard: {
-    backgroundColor: '#1E293B',
-    borderRadius: 8,
-    padding: spacing.md,
-    borderWidth: 1,
-    borderColor: '#334155',
-    marginBottom: 10,
-  },
-  dayCardOff: {
-    backgroundColor: '#1E293B80',
-    borderColor: '#33415560',
-  },
-  dayTopRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  dayIndicator: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-  },
-  dayLabel: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
-  timeInputsRow: {
-    flexDirection: 'row',
-    gap: 12,
-    marginTop: 12,
-    paddingTop: 10,
-    borderTopWidth: 1,
-    borderTopColor: '#334155',
-  },
-  timeLabel: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: colors.textLight,
-    marginBottom: 4,
-  },
-  timeInput: {
-    backgroundColor: '#0F172A',
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#334155',
-    padding: 8,
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontWeight: '700',
-    textAlign: 'center',
-  },
-  offDayNotice: {
-    fontSize: 11,
-    color: colors.textLight,
-    marginTop: 8,
-    fontStyle: 'italic',
-  },
-  saveBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    backgroundColor: '#008A60',
-    borderRadius: 8,
-    paddingVertical: 14,
-    marginTop: spacing.md,
-    marginBottom: spacing.xl,
-  },
-  saveBtnText: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: '#FFFFFF',
-  },
-  actionHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: spacing.md,
-  },
-  addBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: '#008A60',
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderRadius: 8,
-  },
-  addBtnText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
-  itemCard: {
-    backgroundColor: '#1E293B',
-    borderRadius: 8,
-    padding: spacing.md,
-    borderWidth: 1,
-    borderColor: '#334155',
-    marginBottom: 10,
-  },
-  itemTopRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-  },
-  itemTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
-  itemDate: {
-    fontSize: 11,
-    color: colors.textLight,
-    marginTop: 2,
-  },
-  itemReason: {
-    fontSize: 12,
-    color: colors.border,
-    fontStyle: 'italic',
-    marginTop: 8,
-  },
-  itemMeta: {
-    fontSize: 11,
-    color: '#38BDF8',
-    marginTop: 6,
-  },
-  deleteSmallBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingVertical: 4,
-    paddingHorizontal: 8,
-    borderRadius: 6,
-    backgroundColor: '#EF444415',
-  },
-  deleteSmallText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#EF4444',
-  },
-  optionalBadge: {
-    fontSize: 11,
-    color: '#F59E0B',
-    fontWeight: '700',
-    marginTop: 6,
-  },
-  emptyTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: '#FFFFFF',
-    marginTop: 10,
-  },
-  emptySubText: {
-    fontSize: 12,
-    color: colors.textLight,
-    marginTop: 4,
-    textAlign: 'center',
-  },
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.7)',
-    justifyContent: 'center',
-    padding: spacing.lg,
-  },
-  modalCard: {
-    backgroundColor: '#1E293B',
-    borderRadius: 8,
-    padding: spacing.lg,
-    borderWidth: 1,
-    borderColor: '#334155',
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: spacing.md,
-  },
-  modalTitle: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: '#FFFFFF',
-  },
-  scopeRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  scopeBtn: {
-    flex: 1,
-    paddingVertical: 8,
-    alignItems: 'center',
-    borderRadius: 8,
-    backgroundColor: '#0F172A',
-    borderWidth: 1,
-    borderColor: '#334155',
-  },
-  scopeBtnActive: {
-    backgroundColor: '#008A60',
-    borderColor: '#008A60',
-  },
-  scopeBtnText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: colors.textLight,
-  },
-  scopeBtnTextActive: {
-    color: '#FFFFFF',
-  },
-  modalActions: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    gap: 10,
-    marginTop: spacing.lg,
-  },
-  modalCancelBtn: {
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-    borderRadius: 8,
-    backgroundColor: '#334155',
-  },
-  modalCancelText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
-  modalSubmitBtn: {
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-    borderRadius: 8,
-    backgroundColor: '#008A60',
-  },
-  modalSubmitText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
-});
+

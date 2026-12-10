@@ -13,7 +13,6 @@ import {
 } from 'react-native';
 import { router } from 'expo-router';
 import { useTheme } from '../../contexts/ThemeContext';
-import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { spacing } from '../../theme/spacing';
 import { Card, Button, LoadingState, ErrorState } from '../../components';
@@ -23,12 +22,14 @@ import { fetchCurrentUser } from '../../services/auth.service';
 import { API_BASE_URL } from '../../services/api';
 import { getSecureItem } from '../../services/storage.service';
 import { ReportCategory, ReportFilterParams, SystemReportMetrics, UserProfile } from '../../types';
-import * as FileSystem from 'expo-file-system';
+import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import i18n from '../../i18n';
 import { useTranslation } from 'react-i18next';
 
 export default function ReportsScreen() {
+  const { colors, isDark } = useTheme();
+  const styles = React.useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   useTranslation(); // subscribe to language changes
   const [selectedCategory, setSelectedCategory] = useState<ReportCategory>('APPLICATIONS');
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
@@ -64,6 +65,15 @@ export default function ReportsScreen() {
       })
       .catch(() => {});
   }, []);
+
+  // Redirect Partner roles cleanly to dedicated Partner Reports screen (avoids Admin 403)
+  useEffect(() => {
+    if (userProfile?.role === 'PARTNER') {
+      router.replace('/(app)/partner-reports' as any);
+    } else if (userProfile?.role === 'TEAM_MEMBER') {
+      router.replace('/(app)/partner-dashboard' as any);
+    }
+  }, [userProfile?.role]);
 
   // Fetch Report Data when Category changes or explicitly refreshed
   const loadReport = useCallback(
@@ -509,7 +519,7 @@ export default function ReportsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.bg,

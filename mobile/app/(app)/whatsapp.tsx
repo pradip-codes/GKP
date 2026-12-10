@@ -12,11 +12,13 @@ import {
   RefreshControl,
 } from 'react-native';
 import { router } from 'expo-router';
-import { colors } from '../../theme/colors';
+import { useTheme } from '../../contexts/ThemeContext';
 import { typography } from '../../theme/typography';
 import { spacing } from '../../theme/spacing';
 import { Card, Button, LoadingState, ErrorState, StatusBadge } from '../../components';
 import { Icon } from '../../components/Icon';
+import SuperAdminWhatsApp from '../../components/SuperAdminWhatsApp';
+import { useAuth } from '../../contexts/AuthContext';
 import { whatsappService } from '../../services/whatsapp.service';
 import {
   WhatsAppRecipient,
@@ -29,7 +31,19 @@ import i18n from '../../i18n';
 import { useTranslation } from 'react-i18next';
 
 
+// Super Admins get the full WhatsApp Business Management console, mirroring the
+// website Super Admin page. All other roles keep the WhatsApp Workspace tools.
 export default function WhatsAppScreen() {
+  const { isSuperAdmin } = useAuth();
+  if (isSuperAdmin) {
+    return <SuperAdminWhatsApp />;
+  }
+  return <WhatsAppWorkspace />;
+}
+
+function WhatsAppWorkspace() {
+  const { colors, isDark } = useTheme();
+  const styles = React.useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   useTranslation(); // subscribe to language changes
   const [activeTab, setActiveTab] = useState<'compose' | 'history'>('compose');
 
@@ -542,7 +556,7 @@ export default function WhatsAppScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.bg,

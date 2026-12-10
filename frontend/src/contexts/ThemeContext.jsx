@@ -123,8 +123,88 @@ export const DARK = {
   employeeIncentive:   "#00D4AA",
 };
 
+// ── Super Admin Blue Theme (scoped override) ──────────────────────────────────
+export const SUPER_ADMIN_LIGHT = {
+  ...LIGHT,
+  bg:          "#F4F7FB",
+  bgSecondary: "#E8F0FA",
+  sidebar:     "#0B2545",
+  sidebarGradient: "#13315C",
+  sidebarActive: "rgba(37, 99, 235, 0.15)",
+  primary:     "#166397",
+  primaryDark: "#0F4F7A",
+  primaryLight: "#2E7CB8",
+  primaryButton: "#166397",
+  accent:      "#2563EB",
+  accentDark:  "#1D4ED8",
+  accentLight: "#DBEAFE",
+  teal:        "#166397",
+  tealDim:     "#0F4F7A",
+  navy:        "#0B2545",
+  navyMid:     "#166397",
+  tealGlow:    "rgba(22, 99, 151, 0.15)",
+  employeePrimary:     "#166397",
+  employeePrimaryDark: "#0F4F7A",
+  employeeGlow:        "rgba(22, 99, 151, 0.14)",
+  employeeIncentive:   "#166397",
+};
+
+export const SUPER_ADMIN_DARK = {
+  ...DARK,
+  bg:          "#0A0E1A",
+  bgSecondary: "#0D1424",
+  bgTertiary:  "#0F1A2E",
+  card:        "#0F1A2E",
+  sidebar:     "#0B1F3A",
+  sidebarGradient: "#123A6B",
+  sidebarActive: "rgba(96, 165, 250, 0.15)",
+  primary:     "#60A5FA",
+  primaryDark: "#3B82F6",
+  primaryLight: "#93C5FD",
+  primaryButton: "#3B82F6",
+  accent:      "#60A5FA",
+  accentDark:  "#3B82F6",
+  accentLight: "rgba(96, 165, 250, 0.15)",
+  teal:        "#60A5FA",
+  tealDim:     "#3B82F6",
+  navy:        "#0B2545",
+  navyMid:     "#2563EB",
+  tealGlow:    "rgba(96, 165, 250, 0.15)",
+  employeePrimary:     "#60A5FA",
+  employeePrimaryDark: "#3B82F6",
+  employeeGlow:        "rgba(96, 165, 250, 0.16)",
+  employeeIncentive:   "#60A5FA",
+};
+
+// ── Employee Panel Green Theme (scoped override) ───────────────────────────────
+// Same green family as the home page; only the purple accent tokens are
+// remapped so every employee page reads as one green theme.
+export const EMPLOYEE_GREEN_LIGHT = {
+  ...LIGHT,
+  purple:      "#059669",
+  purpleLight: "#ECFDF5",
+};
+
+export const EMPLOYEE_GREEN_DARK = {
+  ...DARK,
+  purple:      "#34D399",
+  purpleLight: "#064E3B",
+};
+
 // ── Context ────────────────────────────────────────────────────────────────────
 const ThemeContext = createContext(null);
+
+// Scoped theme override: swaps the color palette (C) for a subtree while
+// preserving isDark/toggle from the parent provider.
+export function ThemeScope({ theme, children }) {
+  const parent = useContext(ThemeContext);
+  const value = useMemo(() => ({ ...parent, C: theme }), [parent, theme]);
+  return (
+    <ThemeContext.Provider value={value}>
+      {children}
+    </ThemeContext.Provider>
+  );
+}
 
 export function ThemeProvider({ children }) {
   const [isDark, setIsDark] = useState(() => {

@@ -97,9 +97,9 @@ const PL_SUBCATEGORY_CONFIGS = {
     shortTitle: 'Income Bank',
     tag: '2. Income Based > 1. Bank',
     desc: 'Salary & ITR proof commercial bank loans (7 Banks)',
-    color: '#059669',
-    bg: '#ECFDF5',
-    border: '#A7F3D0',
+    color: '#2563eb',
+    bg: '#eff6ff',
+    border: '#bfdbfe',
     items: [
       { name: 'HDFC Bank', short_code: 'HDFC', sub_product: 'HDFC Personal Loan', match: b => (b.short_code || '').toUpperCase() === 'HDFC' || (b.name || '').toLowerCase().includes('hdfc') },
       { name: 'IndusInd Bank', short_code: 'INDUSIND', sub_product: 'IndusInd Personal Loan', match: b => (b.short_code || '').toUpperCase() === 'INDUSIND' || (b.name || '').toLowerCase().includes('indusind') },
@@ -160,8 +160,8 @@ const CategoryWiseBankSelector = ({
       id: 'personal_loan', 
       label: 'Personal Loan', 
       badge: 'PL',
-      color: '#059669', 
-      bg: '#ECFDF5',
+      color: '#2563eb', 
+      bg: '#eff6ff',
       hasSubcategories: true,
       desc: 'Personal Loan (CIBIL / Income × Bank / Finance)' 
     },
@@ -339,7 +339,7 @@ const CategoryWiseBankSelector = ({
     if (catId === 'loc_eoc') {
       const isVirtual = (bank.short_code || '').toUpperCase() === 'LOC_EOC' || bank.is_loc_eoc;
       if (isVirtual) {
-        return { label: '🔄 Program Entity', bg: '#ECFDF5', color: '#047857', border: '#A7F3D0' };
+        return { label: '🔄 Program Entity', bg: '#eff6ff', color: '#1d4ed8', border: '#bfdbfe' };
       }
       return { label: '💳 LOC Bank', bg: '#F5F3FF', color: '#6D28D9', border: '#DDD6FE' };
     }
@@ -419,14 +419,14 @@ const CategoryWiseBankSelector = ({
       {activeTab === 'personal_loan' && (
         <div style={{
           background: "#FFFFFF",
-          border: "1.5px solid #05966930",
+          border: "1.5px solid #2563eb30",
           borderRadius: "12px",
           padding: "14px",
           marginBottom: "14px",
           boxShadow: "0 1px 3px rgba(0,0,0,0.04)"
         }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "10px", flexWrap: "wrap", gap: "6px" }}>
-            <span style={{ fontSize: "12px", fontWeight: 800, color: "#065F46", textTransform: "uppercase", letterSpacing: "0.5px" }}>
+            <span style={{ fontSize: "12px", fontWeight: 800, color: "#1e3a8a", textTransform: "uppercase", letterSpacing: "0.5px" }}>
               Personal Loan Subcategories (Click subcategory to show its banks)
             </span>
             <span style={{ fontSize: "11px", color: "#64748B", fontWeight: 600 }}>
@@ -513,9 +513,9 @@ const CategoryWiseBankSelector = ({
                     fontSize: "11.5px",
                     fontWeight: plLoanType === 'income' ? 800 : 600,
                     borderRadius: "6px",
-                    border: `1px solid ${plLoanType === 'income' ? '#059669' : '#CBD5E1'}`,
-                    background: plLoanType === 'income' ? '#ECFDF5' : '#FFFFFF',
-                    color: plLoanType === 'income' ? '#047857' : '#475569',
+                    border: `1px solid ${plLoanType === 'income' ? '#2563eb' : '#CBD5E1'}`,
+                    background: plLoanType === 'income' ? '#eff6ff' : '#FFFFFF',
+                    color: plLoanType === 'income' ? '#1d4ed8' : '#475569',
                     cursor: "pointer"
                   }}
                 >
@@ -676,7 +676,7 @@ const CategoryWiseBankSelector = ({
                     </div>
                     <div style={{ display: "flex", alignItems: "center", gap: "4px", marginTop: "2px", flexWrap: "wrap" }}>
                       {bank.sub_product ? (
-                        <span style={{ fontSize: "10.5px", color: "#047857", fontWeight: 700 }}>
+                        <span style={{ fontSize: "10.5px", color: "#1d4ed8", fontWeight: 700 }}>
                           {bank.sub_product}
                         </span>
                       ) : bank.short_code ? (
@@ -1232,13 +1232,13 @@ export default function SuperAdminDashboard() {
 
   const cardData = [
     { label: "Total Admins", val: stats.total, icon: <Icons.profile size={18} />, color: "#3B82F6", path: "/super-admin/dashboard" },
-    { label: "Active Admins", val: stats.active, icon: <Icons.check size={18} />, color: "#10B981", path: "/super-admin/dashboard" },
+    { label: "Active Admins", val: stats.active, icon: <Icons.check size={18} />, color: "#3b82f6", path: "/super-admin/dashboard" },
     { label: "Pending KYC", val: bStats.Partners?.pending_kyc ?? bStats.partners?.pending_kyc ?? 0, icon: <Icons.clock size={18} />, color: "#F59E0B", path: "/super-admin/partners?kyc_status=pending" },
     { label: "Pending Leads", val: bStats.applications?.pending_leads ?? bStats.leads?.pending_leads ?? 0, icon: <Icons.clock size={18} />, color: "#F97316", path: "/super-admin/crm?status=operational_verified" },
     { label: "Total Leads", val: bStats.leads?.total_leads ?? bStats.applications?.total ?? 0, icon: <Icons.trending size={18} />, color: "#8B5CF6", path: "/super-admin/leads" },
-    { label: "Approved Leads", val: bStats.leads?.approved_leads ?? bStats.applications?.approved ?? 0, icon: <Icons.check size={18} />, color: "#10B981", path: "/super-admin/crm?status=super_admin_approved" },
+    { label: "Approved Leads", val: bStats.leads?.approved_leads ?? bStats.applications?.approved ?? 0, icon: <Icons.check size={18} />, color: "#3b82f6", path: "/super-admin/crm?status=super_admin_approved" },
     { label: "Rejected Leads", val: bStats.leads?.rejected_leads ?? bStats.applications?.rejected ?? 0, icon: <Icons.x size={18} />, color: "#EF4444", path: "/super-admin/leads?status=rejected" },
-    { label: "Commission Paid", val: `₹${parseFloat(bStats.withdrawal?.total_commission_paid ?? bStats.applications?.total_commission ?? 0).toLocaleString("en-IN")}`, icon: <Icons.wallet size={18} />, color: "#10B981", path: "/super-admin/commissions" },
+    { label: "Commission Paid", val: `₹${parseFloat(bStats.withdrawal?.total_commission_paid ?? bStats.applications?.total_commission ?? 0).toLocaleString("en-IN")}`, icon: <Icons.wallet size={18} />, color: "#3b82f6", path: "/super-admin/commissions" },
     { label: "Pending Withdrawals", val: bStats.withdrawal?.pending_withdrawals ?? 0, icon: <Icons.clock size={18} />, color: "#F59E0B", path: "/super-admin/wallet?tab=withdrawals" },
     { label: "Total Banks", val: bStats.banks?.total_banks ?? 0, icon: <Icons.wallet size={18} />, color: "#3B82F6", path: "/super-admin/banks" },
     { label: "Total Products", val: bStats.products?.total_products ?? 0, icon: <Icons.creditCard size={18} />, color: "#8B5CF6", path: "/super-admin/products" }
@@ -1566,7 +1566,7 @@ export default function SuperAdminDashboard() {
             </span>
             {[
               { id: 'ALL', label: 'All Accounts', count: statusCounts.total, color: '#6D3DF5' },
-              { id: 'ACTIVE', label: 'Active', count: statusCounts.active, color: '#059669' },
+              { id: 'ACTIVE', label: 'Active', count: statusCounts.active, color: '#2563eb' },
               { id: 'INACTIVE', label: 'Inactive', count: statusCounts.inactive, color: '#64748B' },
               { id: 'SCHEDULED', label: 'Scheduled', count: statusCounts.scheduled, color: '#8B5CF6' }
             ].map(tab => {
@@ -1700,8 +1700,8 @@ export default function SuperAdminDashboard() {
                   {paginatedAdmins.map((admin) => {
                     const initials = getInitials(admin.fullName);
                     const isPS = initials === 'PS';
-                    const avatarColor = isPS ? "#DBEAFE" : "#D1FAE5";
-                    const avatarText = isPS ? "#1D4ED8" : "#047857";
+                    const avatarColor = isPS ? "#DBEAFE" : "#dbeafe";
+                    const avatarText = isPS ? "#1D4ED8" : "#1d4ed8";
 
                     return (
                     <tr key={admin._id} style={{ borderBottom: `1px solid #F3F4F6`, transition: "background 0.2s" }} onMouseEnter={e => e.currentTarget.style.background = "#F9FAFB"} onMouseLeave={e => e.currentTarget.style.background = "transparent"}>
@@ -1745,9 +1745,9 @@ export default function SuperAdminDashboard() {
                         <button
                           onClick={() => handleOpenBankModal(admin)}
                           style={{
-                            background: admin.assigned_banks?.length ? "#ECFDF5" : "#F3F4F6",
-                            color: admin.assigned_banks?.length ? "#059669" : "#6B7280",
-                            border: `1px solid ${admin.assigned_banks?.length ? "#6EE7B7" : "#D1D5DB"}`,
+                            background: admin.assigned_banks?.length ? "#eff6ff" : "#F3F4F6",
+                            color: admin.assigned_banks?.length ? "#2563eb" : "#6B7280",
+                            border: `1px solid ${admin.assigned_banks?.length ? "#93c5fd" : "#D1D5DB"}`,
                             borderRadius: "6px",
                             padding: "4px 10px",
                             fontSize: "12px",
@@ -1774,9 +1774,9 @@ export default function SuperAdminDashboard() {
 
                             if (cat === 'personal_loan' || cat === 'loan') {
                               catLabel = 'PL';
-                              badgeBg = '#ECFDF5';
-                              badgeColor = '#047857';
-                              borderCol = '#A7F3D0';
+                              badgeBg = '#eff6ff';
+                              badgeColor = '#1d4ed8';
+                              borderCol = '#bfdbfe';
                             } else if (cat === 'loc_eoc' || b.is_loc_eoc) {
                               catLabel = 'LOC';
                               badgeBg = '#F5F3FF';
@@ -1848,11 +1848,11 @@ export default function SuperAdminDashboard() {
                                     borderRadius: "16px",
                                     fontSize: "12px",
                                     fontWeight: 700,
-                                    color: "#059669",
-                                    background: "#ECFDF5",
-                                    border: "1px solid #A7F3D0"
+                                    color: "#2563eb",
+                                    background: "#eff6ff",
+                                    border: "1px solid #bfdbfe"
                                   }}>
-                                    <span style={{ width: "7px", height: "7px", borderRadius: "50%", background: "#10B981" }}></span>
+                                    <span style={{ width: "7px", height: "7px", borderRadius: "50%", background: "#3b82f6" }}></span>
                                     Active
                                   </span>
                                 )}
@@ -1932,9 +1932,9 @@ export default function SuperAdminDashboard() {
                                     fontWeight: 700,
                                     padding: "1px 6px",
                                     borderRadius: "4px",
-                                    background: admin.working_hours.isShiftActive ? "#ECFDF5" : "#FEF3C7",
-                                    color: admin.working_hours.isShiftActive ? "#047857" : "#B45309",
-                                    border: `1px solid ${admin.working_hours.isShiftActive ? '#A7F3D0' : '#FDE68A'}`
+                                    background: admin.working_hours.isShiftActive ? "#eff6ff" : "#FEF3C7",
+                                    color: admin.working_hours.isShiftActive ? "#1d4ed8" : "#B45309",
+                                    border: `1px solid ${admin.working_hours.isShiftActive ? '#bfdbfe' : '#FDE68A'}`
                                   }}>
                                     {admin.working_hours.currentStatusTag || (admin.working_hours.isShiftActive ? 'Shift Active' : 'Shift Closed')}
                                   </span>
@@ -2080,7 +2080,7 @@ export default function SuperAdminDashboard() {
             )}
             
             {formSuccess && (
-              <div style={{ padding: "12px", background: "#ECFDF5", border: `1px solid #6EE7B7`, borderRadius: "10px", color: "#059669", fontSize: "14px", fontWeight: 500, display: "flex", alignItems: "center", gap: "8px" }}>
+              <div style={{ padding: "12px", background: "#eff6ff", border: `1px solid #93c5fd`, borderRadius: "10px", color: "#2563eb", fontSize: "14px", fontWeight: 500, display: "flex", alignItems: "center", gap: "8px" }}>
                 <Icons.check size={18} /> {formSuccess}
               </div>
             )}
@@ -2523,7 +2523,7 @@ export default function SuperAdminDashboard() {
           bottom: "24px",
           right: "24px",
           zIndex: 10000,
-          background: actionToast.type === 'success' ? '#065F46' : '#991B1B',
+          background: actionToast.type === 'success' ? '#1e3a8a' : '#991B1B',
           color: '#FFFFFF',
           padding: '12px 20px',
           borderRadius: '10px',
@@ -2588,8 +2588,8 @@ export default function SuperAdminDashboard() {
                     width: "38px",
                     height: "38px",
                     borderRadius: "10px",
-                    background: isAct ? "#ECFDF5" : "#FEF2F2",
-                    color: isAct ? "#059669" : "#DC2626",
+                    background: isAct ? "#eff6ff" : "#FEF2F2",
+                    color: isAct ? "#2563eb" : "#DC2626",
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center"
@@ -2670,9 +2670,9 @@ export default function SuperAdminDashboard() {
                         fontWeight: 700,
                         padding: "2px 8px",
                         borderRadius: "12px",
-                        background: currentStatus === 'ACTIVE' ? '#ECFDF5' : (currentStatus === 'SCHEDULED' ? '#F5F3FF' : '#F1F5F9'),
-                        color: currentStatus === 'ACTIVE' ? '#059669' : (currentStatus === 'SCHEDULED' ? '#6D3DF5' : '#64748B'),
-                        border: `1px solid ${currentStatus === 'ACTIVE' ? '#A7F3D0' : (currentStatus === 'SCHEDULED' ? '#DDD6FE' : '#CBD5E1')}`
+                        background: currentStatus === 'ACTIVE' ? '#eff6ff' : (currentStatus === 'SCHEDULED' ? '#F5F3FF' : '#F1F5F9'),
+                        color: currentStatus === 'ACTIVE' ? '#2563eb' : (currentStatus === 'SCHEDULED' ? '#6D3DF5' : '#64748B'),
+                        border: `1px solid ${currentStatus === 'ACTIVE' ? '#bfdbfe' : (currentStatus === 'SCHEDULED' ? '#DDD6FE' : '#CBD5E1')}`
                       }}>
                         {currentStatus}
                       </span>
@@ -2865,7 +2865,7 @@ export default function SuperAdminDashboard() {
                   disabled={isActionBlocked || statusModal.submitting}
                   onClick={handleConfirmStatusChange}
                   style={{
-                    background: isActionBlocked ? "#94A3B8" : (isAct ? "#059669" : "#DC2626"),
+                    background: isActionBlocked ? "#94A3B8" : (isAct ? "#2563eb" : "#DC2626"),
                     border: "none",
                     color: "#FFFFFF",
                     padding: "9px 22px",
@@ -2973,9 +2973,9 @@ export default function SuperAdminDashboard() {
                             fontWeight: 700,
                             padding: "2px 8px",
                             borderRadius: "12px",
-                            background: isAct ? '#ECFDF5' : (isDeact ? '#FEF2F2' : '#F5F3FF'),
-                            color: isAct ? '#059669' : (isDeact ? '#DC2626' : '#6D3DF5'),
-                            border: `1px solid ${isAct ? '#A7F3D0' : (isDeact ? '#FCA5A5' : '#DDD6FE')}`
+                            background: isAct ? '#eff6ff' : (isDeact ? '#FEF2F2' : '#F5F3FF'),
+                            color: isAct ? '#2563eb' : (isDeact ? '#DC2626' : '#6D3DF5'),
+                            border: `1px solid ${isAct ? '#bfdbfe' : (isDeact ? '#FCA5A5' : '#DDD6FE')}`
                           }}>
                             {item.action || 'STATUS_UPDATE'}
                           </span>

@@ -144,12 +144,13 @@ const getWorkingHoursConfig = async (req, res, next) => {
         weeklyWorkingDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
       }
 
-      // Format display user ID like PM-ADMIN-0001, PM-EMP-0001, PM-PART-0003
+      // Preserve existing structured DB ID (e.g. CAND00001, EMP00001, PM-...) or generate fallback
       const roleUpper = String(u.role || '').toUpperCase();
       const prefix = rolePrefixMap[roleUpper] || (roleUpper.slice(0, 4) || 'USER');
-      const numPart = String(u.employee_id || u.id || '').replace(/\D/g, '') || String(u.id);
-      const displayUserId = (u.employee_id && u.employee_id.startsWith('PM-'))
-        ? u.employee_id
+      const rawEmpId = u.employee_id ? String(u.employee_id).trim() : '';
+      const numPart = rawEmpId.replace(/\D/g, '') || String(u.id);
+      const displayUserId = (rawEmpId && !/^\d+$/.test(rawEmpId))
+        ? rawEmpId
         : `PM-${prefix}-${String(numPart).slice(-4).padStart(4, '0')}`;
 
       // Derive account status: 'active', 'inactive', 'scheduled'

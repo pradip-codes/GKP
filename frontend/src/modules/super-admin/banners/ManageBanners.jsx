@@ -480,7 +480,7 @@ export default function ManageBanners() {
                     fontWeight: 800,
                     padding: "4px 8px",
                     borderRadius: "6px",
-                    background: item.is_active ? '#10B981' : '#64748B',
+                    background: item.is_active ? '#3b82f6' : '#64748B',
                     color: '#FFFFFF'
                   }}>
                     {item.is_active ? "Active" : "Disabled"}
@@ -590,7 +590,7 @@ export default function ManageBanners() {
                   {[
                     { key: "home", label: "Home Panel", color: "#2563EB" },
                     { key: "partner", label: "Partner Dashboard", color: "#7C3AED" },
-                    { key: "referral", label: "Team & Referral Banners", color: "#059669" },
+                    { key: "referral", label: "Team & Referral Banners", color: "#2563eb" },
                     { key: "employee", label: "Employee Panel", color: "#DB2777" }
                   ].map(p => {
                     const isChecked = form.target_panels.includes(p.key);
@@ -898,8 +898,8 @@ export default function ManageBanners() {
 
                 {/* Team & Referral Network Banner URL Selector */}
                 {form.target_panels.includes('referral') && (
-                  <div style={{ background: C.card, padding: "12px", borderRadius: "10px", border: "1px solid #05966930" }}>
-                    <div style={{ fontSize: "12px", fontWeight: 800, color: "#059669", marginBottom: "6px", display: "flex", alignItems: "center", gap: "6px" }}>
+                  <div style={{ background: C.card, padding: "12px", borderRadius: "10px", border: "1px solid #2563eb30" }}>
+                    <div style={{ fontSize: "12px", fontWeight: 800, color: "#2563eb", marginBottom: "6px", display: "flex", alignItems: "center", gap: "6px" }}>
                       👥 Team & Referral Banner Redirect Action
                     </div>
                     <div style={{ display: "flex", gap: "10px", marginBottom: "8px" }}>

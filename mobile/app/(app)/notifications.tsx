@@ -14,7 +14,6 @@ import {
 } from 'react-native';
 import { router } from 'expo-router';
 import { useTheme } from '../../contexts/ThemeContext';
-import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { spacing } from '../../theme/spacing';
 import { Card, Button, LoadingState, ErrorState } from '../../components';
@@ -26,7 +25,8 @@ import { useTranslation } from 'react-i18next';
 
 export default function NotificationsScreen() {
   useTranslation(); // subscribe to language changes
-  const { colors } = useTheme();
+  const { isDark,  colors  } = useTheme();
+  const styles = React.useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [unreadCount, setUnreadCount] = useState<number>(0);
   const [loading, setLoading] = useState(true);
@@ -536,7 +536,7 @@ export default function NotificationsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.bg,

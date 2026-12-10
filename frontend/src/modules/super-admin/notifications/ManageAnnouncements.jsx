@@ -339,7 +339,7 @@ export default function ManageAnnouncements() {
   const getStatusBadge = (st) => {
     const s = (st || 'DRAFT').toUpperCase();
     const styles = {
-      PUBLISHED: { bg: '#dcfce7', color: '#16a34a', label: 'Published' },
+      PUBLISHED: { bg: '#dbeafe', color: '#2563eb', label: 'Published' },
       SCHEDULED: { bg: '#fef3c7', color: '#d97706', label: 'Scheduled' },
       DRAFT: { bg: '#f1f5f9', color: '#64748b', label: 'Draft' },
       EXPIRED: { bg: '#fee2e2', color: '#991b1b', label: 'Expired' },
@@ -437,7 +437,7 @@ export default function ManageAnnouncements() {
       <div style={{ display: 'grid', gridTemplateColumns: isMobile ? 'repeat(2, 1fr)' : 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))', gap: isMobile ? '10px' : '16px', marginBottom: '24px' }}>
         {[
           { label: 'Total Announcements', val: totalCount, icon: <MdAnnouncement size={24} color="#0284c7" />, bg: '#e0f2fe', filterKey: 'all' },
-          { label: 'Published Live', val: publishedCount, icon: <MdCheckCircle size={24} color="#16a34a" />, bg: '#dcfce7', filterKey: 'published' },
+          { label: 'Published Live', val: publishedCount, icon: <MdCheckCircle size={24} color="#2563eb" />, bg: '#dbeafe', filterKey: 'published' },
           { label: 'Scheduled', val: scheduledCount, icon: <MdSchedule size={24} color="#d97706" />, bg: '#fef3c7', filterKey: 'scheduled' },
           { label: 'Drafts', val: draftCount, icon: <MdDrafts size={24} color="#64748b" />, bg: '#f1f5f9', filterKey: 'draft' },
           { label: 'Total Reach', val: totalReachSum.toLocaleString(), icon: <MdPeople size={24} color="#8b5cf6" />, bg: '#f3e8ff', filterKey: 'all' }
@@ -594,7 +594,7 @@ export default function ManageAnnouncements() {
                         <td style={{ padding: '14px 12px' }}>
                           <div style={{ fontWeight: 750, color: C.text }}>{(parseInt(ann.reach) || 0).toLocaleString()} users</div>
                           {parseFloat(ann.engagement_rate) > 0 && (
-                            <div style={{ fontSize: '11px', color: '#16a34a', fontWeight: 700 }}>
+                            <div style={{ fontSize: '11px', color: '#2563eb', fontWeight: 700 }}>
                               {ann.engagement_rate}% engagement
                             </div>
                           )}
@@ -706,7 +706,7 @@ export default function ManageAnnouncements() {
                 {(stats?.audience_distribution || []).map((aud, i) => {
                   const total = stats?.kpis?.total || 1;
                   const pct = Math.round((parseInt(aud.count) / total) * 100);
-                  const colors = [C.primary, '#8b5cf6', '#16a34a', '#d97706', '#dc2626'];
+                  const colors = [C.primary, '#8b5cf6', '#2563eb', '#d97706', '#dc2626'];
                   const color = colors[i % colors.length];
 
                   return (
@@ -778,7 +778,7 @@ export default function ManageAnnouncements() {
                       <td style={{ padding: '12px 10px' }}>{(parseInt(ann.reach) || 0).toLocaleString()}</td>
                       <td style={{ padding: '12px 10px' }}>{(parseInt(ann.views) || 0).toLocaleString()}</td>
                       <td style={{ padding: '12px 10px' }}>{(parseInt(ann.acknowledgements) || 0).toLocaleString()}</td>
-                      <td style={{ padding: '12px 10px', fontWeight: 800, color: '#16a34a' }}>{ann.engagement_rate || 0}%</td>
+                      <td style={{ padding: '12px 10px', fontWeight: 800, color: '#2563eb' }}>{ann.engagement_rate || 0}%</td>
                       <td style={{ padding: '12px 10px' }}>{getStatusBadge(ann.status)}</td>
                     </tr>
                   ))}
@@ -945,7 +945,7 @@ export default function ManageAnnouncements() {
                         const act = (log.action || '').toLowerCase();
                         let badgeStyle = { bg: '#e0f2fe', color: '#0284c7' };
                         if (act.includes('created') || act.includes('published')) {
-                          badgeStyle = { bg: '#dcfce7', color: '#16a34a' };
+                          badgeStyle = { bg: '#dbeafe', color: '#2563eb' };
                         } else if (act.includes('deleted')) {
                           badgeStyle = { bg: '#fee2e2', color: '#dc2626' };
                         } else if (act.includes('broadcast')) {
@@ -1418,7 +1418,7 @@ export default function ManageAnnouncements() {
               </div>
               <div style={{ background: C.bgSecondary, padding: '12px', borderRadius: '10px', textAlign: 'center' }}>
                 <div style={{ fontSize: '11px', color: C.textLight }}>Acknowledged</div>
-                <div style={{ fontSize: '18px', fontWeight: 850, color: '#16a34a' }}>
+                <div style={{ fontSize: '18px', fontWeight: 850, color: '#2563eb' }}>
                   {(analyticsData?.performance?.acknowledged ?? selectedAnnouncement.acknowledgements ?? 0).toLocaleString()}
                 </div>
               </div>

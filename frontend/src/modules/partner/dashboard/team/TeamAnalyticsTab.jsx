@@ -62,7 +62,7 @@ export default function TeamAnalyticsTab() {
   const funnel = analytics.conversion_funnel || {};
   const funnelItems = [
     { label: 'Referral Clicks', value: funnel.referral_clicks, color: '#6366f1', conv: null },
-    { label: 'Registrations', value: funnel.registrations, color: '#3b82f6', conv: funnel.referral_clicks > 0 ? ((funnel.registrations / funnel.referral_clicks) * 100).toFixed(1) : 0 },
+    { label: 'Registrations', value: funnel.registrations, color: '#10b981', conv: funnel.referral_clicks > 0 ? ((funnel.registrations / funnel.referral_clicks) * 100).toFixed(1) : 0 },
     { label: 'KYC Approved', value: funnel.kyc_approved, color: '#10b981', conv: funnel.registrations > 0 ? ((funnel.kyc_approved / funnel.registrations) * 100).toFixed(1) : 0 },
     { label: 'Apps Submitted', value: funnel.applications_submitted, color: '#f59e0b', conv: null },
     { label: 'Apps Approved', value: funnel.applications_approved, color: '#10b981', conv: funnel.applications_submitted > 0 ? ((funnel.applications_approved / funnel.applications_submitted) * 100).toFixed(1) : 0 },

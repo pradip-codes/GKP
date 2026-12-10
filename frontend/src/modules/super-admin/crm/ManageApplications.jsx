@@ -479,7 +479,7 @@ export default function ManageApplications() {
     const st = (status || 'submitted').toLowerCase();
     if (st.includes('approved') || st.includes('verified')) {
       return (
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '3px 8px', borderRadius: '6px', fontSize: '11.5px', fontWeight: 700, background: '#ECFDF5', color: '#059669', border: '1px solid #A7F3D0' }}>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '3px 8px', borderRadius: '6px', fontSize: '11.5px', fontWeight: 700, background: '#eff6ff', color: '#2563eb', border: '1px solid #bfdbfe' }}>
           <span>🟢</span>
           <span>{st === 'operational_verified' ? 'Operational Verified' : 'Approved'}</span>
         </span>
@@ -573,8 +573,8 @@ export default function ManageApplications() {
       badgeColor = '#0369A1';
     } else if (proc.includes('punch') || proc.includes('manual')) {
       badgeText = 'Punch Only';
-      badgeBg = '#CCFBF1';
-      badgeColor = '#0F766E';
+      badgeBg = '#e0f2fe';
+      badgeColor = '#1e40af';
     }
 
     return (
@@ -658,7 +658,7 @@ export default function ManageApplications() {
           </div>
           <div style={{ marginTop: '10px', display: 'flex', alignItems: 'baseline', gap: '8px' }}>
             <span style={{ fontSize: '24px', fontWeight: 900, color: C.text }}>{kpis.total.toLocaleString()}</span>
-            <span style={{ fontSize: '11px', color: '#10B981', fontWeight: 700 }}>+12% vs last wk</span>
+            <span style={{ fontSize: '11px', color: '#3b82f6', fontWeight: 700 }}>+12% vs last wk</span>
           </div>
         </div>
 
@@ -694,13 +694,13 @@ export default function ManageApplications() {
         <div style={{ background: C.card, borderRadius: '14px', padding: '14px 16px', border: `1px solid ${C.border}`, display: 'flex', flexDirection: 'column', justifyBetween: 'space-between' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <span style={{ fontSize: '12px', fontWeight: 700, color: C.textLight }}>Approved</span>
-            <div style={{ width: '32px', height: '32px', borderRadius: '8px', background: 'rgba(16, 185, 129, 0.1)', color: '#10B981', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <div style={{ width: '32px', height: '32px', borderRadius: '8px', background: 'rgba(59, 130, 246, 0.1)', color: '#3b82f6', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <MdCheckCircle size={18} />
             </div>
           </div>
           <div style={{ marginTop: '10px', display: 'flex', alignItems: 'baseline', gap: '8px' }}>
             <span style={{ fontSize: '24px', fontWeight: 900, color: C.text }}>{kpis.approved}</span>
-            <span style={{ fontSize: '11px', color: '#10B981', fontWeight: 700 }}>Payout ready</span>
+            <span style={{ fontSize: '11px', color: '#3b82f6', fontWeight: 700 }}>Payout ready</span>
           </div>
         </div>
 
@@ -726,7 +726,7 @@ export default function ManageApplications() {
         <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap' }}>
           <span style={{ fontSize: '12px', color: C.textMid }}>New Leads: <strong style={{ color: C.text }}>{todayStats.newLeads}</strong></span>
           <span style={{ fontSize: '12px', color: C.textMid }}>Operational Verified: <strong style={{ color: '#8B5CF6' }}>{todayStats.operationalVerified}</strong></span>
-          <span style={{ fontSize: '12px', color: C.textMid }}>Approved: <strong style={{ color: '#10B981' }}>{todayStats.approved}</strong></span>
+          <span style={{ fontSize: '12px', color: C.textMid }}>Approved: <strong style={{ color: '#3b82f6' }}>{todayStats.approved}</strong></span>
           <span style={{ fontSize: '12px', color: C.textMid }}>Rejected: <strong style={{ color: '#EF4444' }}>{todayStats.rejected}</strong></span>
         </div>
       </div>
@@ -1054,7 +1054,7 @@ export default function ManageApplications() {
                           {app.created_at ? new Date(app.created_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : 'N/A'}
                         </div>
                         {app.sales_claimed_by && (
-                          <div style={{ marginTop: '4px', display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '2px 6px', borderRadius: '4px', background: app.sales_claimed_by === user?.id ? '#DCFCE7' : '#E0F2FE', color: app.sales_claimed_by === user?.id ? '#166534' : '#0369A1', fontSize: '10.5px', fontWeight: 800 }}>
+                          <div style={{ marginTop: '4px', display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '2px 6px', borderRadius: '4px', background: app.sales_claimed_by === user?.id ? '#dbeafe' : '#E0F2FE', color: app.sales_claimed_by === user?.id ? '#1e40af' : '#0369A1', fontSize: '10.5px', fontWeight: 800 }}>
                             <span>{app.sales_claimed_by === user?.id ? '⚡ Claimed by You' : `👤 Claimed: ${app.sales_claimed_by_name || 'Operator'}`}</span>
                           </div>
                         )}
@@ -1105,7 +1105,7 @@ export default function ManageApplications() {
                               <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
                                 <span style={{ fontWeight: 800, color: C.text }}>{app.bank_name || 'Bank Partner'}</span>
                                 {String(app.category || '').toLowerCase() === 'loc_eoc' || String(app.sub_category || '').toLowerCase() === 'loc' || String(app.sub_category || '').toLowerCase() === 'eoc' ? (
-                                  <span style={{ fontSize: '10px', fontWeight: 800, background: '#ECFDF5', color: '#047857', border: '1px solid #A7F3D0', padding: '1px 6px', borderRadius: '4px' }}>
+                                  <span style={{ fontSize: '10px', fontWeight: 800, background: '#eff6ff', color: '#1d4ed8', border: '1px solid #bfdbfe', padding: '1px 6px', borderRadius: '4px' }}>
                                     LOC/EOC
                                   </span>
                                 ) : (
@@ -1124,7 +1124,7 @@ export default function ManageApplications() {
                               <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                                 <div>{renderAppStatusBadge(app.status)}</div>
                                 <div style={{ fontSize: '11px', color: C.textLight, fontWeight: 700 }}>
-                                  Commission: <span style={{ color: app.commission_released ? '#059669' : C.textMid }}>₹{app.commission_amount || '0.00'} ({app.commission_released ? 'Released' : 'Pending'})</span>
+                                  Commission: <span style={{ color: app.commission_released ? '#2563eb' : C.textMid }}>₹{app.commission_amount || '0.00'} ({app.commission_released ? 'Released' : 'Pending'})</span>
                                 </div>
                               </div>
                             </td>
@@ -1156,7 +1156,7 @@ export default function ManageApplications() {
                                 </button>
                               ) : app.sales_claimed_by === user?.id ? (
                                 <span
-                                  style={{ background: "#16a34a15", border: "1px solid #16a34a40", color: "#16a34a", padding: "5px 9px", borderRadius: "6px", fontSize: "11px", fontWeight: 800, display: "inline-flex", alignItems: "center", gap: "4px", whiteSpace: "nowrap" }}
+                                  style={{ background: "#2563eb15", border: "1px solid #2563eb40", color: "#2563eb", padding: "5px 9px", borderRadius: "6px", fontSize: "11px", fontWeight: 800, display: "inline-flex", alignItems: "center", gap: "4px", whiteSpace: "nowrap" }}
                                   title={`Claimed by you on ${app.sales_claimed_at ? new Date(app.sales_claimed_at).toLocaleString() : ''}`}
                                 >
                                   <CheckCircle2 size={12} /> Claimed by You
@@ -1237,8 +1237,8 @@ export default function ManageApplications() {
                             <button onClick={() => setVerifyModalApp(app)} style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: 'none', background: 'transparent', color: C.text, fontSize: '12px', fontWeight: 700, cursor: 'pointer', textAlign: 'left', display: 'flex', alignItems: 'center', gap: '8px' }}>
                               <FaFileAlt /> Verify Documents
                             </button>
-                            <button onClick={() => { setWhatsAppData({ recipientMobile: app.customer_mobile || app.mobile, recipientName: app.customer_name || app.full_name, applicationId: app.app_number || app.id, customerId: app.customer_id }); setActionMenuAppId(null); }} style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: 'none', background: 'transparent', color: '#059669', fontSize: '12px', fontWeight: 700, cursor: 'pointer', textAlign: 'left', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                              <FaWhatsapp size={14} color="#059669" /> Send WhatsApp
+                            <button onClick={() => { setWhatsAppData({ recipientMobile: app.customer_mobile || app.mobile, recipientName: app.customer_name || app.full_name, applicationId: app.app_number || app.id, customerId: app.customer_id }); setActionMenuAppId(null); }} style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: 'none', background: 'transparent', color: '#2563eb', fontSize: '12px', fontWeight: 700, cursor: 'pointer', textAlign: 'left', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                              <FaWhatsapp size={14} color="#2563eb" /> Send WhatsApp
                             </button>
                             <button onClick={() => handleDeleteApplication(app.id, app.app_number)} style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: 'none', background: 'rgba(239, 68, 68, 0.1)', color: '#EF4444', fontSize: '12px', fontWeight: 700, cursor: 'pointer', textAlign: 'left', display: 'flex', alignItems: 'center', gap: '8px', marginTop: '4px' }}>
                               <MdDelete /> Delete Record
@@ -1434,7 +1434,7 @@ export default function ManageApplications() {
                       </div>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                         <span style={{ fontSize: '12px', color: C.textLight }}>Commission Amount:</span>
-                        <strong style={{ color: '#059669' }}>₹{selectedApp.commission_amount || '0.00'}</strong>
+                        <strong style={{ color: '#2563eb' }}>₹{selectedApp.commission_amount || '0.00'}</strong>
                       </div>
                     </div>
                   </div>
@@ -1524,7 +1524,7 @@ export default function ManageApplications() {
                     ) : (
                       <button
                         onClick={() => handleUpdateStatus(selectedApp.id, 'operational_verified')}
-                        style={{ padding: '8px 4px', borderRadius: '8px', background: '#0D9488', color: '#fff', fontSize: '11px', fontWeight: 800, border: 'none', cursor: 'pointer', textAlign: 'center' }}
+                        style={{ padding: '8px 4px', borderRadius: '8px', background: '#0284c7', color: '#fff', fontSize: '11px', fontWeight: 800, border: 'none', cursor: 'pointer', textAlign: 'center' }}
                       >
                         Ops Verify
                       </button>
@@ -1533,7 +1533,7 @@ export default function ManageApplications() {
                     {/* Button 3: Approve App */}
                     <button
                       onClick={() => handleUpdateStatus(selectedApp.id, 'approved')}
-                      style={{ padding: '8px 4px', borderRadius: '8px', background: '#059669', color: '#fff', fontSize: '11px', fontWeight: 800, border: 'none', cursor: 'pointer', textAlign: 'center' }}
+                      style={{ padding: '8px 4px', borderRadius: '8px', background: '#2563eb', color: '#fff', fontSize: '11px', fontWeight: 800, border: 'none', cursor: 'pointer', textAlign: 'center' }}
                     >
                       Approve App
                     </button>

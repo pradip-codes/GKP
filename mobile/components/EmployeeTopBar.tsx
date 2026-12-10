@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, Modal, TouchableOpacity, Image, BackHandler, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, Modal, TouchableOpacity, Image, BackHandler, ScrollView, useWindowDimensions } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
@@ -22,6 +22,7 @@ export function EmployeeTopBar({ onMenuPress, unreadCount = 0, isManager = false
   const router = useRouter();
   const { user, logout } = useAuth();
   const { colors: themeColors, isDark, toggleTheme } = useTheme();
+  const { width } = useWindowDimensions();
 
   const [menuVisible, setMenuVisible] = useState(false);
 
@@ -159,7 +160,7 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     paddingHorizontal: spacing.sm,
     paddingVertical: 8,
-    marginBottom: spacing.md,
+    marginBottom: 10,
     borderWidth: 1,
   },
   navbarLeft: { flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 },
@@ -204,6 +205,7 @@ const styles = StyleSheet.create({
   menuCard: {
     width: '100%',
     maxWidth: 340,
+    alignSelf: 'flex-end',
     borderRadius: 18,
     borderWidth: 1,
     padding: 14,

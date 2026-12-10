@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -10,28 +10,58 @@ import {
 } from 'react-native';
 import { router } from 'expo-router';
 import { useTheme } from '../../contexts/ThemeContext';
-import { colors } from '../../theme/colors';
 import { spacing } from '../../theme/spacing';
 import { Card } from '../../components/Card';
 import { Icon } from '../../components/Icon';
 import { FaqAccordion } from '../../components/FaqAccordion';
+import { ThemeToggle } from '../../components/ThemeToggle';
 import { useAuth } from '../../contexts/AuthContext';
 import apiClient from '../../services/api';
+import notificationService from '../../services/notification.service';
 import i18n from '../../i18n';
 import { useTranslation } from 'react-i18next';
 
 export default function PartnerSettingsScreen() {
   useTranslation(); // subscribe to language changes
-  const { colors } = useTheme();
-  const { user, logout } = useAuth();
-  const [loading, setLoading] = useState(false);
+  const { isDark,  colors  } = useTheme();
+  const styles = React.useMemo(() => createStyles(colors, isDark), [colors, isDark]);
+  const { logout } = useAuth();
 
   const [notifications, setNotifications] = useState(true);
   const [emailAlerts, setEmailAlerts] = useState(true);
   const [smsAlerts, setSmsAlerts] = useState(true);
   const [soundEnabled, setSoundEnabled] = useState(true);
+  const [prefs, setPrefs] = useState<any>(null);
 
   const [deleteLoading, setDeleteLoading] = useState(false);
+
+  const loadPrefs = useCallback(async () => {
+    try {
+      const p = await notificationService.fetchNotificationPreferences();
+      setPrefs(p);
+      setNotifications(p.app_enabled !== false);
+      setEmailAlerts(p.email_enabled !== false);
+      setSmsAlerts(p.sms_enabled !== false);
+      setSoundEnabled(p.sound_enabled !== false);
+    } catch {
+      // Non-fatal fallback
+    }
+  }, []);
+
+  useEffect(() => {
+    loadPrefs();
+  }, [loadPrefs]);
+
+  const updatePref = async (patch: Record<string, boolean>) => {
+    const merged = { ...(prefs || { app_enabled: true, email_enabled: true, sms_enabled: true }), ...patch };
+    setPrefs(merged);
+    try {
+      await notificationService.updateNotificationPreferences(merged);
+    } catch {
+      Alert.alert('Save Failed', 'Could not save notification preference.');
+      loadPrefs();
+    }
+  };
 
   // Real account deletion — mirrors website SettingsPage (temporary deactivate or permanent delete)
   const handleDeleteAccount = () => {
@@ -116,61 +146,77 @@ export default function PartnerSettingsScreen() {
       </View>
 
       <View style={styles.content}>
+        <Text style={styles.sectionTitle}>Appearance</Text>
+        <Card style={styles.settingCard}>
+          <View style={[styles.settingItem, { borderBottomWidth: 0 }]}>
+            <View style={styles.settingLeft}>
+              <View style={[styles.settingIconBg, { backgroundColor: colors.primarySoft }]}>
+                <Icon name="sunny" size={16} color={colors.primary} />
+              </View>
+              <View style={styles.settingTextCol}>
+                <Text style={styles.settingLabel}>Light / Dark Theme</Text>
+                <Text style={styles.settingSublabel}>Switch between GharKaPaisa Light and Dark modes</Text>
+              </View>
+            </View>
+            <ThemeToggle />
+          </View>
+        </Card>
+
         <Text style={styles.sectionTitle}>{i18n.t('partner_settings.notifications','Notifications')} </Text>
         <Card style={styles.settingCard}>
           <View style={styles.settingItem}>
             <View style={styles.settingLeft}>
-              <View style={[styles.settingIconBg, { backgroundColor: '#EEF2FF' }]}>
-                <Icon name="bell" size={16} color="#4F46E5" />
+              <View style={[styles.settingIconBg, { backgroundColor: colors.primarySoft }]}>
+                <Icon name="bell" size={16} color={colors.primary} />
               </View>
               <View style={styles.settingTextCol}>
                 <Text style={styles.settingLabel}>{i18n.t('partner_settings.push_notifications','Push Notifications')} </Text>
                 <Text style={styles.settingSublabel}>{i18n.t('partner_settings.receive_real_time_alerts','Receive real-time alerts')} </Text>
               </View>
             </View>
-            <Switch value={notifications} onValueChange={setNotifications} />
+            <Switch value={notifications} onValueChange={(v) => { setNotifications(v); updatePref({ app_enabled: v }); }} />
           </View>
           <View style={styles.settingItem}>
             <View style={styles.settingLeft}>
-              <View style={[styles.settingIconBg, { backgroundColor: '#ECFDF5' }]}>
-                <Icon name="mail" size={16} color="#10B981" />
+              <View style={[styles.settingIconBg, { backgroundColor: colors.successSoft }]}>
+                <Icon name="mail" size={16} color={isDark ? colors.accent : '#15803D'} />
               </View>
               <View style={styles.settingTextCol}>
                 <Text style={styles.settingLabel}>{i18n.t('partner_settings.email_alerts','Email Alerts')} </Text>
                 <Text style={styles.settingSublabel}>{i18n.t('partner_settings.get_updates_via_email','Get updates via email')} </Text>
               </View>
             </View>
-            <Switch value={emailAlerts} onValueChange={setEmailAlerts} />
+            <Switch value={emailAlerts} onValueChange={(v) => { setEmailAlerts(v); updatePref({ email_enabled: v }); }} />
           </View>
           <View style={styles.settingItem}>
             <View style={styles.settingLeft}>
-              <View style={[styles.settingIconBg, { backgroundColor: '#FEF3C7' }]}>
-                <Icon name="message-square" size={16} color="#D97706" />
+              <View style={[styles.settingIconBg, { backgroundColor: colors.warningSoft }]}>
+                <Icon name="message-square" size={16} color={colors.warning} />
               </View>
               <View style={styles.settingTextCol}>
                 <Text style={styles.settingLabel}>{i18n.t('partner_settings.sms_alerts','SMS Alerts')} </Text>
                 <Text style={styles.settingSublabel}>{i18n.t('partner_settings.get_sms_notifications','Get SMS notifications')} </Text>
               </View>
             </View>
-            <Switch value={smsAlerts} onValueChange={setSmsAlerts} />
+            <Switch value={smsAlerts} onValueChange={(v) => { setSmsAlerts(v); updatePref({ sms_enabled: v }); }} />
           </View>
           <View style={[styles.settingItem, { borderBottomWidth: 0 }]}>
             <View style={styles.settingLeft}>
-              <View style={[styles.settingIconBg, { backgroundColor: '#FDF2F8' }]}>
-                <Icon name="volume-2" size={16} color="#DB2777" />
+              <View style={[styles.settingIconBg, { backgroundColor: colors.primarySoft }]}>
+                <Icon name="volume-2" size={16} color={colors.primaryDark} />
               </View>
               <View style={styles.settingTextCol}>
                 <Text style={styles.settingLabel}>{i18n.t('partner_settings.sound_effects','Sound Effects')} </Text>
                 <Text style={styles.settingSublabel}>{i18n.t('partner_settings.play_sounds_for_alerts','Play sounds for alerts')} </Text>
               </View>
             </View>
-            <Switch value={soundEnabled} onValueChange={setSoundEnabled} />
+            <Switch value={soundEnabled} onValueChange={(v) => { setSoundEnabled(v); updatePref({ sound_enabled: v }); }} />
           </View>
         </Card>
 
         <Text style={styles.sectionTitle}>{i18n.t('partner_settings.account','Account')} </Text>
         <Card style={styles.settingCard}>
-          <TouchableOpacity style={styles.dangerButton} onPress={handleDeleteAccount}>
+          <TouchableOpacity style={[styles.dangerButton, { backgroundColor: colors.errorSoft }]} onPress={handleDeleteAccount} disabled={deleteLoading}>
             <View style={[styles.settingIconBg, { backgroundColor: '#FEE2E2' }]}>
               <Icon name="trash-2" size={16} color="#EF4444" />
             </View>
@@ -188,7 +234,7 @@ export default function PartnerSettingsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   container: {
     flex: 1,
   },

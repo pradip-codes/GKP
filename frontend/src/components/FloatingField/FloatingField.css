@@ -27,7 +27,7 @@
 }
 
 .ff-field .ff-input:focus {
-  border-color: #0d6efd !important;
+  border-color: #059669 !important;
 }
 
 .ff-field .ff-input::placeholder {
@@ -64,9 +64,9 @@
   font-size: 10.5px;
   font-weight: 700;
   letter-spacing: 0.02em;
-  color: #0d6efd;
+  color: #059669;
 }
 
 .ff-field .ff-input:focus ~ .ff-label {
-  color: #0d6efd;
+  color: #059669;
 }

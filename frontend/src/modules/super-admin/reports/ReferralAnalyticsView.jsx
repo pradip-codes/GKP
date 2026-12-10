@@ -209,8 +209,8 @@ export default function ReferralAnalyticsView() {
                         <td style={{ padding: '12px' }}>
                           <span style={{ 
                             padding: '4px 10px', borderRadius: '12px', fontSize: '11px', fontWeight: 800,
-                            background: cand.status === 'SELECTED' ? '#ECFDF5' : '#FEF3C7',
-                            color: cand.status === 'SELECTED' ? '#059669' : '#D97706'
+                            background: cand.status === 'SELECTED' ? '#eff6ff' : '#FEF3C7',
+                            color: cand.status === 'SELECTED' ? '#2563eb' : '#D97706'
                           }}>
                             {cand.status || 'REGISTERED'}
                           </span>
@@ -263,8 +263,8 @@ export default function ReferralAnalyticsView() {
                         <td style={{ padding: '12px' }}>
                           <span style={{ 
                             padding: '4px 10px', borderRadius: '12px', fontSize: '11px', fontWeight: 800,
-                            background: part.status === 'approved' ? '#ECFDF5' : '#FEF3C7',
-                            color: part.status === 'approved' ? '#059669' : '#D97706'
+                            background: part.status === 'approved' ? '#eff6ff' : '#FEF3C7',
+                            color: part.status === 'approved' ? '#2563eb' : '#D97706'
                           }}>
                             {(part.status || 'DRAFT').toUpperCase()}
                           </span>

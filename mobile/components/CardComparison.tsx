@@ -6,7 +6,7 @@ import {
   ScrollView,
   TouchableOpacity,
 } from 'react-native';
-import { colors } from '../theme/colors';
+import { useTheme } from '../contexts/ThemeContext';
 import { spacing } from '../theme/spacing';
 import { Card } from './Card';
 import { Icon } from './Icon';
@@ -31,6 +31,8 @@ interface CardComparisonProps {
 }
 
 export default function CardComparison({ cards, onRemoveCard }: CardComparisonProps) {
+  const { colors, isDark } = useTheme();
+  const styles = React.useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   useTranslation(); // subscribe to language changes
   if (cards.length === 0) {
     return (
@@ -142,7 +144,7 @@ export default function CardComparison({ cards, onRemoveCard }: CardComparisonPr
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.bg,

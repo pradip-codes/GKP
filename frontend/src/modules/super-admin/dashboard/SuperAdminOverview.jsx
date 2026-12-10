@@ -321,9 +321,9 @@ export default function SuperAdminOverview() {
       label: 'Partners Network',
       value: stats.partners.toLocaleString('en-IN'),
       subtext: `${stats.activePartners} Active Partners`,
-      color: '#10B981',
-      bg: 'rgba(16, 185, 129, 0.1)',
-      border: 'rgba(16, 185, 129, 0.25)',
+      color: '#3b82f6',
+      bg: 'rgba(59, 130, 246, 0.1)',
+      border: 'rgba(59, 130, 246, 0.25)',
     },
     {
       id: 'employees',
@@ -538,12 +538,12 @@ export default function SuperAdminOverview() {
           }}>
             {[
               { label: 'Total Admins', value: stats.admins, color: '#F59E0B', bg: 'rgba(245, 158, 11, 0.12)', border: 'rgba(245, 158, 11, 0.3)', icon: <ShieldCheck size={isMobile ? 18 : 22} color="#F59E0B" />, action: () => setActiveTab('admins') },
-              { label: 'Active Admins', value: stats.activeAdmins, color: '#10B981', bg: 'rgba(16, 185, 129, 0.12)', border: 'rgba(16, 185, 129, 0.3)', icon: <Zap size={isMobile ? 18 : 22} color="#10B981" />, action: () => setActiveTab('admins') },
+              { label: 'Active Admins', value: stats.activeAdmins, color: '#3b82f6', bg: 'rgba(59, 130, 246, 0.12)', border: 'rgba(59, 130, 246, 0.3)', icon: <Zap size={isMobile ? 18 : 22} color="#3b82f6" />, action: () => setActiveTab('admins') },
               { label: 'Total Employees', value: stats.employees, color: '#6366F1', bg: 'rgba(99, 102, 241, 0.12)', border: 'rgba(99, 102, 241, 0.3)', icon: <Users size={isMobile ? 18 : 22} color="#6366F1" />, action: () => navigate('/super-admin/employees') },
               { label: 'Pending KYC', value: stats.pendingKycPartners, color: '#F97316', bg: 'rgba(249, 115, 22, 0.12)', border: 'rgba(249, 115, 22, 0.3)', icon: <Clock size={isMobile ? 18 : 22} color="#F97316" />, action: () => navigate('/super-admin/partners?kyc_status=pending') },
               { label: 'Total Leads', value: stats.totalApps, color: '#3B82F6', bg: 'rgba(59, 130, 246, 0.12)', border: 'rgba(59, 130, 246, 0.3)', icon: <FileText size={isMobile ? 18 : 22} color="#3B82F6" />, action: () => navigate('/super-admin/leads') },
               { label: 'Pending Leads', value: stats.pendingApps, color: '#EAB308', bg: 'rgba(234, 179, 8, 0.12)', border: 'rgba(234, 179, 8, 0.3)', icon: <Clock size={isMobile ? 18 : 22} color="#EAB308" />, action: () => navigate('/super-admin/leads?status=pending') },
-              { label: 'Approved Leads', value: stats.approvedApps, color: '#059669', bg: 'rgba(5, 150, 105, 0.12)', border: 'rgba(5, 150, 105, 0.3)', icon: <CheckCircle size={isMobile ? 18 : 22} color="#059669" />, action: () => navigate('/super-admin/leads?status=approved') },
+              { label: 'Approved Leads', value: stats.approvedApps, color: '#2563eb', bg: 'rgba(37, 99, 235, 0.12)', border: 'rgba(37, 99, 235, 0.3)', icon: <CheckCircle size={isMobile ? 18 : 22} color="#2563eb" />, action: () => navigate('/super-admin/leads?status=approved') },
               { label: 'Rejected Leads', value: stats.rejectedApps, color: '#EF4444', bg: 'rgba(239, 68, 68, 0.12)', border: 'rgba(239, 68, 68, 0.3)', icon: <XCircle size={isMobile ? 18 : 22} color="#EF4444" />, action: () => navigate('/super-admin/leads?status=rejected') },
               { label: 'Total Withdrawals', value: `₹${parseFloat(stats.totalWithdrawalAmount).toLocaleString('en-IN')}`, color: '#8B5CF6', bg: 'rgba(139, 92, 246, 0.12)', border: 'rgba(139, 92, 246, 0.3)', icon: <Coins size={isMobile ? 18 : 22} color="#8B5CF6" />, action: () => navigate('/super-admin/wallet?tab=withdrawals') },
               { label: 'Pending Withdrawals', value: stats.pendingWithdrawals, color: '#EC4899', bg: 'rgba(236, 72, 153, 0.12)', border: 'rgba(236, 72, 153, 0.3)', icon: <CreditCard size={isMobile ? 18 : 22} color="#EC4899" />, action: () => navigate('/super-admin/wallet?tab=withdrawals') },
@@ -663,7 +663,7 @@ export default function SuperAdminOverview() {
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 12px', background: C.bg, borderRadius: '8px' }}>
                   <span>Active Employees</span>
-                  <strong style={{ color: '#10B981' }}>{stats.activeEmployees}</strong>
+                  <strong style={{ color: '#3b82f6' }}>{stats.activeEmployees}</strong>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 12px', background: C.bg, borderRadius: '8px' }}>
                   <span>Internal Staff</span>
@@ -688,7 +688,7 @@ export default function SuperAdminOverview() {
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 12px', background: C.bg, borderRadius: '8px' }}>
                   <span>Active Partners</span>
-                  <strong style={{ color: '#10B981' }}>{stats.activePartners}</strong>
+                  <strong style={{ color: '#3b82f6' }}>{stats.activePartners}</strong>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 12px', background: C.bg, borderRadius: '8px' }}>
                   <span>Pending KYC</span>
@@ -702,7 +702,7 @@ export default function SuperAdminOverview() {
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 12px', background: C.bg, borderRadius: '8px' }}>
                   <span>Total Withdrawals</span>
-                  <strong style={{ color: '#10B981' }}>₹{parseFloat(stats.totalWithdrawalAmount).toLocaleString('en-IN')}</strong>
+                  <strong style={{ color: '#3b82f6' }}>₹{parseFloat(stats.totalWithdrawalAmount).toLocaleString('en-IN')}</strong>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 12px', background: C.bg, borderRadius: '8px' }}>
                   <span>Pending Withdrawals</span>
@@ -760,7 +760,7 @@ export default function SuperAdminOverview() {
                       <td style={{ padding: '12px 16px', color: C.textMid }}>{cust.mobile || 'N/A'}<br/><span style={{ fontSize: '11px', color: C.textLight }}>{cust.email}</span></td>
                       <td style={{ padding: '12px 16px', color: C.textMid }}>{cust.city || 'N/A'} {cust.state ? `, ${cust.state}` : ''}</td>
                       <td style={{ padding: '12px 16px', fontWeight: 700, color: C.text }}>{cust.total_applications || 0}</td>
-                      <td style={{ padding: '12px 16px', fontWeight: 700, color: '#10B981' }}>{cust.approved_cards || 0}</td>
+                      <td style={{ padding: '12px 16px', fontWeight: 700, color: '#3b82f6' }}>{cust.approved_cards || 0}</td>
                       <td style={{ padding: '12px 16px', textAlign: 'right' }}>
                         <button
                           onClick={() => handleViewCustomer(cust)}
@@ -827,12 +827,12 @@ export default function SuperAdminOverview() {
                       </td>
                       <td style={{ padding: '12px 16px', color: C.textMid }}>{p.email}<br/><span style={{ fontSize: '11px', color: C.textLight }}>{p.mobile}</span></td>
                       <td style={{ padding: '12px 16px' }}>
-                        <span style={{ fontSize: '11px', fontWeight: 800, padding: '2px 8px', borderRadius: '4px', background: p.kyc_status === 'approved' ? '#ECFDF5' : '#FFF7ED', color: p.kyc_status === 'approved' ? '#059669' : '#EA580C' }}>
+                        <span style={{ fontSize: '11px', fontWeight: 800, padding: '2px 8px', borderRadius: '4px', background: p.kyc_status === 'approved' ? '#eff6ff' : '#FFF7ED', color: p.kyc_status === 'approved' ? '#2563eb' : '#EA580C' }}>
                           {(p.kyc_status || 'PENDING').toUpperCase()}
                         </span>
                       </td>
                       <td style={{ padding: '12px 16px' }}>
-                        <span style={{ fontSize: '11px', fontWeight: 800, padding: '2px 8px', borderRadius: '4px', background: p.account_status === 'active' ? '#ECFDF5' : '#FEF2F2', color: p.account_status === 'active' ? '#059669' : '#EF4444' }}>
+                        <span style={{ fontSize: '11px', fontWeight: 800, padding: '2px 8px', borderRadius: '4px', background: p.account_status === 'active' ? '#eff6ff' : '#FEF2F2', color: p.account_status === 'active' ? '#2563eb' : '#EF4444' }}>
                           {(p.account_status || 'ACTIVE').toUpperCase()}
                         </span>
                       </td>
@@ -927,8 +927,8 @@ export default function SuperAdminOverview() {
                         <td style={{ padding: '12px 16px' }}>
                           <span style={{
                             fontSize: '11px', fontWeight: 800, padding: '2px 8px', borderRadius: '4px',
-                            background: (e.employee_status === 'active' || e.activation_status === 'ACTIVE' || e.is_active) ? '#ECFDF5' : '#FEF2F2',
-                            color: (e.employee_status === 'active' || e.activation_status === 'ACTIVE' || e.is_active) ? '#059669' : '#EF4444'
+                            background: (e.employee_status === 'active' || e.activation_status === 'ACTIVE' || e.is_active) ? '#eff6ff' : '#FEF2F2',
+                            color: (e.employee_status === 'active' || e.activation_status === 'ACTIVE' || e.is_active) ? '#2563eb' : '#EF4444'
                           }}>
                             {((e.employee_status || e.activation_status || (e.is_active ? 'active' : 'inactive'))).toUpperCase()}
                           </span>
@@ -989,7 +989,7 @@ export default function SuperAdminOverview() {
                       <td style={{ padding: '12px 16px', color: C.textMid }}>{m.parent_partner_name || m.sponsor_name || 'Direct Partner'}</td>
                       <td style={{ padding: '12px 16px', fontWeight: 800, color: C.purple }}>{m.commission_rate || m.override_rate || '100'}%</td>
                       <td style={{ padding: '12px 16px' }}>
-                        <span style={{ fontSize: '11px', fontWeight: 800, padding: '2px 8px', borderRadius: '4px', background: m.status === 'active' ? '#ECFDF5' : '#FEF2F2', color: m.status === 'active' ? '#059669' : '#EF4444' }}>
+                        <span style={{ fontSize: '11px', fontWeight: 800, padding: '2px 8px', borderRadius: '4px', background: m.status === 'active' ? '#eff6ff' : '#FEF2F2', color: m.status === 'active' ? '#2563eb' : '#EF4444' }}>
                           {(m.status || 'active').toUpperCase()}
                         </span>
                       </td>
@@ -1110,7 +1110,7 @@ export default function SuperAdminOverview() {
                           </span>
                         </td>
                         <td style={{ padding: '12px 16px' }}>
-                          <span style={{ fontSize: '11px', fontWeight: 800, padding: '3px 8px', borderRadius: '4px', background: (app.status === 'approved' || app.status === 'commission_released' || app.status === 'commission_received') ? '#ECFDF5' : (app.status === 'rejected' || app.status === 'cancelled' ? '#FEF2F2' : '#EFF6FF'), color: (app.status === 'approved' || app.status === 'commission_released' || app.status === 'commission_received') ? '#059669' : (app.status === 'rejected' || app.status === 'cancelled' ? '#EF4444' : '#2563EB') }}>
+                          <span style={{ fontSize: '11px', fontWeight: 800, padding: '3px 8px', borderRadius: '4px', background: (app.status === 'approved' || app.status === 'commission_released' || app.status === 'commission_received') ? '#eff6ff' : (app.status === 'rejected' || app.status === 'cancelled' ? '#FEF2F2' : '#EFF6FF'), color: (app.status === 'approved' || app.status === 'commission_released' || app.status === 'commission_received') ? '#2563eb' : (app.status === 'rejected' || app.status === 'cancelled' ? '#EF4444' : '#2563EB') }}>
                             {(app.status || 'PENDING').toUpperCase().replace('_', ' ')}
                           </span>
                         </td>
@@ -1154,7 +1154,7 @@ export default function SuperAdminOverview() {
                     <td style={{ padding: '12px 16px', color: C.teal, fontWeight: 700 }}>{admin.role}</td>
                     <td style={{ padding: '12px 16px', color: C.textMid }}>{admin.designation || 'Operation Head'}</td>
                     <td style={{ padding: '12px 16px' }}>
-                      <span style={{ fontSize: '11px', fontWeight: 800, padding: '2px 8px', borderRadius: '4px', background: admin.status === 'active' ? '#ECFDF5' : '#FEF2F2', color: admin.status === 'active' ? '#059669' : '#EF4444' }}>
+                      <span style={{ fontSize: '11px', fontWeight: 800, padding: '2px 8px', borderRadius: '4px', background: admin.status === 'active' ? '#eff6ff' : '#FEF2F2', color: admin.status === 'active' ? '#2563eb' : '#EF4444' }}>
                         {(admin.status || 'active').toUpperCase()}
                       </span>
                     </td>
@@ -1180,7 +1180,7 @@ export default function SuperAdminOverview() {
             </div>
             <div style={{ background: C.card, padding: '16px', borderRadius: '14px', border: `1px solid ${C.border}` }}>
               <span style={{ fontSize: '12px', fontWeight: 700, color: C.textLight }}>Total Withdrawals</span>
-              <div style={{ fontSize: '22px', fontWeight: 900, color: '#10B981', marginTop: '4px' }}>
+              <div style={{ fontSize: '22px', fontWeight: 900, color: '#3b82f6', marginTop: '4px' }}>
                 ₹{parseFloat(stats.totalWithdrawalAmount).toLocaleString('en-IN')}
               </div>
             </div>
@@ -1321,7 +1321,7 @@ export default function SuperAdminOverview() {
                           let typeBg = '#EFF6FF';
                           let typeColor = '#2563EB';
                           const typeStr = String(txn.transaction_type || '').toUpperCase();
-                          if (typeStr.includes('COMMISSION')) { typeBg = '#ECFDF5'; typeColor = '#059669'; }
+                          if (typeStr.includes('COMMISSION')) { typeBg = '#eff6ff'; typeColor = '#2563eb'; }
                           else if (typeStr.includes('WITHDRAWAL')) { typeBg = '#FFFBEB'; typeColor = '#D97706'; }
                           else if (typeStr.includes('ADJUSTMENT')) { typeBg = '#F3E8FF'; typeColor = '#7C3AED'; }
 
@@ -1341,7 +1341,7 @@ export default function SuperAdminOverview() {
                                   {typeStr.replace('_', ' ')}
                                 </span>
                               </td>
-                              <td style={{ padding: '12px 16px', textAlign: 'right', fontWeight: 800, color: isCredit ? '#10B981' : C.textLight }}>
+                              <td style={{ padding: '12px 16px', textAlign: 'right', fontWeight: 800, color: isCredit ? '#3b82f6' : C.textLight }}>
                                 {isCredit ? `+₹${creditAmt.toLocaleString('en-IN')}` : '-'}
                               </td>
                               <td style={{ padding: '12px 16px', textAlign: 'right', fontWeight: 800, color: debitAmt > 0 ? '#EF4444' : C.textLight }}>
@@ -1350,8 +1350,8 @@ export default function SuperAdminOverview() {
                               <td style={{ padding: '12px 16px' }}>
                                 <span style={{
                                   fontSize: '11px', fontWeight: 800, padding: '2px 8px', borderRadius: '4px',
-                                  background: (txn.status === 'completed' || txn.status === 'success') ? '#ECFDF5' : (txn.status === 'failed' || txn.status === 'rejected' ? '#FEF2F2' : '#FFF7ED'),
-                                  color: (txn.status === 'completed' || txn.status === 'success') ? '#059669' : (txn.status === 'failed' || txn.status === 'rejected' ? '#EF4444' : '#EA580C')
+                                  background: (txn.status === 'completed' || txn.status === 'success') ? '#eff6ff' : (txn.status === 'failed' || txn.status === 'rejected' ? '#FEF2F2' : '#FFF7ED'),
+                                  color: (txn.status === 'completed' || txn.status === 'success') ? '#2563eb' : (txn.status === 'failed' || txn.status === 'rejected' ? '#EF4444' : '#EA580C')
                                 }}>
                                   {(txn.status || 'COMPLETED').toUpperCase()}
                                 </span>
@@ -1434,14 +1434,14 @@ export default function SuperAdminOverview() {
                             <td style={{ padding: '12px 16px', textAlign: 'right', color: '#EF4444', fontWeight: 700 }}>
                               ₹{parseFloat(w.tds_amount || (parseFloat(w.amount || 0) * 0.02)).toLocaleString('en-IN')}
                             </td>
-                            <td style={{ padding: '12px 16px', textAlign: 'right', fontWeight: 900, color: '#10B981' }}>
+                            <td style={{ padding: '12px 16px', textAlign: 'right', fontWeight: 900, color: '#3b82f6' }}>
                               ₹{parseFloat(w.net_amount || (parseFloat(w.amount || 0) * 0.98)).toLocaleString('en-IN')}
                             </td>
                             <td style={{ padding: '12px 16px' }}>
                               <span style={{
                                 fontSize: '11px', fontWeight: 800, padding: '2px 8px', borderRadius: '4px',
-                                background: (w.status === 'processed' || w.status === 'transferred') ? '#ECFDF5' : (w.status === 'rejected' || w.status === 'failed' ? '#FEF2F2' : '#FFF7ED'),
-                                color: (w.status === 'processed' || w.status === 'transferred') ? '#059669' : (w.status === 'rejected' || w.status === 'failed' ? '#EF4444' : '#EA580C')
+                                background: (w.status === 'processed' || w.status === 'transferred') ? '#eff6ff' : (w.status === 'rejected' || w.status === 'failed' ? '#FEF2F2' : '#FFF7ED'),
+                                color: (w.status === 'processed' || w.status === 'transferred') ? '#2563eb' : (w.status === 'rejected' || w.status === 'failed' ? '#EF4444' : '#EA580C')
                               }}>
                                 {(w.status || 'PENDING').toUpperCase()}
                               </span>
@@ -1524,7 +1524,7 @@ export default function SuperAdminOverview() {
                       <span style={{ fontSize: '12px', fontWeight: 800, color: C.teal }}>{app.app_number}</span>
                       <div style={{ fontSize: '11px', color: C.textMid }}>{app.product_name} • {app.bank_name}</div>
                     </div>
-                    <span style={{ fontSize: '11px', fontWeight: 800, padding: '2px 8px', borderRadius: '4px', background: app.status === 'approved' ? '#ECFDF5' : '#EFF6FF', color: app.status === 'approved' ? '#059669' : '#2563EB' }}>
+                    <span style={{ fontSize: '11px', fontWeight: 800, padding: '2px 8px', borderRadius: '4px', background: app.status === 'approved' ? '#eff6ff' : '#EFF6FF', color: app.status === 'approved' ? '#2563eb' : '#2563EB' }}>
                       {(app.status || 'SUBMITTED').toUpperCase()}
                     </span>
                   </div>
@@ -1558,7 +1558,7 @@ export default function SuperAdminOverview() {
               </div>
               <div style={{ background: C.bg, padding: '10px 14px', borderRadius: '10px' }}>
                 <span style={{ fontSize: '11px', color: C.textLight, display: 'block' }}>Wallet Balance</span>
-                <strong style={{ fontSize: '13px', color: '#10B981' }}>₹{parseFloat(selectedPartner.available_balance || 0).toLocaleString('en-IN')}</strong>
+                <strong style={{ fontSize: '13px', color: '#3b82f6' }}>₹{parseFloat(selectedPartner.available_balance || 0).toLocaleString('en-IN')}</strong>
               </div>
             </div>
 
@@ -1586,7 +1586,7 @@ export default function SuperAdminOverview() {
                     <div>
                       <span style={{ fontWeight: 800, color: C.teal }}>{app.app_number}</span> — {app.customer_name} ({app.product_name})
                     </div>
-                    <strong style={{ color: '#10B981' }}>₹{parseFloat(app.commission_amount || 0).toLocaleString('en-IN')}</strong>
+                    <strong style={{ color: '#3b82f6' }}>₹{parseFloat(app.commission_amount || 0).toLocaleString('en-IN')}</strong>
                   </div>
                 ))}
               </div>
@@ -1638,7 +1638,7 @@ export default function SuperAdminOverview() {
                     <div>
                       <span style={{ fontWeight: 800, color: C.teal }}>{app.app_number}</span> — {app.customer_name} ({app.product_name})
                     </div>
-                    <span style={{ fontWeight: 800, color: app.status === 'approved' ? '#059669' : '#2563EB' }}>{(app.status || 'SUBMITTED').toUpperCase()}</span>
+                    <span style={{ fontWeight: 800, color: app.status === 'approved' ? '#2563eb' : '#2563EB' }}>{(app.status || 'SUBMITTED').toUpperCase()}</span>
                   </div>
                 ))}
               </div>
@@ -1768,7 +1768,7 @@ export default function SuperAdminOverview() {
                 {selectedAppTrace.wallet_ledger?.map((w, idx) => (
                   <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 12px', background: C.bg, borderRadius: '8px', fontSize: '12px' }}>
                     <div>
-                      <strong style={{ color: '#10B981' }}>₹{parseFloat(w.amount || 0).toLocaleString('en-IN')}</strong> — {w.transaction_type} ({w.status})
+                      <strong style={{ color: '#3b82f6' }}>₹{parseFloat(w.amount || 0).toLocaleString('en-IN')}</strong> — {w.transaction_type} ({w.status})
                     </div>
                     <span style={{ fontSize: '11px', color: C.textLight }}>{new Date(w.created_at).toLocaleDateString('en-IN')}</span>
                   </div>

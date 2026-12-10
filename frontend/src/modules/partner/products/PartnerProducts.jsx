@@ -33,7 +33,7 @@ const BANKS = ['All Banks', 'AU SMALL FINANCE BANK', 'AXIS', 'BANDHAN BANK', 'BO
 
 const getCategoryIcon = (cat, props = { size: 24 }) => {
   const c = cat?.toLowerCase() || '';
-  if (c.includes('card') || c === 'credit_card') return <MdCreditCard color="#0EA5E9" {...props} />;
+  if (c.includes('card') || c === 'credit_card') return <MdCreditCard color="#10b981" {...props} />;
   if (c.includes('loan') || c === 'loans') return <MdAccountBalance color="#6366F1" {...props} />;
   if (c.includes('insurance')) return <MdShield color="#10B981" {...props} />;
   if (c.includes('savings')) return <MdAccountBalance color="#F59E0B" {...props} />;

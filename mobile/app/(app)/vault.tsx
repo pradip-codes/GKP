@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import * as DocumentPicker from 'expo-document-picker';
 import { Icon } from '../../components/Icon';
-import { colors } from '../../theme/colors';
+import { useTheme } from '../../contexts/ThemeContext';
 import { typography } from '../../theme/typography';
 import { spacing } from '../../theme/spacing';
 import { fetchPartnerKycDetails, uploadPartnerVaultDocument } from '../../services/partner.service';
@@ -28,6 +28,8 @@ const UPLOADABLE_SLOTS: Record<string, 'pan' | 'aadhaar' | 'cancelled_cheque' | 
 };
 
 export default function VaultScreen() {
+  const { colors, isDark } = useTheme();
+  const styles = React.useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   useTranslation(); // subscribe to language changes
   const router = useRouter();
 
@@ -191,7 +193,7 @@ export default function VaultScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   safe: {
     flex: 1,
     backgroundColor: '#F8FAFC',

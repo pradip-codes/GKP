@@ -44,7 +44,7 @@ export default function EmployeeDocumentsReports() {
   return (
     <div style={{ padding: '28px 30px', maxWidth: 1120, margin: '0 auto', width: '100%', overflowY: 'auto' }}>
       <header style={{ marginBottom: 22 }}>
-        <div style={{ color: C.employeePrimary || '#0F766E', fontSize: 12, fontWeight: 800, letterSpacing: 1, textTransform: 'uppercase' }}>HR Department</div>
+        <div style={{ color: C.employeePrimary || '#047857', fontSize: 12, fontWeight: 800, letterSpacing: 1, textTransform: 'uppercase' }}>HR Department</div>
         <h1 style={{ color: C.text, fontSize: 28, fontWeight: 900, margin: '7px 0' }}>Documents &amp; Reports</h1>
         <p style={{ color: C.textMid, margin: 0 }}>View documents saved to your employee account. Only records uploaded by you or HR are shown.</p>
       </header>
@@ -59,10 +59,10 @@ export default function EmployeeDocumentsReports() {
                 type="button"
                 onClick={() => setActiveTab(tab)}
                 style={{
-                  border: `1px solid ${active ? (C.employeePrimary || '#0F766E') : C.border}`,
+                  border: `1px solid ${active ? (C.employeePrimary || '#047857') : C.border}`,
                   borderRadius: 999,
                   padding: '9px 16px',
-                  background: active ? (C.employeePrimary || '#0F766E') : 'transparent',
+                  background: active ? (C.employeePrimary || '#047857') : 'transparent',
                   color: active ? '#fff' : C.textMid,
                   fontWeight: 800,
                   cursor: 'pointer'
@@ -121,7 +121,7 @@ export default function EmployeeDocumentsReports() {
                       border: 'none',
                       borderRadius: 9,
                       padding: '9px 14px',
-                      background: C.employeePrimary || '#0F766E',
+                      background: C.employeePrimary || '#047857',
                       color: '#fff',
                       fontWeight: 800,
                       cursor: downloadingId === item.id ? 'wait' : 'pointer',

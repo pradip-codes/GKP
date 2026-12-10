@@ -301,3 +301,53 @@ export const getUnreadCount = async (): Promise<number> => {
     return 0;
   }
 };
+
+// ── Super Admin: Messenger assignment management ──
+export interface MessengerAdminAccount {
+  id: string;
+  full_name: string;
+  email?: string;
+  mobile?: string;
+  role?: string;
+  partner_code?: string;
+  employee_code?: string;
+}
+
+export interface MessengerAssignment {
+  id: string;
+  account_user_id: string;
+  assigned_messenger_user_id: string;
+  status: string;
+  created_at: string;
+  account_name?: string;
+  account_role?: string;
+  account_partner_code?: string;
+  account_employee_code?: string;
+  messenger_name?: string;
+  messenger_role?: string;
+  messenger_partner_code?: string;
+  messenger_employee_code?: string;
+}
+
+export const getAdminAccounts = async (): Promise<MessengerAdminAccount[]> => {
+  const res = await apiClient.get('/messenger/admin/accounts');
+  return res.data?.data || [];
+};
+
+export const getAdminAssignments = async (): Promise<MessengerAssignment[]> => {
+  const res = await apiClient.get('/messenger/admin/assignments');
+  return res.data?.data || [];
+};
+
+export const assignMessengers = async (data: {
+  account_user_id: string;
+  assigned_messenger_user_ids: string[];
+}): Promise<any[]> => {
+  const res = await apiClient.post('/messenger/admin/assignments', data);
+  return res.data?.data || [];
+};
+
+export const removeMessengerAssignment = async (assignmentId: string): Promise<boolean> => {
+  const res = await apiClient.delete(`/messenger/admin/assignments/${assignmentId}`);
+  return res.data?.success !== false;
+};

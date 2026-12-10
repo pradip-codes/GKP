@@ -47,7 +47,6 @@ const NAV_ITEMS = [
   { id: 'customers', path: '/partner/customers?view=my', label: 'Customers', icon: MdPeople },
   { id: 'team-network', path: '/partner/team', label: 'Manage Team', icon: MdGroup, partnerOnly: true },
   { id: 'reports', path: '/partner/reports', label: 'Reports', icon: MdBarChart, partnerOnly: true },
-  { id: 'messenger', path: '/partner/messenger', label: 'Messenger', icon: MdSupportAgent },
   { id: 'support', path: '/partner/support', label: 'Support', icon: MdSupportAgent },
   { id: 'settings', path: '/partner/settings', label: 'Settings', icon: MdSettings }
 ];
@@ -65,7 +64,7 @@ const BRAND_DARK = '#083E7A';
 const SIDEBAR_TEXT = '#64748B';
 
 export default function PartnerLayout() {
-  const { C, isDark } = useTheme();
+  const { C, isDark, toggleTheme } = useTheme();
   const { t, i18n } = useTranslation();
   const logout = useAuthStore((state) => state.logout);
   const user = useAuthStore((state) => state.user);
@@ -150,8 +149,12 @@ export default function PartnerLayout() {
   useEffect(() => {
     if (!user?.id) return;
     fetchWallet();
-    fetchUnreadCounts();
     fetchProfile().catch(() => {});
+  }, [user?.id, fetchProfile]);
+
+  useEffect(() => {
+    if (!user?.id) return;
+    fetchUnreadCounts();
 
     const handleUnreadUpdate = () => {
       fetchUnreadCounts();
@@ -164,7 +167,7 @@ export default function PartnerLayout() {
       window.removeEventListener('messenger:unread_updated', handleUnreadUpdate);
       clearInterval(interval);
     };
-  }, [user?.id, location.pathname, fetchProfile]);
+  }, [user?.id, location.pathname]);
   const accountStatus = (user?.status || 'active').toLowerCase();
   const kycStatus = user?.kyc_status || 'pending';
   const isKycPage = location.pathname === '/partner/kyc-centre';
@@ -311,7 +314,7 @@ export default function PartnerLayout() {
               fontWeight: 700,
               color: isChildActive ? C.primary : C.text,
               background: isChildActive
-                ? (isDark ? 'rgba(59, 130, 246, 0.15)' : '#EFF6FF')
+                ? (isDark ? 'rgba(16, 185, 129, 0.15)' : '#ecfdf5')
                 : (isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.02)'),
               border: `1px solid ${isChildActive ? C.primary + '40' : 'transparent'}`,
               cursor: 'pointer',
@@ -435,7 +438,7 @@ export default function PartnerLayout() {
 
   // ── Color Constants ─────────────────────────────────
   const SIDEBAR_BG = C.card;
-  const MAIN_BG = isDark ? C.bg : '#F7F5FC';
+  const MAIN_BG = isDark ? C.bg : '#F5F8FC';
 
   return (
     <>
@@ -497,21 +500,29 @@ export default function PartnerLayout() {
             gap: '12px',
           }}>
             {/* Theme toggle */}
-            <div style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              padding: '10px 16px',
-              borderRadius: '10px',
-              background: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.03)',
-            }}>
+            <button
+              type="button"
+              onClick={toggleTheme}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                width: '100%',
+                padding: '10px 16px',
+                borderRadius: '10px',
+                border: `1px solid ${C.border}`,
+                cursor: 'pointer',
+                background: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.03)',
+              }}
+            >
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <span style={{ fontSize: '16px' }}>{isDark ? '🌙' : '☀️'}</span>
                 <span style={{ fontSize: '13px', fontWeight: 700, color: C.text }}>
                   {isDark ? t('partnerLayout.dark', 'DARK') : t('partnerLayout.light', 'LIGHT')}
                 </span>
               </div>
-            </div>
+              <span style={{ fontSize: '11px', fontWeight: 700, color: C.primary }}>Switch</span>
+            </button>
 
             {/* Language Selector */}
             <div style={{
@@ -659,21 +670,29 @@ export default function PartnerLayout() {
                 paddingBottom: '40px',
               }}>
                 {/* Theme Toggle */}
-                <div style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  padding: '10px 16px',
-                  borderRadius: '10px',
-                  background: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.03)',
-                }}>
+                <button
+                  type="button"
+                  onClick={toggleTheme}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    width: '100%',
+                    padding: '10px 16px',
+                    borderRadius: '10px',
+                    border: `1px solid ${C.border}`,
+                    cursor: 'pointer',
+                    background: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.03)',
+                  }}
+                >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <span style={{ fontSize: '16px' }}>{isDark ? '🌙' : '☀️'}</span>
                     <span style={{ fontSize: '13px', fontWeight: 700, color: C.text }}>
                       {isDark ? 'DARK' : 'LIGHT'}
                     </span>
                   </div>
-                </div>
+                  <span style={{ fontSize: '11px', fontWeight: 700, color: C.primary }}>Switch</span>
+                </button>
 
                 {/* Language Selector */}
                 <div style={{
@@ -768,9 +787,9 @@ export default function PartnerLayout() {
           </div>
         )}
 
-        {kycStatus === 'pending' && (
+        {kycStatus !== 'approved' && !isKycPage && (
           <div style={{
-            background: '#F59E0B',
+            background: kycStatus === 'rejected' ? '#EF4444' : '#F59E0B',
             color: '#fff',
             padding: '12px 16px',
             boxShadow: '0 2px 8px rgba(0,0,0,0.1)',
@@ -784,15 +803,26 @@ export default function PartnerLayout() {
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <MdVerifiedUser size={24} />
               <div style={{ fontWeight: 500, fontSize: '14px' }}>
-                <strong>KYC Verification Pending:</strong> Your KYC verification is pending. Some features will remain disabled until verification is completed.
+                <strong>
+                  {kycStatus === 'rejected'
+                    ? 'KYC Rejected:'
+                    : kycStatus === 'under_review'
+                    ? 'KYC Under Verification:'
+                    : 'KYC Verification Pending:'}
+                </strong>{' '}
+                {kycStatus === 'rejected'
+                  ? 'Your KYC documents were rejected. Please re-upload to continue earning.'
+                  : kycStatus === 'under_review'
+                  ? 'Your KYC is submitted and currently under admin review.'
+                  : 'Your KYC verification is pending. Some features will remain disabled until verification is completed.'}
               </div>
             </div>
-            {!isKycPage && (
+            {kycStatus !== 'under_review' && (
               <button
                 onClick={() => navigate('/partner/kyc-centre')}
                 style={{
                   background: '#fff',
-                  color: '#D97706',
+                  color: kycStatus === 'rejected' ? '#DC2626' : '#D97706',
                   padding: '8px 16px',
                   borderRadius: '8px',
                   fontSize: '13px',
@@ -803,7 +833,7 @@ export default function PartnerLayout() {
                   cursor: 'pointer',
                 }}
               >
-                Complete KYC
+                {kycStatus === 'rejected' ? 'Re-upload KYC' : 'Complete KYC'}
               </button>
             )}
           </div>
@@ -963,43 +993,8 @@ function PartnerHeader({ C, user, navigate, t, isMobile, sidebarOpen, setSidebar
       {/* Center: Search Bar (desktop only) */}
       {!isMobile && <PartnerSearchBar />}
 
-      {/* Right side: Messenger + Notifications + Wallet + Profile */}
+      {/* Right side: Notifications + Wallet + Profile */}
       <div style={{ display: 'flex', alignItems: 'center', gap: isMobile ? '10px' : '16px' }}>
-        {/* Messenger Icon */}
-        <div
-          onClick={() => navigate('/partner/messenger')}
-          style={{ position: 'relative', cursor: 'pointer', display: 'flex', alignItems: 'center', padding: '6px' }}
-          aria-label="Messenger"
-          role="button"
-          tabIndex={0}
-          title="Messenger"
-        >
-          <FaComments size={isMobile ? 20 : 22} style={{ color: C.primary || '#0D5CAB' }} />
-          {messengerUnread > 0 && (
-            <span
-              style={{
-                position: 'absolute',
-                top: '2px',
-                right: '2px',
-                fontSize: '10px',
-                color: '#FFFFFF',
-                background: '#EF4444',
-                borderRadius: '50%',
-                minWidth: '16px',
-                height: '16px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontWeight: 700,
-                padding: '0 3px',
-                boxShadow: '0 2px 6px rgba(239, 68, 68, 0.4)'
-              }}
-            >
-              {messengerUnread > 99 ? '99+' : messengerUnread}
-            </span>
-          )}
-        </div>
-
         {/* Notifications Icon */}
         <div
           onClick={() => navigate('/partner/notifications')}
@@ -1188,7 +1183,7 @@ function PartnerHeader({ C, user, navigate, t, isMobile, sidebarOpen, setSidebar
                       padding: '9px 12px',
                       borderRadius: '10px',
                       border: 'none',
-                      background: isActive ? (isDark ? 'rgba(59, 130, 246, 0.18)' : '#EFF6FF') : 'transparent',
+                      background: isActive ? (isDark ? 'rgba(16, 185, 129, 0.18)' : '#ecfdf5') : 'transparent',
                       color: isActive ? C.primary : C.text,
                       fontSize: '13px',
                       fontWeight: isActive ? 700 : 600,

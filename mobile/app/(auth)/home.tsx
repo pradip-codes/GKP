@@ -502,7 +502,7 @@ export default function HomeScreen() {
 
           {loading ? (
             <View style={styles.loadingBox}>
-              <ActivityIndicator size="small" color={colors.primary} />
+              <ActivityIndicator size="small" color="#047857" />
             </View>
           ) : (
             <View style={styles.popularGrid}>

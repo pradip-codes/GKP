@@ -962,7 +962,7 @@ export function LatestOffersSection({ C, navigate }) {
 
   const offers = [
     { title: "Lifetime Free Cards", desc: "Zero joining fee on select cards", color: "#10B981" },
-    { title: "Personal Loan Special", desc: "Interest rates starting from 10.5%", color: "#3B82F6" },
+    { title: "Personal Loan Special", desc: "Interest rates starting from 10.5%", color: "#10b981" },
     { title: "Insurance Bonus", desc: "Get 20% extra coverage", color: "#F59E0B" },
   ];
 

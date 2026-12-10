@@ -302,6 +302,8 @@ const ICON_MAP: Record<string, IoniconName> = {
   'merge': 'git-merge',
   'plus': 'add',
   'git-branch': 'git-branch',
+  'create': 'create',
+  'create-outline': 'create-outline',
   'edit-2': 'create',
   'id-card': 'id-card',
   'university': 'school',

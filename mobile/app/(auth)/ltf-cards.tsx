@@ -47,11 +47,21 @@ export default function LTFCardsScreen() {
       const res = await apiClient.get('/products', {
         params: {
           category: 'credit_card',
-          annual_fee: 'Nil',
+          is_active: 'true',
+          limit: 1000,
         },
       });
       if (res.data?.success && Array.isArray(res.data?.data)) {
-        setCards(res.data.data);
+        // Backend has no annual_fee filter — match LTF client-side
+        const isLtf = (p: any) => {
+          const fee = String(p.annual_fee ?? p.joining_fee ?? p.fee ?? '').toLowerCase();
+          return (
+            p.is_lifetime_free === true ||
+            p.lifetime_free === true ||
+            ['0', 'free', 'nil', 'waived', 'lifetime free', 'zero', '₹0', 'rs. 0', 'rs 0'].includes(fee)
+          );
+        };
+        setCards((res.data.data as any[]).filter(isLtf));
       } else {
         setError('Failed to load LTF cards');
       }

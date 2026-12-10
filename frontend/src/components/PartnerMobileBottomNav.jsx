@@ -30,7 +30,7 @@ export default function PartnerMobileBottomNav() {
     return location.pathname.startsWith(path);
   };
 
-  const activeColor = C?.teal || (isDark ? '#00D4AA' : '#008A60');
+  const activeColor = C?.primary || '#1B74BB';
   const inactiveColor = isDark ? '#94A3B8' : '#64748B';
 
   return (
@@ -120,7 +120,7 @@ export default function PartnerMobileBottomNav() {
               width: '50px',
               height: '50px',
               borderRadius: '50%',
-              background: 'linear-gradient(135deg, #2563EB, #1D4ED8)',
+              background: `linear-gradient(135deg, ${C?.primary || '#1B74BB'}, ${C?.primaryDark || '#0851A1'})`,
               border: `3px solid ${isDark ? '#1E293B' : '#FFFFFF'}`,
               display: 'flex',
               alignItems: 'center',

@@ -86,7 +86,7 @@ export default function LivenessSuccess({ onContinue }) {
           height: '48px',
           borderRadius: '12px',
           border: 'none',
-          background: '#0B74F6',
+          background: '#10b981',
           color: '#FFFFFF',
           fontSize: '15px',
           fontWeight: 700,
@@ -95,7 +95,7 @@ export default function LivenessSuccess({ onContinue }) {
           alignItems: 'center',
           justifyContent: 'center',
           gap: '8px',
-          boxShadow: '0 4px 14px rgba(11, 116, 246, 0.25)',
+          boxShadow: '0 4px 14px rgba(16, 185, 129, 0.25)',
           transition: 'background 0.2s ease'
         }}
       >

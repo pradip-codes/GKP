@@ -609,7 +609,7 @@ export default function UnifiedEmployeeOnboarding({ initialStep = 1 }) {
         
         {/* Page Header */}
         <div style={{ marginBottom: '24px', textAlign: isMobile ? 'center' : 'left' }}>
-          <span style={{ fontSize: '11px', fontWeight: 900, color: C.teal || '#0F766E', textTransform: 'uppercase', letterSpacing: '0.8px' }}>
+          <span style={{ fontSize: '11px', fontWeight: 900, color: C.teal || '#047857', textTransform: 'uppercase', letterSpacing: '0.8px' }}>
             Unified Onboarding & Verification Portal
           </span>
           <h1 style={{ fontSize: isMobile ? '22px' : '28px', fontWeight: 900, color: C.text, margin: '4px 0 6px 0' }}>
@@ -633,8 +633,8 @@ export default function UnifiedEmployeeOnboarding({ initialStep = 1 }) {
             onClick={() => setActiveTab(1)}
             style={{
               padding: isMobile ? '10px 4px' : '14px 16px', borderRadius: '14px', border: 'none', cursor: 'pointer',
-              background: activeTab === 1 ? (C.teal || '#0F766E') : (joiningCompleted ? `${C.teal}15` : C.bgSecondary),
-              color: activeTab === 1 ? '#ffffff' : (joiningCompleted ? (C.teal || '#0F766E') : C.textMid),
+              background: activeTab === 1 ? (C.teal || '#047857') : (joiningCompleted ? `${C.teal}15` : C.bgSecondary),
+              color: activeTab === 1 ? '#ffffff' : (joiningCompleted ? (C.teal || '#047857') : C.textMid),
               textAlign: 'center', transition: 'all 0.2s', display: 'flex', flexDirection: isMobile ? 'column' : 'row',
               alignItems: 'center', justifyContent: 'center', gap: '8px'
             }}
@@ -652,8 +652,8 @@ export default function UnifiedEmployeeOnboarding({ initialStep = 1 }) {
             onClick={() => setActiveTab(2)}
             style={{
               padding: isMobile ? '10px 4px' : '14px 16px', borderRadius: '14px', border: 'none', cursor: 'pointer',
-              background: activeTab === 2 ? (C.teal || '#0F766E') : (termsCompleted ? `${C.teal}15` : C.bgSecondary),
-              color: activeTab === 2 ? '#ffffff' : (termsCompleted ? (C.teal || '#0F766E') : C.textMid),
+              background: activeTab === 2 ? (C.teal || '#047857') : (termsCompleted ? `${C.teal}15` : C.bgSecondary),
+              color: activeTab === 2 ? '#ffffff' : (termsCompleted ? (C.teal || '#047857') : C.textMid),
               textAlign: 'center', transition: 'all 0.2s', display: 'flex', flexDirection: isMobile ? 'column' : 'row',
               alignItems: 'center', justifyContent: 'center', gap: '8px'
             }}
@@ -671,8 +671,8 @@ export default function UnifiedEmployeeOnboarding({ initialStep = 1 }) {
             onClick={() => setActiveTab(3)}
             style={{
               padding: isMobile ? '10px 4px' : '14px 16px', borderRadius: '14px', border: 'none', cursor: 'pointer',
-              background: activeTab === 3 ? (C.teal || '#0F766E') : (kycCompleted ? `${C.teal}15` : C.bgSecondary),
-              color: activeTab === 3 ? '#ffffff' : (kycCompleted ? (C.teal || '#0F766E') : C.textMid),
+              background: activeTab === 3 ? (C.teal || '#047857') : (kycCompleted ? `${C.teal}15` : C.bgSecondary),
+              color: activeTab === 3 ? '#ffffff' : (kycCompleted ? (C.teal || '#047857') : C.textMid),
               textAlign: 'center', transition: 'all 0.2s', display: 'flex', flexDirection: isMobile ? 'column' : 'row',
               alignItems: 'center', justifyContent: 'center', gap: '8px'
             }}
@@ -690,8 +690,8 @@ export default function UnifiedEmployeeOnboarding({ initialStep = 1 }) {
             onClick={() => setActiveTab(4)}
             style={{
               padding: isMobile ? '10px 4px' : '14px 16px', borderRadius: '14px', border: 'none', cursor: 'pointer',
-              background: activeTab === 4 ? (C.teal || '#0F766E') : (faceEnrollCompleted ? `${C.teal}15` : C.bgSecondary),
-              color: activeTab === 4 ? '#ffffff' : (faceEnrollCompleted ? (C.teal || '#0F766E') : C.textMid),
+              background: activeTab === 4 ? (C.teal || '#047857') : (faceEnrollCompleted ? `${C.teal}15` : C.bgSecondary),
+              color: activeTab === 4 ? '#ffffff' : (faceEnrollCompleted ? (C.teal || '#047857') : C.textMid),
               textAlign: 'center', transition: 'all 0.2s', display: 'flex', flexDirection: isMobile ? 'column' : 'row',
               alignItems: 'center', justifyContent: 'center', gap: '8px'
             }}
@@ -709,10 +709,10 @@ export default function UnifiedEmployeeOnboarding({ initialStep = 1 }) {
         {activeTab === 1 && (
           <form onSubmit={handleJoiningSubmit} style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '24px', padding: isMobile ? '20px 16px' : '36px', boxShadow: '0 4px 24px rgba(0,0,0,0.03)' }}>
             
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '20px', borderBottom: `2px solid ${C.teal || '#0F766E'}20`, paddingBottom: '12px' }}>
-              <FaUser style={{ color: C.teal || '#0F766E', fontSize: '20px' }} />
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '20px', borderBottom: `2px solid ${C.teal || '#047857'}20`, paddingBottom: '12px' }}>
+              <FaUser style={{ color: C.teal || '#047857', fontSize: '20px' }} />
               <div>
-                <h3 style={{ fontSize: '18px', fontWeight: 900, color: C.teal || '#0F766E', margin: 0 }}>Step 1: Candidate & Employment Joining Registration</h3>
+                <h3 style={{ fontSize: '18px', fontWeight: 900, color: C.teal || '#047857', margin: 0 }}>Step 1: Candidate & Employment Joining Registration</h3>
                 <p style={{ fontSize: '12px', color: C.textMid, margin: 0 }}>Provide your personal, employment, and bank details for internal record generation.</p>
               </div>
             </div>
@@ -813,7 +813,7 @@ export default function UnifiedEmployeeOnboarding({ initialStep = 1 }) {
               type="submit" 
               disabled={loading} 
               style={{ 
-                width: '100%', background: C.teal || '#0F766E', color: '#fff', border: 'none', 
+                width: '100%', background: C.teal || '#047857', color: '#fff', border: 'none', 
                 padding: '16px', borderRadius: '14px', fontSize: '15px', fontWeight: 900, 
                 cursor: 'pointer', boxShadow: '0 4px 14px rgba(15, 118, 110, 0.3)'
               }}
@@ -828,10 +828,10 @@ export default function UnifiedEmployeeOnboarding({ initialStep = 1 }) {
         {activeTab === 2 && (
           <form onSubmit={handleTermsSubmit} style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '24px', padding: isMobile ? '20px 16px' : '36px', boxShadow: '0 4px 24px rgba(0,0,0,0.03)' }}>
             
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '20px', borderBottom: `2px solid ${C.teal || '#0F766E'}20`, paddingBottom: '12px' }}>
-              <FaVideo style={{ color: C.teal || '#0F766E', fontSize: '20px' }} />
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '20px', borderBottom: `2px solid ${C.teal || '#047857'}20`, paddingBottom: '12px' }}>
+              <FaVideo style={{ color: C.teal || '#047857', fontSize: '20px' }} />
               <div>
-                <h3 style={{ fontSize: '18px', fontWeight: 900, color: C.teal || '#0F766E', margin: 0 }}>Step 2: Workplace Agreement & Video Verification</h3>
+                <h3 style={{ fontSize: '18px', fontWeight: 900, color: C.teal || '#047857', margin: 0 }}>Step 2: Workplace Agreement & Video Verification</h3>
                 <p style={{ fontSize: '12px', color: C.textMid, margin: 0 }}>Accept company terms and record/upload a brief video verification statement.</p>
               </div>
             </div>
@@ -849,7 +849,7 @@ export default function UnifiedEmployeeOnboarding({ initialStep = 1 }) {
               <p style={{ margin: 0 }}>3. <strong>Attribution:</strong> All punched leads must carry your assigned employee ID code.</p>
             </div>
 
-            <div style={{ marginBottom: '24px', display: 'flex', alignItems: 'flex-start', gap: '12px', background: `${C.teal || '#0F766E'}10`, border: `1px solid ${C.teal || '#0F766E'}30`, padding: '14px 16px', borderRadius: '12px' }}>
+            <div style={{ marginBottom: '24px', display: 'flex', alignItems: 'flex-start', gap: '12px', background: `${C.teal || '#047857'}10`, border: `1px solid ${C.teal || '#047857'}30`, padding: '14px 16px', borderRadius: '12px' }}>
               <input type="checkbox" id="accept_unified" checked={acceptedTerms} onChange={(e) => setAcceptedTerms(e.target.checked)} style={{ marginTop: '3px', width: '18px', height: '18px', cursor: 'pointer' }} />
               <label htmlFor="accept_unified" style={{ fontSize: '13px', fontWeight: 700, color: C.text, cursor: 'pointer', lineHeight: 1.4 }}>
                 I have read and accept the GharKaPaisa Employee Workplace Terms & Code of Conduct.
@@ -869,7 +869,7 @@ export default function UnifiedEmployeeOnboarding({ initialStep = 1 }) {
 
             <div style={{ background: '#0F2B48', borderRadius: '16px', padding: '20px', color: '#fff', marginBottom: '20px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-                <span style={{ fontSize: '11px', fontWeight: 800, color: '#2DD4BF', textTransform: 'uppercase' }}>Script ({SCRIPTS[selectedLang].label})</span>
+                <span style={{ fontSize: '11px', fontWeight: 800, color: '#34D399', textTransform: 'uppercase' }}>Script ({SCRIPTS[selectedLang].label})</span>
                 <button type="button" onClick={handleCopyScript} style={{ background: 'rgba(255,255,255,0.15)', border: 'none', color: '#fff', padding: '4px 10px', borderRadius: '6px', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}>
                   {copied ? 'Copied!' : 'Copy Script'}
                 </button>
@@ -920,7 +920,7 @@ export default function UnifiedEmployeeOnboarding({ initialStep = 1 }) {
               </div>
             )}
 
-            <button type="submit" disabled={loading || !acceptedTerms || (!videoFile && !existingVideoUrl)} style={{ width: '100%', background: (acceptedTerms && (videoFile || existingVideoUrl)) ? (C.teal || '#0F766E') : C.border, color: '#fff', border: 'none', padding: '16px', borderRadius: '14px', fontSize: '15px', fontWeight: 900, cursor: 'pointer' }}>
+            <button type="submit" disabled={loading || !acceptedTerms || (!videoFile && !existingVideoUrl)} style={{ width: '100%', background: (acceptedTerms && (videoFile || existingVideoUrl)) ? (C.teal || '#047857') : C.border, color: '#fff', border: 'none', padding: '16px', borderRadius: '14px', fontSize: '15px', fontWeight: 900, cursor: 'pointer' }}>
               {loading ? 'Saving Step 2 Details...' : 'Save Step 2 & Proceed to Document Upload →'}
             </button>
 
@@ -931,10 +931,10 @@ export default function UnifiedEmployeeOnboarding({ initialStep = 1 }) {
         {activeTab === 3 && (
           <form onSubmit={handleKycSubmit} style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '24px', padding: isMobile ? '20px 16px' : '36px', boxShadow: '0 4px 24px rgba(0,0,0,0.03)' }}>
             
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '20px', borderBottom: `2px solid ${C.teal || '#0F766E'}20`, paddingBottom: '12px' }}>
-              <FaIdCard style={{ color: C.teal || '#0F766E', fontSize: '20px' }} />
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '20px', borderBottom: `2px solid ${C.teal || '#047857'}20`, paddingBottom: '12px' }}>
+              <FaIdCard style={{ color: C.teal || '#047857', fontSize: '20px' }} />
               <div>
-                <h3 style={{ fontSize: '18px', fontWeight: 900, color: C.teal || '#0F766E', margin: 0 }}>Step 3: Document Upload & KYC Verification</h3>
+                <h3 style={{ fontSize: '18px', fontWeight: 900, color: C.teal || '#047857', margin: 0 }}>Step 3: Document Upload & KYC Verification</h3>
                 <p style={{ fontSize: '12px', color: C.textMid, margin: 0 }}>Upload valid PAN, Aadhaar, and Bank proof files for HR/Super Admin approval.</p>
               </div>
             </div>
@@ -1008,7 +1008,7 @@ export default function UnifiedEmployeeOnboarding({ initialStep = 1 }) {
             <button 
               type="button" 
               onClick={() => setActiveTab(4)} 
-              style={{ width: '100%', background: C.teal || '#0F766E', color: '#fff', border: 'none', padding: '16px', borderRadius: '14px', fontSize: '15px', fontWeight: 900, cursor: 'pointer', boxShadow: '0 4px 16px rgba(15,118,110,0.3)' }}
+              style={{ width: '100%', background: C.teal || '#047857', color: '#fff', border: 'none', padding: '16px', borderRadius: '14px', fontSize: '15px', fontWeight: 900, cursor: 'pointer', boxShadow: '0 4px 16px rgba(15,118,110,0.3)' }}
             >
               Proceed to Step 4: Face Enrollment →
             </button>
@@ -1021,7 +1021,7 @@ export default function UnifiedEmployeeOnboarding({ initialStep = 1 }) {
           <form onSubmit={handleFaceEnrollSubmit} style={{ background: C.card || '#FFFFFF', border: `1px solid ${C.border || '#E2E8F0'}`, borderRadius: '24px', padding: isMobile ? '20px 16px' : '36px', boxShadow: '0 4px 24px rgba(0,0,0,0.03)' }}>
             
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '20px', borderBottom: `2px solid ${C.border || '#E2E8F0'}`, paddingBottom: '12px' }}>
-              <div style={{ width: '38px', height: '38px', borderRadius: '10px', background: '#EFF6FF', color: '#2563EB', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <div style={{ width: '38px', height: '38px', borderRadius: '10px', background: '#ecfdf5', color: '#059669', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 <FaCamera style={{ fontSize: '20px' }} />
               </div>
               <div>
@@ -1031,10 +1031,10 @@ export default function UnifiedEmployeeOnboarding({ initialStep = 1 }) {
             </div>
 
             {/* KYC Submission Action Section in Step 4 */}
-            <div style={{ background: `${C.teal || '#0F766E'}0D`, border: `1px solid ${C.teal || '#0F766E'}30`, borderRadius: '18px', padding: '20px', marginBottom: '24px' }}>
+            <div style={{ background: `${C.teal || '#047857'}0D`, border: `1px solid ${C.teal || '#047857'}30`, borderRadius: '18px', padding: '20px', marginBottom: '24px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '14px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                  <FaIdCard style={{ color: C.teal || '#0F766E', fontSize: '20px' }} />
+                  <FaIdCard style={{ color: C.teal || '#047857', fontSize: '20px' }} />
                   <div>
                     <h4 style={{ fontSize: '15px', fontWeight: 900, color: C.text || '#0F172A', margin: 0 }}>KYC Document Submission</h4>
                     <p style={{ fontSize: '12px', color: C.textMid || '#64748B', margin: '2px 0 0 0' }}>Save and submit all your uploaded PAN, Aadhaar, and Bank proof details.</p>
@@ -1051,7 +1051,7 @@ export default function UnifiedEmployeeOnboarding({ initialStep = 1 }) {
                 onClick={handleKycSubmit}
                 disabled={loading}
                 style={{
-                  width: '100%', background: C.teal || '#0F766E', color: '#fff', border: 'none',
+                  width: '100%', background: C.teal || '#047857', color: '#fff', border: 'none',
                   padding: '14px', borderRadius: '12px', fontSize: '14.5px', fontWeight: 900,
                   cursor: 'pointer', boxShadow: '0 4px 14px rgba(15,118,110,0.25)'
                 }}
@@ -1082,7 +1082,7 @@ export default function UnifiedEmployeeOnboarding({ initialStep = 1 }) {
               <div>
                 {/* Clear Instructions Checklist Box */}
                 <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '18px', padding: '20px', marginBottom: '24px', fontSize: '12.5px', lineHeight: 1.6, color: '#0F172A' }}>
-                  <div style={{ fontWeight: 700, color: '#2563EB', fontSize: '14px', marginBottom: '10px' }}>
+                  <div style={{ fontWeight: 700, color: '#059669', fontSize: '14px', marginBottom: '10px' }}>
                     Please follow these instructions before starting verification:
                   </div>
                   <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'repeat(2, 1fr)', gap: '8px 16px' }}>
@@ -1136,7 +1136,7 @@ export default function UnifiedEmployeeOnboarding({ initialStep = 1 }) {
                       </div>
 
                       {!faceCamActive ? (
-                        <button type="button" onClick={startFaceCam} style={{ background: '#2563EB', color: '#fff', border: 'none', padding: '14px 28px', borderRadius: '12px', fontWeight: 600, fontSize: '14px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '8px', boxShadow: '0 4px 14px rgba(37, 99, 235, 0.3)' }}>
+                        <button type="button" onClick={startFaceCam} style={{ background: '#059669', color: '#fff', border: 'none', padding: '14px 28px', borderRadius: '12px', fontWeight: 600, fontSize: '14px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '8px', boxShadow: '0 4px 14px rgba(5, 150, 105, 0.3)' }}>
                           <FaCamera /> Start Face Verification
                         </button>
                       ) : (
@@ -1153,7 +1153,7 @@ export default function UnifiedEmployeeOnboarding({ initialStep = 1 }) {
                   ) : (
                     <div>
                       <div style={{ position: 'relative', width: '100%', maxWidth: '320px', margin: '0 auto 16px' }}>
-                        <img src={faceCapturedPreview} alt="Captured Face Preview" style={{ width: '100%', height: '260px', objectFit: 'cover', borderRadius: '16px', border: '2px solid #2563EB' }} />
+                        <img src={faceCapturedPreview} alt="Captured Face Preview" style={{ width: '100%', height: '260px', objectFit: 'cover', borderRadius: '16px', border: '2px solid #059669' }} />
                         <span style={{ position: 'absolute', top: '10px', right: '10px', background: '#16A34A', color: '#fff', padding: '4px 10px', borderRadius: '12px', fontSize: '11px', fontWeight: 700 }}>
                           Biometric Capture Ready
                         </span>
@@ -1169,9 +1169,9 @@ export default function UnifiedEmployeeOnboarding({ initialStep = 1 }) {
                   type="submit"
                   disabled={submittingFace || !faceCapturedBlob}
                   style={{
-                    width: '100%', background: faceCapturedBlob ? '#2563EB' : '#E2E8F0', color: faceCapturedBlob ? '#fff' : '#94A3B8',
+                    width: '100%', background: faceCapturedBlob ? '#059669' : '#E2E8F0', color: faceCapturedBlob ? '#fff' : '#94A3B8',
                     border: 'none', padding: '16px', borderRadius: '14px', fontSize: '15px', fontWeight: 700,
-                    cursor: faceCapturedBlob ? 'pointer' : 'not-allowed', boxShadow: faceCapturedBlob ? '0 4px 16px rgba(37,99,235,0.3)' : 'none'
+                    cursor: faceCapturedBlob ? 'pointer' : 'not-allowed', boxShadow: faceCapturedBlob ? '0 4px 16px rgba(5, 150, 105,0.3)' : 'none'
                   }}
                 >
                   {submittingFace ? 'Validating & Committing Biometric Reference...' : 'Commit & Lock Attendance Biometric Reference →'}

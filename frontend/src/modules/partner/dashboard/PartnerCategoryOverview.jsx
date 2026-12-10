@@ -41,23 +41,23 @@ const toSlug = (text) => text ? text.toLowerCase().replace(/[^a-z0-9]+/g, '-').r
 
 const getBankAccent = (slug, name) => {
   const s = (slug || name || '').toLowerCase();
-  if (s.includes('hdfc')) return '#2563EB';
-  if (s.includes('sbi')) return '#0284C7';
+  if (s.includes('hdfc')) return '#059669';
+  if (s.includes('sbi')) return '#059669';
   if (s.includes('icici')) return '#F97316';
   if (s.includes('axis')) return '#E11D48';
   if (s.includes('indusind')) return '#991B1B';
   if (s.includes('idfc')) return '#DC2626';
   if (s.includes('au')) return '#D97706';
   if (s.includes('hsbc')) return '#E11D48';
-  if (s.includes('federal')) return '#2563EB';
+  if (s.includes('federal')) return '#059669';
   if (s.includes('baroda') || s.includes('bob')) return '#EA580C';
-  if (s.includes('yes')) return '#2563EB';
+  if (s.includes('yes')) return '#059669';
   if (s.includes('kotak')) return '#DC2626';
-  if (s.includes('dcb')) return '#0284C7';
-  if (s.includes('rbl')) return '#0284C7';
+  if (s.includes('dcb')) return '#059669';
+  if (s.includes('rbl')) return '#059669';
   if (s.includes('equitas')) return '#059669';
   if (s.includes('sbm')) return '#4F46E5';
-  return '#2563EB';
+  return '#059669';
 };
 
 const getStaticBankLogo = (name, shortCode) => {
@@ -80,21 +80,21 @@ const getStaticBankLogo = (name, shortCode) => {
 };
 
 const defaultCreditCardBanks = [
-  { name: "HDFC Bank", slug: "hdfc", activeCardsCount: "63,145", rawCount: 63145, logo: hdfcLogo, accent: "#2563EB", category: "private" },
-  { name: "SBI Card", slug: "sbi", activeCardsCount: "9,614", rawCount: 9614, logo: sbiLogo, accent: "#0284C7", category: "psu" },
+  { name: "HDFC Bank", slug: "hdfc", activeCardsCount: "63,145", rawCount: 63145, logo: hdfcLogo, accent: "#059669", category: "private" },
+  { name: "SBI Card", slug: "sbi", activeCardsCount: "9,614", rawCount: 9614, logo: sbiLogo, accent: "#059669", category: "psu" },
   { name: "ICICI Bank", slug: "icici", activeCardsCount: "28", rawCount: 28, logo: iciciLogo, accent: "#F97316", category: "private" },
   { name: "Axis Bank", slug: "axis", activeCardsCount: "1,811", rawCount: 1811, logo: axisLogo, accent: "#E11D48", category: "private" },
   { name: "IndusInd Bank", slug: "indusind", activeCardsCount: "2,381", rawCount: 2381, logo: indusindLogo, accent: "#991B1B", category: "private" },
   { name: "IDFC FIRST Bank", slug: "idfc", activeCardsCount: "13", rawCount: 13, logo: idfcLogo, accent: "#DC2626", category: "private" },
   { name: "AU Small Finance", slug: "au", activeCardsCount: "15", rawCount: 15, logo: equitasLogo, accent: "#D97706", category: "private" },
   { name: "HSBC Bank", slug: "hsbc", activeCardsCount: "3", rawCount: 3, logo: null, accent: "#E11D48", category: "private" },
-  { name: "Federal Bank", slug: "federal", activeCardsCount: "10", rawCount: 10, logo: federalLogo, accent: "#2563EB", category: "private" },
+  { name: "Federal Bank", slug: "federal", activeCardsCount: "10", rawCount: 10, logo: federalLogo, accent: "#059669", category: "private" },
   { name: "Bank of Baroda", slug: "bob", activeCardsCount: "184", rawCount: 184, logo: bobLogo, accent: "#EA580C", category: "psu" },
-  { name: "YES Bank", slug: "yes", activeCardsCount: "73", rawCount: 73, logo: yesLogo, accent: "#2563EB", category: "private" },
+  { name: "YES Bank", slug: "yes", activeCardsCount: "73", rawCount: 73, logo: yesLogo, accent: "#059669", category: "private" },
   { name: "Kotak Mahindra", slug: "kotak", activeCardsCount: "5", rawCount: 5, logo: kotakLogo, accent: "#DC2626", category: "private" },
   { name: "HSBC UK", slug: "hsbc-uk", activeCardsCount: "2,142", rawCount: 2142, logo: null, accent: "#E11D48", category: "private" },
-  { name: "DCB Bank", slug: "dcb", activeCardsCount: "12", rawCount: 12, logo: dcbLogo, accent: "#0284C7", category: "private" },
-  { name: "RBL Bank", slug: "rbl", activeCardsCount: "16", rawCount: 16, logo: rblLogo, accent: "#0284C7", category: "private" },
+  { name: "DCB Bank", slug: "dcb", activeCardsCount: "12", rawCount: 12, logo: dcbLogo, accent: "#059669", category: "private" },
+  { name: "RBL Bank", slug: "rbl", activeCardsCount: "16", rawCount: 16, logo: rblLogo, accent: "#059669", category: "private" },
 ];
 
 const loanRoleCards = [
@@ -376,12 +376,12 @@ export default function PartnerCategoryOverview({ defaultCategory = 'credit_card
 
   const loanCategoriesList = useMemo(() => {
     const categories = [
-      { title: "Personal Loan", sub: "Loan Category", slug: "personal-loan", accent: "#2563EB", icon: <MdAccountBalance size={22} color="#2563EB" />, defaultOffers: 12 },
+      { title: "Personal Loan", sub: "Loan Category", slug: "personal-loan", accent: "#059669", icon: <MdAccountBalance size={22} color="#059669" />, defaultOffers: 12 },
       { title: "Home Loan", sub: "Loan Category", slug: "home-loan", accent: "#059669", icon: <MdHome size={22} color="#059669" />, defaultOffers: 8 },
       { title: "Business Loan", sub: "Loan Category", slug: "business-loan", accent: "#7C3AED", icon: <MdBusinessCenter size={22} color="#7C3AED" />, defaultOffers: 10 },
       { title: "Loan Against Property", sub: "Loan Category", slug: "loan-against-property", accent: "#D97706", icon: <MdAccountBalance size={22} color="#D97706" />, defaultOffers: 6 },
       { title: "Gold Loan", sub: "Loan Category", slug: "gold-loan", accent: "#EA580C", icon: <MdAccountBalance size={22} color="#EA580C" />, defaultOffers: 5 },
-      { title: "Vehicle Loan", sub: "Loan Category", slug: "vehicle-loan", accent: "#0284C7", icon: <MdDirectionsCar size={22} color="#0284C7" />, defaultOffers: 7 }
+      { title: "Vehicle Loan", sub: "Loan Category", slug: "vehicle-loan", accent: "#059669", icon: <MdDirectionsCar size={22} color="#059669" />, defaultOffers: 7 }
     ];
 
     return categories.map(cat => {
@@ -399,7 +399,7 @@ export default function PartnerCategoryOverview({ defaultCategory = 'credit_card
   const insuranceCategoriesList = useMemo(() => {
     const categories = [
       { title: "Health Insurance", sub: "Insurance Policy", slug: "health-insurance", accent: "#059669", icon: <MdLocalHospital size={22} color="#059669" />, defaultOffers: 12 },
-      { title: "Life Insurance", sub: "Insurance Policy", slug: "life-insurance", accent: "#2563EB", icon: <MdShield size={22} color="#2563EB" />, defaultOffers: 8 },
+      { title: "Life Insurance", sub: "Insurance Policy", slug: "life-insurance", accent: "#059669", icon: <MdShield size={22} color="#059669" />, defaultOffers: 8 },
       { title: "General Insurance", sub: "Insurance Policy", slug: "general-insurance", accent: "#D97706", icon: <MdAssignment size={22} color="#D97706" />, defaultOffers: 15 },
       { title: "Motor Insurance", sub: "Insurance Policy", slug: "motor-insurance", accent: "#E11D48", icon: <MdDirectionsCar size={22} color="#E11D48" />, defaultOffers: 9 },
       { title: "Term Insurance", sub: "Insurance Policy", slug: "term-insurance", accent: "#7C3AED", icon: <MdReceiptLong size={22} color="#7C3AED" />, defaultOffers: 7 }

@@ -4,6 +4,7 @@ import { FaExclamationTriangle, FaShieldAlt, FaInfoCircle, FaPaperPlane, FaClipb
 import { getApiV1Url } from '../../config/api';
 import { useTheme } from '../../contexts/ThemeContext';
 import PincodeAutoComplete, { isSbiPincodeValid } from '../../components/PincodeAutoComplete';
+import { setPageSEO } from '../../components/SEO';
 
 export default function CustomerApplyStep1() {
   const params = useParams();
@@ -51,6 +52,18 @@ export default function CustomerApplyStep1() {
         if (json && json.success && json.data) {
           const data = json.data;
           setProduct(data.product || null);
+
+          // Product-specific Open Graph tags for shared apply links
+          const p = data.product || {};
+          const ogTitle = `Apply for ${p.name || 'Product'}${p.bank_name ? ` – ${p.bank_name}` : ''} | GharKaPaisa`;
+          const ogDesc = (p.short_description || p.description || `Apply online for ${p.name || 'this product'} at GharKaPaisa.`)
+            .toString().replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200);
+          setPageSEO({
+            title: ogTitle,
+            description: ogDesc,
+            image: p.image_url || p.card_image_url || p.banner_url || p.bank_logo || undefined,
+            noIndex: true,
+          });
 
           const bankLink = (data.product?.partner_url && data.product.partner_url.trim())
             || (data.product?.application_url && data.product.application_url.trim())
@@ -207,7 +220,7 @@ export default function CustomerApplyStep1() {
   if (loading) {
     return (
       <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: themeBg, color: textCol, fontFamily: 'Inter, sans-serif' }}>
-        <div style={{ width: '44px', height: '44px', border: `4px solid ${borderCol}`, borderTopColor: C.primary || '#2563eb', borderRadius: '50%', animation: 'spin 0.8s linear infinite', marginBottom: '16px' }} />
+        <div style={{ width: '44px', height: '44px', border: `4px solid ${borderCol}`, borderTopColor: C.primary || '#059669', borderRadius: '50%', animation: 'spin 0.8s linear infinite', marginBottom: '16px' }} />
         <p style={{ fontSize: '15px', fontWeight: 700 }}>Loading Official Application Portal...</p>
         <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
       </div>
@@ -222,7 +235,7 @@ export default function CustomerApplyStep1() {
         </div>
         <h2 style={{ fontSize: '22px', fontWeight: 900, margin: '0 0 8px', color: '#f87171' }}>{error || 'Invalid Application Link'}</h2>
         <p style={{ fontSize: '14px', color: mutedCol, maxWidth: '400px', marginBottom: '24px' }}>This application link is expired, inactive, or already processed.</p>
-        <a href="https://gharkapaisa.in" style={{ padding: '12px 24px', background: C.primary || '#2563eb', color: '#fff', borderRadius: '12px', fontWeight: 800, textDecoration: 'none', fontSize: '14px', boxShadow: '0 4px 14px rgba(37,99,235,0.3)' }}>Return to Homepage</a>
+        <a href="https://gharkapaisa.in" style={{ padding: '12px 24px', background: C.primary || '#059669', color: '#fff', borderRadius: '12px', fontWeight: 800, textDecoration: 'none', fontSize: '14px', boxShadow: '0 4px 14px rgba(5, 150, 105,0.3)' }}>Return to Homepage</a>
       </div>
     );
   }
@@ -232,7 +245,7 @@ export default function CustomerApplyStep1() {
       
       {/* Top Branding Banner */}
       <div style={{ width: '100%', maxWidth: '640px', textAlign: 'center', marginBottom: isMobile ? '16px' : '24px' }}>
-        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: `${C.primary || '#2563eb'}18`, border: `1px solid ${C.primary || '#2563eb'}30`, padding: '6px 14px', borderRadius: '30px', color: C.primary || '#2563eb', fontWeight: 800, fontSize: isMobile ? '11px' : '12px', letterSpacing: '0.5px', marginBottom: '10px' }}>
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: `${C.primary || '#059669'}18`, border: `1px solid ${C.primary || '#059669'}30`, padding: '6px 14px', borderRadius: '30px', color: C.primary || '#059669', fontWeight: 800, fontSize: isMobile ? '11px' : '12px', letterSpacing: '0.5px', marginBottom: '10px' }}>
           <FaShieldAlt /> OFFICIALLY VERIFIED APPLICATION PORTAL
         </div>
         <h1 style={{ fontSize: isMobile ? '20px' : '26px', fontWeight: 900, margin: '0 0 4px', letterSpacing: '-0.02em', lineHeight: 1.2 }}>{product.name}</h1>
@@ -257,7 +270,7 @@ export default function CustomerApplyStep1() {
               cursor: 'pointer',
               transition: 'all 0.2s ease',
               background: activeTab === 'product_details' ? (isDark ? '#27272a' : '#ffffff') : 'transparent',
-              color: activeTab === 'product_details' ? (C.primary || '#2563eb') : mutedCol,
+              color: activeTab === 'product_details' ? (C.primary || '#059669') : mutedCol,
               boxShadow: activeTab === 'product_details' ? '0 4px 12px rgba(0,0,0,0.1)' : 'none',
               display: 'inline-flex',
               alignItems: 'center',
@@ -279,9 +292,9 @@ export default function CustomerApplyStep1() {
               fontWeight: 800,
               cursor: 'pointer',
               transition: 'all 0.2s ease',
-              background: activeTab === 'apply_now' ? `linear-gradient(135deg, ${C.primary || '#2563eb'}, #1d4ed8)` : 'transparent',
+              background: activeTab === 'apply_now' ? `linear-gradient(135deg, ${C.primary || '#059669'}, #047857)` : 'transparent',
               color: activeTab === 'apply_now' ? '#ffffff' : mutedCol,
-              boxShadow: activeTab === 'apply_now' ? '0 4px 14px rgba(37,99,235,0.4)' : 'none',
+              boxShadow: activeTab === 'apply_now' ? '0 4px 14px rgba(5, 150, 105,0.4)' : 'none',
               display: 'inline-flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -303,7 +316,7 @@ export default function CustomerApplyStep1() {
               <img src={product.bank_logo} alt={product.bank_name} style={{ width: isMobile ? '48px' : '60px', height: isMobile ? '48px' : '60px', objectFit: 'contain', borderRadius: '12px', background: '#fff', padding: '4px', border: `1px solid ${borderCol}`, flexShrink: 0 }} />
             )}
             <div>
-              <span style={{ fontSize: '11px', fontWeight: 800, color: C.primary || '#2563eb', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+              <span style={{ fontSize: '11px', fontWeight: 800, color: C.primary || '#059669', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
                 {product.category?.replace(/_/g, ' ')}
               </span>
               <h2 style={{ fontSize: isMobile ? '17px' : '20px', fontWeight: 900, margin: '2px 0 2px' }}>{product.name}</h2>
@@ -344,7 +357,7 @@ export default function CustomerApplyStep1() {
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                 {product.features.map((feat, idx) => (
                   <div key={idx} style={{ display: 'flex', gap: '8px', alignItems: 'flex-start', background: inputBg, padding: '10px 12px', borderRadius: '12px', border: `1px solid ${borderCol}`, fontSize: '12.5px' }}>
-                    <span style={{ color: C.primary || '#2563eb', fontWeight: 900, fontSize: '14px' }}>✓</span>
+                    <span style={{ color: C.primary || '#059669', fontWeight: 900, fontSize: '14px' }}>✓</span>
                     <span>{typeof feat === 'string' ? feat : (feat.title || feat.description)}</span>
                   </div>
                 ))}
@@ -361,12 +374,12 @@ export default function CustomerApplyStep1() {
               padding: '14px',
               border: 'none',
               borderRadius: '14px',
-              background: `linear-gradient(135deg, ${C.primary || '#2563eb'}, #1d4ed8)`,
+              background: `linear-gradient(135deg, ${C.primary || '#059669'}, #047857)`,
               color: '#ffffff',
               fontSize: '15px',
               fontWeight: 900,
               cursor: 'pointer',
-              boxShadow: '0 6px 20px rgba(37,99,235,0.35)',
+              boxShadow: '0 6px 20px rgba(5, 150, 105,0.35)',
               marginTop: '8px',
               display: 'inline-flex',
               alignItems: 'center',
@@ -386,7 +399,7 @@ export default function CustomerApplyStep1() {
           {submitted ? (
             /* SUBMITTED REDIRECTING SCREEN */
             <div style={{ textAlign: 'center', padding: '28px 16px' }}>
-              <div style={{ width: '56px', height: '56px', border: `4px solid ${borderCol}`, borderTopColor: C.primary || '#2563eb', borderRadius: '50%', animation: 'spin 0.8s linear infinite', margin: '0 auto 20px' }} />
+              <div style={{ width: '56px', height: '56px', border: `4px solid ${borderCol}`, borderTopColor: C.primary || '#059669', borderRadius: '50%', animation: 'spin 0.8s linear infinite', margin: '0 auto 20px' }} />
               <h2 style={{ fontSize: isMobile ? '19px' : '22px', fontWeight: 900, margin: '0 0 8px', color: '#10b981' }}>Details Saved Successfully!</h2>
               <p style={{ fontSize: '14px', color: mutedCol, maxWidth: '480px', margin: '0 auto 20px', lineHeight: '1.5' }}>
                 Redirecting you to the official bank application portal for <strong>{product.name}</strong>...
@@ -397,12 +410,12 @@ export default function CustomerApplyStep1() {
                   display: 'inline-block',
                   padding: '12px 24px',
                   borderRadius: '12px',
-                  background: `linear-gradient(135deg, ${C.primary || '#2563eb'}, #1d4ed8)`,
+                  background: `linear-gradient(135deg, ${C.primary || '#059669'}, #047857)`,
                   color: '#ffffff',
                   fontSize: '14px',
                   fontWeight: 800,
                   textDecoration: 'none',
-                  boxShadow: '0 4px 14px rgba(37,99,235,0.3)'
+                  boxShadow: '0 4px 14px rgba(5, 150, 105,0.3)'
                 }}
               >
                 Click Here if Not Redirected Automatically ➔
@@ -605,7 +618,7 @@ export default function CustomerApplyStep1() {
                           style={{ width: '100%', boxSizing: 'border-box', padding: '12px 14px', borderRadius: '12px', border: `1px solid ${borderCol}`, background: inputBg, color: textCol, fontSize: '13.5px', fontFamily: 'monospace', fontWeight: 800, textTransform: 'uppercase', outline: 'none' }}
                         />
                         {isSbiProduct && (
-                          <span style={{ fontSize: '11px', color: '#2563eb', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '4px', fontWeight: 600 }}>
+                          <span style={{ fontSize: '11px', color: '#059669', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '4px', fontWeight: 600 }}>
                             <FaInfoCircle /> PAN Card details are required for SBI Bank applications.
                           </span>
                         )}
@@ -640,12 +653,12 @@ export default function CustomerApplyStep1() {
                     padding: '15px',
                     border: 'none',
                     borderRadius: '14px',
-                    background: submitting ? '#64748b' : `linear-gradient(135deg, ${C.primary || '#2563eb'}, #1d4ed8)`,
+                    background: submitting ? '#64748b' : `linear-gradient(135deg, ${C.primary || '#059669'}, #047857)`,
                     color: '#ffffff',
                     fontSize: isMobile ? '14.5px' : '16px',
                     fontWeight: 900,
                     cursor: submitting ? 'not-allowed' : 'pointer',
-                    boxShadow: '0 6px 20px rgba(37,99,235,0.35)',
+                    boxShadow: '0 6px 20px rgba(5, 150, 105,0.35)',
                     marginTop: '8px',
                     display: 'inline-flex',
                     alignItems: 'center',

@@ -51,7 +51,7 @@ export default function ProductsScreen() {
     try {
       setLoading(true);
       setError(null);
-      const params: any = {};
+      const params: any = { is_active: 'true', limit: 1000 };
       if (category) {
         params.category = category;
       }

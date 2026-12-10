@@ -4,7 +4,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../contexts/ThemeContext';
 import { Icon } from '../../components/Icon';
-import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { spacing } from '../../theme/spacing';
 import { useAuth } from '../../contexts/AuthContext';
@@ -25,6 +24,8 @@ interface MarketingAsset {
 }
 
 export default function MarketingScreen() {
+  const { colors, isDark } = useTheme();
+  const styles = React.useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   useTranslation(); // subscribe to language changes
   const router = useRouter();
   const { user } = useAuth();
@@ -205,7 +206,7 @@ export default function MarketingScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   safe: {
     flex: 1,
     backgroundColor: '#F8FAFC',

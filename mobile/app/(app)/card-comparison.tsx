@@ -72,7 +72,8 @@ const POPULAR_CARDS_FALLBACK: CardItem[] = [
 
 export default function CardComparisonScreen() {
   useTranslation(); // subscribe to language changes
-  const { colors } = useTheme();
+  const { isDark,  colors  } = useTheme();
+  const styles = React.useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const [selectedCards, setSelectedCards] = useState<CardItem[]>([]);
   const [availableCards, setAvailableCards] = useState<CardItem[]>(POPULAR_CARDS_FALLBACK);
   const [loadingCards, setLoadingCards] = useState(false);
@@ -99,7 +100,7 @@ export default function CardComparisonScreen() {
   const fetchAvailableCards = async () => {
     try {
       setLoadingCards(true);
-      const res = await apiClient.get('/products', { params: { category: 'credit_card', limit: '50' } });
+      const res = await apiClient.get('/products', { params: { category: 'credit_card', is_active: 'true', limit: '1000' } });
       const list = res.data?.data || res.data;
       if (Array.isArray(list) && list.length > 0) {
         const formatted: CardItem[] = list.map((item: any) => ({
@@ -250,7 +251,7 @@ export default function CardComparisonScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   container: {
     flex: 1,
   },

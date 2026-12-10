@@ -125,7 +125,7 @@ export default function AttendanceVerificationStepper({
               position: 'absolute',
               inset: '-6px',
               borderRadius: '50%',
-              background: 'radial-gradient(circle, rgba(109, 61, 245, 0.25) 0%, rgba(59, 130, 246, 0.05) 70%, transparent 100%)',
+              background: 'radial-gradient(circle, rgba(109, 61, 245, 0.25) 0%, rgba(16, 185, 129, 0.05) 70%, transparent 100%)',
               pointerEvents: 'none'
             }}
           />
@@ -152,7 +152,7 @@ export default function AttendanceVerificationStepper({
               style={{
                 width: '90%',
                 height: '90%',
-                filter: 'drop-shadow(0 0 6px rgba(147, 197, 253, 0.6))'
+                filter: 'drop-shadow(0 0 6px rgba(110, 231, 183, 0.6))'
               }}
             >
               {/* Outer Circular Reference Guide */}
@@ -161,7 +161,7 @@ export default function AttendanceVerificationStepper({
               {/* Head Contour (Face Fit Shape) */}
               <path
                 d="M 50 18 C 38 18, 30 27, 30 42 C 30 56, 39 65, 50 65 C 61 65, 70 56, 70 42 C 70 27, 62 18, 50 18 Z"
-                stroke="#60A5FA"
+                stroke="#34d399"
                 strokeWidth="2.2"
                 strokeLinecap="round"
                 strokeLinejoin="round"
@@ -170,16 +170,16 @@ export default function AttendanceVerificationStepper({
               {/* Neck & Shoulders Contour (Upper Body Border) */}
               <path
                 d="M 40 63 C 40 70, 37 74, 28 78 C 18 82, 9 91, 5 100 L 95 100 C 91 91, 82 82, 72 78 C 63 74, 60 70, 60 63"
-                stroke="#60A5FA"
+                stroke="#34d399"
                 strokeWidth="2.2"
                 strokeLinecap="round"
                 strokeLinejoin="round"
               />
 
               {/* Facial Alignment Reticles */}
-              <line x1="45" y1="38" x2="55" y2="38" stroke="#93C5FD" strokeWidth="1.2" opacity="0.5" strokeLinecap="round" />
-              <line x1="50" y1="33" x2="50" y2="43" stroke="#93C5FD" strokeWidth="1.2" opacity="0.5" strokeLinecap="round" />
-              <path d="M 47 52 Q 50 55 53 52" stroke="#93C5FD" strokeWidth="1.2" opacity="0.6" strokeLinecap="round" fill="none" />
+              <line x1="45" y1="38" x2="55" y2="38" stroke="#6ee7b7" strokeWidth="1.2" opacity="0.5" strokeLinecap="round" />
+              <line x1="50" y1="33" x2="50" y2="43" stroke="#6ee7b7" strokeWidth="1.2" opacity="0.5" strokeLinecap="round" />
+              <path d="M 47 52 Q 50 55 53 52" stroke="#6ee7b7" strokeWidth="1.2" opacity="0.6" strokeLinecap="round" fill="none" />
             </svg>
 
             {/* Sweeping Laser Scan Line */}
@@ -191,17 +191,17 @@ export default function AttendanceVerificationStepper({
                 left: '10%',
                 right: '10%',
                 height: '2px',
-                background: 'linear-gradient(90deg, transparent, #38BDF8, transparent)',
-                boxShadow: '0 0 10px #38BDF8, 0 0 4px #FFFFFF',
+                background: 'linear-gradient(90deg, transparent, #34d399, transparent)',
+                boxShadow: '0 0 10px #34d399, 0 0 4px #FFFFFF',
                 pointerEvents: 'none'
               }}
             />
 
             {/* HUD Corner Reticles */}
-            <div style={{ position: 'absolute', top: '10px', left: '10px', width: '8px', height: '8px', borderTop: '2px solid #60A5FA', borderLeft: '2px solid #60A5FA' }} />
-            <div style={{ position: 'absolute', top: '10px', right: '10px', width: '8px', height: '8px', borderTop: '2px solid #60A5FA', borderRight: '2px solid #60A5FA' }} />
-            <div style={{ position: 'absolute', bottom: '10px', left: '10px', width: '8px', height: '8px', borderBottom: '2px solid #60A5FA', borderLeft: '2px solid #60A5FA' }} />
-            <div style={{ position: 'absolute', bottom: '10px', right: '10px', width: '8px', height: '8px', borderBottom: '2px solid #60A5FA', borderRight: '2px solid #60A5FA' }} />
+            <div style={{ position: 'absolute', top: '10px', left: '10px', width: '8px', height: '8px', borderTop: '2px solid #34d399', borderLeft: '2px solid #34d399' }} />
+            <div style={{ position: 'absolute', top: '10px', right: '10px', width: '8px', height: '8px', borderTop: '2px solid #34d399', borderRight: '2px solid #34d399' }} />
+            <div style={{ position: 'absolute', bottom: '10px', left: '10px', width: '8px', height: '8px', borderBottom: '2px solid #34d399', borderLeft: '2px solid #34d399' }} />
+            <div style={{ position: 'absolute', bottom: '10px', right: '10px', width: '8px', height: '8px', borderBottom: '2px solid #34d399', borderRight: '2px solid #34d399' }} />
           </div>
         </div>
 

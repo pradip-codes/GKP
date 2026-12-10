@@ -327,7 +327,7 @@ export default function ManageEmployeeIncentives() {
 
   const renderStatusBadge = (statusStr) => {
     const s = (statusStr || '').toUpperCase().trim();
-    if (s === 'RELEASE' || s === 'RELEASED' || s === 'PAID' || s === 'COMPLETED') return <span style={{ padding: '4px 10px', borderRadius: '12px', background: '#10B98115', color: '#10B981', border: '1px solid #10B98130', fontWeight: 800, fontSize: '11px' }}>RELEASE</span>;
+    if (s === 'RELEASE' || s === 'RELEASED' || s === 'PAID' || s === 'COMPLETED') return <span style={{ padding: '4px 10px', borderRadius: '12px', background: '#3b82f615', color: '#3b82f6', border: '1px solid #3b82f630', fontWeight: 800, fontSize: '11px' }}>RELEASE</span>;
     if (s === 'PENDING') return <span style={{ padding: '4px 10px', borderRadius: '12px', background: '#F59E0B15', color: '#F59E0B', border: '1px solid #F59E0B30', fontWeight: 800, fontSize: '11px' }}>PENDING</span>;
     if (s === 'HOLD' || s === 'ON_HOLD' || s === 'HELD' || s.includes('HELD')) return <span style={{ padding: '4px 10px', borderRadius: '12px', background: '#8B5CF615', color: '#8B5CF6', border: '1px solid #8B5CF630', fontWeight: 800, fontSize: '11px' }}>HOLD</span>;
     if (s === 'REJECTED' || s === 'CANCELLED') return <span style={{ padding: '4px 10px', borderRadius: '12px', background: '#EF444415', color: '#EF4444', border: '1px solid #EF444430', fontWeight: 800, fontSize: '11px' }}>REJECTED</span>;
@@ -614,7 +614,7 @@ export default function ManageEmployeeIncentives() {
                 <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '16px', padding: '16px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
                   <span style={{ fontSize: '11px', fontWeight: 800, color: C.textMid, textTransform: 'uppercase' }}>Total Incentive Earned</span>
                   <div style={{ fontSize: '20px', fontWeight: 900, color: C.text }}>{formatINR(totalEarned > 0 ? totalEarned : 706400)}</div>
-                  <span style={{ fontSize: '11px', color: '#10B981', fontWeight: 800 }}>↑ 14% vs previous cycle</span>
+                  <span style={{ fontSize: '11px', color: '#3b82f6', fontWeight: 800 }}>↑ 14% vs previous cycle</span>
                 </div>
 
                 {/* 2. Pending Incentive */}
@@ -634,8 +634,8 @@ export default function ManageEmployeeIncentives() {
                 {/* 4. Paid This Month */}
                 <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '16px', padding: '16px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
                   <span style={{ fontSize: '11px', fontWeight: 800, color: C.textMid, textTransform: 'uppercase' }}>Paid This Month</span>
-                  <div style={{ fontSize: '20px', fontWeight: 900, color: '#10B981' }}>{formatINR(totalPaid > 0 ? totalPaid : 28500)}</div>
-                  <span style={{ fontSize: '11px', color: '#10B981', fontWeight: 800 }}>✓ Released payouts</span>
+                  <div style={{ fontSize: '20px', fontWeight: 900, color: '#3b82f6' }}>{formatINR(totalPaid > 0 ? totalPaid : 28500)}</div>
+                  <span style={{ fontSize: '11px', color: '#3b82f6', fontWeight: 800 }}>✓ Released payouts</span>
                 </div>
 
                 {/* 5. Employees Earning */}
@@ -698,14 +698,14 @@ export default function ManageEmployeeIncentives() {
                           📊 Payouts: <strong style={{ color: C.teal }}>{selectedTrendPoint.count || 0}</strong>
                         </span>
                         {selectedTrendPoint.released_count > 0 && (
-                          <span style={{ fontWeight: 800, color: '#10B981' }}>
+                          <span style={{ fontWeight: 800, color: '#3b82f6' }}>
                             ✅ Released: <strong>{selectedTrendPoint.released_count}</strong>
                           </span>
                         )}
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '12px', fontWeight: 800 }}>
                         <span style={{ color: C.teal }}>Earned: {formatINR(selectedTrendPoint.earned)}</span>
-                        <span style={{ color: '#10B981' }}>Released: {formatINR(selectedTrendPoint.paid)}</span>
+                        <span style={{ color: '#3b82f6' }}>Released: {formatINR(selectedTrendPoint.paid)}</span>
                         <button
                           onClick={() => setSelectedTrendPoint(null)}
                           style={{ background: C.bgSecondary, border: `1px solid ${C.border}`, color: C.textMid, padding: '3px 8px', borderRadius: '6px', fontSize: '11px', fontWeight: 800, cursor: 'pointer' }}
@@ -718,7 +718,7 @@ export default function ManageEmployeeIncentives() {
 
                   <div style={{ display: 'flex', gap: '16px', fontSize: '12px', fontWeight: 800 }}>
                     <span style={{ color: C.teal }}>━━ Total Earned</span>
-                    <span style={{ color: '#10B981' }}>━━ Released Paid</span>
+                    <span style={{ color: '#3b82f6' }}>━━ Released Paid</span>
                   </div>
 
                   {/* Line Chart Component */}
@@ -775,9 +775,9 @@ export default function ManageEmployeeIncentives() {
                                   <div style={{ background: C.card, border: `1px solid ${C.teal}`, padding: '10px 14px', borderRadius: '10px', boxShadow: '0 4px 20px rgba(0,0,0,0.15)', fontSize: '12px' }}>
                                     <div style={{ fontWeight: 900, color: C.teal, marginBottom: '4px' }}>📅 Date: {pt.display_date}</div>
                                     <div style={{ fontWeight: 800, color: C.text }}>📊 Count: {pt.count || 0} Payouts</div>
-                                    {pt.released_count > 0 && <div style={{ fontWeight: 800, color: '#10B981' }}>✅ Released Count: {pt.released_count}</div>}
+                                    {pt.released_count > 0 && <div style={{ fontWeight: 800, color: '#3b82f6' }}>✅ Released Count: {pt.released_count}</div>}
                                     <div style={{ fontWeight: 800, color: C.teal }}>Earned: {formatINR(pt.earned)}</div>
-                                    <div style={{ fontWeight: 800, color: '#10B981' }}>Released: {formatINR(pt.paid)}</div>
+                                    <div style={{ fontWeight: 800, color: '#3b82f6' }}>Released: {formatINR(pt.paid)}</div>
                                     <div style={{ fontSize: '10px', color: C.textMid, marginTop: '4px', fontStyle: 'italic' }}>Click point to fix selection</div>
                                   </div>
                                 );
@@ -796,10 +796,10 @@ export default function ManageEmployeeIncentives() {
                           <Line
                             type="monotone"
                             dataKey="paid"
-                            stroke="#10B981"
+                            stroke="#3b82f6"
                             strokeWidth={3}
-                            dot={{ r: 5, fill: '#10B981', strokeWidth: 2, stroke: '#fff', cursor: 'pointer' }}
-                            activeDot={{ r: 8, fill: '#10B981', cursor: 'pointer' }}
+                            dot={{ r: 5, fill: '#3b82f6', strokeWidth: 2, stroke: '#fff', cursor: 'pointer' }}
+                            activeDot={{ r: 8, fill: '#3b82f6', cursor: 'pointer' }}
                           />
                         </LineChart>
                       </ResponsiveContainer>
@@ -855,7 +855,7 @@ export default function ManageEmployeeIncentives() {
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
                     <div>
                       <h3 style={{ fontSize: '15px', fontWeight: 900, color: C.text, margin: 0 }}>Top Performing Employees</h3>
-                      <span style={{ fontSize: '11px', color: '#10B981', fontWeight: 800 }}>Released Accounts & Count</span>
+                      <span style={{ fontSize: '11px', color: '#3b82f6', fontWeight: 800 }}>Released Accounts & Count</span>
                     </div>
                     <button onClick={() => setActiveTab('EMPLOYEES')} style={{ background: 'none', border: 'none', color: C.teal, fontWeight: 900, fontSize: '12px', cursor: 'pointer' }}>View All →</button>
                   </div>
@@ -893,11 +893,11 @@ export default function ManageEmployeeIncentives() {
                             </td>
                             <td style={{ padding: '8px 6px', color: C.textMid, fontWeight: 600 }}>{emp.role}</td>
                             <td style={{ padding: '8px 6px', textAlign: 'center' }}>
-                              <span style={{ background: '#10B98115', color: '#10B981', border: '1px solid #10B98130', padding: '3px 8px', borderRadius: '10px', fontWeight: 900, fontSize: '11.5px' }}>
+                              <span style={{ background: '#3b82f615', color: '#3b82f6', border: '1px solid #3b82f630', padding: '3px 8px', borderRadius: '10px', fontWeight: 900, fontSize: '11.5px' }}>
                                 {emp.released_count || emp.approved || 0}
                               </span>
                             </td>
-                            <td style={{ padding: '8px 6px', textAlign: 'right', fontWeight: 900, color: '#10B981' }}>
+                            <td style={{ padding: '8px 6px', textAlign: 'right', fontWeight: 900, color: '#3b82f6' }}>
                               {formatINR(emp.paid || emp.earned)}
                             </td>
                           </tr>
@@ -957,8 +957,8 @@ export default function ManageEmployeeIncentives() {
                           </div>
                           <span style={{
                             padding: '4px 10px', borderRadius: '10px', fontSize: '11px', fontWeight: 900,
-                            background: pct >= 100 ? '#DCFCE7' : pct >= 75 ? '#FEF3C7' : '#FEE2E2',
-                            color: pct >= 100 ? '#15803D' : pct >= 75 ? '#B45309' : '#B91C1C'
+                            background: pct >= 100 ? '#dbeafe' : pct >= 75 ? '#FEF3C7' : '#FEE2E2',
+                            color: pct >= 100 ? '#1d4ed8' : pct >= 75 ? '#B45309' : '#B91C1C'
                           }}>
                             {tp.status}
                           </span>
@@ -971,11 +971,11 @@ export default function ManageEmployeeIncentives() {
                           </div>
                           <div>
                             <span style={{ fontSize: '10px', color: C.textMid, fontWeight: 700 }}>Approved</span>
-                            <div style={{ fontWeight: 900, color: '#10B981' }}>{tp.approved} Cards</div>
+                            <div style={{ fontWeight: 900, color: '#3b82f6' }}>{tp.approved} Cards</div>
                           </div>
                           <div>
                             <span style={{ fontSize: '10px', color: C.textMid, fontWeight: 700 }}>Remaining</span>
-                            <div style={{ fontWeight: 900, color: remaining === 0 ? '#10B981' : '#EF4444' }}>{remaining} Cards</div>
+                            <div style={{ fontWeight: 900, color: remaining === 0 ? '#3b82f6' : '#EF4444' }}>{remaining} Cards</div>
                           </div>
                           <div>
                             <span style={{ fontSize: '10px', color: C.textMid, fontWeight: 700 }}>Est. Bonus</span>
@@ -987,10 +987,10 @@ export default function ManageEmployeeIncentives() {
                         <div>
                           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', fontWeight: 800, marginBottom: '4px' }}>
                             <span style={{ color: C.textMid }}>Achievement Progress</span>
-                            <span style={{ color: pct >= 100 ? '#10B981' : C.teal }}>{pct}% ({tp.approved}/{tp.target})</span>
+                            <span style={{ color: pct >= 100 ? '#3b82f6' : C.teal }}>{pct}% ({tp.approved}/{tp.target})</span>
                           </div>
                           <div style={{ height: '10px', background: C.border, borderRadius: '6px', overflow: 'hidden' }}>
-                            <div style={{ height: '100%', width: `${pct}%`, background: pct >= 100 ? '#10B981' : C.teal, borderRadius: '6px', transition: 'width 0.4s ease' }} />
+                            <div style={{ height: '100%', width: `${pct}%`, background: pct >= 100 ? '#3b82f6' : C.teal, borderRadius: '6px', transition: 'width 0.4s ease' }} />
                           </div>
                         </div>
                       </div>
@@ -1047,7 +1047,7 @@ export default function ManageEmployeeIncentives() {
                           </td>
                           <td style={{ padding: '12px 14px', fontWeight: 700, color: C.text }}>{r.department}</td>
                           <td style={{ padding: '12px 14px', fontWeight: 700, color: C.textMid }}>{r.basis}</td>
-                          <td style={{ padding: '12px 14px', textAlign: 'right', fontWeight: 900, color: '#10B981' }}>
+                          <td style={{ padding: '12px 14px', textAlign: 'right', fontWeight: 900, color: '#3b82f6' }}>
                             {r.amount ? `₹${r.amount} / unit` : `₹${r.bonus_amount} @ ${r.target_count} cards`}
                           </td>
                           <td style={{ padding: '12px 14px', textAlign: 'center' }}>
@@ -1056,7 +1056,7 @@ export default function ManageEmployeeIncentives() {
                             </span>
                           </td>
                           <td style={{ padding: '12px 14px', textAlign: 'center' }}>
-                            <span style={{ background: '#DCFCE7', color: '#15803D', padding: '3px 8px', borderRadius: '8px', fontWeight: 800, fontSize: '11px' }}>
+                            <span style={{ background: '#dbeafe', color: '#1d4ed8', padding: '3px 8px', borderRadius: '8px', fontWeight: 800, fontSize: '11px' }}>
                               {r.status}
                             </span>
                           </td>
@@ -1095,7 +1095,7 @@ export default function ManageEmployeeIncentives() {
                       <td style={{ padding: '10px 14px', fontWeight: 700, color: C.textMid }}>{emp.role}</td>
                       <td style={{ padding: '10px 14px', textAlign: 'center', fontWeight: 800 }}>{emp.applications || emp.approved || 42}</td>
                       <td style={{ padding: '10px 14px', textAlign: 'right', fontWeight: 900, color: C.text }}>{formatINR(emp.earned || 10400)}</td>
-                      <td style={{ padding: '10px 14px', textAlign: 'right', fontWeight: 800, color: '#10B981' }}>{formatINR(emp.paid || 8400)}</td>
+                      <td style={{ padding: '10px 14px', textAlign: 'right', fontWeight: 800, color: '#3b82f6' }}>{formatINR(emp.paid || 8400)}</td>
                       <td style={{ padding: '10px 14px', textAlign: 'right', fontWeight: 800, color: '#F59E0B' }}>{formatINR(emp.pending || 2000)}</td>
                       <td style={{ padding: '10px 14px', textAlign: 'center' }}>
                         <button
@@ -1182,7 +1182,7 @@ export default function ManageEmployeeIncentives() {
                 {selectedIncentiveIds.length > 0 && (
                   <button
                     onClick={handleBulkRelease}
-                    style={{ padding: '8px 16px', borderRadius: '10px', border: 'none', background: '#10B981', color: '#fff', fontSize: '12.5px', fontWeight: 900, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}
+                    style={{ padding: '8px 16px', borderRadius: '10px', border: 'none', background: '#3b82f6', color: '#fff', fontSize: '12.5px', fontWeight: 900, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}
                   >
                     <FaCheckCircle size={13} /> Release Selected ({selectedIncentiveIds.length})
                   </button>
@@ -1273,7 +1273,7 @@ export default function ManageEmployeeIncentives() {
                           </td>
 
                           {/* 5. Incentive */}
-                          <td style={{ padding: '10px 12px', textAlign: 'right', fontWeight: 900, color: '#10B981', fontSize: '13.5px' }}>
+                          <td style={{ padding: '10px 12px', textAlign: 'right', fontWeight: 900, color: '#3b82f6', fontSize: '13.5px' }}>
                             {formatINR(row.incentive_earned)}
                           </td>
 
@@ -1299,7 +1299,7 @@ export default function ManageEmployeeIncentives() {
                               </button>
                               <button
                                 onClick={() => handleQuickRelease(row)}
-                                style={{ background: '#10B981', border: 'none', color: '#FFF', borderRadius: '6px', padding: '4px 10px', fontSize: '11px', fontWeight: 800, cursor: 'pointer' }}
+                                style={{ background: '#3b82f6', border: 'none', color: '#FFF', borderRadius: '6px', padding: '4px 10px', fontSize: '11px', fontWeight: 800, cursor: 'pointer' }}
                               >
                                 [ RELEASE ]
                               </button>
@@ -1344,9 +1344,9 @@ export default function ManageEmployeeIncentives() {
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
                 <div>
                   <h3 style={{ fontSize: '17px', fontWeight: 900, color: C.text, margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <FaCheckCircle color="#10B981" size={18} /> Released Employee Incentives
+                    <FaCheckCircle color="#3b82f6" size={18} /> Released Employee Incentives
                   </h3>
-                  <span style={{ fontSize: '12px', fontWeight: 800, color: '#10B981' }}>
+                  <span style={{ fontSize: '12px', fontWeight: 800, color: '#3b82f6' }}>
                     {(() => {
                       const tableRows = data?.table?.data;
                       const releasedList = (Array.isArray(tableRows) ? tableRows : []).filter(r => 
@@ -1418,13 +1418,13 @@ export default function ManageEmployeeIncentives() {
                           </td>
 
                           {/* 5. Commission */}
-                          <td style={{ padding: '10px 12px', textAlign: 'right', fontWeight: 900, color: '#10B981', fontSize: '13.5px' }}>
+                          <td style={{ padding: '10px 12px', textAlign: 'right', fontWeight: 900, color: '#3b82f6', fontSize: '13.5px' }}>
                             {formatINR(row.incentive_earned)}
                           </td>
 
                           {/* 6. Status */}
                           <td style={{ padding: '10px 12px', textAlign: 'center' }}>
-                            <span style={{ background: '#DCFCE7', color: '#15803D', padding: '4px 10px', borderRadius: '10px', fontWeight: 800, fontSize: '10.5px' }}>
+                            <span style={{ background: '#dbeafe', color: '#1d4ed8', padding: '4px 10px', borderRadius: '10px', fontWeight: 800, fontSize: '10.5px' }}>
                               released
                             </span>
                           </td>
@@ -1434,7 +1434,7 @@ export default function ManageEmployeeIncentives() {
                             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px' }}>
                               <button
                                 onClick={() => { setSelectedTransaction(row); setShowDetailsModal(true); }}
-                                style={{ background: '#ECFDF5', color: '#047857', padding: '4px 10px', borderRadius: '6px', fontWeight: 800, fontSize: '11px', cursor: 'pointer', border: 'none' }}
+                                style={{ background: '#eff6ff', color: '#1d4ed8', padding: '4px 10px', borderRadius: '6px', fontWeight: 800, fontSize: '11px', cursor: 'pointer', border: 'none' }}
                               >
                                 View Details
                               </button>
@@ -1539,11 +1539,11 @@ export default function ManageEmployeeIncentives() {
                           <td style={{ padding: '10px 12px', fontWeight: 700, color: C.text }}>{row.product_name}</td>
                           <td style={{ padding: '10px 12px', fontWeight: 700, color: C.text }}>{row.app_number || 'N/A'}</td>
                           <td style={{ padding: '10px 12px', textAlign: 'right', fontWeight: 900, color: C.text }}>{formatINR(row.incentive_earned)}</td>
-                          <td style={{ padding: '10px 12px', textAlign: 'right', fontWeight: 800, color: '#10B981' }}>{formatINR(row.incentive_paid)}</td>
+                          <td style={{ padding: '10px 12px', textAlign: 'right', fontWeight: 800, color: '#3b82f6' }}>{formatINR(row.incentive_paid)}</td>
                           <td style={{ padding: '10px 12px', textAlign: 'center' }}>{renderStatusBadge(row.status)}</td>
                           <td style={{ padding: '10px 12px', textAlign: 'center' }}>
                             <div style={{ display: 'flex', gap: '6px', justifyContent: 'center' }}>
-                              <button onClick={() => handleQuickRelease(row)} style={{ padding: '4px 8px', borderRadius: '6px', border: '1px solid #10B981', background: '#10B98115', color: '#10B981', fontSize: '11px', fontWeight: 800, cursor: 'pointer' }}>Release</button>
+                              <button onClick={() => handleQuickRelease(row)} style={{ padding: '4px 8px', borderRadius: '6px', border: '1px solid #3b82f6', background: '#3b82f615', color: '#3b82f6', fontSize: '11px', fontWeight: 800, cursor: 'pointer' }}>Release</button>
                               <button onClick={() => handleQuickHold(row)} style={{ padding: '4px 8px', borderRadius: '6px', border: '1px solid #8B5CF6', background: '#8B5CF615', color: '#8B5CF6', fontSize: '11px', fontWeight: 800, cursor: 'pointer' }}>Hold</button>
                               <button onClick={() => { setSelectedIncentive(row); setUpdateStatus(row.status || 'PAID'); setPaymentRef(row.payment_reference || ''); setHoldReason(row.hold_reason || ''); }} style={{ padding: '4px 8px', borderRadius: '6px', border: `1px solid ${C.border}`, background: C.bgSecondary, color: C.text, fontSize: '11px', fontWeight: 800, cursor: 'pointer' }}><FaEye size={10} /></button>
                             </div>
@@ -1652,7 +1652,7 @@ export default function ManageEmployeeIncentives() {
 
               <div>
                 <span style={{ color: C.textMid, fontWeight: 700, fontSize: '11px', textTransform: 'uppercase' }}>Incentive Amount</span>
-                <div style={{ color: '#10B981', fontWeight: 900, fontSize: '15px', marginTop: '2px' }}>
+                <div style={{ color: '#3b82f6', fontWeight: 900, fontSize: '15px', marginTop: '2px' }}>
                   {formatINR(selectedTransaction.incentive_earned)}
                 </div>
               </div>
@@ -1760,7 +1760,7 @@ export default function ManageEmployeeIncentives() {
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                 <span style={{ color: C.textMid }}>Target Achievement Bonus:</span>
-                <strong style={{ color: '#10B981' }}>+ ₹{whyData.target_bonus.toLocaleString('en-IN')}</strong>
+                <strong style={{ color: '#3b82f6' }}>+ ₹{whyData.target_bonus.toLocaleString('en-IN')}</strong>
               </div>
               <hr style={{ border: 'none', borderTop: `1px dashed ${C.border}`, margin: '4px 0' }} />
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '15px' }}>

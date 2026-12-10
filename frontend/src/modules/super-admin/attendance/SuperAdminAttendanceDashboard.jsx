@@ -701,14 +701,14 @@ export default function SuperAdminAttendanceDashboard() {
         label = 'Part-Time';
         break;
       case 'FULL_TIME':
-        bg = 'rgba(16, 185, 129, 0.15)';
-        color = '#10B981';
+        bg = 'rgba(59, 130, 246, 0.15)';
+        color = '#3b82f6';
         icon = <FaCheckCircle size={11} />;
         label = 'Full-Time';
         break;
       case 'PRESENT':
-        bg = 'rgba(16, 185, 129, 0.15)';
-        color = '#10B981';
+        bg = 'rgba(59, 130, 246, 0.15)';
+        color = '#3b82f6';
         icon = <FaCheckCircle size={11} />;
         break;
       case 'LATE':
@@ -819,7 +819,7 @@ export default function SuperAdminAttendanceDashboard() {
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
             <div style={{
               width: '42px', height: '42px', borderRadius: '12px',
-              background: `linear-gradient(135deg, ${C.teal} 0%, #059669 100%)`,
+              background: `linear-gradient(135deg, ${C.teal} 0%, #2563eb 100%)`,
               display: 'flex', alignItems: 'center', justifyContent: 'center',
               color: '#fff', fontSize: '20px', boxShadow: `0 4px 12px ${C.teal}35`
             }}>
@@ -929,7 +929,7 @@ export default function SuperAdminAttendanceDashboard() {
               padding: '9px 16px',
               borderRadius: '10px',
               border: 'none',
-              background: '#10B981',
+              background: '#3b82f6',
               color: '#FFFFFF',
               fontSize: '13px',
               fontWeight: 800,
@@ -937,7 +937,7 @@ export default function SuperAdminAttendanceDashboard() {
               display: 'flex',
               alignItems: 'center',
               gap: '6px',
-              boxShadow: '0 2px 8px rgba(16, 185, 129, 0.25)',
+              boxShadow: '0 2px 8px rgba(59, 130, 246, 0.25)',
               transition: 'all 0.2s'
             }}
           >
@@ -1062,8 +1062,8 @@ export default function SuperAdminAttendanceDashboard() {
                           fontWeight: 800,
                           padding: '3px 10px',
                           borderRadius: '20px',
-                          background: b.is_active !== false ? 'rgba(16, 185, 129, 0.12)' : 'rgba(239, 68, 68, 0.12)',
-                          color: b.is_active !== false ? '#10B981' : '#EF4444'
+                          background: b.is_active !== false ? 'rgba(59, 130, 246, 0.12)' : 'rgba(239, 68, 68, 0.12)',
+                          color: b.is_active !== false ? '#3b82f6' : '#EF4444'
                         }}>
                           {b.is_active !== false ? '● ACTIVE' : '○ INACTIVE'}
                         </span>
@@ -1203,14 +1203,14 @@ export default function SuperAdminAttendanceDashboard() {
           padding: '16px', display: 'flex', flexDirection: 'column', gap: '6px'
         }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <span style={{ fontSize: '11.5px', fontWeight: 800, color: '#10B981', letterSpacing: '0.5px' }}>
+            <span style={{ fontSize: '11.5px', fontWeight: 800, color: '#3b82f6', letterSpacing: '0.5px' }}>
               PRESENT
             </span>
-            <div style={{ width: '28px', height: '28px', borderRadius: '8px', background: 'rgba(16, 185, 129, 0.15)', color: '#10B981', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <div style={{ width: '28px', height: '28px', borderRadius: '8px', background: 'rgba(59, 130, 246, 0.15)', color: '#3b82f6', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <FaUserCheck size={14} />
             </div>
           </div>
-          <div style={{ fontSize: '24px', fontWeight: 900, color: '#10B981' }}>
+          <div style={{ fontSize: '24px', fontWeight: 900, color: '#3b82f6' }}>
             {activeTab === 'today'
               ? (todayData.summary?.totalPresent ?? 0)
               : activeTab === 'history'
@@ -1651,7 +1651,7 @@ export default function SuperAdminAttendanceDashboard() {
                   padding: '8px 14px',
                   borderRadius: '8px',
                   border: 'none',
-                  background: '#059669',
+                  background: '#2563eb',
                   color: '#FFFFFF',
                   fontSize: '12px',
                   fontWeight: 800,
@@ -1659,7 +1659,7 @@ export default function SuperAdminAttendanceDashboard() {
                   display: 'flex',
                   alignItems: 'center',
                   gap: '6px',
-                  boxShadow: '0 2px 8px rgba(5, 150, 105, 0.25)'
+                  boxShadow: '0 2px 8px rgba(37, 99, 235, 0.25)'
                 }}
               >
                 <FaFileCsv size={13} /> {exporting ? 'Exporting...' : 'Export CSV'}
@@ -1695,7 +1695,7 @@ export default function SuperAdminAttendanceDashboard() {
         <div style={{
           background: isDark
             ? 'linear-gradient(135deg, rgba(13, 148, 136, 0.2), rgba(37, 99, 235, 0.15))'
-            : 'linear-gradient(135deg, #ECFDF5, #EFF6FF)',
+            : 'linear-gradient(135deg, #eff6ff, #EFF6FF)',
           border: '1.5px solid rgba(13, 148, 136, 0.35)',
           borderRadius: '14px',
           padding: '16px 20px',
@@ -1711,7 +1711,7 @@ export default function SuperAdminAttendanceDashboard() {
               width: '42px',
               height: '42px',
               borderRadius: '12px',
-              background: '#0D9488',
+              background: '#0284c7',
               color: '#FFFFFF',
               display: 'flex',
               alignItems: 'center',
@@ -1729,7 +1729,7 @@ export default function SuperAdminAttendanceDashboard() {
                 <span style={{
                   padding: '2px 8px',
                   borderRadius: '10px',
-                  background: '#0D9488',
+                  background: '#0284c7',
                   color: '#FFFFFF',
                   fontSize: '11px',
                   fontWeight: 800
@@ -1738,7 +1738,7 @@ export default function SuperAdminAttendanceDashboard() {
                 </span>
               </div>
               <div style={{ fontSize: '12.5px', color: C.textLight, marginTop: '2px' }}>
-                Total Records: <strong style={{ color: C.text }}>{reportsData.summary?.total_records || 0}</strong> | Present: <strong style={{ color: '#10B981' }}>{reportsData.summary?.present_count || 0}</strong> | Working Duration: <strong style={{ color: C.text }}>{reportsData.summary?.total_working_duration || '0h 0m'}</strong>
+                Total Records: <strong style={{ color: C.text }}>{reportsData.summary?.total_records || 0}</strong> | Present: <strong style={{ color: '#3b82f6' }}>{reportsData.summary?.present_count || 0}</strong> | Working Duration: <strong style={{ color: C.text }}>{reportsData.summary?.total_working_duration || '0h 0m'}</strong>
               </div>
             </div>
           </div>
@@ -1771,7 +1771,7 @@ export default function SuperAdminAttendanceDashboard() {
                 padding: '9px 18px',
                 borderRadius: '8px',
                 border: 'none',
-                background: '#059669',
+                background: '#2563eb',
                 color: '#FFFFFF',
                 fontSize: '12px',
                 fontWeight: 800,
@@ -1779,7 +1779,7 @@ export default function SuperAdminAttendanceDashboard() {
                 display: 'flex',
                 alignItems: 'center',
                 gap: '8px',
-                boxShadow: '0 2px 8px rgba(5, 150, 105, 0.3)'
+                boxShadow: '0 2px 8px rgba(37, 99, 235, 0.3)'
               }}
             >
               <FaFileCsv size={14} /> {exporting ? 'Generating...' : 'Download CSV (.csv)'}
@@ -1899,8 +1899,8 @@ export default function SuperAdminAttendanceDashboard() {
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
                           <span style={{
                             display: 'inline-flex', alignItems: 'center', gap: '4px',
-                            fontSize: '11px', fontWeight: 800, color: '#10B981',
-                            background: 'rgba(16, 185, 129, 0.1)', padding: '2px 8px', borderRadius: '12px',
+                            fontSize: '11px', fontWeight: 800, color: '#3b82f6',
+                            background: 'rgba(59, 130, 246, 0.1)', padding: '2px 8px', borderRadius: '12px',
                             width: 'fit-content'
                           }}>
                             <FaShieldAlt size={10} /> VERIFIED
@@ -2007,9 +2007,9 @@ export default function SuperAdminAttendanceDashboard() {
                         style={{
                           padding: '6px 12px',
                           borderRadius: '8px',
-                          border: '1.5px solid rgba(16, 185, 129, 0.4)',
-                          background: 'rgba(16, 185, 129, 0.12)',
-                          color: '#10B981',
+                          border: '1.5px solid rgba(59, 130, 246, 0.4)',
+                          background: 'rgba(59, 130, 246, 0.12)',
+                          color: '#3b82f6',
                           fontSize: '12px',
                           fontWeight: 700,
                           cursor: 'pointer',
@@ -2020,7 +2020,7 @@ export default function SuperAdminAttendanceDashboard() {
                           marginLeft: '6px'
                         }}
                       >
-                        <FaUserCheck size={11} color="#10B981" /> Manual / Exemption
+                        <FaUserCheck size={11} color="#3b82f6" /> Manual / Exemption
                       </button>
                     </td>
                   </tr>
@@ -2229,7 +2229,7 @@ export default function SuperAdminAttendanceDashboard() {
                         </div>
                         <div>
                           <span style={{ fontSize: '11px', color: C.textLight, fontWeight: 800, display: 'block' }}>ATTENDANCE TYPE</span>
-                          <span style={{ fontSize: '12.5px', fontWeight: 800, color: daily.attendance_type === 'PART_TIME' ? '#7C3AED' : '#10B981' }}>
+                          <span style={{ fontSize: '12.5px', fontWeight: 800, color: daily.attendance_type === 'PART_TIME' ? '#7C3AED' : '#3b82f6' }}>
                             {daily.attendance_type === 'PART_TIME' ? 'Part-Time' : 'Full-Time'}
                           </span>
                         </div>
@@ -2240,7 +2240,7 @@ export default function SuperAdminAttendanceDashboard() {
                               <span style={{
                                 display: 'inline-flex', alignItems: 'center', gap: '4px',
                                 padding: '3px 10px', borderRadius: '12px',
-                                background: 'rgba(16, 185, 129, 0.15)', color: '#10B981',
+                                background: 'rgba(59, 130, 246, 0.15)', color: '#3b82f6',
                                 fontSize: '11.5px', fontWeight: 800
                               }}>
                                 <FaCheckCircle size={10} /> Completed
@@ -2277,7 +2277,7 @@ export default function SuperAdminAttendanceDashboard() {
                               <span style={{
                                 display: 'inline-flex', alignItems: 'center', gap: '5px',
                                 padding: '3px 10px', borderRadius: '12px',
-                                background: 'rgba(16, 185, 129, 0.15)', color: '#10B981',
+                                background: 'rgba(59, 130, 246, 0.15)', color: '#3b82f6',
                                 fontSize: '11.5px', fontWeight: 800
                               }}>
                                 <FaShieldAlt size={10} /> PASSED
@@ -2342,9 +2342,9 @@ export default function SuperAdminAttendanceDashboard() {
                         </div>
                       </div>
 
-                      <div style={{ background: 'rgba(16, 185, 129, 0.08)', border: `1px solid rgba(16, 185, 129, 0.25)`, borderRadius: '12px', padding: '12px 14px' }}>
-                        <span style={{ fontSize: '11px', color: '#10B981', fontWeight: 800, display: 'block' }}>COMPLETED</span>
-                        <div style={{ fontSize: '20px', fontWeight: 900, color: '#10B981', marginTop: '2px' }}>
+                      <div style={{ background: 'rgba(59, 130, 246, 0.08)', border: `1px solid rgba(59, 130, 246, 0.25)`, borderRadius: '12px', padding: '12px 14px' }}>
+                        <span style={{ fontSize: '11px', color: '#3b82f6', fontWeight: 800, display: 'block' }}>COMPLETED</span>
+                        <div style={{ fontSize: '20px', fontWeight: 900, color: '#3b82f6', marginTop: '2px' }}>
                           {daily.completed_tasks || 0}
                         </div>
                       </div>
@@ -2437,7 +2437,7 @@ export default function SuperAdminAttendanceDashboard() {
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flex: 1 }}>
                                   <div style={{
                                     width: '8px', height: '8px', borderRadius: '50%',
-                                    background: t.status === 'COMPLETED' ? '#10B981' : '#F59E0B',
+                                    background: t.status === 'COMPLETED' ? '#3b82f6' : '#F59E0B',
                                     flexShrink: 0
                                   }} />
                                   <span style={{ fontSize: '13px', fontWeight: 600, color: C.text, lineHeight: '1.4' }}>
@@ -2455,7 +2455,7 @@ export default function SuperAdminAttendanceDashboard() {
                                   {t.status === 'COMPLETED' ? (
                                     <span style={{
                                       padding: '3px 10px', borderRadius: '12px',
-                                      background: 'rgba(16, 185, 129, 0.12)', color: '#10B981',
+                                      background: 'rgba(59, 130, 246, 0.12)', color: '#3b82f6',
                                       fontSize: '11px', fontWeight: 800, display: 'inline-flex', alignItems: 'center', gap: '4px'
                                     }}>
                                       <FaCheckCircle size={10} /> COMPLETED
@@ -2521,7 +2521,7 @@ export default function SuperAdminAttendanceDashboard() {
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flex: 1 }}>
                                   <div style={{
                                     width: '8px', height: '8px', borderRadius: '50%',
-                                    background: t.status === 'COMPLETED' ? '#10B981' : '#F59E0B',
+                                    background: t.status === 'COMPLETED' ? '#3b82f6' : '#F59E0B',
                                     flexShrink: 0
                                   }} />
                                   <span style={{ fontSize: '13px', fontWeight: 600, color: C.text, lineHeight: '1.4' }}>
@@ -2539,7 +2539,7 @@ export default function SuperAdminAttendanceDashboard() {
                                   {t.status === 'COMPLETED' ? (
                                     <span style={{
                                       padding: '3px 10px', borderRadius: '12px',
-                                      background: 'rgba(16, 185, 129, 0.12)', color: '#10B981',
+                                      background: 'rgba(59, 130, 246, 0.12)', color: '#3b82f6',
                                       fontSize: '11px', fontWeight: 800, display: 'inline-flex', alignItems: 'center', gap: '4px'
                                     }}>
                                       <FaCheckCircle size={10} /> COMPLETED
@@ -2606,7 +2606,7 @@ export default function SuperAdminAttendanceDashboard() {
                                   <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                                     <div style={{
                                       width: '8px', height: '8px', borderRadius: '50%',
-                                      background: t.status === 'COMPLETED' ? '#10B981' : '#F59E0B',
+                                      background: t.status === 'COMPLETED' ? '#3b82f6' : '#F59E0B',
                                       flexShrink: 0
                                     }} />
                                     <span style={{ fontSize: '13px', fontWeight: 600, color: C.text, lineHeight: '1.4' }}>
@@ -2631,7 +2631,7 @@ export default function SuperAdminAttendanceDashboard() {
                                   {t.status === 'COMPLETED' ? (
                                     <span style={{
                                       padding: '3px 10px', borderRadius: '12px',
-                                      background: 'rgba(16, 185, 129, 0.12)', color: '#10B981',
+                                      background: 'rgba(59, 130, 246, 0.12)', color: '#3b82f6',
                                       fontSize: '11px', fontWeight: 800, display: 'inline-flex', alignItems: 'center', gap: '4px'
                                     }}>
                                       <FaCheckCircle size={10} /> COMPLETED
@@ -2791,9 +2791,9 @@ export default function SuperAdminAttendanceDashboard() {
             {buildingActionMsg && (
               <div style={{
                 padding: '10px 14px', borderRadius: '8px',
-                background: buildingActionMsg.type === 'error' ? 'rgba(239, 68, 68, 0.1)' : 'rgba(16, 185, 129, 0.1)',
-                border: `1px solid ${buildingActionMsg.type === 'error' ? 'rgba(239, 68, 68, 0.3)' : 'rgba(16, 185, 129, 0.3)'}`,
-                color: buildingActionMsg.type === 'error' ? '#EF4444' : '#10B981',
+                background: buildingActionMsg.type === 'error' ? 'rgba(239, 68, 68, 0.1)' : 'rgba(59, 130, 246, 0.1)',
+                border: `1px solid ${buildingActionMsg.type === 'error' ? 'rgba(239, 68, 68, 0.3)' : 'rgba(59, 130, 246, 0.3)'}`,
+                color: buildingActionMsg.type === 'error' ? '#EF4444' : '#3b82f6',
                 fontSize: '13px', fontWeight: 700
               }}>
                 {buildingActionMsg.text}
@@ -3046,9 +3046,9 @@ export default function SuperAdminAttendanceDashboard() {
             {reAttendanceMsg && (
               <div style={{
                 padding: '10px 14px', borderRadius: '8px',
-                background: reAttendanceMsg.type === 'error' ? 'rgba(239, 68, 68, 0.1)' : 'rgba(16, 185, 129, 0.1)',
-                border: `1px solid ${reAttendanceMsg.type === 'error' ? 'rgba(239, 68, 68, 0.3)' : 'rgba(16, 185, 129, 0.3)'}`,
-                color: reAttendanceMsg.type === 'error' ? '#EF4444' : '#10B981',
+                background: reAttendanceMsg.type === 'error' ? 'rgba(239, 68, 68, 0.1)' : 'rgba(59, 130, 246, 0.1)',
+                border: `1px solid ${reAttendanceMsg.type === 'error' ? 'rgba(239, 68, 68, 0.3)' : 'rgba(59, 130, 246, 0.3)'}`,
+                color: reAttendanceMsg.type === 'error' ? '#EF4444' : '#3b82f6',
                 fontSize: '13px', fontWeight: 700
               }}>
                 {reAttendanceMsg.text}
@@ -3110,7 +3110,7 @@ export default function SuperAdminAttendanceDashboard() {
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                 <div style={{
                   width: '36px', height: '36px', borderRadius: '10px',
-                  background: 'rgba(16, 185, 129, 0.15)', color: '#10B981',
+                  background: 'rgba(59, 130, 246, 0.15)', color: '#3b82f6',
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
                   fontWeight: 900
                 }}>
@@ -3217,7 +3217,7 @@ export default function SuperAdminAttendanceDashboard() {
                 style={{
                   flex: 1, padding: '8px 12px', borderRadius: '8px', border: 'none',
                   background: manualTab === 'exemption' ? C.card : 'transparent',
-                  color: manualTab === 'exemption' ? '#10B981' : C.textLight,
+                  color: manualTab === 'exemption' ? '#3b82f6' : C.textLight,
                   fontWeight: 800, fontSize: '12.5px', cursor: 'pointer',
                   boxShadow: manualTab === 'exemption' ? '0 2px 6px rgba(0,0,0,0.08)' : 'none',
                   display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px',
@@ -3327,8 +3327,8 @@ export default function SuperAdminAttendanceDashboard() {
 
                 <div style={{
                   padding: '10px 14px', borderRadius: '8px',
-                  background: 'rgba(16, 185, 129, 0.08)', border: '1px solid rgba(16, 185, 129, 0.25)',
-                  fontSize: '12px', color: '#10B981', fontWeight: 600
+                  background: 'rgba(59, 130, 246, 0.08)', border: '1px solid rgba(59, 130, 246, 0.25)',
+                  fontSize: '12px', color: '#3b82f6', fontWeight: 600
                 }}>
                   ✓ Marking attendance will record this employee as verified with <code style={{ fontWeight: 800 }}>SUPER_ADMIN_MANUAL</code> authority.
                 </div>
@@ -3351,15 +3351,15 @@ export default function SuperAdminAttendanceDashboard() {
                   <label style={{
                     display: 'flex', alignItems: 'flex-start', gap: '12px',
                     padding: '14px', borderRadius: '10px',
-                    border: `1.5px solid ${exemptionForm.bypassLocation ? '#10B981' : C.border}`,
-                    background: exemptionForm.bypassLocation ? 'rgba(16, 185, 129, 0.08)' : C.inputBg,
+                    border: `1.5px solid ${exemptionForm.bypassLocation ? '#3b82f6' : C.border}`,
+                    background: exemptionForm.bypassLocation ? 'rgba(59, 130, 246, 0.08)' : C.inputBg,
                     cursor: 'pointer'
                   }}>
                     <input
                       type="checkbox"
                       checked={exemptionForm.bypassLocation}
                       onChange={(e) => setExemptionForm({ ...exemptionForm, bypassLocation: e.target.checked })}
-                      style={{ marginTop: '3px', width: '16px', height: '16px', accentColor: '#10B981' }}
+                      style={{ marginTop: '3px', width: '16px', height: '16px', accentColor: '#3b82f6' }}
                     />
                     <div>
                       <div style={{ fontSize: '13.5px', fontWeight: 800, color: C.text, display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -3374,15 +3374,15 @@ export default function SuperAdminAttendanceDashboard() {
                   <label style={{
                     display: 'flex', alignItems: 'flex-start', gap: '12px',
                     padding: '14px', borderRadius: '10px',
-                    border: `1.5px solid ${exemptionForm.bypassFace ? '#10B981' : C.border}`,
-                    background: exemptionForm.bypassFace ? 'rgba(16, 185, 129, 0.08)' : C.inputBg,
+                    border: `1.5px solid ${exemptionForm.bypassFace ? '#3b82f6' : C.border}`,
+                    background: exemptionForm.bypassFace ? 'rgba(59, 130, 246, 0.08)' : C.inputBg,
                     cursor: 'pointer'
                   }}>
                     <input
                       type="checkbox"
                       checked={exemptionForm.bypassFace}
                       onChange={(e) => setExemptionForm({ ...exemptionForm, bypassFace: e.target.checked })}
-                      style={{ marginTop: '3px', width: '16px', height: '16px', accentColor: '#10B981' }}
+                      style={{ marginTop: '3px', width: '16px', height: '16px', accentColor: '#3b82f6' }}
                     />
                     <div>
                       <div style={{ fontSize: '13.5px', fontWeight: 800, color: C.text, display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -3413,9 +3413,9 @@ export default function SuperAdminAttendanceDashboard() {
                         onClick={() => setExemptionForm({ ...exemptionForm, duration: p.key })}
                         style={{
                           padding: '8px 10px', borderRadius: '8px',
-                          border: `1px solid ${exemptionForm.duration === p.key ? '#10B981' : C.border}`,
-                          background: exemptionForm.duration === p.key ? 'rgba(16, 185, 129, 0.15)' : C.inputBg,
-                          color: exemptionForm.duration === p.key ? '#10B981' : C.text,
+                          border: `1px solid ${exemptionForm.duration === p.key ? '#3b82f6' : C.border}`,
+                          background: exemptionForm.duration === p.key ? 'rgba(59, 130, 246, 0.15)' : C.inputBg,
+                          color: exemptionForm.duration === p.key ? '#3b82f6' : C.text,
                           fontSize: '12px', fontWeight: 800, cursor: 'pointer',
                           transition: 'all 0.2s'
                         }}
@@ -3448,9 +3448,9 @@ export default function SuperAdminAttendanceDashboard() {
             {manualMsg && (
               <div style={{
                 padding: '10px 14px', borderRadius: '8px',
-                background: manualMsg.type === 'error' ? 'rgba(239, 68, 68, 0.1)' : 'rgba(16, 185, 129, 0.1)',
-                border: `1px solid ${manualMsg.type === 'error' ? 'rgba(239, 68, 68, 0.3)' : 'rgba(16, 185, 129, 0.3)'}`,
-                color: manualMsg.type === 'error' ? '#EF4444' : '#10B981',
+                background: manualMsg.type === 'error' ? 'rgba(239, 68, 68, 0.1)' : 'rgba(59, 130, 246, 0.1)',
+                border: `1px solid ${manualMsg.type === 'error' ? 'rgba(239, 68, 68, 0.3)' : 'rgba(59, 130, 246, 0.3)'}`,
+                color: manualMsg.type === 'error' ? '#EF4444' : '#3b82f6',
                 fontSize: '13px', fontWeight: 700
               }}>
                 {manualMsg.text}
@@ -3477,11 +3477,11 @@ export default function SuperAdminAttendanceDashboard() {
                   disabled={manualSubmitting}
                   style={{
                     padding: '9px 20px', borderRadius: '8px',
-                    border: 'none', background: '#10B981', color: '#FFFFFF',
+                    border: 'none', background: '#3b82f6', color: '#FFFFFF',
                     fontSize: '13px', fontWeight: 800, cursor: manualSubmitting ? 'not-allowed' : 'pointer',
                     display: 'inline-flex', alignItems: 'center', gap: '6px',
                     opacity: manualSubmitting ? 0.7 : 1,
-                    boxShadow: '0 2px 8px rgba(16, 185, 129, 0.3)'
+                    boxShadow: '0 2px 8px rgba(59, 130, 246, 0.3)'
                   }}
                 >
                   <FaUserCheck size={12} /> {manualSubmitting ? 'Saving...' : 'Mark Attendance Now'}
@@ -3493,11 +3493,11 @@ export default function SuperAdminAttendanceDashboard() {
                   disabled={manualSubmitting}
                   style={{
                     padding: '9px 20px', borderRadius: '8px',
-                    border: 'none', background: '#10B981', color: '#FFFFFF',
+                    border: 'none', background: '#3b82f6', color: '#FFFFFF',
                     fontSize: '13px', fontWeight: 800, cursor: manualSubmitting ? 'not-allowed' : 'pointer',
                     display: 'inline-flex', alignItems: 'center', gap: '6px',
                     opacity: manualSubmitting ? 0.7 : 1,
-                    boxShadow: '0 2px 8px rgba(16, 185, 129, 0.3)'
+                    boxShadow: '0 2px 8px rgba(59, 130, 246, 0.3)'
                   }}
                 >
                   <FaShieldAlt size={12} /> {manualSubmitting ? 'Granting...' : 'Grant Verification Exemption'}

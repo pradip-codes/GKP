@@ -238,6 +238,69 @@ const DEFAULT_SEO = {
   index: true,
 };
 
+const setMetaTag = (attribute, key, content) => {
+  let element = document.head.querySelector(`meta[${attribute}="${key}"]`);
+  if (!element) {
+    element = document.createElement("meta");
+    element.setAttribute(attribute, key);
+    document.head.appendChild(element);
+  }
+  element.setAttribute("content", content);
+};
+
+/**
+ * Dynamically update title + Open Graph / Twitter Card / canonical tags.
+ * Used by public product & application pages once entity data loads so
+ * shared links (WhatsApp/Telegram/Facebook crawlers that execute JS, and
+ * any client-side scraper) show product-specific previews.
+ *
+ * @param {object} meta
+ * @param {string} meta.title
+ * @param {string} meta.description
+ * @param {string} [meta.image]   absolute image URL (defaults to site logo)
+ * @param {string} [meta.url]     canonical/og:url (defaults to current URL)
+ * @param {string} [meta.type]    og:type (default 'website')
+ * @param {boolean} [meta.noIndex] add robots noindex,nofollow
+ */
+export function setPageSEO({ title, description, image, url, type = "website", noIndex = false }) {
+  if (!title && !description) return;
+  const safeTitle = title || DEFAULT_SEO.title;
+  const safeDesc = description || DEFAULT_SEO.description;
+  const pageUrl = url || `${SITE_URL}${window.location.pathname}`;
+  const ogImage = image || `${SITE_URL}/logo.png`;
+
+  if (title) document.title = safeTitle;
+
+  setMetaTag("name", "description", safeDesc);
+  setMetaTag("name", "robots", noIndex ? "noindex, nofollow" : "index, follow");
+
+  // Open Graph
+  setMetaTag("property", "og:type", type);
+  setMetaTag("property", "og:site_name", "GharKaPaisa");
+  setMetaTag("property", "og:locale", "en_IN");
+  setMetaTag("property", "og:title", safeTitle);
+  setMetaTag("property", "og:description", safeDesc);
+  setMetaTag("property", "og:url", pageUrl);
+  setMetaTag("property", "og:image", ogImage);
+  setMetaTag("property", "og:image:alt", safeTitle);
+
+  // Twitter Card
+  setMetaTag("name", "twitter:card", "summary_large_image");
+  setMetaTag("name", "twitter:title", safeTitle);
+  setMetaTag("name", "twitter:description", safeDesc);
+  setMetaTag("name", "twitter:url", pageUrl);
+  setMetaTag("name", "twitter:image", ogImage);
+
+  // Canonical URL
+  let canonical = document.head.querySelector('link[rel="canonical"]');
+  if (!canonical) {
+    canonical = document.createElement("link");
+    canonical.setAttribute("rel", "canonical");
+    document.head.appendChild(canonical);
+  }
+  canonical.setAttribute("href", pageUrl);
+}
+
 export default function SEO({ noIndex = false }) {
   const location = useLocation();
 
@@ -265,42 +328,32 @@ export default function SEO({ noIndex = false }) {
 
     document.title = config.title;
 
-    const setMeta = (attribute, key, content) => {
-      let element = document.head.querySelector(`meta[${attribute}="${key}"]`);
-      if (!element) {
-        element = document.createElement("meta");
-        element.setAttribute(attribute, key);
-        document.head.appendChild(element);
-      }
-      element.setAttribute("content", content);
-    };
-
     const ogImage = `${SITE_URL}/logo.png`;
     const canonicalUrl = `${SITE_URL}${rawPath}`;
 
-    setMeta("name", "description", config.description);
-    setMeta(
+    setMetaTag("name", "description", config.description);
+    setMetaTag(
       "name",
       "robots",
       isPrivate || !config.index ? "noindex, nofollow" : "index, follow"
     );
 
     // OpenGraph
-    setMeta("property", "og:type", "website");
-    setMeta("property", "og:site_name", "GharKaPaisa");
-    setMeta("property", "og:locale", "en_IN");
-    setMeta("property", "og:title", config.title);
-    setMeta("property", "og:description", config.description);
-    setMeta("property", "og:url", canonicalUrl);
-    setMeta("property", "og:image", ogImage);
-    setMeta("property", "og:image:alt", config.title);
+    setMetaTag("property", "og:type", "website");
+    setMetaTag("property", "og:site_name", "GharKaPaisa");
+    setMetaTag("property", "og:locale", "en_IN");
+    setMetaTag("property", "og:title", config.title);
+    setMetaTag("property", "og:description", config.description);
+    setMetaTag("property", "og:url", canonicalUrl);
+    setMetaTag("property", "og:image", ogImage);
+    setMetaTag("property", "og:image:alt", config.title);
 
     // Twitter Card
-    setMeta("name", "twitter:card", "summary_large_image");
-    setMeta("name", "twitter:title", config.title);
-    setMeta("name", "twitter:description", config.description);
-    setMeta("name", "twitter:url", canonicalUrl);
-    setMeta("name", "twitter:image", ogImage);
+    setMetaTag("name", "twitter:card", "summary_large_image");
+    setMetaTag("name", "twitter:title", config.title);
+    setMetaTag("name", "twitter:description", config.description);
+    setMetaTag("name", "twitter:url", canonicalUrl);
+    setMetaTag("name", "twitter:image", ogImage);
 
     // Canonical URL
     let canonical = document.head.querySelector('link[rel="canonical"]');

@@ -31,8 +31,8 @@ export const HDFC_CARD_CATALOG = [
     ],
     eligibility: 'Salaried: ₹35,000/month | Self-Employed: ITR ₹6.0 Lakhs/annum | Age: 21-40 yrs',
     cardImage: 'https://images.unsplash.com/photo-1559526324-4b87b5e36e44?w=500&auto=format&fit=crop&q=80',
-    colorGradient: 'from-blue-600 via-indigo-600 to-slate-900',
-    accentColor: '#2563eb'
+    colorGradient: 'from-emerald-600 via-indigo-600 to-slate-900',
+    accentColor: '#059669'
   },
   {
     id: 'swiggy-hdfc',
@@ -169,8 +169,8 @@ export const HDFC_CARD_CATALOG = [
     ],
     eligibility: 'Salaried: ₹25,000/month | Self-Employed: ITR ₹6.0 Lakhs/annum | Age: 21-65 yrs',
     cardImage: 'https://images.unsplash.com/photo-1556742049-0a67c5574f73?w=500&auto=format&fit=crop&q=80',
-    colorGradient: 'from-blue-700 via-cyan-800 to-slate-900',
-    accentColor: '#0284c7'
+    colorGradient: 'from-emerald-700 via-emerald-800 to-slate-900',
+    accentColor: '#059669'
   },
   {
     id: 'hdfc-infinia-metal',
@@ -307,8 +307,8 @@ export const HDFC_CARD_CATALOG = [
     ],
     eligibility: 'Salaried: ₹15,000/month | Self-Employed: ITR ₹3.6 Lakhs/annum | Age: 21-65 yrs',
     cardImage: 'https://images.unsplash.com/photo-1544717305-2782549b5136?w=500&auto=format&fit=crop&q=80',
-    colorGradient: 'from-blue-800 via-sky-900 to-slate-900',
-    accentColor: '#0369a1'
+    colorGradient: 'from-emerald-800 via-emerald-900 to-slate-900',
+    accentColor: '#047857'
   },
   {
     id: 'hdfc-biz-grow',
@@ -385,7 +385,7 @@ export default function HdfcCreditCardsPage() {
       
       {/* Hero Section */}
       <section className="relative overflow-hidden bg-white dark:bg-slate-950 text-slate-900 dark:text-white pt-8 sm:pt-10 pb-10 sm:pb-16 px-4 sm:px-6 lg:px-8 border-b border-slate-100 dark:border-slate-800">
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(37,99,235,0.18),transparent_50%)] pointer-events-none" />
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(5, 150, 105,0.18),transparent_50%)] pointer-events-none" />
         <div className="max-w-7xl mx-auto relative z-10">
           
           <div className="flex flex-col lg:flex-row items-center justify-between gap-6 sm:gap-8 mb-8">
@@ -446,7 +446,7 @@ export default function HdfcCreditCardsPage() {
                   placeholder="Search cards by name or perk (e.g. Millennia, Swiggy, Lounge, UPI, Cashback)..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full min-h-12 pl-11 pr-10 py-3 bg-white dark:bg-slate-800 text-slate-900 dark:text-white rounded-xl border border-slate-300 dark:border-slate-700 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 text-base sm:text-sm placeholder-slate-500 dark:placeholder-slate-400 transition"
+                  className="w-full min-h-12 pl-11 pr-10 py-3 bg-white dark:bg-slate-800 text-slate-900 dark:text-white rounded-xl border border-slate-300 dark:border-slate-700 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 text-base sm:text-sm placeholder-slate-500 dark:placeholder-slate-400 transition"
                 />
                 {searchQuery && (
                   <button
@@ -468,8 +468,8 @@ export default function HdfcCreditCardsPage() {
                   onClick={() => setActiveCategory(cat.id)}
                   className={`flex min-h-11 items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition cursor-pointer ${
                     activeCategory === cat.id
-                      ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
-                      : 'bg-slate-50 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 hover:bg-blue-50 dark:hover:bg-slate-700 hover:text-blue-900 dark:hover:text-white border border-slate-200 dark:border-slate-700/60'
+                      ? 'bg-emerald-600 text-white shadow-md shadow-blue-600/30'
+                      : 'bg-slate-50 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 hover:bg-emerald-50 dark:hover:bg-slate-700 hover:text-emerald-900 dark:hover:text-white border border-slate-200 dark:border-slate-700/60'
                   }`}
                 >
                   <span className="text-sm">{cat.icon}</span>
@@ -509,7 +509,7 @@ export default function HdfcCreditCardsPage() {
             </p>
             <button
               onClick={() => { setSearchQuery(''); setActiveCategory('all'); }}
-              className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-semibold transition"
+              className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-semibold transition"
             >
               Reset Filters
             </button>
@@ -542,7 +542,7 @@ export default function HdfcCreditCardsPage() {
                   <h3 className="text-xl font-bold tracking-tight mb-1 text-white relative z-10 leading-snug">
                     {card.name}
                   </h3>
-                  <p className="text-xs text-blue-100/90 relative z-10 line-clamp-1 mb-3">
+                  <p className="text-xs text-emerald-100/90 relative z-10 line-clamp-1 mb-3">
                     {card.tagline}
                   </p>
 
@@ -620,7 +620,7 @@ export default function HdfcCreditCardsPage() {
         {/* Why Apply with GharKaPaisa & HDFC */}
         <section className="mt-12 sm:mt-16 bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl p-5 sm:p-8 lg:p-10 border border-slate-200 dark:border-slate-800 shadow-sm">
           <div className="text-center max-w-3xl mx-auto mb-10">
-            <span className="text-xs font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/60 px-3 py-1 rounded-full">
+            <span className="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 px-3 py-1 rounded-full">
               Benefits of Applying Here
             </span>
             <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white mt-3">
@@ -633,7 +633,7 @@ export default function HdfcCreditCardsPage() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
             <div className="p-4 sm:p-5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800">
-              <div className="w-10 h-10 rounded-xl bg-blue-100 dark:bg-blue-900/50 text-blue-600 dark:text-blue-400 flex items-center justify-center text-lg mb-3">
+              <div className="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-900/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-lg mb-3">
                 <FaBolt />
               </div>
               <h4 className="font-bold text-slate-800 dark:text-slate-100 text-sm mb-1">Instant Approval Track</h4>
@@ -678,7 +678,7 @@ export default function HdfcCreditCardsPage() {
         <section className="mt-12 grid grid-cols-1 md:grid-cols-2 gap-8">
           <div className="bg-white dark:bg-slate-900 p-5 sm:p-8 rounded-2xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm">
             <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-4 flex items-center gap-2">
-              <FaAward className="text-blue-600" />
+              <FaAward className="text-emerald-600" />
               <span>General Eligibility Criteria</span>
             </h3>
             <ul className="space-y-3 text-xs sm:text-sm text-slate-600 dark:text-slate-300">
@@ -777,7 +777,7 @@ export default function HdfcCreditCardsPage() {
       <aside aria-label="Quick application banner" className="sticky bottom-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white py-3 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-lg dark:shadow-2xl">
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-blue-100 dark:bg-blue-600 flex items-center justify-center text-blue-800 dark:text-white shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-emerald-100 dark:bg-emerald-600 flex items-center justify-center text-emerald-800 dark:text-white shrink-0">
               <FaCreditCard />
             </div>
             <div>
@@ -812,7 +812,7 @@ export default function HdfcCreditCardsPage() {
               <FaTimes />
             </button>
 
-            <span className="text-[10px] font-bold uppercase tracking-wider bg-blue-500/10 text-blue-600 dark:text-blue-400 px-2.5 py-1 rounded-full mb-3 inline-block">
+            <span className="text-[10px] font-bold uppercase tracking-wider bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 px-2.5 py-1 rounded-full mb-3 inline-block">
               {selectedCardForModal.badge}
             </span>
 
@@ -851,9 +851,9 @@ export default function HdfcCreditCardsPage() {
             </div>
 
             {/* Eligibility */}
-            <div className="mb-8 p-4 bg-blue-50 dark:bg-blue-950/40 rounded-2xl border border-blue-100 dark:border-blue-900/40 text-xs">
-              <span className="font-bold text-blue-900 dark:text-blue-300 block mb-1">Eligibility Criteria</span>
-              <p className="text-blue-800 dark:text-blue-300/80 leading-relaxed">{selectedCardForModal.eligibility}</p>
+            <div className="mb-8 p-4 bg-emerald-50 dark:bg-emerald-950/40 rounded-2xl border border-emerald-100 dark:border-emerald-900/40 text-xs">
+              <span className="font-bold text-emerald-900 dark:text-emerald-300 block mb-1">Eligibility Criteria</span>
+              <p className="text-emerald-800 dark:text-emerald-300/80 leading-relaxed">{selectedCardForModal.eligibility}</p>
             </div>
 
             {/* Modal Actions */}

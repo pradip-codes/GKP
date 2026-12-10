@@ -22,7 +22,6 @@ import {
   fetchProductApplication,
   fetchPincodeInfo,
 } from '../../services/partner.service';
-import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { spacing } from '../../theme/spacing';
 import i18n from '../../i18n';
@@ -40,7 +39,8 @@ const BUSINESS_TYPES = ['Micro-Enterprise', 'Small-Enterprise', 'Medium-Enterpri
 
 export default function AddLeadScreen() {
   useTranslation(); // subscribe to language changes
-  const { colors } = useTheme();
+  const { isDark,  colors  } = useTheme();
+  const styles = React.useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const router = useRouter();
 
   const [products, setProducts] = useState<any[]>([]);
@@ -75,7 +75,7 @@ export default function AddLeadScreen() {
     let isMounted = true;
     (async () => {
       try {
-        const res = await fetchProductsList();
+        const res = await fetchProductsList({ is_active: 'true', limit: 1000 });
         if (isMounted) {
           const list = Array.isArray(res) ? res : res.data || res.products || [];
           setProducts(list);
@@ -677,7 +677,7 @@ export default function AddLeadScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#F9FAFB',

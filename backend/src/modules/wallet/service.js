@@ -147,7 +147,7 @@ const syncWalletBalance = async (partnerId, client) => {
         COALESCE(SUM(CASE WHEN transaction_type = 'REFERRAL_BONUS' THEN credit ELSE 0 END), 0.00)::numeric as ref_bonus,
         COALESCE(SUM(CASE WHEN transaction_type = 'OVERRIDE_COMMISSION' THEN credit ELSE 0 END), 0.00)::numeric as override_earn,
         COALESCE(SUM(CASE WHEN transaction_type = 'COMMISSION_RELEASE' THEN credit ELSE 0 END), 0.00)::numeric as release_earn,
-        COALESCE(SUM(CASE WHEN transaction_type NOT IN ('TEAM_COMMISSION','PERSONAL_COMMISSION','REFERRAL_BONUS','OVERRIDE_COMMISSION','COMMISSION_RELEASE','WITHDRAWAL','WITHDRAWAL_SETTLED','WITHDRAWAL_CANCELLED','WITHDRAWAL_REJECTED','ADJUSTMENT','PENALTY_DEDUCTION') AND credit > 0 THEN credit ELSE 0 END), 0.00)::numeric as other_commission_earn
+        COALESCE(SUM(CASE WHEN transaction_type NOT IN ('TEAM_COMMISSION','PERSONAL_COMMISSION','REFERRAL_BONUS','OVERRIDE_COMMISSION','COMMISSION_RELEASE','WITHDRAWAL','WITHDRAWAL_SETTLED','WITHDRAWAL_CANCELLED','WITHDRAWAL_REJECTED','ADJUSTMENT','PENALTY_DEDUCTION','REVERSAL','COMMISSION_REJECTED') AND credit > 0 THEN credit ELSE 0 END), 0.00)::numeric as other_commission_earn
       FROM wallet_ledger 
       WHERE (partner_id = $1::uuid OR ($2::uuid IS NOT NULL AND partner_id = $2::uuid) OR wallet_id IN (SELECT id FROM partner_wallets WHERE partner_id = ANY(ARRAY[$1::uuid, $2::uuid]))) 
         AND LOWER(status) IN ('released', 'approved', 'completed')
@@ -228,11 +228,11 @@ const verifyWalletReconciliation = async (partnerId, clientParam = null) => {
     const { rows: [audit] } = await client.query(`
       WITH credits AS (
         SELECT COALESCE(SUM(credit), 0.00)::numeric as val
-        FROM wallet_ledger WHERE partner_id = $1 AND status IN ('Released', 'Approved')
+        FROM wallet_ledger WHERE partner_id = $1 AND LOWER(status) IN ('released', 'approved', 'completed')
       ),
       debits AS (
         SELECT COALESCE(SUM(debit), 0.00)::numeric as val
-        FROM wallet_ledger WHERE partner_id = $1 AND status IN ('Released', 'Approved')
+        FROM wallet_ledger WHERE partner_id = $1 AND LOWER(status) IN ('released', 'approved', 'completed')
       ),
       holds AS (
         SELECT COALESCE(SUM(w.amount), 0.00)::numeric as val
@@ -240,7 +240,7 @@ const verifyWalletReconciliation = async (partnerId, clientParam = null) => {
         WHERE w.partner_id = $1 AND w.status IN ('pending', 'approved', 'processing')
           AND NOT EXISTS (
             SELECT 1 FROM wallet_ledger wl
-            WHERE wl.reference_number = w.id::text AND wl.transaction_type = 'WITHDRAWAL_SETTLED' AND wl.status IN ('Released', 'Approved')
+            WHERE wl.reference_number = w.id::text AND wl.transaction_type = 'WITHDRAWAL_SETTLED' AND LOWER(wl.status) IN ('released', 'approved', 'completed')
           )
       )
       SELECT 
@@ -713,6 +713,25 @@ const releaseHold = async (partnerId, amount, meta = {}, existingClient = null) 
 
     txnIdToReturn = txn.id;
 
+    // Close the originating pending hold row(s) so hold_balance is released
+    // exactly once. 'Hold Released' is intentionally outside both the pending
+    // set (hold_stats) and the released/approved/completed set (credit_stats) —
+    // the COMMISSION_RELEASE entry above is the single counted credit.
+    if (meta.txn_id) {
+      await client.query(`
+        UPDATE wallet_ledger SET status = 'Hold Released', updated_at = NOW()
+        WHERE id::text = $1::text AND LOWER(status) IN ('pending', 'pending approval')
+      `, [String(meta.txn_id)]);
+    } else if (appId) {
+      await client.query(`
+        UPDATE wallet_ledger SET status = 'Hold Released', updated_at = NOW()
+        WHERE partner_id = $1::uuid AND application_id = $2::uuid
+          AND LOWER(status) IN ('pending', 'pending approval')
+          AND transaction_type IN ('PERSONAL_COMMISSION', 'TEAM_COMMISSION', 'OVERRIDE_COMMISSION', 'REFERRAL_BONUS')
+          AND credit = $3::numeric
+      `, [resolvedPartnerId, appId, numAmount]);
+    }
+
     await syncTransactionTable(client, txn.id, wallet.id, resolvedPartnerId, meta.application_id || null, txnType, numAmount, balanceBefore, balanceAfter, status, meta.description || 'Commission release to available balance', meta.reference_type || 'hold_release', meta.reference_id || null, meta.processed_by || null, {
       remarks: meta.remarks || null
     });
@@ -743,7 +762,10 @@ const releaseCommission = async (partnerId, walletId, txnId, amount) => {
       [String(txnId)]
     );
 
-    if (!txn || txn.status !== 'pending') {
+    // creditHold stores the status as 'Pending Approval' (mixed case) — a
+    // case-sensitive 'pending' check here made the matured-commission
+    // scheduler a silent no-op.
+    if (!txn || !['pending', 'pending approval'].includes(String(txn.status || '').toLowerCase())) {
       await client.query('ROLLBACK');
       logger.info(`Commission transaction ${txnId} is already processed or not found.`);
       return;
@@ -800,24 +822,10 @@ const processWithdrawal = async (withdrawalId, action, processedBy, utrNumber = 
         WHERE id = $3
       `, [processedBy, adminNote, withdrawalId]);
 
-      // Insert WITHDRAWAL_SETTLED ledger entry so approved amount reflects in total_withdrawn
-      await client.query(`
-        INSERT INTO wallet_ledger (
-          wallet_id, partner_id, transaction_type, credit, debit, description, reference_number, status, created_by
-        )
-        SELECT $1::uuid, $2::uuid, 'WITHDRAWAL_SETTLED'::varchar, 0, $3::numeric, $4::text, $5::text, 'Released'::varchar, $6::uuid
-        WHERE NOT EXISTS (
-          SELECT 1 FROM wallet_ledger
-          WHERE transaction_type = 'WITHDRAWAL_SETTLED'
-            AND reference_number = $5::text
-            AND status IN ('Released', 'Approved')
-        )
-      `, [
-        wr.wallet_id, wr.partner_id, wr.amount,
-        `Withdrawal request approved - Amount ₹${wr.amount}`,
-        withdrawalId.toString(),
-        processedBy
-      ]);
+      // NOTE: Approval alone does NOT settle funds. The amount stays locked
+      // (see locked_stats in syncWalletBalance) until a WITHDRAWAL_SETTLED
+      // ledger entry is written by the transfer/payout step — inserting it
+      // here as well caused a double debit when the payout was later processed.
 
       await client.query(`
         INSERT INTO wallet_withdrawal_events (withdrawal_id, status, remarks, changed_by)
@@ -831,11 +839,22 @@ const processWithdrawal = async (withdrawalId, action, processedBy, utrNumber = 
         throw new Error(`Cannot reject withdrawal in status: ${wr.status}`);
       }
 
-      // Append-Only Financial Entry for Withdrawal Rejection - Credit back the rejected amount
+      // Append-Only Financial Entry for Withdrawal Rejection.
+      // Refund ONLY if a settlement debit was actually booked — otherwise this
+      // would mint balance. Type is 'REVERSAL' (not 'WITHDRAWAL_CANCELLED')
+      // because syncWalletBalance deliberately excludes WITHDRAWAL_CANCELLED
+      // credits; REVERSAL is counted as a completed credit so the refund lands.
       await client.query(`
         INSERT INTO wallet_ledger (
           wallet_id, partner_id, transaction_type, credit, debit, description, reference_number, status, created_by
-        ) VALUES ($1, $2, 'WITHDRAWAL_CANCELLED', $3, 0, $4, $5, 'Released', $6)
+        )
+        SELECT $1::uuid, $2::uuid, 'REVERSAL'::varchar, $3::numeric, 0, $4::text, $5::text, 'Released'::varchar, $6::uuid
+        WHERE EXISTS (
+          SELECT 1 FROM wallet_ledger
+          WHERE transaction_type = 'WITHDRAWAL_SETTLED'
+            AND reference_number = $5::text
+            AND LOWER(status) IN ('released', 'approved', 'completed')
+        )
       `, [
         wr.wallet_id, wr.partner_id,
         wr.amount,
@@ -876,7 +895,14 @@ const processWithdrawal = async (withdrawalId, action, processedBy, utrNumber = 
         await client.query(`
           INSERT INTO wallet_ledger (
             wallet_id, partner_id, transaction_type, credit, debit, description, reference_number, status, created_by
-          ) VALUES ($1, $2, 'WITHDRAWAL_SETTLED', 0, $3::numeric, $4, $5, 'Released', $6)
+          )
+          SELECT $1::uuid, $2::uuid, 'WITHDRAWAL_SETTLED'::varchar, 0, $3::numeric, $4::text, $5::text, 'Released'::varchar, $6::uuid
+          WHERE NOT EXISTS (
+            SELECT 1 FROM wallet_ledger
+            WHERE transaction_type = 'WITHDRAWAL_SETTLED'
+              AND reference_number = $5::text
+              AND LOWER(status) IN ('released', 'approved', 'completed')
+          )
         `, [
           wr.wallet_id, wr.partner_id, wr.amount,
           `Withdrawal payout settled - UTR: ${finalUtr}`,
@@ -988,7 +1014,14 @@ const processWithdrawal = async (withdrawalId, action, processedBy, utrNumber = 
           await client.query(`
             INSERT INTO wallet_ledger (
               wallet_id, partner_id, transaction_type, credit, debit, description, reference_number, status, created_by
-            ) VALUES ($1, $2, 'WITHDRAWAL_SETTLED', 0, $3::numeric, $4, $5, 'Released', $6)
+            )
+            SELECT $1::uuid, $2::uuid, 'WITHDRAWAL_SETTLED'::varchar, 0, $3::numeric, $4::text, $5::text, 'Released'::varchar, $6::uuid
+            WHERE NOT EXISTS (
+              SELECT 1 FROM wallet_ledger
+              WHERE transaction_type = 'WITHDRAWAL_SETTLED'
+                AND reference_number = $5::text
+                AND LOWER(status) IN ('released', 'approved', 'completed')
+            )
           `, [
             wr.wallet_id, wr.partner_id, wr.amount,
             `Withdrawal payout transferred - UTR: ${utr || payoutId}`,
@@ -1592,8 +1625,11 @@ const manualReleaseCommission = async (transactionId, processedBy, remarks = nul
       { remarks }
     );
 
-    // 4. Sync Wallet Balance and update original ledger record status
-    await client.query(`UPDATE wallet_ledger SET status = 'Released' WHERE id = $1`, [ledgerTxn.id]);
+    // 4. Sync Wallet Balance and close the hold record.
+    // The original row must NOT become 'Released' — credit_stats would then
+    // count it AND the COMMISSION_RELEASE entry, doubling the partner's balance.
+    // 'Hold Released' sits outside both the pending and released status sets.
+    await client.query(`UPDATE wallet_ledger SET status = 'Hold Released' WHERE id = $1`, [ledgerTxn.id]);
     if (ledgerTxn.application_id) {
       await client.query(`UPDATE applications SET commission_status = 'released' WHERE id = $1`, [ledgerTxn.application_id]);
     }
@@ -1652,7 +1688,6 @@ const manualRejectCommission = async (transactionId, processedBy, remarks = null
       return { alreadyProcessed: true, status: ledgerTxn.status, message: 'Commission already rejected' };
     }
 
-    amount = ledgerTxn.credit || 0;
     partnerUserId = ledgerTxn.user_id;
 
     // 1b. Enforce Single Decision Gate in commission_decisions (PRIMARY KEY ON commission_ledger_id)

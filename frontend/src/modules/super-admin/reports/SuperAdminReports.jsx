@@ -193,7 +193,7 @@ export default function SuperAdminReports() {
 
   const allowedCategories = [
     { name: "Credit Cards", color: "#3B82F6" },
-    { name: "Loans", color: "#10B981" },
+    { name: "Loans", color: "#3b82f6" },
     { name: "Insurance", color: "#F59E0B" }
   ];
 
@@ -226,7 +226,7 @@ export default function SuperAdminReports() {
   const totalStatusCount = appApproved + appReview + appRejected + appPending;
 
   const statusData = [
-    { status: "Approved", count: appApproved, percentage: totalStatusCount > 0 ? parseFloat(((appApproved / totalStatusCount) * 100).toFixed(1)) : 0, color: "#10B981" },
+    { status: "Approved", count: appApproved, percentage: totalStatusCount > 0 ? parseFloat(((appApproved / totalStatusCount) * 100).toFixed(1)) : 0, color: "#3b82f6" },
     { status: "In Review", count: appReview, percentage: totalStatusCount > 0 ? parseFloat(((appReview / totalStatusCount) * 100).toFixed(1)) : 0, color: "#F59E0B" },
     { status: "Rejected", count: appRejected, percentage: totalStatusCount > 0 ? parseFloat(((appRejected / totalStatusCount) * 100).toFixed(1)) : 0, color: "#EF4444" },
     { status: "Pending", count: appPending, percentage: totalStatusCount > 0 ? parseFloat(((appPending / totalStatusCount) * 100).toFixed(1)) : 0, color: "#3B82F6" }
@@ -241,7 +241,7 @@ export default function SuperAdminReports() {
           name: p.full_name || `${p.first_name || ''} ${p.last_name || ''}`.trim() || p.name || 'Performer',
           role: p.designation || p.role || (idx % 2 === 0 ? 'Team Leader' : 'Telecaller'),
           performerType: p.performer_type || (p.partner_code?.startsWith('AG') ? 'PARTNER' : 'EMPLOYEE'),
-          avatarBg: ['#3B82F6', '#EC4899', '#8B5CF6', '#10B981', '#F59E0B'][idx % 5],
+          avatarBg: ['#3B82F6', '#EC4899', '#8B5CF6', '#3b82f6', '#F59E0B'][idx % 5],
           applications: parseInt(p.total_apps || p.applications_count || 0, 10),
           approved: parseInt(p.approved || p.approved_count || 0, 10),
           incentives: Number(p.commission_earned || p.total_incentives || 0).toLocaleString('en-IN')
@@ -347,7 +347,7 @@ export default function SuperAdminReports() {
           <div>
             <span style={{ fontSize: '10.5px', fontWeight: 800, color: C.textMid, textTransform: 'uppercase' }}>Total Employees</span>
             <div style={{ fontSize: '20px', fontWeight: 900, color: C.text, margin: '2px 0' }}>{kpiData.totalEmployees.toLocaleString()}</div>
-            <span style={{ fontSize: '10.5px', color: '#10B981', fontWeight: 800 }}>↑ {kpiData.employeeGrowth}</span>
+            <span style={{ fontSize: '10.5px', color: '#3b82f6', fontWeight: 800 }}>↑ {kpiData.employeeGrowth}</span>
           </div>
         </div>
 
@@ -358,18 +358,18 @@ export default function SuperAdminReports() {
           <div>
             <span style={{ fontSize: '10.5px', fontWeight: 800, color: C.textMid, textTransform: 'uppercase' }}>Total Applications</span>
             <div style={{ fontSize: '20px', fontWeight: 900, color: C.text, margin: '2px 0' }}>{kpiData.totalApplications.toLocaleString()}</div>
-            <span style={{ fontSize: '10.5px', color: '#10B981', fontWeight: 800 }}>↑ {kpiData.appGrowth}</span>
+            <span style={{ fontSize: '10.5px', color: '#3b82f6', fontWeight: 800 }}>↑ {kpiData.appGrowth}</span>
           </div>
         </div>
 
         <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '18px', padding: '16px', display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <div style={{ width: '42px', height: '42px', borderRadius: '12px', background: '#D1FAE5', color: '#10B981', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '18px' }}>
+          <div style={{ width: '42px', height: '42px', borderRadius: '12px', background: '#dbeafe', color: '#3b82f6', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '18px' }}>
             <FaCheckCircle />
           </div>
           <div>
             <span style={{ fontSize: '10.5px', fontWeight: 800, color: C.textMid, textTransform: 'uppercase' }}>Approved Apps</span>
             <div style={{ fontSize: '20px', fontWeight: 900, color: C.text, margin: '2px 0' }}>{kpiData.approvedApplications.toLocaleString()}</div>
-            <span style={{ fontSize: '10.5px', color: '#10B981', fontWeight: 800 }}>↑ {kpiData.approvedGrowth}</span>
+            <span style={{ fontSize: '10.5px', color: '#3b82f6', fontWeight: 800 }}>↑ {kpiData.approvedGrowth}</span>
           </div>
         </div>
 
@@ -380,7 +380,7 @@ export default function SuperAdminReports() {
           <div>
             <span style={{ fontSize: '10.5px', fontWeight: 800, color: C.textMid, textTransform: 'uppercase' }}>Approval Rate</span>
             <div style={{ fontSize: '20px', fontWeight: 900, color: C.text, margin: '2px 0' }}>{kpiData.approvalRate}</div>
-            <span style={{ fontSize: '10.5px', color: '#10B981', fontWeight: 800 }}>↑ {kpiData.rateGrowth}</span>
+            <span style={{ fontSize: '10.5px', color: '#3b82f6', fontWeight: 800 }}>↑ {kpiData.rateGrowth}</span>
           </div>
         </div>
 
@@ -391,7 +391,7 @@ export default function SuperAdminReports() {
           <div>
             <span style={{ fontSize: '10.5px', fontWeight: 800, color: C.textMid, textTransform: 'uppercase' }}>Total Incentives</span>
             <div style={{ fontSize: '20px', fontWeight: 900, color: C.text, margin: '2px 0' }}>₹{kpiData.totalIncentives}</div>
-            <span style={{ fontSize: '10.5px', color: '#10B981', fontWeight: 800 }}>↑ {kpiData.incentiveGrowth}</span>
+            <span style={{ fontSize: '10.5px', color: '#3b82f6', fontWeight: 800 }}>↑ {kpiData.incentiveGrowth}</span>
           </div>
         </div>
       </div>
@@ -401,7 +401,7 @@ export default function SuperAdminReports() {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '20px', borderBottom: `1px solid ${C.border}`, paddingBottom: '14px' }}>
           <div>
             <h2 style={{ fontSize: '18px', fontWeight: 900, margin: 0, color: C.text, display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <FaFileExcel style={{ color: '#10B981' }} /> Super Admin Multi-Category Report Generator
+              <FaFileExcel style={{ color: '#3b82f6' }} /> Super Admin Multi-Category Report Generator
             </h2>
             <p style={{ fontSize: '12px', color: C.textMid, margin: '4px 0 0 0' }}>
               Generate, preview and download Excel reports with sensitive data masking (PAN, Aadhaar, Bank Details)
@@ -425,10 +425,10 @@ export default function SuperAdminReports() {
               onClick={handleDownloadExcel}
               disabled={exportingExcel}
               style={{
-                background: '#059669', color: '#FFF', border: 'none',
+                background: '#2563eb', color: '#FFF', border: 'none',
                 padding: '9px 18px', borderRadius: '10px', fontWeight: 900, fontSize: '12.5px',
                 cursor: exportingExcel ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', gap: '8px',
-                boxShadow: '0 2px 10px rgba(5, 150, 105, 0.3)'
+                boxShadow: '0 2px 10px rgba(37, 99, 235, 0.3)'
               }}
             >
               {exportingExcel ? <FaSpinner className="animate-spin" /> : <FaDownload />} Download Excel (.xlsx)
@@ -587,8 +587,8 @@ export default function SuperAdminReports() {
                         <td style={{ padding: '8px 10px', fontFamily: 'monospace', fontWeight: 700, color: C.teal }}>{row.pan_number || row.pan || 'N/A'}</td>
                         <td style={{ padding: '8px 10px' }}>
                           <span style={{ 
-                            background: (row.status || '').toLowerCase().includes('active') || (row.status || '').toLowerCase().includes('approved') ? '#D1FAE5' : '#FEF3C7', 
-                            color: (row.status || '').toLowerCase().includes('active') || (row.status || '').toLowerCase().includes('approved') ? '#059669' : '#D97706',
+                            background: (row.status || '').toLowerCase().includes('active') || (row.status || '').toLowerCase().includes('approved') ? '#dbeafe' : '#FEF3C7', 
+                            color: (row.status || '').toLowerCase().includes('active') || (row.status || '').toLowerCase().includes('approved') ? '#2563eb' : '#D97706',
                             padding: '2px 8px', borderRadius: '6px', fontSize: '10.5px', fontWeight: 800 
                           }}>
                             {(row.status || 'ACTIVE').toUpperCase()}
@@ -654,9 +654,9 @@ export default function SuperAdminReports() {
                   </td>
                   <td style={{ padding: '10px 12px' }}>
                     <span style={{ 
-                      background: e.performerType === 'PARTNER' ? '#EFF6FF' : '#F0FDF4', 
-                      color: e.performerType === 'PARTNER' ? '#1D4ED8' : '#15803D',
-                      border: `1px solid ${e.performerType === 'PARTNER' ? '#BFDBFE' : '#BBF7D0'}`, 
+                      background: e.performerType === 'PARTNER' ? '#EFF6FF' : '#eff6ff', 
+                      color: e.performerType === 'PARTNER' ? '#1D4ED8' : '#1d4ed8',
+                      border: `1px solid ${e.performerType === 'PARTNER' ? '#BFDBFE' : '#bfdbfe'}`, 
                       padding: '3px 8px', borderRadius: '6px', fontSize: '10.5px', fontWeight: 800 
                     }}>
                       {e.performerType === 'PARTNER' ? 'Partner' : 'Employee'}
@@ -668,8 +668,8 @@ export default function SuperAdminReports() {
                     </span>
                   </td>
                   <td style={{ padding: '10px 12px', textAlign: 'center', fontWeight: 800 }}>{e.applications}</td>
-                  <td style={{ padding: '10px 12px', textAlign: 'center', fontWeight: 800, color: '#10B981' }}>{e.approved}</td>
-                  <td style={{ padding: '10px 12px', textAlign: 'right', fontWeight: 900, color: '#059669' }}>₹{e.incentives}</td>
+                  <td style={{ padding: '10px 12px', textAlign: 'center', fontWeight: 800, color: '#3b82f6' }}>{e.approved}</td>
+                  <td style={{ padding: '10px 12px', textAlign: 'right', fontWeight: 900, color: '#2563eb' }}>₹{e.incentives}</td>
                 </tr>
               ))}
             </tbody>

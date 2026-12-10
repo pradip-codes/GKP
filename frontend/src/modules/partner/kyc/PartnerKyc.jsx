@@ -439,7 +439,7 @@ export default function PartnerKyc() {
 
   return (
     <div style={{
-      background: isDark ? 'linear-gradient(135deg, #0F172A 0%, #1E293B 100%)' : 'linear-gradient(135deg, #F8FAFC 0%, #EFF6FF 100%)',
+      background: isDark ? 'linear-gradient(135deg, #0F172A 0%, #1E293B 100%)' : 'linear-gradient(135deg, #F8FAFC 0%, #ecfdf5 100%)',
       minHeight: '100%',
       padding: isMobile ? '16px' : isTablet ? '20px 24px 40px 24px' : '24px 32px 48px 32px',
       color: textPrimary,
@@ -503,7 +503,7 @@ export default function PartnerKyc() {
         gap: isMobile ? '12px' : '16px'
       }}>
         <div style={{ fontSize: isMobile ? '24px' : '28px', flexShrink: 0, display: 'flex', alignItems: 'center' }}>
-          {isApproved ? <MdCheckCircle color="#10B981" /> : isUnderReview ? <MdPendingActions color="#F59E0B" /> : isRejected ? <MdError color="#EF4444" /> : <MdAssignment color="#2563EB" />}
+          {isApproved ? <MdCheckCircle color="#10B981" /> : isUnderReview ? <MdPendingActions color="#F59E0B" /> : isRejected ? <MdError color="#EF4444" /> : <MdAssignment color="#059669" />}
         </div>
         <div style={{ minWidth: 0, width: '100%' }}>
           <h3 style={{ margin: 0, fontSize: isMobile ? '14px' : '16px', fontWeight: 800, textTransform: 'uppercase', wordBreak: 'break-word' }}>
@@ -529,10 +529,10 @@ export default function PartnerKyc() {
       }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
           <span style={{ fontSize: isMobile ? '12.5px' : '13.5px', fontWeight: 700 }}>Verification Completion Progress</span>
-          <span style={{ fontSize: isMobile ? '13px' : '14px', fontWeight: 800, color: '#2563EB' }}>{getProgress()}%</span>
+          <span style={{ fontSize: isMobile ? '13px' : '14px', fontWeight: 800, color: '#059669' }}>{getProgress()}%</span>
         </div>
         <div style={{ background: isDark ? '#334155' : '#E2E8F0', height: isMobile ? '8px' : '10px', borderRadius: '5px', overflow: 'hidden' }}>
-          <div style={{ background: 'linear-gradient(90deg, #2563EB, #3B82F6)', width: `${getProgress()}%`, height: '100%', transition: 'width 0.4s ease', borderRadius: '5px' }} />
+          <div style={{ background: 'linear-gradient(90deg, #059669, #10b981)', width: `${getProgress()}%`, height: '100%', transition: 'width 0.4s ease', borderRadius: '5px' }} />
         </div>
       </div>
 
@@ -625,7 +625,7 @@ export default function PartnerKyc() {
                     background: isDark ? '#1E293B' : '#F8FAFC'
                   }}
                 >
-                  <MdUploadFile size={24} color="#2563EB" />
+                  <MdUploadFile size={24} color="#059669" />
                   <span style={{ fontSize: '12px', fontWeight: 600, marginTop: '8px', wordBreak: 'break-all', textAlign: 'center', maxWidth: '100%' }}>
                     {panFile ? panFile.name : 'Choose File'}
                   </span>
@@ -661,7 +661,7 @@ export default function PartnerKyc() {
                 style={{
                   flex: isMobile ? 'unset' : 2,
                   width: isMobile ? '100%' : 'auto',
-                  background: '#2563EB',
+                  background: '#059669',
                   color: '#FFFFFF',
                   border: 'none',
                   borderRadius: '10px',
@@ -735,7 +735,7 @@ export default function PartnerKyc() {
                     background: isDark ? '#1E293B' : '#F8FAFC'
                   }}
                 >
-                  <MdUploadFile size={24} color="#2563EB" />
+                  <MdUploadFile size={24} color="#059669" />
                   <span style={{ fontSize: '12px', fontWeight: 600, marginTop: '8px', wordBreak: 'break-all', textAlign: 'center', maxWidth: '100%' }}>
                     {chequeFile ? chequeFile.name : 'Choose File'}
                   </span>
@@ -771,7 +771,7 @@ export default function PartnerKyc() {
                 style={{
                   flex: isMobile ? 'unset' : 2,
                   width: isMobile ? '100%' : 'auto',
-                  background: '#2563EB',
+                  background: '#059669',
                   color: '#FFFFFF',
                   border: 'none',
                   borderRadius: '10px',
@@ -853,7 +853,7 @@ export default function PartnerKyc() {
                 disabled={!isBothDocsUploaded}
                 style={{
                   width: '100%',
-                  background: !isBothDocsUploaded ? '#94A3B8' : '#2563EB',
+                  background: !isBothDocsUploaded ? '#94A3B8' : '#059669',
                   color: '#FFFFFF',
                   border: 'none',
                   borderRadius: '8px',
@@ -920,13 +920,13 @@ export default function PartnerKyc() {
 
             {/* Declaration Script with Language Selector */}
             <div style={{
-              background: isDark ? '#0F172A' : '#EFF6FF',
-              borderLeft: '4px solid #2563EB',
+              background: isDark ? '#0F172A' : '#ecfdf5',
+              borderLeft: '4px solid #059669',
               padding: isMobile ? '12px' : '16px',
               borderRadius: '8px'
             }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', flexWrap: 'wrap', gap: '8px' }}>
-                <span style={{ fontSize: '11px', fontWeight: 800, color: '#2563EB', textTransform: 'uppercase' }}>
+                <span style={{ fontSize: '11px', fontWeight: 800, color: '#059669', textTransform: 'uppercase' }}>
                   📜 Statement to read aloud:
                 </span>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -1169,7 +1169,7 @@ export default function PartnerKyc() {
             onClick={handleSubmitKyc}
             disabled={!isAllUploaded || actionLoading}
             style={{
-              background: !isAllUploaded ? '#94A3B8' : '#2563EB',
+              background: !isAllUploaded ? '#94A3B8' : '#059669',
               color: '#FFFFFF',
               border: 'none',
               borderRadius: '12px',
@@ -1177,7 +1177,7 @@ export default function PartnerKyc() {
               fontSize: isMobile ? '13px' : '14px',
               fontWeight: 800,
               cursor: (!isAllUploaded || actionLoading) ? 'not-allowed' : 'pointer',
-              boxShadow: !isAllUploaded ? 'none' : '0 4px 14px rgba(37,99,235,0.3)',
+              boxShadow: !isAllUploaded ? 'none' : '0 4px 14px rgba(5, 150, 105,0.3)',
               transition: 'all 0.2s',
               width: isMobile ? '100%' : 'auto',
               textAlign: 'center'

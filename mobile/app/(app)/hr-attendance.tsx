@@ -18,7 +18,11 @@ const formatTime = (v?: string) => {
   if (!v) return '—';
   const d = new Date(v);
   if (isNaN(d.getTime())) return String(v).slice(0, 5);
-  return d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+  try {
+    return d.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' });
+  } catch {
+    return d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+  }
 };
 const formatDate = (v?: string) => {
   if (!v) return '—';
@@ -39,8 +43,9 @@ const statusColor = (s?: string) => {
 export default function HRAttendanceScreen() {
   const { t } = useTranslation();
   const { colors, isDark } = useTheme();
+  const styles = React.useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const router = useRouter();
-  const cardBg = isDark ? '#1E293B' : '#FFFFFF';
+  const cardBg = isDark ? colors.card : '#FFFFFF';
   const borderCol = colors.border;
 
   const [month, setMonth] = useState(String(now.getMonth() + 1));
@@ -87,7 +92,7 @@ export default function HRAttendanceScreen() {
           <Icon name="arrow-left" size={22} color={colors.text} />
         </TouchableOpacity>
         <View style={{ flex: 1 }}>
-          <Text style={{ fontSize: 11, fontWeight: '800', color: '#008A60', letterSpacing: 1, textTransform: 'uppercase' }}>{t('hr.attendanceDept', 'HR Department')}</Text>
+          <Text style={{ fontSize: 11, fontWeight: '800', color: colors.teal, letterSpacing: 1, textTransform: 'uppercase' }}>{t('hr.attendanceDept', 'HR Department')}</Text>
           <Text style={{ fontSize: 20, fontWeight: '900', color: colors.text }}>{t('hr.attendanceHistory', 'Attendance History')}</Text>
           <Text style={{ fontSize: 11.5, color: colors.textMid }}>{t('hr.attendanceSubtitle', 'Employee check-ins, check-outs, hours & status')}</Text>
         </View>
@@ -107,12 +112,12 @@ export default function HRAttendanceScreen() {
         </View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
           {MONTHS.map((m, i) => (
-            <TouchableOpacity key={m} onPress={() => setMonth(String(i + 1))} style={[styles.pill, month === String(i + 1) && { backgroundColor: '#008A60' }]}>
+            <TouchableOpacity key={m} onPress={() => setMonth(String(i + 1))} style={[styles.pill, month === String(i + 1) && { backgroundColor: colors.teal }]}>
               <Text style={{ fontSize: 11, fontWeight: '700', color: month === String(i + 1) ? '#fff' : colors.textMid }}>{m.slice(0, 3)}</Text>
             </TouchableOpacity>
           ))}
           {years.map((y) => (
-            <TouchableOpacity key={y} onPress={() => setYear(String(y))} style={[styles.pill, year === String(y) && { backgroundColor: '#008A60' }]}>
+            <TouchableOpacity key={y} onPress={() => setYear(String(y))} style={[styles.pill, year === String(y) && { backgroundColor: colors.teal }]}>
               <Text style={{ fontSize: 11, fontWeight: '700', color: year === String(y) ? '#fff' : colors.textMid }}>{y}</Text>
             </TouchableOpacity>
           ))}
@@ -123,17 +128,17 @@ export default function HRAttendanceScreen() {
       {/* Records */}
       {loading && page === 1 ? (
         <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-          <ActivityIndicator size="large" color={'#008A60'} />
+          <ActivityIndicator size="large" color={colors.teal} />
           <Text style={{ color: colors.textMid, marginTop: 8, fontSize: 12.5 }}>{t('hr.loadingAttendance', 'Loading attendance records...')}</Text>
         </View>
       ) : (
         <ScrollView
           contentContainerStyle={{ padding: spacing.md, paddingBottom: 60 }}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => fetchData(true)} tintColor={'#008A60'} />}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => fetchData(true)} tintColor={colors.teal} />}
         >
           {error ? (
             <View style={[styles.card, { backgroundColor: cardBg, borderColor: borderCol }]}>
-              <Text style={{ color: '#B91C1C', fontSize: 13 }}>{error}</Text>
+              <Text style={{ color: colors.danger || '#EF4444', fontSize: 13 }}>{error}</Text>
             </View>
           ) : records.length === 0 ? (
             <View style={[styles.card, { backgroundColor: cardBg, borderColor: borderCol, alignItems: 'center', paddingVertical: 36 }]}>
@@ -184,14 +189,14 @@ export default function HRAttendanceScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   searchBox: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 8, paddingHorizontal: 10, gap: 8 },
   searchInput: { flex: 1, paddingVertical: 9, fontSize: 13 },
-  pill: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, backgroundColor: '#F1F5F9' },
+  pill: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, backgroundColor: isDark ? colors.bgTertiary : '#F1F5F9' },
   card: { borderWidth: 1, borderRadius: 8, padding: 12, marginBottom: 8 },
   statusPill: { borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 },
   metaGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 10 },
-  metaLabel: { fontSize: 9.5, fontWeight: '800', color: '#94A3B8', textTransform: 'uppercase', letterSpacing: 0.4, marginBottom: 2 },
-  metaValue: { fontSize: 12.5, fontWeight: '700', color: '#1E293B' },
+  metaLabel: { fontSize: 9.5, fontWeight: '800', color: colors.textLight, textTransform: 'uppercase', letterSpacing: 0.4, marginBottom: 2 },
+  metaValue: { fontSize: 12.5, fontWeight: '700', color: colors.text },
   pageBtn: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 7 },
 });

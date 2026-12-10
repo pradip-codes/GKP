@@ -3,7 +3,6 @@ import { View, Text, ScrollView, StyleSheet, TouchableOpacity, TextInput, Activi
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../contexts/ThemeContext';
 import apiClient from '../../services/api';
-import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import i18n from '../../i18n';
@@ -42,12 +41,13 @@ function KycVideoPlayer({ uri }: { uri: string }) {
   const player = useVideoPlayer(uri ? { uri } : null, (p) => {
     p.loop = false;
   });
-  return <VideoView player={player} style={styles.videoPlayer} contentFit="contain" nativeControls />;
+  return <VideoView player={player} style={{ width: '100%', height: 220, borderRadius: 8 }} contentFit="contain" nativeControls />;
 }
 
 export default function AdminPartnersScreen() {
   useTranslation(); // subscribe to language changes
-  const { colors } = useTheme();
+  const { isDark,  colors  } = useTheme();
+  const styles = React.useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [partners, setPartners] = useState<Partner[]>([]);
@@ -588,7 +588,7 @@ const getStatusColor = (status: string) => {
   }
 };
 
-const styles = StyleSheet.create({
+const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.bg,

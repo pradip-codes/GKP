@@ -114,7 +114,7 @@ export default function EmployeeLoanOnCreditCard() {
             bank: 'HDFC Bank',
             title: targetProd.name || 'HDFC Bank Instant & Jumbo Loan',
             logo: getBankLogo('HDFC Bank', targetProd.bank_logo || targetProd.logo || targetProd.image_url),
-            accent: '#0F766E',
+            accent: '#047857',
             maxLoan: targetProd.joining_fee && targetProd.joining_fee !== 'Nil' ? targetProd.joining_fee : '₹10,00,000',
             minRoi: targetProd.interest_rate || '11.49% - 15.50% p.a.',
             tenure: targetProd.time_period || targetProd.tenure || '12 - 60 Months',
@@ -355,9 +355,9 @@ export default function EmployeeLoanOnCreditCard() {
             style={{
               padding: '9px 16px',
               borderRadius: '12px',
-              border: `1px solid ${showCalculator ? (C.employeePrimary || '#0F766E') : C.border}`,
-              background: showCalculator ? `${C.employeePrimary || '#0F766E'}15` : C.card,
-              color: showCalculator ? (C.employeePrimary || '#0F766E') : C.text,
+              border: `1px solid ${showCalculator ? (C.employeePrimary || '#047857') : C.border}`,
+              background: showCalculator ? `${C.employeePrimary || '#047857'}15` : C.card,
+              color: showCalculator ? (C.employeePrimary || '#047857') : C.text,
               fontSize: '13px',
               fontWeight: 800,
               cursor: 'pointer',
@@ -384,7 +384,7 @@ export default function EmployeeLoanOnCreditCard() {
           boxShadow: isDark ? '0 4px 20px rgba(0,0,0,0.2)' : '0 4px 18px rgba(15,23,42,0.03)'
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '20px', borderBottom: `1px solid ${C.border}`, paddingBottom: '14px' }}>
-            <div style={{ width: '38px', height: '38px', borderRadius: '10px', background: `${C.employeePrimary || '#0F766E'}15`, color: C.employeePrimary || '#0F766E', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <div style={{ width: '38px', height: '38px', borderRadius: '10px', background: `${C.employeePrimary || '#047857'}15`, color: C.employeePrimary || '#047857', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <FaCalculator size={18} />
             </div>
             <div>
@@ -402,7 +402,7 @@ export default function EmployeeLoanOnCreditCard() {
               <div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
                   <label style={{ fontSize: '13px', fontWeight: 700, color: C.textMid }}>Loan Amount Required:</label>
-                  <strong style={{ fontSize: '16px', fontWeight: 900, color: C.employeePrimary || '#0F766E' }}>₹{loanAmount.toLocaleString('en-IN')}</strong>
+                  <strong style={{ fontSize: '16px', fontWeight: 900, color: C.employeePrimary || '#047857' }}>₹{loanAmount.toLocaleString('en-IN')}</strong>
                 </div>
                 <input 
                   type="range" 
@@ -411,7 +411,7 @@ export default function EmployeeLoanOnCreditCard() {
                   step={5000} 
                   value={loanAmount} 
                   onChange={(e) => setLoanAmount(Number(e.target.value))}
-                  style={{ width: '100%', accentColor: C.employeePrimary || '#0F766E', cursor: 'pointer' }}
+                  style={{ width: '100%', accentColor: C.employeePrimary || '#047857', cursor: 'pointer' }}
                 />
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: C.textLight, marginTop: '4px' }}>
                   <span>₹20,000</span>
@@ -423,7 +423,7 @@ export default function EmployeeLoanOnCreditCard() {
               <div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
                   <label style={{ fontSize: '13px', fontWeight: 700, color: C.textMid }}>Interest Rate (% p.a.):</label>
-                  <strong style={{ fontSize: '16px', fontWeight: 900, color: C.employeePrimary || '#0F766E' }}>{interestRate}%</strong>
+                  <strong style={{ fontSize: '16px', fontWeight: 900, color: C.employeePrimary || '#047857' }}>{interestRate}%</strong>
                 </div>
                 <input 
                   type="range" 
@@ -432,7 +432,7 @@ export default function EmployeeLoanOnCreditCard() {
                   step={0.25} 
                   value={interestRate} 
                   onChange={(e) => setInterestRate(Number(e.target.value))}
-                  style={{ width: '100%', accentColor: C.employeePrimary || '#0F766E', cursor: 'pointer' }}
+                  style={{ width: '100%', accentColor: C.employeePrimary || '#047857', cursor: 'pointer' }}
                 />
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: C.textLight, marginTop: '4px' }}>
                   <span>10.0%</span>
@@ -451,8 +451,8 @@ export default function EmployeeLoanOnCreditCard() {
                       style={{
                         padding: '8px 16px',
                         borderRadius: '10px',
-                        border: `1px solid ${tenureMonths === m ? (C.employeePrimary || '#0F766E') : C.border}`,
-                        background: tenureMonths === m ? (C.employeePrimary || '#0F766E') : C.bgSecondary,
+                        border: `1px solid ${tenureMonths === m ? (C.employeePrimary || '#047857') : C.border}`,
+                        background: tenureMonths === m ? (C.employeePrimary || '#047857') : C.bgSecondary,
                         color: tenureMonths === m ? '#FFFFFF' : C.text,
                         fontSize: '13px',
                         fontWeight: 800,
@@ -483,7 +483,7 @@ export default function EmployeeLoanOnCreditCard() {
                   ESTIMATED MONTHLY INSTALLMENT
                 </span>
                 <div>
-                  <span style={{ fontSize: '32px', fontWeight: 900, color: C.employeePrimary || '#0F766E' }}>
+                  <span style={{ fontSize: '32px', fontWeight: 900, color: C.employeePrimary || '#047857' }}>
                     ₹{emiDetails.emi.toLocaleString('en-IN')}
                   </span>
                   <span style={{ fontSize: '13px', color: C.textMid, marginLeft: '6px' }}>/ month</span>
@@ -507,7 +507,7 @@ export default function EmployeeLoanOnCreditCard() {
                 </div>
               </div>
 
-              <div style={{ background: `${C.employeePrimary || '#0F766E'}10`, padding: '10px 14px', borderRadius: '10px', display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', color: C.employeePrimary || '#0F766E', fontWeight: 700 }}>
+              <div style={{ background: `${C.employeePrimary || '#047857'}10`, padding: '10px 14px', borderRadius: '10px', display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', color: C.employeePrimary || '#047857', fontWeight: 700 }}>
                 <FaInfoCircle size={14} /> Note: Actual loan limit and interest rate depend on customer bank credit card history.
               </div>
             </div>
@@ -578,7 +578,7 @@ export default function EmployeeLoanOnCreditCard() {
               padding: '9px 20px',
               borderRadius: '10px',
               border: 'none',
-              background: C.employeePrimary || '#0F766E',
+              background: C.employeePrimary || '#047857',
               color: '#FFFFFF',
               fontSize: '13px',
               fontWeight: 800,
@@ -704,9 +704,9 @@ export default function EmployeeLoanOnCreditCard() {
                       flex: 1,
                       padding: '9px',
                       borderRadius: '10px',
-                      border: `1px solid ${compareList.includes(offer.id) ? (C.employeePrimary || '#0F766E') : C.border}`,
-                      background: compareList.includes(offer.id) ? `${C.employeePrimary || '#0F766E'}15` : C.bgSecondary,
-                      color: compareList.includes(offer.id) ? (C.employeePrimary || '#0F766E') : C.text,
+                      border: `1px solid ${compareList.includes(offer.id) ? (C.employeePrimary || '#047857') : C.border}`,
+                      background: compareList.includes(offer.id) ? `${C.employeePrimary || '#047857'}15` : C.bgSecondary,
+                      color: compareList.includes(offer.id) ? (C.employeePrimary || '#047857') : C.text,
                       fontSize: '12.5px',
                       fontWeight: 700,
                       cursor: 'pointer',
@@ -752,7 +752,7 @@ export default function EmployeeLoanOnCreditCard() {
                       padding: '9px',
                       borderRadius: '10px',
                       border: 'none',
-                      background: C.employeePrimary || '#0F766E',
+                      background: C.employeePrimary || '#047857',
                       color: '#FFFFFF',
                       fontSize: '12.5px',
                       fontWeight: 800,
@@ -842,7 +842,7 @@ export default function EmployeeLoanOnCreditCard() {
                   setShowBenefitsOffer(null);
                   setApplyOffer(offerToApply);
                 }}
-                style={{ flex: 1.5, padding: '11px', borderRadius: '12px', border: 'none', background: C.employeePrimary || '#0F766E', color: '#FFFFFF', fontWeight: 800, fontSize: '13.5px', cursor: 'pointer' }}
+                style={{ flex: 1.5, padding: '11px', borderRadius: '12px', border: 'none', background: C.employeePrimary || '#047857', color: '#FFFFFF', fontWeight: 800, fontSize: '13.5px', cursor: 'pointer' }}
               >
                 Apply for Customer Now →
               </button>
@@ -947,8 +947,8 @@ export default function EmployeeLoanOnCreditCard() {
                     {/* Option 1: Lead punching only */}
                     <label style={{
                       display: 'flex', alignItems: 'flex-start', gap: '12px', padding: '12px 14px', borderRadius: '12px',
-                      border: `2px solid ${processBy === 'Punching Only' ? (C.employeePrimary || '#0F766E') : C.border}`,
-                      background: processBy === 'Punching Only' ? `${C.employeePrimary || '#0F766E'}0D` : C.card,
+                      border: `2px solid ${processBy === 'Punching Only' ? (C.employeePrimary || '#047857') : C.border}`,
+                      background: processBy === 'Punching Only' ? `${C.employeePrimary || '#047857'}0D` : C.card,
                       cursor: 'pointer', transition: 'all 0.2s'
                     }}>
                       <input
@@ -957,7 +957,7 @@ export default function EmployeeLoanOnCreditCard() {
                         value="Punching Only"
                         checked={processBy === 'Punching Only'}
                         onChange={(e) => setProcessBy(e.target.value)}
-                        style={{ marginTop: '2px', accentColor: C.employeePrimary || '#0F766E' }}
+                        style={{ marginTop: '2px', accentColor: C.employeePrimary || '#047857' }}
                       />
                       <div>
                         <div style={{ fontSize: '13.5px', fontWeight: 800, color: C.text }}>
@@ -972,8 +972,8 @@ export default function EmployeeLoanOnCreditCard() {
                     {/* Option 2: Linked share */}
                     <label style={{
                       display: 'flex', alignItems: 'flex-start', gap: '12px', padding: '12px 14px', borderRadius: '12px',
-                      border: `2px solid ${processBy === 'Linked share' ? (C.employeePrimary || '#0F766E') : C.border}`,
-                      background: processBy === 'Linked share' ? `${C.employeePrimary || '#0F766E'}0D` : C.card,
+                      border: `2px solid ${processBy === 'Linked share' ? (C.employeePrimary || '#047857') : C.border}`,
+                      background: processBy === 'Linked share' ? `${C.employeePrimary || '#047857'}0D` : C.card,
                       cursor: 'pointer', transition: 'all 0.2s'
                     }}>
                       <input
@@ -982,7 +982,7 @@ export default function EmployeeLoanOnCreditCard() {
                         value="Linked share"
                         checked={processBy === 'Linked share'}
                         onChange={(e) => setProcessBy(e.target.value)}
-                        style={{ marginTop: '2px', accentColor: C.employeePrimary || '#0F766E' }}
+                        style={{ marginTop: '2px', accentColor: C.employeePrimary || '#047857' }}
                       />
                       <div>
                         <div style={{ fontSize: '13.5px', fontWeight: 800, color: C.text }}>
@@ -997,8 +997,8 @@ export default function EmployeeLoanOnCreditCard() {
                     {/* Option 3: Direct bank process */}
                     <label style={{
                       display: 'flex', alignItems: 'flex-start', gap: '12px', padding: '12px 14px', borderRadius: '12px',
-                      border: `2px solid ${processBy === 'Direct link' ? (C.employeePrimary || '#0F766E') : C.border}`,
-                      background: processBy === 'Direct link' ? `${C.employeePrimary || '#0F766E'}0D` : C.card,
+                      border: `2px solid ${processBy === 'Direct link' ? (C.employeePrimary || '#047857') : C.border}`,
+                      background: processBy === 'Direct link' ? `${C.employeePrimary || '#047857'}0D` : C.card,
                       cursor: 'pointer', transition: 'all 0.2s'
                     }}>
                       <input
@@ -1007,7 +1007,7 @@ export default function EmployeeLoanOnCreditCard() {
                         value="Direct link"
                         checked={processBy === 'Direct link'}
                         onChange={(e) => setProcessBy(e.target.value)}
-                        style={{ marginTop: '2px', accentColor: C.employeePrimary || '#0F766E' }}
+                        style={{ marginTop: '2px', accentColor: C.employeePrimary || '#047857' }}
                       />
                       <div>
                         <div style={{ fontSize: '13.5px', fontWeight: 800, color: C.text }}>
@@ -1032,7 +1032,7 @@ export default function EmployeeLoanOnCreditCard() {
                   </button>
                   <button
                     type="submit"
-                    style={{ flex: 1, padding: '11px', borderRadius: '12px', border: 'none', background: C.employeePrimary || '#0F766E', color: '#FFFFFF', fontSize: '13px', fontWeight: 800, cursor: 'pointer' }}
+                    style={{ flex: 1, padding: '11px', borderRadius: '12px', border: 'none', background: C.employeePrimary || '#047857', color: '#FFFFFF', fontSize: '13px', fontWeight: 800, cursor: 'pointer' }}
                   >
                     Submit Application
                   </button>

@@ -62,7 +62,7 @@ export default function AttendanceTodayCard({ todayAttendance }) {
         alignItems: 'center',
         gap: '8px'
       }}>
-        <Clock size={18} color="#2563EB" /> Today's Work Summary
+        <Clock size={18} color="#059669" /> Today's Work Summary
       </h3>
 
       <div style={{
@@ -87,7 +87,7 @@ export default function AttendanceTodayCard({ todayAttendance }) {
             alignItems: 'center',
             gap: '6px'
           }}>
-            <Play size={12} color="#2563EB" /> Start Work Time
+            <Play size={12} color="#059669" /> Start Work Time
           </div>
           <div style={{
             fontSize: '20px',
@@ -207,7 +207,7 @@ export default function AttendanceTodayCard({ todayAttendance }) {
           <div style={{
             fontSize: '20px',
             fontWeight: 700,
-            color: isCheckedIn && isCheckedOut ? '#2563EB' : '#94A3B8',
+            color: isCheckedIn && isCheckedOut ? '#059669' : '#94A3B8',
             marginTop: '6px'
           }}>
             {calculateDuration(todayAttendance?.check_in_time, todayAttendance?.check_out_time)}

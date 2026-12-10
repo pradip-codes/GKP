@@ -56,7 +56,7 @@ export default function PartnerShareTracking() {
     switch (status) {
       case 'approved': return { bg: '#ECFDF5', color: '#059669' };
       case 'rejected': return { bg: '#FEE2E2', color: '#DC2626' };
-      case 'pending': return { bg: '#EFF6FF', color: '#2563EB' };
+      case 'pending': return { bg: '#ecfdf5', color: '#059669' };
       default: return { bg: '#F3F4F6', color: '#6B7280' };
     }
   };
@@ -135,7 +135,7 @@ export default function PartnerShareTracking() {
           <div style={{ fontSize: '12px', color: C.textLight, marginTop: '4px' }}>Approved</div>
         </div>
         <div style={{ ...S.card, padding: '20px', textAlign: 'center' }}>
-          <div style={{ fontSize: '32px', fontWeight: 800, color: '#2563EB' }}>
+          <div style={{ fontSize: '32px', fontWeight: 800, color: '#059669' }}>
             {(Array.isArray(leads) ? leads : []).filter(l => l.status === 'pending').length}
           </div>
           <div style={{ fontSize: '12px', color: C.textLight, marginTop: '4px' }}>Pending</div>

@@ -47,6 +47,7 @@ export default function WalletScreen() {
   useTranslation(); // subscribe to language changes
   const router = useRouter();
   const { colors, isDark } = useTheme();
+  const styles = React.useMemo(() => createStyles(colors, isDark), [colors, isDark]);
 
   const [activeTab, setActiveTab] = useState('overview');
   const [dashboardData, setDashboardData] = useState<any>(null);
@@ -729,7 +730,7 @@ export default function WalletScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   container: { flex: 1, backgroundColor: baseColors.bg },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   pageHeader: {

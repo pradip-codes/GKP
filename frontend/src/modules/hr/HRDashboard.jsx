@@ -40,6 +40,7 @@ export default function HRDashboard() {
 
   // Selected candidate modal state
   const [viewCandModal, setViewCandModal] = useState(null);
+  const [resumePreview, setResumePreview] = useState(null);
   const [selectedCandModal, setSelectedCandModal] = useState(null);
   const [interviewModal, setInterviewModal] = useState(null);
   
@@ -747,6 +748,27 @@ export default function HRDashboard() {
                               >
                                 <FaEye style={{ fontSize: '11px', color: C.textMid }} /> Review
                               </button>
+                              {cand.resume_url && (
+                                <button
+                                  onClick={() => setResumePreview({ name: `${cand.full_name} — Resume`, url: cand.resume_url })}
+                                  title="View candidate resume"
+                                  style={{
+                                    background: C.bgSecondary,
+                                    color: C.teal || '#047857',
+                                    border: `1px solid ${C.border}`,
+                                    padding: '5px 9px',
+                                    borderRadius: '4px',
+                                    fontSize: '12px',
+                                    fontWeight: 600,
+                                    cursor: 'pointer',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '4px'
+                                  }}
+                                >
+                                  <FaFileAlt style={{ fontSize: '11px' }} /> Resume
+                                </button>
+                              )}
                               {!isSuperAdmin && (
                                 <button 
                                   onClick={() => setInterviewModal(cand)}
@@ -1102,29 +1124,30 @@ export default function HRDashboard() {
                 </div>
               )}
 
-              {/* Resume Document Link */}
+              {/* Resume Document — inline preview */}
               {viewCandModal.resume_url && (
                 <div style={{ marginBottom: '20px' }}>
-                  <a 
-                    href={viewCandModal.resume_url} 
-                    target="_blank" 
-                    rel="noreferrer" 
-                    style={{ 
-                      background: C.bgSecondary, 
-                      color: C.teal || '#0F766E', 
-                      border: `1px solid ${C.border}`, 
-                      padding: '8px 14px', 
-                      borderRadius: '6px', 
-                      textDecoration: 'none', 
-                      fontSize: '12px', 
-                      fontWeight: 600, 
-                      display: 'inline-flex', 
-                      alignItems: 'center', 
-                      gap: '6px' 
+                  <button
+                    onClick={() => setResumePreview({ name: `${viewCandModal.full_name} — Resume`, url: viewCandModal.resume_url })}
+                    style={{
+                      background: C.bgSecondary,
+                      color: C.teal || '#047857',
+                      border: `1px solid ${C.border}`,
+                      padding: '10px 16px',
+                      borderRadius: '8px',
+                      cursor: 'pointer',
+                      fontSize: '13px',
+                      fontWeight: 700,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '8px'
                     }}
                   >
-                    <FaFileAlt style={{ fontSize: '12px' }} /> View Candidate Resume
-                  </a>
+                    <FaFileAlt style={{ fontSize: '14px' }} /> View Candidate Resume
+                  </button>
+                  {viewCandModal.resume_file_name && (
+                    <span style={{ fontSize: '11.5px', color: C.textMid, marginLeft: '10px' }}>{viewCandModal.resume_file_name}</span>
+                  )}
                 </div>
               )}
 
@@ -1146,6 +1169,47 @@ export default function HRDashboard() {
                   >
                     Onboard Candidate
                   </button>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ══════════════════════════════════════════════════════════════════
+            MODAL: Resume Preview (inline PDF / file viewer)
+           ══════════════════════════════════════════════════════════════════ */}
+        {resumePreview && (
+          <div style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.6)', backdropFilter: 'blur(2px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1100, padding: '16px' }}>
+            <div style={{ background: C.card, borderRadius: '12px', width: '100%', maxWidth: '860px', height: '88vh', display: 'flex', flexDirection: 'column', border: `1px solid ${C.border}`, boxShadow: '0 8px 30px rgba(0,0,0,0.18)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '14px 18px', borderBottom: `1px solid ${C.border}` }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+                  <FaFileAlt style={{ color: C.teal || '#047857', fontSize: '15px', flexShrink: 0 }} />
+                  <span style={{ fontSize: '14px', fontWeight: 700, color: C.text, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{resumePreview.name}</span>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <a href={resumePreview.url} target="_blank" rel="noreferrer" style={{ fontSize: '12px', fontWeight: 600, color: C.teal || '#047857', textDecoration: 'none', padding: '6px 12px', border: `1px solid ${C.border}`, borderRadius: '6px', background: C.bgSecondary }}>
+                    Open in New Tab
+                  </a>
+                  <button onClick={() => setResumePreview(null)} style={{ background: C.bgSecondary, border: `1px solid ${C.border}`, color: C.textMid, width: '30px', height: '30px', borderRadius: '4px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <FaTimes style={{ fontSize: '12px' }} />
+                  </button>
+                </div>
+              </div>
+              <div style={{ flex: 1, background: C.bgSecondary }}>
+                {/\.pdf($|\?)/i.test(resumePreview.url) ? (
+                  <iframe src={resumePreview.url} title="Candidate Resume" style={{ width: '100%', height: '100%', border: 'none', borderRadius: '0 0 12px 12px' }} />
+                ) : /\.(png|jpe?g|gif|webp)($|\?)/i.test(resumePreview.url) ? (
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', padding: '16px' }}>
+                    <img src={resumePreview.url} alt="Candidate Resume" style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain', borderRadius: '8px' }} />
+                  </div>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', gap: '12px' }}>
+                    <FaFileAlt style={{ fontSize: '40px', color: C.textMid }} />
+                    <div style={{ fontSize: '13px', color: C.textMid }}>Preview not available for this file type.</div>
+                    <a href={resumePreview.url} target="_blank" rel="noreferrer" style={{ fontSize: '13px', fontWeight: 700, color: '#fff', background: C.teal || '#047857', padding: '9px 20px', borderRadius: '8px', textDecoration: 'none' }}>
+                      Download / Open Resume
+                    </a>
+                  </div>
                 )}
               </div>
             </div>

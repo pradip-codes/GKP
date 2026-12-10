@@ -1,9 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, ScrollView, StyleSheet, TouchableOpacity, TextInput, ActivityIndicator, Alert, Modal } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, TouchableOpacity, TextInput, ActivityIndicator, Alert, Modal, RefreshControl } from 'react-native';
 import { useRouter } from 'expo-router';
 import apiClient from '../../services/api';
-import { colors } from '../../theme/colors';
+import { useTheme } from '../../contexts/ThemeContext';
+import { Icon } from '../../components/Icon';
 import { typography } from '../../theme/typography';
+import { spacing } from '../../theme/spacing';
 import i18n from '../../i18n';
 import { useTranslation } from 'react-i18next';
 
@@ -40,35 +42,75 @@ interface Product {
   team_member_share_value?: number;
   min_commission?: number;
   max_commission?: number;
+  public_visible?: boolean;
+  partner_visible?: boolean;
+  application_url?: string;
+  partner_url?: string;
+  apply_button_text?: string;
 }
 
+const PRODUCT_CATEGORIES = [
+  { id: 'credit_card', label: 'Credit Cards' },
+  { id: 'loc_eoc', label: 'LOC/EOC' },
+  { id: 'personal_loan', label: 'Personal Loans' },
+  { id: 'business_loan', label: 'Business Loans' },
+  { id: 'home_loan', label: 'Home Loans' },
+  { id: 'car_loan', label: 'Car Loans' },
+  { id: 'gold_loan', label: 'Gold Loans' },
+  { id: 'education_loan', label: 'Education Loans' },
+  { id: 'insurance', label: 'Insurance' },
+  { id: 'health_insurance', label: 'Health Insurance' },
+  { id: 'life_insurance', label: 'Life Insurance' },
+  { id: 'motor_insurance', label: 'Motor Insurance' },
+  { id: 'mutual_funds', label: 'Mutual Funds' },
+  { id: 'demat_account', label: 'Demat Account' },
+  { id: 'savings_account', label: 'Savings Account' },
+  { id: 'fixed_deposit', label: 'Fixed Deposit' },
+];
+
 export default function ProductManagementScreen() {
+  const { colors, isDark } = useTheme();
+  const styles = React.useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   useTranslation(); // subscribe to language changes
   const router = useRouter();
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [products, setProducts] = useState<Product[]>([]);
+  const [banks, setBanks] = useState<any[]>([]);
   const [searchText, setSearchText] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
+  const [bankFilter, setBankFilter] = useState<string>('all');
+  const [commissionFilter, setCommissionFilter] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [featuredFilter, setFeaturedFilter] = useState<string>('all');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState<number | 'ALL'>(15);
 
   // Edit/Create modal state
   const [modalVisible, setModalVisible] = useState(false);
   const [editProduct, setEditProduct] = useState<Product | null>(null);
   const [form, setForm] = useState<Partial<Product>>({});
-  const [activeTab, setActiveTab] = useState<'core' | 'eligibility' | 'commission' | 'seo'>('core');
-
-  const categories = ['credit_card', 'personal_loan', 'business_loan', 'insurance', 'health_insurance', 'life_insurance'];
+  const [activeTab, setActiveTab] = useState<'core' | 'eligibility' | 'commission' | 'redirect' | 'seo'>('core');
 
   useEffect(() => {
-    fetchProducts();
-  }, [categoryFilter, statusFilter, featuredFilter]);
+    apiClient.get('/banks', { params: { status: 'all', limit: 100 } })
+      .then((res) => setBanks(res.data?.data || []))
+      .catch(() => {});
+  }, []);
 
-  const fetchProducts = async () => {
+  useEffect(() => {
+    setPage(1);
+    fetchProducts();
+  }, [categoryFilter, bankFilter, commissionFilter, statusFilter, featuredFilter]);
+
+  const fetchProducts = async (isRefresh = false) => {
     try {
-      setLoading(true);
-      const params: Record<string, string> = { limit: '200' };
+      if (isRefresh) setRefreshing(true);
+      else setLoading(true);
+      const params: Record<string, string> = { limit: '250', is_active: 'all' };
       if (categoryFilter !== 'all') params.category = categoryFilter;
+      if (bankFilter !== 'all') params.bank_id = bankFilter;
+      if (commissionFilter !== 'all') params.commission_enabled = commissionFilter;
       if (statusFilter !== 'all') params.status = statusFilter;
       if (featuredFilter !== 'all') params.featured = featuredFilter;
       const response = await apiClient.get('/products', { params });
@@ -78,6 +120,26 @@ export default function ProductManagementScreen() {
       Alert.alert(i18n.t('app_app_product_management.alert_error','Error'), i18n.t('app_app_product_management.alertmsg_failed_to_load_products','Failed to load products'));
     } finally {
       setLoading(false);
+      setRefreshing(false);
+    }
+  };
+
+  const handleResetFilters = () => {
+    setSearchText('');
+    setCategoryFilter('all');
+    setBankFilter('all');
+    setCommissionFilter('all');
+    setStatusFilter('all');
+    setFeaturedFilter('all');
+    setPage(1);
+  };
+
+  const handleToggleFeatured = async (product: Product) => {
+    try {
+      await apiClient.put(`/products/${product.id}`, { ...product, featured: !product.featured });
+      fetchProducts(true);
+    } catch {
+      Alert.alert('Error', 'Failed to toggle featured status');
     }
   };
 
@@ -160,161 +222,284 @@ export default function ProductManagementScreen() {
     (p.bank_name || '').toLowerCase().includes(searchText.toLowerCase())
   );
 
+  const totalProducts = filteredProducts.length;
+  const effPageSize = pageSize === 'ALL' ? Math.max(totalProducts, 1) : pageSize;
+  const totalPages = Math.max(1, Math.ceil(totalProducts / effPageSize));
+  const safePage = Math.min(page, totalPages);
+  const pagedProducts = pageSize === 'ALL'
+    ? filteredProducts
+    : filteredProducts.slice((safePage - 1) * effPageSize, safePage * effPageSize);
+
+  const activeProductsCount = products.filter((p) => p.is_active).length;
+  const featuredProductsCount = products.filter((p) => p.featured).length;
+  const commissionEnabledCount = products.filter((p) => p.commission_enabled !== false).length;
+
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={'#008A60'} />
+        <ActivityIndicator size="large" color={'#1B74BB'} />
         <Text style={styles.loadingText}>{i18n.t('product_management.loading_products','Loading products...')} </Text>
       </View>
     );
   }
 
   return (
-    <ScrollView style={styles.container}>
+    <View style={styles.container}>
+      {/* Super Admin Header */}
       <View style={styles.header}>
-        <Text style={styles.title}>{i18n.t('product_management.product_management','Product Management')} </Text>
+        <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
+          <Icon name="chevron-left" size={24} color={colors.text} />
+        </TouchableOpacity>
+        <Text style={[styles.title, { flex: 1 }]}>{i18n.t('product_management.product_management','Product Catalog Master')} </Text>
         <TouchableOpacity
           style={styles.addButton}
           onPress={handleCreateProduct}
         >
-          <Text style={styles.addButtonText}>{i18n.t('product_management.add_product','+ Add Product')} </Text>
+          <Text style={styles.addButtonText}>{i18n.t('product_management.add_product','+ Create')} </Text>
         </TouchableOpacity>
       </View>
 
-      <View style={styles.searchContainer}>
-        <TextInput
-          style={styles.searchInput}
-          placeholder={i18n.t('product_management.search_products','Search products...')}
-          value={searchText}
-          onChangeText={setSearchText}
-          placeholderTextColor={colors.textLight}
-        />
-      </View>
-
-      <View style={styles.filterContainer}>
-        <Text style={styles.filterLabel}>{i18n.t('product_management.category','Category:')} </Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-          <TouchableOpacity
-            style={[styles.filterChip, categoryFilter === 'all' && styles.filterChipActive]}
-            onPress={() => setCategoryFilter('all')}
-          >
-            <Text style={[styles.filterChipText, categoryFilter === 'all' && styles.filterChipTextActive]}>{i18n.t('product_management.all','All')} </Text>
-          </TouchableOpacity>
-          {categories.map((cat) => (
-            <TouchableOpacity
-              key={cat}
-              style={[styles.filterChip, categoryFilter === cat && styles.filterChipActive]}
-              onPress={() => setCategoryFilter(cat)}
-            >
-              <Text style={[styles.filterChipText, categoryFilter === cat && styles.filterChipTextActive]}>
-                {cat.replace('_', ' ').toUpperCase()}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </ScrollView>
-      </View>
-
-      <View style={styles.filterContainer}>
-        <Text style={styles.filterLabel}>{i18n.t('product_management.status','Status:')} </Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-          {['all', 'Active', 'Inactive', 'Hidden'].map((status) => (
-            <TouchableOpacity
-              key={status}
-              style={[styles.filterChip, statusFilter === status && styles.filterChipActive]}
-              onPress={() => setStatusFilter(status)}
-            >
-              <Text style={[styles.filterChipText, statusFilter === status && styles.filterChipTextActive]}>
-                {status}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </ScrollView>
-      </View>
-
-      <View style={styles.filterContainer}>
-        <Text style={styles.filterLabel}>{i18n.t('product_management.featured','Featured:')} </Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-          {['all', 'true', 'false'].map((feat) => (
-            <TouchableOpacity
-              key={feat}
-              style={[styles.filterChip, featuredFilter === feat && styles.filterChipActive]}
-              onPress={() => setFeaturedFilter(feat)}
-            >
-              <Text style={[styles.filterChipText, featuredFilter === feat && styles.filterChipTextActive]}>
-                {feat === 'all' ? 'All' : feat === 'true' ? 'Featured' : 'Regular'}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </ScrollView>
-      </View>
-
-      <View style={styles.productsContainer}>
-        {filteredProducts.length === 0 ? (
-          <View style={styles.emptyContainer}>
-            <Text style={styles.emptyText}>{i18n.t('product_management.no_products_found','No products found')} </Text>
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={{ paddingBottom: 40 }}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => fetchProducts(true)} colors={['#1B74BB']} />}
+        keyboardShouldPersistTaps="handled"
+      >
+        {/* 4 KPI Summary Cards */}
+        <View style={styles.kpiGrid}>
+          <View style={styles.kpiCard}>
+            <Text style={styles.kpiLabel}>Total Products</Text>
+            <Text style={[styles.kpiValue, { color: '#1B74BB' }]}>{products.length}</Text>
           </View>
-        ) : (
-          filteredProducts.map((product) => (
-            <View key={product.id} style={styles.productCard}>
-              <View style={styles.productHeader}>
-                <View style={styles.productInfo}>
-                  <Text style={styles.productName}>{product.name}</Text>
-                  <Text style={styles.bankName}>{product.bank_name || '—'}</Text>
-                </View>
+          <View style={styles.kpiCard}>
+            <Text style={styles.kpiLabel}>Active</Text>
+            <Text style={[styles.kpiValue, { color: '#008A60' }]}>{activeProductsCount}</Text>
+          </View>
+          <View style={styles.kpiCard}>
+            <Text style={styles.kpiLabel}>Featured</Text>
+            <Text style={[styles.kpiValue, { color: '#D97706' }]}>{featuredProductsCount}</Text>
+          </View>
+          <View style={styles.kpiCard}>
+            <Text style={styles.kpiLabel}>Commission On</Text>
+            <Text style={[styles.kpiValue, { color: '#6366F1' }]}>{commissionEnabledCount}</Text>
+          </View>
+        </View>
+
+        <View style={styles.searchContainer}>
+          <TextInput
+            style={styles.searchInput}
+            placeholder={i18n.t('product_management.search_products','Search products or banks...')}
+            value={searchText}
+            onChangeText={(t) => { setSearchText(t); setPage(1); }}
+            placeholderTextColor={colors.textLight}
+          />
+          <TouchableOpacity style={styles.resetBtn} onPress={handleResetFilters}>
+            <Text style={styles.resetBtnText}>Reset</Text>
+          </TouchableOpacity>
+        </View>
+
+        <View style={styles.filterContainer}>
+          <Text style={styles.filterLabel}>{i18n.t('product_management.category','Category:')} </Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+            <TouchableOpacity
+              style={[styles.filterChip, categoryFilter === 'all' && styles.filterChipActive]}
+              onPress={() => setCategoryFilter('all')}
+            >
+              <Text style={[styles.filterChipText, categoryFilter === 'all' && styles.filterChipTextActive]}>{i18n.t('product_management.all','All')} </Text>
+            </TouchableOpacity>
+            {PRODUCT_CATEGORIES.map((cat) => (
+              <TouchableOpacity
+                key={cat.id}
+                style={[styles.filterChip, categoryFilter === cat.id && styles.filterChipActive]}
+                onPress={() => setCategoryFilter(cat.id)}
+              >
+                <Text style={[styles.filterChipText, categoryFilter === cat.id && styles.filterChipTextActive]}>
+                  {cat.label}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+        </View>
+
+        {banks.length > 0 && (
+          <View style={styles.filterContainer}>
+            <Text style={styles.filterLabel}>Bank Partner:</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+              <TouchableOpacity
+                style={[styles.filterChip, bankFilter === 'all' && styles.filterChipActive]}
+                onPress={() => setBankFilter('all')}
+              >
+                <Text style={[styles.filterChipText, bankFilter === 'all' && styles.filterChipTextActive]}>All Banks</Text>
+              </TouchableOpacity>
+              {banks.map((b) => (
                 <TouchableOpacity
-                  style={[
-                    styles.statusBadge,
-                    { backgroundColor: product.is_active ? '#10B981' : '#EF4444' }
-                  ]}
-                  onPress={() => handleToggleActive(product.id, product.is_active)}
+                  key={b.id}
+                  style={[styles.filterChip, bankFilter === String(b.id) && styles.filterChipActive]}
+                  onPress={() => setBankFilter(String(b.id))}
                 >
-                  <Text style={styles.statusText}>
-                    {product.is_active ? 'Active' : 'Inactive'}
+                  <Text style={[styles.filterChipText, bankFilter === String(b.id) && styles.filterChipTextActive]}>
+                    {b.name}
                   </Text>
                 </TouchableOpacity>
-              </View>
-
-              <View style={styles.productDetails}>
-                <View style={styles.detailItem}>
-                  <Text style={styles.detailLabel}>{i18n.t('product_management.category','Category')} </Text>
-                  <Text style={styles.detailValue}>{product.category || '—'}</Text>
-                </View>
-                <View style={styles.detailItem}>
-                  <Text style={styles.detailLabel}>{i18n.t('product_management.sub_category','Sub-category')} </Text>
-                  <Text style={styles.detailValue}>{product.sub_category || '—'}</Text>
-                </View>
-                <View style={styles.detailItem}>
-                  <Text style={styles.detailLabel}>{i18n.t('product_management.annual_fee','Annual Fee')} </Text>
-                  <Text style={styles.detailValue}>{product.annual_fee || '—'}</Text>
-                </View>
-                <View style={styles.detailItem}>
-                  <Text style={styles.detailLabel}>{i18n.t('product_management.commission','Commission')} </Text>
-                  <Text style={styles.detailValue}>
-                    {product.commission_type === 'percentage'
-                      ? `${product.commission_value ?? 0}%`
-                      : `₹${Number(product.commission_value ?? 0).toLocaleString('en-IN')}`}
-                  </Text>
-                </View>
-              </View>
-
-              <View style={styles.productActions}>
-                <TouchableOpacity
-                  style={styles.actionButton}
-                  onPress={() => handleEditProduct(product)}
-                >
-                  <Text style={styles.actionButtonText}>{i18n.t('product_management.edit','Edit')} </Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[styles.actionButton, styles.deleteButton]}
-                  onPress={() => handleDeleteProduct(product.id)}
-                >
-                  <Text style={[styles.actionButtonText, styles.deleteButtonText]}>{i18n.t('product_management.delete','Delete')} </Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-          ))
+              ))}
+            </ScrollView>
+          </View>
         )}
-      </View>
+
+        <View style={styles.filterContainer}>
+          <Text style={styles.filterLabel}>{i18n.t('product_management.status','Status & Filters:')} </Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+            {['all', 'Active', 'Inactive', 'Hidden'].map((status) => (
+              <TouchableOpacity
+                key={status}
+                style={[styles.filterChip, statusFilter === status && styles.filterChipActive]}
+                onPress={() => setStatusFilter(status)}
+              >
+                <Text style={[styles.filterChipText, statusFilter === status && styles.filterChipTextActive]}>
+                  {status === 'all' ? 'All Status' : status}
+                </Text>
+              </TouchableOpacity>
+            ))}
+            {['true', 'false'].map((feat) => (
+              <TouchableOpacity
+                key={`feat-${feat}`}
+                style={[styles.filterChip, featuredFilter === feat && styles.filterChipActive]}
+                onPress={() => setFeaturedFilter(featuredFilter === feat ? 'all' : feat)}
+              >
+                <Text style={[styles.filterChipText, featuredFilter === feat && styles.filterChipTextActive]}>
+                  {feat === 'true' ? 'Featured' : 'Regular'}
+                </Text>
+              </TouchableOpacity>
+            ))}
+            {['true', 'false'].map((comm) => (
+              <TouchableOpacity
+                key={`comm-${comm}`}
+                style={[styles.filterChip, commissionFilter === comm && styles.filterChipActive]}
+                onPress={() => setCommissionFilter(commissionFilter === comm ? 'all' : comm)}
+              >
+                <Text style={[styles.filterChipText, commissionFilter === comm && styles.filterChipTextActive]}>
+                  {comm === 'true' ? 'Comm: On' : 'Comm: Off'}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+        </View>
+
+        <View style={styles.productsContainer}>
+          {pagedProducts.length === 0 ? (
+            <View style={styles.emptyContainer}>
+              <Text style={styles.emptyText}>{i18n.t('product_management.no_products_found','No products found')} </Text>
+            </View>
+          ) : (
+            pagedProducts.map((product) => (
+              <View key={product.id} style={styles.productCard}>
+                <View style={styles.productHeader}>
+                  <View style={styles.productInfo}>
+                    <Text style={styles.productName}>{product.name}</Text>
+                    <Text style={styles.bankName}>{product.bank_name || '—'}</Text>
+                  </View>
+                  <TouchableOpacity
+                    style={{ padding: 6, marginRight: 6 }}
+                    onPress={() => handleToggleFeatured(product)}
+                  >
+                    <Icon name="star" size={18} color={product.featured ? '#D97706' : colors.textLight} />
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[
+                      styles.statusBadge,
+                      { backgroundColor: product.is_active ? '#10B981' : '#EF4444' }
+                    ]}
+                    onPress={() => handleToggleActive(product.id, product.is_active)}
+                  >
+                    <Text style={styles.statusText}>
+                      {product.is_active ? 'Active' : 'Inactive'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+
+                <View style={styles.productDetails}>
+                  <View style={styles.detailItem}>
+                    <Text style={styles.detailLabel}>{i18n.t('product_management.category','Category')} </Text>
+                    <Text style={styles.detailValue}>{(product.category || '—').replace(/_/g, ' ')}</Text>
+                  </View>
+                  <View style={styles.detailItem}>
+                    <Text style={styles.detailLabel}>Visibility</Text>
+                    <Text style={styles.detailValue}>
+                      {product.public_visible !== false ? 'Public' : 'Hidden'} • {product.partner_visible !== false ? 'Partner' : 'Off'}
+                    </Text>
+                  </View>
+                  <View style={styles.detailItem}>
+                    <Text style={styles.detailLabel}>{i18n.t('product_management.annual_fee','Annual Fee')} </Text>
+                    <Text style={styles.detailValue}>{product.annual_fee || '—'}</Text>
+                  </View>
+                  <View style={styles.detailItem}>
+                    <Text style={styles.detailLabel}>{i18n.t('product_management.commission','Commission')} </Text>
+                    <Text style={[styles.detailValue, { color: product.commission_enabled !== false ? '#008A60' : colors.textLight }]}>
+                      {product.commission_enabled === false
+                        ? 'Disabled'
+                        : product.commission_type === 'percentage'
+                        ? `${product.commission_value ?? 0}%`
+                        : `₹${Number(product.commission_value ?? 0).toLocaleString('en-IN')}`}
+                    </Text>
+                  </View>
+                </View>
+
+                <View style={styles.productActions}>
+                  <TouchableOpacity
+                    style={styles.actionButton}
+                    onPress={() => handleEditProduct(product)}
+                  >
+                    <Text style={styles.actionButtonText}>{i18n.t('product_management.edit','Edit')} </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.actionButton, styles.deleteButton]}
+                    onPress={() => handleDeleteProduct(product.id)}
+                  >
+                    <Text style={[styles.actionButtonText, styles.deleteButtonText]}>{i18n.t('product_management.delete','Delete')} </Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            ))
+          )}
+
+          {/* Pagination */}
+          {totalProducts > 0 && (
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, paddingVertical: 10 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <Text style={{ fontSize: 11, fontWeight: '700', color: colors.textLight }}>Show:</Text>
+                {([10, 15, 25, 50, 'ALL'] as const).map((n) => (
+                  <TouchableOpacity
+                    key={String(n)}
+                    onPress={() => { setPageSize(n); setPage(1); }}
+                    style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, backgroundColor: pageSize === n ? '#1B74BB' : (isDark ? '#1E293B' : '#E2E8F0') }}
+                  >
+                    <Text style={{ fontSize: 11, fontWeight: '700', color: pageSize === n ? '#fff' : colors.text }}>{n === 'ALL' ? 'All' : n}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+              <Text style={{ fontSize: 12, fontWeight: '700', color: colors.text }}>Page {safePage} of {totalPages} • {totalProducts} products</Text>
+              {pageSize !== 'ALL' && totalPages > 1 && (
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  <TouchableOpacity
+                    disabled={safePage <= 1}
+                    onPress={() => setPage((p) => Math.max(1, p - 1))}
+                    style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 8, backgroundColor: safePage <= 1 ? (isDark ? '#1E293B' : '#E2E8F0') : '#1B74BB' }}
+                  >
+                    <Text style={{ color: safePage <= 1 ? colors.textLight : '#fff', fontWeight: '700', fontSize: 12 }}>Previous</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    disabled={safePage >= totalPages}
+                    onPress={() => setPage((p) => Math.min(totalPages, p + 1))}
+                    style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 8, backgroundColor: safePage >= totalPages ? (isDark ? '#1E293B' : '#E2E8F0') : '#1B74BB' }}
+                  >
+                    <Text style={{ color: safePage >= totalPages ? colors.textLight : '#fff', fontWeight: '700', fontSize: 12 }}>Next</Text>
+                  </TouchableOpacity>
+                </View>
+              )}
+            </View>
+          )}
+        </View>
+      </ScrollView>
 
       {/* Edit/Create Modal */}
       <Modal visible={modalVisible} animationType="slide" onRequestClose={() => setModalVisible(false)}>
@@ -327,7 +512,7 @@ export default function ProductManagementScreen() {
           </View>
 
           <View style={styles.tabContainer}>
-            {['core', 'eligibility', 'commission', 'seo'].map((tab) => (
+            {['core', 'eligibility', 'commission', 'redirect', 'seo'].map((tab) => (
               <TouchableOpacity
                 key={tab}
                 style={[styles.tab, activeTab === tab && styles.tabActive]}
@@ -575,17 +760,66 @@ export default function ProductManagementScreen() {
               </View>
             )}
 
+            {activeTab === 'redirect' && (
+              <View style={styles.formSection}>
+                <Text style={styles.formLabel}>Application URL</Text>
+                <TextInput
+                  style={styles.formInput}
+                  value={form.application_url}
+                  onChangeText={(text) => setForm({ ...form, application_url: text })}
+                  placeholder="https://..."
+                  placeholderTextColor={colors.textLight}
+                  autoCapitalize="none"
+                />
+                <Text style={styles.formLabel}>Partner URL</Text>
+                <TextInput
+                  style={styles.formInput}
+                  value={form.partner_url}
+                  onChangeText={(text) => setForm({ ...form, partner_url: text })}
+                  placeholder="https://..."
+                  placeholderTextColor={colors.textLight}
+                  autoCapitalize="none"
+                />
+                <Text style={styles.formLabel}>Apply Button Text</Text>
+                <TextInput
+                  style={styles.formInput}
+                  value={form.apply_button_text}
+                  onChangeText={(text) => setForm({ ...form, apply_button_text: text })}
+                  placeholder="Apply Now"
+                  placeholderTextColor={colors.textLight}
+                />
+                <View style={styles.toggleRow}>
+                  <Text style={styles.formLabel}>Public Visible</Text>
+                  <TouchableOpacity
+                    style={[styles.toggle, form.public_visible !== false && styles.toggleActive]}
+                    onPress={() => setForm({ ...form, public_visible: form.public_visible === false })}
+                  >
+                    <Text style={styles.toggleText}>{form.public_visible !== false ? 'ON' : 'OFF'}</Text>
+                  </TouchableOpacity>
+                </View>
+                <View style={styles.toggleRow}>
+                  <Text style={styles.formLabel}>Partner Visible</Text>
+                  <TouchableOpacity
+                    style={[styles.toggle, form.partner_visible !== false && styles.toggleActive]}
+                    onPress={() => setForm({ ...form, partner_visible: form.partner_visible === false })}
+                  >
+                    <Text style={styles.toggleText}>{form.partner_visible !== false ? 'ON' : 'OFF'}</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            )}
+
             <TouchableOpacity style={styles.saveButton} onPress={handleSaveProduct}>
               <Text style={styles.saveButtonText}>{i18n.t('product_management.save_product','Save Product')} </Text>
             </TouchableOpacity>
           </ScrollView>
         </View>
       </Modal>
-    </ScrollView>
+    </View>
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.bg,
@@ -605,19 +839,25 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    padding: 20,
+    paddingHorizontal: spacing.md,
+    paddingTop: 10,
+    paddingBottom: 12,
     backgroundColor: colors.card,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },
+  backBtn: {
+    marginRight: spacing.sm,
+    padding: 4,
+  },
   title: {
-    fontSize: typography.sizes.xl,
-    fontWeight: typography.weights.bold,
+    fontSize: 19,
+    fontWeight: '800',
     color: colors.text,
   },
   addButton: {
-    backgroundColor: '#008A60',
-    paddingHorizontal: 16,
+    backgroundColor: '#1B74BB',
+    paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 8,
   },
@@ -626,18 +866,62 @@ const styles = StyleSheet.create({
     fontSize: typography.sizes.sm,
     fontWeight: typography.weights.bold,
   },
-  searchContainer: {
-    padding: 16,
+  kpiGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.sm,
+  },
+  kpiCard: {
+    width: '48.5%',
     backgroundColor: colors.card,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  kpiLabel: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: colors.textLight,
+  },
+  kpiValue: {
+    fontSize: 18,
+    fontWeight: '800',
+    marginTop: 2,
+  },
+  searchContainer: {
+    flexDirection: 'row',
+    gap: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    alignItems: 'center',
   },
   searchInput: {
-    backgroundColor: colors.bg,
+    flex: 1,
+    backgroundColor: colors.card,
     borderRadius: 8,
-    padding: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
     fontSize: typography.sizes.sm,
     color: colors.text,
     borderWidth: 1,
     borderColor: colors.border,
+  },
+  resetBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.card,
+  },
+  resetBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#1B74BB',
   },
   productsContainer: {
     padding: 16,
@@ -718,7 +1002,7 @@ const styles = StyleSheet.create({
   },
   actionButton: {
     flex: 1,
-    backgroundColor: '#008A60',
+    backgroundColor: '#1B74BB',
     paddingVertical: 10,
     borderRadius: 8,
     alignItems: 'center',
@@ -736,27 +1020,26 @@ const styles = StyleSheet.create({
   },
   filterContainer: {
     paddingHorizontal: 16,
-    paddingBottom: 16,
-    backgroundColor: colors.card,
+    paddingBottom: 10,
   },
   filterLabel: {
-    fontSize: typography.sizes.sm,
+    fontSize: 11,
+    fontWeight: '700',
     color: colors.textLight,
-    marginRight: 8,
-    marginBottom: 8,
+    marginBottom: 6,
   },
   filterChip: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
     borderRadius: 8,
-    backgroundColor: colors.bg,
+    backgroundColor: colors.card,
     marginRight: 8,
     borderWidth: 1,
     borderColor: colors.border,
   },
   filterChipActive: {
-    backgroundColor: '#008A60',
-    borderColor: '#008A60',
+    backgroundColor: '#1B74BB',
+    borderColor: '#1B74BB',
   },
   filterChipText: {
     fontSize: typography.sizes.sm,
@@ -803,7 +1086,7 @@ const styles = StyleSheet.create({
     borderBottomColor: 'transparent',
   },
   tabActive: {
-    borderBottomColor: '#008A60',
+    borderBottomColor: '#1B74BB',
   },
   tabText: {
     fontSize: typography.sizes.sm,
@@ -811,7 +1094,7 @@ const styles = StyleSheet.create({
     fontWeight: typography.weights.semibold,
   },
   tabTextActive: {
-    color: '#008A60',
+    color: '#1B74BB',
     fontWeight: typography.weights.bold,
   },
   modalContent: {
@@ -854,8 +1137,8 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   toggleActive: {
-    backgroundColor: '#008A60',
-    borderColor: '#008A60',
+    backgroundColor: '#1B74BB',
+    borderColor: '#1B74BB',
   },
   toggleText: {
     fontSize: typography.sizes.sm,
@@ -863,7 +1146,7 @@ const styles = StyleSheet.create({
     color: colors.text,
   },
   saveButton: {
-    backgroundColor: '#008A60',
+    backgroundColor: '#1B74BB',
     paddingVertical: 14,
     borderRadius: 8,
     alignItems: 'center',

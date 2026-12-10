@@ -11,7 +11,7 @@ import {
   Modal,
   Image,
   Linking,
-  Dimensions,
+  useWindowDimensions,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -22,7 +22,6 @@ import { resolveMediaUrl } from '../../services/messenger.service';
 import i18n from '../../i18n';
 import { useTranslation } from 'react-i18next';
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const ACCENT = '#0F766E';
 
 interface ContestProgress {
@@ -54,46 +53,6 @@ interface Contest {
 
 type TabId = 'ACTIVE' | 'UPCOMING' | 'COMPLETED';
 
-// Website fallback mocks (EmployeeContests.jsx getMockContests)
-const getMockContests = (): Contest[] => [
-  {
-    id: 'mock-1',
-    title: 'Credit Card Champions 2026',
-    short_description: 'Achieve your monthly credit card target and unlock cash rewards & bonuses.',
-    description: 'Supercharge your performance this month! Submit approved credit card applications to climb the leaderboard. Applications approved between the start and end dates will automatically count towards your progress.',
-    image_url: 'https://images.unsplash.com/photo-1559526324-4b87b5e36e44?auto=format&fit=crop&w=1200&q=80',
-    contest_type: 'credit_card',
-    target_value: 50,
-    target_unit: 'Approved Applications',
-    reward_type: 'Fixed Cash Reward',
-    reward_value: 5000,
-    start_date: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString(),
-    end_date: new Date(Date.now() + 25 * 24 * 60 * 60 * 1000).toISOString(),
-    department_id: 'Credit Cards',
-    eligible_employees: 'All Active Sales Employees',
-    status: 'ACTIVE',
-    progress: { current_value: 30, target_value: 50, percentage: 60, qualified: false, remaining: 20 },
-  },
-  {
-    id: 'mock-2',
-    title: 'Loan Sprint Extravaganza',
-    short_description: 'Disburse personal and business loans to win premium gadget vouchers.',
-    description: 'Drive high value loan disbursements during the contest window to claim top tier electronics and bonus vouchers.',
-    image_url: 'https://images.unsplash.com/photo-1563986768609-322da13575f3?auto=format&fit=crop&w=1200&q=80',
-    contest_type: 'loans',
-    target_value: 10,
-    target_unit: 'Disbursed Loans',
-    reward_type: 'Gadget Voucher + Cash',
-    reward_value: 10000,
-    start_date: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString(),
-    end_date: new Date(Date.now() + 32 * 24 * 60 * 60 * 1000).toISOString(),
-    department_id: 'Loans',
-    eligible_employees: 'All Loan Executives',
-    status: 'UPCOMING',
-    progress: { current_value: 0, target_value: 10, percentage: 0, qualified: false, remaining: 10 },
-  },
-];
-
 // Website parity: category derived from dates, not just status field
 const getContestCategory = (c: Contest): TabId => {
   const now = new Date();
@@ -123,6 +82,10 @@ const rewardLabel = (c: Contest) => {
 export default function EmployeeContestsScreen() {
   useTranslation(); // subscribe to language changes
   const { colors, isDark } = useTheme();
+  const { width: screenWidth, height: screenHeight } = useWindowDimensions();
+  const isCompact = screenWidth < 400;
+  const isTablet = screenWidth >= 768;
+  const styles = React.useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const router = useRouter();
 
   const [activeTab, setActiveTab] = useState<TabId>('ACTIVE');
@@ -131,6 +94,7 @@ export default function EmployeeContestsScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [selectedContest, setSelectedContest] = useState<Contest | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   // Banner carousel — /banners?page=employee like PartnerBannerCarousel
   const [banners, setBanners] = useState<any[]>([]);
@@ -145,11 +109,13 @@ export default function EmployeeContestsScreen() {
       if (res.data?.success) {
         setContests(res.data.data || []);
       } else {
-        setContests(getMockContests());
+        setContests([]);
+        setLoadError(res.data?.message || 'Failed to load contests.');
       }
-    } catch (err) {
-      console.warn('Using fallback mock contests:', err);
-      setContests(getMockContests());
+    } catch (err: any) {
+      console.warn('Contests fetch failed:', err);
+      setContests([]);
+      setLoadError(err?.response?.data?.message || 'Failed to load contests. Please try again.');
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -185,12 +151,12 @@ export default function EmployeeContestsScreen() {
     bannerTimer.current = setInterval(() => {
       setBannerIndex((prev) => {
         const next = (prev + 1) % banners.length;
-        bannerRef.current?.scrollTo({ x: next * SCREEN_WIDTH, animated: true });
+        bannerRef.current?.scrollTo({ x: next * screenWidth, animated: true });
         return next;
       });
     }, 4000);
     return () => { if (bannerTimer.current) clearInterval(bannerTimer.current); };
-  }, [banners.length]);
+  }, [banners.length, screenWidth]);
 
   const filteredContests = contests.filter((c) => {
     const matchesTab = getContestCategory(c) === activeTab;
@@ -315,17 +281,17 @@ export default function EmployeeContestsScreen() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadContests(true)} tintColor="#fff" />}
       >
         {/* Hero header — website teal gradient */}
-        <View style={styles.hero}>
-          <View style={styles.heroLeft}>
+        <View style={[styles.hero, { flexWrap: 'wrap' }]}>
+          <View style={[styles.heroLeft, { minWidth: isCompact ? '100%' : 200 }]}>
             <View style={styles.heroIconBox}>
               <Icon name="trophy" size={22} color="#F59E0B" />
             </View>
-            <View>
+            <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={styles.heroTitle}>{i18n.t('employee_contests.employee_contests','Employee Contests')} </Text>
-              <Text style={styles.heroSub}>{i18n.t('employee_contests.participate_achieve_targets_earn_rewards_recogni','Participate • Achieve Targets • Earn Rewards & Recognition')} </Text>
+              <Text style={[styles.heroSub, { maxWidth: isTablet ? 420 : '100%' }]}>{i18n.t('employee_contests.participate_achieve_targets_earn_rewards_recogni','Participate • Achieve Targets • Earn Rewards & Recognition')} </Text>
             </View>
           </View>
-          <View style={styles.heroSearch}>
+          <View style={[styles.heroSearch, { width: isCompact ? '100%' : Math.min(240, Math.max(150, screenWidth * 0.36)) }]}>
             <Icon name="search" size={16} color="#94A3B8" />
             <TextInput
               style={styles.heroSearchInput}
@@ -346,13 +312,13 @@ export default function EmployeeContestsScreen() {
               pagingEnabled
               showsHorizontalScrollIndicator={false}
               onMomentumScrollEnd={(e) => {
-                const idx = Math.round(e.nativeEvent.contentOffset.x / SCREEN_WIDTH);
+                const idx = Math.round(e.nativeEvent.contentOffset.x / Math.max(1, screenWidth));
                 setBannerIndex(idx);
               }}
             >
               {banners.map((b) => (
-                <TouchableOpacity key={b.id} style={{ width: SCREEN_WIDTH - 32 }} onPress={() => handleBannerPress(b.link)} activeOpacity={0.9}>
-                  <Image source={{ uri: b.image }} style={styles.bannerImg} resizeMode="cover" />
+                <TouchableOpacity key={b.id} style={{ width: screenWidth }} onPress={() => handleBannerPress(b.link)} activeOpacity={0.9}>
+                  <Image source={{ uri: b.image }} style={[styles.bannerImg, { width: Math.max(240, screenWidth - 32), height: Math.min(200, Math.max(140, screenHeight * 0.2)) }]} resizeMode="cover" />
                   {(b.title || b.subtitle) ? (
                     <View style={styles.bannerCaption}>
                       {!!b.title && <Text style={styles.bannerTitle} numberOfLines={1}>{b.title}</Text>}
@@ -400,10 +366,15 @@ export default function EmployeeContestsScreen() {
         ) : filteredContests.length === 0 ? (
           <View style={[styles.emptyCard, { backgroundColor: cardBg, borderColor: borderCol }]}>
             <Icon name="trophy" size={44} color={isDark ? '#94A3B8' : '#64748B'} />
-            <Text style={[styles.emptyTitle, { color: colors.text }]}>No {activeTab.toLowerCase()} contests found</Text>
+            <Text style={[styles.emptyTitle, { color: colors.text }]}>{loadError ? 'Unable to load contests' : `No ${activeTab.toLowerCase()} contests found`}</Text>
             <Text style={[styles.emptySub, { color: isDark ? '#94A3B8' : '#64748B' }]}>
-              Check back soon for new contests and reward opportunities.
+              {loadError || 'Check back soon for new contests and reward opportunities.'}
             </Text>
+            {loadError && (
+              <TouchableOpacity style={{ marginTop: 10, paddingHorizontal: 18, paddingVertical: 8, borderRadius: 8, backgroundColor: ACCENT }} onPress={() => loadContests(true)}>
+                <Text style={{ color: '#fff', fontWeight: '700', fontSize: 13 }}>Retry</Text>
+              </TouchableOpacity>
+            )}
           </View>
         ) : (
           filteredContests.map(renderContestCard)
@@ -497,7 +468,7 @@ export default function EmployeeContestsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   container: { flex: 1 },
   scrollContent: { paddingBottom: spacing.xxl },
   // Hero
@@ -533,7 +504,7 @@ const styles = StyleSheet.create({
   },
   heroSearchInput: { flex: 1, fontSize: 12.5, fontWeight: '600', color: '#0F172A' },
   // Banners
-  bannerImg: { width: SCREEN_WIDTH - 32, height: 150, borderRadius: 16, marginHorizontal: 16 },
+  bannerImg: { height: 150, borderRadius: 16, marginHorizontal: 16 },
   bannerCaption: {
     position: 'absolute', left: 28, right: 28, bottom: 12,
     backgroundColor: 'rgba(0,0,0,0.45)', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6,

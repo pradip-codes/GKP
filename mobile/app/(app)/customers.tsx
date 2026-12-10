@@ -9,15 +9,18 @@ import {
   Modal,
   RefreshControl,
   ActivityIndicator,
+  Alert,
 } from 'react-native';
 import { router } from 'expo-router';
 import { useTheme } from '../../contexts/ThemeContext';
-import { colors } from '../../theme/colors';
+import { useAuth } from '../../contexts/AuthContext';
 import { typography } from '../../theme/typography';
 import { spacing } from '../../theme/spacing';
 import { Card, StatusBadge, LoadingState, ErrorState } from '../../components';
+import { Icon } from '../../components/Icon';
 import { fetchCustomers, CustomerQueryParams } from '../../services/customer.service';
 import { CustomerItem } from '../../types';
+import { buildCsvString, exportCsvFile, maskMobileLast4, maskPanLast4 } from '../../utils/csvExport';
 import i18n from '../../i18n';
 import { useTranslation } from 'react-i18next';
 
@@ -35,8 +38,47 @@ const maskMobile = (mobile?: string) => {
 
 export default function CustomersScreen() {
   useTranslation(); // subscribe to language changes
-  const { colors } = useTheme();
+  const { user } = useAuth();
+  const { isDark,  colors  } = useTheme();
+  const styles = React.useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const [customers, setCustomers] = useState<CustomerItem[]>([]);
+  const [exporting, setExporting] = useState(false);
+
+  const handleExportCustomersCSV = async () => {
+    if (exporting) return;
+    setExporting(true);
+    try {
+      const isSuperAdmin = ['SUPER_ADMIN', 'SUPERADMIN'].includes(String(user?.role || '').toUpperCase());
+      let list: any[] = customers;
+      try {
+        const res: any = await fetchCustomers({ page: 1, limit: 1000, search: debouncedSearch.trim() || undefined, status: selectedStatus !== 'all' ? selectedStatus : undefined });
+        if (Array.isArray(res?.data) && res.data.length > 0) list = res.data;
+        else if (Array.isArray(res) && res.length > 0) list = res;
+      } catch { /* fallback to loaded */ }
+      if (!list.length) {
+        Alert.alert('Export', 'No customer records available to export.');
+        return;
+      }
+      const headers = ['Customer Name', 'Mobile', 'Email', 'PAN Number', 'City', 'State', 'Pipeline Status', 'Applications Count', 'Created Date'];
+      const rows = list.map((c: any) => [
+        c.full_name || c.customer_name || 'N/A',
+        maskMobileLast4(c.mobile, isSuperAdmin),
+        c.email || 'N/A',
+        maskPanLast4(c.pan_number, isSuperAdmin),
+        c.city || 'N/A',
+        c.state || 'N/A',
+        c.pipeline_status || c.latest_app_status || 'new',
+        c.applications_count || 0,
+        c.created_at ? new Date(c.created_at).toLocaleDateString('en-IN') : '',
+      ]);
+      const csv = buildCsvString(headers, rows);
+      await exportCsvFile(`customers_export_${new Date().toISOString().split('T')[0]}.csv`, csv, 'Export Customers CSV');
+    } catch (e: any) {
+      Alert.alert('Export Failed', e?.message || 'Could not export customers');
+    } finally {
+      setExporting(false);
+    }
+  };
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -205,14 +247,24 @@ export default function CustomersScreen() {
           <Text style={styles.backBtnText}>{i18n.t('customers.back','← Back')} </Text>
         </TouchableOpacity>
         <Text style={styles.headerTitle}>{i18n.t('customers.customers_database','Customers Database')} </Text>
-        <TouchableOpacity
-          style={styles.filterToggleBtn}
-          onPress={() => setIsFilterModalVisible(true)}
-        >
-          <Text style={styles.filterToggleText}>
-            ⚙️ Filter {selectedStatus !== 'all' ? '(1)' : ''}
-          </Text>
-        </TouchableOpacity>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <TouchableOpacity
+            style={[styles.filterToggleBtn, { backgroundColor: colors.primary, flexDirection: 'row', alignItems: 'center', gap: 4, opacity: exporting ? 0.6 : 1 }]}
+            onPress={handleExportCustomersCSV}
+            disabled={exporting}
+          >
+            <Icon name="download" size={13} color="#FFFFFF" />
+            <Text style={[styles.filterToggleText, { color: '#FFFFFF' }]}>{exporting ? '...' : 'CSV'}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.filterToggleBtn}
+            onPress={() => setIsFilterModalVisible(true)}
+          >
+            <Text style={styles.filterToggleText}>
+              ⚙️ Filter {selectedStatus !== 'all' ? '(1)' : ''}
+            </Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
       {/* Search Input Bar */}
@@ -335,7 +387,7 @@ export default function CustomersScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.bg,

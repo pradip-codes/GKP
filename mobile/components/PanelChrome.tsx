@@ -180,7 +180,11 @@ export const ADMIN_NAV_SECTIONS: PanelNavSection[] = [
     items: [
       { label: 'Dashboard', k: 'drawer.dashboard', icon: 'grid', route: '/(app)/admin-dashboard' },
       { label: 'Applications', k: 'drawer.applications', icon: 'document-text', route: '/(app)/op-queue' },
+      { label: 'Bank-wise Card Apps', k: 'drawer.bankCardApps', icon: 'business', route: '/(app)/admin-bank-applications' },
+      { label: 'Loans', k: 'drawer.loans', icon: 'cash', route: '/(app)/admin-loans' },
+      { label: 'Insurance', k: 'drawer.insurance', icon: 'shield', route: '/(app)/admin-insurance' },
       { label: 'Customers / Leads', k: 'drawer.customersLeads', icon: 'people', route: '/(app)/leads' },
+      { label: 'Attendance', k: 'drawer.attendance', icon: 'calendar', route: '/(app)/attendance' },
       { label: 'Messenger', k: 'drawer.messenger', icon: 'chatbubbles', route: '/(app)/messenger' },
     ],
   },
@@ -189,7 +193,7 @@ export const ADMIN_NAV_SECTIONS: PanelNavSection[] = [
     items: [
       { label: 'Partners', k: 'drawer.partners', icon: 'handshake', route: '/(app)/admin-partners' },
       { label: 'Wallet & Payouts', k: 'drawer.walletPayouts', icon: 'wallet', route: '/(app)/admin-withdrawals' },
-      { label: 'Commissions', k: 'drawer.commissions', icon: 'cash', route: '/(app)/manage-commissions' },
+      { label: 'Commissions', k: 'drawer.commissions', icon: 'cash', route: '/(app)/super-admin/commissions' },
       { label: 'Products', k: 'drawer.products', icon: 'grid', route: '/(app)/product-management' },
       { label: 'Product Links', k: 'drawer.productLinks', icon: 'link', route: '/(app)/product-links' },
       { label: 'Designation Rules', k: 'drawer.designationRules', icon: 'shield', route: '/(app)/admin-designation-rules' },
@@ -215,6 +219,7 @@ export const OPERATOR_NAV_SECTIONS: PanelNavSection[] = [
     title: 'MY QUEUE', titleKey: 'drawer.secMyQueue',
     items: [
       { label: 'Applications', k: 'drawer.applicationsQueue', icon: 'document-text', route: '/(app)/op-queue' },
+      { label: 'Attendance', k: 'drawer.attendance', icon: 'calendar', route: '/(app)/attendance' },
       { label: 'Messenger', k: 'drawer.messenger', icon: 'chatbubbles', route: '/(app)/messenger' },
     ],
   },
@@ -231,15 +236,55 @@ export const OPERATOR_NAV_SECTIONS: PanelNavSection[] = [
 // Designations that get the reduced operator drawer instead of the full admin nav.
 // Mirrors the website AdminLayout role checks (operators lose Dashboard, Credit
 // Cards, Loans, Insurance, Customers, Banks, Products, Wallet, Commissions).
-const OPERATOR_DESIGNATION_RE = /OPERATOR|CURABLE|CHECKER|TELECALLER|SALES\s*EXECUTIVE|EXECUTIVE/i;
-const FULL_NAV_DESIGNATION_RE = /HEAD|MANAGER|LEADER|DIRECTOR|ADMIN/i;
+const OPERATOR_DESIGNATION_RE = /OPERATOR|CURABLE|CHECKER|TELECALLER|SALES\s*EXECUTIVE|EXECUTIVE|CARD\s*ACTIVATION|FINAL\s*STATUS|QUERABLE|QUERYABLE|KYC/i;
+const FULL_NAV_DESIGNATION_RE = /HEAD|MANAGER|LEADER|DIRECTOR/i;
 
 export function isOperatorDesignation(designation?: string | null, role?: string | null): boolean {
-  if ((role || '').toUpperCase() === 'HR' || (role || '').toUpperCase() === 'SUPER_ADMIN') return false;
+  const r = String(role || '').toUpperCase().replace(/[_-]+/g, ' ').trim();
+  if (r === 'HR' || r === 'SUPER ADMIN' || r === 'PARTNER' || r === 'TEAM MEMBER') return false;
   const d = String(designation || '').toUpperCase().replace(/[_-]+/g, ' ').trim();
+  // Explicit standalone operator roles (e.g. KYC_OPERATOR, PAN_CHECKER)
+  if (r && r !== 'ADMIN' && r !== 'EMPLOYEE' && OPERATOR_DESIGNATION_RE.test(r)) return true;
   if (!d) return false;
   if (FULL_NAV_DESIGNATION_RE.test(d)) return false;
   return OPERATOR_DESIGNATION_RE.test(d);
+}
+
+/** Filters ADMIN_NAV_SECTIONS by Operational Head / Backend designations (matches Web AdminLayout). */
+export function getAdminNavSections(designation?: string | null): PanelNavSection[] {
+  const d = String(designation || '').toUpperCase().replace(/[_-]+/g, ' ').trim();
+  const isOpHead = /OPERATIONAL\s*HEAD|OPERATIONS\s*HEAD/.test(d);
+  const isBackend = /BACKEND|ADMINISTRATIVE\s*OPERATOR/.test(d);
+
+  if (!isOpHead && !isBackend) return ADMIN_NAV_SECTIONS;
+
+  const backendAllowed = new Set([
+    '/(app)/admin-dashboard',
+    '/(app)/op-queue',
+    '/(app)/admin-bank-applications',
+    '/(app)/admin-loans',
+    '/(app)/admin-insurance',
+    '/(app)/leads',
+    '/(app)/attendance',
+    '/(app)/messenger',
+    '/(app)/support',
+    '/(app)/settings',
+    '/(app)/profile',
+  ]);
+  const opHeadBlocked = new Set([
+    '/(app)/admin-withdrawals',
+    '/(app)/super-admin/commissions',
+    '/(app)/admin-designation-rules',
+  ]);
+
+  return ADMIN_NAV_SECTIONS.map((sec) => ({
+    ...sec,
+    items: sec.items.filter((it) => {
+      if (isBackend) return backendAllowed.has(it.route);
+      if (isOpHead) return !opHeadBlocked.has(it.route);
+      return true;
+    }),
+  })).filter((sec) => sec.items.length > 0);
 }
 
 // ── HR panel nav — mirrors website HR view of AdminLayout ──
@@ -249,8 +294,12 @@ export const HR_NAV_SECTIONS: PanelNavSection[] = [
     items: [
       { label: 'HR Dashboard & Candidates', k: 'drawer.hrDashboardCandidates', icon: 'grid', route: '/(app)/hr-dashboard' },
       { label: 'Candidates', k: 'drawer.candidates', icon: 'id-card', route: '/(app)/hr-candidates' },
+      { label: 'Employee Referrals', k: 'drawer.employeeReferrals', icon: 'users', route: '/(app)/employee-referrals' },
       { label: 'Attendance History', k: 'drawer.hrAttendance', icon: 'calendar', route: '/(app)/hr-attendance' },
+      { label: 'Attendance', k: 'drawer.attendance', icon: 'flash', route: '/(app)/attendance' },
       { label: 'Payroll', k: 'drawer.payroll', icon: 'cash', route: '/(app)/hr-payroll' },
+      { label: 'Senior HR Reports', k: 'drawer.hrReports', icon: 'bar-chart', route: '/(app)/hr-reports' },
+      { label: 'HR Help & FAQ', k: 'drawer.hrHelp', icon: 'help-circle', route: '/(app)/hr-help' },
     ],
   },
   {
@@ -272,7 +321,7 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     paddingHorizontal: spacing.sm,
     paddingVertical: 8,
-    marginBottom: spacing.md,
+    marginBottom: 10,
     borderWidth: 1,
   },
   navbarLeft: { flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 },

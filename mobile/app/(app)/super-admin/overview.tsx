@@ -12,10 +12,11 @@ import {
   FlatList,
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import { LogoLoader } from '../../../components/LogoLoader';
 import { useTheme } from '../../../contexts/ThemeContext';
 import { Icon } from '../../../components/Icon';
 import apiClient from '../../../services/api';
-import { colors } from '../../../theme/colors';
+import { colors, darkColors } from '../../../theme/colors';
 import { typography } from '../../../theme/typography';
 import { spacing } from '../../../theme/spacing';
 import i18n from '../../../i18n';
@@ -27,11 +28,11 @@ import { useTranslation } from 'react-i18next';
 type TabId = 'overview' | 'customers' | 'partners' | 'employees' | 'team' | 'applications' | 'admins' | 'financials';
 
 // Home-page teal palette
-const TEAL = '#008A60';
-const TEAL_DARK = '#006B4F';
-const TEAL_MID = '#0E9F6E';
-const TEAL_LIGHT = '#20B486';
-const TEAL_DEEP = '#0B7A55';
+const TEAL = '#1B74BB';
+const TEAL_DARK = '#0851A1';
+const TEAL_MID = '#3B82F6';
+const TEAL_LIGHT = '#60A5FA';
+const TEAL_DEEP = '#0A4E8C';
 
 const inr = (n: any) => `₹${parseFloat(n || 0).toLocaleString('en-IN')}`;
 const arr = (x: any): any[] => (Array.isArray(x) ? x : x?.data || x?.rows || x?.employees || x?.members || x?.applications || x?.partners || []);
@@ -145,6 +146,9 @@ export default function SuperAdminOverviewScreen() {
       totalCommissionPaid,
       totalWithdrawalAmount: withdrawals.filter((w: any) => ['approved', 'completed', 'transferred', 'processed'].includes((w.status || '').toLowerCase())).reduce((s: number, w: any) => s + parseFloat(w.amount || 0), 0),
       pendingWithdrawals: withdrawals.filter((w: any) => (w.status || '').toLowerCase().includes('pending') || (w.status || '').toLowerCase().includes('review')).length,
+      pendingWithdrawalAmount: withdrawals.filter((w: any) => (w.status || '').toLowerCase().includes('pending') || (w.status || '').toLowerCase().includes('review')).reduce((s: number, w: any) => s + parseFloat(w.amount || 0), 0),
+      totalCommission: totalCommissionPaid,
+      commissionPending: parseFloat((overviewData as any)?.commissions?.pending ?? (overviewData as any)?.commission?.pending ?? 0) || 0,
       banks: parseInt(overviewData?.banks?.total_banks ?? 0, 10),
       products: parseInt(overviewData?.products?.total_products ?? 0, 10),
     };
@@ -235,6 +239,12 @@ export default function SuperAdminOverviewScreen() {
     { label: 'Pending Withdrawals', value: stats.pendingWithdrawals, color: '#EC4899', tab: 'financials' as TabId },
     { label: 'Total Banks', value: stats.banks, color: TEAL_LIGHT, tab: null },
     { label: 'Total Products', value: stats.products, color: '#0B8F68', tab: null },
+    { label: 'Total Partners', value: stats.partners, color: TEAL, tab: 'partners' as TabId },
+    { label: 'Total Commission', value: inr(stats.totalCommission), color: '#7C3AED', tab: 'financials' as TabId },
+    { label: 'Commission Pending', value: inr(stats.commissionPending), color: '#F59E0B', tab: 'financials' as TabId },
+    { label: 'Approved Withdrawal Value', value: inr(stats.totalWithdrawalAmount), color: '#059669', tab: 'financials' as TabId },
+    { label: 'Pending Withdrawal Value', value: inr(stats.pendingWithdrawalAmount), color: '#EC4899', tab: 'financials' as TabId },
+    { label: 'Total Customers', value: stats.customers, color: TEAL_LIGHT, tab: 'customers' as TabId },
   ];
 
   const tabs: { id: TabId; label: string }[] = [
@@ -350,11 +360,10 @@ export default function SuperAdminOverviewScreen() {
     </Modal>
   );
 
-  const renderListHeader = (title: string, subtitle: string, extra?: React.ReactNode) => (
+  const renderListHeader = (title: string, _subtitle: string, extra?: React.ReactNode) => (
     <View style={styles.listHeader}>
       <View style={{ flex: 1 }}>
         <Text style={[styles.listTitle, { color: textPrimary }]}>{title}</Text>
-        <Text style={[styles.listSubtitle, { color: textMuted }]}>{subtitle}</Text>
       </View>
       {extra}
     </View>
@@ -373,8 +382,7 @@ export default function SuperAdminOverviewScreen() {
   if (loading) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator size="large" color={TEAL} />
-        <Text style={{ color: textMuted, marginTop: 10 }}>{i18n.t('overview.loading_master_overview','Loading Master Overview...')} </Text>
+        <LogoLoader size={110} />
       </View>
     );
   }
@@ -436,7 +444,6 @@ export default function SuperAdminOverviewScreen() {
         {/* ── OVERVIEW TAB ── */}
         {activeTab === 'overview' && (
           <View style={[styles.card, { backgroundColor: cardBg, borderColor }]}>
-            <Text style={[styles.sectionTitle, { color: textPrimary }]}>{i18n.t('overview.11_kpi_system_metrics','11-KPI System Metrics')} </Text>
             <View style={styles.kpiGrid}>
               {kpis.map((k) => (
                 <TouchableOpacity
@@ -681,11 +688,13 @@ export default function SuperAdminOverviewScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: colors.bg },
+const createThemedStyles = (dark: boolean) => {
+  const C = dark ? darkColors : colors;
+  return StyleSheet.create({
+  center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: C.bg },
   pageTitle: { fontSize: 22, fontWeight: '900', letterSpacing: -0.5 },
   refreshBtn: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, borderWidth: 1, borderColor: TEAL + '40', backgroundColor: TEAL + '10' },
-  warnBox: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.warningSoft, borderRadius: 8, padding: 12, borderWidth: 1, borderColor: '#FDE68A' },
+  warnBox: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.warningSoft, borderRadius: 8, padding: 12, borderWidth: 1, borderColor: '#FDE68A' },
   metricCard: { width: 150, borderRadius: 8, padding: 14, borderWidth: 1 },
   metricLabel: { fontSize: 11, fontWeight: '700' },
   metricValue: { fontSize: 18, fontWeight: '900', marginTop: 4 },
@@ -719,3 +728,7 @@ const styles = StyleSheet.create({
   traceRow: { flexDirection: 'row', gap: 10, paddingVertical: 8, borderBottomWidth: 1 },
   traceDot: { width: 10, height: 10, borderRadius: 5, marginTop: 4 },
 });
+};
+
+// Light-theme fallback for module-level/sub components; main screen overrides with themed styles
+const styles = createThemedStyles(false);;

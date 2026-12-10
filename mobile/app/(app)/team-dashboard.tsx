@@ -12,13 +12,15 @@ import { useRouter } from 'expo-router';
 import { useAuth } from '../../contexts/AuthContext';
 import { Icon } from '../../components/Icon';
 import { fetchEmployeeProfile } from '../../services/partner.service';
-import { colors } from '../../theme/colors';
+import { useTheme } from '../../contexts/ThemeContext';
 import { typography } from '../../theme/typography';
 import { spacing } from '../../theme/spacing';
 import i18n from '../../i18n';
 import { useTranslation } from 'react-i18next';
 
 export default function TeamDashboardScreen() {
+  const { colors, isDark } = useTheme();
+  const styles = React.useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   useTranslation(); // subscribe to language changes
   const router = useRouter();
   const { user, logout } = useAuth();
@@ -160,7 +162,7 @@ export default function TeamDashboardScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#F9FAFB',
@@ -180,8 +182,8 @@ const styles = StyleSheet.create({
     color: '#64748B',
   },
   headerCard: {
-    backgroundColor: '#0F172A',
-    borderRadius: 16,
+    backgroundColor: isDark ? colors.cardElevated : colors.navy,
+    borderRadius: 8,
     padding: spacing.md,
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -249,7 +251,7 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: typography.sizes.md,
     fontWeight: '700',
-    color: '#1E293B',
+    color: colors.text,
     marginBottom: spacing.sm,
   },
   quickActionGrid: {
@@ -277,7 +279,7 @@ const styles = StyleSheet.create({
   actionTileText: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#1E293B',
+    color: colors.text,
     textAlign: 'center',
   },
   kpiGrid: {
@@ -302,7 +304,7 @@ const styles = StyleSheet.create({
   kpiValue: {
     fontSize: 22,
     fontWeight: '700',
-    color: '#1E293B',
+    color: colors.text,
     marginTop: 4,
   },
 });

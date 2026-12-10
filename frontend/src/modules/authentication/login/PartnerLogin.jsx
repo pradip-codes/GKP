@@ -1088,7 +1088,7 @@ export default function PartnerLogin() {
                     style={{
                       width: "100%",
                       padding: "12px",
-                      background: "linear-gradient(135deg, #2563EB, #1D4ED8)",
+                      background: "linear-gradient(135deg, #059669, #047857)",
                       color: "#fff",
                       fontWeight: 700,
                       fontSize: "14px",
@@ -1153,7 +1153,7 @@ export default function PartnerLogin() {
                           background: "#FFFFFF",
                           padding: 0,
                         }}
-                        onFocus={(e) => (e.target.style.borderColor = "#2563EB")}
+                        onFocus={(e) => (e.target.style.borderColor = "#059669")}
                         onBlur={(e) => (e.target.style.borderColor = "#CBD5E1")}
                       />
                     ))}
@@ -1162,7 +1162,7 @@ export default function PartnerLogin() {
                   <div style={{ fontSize: "13.5px", color: "#64748B" }}>
                     {t("login.didntReceiveCode", "Didn't receive the code?")}{" "}
                     {timer > 0 ? (
-                      <strong style={{ color: "#2563EB" }}>
+                      <strong style={{ color: "#059669" }}>
                         {t("login.resendIn", "Resend in {{timer}}s", { timer })}
                       </strong>
                     ) : (
@@ -1173,7 +1173,7 @@ export default function PartnerLogin() {
                         style={{
                           background: "none",
                           border: "none",
-                          color: "#2563EB",
+                          color: "#059669",
                           fontWeight: "700",
                           cursor: "pointer",
                           textDecoration: "underline",
@@ -1510,7 +1510,7 @@ const SecurityIllustration = () => {
 
       <div className="security-shield">
         <div className="security-lock">
-          <Lock size={30} color="#2563eb" />
+          <Lock size={30} color="#059669" />
         </div>
       </div>
 
@@ -1519,7 +1519,7 @@ const SecurityIllustration = () => {
       </div>
 
       <div className="security-badge-item security-card-icon">
-        <CreditCard size={24} color="#2563eb" />
+        <CreditCard size={24} color="#059669" />
       </div>
 
       <div className="security-badge-item security-check">

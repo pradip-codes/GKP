@@ -110,7 +110,7 @@ export default function EmployeePayslip() {
     border: 'none',
     borderRadius: 9,
     padding: '10px 15px',
-    background: C.employeePrimary || '#0F766E',
+    background: C.employeePrimary || '#047857',
     color: '#fff',
     fontWeight: 800,
     cursor: submitting ? 'wait' : 'pointer',
@@ -120,7 +120,7 @@ export default function EmployeePayslip() {
   return (
     <div style={{ padding: '28px 30px', maxWidth: 1120, margin: '0 auto', width: '100%', overflowY: 'auto' }}>
       <header style={{ marginBottom: 22 }}>
-        <div style={{ color: C.employeePrimary || '#0F766E', fontSize: 12, fontWeight: 800, letterSpacing: 1, textTransform: 'uppercase' }}>HR Department</div>
+        <div style={{ color: C.employeePrimary || '#047857', fontSize: 12, fontWeight: 800, letterSpacing: 1, textTransform: 'uppercase' }}>HR Department</div>
         <h1 style={{ color: C.text, fontSize: 28, fontWeight: 900, margin: '7px 0' }}>My Payslip Requests</h1>
         <p style={{ color: C.textMid, margin: 0 }}>Request a salary-month payslip and track HR’s decision.</p>
       </header>

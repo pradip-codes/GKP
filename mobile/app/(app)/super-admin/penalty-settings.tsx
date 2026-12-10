@@ -11,7 +11,8 @@ import {
   RefreshControl,
 } from 'react-native';
 import { router } from 'expo-router';
-import { colors } from '../../../theme/colors';
+import { useTheme } from '../../../contexts/ThemeContext';
+import { colors, darkColors } from '../../../theme/colors';
 import { typography } from '../../../theme/typography';
 import { spacing } from '../../../theme/spacing';
 import { Card } from '../../../components/Card';
@@ -35,6 +36,8 @@ interface PenaltyRecord {
 
 export default function PenaltySettingsScreen() {
   useTranslation(); // subscribe to language changes
+  const { isDark } = useTheme();
+  const styles = createThemedStyles(isDark);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [penaltyEnabled, setPenaltyEnabled] = useState(false);
@@ -116,7 +119,7 @@ export default function PenaltySettingsScreen() {
   if (loading) {
     return (
       <View style={styles.centerContainer}>
-        <ActivityIndicator size="large" color={'#008A60'} />
+        <ActivityIndicator size="large" color={'#1B74BB'} />
         <Text style={styles.loadingText}>{i18n.t('penalty_settings.loading_penalty_settings','Loading penalty settings...')} </Text>
       </View>
     );
@@ -125,7 +128,7 @@ export default function PenaltySettingsScreen() {
   return (
     <ScrollView
       style={styles.container}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#008A60']} />}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#1B74BB']} />}
     >
       {/* Header */}
       <View style={styles.header}>
@@ -152,7 +155,7 @@ export default function PenaltySettingsScreen() {
             value={penaltyEnabled}
             onValueChange={handleTogglePenalty}
             disabled={toggleLoading}
-            trackColor={{ false: colors.border, true: '#008A60' }}
+            trackColor={{ false: colors.border, true: '#1B74BB' }}
             thumbColor={penaltyEnabled ? '#fff' : colors.textLight}
           />
         </View>
@@ -170,19 +173,19 @@ export default function PenaltySettingsScreen() {
       <Card style={styles.rulesCard}>
         <Text style={styles.sectionTitle}>{i18n.t('penalty_settings.penalty_rules','Penalty Rules')} </Text>
         <View style={styles.ruleItem}>
-          <Icon name="clock" size={16} color={'#008A60'} />
+          <Icon name="clock" size={16} color={'#1B74BB'} />
           <Text style={styles.ruleText}>{i18n.t('penalty_settings.penalty_applies_after_7_00_pm_check_out','Penalty applies after 7:00 PM check-out')} </Text>
         </View>
         <View style={styles.ruleItem}>
-          <Icon name="clock" size={16} color={'#008A60'} />
+          <Icon name="clock" size={16} color={'#1B74BB'} />
           <Text style={styles.ruleText}>{i18n.t('penalty_settings.50_per_hour_after_7_pm','₹50 per hour after 7 PM')} </Text>
         </View>
         <View style={styles.ruleItem}>
-          <Icon name="clock" size={16} color={'#008A60'} />
+          <Icon name="clock" size={16} color={'#1B74BB'} />
           <Text style={styles.ruleText}>{i18n.t('penalty_settings.25_per_30_minutes_after_7_pm','₹25 per 30 minutes after 7 PM')} </Text>
         </View>
         <View style={styles.ruleItem}>
-          <Icon name="wallet" size={16} color={'#008A60'} />
+          <Icon name="wallet" size={16} color={'#1B74BB'} />
           <Text style={styles.ruleText}>{i18n.t('penalty_settings.deduction_logged_in_wallet_transactions','Deduction logged in wallet transactions')} </Text>
         </View>
       </Card>
@@ -207,7 +210,7 @@ export default function PenaltySettingsScreen() {
         <View style={styles.cardHeader}>
           <Text style={styles.sectionTitle}>{i18n.t('penalty_settings.recent_penalties','Recent Penalties')} </Text>
           <TouchableOpacity onPress={onRefresh}>
-            <Icon name="refresh-cw" size={20} color={'#008A60'} />
+            <Icon name="refresh-cw" size={20} color={'#1B74BB'} />
           </TouchableOpacity>
         </View>
 
@@ -242,10 +245,12 @@ export default function PenaltySettingsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createThemedStyles = (dark: boolean) => {
+  const C = dark ? darkColors : colors;
+  return StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.bg,
+    backgroundColor: C.bg,
   },
   centerContainer: {
     flex: 1,
@@ -255,11 +260,11 @@ const styles = StyleSheet.create({
   },
   loadingText: {
     fontSize: 14,
-    color: colors.textMid,
+    color: C.textMid,
     marginTop: spacing.sm,
   },
   header: {
-    backgroundColor: '#0F172A',
+    backgroundColor: dark?'#0F172A':'#FFFFFF',
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.md,
     flexDirection: 'row',
@@ -296,12 +301,12 @@ const styles = StyleSheet.create({
   toggleTitle: {
     fontSize: 16,
     fontWeight: 'bold',
-    color: colors.text,
+    color: C.text,
     marginBottom: 4,
   },
   toggleDescription: {
     fontSize: 12,
-    color: colors.textLight,
+    color: C.textLight,
   },
   statusBadge: {
     marginTop: spacing.md,
@@ -319,7 +324,7 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 16,
     fontWeight: 'bold',
-    color: colors.text,
+    color: C.text,
     marginBottom: spacing.md,
   },
   ruleItem: {
@@ -329,7 +334,7 @@ const styles = StyleSheet.create({
   },
   ruleText: {
     fontSize: 14,
-    color: colors.text,
+    color: C.text,
     marginLeft: spacing.sm,
   },
   summaryCard: {
@@ -343,12 +348,12 @@ const styles = StyleSheet.create({
   },
   summaryLabel: {
     fontSize: 14,
-    color: colors.textLight,
+    color: C.textLight,
   },
   summaryValue: {
     fontSize: 16,
     fontWeight: 'bold',
-    color: colors.text,
+    color: C.text,
   },
   penaltiesCard: {
     marginHorizontal: spacing.md,
@@ -366,7 +371,7 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     fontSize: 14,
-    color: colors.textLight,
+    color: C.textLight,
     marginTop: spacing.sm,
   },
   penaltyItem: {
@@ -374,7 +379,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingVertical: spacing.sm,
     borderBottomWidth: 1,
-    borderBottomColor: colors.border,
+    borderBottomColor: C.border,
   },
   penaltyInfo: {
     flex: 1,
@@ -382,16 +387,16 @@ const styles = StyleSheet.create({
   employeeName: {
     fontSize: 14,
     fontWeight: 'bold',
-    color: colors.text,
+    color: C.text,
   },
   employeeCode: {
     fontSize: 12,
-    color: colors.textLight,
+    color: C.textLight,
     marginTop: 2,
   },
   penaltyDate: {
     fontSize: 11,
-    color: colors.textMid,
+    color: C.textMid,
     marginTop: 2,
   },
   penaltyAmount: {
@@ -403,7 +408,8 @@ const styles = StyleSheet.create({
   },
   penaltyTime: {
     fontSize: 11,
-    color: colors.textMid,
+    color: C.textMid,
     marginTop: 2,
   },
 });
+};;

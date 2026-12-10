@@ -54,7 +54,7 @@ export default function AttendanceHeader() {
         padding: '10px 16px',
         boxShadow: '0 1px 3px rgba(0,0,0,0.03)'
       }}>
-        <CalendarDays size={16} color="#2563EB" />
+        <CalendarDays size={16} color="#059669" />
         <span style={{
           fontSize: '13.5px',
           fontWeight: 600,

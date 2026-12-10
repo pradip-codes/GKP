@@ -4,16 +4,18 @@ import {
   Text,
   StyleSheet,
   FlatList,
+  ScrollView,
   TouchableOpacity,
   ActivityIndicator,
   RefreshControl,
   TextInput,
   Modal,
   Alert,
+  Image,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../../contexts/ThemeContext';
-import { colors } from '../../../theme/colors';
+import { colors, darkColors } from '../../../theme/colors';
 import { typography } from '../../../theme/typography';
 import { spacing } from '../../../theme/spacing';
 import { Card } from '../../../components/Card';
@@ -26,13 +28,15 @@ import {
   assignBankOperationHead,
   fetchAdminUsers,
 } from '../../../services/super-admin.service';
+import apiClient from '../../../services/api';
 import i18n from '../../../i18n';
 import { useTranslation } from 'react-i18next';
 
 
 export default function SuperAdminBanksScreen() {
   useTranslation(); // subscribe to language changes
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
+  const styles = createThemedStyles(isDark);
   const router = useRouter();
   const [banks, setBanks] = useState<any[]>([]);
   const [admins, setAdmins] = useState<any[]>([]);
@@ -49,11 +53,37 @@ export default function SuperAdminBanksScreen() {
   // Bank CRUD — website ManageBanks parity
   const [bankModalVisible, setBankModalVisible] = useState(false);
   const [editingBank, setEditingBank] = useState<any>(null);
-  const [bankForm, setBankForm] = useState({ name: '', short_code: '', is_active: true });
+  const emptyBankForm = {
+    name: '', short_code: '', is_active: true,
+    logo_url: '', display_order: '0',
+    hero_title: '', hero_description: '', banner: '',
+    theme_color: '#004B87', secondary_color: '#00296B',
+    gradient: '', button_color: '#004B87', accent_color: '#10B981',
+    seo_title: '', seo_description: '',
+  };
+  const [bankForm, setBankForm] = useState<any>(emptyBankForm);
   const [bankSaving, setBankSaving] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<any>(null);
   const [deleting, setDeleting] = useState(false);
   const [categoryFilter, setCategoryFilter] = useState<'all' | 'credit_card' | 'loans'>('all');
+  const [bankModalTab, setBankModalTab] = useState<'basic' | 'branding' | 'seo'>('basic');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState<number | 'ALL'>(15);
+
+  const NON_CREDIT_CARD_CODES = [
+    'BAJAJ', 'BAJAJ_FINANCE', 'FINABLE', 'FINNABLE', 'KREDITBEE',
+    'LOC_EOC', 'PUNAWALLA', 'POONAWALLA', 'RAMFINCORP', 'RAM_FINCORP',
+    'TATACAPITAL', 'TATA_CAPITAL', 'UNITY', 'UNITY_BANK',
+  ];
+
+  const isLoanPartner = (bank: any) => {
+    const code = String(bank?.short_code || '').toUpperCase().trim();
+    const name = String(bank?.name || bank?.bank_name || '').toLowerCase();
+    if (NON_CREDIT_CARD_CODES.includes(code)) return true;
+    if (/bajaj|finable|finnable|kreditbee|loc[\s/_]*eoc|punawalla|poonawalla|ram\s*fin|tata\s*capital|unity/i.test(name)) return true;
+    if (/fincorp|finance/i.test(name) && !/small finance/i.test(name)) return true;
+    return false;
+  };
 
   const loadData = useCallback(async (isRefresh = false) => {
     try {
@@ -108,17 +138,32 @@ export default function SuperAdminBanksScreen() {
 
   const openAddBank = () => {
     setEditingBank(null);
-    setBankForm({ name: '', short_code: '', is_active: true });
+    setBankForm({ ...emptyBankForm, display_order: String(banks.length + 1) });
+    setBankModalTab('basic');
     setBankModalVisible(true);
   };
 
   const openEditBank = (b: any) => {
     setEditingBank(b);
     setBankForm({
+      ...emptyBankForm,
       name: b.name || b.bank_name || '',
       short_code: b.short_code || b.code || '',
       is_active: b.is_active !== false,
+      logo_url: b.logo_url || b.logo || '',
+      display_order: String(b.display_order ?? 0),
+      hero_title: b.hero_title || '',
+      hero_description: b.hero_description || '',
+      banner: b.banner || b.banner_url || '',
+      theme_color: b.theme_color || '#004B87',
+      secondary_color: b.secondary_color || '#00296B',
+      gradient: b.gradient || '',
+      button_color: b.button_color || b.theme_color || '#004B87',
+      accent_color: b.accent_color || '#10B981',
+      seo_title: b.seo_title || '',
+      seo_description: b.seo_description || '',
     });
+    setBankModalTab('basic');
     setBankModalVisible(true);
   };
 
@@ -128,7 +173,24 @@ export default function SuperAdminBanksScreen() {
     }
     try {
       setBankSaving(true);
-      const payload = { name: bankForm.name.trim(), short_code: bankForm.short_code.trim().toUpperCase(), is_active: bankForm.is_active };
+      const payload = {
+        name: bankForm.name.trim(),
+        short_code: bankForm.short_code.trim().toUpperCase(),
+        is_active: bankForm.is_active,
+        status: bankForm.is_active ? 'Active' : 'Inactive',
+        logo_url: bankForm.logo_url.trim(),
+        display_order: Number(bankForm.display_order) || 0,
+        hero_title: bankForm.hero_title.trim(),
+        hero_description: bankForm.hero_description.trim(),
+        banner: bankForm.banner.trim(),
+        theme_color: bankForm.theme_color,
+        secondary_color: bankForm.secondary_color,
+        gradient: bankForm.gradient.trim(),
+        button_color: bankForm.button_color,
+        accent_color: bankForm.accent_color,
+        seo_title: bankForm.seo_title.trim(),
+        seo_description: bankForm.seo_description.trim(),
+      };
       if (editingBank) await updateBank(editingBank.id, payload);
       else await createBank(payload);
       Alert.alert('Success', editingBank ? 'Bank updated' : 'Bank created');
@@ -156,24 +218,65 @@ export default function SuperAdminBanksScreen() {
     }
   };
 
+  const creditCardCount = banks.filter((b) => !isLoanPartner(b)).length;
+  const loanPartnerCount = banks.filter((b) => isLoanPartner(b)).length;
+  const activeCount = banks.filter((b) => b.is_active !== false).length;
+
   const filteredBanks = banks.filter((b) => {
+    if (categoryFilter === 'credit_card' && isLoanPartner(b)) return false;
+    if (categoryFilter === 'loans' && !isLoanPartner(b)) return false;
     if (!search.trim()) return true;
-    const name = b.name || b.bank_name || '';
-    return name.toLowerCase().includes(search.toLowerCase());
+    const q = search.trim().toLowerCase();
+    const name = String(b.name || b.bank_name || '').toLowerCase();
+    const code = String(b.short_code || b.code || '').toLowerCase();
+    return name.includes(q) || code.includes(q);
   });
 
-  const renderBankCard = ({ item }: { item: any }) => (
+  const totalFiltered = filteredBanks.length;
+  const effSize = pageSize === 'ALL' ? Math.max(totalFiltered, 1) : pageSize;
+  const totalPages = Math.max(1, Math.ceil(totalFiltered / effSize));
+  const safePage = Math.min(page, totalPages);
+  const pagedBanks = pageSize === 'ALL'
+    ? filteredBanks
+    : filteredBanks.slice((safePage - 1) * effSize, safePage * effSize);
+
+  const renderBankCard = ({ item }: { item: any }) => {
+    const logoUri = item.logo_url || item.logo;
+    const shortCode = item.short_code || item.code || '';
+    return (
     <Card style={styles.card}>
       <View style={styles.cardHeader}>
         <View style={styles.bankNameWrap}>
-          <Icon name="shield" size={18} color="#2563EB" />
-          <Text style={styles.bankName}>{item.name || item.bank_name || 'Partner Bank'}</Text>
+          {logoUri ? (
+            <Image source={{ uri: logoUri }} style={styles.bankLogo} resizeMode="contain" />
+          ) : (
+            <View style={styles.bankLogoFallback}>
+              <Icon name="shield" size={16} color="#1B74BB" />
+            </View>
+          )}
+          <View style={{ flex: 1 }}>
+            <Text style={styles.bankName} numberOfLines={1}>{item.name || item.bank_name || 'Partner Bank'}</Text>
+            {shortCode ? (
+              <Text style={styles.bankCodeText}>{shortCode} • Order #{item.display_order ?? 0}</Text>
+            ) : null}
+          </View>
         </View>
-        <View style={[styles.statusBadge, { backgroundColor: item.is_active !== false ? '#DCFCE7' : colors.errorSoft }]}>
+        <TouchableOpacity
+          style={[styles.statusBadge, { backgroundColor: item.is_active !== false ? '#DCFCE7' : colors.errorSoft }]}
+          onPress={async () => {
+            const newStatus = item.is_active !== false ? 'Inactive' : 'Active';
+            try {
+              await apiClient.patch(`/banks/${item.id}/status`, { status: newStatus });
+              loadData();
+            } catch (e: any) {
+              Alert.alert('Error', e?.response?.data?.message || 'Failed to toggle status');
+            }
+          }}
+        >
           <Text style={[styles.statusText, { color: item.is_active !== false ? '#15803D' : '#991B1B' }]}>
             {item.is_active !== false ? 'ACTIVE' : 'INACTIVE'}
           </Text>
-        </View>
+        </TouchableOpacity>
       </View>
 
       <View style={styles.detailsRow}>
@@ -196,17 +299,88 @@ export default function SuperAdminBanksScreen() {
             setAssignModalVisible(true);
           }}
         >
-          <Icon name="user-check" size={14} color="#008A60" />
+          <Icon name="user-check" size={14} color="#1B74BB" />
           <Text style={styles.assignBtnText}>{i18n.t('banks.assign_operation_head','Assign Operation Head')} </Text>
         </TouchableOpacity>
         <TouchableOpacity style={styles.iconActionBtn} onPress={() => openEditBank(item)}>
-          <Icon name="edit-2" size={15} color="#008A60" />
+          <Icon name="edit-2" size={15} color="#1B74BB" />
         </TouchableOpacity>
-        <TouchableOpacity style={styles.iconActionBtn} onPress={() => setDeleteTarget(item)}>
-          <Icon name="trash-2" size={15} color={colors.error} />
+        <TouchableOpacity style={[styles.iconActionBtn, { backgroundColor: '#FEE2E2' }]} onPress={() => setDeleteTarget(item)}>
+          <Icon name="trash-2" size={15} color="#EF4444" />
         </TouchableOpacity>
       </View>
     </Card>
+    );
+  };
+
+  const listHeader = (
+    <View style={{ marginBottom: spacing.xs }}>
+      {/* Top Action & Summary */}
+      <View style={styles.topActionRow}>
+        <TouchableOpacity style={styles.addBankBtn} onPress={openAddBank}>
+          <Icon name="plus" size={15} color="#fff" />
+          <Text style={styles.addBankBtnText}>New Bank</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.refreshChipBtn} onPress={() => loadData(true)}>
+          <Icon name="refresh-cw" size={15} color="#1B74BB" />
+          <Text style={styles.refreshChipText}>Refresh</Text>
+        </TouchableOpacity>
+      </View>
+
+      {/* KPI Summary */}
+      <View style={styles.kpiGrid}>
+        <View style={styles.kpiCard}>
+          <Text style={styles.kpiLabel}>All Partners</Text>
+          <Text style={[styles.kpiValue, { color: '#1B74BB' }]}>{banks.length}</Text>
+        </View>
+        <View style={styles.kpiCard}>
+          <Text style={styles.kpiLabel}>Active</Text>
+          <Text style={[styles.kpiValue, { color: '#008A60' }]}>{activeCount}</Text>
+        </View>
+        <View style={styles.kpiCard}>
+          <Text style={styles.kpiLabel}>Credit Cards</Text>
+          <Text style={[styles.kpiValue, { color: '#3B82F6' }]}>{creditCardCount}</Text>
+        </View>
+        <View style={styles.kpiCard}>
+          <Text style={styles.kpiLabel}>Loans & NBFC</Text>
+          <Text style={[styles.kpiValue, { color: '#D97706' }]}>{loanPartnerCount}</Text>
+        </View>
+      </View>
+
+      {/* Category Filter Tabs (Website Parity) */}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 4 }}>
+        {([
+          { key: 'all', label: `All Partners (${banks.length})` },
+          { key: 'credit_card', label: `Credit Card Banks (${creditCardCount})` },
+          { key: 'loans', label: `Loans & NBFC (${loanPartnerCount})` },
+        ] as const).map((t) => (
+          <TouchableOpacity
+            key={t.key}
+            style={[styles.catChip, categoryFilter === t.key && styles.catChipActive]}
+            onPress={() => { setCategoryFilter(t.key); setPage(1); }}
+          >
+            <Text style={[styles.catChipText, categoryFilter === t.key && { color: '#fff' }]}>{t.label}</Text>
+          </TouchableOpacity>
+        ))}
+      </ScrollView>
+
+      {/* Search Bar */}
+      <View style={styles.searchInputWrap}>
+        <Icon name="search" size={16} color={colors.textLight} />
+        <TextInput
+          style={styles.searchInput}
+          placeholder={i18n.t('banks.search_banks','Search bank name or code...')}
+          placeholderTextColor={colors.textLight}
+          value={search}
+          onChangeText={(t) => { setSearch(t); setPage(1); }}
+        />
+        {search.length > 0 && (
+          <TouchableOpacity onPress={() => { setSearch(''); setPage(1); }}>
+            <Icon name="x" size={15} color={colors.textLight} />
+          </TouchableOpacity>
+        )}
+      </View>
+    </View>
   );
 
   return (
@@ -214,100 +388,175 @@ export default function SuperAdminBanksScreen() {
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
-          <Icon name="arrow-left" size={20} color="#fff" />
+          <Icon name="chevron-left" size={24} color={colors.text} />
         </TouchableOpacity>
         <View style={styles.headerTitleWrap}>
-          <Text style={styles.headerTitle}>{i18n.t('banks.bank_partners','Bank Partners')} </Text>
-          <Text style={styles.headerSubtitle}>{i18n.t('banks.manage_bank_integrations_operation_heads','Manage bank integrations & operation heads')} </Text>
-        </View>
-      </View>
-
-      {/* Category filter — website parity (credit_card / loans) */}
-      <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: spacing.md, marginBottom: 8 }}>
-        {([['all', 'All'], ['credit_card', 'Credit Cards'], ['loans', 'Loans / NBFC']] as const).map(([key, label]) => (
-          <TouchableOpacity
-            key={key}
-            style={[styles.catChip, categoryFilter === key && styles.catChipActive]}
-            onPress={() => setCategoryFilter(key)}
-          >
-            <Text style={[styles.catChipText, categoryFilter === key && { color: '#fff' }]}>{label}</Text>
-          </TouchableOpacity>
-        ))}
-        <TouchableOpacity style={[styles.catChip, { backgroundColor: '#008A60', marginLeft: 'auto' }]} onPress={openAddBank}>
-          <Icon name="plus" size={14} color="#fff" />
-          <Text style={[styles.catChipText, { color: '#fff' }]}> Add Bank</Text>
-        </TouchableOpacity>
-      </View>
-
-      {/* Search Bar */}
-      <View style={styles.searchBarWrap}>
-        <View style={styles.searchInputWrap}>
-          <Icon name="search" size={16} color="#94A3B8" />
-          <TextInput
-            style={styles.searchInput}
-            placeholder={i18n.t('banks.search_banks','Search banks...')}
-            placeholderTextColor="#94A3B8"
-            value={search}
-            onChangeText={setSearch}
-          />
+          <Text style={styles.headerTitle}>{i18n.t('banks.bank_partners','Bank Management')} </Text>
         </View>
       </View>
 
       {/* Content */}
       {loading ? (
         <View style={styles.centerContainer}>
-          <ActivityIndicator size="large" color={'#008A60'} />
+          <ActivityIndicator size="large" color={'#1B74BB'} />
           <Text style={styles.loadingText}>{i18n.t('banks.fetching_partner_banks','Fetching partner banks...')} </Text>
         </View>
       ) : (
         <FlatList
-          data={filteredBanks}
+          data={pagedBanks}
           keyExtractor={(item, index) => item.id || item._id || String(index)}
           renderItem={renderBankCard}
+          ListHeaderComponent={listHeader}
           contentContainerStyle={styles.listContent}
           refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={() => loadData(true)} colors={['#008A60']} />
+            <RefreshControl refreshing={refreshing} onRefresh={() => loadData(true)} colors={['#1B74BB']} />
           }
           ListEmptyComponent={
             <View style={styles.emptyWrap}>
-              <Icon name="briefcase" size={40} color="#94A3B8" />
+              <Icon name="briefcase" size={40} color={colors.textLight} />
               <Text style={styles.emptyTitle}>{i18n.t('banks.no_banks_found','No banks found')} </Text>
               <Text style={styles.emptySub}>{i18n.t('banks.no_banks_match_your_search_criteria','No banks match your search criteria.')} </Text>
             </View>
           }
+          ListFooterComponent={
+            totalFiltered > 0 ? (
+              <View style={styles.paginationFooter}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <Text style={{ fontSize: 11, fontWeight: '700', color: colors.textLight }}>Show:</Text>
+                  {([10, 15, 25, 50, 'ALL'] as const).map((n) => (
+                    <TouchableOpacity
+                      key={String(n)}
+                      onPress={() => { setPageSize(n); setPage(1); }}
+                      style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, backgroundColor: pageSize === n ? '#1B74BB' : (isDark ? '#1E293B' : '#E2E8F0') }}
+                    >
+                      <Text style={{ fontSize: 11, fontWeight: '700', color: pageSize === n ? '#fff' : colors.text }}>{n === 'ALL' ? 'All' : n}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+                <Text style={{ fontSize: 12, fontWeight: '700', color: colors.text }}>Page {safePage} of {totalPages} • {totalFiltered} banks</Text>
+                {pageSize !== 'ALL' && totalPages > 1 && (
+                  <View style={{ flexDirection: 'row', gap: 8 }}>
+                    <TouchableOpacity
+                      disabled={safePage <= 1}
+                      onPress={() => setPage((p) => Math.max(1, p - 1))}
+                      style={[styles.pageBtn, safePage <= 1 && { opacity: 0.45 }]}
+                    >
+                      <Text style={styles.pageBtnText}>Previous</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      disabled={safePage >= totalPages}
+                      onPress={() => setPage((p) => Math.min(totalPages, p + 1))}
+                      style={[styles.pageBtn, safePage >= totalPages && { opacity: 0.45 }]}
+                    >
+                      <Text style={styles.pageBtnText}>Next</Text>
+                    </TouchableOpacity>
+                  </View>
+                )}
+              </View>
+            ) : undefined
+          }
         />
       )}
 
-      {/* Bank Add/Edit Modal — website parity */}
+      {/* Bank Add/Edit Modal — website parity with Basic / Branding / SEO tabs */}
       <Modal visible={bankModalVisible} transparent animationType="fade" onRequestClose={() => setBankModalVisible(false)}>
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>{editingBank ? 'Edit Bank' : 'Add Bank'}</Text>
-            <Text style={styles.modalLabel}>Bank Name *</Text>
-            <TextInput style={styles.modalInput} placeholder="e.g. HDFC Bank" placeholderTextColor={colors.textLight} value={bankForm.name} onChangeText={(t) => setBankForm({ ...bankForm, name: t })} />
-            <Text style={styles.modalLabel}>Short Code *</Text>
-            <TextInput style={styles.modalInput} placeholder="e.g. HDFC" placeholderTextColor={colors.textLight} value={bankForm.short_code} onChangeText={(t) => setBankForm({ ...bankForm, short_code: t.toUpperCase() })} autoCapitalize="characters" />
-            <TouchableOpacity style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12 }} onPress={() => setBankForm({ ...bankForm, is_active: !bankForm.is_active })}>
-              <View style={[styles.checkbox, bankForm.is_active && { backgroundColor: '#008A60', borderColor: '#008A60' }]}>
-                {bankForm.is_active && <Icon name="check" size={14} color="#fff" />}
-              </View>
-              <Text style={{ fontSize: 13, fontWeight: '600', color: colors.text }}>Active</Text>
-            </TouchableOpacity>
-            <View style={styles.modalActions}>
-              <TouchableOpacity style={styles.modalCancelBtn} onPress={() => setBankModalVisible(false)} disabled={bankSaving}>
-                <Text style={styles.modalCancelText}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.modalSaveBtn} onPress={handleSaveBank} disabled={bankSaving}>
-                {bankSaving ? <ActivityIndicator size="small" color="#fff" /> : <Text style={styles.modalSaveText}>{editingBank ? 'Update' : 'Create'}</Text>}
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalCard, { maxHeight: '92%' }]}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>{editingBank ? 'Edit Bank' : 'Add Bank'}</Text>
+              <TouchableOpacity onPress={() => setBankModalVisible(false)}>
+                <Icon name="x" size={20} color={colors.textLight} />
               </TouchableOpacity>
             </View>
+
+            <View style={styles.modalTabRow}>
+              {([
+                ['basic', 'Basic Info'],
+                ['branding', 'Branding & Hero'],
+                ['seo', 'SEO'],
+              ] as const).map(([key, label]) => (
+                <TouchableOpacity
+                  key={key}
+                  style={[styles.modalTabBtn, bankModalTab === key && styles.modalTabBtnActive]}
+                  onPress={() => setBankModalTab(key)}
+                >
+                  <Text style={[styles.modalTabText, bankModalTab === key && { color: '#fff' }]}>{label}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+              {bankModalTab === 'basic' && (
+                <>
+                  <Text style={styles.modalLabel}>Bank Name *</Text>
+                  <TextInput style={styles.modalInput} placeholder="e.g. HDFC Bank" placeholderTextColor={colors.textLight} value={bankForm.name} onChangeText={(t) => setBankForm({ ...bankForm, name: t })} />
+                  <Text style={styles.modalLabel}>Short Code *</Text>
+                  <TextInput style={styles.modalInput} placeholder="e.g. HDFC" placeholderTextColor={colors.textLight} value={bankForm.short_code} onChangeText={(t) => setBankForm({ ...bankForm, short_code: t.toUpperCase() })} autoCapitalize="characters" />
+                  <Text style={styles.modalLabel}>Logo URL</Text>
+                  <TextInput style={styles.modalInput} placeholder="https://..." placeholderTextColor={colors.textLight} value={bankForm.logo_url} onChangeText={(t) => setBankForm({ ...bankForm, logo_url: t })} autoCapitalize="none" />
+                  <Text style={styles.modalLabel}>Display Order</Text>
+                  <TextInput style={styles.modalInput} placeholder="0" placeholderTextColor={colors.textLight} value={bankForm.display_order} onChangeText={(t) => setBankForm({ ...bankForm, display_order: t })} keyboardType="numeric" />
+                  <TouchableOpacity style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12 }} onPress={() => setBankForm({ ...bankForm, is_active: !bankForm.is_active })}>
+                    <View style={[styles.checkbox, bankForm.is_active && { backgroundColor: '#1B74BB', borderColor: '#1B74BB' }]}>
+                      {bankForm.is_active && <Icon name="check" size={14} color="#fff" />}
+                    </View>
+                    <Text style={{ fontSize: 13, fontWeight: '600', color: colors.text }}>Active</Text>
+                  </TouchableOpacity>
+                </>
+              )}
+
+              {bankModalTab === 'branding' && (
+                <>
+                  {([
+                    ['hero_title', 'Hero Title'],
+                    ['hero_description', 'Hero Description'],
+                    ['banner', 'Banner URL'],
+                    ['theme_color', 'Theme Color'],
+                    ['secondary_color', 'Secondary Color'],
+                    ['gradient', 'Gradient'],
+                    ['button_color', 'Button Color'],
+                    ['accent_color', 'Accent Color'],
+                  ] as const).map(([key, label]) => (
+                    <View key={key}>
+                      <Text style={styles.modalLabel}>{label}</Text>
+                      <TextInput
+                        style={styles.modalInput}
+                        placeholder={label}
+                        placeholderTextColor={colors.textLight}
+                        value={(bankForm as any)[key]}
+                        onChangeText={(t) => setBankForm({ ...bankForm, [key]: t })}
+                        autoCapitalize={key.includes('color') || key === 'gradient' || key === 'banner' ? 'none' : 'sentences'}
+                      />
+                    </View>
+                  ))}
+                </>
+              )}
+
+              {bankModalTab === 'seo' && (
+                <>
+                  <Text style={styles.modalLabel}>SEO Title</Text>
+                  <TextInput style={styles.modalInput} placeholder="SEO Title" placeholderTextColor={colors.textLight} value={bankForm.seo_title} onChangeText={(t) => setBankForm({ ...bankForm, seo_title: t })} />
+                  <Text style={styles.modalLabel}>SEO Description</Text>
+                  <TextInput style={[styles.modalInput, { height: 80, textAlignVertical: 'top' }]} multiline placeholder="SEO Description" placeholderTextColor={colors.textLight} value={bankForm.seo_description} onChangeText={(t) => setBankForm({ ...bankForm, seo_description: t })} />
+                </>
+              )}
+
+              <View style={[styles.modalActions, { marginTop: 14 }]}>
+                <TouchableOpacity style={styles.modalCancelBtn} onPress={() => setBankModalVisible(false)} disabled={bankSaving}>
+                  <Text style={styles.modalCancelText}>Cancel</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.modalSaveBtn} onPress={handleSaveBank} disabled={bankSaving}>
+                  {bankSaving ? <ActivityIndicator size="small" color="#fff" /> : <Text style={styles.modalSaveText}>{editingBank ? 'Update' : 'Create'}</Text>}
+                </TouchableOpacity>
+              </View>
+            </ScrollView>
           </View>
         </View>
       </Modal>
 
       {/* Delete Confirm Modal */}
       <Modal visible={!!deleteTarget} transparent animationType="fade" onRequestClose={() => setDeleteTarget(null)}>
-        <View style={styles.modalBackdrop}>
+        <View style={styles.modalOverlay}>
           <View style={styles.modalCard}>
             <Text style={styles.modalTitle}>Delete Bank</Text>
             <Text style={styles.modalSub}>Permanently delete "{deleteTarget?.name || deleteTarget?.bank_name}"? This cannot be undone.</Text>
@@ -376,58 +625,117 @@ export default function SuperAdminBanksScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createThemedStyles = (dark: boolean) => {
+  const C = dark ? darkColors : colors;
+  return StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.bgTertiary,
+    backgroundColor: C.bg,
   },
   header: {
-    backgroundColor: '#0F172A',
+    backgroundColor: C.card,
     paddingHorizontal: spacing.md,
-    paddingTop: spacing.xl,
-    paddingBottom: spacing.lg,
+    paddingTop: 10,
+    paddingBottom: 12,
     flexDirection: 'row',
     alignItems: 'center',
+    borderBottomWidth: 1,
+    borderBottomColor: C.border,
   },
   backBtn: {
-    marginRight: spacing.md,
-    padding: spacing.xs,
+    marginRight: spacing.sm,
+    padding: 4,
   },
   headerTitleWrap: {
     flex: 1,
   },
   headerTitle: {
-    fontSize: 20,
+    fontSize: 19,
     fontWeight: '800',
-    color: '#fff',
+    color: C.text,
   },
-  headerSubtitle: {
+  topActionRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: spacing.sm,
+  },
+  addBankBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: '#1B74BB',
+    paddingVertical: 10,
+    borderRadius: 8,
+  },
+  addBankBtnText: {
+    color: '#FFFFFF',
     fontSize: 12,
-    color: colors.textLight,
-    marginTop: 2,
+    fontWeight: '800',
   },
-  searchBarWrap: {
-    backgroundColor: colors.card,
-    padding: spacing.md,
-    borderBottomWidth: 1,
-    borderColor: colors.border,
+  refreshChipBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: C.card,
+    borderWidth: 1,
+    borderColor: C.border,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 8,
+  },
+  refreshChipText: {
+    color: C.text,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  kpiGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginBottom: spacing.xs,
+  },
+  kpiCard: {
+    width: '48.5%',
+    backgroundColor: C.card,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: C.border,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  kpiLabel: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: C.textLight,
+  },
+  kpiValue: {
+    fontSize: 18,
+    fontWeight: '800',
+    marginTop: 2,
   },
   searchInputWrap: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.borderLight,
+    backgroundColor: C.card,
+    borderWidth: 1,
+    borderColor: C.border,
     borderRadius: 8,
     paddingHorizontal: spacing.sm,
+    marginTop: 6,
   },
   searchInput: {
     flex: 1,
     height: 40,
     marginLeft: spacing.xs,
-    fontSize: 14,
-    color: '#1E293B',
+    fontSize: 13,
+    color: C.text,
   },
   listContent: {
     padding: spacing.md,
+    paddingBottom: 40,
   },
   centerContainer: {
     flex: 1,
@@ -438,15 +746,15 @@ const styles = StyleSheet.create({
   loadingText: {
     marginTop: spacing.sm,
     fontSize: 14,
-    color: colors.textMid,
+    color: C.textMid,
   },
   card: {
-    backgroundColor: colors.card,
+    backgroundColor: C.card,
     borderRadius: 8,
     padding: spacing.md,
     marginBottom: spacing.sm,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: C.border,
   },
   cardHeader: {
     flexDirection: 'row',
@@ -455,14 +763,36 @@ const styles = StyleSheet.create({
     marginBottom: spacing.sm,
   },
   bankNameWrap: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 10,
+    marginRight: 8,
+  },
+  bankLogo: {
+    width: 34,
+    height: 34,
+    borderRadius: 8,
+    backgroundColor: C.bgTertiary,
+  },
+  bankLogoFallback: {
+    width: 34,
+    height: 34,
+    borderRadius: 8,
+    backgroundColor: '#1B74BB15',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   bankName: {
-    fontSize: 16,
+    fontSize: 15,
+    fontWeight: '800',
+    color: C.text,
+  },
+  bankCodeText: {
+    fontSize: 11,
     fontWeight: '700',
-    color: '#1E293B',
+    color: '#1B74BB',
+    marginTop: 1,
   },
   statusBadge: {
     paddingHorizontal: 8,
@@ -475,7 +805,7 @@ const styles = StyleSheet.create({
   },
   detailsRow: {
     flexDirection: 'row',
-    backgroundColor: colors.bgTertiary,
+    backgroundColor: C.bgTertiary,
     borderRadius: 8,
     padding: spacing.sm,
     marginBottom: spacing.sm,
@@ -485,36 +815,40 @@ const styles = StyleSheet.create({
   },
   label: {
     fontSize: 10,
-    color: colors.textLight,
+    color: C.textLight,
     textTransform: 'uppercase',
     fontWeight: '600',
   },
   val: {
     fontSize: 12,
-    fontWeight: '600',
-    color: '#334155',
+    fontWeight: '700',
+    color: C.text,
     marginTop: 2,
   },
   cardActions: {
     flexDirection: 'row',
     justifyContent: 'flex-end',
+    alignItems: 'center',
+    gap: 8,
     borderTopWidth: 1,
-    borderTopColor: colors.borderLight,
+    borderTopColor: C.borderLight,
     paddingTop: spacing.xs,
   },
   assignBtn: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#EFF6FF',
+    justifyContent: 'center',
+    backgroundColor: '#1B74BB15',
     paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 6,
-    gap: 4,
+    paddingVertical: 7,
+    borderRadius: 8,
+    gap: 5,
   },
   assignBtnText: {
     fontSize: 12,
-    fontWeight: '600',
-    color: '#2563EB',
+    fontWeight: '700',
+    color: '#1B74BB',
   },
   emptyWrap: {
     alignItems: 'center',
@@ -524,50 +858,52 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#475569',
+    color: C.text,
     marginTop: spacing.sm,
   },
   emptySub: {
     fontSize: 12,
-    color: colors.textLight,
+    color: C.textLight,
     marginTop: 4,
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
+    backgroundColor: 'rgba(0,0,0,0.55)',
     justifyContent: 'center',
     padding: spacing.md,
   },
   modalCard: {
-    backgroundColor: colors.card,
+    backgroundColor: C.card,
     borderRadius: 8,
     padding: spacing.lg,
-    maxHeight: '80%',
+    maxHeight: '85%',
+    borderWidth: 1,
+    borderColor: C.border,
   },
   modalHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 6,
+    marginBottom: 8,
   },
   modalTitle: {
     fontSize: 18,
-    fontWeight: '700',
-    color: '#1E293B',
+    fontWeight: '800',
+    color: C.text,
   },
   modalSub: {
     fontSize: 13,
-    color: colors.textMid,
+    color: C.textMid,
     marginBottom: spacing.md,
   },
   bold: {
     fontWeight: '700',
-    color: '#0F172A',
+    color: C.text,
   },
   selectLabel: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#475569',
+    color: C.textMid,
     marginBottom: 8,
   },
   adminList: {
@@ -581,24 +917,66 @@ const styles = StyleSheet.create({
     padding: 10,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: C.border,
     marginBottom: 6,
   },
   activeAdminItem: {
-    borderColor: '#2563EB',
-    backgroundColor: '#EFF6FF',
+    borderColor: '#1B74BB',
+    backgroundColor: '#1B74BB15',
   },
   adminItemName: {
     fontSize: 13,
-    fontWeight: '600',
-    color: '#1E293B',
+    fontWeight: '700',
+    color: C.text,
   },
   activeAdminText: {
-    color: '#2563EB',
+    color: '#1B74BB',
+  },
+  paginationFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: 8,
+    paddingVertical: 12,
+  },
+  pageBtn: {
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 8,
+    backgroundColor: '#1B74BB',
+  },
+  pageBtnText: {
+    color: '#FFF',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  modalTabRow: {
+    flexDirection: 'row',
+    gap: 6,
+    marginBottom: 10,
+  },
+  modalTabBtn: {
+    flex: 1,
+    paddingVertical: 7,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: C.border,
+    backgroundColor: C.bg,
+    alignItems: 'center',
+  },
+  modalTabBtnActive: {
+    backgroundColor: '#1B74BB',
+    borderColor: '#1B74BB',
+  },
+  modalTabText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: C.textMid,
   },
   adminItemSub: {
     fontSize: 11,
-    color: colors.textMid,
+    color: C.textMid,
   },
   modalActions: {
     flexDirection: 'row',
@@ -609,18 +987,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderRadius: 8,
-    backgroundColor: colors.borderLight,
+    backgroundColor: C.borderLight,
   },
   cancelBtnText: {
     fontSize: 14,
     fontWeight: '600',
-    color: colors.textMid,
+    color: C.textMid,
   },
   saveBtn: {
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderRadius: 8,
-    backgroundColor: '#008A60',
+    backgroundColor: '#1B74BB',
     minWidth: 110,
     alignItems: 'center',
   },
@@ -633,66 +1011,60 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: 8,
-    backgroundColor: colors.card,
+    backgroundColor: C.card,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: C.border,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
   },
   catChipActive: {
-    backgroundColor: '#008A60',
-    borderColor: '#008A60',
+    backgroundColor: '#1B74BB',
+    borderColor: '#1B74BB',
   },
   catChipText: {
     fontSize: 11,
     fontWeight: '800',
-    color: colors.textMid,
+    color: C.textMid,
   },
   iconActionBtn: {
     padding: 8,
     borderRadius: 8,
     backgroundColor: '#E8F5F0',
   },
-  modalTitle: {
-    fontSize: 17,
-    fontWeight: '800',
-    color: colors.text,
-    marginBottom: 4,
-  },
   modalLabel: {
     fontSize: 12,
     fontWeight: '700',
-    color: colors.textMid,
+    color: C.textMid,
     marginTop: 10,
     marginBottom: 4,
   },
   modalInput: {
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: C.border,
     borderRadius: 8,
     paddingHorizontal: 12,
     paddingVertical: 9,
     fontSize: 13,
-    color: colors.text,
-    backgroundColor: colors.bg,
+    color: C.text,
+    backgroundColor: C.bg,
   },
   modalCancelBtn: {
     paddingVertical: 10,
     paddingHorizontal: 16,
     borderRadius: 8,
-    backgroundColor: colors.borderLight,
+    backgroundColor: C.borderLight,
   },
   modalCancelText: {
     fontSize: 13,
     fontWeight: '700',
-    color: colors.textMid,
+    color: C.textMid,
   },
   modalSaveBtn: {
     paddingVertical: 10,
     paddingHorizontal: 18,
     borderRadius: 8,
-    backgroundColor: '#008A60',
+    backgroundColor: '#1B74BB',
     minWidth: 90,
     alignItems: 'center',
   },
@@ -706,8 +1078,9 @@ const styles = StyleSheet.create({
     height: 20,
     borderRadius: 8,
     borderWidth: 1.5,
-    borderColor: colors.border,
+    borderColor: C.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
 });
+};;

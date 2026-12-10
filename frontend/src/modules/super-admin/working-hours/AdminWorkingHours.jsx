@@ -98,13 +98,13 @@ function getRoleBadgeStyle(role = '') {
     case 'EMPLOYEE':
       return { bg: '#E0F2FE', text: '#0284C7', label: 'Employee' };
     case 'PARTNER':
-      return { bg: '#DCFCE7', text: '#16A34A', label: 'Partner' };
+      return { bg: '#dbeafe', text: '#2563eb', label: 'Partner' };
     case 'VIEWER':
       return { bg: '#F3E8FF', text: '#9333EA', label: 'Viewer' };
     case 'MODERATOR':
       return { bg: '#FFEDD5', text: '#EA580C', label: 'Moderator' };
     case 'HR':
-      return { bg: '#CCFBF1', text: '#0D9488', label: 'HR' };
+      return { bg: '#e0f2fe', text: '#0284c7', label: 'HR' };
     default:
       return { bg: '#F1F5F9', text: '#475569', label: role || 'User' };
   }
@@ -796,9 +796,9 @@ export default function AdminWorkingHours() {
       {toast && (
         <div style={{
           position: 'fixed', top: '24px', right: '24px', zIndex: 10000,
-          backgroundColor: toast.type === 'error' ? '#FEF2F2' : '#F0FDF4',
-          border: `1px solid ${toast.type === 'error' ? '#FCA5A5' : '#86EFAC'}`,
-          color: toast.type === 'error' ? '#991B1B' : '#166534',
+          backgroundColor: toast.type === 'error' ? '#FEF2F2' : '#eff6ff',
+          border: `1px solid ${toast.type === 'error' ? '#FCA5A5' : '#93c5fd'}`,
+          color: toast.type === 'error' ? '#991B1B' : '#1e40af',
           padding: '12px 20px', borderRadius: '12px', boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.1)',
           display: 'flex', alignItems: 'center', gap: '10px', fontWeight: 600, fontSize: '14px'
         }}>
@@ -892,9 +892,9 @@ export default function AdminWorkingHours() {
             style={{
               display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px',
               padding: isMobile ? '9px 14px' : '10px 18px',
-              backgroundColor: '#10B981', color: '#FFFFFF', border: 'none', borderRadius: '10px',
+              backgroundColor: '#3b82f6', color: '#FFFFFF', border: 'none', borderRadius: '10px',
               fontWeight: 700, cursor: 'pointer', fontSize: '13.5px', flex: isMobile ? '1 1 120px' : 'none',
-              boxShadow: '0 4px 12px rgba(16, 185, 129, 0.25)'
+              boxShadow: '0 4px 12px rgba(59, 130, 246, 0.25)'
             }}
           >
             <Zap size={16} />
@@ -938,7 +938,7 @@ export default function AdminWorkingHours() {
 
         <div style={{ background: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: '12px', padding: '16px', boxShadow: '0 1px 3px rgba(0,0,0,0.02)' }}>
           <div style={{ fontSize: '11px', color: '#64748B', fontWeight: 800, textTransform: 'uppercase' }}>Active Accounts</div>
-          <div style={{ fontSize: isMobile ? '20px' : '24px', fontWeight: 900, color: '#16A34A', marginTop: '4px' }}>
+          <div style={{ fontSize: isMobile ? '20px' : '24px', fontWeight: 900, color: '#2563eb', marginTop: '4px' }}>
             {users.filter(u => u.accountStatus === 'active' || u.status === 'Active').length}
           </div>
           <div style={{ fontSize: '11.5px', color: '#94A3B8', marginTop: '2px' }}>Authorized & working</div>
@@ -1315,7 +1315,7 @@ export default function AdminWorkingHours() {
                           <td style={{ padding: '14px 16px', fontWeight: 600, color: '#1E293B', whiteSpace: 'nowrap' }}>
                             {u.endTime || '06:00 PM'}
                             {u.effectiveEndTime && u.effectiveEndTime !== u.endTime && (
-                              <div style={{ fontSize: '11px', color: '#059669', fontWeight: 700 }}>
+                              <div style={{ fontSize: '11px', color: '#2563eb', fontWeight: 700 }}>
                                 Overtime: {u.effectiveEndTime}
                               </div>
                             )}
@@ -1358,9 +1358,9 @@ export default function AdminWorkingHours() {
                               <span style={{
                                 display: 'inline-flex', alignItems: 'center', gap: '6px',
                                 padding: '4px 10px', borderRadius: '16px', fontSize: '12px', fontWeight: 700,
-                                backgroundColor: '#DCFCE7', color: '#15803D'
+                                backgroundColor: '#dbeafe', color: '#1d4ed8'
                               }}>
-                                <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#16A34A' }} />
+                                <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#2563eb' }} />
                                 Active
                               </span>
                             ) : (
@@ -1414,7 +1414,7 @@ export default function AdminWorkingHours() {
                                   style={{
                                     display: 'inline-flex', alignItems: 'center', gap: '5px',
                                     padding: '6px 12px', borderRadius: '8px',
-                                    border: '1px solid #16A34A', backgroundColor: '#16A34A',
+                                    border: '1px solid #2563eb', backgroundColor: '#2563eb',
                                     color: '#FFFFFF', fontWeight: 700, fontSize: '12.5px',
                                     cursor: 'pointer', transition: 'all 0.15s'
                                   }}
@@ -1675,8 +1675,8 @@ export default function AdminWorkingHours() {
                     <span style={{
                       display: 'inline-block', fontSize: '11px', fontWeight: 800, padding: '2px 8px',
                       borderRadius: '6px', textTransform: 'uppercase', marginBottom: '6px',
-                      backgroundColor: p.scope_type === 'GLOBAL' ? '#EEF2FF' : p.scope_type === 'USER' ? '#FEF3C7' : '#F0FDF4',
-                      color: p.scope_type === 'GLOBAL' ? '#4F46E5' : p.scope_type === 'USER' ? '#D97706' : '#166534'
+                      backgroundColor: p.scope_type === 'GLOBAL' ? '#EEF2FF' : p.scope_type === 'USER' ? '#FEF3C7' : '#eff6ff',
+                      color: p.scope_type === 'GLOBAL' ? '#4F46E5' : p.scope_type === 'USER' ? '#D97706' : '#1e40af'
                     }}>
                       Scope: {p.scope_type}
                     </span>
@@ -1801,8 +1801,8 @@ export default function AdminWorkingHours() {
                     <td style={{ padding: '12px 16px' }}>
                       <span style={{
                         fontSize: '11px', fontWeight: 800, padding: '2px 8px', borderRadius: '6px',
-                        backgroundColor: h.scope_type === 'GLOBAL' ? '#EEF2FF' : '#F0FDF4',
-                        color: h.scope_type === 'GLOBAL' ? '#4F46E5' : '#166534'
+                        backgroundColor: h.scope_type === 'GLOBAL' ? '#EEF2FF' : '#eff6ff',
+                        color: h.scope_type === 'GLOBAL' ? '#4F46E5' : '#1e40af'
                       }}>
                         {h.scope_type}
                       </span>
@@ -1810,8 +1810,8 @@ export default function AdminWorkingHours() {
                     <td style={{ padding: '12px 16px' }}>
                       <span style={{
                         fontSize: '11.5px', fontWeight: 700, padding: '3px 8px', borderRadius: '12px',
-                        backgroundColor: h.is_active ? '#DCFCE7' : '#FEE2E2',
-                        color: h.is_active ? '#15803D' : '#B91C1C'
+                        backgroundColor: h.is_active ? '#dbeafe' : '#FEE2E2',
+                        color: h.is_active ? '#1d4ed8' : '#B91C1C'
                       }}>
                         {h.is_active ? 'Active' : 'Inactive'}
                       </span>
@@ -1863,15 +1863,15 @@ export default function AdminWorkingHours() {
                     <td style={{ padding: '12px 16px', fontWeight: 700, color: '#0F172A' }}>
                       {h.apply_to === 'ALL' ? 'All Staff' : (h.target_user_name || h.target_user_email || h.apply_to)}
                     </td>
-                    <td style={{ padding: '12px 16px', fontWeight: 700, color: '#059669' }}>
+                    <td style={{ padding: '12px 16px', fontWeight: 700, color: '#2563eb' }}>
                       {h.extended_start_time || '09:00 AM'} - {h.extended_end_time}
                     </td>
                     <td style={{ padding: '12px 16px', color: '#475569' }}>{h.reason || 'N/A'}</td>
                     <td style={{ padding: '12px 16px' }}>
                       <span style={{
                         fontSize: '11px', fontWeight: 800, padding: '2px 8px', borderRadius: '6px',
-                        backgroundColor: h.is_revoked ? '#F1F5F9' : '#DCFCE7',
-                        color: h.is_revoked ? '#64748B' : '#15803D'
+                        backgroundColor: h.is_revoked ? '#F1F5F9' : '#dbeafe',
+                        color: h.is_revoked ? '#64748B' : '#1d4ed8'
                       }}>
                         {h.is_revoked ? 'Revoked' : 'Active'}
                       </span>
@@ -2011,8 +2011,8 @@ export default function AdminWorkingHours() {
                   <label style={{
                     flex: 1, display: 'flex', alignItems: 'center', gap: '8px',
                     padding: '10px 14px', borderRadius: '8px', border: '1px solid',
-                    borderColor: editUserData.accountStatus === 'active' ? '#16A34A' : '#CBD5E1',
-                    backgroundColor: editUserData.accountStatus === 'active' ? '#F0FDF4' : '#FFFFFF',
+                    borderColor: editUserData.accountStatus === 'active' ? '#2563eb' : '#CBD5E1',
+                    backgroundColor: editUserData.accountStatus === 'active' ? '#eff6ff' : '#FFFFFF',
                     cursor: 'pointer'
                   }}>
                     <input
@@ -2022,7 +2022,7 @@ export default function AdminWorkingHours() {
                       checked={editUserData.accountStatus === 'active'}
                       onChange={() => setEditUserData({ ...editUserData, accountStatus: 'active' })}
                     />
-                    <span style={{ fontSize: '13px', fontWeight: 700, color: '#16A34A' }}>Active</span>
+                    <span style={{ fontSize: '13px', fontWeight: 700, color: '#2563eb' }}>Active</span>
                   </label>
 
                   <label style={{
@@ -2473,12 +2473,12 @@ export default function AdminWorkingHours() {
                             }}
                             style={{
                               padding: '10px 14px', borderBottom: '1px solid #F1F5F9', cursor: 'pointer',
-                              backgroundColor: (!extendForm.userId && (!extendForm.userIds || extendForm.userIds.length === 0)) ? '#F0FDF4' : '#FFFFFF',
+                              backgroundColor: (!extendForm.userId && (!extendForm.userIds || extendForm.userIds.length === 0)) ? '#eff6ff' : '#FFFFFF',
                               display: 'flex', alignItems: 'center', justifyContent: 'space-between',
                               transition: 'background-color 0.15s ease'
                             }}
                             onMouseEnter={e => e.currentTarget.style.backgroundColor = '#F8FAFC'}
-                            onMouseLeave={e => e.currentTarget.style.backgroundColor = (!extendForm.userId && (!extendForm.userIds || extendForm.userIds.length === 0)) ? '#F0FDF4' : '#FFFFFF'}
+                            onMouseLeave={e => e.currentTarget.style.backgroundColor = (!extendForm.userId && (!extendForm.userIds || extendForm.userIds.length === 0)) ? '#eff6ff' : '#FFFFFF'}
                           >
                             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                               <span style={{ fontSize: '15px' }}>🌐</span>
@@ -2492,7 +2492,7 @@ export default function AdminWorkingHours() {
                               </div>
                             </div>
                             {(!extendForm.userId && (!extendForm.userIds || extendForm.userIds.length === 0)) && (
-                              <Check size={16} color="#16A34A" />
+                              <Check size={16} color="#2563eb" />
                             )}
                           </div>
 
@@ -2584,9 +2584,9 @@ export default function AdminWorkingHours() {
                     style={{
                       display: 'flex', alignItems: 'center', gap: '5px',
                       padding: '6px 12px', borderRadius: '8px', fontSize: '12px', fontWeight: 700,
-                      backgroundColor: (extendForm.extendedStartTime === '12:00 AM' && extendForm.extendedEndTime === '11:59 PM') ? '#059669' : '#ECFDF5',
-                      color: (extendForm.extendedStartTime === '12:00 AM' && extendForm.extendedEndTime === '11:59 PM') ? '#FFFFFF' : '#059669',
-                      border: '1px solid #A7F3D0', cursor: 'pointer', transition: 'all 0.15s ease'
+                      backgroundColor: (extendForm.extendedStartTime === '12:00 AM' && extendForm.extendedEndTime === '11:59 PM') ? '#2563eb' : '#eff6ff',
+                      color: (extendForm.extendedStartTime === '12:00 AM' && extendForm.extendedEndTime === '11:59 PM') ? '#FFFFFF' : '#2563eb',
+                      border: '1px solid #bfdbfe', cursor: 'pointer', transition: 'all 0.15s ease'
                     }}
                   >
                     <Zap size={13} />
@@ -2691,9 +2691,9 @@ export default function AdminWorkingHours() {
                     onClick={() => setExtendForm({ ...extendForm, dateMode: 'ALL_TIME' })}
                     style={{
                       padding: '8px 10px', borderRadius: '8px', fontSize: '12px', fontWeight: 700,
-                      backgroundColor: extendForm.dateMode === 'ALL_TIME' ? '#059669' : '#F8FAFC',
+                      backgroundColor: extendForm.dateMode === 'ALL_TIME' ? '#2563eb' : '#F8FAFC',
                       color: extendForm.dateMode === 'ALL_TIME' ? '#FFFFFF' : '#475569',
-                      border: extendForm.dateMode === 'ALL_TIME' ? '1px solid #059669' : '1px solid #E2E8F0',
+                      border: extendForm.dateMode === 'ALL_TIME' ? '1px solid #2563eb' : '1px solid #E2E8F0',
                       cursor: 'pointer', textAlign: 'center', transition: 'all 0.15s ease'
                     }}
                   >
@@ -2734,11 +2734,11 @@ export default function AdminWorkingHours() {
                 {/* All Time / Permanent Mode */}
                 {extendForm.dateMode === 'ALL_TIME' && (
                   <div style={{
-                    padding: '10px 14px', borderRadius: '8px', backgroundColor: '#ECFDF5',
-                    border: '1px solid #A7F3D0', display: 'flex', alignItems: 'center', gap: '8px'
+                    padding: '10px 14px', borderRadius: '8px', backgroundColor: '#eff6ff',
+                    border: '1px solid #bfdbfe', display: 'flex', alignItems: 'center', gap: '8px'
                   }}>
-                    <CheckCircle2 size={16} color="#059669" style={{ flexShrink: 0 }} />
-                    <div style={{ fontSize: '12px', color: '#065F46', lineHeight: 1.4 }}>
+                    <CheckCircle2 size={16} color="#2563eb" style={{ flexShrink: 0 }} />
+                    <div style={{ fontSize: '12px', color: '#1e3a8a', lineHeight: 1.4 }}>
                       <strong>Permanent 24/7 Access:</strong> Continuous access is granted indefinitely across all days with no daily shift cutoff.
                     </div>
                   </div>
@@ -2802,8 +2802,8 @@ export default function AdminWorkingHours() {
                   disabled={submitting}
                   style={{
                     padding: '9px 20px', borderRadius: '8px', border: 'none',
-                    backgroundColor: '#10B981', color: '#FFFFFF', fontWeight: 700, cursor: 'pointer', fontSize: '13.5px',
-                    boxShadow: '0 4px 12px rgba(16, 185, 129, 0.25)'
+                    backgroundColor: '#3b82f6', color: '#FFFFFF', fontWeight: 700, cursor: 'pointer', fontSize: '13.5px',
+                    boxShadow: '0 4px 12px rgba(59, 130, 246, 0.25)'
                   }}
                 >
                   {submitting ? 'Applying...' : 'Grant Extension'}
@@ -2827,8 +2827,8 @@ export default function AdminWorkingHours() {
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '14px' }}>
               <div style={{
                 width: '40px', height: '40px', borderRadius: '50%',
-                backgroundColor: statusConfirmData.targetStatus === 'active' ? '#DCFCE7' : '#FEE2E2',
-                color: statusConfirmData.targetStatus === 'active' ? '#16A34A' : '#DC2626',
+                backgroundColor: statusConfirmData.targetStatus === 'active' ? '#dbeafe' : '#FEE2E2',
+                color: statusConfirmData.targetStatus === 'active' ? '#2563eb' : '#DC2626',
                 display: 'flex', alignItems: 'center', justifyContent: 'center'
               }}>
                 <Power size={20} />
@@ -2880,9 +2880,9 @@ export default function AdminWorkingHours() {
                 disabled={submitting}
                 style={{
                   padding: '9px 18px', borderRadius: '8px', border: 'none',
-                  backgroundColor: statusConfirmData.targetStatus === 'active' ? '#16A34A' : '#DC2626',
+                  backgroundColor: statusConfirmData.targetStatus === 'active' ? '#2563eb' : '#DC2626',
                   color: '#FFFFFF', fontWeight: 700, cursor: 'pointer', fontSize: '13px',
-                  boxShadow: statusConfirmData.targetStatus === 'active' ? '0 4px 12px rgba(22, 163, 74, 0.25)' : '0 4px 12px rgba(220, 38, 38, 0.25)'
+                  boxShadow: statusConfirmData.targetStatus === 'active' ? '0 4px 12px rgba(37, 99, 235, 0.25)' : '0 4px 12px rgba(220, 38, 38, 0.25)'
                 }}
               >
                 {submitting ? 'Updating...' : (statusConfirmData.targetStatus === 'active' ? 'Confirm Activate' : 'Confirm Deactivate')}
@@ -3135,10 +3135,10 @@ export default function AdminWorkingHours() {
                     <div style={{ fontSize: '20px', fontWeight: 900, color: '#4F46E5', marginTop: '2px' }}>{totalStaff}</div>
                     <div style={{ fontSize: '11px', color: '#94A3B8' }}>All staff records</div>
                   </div>
-                  <div style={{ background: '#F0FDF4', border: '1px solid #BBF7D0', borderRadius: '10px', padding: '12px' }}>
-                    <div style={{ fontSize: '11px', color: '#15803D', fontWeight: 700, textTransform: 'uppercase' }}>Active Accounts</div>
-                    <div style={{ fontSize: '20px', fontWeight: 900, color: '#16A34A', marginTop: '2px' }}>{activeStaff}</div>
-                    <div style={{ fontSize: '11px', color: '#16A34A' }}>Authorized & working</div>
+                  <div style={{ background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '10px', padding: '12px' }}>
+                    <div style={{ fontSize: '11px', color: '#1d4ed8', fontWeight: 700, textTransform: 'uppercase' }}>Active Accounts</div>
+                    <div style={{ fontSize: '20px', fontWeight: 900, color: '#2563eb', marginTop: '2px' }}>{activeStaff}</div>
+                    <div style={{ fontSize: '11px', color: '#2563eb' }}>Authorized & working</div>
                   </div>
                   <div style={{ background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: '10px', padding: '12px' }}>
                     <div style={{ fontSize: '11px', color: '#B91C1C', fontWeight: 700, textTransform: 'uppercase' }}>Inactive Accounts</div>
@@ -3214,13 +3214,13 @@ export default function AdminWorkingHours() {
                   {manageUsersConfirmAction ? (
                     <div style={{
                       padding: '14px', borderRadius: '10px',
-                      backgroundColor: manageUsersConfirmAction.action === 'ACTIVATE' ? '#F0FDF4' : '#FEF2F2',
-                      border: `1.5px solid ${manageUsersConfirmAction.action === 'ACTIVATE' ? '#86EFAC' : '#FCA5A5'}`,
+                      backgroundColor: manageUsersConfirmAction.action === 'ACTIVATE' ? '#eff6ff' : '#FEF2F2',
+                      border: `1.5px solid ${manageUsersConfirmAction.action === 'ACTIVATE' ? '#93c5fd' : '#FCA5A5'}`,
                       display: 'flex', flexDirection: 'column', gap: '10px'
                     }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <AlertCircle size={18} style={{ color: manageUsersConfirmAction.action === 'ACTIVATE' ? '#16A34A' : '#DC2626' }} />
-                        <span style={{ fontSize: '13px', fontWeight: 800, color: manageUsersConfirmAction.action === 'ACTIVATE' ? '#15803D' : '#991B1B' }}>
+                        <AlertCircle size={18} style={{ color: manageUsersConfirmAction.action === 'ACTIVATE' ? '#2563eb' : '#DC2626' }} />
+                        <span style={{ fontSize: '13px', fontWeight: 800, color: manageUsersConfirmAction.action === 'ACTIVATE' ? '#1d4ed8' : '#991B1B' }}>
                           Are you sure you want to {manageUsersConfirmAction.action === 'ACTIVATE' ? 'ACTIVATE' : 'DEACTIVATE'} {targetLabel}?
                         </span>
                       </div>
@@ -3251,9 +3251,9 @@ export default function AdminWorkingHours() {
                           disabled={submitting}
                           style={{
                             padding: '6px 16px', borderRadius: '8px', border: 'none',
-                            backgroundColor: manageUsersConfirmAction.action === 'ACTIVATE' ? '#16A34A' : '#DC2626',
+                            backgroundColor: manageUsersConfirmAction.action === 'ACTIVATE' ? '#2563eb' : '#DC2626',
                             color: '#FFFFFF', fontSize: '12.5px', fontWeight: 700, cursor: 'pointer',
-                            boxShadow: manageUsersConfirmAction.action === 'ACTIVATE' ? '0 4px 12px rgba(22, 163, 74, 0.25)' : '0 4px 12px rgba(220, 38, 38, 0.25)'
+                            boxShadow: manageUsersConfirmAction.action === 'ACTIVATE' ? '0 4px 12px rgba(37, 99, 235, 0.25)' : '0 4px 12px rgba(220, 38, 38, 0.25)'
                           }}
                         >
                           {submitting ? 'Applying...' : `Yes, ${manageUsersConfirmAction.action === 'ACTIVATE' ? 'Activate All' : 'Deactivate All'}`}
@@ -3269,10 +3269,10 @@ export default function AdminWorkingHours() {
                         style={{
                           display: 'flex', alignItems: 'center', gap: '7px',
                           padding: '10px 18px', borderRadius: '8px', border: 'none',
-                          backgroundColor: '#16A34A', color: '#FFFFFF',
+                          backgroundColor: '#2563eb', color: '#FFFFFF',
                           fontWeight: 700, fontSize: '13px', cursor: targetCount === 0 ? 'not-allowed' : 'pointer',
                           opacity: targetCount === 0 ? 0.6 : 1,
-                          boxShadow: '0 4px 12px rgba(22, 163, 74, 0.25)', flex: '1 1 180px', justifyContent: 'center'
+                          boxShadow: '0 4px 12px rgba(37, 99, 235, 0.25)', flex: '1 1 180px', justifyContent: 'center'
                         }}
                       >
                         <CheckCircle2 size={16} />

@@ -18,9 +18,9 @@ import { useAttendanceGate } from './attendance/AttendanceGate';
 
 // Lazy load existing HR department modules for embedded view
 const MyIncentives = React.lazy(() => import('./incentives/MyIncentives'));
-const EmployeeMySalary = React.lazy(() => import('./payroll/EmployeeMySalary'));
-const EmployeePayslip = React.lazy(() => import('./payroll/EmployeePayslip'));
-const EmployeeDocumentsReports = React.lazy(() => import('./payroll/EmployeeDocumentsReports'));
+const EmployeeMySalary = React.lazy(() => import('./hr/EmployeeMySalary'));
+const EmployeePayslip = React.lazy(() => import('./hr/EmployeePayslip'));
+const EmployeeDocumentsReports = React.lazy(() => import('./hr/EmployeeDocumentsReports'));
 const EmployeeSalesReports = React.lazy(() => import('./reports/EmployeeSalesReports'));
 
 // Static Banner Image Assets
@@ -70,8 +70,8 @@ const hrDepartmentModules = [
     title: 'My Incentive',
     desc: 'Earnings, contests, bonus ledger & commission payouts',
     icon: FaGift,
-    color: '#EC4899',
-    bg: '#FCE7F3',
+    color: '#10B981',
+    bg: '#D1FAE5',
     route: '/employee/incentives'
   },
   {
@@ -88,7 +88,7 @@ const hrDepartmentModules = [
     title: 'Payslip',
     desc: 'Download, print & view official monthly salary payslips',
     icon: FaFileInvoiceDollar,
-    color: '#3B82F6',
+    color: '#10b981',
     bg: '#EAF2FF',
     route: '/employee/payslip'
   },
@@ -97,8 +97,8 @@ const hrDepartmentModules = [
     title: 'Document',
     desc: 'Payroll documents, PF statements, tax Form-16 & HR certificates',
     icon: FaFolderOpen,
-    color: '#8B5CF6',
-    bg: '#F1EBFF',
+    color: '#059669',
+    bg: '#ECFDF5',
     route: '/employee/documents'
   },
   {
@@ -841,16 +841,16 @@ export default function EmployeeDashboardRedesigned() {
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: '6px',
-                  background: C.purpleLight || '#F3E8FF',
-                  color: C.purple || '#7C3AED',
-                  border: `1px solid ${C.purple || '#7C3AED'}30`,
+                  background: C.purpleLight || '#ECFDF5',
+                  color: C.purple || '#047857',
+                  border: `1px solid ${C.purple || '#047857'}30`,
                   padding: '4px 12px',
                   borderRadius: '16px',
                   fontSize: '13px',
                   fontWeight: 700,
                   cursor: 'pointer',
                   transition: 'all 0.2s ease',
-                  boxShadow: '0 2px 6px rgba(124, 58, 237, 0.08)'
+                  boxShadow: '0 2px 6px rgba(4, 120, 87, 0.08)'
                 }}
                 onMouseEnter={(e) => e.currentTarget.style.transform = 'translateY(-1px)'}
                 onMouseLeave={(e) => e.currentTarget.style.transform = 'translateY(0)'}
@@ -859,7 +859,7 @@ export default function EmployeeDashboardRedesigned() {
                 <span>Applications:</span>
                 <span style={{
                   background: '#FFFFFF',
-                  color: C.purple || '#7C3AED',
+                  color: C.purple || '#047857',
                   padding: '1px 8px',
                   borderRadius: '10px',
                   fontWeight: 800,
@@ -1082,8 +1082,8 @@ export default function EmployeeDashboardRedesigned() {
                   fontWeight: 800,
                   padding: '2px 8px',
                   borderRadius: '10px',
-                  background: isPunchedOut ? '#D1FAE5' : isPunchedIn ? (shouldRemindCheckout ? '#FEE2E2' : '#DBEAFE') : '#FEF3C7',
-                  color: isPunchedOut ? '#065F46' : isPunchedIn ? (shouldRemindCheckout ? '#DC2626' : '#1D4ED8') : '#92400E'
+                  background: isPunchedOut ? '#D1FAE5' : isPunchedIn ? (shouldRemindCheckout ? '#FEE2E2' : '#d1fae5') : '#FEF3C7',
+                  color: isPunchedOut ? '#065F46' : isPunchedIn ? (shouldRemindCheckout ? '#DC2626' : '#047857') : '#92400E'
                 }}>
                   {isPunchedOut ? 'Completed' : isPunchedIn ? (shouldRemindCheckout ? 'Checkout Needed' : 'Working') : 'Not Marked'}
                 </span>
@@ -1117,7 +1117,7 @@ export default function EmployeeDashboardRedesigned() {
             onMouseEnter={(e) => {
               e.currentTarget.style.transform = 'translateY(-3px)';
               e.currentTarget.style.borderColor = C.purple;
-              e.currentTarget.style.boxShadow = '0 8px 22px rgba(139, 92, 246, 0.12)';
+              e.currentTarget.style.boxShadow = '0 8px 22px rgba(5, 150, 105, 0.12)';
             }}
             onMouseLeave={(e) => {
               e.currentTarget.style.transform = 'translateY(0)';
@@ -1257,7 +1257,7 @@ export default function EmployeeDashboardRedesigned() {
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(150px, 1fr))', gap: '10px', overflowX: 'auto', paddingBottom: '4px', marginBottom: '16px' }}>
             {[
-              { title: 'Total Applications', value: monthlyPerformanceTotal, description: 'For selected month', color: '#6366F1', background: '#EEF2FF', icon: FaFileAlt },
+              { title: 'Total Applications', value: monthlyPerformanceTotal, description: 'For selected month', color: '#059669', background: '#ECFDF5', icon: FaFileAlt },
               { title: 'Approved', value: monthlyStatusCounts.approved, description: 'Applications approved', color: '#059669', background: '#ECFDF5', icon: FaCheckCircle },
               { title: 'Pending', value: monthlyStatusCounts.pending, description: 'Applications in progress', color: '#D97706', background: '#FFFBEB', icon: FaClock },
               { title: 'Rejected', value: monthlyStatusCounts.rejected, description: 'Applications rejected', color: '#DC2626', background: '#FEF2F2', icon: FaExclamationCircle }
@@ -1637,8 +1637,8 @@ export default function EmployeeDashboardRedesigned() {
             {[
               { 
                 icon: FaCreditCard, 
-                color: '#8B5CF6', 
-                bg: '#F1EBFF', 
+                color: '#059669', 
+                bg: '#ECFDF5', 
                 title: 'Credit Cards', 
                 desc: 'Premium pre-approved credit cards', 
                 route: '/employee/credit-cards' 
@@ -1653,7 +1653,7 @@ export default function EmployeeDashboardRedesigned() {
               },
               { 
                 icon: FaCreditCard, 
-                color: '#3B82F6', 
+                color: '#10b981', 
                 bg: '#EAF2FF', 
                 title: 'Loan on Credit Card', 
                 desc: 'Instant limit-backed cash loans', 
@@ -1677,8 +1677,8 @@ export default function EmployeeDashboardRedesigned() {
               },
               { 
                 icon: FaLandmark, 
-                color: '#0D9488', 
-                bg: '#CCFBF1', 
+                color: '#059669', 
+                bg: '#D1FAE5', 
                 title: 'All Loans', 
                 desc: 'Business, home & collateral loans', 
                 route: '/employee/loans' 
@@ -1756,8 +1756,8 @@ export default function EmployeeDashboardRedesigned() {
             {[
               { 
                 icon: FaFileAlt, 
-                color: '#8B5CF6', 
-                bg: '#F1EBFF', 
+                color: '#059669', 
+                bg: '#ECFDF5', 
                 title: 'My Applications', 
                 desc: 'Track and submit client applications',
                 route: '/employee/applications'
@@ -1785,7 +1785,7 @@ export default function EmployeeDashboardRedesigned() {
               },
               { 
                 icon: FaUsers, 
-                color: '#3B82F6', 
+                color: '#10b981', 
                 bg: '#EAF2FF', 
                 title: 'My Team', 
                 desc: 'Team members & partner network',
@@ -1793,16 +1793,16 @@ export default function EmployeeDashboardRedesigned() {
               },
               { 
                 icon: FaGift, 
-                color: '#EC4899', 
-                bg: '#FCE7F3', 
+                color: '#10B981', 
+                bg: '#D1FAE5', 
                 title: 'Contests', 
                 desc: 'Competitions, targets & awards',
                 route: '/employee/contests'
               },
               { 
                 icon: FaComments, 
-                color: '#6366F1', 
-                bg: '#EEF2FF', 
+                color: '#059669', 
+                bg: '#ECFDF5', 
                 title: 'Team Messenger', 
                 desc: 'Direct staff messaging & queries',
                 route: '/employee/messenger'
@@ -1966,8 +1966,8 @@ export default function EmployeeDashboardRedesigned() {
                 {recentApplications.map((app, idx) => {
                   const statusRaw = String(app.status || 'Pending').toLowerCase();
                   let statusLabel = 'Under Review';
-                  let statusBg = '#EFF6FF';
-                  let statusColor = '#2563EB';
+                  let statusBg = '#ecfdf5';
+                  let statusColor = '#059669';
 
                   if (statusRaw === 'approved' || statusRaw === 'disbursed' || statusRaw === 'commission_released') {
                     statusLabel = 'Approved';

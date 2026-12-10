@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   View,
   Text,
@@ -9,7 +9,7 @@ import {
   ActivityIndicator,
   Image,
   Linking,
-  Dimensions,
+  useWindowDimensions,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../../contexts/AuthContext';
@@ -28,10 +28,7 @@ import { typography } from '../../theme/typography';
 import i18n from '../../i18n';
 import { useTranslation } from 'react-i18next';
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
-const CONTENT_WIDTH = SCREEN_WIDTH - spacing.md * 2;
 const GRID_GAP = 12;
-const EARN_CARD_WIDTH = (CONTENT_WIDTH - GRID_GAP) / 2;
 const BANNER_HEIGHT = 190;
 
 // Local banner assets (same images the website maps by filename)
@@ -51,11 +48,6 @@ const offerFallbackBanners = [
   { title: 'Smart EMI Credit Cards', image_url: 'smart emi.png', click_url: '/(app)/products?category=credit_card' },
   { title: 'HDFC Bank Pixel Credit Card', image_url: 'hdfc pixel card.png', click_url: '/(app)/products?category=credit_card' },
   { title: 'Exclusive Financial Offers', image_url: 'offerbanner.png', click_url: '/(app)/products' },
-];
-
-const teamFallbackBanners = [
-  { id: 'team-2', image: require('../../assets/images/team-banner.webp'), alt: 'Team Growth & Rewards', link: '/(app)/team' },
-  { id: 'refer', image: require('../../assets/images/reference-banner.webp'), alt: 'Refer and Earn', link: '/(app)/team' },
 ];
 
 const resolveBannerSource = (url: any): any => {
@@ -159,15 +151,15 @@ function BannerSlider({ slides, height = BANNER_HEIGHT, borderRadius = 24, fit =
 }
 
 // ── Earn Card (SELL & EARN grid) ──
-function EarnCard({ title, value, valueColor, bg, color, icon, onPress, cardBg, borderColor }: any) {
+function EarnCard({ title, value, valueColor, bg, color, icon, onPress, cardBg, borderColor, textColor, cardWidth }: any) {
   return (
     <TouchableOpacity
       activeOpacity={0.85}
       onPress={onPress}
-      style={[styles.earnCard, { backgroundColor: cardBg, borderColor }]}
+      style={[styles.earnCard, { width: cardWidth, backgroundColor: cardBg, borderColor }]}
     >
       <View style={styles.earnCardTop}>
-        <Text style={[styles.earnCardTitle, { color: '#111827' }]} numberOfLines={2}>{title}</Text>
+        <Text style={[styles.earnCardTitle, { color: textColor }]} numberOfLines={2}>{title}</Text>
         <View style={[styles.earnIconCircle, { backgroundColor: bg }]}>
           <Icon name={icon} size={19} color={color} />
         </View>
@@ -182,15 +174,15 @@ function EarnCard({ title, value, valueColor, bg, color, icon, onPress, cardBg, 
 
 // ── Section header with side lines (website style) ──
 function SectionHeader({ title, actionLabel, onAction }: { title: string; actionLabel?: string; onAction?: () => void }) {
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   return (
     <View style={styles.sectionHeaderRow}>
-      <View style={[styles.sectionLine, { backgroundColor: '#B9A6EA' }]} />
-      <Text style={[styles.sectionHeaderTitle, { color: isDark ? colors.text : '#111827' }]}>{title}</Text>
-      <View style={[styles.sectionLine, { backgroundColor: '#B9A6EA' }]} />
+      <View style={[styles.sectionLine, { backgroundColor: colors.primary + '55' }]} />
+      <Text style={[styles.sectionHeaderTitle, { color: colors.text }]}>{title}</Text>
+      <View style={[styles.sectionLine, { backgroundColor: colors.primary + '55' }]} />
       {actionLabel && onAction ? (
         <TouchableOpacity onPress={onAction} style={styles.sectionAction}>
-          <Text style={styles.sectionActionText}>{actionLabel} →</Text>
+          <Text style={[styles.sectionActionText, { color: colors.primary }]}>{actionLabel} →</Text>
         </TouchableOpacity>
       ) : null}
     </View>
@@ -222,7 +214,7 @@ const QUICK_ACCESS = [
 
 const SELL_EARN_CARDS = [
   { id: 'personal-loan', title: 'Personal Loan', value: '₹5 Lakh', valueColor: '#2FA35B', bg: '#E3F5EA', color: '#2FA35B', icon: 'cash', route: '/(app)/products?category=personal_loan' },
-  { id: 'credit-cards', title: 'Credit Cards', value: '₹1 Lakh', valueColor: '#6E3FD6', bg: '#EEE9FB', color: '#6E3FD6', icon: 'credit-card', route: '/(app)/products?category=credit_card' },
+  { id: 'credit-cards', title: 'Credit Cards', value: '₹1 Lakh', valueColor: '#1B74BB', bg: '#EBF3FB', color: '#1B74BB', icon: 'credit-card', route: '/(app)/products?category=credit_card' },
   { id: 'insurance', title: 'Insurance', value: '₹5 Lakh', valueColor: '#E8862E', bg: '#FCE7E1', color: '#E8862E', icon: 'shield', route: '/(app)/products?category=insurance' },
   { id: 'bank-accounts', title: 'Bank Accounts', value: '₹10k', valueColor: '#3A78D6', bg: '#E2ECFB', color: '#3A78D6', icon: 'business', route: '/(app)/products?category=bank_account' },
   { id: 'demat', title: 'Demat Accounts', value: '₹10k', valueColor: '#E0473E', bg: '#FCE7E1', color: '#E0473E', icon: 'trending-up', route: '/(app)/products?category=demat' },
@@ -232,8 +224,13 @@ const SELL_EARN_CARDS = [
 export default function PartnerDashboardScreen() {
   useTranslation(); // subscribe to language changes
   const router = useRouter();
-  const { user, logout } = useAuth();
+  const { width: screenWidth } = useWindowDimensions();
+  const { user } = useAuth();
   const { colors, isDark } = useTheme();
+
+  const cols = screenWidth >= 768 ? 3 : 2;
+  const contentWidth = Math.min(screenWidth, 1200) - spacing.md * 2;
+  const earnCardWidth = (contentWidth - GRID_GAP * (cols - 1)) / cols;
 
   const [loading, setLoading] = useState<boolean>(true);
   const [refreshing, setRefreshing] = useState<boolean>(false);
@@ -243,7 +240,6 @@ export default function PartnerDashboardScreen() {
   const [walletData, setWalletData] = useState<any>(null);
   const [profileData, setProfileData] = useState<any>(null);
   const [offerBanners, setOfferBanners] = useState<any[]>([]);
-  const [teamBanners, setTeamBanners] = useState<any[]>([]);
   const [leads, setLeads] = useState<any[]>([]);
 
 
@@ -253,12 +249,11 @@ export default function PartnerDashboardScreen() {
       else setLoading(true);
       setError(null);
 
-      const [dashRes, wallRes, profRes, offerRes, teamRes, leadsRes] = await Promise.allSettled([
+      const [dashRes, wallRes, profRes, offerRes, leadsRes] = await Promise.allSettled([
         fetchPartnerDashboard(),
         fetchPartnerWallet(),
         fetchPartnerProfile(),
         fetchPartnerBanners('offer'),
-        fetchPartnerBanners('partner'),
         fetchLeads({ limit: 100 }),
       ]);
 
@@ -275,10 +270,6 @@ export default function PartnerDashboardScreen() {
         const list = offerRes.value?.data;
         setOfferBanners(Array.isArray(list) ? list : []);
       }
-      if (teamRes.status === 'fulfilled') {
-        const list = teamRes.value?.data;
-        setTeamBanners(Array.isArray(list) && list.length > 0 ? list : []);
-      }
       if (leadsRes.status === 'fulfilled' && leadsRes.value?.success && Array.isArray(leadsRes.value.data)) {
         setLeads(leadsRes.value.data);
       }
@@ -294,6 +285,23 @@ export default function PartnerDashboardScreen() {
     loadDashboard();
   }, [loadDashboard]);
 
+  // Urgent queries queue (mirrors website PartnerActionableQueues)
+  const urgentQueries = useMemo(() => {
+    return leads
+      .filter((app: any) => {
+        const st = String(app.status || app.stage || '').toLowerCase();
+        return st.includes('query') || st.includes('action') || st.includes('missing') || st.includes('mismatch');
+      })
+      .slice(0, 5)
+      .map((app: any) => ({
+        id: app.application_number || app.id,
+        customer: app.customer_name || app.full_name || app.name || 'Customer',
+        bank: app.bank_name || app.bank_code || 'Bank Partner',
+        issue: app.query_description || app.remark || 'Action Required by Bank',
+        sla: app.sla_remaining || '4 hrs SLA',
+      }));
+  }, [leads]);
+
   if (loading) {
     return (
       <View style={[styles.centerContainer, { backgroundColor: colors.bg }]}>
@@ -306,32 +314,23 @@ export default function PartnerDashboardScreen() {
   const partnerProfile = profileData?.partner || profileData || user || {};
   const partnerName = user?.full_name || partnerProfile.full_name || partnerProfile.name || 'Partner';
   const partnerCode = user?.partner_code || partnerProfile.partner_code || partnerProfile.Partner_code || '';
+  const accountStatus = String(user?.status || partnerProfile.status || 'active').toLowerCase();
   const kycStatus = (partnerProfile.kyc_status || 'pending').toLowerCase();
 
   const wallet = walletData?.wallet || walletData || {};
   const walletBalance = `₹${Number(wallet.available_balance || wallet.balance || 0).toLocaleString('en-IN')}`;
+  const totalLeadsCount = leads.length;
+  const approvedLeadsCount = leads.filter((l: any) => String(l.status || '').toLowerCase() === 'approved').length;
 
-  // Offer banner slides — image only, no text overlay (same as home page banner)
+  // Offer banner slides — include title/subtitle when present
   const offerSlides = (offerBanners.length > 0 ? offerBanners : offerFallbackBanners).map((b: any) => ({
     id: b.id,
+    title: b.title,
+    subtitle: b.subtitle,
     image_url: b.image_url,
     image: resolveBannerSource(b.image_url || b.image),
     click_url: b.click_url,
   }));
-
-  // Team & Referral slides — images only, no text overlay
-  const teamSlides = (teamBanners.length > 0
-    ? teamBanners.map((b: any) => ({
-        id: `dyn-${b.id}`,
-        image: resolveBannerSource(b.image_url || b.image),
-        image_url: b.image_url,
-        click_url: b.click_url || (user?.role === 'TEAM_MEMBER' ? '/partner-referrals' : '/team'),
-      }))
-    : teamFallbackBanners.map((b: any) => ({
-        ...b,
-        link: user?.role === 'TEAM_MEMBER' ? '/(app)/partner-referrals' : b.link,
-      }))
-  );
 
   // Recent applications from leads (website uses /leads for partners)
   const recentApps = leads.slice(0, 5).map((item: any) => {
@@ -402,6 +401,19 @@ export default function PartnerDashboardScreen() {
         </View>
       ) : null}
 
+      {/* Account Inactive Banner (mirrors website PartnerLayout) */}
+      {accountStatus === 'inactive' && (
+        <View style={[styles.kycBanner, { borderColor: colors.border, backgroundColor: isDark ? colors.card : '#F1F5F9' }]}>
+          <Icon name="alert-circle" size={18} color={colors.textMid} />
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.kycTitle, { color: colors.text }]}>Account Inactive</Text>
+            <Text style={[styles.kycSub, { color: colors.textLight }]}>
+              Your account is currently inactive. Some features may be limited.
+            </Text>
+          </View>
+        </View>
+      )}
+
       {/* KYC Banner (website: shown when KYC not approved) */}
       {kycStatus !== 'approved' && (
         <View style={[styles.kycBanner, { borderColor: kycStatus === 'rejected' ? '#EF4444' : '#F59E0B', backgroundColor: kycStatus === 'rejected' ? 'rgba(239,68,68,0.08)' : 'rgba(245,158,11,0.08)' }]}>
@@ -426,10 +438,60 @@ export default function PartnerDashboardScreen() {
         </View>
       )}
 
-      {/* Offer Banners — auto-rotating hero, image only, full image visible */}
-      <BannerSlider slides={offerSlides} height={175} borderRadius={8} fit="contain" bgColor={isDark ? '#0F172A' : '#F5F3FF'} />
+      {/* Urgent Bank Queries (mirrors website PartnerActionableQueues) */}
+      {urgentQueries.length > 0 && (
+        <View style={[styles.urgentCard, { backgroundColor: colors.card, borderColor: isDark ? '#991B1B' : '#FCA5A5' }]}>
+          <View style={styles.urgentHeader}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Icon name="alert-circle" size={18} color="#DC2626" />
+              <Text style={[styles.urgentTitle, { color: colors.text }]}>
+                Urgent Bank Queries ({urgentQueries.length})
+              </Text>
+            </View>
+            <View style={styles.urgentBadge}>
+              <Text style={styles.urgentBadgeText}>Action Required</Text>
+            </View>
+          </View>
+          {urgentQueries.map((q, idx) => (
+            <TouchableOpacity
+              key={`${q.id}-${idx}`}
+              style={[styles.urgentRow, { backgroundColor: isDark ? colors.bgSecondary : '#FFF5F5', borderColor: isDark ? '#7F1D1D' : '#FECDD3' }]}
+              onPress={() => router.push('/(app)/partner-applications' as any)}
+            >
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.urgentCustomer, { color: colors.text }]}>
+                  {q.customer} <Text style={{ color: colors.primary }}>({q.bank})</Text>
+                </Text>
+                <Text style={styles.urgentIssue} numberOfLines={1}>{q.issue}</Text>
+              </View>
+              <Text style={styles.urgentResolve}>Resolve →</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      )}
 
-      {/* SELL & EARN grid (website: 2-col on mobile) */}
+      {/* Quick KPI Summary Strip */}
+      <View style={[styles.kpiStrip, { backgroundColor: colors.card, borderColor: colors.border }]}>
+        <TouchableOpacity style={styles.kpiItem} onPress={() => router.push('/(app)/wallet' as any)}>
+          <Text style={[styles.kpiVal, { color: isDark ? colors.accent : '#15803D' }]}>{walletBalance}</Text>
+          <Text style={[styles.kpiLbl, { color: colors.textLight }]}>Wallet Balance</Text>
+        </TouchableOpacity>
+        <View style={[styles.kpiDivider, { backgroundColor: colors.border }]} />
+        <TouchableOpacity style={styles.kpiItem} onPress={() => router.push('/(app)/partner-applications' as any)}>
+          <Text style={[styles.kpiVal, { color: colors.primary }]}>{totalLeadsCount}</Text>
+          <Text style={[styles.kpiLbl, { color: colors.textLight }]}>Total Leads</Text>
+        </TouchableOpacity>
+        <View style={[styles.kpiDivider, { backgroundColor: colors.border }]} />
+        <TouchableOpacity style={styles.kpiItem} onPress={() => router.push('/(app)/partner-applications' as any)}>
+          <Text style={[styles.kpiVal, { color: colors.text }]}>{approvedLeadsCount}</Text>
+          <Text style={[styles.kpiLbl, { color: colors.textLight }]}>Approved</Text>
+        </TouchableOpacity>
+      </View>
+
+      {/* Offer Banners — auto-rotating hero */}
+      <BannerSlider slides={offerSlides} height={175} borderRadius={16} fit="cover" bgColor={colors.card} />
+
+      {/* SELL & EARN grid */}
       <SectionHeader title={i18n.t('partner_dashboard.sell_earn','SELL & EARN')} actionLabel="View All" onAction={() => router.push('/(app)/products' as any)} />
       <View style={styles.earnGrid}>
         {SELL_EARN_CARDS.map((card) => (
@@ -441,16 +503,14 @@ export default function PartnerDashboardScreen() {
             bg={card.bg}
             color={card.color}
             icon={card.icon}
-            cardBg={isDark ? colors.card : '#FFFFFF'}
-            borderColor={isDark ? colors.border : 'rgba(0,0,0,0.04)'}
+            cardWidth={earnCardWidth}
+            textColor={colors.text}
+            cardBg={colors.card}
+            borderColor={colors.border}
             onPress={() => router.push(card.route as any)}
           />
         ))}
       </View>
-
-      {/* Team & Referral Banners — same dimensions as offer/home banner, images only */}
-      <Text style={[styles.teamSectionTitle, { color: isDark ? colors.text : '#111827' }]}>{i18n.t('partner_dashboard.team_amp_referral_banners','TEAM &amp; REFERRAL BANNERS')} </Text>
-      <BannerSlider slides={teamSlides} height={175} borderRadius={20} fit="contain" bgColor={isDark ? '#0F172A' : '#F5F3FF'} />
 
       {/* Quick Access categories (website: QuickAccessSection) */}
       <SectionHeader title={i18n.t('partner_dashboard.quick_access','QUICK ACCESS')} />
@@ -497,20 +557,20 @@ export default function PartnerDashboardScreen() {
         <View style={[styles.panelCard, { backgroundColor: isDark ? colors.card : '#FFFFFF', borderColor: colors.border }]}>
           <View style={styles.panelHeaderRow}>
             <Text style={[styles.panelTitle, { color: isDark ? colors.text : '#111827' }]}>{i18n.t('partner_dashboard.recent_applications','Recent Applications')} </Text>
-            <TouchableOpacity onPress={() => router.push('/(app)/applications' as any)}>
-              <Text style={styles.panelLink}>{i18n.t('partner_dashboard.view_all','View All')} </Text>
+            <TouchableOpacity onPress={() => router.push('/(app)/partner-applications' as any)}>
+              <Text style={[styles.panelLink, { color: colors.primary }]}>{i18n.t('partner_dashboard.view_all','View All')} </Text>
             </TouchableOpacity>
           </View>
           {recentApps.length === 0 ? (
-            <View style={styles.emptyState}>
-              <View style={styles.emptyIconCircle}>
-                <Icon name="people" size={20} color="#6E3FD6" />
+            <View style={[styles.emptyState, { borderColor: colors.primary + '40', backgroundColor: colors.primarySoft }]}>
+              <View style={[styles.emptyIconCircle, { backgroundColor: colors.primary + '1A' }]}>
+                <Icon name="people" size={20} color={colors.primary} />
               </View>
-              <Text style={[styles.emptyTitle, { color: isDark ? colors.text : '#111827' }]}>{i18n.t('partner_dashboard.no_recent_applications_yet','No recent applications yet')} </Text>
-              <Text style={[styles.emptyDesc, { color: isDark ? colors.textLight : '#6B7280' }]}>
+              <Text style={[styles.emptyTitle, { color: colors.text }]}>{i18n.t('partner_dashboard.no_recent_applications_yet','No recent applications yet')} </Text>
+              <Text style={[styles.emptyDesc, { color: colors.textLight }]}>
                 Share credit cards and loan links with customers to start earning commissions.
               </Text>
-              <TouchableOpacity style={styles.exploreBtn} onPress={() => router.push('/(app)/products' as any)}>
+              <TouchableOpacity style={[styles.exploreBtn, { backgroundColor: colors.primary }]} onPress={() => router.push('/(app)/products' as any)}>
                 <Text style={styles.exploreBtnText}>{i18n.t('partner_dashboard.explore_products','Explore Products')} </Text>
                 <Icon name="chevron-right" size={14} color="#FFFFFF" />
               </TouchableOpacity>
@@ -649,16 +709,6 @@ const styles = StyleSheet.create({
     marginLeft: 4,
     textTransform: 'uppercase',
   },
-  teamSectionTitle: {
-    fontWeight: '800',
-    fontSize: 13,
-    letterSpacing: 0.5,
-    marginTop: 24,
-    marginBottom: 8,
-    marginLeft: 4,
-    textTransform: 'uppercase',
-  },
-
   sliderWrap: {
     width: '100%',
     overflow: 'hidden',
@@ -712,7 +762,7 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
   },
   sectionAction: { position: 'absolute', right: 0 },
-  sectionActionText: { color: '#6E3FD6', fontSize: 12.5, fontWeight: '700' },
+  sectionActionText: { color: '#1B74BB', fontSize: 12.5, fontWeight: '700' },
 
   earnGrid: {
     flexDirection: 'row',
@@ -720,7 +770,6 @@ const styles = StyleSheet.create({
     gap: GRID_GAP,
   },
   earnCard: {
-    width: EARN_CARD_WIDTH,
     borderRadius: 16,
     paddingHorizontal: 10,
     paddingVertical: 12,
@@ -728,6 +777,51 @@ const styles = StyleSheet.create({
     minHeight: 120,
     justifyContent: 'space-between',
   },
+  urgentCard: {
+    borderRadius: 16,
+    borderWidth: 1.5,
+    padding: 14,
+    marginBottom: spacing.md,
+    gap: 10,
+  },
+  urgentHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  urgentTitle: { fontSize: 14, fontWeight: '800' },
+  urgentBadge: {
+    backgroundColor: '#FEE2E2',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
+  },
+  urgentBadgeText: { fontSize: 10.5, fontWeight: '800', color: '#991B1B' },
+  urgentRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderWidth: 1,
+    borderRadius: 12,
+    padding: 10,
+    gap: 10,
+  },
+  urgentCustomer: { fontSize: 13, fontWeight: '700' },
+  urgentIssue: { fontSize: 11.5, color: '#DC2626', fontWeight: '600', marginTop: 2 },
+  urgentResolve: { fontSize: 12, fontWeight: '800', color: '#1B74BB' },
+  kpiStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 16,
+    borderWidth: 1,
+    paddingVertical: 12,
+    paddingHorizontal: 8,
+    marginBottom: spacing.md,
+  },
+  kpiItem: { flex: 1, alignItems: 'center' },
+  kpiVal: { fontSize: 16, fontWeight: '800' },
+  kpiLbl: { fontSize: 10.5, fontWeight: '600', marginTop: 2 },
+  kpiDivider: { width: 1, height: 28 },
   earnCardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 4 },
   earnCardTitle: { fontWeight: '700', fontSize: 13, flex: 1, lineHeight: 16 },
   earnIconCircle: { width: 36, height: 36, borderRadius: 18, justifyContent: 'center', alignItems: 'center' },
@@ -748,7 +842,7 @@ const styles = StyleSheet.create({
   },
   panelTitle: { fontSize: 14, fontWeight: '800', marginBottom: 12 },
   panelHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
-  panelLink: { color: '#6E3FD6', fontSize: 12, fontWeight: '700' },
+  panelLink: { color: '#1B74BB', fontSize: 12, fontWeight: '700' },
 
   qaActionRow: {
     flexDirection: 'row',
@@ -791,7 +885,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 7,
     borderRadius: 10,
-    backgroundColor: '#6E3FD6',
+    backgroundColor: '#1B74BB',
   },
   exploreBtnText: { color: '#FFFFFF', fontSize: 12, fontWeight: '800' },
 

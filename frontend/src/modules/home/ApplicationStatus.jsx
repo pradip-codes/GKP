@@ -52,7 +52,7 @@ export default function ApplicationStatus() {
       case 'REJECTED':
         return { label: 'Not Selected', icon: <FaTimesCircle />, bg: '#FEE2E2', color: '#991B1B' };
       default:
-        return { label: 'Application Registered', icon: <FaCheckCircle />, bg: '#DBEAFE', color: '#1E40AF' };
+        return { label: 'Application Registered', icon: <FaCheckCircle />, bg: '#d1fae5', color: '#065f46' };
     }
   };
 

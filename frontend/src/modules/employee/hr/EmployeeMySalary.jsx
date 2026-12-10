@@ -19,7 +19,7 @@ export default function EmployeeMySalary() {
   return (
     <div style={{ padding: '28px 30px', maxWidth: 1120, margin: '0 auto', width: '100%', overflowY: 'auto' }}>
       <header style={{ marginBottom: 22 }}>
-        <div style={{ color: C.employeePrimary || '#0F766E', fontSize: 12, fontWeight: 800, letterSpacing: 1, textTransform: 'uppercase' }}>HR Department</div>
+        <div style={{ color: C.employeePrimary || '#047857', fontSize: 12, fontWeight: 800, letterSpacing: 1, textTransform: 'uppercase' }}>HR Department</div>
         <h1 style={{ color: C.text, fontSize: 28, fontWeight: 900, margin: '7px 0' }}>My Salary</h1>
         <p style={{ color: C.textMid, margin: 0 }}>Salary information from your employee record and incentive transactions.</p>
       </header>
