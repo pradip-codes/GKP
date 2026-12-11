@@ -67,13 +67,7 @@ const CustomerShareApplyForm = lazy(() => import('../modules/customer/CustomerSh
 const CustomerTrackApplication = lazy(() => import('../modules/customer/CustomerTrackApplication'));
 const MessengerView = lazy(() => import('../modules/messenger/MessengerView'));
 
-// Services Pages
-const MoneyTransfer = lazy(() => import('../modules/cms/MoneyTransfer'));
-const Recharge = lazy(() => import('../modules/cms/Recharge'));
-const Electricity = lazy(() => import('../modules/cms/Electricity'));
-const LoanRepay = lazy(() => import('../modules/cms/LoanRepay'));
-const Fastag = lazy(() => import('../modules/cms/Fastag'));
-const ComingSoon = lazy(() => import('../modules/cms/ComingSoon'));
+// Services Pages — all service routes render Home
 
 // Product Lead Gen
 const ProductDetails = lazy(() => import('../modules/products/ProductDetails'));
@@ -233,17 +227,17 @@ const AppRoutes = () => {
         <Route path="/employee/login" element={<Navigate to="/login" replace />} />
 
         {/* Dynamic CMS Service Pages */}
-        <Route path="/recharge" element={<ComingSoon />} />
-        <Route path="/electricity" element={<ComingSoon />} />
-        <Route path="/loan-repay" element={<ComingSoon />} />
-        <Route path="/fastag" element={<ComingSoon />} />
-        <Route path="/money-transfer" element={<ComingSoon />} />
-        <Route path="/cms/money-transfer" element={<ComingSoon />} />
-        <Route path="/cms/recharge" element={<ComingSoon />} />
-        <Route path="/cms/electricity" element={<ComingSoon />} />
-        <Route path="/cms/loan-repay" element={<ComingSoon />} />
-        <Route path="/cms/fastag" element={<ComingSoon />} />
-        <Route path="/cms/coming-soon" element={<ComingSoon />} />
+        <Route path="/recharge" element={<Home />} />
+        <Route path="/electricity" element={<Home />} />
+        <Route path="/loan-repay" element={<Home />} />
+        <Route path="/fastag" element={<Home />} />
+        <Route path="/money-transfer" element={<Home />} />
+        <Route path="/cms/money-transfer" element={<Home />} />
+        <Route path="/cms/recharge" element={<Home />} />
+        <Route path="/cms/electricity" element={<Home />} />
+        <Route path="/cms/loan-repay" element={<Home />} />
+        <Route path="/cms/fastag" element={<Home />} />
+        <Route path="/cms/coming-soon" element={<Home />} />
 
         {/* Lead Gen & Dynamic Product Details Flow */}
         <Route path="/products/:category/:slug/apply" element={<ApplyForm />} />
