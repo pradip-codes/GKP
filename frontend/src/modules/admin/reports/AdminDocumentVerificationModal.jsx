@@ -504,6 +504,7 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
   const [primaryDeclineCode, setPrimaryDeclineCode] = useState(initialPrimaryDecline);
   const [secondaryDeclineCode, setSecondaryDeclineCode] = useState(initialSecondaryDecline);
   const [declineCode, setDeclineCode] = useState(initialPrimaryDecline);
+  const [hdfcDeclineCodeChanged, setHdfcDeclineCodeChanged] = useState(false);
   const [declineRemark, setDeclineRemark] = useState(sanitizeVal(application?.decline_remark) || sanitizeVal(application?.physical_details?.decline_remark) || '');
   const [secondaryDeclineRemark, setSecondaryDeclineRemark] = useState(sanitizeVal(application?.secondary_decline_description) || sanitizeVal(application?.physical_details?.secondary_decline_description) || '');
   const normalizeQueryableRemark = (val) => {
@@ -842,6 +843,7 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
         setPrimaryDeclineCode(fetchedPrimaryDecline);
         setSecondaryDeclineCode(fetchedSecondaryDecline);
         setDeclineCode(fetchedPrimaryDecline);
+        setHdfcDeclineCodeChanged(false);
         setDeclineRemark(sanitizeVal(app.decline_remark) || sanitizeVal(pd.decline_remark) || sanitizeVal(app.decline_description) || sanitizeVal(pd.decline_description) || '');
         setSecondaryDeclineRemark(sanitizeVal(app.secondary_decline_description) || sanitizeVal(pd.secondary_decline_description) || '');
         setQueryableRemark(
@@ -1008,7 +1010,7 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
           curing_designation: getHdfcCuringDesignation(declineCode) || undefined,
           decline_remark: declineRemark || (declineCode === 'CIBIL decline' ? 'CIBIL decline' : undefined),
           queryable_remark: queryableRemark || 'NOT REQUIRED',
-          queryable_sales_remark: queryableSalesRemark || undefined,
+          queryable_sales_remark: hdfcDeclineCodeChanged ? queryableSalesRemark : (queryableSalesRemark || undefined),
           digital_remark: digitalRemark || 'None',
           address_type: addressType || 'Current Address',
           curing_address_type: addressType || 'Current Address',
@@ -3504,6 +3506,11 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
                                   value={declineCode || 'None'}
                                   onChange={(e) => {
                                     const selectedCode = e.target.value;
+                                    if (selectedCode !== declineCode) {
+                                      setHdfcDeclineCodeChanged(true);
+                                      setQueryableSalesRemark('');
+                                      setDigitalRemark('');
+                                    }
                                     setDeclineCode(selectedCode);
                                     if (selectedCode === 'None' || selectedCode === '') {
                                       setDeclineRemark('');
@@ -3621,7 +3628,15 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
                                 type="text"
                                 disabled={!canEditRemark}
                                 value={declineCode}
-                                onChange={(e) => setDeclineCode(e.target.value)}
+                                onChange={(e) => {
+                                  const selectedCode = e.target.value;
+                                  if ((isHdfcBank || isTataCobrandHdfc) && selectedCode !== declineCode) {
+                                    setHdfcDeclineCodeChanged(true);
+                                    setQueryableSalesRemark('');
+                                    setDigitalRemark('');
+                                  }
+                                  setDeclineCode(selectedCode);
+                                }}
                                 placeholder="Enter Decline Code"
                                 style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px', background: !canEditRemark ? '#f8fafc' : '#fff' }}
                               />
