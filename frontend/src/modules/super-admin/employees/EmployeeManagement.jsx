@@ -601,6 +601,42 @@ Generated On        : ${new Date().toLocaleString()}
     URL.revokeObjectURL(url);
   };
 
+  const [apptLetterLoading, setApptLetterLoading] = useState(false);
+
+  const handleGenerateAppointmentLetter = async (emp) => {
+    const target = emp || drawerEmp;
+    if (!target || apptLetterLoading) return;
+    setApptLetterLoading(true);
+    try {
+      const res = await api.post(`/hr/employees/${target.id}/generate-appointment-letter`);
+      const payload = res.data?.data || {};
+      const fileName = payload.file_name || `Appointment_Letter_${target.employee_code || target.employee_id || target.id}.pdf`;
+      let blob = null;
+      if (payload.pdf_base64) {
+        const bin = atob(payload.pdf_base64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        blob = new Blob([bytes], { type: 'application/pdf' });
+      } else if (payload.document_url) {
+        const fileRes = await fetch(payload.document_url);
+        if (fileRes.ok) blob = await fileRes.blob();
+      }
+      if (!blob) throw new Error('PDF data not received');
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', fileName);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      alert(err.response?.data?.message || err.message || 'Failed to generate appointment letter');
+    } finally {
+      setApptLetterLoading(false);
+    }
+  };
+
   const handleSendKycLink = async (emp) => {
     const target = emp || drawerEmp;
     if (!target) return;
@@ -2404,6 +2440,30 @@ Generated On        : ${new Date().toLocaleString()}
                           <button
                             onClick={(e) => {
                               e.stopPropagation();
+                              handleGenerateAppointmentLetter(emp);
+                            }}
+                            disabled={apptLetterLoading}
+                            style={{
+                              background: '#F0FDF4',
+                              border: '1px solid #BBF7D0',
+                              borderRadius: '8px',
+                              height: '32px',
+                              padding: '0 10px',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              cursor: apptLetterLoading ? 'wait' : 'pointer',
+                              color: '#15803D',
+                              fontSize: '11px',
+                              fontWeight: 800
+                            }}
+                            title="Generate & download Appointment Letter PDF"
+                          >
+                            {apptLetterLoading ? '...' : 'Letter'}
+                          </button>
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
                               promptDeleteEmp(emp, 'temporary');
                             }}
                             style={{
@@ -2552,6 +2612,33 @@ Generated On        : ${new Date().toLocaleString()}
                               title="View & manage employee profile"
                             >
                               <FaEllipsisV />
+                            </button>
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleGenerateAppointmentLetter(emp);
+                              }}
+                              disabled={apptLetterLoading}
+                              style={{
+                                background: 'transparent',
+                                border: '1px solid #BBF7D0',
+                                cursor: apptLetterLoading ? 'wait' : 'pointer',
+                                color: '#15803D',
+                                fontSize: '12px',
+                                fontWeight: 800,
+                                padding: '6px 9px',
+                                borderRadius: '8px',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                marginLeft: '6px',
+                                transition: 'all 0.15s ease'
+                              }}
+                              onMouseEnter={(e) => { e.currentTarget.style.background = '#F0FDF4'; }}
+                              onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
+                              title="Generate & download Appointment Letter PDF"
+                            >
+                              {apptLetterLoading ? '...' : 'Letter'}
                             </button>
                             <button
                               onClick={(e) => {
@@ -6129,6 +6216,27 @@ Generated On        : ${new Date().toLocaleString()}
                           ✓ Approve KYC & Activate Account Now
                         </button>
                       )}
+                    </div>
+
+                    {/* Appointment Letter Generation */}
+                    <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '12px', padding: '16px' }}>
+                      <div style={{ fontSize: '14px', fontWeight: 900, color: C.text, marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        <FaFileAlt style={{ color: C.teal }} /> Appointment Letter
+                      </div>
+                      <p style={{ fontSize: '12px', color: C.textMid, margin: '0 0 12px' }}>
+                        Auto-generates the official 7-page YOHESA appointment letter (letter, salary annexure, terms, declaration, code of conduct, confidentiality & acknowledgement) using the employee's onboarding data, and saves it to Employee Documents.
+                      </p>
+                      <button
+                        onClick={() => handleGenerateAppointmentLetter(drawerEmp)}
+                        disabled={apptLetterLoading || !drawerEmp}
+                        style={{
+                          width: '100%', padding: '10px', border: 'none', borderRadius: '8px',
+                          background: C.teal || '#0F766E', color: '#fff', fontWeight: 900, fontSize: '13px',
+                          cursor: apptLetterLoading ? 'wait' : 'pointer', opacity: apptLetterLoading ? 0.7 : 1
+                        }}
+                      >
+                        {apptLetterLoading ? 'Generating...' : '📄 Generate & Download Appointment Letter'}
+                      </button>
                     </div>
 
                     {/* 360° Identity Form Fields */}

@@ -736,6 +736,120 @@ router.post('/kyc/:id/verify', async (req, res, next) => {
   }
 });
 
+// ── Appointment Letter Generation (HR / ADMIN / SUPER_ADMIN) ──
+const { generateAppointmentLetterPdf } = require('../../services/pdf/appointmentLetterPdf.service');
+const { uploadToS3 } = require('../../services/aws/s3.service');
+
+router.post('/employees/:id/generate-appointment-letter', async (req, res, next) => {
+  try {
+    const empId = req.params.id;
+    const { rows } = await query(
+      `SELECT e.id, e.employee_id, e.user_id, e.full_name AS emp_full_name, e.designation,
+              e.branch_office, e.joining_date, e.offered_salary, e.annual_ctc, e.current_address AS emp_address,
+              u.full_name AS user_full_name,
+              c.full_name AS cand_full_name, c.current_address AS cand_address, c.branch_office AS cand_branch,
+              jd.current_address AS jd_current_address, jd.permanent_address AS jd_permanent_address
+       FROM employees e
+       LEFT JOIN users u ON u.id = e.user_id
+       LEFT JOIN LATERAL (
+         SELECT full_name, current_address, branch_office
+         FROM employee_candidates
+         WHERE user_id = e.user_id
+         ORDER BY created_at DESC NULLS LAST
+         LIMIT 1
+       ) c ON true
+       LEFT JOIN LATERAL (
+         SELECT current_address, permanent_address
+         FROM employee_joining_details
+         WHERE employee_id = e.id
+         ORDER BY created_at DESC NULLS LAST
+         LIMIT 1
+       ) jd ON true
+       WHERE e.id = $1`,
+      [empId]
+    );
+
+    if (rows.length === 0) {
+      return res.status(404).json({ success: false, message: 'Employee not found' });
+    }
+    const emp = rows[0];
+
+    const missing = [];
+    if (!emp.joining_date) missing.push('joining_date');
+    if (!(parseFloat(emp.offered_salary) > 0)) missing.push('offered_salary');
+    if (!emp.designation || !String(emp.designation).trim()) missing.push('designation');
+    const branch = (emp.branch_office && String(emp.branch_office).trim()) ||
+      (emp.cand_branch && String(emp.cand_branch).trim()) || '';
+    if (!branch) missing.push('branch_office');
+
+    if (missing.length > 0) {
+      return res.status(400).json({
+        success: false,
+        message: `Cannot generate appointment letter. Missing mandatory fields: ${missing.join(', ')}`,
+        missing_fields: missing
+      });
+    }
+
+    const rawAddress = emp.jd_current_address || emp.jd_permanent_address || emp.cand_address || emp.emp_address || '';
+    const addressLines = String(rawAddress)
+      .split(/[,;\n]+/)
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .slice(0, 5);
+
+    const pdfBuffer = await generateAppointmentLetterPdf({
+      candidateName: emp.emp_full_name || emp.user_full_name || emp.cand_full_name || 'Employee',
+      addressLines,
+      employeeCode: emp.employee_id || '',
+      designation: String(emp.designation).trim(),
+      location: branch,
+      joiningDate: emp.joining_date,
+      monthlySalary: parseFloat(emp.offered_salary) || 0,
+      annualCtc: parseFloat(emp.annual_ctc) || Math.round((parseFloat(emp.offered_salary) || 0) * 12)
+    });
+
+    const empCode = emp.employee_id || String(emp.id).slice(0, 8);
+    const fileName = `Appointment_Letter_${empCode}.pdf`;
+
+    // Persist to employee_documents so it appears in the Employee Portal
+    let documentUrl = null;
+    try {
+      const s3Res = await uploadToS3(pdfBuffer, fileName, 'employees/appointment-letters');
+      documentUrl = s3Res.url;
+      const existing = await query(
+        `SELECT id FROM employee_documents WHERE employee_id = $1 AND document_type = 'appointment_letter' ORDER BY created_at DESC LIMIT 1`,
+        [emp.id]
+      );
+      if (existing.rows.length > 0) {
+        await query(
+          `UPDATE employee_documents SET document_url = $1, document_key = $2, document_file_name = $3, verification_status = 'VERIFIED', updated_at = NOW() WHERE id = $4`,
+          [s3Res.url, s3Res.key, fileName, existing.rows[0].id]
+        );
+      } else {
+        await query(
+          `INSERT INTO employee_documents (employee_id, document_type, document_url, document_key, document_file_name, verification_status)
+           VALUES ($1, 'appointment_letter', $2, $3, $4, 'VERIFIED')`,
+          [emp.id, s3Res.url, s3Res.key, fileName]
+        );
+      }
+    } catch (s3Err) {
+      logger.warn(`Appointment letter S3 upload failed for employee ${emp.id}: ${s3Err.message}`);
+    }
+
+    res.json({
+      success: true,
+      message: 'Appointment letter generated',
+      data: {
+        file_name: fileName,
+        document_url: documentUrl,
+        pdf_base64: pdfBuffer.toString('base64')
+      }
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // ── HR Attendance History & Payslip Requests ──
 const hrPayslipsAttendanceRouter = require('./hr.payslips-attendance.routes.js');
 router.use('/', hrPayslipsAttendanceRouter);
