@@ -127,8 +127,15 @@ async function ensureEmployeeSchema() {
           ADD COLUMN IF NOT EXISTS deactivated_at TIMESTAMPTZ DEFAULT NULL,
           ADD COLUMN IF NOT EXISTS activated_at TIMESTAMPTZ DEFAULT NULL,
           ADD COLUMN IF NOT EXISTS deactivated_by UUID REFERENCES users(id) ON DELETE SET NULL,
-          ADD COLUMN IF NOT EXISTS deactivation_reason TEXT DEFAULT NULL
+          ADD COLUMN IF NOT EXISTS deactivation_reason TEXT DEFAULT NULL,
+          ADD COLUMN IF NOT EXISTS annual_ctc NUMERIC
       `).catch(err => logger.warn('Employees status columns ensure note:', err.message));
+
+      // Ensure annual_ctc on related salary tables
+      await query(`
+        ALTER TABLE employee_joining_details ADD COLUMN IF NOT EXISTS annual_ctc NUMERIC;
+        ALTER TABLE employee_candidates ADD COLUMN IF NOT EXISTS annual_ctc NUMERIC;
+      `).catch(err => logger.warn('annual_ctc columns ensure note:', err.message));
 
       // 3. Ensure supporting tables exist
       await query(`
@@ -1380,6 +1387,7 @@ router.put('/:id', async (req, res, next) => {
       gender,
       whatsapp_number,
       offered_salary,
+      annual_ctc,
       employment_type,
       emergency_contact_name,
       emergency_contact_number,
@@ -1398,8 +1406,21 @@ router.put('/:id', async (req, res, next) => {
     const managerVal = manager_name || reporting_manager;
     const bankAccVal = bank_account_number || bank_account;
 
+    // annual_ctc: use explicit value when provided, else derive from offered_salary (monthly × 12)
+    const parsedAnnualCtc = (annual_ctc !== undefined && annual_ctc !== null && String(annual_ctc).trim() !== '')
+      ? Math.round(parseFloat(annual_ctc))
+      : null;
+    const parsedOfferedForCtc = (offered_salary !== undefined && offered_salary !== null && String(offered_salary).trim() !== '')
+      ? parseFloat(offered_salary)
+      : null;
+    const effectiveAnnualCtc = Number.isFinite(parsedAnnualCtc)
+      ? parsedAnnualCtc
+      : (Number.isFinite(parsedOfferedForCtc) && parsedOfferedForCtc > 0
+          ? Math.round(parsedOfferedForCtc * 12)
+          : null);
+
     const { rows } = await query(
-      `UPDATE employees 
+      `UPDATE employees
        SET full_name = COALESCE($1, full_name),
            mobile_number = COALESCE($2, mobile_number),
            email_id = COALESCE($3, email_id),
@@ -1415,6 +1436,7 @@ router.put('/:id', async (req, res, next) => {
            emergency_contact_number = COALESCE($13, emergency_contact_number),
            current_address = COALESCE($14, current_address),
            permanent_address = COALESCE($15, permanent_address),
+           annual_ctc = COALESCE($17, annual_ctc),
            updated_at = NOW()
        WHERE id = $16 RETURNING *`,
       [
@@ -1422,7 +1444,7 @@ router.put('/:id', async (req, res, next) => {
         work_location, whatsapp_number, date_of_birth, gender,
         offered_salary ? parseFloat(offered_salary) : null, employment_type,
         emergency_contact_name, emergency_contact_number,
-        current_address, permanent_address, id
+        current_address, permanent_address, id, effectiveAnnualCtc
       ]
     );
 
@@ -1461,6 +1483,7 @@ router.put('/:id', async (req, res, next) => {
            current_address = COALESCE($13, current_address),
            permanent_address = COALESCE($14, permanent_address),
            offered_salary = COALESCE($15, offered_salary),
+           annual_ctc = COALESCE($23, annual_ctc),
            employment_type = COALESCE($16, employment_type),
            bank_account_holder_name = COALESCE($17, bank_account_holder_name),
            bank_account_number = COALESCE($18, bank_account_number),
@@ -1475,7 +1498,7 @@ router.put('/:id', async (req, res, next) => {
         whatsapp_number, emergency_contact_name, emergency_contact_number,
         current_address, permanent_address,
         offered_salary ? parseFloat(offered_salary) : null, employment_type,
-        bank_account_holder_name, bankAccVal, ifsc_code, pan_number, aadhaar_number, id
+        bank_account_holder_name, bankAccVal, ifsc_code, pan_number, aadhaar_number, id, effectiveAnnualCtc
       ]
     ).catch(err => logger.warn('Silent catch warning:', err.message));
 
@@ -1483,9 +1506,9 @@ router.put('/:id', async (req, res, next) => {
     if (Number.isFinite(parsedOffered)) {
       await query(
         `UPDATE employee_candidates
-         SET offered_salary = $1, updated_at = NOW()
+         SET offered_salary = $1, annual_ctc = COALESCE($4, annual_ctc), updated_at = NOW()
          WHERE id = $2 OR ($2 IS NULL AND reference_code = $3)`,
-        [parsedOffered, rows[0].candidate_id || null, rows[0].employee_id]
+        [parsedOffered, rows[0].candidate_id || null, rows[0].employee_id, effectiveAnnualCtc]
       ).catch(err => logger.warn('Candidate offered_salary sync note:', err.message));
     }
 

@@ -36,6 +36,19 @@ async function generateEmployeeId() {
   return employeeId;
 }
 
+// Ensure annual_ctc column exists on salary-bearing tables (idempotent, runs once)
+let salaryCtcSchemaPromise = null;
+function ensureSalaryCtcColumns() {
+  if (!salaryCtcSchemaPromise) {
+    salaryCtcSchemaPromise = Promise.allSettled([
+      query(`ALTER TABLE employees ADD COLUMN IF NOT EXISTS annual_ctc NUMERIC`),
+      query(`ALTER TABLE employee_joining_details ADD COLUMN IF NOT EXISTS annual_ctc NUMERIC`),
+      query(`ALTER TABLE employee_candidates ADD COLUMN IF NOT EXISTS annual_ctc NUMERIC`)
+    ]).then(() => {});
+  }
+  return salaryCtcSchemaPromise;
+}
+
 // Helper: Generate presigned download URL for private S3 resume objects
 async function getCandidateSignedResumeUrl(rawUrl) {
   if (!rawUrl || typeof rawUrl !== 'string') return null;
@@ -424,6 +437,10 @@ router.post('/candidates/:id/select', async (req, res, next) => {
   try {
     const { id } = req.params;
     const offered_salary = parseFloat(req.body.offered_salary || req.body.offeredSalary || req.body.salary) || 25000;
+    const annual_ctc_input = parseFloat(req.body.annual_ctc || req.body.annualCtc || req.body.ctc);
+    const annual_ctc = Number.isFinite(annual_ctc_input) && annual_ctc_input > 0
+      ? Math.round(annual_ctc_input)
+      : Math.round(offered_salary * 12);
     const offered_designation = req.body.offered_designation || req.body.designation || 'TC';
     const offered_department = req.body.offered_department || req.body.department || 'Sales & Distribution';
     const expected_joining_date = req.body.expected_joining_date || req.body.expectedJoiningDate || new Date();
@@ -492,21 +509,23 @@ router.post('/candidates/:id/select', async (req, res, next) => {
     }
 
     // Create Employee record
+    await ensureSalaryCtcColumns();
     const empInsert = await query(
       `INSERT INTO employees (
         employee_id, user_id, candidate_id, full_name, mobile_number, email_id,
         date_of_birth, current_address, designation, department, joining_date,
-        employment_type, offered_salary, recruitment_source, interviewer_id,
+        employment_type, offered_salary, annual_ctc, recruitment_source, interviewer_id,
         interview_feedback, interview_result, employee_status, activation_status, created_by,
         fluent_languages, branch_office
       ) VALUES (
         $1, $2, $3, $4, $5, $6,
         $7, $8, $9, $10, $11,
-        $12, $13, $14, $15,
+        $12, $13, $20, $14, $15,
         $16, 'SELECTED', 'ONBOARDING', 'PENDING', $17, $18, $19
       ) ON CONFLICT (user_id) DO UPDATE SET
           designation = EXCLUDED.designation,
           offered_salary = EXCLUDED.offered_salary,
+          annual_ctc = EXCLUDED.annual_ctc,
           branch_office = COALESCE(EXCLUDED.branch_office, employees.branch_office),
           updated_at = NOW()
         RETURNING *`,
@@ -515,15 +534,15 @@ router.post('/candidates/:id/select', async (req, res, next) => {
         candidate.date_of_birth, candidate.current_address, offered_designation, offered_department, expected_joining_date || new Date(),
         employment_type, offered_salary, candidate.how_did_you_hear || 'Career Portal', req.user.id,
         candidate.interview_feedback, req.user.id, candidate.fluent_languages || null,
-        normalizeBranchOffice(candidate.branch_office)
+        normalizeBranchOffice(candidate.branch_office), annual_ctc
       ]
     );
 
     const createdEmp = empInsert.rows[0];
 
     await query(
-      `UPDATE employee_joining_details SET offered_salary = $1, updated_at = NOW() WHERE employee_id = $2`,
-      [offered_salary, createdEmp.id]
+      `UPDATE employee_joining_details SET offered_salary = $1, annual_ctc = $3, updated_at = NOW() WHERE employee_id = $2`,
+      [offered_salary, createdEmp.id, annual_ctc]
     ).catch(() => {});
 
     // Create Onboarding Checklist
@@ -542,12 +561,13 @@ router.post('/candidates/:id/select', async (req, res, next) => {
            converted_to_employee_id = $1, 
            conversion_date = NOW(),
            offered_salary = $2,
+           annual_ctc = $8,
            offered_designation = $3,
            offered_department = $4,
            expected_joining_date = $5,
            employee_id = $6
        WHERE id = $7`,
-      [userId, offered_salary, offered_designation, offered_department, expected_joining_date || null, employee_id, id]
+      [userId, offered_salary, offered_designation, offered_department, expected_joining_date || null, employee_id, id, annual_ctc]
     );
 
     // Send invitation email and SMS to candidate with credentials & login instructions

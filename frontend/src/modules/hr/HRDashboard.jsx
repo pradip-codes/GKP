@@ -47,6 +47,7 @@ export default function HRDashboard() {
   
   const [selectionForm, setSelectionForm] = useState({
     offered_salary: '',
+    annual_ctc: '',
     offered_designation: 'Sales Executive',
     offered_department: 'Sales & Distribution',
     expected_joining_date: ''
@@ -256,8 +257,10 @@ export default function HRDashboard() {
 
   const handleOpenSelectModal = (cand) => {
     setSelectedCandModal(cand);
+    const prefillSalary = cand.offered_salary || cand.expected_salary || '';
     setSelectionForm({
-      offered_salary: cand.offered_salary || cand.expected_salary || '',
+      offered_salary: prefillSalary,
+      annual_ctc: cand.annual_ctc || (prefillSalary ? String(Math.round(Number(prefillSalary) * 12)) : ''),
       offered_designation: cand.offered_designation || cand.target_role || 'Sales Executive',
       offered_department: cand.offered_department || 'Sales & Distribution',
       expected_joining_date: cand.expected_joining_date ? String(cand.expected_joining_date).split('T')[0] : ''
@@ -1294,14 +1297,46 @@ export default function HRDashboard() {
               <form onSubmit={handleSelectCandidateSubmit}>
                 <div style={{ marginBottom: '14px' }}>
                   <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: C.text, marginBottom: '4px' }}>Offered Monthly Compensation (₹) *</label>
-                  <input 
-                    type="number" 
-                    required 
-                    value={selectionForm.offered_salary} 
-                    onChange={(e) => setSelectionForm({ ...selectionForm, offered_salary: e.target.value })} 
-                    placeholder="e.g. 25000" 
-                    style={{ width: '100%', padding: '8px 12px', background: C.bgSecondary, border: `1px solid ${C.border}`, borderRadius: '6px', fontSize: '13px', color: C.text, boxSizing: 'border-box' }} 
+                  <input
+                    type="number"
+                    required
+                    value={selectionForm.offered_salary}
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      const m = parseFloat(v);
+                      setSelectionForm({
+                        ...selectionForm,
+                        offered_salary: v,
+                        annual_ctc: v === '' || !Number.isFinite(m) ? '' : String(Math.round(m * 12))
+                      });
+                    }}
+                    placeholder="e.g. 25000"
+                    style={{ width: '100%', padding: '8px 12px', background: C.bgSecondary, border: `1px solid ${C.border}`, borderRadius: '6px', fontSize: '13px', color: C.text, boxSizing: 'border-box' }}
                   />
+                </div>
+
+                <div style={{ marginBottom: '14px' }}>
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: C.text, marginBottom: '4px' }}>Annual CTC (₹)</label>
+                  <input
+                    type="number"
+                    value={selectionForm.annual_ctc}
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      const c = parseFloat(v);
+                      setSelectionForm({
+                        ...selectionForm,
+                        annual_ctc: v,
+                        offered_salary: v === '' || !Number.isFinite(c) ? '' : String(Math.round(c / 12))
+                      });
+                    }}
+                    placeholder="e.g. 310000"
+                    style={{ width: '100%', padding: '8px 12px', background: C.bgSecondary, border: `1px solid ${C.border}`, borderRadius: '6px', fontSize: '13px', color: C.text, boxSizing: 'border-box' }}
+                  />
+                  {(parseFloat(selectionForm.offered_salary) > 0 || parseFloat(selectionForm.annual_ctc) > 0) && (
+                    <div style={{ fontSize: '11px', color: C.textMid, marginTop: '4px' }}>
+                      Monthly: ₹{Number(parseFloat(selectionForm.offered_salary) || 0).toLocaleString('en-IN')} | CTC: ₹{Number(parseFloat(selectionForm.annual_ctc) || 0).toLocaleString('en-IN')}
+                    </div>
+                  )}
                 </div>
 
                 <div style={{ marginBottom: '14px' }}>

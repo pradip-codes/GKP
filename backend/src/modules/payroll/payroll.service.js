@@ -100,6 +100,7 @@ async function resolveSalaryStructure(employeeId) {
     return {
       source: 'offered_salary',
       hasSalaryConfig: true,
+      offeredSalary: offered,
       basic: offered,
       da: 0,
       hra: 0,
@@ -137,6 +138,7 @@ async function resolveSalaryStructure(employeeId) {
     return {
       source: 'structure',
       hasSalaryConfig: totalStruct > 0,
+      offeredSalary: offered,
       basic: basicVal,
       da: daVal,
       hra: hraVal,
@@ -151,6 +153,7 @@ async function resolveSalaryStructure(employeeId) {
   return {
     source: 'offered_salary',
     hasSalaryConfig: false,
+    offeredSalary: offered,
     basic: 0,
     da: 0,
     hra: 0,
@@ -367,8 +370,9 @@ async function computePayroll(employeeId, year, month) {
   const lopAmount = round2(halfDayDeduction + absentDeduction);
 
   // ESI: employee 0.75% / employer 3.25% of earned gross (after Absent & Half-Day LOP, excluding Late Fine),
-  // eligible whenever fixed offered_salary > 0 and <= ₹21,000 ceiling (no ₹16,000 minimum floor).
-  const fixedBaseForEsi = structure.fixedGross != null ? structure.fixedGross : fixedEarnings;
+  // eligible only when the fixed monthly employees.offered_salary is > 0 and <= ₹21,000 ceiling
+  // (no ₹16,000 minimum floor; annual_ctc is never re-divided here).
+  const fixedBaseForEsi = structure.offeredSalary > 0 ? structure.offeredSalary : 0;
   const esiWageBase = Math.max(0, round2(grossEarnings - lopAmount));
   const esiEligible = fixedBaseForEsi > 0 && fixedBaseForEsi <= cfg.esiCeiling && esiWageBase > 0;
   const employeeESI = esiEligible ? round2(esiWageBase * cfg.esiEmployeeRate) : 0;
