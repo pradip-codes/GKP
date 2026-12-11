@@ -32,12 +32,26 @@ export default function EmployeeMySalary() {
         <>
           <section style={{ ...cardStyle, marginBottom: 18 }}>
             <div style={{ color: C.textMid, fontSize: 13, fontWeight: 700 }}>Salary in employment record</div>
-            <div style={{ color: C.text, fontSize: 34, fontWeight: 900, margin: '8px 0' }}>
-              {employee?.offered_salary == null ? 'Not available' : formatCurrency(employee.offered_salary)}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14, marginTop: 10 }}>
+              <div>
+                <div style={{ color: C.textMid, fontSize: 12, fontWeight: 700 }}>Monthly Salary</div>
+                <div style={{ color: C.text, fontSize: 34, fontWeight: 900, margin: '6px 0' }}>
+                  {employee?.offered_salary == null ? 'Not available' : formatCurrency(employee.offered_salary)}
+                </div>
+              </div>
+              <div>
+                <div style={{ color: C.textMid, fontSize: 12, fontWeight: 700 }}>Annual CTC</div>
+                <div style={{ color: C.text, fontSize: 34, fontWeight: 900, margin: '6px 0' }}>
+                  {employee?.annual_ctc != null
+                    ? formatCurrency(employee.annual_ctc)
+                    : (employee?.offered_salary != null ? formatCurrency(Number(employee.offered_salary) * 12) : 'Not available')}
+                </div>
+              </div>
             </div>
-            <div style={{ color: C.textMid, fontSize: 13 }}>
+            <div style={{ color: C.textMid, fontSize: 13, marginTop: 8 }}>
               {employee?.designation || 'Designation not recorded'}
               {employee?.department ? ` · ${employee.department}` : ''}
+              {employee?.branch_office ? ` · ${employee.branch_office}` : ''}
               {employee?.employee_id ? ` · Employee ID ${employee.employee_id}` : ''}
             </div>
             <p style={{ color: C.textMid, fontSize: 12, margin: '14px 0 0' }}>

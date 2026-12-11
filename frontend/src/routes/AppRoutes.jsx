@@ -44,6 +44,7 @@ const EmployeeSalesReports = lazy(() => import('../modules/employee/reports/Empl
 const EmployeeVerification = lazy(() => import('../modules/employee/profile/EmployeeVerification'));
 const EmployeeContests = lazy(() => import('../modules/employee/contests/EmployeeContests'));
 const EmployeeMySalary = lazy(() => import('../modules/employee/hr/EmployeeMySalary'));
+const EmployeeHrDepartment = lazy(() => import('../modules/employee/hr/EmployeeHrDepartment'));
 const EmployeePayslip = lazy(() => import('../modules/employee/payroll/EmployeePayslip'));
 const EmployeeDocumentsReports = lazy(() => import('../modules/employee/hr/EmployeeDocumentsReports'));
 const HRAttendanceHistory = lazy(() => import('../modules/hr/HRAttendanceHistory'));
@@ -359,7 +360,7 @@ const AppRoutes = () => {
             <Route path="/employee/insurance/:insuranceTypeSlug" element={<PartnerEntityDetail />} />
             <Route path="/employee/insurance/:insuranceTypeSlug/product" element={<PartnerEntityDetail />} />
             <Route path="/employee/applications" element={<EmployeeApplications />} />
-            <Route path="/employee/hr-department" element={<EmployeeDashboard />} />
+            <Route path="/employee/hr-department" element={<EmployeeHrDepartment />} />
             <Route path="/employee/team" element={<MyTeam />} />
             <Route path="/employee/incentives" element={<MyIncentives />} />
             <Route path="/employee/contests" element={<EmployeeContests />} />

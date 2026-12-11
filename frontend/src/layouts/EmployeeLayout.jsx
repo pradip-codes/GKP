@@ -163,6 +163,7 @@ export default function EmployeeLayout() {
     { type: 'products_dropdown', label: 'Products', icon: <FaCreditCard /> },
     { path: '/employee/insurance', label: 'Insurance', icon: <FaShieldAlt /> },
     { path: '/employee/applications', label: 'My Applications', icon: <FaFileAlt /> },
+    { path: '/employee/hr-department', label: 'HR Department', icon: <FaBuilding /> },
     { path: '/employee/messenger', label: 'Messenger', icon: <FaFileAlt /> },
     { path: '/employee/contests', label: 'Contests', icon: <FaTrophy /> },
     ...(isManagerOrTL ? [{ path: '/employee/team', label: 'My Team Architecture', icon: <FaUsers /> }] : []),

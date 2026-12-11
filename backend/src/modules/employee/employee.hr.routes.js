@@ -94,7 +94,9 @@ router.get('/hr-data', roleCheck('EMPLOYEE'), async (req, res, next) => {
         employee_id: req.employee.employee_id,
         designation: req.employee.designation || null,
         department: req.employee.department || null,
-        offered_salary: req.employee.offered_salary != null ? Number(req.employee.offered_salary) : null
+        branch_office: req.employee.branch_office || null,
+        offered_salary: req.employee.offered_salary != null ? Number(req.employee.offered_salary) : null,
+        annual_ctc: req.employee.annual_ctc != null ? Number(req.employee.annual_ctc) : null
       },
       incentiveSummary: {
         paid_incentives: Number(incSummaryRes.rows[0]?.paid_incentives || 0),
