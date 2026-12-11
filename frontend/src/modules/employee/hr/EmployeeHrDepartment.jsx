@@ -9,9 +9,9 @@ import LoadingLogo from '../../../components/Loader/LoadingLogo';
 
 // Lazy load the 5 HR modules
 const MyIncentives = React.lazy(() => import('../incentives/MyIncentives'));
-const EmployeeMySalary = React.lazy(() => import('./EmployeeMySalary'));
-const EmployeePayslip = React.lazy(() => import('./EmployeePayslip'));
-const EmployeeDocumentsReports = React.lazy(() => import('./EmployeeDocumentsReports'));
+const EmployeeMySalary = React.lazy(() => import('../payroll/EmployeeMySalary'));
+const EmployeePayslip = React.lazy(() => import('../payroll/EmployeePayslip'));
+const EmployeeDocumentsReports = React.lazy(() => import('../payroll/EmployeeDocumentsReports'));
 const EmployeeSalesReports = React.lazy(() => import('../reports/EmployeeSalesReports'));
 
 // 5 HR Department Modules

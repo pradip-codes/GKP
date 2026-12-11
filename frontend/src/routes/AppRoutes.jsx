@@ -43,10 +43,10 @@ const EmployeeSettingsPortal = lazy(() => import('../modules/employee/settings/E
 const EmployeeSalesReports = lazy(() => import('../modules/employee/reports/EmployeeSalesReports'));
 const EmployeeVerification = lazy(() => import('../modules/employee/profile/EmployeeVerification'));
 const EmployeeContests = lazy(() => import('../modules/employee/contests/EmployeeContests'));
-const EmployeeMySalary = lazy(() => import('../modules/employee/hr/EmployeeMySalary'));
+const EmployeeMySalary = lazy(() => import('../modules/employee/payroll/EmployeeMySalary'));
 const EmployeeHrDepartment = lazy(() => import('../modules/employee/hr/EmployeeHrDepartment'));
 const EmployeePayslip = lazy(() => import('../modules/employee/payroll/EmployeePayslip'));
-const EmployeeDocumentsReports = lazy(() => import('../modules/employee/hr/EmployeeDocumentsReports'));
+const EmployeeDocumentsReports = lazy(() => import('../modules/employee/payroll/EmployeeDocumentsReports'));
 const HRAttendanceHistory = lazy(() => import('../modules/hr/HRAttendanceHistory'));
 const HRPayslipRequests = lazy(() => import('../modules/hr/HRPayslipRequests'));
 const EmployeeReferralManagement = lazy(() => import('../modules/referrals/EmployeeReferralManagement'));
