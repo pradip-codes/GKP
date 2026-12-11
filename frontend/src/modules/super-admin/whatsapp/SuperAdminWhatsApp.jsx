@@ -348,8 +348,8 @@ export default function SuperAdminWhatsApp() {
   const getStatusBadge = (st) => {
     const status = (st || '').toUpperCase();
     if (status === 'SENT') return <span style={{ background: '#EFF6FF', color: '#1D4ED8', padding: '3px 8px', borderRadius: '6px', fontSize: '11px', fontWeight: 800 }}>✓ Sent</span>;
-    if (status === 'DELIVERED') return <span style={{ background: '#ECFDF5', color: '#047857', padding: '3px 8px', borderRadius: '6px', fontSize: '11px', fontWeight: 800 }}>✓✓ Delivered</span>;
-    if (status === 'READ') return <span style={{ background: '#F0FDF4', color: '#15803D', padding: '3px 8px', borderRadius: '6px', fontSize: '11px', fontWeight: 800 }}>✓✓ Read</span>;
+    if (status === 'DELIVERED') return <span style={{ background: '#eff6ff', color: '#1d4ed8', padding: '3px 8px', borderRadius: '6px', fontSize: '11px', fontWeight: 800 }}>✓✓ Delivered</span>;
+    if (status === 'READ') return <span style={{ background: '#eff6ff', color: '#1d4ed8', padding: '3px 8px', borderRadius: '6px', fontSize: '11px', fontWeight: 800 }}>✓✓ Read</span>;
     if (status === 'FAILED') return <span style={{ background: '#FEF2F2', color: '#B91C1C', padding: '3px 8px', borderRadius: '6px', fontSize: '11px', fontWeight: 800 }}>✕ Failed</span>;
     return <span style={{ background: '#F1F5F9', color: '#475569', padding: '3px 8px', borderRadius: '6px', fontSize: '11px', fontWeight: 800 }}>{status}</span>;
   };
@@ -385,10 +385,10 @@ export default function SuperAdminWhatsApp() {
             width: isMobile ? '40px' : '48px',
             height: isMobile ? '40px' : '48px',
             borderRadius: '14px',
-            background: '#059669', color: '#FFFFFF',
+            background: '#2563eb', color: '#FFFFFF',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
             fontSize: isMobile ? '20px' : '24px',
-            boxShadow: '0 4px 12px rgba(5, 150, 105, 0.4)',
+            boxShadow: '0 4px 12px rgba(37, 99, 235, 0.4)',
             flexShrink: 0
           }}>
             <FaWhatsapp />
@@ -409,7 +409,7 @@ export default function SuperAdminWhatsApp() {
             style={{
               padding: '10px 18px',
               borderRadius: '10px',
-              background: '#059669',
+              background: '#2563eb',
               color: '#FFFFFF',
               fontWeight: 800,
               fontSize: '13.5px',
@@ -419,7 +419,7 @@ export default function SuperAdminWhatsApp() {
               alignItems: 'center',
               justifyContent: 'center',
               gap: '8px',
-              boxShadow: '0 2px 10px rgba(5, 150, 105, 0.3)',
+              boxShadow: '0 2px 10px rgba(37, 99, 235, 0.3)',
               width: isMobile ? '100%' : 'auto'
             }}
           >
@@ -457,7 +457,7 @@ export default function SuperAdminWhatsApp() {
               borderRadius: '10px',
               border: 'none',
               background: activeTab === tab.key ? '#FFFFFF' : 'transparent',
-              color: activeTab === tab.key ? '#059669' : '#64748B',
+              color: activeTab === tab.key ? '#2563eb' : '#64748B',
               fontWeight: 800,
               fontSize: isMobile ? '12.5px' : '13.5px',
               cursor: 'pointer',
@@ -465,7 +465,7 @@ export default function SuperAdminWhatsApp() {
               alignItems: 'center',
               gap: '6px',
               boxShadow: activeTab === tab.key ? '0 2px 8px rgba(0,0,0,0.06)' : 'none',
-              borderBottom: activeTab === tab.key ? '2px solid #059669' : 'none',
+              borderBottom: activeTab === tab.key ? '2px solid #2563eb' : 'none',
               transition: 'all 0.15s ease',
               flexShrink: 0,
               whiteSpace: 'nowrap'
@@ -487,14 +487,14 @@ export default function SuperAdminWhatsApp() {
               <h3 style={{ margin: '8px 0 0', fontSize: '26px', fontWeight: 900, color: '#0F172A' }}>
                 {metrics?.today?.total || 0}
               </h3>
-              <p style={{ margin: '4px 0 0', fontSize: '12px', color: '#059669', fontWeight: 700 }}>
+              <p style={{ margin: '4px 0 0', fontSize: '12px', color: '#2563eb', fontWeight: 700 }}>
                 {metrics?.lifetime?.total || 0} Lifetime Total
               </p>
             </div>
 
             <div style={{ background: '#FFFFFF', padding: '20px', borderRadius: '14px', border: '1px solid #E2E8F0', boxShadow: '0 2px 6px rgba(0,0,0,0.02)' }}>
-              <span style={{ fontSize: '12px', fontWeight: 800, color: '#047857', textTransform: 'uppercase' }}>Delivered Today</span>
-              <h3 style={{ margin: '8px 0 0', fontSize: '26px', fontWeight: 900, color: '#047857' }}>
+              <span style={{ fontSize: '12px', fontWeight: 800, color: '#1d4ed8', textTransform: 'uppercase' }}>Delivered Today</span>
+              <h3 style={{ margin: '8px 0 0', fontSize: '26px', fontWeight: 900, color: '#1d4ed8' }}>
                 {metrics?.today?.delivered || 0}
               </h3>
               <p style={{ margin: '4px 0 0', fontSize: '12px', color: '#64748B' }}>
@@ -503,8 +503,8 @@ export default function SuperAdminWhatsApp() {
             </div>
 
             <div style={{ background: '#FFFFFF', padding: '20px', borderRadius: '14px', border: '1px solid #E2E8F0', boxShadow: '0 2px 6px rgba(0,0,0,0.02)' }}>
-              <span style={{ fontSize: '12px', fontWeight: 800, color: '#15803D', textTransform: 'uppercase' }}>Read Today</span>
-              <h3 style={{ margin: '8px 0 0', fontSize: '26px', fontWeight: 900, color: '#15803D' }}>
+              <span style={{ fontSize: '12px', fontWeight: 800, color: '#1d4ed8', textTransform: 'uppercase' }}>Read Today</span>
+              <h3 style={{ margin: '8px 0 0', fontSize: '26px', fontWeight: 900, color: '#1d4ed8' }}>
                 {metrics?.today?.read || 0}
               </h3>
               <p style={{ margin: '4px 0 0', fontSize: '12px', color: '#64748B' }}>
@@ -549,8 +549,8 @@ export default function SuperAdminWhatsApp() {
                   Official WhatsApp Business Channel Status
                 </h4>
                 <span style={{
-                  background: metrics?.config?.isLive ? '#DCFCE7' : '#FEF3C7',
-                  color: metrics?.config?.isLive ? '#15803D' : '#D97706',
+                  background: metrics?.config?.isLive ? '#dbeafe' : '#FEF3C7',
+                  color: metrics?.config?.isLive ? '#1d4ed8' : '#D97706',
                   padding: '2px 8px', borderRadius: '6px', fontSize: '11px', fontWeight: 800
                 }}>
                   {metrics?.config?.isLive ? '● Live Meta Gateway' : '● Simulated / Mock Mode'}
@@ -616,7 +616,7 @@ export default function SuperAdminWhatsApp() {
                 style={{
                   padding: '8px 16px',
                   borderRadius: '10px',
-                  background: '#059669',
+                  background: '#2563eb',
                   color: '#FFFFFF',
                   fontWeight: 700,
                   fontSize: '13px',
@@ -734,9 +734,9 @@ export default function SuperAdminWhatsApp() {
                             style={{
                               padding: '4px 10px',
                               borderRadius: '6px',
-                              background: '#ECFDF5',
-                              border: '1px solid #A7F3D0',
-                              color: '#047857',
+                              background: '#eff6ff',
+                              border: '1px solid #bfdbfe',
+                              color: '#1d4ed8',
                               fontSize: '12px',
                               fontWeight: 700,
                               cursor: 'pointer',
@@ -821,7 +821,7 @@ export default function SuperAdminWhatsApp() {
               <div>
                 <span style={{ fontSize: '11px', fontWeight: 800, color: '#64748B', textTransform: 'uppercase' }}>Gateway Status</span>
                 <div style={{ marginTop: '4px' }}>
-                  <span style={{ background: '#DCFCE7', color: '#15803D', padding: '4px 10px', borderRadius: '6px', fontSize: '12px', fontWeight: 800 }}>
+                  <span style={{ background: '#dbeafe', color: '#1d4ed8', padding: '4px 10px', borderRadius: '6px', fontSize: '12px', fontWeight: 800 }}>
                     ● LIVE Meta Gateway
                   </span>
                 </div>
@@ -841,7 +841,7 @@ export default function SuperAdminWhatsApp() {
                 </p>
               </div>
 
-              <span style={{ fontSize: '12px', color: '#059669', background: '#ECFDF5', border: '1px solid #A7F3D0', padding: '4px 10px', borderRadius: '6px', fontWeight: 700 }}>
+              <span style={{ fontSize: '12px', color: '#2563eb', background: '#eff6ff', border: '1px solid #bfdbfe', padding: '4px 10px', borderRadius: '6px', fontWeight: 700 }}>
                 ✓ Official Channel Active
               </span>
             </div>
@@ -875,7 +875,7 @@ export default function SuperAdminWhatsApp() {
                         </span>
                       </td>
                       <td style={{ padding: '12px 14px' }}>
-                        <span style={{ background: '#DCFCE7', color: '#166534', padding: '3px 8px', borderRadius: '6px', fontSize: '11px', fontWeight: 800 }}>
+                        <span style={{ background: '#dbeafe', color: '#1e40af', padding: '3px 8px', borderRadius: '6px', fontSize: '11px', fontWeight: 800 }}>
                           ● Active & Permitted
                         </span>
                       </td>
@@ -919,7 +919,7 @@ export default function SuperAdminWhatsApp() {
                 style={{
                   padding: '9px 16px',
                   borderRadius: '10px',
-                  background: '#059669',
+                  background: '#2563eb',
                   color: '#FFFFFF',
                   fontWeight: 800,
                   fontSize: '13px',
@@ -985,18 +985,18 @@ export default function SuperAdminWhatsApp() {
                     cursor: 'pointer',
                     transition: 'all 0.15s ease'
                   }}
-                  onMouseEnter={(e) => e.currentTarget.style.borderColor = '#059669'}
+                  onMouseEnter={(e) => e.currentTarget.style.borderColor = '#2563eb'}
                   onMouseLeave={(e) => e.currentTarget.style.borderColor = '#E2E8F0'}
                 >
                   <div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
                       <span style={{
-                        background: tpl.template_category?.toLowerCase() === 'marketing' ? '#C084FC' : '#059669', color: '#FFFFFF',
+                        background: tpl.template_category?.toLowerCase() === 'marketing' ? '#C084FC' : '#2563eb', color: '#FFFFFF',
                         padding: '2px 8px', borderRadius: '6px', fontSize: '11px', fontWeight: 800, textTransform: 'uppercase'
                       }}>
                         {tpl.template_category}
                       </span>
-                      <span style={{ fontSize: '11px', color: '#15803D', fontWeight: 800 }}>
+                      <span style={{ fontSize: '11px', color: '#1d4ed8', fontWeight: 800 }}>
                         ● {tpl.status || 'Approved'}
                       </span>
                     </div>
@@ -1042,7 +1042,7 @@ export default function SuperAdminWhatsApp() {
                 { title: 'Opt-Out Mechanism', status: '✓ STOP Mechanism Available', desc: 'Instant unsubscribe option provided' }
               ].map((item, idx) => (
                 <div key={idx} style={{ background: '#F8FAFC', padding: '16px', borderRadius: '12px', border: '1px solid #E2E8F0' }}>
-                  <span style={{ fontSize: '11px', fontWeight: 800, color: '#059669', textTransform: 'uppercase' }}>{item.status}</span>
+                  <span style={{ fontSize: '11px', fontWeight: 800, color: '#2563eb', textTransform: 'uppercase' }}>{item.status}</span>
                   <h4 style={{ margin: '4px 0 2px', fontSize: '15px', fontWeight: 800, color: '#0F172A' }}>{item.title}</h4>
                   <p style={{ margin: 0, fontSize: '12px', color: '#64748B' }}>{item.desc}</p>
                 </div>
@@ -1079,10 +1079,10 @@ export default function SuperAdminWhatsApp() {
                         <td style={{ padding: '12px 14px', fontWeight: 800, fontFamily: 'monospace' }}>{c.mobile}</td>
                         <td style={{ padding: '12px 14px', fontWeight: 700 }}>{c.name}</td>
                         <td style={{ padding: '12px 14px' }}>
-                          <span style={{ background: '#DCFCE7', color: '#15803D', padding: '2px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: 800 }}>✓ Granted</span>
+                          <span style={{ background: '#dbeafe', color: '#1d4ed8', padding: '2px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: 800 }}>✓ Granted</span>
                         </td>
                         <td style={{ padding: '12px 14px' }}>
-                          <span style={{ background: c.marketing ? '#DCFCE7' : '#FEF2F2', color: c.marketing ? '#15803D' : '#DC2626', padding: '2px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: 800 }}>
+                          <span style={{ background: c.marketing ? '#dbeafe' : '#FEF2F2', color: c.marketing ? '#1d4ed8' : '#DC2626', padding: '2px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: 800 }}>
                             {c.marketing ? '✓ Granted' : '✕ Opted Out'}
                           </span>
                         </td>
@@ -1096,10 +1096,10 @@ export default function SuperAdminWhatsApp() {
                         <td style={{ padding: '12px 14px', fontWeight: 800, fontFamily: 'monospace' }}>{c.mobile}</td>
                         <td style={{ padding: '12px 14px', fontWeight: 700 }}>{c.customer_name || 'Customer'}</td>
                         <td style={{ padding: '12px 14px' }}>
-                          <span style={{ background: '#DCFCE7', color: '#15803D', padding: '2px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: 800 }}>✓ Granted</span>
+                          <span style={{ background: '#dbeafe', color: '#1d4ed8', padding: '2px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: 800 }}>✓ Granted</span>
                         </td>
                         <td style={{ padding: '12px 14px' }}>
-                          <span style={{ background: c.marketing_opt_in ? '#DCFCE7' : '#FEF2F2', color: c.marketing_opt_in ? '#15803D' : '#DC2626', padding: '2px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: 800 }}>
+                          <span style={{ background: c.marketing_opt_in ? '#dbeafe' : '#FEF2F2', color: c.marketing_opt_in ? '#1d4ed8' : '#DC2626', padding: '2px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: 800 }}>
                             {c.marketing_opt_in ? '✓ Granted' : '✕ Opted Out'}
                           </span>
                         </td>
@@ -1156,7 +1156,7 @@ export default function SuperAdminWhatsApp() {
               <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: '12px', background: '#F8FAFC', padding: '14px', borderRadius: '10px', border: '1px solid #E2E8F0' }}>
                 <div><span style={{ color: '#64748B', fontSize: '11px', textTransform: 'uppercase', fontWeight: 700 }}>Meta Template Name</span><div style={{ fontWeight: 800, color: '#0F172A', wordBreak: 'break-all' }}>{selectedTemplateInspection.template_name}</div></div>
                 <div><span style={{ color: '#64748B', fontSize: '11px', textTransform: 'uppercase', fontWeight: 700 }}>Language</span><div style={{ fontWeight: 800, color: '#0F172A' }}>English (en)</div></div>
-                <div><span style={{ color: '#64748B', fontSize: '11px', textTransform: 'uppercase', fontWeight: 700 }}>Header Type</span><div style={{ fontWeight: 800, color: '#059669' }}>● Text Header</div></div>
+                <div><span style={{ color: '#64748B', fontSize: '11px', textTransform: 'uppercase', fontWeight: 700 }}>Header Type</span><div style={{ fontWeight: 800, color: '#2563eb' }}>● Text Header</div></div>
                 <div><span style={{ color: '#64748B', fontSize: '11px', textTransform: 'uppercase', fontWeight: 700 }}>Header Text</span><div style={{ fontWeight: 800, color: '#0F172A' }}>{selectedTemplateInspection.header_content || 'GharKaPaisa'}</div></div>
               </div>
 
@@ -1174,7 +1174,7 @@ export default function SuperAdminWhatsApp() {
                 </div>
               </div>
 
-              <div style={{ background: '#ECFDF5', border: '1px solid #A7F3D0', padding: '12px', borderRadius: '10px', color: '#065F46', fontSize: '12px', lineHeight: '1.5' }}>
+              <div style={{ background: '#eff6ff', border: '1px solid #bfdbfe', padding: '12px', borderRadius: '10px', color: '#1e3a8a', fontSize: '12px', lineHeight: '1.5' }}>
                 <strong>WhatsApp Sender Identity Note:</strong> Here <strong>"{selectedTemplateInspection.header_content || 'GharKaPaisa'}"</strong> is the visual template header, not a replacement for the WhatsApp sender identity. All messages dispatch from the official WhatsApp Business phone number.
               </div>
             </div>
@@ -1213,7 +1213,7 @@ export default function SuperAdminWhatsApp() {
                   style={{
                     padding: '10px 18px',
                     borderRadius: '10px',
-                    background: '#059669',
+                    background: '#2563eb',
                     color: '#FFFFFF',
                     fontWeight: 800,
                     fontSize: '13px',
@@ -1222,7 +1222,7 @@ export default function SuperAdminWhatsApp() {
                     display: 'flex',
                     alignItems: 'center',
                     gap: '8px',
-                    boxShadow: '0 2px 10px rgba(5, 150, 105, 0.3)'
+                    boxShadow: '0 2px 10px rgba(37, 99, 235, 0.3)'
                   }}
                 >
                   <FaWhatsapp size={15} />
@@ -1342,9 +1342,9 @@ export default function SuperAdminWhatsApp() {
             ) : reportData ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '14px' }}>
-                  <div style={{ background: '#F0FDF4', padding: '16px', borderRadius: '12px', border: '1px solid #BBF7D0' }}>
-                    <span style={{ fontSize: '11.5px', fontWeight: 800, color: '#166534', textTransform: 'uppercase' }}>Total Volume</span>
-                    <h3 style={{ margin: '4px 0 0', fontSize: '24px', fontWeight: 900, color: '#15803D' }}>
+                  <div style={{ background: '#eff6ff', padding: '16px', borderRadius: '12px', border: '1px solid #bfdbfe' }}>
+                    <span style={{ fontSize: '11.5px', fontWeight: 800, color: '#1e40af', textTransform: 'uppercase' }}>Total Volume</span>
+                    <h3 style={{ margin: '4px 0 0', fontSize: '24px', fontWeight: 900, color: '#1d4ed8' }}>
                       {reportData.metrics?.total_applications || reportData.metrics?.total_processed || reportData.metrics?.total_checked || 0}
                     </h3>
                   </div>
@@ -1384,7 +1384,7 @@ export default function SuperAdminWhatsApp() {
                           fontSize: '12px', color: '#334155', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '6px'
                         }}>
                           <span>● {st.full_name || st.email}</span>
-                          <span style={{ color: '#059669', fontSize: '11px' }}>({st.designation || st.role})</span>
+                          <span style={{ color: '#2563eb', fontSize: '11px' }}>({st.designation || st.role})</span>
                         </span>
                       ))}
                     </div>
@@ -1403,7 +1403,7 @@ export default function SuperAdminWhatsApp() {
                   lineHeight: '1.6',
                   border: '1px solid #1E293B'
                 }}>
-                  <div style={{ color: '#10B981', fontWeight: 800, marginBottom: '8px', fontFamily: 'sans-serif', textTransform: 'uppercase', fontSize: '11px', letterSpacing: '0.5px' }}>
+                  <div style={{ color: '#3b82f6', fontWeight: 800, marginBottom: '8px', fontFamily: 'sans-serif', textTransform: 'uppercase', fontSize: '11px', letterSpacing: '0.5px' }}>
                     WhatsApp Broadcast Message Preview
                   </div>
                   {reportData.summaryText}
@@ -1425,7 +1425,7 @@ export default function SuperAdminWhatsApp() {
                     <span>{metrics?.lifetime?.total ? Math.round(((metrics?.lifetime?.delivered || 0) / metrics?.lifetime?.total) * 100) : 100}%</span>
                   </div>
                   <div style={{ width: '100%', height: '8px', background: '#E2E8F0', borderRadius: '4px', overflow: 'hidden' }}>
-                    <div style={{ width: `${metrics?.lifetime?.total ? Math.round(((metrics?.lifetime?.delivered || 0) / metrics?.lifetime?.total) * 100) : 100}%`, height: '100%', background: '#059669' }} />
+                    <div style={{ width: `${metrics?.lifetime?.total ? Math.round(((metrics?.lifetime?.delivered || 0) / metrics?.lifetime?.total) * 100) : 100}%`, height: '100%', background: '#2563eb' }} />
                   </div>
                 </div>
 
@@ -1435,7 +1435,7 @@ export default function SuperAdminWhatsApp() {
                     <span>{metrics?.lifetime?.total ? Math.round(((metrics?.lifetime?.read || 0) / metrics?.lifetime?.total) * 100) : 80}%</span>
                   </div>
                   <div style={{ width: '100%', height: '8px', background: '#E2E8F0', borderRadius: '4px', overflow: 'hidden' }}>
-                    <div style={{ width: `${metrics?.lifetime?.total ? Math.round(((metrics?.lifetime?.read || 0) / metrics?.lifetime?.total) * 100) : 80}%`, height: '100%', background: '#10B981' }} />
+                    <div style={{ width: `${metrics?.lifetime?.total ? Math.round(((metrics?.lifetime?.read || 0) / metrics?.lifetime?.total) * 100) : 80}%`, height: '100%', background: '#3b82f6' }} />
                   </div>
                 </div>
               </div>
@@ -1474,7 +1474,7 @@ export default function SuperAdminWhatsApp() {
           </div>
 
           <div style={{ background: '#0F172A', color: '#F8FAFC', padding: '16px 20px', borderRadius: '12px', fontFamily: 'monospace', fontSize: '12.5px' }}>
-            <div style={{ color: '#10B981', fontWeight: 700, marginBottom: '6px' }}>✓ Webhook Endpoint Configuration</div>
+            <div style={{ color: '#3b82f6', fontWeight: 700, marginBottom: '6px' }}>✓ Webhook Endpoint Configuration</div>
             <div>Webhook URL: https://api.gharkapaisa.in/api/v1/whatsapp/webhook</div>
             <div>Verify Token: {settingsForm.webhook_verify_token}</div>
             <div>Last Inbound Webhook: {metrics?.config?.lastWebhookAt ? new Date(metrics?.config?.lastWebhookAt).toLocaleString() : 'Ready / Listening'}</div>
@@ -1604,8 +1604,8 @@ export default function SuperAdminWhatsApp() {
 
             {/* Meta Credentials — stored encrypted-at-rest in DB, masked on read */}
             <div style={{
-              background: '#F0FDF4',
-              border: '1px solid #BBF7D0',
+              background: '#eff6ff',
+              border: '1px solid #bfdbfe',
               borderRadius: '12px',
               padding: '16px',
               display: 'flex',
@@ -1614,8 +1614,8 @@ export default function SuperAdminWhatsApp() {
             }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
                 <div>
-                  <div style={{ fontWeight: 800, fontSize: '13.5px', color: '#065F46' }}>Meta Access Credentials</div>
-                  <div style={{ fontSize: '12px', color: '#047857' }}>
+                  <div style={{ fontWeight: 800, fontSize: '13.5px', color: '#1e3a8a' }}>Meta Access Credentials</div>
+                  <div style={{ fontSize: '12px', color: '#1d4ed8' }}>
                     Paste your Meta access token to switch from Mock Mode to the live WhatsApp Business API.
                     {settings?.has_access_token && (
                       <span> Saved token ends in <strong>••••{settings.access_token_last4}</strong> — leave blank to keep it.</span>
@@ -1623,8 +1623,8 @@ export default function SuperAdminWhatsApp() {
                   </div>
                 </div>
                 <span style={{
-                  background: settings?.isLive ? '#DCFCE7' : '#FEF3C7',
-                  color: settings?.isLive ? '#15803D' : '#D97706',
+                  background: settings?.isLive ? '#dbeafe' : '#FEF3C7',
+                  color: settings?.isLive ? '#1d4ed8' : '#D97706',
                   padding: '3px 10px', borderRadius: '20px', fontSize: '11px', fontWeight: 800, whiteSpace: 'nowrap'
                 }}>
                   {settings?.isLive ? '● Live' : '● Mock Mode'}
@@ -1717,7 +1717,7 @@ export default function SuperAdminWhatsApp() {
               style={{
                 padding: '12px 24px',
                 borderRadius: '10px',
-                background: '#059669',
+                background: '#2563eb',
                 color: '#FFFFFF',
                 fontWeight: 800,
                 fontSize: '13.5px',
@@ -1895,7 +1895,7 @@ export default function SuperAdminWhatsApp() {
                 </button>
                 <button
                   type="submit"
-                  style={{ padding: '8px 18px', borderRadius: '8px', background: '#059669', color: '#FFFFFF', fontWeight: 700, border: 'none', cursor: 'pointer' }}
+                  style={{ padding: '8px 18px', borderRadius: '8px', background: '#2563eb', color: '#FFFFFF', fontWeight: 700, border: 'none', cursor: 'pointer' }}
                 >
                   Save Template
                 </button>

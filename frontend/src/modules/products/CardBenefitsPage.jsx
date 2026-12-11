@@ -258,7 +258,7 @@ export default function CardBenefitsPage() {
               <div className="cbp-tag-container">
                 {eligibility?.documentsRequired?.map((doc, idx) => (
                   <span key={idx} className="cbp-tag">
-                    <FaRegFileAlt className="text-blue-500" /> {doc}
+                    <FaRegFileAlt className="text-emerald-500" /> {doc}
                   </span>
                 ))}
               </div>

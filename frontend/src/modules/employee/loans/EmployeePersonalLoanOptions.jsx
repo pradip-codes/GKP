@@ -58,7 +58,7 @@ function CibilMeterIcon({ size = 42 }) {
         strokeLinecap="round"
       />
       {/* Gauge center hub */}
-      <circle cx="32" cy="38" r="5" fill="#2563EB" stroke="#FFFFFF" strokeWidth="2" />
+      <circle cx="32" cy="38" r="5" fill="#059669" stroke="#FFFFFF" strokeWidth="2" />
     </svg>
   );
 }
@@ -71,11 +71,11 @@ function IncomeWalletIcon({ size = 42 }) {
       <rect x="20" y="14" width="28" height="16" rx="3" fill="#10B981" />
       <circle cx="34" cy="22" r="3" fill="#A7F3D0" />
       {/* Main wallet body */}
-      <rect x="12" y="22" width="40" height="28" rx="6" fill="#2563EB" />
+      <rect x="12" y="22" width="40" height="28" rx="6" fill="#059669" />
       {/* Wallet flap / clip */}
       <path
         d="M 36 28 H 52 V 44 H 36 C 32 44 32 28 36 28 Z"
-        fill="#1D4ED8"
+        fill="#047857"
       />
       <circle cx="44" cy="36" r="3" fill="#FBBF24" />
     </svg>
@@ -313,7 +313,7 @@ export default function EmployeePersonalLoanOptions() {
               width: 76,
               height: 76,
               borderRadius: '50%',
-              background: isDark ? `${C.primary}20` : '#EFF6FF',
+              background: isDark ? `${C.primary}20` : '#ecfdf5',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -393,7 +393,7 @@ export default function EmployeePersonalLoanOptions() {
               width: 76,
               height: 76,
               borderRadius: '50%',
-              background: isDark ? `${C.primary}20` : '#EFF6FF',
+              background: isDark ? `${C.primary}20` : '#ecfdf5',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -451,7 +451,7 @@ export default function EmployeePersonalLoanOptions() {
 
         {/* Bottom Helper Info Alert */}
         <div style={{
-          background: isDark ? `${C.primary}15` : '#EFF6FF',
+          background: isDark ? `${C.primary}15` : '#ecfdf5',
           border: `1px solid ${C.primary}30`,
           borderRadius: '12px',
           padding: '12px 18px',
@@ -573,7 +573,7 @@ export default function EmployeePersonalLoanOptions() {
               width: 76,
               height: 76,
               borderRadius: '50%',
-              background: isDark ? `${C.primary}20` : '#EFF6FF',
+              background: isDark ? `${C.primary}20` : '#ecfdf5',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -654,7 +654,7 @@ export default function EmployeePersonalLoanOptions() {
               width: 76,
               height: 76,
               borderRadius: '50%',
-              background: isDark ? `${C.primary}20` : '#EFF6FF',
+              background: isDark ? `${C.primary}20` : '#ecfdf5',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',

@@ -1,11 +1,10 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, TextInput, ActivityIndicator, KeyboardAvoidingView, Platform, RefreshControl, Image, Alert, Modal } from 'react-native';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, TextInput, ActivityIndicator, KeyboardAvoidingView, Platform, RefreshControl, Image, Alert, Modal, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTheme } from '../../contexts/ThemeContext';
-import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { spacing } from '../../theme/spacing';
 import { Icon } from '../../components/Icon';
@@ -28,10 +27,16 @@ import {
   getGroupMembers,
   addGroupMembers,
   removeGroupMember,
+  getAdminAccounts,
+  getAdminAssignments,
+  assignMessengers,
+  removeMessengerAssignment,
   MessengerConversation,
   MessengerContact,
   MessengerMessage,
   MessengerParticipant,
+  MessengerAdminAccount,
+  MessengerAssignment,
 } from '../../services/messenger.service';
 
 import { AppState } from 'react-native';
@@ -39,15 +44,46 @@ import { getMessengerSocket } from '../../services/messengerSocket';
 import i18n from '../../i18n';
 import { useTranslation } from 'react-i18next';
 
-const TABS = [
+type ConvTab = 'ALL' | 'EMPLOYEES' | 'PARTNERS' | 'GROUPS' | 'UNREAD';
+
+/** Website-parity sub-filter chips (Super Admin Messenger) */
+const FILTER_TABS: { key: ConvTab; label: string }[] = [
   { key: 'ALL', label: 'All' },
-  { key: 'UNREAD', label: 'Unread' },
-  { key: 'DIRECT', label: 'Direct' },
+  { key: 'EMPLOYEES', label: 'Employees' },
+  { key: 'PARTNERS', label: 'Partners' },
   { key: 'GROUPS', label: 'Groups' },
-  { key: 'APPLICATIONS', label: 'Applications' },
+  { key: 'UNREAD', label: 'Unread' },
 ];
 
-type ConvTab = 'ALL' | 'UNREAD' | 'DIRECT' | 'GROUPS' | 'APPLICATIONS';
+/** Website Super Admin Messenger palette (blue accent on slate) */
+const getSAColors = (isDark: boolean) => ({
+  bg: isDark ? '#0A0F0D' : '#F8FAFC',
+  card: isDark ? '#0F1A17' : '#FFFFFF',
+  text: isDark ? '#F1F5F9' : '#0F172A',
+  textMid: isDark ? '#94A3B8' : '#64748B',
+  textLight: isDark ? '#64748B' : '#94A3B8',
+  border: isDark ? '#1E293B' : '#E2E8F0',
+  borderLight: isDark ? '#1E293B' : '#F1F5F9',
+  accent: '#2563EB',
+  accentDark: '#1D4ED8',
+  accentText: '#1E40AF',
+  accentSoft: isDark ? 'rgba(37,99,235,0.16)' : '#EFF6FF',
+  accentBorder: isDark ? 'rgba(37,99,235,0.4)' : '#BFDBFE',
+  dark: '#0F172A',
+  darkMid: '#1E293B',
+  selected: isDark ? 'rgba(37,99,235,0.14)' : '#EFF6FF',
+  muted: isDark ? '#1E293B' : '#F1F5F9',
+  inputBg: isDark ? '#0B1411' : '#F8FAFC',
+  online: '#22C55E',
+  offline: '#94A3B8',
+  danger: '#EF4444',
+  dangerDark: '#DC2626',
+  dangerSoft: isDark ? 'rgba(239,68,68,0.16)' : '#FEF2F2',
+  dangerBorder: isDark ? 'rgba(239,68,68,0.4)' : '#FCA5A5',
+  placeholder: isDark ? '#64748B' : '#94A3B8',
+});
+
+type SAColors = ReturnType<typeof getSAColors>;
 
 const CONV_TYPE_META: Record<string, { color: string; icon: string }> = {
   DIRECT: { color: '#0EA5E9', icon: 'person' },
@@ -55,6 +91,12 @@ const CONV_TYPE_META: Record<string, { color: string; icon: string }> = {
   APPLICATION: { color: '#F59E0B', icon: 'document-text' },
   DEPARTMENT: { color: '#8B5CF6', icon: 'people' },
 };
+
+/** Website-parity account code: partner_code → employee_code → USR-XXXXXX */
+function accountCode(acc?: { partner_code?: string; employee_code?: string; id?: string } | null): string {
+  if (!acc) return '';
+  return acc.partner_code || acc.employee_code || (acc.id ? `USR-${acc.id.slice(0, 6).toUpperCase()}` : '');
+}
 
 /** Port of the website's getUserStatusText — online if active within 3 minutes and not logged out */
 function getUserStatus(userObj?: MessengerParticipant | null): { text: string; isOnline: boolean } {
@@ -144,8 +186,12 @@ function dayLabel(dateStr: string): string {
 }
 
 export default function MessengerScreen() {
+  const { isDark } = useTheme();
+  const colors = React.useMemo<SAColors>(() => getSAColors(isDark), [isDark]);
+  const styles = React.useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   useTranslation(); // subscribe to language changes
   const { user } = useAuth();
+  const isSuperAdmin = String(user?.role || '').toUpperCase() === 'SUPER_ADMIN';
   const [activeTab, setActiveTab] = useState<ConvTab>('ALL');
   const [conversations, setConversations] = useState<MessengerConversation[]>([]);
   const [activeConv, setActiveConv] = useState<MessengerConversation | null>(null);
@@ -185,6 +231,16 @@ export default function MessengerScreen() {
   const [loadingContacts, setLoadingContacts] = useState(false);
   const [startingChat, setStartingChat] = useState(false);
 
+  // Super Admin — Assign Messenger state
+  const [showAssignPanel, setShowAssignPanel] = useState(false);
+  const [accountsList, setAccountsList] = useState<MessengerAdminAccount[]>([]);
+  const [existingAssignments, setExistingAssignments] = useState<MessengerAssignment[]>([]);
+  const [selectedAccountId, setSelectedAccountId] = useState('');
+  const [selectedMessengerIds, setSelectedMessengerIds] = useState<string[]>([]);
+  const [loadingAssignments, setLoadingAssignments] = useState(false);
+  const [savingAssignment, setSavingAssignment] = useState(false);
+  const [accountPickerVisible, setAccountPickerVisible] = useState(false);
+
   const flatListRef = useRef<FlatList>(null);
   const activeConvRef = useRef<MessengerConversation | null>(null);
 
@@ -194,7 +250,8 @@ export default function MessengerScreen() {
 
   const fetchConvs = useCallback(async () => {
     try {
-      const data = await getConversations(activeTab, searchQuery);
+      // Website parity: fetch all conversations and filter client-side via chips
+      const data = await getConversations('ALL', searchQuery);
       // Website parity: pinned first, then latest activity
       const sorted = [...data].sort((a, b) => {
         if (!!a.is_pinned !== !!b.is_pinned) return a.is_pinned ? -1 : 1;
@@ -209,11 +266,40 @@ export default function MessengerScreen() {
       setLoadingConvs(false);
       setRefreshing(false);
     }
-  }, [activeTab, searchQuery]);
+  }, [searchQuery]);
 
   useEffect(() => {
     fetchConvs();
   }, [fetchConvs]);
+
+  // Website-parity sub-filter chips (All / Employees / Partners / Groups / Unread)
+  const filteredConversations = React.useMemo(() => {
+    if (activeTab === 'ALL') return conversations;
+    return conversations.filter((conv) => {
+      const targetUser =
+        conv.other_participants?.find((p) => (p.user_id || p.id) !== user?.id) ||
+        conv.other_participants?.[0];
+      const role = String(targetUser?.role || (targetUser as any)?.participant_role || '').toUpperCase();
+      if (activeTab === 'EMPLOYEES') {
+        if (
+          role !== 'EMPLOYEE' && role !== 'ADMIN' && role !== 'SUPER_ADMIN' &&
+          !targetUser?.employee_code && conv.conversation_type !== 'GROUP'
+        ) return false;
+      } else if (activeTab === 'PARTNERS') {
+        if (role !== 'PARTNER' && role !== 'CHANNEL_PARTNER' && !targetUser?.partner_code) return false;
+      } else if (activeTab === 'GROUPS') {
+        if (conv.conversation_type !== 'GROUP') return false;
+      } else if (activeTab === 'UNREAD') {
+        if (!((conv.unread_count || 0) > 0)) return false;
+      }
+      return true;
+    });
+  }, [conversations, activeTab, user?.id]);
+
+  const totalUnread = React.useMemo(
+    () => conversations.reduce((acc, c) => acc + (c.unread_count || 0), 0),
+    [conversations]
+  );
 
   // Socket event subscription
   useEffect(() => {
@@ -475,7 +561,8 @@ export default function MessengerScreen() {
     }
   };
 
-  const openNewChatModal = async () => {
+  const openNewChatModal = async (mode: 'direct' | 'group' = 'direct') => {
+    setNewChatMode(mode);
     setNewChatModalVisible(true);
     setLoadingContacts(true);
     try {
@@ -717,6 +804,67 @@ export default function MessengerScreen() {
     fetchConvs();
   };
 
+  // ---- Super Admin: Assign Messenger (website parity) ----
+  const fetchAccountsAndAssignments = async () => {
+    setLoadingAssignments(true);
+    try {
+      const [accs, assigns] = await Promise.all([getAdminAccounts(), getAdminAssignments()]);
+      setAccountsList(accs || []);
+      setExistingAssignments(assigns || []);
+    } catch (e) {
+      console.error('Failed to load messenger assignments:', e);
+    } finally {
+      setLoadingAssignments(false);
+    }
+  };
+
+  const openAssignPanel = () => {
+    setShowAssignPanel(true);
+    fetchAccountsAndAssignments();
+  };
+
+  const handleAssignSubmit = async () => {
+    if (!selectedAccountId || selectedMessengerIds.length === 0 || savingAssignment) return;
+    setSavingAssignment(true);
+    try {
+      await assignMessengers({
+        account_user_id: selectedAccountId,
+        assigned_messenger_user_ids: selectedMessengerIds,
+      });
+      setSelectedMessengerIds([]);
+      await fetchAccountsAndAssignments();
+      Alert.alert(
+        i18n.t('app_app_messenger.alert_success', 'Success'),
+        i18n.t('app_app_messenger.alertmsg_assignment_saved', 'Messenger assignments saved successfully')
+      );
+    } catch (e: any) {
+      Alert.alert(
+        i18n.t('app_app_messenger.alert_error', 'Error'),
+        e?.message || i18n.t('app_app_messenger.alertmsg_failed_to_save_assignment', 'Failed to save assignments')
+      );
+    } finally {
+      setSavingAssignment(false);
+    }
+  };
+
+  const handleRemoveAssignmentItem = async (assignmentId: string) => {
+    try {
+      await removeMessengerAssignment(assignmentId);
+      await fetchAccountsAndAssignments();
+    } catch (e: any) {
+      Alert.alert(
+        i18n.t('app_app_messenger.alert_error', 'Error'),
+        e?.message || i18n.t('app_app_messenger.alertmsg_failed_to_remove_assignment', 'Failed to remove assignment')
+      );
+    }
+  };
+
+  const toggleMessengerSelection = (id: string) => {
+    setSelectedMessengerIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  };
+
   // Conversation Thread View
   if (activeConv) {
     const convName = activeConv.name || activeConv.other_user?.full_name || 'Conversation';
@@ -774,7 +922,7 @@ export default function MessengerScreen() {
               <Text
                 style={[
                   styles.threadSubtitle,
-                  { color: getConvStatus(activeConv).isOnline ? '#16A34A' : colors.textMid },
+                  { color: getConvStatus(activeConv).isOnline ? colors.online : colors.textMid },
                 ]}
                 numberOfLines={1}
               >
@@ -799,7 +947,7 @@ export default function MessengerScreen() {
           {/* Messages Stream */}
           {loadingMsgs ? (
             <View style={styles.loaderContainer}>
-              <ActivityIndicator size="large" color={'#008A60'} />
+              <ActivityIndicator size="large" color={colors.accent} />
               <Text style={styles.loadingSubText}>{i18n.t('messenger.decrypting_loading_chat_history','Decrypting & loading chat history...')} </Text>
             </View>
           ) : (
@@ -936,7 +1084,7 @@ export default function MessengerScreen() {
                 <Image source={{ uri: selectedImage }} style={styles.imagePreview} />
               ) : (
                 <View style={[styles.imagePreview, styles.docPreview]}>
-                  <Icon name="document-text" size={22} color={'#008A60'} />
+                  <Icon name="document-text" size={22} color={colors.accent} />
                 </View>
               )}
               <View style={{ flex: 1, marginLeft: spacing.sm }}>
@@ -956,7 +1104,7 @@ export default function MessengerScreen() {
           {/* Message Composer */}
           <View style={styles.composerBar}>
             <TouchableOpacity onPress={() => setEmojiBarVisible((v) => !v)} style={styles.attachBtn}>
-              <Icon name="happy" size={20} color={emojiBarVisible ? '#008A60' : colors.textMid} />
+              <Icon name="happy" size={20} color={emojiBarVisible ? colors.accent : colors.textMid} />
             </TouchableOpacity>
             <TouchableOpacity onPress={pickImage} style={styles.attachBtn}>
               <Icon name="camera" size={20} color={colors.textMid} />
@@ -1002,7 +1150,7 @@ export default function MessengerScreen() {
                 </View>
 
                 {loadingMembers ? (
-                  <ActivityIndicator size="large" color={'#008A60'} style={{ marginVertical: 30 }} />
+                  <ActivityIndicator size="large" color={colors.accent} style={{ marginVertical: 30 }} />
                 ) : (
                   <>
                     <FlatList
@@ -1134,71 +1282,97 @@ export default function MessengerScreen() {
   return (
     <SafeAreaView style={styles.safeArea}>
       <View style={styles.container}>
-        {/* Header */}
+        {/* Header — website parity */}
         <View style={styles.listHeader}>
-          <View>
-            <Text style={styles.screenSubtitle}>{i18n.t('messenger.internal_chat_support','INTERNAL CHAT & SUPPORT')} </Text>
-            <Text style={styles.screenTitle}>{i18n.t('messenger.messenger','Messenger')} </Text>
+          <View style={styles.headerTopRow}>
+            <Text style={styles.screenTitle}>{i18n.t('messenger.messages','Messages')}</Text>
+            <View style={styles.headerActions}>
+              <TouchableOpacity style={styles.roundBtnPrimary} onPress={() => openNewChatModal('direct')}>
+                <Icon name="plus" size={15} color={colors.accent} />
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.roundBtnMuted} onPress={() => openNewChatModal('group')}>
+                <Icon name="people" size={16} color={colors.textMid} />
+              </TouchableOpacity>
+            </View>
           </View>
-          <TouchableOpacity style={styles.newChatBtn} onPress={openNewChatModal}>
-            <Icon name="plus" size={16} color="#fff" />
-            <Text style={styles.newChatBtnText}>{i18n.t('messenger.new_chat','New Chat')} </Text>
-          </TouchableOpacity>
-        </View>
 
-        {/* Filter Tabs */}
-        <View style={styles.tabBar}>
-          {TABS.map((tab) => {
-            const isSelected = activeTab === tab.key;
-            return (
+          {/* Super Admin Access Mode Toggle */}
+          {isSuperAdmin && (
+            <View style={styles.saToggle}>
               <TouchableOpacity
-                key={tab.key}
-                style={[styles.tabItem, isSelected && styles.tabItemActive]}
-                onPress={() => setActiveTab(tab.key as any)}
+                style={[styles.saToggleBtn, !showAssignPanel && styles.saToggleBtnActive]}
+                onPress={() => setShowAssignPanel(false)}
               >
-                <Text style={[styles.tabItemText, isSelected && styles.tabItemTextActive]}>
-                  {tab.label}
+                <Text style={[styles.saToggleText, !showAssignPanel && styles.saToggleTextActive]}>
+                  View Messenger
                 </Text>
               </TouchableOpacity>
-            );
-          })}
-        </View>
-
-        {/* Search Box */}
-        <View style={styles.searchBox}>
-          <Icon name="search" size={16} color={colors.textLight} />
-          <TextInput
-            style={styles.searchInput}
-            placeholder={i18n.t('messenger.search_conversations','Search conversations...')}
-            placeholderTextColor={colors.textLight}
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-          />
-          {searchQuery.length > 0 && (
-            <TouchableOpacity onPress={() => setSearchQuery('')}>
-              <Icon name="x" size={14} color={colors.textLight} />
-            </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.saToggleBtn, showAssignPanel && styles.saToggleBtnActive]}
+                onPress={openAssignPanel}
+              >
+                <Text style={[styles.saToggleText, showAssignPanel && styles.saToggleTextActive]}>
+                  Assign Messenger
+                </Text>
+              </TouchableOpacity>
+            </View>
           )}
+
+          {/* Search Box */}
+          <View style={styles.searchBox}>
+            <Icon name="search" size={15} color={colors.textLight} />
+            <TextInput
+              style={styles.searchInput}
+              placeholder={i18n.t('messenger.search_conversations','Search conversations...')}
+              placeholderTextColor={colors.textLight}
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+            />
+            {searchQuery.length > 0 ? (
+              <TouchableOpacity onPress={() => setSearchQuery('')}>
+                <Icon name="x" size={14} color={colors.textLight} />
+              </TouchableOpacity>
+            ) : (
+              <Icon name="options" size={14} color={activeTab !== 'ALL' ? colors.accent : colors.textLight} />
+            )}
+          </View>
+
+          {/* Sub Filter Chips */}
+          <View style={styles.chipsRow}>
+            {FILTER_TABS.map((tab) => {
+              const isSelected = activeTab === tab.key;
+              const label = tab.key === 'ALL' && totalUnread > 0 ? `All (${totalUnread})` : tab.label;
+              return (
+                <TouchableOpacity
+                  key={tab.key}
+                  style={[styles.chip, isSelected && styles.chipActive]}
+                  onPress={() => setActiveTab(tab.key)}
+                >
+                  <Text style={[styles.chipText, isSelected && styles.chipTextActive]}>{label}</Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
         </View>
 
         {/* Conversations List */}
         {loadingConvs ? (
           <View style={styles.loaderContainer}>
-            <ActivityIndicator size="large" color={'#008A60'} />
+            <ActivityIndicator size="large" color={colors.accent} />
             <Text style={styles.loadingSubText}>{i18n.t('messenger.loading_conversations','Loading conversations...')} </Text>
           </View>
         ) : (
           <FlatList
-            data={conversations}
+            data={filteredConversations}
             keyExtractor={(item) => item.id}
             contentContainerStyle={styles.convList}
-            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={'#008A60'} />}
+            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.accent} />}
             ListEmptyComponent={
               <View style={styles.emptyContainer}>
                 <Icon name="message-square" size={48} color={colors.textLight} />
                 <Text style={styles.emptyTitle}>{i18n.t('messenger.no_conversations_found','No Conversations Found')} </Text>
                 <Text style={styles.emptyText}>
-                  {searchQuery ? 'Try another search query' : 'Tap "+ New Chat" to start messaging team members'}
+                  {searchQuery ? 'Try another search query' : 'Tap "+" to start messaging team members'}
                 </Text>
               </View>
             }
@@ -1319,7 +1493,7 @@ export default function MessengerScreen() {
 
               {loadingContacts || startingChat ? (
                 <View style={{ paddingVertical: 40, alignItems: 'center' }}>
-                  <ActivityIndicator size="large" color={'#008A60'} />
+                  <ActivityIndicator size="large" color={colors.accent} />
                   <Text style={{ marginTop: 8, fontSize: 12, color: colors.textMid }}>
                     {startingChat ? 'Connecting channel...' : 'Searching contacts...'}
                   </Text>
@@ -1386,12 +1560,195 @@ export default function MessengerScreen() {
             </View>
           </View>
         </Modal>
+
+        {/* Super Admin — Assign Messenger Modal */}
+        {isSuperAdmin && (
+          <Modal visible={showAssignPanel} transparent animationType="slide" onRequestClose={() => setShowAssignPanel(false)}>
+            <View style={styles.modalBackdrop}>
+              <View style={styles.assignCard}>
+                {/* Header */}
+                <View style={styles.assignHeader}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.assignHeaderTitle}>Assign Messenger</Text>
+                    <Text style={styles.assignHeaderSub}>Grant custom 2-layer Messenger access to accounts outside default rules</Text>
+                  </View>
+                  <TouchableOpacity style={styles.assignCloseBtn} onPress={() => setShowAssignPanel(false)}>
+                    <Icon name="x" size={16} color="#fff" />
+                  </TouchableOpacity>
+                </View>
+
+                {/* Body */}
+                <ScrollView style={styles.assignBody} contentContainerStyle={{ paddingBottom: 8 }}>
+                  <Text style={styles.assignLabel}>Select Account *</Text>
+                  <TouchableOpacity style={styles.assignSelect} onPress={() => setAccountPickerVisible(true)}>
+                    <Text style={[styles.assignSelectText, !selectedAccountId && { color: colors.textLight }]} numberOfLines={1}>
+                      {selectedAccountId
+                        ? (() => {
+                            const acc = accountsList.find((a) => a.id === selectedAccountId);
+                            return acc ? `${acc.full_name} (${accountCode(acc)} - ${String(acc.role || '').toUpperCase()})` : '-- Select Account --';
+                          })()
+                        : '-- Select Account --'}
+                    </Text>
+                    <Icon name="chevron-down" size={16} color={colors.textMid} />
+                  </TouchableOpacity>
+
+                  {!!selectedAccountId && (
+                    <>
+                      <Text style={[styles.assignLabel, { marginTop: 16 }]}>Select Messengers *</Text>
+                      <View style={styles.assignMessengerBox}>
+                        {accountsList.filter((a) => a.id !== selectedAccountId).map((targetAcc) => {
+                          const isChecked = selectedMessengerIds.includes(targetAcc.id);
+                          return (
+                            <TouchableOpacity
+                              key={targetAcc.id}
+                              style={[styles.assignMessengerRow, isChecked && styles.assignMessengerRowActive]}
+                              onPress={() => toggleMessengerSelection(targetAcc.id)}
+                            >
+                              <View style={[styles.checkCircle, isChecked && styles.checkCircleActive]}>
+                                {isChecked && <Icon name="check" size={12} color="#fff" />}
+                              </View>
+                              <Text style={styles.assignMessengerName} numberOfLines={1}>
+                                <Text style={{ fontWeight: '800', color: colors.text }}>{targetAcc.full_name}</Text>
+                                <Text style={{ color: colors.textMid, fontSize: 12 }}>  ({accountCode(targetAcc)} - {targetAcc.role})</Text>
+                              </Text>
+                            </TouchableOpacity>
+                          );
+                        })}
+                      </View>
+                    </>
+                  )}
+
+                  {selectedMessengerIds.length > 0 && (
+                    <View style={{ marginTop: 16 }}>
+                      <Text style={styles.assignChipsLabel}>Selected Messengers ({selectedMessengerIds.length})</Text>
+                      <View style={styles.assignChipsRow}>
+                        {selectedMessengerIds.map((id) => {
+                          const acc = accountsList.find((a) => a.id === id);
+                          return (
+                            <View key={id} style={styles.assignChip}>
+                              <Text style={styles.assignChipText}>{accountCode(acc) || acc?.full_name || 'User'}</Text>
+                              <TouchableOpacity onPress={() => toggleMessengerSelection(id)}>
+                                <Icon name="x" size={12} color={colors.accentText} />
+                              </TouchableOpacity>
+                            </View>
+                          );
+                        })}
+                      </View>
+                    </View>
+                  )}
+
+                  <Text style={styles.assignSectionTitle}>Current Active Assignments</Text>
+                  {loadingAssignments ? (
+                    <Text style={styles.assignMuted}>Loading assignments...</Text>
+                  ) : existingAssignments.length === 0 ? (
+                    <Text style={[styles.assignMuted, { fontStyle: 'italic' }]}>No custom messenger assignments currently set.</Text>
+                  ) : (
+                    <View style={styles.assignTable}>
+                      <View style={styles.assignTableHead}>
+                        <Text style={[styles.assignTh, { flex: 1.2 }]}>Account</Text>
+                        <Text style={[styles.assignTh, { flex: 1.2 }]}>Can Message</Text>
+                        <Text style={[styles.assignTh, { textAlign: 'right' }]}>Action</Text>
+                      </View>
+                      {existingAssignments.map((a) => (
+                        <View key={a.id} style={styles.assignTableRow}>
+                          <Text style={[styles.assignTd, { flex: 1.2 }]} numberOfLines={1}>
+                            {a.account_name}{' '}
+                            <Text style={{ color: colors.textMid, fontWeight: '500' }}>
+                              ({a.account_partner_code || a.account_employee_code || a.account_name})
+                            </Text>
+                          </Text>
+                          <Text style={[styles.assignTd, { flex: 1.2, color: colors.accent }]} numberOfLines={1}>
+                            {a.messenger_name}{' '}
+                            <Text style={{ color: colors.textMid, fontWeight: '500' }}>
+                              ({a.messenger_partner_code || a.messenger_employee_code || a.messenger_name})
+                            </Text>
+                          </Text>
+                          <TouchableOpacity style={styles.unassignBtn} onPress={() => handleRemoveAssignmentItem(a.id)}>
+                            <Text style={styles.unassignBtnText}>Unassign</Text>
+                          </TouchableOpacity>
+                        </View>
+                      ))}
+                    </View>
+                  )}
+                </ScrollView>
+
+                {/* Footer */}
+                <View style={styles.assignFooter}>
+                  <TouchableOpacity style={styles.assignCancelBtn} onPress={() => setShowAssignPanel(false)}>
+                    <Text style={styles.assignCancelText}>Cancel</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.assignSubmitBtn, (savingAssignment || !selectedAccountId || selectedMessengerIds.length === 0) && { opacity: 0.6 }]}
+                    onPress={handleAssignSubmit}
+                    disabled={savingAssignment || !selectedAccountId || selectedMessengerIds.length === 0}
+                  >
+                    {savingAssignment ? (
+                      <ActivityIndicator size="small" color="#fff" />
+                    ) : (
+                      <Text style={styles.assignSubmitText}>Assign</Text>
+                    )}
+                  </TouchableOpacity>
+                </View>
+              </View>
+            </View>
+          </Modal>
+        )}
+
+        {/* Account Picker Modal */}
+        {isSuperAdmin && (
+          <Modal visible={accountPickerVisible} transparent animationType="fade" onRequestClose={() => setAccountPickerVisible(false)}>
+            <View style={styles.modalBackdrop}>
+              <View style={styles.modalCard}>
+                <View style={styles.modalHeader}>
+                  <Text style={styles.modalTitle}>Select Account</Text>
+                  <TouchableOpacity onPress={() => setAccountPickerVisible(false)}>
+                    <Icon name="x" size={20} color={colors.textLight} />
+                  </TouchableOpacity>
+                </View>
+                <FlatList
+                  data={accountsList}
+                  keyExtractor={(a) => a.id}
+                  style={{ maxHeight: 360 }}
+                  ListEmptyComponent={
+                    <Text style={{ color: colors.textMid, fontSize: 13, textAlign: 'center', paddingVertical: 20 }}>
+                      No accounts found
+                    </Text>
+                  }
+                  renderItem={({ item }) => {
+                    const isSel = item.id === selectedAccountId;
+                    return (
+                      <TouchableOpacity
+                        style={[styles.contactItem, isSel && { backgroundColor: colors.selected }]}
+                        onPress={() => {
+                          setSelectedAccountId(item.id);
+                          setSelectedMessengerIds([]);
+                          setAccountPickerVisible(false);
+                        }}
+                      >
+                        <View style={styles.contactAvatar}>
+                          <Text style={styles.contactAvatarText}>{(item.full_name || 'U')[0].toUpperCase()}</Text>
+                        </View>
+                        <View style={{ flex: 1, marginLeft: spacing.sm }}>
+                          <Text style={styles.contactName} numberOfLines={1}>{item.full_name}</Text>
+                          <Text style={styles.contactSub} numberOfLines={1}>
+                            {accountCode(item)} - {String(item.role || '').toUpperCase()}
+                          </Text>
+                        </View>
+                        {isSel && <Icon name="check" size={16} color={colors.accent} />}
+                      </TouchableOpacity>
+                    );
+                  }}
+                />
+              </View>
+            </View>
+          </Modal>
+        )}
       </View>
     </SafeAreaView>
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: SAColors, isDark: boolean) => StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: colors.bg,
@@ -1401,87 +1758,116 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bg,
   },
   listHeader: {
-    backgroundColor: '#0F172A',
+    backgroundColor: colors.card,
     paddingHorizontal: spacing.md,
-    paddingTop: spacing.xl + 4,
-    paddingBottom: spacing.md,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.borderLight,
+  },
+  headerTopRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-  },
-  screenSubtitle: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: '#94A3B8',
-    letterSpacing: 1.2,
+    marginBottom: 12,
   },
   screenTitle: {
-    fontSize: 20,
+    fontSize: 18,
     fontWeight: '800',
-    color: '#fff',
+    color: colors.text,
   },
-  newChatBtn: {
+  headerActions: {
     flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#008A60',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 8,
-    gap: 4,
-  },
-  newChatBtnText: {
-    color: '#fff',
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  tabBar: {
-    flexDirection: 'row',
-    backgroundColor: colors.card,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
     gap: 6,
   },
-  tabItem: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
-    backgroundColor: '#F8FAFC',
+  roundBtnPrimary: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: colors.accentSoft,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: colors.accentBorder,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  tabItemActive: {
-    backgroundColor: '#0F172A',
-    borderColor: '#0F172A',
+  roundBtnMuted: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: colors.muted,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  tabItemText: {
-    fontSize: 11,
-    fontWeight: '600',
+  saToggle: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 14,
+    backgroundColor: colors.bg,
+    padding: 4,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  saToggleBtn: {
+    flex: 1,
+    paddingVertical: 7,
+    paddingHorizontal: 10,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  saToggleBtnActive: {
+    backgroundColor: colors.accent,
+  },
+  saToggleText: {
+    fontSize: 11.5,
+    fontWeight: '800',
     color: colors.textMid,
   },
-  tabItemTextActive: {
-    color: '#fff',
-    fontWeight: '700',
+  saToggleTextActive: {
+    color: '#FFFFFF',
   },
   searchBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.card,
-    margin: spacing.md,
-    marginBottom: spacing.xs,
-    paddingHorizontal: spacing.md,
+    backgroundColor: colors.bg,
+    paddingHorizontal: 16,
     paddingVertical: 8,
-    borderRadius: 8,
+    borderRadius: 24,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-    gap: spacing.sm,
+    borderColor: colors.border,
+    gap: 10,
   },
   searchInput: {
     flex: 1,
-    fontSize: 13,
+    fontSize: 13.5,
     color: colors.text,
     padding: 0,
+  },
+  chipsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: 12,
+  },
+  chip: {
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: 16,
+    backgroundColor: colors.muted,
+  },
+  chipActive: {
+    backgroundColor: colors.accent,
+  },
+  chipText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: colors.textMid,
+  },
+  chipTextActive: {
+    color: '#FFFFFF',
   },
   loaderContainer: {
     flex: 1,
@@ -1508,8 +1894,8 @@ const styles = StyleSheet.create({
     borderColor: '#F1F5F9',
   },
   pinnedConvCard: {
-    backgroundColor: '#FFFDF5',
-    borderColor: '#FEF3C7',
+    backgroundColor: colors.selected,
+    borderColor: colors.accentBorder,
   },
   avatar: {
     width: 46,
@@ -1789,7 +2175,7 @@ const styles = StyleSheet.create({
     color: colors.text,
   },
   sendBtn: {
-    backgroundColor: '#008A60',
+    backgroundColor: colors.accent,
     width: 36,
     height: 36,
     borderRadius: 8,
@@ -1858,7 +2244,7 @@ const styles = StyleSheet.create({
   contactAvatarText: {
     fontSize: 14,
     fontWeight: '800',
-    color: '#008A60',
+    color: colors.accent,
   },
   contactName: {
     fontSize: 13,
@@ -2053,5 +2439,212 @@ const styles = StyleSheet.create({
     backgroundColor: '#EFF6FF',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  // ---- Super Admin: Assign Messenger ----
+  assignCard: {
+    backgroundColor: colors.card,
+    borderRadius: 20,
+    width: '100%',
+    maxHeight: '90%',
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  assignHeader: {
+    padding: 20,
+    backgroundColor: colors.dark,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  assignHeaderTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: '#FFFFFF',
+  },
+  assignHeaderSub: {
+    fontSize: 12.5,
+    color: '#94A3B8',
+    marginTop: 4,
+  },
+  assignCloseBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: 'rgba(255,255,255,0.1)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: 8,
+  },
+  assignBody: {
+    flexShrink: 1,
+    paddingHorizontal: 16,
+    paddingTop: 16,
+  },
+  assignLabel: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: colors.text,
+    marginBottom: 8,
+  },
+  assignSelect: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderWidth: 1.5,
+    borderColor: colors.border,
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    gap: 8,
+  },
+  assignSelectText: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: '600',
+    color: colors.text,
+  },
+  assignMessengerBox: {
+    maxHeight: 180,
+    borderWidth: 1.5,
+    borderColor: colors.border,
+    borderRadius: 12,
+    padding: 10,
+    backgroundColor: colors.bg,
+    gap: 6,
+  },
+  assignMessengerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 8,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  assignMessengerRowActive: {
+    backgroundColor: colors.selected,
+    borderColor: colors.accentBorder,
+  },
+  assignMessengerName: {
+    flex: 1,
+    fontSize: 13,
+  },
+  assignChipsLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.textMid,
+    marginBottom: 6,
+  },
+  assignChipsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  assignChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 20,
+    backgroundColor: colors.accentSoft,
+    borderWidth: 1,
+    borderColor: colors.accentBorder,
+  },
+  assignChipText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: colors.accentText,
+  },
+  assignSectionTitle: {
+    marginTop: 16,
+    marginBottom: 8,
+    fontSize: 14,
+    fontWeight: '800',
+    color: colors.text,
+  },
+  assignMuted: {
+    fontSize: 12.5,
+    color: colors.textLight,
+  },
+  assignTable: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 10,
+    overflow: 'hidden',
+  },
+  assignTableHead: {
+    flexDirection: 'row',
+    backgroundColor: colors.muted,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  assignTh: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: colors.textMid,
+  },
+  assignTableRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderTopWidth: 1,
+    borderTopColor: colors.borderLight,
+  },
+  assignTd: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.text,
+  },
+  unassignBtn: {
+    marginLeft: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+    backgroundColor: colors.dangerSoft,
+    borderWidth: 1,
+    borderColor: colors.dangerBorder,
+  },
+  unassignBtnText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: colors.dangerDark,
+  },
+  assignFooter: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: 12,
+    paddingHorizontal: 20,
+    paddingVertical: 14,
+    backgroundColor: colors.bg,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  assignCancelBtn: {
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderRadius: 10,
+    backgroundColor: colors.muted,
+  },
+  assignCancelText: {
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: colors.textMid,
+  },
+  assignSubmitBtn: {
+    paddingHorizontal: 24,
+    paddingVertical: 10,
+    borderRadius: 10,
+    backgroundColor: colors.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  assignSubmitText: {
+    fontSize: 13.5,
+    fontWeight: '800',
+    color: '#FFFFFF',
   },
 });

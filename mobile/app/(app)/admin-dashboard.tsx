@@ -5,7 +5,6 @@ import { useTheme } from '../../contexts/ThemeContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { Icon } from '../../components/Icon';
 import apiClient from '../../services/api';
-import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import i18n from '../../i18n';
 import { useTranslation } from 'react-i18next';
@@ -14,11 +13,12 @@ import { useTranslation } from 'react-i18next';
 export default function AdminDashboardScreen() {
   useTranslation(); // subscribe to language changes
   const { colors: tc, isDark } = useTheme() as any;
+  const styles = React.useMemo(() => createStyles(tc, isDark), [tc, isDark]);
   const router = useRouter();
   const { user } = useAuth();
   const role = (user?.role || '').toUpperCase();
   const designation = (user?.designation || '').toUpperCase();
-  const isSuperAdmin = ['ADMIN', 'SUPER_ADMIN'].includes(role);
+  const isSuperAdmin = role === 'SUPER_ADMIN';
   const isAdministrativeOperator = designation.includes('OPERATOR') || designation.includes('ADMINISTRATIVE');
 
   const cardBg = isDark ? '#111c35' : '#ffffff';
@@ -58,7 +58,7 @@ export default function AdminDashboardScreen() {
         setTopPartners(Array.isArray(d) ? d : d?.partners || d?.rows || []);
       }
       if (isSuperAdmin && results[3]?.status === 'fulfilled') {
-        const d = results[2].value?.data?.data;
+        const d = results[3].value?.data?.data;
         setProductStats(Array.isArray(d) ? d : d?.products || d?.rows || []);
       }
     } catch (e) {
@@ -102,7 +102,7 @@ export default function AdminDashboardScreen() {
 
   return (
     <ScrollView
-      style={{ flex: 1, backgroundColor: isDark ? '#0d1428' : colors.bg }}
+      style={{ flex: 1, backgroundColor: isDark ? '#0d1428' : tc.bg }}
       contentContainerStyle={{ padding: 16, paddingBottom: 120, gap: 20 }}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => fetchData(true)} colors={['#008A60']} />}
     >
@@ -249,7 +249,7 @@ export default function AdminDashboardScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: colors.bg },
   headerCard: { borderRadius: 8, padding: 18, borderWidth: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
   refreshBtn: { flexDirection: 'row', alignItems: 'center', borderRadius: 8, paddingHorizontal: 14, paddingVertical: 10, borderWidth: 1 },

@@ -14,8 +14,8 @@ const ALL_PROCESS_OPTIONS = [
     title: 'Punching only',
     badge: '1. Punching only',
     icon: <MdAssignment size={24} />,
-    color: '#3B82F6',
-    bgColor: '#EFF6FF',
+    color: '#10b981',
+    bgColor: '#ecfdf5',
     darkBgColor: '#1E293B',
     description: 'Record lead directly into Partner CRM & Applications queue for internal processing.'
   },

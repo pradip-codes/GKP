@@ -723,7 +723,7 @@ export default function ManageAdminProducts() {
           top: '24px',
           right: '24px',
           zIndex: 100000,
-          background: toast.type === 'success' ? '#10B981' : '#EF4444',
+          background: toast.type === 'success' ? '#3b82f6' : '#EF4444',
           color: '#FFFFFF',
           padding: '14px 22px',
           borderRadius: '12px',
@@ -1033,8 +1033,8 @@ export default function ManageAdminProducts() {
                       <td style={{ padding: '14px 16px' }}>
                         <span style={{
                           padding: '3px 8px', borderRadius: '6px', fontSize: '11px', fontWeight: 800,
-                          background: String(prod.sub_category || '').toUpperCase() === 'LOC' ? '#0F766E20' : '#2563EB20',
-                          color: String(prod.sub_category || '').toUpperCase() === 'LOC' ? '#0F766E' : '#2563EB'
+                          background: String(prod.sub_category || '').toUpperCase() === 'LOC' ? '#1e40af20' : '#2563EB20',
+                          color: String(prod.sub_category || '').toUpperCase() === 'LOC' ? '#1e40af' : '#2563EB'
                         }}>
                           {String(prod.sub_category || '').toUpperCase() === 'LOC' ? 'LOC (Loan)' : 'EOC (Smart EMI)'}
                         </span>
@@ -1050,7 +1050,7 @@ export default function ManageAdminProducts() {
                   ) : (
                     <>
                       <td style={{ padding: '14px 16px', fontSize: '12px', fontWeight: 700 }}>{prod.sub_category || 'Core Cards'}</td>
-                      <td style={{ padding: '14px 16px', fontWeight: 700 }}>{prod.is_lifetime_free ? <span style={{ color: '#10B981' }}>Lifetime Free</span> : (prod.annual_fee || '₹500')}</td>
+                      <td style={{ padding: '14px 16px', fontWeight: 700 }}>{prod.is_lifetime_free ? <span style={{ color: '#3b82f6' }}>Lifetime Free</span> : (prod.annual_fee || '₹500')}</td>
                     </>
                   )}
                   <td style={{ padding: '14px 16px' }}>
@@ -1058,8 +1058,8 @@ export default function ManageAdminProducts() {
                       onClick={() => toggleStatus(prod)}
                       style={{
                         padding: '4px 12px', borderRadius: '10px', fontSize: '11.5px', fontWeight: 800, border: 'none', cursor: 'pointer',
-                        background: prod.status === 'Active' ? '#10B98120' : '#EF444420',
-                        color: prod.status === 'Active' ? '#10B981' : '#EF4444'
+                        background: prod.status === 'Active' ? '#3b82f620' : '#EF444420',
+                        color: prod.status === 'Active' ? '#3b82f6' : '#EF4444'
                       }}
                     >
                       {prod.status || (prod.is_active ? 'Active' : 'Inactive')}
@@ -1416,7 +1416,7 @@ export default function ManageAdminProducts() {
                                     <span style={{ fontSize: '10.5px', color: isDark ? '#94A3B8' : '#64748B' }}>
                                       {prod.interest_rate} • {prod.disbursal_time}
                                     </span>
-                                    <span style={{ fontSize: '9.5px', color: '#059669', fontWeight: 700, marginTop: '2px' }}>
+                                    <span style={{ fontSize: '9.5px', color: '#2563eb', fontWeight: 700, marginTop: '2px' }}>
                                       🔗 UTM Link Ready
                                     </span>
                                   </button>
@@ -1531,7 +1531,7 @@ export default function ManageAdminProducts() {
                                     <span style={{ fontSize: '10.5px', color: isDark ? '#94A3B8' : '#64748B' }}>
                                       {prod.interest_rate} • {prod.disbursal_time}
                                     </span>
-                                    <span style={{ fontSize: '9.5px', color: '#059669', fontWeight: 700, marginTop: '2px' }}>
+                                    <span style={{ fontSize: '9.5px', color: '#2563eb', fontWeight: 700, marginTop: '2px' }}>
                                       🔗 UTM Link Ready
                                     </span>
                                   </button>
@@ -1651,7 +1651,7 @@ export default function ManageAdminProducts() {
                           onChange={(e) => setForm({ ...form, is_lifetime_free: e.target.checked, annual_fee: e.target.checked ? 'Lifetime Free' : form.annual_fee })}
                           style={{ width: '18px', height: '18px' }}
                         />
-                        <span style={{ color: '#10B981' }}>Is Lifetime Free?</span>
+                        <span style={{ color: '#3b82f6' }}>Is Lifetime Free?</span>
                       </label>
                     </div>
                   )}
@@ -2122,7 +2122,7 @@ export default function ManageAdminProducts() {
                             {form.interest_rate || '10.49% p.a.'} {form.time_period ? `• ${form.time_period}` : ''}
                           </p>
                         ) : (
-                          <p style={{ fontSize: '12px', color: form.is_lifetime_free ? '#10B981' : '#64748b', margin: 0, fontWeight: 700 }}>
+                          <p style={{ fontSize: '12px', color: form.is_lifetime_free ? '#3b82f6' : '#64748b', margin: 0, fontWeight: 700 }}>
                             {form.is_lifetime_free ? 'Lifetime Free' : form.annual_fee}
                           </p>
                         )}
@@ -2149,7 +2149,7 @@ export default function ManageAdminProducts() {
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginBottom: '16px' }}>
                       {(Array.isArray(form.features) ? form.features : []).filter(f => f).slice(0, 3).map((f, i) => (
                         <div key={i} style={{ fontSize: '12px', display: 'flex', alignItems: 'center', gap: '6px', color: isDark ? '#94a3b8' : '#64748b' }}>
-                          <MdCheckCircle size={14} style={{ color: '#10B981', flexShrink: 0 }} />
+                          <MdCheckCircle size={14} style={{ color: '#3b82f6', flexShrink: 0 }} />
                           <span>{f}</span>
                         </div>
                       ))}

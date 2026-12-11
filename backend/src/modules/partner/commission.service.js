@@ -76,8 +76,23 @@ const releaseCommission = async (applicationId, adminUserId) => {
     if (app.commission_status === 'processed') throw new Error('Commission already processed');
     if (!app.commission_amount || app.commission_amount <= 0) throw new Error('No commission to release');
     
+    // Release only what THIS partner actually holds. On team splits the child
+    // holds childPct and the parent holds parentPct as separate pending ledger
+    // rows — releasing app.commission_amount would over-credit the child.
+    const { rows: [held] } = await client.query(`
+      SELECT COALESCE(SUM(credit), 0)::numeric as held_amount
+      FROM wallet_ledger
+      WHERE partner_id = $1 AND application_id = $2
+        AND LOWER(status) IN ('pending', 'pending approval')
+        AND transaction_type IN ('PERSONAL_COMMISSION', 'TEAM_COMMISSION', 'OVERRIDE_COMMISSION', 'REFERRAL_BONUS')
+    `, [app.partner_id, app.id]);
+
+    const releaseAmount = parseFloat(held?.held_amount || 0) > 0
+      ? parseFloat(held.held_amount)
+      : parseFloat(app.commission_amount);
+
     // Release the hold from the wallet with idempotency check
-    const relRes = await releaseHold(app.partner_id, app.commission_amount, {
+    const relRes = await releaseHold(app.partner_id, releaseAmount, {
       application_id: app.id,
       reference_type: 'commission',
       reference_id: app.id,

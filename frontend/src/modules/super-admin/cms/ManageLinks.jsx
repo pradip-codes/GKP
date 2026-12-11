@@ -361,9 +361,9 @@ export default function ManageLinks() {
           padding: '12px 16px',
           borderRadius: '10px',
           marginBottom: '20px',
-          background: toast.type === 'success' ? 'rgba(16, 185, 129, 0.12)' : 'rgba(239, 68, 68, 0.12)',
-          border: `1px solid ${toast.type === 'success' ? '#10b981' : '#ef4444'}`,
-          color: toast.type === 'success' ? '#10b981' : '#ef4444',
+          background: toast.type === 'success' ? 'rgba(59, 130, 246, 0.12)' : 'rgba(239, 68, 68, 0.12)',
+          border: `1px solid ${toast.type === 'success' ? '#3b82f6' : '#ef4444'}`,
+          color: toast.type === 'success' ? '#3b82f6' : '#ef4444',
           fontWeight: 600,
           fontSize: '14px'
         }}>
@@ -468,9 +468,9 @@ export default function ManageLinks() {
                   padding: '10px 14px',
                   borderRadius: '10px',
                   marginBottom: '16px',
-                  background: 'rgba(16, 185, 129, 0.12)',
-                  border: '1px solid #10b981',
-                  color: '#10b981',
+                  background: 'rgba(59, 130, 246, 0.12)',
+                  border: '1px solid #3b82f6',
+                  color: '#3b82f6',
                   fontSize: '13px',
                   fontWeight: 600
                 }}

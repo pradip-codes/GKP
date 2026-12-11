@@ -358,7 +358,7 @@ export default function PartnerRegister() {
   // ── MSG91 OTP SDK readiness ─────────
   const { sdkReady } = useMsg91OTP();
 
-  const focusBorder = `1.5px solid #0D6EFD`;
+  const focusBorder = `1.5px solid #059669`;
   const inputProps = (key, extra = {}) => ({
     style: { ...S.input, ...extra },
     value: form[key],
@@ -729,7 +729,7 @@ export default function PartnerRegister() {
           left: "12%",
           width: onboardingStep === 1 ? "0%" : onboardingStep === 2 ? "38%" : "76%",
           height: "2px",
-          background: "#0D6EFD",
+          background: "#059669",
           transition: "width 0.4s cubic-bezier(0.4, 0, 0.2, 1)",
           zIndex: 1
         }} />
@@ -740,7 +740,7 @@ export default function PartnerRegister() {
             width: "32px",
             height: "32px",
             borderRadius: "50%",
-            background: onboardingStep >= 1 ? "#0D6EFD" : isDark ? "#0F2030" : "#E2E8F0",
+            background: onboardingStep >= 1 ? "#059669" : isDark ? "#0F2030" : "#E2E8F0",
             color: onboardingStep >= 1 ? "#FFFFFF" : isDark ? "#3D6480" : "#64748B",
             display: "flex",
             alignItems: "center",
@@ -753,7 +753,7 @@ export default function PartnerRegister() {
           }}>
             {onboardingStep > 1 ? "✓" : "1"}
           </div>
-          <span id="label-step-1-welcome" style={{ fontSize: "11px", fontWeight: 700, color: onboardingStep >= 1 ? "#0D6EFD" : isDark ? "#3D6480" : "#64748B" }}>
+          <span id="label-step-1-welcome" style={{ fontSize: "11px", fontWeight: 700, color: onboardingStep >= 1 ? "#059669" : isDark ? "#3D6480" : "#64748B" }}>
             {t("onboarding.welcomeStep", "Welcome")}
           </span>
         </div>
@@ -764,7 +764,7 @@ export default function PartnerRegister() {
             width: "32px",
             height: "32px",
             borderRadius: "50%",
-            background: onboardingStep >= 2 ? "#0D6EFD" : isDark ? "#0F2030" : "#E2E8F0",
+            background: onboardingStep >= 2 ? "#059669" : isDark ? "#0F2030" : "#E2E8F0",
             color: onboardingStep >= 2 ? "#FFFFFF" : isDark ? "#3D6480" : "#64748B",
             display: "flex",
             alignItems: "center",
@@ -777,7 +777,7 @@ export default function PartnerRegister() {
           }}>
             {onboardingStep > 2 ? "✓" : "2"}
           </div>
-          <span id="label-step-2-pref" style={{ fontSize: "11px", fontWeight: 700, color: onboardingStep >= 2 ? "#0D6EFD" : isDark ? "#3D6480" : "#64748B" }}>
+          <span id="label-step-2-pref" style={{ fontSize: "11px", fontWeight: 700, color: onboardingStep >= 2 ? "#059669" : isDark ? "#3D6480" : "#64748B" }}>
             {t("onboarding.prefStep", "Preferences")}
           </span>
         </div>
@@ -788,7 +788,7 @@ export default function PartnerRegister() {
             width: "32px",
             height: "32px",
             borderRadius: "50%",
-            background: onboardingStep >= 3 ? "#0D6EFD" : isDark ? "#0F2030" : "#E2E8F0",
+            background: onboardingStep >= 3 ? "#059669" : isDark ? "#0F2030" : "#E2E8F0",
             color: onboardingStep >= 3 ? "#FFFFFF" : isDark ? "#3D6480" : "#64748B",
             display: "flex",
             alignItems: "center",
@@ -801,7 +801,7 @@ export default function PartnerRegister() {
           }}>
             3
           </div>
-          <span id="label-step-3-register" style={{ fontSize: "11px", fontWeight: 700, color: onboardingStep >= 3 ? "#0D6EFD" : isDark ? "#3D6480" : "#64748B" }}>
+          <span id="label-step-3-register" style={{ fontSize: "11px", fontWeight: 700, color: onboardingStep >= 3 ? "#059669" : isDark ? "#3D6480" : "#64748B" }}>
             {t("onboarding.regStep", "Register")}
           </span>
         </div>
@@ -914,7 +914,7 @@ export default function PartnerRegister() {
             <div style={{ textAlign: "center", flexShrink: 0, marginBottom: "8px" }}>
               <h1 id="onboarding-welcome-title" style={{ fontSize: "20px", fontWeight: 900, margin: "0 0 4px", color: C.text, lineHeight: 1.2 }}>
                 <span id="label-welcome-to">{t("onboarding.welcomeTo", "Welcome to")}</span>{" "}
-                <span style={{ background: "linear-gradient(135deg, #0D6EFD, #2E90FA)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>
+                <span style={{ background: "linear-gradient(135deg, #059669, #2E90FA)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>
                   GharKaPaisa
                 </span>
               </h1>
@@ -953,7 +953,7 @@ export default function PartnerRegister() {
               id="btn-get-started"
               onClick={() => setOnboardingStep(2)}
               style={{
-                background: "linear-gradient(135deg, #0D6EFD, #2E90FA)",
+                background: "linear-gradient(135deg, #059669, #2E90FA)",
                 color: "#FFFFFF",
                 border: "none",
                 borderRadius: "14px",
@@ -1046,7 +1046,7 @@ export default function PartnerRegister() {
                         onClick={() => handleLangSelect(lang.code)}
                         style={{
                           background: isSelected ? "rgba(13, 110, 253, 0.08)" : C.card,
-                          border: isSelected ? "2px solid #0D6EFD" : `1px solid ${C.border}`,
+                          border: isSelected ? "2px solid #059669" : `1px solid ${C.border}`,
                           borderRadius: "12px",
                           padding: "8px 4px",
                           textAlign: "center",
@@ -1066,7 +1066,7 @@ export default function PartnerRegister() {
                             width: "12px",
                             height: "12px",
                             borderRadius: "50%",
-                            background: "#0D6EFD",
+                            background: "#059669",
                             color: "#fff",
                             display: "flex",
                             alignItems: "center",
@@ -1094,7 +1094,7 @@ export default function PartnerRegister() {
                     onClick={() => handleThemeSelect("light")}
                     style={{
                       background: C.card,
-                      border: !isDark ? "2px solid #0D6EFD" : `1px solid ${C.border}`,
+                      border: !isDark ? "2px solid #059669" : `1px solid ${C.border}`,
                       borderRadius: "14px",
                       padding: "10px",
                       cursor: "pointer",
@@ -1125,7 +1125,7 @@ export default function PartnerRegister() {
                       gap: "2px"
                     }}>
                       <div style={{ height: "3px", width: "40%", background: "#CBD5E1", borderRadius: "1.5px" }} />
-                      <div style={{ height: "10px", background: "#0D6EFD", borderRadius: "2px", marginTop: "auto" }} />
+                      <div style={{ height: "10px", background: "#059669", borderRadius: "2px", marginTop: "auto" }} />
                     </div>
                     {!isDark && (
                       <div style={{
@@ -1135,7 +1135,7 @@ export default function PartnerRegister() {
                         width: "12px",
                         height: "12px",
                         borderRadius: "50%",
-                        background: "#0D6EFD",
+                        background: "#059669",
                         color: "#fff",
                         display: "flex",
                         alignItems: "center",
@@ -1153,7 +1153,7 @@ export default function PartnerRegister() {
                     onClick={() => handleThemeSelect("dark")}
                     style={{
                       background: C.card,
-                      border: isDark ? "2px solid #0D6EFD" : `1px solid ${C.border}`,
+                      border: isDark ? "2px solid #059669" : `1px solid ${C.border}`,
                       borderRadius: "14px",
                       padding: "10px",
                       cursor: "pointer",
@@ -1194,7 +1194,7 @@ export default function PartnerRegister() {
                         width: "12px",
                         height: "12px",
                         borderRadius: "50%",
-                        background: "#0D6EFD",
+                        background: "#059669",
                         color: "#fff",
                         display: "flex",
                         alignItems: "center",
@@ -1236,7 +1236,7 @@ export default function PartnerRegister() {
                 id="btn-pref-continue"
                 onClick={() => { setOnboardingStep(3); setStep(0); }}
                 style={{
-                  background: "linear-gradient(135deg, #0D6EFD, #2E90FA)",
+                  background: "linear-gradient(135deg, #059669, #2E90FA)",
                   color: "#FFFFFF",
                   border: "none",
                   borderRadius: "14px",
@@ -1298,7 +1298,7 @@ export default function PartnerRegister() {
                 {step === 2 && t("onboarding.bankInfoSubtitle", "Enter your settlement bank account details")}
                 {step === 3 && t("onboarding.kycInfoSubtitle", "Provide document numbers to start registration")}
               </p>
-              <div id="register-substep-indicator" style={{ fontSize: "10px", fontWeight: 800, color: "#0D6EFD", marginTop: "4px", textTransform: "uppercase", letterSpacing: "0.5px" }}>
+              <div id="register-substep-indicator" style={{ fontSize: "10px", fontWeight: 800, color: "#059669", marginTop: "4px", textTransform: "uppercase", letterSpacing: "0.5px" }}>
                 {t('partner.steps.' + STEPS[step].toLowerCase(), STEPS[step])} {t("onboarding.infoStepSuffix", "Info")} ({step + 1} of {STEPS.length})
               </div>
             </div>
@@ -1394,8 +1394,8 @@ export default function PartnerRegister() {
                         onClick={mobileOtpSent ? handleResendMobileOtp : handleSendMobileOtp}
                         style={{
                           background: form.mobilePreVerified ? `${C.green}15` : "rgba(13, 110, 253, 0.08)",
-                          color: form.mobilePreVerified ? C.green : "#0D6EFD",
-                          border: form.mobilePreVerified ? `1px solid ${C.green}40` : `1px solid #0D6EFD`,
+                          color: form.mobilePreVerified ? C.green : "#059669",
+                          border: form.mobilePreVerified ? `1px solid ${C.green}40` : `1px solid #059669`,
                           borderRadius: "10px",
                           padding: "0 12px",
                           fontSize: "12px",
@@ -1449,7 +1449,7 @@ export default function PartnerRegister() {
                           onClick={handleVerifyMobileOtp}
                           disabled={mobileVerifyLoading || form.mobileOtp.trim().length < 6}
                           style={{
-                            background: "#0D6EFD",
+                            background: "#059669",
                             color: "#fff",
                             border: "none",
                             borderRadius: "10px",
@@ -1492,8 +1492,8 @@ export default function PartnerRegister() {
                         onClick={handleSendRegistrationOtp}
                         style={{
                           background: form.emailPreVerified ? `${C.green}15` : "rgba(13, 110, 253, 0.08)",
-                          color: form.emailPreVerified ? C.green : "#0D6EFD",
-                          border: form.emailPreVerified ? `1px solid ${C.green}40` : `1px solid #0D6EFD`,
+                          color: form.emailPreVerified ? C.green : "#059669",
+                          border: form.emailPreVerified ? `1px solid ${C.green}40` : `1px solid #059669`,
                           borderRadius: "10px",
                           padding: "0 12px",
                           fontSize: "12px",
@@ -1547,7 +1547,7 @@ export default function PartnerRegister() {
                           onClick={() => handleVerifyRegistrationOtp()}
                           disabled={emailOtpLoading || form.emailOtp.trim().length < 6}
                           style={{
-                            background: "#0D6EFD",
+                            background: "#059669",
                             color: "#fff",
                             border: "none",
                             borderRadius: "10px",
@@ -1832,7 +1832,7 @@ export default function PartnerRegister() {
                 onClick={handleStepSubmit}
                 disabled={loading}
                 style={{
-                  background: "linear-gradient(135deg, #0D6EFD, #2E90FA)",
+                  background: "linear-gradient(135deg, #059669, #2E90FA)",
                   color: "#FFFFFF",
                   border: "none",
                   borderRadius: "14px",
@@ -1873,7 +1873,7 @@ export default function PartnerRegister() {
               <span 
                 id="link-go-to-login"
                 onClick={onBack} 
-                style={{ color: "#0D6EFD", fontWeight: 700, cursor: "pointer", textDecoration: "underline" }}
+                style={{ color: "#059669", fontWeight: 700, cursor: "pointer", textDecoration: "underline" }}
               >
                 {t("onboarding.login", "Login")}
               </span>

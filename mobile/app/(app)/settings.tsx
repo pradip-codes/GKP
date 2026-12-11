@@ -3,7 +3,6 @@ import { View, Text, StyleSheet, Switch, TouchableOpacity, ScrollView, ActivityI
 import { useTranslation } from 'react-i18next';
 import { LANGUAGES, setLanguage } from '../../i18n';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { spacing } from '../../theme/spacing';
 import { NotificationPreference } from '../../types';
@@ -18,6 +17,7 @@ import { router } from 'expo-router';
 export default function SettingsScreen() {
   const { isSuperAdmin } = useAuth();
   const { colors, isDark } = useTheme();
+  const styles = React.useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const { t, i18n } = useTranslation();
   const [langModal, setLangModal] = useState(false);
 
@@ -317,7 +317,7 @@ export default function SettingsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: colors.bg

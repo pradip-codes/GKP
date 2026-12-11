@@ -17,13 +17,16 @@ import { useAuth } from '../../contexts/AuthContext';
 import { Icon } from '../../components/Icon';
 import { fetchPartnerTeamMembers, fetchPartnerTeamDashboard } from '../../services/partner.service';
 import apiClient from '../../services/api';
-import { colors } from '../../theme/colors';
+import { useTheme } from '../../contexts/ThemeContext';
 import { typography } from '../../theme/typography';
 import { spacing } from '../../theme/spacing';
+import { buildCsvString, exportCsvFile } from '../../utils/csvExport';
 import i18n from '../../i18n';
 import { useTranslation } from 'react-i18next';
 
 export default function TeamScreen() {
+  const { colors, isDark } = useTheme();
+  const styles = React.useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   useTranslation(); // subscribe to language changes
   const { user } = useAuth();
   const isTeamMember = (user?.role || '').toUpperCase() === 'TEAM_MEMBER';
@@ -263,6 +266,33 @@ export default function TeamScreen() {
           <Text style={styles.title}>{i18n.t('team.my_team','My Team')} </Text>
           <Text style={styles.subtitle}>{i18n.t('team.direct_network_team_members','Direct Network & Team Members')} </Text>
         </View>
+        {teamMembers.length > 0 && (
+          <TouchableOpacity
+            style={[styles.addButton, { backgroundColor: isDark ? '#1E293B' : '#F1F5F9', borderWidth: 1, borderColor: colors.border }]}
+            onPress={async () => {
+              try {
+                const headers = ['Member Name', 'Partner Code', 'Mobile', 'Email', 'Status', 'Joined Date'];
+                const rows = teamMembers.map((m: any) => [
+                  m.full_name || `${m.first_name || ''} ${m.last_name || ''}`.trim() || 'Member',
+                  m.partner_code || m.employee_code || 'N/A',
+                  m.mobile || m.phone || 'N/A',
+                  m.email || 'N/A',
+                  m.status || (m.is_active ? 'ACTIVE' : 'INACTIVE'),
+                  m.created_at ? new Date(m.created_at).toLocaleDateString('en-IN') : '',
+                ]);
+                await exportCsvFile(
+                  `team_members_${new Date().toISOString().slice(0, 10)}.csv`,
+                  buildCsvString(headers, rows),
+                  'Export Team Members CSV'
+                );
+              } catch (e: any) {
+                Alert.alert('Export Failed', e?.message || 'Could not export team members');
+              }
+            }}
+          >
+            <Icon name="download" size={18} color={colors.primary} />
+          </TouchableOpacity>
+        )}
         <TouchableOpacity 
           style={styles.addButton}
           onPress={() => setShowAddMemberModal(true)}
@@ -406,7 +436,7 @@ export default function TeamScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#F9FAFB',
@@ -423,7 +453,7 @@ const styles = StyleSheet.create({
   title: {
     fontSize: typography.sizes.lg,
     fontWeight: '700',
-    color: '#1E293B',
+    color: colors.text,
   },
   subtitle: {
     fontSize: typography.sizes.xs,
@@ -457,7 +487,7 @@ const styles = StyleSheet.create({
   summaryValue: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#0F172A',
+    color: colors.text,
   },
   centerContainer: {
     flex: 1,
@@ -505,7 +535,7 @@ const styles = StyleSheet.create({
   memberName: {
     fontSize: typography.sizes.sm,
     fontWeight: '700',
-    color: '#0F172A',
+    color: colors.text,
   },
   memberMeta: {
     fontSize: 11,
@@ -578,7 +608,7 @@ const styles = StyleSheet.create({
   modalTitle: {
     fontSize: typography.sizes.lg,
     fontWeight: '700',
-    color: '#1E293B',
+    color: colors.text,
   },
   modalBody: {
     paddingHorizontal: spacing.lg,
@@ -598,7 +628,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 12,
     fontSize: typography.sizes.sm,
-    color: '#0F172A',
+    color: colors.text,
     marginBottom: spacing.md,
   },
   infoBox: {

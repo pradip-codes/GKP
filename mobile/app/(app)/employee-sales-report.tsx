@@ -1,13 +1,14 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
-  TextInput, ActivityIndicator, RefreshControl, Modal, Image, Alert,
+  TextInput, ActivityIndicator, RefreshControl, Modal, Image, Alert, useWindowDimensions,
 } from 'react-native';
 import { useTheme } from '../../contexts/ThemeContext';
 import { Icon } from '../../components/Icon';
 import { spacing } from '../../theme/spacing';
 import apiClient from '../../services/api';
 import * as ImagePicker from 'expo-image-picker';
+import { buildCsvString, exportCsvFile } from '../../utils/csvExport';
 import i18n from '../../i18n';
 import { useTranslation } from 'react-i18next';
 
@@ -31,6 +32,9 @@ const statusBadge = (status?: string, isDark?: boolean) => {
 export default function EmployeeSalesReportScreen() {
   useTranslation(); // subscribe to language changes
   const { colors, isDark } = useTheme();
+  const { width, height } = useWindowDimensions();
+  const isTablet = width >= 768;
+  const styles = React.useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const cardBg = isDark ? '#1E293B' : '#FFFFFF';
   const bgSecondary = isDark ? '#0F172A' : '#F8FAFC';
   const borderCol = colors.border;
@@ -81,7 +85,7 @@ export default function EmployeeSalesReportScreen() {
   useEffect(() => {
     (async () => {
       try {
-        const banksRes = await apiClient.get('/public/banks').catch(() => null);
+        const banksRes = await apiClient.get('/banks').catch(() => null);
         if (banksRes?.data?.success) setBanksList(banksRes.data.data || []);
       } catch {}
       fetchReports();
@@ -249,27 +253,63 @@ export default function EmployeeSalesReportScreen() {
   );
 
   const kpi = (label: string, value: any, color: string, sub: string) => (
-    <View style={[styles.kpi, { backgroundColor: cardBg, borderColor: borderCol }]}>
+    <View style={[styles.kpi, { backgroundColor: cardBg, borderColor: borderCol, flexBasis: isTablet ? '23%' : '47%' }]}>
       <Text style={[styles.kpiLabel, { color: colors.textMid }]}>{label}</Text>
       <Text style={{ fontSize: 24, fontWeight: '900', color }}>{value ?? 0}</Text>
       <Text style={{ fontSize: 11, color, fontWeight: '700', marginTop: 3 }}>{sub}</Text>
     </View>
   );
 
+  const handleExportSalesCSV = async () => {
+    const list = activeTab === 'team' ? filteredTeamReports : myReports;
+    if (!list.length) {
+      Alert.alert('Export', 'No sales reports available to export.');
+      return;
+    }
+    try {
+      const headers = activeTab === 'team'
+        ? ['Employee', 'Emp Code', 'Designation', 'Report Date', 'Total Cards', 'Banks Breakdown', 'Status', 'Remark', 'Reviewer Remark']
+        : ['Report Date', 'Total Cards', 'Banks Breakdown', 'Status', 'Remark', 'Reviewer Remark'];
+      const rows = list.map((r: any) => {
+        const bankSummary = (r.banks || []).map((b: any) => `${b.bank_name}: ${b.cards_sold}`).join(' | ');
+        const dt = r.report_date ? new Date(r.report_date).toLocaleDateString('en-IN') : '';
+        return activeTab === 'team'
+          ? [r.employee_name || '', r.emp_code || '', r.employee_designation || 'TC', dt, r.total_cards ?? 0, bankSummary, r.status || 'Submitted', r.remark || '', r.review_remark || '']
+          : [dt, r.total_cards ?? 0, bankSummary, r.status || 'Submitted', r.remark || '', r.review_remark || ''];
+      });
+      await exportCsvFile(
+        `employee_sales_${activeTab}_${new Date().toISOString().split('T')[0]}.csv`,
+        buildCsvString(headers, rows),
+        'Export Sales Reports CSV'
+      );
+    } catch (e: any) {
+      Alert.alert('Export Failed', e?.message || 'Could not export sales reports');
+    }
+  };
+
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <ScrollView contentContainerStyle={styles.container} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => fetchReports(true)} tintColor={ACCENT} />}>
         {/* Header */}
-        <View style={styles.headerRow}>
-          <View style={{ flex: 1 }}>
+        <View style={[styles.headerRow, { flexWrap: 'wrap' }]}>
+          <View style={{ flex: 1, minWidth: 180 }}>
             <Text style={{ fontSize: 11, fontWeight: '800', color: ACCENT, textTransform: 'uppercase', letterSpacing: 0.5 }}>{i18n.t('employee_sales_report.employee_portal','Employee Portal')} </Text>
             <Text style={{ fontSize: 22, fontWeight: '900', color: colors.text }}>{i18n.t('employee_sales_report.sales_reports_portal','📊 Sales Reports Portal')} </Text>
             <Text style={{ fontSize: 12.5, color: colors.textMid, marginTop: 2 }}>{i18n.t('employee_sales_report.submit_daily_bank_wise_credit_card_sales_upload_','Submit daily bank-wise credit card sales, upload proof, and track team progress')} </Text>
           </View>
-          <TouchableOpacity style={[styles.createBtn, { backgroundColor: ACCENT }]} onPress={() => setShowCreateModal(true)}>
-            <Icon name="add" size={14} color="#fff" />
-            <Text style={styles.createBtnText}>{i18n.t('employee_sales_report.create','Create')} </Text>
-          </TouchableOpacity>
+          <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+            <TouchableOpacity
+              style={[styles.createBtn, { backgroundColor: bgSecondary, borderWidth: 1, borderColor: borderCol }]}
+              onPress={handleExportSalesCSV}
+            >
+              <Icon name="download" size={14} color={ACCENT} />
+              <Text style={[styles.createBtnText, { color: ACCENT }]}>CSV</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={[styles.createBtn, { backgroundColor: ACCENT }]} onPress={() => setShowCreateModal(true)}>
+              <Icon name="add" size={14} color="#fff" />
+              <Text style={styles.createBtnText}>{i18n.t('employee_sales_report.create','Create')} </Text>
+            </TouchableOpacity>
+          </View>
         </View>
 
         {/* KPI cards */}
@@ -399,7 +439,7 @@ export default function EmployeeSalesReportScreen() {
       {/* Review modal */}
       <Modal visible={!!selectedReport} transparent animationType="slide" onRequestClose={() => setSelectedReport(null)}>
         <View style={styles.modalOverlay}>
-          <View style={[styles.modalCard, { backgroundColor: cardBg, borderColor: borderCol }]}>
+          <View style={[styles.modalCard, { backgroundColor: cardBg, borderColor: borderCol, maxHeight: height * 0.9, maxWidth: isTablet ? 560 : undefined, alignSelf: isTablet ? 'center' : undefined, width: isTablet ? '90%' : undefined }]}>
             <Text style={{ fontSize: 17, fontWeight: '900', color: colors.text, marginBottom: 14 }}>{i18n.t('employee_sales_report.review_sales_report','Review Sales Report')} </Text>
             {selectedReport && (
               <>
@@ -431,7 +471,7 @@ export default function EmployeeSalesReportScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   container: { padding: spacing.md, paddingBottom: spacing.xxl },
   headerRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginBottom: 18 },
   createBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16, paddingVertical: 11, borderRadius: 12 },

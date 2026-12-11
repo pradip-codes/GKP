@@ -22,7 +22,7 @@ import {
 const serviceCatalog = {
   categories: [
     { id: 'money', name: 'Recharge & Bills', icon: FaWallet, color: '#4f46e5' },
-    { id: 'banks', name: 'Popular Credit Card Banks', icon: FaUniversity, color: '#0ea5e9' },
+    { id: 'banks', name: 'Popular Credit Card Banks', icon: FaUniversity, color: '#10b981' },
     { id: 'loans', name: 'Loans', icon: FaHandHoldingUsd, color: '#10b981' },
     { id: 'insurance', name: 'Insurance', icon: FaShieldAlt, color: '#f59e0b' },
     { id: 'invest', name: 'Accounts & Investments', icon: FaChartPie, color: '#8b5cf6' },
@@ -36,8 +36,8 @@ const serviceCatalog = {
     { id: 'loan-repay', category: 'money', label: 'Loans Repay', icon: FaHandHoldingUsd, color: '#F97316', route: '/cms/loan-repay' },
     { id: 'electricity', category: 'money', label: 'Electricity Bills', icon: FaBolt, color: '#F59E0B', route: '/cms/electricity' },
     { id: 'fastag', category: 'money', label: 'Fastag Recharge', icon: FaTag, color: '#16A34A', route: '/cms/fastag' },
-    { id: 'dth', category: 'money', label: 'DTH Recharge', icon: FaTv, color: '#2563EB', route: '/cms/recharge' },
-    { id: 'water', category: 'money', label: 'Water Bills', icon: FaTint, color: '#0EA5E9', route: '/cms/coming-soon' },
+    { id: 'dth', category: 'money', label: 'DTH Recharge', icon: FaTv, color: '#059669', route: '/cms/recharge' },
+    { id: 'water', category: 'money', label: 'Water Bills', icon: FaTint, color: '#10b981', route: '/cms/coming-soon' },
     { id: 'gas', category: 'money', label: 'Gas Booking', icon: FaFire, color: '#EF4444', route: '/cms/coming-soon' },
     { id: 'postpaid', category: 'money', label: 'Postpaid Bills', icon: FaPhone, color: '#8B5CF6', route: '/cms/coming-soon' },
     { id: 'landline', category: 'money', label: 'Landline Bills', icon: FaPhone, color: '#22C55E', route: '/cms/coming-soon' },
@@ -63,17 +63,17 @@ const serviceCatalog = {
 
     // Loans
     { id: 'personal-loan', category: 'loans', label: 'Personal Loan', icon: FaUser, color: '#22C55E', route: '/loans/personal-loan' },
-    { id: 'home-loan', category: 'loans', label: 'Home Loan', icon: FaHome, color: '#2563EB', route: '/loans/home-loan' },
+    { id: 'home-loan', category: 'loans', label: 'Home Loan', icon: FaHome, color: '#059669', route: '/loans/home-loan' },
     { id: 'business-loan', category: 'loans', label: 'Business Loan', icon: FaBriefcase, color: '#7C3AED', route: '/loans/business-loan' },
     { id: 'lap', category: 'loans', label: 'Loan Against Property', icon: FaBuilding, color: '#F97316', route: '/loans/lap' },
     { id: 'car-loan', category: 'loans', label: 'Car Loan', icon: FaCar, color: '#EF4444', route: '/loans/car-loan' },
-    { id: 'bike-loan', category: 'loans', label: 'Bike Loan', icon: FaMotorcycle, color: '#2563EB', route: '/loans/bike-loan' },
+    { id: 'bike-loan', category: 'loans', label: 'Bike Loan', icon: FaMotorcycle, color: '#059669', route: '/loans/bike-loan' },
     { id: 'edu-loan', category: 'loans', label: 'Education Loan', icon: FaGraduationCap, color: '#EC4899', route: '/loans/education-loan' },
 
     // Insurance
-    { id: 'term-ins', category: 'insurance', label: 'Term Insurance', icon: FaClock, color: '#2563EB', route: '/insurance/term-insurance' },
+    { id: 'term-ins', category: 'insurance', label: 'Term Insurance', icon: FaClock, color: '#059669', route: '/insurance/term-insurance' },
     { id: 'health-ins', category: 'insurance', label: 'Health Insurance', icon: FaHeartbeat, color: '#EF4444', route: '/insurance/health-insurance' },
-    { id: 'car-ins', category: 'insurance', label: 'Car Insurance', icon: FaCar, color: '#2563EB', route: '/insurance/car-insurance' },
+    { id: 'car-ins', category: 'insurance', label: 'Car Insurance', icon: FaCar, color: '#059669', route: '/insurance/car-insurance' },
     { id: 'bike-ins', category: 'insurance', label: 'Bike Insurance', icon: FaMotorcycle, color: '#22C55E', route: '/insurance/bike-insurance' },
     { id: 'travel-ins', category: 'insurance', label: 'Travel Insurance', icon: FaGlobe, color: '#F97316', route: '/insurance/travel-insurance' },
     { id: 'accident-ins', category: 'insurance', label: 'Personal Accident', icon: FaExclamationTriangle, color: '#7C3AED', route: '/insurance/personal-accident' },
@@ -83,18 +83,18 @@ const serviceCatalog = {
     { id: 'current', category: 'invest', label: 'Current Account', icon: FaBuilding, color: '#F97316', route: '/cms/coming-soon' },
     { id: 'demat', category: 'invest', label: 'Demat Account', icon: FaChartBar, color: '#7C3AED', route: '/cms/coming-soon' },
     { id: 'fd', category: 'invest', label: 'Fixed Deposit', icon: FaCalendar, color: '#EC4899', route: '/cms/coming-soon' },
-    { id: 'mutual', category: 'invest', label: 'Mutual Funds', icon: FaChartPie, color: '#2563EB', route: '/cms/coming-soon' },
+    { id: 'mutual', category: 'invest', label: 'Mutual Funds', icon: FaChartPie, color: '#059669', route: '/cms/coming-soon' },
     { id: 'gold-invest', category: 'invest', label: 'Gold Investment', icon: FaCoins, color: '#F59E0B', route: '/cms/coming-soon' },
 
     // Other Services
     { id: 'upi-cc', category: 'other', label: 'UPI Credit Card', icon: FaQrcode, color: '#22C55E', route: '/cms/coming-soon' },
     { id: 'loan-cc', category: 'other', label: 'Loan on Credit Card', icon: FaHandHoldingUsd, color: '#7C3AED', route: '/cms/coming-soon' },
     { id: 'fd-backed', category: 'other', label: 'FD Backed Card', icon: FaCreditCard, color: '#7C3AED', route: '/cms/coming-soon' },
-    { id: 'credit-score', category: 'other', label: 'CIBIL Score', icon: FaChartBar, color: '#2563EB', route: '/cms/coming-soon' },
+    { id: 'credit-score', category: 'other', label: 'CIBIL Score', icon: FaChartBar, color: '#059669', route: '/cms/coming-soon' },
     { id: 'offers', category: 'other', label: 'Offers & Rewards', icon: FaGift, color: '#EC4899', route: '/cms/coming-soon' },
 
     // Travel & Bookings
-    { id: 'flight', category: 'travel', label: 'Flight Booking', icon: FaPlane, color: '#2563EB', route: '/travel-transit/flight-booking' },
+    { id: 'flight', category: 'travel', label: 'Flight Booking', icon: FaPlane, color: '#059669', route: '/travel-transit/flight-booking' },
     { id: 'train', category: 'travel', label: 'Train Booking', icon: FaSubway, color: '#22C55E', route: '/cms/coming-soon' },
     { id: 'bus', category: 'travel', label: 'Bus Booking', icon: FaBus, color: '#F97316', route: '/cms/coming-soon' },
     { id: 'hotel', category: 'travel', label: 'Hotel Booking', icon: FaHotel, color: '#7C3AED', route: '/cms/coming-soon' },

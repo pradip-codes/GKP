@@ -7,7 +7,7 @@ import {
   TextInput,
   TouchableOpacity,
 } from 'react-native';
-import { colors } from '../theme/colors';
+import { useTheme } from '../contexts/ThemeContext';
 import { spacing } from '../theme/spacing';
 import { Card } from './Card';
 import { Button } from './Button';
@@ -16,6 +16,8 @@ import i18n from '../i18n';
 import { useTranslation } from 'react-i18next';
 
 export default function CardEligibilityChecker() {
+  const { colors, isDark } = useTheme();
+  const styles = React.useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   useTranslation(); // subscribe to language changes
   const [age, setAge] = useState('');
   const [income, setIncome] = useState('');
@@ -200,7 +202,7 @@ export default function CardEligibilityChecker() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.bg,

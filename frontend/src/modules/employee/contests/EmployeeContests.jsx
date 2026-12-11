@@ -41,66 +41,15 @@ export default function EmployeeContests() {
       if (res.data?.success) {
         setContests(res.data.data || []);
       } else {
-        setContests(getMockContests());
+        setContests([]);
       }
     } catch (err) {
-      console.warn('Using fallback mock contests:', err);
-      setContests(getMockContests());
+      console.warn('Failed to load contests:', err);
+      setContests([]);
     } finally {
       setLoading(false);
     }
   };
-
-  const getMockContests = () => [
-    {
-      id: 'mock-1',
-      title: 'Credit Card Champions 2026',
-      short_description: 'Achieve your monthly credit card target and unlock cash rewards & bonuses.',
-      description: 'Supercharge your performance this month! Submit approved credit card applications to climb the leaderboard. Applications approved between the start and end dates will automatically count towards your progress.',
-      image_url: 'https://images.unsplash.com/photo-1559526324-4b87b5e36e44?auto=format&fit=crop&w=1200&q=80',
-      contest_type: 'credit_card',
-      target_value: 50,
-      target_unit: 'Approved Applications',
-      reward_type: 'Fixed Cash Reward',
-      reward_value: 5000,
-      start_date: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString(),
-      end_date: new Date(Date.now() + 25 * 24 * 60 * 60 * 1000).toISOString(),
-      department_id: 'Credit Cards',
-      eligible_employees: 'All Active Sales Employees',
-      status: 'ACTIVE',
-      progress: {
-        current_value: 30,
-        target_value: 50,
-        percentage: 60,
-        qualified: false,
-        remaining: 20
-      }
-    },
-    {
-      id: 'mock-2',
-      title: 'Loan Sprint Extravaganza',
-      short_description: 'Disburse personal and business loans to win premium gadget vouchers.',
-      description: 'Drive high value loan disbursements during the contest window to claim top tier electronics and bonus vouchers.',
-      image_url: 'https://images.unsplash.com/photo-1563986768609-322da13575f3?auto=format&fit=crop&w=1200&q=80',
-      contest_type: 'loans',
-      target_value: 10,
-      target_unit: 'Disbursed Loans',
-      reward_type: 'Gadget Voucher + Cash',
-      reward_value: 10000,
-      start_date: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString(),
-      end_date: new Date(Date.now() + 32 * 24 * 60 * 60 * 1000).toISOString(),
-      department_id: 'Loans',
-      eligible_employees: 'All Loan Executives',
-      status: 'UPCOMING',
-      progress: {
-        current_value: 0,
-        target_value: 10,
-        percentage: 0,
-        qualified: false,
-        remaining: 10
-      }
-    }
-  ];
 
   // Helper to determine status tab
   const getContestCategory = (contest) => {
@@ -138,8 +87,8 @@ export default function EmployeeContests() {
       <div
         style={{
           background: isDark
-            ? 'linear-gradient(135deg, #0F766E 0%, #1E293B 100%)'
-            : 'linear-gradient(135deg, #0F766E 0%, #0D9488 100%)',
+            ? 'linear-gradient(135deg, #047857 0%, #1E293B 100%)'
+            : 'linear-gradient(135deg, #047857 0%, #059669 100%)',
           borderRadius: '20px',
           padding: '24px 28px',
           color: '#FFFFFF',
@@ -226,7 +175,7 @@ export default function EmployeeContests() {
                 padding: '10px 18px',
                 borderRadius: '12px',
                 border: 'none',
-                background: isActive ? (C.employeePrimary || '#0F766E') : 'transparent',
+                background: isActive ? (C.employeePrimary || '#047857') : 'transparent',
                 color: isActive ? '#FFFFFF' : (isDark ? '#94A3B8' : '#64748B'),
                 fontSize: '13.5px',
                 fontWeight: isActive ? 800 : 600,
@@ -386,7 +335,7 @@ export default function EmployeeContests() {
                       <div style={{ marginBottom: '16px' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12.5px', fontWeight: 700, marginBottom: '6px' }}>
                           <span style={{ color: C.text }}>Your Target Progress:</span>
-                          <span style={{ color: C.employeePrimary || '#0F766E' }}>
+                          <span style={{ color: C.employeePrimary || '#047857' }}>
                             {progress.current_value} / {progress.target_value} {contest.target_unit || 'Apps'}
                           </span>
                         </div>
@@ -408,7 +357,7 @@ export default function EmployeeContests() {
                               width: `${Math.min(100, progress.percentage)}%`,
                               background: progress.qualified
                                 ? 'linear-gradient(90deg, #10B981, #059669)'
-                                : 'linear-gradient(90deg, #0F766E, #0D9488)',
+                                : 'linear-gradient(90deg, #047857, #059669)',
                               borderRadius: '10px',
                               transition: 'width 0.5s ease-out'
                             }}
@@ -593,9 +542,9 @@ export default function EmployeeContests() {
                   gap: '10px',
                   padding: '12px 16px',
                   borderRadius: '12px',
-                  background: `${C.employeePrimary || '#0F766E'}15`,
-                  border: `1px solid ${C.employeePrimary || '#0F766E'}30`,
-                  color: C.employeePrimary || '#0F766E',
+                  background: `${C.employeePrimary || '#047857'}15`,
+                  border: `1px solid ${C.employeePrimary || '#047857'}30`,
+                  color: C.employeePrimary || '#047857',
                   fontSize: '13px',
                   fontWeight: 700
                 }}

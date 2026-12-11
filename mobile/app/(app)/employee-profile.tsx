@@ -55,6 +55,7 @@ const kycChip = (status?: string) => {
 export default function EmployeeProfileScreen() {
   useTranslation(); // subscribe to language changes
   const { colors, isDark } = useTheme();
+  const styles = React.useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const router = useRouter();
 
   const [profileData, setProfileData] = useState<any>(null);
@@ -88,12 +89,7 @@ export default function EmployeeProfileScreen() {
         const d = res.data?.data;
         setApplications(Array.isArray(d) ? d : (d?.rows || d?.applications || []));
       })
-      .catch(() => apiClient.get('/applications/my', { params: { limit: 50 } })
-        .then((res) => {
-          const d = res.data?.data;
-          setApplications(Array.isArray(d) ? d : (d?.rows || d?.applications || []));
-        })
-        .catch(() => setApplications([])));
+      .catch(() => setApplications([]));
   }, [activeTab]);
 
   const emp = profileData?.employee || {};
@@ -561,7 +557,7 @@ function getStatusColor(status?: string): string {
   }
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   container: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   scrollContent: { padding: spacing.md, paddingBottom: spacing.xxl, gap: 14 },

@@ -1,19 +1,10 @@
 import i18n from '../i18n';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-  Modal,
-  ActivityIndicator,
-  SafeAreaView,
-  Platform,
-  Alert,
-  Linking
-} from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Modal, ActivityIndicator, Platform, Alert, Linking, ScrollView } from 'react-native';
 import { WebView } from 'react-native-webview';
 import * as Location from 'expo-location';
+import * as ImagePicker from 'expo-image-picker';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
   createVerificationSession,
@@ -42,6 +33,8 @@ export default function MobileAttendanceVerificationModal({
   // Verification step statuses
   const [livenessStatus, setLivenessStatus] = useState('PENDING'); // 'PENDING' | 'IN_PROGRESS' | 'PASSED' | 'FAILED'
   const [faceStatus, setFaceStatus] = useState('PENDING'); // 'PENDING' | 'IN_PROGRESS' | 'PASSED' | 'FAILED'
+  const [cameraStatus, setCameraStatus] = useState('PENDING'); // 'PENDING' | 'PASSED' | 'FAILED'
+  const verifiedLocationRef = useRef(null); // GPS captured during GPS_ACQUIRE step (website parity)
 
   const resetModalState = useCallback(() => {
     setStep('INIT');
@@ -53,6 +46,8 @@ export default function MobileAttendanceVerificationModal({
     setAwsCredentials(null);
     setLivenessStatus('PENDING');
     setFaceStatus('PENDING');
+    setCameraStatus('PENDING');
+    verifiedLocationRef.current = null;
   }, []);
 
   // Helper to fetch device GPS coordinates with high accuracy
@@ -181,6 +176,50 @@ export default function MobileAttendanceVerificationModal({
       setErrorMsg('');
       setLivenessStatus('IN_PROGRESS');
 
+      // Request camera + location permissions upfront (website parity: location checked first, then camera/liveness)
+      const locPerm = await Location.requestForegroundPermissionsAsync();
+      if (locPerm.status !== 'granted') {
+        setLoading(false);
+        setLivenessStatus('PENDING');
+        Alert.alert(
+          'Location Permission Required',
+          'Location access is required to verify you are inside office premises during attendance.',
+          [
+            { text: 'Cancel', style: 'cancel' },
+            { text: 'Open Settings', onPress: () => Linking.openSettings() }
+          ]
+        );
+        return;
+      }
+
+      const camPerm = await ImagePicker.requestCameraPermissionsAsync();
+      if (!camPerm.granted) {
+        setLoading(false);
+        setLivenessStatus('PENDING');
+        Alert.alert(
+          'Camera Permission Required',
+          'Camera access is required for face verification during attendance. Please enable it in Settings.',
+          [
+            { text: 'Cancel', style: 'cancel' },
+            { text: 'Open Settings', onPress: () => Linking.openSettings() }
+          ]
+        );
+        return;
+      }
+
+      // Step 0 (website parity): Bounded precise GPS acquisition BEFORE liveness
+      setStep('GPS_ACQUIRE');
+      try {
+        const gpsData = await getDeviceLocation();
+        verifiedLocationRef.current = gpsData;
+      } catch (gpsErr) {
+        const code = gpsErr.code || 'GPS_TIMEOUT';
+        const msg = gpsErr.message || 'Unable to obtain GPS location.';
+        handleVerificationFailure(msg, code === 'LOCATION_PERMISSION_DENIED' ? 'LOCATION_PERMISSION_DENIED' : (msg.toLowerCase().includes('accuracy') ? 'LOW_ACCURACY' : code));
+        setLoading(false);
+        return;
+      }
+
       // Step 1: Create Server-Side Verification Session
       const sessionRes = await createVerificationSession().catch((err) => {
         throw new Error(err.response?.data?.message || 'Failed to initialize verification session');
@@ -217,6 +256,7 @@ export default function MobileAttendanceVerificationModal({
       setProviderSessionId(pId);
       setAwsRegion(region);
       setAwsCredentials(tempCreds);
+      setCameraStatus('PASSED');
       setStep('LIVENESS_STREAM');
     } catch (err) {
       console.error('[MOBILE ATTENDANCE VERIFICATION ERROR]:', err.message);
@@ -235,8 +275,9 @@ export default function MobileAttendanceVerificationModal({
 
       const targetProviderSessionId = pSessionId || providerSessionId;
 
-      // 1. Get device GPS location for geofence verification
-      const locationData = await getDeviceLocation();
+      // 1. Use GPS captured during GPS_ACQUIRE step (website parity: acquired before liveness)
+      const locationData = verifiedLocationRef.current || await getDeviceLocation();
+      verifiedLocationRef.current = locationData;
 
       if (locationData?.mocked === true) {
         let reportMessage = 'Mock location detected. Turn off location simulation and try attendance again.';
@@ -341,60 +382,66 @@ export default function MobileAttendanceVerificationModal({
     }
   };
 
-  // HTML content for WebView AWS Face Liveness container
+  // HTML content for WebView — loads the real AWS FaceLivenessDetector
+  // (same @aws-amplify/ui-react-liveness component the website uses) via esm.sh
   const generateLivenessHtml = () => {
     const credsJson = JSON.stringify(awsCredentials || {});
-    return `
-      <!DOCTYPE html>
+    const pSessionId = String(providerSessionId || '');
+    const regionStr = String(awsRegion || 'ap-south-1');
+    return `<!DOCTYPE html>
       <html>
         <head>
           <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
           <style>
-            * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
-            body { background-color: #0F172A; color: #FFFFFF; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; padding: 16px; text-align: center; }
-            .container { width: 100%; max-width: 400px; display: flex; flex-direction: column; align-items: center; gap: 14px; }
-            .badge { display: inline-flex; align-items: center; gap: 6px; background: rgba(56, 189, 248, 0.15); color: #38BDF8; padding: 6px 14px; border-radius: 20px; font-size: 12px; font-weight: 600; border: 1px solid rgba(56, 189, 248, 0.3); }
-            .oval { width: 170px; height: 220px; border: 3px dashed #38BDF8; border-radius: 50%; display: flex; align-items: center; justify-content: center; position: relative; animation: pulse 2s infinite ease-in-out; margin: 8px 0; }
-            @keyframes pulse { 0%, 100% { transform: scale(1); border-color: #38BDF8; } 50% { transform: scale(1.03); border-color: #0284C7; } }
-            .status-text { font-size: 16px; font-weight: 700; color: #F8FAFC; }
-            .sub-text { font-size: 13px; color: #94A3B8; max-width: 290px; line-height: 1.4; }
-            .btn { background: #0284C7; color: #FFF; border: none; padding: 14px 26px; border-radius: 12px; font-weight: 700; font-size: 14px; margin-top: 10px; cursor: pointer; box-shadow: 0 4px 12px rgba(2, 132, 199, 0.4); width: 100%; max-width: 280px; }
-            .btn:active { background: #0369A1; transform: scale(0.98); }
+            * { box-sizing: border-box; margin: 0; padding: 0; }
+            body { background-color: #0F172A; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+            #loading { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; color: #94A3B8; font-size: 14px; font-weight: 600; }
+            .spin { width: 34px; height: 34px; border: 3px solid rgba(56,189,248,0.25); border-top-color: #38BDF8; border-radius: 50%; animation: r 0.8s linear infinite; }
+            @keyframes r { to { transform: rotate(360deg); } }
+            #root { min-height: 100vh; }
           </style>
         </head>
         <body>
-          <div class="container">
-            <div class="badge">🛡️ Secure Face Liveness Verification</div>
-            <div class="oval">
-              <span style="font-size: 42px;">👤</span>
-            </div>
-            <div class="status-text">Face Biometric Alignment</div>
-            <div class="sub-text">Look directly at the screen. Center your face inside the frame with good lighting before continuing.</div>
-            <button class="btn" onclick="notifyComplete()">I'm Centered — Verify Face</button>
-          </div>
-          <script>
-            const sessionId = "${sessionId}";
-            const providerSessionId = "${providerSessionId}";
-            const region = "${awsRegion}";
-            const credentials = ${credsJson};
+          <div id="loading"><div class="spin"></div><div>Loading secure face verification…</div></div>
+          <div id="root"></div>
+          <script type="module">
+            (async () => {
+            const post = (obj) => {
+              try { if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(JSON.stringify(obj)); } catch (e) {}
+            };
+            const fail = (msg) => post({ type: 'LIVENESS_ERROR', message: String(msg || 'Liveness error') });
+            window.addEventListener('error', (e) => fail(e.message));
+            window.addEventListener('unhandledrejection', (e) => fail(e.reason && e.reason.message ? e.reason.message : e.reason));
 
-            function notifyComplete() {
-              if (window.ReactNativeWebView) {
-                window.ReactNativeWebView.postMessage(JSON.stringify({
-                  type: 'LIVENESS_COMPLETE',
-                  providerSessionId: providerSessionId
-                }));
-              }
-            }
+            try {
+              const React = (await import('https://esm.sh/react@18.3.1')).default;
+              const { createRoot } = await import('https://esm.sh/react-dom@18.3.1/client');
+              const { FaceLivenessDetector } = await import('https://esm.sh/@aws-amplify/ui-react-liveness@3.6.9');
 
-            function notifyError(msg) {
-              if (window.ReactNativeWebView) {
-                window.ReactNativeWebView.postMessage(JSON.stringify({
-                  type: 'LIVENESS_ERROR',
-                  message: msg
-                }));
-              }
+              const credentials = ${credsJson};
+              const credentialProvider = async () => ({
+                accessKeyId: credentials.accessKeyId,
+                secretAccessKey: credentials.secretAccessKey,
+                sessionToken: credentials.sessionToken,
+                expiration: credentials.expiration ? new Date(credentials.expiration) : undefined,
+              });
+
+              const el = React.createElement(FaceLivenessDetector, {
+                sessionId: "${pSessionId}",
+                region: "${regionStr}",
+                config: { credentialProvider },
+                disableStartScreen: false,
+                onAnalysisComplete: () => post({ type: 'LIVENESS_COMPLETE', providerSessionId: "${pSessionId}" }),
+                onError: (e) => fail((e && e.error && e.error.message) || (e && e.message) || 'Face liveness error'),
+                onUserCancel: () => post({ type: 'LIVENESS_CANCEL' }),
+              });
+
+              createRoot(document.getElementById('root')).render(el);
+              setTimeout(() => { const l = document.getElementById('loading'); if (l) l.style.display = 'none'; }, 800);
+            } catch (err) {
+              fail('Failed to load face verification module: ' + (err && err.message ? err.message : err));
             }
+            })();
           </script>
         </body>
       </html>
@@ -405,6 +452,12 @@ export default function MobileAttendanceVerificationModal({
     <Modal visible={visible} animationType="slide" transparent={true} onRequestClose={onClose}>
       <SafeAreaView style={styles.modalOverlay}>
         <View style={styles.container}>
+          <ScrollView
+            style={{ flexGrow: 0 }}
+            contentContainerStyle={{ flexGrow: 1 }}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+          >
           {/* Header */}
           <View style={styles.header}>
             <Text style={styles.title}>
@@ -427,21 +480,35 @@ export default function MobileAttendanceVerificationModal({
                 originWhitelist={['*']}
                 source={{ html: generateLivenessHtml() }}
                 onMessage={handleWebViewMessage}
-                style={{ width: '100%', height: '100%' }}
+                style={{ flex: 1, width: '100%' }}
                 javaScriptEnabled={true}
                 domStorageEnabled={true}
                 mediaPlaybackRequiresUserAction={false}
                 allowsInlineMediaPlayback={true}
                 mediaCapturePermissionGrantType="grant"
+                startInLoadingState={true}
+                renderLoading={() => (
+                  <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#0F172A' }}>
+                    <ActivityIndicator size="large" color="#38BDF8" />
+                    <Text style={{ color: '#94A3B8', marginTop: 10, fontWeight: '600' }}>Loading secure face verification…</Text>
+                  </View>
+                )}
+                onError={(e) => handleVerificationFailure('Camera challenge failed to load. Please check your connection and try again.', 'WEBVIEW_ERROR')}
               />
             ) : (
               <View style={styles.placeholderBox}>
-                <Text style={styles.cameraIcon}>🎥</Text>
+                {(loading || step === 'VERIFYING') ? (
+                  <ActivityIndicator size="large" color="#38BDF8" style={{ marginBottom: 12 }} />
+                ) : (
+                  <Text style={styles.cameraIcon}>🎥</Text>
+                )}
                 <Text style={styles.placeholderText}>
-                  {loading
+                  {step === 'GPS_ACQUIRE'
+                    ? 'Acquiring precise GPS location for office geofence…'
+                    : loading
                     ? 'Creating Verification Session...'
                     : step === 'VERIFYING'
-                    ? 'Matching with your registered KYC identity...'
+                    ? 'Verifying face & location... This can take up to 30 seconds.'
                     : step === 'FAILED'
                     ? 'Verification Failed'
                     : step === 'SUCCESS'
@@ -452,28 +519,50 @@ export default function MobileAttendanceVerificationModal({
             )}
           </View>
 
-          {/* Step Progress Display */}
+          {/* Step Progress Display — same 4 steps as website */}
           <View style={styles.progressContainer}>
-            {/* 1. Liveness Step */}
+            {/* 1. Camera */}
             <View style={styles.stepRow}>
               <Text style={styles.stepBadge}>
-                {livenessStatus === 'PASSED' ? '✓' : livenessStatus === 'FAILED' ? '✕' : '1'}
+                {cameraStatus === 'PASSED' ? '✓' : cameraStatus === 'FAILED' ? '✕' : '1'}
               </Text>
-              <Text style={[styles.stepLabel, livenessStatus === 'PASSED' && styles.stepPassed]}>
-                1. Face Liveness Challenge
+              <Text style={[styles.stepLabel, cameraStatus === 'PASSED' && styles.stepPassed]}>
+                1. Camera
               </Text>
-              {livenessStatus === 'IN_PROGRESS' && <ActivityIndicator size="small" color="#0284C7" />}
+              {loading && step === 'GPS_ACQUIRE' && <ActivityIndicator size="small" color="#0284C7" />}
             </View>
 
-            {/* 2. KYC Face Match Step */}
+            {/* 2. Live Verification (Face Liveness) */}
             <View style={styles.stepRow}>
               <Text style={styles.stepBadge}>
-                {faceStatus === 'PASSED' ? '✓' : faceStatus === 'FAILED' ? '✕' : '2'}
+                {livenessStatus === 'PASSED' ? '✓' : livenessStatus === 'FAILED' ? '✕' : '2'}
+              </Text>
+              <Text style={[styles.stepLabel, livenessStatus === 'PASSED' && styles.stepPassed]}>
+                2. Live Verification
+              </Text>
+              {livenessStatus === 'IN_PROGRESS' && step !== 'LIVENESS_STREAM' && <ActivityIndicator size="small" color="#0284C7" />}
+            </View>
+
+            {/* 3. Face Matching (KYC CompareFaces) */}
+            <View style={styles.stepRow}>
+              <Text style={styles.stepBadge}>
+                {faceStatus === 'PASSED' ? '✓' : faceStatus === 'FAILED' ? '✕' : '3'}
               </Text>
               <Text style={[styles.stepLabel, faceStatus === 'PASSED' && styles.stepPassed]}>
-                2. KYC Biometric Identity CompareFaces (≥ 90%)
+                3. Face Matching
               </Text>
               {faceStatus === 'IN_PROGRESS' && <ActivityIndicator size="small" color="#0284C7" />}
+            </View>
+
+            {/* 4. Attendance */}
+            <View style={styles.stepRow}>
+              <Text style={styles.stepBadge}>
+                {step === 'SUCCESS' ? '✓' : step === 'FAILED' ? '✕' : '4'}
+              </Text>
+              <Text style={[styles.stepLabel, step === 'SUCCESS' && styles.stepPassed]}>
+                4. Attendance
+              </Text>
+              {step === 'VERIFYING' && faceStatus !== 'IN_PROGRESS' && <ActivityIndicator size="small" color="#0284C7" />}
             </View>
           </View>
 
@@ -511,7 +600,7 @@ export default function MobileAttendanceVerificationModal({
               </TouchableOpacity>
             ) : null}
 
-            {step === 'FAILED' && (failureType === 'LOCATION_PERMISSION_DENIED' || failureType === 'LOW_ACCURACY') && (
+            {step === 'FAILED' && ['LOCATION_PERMISSION_DENIED', 'LOW_ACCURACY', 'GPS_TIMEOUT', 'MOCK_LOCATION_DETECTED', 'LOCATION_MISMATCH'].includes(failureType) && (
               <TouchableOpacity
                 style={[styles.primaryBtn, { backgroundColor: '#334155' }]}
                 onPress={openSystemSettings}
@@ -524,6 +613,7 @@ export default function MobileAttendanceVerificationModal({
               <Text style={styles.cancelBtnText}>Cancel</Text>
             </TouchableOpacity>
           </View>
+          </ScrollView>
         </View>
       </SafeAreaView>
     </Modal>
@@ -541,6 +631,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderRadius: 20,
     padding: 20,
+    maxHeight: '92%',
     elevation: 5,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
@@ -573,7 +664,7 @@ const styles = StyleSheet.create({
     marginBottom: 16
   },
   previewBox: {
-    height: 220,
+    height: 420,
     borderRadius: 14,
     backgroundColor: '#0F172A',
     overflow: 'hidden',
@@ -581,7 +672,67 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     borderWidth: 1,
     borderColor: '#334155',
-    marginBottom: 16
+    marginBottom: 16,
+    paddingVertical: 16
+  },
+  livenessChallenge: {
+    flex: 1,
+    width: '100%',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+    gap: 10
+  },
+  livenessBadge: {
+    backgroundColor: 'rgba(56, 189, 248, 0.15)',
+    borderColor: 'rgba(56, 189, 248, 0.3)',
+    borderWidth: 1,
+    borderRadius: 20,
+    paddingHorizontal: 14,
+    paddingVertical: 6
+  },
+  livenessBadgeText: {
+    color: '#38BDF8',
+    fontSize: 11,
+    fontWeight: '700'
+  },
+  livenessOval: {
+    width: 150,
+    height: 190,
+    borderWidth: 3,
+    borderColor: '#38BDF8',
+    borderStyle: 'dashed',
+    borderRadius: 75,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginVertical: 6
+  },
+  livenessStatusText: {
+    color: '#F8FAFC',
+    fontSize: 15,
+    fontWeight: '800'
+  },
+  livenessSubText: {
+    color: '#94A3B8',
+    fontSize: 12,
+    textAlign: 'center',
+    lineHeight: 17,
+    maxWidth: 290
+  },
+  livenessVerifyBtn: {
+    backgroundColor: '#0284C7',
+    borderRadius: 12,
+    paddingVertical: 13,
+    paddingHorizontal: 24,
+    width: '100%',
+    maxWidth: 280,
+    alignItems: 'center',
+    marginTop: 6
+  },
+  livenessVerifyBtnText: {
+    color: '#FFF',
+    fontSize: 14,
+    fontWeight: '800'
   },
   placeholderBox: {
     alignItems: 'center',

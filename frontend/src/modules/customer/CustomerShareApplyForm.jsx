@@ -105,7 +105,7 @@ export default function CustomerShareApplyForm() {
     return (
       <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#0f172a', color: '#fff', fontFamily: 'sans-serif' }}>
         <div style={{ textAlign: 'center' }}>
-          <div className="animate-spin" style={{ width: 40, height: 40, border: '4px solid #3b82f6', borderTopColor: 'transparent', borderRadius: '50%', margin: '0 auto 16px' }} />
+          <div className="animate-spin" style={{ width: 40, height: 40, border: '4px solid #10b981', borderTopColor: 'transparent', borderRadius: '50%', margin: '0 auto 16px' }} />
           <h3>Loading Application Details...</h3>
         </div>
       </div>
@@ -119,7 +119,7 @@ export default function CustomerShareApplyForm() {
           <div style={{ fontSize: 36, marginBottom: 12, color: '#f87171', display: 'flex', justifyContent: 'center' }}><FaExclamationTriangle /></div>
           <h2 style={{ fontSize: 20, color: '#f87171', margin: '0 0 10px' }}>Application Link Unavailable</h2>
           <p style={{ fontSize: 14, color: '#94a3b8', margin: '0 0 20px' }}>{error || 'This link may have expired or is invalid.'}</p>
-          <a href="/" style={{ display: 'inline-block', background: '#3b82f6', color: '#fff', textDecoration: 'none', padding: '10px 20px', borderRadius: 12, fontWeight: 700, fontSize: 14 }}>Return to Homepage</a>
+          <a href="/" style={{ display: 'inline-block', background: '#10b981', color: '#fff', textDecoration: 'none', padding: '10px 20px', borderRadius: 12, fontWeight: 700, fontSize: 14 }}>Return to Homepage</a>
         </div>
       </div>
     );
@@ -171,12 +171,12 @@ export default function CustomerShareApplyForm() {
                 boxSizing: 'border-box',
                 padding: '14px 16px',
                 borderRadius: '14px',
-                background: 'linear-gradient(135deg, #2563eb, #1d4ed8)',
+                background: 'linear-gradient(135deg, #059669, #047857)',
                 color: '#ffffff',
                 fontSize: '14.5px',
                 fontWeight: 900,
                 textDecoration: 'none',
-                boxShadow: '0 6px 20px rgba(37,99,235,0.35)'
+                boxShadow: '0 6px 20px rgba(5, 150, 105,0.35)'
               }}
             >
               2. OPEN QD (QUICK DETAILS) FORM IN NEW TAB ↗
@@ -192,7 +192,7 @@ export default function CustomerShareApplyForm() {
       <div style={{ width: '100%', maxWidth: 540, background: '#1e293b', border: '1px solid #334155', borderRadius: 24, padding: 28, boxShadow: '0 24px 60px rgba(0,0,0,0.4)' }}>
         
         {/* Header Branding */}
-        <div style={{ textTransform: 'uppercase', fontSize: 11, fontWeight: 800, color: '#60a5fa', letterSpacing: '0.05em', marginBottom: 6 }}>
+        <div style={{ textTransform: 'uppercase', fontSize: 11, fontWeight: 800, color: '#34d399', letterSpacing: '0.05em', marginBottom: 6 }}>
           GharKaPaisa Partner Verification
         </div>
         <h2 style={{ fontSize: 22, fontWeight: 900, margin: '0 0 4px', color: '#fff' }}>
@@ -350,7 +350,7 @@ export default function CustomerShareApplyForm() {
           <button
             type="submit"
             disabled={submitting}
-            style={{ marginTop: 8, padding: '14px', borderRadius: 14, border: 'none', background: 'linear-gradient(135deg, #2563eb, #1d4ed8)', color: '#fff', fontSize: 15, fontWeight: 800, cursor: submitting ? 'not-allowed' : 'pointer', boxShadow: '0 4px 14px rgba(37,99,235,0.4)' }}
+            style={{ marginTop: 8, padding: '14px', borderRadius: 14, border: 'none', background: 'linear-gradient(135deg, #059669, #047857)', color: '#fff', fontSize: 15, fontWeight: 800, cursor: submitting ? 'not-allowed' : 'pointer', boxShadow: '0 4px 14px rgba(5, 150, 105,0.4)' }}
           >
             {submitting ? 'Connecting to Bank Portal...' : 'CONTINUE TO BANK APPLICATION ➔'}
           </button>

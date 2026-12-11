@@ -151,7 +151,7 @@ export default function TeamSettingsTab() {
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
               {[
                 { href: `https://wa.me/?text=${shareText}`, label: 'WhatsApp', color: '#10b981' },
-                { href: `https://t.me/share/url?url=${encodeURIComponent(settings.referral_link)}&text=${encodeURIComponent(settings.referral_message)}`, label: 'Telegram', color: '#3b82f6' },
+                { href: `https://t.me/share/url?url=${encodeURIComponent(settings.referral_link)}&text=${encodeURIComponent(settings.referral_message)}`, label: 'Telegram', color: '#10b981' },
                 { href: `mailto:?subject=Join my GharKaPaisa Team&body=${shareText}`, label: 'Email', color: '#ef4444' },
               ].map(({ href, label, color }) => (
                 <a key={label} href={href} target="_blank" rel="noreferrer"

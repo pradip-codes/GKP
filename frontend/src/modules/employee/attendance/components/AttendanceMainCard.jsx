@@ -26,9 +26,9 @@ export default function AttendanceMainCard({ onStartVerification, isCheckedIn, i
           width: '52px',
           height: '52px',
           borderRadius: '14px',
-          background: isCheckedIn && !isCheckedOut ? '#FEF3C7' : isCheckedOut ? '#DCFCE7' : '#EFF6FF',
-          border: `1px solid ${isCheckedIn && !isCheckedOut ? '#FDE68A' : isCheckedOut ? '#BBF7D0' : '#DBEAFE'}`,
-          color: isCheckedIn && !isCheckedOut ? '#D97706' : isCheckedOut ? '#16A34A' : '#2563EB',
+          background: isCheckedIn && !isCheckedOut ? '#FEF3C7' : isCheckedOut ? '#DCFCE7' : '#ecfdf5',
+          border: `1px solid ${isCheckedIn && !isCheckedOut ? '#FDE68A' : isCheckedOut ? '#BBF7D0' : '#d1fae5'}`,
+          color: isCheckedIn && !isCheckedOut ? '#D97706' : isCheckedOut ? '#16A34A' : '#059669',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
@@ -68,7 +68,7 @@ export default function AttendanceMainCard({ onStartVerification, isCheckedIn, i
             onClick={onStartVerification}
             disabled={loading}
             style={{
-              background: '#2563EB',
+              background: '#059669',
               color: '#FFFFFF',
               border: 'none',
               borderRadius: '12px',
@@ -80,11 +80,11 @@ export default function AttendanceMainCard({ onStartVerification, isCheckedIn, i
               display: 'inline-flex',
               alignItems: 'center',
               gap: '10px',
-              boxShadow: '0 4px 14px rgba(37, 99, 235, 0.3)',
+              boxShadow: '0 4px 14px rgba(5, 150, 105, 0.3)',
               transition: 'background 0.2s ease'
             }}
-            onMouseOver={(e) => { if (!loading) e.currentTarget.style.background = '#1D4ED8'; }}
-            onMouseOut={(e) => { if (!loading) e.currentTarget.style.background = '#2563EB'; }}
+            onMouseOver={(e) => { if (!loading) e.currentTarget.style.background = '#047857'; }}
+            onMouseOut={(e) => { if (!loading) e.currentTarget.style.background = '#059669'; }}
           >
             <Play size={18} fill="#FFFFFF" /> START WORK
           </button>

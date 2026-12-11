@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Outlet, useNavigate, NavLink, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '../app/store/authStore';
-import { useTheme } from '../contexts/ThemeContext';
+import { useTheme, ThemeScope, SUPER_ADMIN_LIGHT, SUPER_ADMIN_DARK } from '../contexts/ThemeContext';
 import { Icons } from '../components/Icon/PartnerIcons';
 import api, { getAccessToken } from '../services/api';
 import { getApiV1Url } from '../config/api';
@@ -38,7 +38,8 @@ const Chevron = ({ open, color = "currentColor", size = 16 }) => (
 );
 
 const SuperAdminLayout = () => {
-  const { C, isDark } = useTheme();
+  const { isDark } = useTheme();
+  const C = isDark ? SUPER_ADMIN_DARK : SUPER_ADMIN_LIGHT;
   const { t, i18n } = useTranslation();
   const logout = useAuthStore((state) => state.logout);
   const user = useAuthStore((state) => state.user);
@@ -591,6 +592,7 @@ const SuperAdminLayout = () => {
   return (
     <>
       <SEO noIndex />
+      <ThemeScope theme={C}>
       <div style={{ display: 'flex', height: '100vh', width: '100vw', overflow: 'hidden', background: C.bg }}>
       
       {/* ── DESKTOP SIDEBAR ── */}
@@ -921,6 +923,7 @@ const SuperAdminLayout = () => {
 
       <Chatbot />
       </div>
+      </ThemeScope>
     </>
   );
 };

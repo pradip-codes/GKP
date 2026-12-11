@@ -444,8 +444,8 @@ export default function ManageDirectLeads() {
                             title="Send WhatsApp Message"
                             style={{
                               width: '32px', height: '32px', borderRadius: '8px',
-                              background: '#ECFDF5', border: '1px solid #A7F3D0',
-                              color: '#059669', cursor: 'pointer',
+                              background: '#eff6ff', border: '1px solid #bfdbfe',
+                              color: '#2563eb', cursor: 'pointer',
                               display: 'flex', alignItems: 'center', justifyContent: 'center'
                             }}
                           >

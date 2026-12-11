@@ -252,7 +252,7 @@ Generated On  : ${new Date().toLocaleString()}
       
       {/* 1. Header / Basic Information Banner */}
       <div style={{ 
-        background: `linear-gradient(135deg, ${C.teal || '#0F766E'} 0%, #0F2B48 100%)`, 
+        background: `linear-gradient(135deg, ${C.teal || '#047857'} 0%, #0F2B48 100%)`, 
         borderRadius: '24px', padding: isMobile ? '20px 16px' : '28px 32px', color: '#FFF',
         boxShadow: '0 10px 30px rgba(0,0,0,0.12)', position: 'relative'
       }}>
@@ -266,7 +266,7 @@ Generated On  : ${new Date().toLocaleString()}
                 title="Click to change photo"
                 style={{ 
                   width: isMobile ? '72px' : '90px', height: isMobile ? '72px' : '90px', borderRadius: '50%', background: '#FFF', 
-                  color: C.teal || '#0F766E', display: 'flex', alignItems: 'center', justifyContent: 'center', 
+                  color: C.teal || '#047857', display: 'flex', alignItems: 'center', justifyContent: 'center', 
                   fontSize: isMobile ? '30px' : '42px', fontWeight: 900, boxShadow: '0 8px 24px rgba(0,0,0,0.2)',
                   cursor: 'pointer', overflow: 'hidden', border: '3px solid #FFF', position: 'relative'
                 }}
@@ -282,7 +282,7 @@ Generated On  : ${new Date().toLocaleString()}
                 onClick={() => fileInputRef.current?.click()}
                 title="Update Profile Photo"
                 style={{
-                  position: 'absolute', bottom: '0', right: '0', background: '#38BDF8', color: '#FFF',
+                  position: 'absolute', bottom: '0', right: '0', background: '#34d399', color: '#FFF',
                   border: '2px solid #FFF', borderRadius: '50%', width: '28px', height: '28px',
                   display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer',
                   boxShadow: '0 4px 10px rgba(0,0,0,0.25)'
@@ -307,9 +307,9 @@ Generated On  : ${new Date().toLocaleString()}
 
                 {/* Verification Badge */}
                 <span style={{ 
-                  background: kycState === 'VERIFIED' ? 'rgba(16, 185, 129, 0.25)' : (kycState === 'REJECTED' ? 'rgba(239, 68, 68, 0.25)' : (kycState === 'SUBMITTED' || kycState === 'PENDING' ? 'rgba(59, 130, 246, 0.25)' : 'rgba(245, 158, 11, 0.25)')), 
-                  border: `1px solid ${kycState === 'VERIFIED' ? '#10B981' : (kycState === 'REJECTED' ? '#EF4444' : (kycState === 'SUBMITTED' || kycState === 'PENDING' ? '#3B82F6' : '#F59E0B'))}`,
-                  color: kycState === 'VERIFIED' ? '#34D399' : (kycState === 'REJECTED' ? '#FCA5A5' : (kycState === 'SUBMITTED' || kycState === 'PENDING' ? '#60A5FA' : '#FBBF24')),
+                  background: kycState === 'VERIFIED' ? 'rgba(16, 185, 129, 0.25)' : (kycState === 'REJECTED' ? 'rgba(239, 68, 68, 0.25)' : (kycState === 'SUBMITTED' || kycState === 'PENDING' ? 'rgba(16, 185, 129, 0.25)' : 'rgba(245, 158, 11, 0.25)')), 
+                  border: `1px solid ${kycState === 'VERIFIED' ? '#10B981' : (kycState === 'REJECTED' ? '#EF4444' : (kycState === 'SUBMITTED' || kycState === 'PENDING' ? '#10b981' : '#F59E0B'))}`,
+                  color: kycState === 'VERIFIED' ? '#34D399' : (kycState === 'REJECTED' ? '#FCA5A5' : (kycState === 'SUBMITTED' || kycState === 'PENDING' ? '#34d399' : '#FBBF24')),
                   padding: '3px 10px', borderRadius: '20px', fontSize: '11px', fontWeight: 800, display: 'inline-flex', alignItems: 'center', gap: '5px' 
                 }}>
                   <FaShieldAlt /> {
@@ -384,7 +384,7 @@ Generated On  : ${new Date().toLocaleString()}
                       cursor: 'pointer', borderRadius: '10px', display: 'flex', alignItems: 'center', gap: '8px'
                     }}
                   >
-                    <FaShieldAlt style={{ color: '#3B82F6' }} /> Reset Login Credentials
+                    <FaShieldAlt style={{ color: '#10b981' }} /> Reset Login Credentials
                   </button>
                   <button
                     onClick={handleDownloadProfileSummary}
@@ -428,7 +428,7 @@ Generated On  : ${new Date().toLocaleString()}
           </div>
           <div>
             <span style={{ opacity: 0.7, textTransform: 'uppercase', fontSize: '10.5px', fontWeight: 700, display: 'block' }}>Role & Designation</span>
-            <strong style={{ color: '#2DD4BF', fontSize: '13px' }}>{designation}</strong>
+            <strong style={{ color: '#34D399', fontSize: '13px' }}>{designation}</strong>
           </div>
           <div>
             <span style={{ opacity: 0.7, textTransform: 'uppercase', fontSize: '10.5px', fontWeight: 700, display: 'block' }}>DOB / Gender</span>
@@ -442,7 +442,7 @@ Generated On  : ${new Date().toLocaleString()}
       <div style={{ display: 'grid', gridTemplateColumns: isMobile ? 'repeat(auto-fit, minmax(min(100%, 120px), 1fr))' : 'repeat(7, 1fr)', gap: '10px' }}>
         <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '16px', padding: '14px 12px', textAlign: 'center' }}>
           <span style={{ fontSize: '10.5px', fontWeight: 800, color: C.textMid, textTransform: 'uppercase', display: 'block' }}>Team Size</span>
-          <strong style={{ fontSize: '18px', fontWeight: 900, color: C.teal || '#0F766E' }}>{teamSize}</strong>
+          <strong style={{ fontSize: '18px', fontWeight: 900, color: C.teal || '#047857' }}>{teamSize}</strong>
         </div>
         <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '16px', padding: '14px 12px', textAlign: 'center' }}>
           <span style={{ fontSize: '10.5px', fontWeight: 800, color: C.textMid, textTransform: 'uppercase', display: 'block' }}>Total Apps</span>
@@ -454,7 +454,7 @@ Generated On  : ${new Date().toLocaleString()}
         </div>
         <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '16px', padding: '14px 12px', textAlign: 'center' }}>
           <span style={{ fontSize: '10.5px', fontWeight: 800, color: C.textMid, textTransform: 'uppercase', display: 'block' }}>Approval Rate</span>
-          <strong style={{ fontSize: '18px', fontWeight: 900, color: '#3B82F6' }}>{approvalRate}%</strong>
+          <strong style={{ fontSize: '18px', fontWeight: 900, color: '#10b981' }}>{approvalRate}%</strong>
         </div>
         <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '16px', padding: '14px 12px', textAlign: 'center' }}>
           <span style={{ fontSize: '10.5px', fontWeight: 800, color: C.textMid, textTransform: 'uppercase', display: 'block' }}>Incentives</span>
@@ -462,7 +462,7 @@ Generated On  : ${new Date().toLocaleString()}
         </div>
         <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '16px', padding: '14px 12px', textAlign: 'center' }}>
           <span style={{ fontSize: '10.5px', fontWeight: 800, color: C.textMid, textTransform: 'uppercase', display: 'block' }}>Leads</span>
-          <strong style={{ fontSize: '18px', fontWeight: 900, color: '#8B5CF6' }}>{leadsGenerated}</strong>
+          <strong style={{ fontSize: '18px', fontWeight: 900, color: '#059669' }}>{leadsGenerated}</strong>
         </div>
         <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '16px', padding: '14px 12px', textAlign: 'center' }}>
           <span style={{ fontSize: '10.5px', fontWeight: 800, color: C.textMid, textTransform: 'uppercase', display: 'block' }}>Active Members</span>
@@ -491,7 +491,7 @@ Generated On  : ${new Date().toLocaleString()}
             onClick={() => setActiveTab(t.id)}
             style={{
               padding: '10px 16px', borderRadius: '12px', border: 'none', cursor: 'pointer',
-              background: activeTab === t.id ? (C.teal || '#0F766E') : 'transparent',
+              background: activeTab === t.id ? (C.teal || '#047857') : 'transparent',
               color: activeTab === t.id ? '#ffffff' : C.textMid,
               fontWeight: activeTab === t.id ? 800 : 600, fontSize: '13px',
               display: 'flex', alignItems: 'center', gap: '8px', whiteSpace: 'nowrap', transition: 'all 0.2s'
@@ -686,8 +686,8 @@ Generated On  : ${new Date().toLocaleString()}
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '10px' }}>
             <h3 style={{ fontSize: '17px', fontWeight: 900, color: C.teal, margin: 0 }}>Individual KYC & Document Verification Decision Matrix</h3>
             <span style={{ 
-              background: kycState === 'VERIFIED' ? '#D1FAE5' : (kycState === 'REJECTED' ? '#FEE2E2' : (kycState === 'SUBMITTED' || kycState === 'PENDING' ? '#DBEAFE' : '#FEF3C7')), 
-              color: kycState === 'VERIFIED' ? '#065F46' : (kycState === 'REJECTED' ? '#991B1B' : (kycState === 'SUBMITTED' || kycState === 'PENDING' ? '#1E40AF' : '#92400E')), 
+              background: kycState === 'VERIFIED' ? '#D1FAE5' : (kycState === 'REJECTED' ? '#FEE2E2' : (kycState === 'SUBMITTED' || kycState === 'PENDING' ? '#d1fae5' : '#FEF3C7')), 
+              color: kycState === 'VERIFIED' ? '#065F46' : (kycState === 'REJECTED' ? '#991B1B' : (kycState === 'SUBMITTED' || kycState === 'PENDING' ? '#065f46' : '#92400E')), 
               padding: '4px 12px', borderRadius: '10px', fontSize: '12px', fontWeight: 800 
             }}>
               OVERALL STATUS: {
@@ -797,8 +797,8 @@ Generated On  : ${new Date().toLocaleString()}
             </div>
             <div style={{ background: C.bgSecondary, padding: '16px', borderRadius: '14px', border: `1px solid ${C.border}` }}>
               <span style={{ fontSize: '11px', color: C.textMid, fontWeight: 800, textTransform: 'uppercase' }}>Approval Rate</span>
-              <strong style={{ display: 'block', fontSize: '22px', fontWeight: 900, color: '#3B82F6', marginTop: '2px' }}>{approvalRate}%</strong>
-              <span style={{ fontSize: '11px', color: '#3B82F6', fontWeight: 700 }}>Overall Conversion Ratio</span>
+              <strong style={{ display: 'block', fontSize: '22px', fontWeight: 900, color: '#10b981', marginTop: '2px' }}>{approvalRate}%</strong>
+              <span style={{ fontSize: '11px', color: '#10b981', fontWeight: 700 }}>Overall Conversion Ratio</span>
             </div>
             <div style={{ background: C.bgSecondary, padding: '16px', borderRadius: '14px', border: `1px solid ${C.border}` }}>
               <span style={{ fontSize: '11px', color: C.textMid, fontWeight: 800, textTransform: 'uppercase' }}>Total Incentives</span>
@@ -807,8 +807,8 @@ Generated On  : ${new Date().toLocaleString()}
             </div>
             <div style={{ background: C.bgSecondary, padding: '16px', borderRadius: '14px', border: `1px solid ${C.border}` }}>
               <span style={{ fontSize: '11px', color: C.textMid, fontWeight: 800, textTransform: 'uppercase' }}>Leads Generated</span>
-              <strong style={{ display: 'block', fontSize: '22px', fontWeight: 900, color: '#8B5CF6', marginTop: '2px' }}>{leadsGenerated}</strong>
-              <span style={{ fontSize: '11px', color: '#8B5CF6', fontWeight: 700 }}>Customer Leads Created</span>
+              <strong style={{ display: 'block', fontSize: '22px', fontWeight: 900, color: '#059669', marginTop: '2px' }}>{leadsGenerated}</strong>
+              <span style={{ fontSize: '11px', color: '#059669', fontWeight: 700 }}>Customer Leads Created</span>
             </div>
             <div style={{ background: C.bgSecondary, padding: '16px', borderRadius: '14px', border: `1px solid ${C.border}` }}>
               <span style={{ fontSize: '11px', color: C.textMid, fontWeight: 800, textTransform: 'uppercase' }}>Team Subordinates</span>

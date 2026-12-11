@@ -7,7 +7,7 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import { router } from 'expo-router';
-import { colors } from '../../theme/colors';
+import { useTheme } from '../../contexts/ThemeContext';
 import { spacing } from '../../theme/spacing';
 import { Card } from '../../components/Card';
 import { Icon } from '../../components/Icon';
@@ -39,36 +39,39 @@ const POLICIES = [
 
 export default function PolicyScreen() {
   useTranslation(); // subscribe to language changes
+  const { colors } = useTheme();
   return (
-    <ScrollView contentContainerStyle={styles.container}>
-      {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
-          <Icon name="chevron-left" size={24} color="#fff" />
-        </TouchableOpacity>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.headerSubtitle}>{i18n.t('policy.legal_compliance','LEGAL & COMPLIANCE')} </Text>
-          <Text style={styles.headerTitle}>{i18n.t('policy.platform_policies','Platform Policies')} </Text>
-        </View>
-      </View>
-
-      {/* Policy Cards */}
-      {POLICIES.map((p) => (
-        <Card key={p.key} style={styles.card}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <Text style={styles.policyHeading}>{p.title}</Text>
-            <Icon name="document-text" size={22} color={colors.primary} />
-          </View>
-          <Text style={styles.policyBody}>{p.summary}</Text>
-          <TouchableOpacity
-            style={[styles.readBtn, { backgroundColor: colors.primary }]}
-            onPress={() => router.push(`/(public)/legal?doc=${p.key}`)}
-          >
-            <Text style={styles.readBtnText}>{i18n.t('policy.read_full_policy','Read Full Policy')} </Text>
-            <Icon name="chevron-forward" size={16} color="#fff" />
+    <ScrollView contentContainerStyle={[styles.container, { backgroundColor: colors.bg }]}>
+      <View style={styles.inner}>
+        {/* Header */}
+        <View style={styles.header}>
+          <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
+            <Icon name="chevron-left" size={24} color={colors.text} />
           </TouchableOpacity>
-        </Card>
-      ))}
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.headerSubtitle, { color: colors.textMid }]}>{i18n.t('policy.legal_compliance','LEGAL & COMPLIANCE')} </Text>
+            <Text style={[styles.headerTitle, { color: colors.text }]}>{i18n.t('policy.platform_policies','Platform Policies')} </Text>
+          </View>
+        </View>
+
+        {/* Policy Cards */}
+        {POLICIES.map((p) => (
+          <Card key={p.key} style={[styles.card, { borderRadius: 8 }]}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <Text style={[styles.policyHeading, { color: colors.text }]}>{p.title}</Text>
+              <Icon name="document-text" size={22} color={colors.teal} />
+            </View>
+            <Text style={[styles.policyBody, { color: colors.textMid }]}>{p.summary}</Text>
+            <TouchableOpacity
+              style={[styles.readBtn, { backgroundColor: colors.teal, borderRadius: 8 }]}
+              onPress={() => router.push(`/(public)/legal?doc=${p.key}`)}
+            >
+              <Text style={styles.readBtnText}>{i18n.t('policy.read_full_policy','Read Full Policy')} </Text>
+              <Icon name="chevron-forward" size={16} color="#fff" />
+            </TouchableOpacity>
+          </Card>
+        ))}
+      </View>
     </ScrollView>
   );
 }
@@ -77,7 +80,11 @@ const styles = StyleSheet.create({
   container: {
     flexGrow: 1,
     padding: spacing.md,
-    backgroundColor: '#0B1120',
+  },
+  inner: {
+    maxWidth: 680,
+    width: '100%',
+    alignSelf: 'center',
   },
   header: {
     flexDirection: 'row',
@@ -92,13 +99,11 @@ const styles = StyleSheet.create({
   headerSubtitle: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#94A3B8',
     letterSpacing: 1.5,
   },
   headerTitle: {
     fontSize: 22,
     fontWeight: '800',
-    color: '#fff',
   },
   card: {
     marginBottom: spacing.md,
@@ -107,13 +112,11 @@ const styles = StyleSheet.create({
   policyHeading: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#fff',
     flex: 1,
     marginRight: spacing.sm,
   },
   policyBody: {
     fontSize: 13,
-    color: '#94A3B8',
     lineHeight: 20,
     marginTop: spacing.xs,
     marginBottom: spacing.sm,

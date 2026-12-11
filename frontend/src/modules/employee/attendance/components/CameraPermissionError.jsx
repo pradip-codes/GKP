@@ -91,7 +91,7 @@ export default function CameraPermissionError({ onRetry, onClose }) {
             height: '48px',
             borderRadius: '12px',
             border: 'none',
-            background: '#2563EB',
+            background: '#059669',
             color: '#FFFFFF',
             fontSize: '14px',
             fontWeight: 600,
@@ -100,7 +100,7 @@ export default function CameraPermissionError({ onRetry, onClose }) {
             alignItems: 'center',
             justifyContent: 'center',
             gap: '8px',
-            boxShadow: '0 4px 14px rgba(37, 99, 235, 0.25)'
+            boxShadow: '0 4px 14px rgba(5, 150, 105, 0.25)'
           }}
         >
           <RefreshCw size={16} /> Try Again

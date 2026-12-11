@@ -11,6 +11,7 @@ import {
   ActivityIndicator,
   Modal,
   Linking,
+  useWindowDimensions,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -24,6 +25,7 @@ import {
   EmployeeSettings,
 } from '../../services/employee.service';
 import { FaqAccordion } from '../../components/FaqAccordion';
+import { buildCsvString, exportCsvFile } from '../../utils/csvExport';
 import i18n from '../../i18n';
 import { useTranslation } from 'react-i18next';
 
@@ -48,6 +50,9 @@ const NAV_TABS: { id: TabId; label: string; icon: IconName }[] = [
 export default function EmployeeSettingsScreen() {
   useTranslation(); // subscribe to language changes
   const { colors, isDark, toggleTheme } = useTheme();
+  const { width, height } = useWindowDimensions();
+  const isTablet = width >= 768;
+  const styles = React.useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const { user, logout } = useAuth() as any;
   const router = useRouter();
 
@@ -514,21 +519,43 @@ export default function EmployeeSettingsScreen() {
           </View>
         );
 
-      case 'preferences':
+      case 'preferences': {
+        const rangeOpts = ['Current Month (Default)', 'Last 30 Days', 'Current Financial Quarter', 'All Time Records'];
+        const formatOpts = ['CSV Spreadsheet (.csv)', 'Excel Workbook (.xlsx)', 'PDF Summary (.pdf)'];
         return (
           <View>
             <SectionTitle n={8} title={i18n.t('employee_settings.application_workspace_preferences','Application & Workspace Preferences')} icon="phone-portrait" />
             <View style={[styles.formCard, { backgroundColor: bgSecondary, borderColor: borderCol }]}>
               <Text style={[styles.formTitle, { color: colors.text }]}>{i18n.t('employee_settings.default_filter_date_ranges','Default Filter & Date Ranges')} </Text>
-              <Text style={[styles.fieldLabel, { color: colors.textMid, marginBottom: 4 }]}>{i18n.t('employee_settings.default_dashboard_range','DEFAULT DASHBOARD RANGE')} </Text>
-              <View style={[styles.selectBox, { backgroundColor: cardBg, borderColor: borderCol }]}>
-                <Text style={{ fontSize: 13, fontWeight: '700', color: colors.text }}>{dashboardRange}</Text>
-                <Icon name="chevron-down" size={14} color={colors.textMid} />
+              <Text style={[styles.fieldLabel, { color: colors.textMid, marginBottom: 6 }]}>{i18n.t('employee_settings.default_dashboard_range','DEFAULT DASHBOARD RANGE')} </Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 14 }}>
+                {rangeOpts.map((opt) => {
+                  const sel = dashboardRange === opt;
+                  return (
+                    <TouchableOpacity
+                      key={opt}
+                      onPress={() => setDashboardRange(opt)}
+                      style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, borderWidth: 1.5, borderColor: sel ? ACCENT : borderCol, backgroundColor: sel ? `${ACCENT}15` : cardBg }}
+                    >
+                      <Text style={{ fontSize: 12, fontWeight: sel ? '800' : '600', color: sel ? ACCENT : colors.text }}>{opt}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
               </View>
-              <Text style={[styles.fieldLabel, { color: colors.textMid, marginBottom: 4, marginTop: 12 }]}>{i18n.t('employee_settings.default_export_format','DEFAULT EXPORT FORMAT')} </Text>
-              <View style={[styles.selectBox, { backgroundColor: cardBg, borderColor: borderCol }]}>
-                <Text style={{ fontSize: 13, fontWeight: '700', color: colors.text }}>{exportFormat}</Text>
-                <Icon name="chevron-down" size={14} color={colors.textMid} />
+              <Text style={[styles.fieldLabel, { color: colors.textMid, marginBottom: 6 }]}>{i18n.t('employee_settings.default_export_format','DEFAULT EXPORT FORMAT')} </Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                {formatOpts.map((opt) => {
+                  const sel = exportFormat === opt;
+                  return (
+                    <TouchableOpacity
+                      key={opt}
+                      onPress={() => setExportFormat(opt)}
+                      style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, borderWidth: 1.5, borderColor: sel ? ACCENT : borderCol, backgroundColor: sel ? `${ACCENT}15` : cardBg }}
+                    >
+                      <Text style={{ fontSize: 12, fontWeight: sel ? '800' : '600', color: sel ? ACCENT : colors.text }}>{opt}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
               </View>
             </View>
             <View style={[styles.formCard, { backgroundColor: bgSecondary, borderColor: borderCol }]}>
@@ -541,9 +568,39 @@ export default function EmployeeSettingsScreen() {
                   Automatically refresh lead statuses and applications every 60 seconds
                 </Text>
               </TouchableOpacity>
+              <TouchableOpacity
+                onPress={async () => {
+                  try {
+                    const emp = profileData?.employee || user || {};
+                    const headers = ['Employee ID', 'Name', 'Designation', 'Department', 'Email', 'Default Range', 'Default Export Format', 'Auto Refresh'];
+                    const rows = [[
+                      emp.employee_code || emp.employee_id || 'N/A',
+                      emp.full_name || user?.name || 'Employee',
+                      emp.designation || user?.designation || 'N/A',
+                      emp.department || 'N/A',
+                      emp.email || user?.email || 'N/A',
+                      dashboardRange,
+                      exportFormat,
+                      autoRefresh ? 'Enabled' : 'Disabled',
+                    ]];
+                    await exportCsvFile(
+                      `employee_settings_summary_${new Date().toISOString().split('T')[0]}.csv`,
+                      buildCsvString(headers, rows),
+                      'Export Employee Summary'
+                    );
+                  } catch (e: any) {
+                    Alert.alert('Export Failed', e?.message || 'Could not export summary');
+                  }
+                }}
+                style={[styles.primaryBtn, { backgroundColor: ACCENT, marginTop: 14, flexDirection: 'row', gap: 6 }]}
+              >
+                <Icon name="download" size={14} color="#fff" />
+                <Text style={styles.primaryBtnText}>Export My Profile & Preferences (CSV)</Text>
+              </TouchableOpacity>
             </View>
           </View>
         );
+      }
 
       case 'help':
         return (
@@ -764,7 +821,7 @@ export default function EmployeeSettingsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   container: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   scrollContent: { padding: spacing.md, paddingBottom: spacing.xxl, gap: 14 },

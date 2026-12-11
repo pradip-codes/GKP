@@ -7,7 +7,6 @@ import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePickerVideo from 'expo-image-picker';
 import { useTheme } from '../../contexts/ThemeContext';
 import { Icon } from '../../components/Icon';
-import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { spacing } from '../../theme/spacing';
 import apiClient from '../../services/api';
@@ -23,6 +22,8 @@ import { useTranslation } from 'react-i18next';
 
 
 export default function PartnerKycScreen() {
+  const { colors, isDark } = useTheme();
+  const styles = React.useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   useTranslation(); // subscribe to language changes
   const router = useRouter();
 
@@ -460,7 +461,7 @@ export default function PartnerKycScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   safe: {
     flex: 1,
     backgroundColor: '#F8FAFC',

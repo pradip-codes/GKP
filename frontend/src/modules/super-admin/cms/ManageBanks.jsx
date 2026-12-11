@@ -62,7 +62,7 @@ export default function ManageBanks() {
     secondary_color: "#00296B",
     gradient: "",
     button_color: "#004B87",
-    accent_color: "#10B981",
+    accent_color: "#3b82f6",
     seo_title: "",
     seo_description: ""
   });
@@ -110,7 +110,7 @@ export default function ManageBanks() {
       secondary_color: "#00296B",
       gradient: "",
       button_color: "#004B87",
-      accent_color: "#10B981",
+      accent_color: "#3b82f6",
       seo_title: "",
       seo_description: ""
     });
@@ -134,7 +134,7 @@ export default function ManageBanks() {
       secondary_color: item.secondary_color || "#00296B",
       gradient: item.gradient || "",
       button_color: item.button_color || item.theme_color || "#004B87",
-      accent_color: item.accent_color || "#10B981",
+      accent_color: item.accent_color || "#3b82f6",
       seo_title: item.seo_title || "",
       seo_description: item.seo_description || ""
     });
@@ -158,7 +158,7 @@ export default function ManageBanks() {
           secondary_color: b.secondary_color || "#00296B",
           gradient: b.gradient || "",
           button_color: b.button_color || b.theme_color || "#004B87",
-          accent_color: b.accent_color || "#10B981",
+          accent_color: b.accent_color || "#3b82f6",
           seo_title: b.seo_title || "",
           seo_description: b.seo_description || ""
         });
@@ -255,7 +255,7 @@ export default function ManageBanks() {
           secondary_color: form.secondary_color.trim() || "#00296B",
           gradient: form.gradient.trim() || null,
           button_color: form.button_color.trim() || "#004B87",
-          accent_color: form.accent_color.trim() || "#10B981",
+          accent_color: form.accent_color.trim() || "#3b82f6",
           seo_title: form.seo_title.trim() || null,
           seo_description: form.seo_description.trim() || null
         };
@@ -457,8 +457,8 @@ export default function ManageBanks() {
                           onClick={() => toggleStatus(bank)}
                           style={{
                             padding: '4px 12px', borderRadius: '10px', fontSize: '11.5px', fontWeight: 800, border: 'none', cursor: 'pointer',
-                            background: bank.status === 'Active' ? '#10B98120' : '#EF444420',
-                            color: bank.status === 'Active' ? '#10B981' : '#EF4444'
+                            background: bank.status === 'Active' ? '#3b82f620' : '#EF444420',
+                            color: bank.status === 'Active' ? '#3b82f6' : '#EF4444'
                           }}
                         >
                           {bank.status || (bank.is_active ? 'Active' : 'Inactive')}
@@ -737,7 +737,7 @@ export default function ManageBanks() {
                       <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
                         <input
                           type="color"
-                          value={form.accent_color || '#10B981'}
+                          value={form.accent_color || '#3b82f6'}
                           onChange={(e) => setForm({ ...form, accent_color: e.target.value })}
                           style={{ width: '40px', height: '40px', border: 'none', borderRadius: '8px', cursor: 'pointer' }}
                         />

@@ -413,8 +413,8 @@ export default function EmployeeManagement() {
         key: 'active',
         label: '✓ Active & Verified',
         badgeLabel: '✓ Active',
-        bg: '#D1FAE5',
-        color: '#065F46',
+        bg: '#dbeafe',
+        color: '#1e3a8a',
         isSuspended: false
       };
     }
@@ -1980,7 +1980,7 @@ Generated On        : ${new Date().toLocaleString()}
             <button
               onClick={() => setCreateEmpModalOpen(true)}
               style={{
-                background: `linear-gradient(135deg, ${C.teal} 0%, #0D9488 100%)`, color: '#fff', border: 'none', padding: '10px 18px', borderRadius: '0px',
+                background: `linear-gradient(135deg, ${C.teal} 0%, #0284c7 100%)`, color: '#fff', border: 'none', padding: '10px 18px', borderRadius: '0px',
                 fontWeight: 800, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', fontSize: '12.5px',
                 boxShadow: '0 4px 14px rgba(13, 148, 136, 0.3)', transition: 'all 0.15s ease', flex: isMobile ? '1 1 140px' : 'none'
               }}
@@ -1996,7 +1996,7 @@ Generated On        : ${new Date().toLocaleString()}
             { label: 'Total Employees', count: stats.total_employees || targetEmployeeList.length, icon: <FaUsers />, color: C.teal, bg: `${C.teal}10` },
             { label: 'KYC Pending', count: kycPendingCount, icon: <FaClock />, color: '#D97706', bg: '#FEF3C7' },
             { label: 'Face Verification Missing', count: faceMissingCount, icon: <FaCamera />, color: '#DC2626', bg: '#FEE2E2' },
-            { label: 'Attendance Active', count: (Array.isArray(targetEmployeeList) ? targetEmployeeList : []).filter(e => e.attendance_enabled !== false).length, icon: <FaCheckCircle />, color: '#10B981', bg: '#D1FAE5' },
+            { label: 'Attendance Active', count: (Array.isArray(targetEmployeeList) ? targetEmployeeList : []).filter(e => e.attendance_enabled !== false).length, icon: <FaCheckCircle />, color: '#3b82f6', bg: '#dbeafe' },
             { label: 'Active Employees', count: (Array.isArray(targetEmployeeList) ? targetEmployeeList : []).filter(e => getEmployeeAccountStatus(e).key === 'active').length, icon: <FaUserCheck />, color: '#6366F1', bg: '#EEF2FF' }
           ].map((st, i) => (
             <div key={i} style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '0px', padding: isMobile ? '10px 12px' : '14px 16px', display: 'flex', alignItems: 'center', gap: isMobile ? '8px' : '12px', boxShadow: '0 2px 8px rgba(0,0,0,0.02)' }}>
@@ -3103,7 +3103,7 @@ Generated On        : ${new Date().toLocaleString()}
                                     const childBadge = childRole === 'SENIOR_MANAGER' ? { label: 'SR MANAGER', bg: '#EEF2FF', color: '#4F46E5', border: '#C7D2FE' } :
                                                        childRole === 'MANAGER' ? { label: 'MANAGER', bg: '#F3E8FF', color: '#7C3AED', border: '#DDD6FE' } :
                                                        childRole === 'TEAM_LEADER' ? { label: 'TEAM LEADER', bg: '#EFF6FF', color: '#2563EB', border: '#BFDBFE' } :
-                                                       { label: 'TELECALLER', bg: '#ECFDF5', color: '#059669', border: '#A7F3D0' };
+                                                       { label: 'TELECALLER', bg: '#eff6ff', color: '#2563eb', border: '#bfdbfe' };
 
                                     if (childRole === 'TC') {
                                       return (
@@ -3199,7 +3199,7 @@ Generated On        : ${new Date().toLocaleString()}
                                             <div style={{ fontSize: '13px', fontWeight: 800, color: '#1E293B', marginBottom: '4px', whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden', maxWidth: '120px' }}>
                                               {tc.full_name}
                                             </div>
-                                            <span style={{ background: '#D1FAE5', color: '#047857', fontSize: '9px', fontWeight: 900, padding: '2px 8px', borderRadius: '10px', textTransform: 'uppercase', marginBottom: '6px' }}>
+                                            <span style={{ background: '#dbeafe', color: '#1d4ed8', fontSize: '9px', fontWeight: 900, padding: '2px 8px', borderRadius: '10px', textTransform: 'uppercase', marginBottom: '6px' }}>
                                               TELECALLER
                                             </span>
                                             <div style={{ fontSize: '11px', color: '#64748B', fontWeight: 700 }}>{tc.employee_id}</div>
@@ -3248,8 +3248,8 @@ Generated On        : ${new Date().toLocaleString()}
                               Team Leaders
                             </div>
                           )}
-                          <div style={{ background: '#ECFDF5', border: '1px solid #A7F3D0', borderRadius: '12px', padding: '8px 14px', fontSize: '13px', fontWeight: 900, color: '#059669', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                            <div style={{ width: '22px', height: '22px', borderRadius: '6px', background: '#059669', color: '#FFF', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '11px' }}>{allManagerTCs.length}</div>
+                          <div style={{ background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '12px', padding: '8px 14px', fontSize: '13px', fontWeight: 900, color: '#2563eb', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                            <div style={{ width: '22px', height: '22px', borderRadius: '6px', background: '#2563eb', color: '#FFF', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '11px' }}>{allManagerTCs.length}</div>
                             Telecallers
                           </div>
                           <div style={{ background: '#FFFBEB', border: '1px solid #FDE68A', borderRadius: '12px', padding: '8px 14px', fontSize: '13px', fontWeight: 900, color: '#D97706', display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -3266,7 +3266,7 @@ Generated On        : ${new Date().toLocaleString()}
                           <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}><span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#4F46E5' }}></span> Sr Manager</span>
                           <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}><span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#7C3AED' }}></span> Manager</span>
                           <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}><span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#2563EB' }}></span> Team Leader</span>
-                          <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}><span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#059669' }}></span> Telecaller</span>
+                          <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}><span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#2563eb' }}></span> Telecaller</span>
                         </div>
                       </div>
 
@@ -3390,7 +3390,7 @@ Generated On        : ${new Date().toLocaleString()}
                   <span style={{ padding: '6px 12px', borderRadius: '10px', background: C.card, border: `1px solid ${C.border}`, fontSize: '12px', fontWeight: 800, color: C.text }}>
                     Cards: <strong style={{ color: C.teal }}>{totalApprovedCardsSum} / {totalTargetCardsSum}</strong>
                   </span>
-                  <span style={{ padding: '6px 12px', borderRadius: '10px', background: '#10B98115', border: '1px solid #10B98130', fontSize: '12px', fontWeight: 900, color: '#10B981' }}>
+                  <span style={{ padding: '6px 12px', borderRadius: '10px', background: '#3b82f615', border: '1px solid #3b82f630', fontSize: '12px', fontWeight: 900, color: '#3b82f6' }}>
                     Unlocked Bonus: ₹{totalUnlockedBonusSum.toLocaleString('en-IN')}
                   </span>
                 </div>
@@ -3437,7 +3437,7 @@ Generated On        : ${new Date().toLocaleString()}
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', fontSize: '13px', fontWeight: 800 }}>
                               <span>Target Progress: <strong style={{ color: C.teal }}>{rule.approved_count} / {rule.target_count} Approved Cards</strong></span>
                               {rule.target_achieved ? (
-                                <span style={{ padding: '3px 8px', borderRadius: '8px', background: '#10B98118', color: '#10B981', fontWeight: 900, fontSize: '12px' }}>
+                                <span style={{ padding: '3px 8px', borderRadius: '8px', background: '#3b82f618', color: '#3b82f6', fontWeight: 900, fontSize: '12px' }}>
                                   ✓ Unlocked: ₹{Number(rule.earned_bonus || 0).toLocaleString('en-IN')}
                                 </span>
                               ) : (
@@ -3449,13 +3449,13 @@ Generated On        : ${new Date().toLocaleString()}
 
                             {/* Progress Bar */}
                             <div style={{ width: '100%', background: C.bgSecondary, height: '12px', borderRadius: '6px', overflow: 'hidden', marginBottom: '8px' }}>
-                              <div style={{ width: `${Math.min(rule.progress_percentage || 0, 100)}%`, background: rule.target_achieved ? '#10B981' : '#F59E0B', height: '100%', transition: 'width 0.4s ease' }} />
+                              <div style={{ width: `${Math.min(rule.progress_percentage || 0, 100)}%`, background: rule.target_achieved ? '#3b82f6' : '#F59E0B', height: '100%', transition: 'width 0.4s ease' }} />
                             </div>
 
                             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11.5px', color: C.textMid, fontWeight: 700 }}>
                               <span>
                                 {rule.target_achieved ? (
-                                  <strong style={{ color: '#10B981' }}>Target Achieved (Unlocked for {rule.employee_name})</strong>
+                                  <strong style={{ color: '#3b82f6' }}>Target Achieved (Unlocked for {rule.employee_name})</strong>
                                 ) : (
                                   <span style={{ color: '#D97706' }}>Needs {rule.remaining_count} more cards to unlock bonus</span>
                                 )}
@@ -3514,7 +3514,7 @@ Generated On        : ${new Date().toLocaleString()}
                       </td>
                       <td style={{ padding: '12px 16px' }}>{emp.designation}</td>
                       <td style={{ padding: '12px 16px', fontWeight: 800 }}>{emp.active_links_count || 0} Products Assigned</td>
-                      <td style={{ padding: '12px 16px', fontWeight: 900, color: '#10B981' }}>₹{emp.total_incentives_earned || 0}</td>
+                      <td style={{ padding: '12px 16px', fontWeight: 900, color: '#3b82f6' }}>₹{emp.total_incentives_earned || 0}</td>
                       <td style={{ padding: '12px 16px', textAlign: 'right' }}>
                         <button onClick={() => setLinkModalEmp(emp)} style={{ background: C.teal, color: '#fff', border: 'none', padding: '6px 14px', borderRadius: '8px', fontSize: '12px', fontWeight: 800, cursor: 'pointer' }}>
                           + Assign Product Link
@@ -3692,7 +3692,7 @@ Generated On        : ${new Date().toLocaleString()}
                     </div>
                     <div>
                       <div style={{ fontSize: '11px', color: C.textMid, fontWeight: 700 }}>Offered Salary</div>
-                      <div style={{ fontSize: '14px', fontWeight: 900, color: '#10B981' }}>₹{emp360Data.employee.offered_salary || emp360Data.joining_details?.offered_salary || 0} / month</div>
+                      <div style={{ fontSize: '14px', fontWeight: 900, color: '#3b82f6' }}>₹{emp360Data.employee.offered_salary || emp360Data.joining_details?.offered_salary || 0} / month</div>
                     </div>
                     <div>
                       <div style={{ fontSize: '11px', color: C.textMid, fontWeight: 700 }}>Joining Date</div>
@@ -3732,13 +3732,13 @@ Generated On        : ${new Date().toLocaleString()}
                     </div>
                     <div>
                       <div style={{ fontSize: '11px', color: C.textMid, fontWeight: 700 }}>Activation Status</div>
-                      <div style={{ fontSize: '14px', fontWeight: 800, color: emp360Data.employee.activation_status === 'APPROVED' ? '#10B981' : (emp360Data.employee.activation_status === 'REJECTED' ? '#EF4444' : '#F59E0B') }}>
+                      <div style={{ fontSize: '14px', fontWeight: 800, color: emp360Data.employee.activation_status === 'APPROVED' ? '#3b82f6' : (emp360Data.employee.activation_status === 'REJECTED' ? '#EF4444' : '#F59E0B') }}>
                         {emp360Data.employee.activation_status || 'PENDING'}
                       </div>
                     </div>
                     <div>
                       <div style={{ fontSize: '11px', color: C.textMid, fontWeight: 700 }}>Employee Status</div>
-                      <div style={{ fontSize: '14px', fontWeight: 800, color: emp360Data.employee.employee_status === 'ACTIVE' ? '#10B981' : '#6B7280' }}>
+                      <div style={{ fontSize: '14px', fontWeight: 800, color: emp360Data.employee.employee_status === 'ACTIVE' ? '#3b82f6' : '#6B7280' }}>
                         {emp360Data.employee.employee_status || 'N/A'}
                       </div>
                     </div>
@@ -3784,7 +3784,7 @@ Generated On        : ${new Date().toLocaleString()}
 
                         <div style={{ background: C.bgSecondary, padding: '12px', borderRadius: '10px', border: `1px solid ${C.border}` }}>
                           <span style={{ fontSize: '11px', color: C.textMid, fontWeight: 700, display: 'block' }}>4. Salary & Joining Date</span>
-                          <strong style={{ color: '#10B981' }}>₹{emp360Data.joining_details.offered_salary} / mo</strong>
+                          <strong style={{ color: '#3b82f6' }}>₹{emp360Data.joining_details.offered_salary} / mo</strong>
                           <div style={{ fontSize: '12px', color: C.textMid }}>Joining: {emp360Data.joining_details.joining_date ? new Date(emp360Data.joining_details.joining_date).toLocaleDateString() : 'N/A'}</div>
                         </div>
 
@@ -3845,7 +3845,7 @@ Generated On        : ${new Date().toLocaleString()}
 
                         <div style={{ background: C.bgSecondary, padding: '12px', borderRadius: '10px', border: `1px solid ${C.border}` }}>
                           <span style={{ fontSize: '11px', color: C.textMid, fontWeight: 700, display: 'block' }}>14. Form Status</span>
-                          <strong style={{ color: emp360Data.joining_details.form_status === 'APPROVED' ? '#10B981' : (emp360Data.joining_details.form_status === 'REJECTED' ? '#EF4444' : '#F59E0B') }}>
+                          <strong style={{ color: emp360Data.joining_details.form_status === 'APPROVED' ? '#3b82f6' : (emp360Data.joining_details.form_status === 'REJECTED' ? '#EF4444' : '#F59E0B') }}>
                             {emp360Data.joining_details.form_status}
                           </strong>
                           <div style={{ fontSize: '12px', color: C.textMid }}>Declaration: {emp360Data.joining_details.declaration_accepted ? '✓ Accepted' : 'Pending'}</div>
@@ -3873,8 +3873,8 @@ Generated On        : ${new Date().toLocaleString()}
                       </h3>
                       <span style={{
                         padding: '4px 12px', borderRadius: '10px', fontSize: '12px', fontWeight: 800,
-                        background: emp360Data.kyc?.kyc_status === 'VERIFIED' ? '#D1FAE5' : (emp360Data.kyc?.kyc_status === 'REJECTED' ? '#FEE2E2' : '#FEF3C7'),
-                        color: emp360Data.kyc?.kyc_status === 'VERIFIED' ? '#065F46' : (emp360Data.kyc?.kyc_status === 'REJECTED' ? '#991B1B' : '#92400E')
+                        background: emp360Data.kyc?.kyc_status === 'VERIFIED' ? '#dbeafe' : (emp360Data.kyc?.kyc_status === 'REJECTED' ? '#FEE2E2' : '#FEF3C7'),
+                        color: emp360Data.kyc?.kyc_status === 'VERIFIED' ? '#1e3a8a' : (emp360Data.kyc?.kyc_status === 'REJECTED' ? '#991B1B' : '#92400E')
                       }}>
                         KYC STATUS: {emp360Data.kyc?.kyc_status || 'PENDING'}
                       </span>
@@ -3903,8 +3903,8 @@ Generated On        : ${new Date().toLocaleString()}
                               const isRejected = st === 'REJECTED';
                               const isUnderReview = st === 'UNDER_REVIEW' || st === 'SUBMITTED';
 
-                              const badgeBg = isApproved ? '#D1FAE5' : (isRejected ? '#FEE2E2' : (isUnderReview ? '#FEF3C7' : '#F3F4F6'));
-                              const badgeColor = isApproved ? '#065F46' : (isRejected ? '#991B1B' : (isUnderReview ? '#92400E' : '#6B7280'));
+                              const badgeBg = isApproved ? '#dbeafe' : (isRejected ? '#FEE2E2' : (isUnderReview ? '#FEF3C7' : '#F3F4F6'));
+                              const badgeColor = isApproved ? '#1e3a8a' : (isRejected ? '#991B1B' : (isUnderReview ? '#92400E' : '#6B7280'));
                               const badgeText = isApproved ? 'VERIFIED' : (isRejected ? 'REJECTED' : (isUnderReview ? 'UNDER REVIEW' : 'NOT UPLOADED'));
                               const docUrl = doc?.url || cfg.fallbackUrl;
                               const rejReason = doc?.reason || doc?.rejection_reason || (cfg.type === 'pan' ? emp360Data.kyc?.pan_rejection_reason : (cfg.type === 'aadhaar' ? emp360Data.kyc?.aadhaar_rejection_reason : (cfg.type === 'bank_proof' ? emp360Data.kyc?.bank_rejection_reason : null)));
@@ -3933,7 +3933,7 @@ Generated On        : ${new Date().toLocaleString()}
                                     )}
                                   </div>
                                   <div style={{ display: 'flex', gap: '6px', marginTop: '10px', paddingTop: '8px', borderTop: `1px dashed ${C.border}` }}>
-                                    <button onClick={() => handleDocVerify(selectedEmp.id, cfg.type, 'VERIFIED')} style={{ flex: 1, background: '#10B981', color: '#fff', border: 'none', padding: '6px 8px', borderRadius: '6px', fontWeight: 800, cursor: 'pointer', fontSize: '11px' }}>
+                                    <button onClick={() => handleDocVerify(selectedEmp.id, cfg.type, 'VERIFIED')} style={{ flex: 1, background: '#3b82f6', color: '#fff', border: 'none', padding: '6px 8px', borderRadius: '6px', fontWeight: 800, cursor: 'pointer', fontSize: '11px' }}>
                                       ✓ Approve
                                     </button>
                                     <button onClick={() => handleDocVerify(selectedEmp.id, cfg.type, 'REJECTED')} style={{ flex: 1, background: '#EF4444', color: '#fff', border: 'none', padding: '6px 8px', borderRadius: '6px', fontWeight: 800, cursor: 'pointer', fontSize: '11px' }}>
@@ -3952,8 +3952,8 @@ Generated On        : ${new Date().toLocaleString()}
                               const isVideoUnderReview = vSt === 'UNDER_REVIEW' || vSt === 'SUBMITTED';
 
                               const badgeText = isVideoVerified ? 'VERIFIED' : (isVideoRejected ? 'REJECTED' : (isVideoUnderReview ? 'UNDER REVIEW' : 'NOT UPLOADED'));
-                              const badgeBg = isVideoVerified ? '#D1FAE5' : (isVideoRejected ? '#FEE2E2' : (isVideoUnderReview ? '#FEF3C7' : '#F3F4F6'));
-                              const badgeColor = isVideoVerified ? '#065F46' : (isVideoRejected ? '#991B1B' : (isVideoUnderReview ? '#92400E' : '#6B7280'));
+                              const badgeBg = isVideoVerified ? '#dbeafe' : (isVideoRejected ? '#FEE2E2' : (isVideoUnderReview ? '#FEF3C7' : '#F3F4F6'));
+                              const badgeColor = isVideoVerified ? '#1e3a8a' : (isVideoRejected ? '#991B1B' : (isVideoUnderReview ? '#92400E' : '#6B7280'));
 
                               return (
                                 <div style={{ background: C.bgSecondary, padding: '14px', borderRadius: '12px', border: `1px solid ${C.border}`, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
@@ -3979,7 +3979,7 @@ Generated On        : ${new Date().toLocaleString()}
                                     )}
                                   </div>
                                   <div style={{ display: 'flex', gap: '6px', marginTop: '10px', paddingTop: '8px', borderTop: `1px dashed ${C.border}` }}>
-                                    <button onClick={() => handleDocVerify(selectedEmp.id, 'video', 'VERIFIED')} style={{ flex: 1, background: '#10B981', color: '#fff', border: 'none', padding: '6px 8px', borderRadius: '6px', fontWeight: 800, cursor: 'pointer', fontSize: '11px' }}>
+                                    <button onClick={() => handleDocVerify(selectedEmp.id, 'video', 'VERIFIED')} style={{ flex: 1, background: '#3b82f6', color: '#fff', border: 'none', padding: '6px 8px', borderRadius: '6px', fontWeight: 800, cursor: 'pointer', fontSize: '11px' }}>
                                       ✓ Approve
                                     </button>
                                     <button onClick={() => handleDocVerify(selectedEmp.id, 'video', 'REJECTED')} style={{ flex: 1, background: '#EF4444', color: '#fff', border: 'none', padding: '6px 8px', borderRadius: '6px', fontWeight: 800, cursor: 'pointer', fontSize: '11px' }}>
@@ -4006,8 +4006,8 @@ Generated On        : ${new Date().toLocaleString()}
                                 ? 'FLAGGED / REJECTED'
                                 : 'PENDING ADMIN REVIEW';
 
-                              const badgeBg = !bioEnrolled ? '#FEF3C7' : isApproved ? '#D1FAE5' : isRejected ? '#FEE2E2' : '#E0F2FE';
-                              const badgeColor = !bioEnrolled ? '#92400E' : isApproved ? '#065F46' : isRejected ? '#991B1B' : '#0369A1';
+                              const badgeBg = !bioEnrolled ? '#FEF3C7' : isApproved ? '#dbeafe' : isRejected ? '#FEE2E2' : '#E0F2FE';
+                              const badgeColor = !bioEnrolled ? '#92400E' : isApproved ? '#1e3a8a' : isRejected ? '#991B1B' : '#0369A1';
 
                               return (
                                 <div style={{ background: C.bgSecondary, padding: '14px', borderRadius: '12px', border: `1px solid ${C.border}`, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
@@ -4026,12 +4026,12 @@ Generated On        : ${new Date().toLocaleString()}
                                               <img
                                                 src={bioTemplate.image_url}
                                                 alt="Face Biometric"
-                                                style={{ width: '42px', height: '42px', borderRadius: '10px', objectFit: 'cover', border: `2px solid ${isApproved ? '#10B981' : isRejected ? '#EF4444' : C.teal}` }}
+                                                style={{ width: '42px', height: '42px', borderRadius: '10px', objectFit: 'cover', border: `2px solid ${isApproved ? '#3b82f6' : isRejected ? '#EF4444' : C.teal}` }}
                                               />
                                             </a>
                                           )}
                                           <div>
-                                            <strong style={{ fontSize: '12.5px', color: isApproved ? '#10B981' : isRejected ? '#EF4444' : C.text, display: 'block' }}>
+                                            <strong style={{ fontSize: '12.5px', color: isApproved ? '#3b82f6' : isRejected ? '#EF4444' : C.text, display: 'block' }}>
                                               {isApproved ? '✓ Face Biometric Approved' : isRejected ? '⚠️ Face Enrollment Flagged' : '📷 Face Enrolled (Pending Review)'}
                                             </strong>
                                             <span style={{ fontSize: '11px', color: C.textMid }}>
@@ -4046,7 +4046,7 @@ Generated On        : ${new Date().toLocaleString()}
                                           </div>
                                         )}
                                         {isApproved && bioTemplate?.admin_review_notes && (
-                                          <div style={{ fontSize: '11px', color: '#065F46', marginBottom: '6px', background: '#D1FAE5', padding: '4px 8px', borderRadius: '6px' }}>
+                                          <div style={{ fontSize: '11px', color: '#1e3a8a', marginBottom: '6px', background: '#dbeafe', padding: '4px 8px', borderRadius: '6px' }}>
                                             ✓ {bioTemplate.admin_review_notes}
                                           </div>
                                         )}
@@ -4069,7 +4069,7 @@ Generated On        : ${new Date().toLocaleString()}
                                         <div style={{ display: 'flex', gap: '6px' }}>
                                           <button
                                             onClick={() => handleVerifyBiometric(selectedEmp.id, 'APPROVED')}
-                                            style={{ flex: 1, background: '#10B981', color: '#fff', border: 'none', padding: '6px 8px', borderRadius: '6px', fontWeight: 800, cursor: 'pointer', fontSize: '11px' }}
+                                            style={{ flex: 1, background: '#3b82f6', color: '#fff', border: 'none', padding: '6px 8px', borderRadius: '6px', fontWeight: 800, cursor: 'pointer', fontSize: '11px' }}
                                           >
                                             ✓ Approve Face
                                           </button>
@@ -4126,7 +4126,7 @@ Generated On        : ${new Date().toLocaleString()}
 
                     {/* Overall KYC Quick Action Buttons */}
                     <div style={{ display: 'flex', gap: '10px', marginTop: '16px', borderTop: `1px dashed ${C.border}`, paddingTop: '14px', flexWrap: 'wrap' }}>
-                      <button onClick={() => handleKycVerify(selectedEmp.id, 'VERIFIED')} style={{ background: '#10B981', color: '#fff', border: 'none', padding: '10px 18px', borderRadius: '10px', fontWeight: 800, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px' }}>
+                      <button onClick={() => handleKycVerify(selectedEmp.id, 'VERIFIED')} style={{ background: '#3b82f6', color: '#fff', border: 'none', padding: '10px 18px', borderRadius: '10px', fontWeight: 800, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px' }}>
                         <FaCheck /> Approve All KYC & Activate Account
                       </button>
                       <button onClick={() => handleKycVerify(selectedEmp.id, 'REJECTED')} style={{ background: '#EF4444', color: '#fff', border: 'none', padding: '10px 18px', borderRadius: '10px', fontWeight: 800, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px' }}>
@@ -4148,7 +4148,7 @@ Generated On        : ${new Date().toLocaleString()}
                         { label: 'Activated', status: emp360Data.checklist?.activated }
                       ].map((item, i) => (
                         <div key={i} style={{ background: C.bgSecondary, border: `1px solid ${C.border}`, padding: '10px', borderRadius: '10px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                          {item.status ? <FaCheckCircle style={{ color: '#10B981' }} /> : <FaClock style={{ color: '#F59E0B' }} />}
+                          {item.status ? <FaCheckCircle style={{ color: '#3b82f6' }} /> : <FaClock style={{ color: '#F59E0B' }} />}
                           <span style={{ fontSize: '12px', fontWeight: 700 }}>{item.label}</span>
                         </div>
                       ))}
@@ -4198,7 +4198,7 @@ Generated On        : ${new Date().toLocaleString()}
                               <span style={{ fontSize: '13px', fontWeight: 800 }}>{pl.product_name}</span>
                               <div style={{ fontSize: '11px', color: C.textMid }}>URL: {pl.employee_referral_url}</div>
                             </div>
-                            <div style={{ fontSize: '13px', fontWeight: 900, color: '#10B981' }}>
+                            <div style={{ fontSize: '13px', fontWeight: 900, color: '#3b82f6' }}>
                               ₹{pl.incentive_amount} Incentive ({pl.incentive_type})
                             </div>
                           </div>
@@ -4209,7 +4209,7 @@ Generated On        : ${new Date().toLocaleString()}
 
                   {/* Action Bar */}
                   <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', marginTop: '10px' }}>
-                    <button onClick={() => handleActivateEmployee(selectedEmp.id, selectedEmp.activation_status)} style={{ background: selectedEmp.activation_status === 'APPROVED' ? '#EF4444' : '#10B981', color: '#fff', border: 'none', padding: '10px 20px', borderRadius: '10px', fontWeight: 800, cursor: 'pointer' }}>
+                    <button onClick={() => handleActivateEmployee(selectedEmp.id, selectedEmp.activation_status)} style={{ background: selectedEmp.activation_status === 'APPROVED' ? '#EF4444' : '#3b82f6', color: '#fff', border: 'none', padding: '10px 20px', borderRadius: '10px', fontWeight: 800, cursor: 'pointer' }}>
                       {selectedEmp.activation_status === 'APPROVED' ? 'Deactivate Employee' : 'Verify & Activate Account'}
                     </button>
                   </div>
@@ -4724,7 +4724,7 @@ Generated On        : ${new Date().toLocaleString()}
                                 const isUnderThisTl = tc.team_leader_id === tlId;
 
                                 return (
-                                  <label key={tc.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', padding: '6px 8px', fontSize: '12px', color: C.text, cursor: 'pointer', borderRadius: '6px', background: checked ? '#ECFDF5' : 'transparent', marginBottom: '2px' }}>
+                                  <label key={tc.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', padding: '6px 8px', fontSize: '12px', color: C.text, cursor: 'pointer', borderRadius: '6px', background: checked ? '#eff6ff' : 'transparent', marginBottom: '2px' }}>
                                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                                       <input 
                                         type="checkbox"
@@ -4744,7 +4744,7 @@ Generated On        : ${new Date().toLocaleString()}
                                           });
                                         }}
                                       />
-                                      <div style={{ width: '26px', height: '26px', borderRadius: '50%', background: '#ECFDF5', color: '#059669', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 900, fontSize: '12px', flexShrink: 0 }}>
+                                      <div style={{ width: '26px', height: '26px', borderRadius: '50%', background: '#eff6ff', color: '#2563eb', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 900, fontSize: '12px', flexShrink: 0 }}>
                                         {tc.full_name?.charAt(0) || 'T'}
                                       </div>
                                       <div>
@@ -4752,7 +4752,7 @@ Generated On        : ${new Date().toLocaleString()}
                                         <span style={{ fontSize: '10.5px', color: C.textMid, marginLeft: '6px' }}>— {tc.designation || 'TC'}</span>
                                       </div>
                                     </div>
-                                    <span style={{ fontSize: '10px', fontWeight: 700, padding: '2px 6px', borderRadius: '4px', background: isUnderThisTl ? '#D1FAE5' : currentTlName ? '#FEF3C7' : '#F3F4F6', color: isUnderThisTl ? '#047857' : currentTlName ? '#B45309' : '#6B7280' }}>
+                                    <span style={{ fontSize: '10px', fontWeight: 700, padding: '2px 6px', borderRadius: '4px', background: isUnderThisTl ? '#dbeafe' : currentTlName ? '#FEF3C7' : '#F3F4F6', color: isUnderThisTl ? '#1d4ed8' : currentTlName ? '#B45309' : '#6B7280' }}>
                                       {isUnderThisTl ? '✓ Under this TL' : currentTlName ? `Reassign from: ${currentTlName}` : 'Unassigned'}
                                     </span>
                                   </label>
@@ -4798,7 +4798,7 @@ Generated On        : ${new Date().toLocaleString()}
                             const isSelfTl = tc.team_leader_id === hierarchyModalEmp.id;
 
                             return (
-                              <label key={tc.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', padding: '8px 10px', fontSize: '12.5px', color: C.text, cursor: 'pointer', borderRadius: '8px', background: checked ? '#ECFDF5' : 'transparent', marginBottom: '4px' }}>
+                              <label key={tc.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', padding: '8px 10px', fontSize: '12.5px', color: C.text, cursor: 'pointer', borderRadius: '8px', background: checked ? '#eff6ff' : 'transparent', marginBottom: '4px' }}>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                                   <input 
                                     type="checkbox"
@@ -4811,7 +4811,7 @@ Generated On        : ${new Date().toLocaleString()}
                                       setHierarchyForm({ ...hierarchyForm, selected_tc_ids: newIds });
                                     }}
                                   />
-                                  <div style={{ width: '28px', height: '28px', borderRadius: '50%', background: '#ECFDF5', color: '#059669', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 900, fontSize: '13px', flexShrink: 0 }}>
+                                  <div style={{ width: '28px', height: '28px', borderRadius: '50%', background: '#eff6ff', color: '#2563eb', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 900, fontSize: '13px', flexShrink: 0 }}>
                                     {tc.full_name?.charAt(0) || 'T'}
                                   </div>
                                   <div>
@@ -4819,7 +4819,7 @@ Generated On        : ${new Date().toLocaleString()}
                                     <span style={{ fontSize: '11px', color: C.textMid, marginLeft: '6px' }}>— {tc.designation || 'TC'}</span>
                                   </div>
                                 </div>
-                                <span style={{ fontSize: '10.5px', fontWeight: 700, padding: '2px 8px', borderRadius: '6px', background: isSelfTl ? '#D1FAE5' : currentTlName ? '#FEF3C7' : '#F3F4F6', color: isSelfTl ? '#047857' : currentTlName ? '#B45309' : '#6B7280' }}>
+                                <span style={{ fontSize: '10.5px', fontWeight: 700, padding: '2px 8px', borderRadius: '6px', background: isSelfTl ? '#dbeafe' : currentTlName ? '#FEF3C7' : '#F3F4F6', color: isSelfTl ? '#1d4ed8' : currentTlName ? '#B45309' : '#6B7280' }}>
                                   {isSelfTl ? '✓ Assigned' : currentTlName ? `Reassign from: ${currentTlName}` : 'Unassigned'}
                                 </span>
                               </label>
@@ -4860,7 +4860,7 @@ Generated On        : ${new Date().toLocaleString()}
               
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '20px', borderBottom: `1px solid ${C.border}`, paddingBottom: '14px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                  <div style={{ width: '42px', height: '42px', borderRadius: '12px', background: '#10B981', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '20px' }}>
+                  <div style={{ width: '42px', height: '42px', borderRadius: '12px', background: '#3b82f6', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '20px' }}>
                     <FaTrophy />
                   </div>
                   <div>
@@ -4880,7 +4880,7 @@ Generated On        : ${new Date().toLocaleString()}
 
                 <div style={{ background: C.bgSecondary, border: `1px solid ${C.border}`, borderRadius: '16px', padding: '16px' }}>
                   <div style={{ fontSize: '11px', color: C.textMid, fontWeight: 800, textTransform: 'uppercase' }}>Incentives Earned</div>
-                  <div style={{ fontSize: '22px', fontWeight: 900, color: '#10B981', marginTop: '4px' }}>₹{Number(perfModalEmp.total_incentives_earned || 0).toLocaleString('en-IN')}</div>
+                  <div style={{ fontSize: '22px', fontWeight: 900, color: '#3b82f6', marginTop: '4px' }}>₹{Number(perfModalEmp.total_incentives_earned || 0).toLocaleString('en-IN')}</div>
                   <div style={{ fontSize: '11px', color: C.textMid, marginTop: '2px' }}>Completed payout incentives</div>
                 </div>
 
@@ -4900,7 +4900,7 @@ Generated On        : ${new Date().toLocaleString()}
               <div style={{ background: C.bgSecondary, border: `1px solid ${C.border}`, borderRadius: '16px', padding: '16px', marginBottom: '20px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
                   <span style={{ fontSize: '12px', fontWeight: 800, color: C.text }}>Account & KYC Verification Status</span>
-                  <span style={{ padding: '3px 10px', borderRadius: '12px', fontSize: '11px', fontWeight: 900, background: perfModalEmp.activation_status === 'APPROVED' ? '#D1FAE5' : '#FEF3C7', color: perfModalEmp.activation_status === 'APPROVED' ? '#065F46' : '#92400E' }}>
+                  <span style={{ padding: '3px 10px', borderRadius: '12px', fontSize: '11px', fontWeight: 900, background: perfModalEmp.activation_status === 'APPROVED' ? '#dbeafe' : '#FEF3C7', color: perfModalEmp.activation_status === 'APPROVED' ? '#1e3a8a' : '#92400E' }}>
                     {perfModalEmp.activation_status || 'PENDING'}
                   </span>
                 </div>
@@ -5166,18 +5166,18 @@ Generated On        : ${new Date().toLocaleString()}
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px', fontSize: '12.5px', fontWeight: 800 }}>
                             <span>{rule.bank_name} Target: <strong style={{ color: C.teal }}>{rule.approved_count} / {rule.target_count} Cards</strong> ({rule.progress_percentage}%)</span>
                             {rule.target_achieved ? (
-                              <span style={{ color: '#10B981', fontWeight: 900 }}>✓ ₹{Number(rule.earned_bonus || 0).toLocaleString('en-IN')} Unlocked</span>
+                              <span style={{ color: '#3b82f6', fontWeight: 900 }}>✓ ₹{Number(rule.earned_bonus || 0).toLocaleString('en-IN')} Unlocked</span>
                             ) : (
                               <span style={{ color: '#D97706', fontWeight: 800 }}>🔒 Bonus Locked</span>
                             )}
                           </div>
 
                           <div style={{ width: '100%', background: C.bgSecondary, height: '10px', borderRadius: '5px', overflow: 'hidden' }}>
-                            <div style={{ width: `${rule.progress_percentage}%`, background: rule.target_achieved ? '#10B981' : '#F59E0B', height: '100%', transition: 'width 0.4s ease' }} />
+                            <div style={{ width: `${rule.progress_percentage}%`, background: rule.target_achieved ? '#3b82f6' : '#F59E0B', height: '100%', transition: 'width 0.4s ease' }} />
                           </div>
 
                           <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '6px', fontSize: '11px', color: C.textMid }}>
-                            <span>{rule.target_achieved ? <strong style={{ color: '#10B981' }}>Target Achieved (Awarded to {rule.employee_name})</strong> : <span style={{ color: '#D97706' }}>Needs {rule.remaining_count} more cards to unlock</span>}</span>
+                            <span>{rule.target_achieved ? <strong style={{ color: '#3b82f6' }}>Target Achieved (Awarded to {rule.employee_name})</strong> : <span style={{ color: '#D97706' }}>Needs {rule.remaining_count} more cards to unlock</span>}</span>
                             <span>Rate: ₹{rule.bonus_per_card}/card</span>
                           </div>
                         </div>
@@ -5334,18 +5334,18 @@ Generated On        : ${new Date().toLocaleString()}
                           onMouseEnter={(e) => e.currentTarget.style.background = C.bgSecondary}
                           onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}
                         >
-                          <FaFileAlt style={{ color: '#10B981' }} /> Download Profile Summary
+                          <FaFileAlt style={{ color: '#3b82f6' }} /> Download Profile Summary
                         </button>
                         <button
                           onClick={() => {
                             setDrawerActionsOpen(false);
                             handleToggleEmpStatus(drawerEmp);
                           }}
-                          style={{ width: '100%', padding: '9px 12px', background: 'transparent', border: 'none', borderRadius: '8px', textAlign: 'left', fontSize: '12.5px', fontWeight: 700, color: getEmployeeAccountStatus(drawerEmp).isSuspended ? '#10B981' : '#EF4444', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px' }}
+                          style={{ width: '100%', padding: '9px 12px', background: 'transparent', border: 'none', borderRadius: '8px', textAlign: 'left', fontSize: '12.5px', fontWeight: 700, color: getEmployeeAccountStatus(drawerEmp).isSuspended ? '#3b82f6' : '#EF4444', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px' }}
                           onMouseEnter={(e) => e.currentTarget.style.background = C.bgSecondary}
                           onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}
                         >
-                          {getEmployeeAccountStatus(drawerEmp).isSuspended ? <FaCheck style={{ color: '#10B981' }} /> : <FaLock style={{ color: '#EF4444' }} />}
+                          {getEmployeeAccountStatus(drawerEmp).isSuspended ? <FaCheck style={{ color: '#3b82f6' }} /> : <FaLock style={{ color: '#EF4444' }} />}
                           {getEmployeeAccountStatus(drawerEmp).isSuspended ? 'Activate / Restore Account' : 'Suspend Employee Account'}
                         </button>
                         <div style={{ height: '1px', background: C.border, margin: '3px 0' }} />
@@ -5689,7 +5689,7 @@ Generated On        : ${new Date().toLocaleString()}
                         <div style={{ borderTop: `1px solid ${C.border}`, marginTop: '12px', paddingTop: '12px', display: 'flex', flexWrap: 'wrap', gap: '14px', alignItems: 'center' }}>
                           <div style={{ fontSize: '12px' }}>
                             <span style={{ color: C.textMid, fontSize: '11px', display: 'block', marginBottom: '2px' }}>Attendance Access</span>
-                            <span style={{ padding: '2px 8px', borderRadius: '6px', fontSize: '11px', fontWeight: 800, background: (drawerEmp.attendance_access === false || drawerEmp.attendance_enabled === false) ? '#FEE2E2' : '#D1FAE5', color: (drawerEmp.attendance_access === false || drawerEmp.attendance_enabled === false) ? '#991B1B' : '#065F46', display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
+                            <span style={{ padding: '2px 8px', borderRadius: '6px', fontSize: '11px', fontWeight: 800, background: (drawerEmp.attendance_access === false || drawerEmp.attendance_enabled === false) ? '#FEE2E2' : '#dbeafe', color: (drawerEmp.attendance_access === false || drawerEmp.attendance_enabled === false) ? '#991B1B' : '#1e3a8a', display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
                               {(drawerEmp.attendance_access === false || drawerEmp.attendance_enabled === false) ? '✕ Restricted' : '✓ Permitted'}
                             </span>
                           </div>
@@ -5722,7 +5722,7 @@ Generated On        : ${new Date().toLocaleString()}
                           </div>
                           <div>
                             <span style={{ color: C.textMid, fontSize: '11.5px', display: 'block', marginBottom: '2px' }}>Salary & Type</span>
-                            <strong style={{ color: '#10B981' }}>
+                            <strong style={{ color: '#3b82f6' }}>
                               ₹{drawerEmp.offered_salary || 0} / mo
                               <span style={{ color: C.textMid, fontSize: '11.5px', fontWeight: 600 }}> ({drawerEmp.employment_type || 'Full Time'})</span>
                             </strong>
@@ -5985,10 +5985,10 @@ Generated On        : ${new Date().toLocaleString()}
                           <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '12px', padding: '14px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
                             <div style={{ fontSize: '11.5px', color: C.textMid, fontWeight: 800 }}>KYC Status</div>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '4px' }}>
-                              <div style={{ width: '22px', height: '22px', borderRadius: '50%', background: isKycVerified ? '#10B981' : isKycRejected ? '#EF4444' : isKycUnderReview ? '#2563EB' : '#F59E0B', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '11px', fontWeight: 900 }}>
+                              <div style={{ width: '22px', height: '22px', borderRadius: '50%', background: isKycVerified ? '#3b82f6' : isKycRejected ? '#EF4444' : isKycUnderReview ? '#2563EB' : '#F59E0B', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '11px', fontWeight: 900 }}>
                                 {isKycVerified ? '✓' : isKycRejected ? '✕' : isKycUnderReview ? '⏳' : '●'}
                               </div>
-                              <span style={{ fontSize: '13.5px', fontWeight: 900, color: isKycVerified ? '#059669' : isKycRejected ? '#DC2626' : isKycUnderReview ? '#2563EB' : '#D97706' }}>
+                              <span style={{ fontSize: '13.5px', fontWeight: 900, color: isKycVerified ? '#2563eb' : isKycRejected ? '#DC2626' : isKycUnderReview ? '#2563EB' : '#D97706' }}>
                                 {isKycVerified ? 'Completed' : isKycRejected ? 'Rejected' : isKycUnderReview ? 'Under Review' : 'Pending'}
                               </span>
                             </div>
@@ -6001,10 +6001,10 @@ Generated On        : ${new Date().toLocaleString()}
                           <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '12px', padding: '14px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
                             <div style={{ fontSize: '11.5px', color: C.textMid, fontWeight: 800 }}>Face Verification</div>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '4px' }}>
-                              <div style={{ width: '22px', height: '22px', borderRadius: '50%', background: isBioApproved ? '#10B981' : isBioFlagged ? '#EF4444' : hasBiometric ? '#2563EB' : '#F59E0B', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '11px', fontWeight: 900 }}>
+                              <div style={{ width: '22px', height: '22px', borderRadius: '50%', background: isBioApproved ? '#3b82f6' : isBioFlagged ? '#EF4444' : hasBiometric ? '#2563EB' : '#F59E0B', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '11px', fontWeight: 900 }}>
                                 {isBioApproved ? '✓' : isBioFlagged ? '✕' : hasBiometric ? '✓' : '▲'}
                               </div>
-                              <span style={{ fontSize: '13.5px', fontWeight: 900, color: isBioApproved ? '#059669' : isBioFlagged ? '#DC2626' : hasBiometric ? '#2563EB' : '#D97706' }}>
+                              <span style={{ fontSize: '13.5px', fontWeight: 900, color: isBioApproved ? '#2563eb' : isBioFlagged ? '#DC2626' : hasBiometric ? '#2563EB' : '#D97706' }}>
                                 {isBioApproved ? 'Verified' : isBioFlagged ? 'Flagged' : hasBiometric ? 'Enrolled' : 'Pending'}
                               </span>
                             </div>
@@ -6017,10 +6017,10 @@ Generated On        : ${new Date().toLocaleString()}
                           <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '12px', padding: '14px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
                             <div style={{ fontSize: '11.5px', color: C.textMid, fontWeight: 800 }}>Attendance</div>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '4px' }}>
-                              <div style={{ width: '22px', height: '22px', borderRadius: '50%', background: attEnabled ? '#10B981' : '#EF4444', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '11px', fontWeight: 900 }}>
+                              <div style={{ width: '22px', height: '22px', borderRadius: '50%', background: attEnabled ? '#3b82f6' : '#EF4444', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '11px', fontWeight: 900 }}>
                                 {attEnabled ? '✓' : '✕'}
                               </div>
-                              <span style={{ fontSize: '13.5px', fontWeight: 900, color: attEnabled ? '#059669' : '#DC2626' }}>
+                              <span style={{ fontSize: '13.5px', fontWeight: 900, color: attEnabled ? '#2563eb' : '#DC2626' }}>
                                 {attEnabled ? 'Enabled' : 'Disabled'}
                               </span>
                             </div>
@@ -6065,8 +6065,8 @@ Generated On        : ${new Date().toLocaleString()}
                             const actDate = act.timestamp ? new Date(act.timestamp) : null;
                             const dateStr = actDate && !isNaN(actDate.getTime()) ? actDate.toLocaleDateString('en-IN', { month: 'short', day: 'numeric', year: 'numeric' }) : '—';
                             const timeStr = actDate && !isNaN(actDate.getTime()) ? actDate.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : '';
-                            const iconBg = act.type === 'activated' ? '#D1FAE5' : act.type === 'biometric' ? '#E0E7FF' : act.type === 'kyc' ? '#EFF6FF' : '#F3E8FF';
-                            const iconColor = act.type === 'activated' ? '#059669' : act.type === 'biometric' ? '#4F46E5' : act.type === 'kyc' ? '#2563EB' : '#7C3AED';
+                            const iconBg = act.type === 'activated' ? '#dbeafe' : act.type === 'biometric' ? '#E0E7FF' : act.type === 'kyc' ? '#EFF6FF' : '#F3E8FF';
+                            const iconColor = act.type === 'activated' ? '#2563eb' : act.type === 'biometric' ? '#4F46E5' : act.type === 'kyc' ? '#2563EB' : '#7C3AED';
                             const iconSymbol = act.type === 'activated' ? '✓' : act.type === 'biometric' ? '👤' : act.type === 'kyc' ? '📄' : '📝';
 
                             return (
@@ -6113,18 +6113,18 @@ Generated On        : ${new Date().toLocaleString()}
                 {drawerTab === 'kyc' && (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                     <div style={{ 
-                      background: getEmployeeAccountStatus(drawerEmp).isSuspended ? '#FEE2E215' : (drawerEmp.activation_status === 'APPROVED' ? '#D1FAE515' : '#FEF3C715'), 
-                      border: `1px solid ${getEmployeeAccountStatus(drawerEmp).isSuspended ? '#FECACA' : (drawerEmp.activation_status === 'APPROVED' ? '#A7F3D0' : '#FDE68A')}`, 
+                      background: getEmployeeAccountStatus(drawerEmp).isSuspended ? '#FEE2E215' : (drawerEmp.activation_status === 'APPROVED' ? '#dbeafe15' : '#FEF3C715'), 
+                      border: `1px solid ${getEmployeeAccountStatus(drawerEmp).isSuspended ? '#FECACA' : (drawerEmp.activation_status === 'APPROVED' ? '#bfdbfe' : '#FDE68A')}`, 
                       borderRadius: '0px', 
                       padding: '14px' 
                     }}>
-                      <div style={{ fontSize: '13px', fontWeight: 900, color: getEmployeeAccountStatus(drawerEmp).isSuspended ? '#DC2626' : (drawerEmp.activation_status === 'APPROVED' ? '#065F46' : '#92400E') }}>
+                      <div style={{ fontSize: '13px', fontWeight: 900, color: getEmployeeAccountStatus(drawerEmp).isSuspended ? '#DC2626' : (drawerEmp.activation_status === 'APPROVED' ? '#1e3a8a' : '#92400E') }}>
                         KYC Approval Status: {getEmployeeAccountStatus(drawerEmp).isSuspended ? '● ACCOUNT DEACTIVATED / SUSPENDED' : (drawerEmp.activation_status === 'APPROVED' ? '✓ VERIFIED & APPROVED' : '⏳ PENDING SUPER ADMIN APPROVAL')}
                       </div>
                       {!getEmployeeAccountStatus(drawerEmp).isSuspended && drawerEmp.activation_status !== 'APPROVED' && (
                         <button
                           onClick={() => handleKycVerify(drawerEmp.id, 'VERIFIED')}
-                          style={{ marginTop: '10px', width: '100%', padding: '10px', background: '#10B981', color: '#fff', border: 'none', borderRadius: '0px', fontWeight: 900, fontSize: '13px', cursor: 'pointer' }}
+                          style={{ marginTop: '10px', width: '100%', padding: '10px', background: '#3b82f6', color: '#fff', border: 'none', borderRadius: '0px', fontWeight: 900, fontSize: '13px', cursor: 'pointer' }}
                         >
                           ✓ Approve KYC & Activate Account Now
                         </button>
@@ -6322,9 +6322,9 @@ Generated On        : ${new Date().toLocaleString()}
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                                   <span style={{ 
                                     padding: '4px 10px', borderRadius: '8px', fontSize: '11.5px', fontWeight: 900,
-                                    background: isVerified ? '#D1FAE5' : isRejected ? '#FEE2E2' : isSubmitted ? '#FEF3C7' : '#F3F4F6',
-                                    color: isVerified ? '#065F46' : isRejected ? '#991B1B' : isSubmitted ? '#92400E' : '#6B7280',
-                                    border: `1px solid ${isVerified ? '#A7F3D0' : isRejected ? '#FCA5A5' : isSubmitted ? '#FDE68A' : '#E5E7EB'}`
+                                    background: isVerified ? '#dbeafe' : isRejected ? '#FEE2E2' : isSubmitted ? '#FEF3C7' : '#F3F4F6',
+                                    color: isVerified ? '#1e3a8a' : isRejected ? '#991B1B' : isSubmitted ? '#92400E' : '#6B7280',
+                                    border: `1px solid ${isVerified ? '#bfdbfe' : isRejected ? '#FCA5A5' : isSubmitted ? '#FDE68A' : '#E5E7EB'}`
                                   }}>
                                     {isVerified ? 'Verified ✓' : isRejected ? 'Rejected ❌' : isSubmitted ? 'Submitted ⏳' : 'Not Uploaded ⚠️'}
                                   </span>
@@ -6340,7 +6340,7 @@ Generated On        : ${new Date().toLocaleString()}
                                   {/* Approve Document Button */}
                                   <button
                                     onClick={() => handleSingleDocAction(drawerEmp.id, docItem.key, 'VERIFIED')}
-                                    style={{ padding: '5px 10px', background: '#10B98115', color: '#059669', border: '1px solid #10B98140', borderRadius: '8px', fontSize: '11.5px', fontWeight: 800, cursor: 'pointer' }}
+                                    style={{ padding: '5px 10px', background: '#3b82f615', color: '#2563eb', border: '1px solid #3b82f640', borderRadius: '8px', fontSize: '11.5px', fontWeight: 800, cursor: 'pointer' }}
                                   >
                                     ✓ Approve
                                   </button>
@@ -6483,19 +6483,19 @@ Generated On        : ${new Date().toLocaleString()}
 
                       {isFaceEnrolled ? (
                         /* Enrolled & Verified Callout Box */
-                        <div style={{ background: '#F0FDF4', border: '1px solid #86EFAC', borderRadius: '12px', padding: '16px' }}>
+                        <div style={{ background: '#eff6ff', border: '1px solid #93c5fd', borderRadius: '12px', padding: '16px' }}>
                           <div style={{ display: 'flex', gap: '12px', alignItems: 'flex-start', marginBottom: '14px' }}>
-                            <div style={{ width: '36px', height: '36px', borderRadius: '50%', background: '#10B981', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '18px', fontWeight: 900, flexShrink: 0 }}>
+                            <div style={{ width: '36px', height: '36px', borderRadius: '50%', background: '#3b82f6', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '18px', fontWeight: 900, flexShrink: 0 }}>
                               ✓
                             </div>
                             <div>
-                              <div style={{ fontSize: '15.5px', fontWeight: 900, color: '#065F46' }}>
+                              <div style={{ fontSize: '15.5px', fontWeight: 900, color: '#1e3a8a' }}>
                                 Attendance Biometric Reference Enrolled & Locked
                               </div>
-                              <div style={{ fontSize: '12.5px', color: '#047857', marginTop: '3px', fontWeight: 700 }}>
-                                Biometric Version: V{drawer360Data?.biometrics?.active_template?.version || '1'} | Enrolled Date: {emp.activated_at ? new Date(emp.activated_at).toLocaleDateString('en-IN') : 'Active'} | Status: <span style={{ color: '#059669' }}>ACTIVE ✓</span>
+                              <div style={{ fontSize: '12.5px', color: '#1d4ed8', marginTop: '3px', fontWeight: 700 }}>
+                                Biometric Version: V{drawer360Data?.biometrics?.active_template?.version || '1'} | Enrolled Date: {emp.activated_at ? new Date(emp.activated_at).toLocaleDateString('en-IN') : 'Active'} | Status: <span style={{ color: '#2563eb' }}>ACTIVE ✓</span>
                               </div>
-                              <div style={{ fontSize: '12px', color: '#065F46', marginTop: '6px', lineHeight: 1.4 }}>
+                              <div style={{ fontSize: '12px', color: '#1e3a8a', marginTop: '6px', lineHeight: 1.4 }}>
                                 Your biometric reference is locked. Employees cannot replace it until reset or re-enrolled by Super Admin.
                               </div>
                             </div>
@@ -6508,10 +6508,10 @@ Generated On        : ${new Date().toLocaleString()}
                                 setBiometricModalOpen(true);
                               }}
                               style={{
-                                flex: 1, minWidth: '200px', padding: '10px 14px', background: '#059669', color: '#ffffff', border: 'none',
+                                flex: 1, minWidth: '200px', padding: '10px 14px', background: '#2563eb', color: '#ffffff', border: 'none',
                                 borderRadius: '8px', fontSize: '12.5px', fontWeight: 800, cursor: 'pointer',
                                 display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px',
-                                boxShadow: '0 2px 8px rgba(5, 150, 105, 0.25)'
+                                boxShadow: '0 2px 8px rgba(37, 99, 235, 0.25)'
                               }}
                             >
                               🔒 Re-Enroll / Modify Biometric Reference
@@ -6638,7 +6638,7 @@ Generated On        : ${new Date().toLocaleString()}
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
                             <div style={{ fontSize: '13px', fontWeight: 800, color: C.text }}>Biometric Reference Template</div>
                             {finalFaceImg && (
-                              <span style={{ fontSize: '11px', fontWeight: 800, color: '#059669', background: '#D1FAE5', padding: '2px 8px', borderRadius: '6px' }}>
+                              <span style={{ fontSize: '11px', fontWeight: 800, color: '#2563eb', background: '#dbeafe', padding: '2px 8px', borderRadius: '6px' }}>
                                 Face Reference
                               </span>
                             )}
@@ -6648,8 +6648,8 @@ Generated On        : ${new Date().toLocaleString()}
                               width: '100%', 
                               height: '180px', 
                               borderRadius: '10px', 
-                              border: finalFaceImg ? '1.5px solid #86EFAC' : (isFaceEnrolled ? '1.5px solid #86EFAC' : '1.5px dashed #CBD5E1'), 
-                              background: finalFaceImg ? '#F0FDF4' : (isFaceEnrolled ? '#F0FDF4' : '#F8FAFC'), 
+                              border: finalFaceImg ? '1.5px solid #93c5fd' : (isFaceEnrolled ? '1.5px solid #93c5fd' : '1.5px dashed #CBD5E1'), 
+                              background: finalFaceImg ? '#eff6ff' : (isFaceEnrolled ? '#eff6ff' : '#F8FAFC'), 
                               display: 'flex', 
                               flexDirection: 'column', 
                               alignItems: 'center', 
@@ -6687,7 +6687,7 @@ Generated On        : ${new Date().toLocaleString()}
                               <div style={{ width: '48px', height: '48px', borderRadius: '50%', border: '2px dashed #94A3B8', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#64748B', fontSize: '24px', marginBottom: '10px' }}>
                                 {isFaceEnrolled ? '✓' : '🔲'}
                               </div>
-                              <div style={{ fontSize: '12px', color: isFaceEnrolled ? '#047857' : '#64748B', fontWeight: 600, maxWidth: '160px', lineHeight: 1.3 }}>
+                              <div style={{ fontSize: '12px', color: isFaceEnrolled ? '#1d4ed8' : '#64748B', fontWeight: 600, maxWidth: '160px', lineHeight: 1.3 }}>
                                 {isFaceEnrolled ? 'Face Biometric Reference Enrolled & Locked' : 'No face biometric reference available yet.'}
                               </div>
                             </div>
@@ -6746,7 +6746,7 @@ Generated On        : ${new Date().toLocaleString()}
                     <div style={{ background: C.bgSecondary, border: `1px solid ${C.border}`, borderRadius: '12px', padding: '14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                       <div>
                         <div style={{ fontSize: '12px', color: C.textMid, fontWeight: 700 }}>Attendance Access & Biometric Status</div>
-                        <div style={{ fontSize: '14px', fontWeight: 900, color: (drawerEmp.face_verification_status === 'VERIFIED' || drawerEmp.biometric_enrolled) ? '#059669' : '#DC2626', marginTop: '2px' }}>
+                        <div style={{ fontSize: '14px', fontWeight: 900, color: (drawerEmp.face_verification_status === 'VERIFIED' || drawerEmp.biometric_enrolled) ? '#2563eb' : '#DC2626', marginTop: '2px' }}>
                           {(drawerEmp.face_verification_status === 'VERIFIED' || drawerEmp.biometric_enrolled) ? '✓ ENABLED (Face Registered)' : '🔒 RESTRICTED (Face Reference Missing)'}
                         </div>
                       </div>
@@ -6788,9 +6788,9 @@ Generated On        : ${new Date().toLocaleString()}
                     {/* Summary Metrics Cards */}
                     {empAttendanceData?.summary && (
                       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '8px' }}>
-                        <div style={{ background: '#D1FAE5', border: '1px solid #A7F3D0', padding: '10px', borderRadius: '8px', textAlign: 'center' }}>
-                          <div style={{ fontSize: '10.5px', fontWeight: 800, color: '#065F46' }}>PRESENT</div>
-                          <div style={{ fontSize: '16px', fontWeight: 900, color: '#047857' }}>{empAttendanceData.summary.totalPresent}</div>
+                        <div style={{ background: '#dbeafe', border: '1px solid #bfdbfe', padding: '10px', borderRadius: '8px', textAlign: 'center' }}>
+                          <div style={{ fontSize: '10.5px', fontWeight: 800, color: '#1e3a8a' }}>PRESENT</div>
+                          <div style={{ fontSize: '16px', fontWeight: 900, color: '#1d4ed8' }}>{empAttendanceData.summary.totalPresent}</div>
                         </div>
                         <div style={{ background: '#FEF3C7', border: '1px solid #FDE68A', padding: '10px', borderRadius: '8px', textAlign: 'center' }}>
                           <div style={{ fontSize: '10.5px', fontWeight: 800, color: '#92400E' }}>LATE</div>
@@ -6850,7 +6850,7 @@ Generated On        : ${new Date().toLocaleString()}
                           }
 
                           const statusColors = {
-                            PRESENT: { bg: '#D1FAE5', color: '#065F46', label: '✓ PRESENT' },
+                            PRESENT: { bg: '#dbeafe', color: '#1e3a8a', label: '✓ PRESENT' },
                             LATE: { bg: '#FEF3C7', color: '#92400E', label: '⚠️ LATE' },
                             HALF_DAY: { bg: '#FFEDD5', color: '#C2410C', label: '🌗 HALF DAY' },
                             LEAVE: { bg: '#F3E8FF', color: '#6B21A8', label: '🏖 LEAVE' },
@@ -7015,7 +7015,7 @@ Generated On        : ${new Date().toLocaleString()}
                         onClick={() => handleDownloadProfileSummary(drawerEmp)}
                         style={{ padding: '12px 14px', background: C.bgSecondary, border: `1px solid ${C.border}`, borderRadius: '12px', color: C.text, fontWeight: 800, fontSize: '13px', textAlign: 'left', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '10px' }}
                       >
-                        <FaFileAlt style={{ color: '#10B981', fontSize: '16px' }} />
+                        <FaFileAlt style={{ color: '#3b82f6', fontSize: '16px' }} />
                         <div>
                           <div>Download Official Profile Summary</div>
                           <div style={{ fontSize: '11px', color: C.textMid, fontWeight: 600 }}>Export comprehensive employee record text file</div>
@@ -7026,10 +7026,10 @@ Generated On        : ${new Date().toLocaleString()}
                         onClick={() => handleToggleEmpStatus(drawerEmp)}
                         style={{ 
                           padding: '12px 14px', 
-                          background: getEmployeeAccountStatus(drawerEmp).isSuspended ? '#F0FDF4' : '#FEF2F2', 
-                          border: `1px solid ${getEmployeeAccountStatus(drawerEmp).isSuspended ? '#86EFAC' : '#FCA5A5'}`, 
+                          background: getEmployeeAccountStatus(drawerEmp).isSuspended ? '#eff6ff' : '#FEF2F2', 
+                          border: `1px solid ${getEmployeeAccountStatus(drawerEmp).isSuspended ? '#93c5fd' : '#FCA5A5'}`, 
                           borderRadius: '12px', 
-                          color: getEmployeeAccountStatus(drawerEmp).isSuspended ? '#166534' : '#DC2626', 
+                          color: getEmployeeAccountStatus(drawerEmp).isSuspended ? '#1e40af' : '#DC2626', 
                           fontWeight: 800, 
                           fontSize: '13px', 
                           textAlign: 'left', 
@@ -7039,7 +7039,7 @@ Generated On        : ${new Date().toLocaleString()}
                           gap: '10px' 
                         }}
                       >
-                        {getEmployeeAccountStatus(drawerEmp).isSuspended ? <FaCheck style={{ color: '#10B981', fontSize: '16px' }} /> : <FaLock style={{ color: '#EF4444', fontSize: '16px' }} />}
+                        {getEmployeeAccountStatus(drawerEmp).isSuspended ? <FaCheck style={{ color: '#3b82f6', fontSize: '16px' }} /> : <FaLock style={{ color: '#EF4444', fontSize: '16px' }} />}
                         <div>
                           <div>{getEmployeeAccountStatus(drawerEmp).isSuspended ? 'Activate / Restore Employee Account' : 'Suspend Employee Account'}</div>
                           <div style={{ fontSize: '11px', opacity: 0.8, fontWeight: 600 }}>
@@ -7113,7 +7113,7 @@ Generated On        : ${new Date().toLocaleString()}
               <div style={{ marginBottom: '16px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
                   <label style={{ fontSize: '11.5px', fontWeight: 800, color: C.textMid }}>Message Template Preview (SMS & WhatsApp):</label>
-                  {credentialsCopied && <span style={{ fontSize: '11px', fontWeight: 800, color: '#059669' }}>✓ Copied to Clipboard!</span>}
+                  {credentialsCopied && <span style={{ fontSize: '11px', fontWeight: 800, color: '#2563eb' }}>✓ Copied to Clipboard!</span>}
                 </div>
                 <textarea 
                   rows="7"
@@ -7165,7 +7165,7 @@ Generated On        : ${new Date().toLocaleString()}
         {/* Document Inspection Preview Modal */}
         {viewingDocModal && (
           <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.75)', zIndex: 10000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }}>
-            <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '16px', width: '100%', maxWidth: '600px', maxHeight: '90vh', display: 'flex', flexDirection: 'column', overflow: 'hidden', boxShadow: '0 20px 40px rgba(0,0,0,0.4)' }}>
+            <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '16px', width: '100%', maxWidth: viewingDocModal.key === 'resume' ? '860px' : '600px', maxHeight: '90vh', display: 'flex', flexDirection: 'column', overflow: 'hidden', boxShadow: '0 20px 40px rgba(0,0,0,0.4)' }}>
               <div style={{ padding: '16px 20px', borderBottom: `1px solid ${C.border}`, display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: C.bgSecondary }}>
                 <h4 style={{ fontSize: '16px', fontWeight: 900, color: C.text, margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
                   📄 Document Inspection: {viewingDocModal.name}
@@ -7186,6 +7186,12 @@ Generated On        : ${new Date().toLocaleString()}
                       controls 
                       src={viewingDocModal.url} 
                       style={{ maxWidth: '100%', maxHeight: '420px', borderRadius: '8px', border: `1px solid ${C.border}`, boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }} 
+                    />
+                  ) : viewingDocModal.url.match(/\.pdf($|\?)/i) || (viewingDocModal.key === 'resume' && !viewingDocModal.url.match(/\.(docx?|xlsx?|txt|zip|rar)($|\?)/i)) ? (
+                    <iframe 
+                      src={viewingDocModal.url} 
+                      title={viewingDocModal.name}
+                      style={{ width: '100%', height: '55vh', border: `1px solid ${C.border}`, borderRadius: '8px', background: '#fff' }} 
                     />
                   ) : (
                     <div style={{ width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '14px', textAlign: 'center', padding: '30px' }}>

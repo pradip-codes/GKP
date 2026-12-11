@@ -64,7 +64,7 @@ export default function BankCardsScreen() {
 
   const bankName = bank || 'ALL';
   const isAllBanks = bankName === 'ALL';
-  const bankColor = isAllBanks ? colors.primary : (BANK_COLORS[bankName] || colors.primary);
+  const bankColor = isAllBanks ? '#047857' : (BANK_COLORS[bankName] || '#047857');
   const bankLogoSource = bankLogos[bankName];
 
   const allBanks = [
@@ -81,13 +81,36 @@ export default function BankCardsScreen() {
     { id: 'RBL', label: 'RBL Bank', logo: bankLogos.RBL },
   ];
 
+  // The backend filters products by `bank_id` (a UUID), not by a display name.
+  // Resolve the short code passed in the route (e.g. "HDFC") to the real bank id.
+  const resolveBankId = async (token: string): Promise<string | null> => {
+    try {
+      const banksRes = await apiClient.get('/banks');
+      const list: any[] = Array.isArray(banksRes?.data?.data)
+        ? banksRes.data.data
+        : Array.isArray(banksRes?.data)
+          ? banksRes.data
+          : [];
+      const needle = token.toLowerCase();
+      const match = list.find(
+        (b: any) =>
+          String(b.short_code || '').toLowerCase() === needle ||
+          String(b.name || '').toLowerCase().includes(needle)
+      );
+      return match?.id || null;
+    } catch {
+      return null;
+    }
+  };
+
   const loadBankCards = async () => {
     try {
       setLoading(true);
       setError(null);
-      const params: any = { category: 'credit_card' };
+      const params: any = { category: 'credit_card', is_active: 'true', limit: 1000 };
       if (bank && bank !== 'ALL') {
-        params.bank_name = bank;
+        const bankId = await resolveBankId(bank);
+        if (bankId) params.bank_id = bankId;
       }
       const res = await apiClient.get('/products', { params });
       if (res.data?.success && Array.isArray(res.data?.data)) {

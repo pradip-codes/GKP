@@ -30,7 +30,7 @@ export default function LeadQualificationBar() {
         commission: '₹2,500',
         ltf: false,
         reason: 'Optimal match for salary > ₹25k/mo & tier-1/2 pincodes',
-        accent: '#2563EB'
+        accent: '#059669'
       },
       {
         bank: 'SBI Card',
@@ -40,7 +40,7 @@ export default function LeadQualificationBar() {
         commission: '₹2,200',
         ltf: false,
         reason: 'Instant digital approval for salaried & self-employed',
-        accent: '#0284C7'
+        accent: '#059669'
       },
       {
         bank: 'ICICI Bank',
@@ -70,11 +70,11 @@ export default function LeadQualificationBar() {
 
   return (
     <div style={{
-      background: isDark ? 'linear-gradient(135deg, #1E293B 0%, #0F172A 100%)' : 'linear-gradient(135deg, #EFF6FF 0%, #FFFFFF 100%)',
+      background: isDark ? 'linear-gradient(135deg, #1E293B 0%, #0F172A 100%)' : 'linear-gradient(135deg, #ecfdf5 0%, #FFFFFF 100%)',
       borderRadius: '20px',
       padding: '20px 24px',
-      border: `1.5px solid ${isDark ? '#334155' : '#BFDBFE'}`,
-      boxShadow: isDark ? '0 10px 30px rgba(0,0,0,0.3)' : '0 10px 30px rgba(37,99,235,0.06)',
+      border: `1.5px solid ${isDark ? '#334155' : '#a7f3d0'}`,
+      boxShadow: isDark ? '0 10px 30px rgba(0,0,0,0.3)' : '0 10px 30px rgba(5, 150, 105,0.06)',
       display: 'flex',
       flexDirection: 'column',
       gap: '16px',
@@ -217,7 +217,7 @@ export default function LeadQualificationBar() {
       {/* MATCHED RESULTS DRAWER / ROW */}
       {showResults && (
         <div style={{
-          marginTop: '12px', paddingTop: '16px', borderTop: `1px solid ${isDark ? '#334155' : '#DBEAFE'}`,
+          marginTop: '12px', paddingTop: '16px', borderTop: `1px solid ${isDark ? '#334155' : '#d1fae5'}`,
           display: 'flex', flexDirection: 'column', gap: '12px'
         }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>

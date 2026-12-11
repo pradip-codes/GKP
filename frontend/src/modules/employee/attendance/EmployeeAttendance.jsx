@@ -386,12 +386,12 @@ export default function EmployeeAttendance() {
                     height: '50px',
                     borderRadius: '12px',
                     border: 'none',
-                    background: '#0B74F6',
+                    background: '#10b981',
                     color: '#FFFFFF',
                     fontSize: '15px',
                     fontWeight: 700,
                     cursor: 'pointer',
-                    boxShadow: '0 4px 16px rgba(11, 116, 246, 0.25)',
+                    boxShadow: '0 4px 16px rgba(16, 185, 129, 0.25)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -457,7 +457,7 @@ export default function EmployeeAttendance() {
                 alignItems: 'center',
                 gap: '6px'
               }}>
-                <Clock size={16} color="#0B74F6" /> Today's Session
+                <Clock size={16} color="#10b981" /> Today's Session
               </div>
 
               <div style={{

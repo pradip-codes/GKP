@@ -7,6 +7,7 @@ import { useTheme, LightDarkToggle } from '../../contexts/ThemeContext';
 import LanguageSwitcher from '../../components/LanguageSwitcher/LanguageSwitcher';
 import { useAuthStore } from '../../app/store/authStore';
 import { getBankAppNumberConfig } from '../../utils/bankAppNumberUtils';
+import { setPageSEO } from '../../components/SEO';
 import { 
   MdCheckCircle, MdError, MdLock, MdCloudUpload, 
   MdNavigateNext, MdNavigateBefore, MdSave, MdRefresh 
@@ -226,6 +227,17 @@ export default function PhysicalApplicationForm() {
       if (res.data?.success) {
         const data = res.data.data;
         setAppData(data);
+
+        // Open Graph tags for shared physical-application links (no PII in preview)
+        const prodName = data.product_name || data.product?.name || data.application?.product_name || 'Application';
+        const bankName = data.bank_name || data.bank?.name || data.application?.bank_name || '';
+        const ogTitle = `Complete Your ${bankName ? `${bankName} ` : ''}${prodName} Application | GharKaPaisa`;
+        setPageSEO({
+          title: ogTitle,
+          description: `Please complete the physical verification details for your ${prodName} application at GharKaPaisa.`,
+          image: data.product?.image_url || data.product_image || data.bank?.logo_url || undefined,
+          noIndex: true,
+        });
 
         const formatDobStr = (raw) => {
           if (!raw) return '';
@@ -559,7 +571,7 @@ export default function PhysicalApplicationForm() {
                   padding: isMobile ? '10px 12px' : '12px 14px',
                   borderRadius: 16,
                   border: isActive ? `2px solid ${C.primary}` : `1px solid ${C.border}`,
-                  background: isActive ? (isDark ? '#1d4ed825' : '#eef2ff') : C.card,
+                  background: isActive ? (isDark ? '#04785725' : '#eef2ff') : C.card,
                   color: isActive ? C.primary : C.textMid,
                   fontWeight: 800,
                   fontSize: 12,
@@ -882,7 +894,7 @@ export default function PhysicalApplicationForm() {
                     placeholder={bankAppConfig.placeholder}
                     style={inputStyle}
                   />
-                  <div style={{ fontSize: '11px', color: C.teal || '#0284c7', marginTop: '4px', fontWeight: 600 }}>
+                  <div style={{ fontSize: '11px', color: C.teal || '#059669', marginTop: '4px', fontWeight: 600 }}>
                     {bankAppConfig.hint}
                   </div>
                 </div>

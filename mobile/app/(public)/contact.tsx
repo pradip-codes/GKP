@@ -10,7 +10,7 @@ import {
   Linking,
 } from 'react-native';
 import { router } from 'expo-router';
-import { colors } from '../../theme/colors';
+import { useTheme } from '../../contexts/ThemeContext';
 import { spacing } from '../../theme/spacing';
 import { Card } from '../../components/Card';
 import { Icon } from '../../components/Icon';
@@ -21,6 +21,8 @@ import { useTranslation } from 'react-i18next';
 
 export default function ContactScreen() {
   useTranslation(); // subscribe to language changes
+  const { colors, isDark } = useTheme();
+  const styles = React.useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const [name, setName] = useState('');
   const [emailOrPhone, setEmailOrPhone] = useState('');
   const [subject, setSubject] = useState('');
@@ -66,7 +68,7 @@ export default function ContactScreen() {
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
-          <Icon name="chevron-left" size={24} color="#fff" />
+          <Icon name="chevron-left" size={24} color={colors.text} />
         </TouchableOpacity>
         <View style={{ flex: 1 }}>
           <Text style={styles.headerSubtitle}>{i18n.t('contact.support_inquiry','SUPPORT & INQUIRY')} </Text>
@@ -161,7 +163,7 @@ export default function ContactScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   container: {
     flexGrow: 1,
     padding: spacing.md,

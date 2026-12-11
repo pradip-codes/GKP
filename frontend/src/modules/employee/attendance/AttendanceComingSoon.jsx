@@ -33,13 +33,13 @@ export default function AttendanceComingSoon() {
           width: '80px',
           height: '80px',
           borderRadius: '50%',
-          background: `linear-gradient(135deg, ${C.employeePrimary || '#0F766E'}15 0%, ${C.employeePrimary || '#0F766E'}30 100%)`,
+          background: `linear-gradient(135deg, ${C.employeePrimary || '#047857'}15 0%, ${C.employeePrimary || '#047857'}30 100%)`,
           display: 'flex',
           alignItems: 'center',
           justify: 'center',
-          color: C.employeePrimary || '#0F766E',
+          color: C.employeePrimary || '#047857',
           fontSize: '36px',
-          boxShadow: `0 8px 24px ${C.employeePrimary || '#0F766E'}20`
+          boxShadow: `0 8px 24px ${C.employeePrimary || '#047857'}20`
         }}>
           <FaCalendarCheck />
         </div>

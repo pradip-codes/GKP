@@ -12,6 +12,7 @@ import {
 } from 'react-icons/md';
 import { resolveAndApply } from '../../services/applicationResolver';
 import CardApplyVerificationModal from '../home/components/CreditCards/CardApplyVerificationModal';
+import { setPageSEO } from '../../components/SEO';
 
 export default function ProductDetails() {
   const { category, slug, id } = useParams();
@@ -60,6 +61,16 @@ export default function ProductDetails() {
           };
           setData(formatted);
           setIsBookmarked(!!raw.is_bookmarked);
+
+          // Product-specific Open Graph tags for shared links
+          const ogTitle = raw.seo_metadata?.meta_title || `${raw.name}${raw.bank_name ? ` – ${raw.bank_name}` : ''} | GharKaPaisa`;
+          const ogDesc = (raw.seo_metadata?.meta_description || raw.short_description || raw.description || `Apply for ${raw.name} online at GharKaPaisa.`)
+            .toString().replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200);
+          setPageSEO({
+            title: ogTitle,
+            description: ogDesc,
+            image: raw.image_url || raw.card_image_url || raw.banner_url || raw.bank_logo || undefined,
+          });
         } else {
           setErrorMsg("Product details unavailable.");
         }

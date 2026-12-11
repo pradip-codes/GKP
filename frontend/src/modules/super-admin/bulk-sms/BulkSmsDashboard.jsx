@@ -745,11 +745,11 @@ export default function BulkSmsDashboard({ defaultTab }) {
               width: '48px',
               height: '48px',
               borderRadius: '12px',
-              backgroundColor: '#ECFDF5',
+              backgroundColor: '#eff6ff',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              color: '#059669',
+              color: '#2563eb',
             }}
           >
             <FaCheckCircle size={20} />
@@ -758,7 +758,7 @@ export default function BulkSmsDashboard({ defaultTab }) {
             <div style={{ fontSize: '12px', fontWeight: '600', color: C.textMid, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
               Delivered
             </div>
-            <div style={{ fontSize: '26px', fontWeight: '700', color: '#059669', marginTop: '2px' }}>
+            <div style={{ fontSize: '26px', fontWeight: '700', color: '#2563eb', marginTop: '2px' }}>
               {stats.delivered.toLocaleString()}
             </div>
           </div>
@@ -902,8 +902,8 @@ export default function BulkSmsDashboard({ defaultTab }) {
                   width: '64px',
                   height: '64px',
                   borderRadius: '50%',
-                  backgroundColor: '#ECFDF5',
-                  color: '#059669',
+                  backgroundColor: '#eff6ff',
+                  color: '#2563eb',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -1054,7 +1054,7 @@ export default function BulkSmsDashboard({ defaultTab }) {
                           currentStep === s.step
                             ? '#4F46E5'
                             : currentStep > s.step
-                            ? '#059669'
+                            ? '#2563eb'
                             : isDark
                             ? '#374151'
                             : '#E5E7EB',
@@ -1082,7 +1082,7 @@ export default function BulkSmsDashboard({ defaultTab }) {
                         style={{
                           width: '24px',
                           height: '2px',
-                          backgroundColor: currentStep > s.step ? '#059669' : C.border,
+                          backgroundColor: currentStep > s.step ? '#2563eb' : C.border,
                           margin: '0 4px',
                         }}
                       />
@@ -1309,9 +1309,9 @@ export default function BulkSmsDashboard({ defaultTab }) {
                             {uploadResult.file_name.endsWith('.pdf') ? (
                               <FaFilePdf size={22} color="#DC2626" />
                             ) : uploadResult.file_name.endsWith('.csv') ? (
-                              <FaFileCsv size={22} color="#059669" />
+                              <FaFileCsv size={22} color="#2563eb" />
                             ) : (
-                              <FaFileExcel size={22} color="#16A34A" />
+                              <FaFileExcel size={22} color="#2563eb" />
                             )}
                             <div>
                               <div style={{ fontSize: '14px', fontWeight: '600', color: C.text }}>
@@ -1365,9 +1365,9 @@ export default function BulkSmsDashboard({ defaultTab }) {
                               {uploadResult.total_records.toLocaleString()}
                             </div>
                           </div>
-                          <div style={{ padding: '12px', borderRadius: '8px', border: '1px solid #BBF7D0', backgroundColor: '#F0FDF4', textAlign: 'center' }}>
-                            <div style={{ fontSize: '12px', color: '#166534' }}>Valid Numbers</div>
-                            <div style={{ fontSize: '18px', fontWeight: '700', color: '#16A34A', marginTop: '2px' }}>
+                          <div style={{ padding: '12px', borderRadius: '8px', border: '1px solid #bfdbfe', backgroundColor: '#eff6ff', textAlign: 'center' }}>
+                            <div style={{ fontSize: '12px', color: '#1e40af' }}>Valid Numbers</div>
+                            <div style={{ fontSize: '18px', fontWeight: '700', color: '#2563eb', marginTop: '2px' }}>
                               {uploadResult.valid_numbers.toLocaleString()}
                             </div>
                           </div>
@@ -1443,13 +1443,13 @@ export default function BulkSmsDashboard({ defaultTab }) {
                                           fontWeight: '600',
                                           backgroundColor:
                                             r.status === 'Valid'
-                                              ? '#ECFDF5'
+                                              ? '#eff6ff'
                                               : r.status === 'Duplicate'
                                               ? '#FFF7ED'
                                               : '#FEF2F2',
                                           color:
                                             r.status === 'Valid'
-                                              ? '#059669'
+                                              ? '#2563eb'
                                               : r.status === 'Duplicate'
                                               ? '#EA580C'
                                               : '#DC2626',
@@ -1770,8 +1770,8 @@ export default function BulkSmsDashboard({ defaultTab }) {
                               borderRadius: '12px',
                               fontSize: '11px',
                               fontWeight: '700',
-                              backgroundColor: selectedTemplate?.approval_status === 'APPROVED' ? '#ECFDF5' : '#FEF2F2',
-                              color: selectedTemplate?.approval_status === 'APPROVED' ? '#059669' : '#DC2626',
+                              backgroundColor: selectedTemplate?.approval_status === 'APPROVED' ? '#eff6ff' : '#FEF2F2',
+                              color: selectedTemplate?.approval_status === 'APPROVED' ? '#2563eb' : '#DC2626',
                               display: 'inline-flex',
                               alignItems: 'center',
                               gap: '4px',
@@ -1844,7 +1844,7 @@ export default function BulkSmsDashboard({ defaultTab }) {
                             }
                             if (/^##var2##|\{\{var2\}\}/i.test(part)) {
                               return (
-                                <span key={i} style={{ backgroundColor: '#DCFCE7', color: '#166534', padding: '2px 8px', borderRadius: '6px', fontWeight: '700', fontFamily: 'monospace' }}>
+                                <span key={i} style={{ backgroundColor: '#dbeafe', color: '#1e40af', padding: '2px 8px', borderRadius: '6px', fontWeight: '700', fontFamily: 'monospace' }}>
                                   ##var2##
                                 </span>
                               );
@@ -2046,7 +2046,7 @@ export default function BulkSmsDashboard({ defaultTab }) {
                           style={{
                             backgroundColor: C.card,
                             borderRadius: '10px',
-                            border: '1px solid #BBF7D0',
+                            border: '1px solid #bfdbfe',
                             padding: '16px',
                             boxShadow: '0 1px 2px rgba(0,0,0,0.03)',
                           }}
@@ -2055,8 +2055,8 @@ export default function BulkSmsDashboard({ defaultTab }) {
                             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                               <span
                                 style={{
-                                  backgroundColor: '#DCFCE7',
-                                  color: '#166534',
+                                  backgroundColor: '#dbeafe',
+                                  color: '#1e40af',
                                   fontSize: '11px',
                                   fontWeight: '800',
                                   padding: '2px 8px',
@@ -2080,7 +2080,7 @@ export default function BulkSmsDashboard({ defaultTab }) {
                                     borderRadius: '5px',
                                     border: 'none',
                                     cursor: 'pointer',
-                                    backgroundColor: var2Source === 'custom' ? '#16A34A' : 'transparent',
+                                    backgroundColor: var2Source === 'custom' ? '#2563eb' : 'transparent',
                                     color: var2Source === 'custom' ? '#FFFFFF' : C.textMid,
                                     fontWeight: '600',
                                   }}
@@ -2096,7 +2096,7 @@ export default function BulkSmsDashboard({ defaultTab }) {
                                     borderRadius: '5px',
                                     border: 'none',
                                     cursor: 'pointer',
-                                    backgroundColor: var2Source === 'column' ? '#16A34A' : 'transparent',
+                                    backgroundColor: var2Source === 'column' ? '#2563eb' : 'transparent',
                                     color: var2Source === 'column' ? '#FFFFFF' : C.textMid,
                                     fontWeight: '600',
                                   }}
@@ -2427,7 +2427,7 @@ export default function BulkSmsDashboard({ defaultTab }) {
                         </div>
                         <div>
                           <span style={{ fontSize: '11px', color: C.textMid, display: 'block' }}>Var 2 (##var2##)</span>
-                          <span style={{ fontSize: '13px', fontWeight: '700', color: '#16A34A', wordBreak: 'break-all' }}>
+                          <span style={{ fontSize: '13px', fontWeight: '700', color: '#2563eb', wordBreak: 'break-all' }}>
                             {var2Source === 'column' ? `File Column (${var2Column || 'None'})` : var2Value}
                           </span>
                         </div>
@@ -2761,7 +2761,7 @@ export default function BulkSmsDashboard({ defaultTab }) {
 
                       <div>
                         <span style={{ fontSize: '12px', color: C.textMid }}>Valid Recipients (Eligible)</span>
-                        <div style={{ fontSize: '16px', fontWeight: '700', color: '#059669', marginTop: '2px' }}>
+                        <div style={{ fontSize: '16px', fontWeight: '700', color: '#2563eb', marginTop: '2px' }}>
                           {uploadResult?.valid_numbers?.toLocaleString()}
                         </div>
                       </div>
@@ -2789,7 +2789,7 @@ export default function BulkSmsDashboard({ defaultTab }) {
 
                       <div>
                         <span style={{ fontSize: '12px', color: C.textMid }}>Var 2 (##var2##)</span>
-                        <div style={{ fontSize: '14px', fontWeight: '700', color: '#16A34A', marginTop: '2px', wordBreak: 'break-word' }}>
+                        <div style={{ fontSize: '14px', fontWeight: '700', color: '#2563eb', marginTop: '2px', wordBreak: 'break-word' }}>
                           {var2Source === 'column' ? `Mapped from "${var2Column}" (Fallback: ${var2Value})` : var2Value}
                         </div>
                       </div>
@@ -3108,7 +3108,7 @@ export default function BulkSmsDashboard({ defaultTab }) {
                   {campaigns.map((c) => {
                     const statusColor =
                       c.status === 'COMPLETED'
-                        ? { bg: '#ECFDF5', text: '#059669' }
+                        ? { bg: '#eff6ff', text: '#2563eb' }
                         : c.status === 'PROCESSING'
                         ? { bg: '#EFF6FF', text: '#2563EB' }
                         : c.status === 'QUEUED'
@@ -3131,7 +3131,7 @@ export default function BulkSmsDashboard({ defaultTab }) {
                         <td style={{ padding: '14px 18px', textAlign: 'right', color: C.text }}>
                           {c.sent_count?.toLocaleString()}
                         </td>
-                        <td style={{ padding: '14px 18px', textAlign: 'right', fontWeight: '600', color: '#059669' }}>
+                        <td style={{ padding: '14px 18px', textAlign: 'right', fontWeight: '600', color: '#2563eb' }}>
                           {c.delivered_count?.toLocaleString()}
                         </td>
                         <td style={{ padding: '14px 18px', textAlign: 'right', color: c.failed_count > 0 ? '#DC2626' : C.textMid }}>
@@ -3188,7 +3188,7 @@ export default function BulkSmsDashboard({ defaultTab }) {
                                 borderRadius: '6px',
                                 border: `1px solid ${C.border}`,
                                 backgroundColor: C.card,
-                                color: '#059669',
+                                color: '#2563eb',
                                 fontSize: '12px',
                                 cursor: 'pointer',
                               }}
@@ -3268,7 +3268,7 @@ export default function BulkSmsDashboard({ defaultTab }) {
                         <span style={{ backgroundColor: '#DBEAFE', color: '#1E40AF', padding: '2px 6px', borderRadius: '4px', fontSize: '11px', marginRight: '4px' }}>
                           ##var1##
                         </span>
-                        <span style={{ backgroundColor: '#DCFCE7', color: '#166534', padding: '2px 6px', borderRadius: '4px', fontSize: '11px' }}>
+                        <span style={{ backgroundColor: '#dbeafe', color: '#1e40af', padding: '2px 6px', borderRadius: '4px', fontSize: '11px' }}>
                           ##var2##
                         </span>
                       </td>
@@ -3282,13 +3282,13 @@ export default function BulkSmsDashboard({ defaultTab }) {
                             fontWeight: '700',
                             backgroundColor:
                               t.approval_status === 'APPROVED'
-                                ? '#ECFDF5'
+                                ? '#eff6ff'
                                 : t.approval_status === 'REJECTED'
                                 ? '#FEF2F2'
                                 : '#FEF3C7',
                             color:
                               t.approval_status === 'APPROVED'
-                                ? '#059669'
+                                ? '#2563eb'
                                 : t.approval_status === 'REJECTED'
                                 ? '#DC2626'
                                 : '#B45309',
@@ -3449,9 +3449,9 @@ export default function BulkSmsDashboard({ defaultTab }) {
                       fontSize: '11px',
                       fontWeight: '700',
                       backgroundColor:
-                        selectedCampaignForModal.status === 'COMPLETED' ? '#ECFDF5' : '#FEF3C7',
+                        selectedCampaignForModal.status === 'COMPLETED' ? '#eff6ff' : '#FEF3C7',
                       color:
-                        selectedCampaignForModal.status === 'COMPLETED' ? '#059669' : '#B45309',
+                        selectedCampaignForModal.status === 'COMPLETED' ? '#2563eb' : '#B45309',
                     }}
                   >
                     {selectedCampaignForModal.status}
@@ -3468,9 +3468,9 @@ export default function BulkSmsDashboard({ defaultTab }) {
                   {selectedCampaignForModal.sent_count?.toLocaleString() || 0}
                 </div>
               </div>
-              <div style={{ padding: '10px', border: '1px solid #BBF7D0', backgroundColor: '#F0FDF4', borderRadius: '8px' }}>
-                <span style={{ fontSize: '11px', color: '#166534' }}>Delivered</span>
-                <div style={{ fontSize: '16px', fontWeight: '700', color: '#16A34A' }}>
+              <div style={{ padding: '10px', border: '1px solid #bfdbfe', backgroundColor: '#eff6ff', borderRadius: '8px' }}>
+                <span style={{ fontSize: '11px', color: '#1e40af' }}>Delivered</span>
+                <div style={{ fontSize: '16px', fontWeight: '700', color: '#2563eb' }}>
                   {selectedCampaignForModal.delivered_count?.toLocaleString() || 0}
                 </div>
               </div>
@@ -3503,7 +3503,7 @@ export default function BulkSmsDashboard({ defaultTab }) {
                     gap: '6px',
                     padding: '6px 14px',
                     borderRadius: '6px',
-                    backgroundColor: '#059669',
+                    backgroundColor: '#2563eb',
                     color: '#FFFFFF',
                     border: 'none',
                     fontSize: '12px',
@@ -3542,7 +3542,7 @@ export default function BulkSmsDashboard({ defaultTab }) {
                               fontWeight: '600',
                               backgroundColor:
                                 rec.status === 'DELIVERED'
-                                  ? '#ECFDF5'
+                                  ? '#eff6ff'
                                   : rec.status === 'SENT'
                                   ? '#EFF6FF'
                                   : rec.status === 'FAILED'
@@ -3550,7 +3550,7 @@ export default function BulkSmsDashboard({ defaultTab }) {
                                   : '#FEF3C7',
                               color:
                                 rec.status === 'DELIVERED'
-                                  ? '#059669'
+                                  ? '#2563eb'
                                   : rec.status === 'SENT'
                                   ? '#2563EB'
                                   : rec.status === 'FAILED'

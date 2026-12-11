@@ -25,8 +25,8 @@ export const PartnerDock: React.FC<PartnerDockProps> = ({ items }) => {
   const insets = useSafeAreaInsets();
   const bottomOffset = Math.max(insets.bottom, Platform.OS === 'ios' ? 12 : 8);
 
-  const activeColor = isDark ? '#2DD4BF' : '#6E3FD6';
-  const inactiveColor = isDark ? 'rgba(255,255,255,0.45)' : 'rgba(15,23,42,0.42)';
+  const activeColor = colors.primary;
+  const inactiveColor = isDark ? 'rgba(241,245,249,0.55)' : '#64748B';
 
   return (
     <View pointerEvents="box-none" style={styles.outer}>
@@ -35,8 +35,8 @@ export const PartnerDock: React.FC<PartnerDockProps> = ({ items }) => {
           styles.pill,
           {
             bottom: bottomOffset,
-            backgroundColor: isDark ? 'rgba(15,23,42,0.94)' : 'rgba(255,255,255,0.96)',
-            borderColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(110,63,214,0.14)',
+            backgroundColor: isDark ? 'rgba(25,40,60,0.96)' : 'rgba(255,255,255,0.97)',
+            borderColor: colors.border,
           },
         ]}
       >
@@ -45,7 +45,7 @@ export const PartnerDock: React.FC<PartnerDockProps> = ({ items }) => {
             return (
               <View key={item.id} style={styles.centerWrap}>
                 <TouchableOpacity
-                  style={[styles.centerBtn, { backgroundColor: '#6E3FD6', borderColor: isDark ? '#0F172A' : '#FFFFFF' }]}
+                  style={[styles.centerBtn, { backgroundColor: colors.primary, borderColor: isDark ? colors.bg : '#FFFFFF', shadowColor: colors.primaryDark }]}
                   onPress={item.onPress}
                   activeOpacity={0.85}
                 >
@@ -61,7 +61,7 @@ export const PartnerDock: React.FC<PartnerDockProps> = ({ items }) => {
           const color = item.active ? activeColor : inactiveColor;
           return (
             <TouchableOpacity key={item.id} style={styles.item} onPress={item.onPress} activeOpacity={0.7}>
-              <View style={[styles.iconWrap, item.active && { backgroundColor: isDark ? 'rgba(45,212,191,0.14)' : 'rgba(110,63,214,0.10)' }]}>
+              <View style={[styles.iconWrap, item.active && { backgroundColor: colors.primarySoft }]}>
                 <Ionicons name={item.icon} size={21} color={color} />
                 {item.badgeCount !== undefined && item.badgeCount > 0 && (
                   <View style={styles.badge}>
@@ -143,7 +143,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderWidth: 4,
     borderColor: '#FFFFFF',
-    shadowColor: '#6E3FD6',
+    shadowColor: '#0851A1',
     shadowOpacity: 0.45,
     shadowRadius: 10,
     shadowOffset: { width: 0, height: 5 },

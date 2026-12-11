@@ -141,9 +141,9 @@ export default function AttendanceSummaryView({
           )}
 
           <div style={{
-            background: '#EFF6FF',
-            border: '1px solid #DBEAFE',
-            color: '#0B74F6',
+            background: '#ecfdf5',
+            border: '1px solid #d1fae5',
+            color: '#10b981',
             padding: '6px 14px',
             borderRadius: '10px',
             fontSize: '13px',
@@ -173,7 +173,7 @@ export default function AttendanceSummaryView({
         }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
             <span style={{ fontSize: '13.5px', color: '#6B7280', fontWeight: 600 }}>Total Days</span>
-            <div style={{ width: '38px', height: '38px', borderRadius: '10px', background: '#EFF6FF', color: '#0B74F6', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <div style={{ width: '38px', height: '38px', borderRadius: '10px', background: '#ecfdf5', color: '#10b981', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <Calendar size={20} />
             </div>
           </div>
@@ -239,11 +239,11 @@ export default function AttendanceSummaryView({
         }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
             <span style={{ fontSize: '13.5px', color: '#6B7280', fontWeight: 600 }}>Attendance %</span>
-            <div style={{ width: '38px', height: '38px', borderRadius: '10px', background: '#E0F2FE', color: '#0284C7', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <div style={{ width: '38px', height: '38px', borderRadius: '10px', background: '#d1fae5', color: '#059669', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <TrendingUp size={20} />
             </div>
           </div>
-          <div style={{ fontSize: 'clamp(22px, 5vw, 30px)', fontWeight: 800, color: '#0284C7', letterSpacing: '-0.5px' }}>
+          <div style={{ fontSize: 'clamp(22px, 5vw, 30px)', fontWeight: 800, color: '#059669', letterSpacing: '-0.5px' }}>
             {attendancePct}%
           </div>
           <div style={{ fontSize: '12.5px', color: '#9CA3AF', marginTop: '4px' }}>
@@ -284,9 +284,9 @@ export default function AttendanceSummaryView({
             <div style={{ fontSize: '22px', fontWeight: 800, color: '#A16207', marginTop: '4px' }}>{halfDays}</div>
           </div>
 
-          <div style={{ background: '#EEF2FF', border: '1px solid #E0E7FF', borderRadius: '12px', padding: '14px 16px' }}>
-            <div style={{ fontSize: '12px', fontWeight: 600, color: '#4338CA' }}>Leave</div>
-            <div style={{ fontSize: '22px', fontWeight: 800, color: '#4F46E5', marginTop: '4px' }}>{leaveDays}</div>
+          <div style={{ background: '#ECFDF5', border: '1px solid #D1FAE5', borderRadius: '12px', padding: '14px 16px' }}>
+            <div style={{ fontSize: '12px', fontWeight: 600, color: '#065F46' }}>Leave</div>
+            <div style={{ fontSize: '22px', fontWeight: 800, color: '#047857', marginTop: '4px' }}>{leaveDays}</div>
           </div>
 
           <div style={{ background: '#FEF2F2', border: '1px solid #FEE2E2', borderRadius: '12px', padding: '14px 16px' }}>

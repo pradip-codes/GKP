@@ -20,12 +20,13 @@ import {
 import { useAuth } from '../../contexts/AuthContext';
 import { FloatingInput } from '../../components/FloatingInput';
 import { useTranslation } from 'react-i18next';
-import i18n from '../../i18n';
+import i18n, { LANGUAGES, setLanguage } from '../../i18n';
 
 export default function LoginScreen() {
   const { loginSession } = useAuth();
   const { t } = useTranslation();
   const { colors, isDark } = useTheme();
+  const teal = '#047857';
 
   // Login Mode: 'password' | 'otp'
   const [loginMode, setLoginMode] = useState<'password' | 'otp'>('password');
@@ -56,6 +57,7 @@ export default function LoginScreen() {
   const [forgotModalVisible, setForgotModalVisible] = useState(false);
   const [forgotEmail, setForgotEmail] = useState('');
   const [forgotLoading, setForgotLoading] = useState(false);
+  const [langModalVisible, setLangModalVisible] = useState(false);
 
   useEffect(() => {
     const initBiometrics = async () => {
@@ -119,7 +121,7 @@ export default function LoginScreen() {
     } else if (role === 'EMPLOYEE') {
       router.replace(designation ? '/(app)/dashboard' : '/(app)/employee-dashboard');
     } else if (role === 'TEAM_MEMBER') {
-      router.replace('/(app)/team-dashboard');
+      router.replace('/(app)/partner-dashboard');
     } else {
       router.replace('/(app)/partner-dashboard');
     }
@@ -281,7 +283,7 @@ export default function LoginScreen() {
 
           <TouchableOpacity
             style={[styles.langBtn, { backgroundColor: colors.bgSecondary, borderColor: colors.border }]}
-            onPress={() => router.push('/(public)/language-settings')}
+            onPress={() => setLangModalVisible(true)}
             activeOpacity={0.7}
           >
             <Icon name="globe" size={16} color={colors.text} />
@@ -298,7 +300,7 @@ export default function LoginScreen() {
             {/* Welcome Badge */}
             <View style={styles.welcomeBadge}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Icon name="hand-left" size={14} color={colors.primary} />
+                <Icon name="hand-left" size={14} color={teal} />
                 <Text style={styles.welcomeBadgeText}>{t('auth.welcomeBack')}</Text>
               </View>
             </View>
@@ -306,7 +308,7 @@ export default function LoginScreen() {
             {/* Headline */}
             <Text style={[styles.loginTitle, { color: colors.text }]}>
               {t('auth.loginToYour')}{' '}
-              <Text style={{ color: colors.primary }}>{t('auth.accountWord')}</Text>
+              <Text style={{ color: teal }}>{t('auth.accountWord')}</Text>
             </Text>
 
             {/* ── TABS SWITCHER: Password vs OTP ── */}
@@ -325,12 +327,12 @@ export default function LoginScreen() {
                 <Icon
                   name="lock"
                   size={14}
-                  color={loginMode === 'password' ? colors.primary : colors.textLight}
+                  color={loginMode === 'password' ? teal : colors.textLight}
                 />
                 <Text
                   style={[
                     styles.tabBtnText,
-                    { color: loginMode === 'password' ? colors.primary : colors.textLight },
+                    { color: loginMode === 'password' ? teal : colors.textLight },
                   ]}
                 >
                   {t('auth.passwordTab')}
@@ -351,12 +353,12 @@ export default function LoginScreen() {
                 <Icon
                   name="device"
                   size={14}
-                  color={loginMode === 'otp' ? colors.primary : colors.textLight}
+                  color={loginMode === 'otp' ? teal : colors.textLight}
                 />
                 <Text
                   style={[
                     styles.tabBtnText,
-                    { color: loginMode === 'otp' ? colors.primary : colors.textLight },
+                    { color: loginMode === 'otp' ? teal : colors.textLight },
                   ]}
                 >
                   {t('auth.otpTab')}
@@ -413,14 +415,14 @@ export default function LoginScreen() {
                     />
                     <View style={{ alignItems: 'flex-end', marginTop: 6 }}>
                       <TouchableOpacity onPress={() => setForgotModalVisible(true)}>
-                        <Text style={[styles.forgotLink, { color: colors.primary }]}>{t('auth.forgotPassword')}</Text>
+                        <Text style={[styles.forgotLink, { color: teal }]}>{t('auth.forgotPassword')}</Text>
                       </TouchableOpacity>
                     </View>
                   </View>
 
                   {/* Primary Sign In Button */}
                   <TouchableOpacity
-                    style={[styles.submitBtn, { backgroundColor: colors.primary }]}
+                    style={[styles.submitBtn, { backgroundColor: teal }]}
                     onPress={handlePasswordLogin}
                     disabled={loading || otpRequired}
                     activeOpacity={0.85}
@@ -442,7 +444,7 @@ export default function LoginScreen() {
 
                   {otpRequired && (
                     <TouchableOpacity onPress={() => setLoginMode('otp')} style={{ alignItems: 'center', marginTop: 4 }}>
-                      <Text style={{ fontSize: 12.5, fontWeight: '700', color: colors.primary }}>
+                      <Text style={{ fontSize: 12.5, fontWeight: '700', color: teal }}>
                         {t('auth.switchToOtp')}
                       </Text>
                     </TouchableOpacity>
@@ -478,7 +480,7 @@ export default function LoginScreen() {
                   )}
                   {!otpSent ? (
                     <TouchableOpacity
-                      style={[styles.submitBtn, { backgroundColor: colors.primary, marginTop: 12 }]}
+                      style={[styles.submitBtn, { backgroundColor: teal, marginTop: 12 }]}
                       onPress={handleSendOtp}
                       disabled={loading || cooldownSeconds > 0}
                       activeOpacity={0.85}
@@ -510,7 +512,7 @@ export default function LoginScreen() {
                             setOtp('');
                           }}
                         >
-                          <Text style={[styles.editLink, { color: colors.primary }]}>{t('auth.change')}</Text>
+                          <Text style={[styles.editLink, { color: teal }]}>{t('auth.change')}</Text>
                         </TouchableOpacity>
                       </View>
 
@@ -541,7 +543,7 @@ export default function LoginScreen() {
                           </Text>
                         ) : (
                           <TouchableOpacity onPress={handleSendOtp} disabled={loading}>
-                            <Text style={[styles.resendLink, { color: colors.primary }]}>
+                            <Text style={[styles.resendLink, { color: teal }]}>
                               {t('auth.sendVerificationOtp')}
                             </Text>
                           </TouchableOpacity>
@@ -550,7 +552,7 @@ export default function LoginScreen() {
 
                       {/* Verify & Login Button */}
                       <TouchableOpacity
-                        style={[styles.submitBtn, { backgroundColor: colors.primary }]}
+                        style={[styles.submitBtn, { backgroundColor: teal }]}
                         onPress={handleOtpLogin}
                         disabled={loading}
                         activeOpacity={0.85}
@@ -576,7 +578,7 @@ export default function LoginScreen() {
                 {t('auth.dontHaveAccount')}{' '}
               </Text>
               <TouchableOpacity onPress={() => router.push('/(auth)/register')}>
-                <Text style={[styles.signUpLink, { color: colors.primary }]}>{t('auth.signUpAsPartner')}</Text>
+                <Text style={[styles.signUpLink, { color: teal }]}>{t('auth.signUpAsPartner')}</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -602,7 +604,7 @@ export default function LoginScreen() {
 
           {/* Chatbot Floating Button */}
           <TouchableOpacity
-            style={[styles.chatbotFab, { backgroundColor: colors.primary }]}
+            style={[styles.chatbotFab, { backgroundColor: teal }]}
             onPress={() => router.push('/(public)/chatbot')}
             activeOpacity={0.85}
           >
@@ -643,7 +645,7 @@ export default function LoginScreen() {
                 </TouchableOpacity>
 
                 <TouchableOpacity
-                  style={[styles.modalSendBtn, { backgroundColor: colors.primary }]}
+                  style={[styles.modalSendBtn, { backgroundColor: teal }]}
                   onPress={handleForgotPassword}
                   disabled={forgotLoading}
                 >
@@ -654,6 +656,54 @@ export default function LoginScreen() {
                   )}
                 </TouchableOpacity>
               </View>
+            </View>
+          </View>
+        </Modal>
+        {/* ── LANGUAGE PICKER MODAL ── */}
+        <Modal
+          visible={langModalVisible}
+          transparent
+          animationType="fade"
+          onRequestClose={() => setLangModalVisible(false)}
+        >
+          <View style={styles.modalOverlay}>
+            <View style={[styles.modalBox, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              <Text style={[styles.modalTitle, { color: colors.text }]}>{t('common.selectLanguage', 'Select Language')}</Text>
+              <ScrollView style={{ maxHeight: 340 }} showsVerticalScrollIndicator={false}>
+                {LANGUAGES.map((lang) => {
+                  const selected = i18n.language === lang.code;
+                  return (
+                    <TouchableOpacity
+                      key={lang.code}
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        paddingVertical: 12,
+                        paddingHorizontal: 12,
+                        borderRadius: 10,
+                        backgroundColor: selected ? '#E8F7EF' : 'transparent',
+                        marginBottom: 4,
+                      }}
+                      onPress={async () => {
+                        await setLanguage(lang.code);
+                        setLangModalVisible(false);
+                      }}
+                    >
+                      <Text style={{ fontSize: 14, fontWeight: selected ? '700' : '600', color: selected ? teal : colors.text }}>
+                        {lang.nativeLabel} ({lang.label})
+                      </Text>
+                      {selected ? <Icon name="checkmark" size={18} color={teal} /> : null}
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+              <TouchableOpacity
+                style={{ alignSelf: 'flex-end', marginTop: 10, paddingHorizontal: 14, paddingVertical: 8 }}
+                onPress={() => setLangModalVisible(false)}
+              >
+                <Text style={{ fontSize: 13, fontWeight: '700', color: colors.textMid }}>{t('common.close', 'Close')}</Text>
+              </TouchableOpacity>
             </View>
           </View>
         </Modal>
@@ -720,7 +770,7 @@ const styles = StyleSheet.create({
     borderRadius: 26,
     borderWidth: 1,
     padding: 24,
-    shadowColor: '#1E40AF',
+    shadowColor: '#047857',
     shadowOffset: { width: 0, height: 12 },
     shadowOpacity: 0.10,
     shadowRadius: 32,
@@ -862,7 +912,7 @@ const styles = StyleSheet.create({
     height: 48,
     borderRadius: 12,
     marginTop: 6,
-    shadowColor: '#1B74BB',
+    shadowColor: '#047857',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.25,
     shadowRadius: 10,

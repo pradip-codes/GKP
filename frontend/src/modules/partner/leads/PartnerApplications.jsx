@@ -919,7 +919,7 @@ export default function PartnerApplications() {
       return { label: 'Operational Verified', bg: '#8b5cf615', color: '#8b5cf6', border: '#8b5cf630', icon: CheckCircle2 };
     }
     if (s === 'details_submitted' || s === 'submitted' || s === 'under_review') {
-      return { label: 'Details Submitted', bg: '#3b82f615', color: '#3b82f6', border: '#3b82f630', icon: Clock };
+      return { label: 'Details Submitted', bg: '#10b98115', color: '#10b981', border: '#10b98130', icon: Clock };
     }
     if (s === 'rejected' || s === 'cancelled') {
       return { label: 'Rejected', bg: '#ef444415', color: '#ef4444', border: '#ef444430', icon: XCircle };
@@ -939,7 +939,7 @@ export default function PartnerApplications() {
       return { label: 'Linked share', color: '#14b8a6', bg: '#14b8a618', border: '#14b8a640' };
     }
     if (p.includes('direct') || p.includes('bank') || p.includes('partner_self')) {
-      return { label: 'Direct Bank Process', color: '#3b82f6', bg: '#3b82f618', border: '#3b82f640' };
+      return { label: 'Direct Bank Process', color: '#10b981', bg: '#10b98118', border: '#10b98140' };
     }
     return { label: 'Lead punching', color: '#8b5cf6', bg: '#8b5cf618', border: '#8b5cf640' };
   };
@@ -1239,7 +1239,7 @@ export default function PartnerApplications() {
                             <Share2 size={12} /> Share
                           </button>
                           <button onClick={() => handleOpenViewModal(app)}
-                            style={{ padding: '6px 10px', borderRadius: 8, border: `1px solid #3b82f640`, background: '#3b82f615', color: '#3b82f6', fontWeight: 700, fontSize: 11, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4 }}>
+                            style={{ padding: '6px 10px', borderRadius: 8, border: `1px solid #10b98140`, background: '#10b98115', color: '#10b981', fontWeight: 700, fontSize: 11, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4 }}>
                             <Eye size={12} /> View
                           </button>
                           <button onClick={() => handleOpenTrackModal(app)}
@@ -1343,7 +1343,7 @@ export default function PartnerApplications() {
                                   <Share2 size={13} /> Share
                                 </button>
                                 <button onClick={() => handleOpenViewModal(app)}
-                                  style={{ padding: '6px 10px', borderRadius: 8, border: `1px solid #3b82f640`, background: '#3b82f615', color: '#3b82f6', fontWeight: 700, fontSize: 11, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                                  style={{ padding: '6px 10px', borderRadius: 8, border: `1px solid #10b98140`, background: '#10b98115', color: '#10b981', fontWeight: 700, fontSize: 11, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                                   <Eye size={13} /> View
                                 </button>
                                 <button onClick={() => handleOpenTrackModal(app)}
@@ -1876,7 +1876,7 @@ export default function PartnerApplications() {
 
         const finalStatusVal = d.final_status || pd.final_status || d.status || viewApp.status || 'In Process';
         const lowerFinalSt = String(finalStatusVal).toLowerCase();
-        let finalStatusColor = '#3b82f6';
+        let finalStatusColor = '#10b981';
         if (lowerFinalSt.includes('approve') || lowerFinalSt.includes('disburs')) finalStatusColor = '#10b981';
         else if (lowerFinalSt.includes('decline') || lowerFinalSt.includes('reject')) finalStatusColor = '#ef4444';
         else if (lowerFinalSt.includes('etq') || lowerFinalSt.includes('error') || lowerFinalSt.includes('pending')) finalStatusColor = '#f59e0b';
@@ -1891,7 +1891,7 @@ export default function PartnerApplications() {
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 4 }}>
                     <h3 style={{ margin: 0, fontSize: 17, fontWeight: 800, color: textPrimary }}>APPLICATION DETAILS</h3>
                     {isHdfcBank && (
-                      <span style={{ fontSize: 10, fontWeight: 800, padding: '2px 8px', borderRadius: 12, background: '#1e3a8a20', color: '#2563eb', border: '1px solid #2563eb40' }}>
+                      <span style={{ fontSize: 10, fontWeight: 800, padding: '2px 8px', borderRadius: 12, background: '#14532d20', color: '#059669', border: '1px solid #05966940' }}>
                         HDFC BANK
                       </span>
                     )}
@@ -2084,8 +2084,8 @@ export default function PartnerApplications() {
                   </div>
 
                   {/* Section 2: Operational Stage & Remarks */}
-                  <div style={{ background: isDark ? '#1a2234' : '#eff6ff', borderRadius: 14, padding: 14, border: '1px solid #3b82f640' }}>
-                    <h4 style={{ margin: '0 0 10px', fontSize: 12, fontWeight: 800, color: '#2563eb', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                  <div style={{ background: isDark ? '#1a2234' : '#ecfdf5', borderRadius: 14, padding: 14, border: '1px solid #10b98140' }}>
+                    <h4 style={{ margin: '0 0 10px', fontSize: 12, fontWeight: 800, color: '#059669', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                       {isSmartEmi ? 'Smart EMI Operational Stage & Remarks' : isLoanOnCreditCard ? 'Loan on Credit Card Operational Stage & Remarks' : 'Operational Stage & Remarks'}
                     </h4>
                     
@@ -2104,7 +2104,7 @@ export default function PartnerApplications() {
                                     alert(`📋 Copied Bank Application Number: ${displayBankAppNum}`);
                                   }}
                                   title="Copy Bank Application Number"
-                                  style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: '#2563eb', padding: '2px 4px', display: 'inline-flex', alignItems: 'center' }}
+                                  style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: '#059669', padding: '2px 4px', display: 'inline-flex', alignItems: 'center' }}
                                 >
                                   <Copy size={13} />
                                 </button>
@@ -2162,7 +2162,7 @@ export default function PartnerApplications() {
                           {/* Remarks */}
                           <div style={{ gridColumn: 'span 2' }}>
                             <div style={{ color: textMuted, fontSize: 10, fontWeight: 700 }}>OPERATION / USER REMARK</div>
-                            <div style={{ fontWeight: 700, color: '#1e3a8a', background: isDark ? '#1e293b' : '#eff6ff', padding: '6px 10px', borderRadius: '6px', marginTop: 4 }}>
+                            <div style={{ fontWeight: 700, color: '#14532d', background: isDark ? '#1e293b' : '#ecfdf5', padding: '6px 10px', borderRadius: '6px', marginTop: 4 }}>
                               {userRemarkVal}
                             </div>
                           </div>
@@ -2197,7 +2197,7 @@ export default function PartnerApplications() {
                                     alert(`📋 Copied Bank Application Number: ${displayBankAppNum}`);
                                   }}
                                   title="Copy Bank Application Number"
-                                  style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: '#2563eb', padding: '2px 4px', display: 'inline-flex', alignItems: 'center' }}
+                                  style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: '#059669', padding: '2px 4px', display: 'inline-flex', alignItems: 'center' }}
                                 >
                                   <Copy size={13} />
                                 </button>
@@ -2250,7 +2250,7 @@ export default function PartnerApplications() {
                           {/* Remarks */}
                           <div style={{ gridColumn: 'span 2' }}>
                             <div style={{ color: textMuted, fontSize: 10, fontWeight: 700 }}>OPERATION / USER REMARK</div>
-                            <div style={{ fontWeight: 700, color: '#1e3a8a', background: isDark ? '#1e293b' : '#eff6ff', padding: '6px 10px', borderRadius: '6px', marginTop: 4 }}>
+                            <div style={{ fontWeight: 700, color: '#14532d', background: isDark ? '#1e293b' : '#ecfdf5', padding: '6px 10px', borderRadius: '6px', marginTop: 4 }}>
                               {userRemarkVal}
                             </div>
                           </div>
@@ -2285,7 +2285,7 @@ export default function PartnerApplications() {
                                     alert(`📋 Copied Bank Application Number: ${displayBankAppNum}`);
                                   }}
                                   title="Copy Bank Application Number"
-                                  style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: '#2563eb', padding: '2px 4px', display: 'inline-flex', alignItems: 'center' }}
+                                  style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: '#059669', padding: '2px 4px', display: 'inline-flex', alignItems: 'center' }}
                                 >
                                   <Copy size={13} />
                                 </button>
@@ -2333,7 +2333,7 @@ export default function PartnerApplications() {
                           {/* Remarks */}
                           <div style={{ gridColumn: 'span 2' }}>
                             <div style={{ color: textMuted, fontSize: 10, fontWeight: 700 }}>OPERATION / USER REMARK</div>
-                            <div style={{ fontWeight: 700, color: '#1e3a8a', background: isDark ? '#1e293b' : '#eff6ff', padding: '6px 10px', borderRadius: '6px', marginTop: 4 }}>
+                            <div style={{ fontWeight: 700, color: '#14532d', background: isDark ? '#1e293b' : '#ecfdf5', padding: '6px 10px', borderRadius: '6px', marginTop: 4 }}>
                               {userRemarkVal}
                             </div>
                           </div>
@@ -2363,8 +2363,8 @@ export default function PartnerApplications() {
                             type="button"
                             onClick={() => window.open('https://agentapp.ddp.hdfcbank.com/dsa-agent-portal/welcome', '_blank')}
                             style={{
-                              padding: '7px 14px', borderRadius: 10, border: '1px solid #2563eb40',
-                              background: '#2563eb15', color: '#2563eb', fontSize: 11, fontWeight: 800,
+                              padding: '7px 14px', borderRadius: 10, border: '1px solid #05966940',
+                              background: '#05966915', color: '#059669', fontSize: 11, fontWeight: 800,
                               cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6
                             }}
                           >
@@ -2384,8 +2384,8 @@ export default function PartnerApplications() {
                             }
                           }}
                           style={{
-                            padding: '7px 14px', borderRadius: 10, border: '1px solid #2563eb40',
-                            background: '#2563eb15', color: '#2563eb', fontSize: 11, fontWeight: 800,
+                            padding: '7px 14px', borderRadius: 10, border: '1px solid #05966940',
+                            background: '#05966915', color: '#059669', fontSize: 11, fontWeight: 800,
                             cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6
                           }}
                         >
@@ -2497,8 +2497,8 @@ export default function PartnerApplications() {
 
               {/* Operational Summary Header Box */}
               {((trackApp.bank_application_number || trackApp.bank_ref_number) || (trackApp.vkyc_status && trackApp.vkyc_status !== 'Pending') || trackApp.vkyc_url) && (
-                <div style={{ background: isDark ? '#1a2234' : '#eff6ff', border: '1px solid #3b82f640', borderRadius: 14, padding: 14, marginBottom: 18 }}>
-                  <div style={{ fontSize: 11, fontWeight: 800, color: '#2563eb', textTransform: 'uppercase', marginBottom: 8 }}>Current Application Information</div>
+                <div style={{ background: isDark ? '#1a2234' : '#ecfdf5', border: '1px solid #10b98140', borderRadius: 14, padding: 14, marginBottom: 18 }}>
+                  <div style={{ fontSize: 11, fontWeight: 800, color: '#059669', textTransform: 'uppercase', marginBottom: 8 }}>Current Application Information</div>
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, fontSize: 12 }}>
                     {(trackApp.bank_application_number || trackApp.bank_ref_number) && (
                       <div>
@@ -2528,7 +2528,7 @@ export default function PartnerApplications() {
                             alert("Link not assigned");
                           }
                         }}
-                        style={{ background: 'none', border: 'none', color: '#2563eb', fontWeight: 700, cursor: 'pointer', padding: 0, textDecoration: 'underline' }}
+                        style={{ background: 'none', border: 'none', color: '#059669', fontWeight: 700, cursor: 'pointer', padding: 0, textDecoration: 'underline' }}
                       >
                         Open VKYC Link
                       </button>

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
-  RefreshControl, ActivityIndicator,
+  RefreshControl, ActivityIndicator, Alert, useWindowDimensions,
 } from 'react-native';
 import { useTheme } from '../../contexts/ThemeContext';
 import { Icon } from '../../components/Icon';
@@ -12,6 +12,7 @@ import {
   EmployeeProfileData,
   EmployeeTeamMember,
 } from '../../services/employee.service';
+import { buildCsvString, exportCsvFile, maskMobileLast4 } from '../../utils/csvExport';
 import i18n from '../../i18n';
 import { useTranslation } from 'react-i18next';
 
@@ -20,6 +21,9 @@ const ACCENT = '#0F766E';
 export default function EmployeeTeamScreen() {
   useTranslation(); // subscribe to language changes
   const { colors, isDark } = useTheme();
+  const { width } = useWindowDimensions();
+  const isTablet = width >= 768;
+  const styles = React.useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -60,9 +64,39 @@ export default function EmployeeTeamScreen() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(true)} tintColor={ACCENT} />}
       >
         {/* Header — website: eyebrow + title */}
-        <View style={{ marginBottom: 16 }}>
-          <Text style={{ fontSize: 11, fontWeight: '800', color: ACCENT, textTransform: 'uppercase', letterSpacing: 0.5 }}>{i18n.t('employee_team.hierarchy_control','Hierarchy Control')} </Text>
-          <Text style={{ fontSize: 22, fontWeight: '900', color: colors.text }}>{i18n.t('employee_team.my_team_reporting_hierarchy','My Team & Reporting Hierarchy')} </Text>
+        <View style={{ marginBottom: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
+          <View style={{ flex: 1, minWidth: 180 }}>
+            <Text style={{ fontSize: 11, fontWeight: '800', color: ACCENT, textTransform: 'uppercase', letterSpacing: 0.5 }}>{i18n.t('employee_team.hierarchy_control','Hierarchy Control')} </Text>
+            <Text style={{ fontSize: isTablet ? 26 : 21, fontWeight: '900', color: colors.text }}>{i18n.t('employee_team.my_team_reporting_hierarchy','My Team & Reporting Hierarchy')} </Text>
+          </View>
+          {team.length > 0 && (
+            <TouchableOpacity
+              onPress={async () => {
+                try {
+                  const headers = ['Employee Code', 'Member Name', 'Mobile', 'Role', 'Onboarding %', 'Status'];
+                  const rows = team.map((m: any) => [
+                    empCode(m),
+                    m.full_name || 'N/A',
+                    maskMobileLast4(m.mobile_number, false),
+                    m.designation || 'Team Member',
+                    `${m.overall_progress ?? 20}%`,
+                    m.activation_status || 'PENDING',
+                  ]);
+                  await exportCsvFile(
+                    `my_team_${new Date().toISOString().split('T')[0]}.csv`,
+                    buildCsvString(headers, rows),
+                    'Export My Team CSV'
+                  );
+                } catch (e: any) {
+                  Alert.alert('Export Failed', e?.message || 'Could not export team data');
+                }
+              }}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: ACCENT, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10 }}
+            >
+              <Icon name="download" size={14} color="#fff" />
+              <Text style={{ fontSize: 12, fontWeight: '800', color: '#fff' }}>CSV</Text>
+            </TouchableOpacity>
+          )}
         </View>
 
         {/* Team table card */}
@@ -140,7 +174,7 @@ export default function EmployeeTeamScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   container: { padding: spacing.md, paddingBottom: spacing.xxl },
   card: { borderRadius: 18, borderWidth: 1 },
 });

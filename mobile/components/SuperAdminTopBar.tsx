@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, Modal, TouchableOpacity, Image, BackHandler, ScrollView } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, usePathname } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '../contexts/ThemeContext';
+import { useAuth } from '../contexts/AuthContext';
 import { spacing } from '../theme/spacing';
 import { Icon } from './Icon';
 
@@ -108,25 +109,21 @@ export const SUPER_ADMIN_NAV_SECTIONS: { title: string; titleKey: string; items:
       { label: 'Products', k: 'drawer.products', icon: 'grid', route: '/(app)/product-management' },
       { label: 'Product & Employee Links', k: 'drawer.productEmployeeLinks', icon: 'link', route: '/(app)/product-links' },
       { label: 'Bank Direct Links', k: 'drawer.bankDirectLinks', icon: 'git-branch', route: '/(app)/super-admin/links' },
-      { label: 'Services Catalog', k: 'drawer.servicesCatalog', icon: 'layers', route: '/(app)/super-admin/services' },
     ],
   },
   {
     title: 'FINANCE', titleKey: 'drawer.secFinance',
     items: [
       { label: 'Wallet & Settlements', k: 'drawer.walletSettlements', icon: 'wallet', route: '/(app)/super-admin/wallet' },
-      { label: 'Employee Incentives', k: 'drawer.employeeIncentives', icon: 'gift', route: '/(app)/employee-incentives' },
+      { label: 'Employee Incentives', k: 'drawer.employeeIncentives', icon: 'gift', route: '/(app)/super-admin/incentives' },
       { label: 'Partner Commissions', k: 'drawer.partnerCommissions', icon: 'cash', route: '/(app)/super-admin/commissions' },
       { label: 'Commission Rules', k: 'drawer.commissionRules', icon: 'options', route: '/(app)/commission-rules' },
-      { label: 'Manage Commissions', k: 'drawer.manageCommissions', icon: 'receipt', route: '/(app)/manage-commissions' },
     ],
   },
   {
     title: 'MODIFY WEBSITE & PROMOTIONS', titleKey: 'drawer.secModifyWebsite',
     items: [
-      { label: 'Banners', k: 'drawer.banners', icon: 'image', route: '/(app)/super-admin/banners' },
       { label: 'Contest Manager', k: 'drawer.contestManager', icon: 'trophy', route: '/(app)/super-admin/contests' },
-      { label: 'Homepage Sections', k: 'drawer.homepageSections', icon: 'albums', route: '/(app)/super-admin/sections' },
       { label: 'Links', k: 'drawer.links', icon: 'link', route: '/(app)/super-admin/links' },
     ],
   },
@@ -144,7 +141,7 @@ export const SUPER_ADMIN_NAV_SECTIONS: { title: string; titleKey: string; items:
       { label: 'Referral Analytics', k: 'drawer.referralAnalytics', icon: 'git-network', route: '/(app)/referral-analytics' },
       { label: 'Penalty Settings', k: 'drawer.penaltySettings', icon: 'warning', route: '/(app)/super-admin/penalty-settings' },
       { label: 'Settings', k: 'drawer.settings', icon: 'settings', route: '/(app)/super-admin/settings' },
-      { label: 'Profile', k: 'drawer.profile', icon: 'person-circle', route: '/(app)/profile' },
+      { label: 'Profile', k: 'drawer.profile', icon: 'person-circle', route: '/(app)/super-admin/profile' },
     ],
   },
 ];
@@ -157,6 +154,7 @@ interface SuperAdminNavDrawerProps {
 /** Full-screen navigation drawer mirroring the website sidebar categories. */
 export function SuperAdminNavDrawer({ visible, onClose }: SuperAdminNavDrawerProps) {
   const router = useRouter();
+  const pathname = usePathname();
   const { t } = useTranslation();
   const { colors: themeColors, isDark } = useTheme();
   const [activeSection, setActiveSection] = useState<string | null>(null);
@@ -173,7 +171,7 @@ export function SuperAdminNavDrawer({ visible, onClose }: SuperAdminNavDrawerPro
 
   const navigate = (route: string) => {
     onClose();
-    router.push(route as any);
+    router.navigate(route as any);
   };
 
   return (
@@ -224,18 +222,26 @@ export function SuperAdminNavDrawer({ visible, onClose }: SuperAdminNavDrawerPro
             {SUPER_ADMIN_NAV_SECTIONS.filter((s) => !activeSection || s.title === activeSection).map((section) => (
               <View key={section.title} style={styles.navSection}>
                 <Text style={[styles.navSectionTitle, { color: themeColors.textLight }]}>{t(section.titleKey)}</Text>
-                {section.items.map((item) => (
-                  <TouchableOpacity
-                    key={item.label}
-                    style={[styles.navItem, { borderBottomColor: themeColors.border }]}
-                    onPress={() => navigate(item.route)}
-                    activeOpacity={0.7}
-                  >
-                    <Icon name={item.icon} size={18} color={themeColors.textMid || themeColors.textLight} />
-                    <Text style={[styles.navItemText, { color: isDark ? themeColors.text : '#1F2937' }]}>{t(item.k)}</Text>
-                    <Icon name="chevron-right" size={16} color={themeColors.textLight} />
-                  </TouchableOpacity>
-                ))}
+                {section.items.map((item) => {
+                  const cleanRoute = item.route.replace('/(app)', '');
+                  const isActive = pathname === cleanRoute || pathname.startsWith(cleanRoute + '/');
+                  return (
+                    <TouchableOpacity
+                      key={item.label}
+                      style={[
+                        styles.navItem,
+                        { borderBottomColor: themeColors.border },
+                        isActive && { backgroundColor: themeColors.primary + '14' },
+                      ]}
+                      onPress={() => navigate(item.route)}
+                      activeOpacity={0.7}
+                    >
+                      <Icon name={item.icon} size={18} color={isActive ? themeColors.primary : (themeColors.textMid || themeColors.textLight)} />
+                      <Text style={[styles.navItemText, { color: isActive ? themeColors.primary : (isDark ? themeColors.text : '#1F2937'), fontWeight: isActive ? '700' : '600' }]}>{t(item.k)}</Text>
+                      <Icon name="chevron-right" size={16} color={isActive ? themeColors.primary : themeColors.textLight} />
+                    </TouchableOpacity>
+                  );
+                })}
               </View>
             ))}
           </ScrollView>
@@ -253,7 +259,7 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     paddingHorizontal: spacing.sm,
     paddingVertical: 8,
-    marginBottom: spacing.md,
+    marginBottom: 10,
     borderWidth: 1,
   },
   navbarLeft: { flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 },

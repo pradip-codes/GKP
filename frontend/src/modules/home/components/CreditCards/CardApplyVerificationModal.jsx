@@ -145,7 +145,7 @@ export default function CardApplyVerificationModal({ card, onClose, C }) {
     text: C.text || '#1e293b',
     muted: C.textLight || '#64748b',
     border: C.border || '#e2e8f0',
-    primary: C.teal || '#0ea5e9',
+    primary: C.teal || '#10b981',
     danger: C.red || '#dc2626'
   };
   const fieldStyle = {

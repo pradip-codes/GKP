@@ -173,8 +173,8 @@ export default function LivenessState({
             width: '32px',
             height: '32px',
             borderRadius: '10px',
-            background: '#EFF6FF',
-            color: '#0B74F6',
+            background: '#ecfdf5',
+            color: '#10b981',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center'
@@ -199,9 +199,9 @@ export default function LivenessState({
         <span style={{
           fontSize: '12px',
           fontWeight: 800,
-          color: '#0B74F6',
-          background: '#EFF6FF',
-          border: '1px solid #DBEAFE',
+          color: '#10b981',
+          background: '#ecfdf5',
+          border: '1px solid #d1fae5',
           padding: '3px 10px',
           borderRadius: '12px'
         }}>
@@ -211,8 +211,8 @@ export default function LivenessState({
 
       {/* Center Guidance Hint Banner */}
       <div style={{
-        background: '#F0F9FF',
-        border: '1px solid #BAE6FD',
+        background: '#ecfdf5',
+        border: '1px solid #a7f3d0',
         borderRadius: '12px',
         padding: '10px 14px',
         marginBottom: '14px',
@@ -220,10 +220,10 @@ export default function LivenessState({
         alignItems: 'center',
         gap: '10px',
         fontSize: '12.5px',
-        color: '#0369A1',
+        color: '#047857',
         fontWeight: 600
       }}>
-        <Sparkles size={18} style={{ color: '#0284C7', flexShrink: 0 }} />
+        <Sparkles size={18} style={{ color: '#059669', flexShrink: 0 }} />
         <span>
           Click <strong>"Start video"</strong> below, then align your face and upper body within the circular silhouette outline when the camera activates.
         </span>
@@ -265,7 +265,7 @@ export default function LivenessState({
       }}>
         {/* Progress Dots */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#0B74F6' }} />
+          <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#10b981' }} />
           <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#E5E7EB' }} />
           <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#E5E7EB' }} />
           <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#E5E7EB' }} />

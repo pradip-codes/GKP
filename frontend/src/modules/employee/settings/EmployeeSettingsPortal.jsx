@@ -243,7 +243,7 @@ export default function EmployeeSettingsPortal() {
                   borderRadius: isMobile ? '20px' : '12px', 
                   border: isMobile && activeTab !== t.id ? `1px solid ${C.border}` : 'none', 
                   cursor: 'pointer',
-                  background: activeTab === t.id ? (C.teal || '#0F766E') : (isMobile ? C.bgSecondary : 'transparent'),
+                  background: activeTab === t.id ? (C.teal || '#047857') : (isMobile ? C.bgSecondary : 'transparent'),
                   color: activeTab === t.id ? '#ffffff' : C.textMid,
                   fontWeight: activeTab === t.id ? 800 : 600, 
                   fontSize: isMobile ? '12px' : '13px',
@@ -543,7 +543,7 @@ export default function EmployeeSettingsPortal() {
                 </div>
                 <div style={{ background: C.bgSecondary, padding: '12px 14px', borderRadius: '12px', border: `1px solid ${C.border}` }}>
                   <span style={{ fontSize: '11px', color: C.textMid, fontWeight: 800, textTransform: 'uppercase' }}>Target & Incentives</span>
-                  <strong style={{ display: 'block', fontSize: '13.5px', color: '#3B82F6', marginTop: '2px' }}>
+                  <strong style={{ display: 'block', fontSize: '13.5px', color: '#10b981', marginTop: '2px' }}>
                     {jDetails.target_applicable ? 'Standard Incentive Model' : 'Performance Tier Matrix'}
                   </strong>
                 </div>

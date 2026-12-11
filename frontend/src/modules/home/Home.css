@@ -18,7 +18,7 @@ body{
 
 .header{
   height:70px;
-  background:#0d6efd;
+  background:#059669;
   display:flex;
   align-items:center;
   justify-content:space-between;
@@ -57,8 +57,8 @@ body{
   min-width:280px;
   background:linear-gradient(
   135deg,
-  #0d6efd,
-  #00c2ff
+  #059669,
+  #34d399
   );
   color:white;
   border-radius:18px;
@@ -82,7 +82,7 @@ body{
 
 .wallet-card h1{
   margin-top:10px;
-  color:#0d6efd;
+  color:#059669;
 }
 
 .wallet-row{
@@ -94,7 +94,7 @@ body{
 .wallet-card button{
   width:100%;
   border:none;
-  background:#0d6efd;
+  background:#059669;
   color:white;
   padding:12px;
   border-radius:12px;
@@ -126,7 +126,7 @@ body{
 
 .service-icon{
   font-size:28px;
-  color:#0d6efd;
+  color:#059669;
   margin-bottom:8px;
 }
 
@@ -143,7 +143,7 @@ body{
   left:0;
   right:0;
   height:70px;
-  background:#001f54;
+  background:#052e16;
   color:white;
   display:flex;
   justify-content:space-around;

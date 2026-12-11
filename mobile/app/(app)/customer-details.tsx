@@ -13,7 +13,6 @@ import {
 } from 'react-native';
 import { useLocalSearchParams, router } from 'expo-router';
 import { useTheme } from '../../contexts/ThemeContext';
-import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { spacing } from '../../theme/spacing';
 import { Card, StatusBadge, LoadingState, ErrorState, Button } from '../../components';
@@ -42,6 +41,8 @@ const maskMobile = (mobile?: string) => {
 };
 
 export default function CustomerDetailsScreen() {
+  const { colors, isDark } = useTheme();
+  const styles = React.useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   useTranslation(); // subscribe to language changes
   const { id } = useLocalSearchParams<{ id: string }>();
 
@@ -843,7 +844,7 @@ export default function CustomerDetailsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.bg,

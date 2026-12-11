@@ -54,7 +54,7 @@ export default function MyIncentives() {
     } else if (['PENDING', 'HOLD', 'ON_HOLD', 'HELD', 'HELD_APPFILE_PENDING', 'HELD_TARGET_PENDING'].includes(s)) {
       return <span style={{ padding: '4px 10px', borderRadius: '12px', fontSize: '11px', fontWeight: 800, background: '#F59E0B20', color: '#F59E0B', border: '1px solid #F59E0B40' }}>PENDING</span>;
     } else if (s === 'IN_REVIEW') {
-      return <span style={{ padding: '4px 10px', borderRadius: '12px', fontSize: '11px', fontWeight: 800, background: '#3B82F620', color: '#3B82F6', border: '1px solid #3B82F640' }}>IN REVIEW</span>;
+      return <span style={{ padding: '4px 10px', borderRadius: '12px', fontSize: '11px', fontWeight: 800, background: '#10b98120', color: '#10b981', border: '1px solid #10b98140' }}>IN REVIEW</span>;
     } else {
       return <span style={{ padding: '4px 10px', borderRadius: '12px', fontSize: '11px', fontWeight: 800, background: '#EF444420', color: '#EF4444', border: '1px solid #EF444440' }}>REJECTED</span>;
     }
@@ -145,7 +145,7 @@ export default function MyIncentives() {
           </div>
 
           <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '20px', padding: '20px', display: 'flex', alignItems: 'center', gap: '16px' }}>
-            <div style={{ width: '48px', height: '48px', borderRadius: '14px', background: '#3B82F615', color: '#3B82F6', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '20px' }}>
+            <div style={{ width: '48px', height: '48px', borderRadius: '14px', background: '#10b98115', color: '#10b981', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '20px' }}>
               <FaCheckCircle />
             </div>
             <div>

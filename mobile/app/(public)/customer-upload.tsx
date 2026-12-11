@@ -13,9 +13,9 @@ import {
 } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
-import * as FileSystem from 'expo-file-system';
+import * as FileSystem from 'expo-file-system/legacy';
 import { router, useLocalSearchParams } from 'expo-router';
-import { colors } from '../../theme/colors';
+import { useTheme } from '../../contexts/ThemeContext';
 import { spacing } from '../../theme/spacing';
 import { Card } from '../../components/Card';
 import { Icon } from '../../components/Icon';
@@ -42,6 +42,8 @@ const formatFileSize = (bytes: number): string => {
 
 export default function CustomerUploadScreen() {
   useTranslation(); // subscribe to language changes
+  const { colors, isDark } = useTheme();
+  const styles = React.useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const params = useLocalSearchParams<{ token?: string }>();
   const [tokenInput, setTokenInput] = useState(params.token || '');
   const [docType, setDocType] = useState('PAN_CARD');
@@ -322,7 +324,7 @@ export default function CustomerUploadScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   container: {
     flexGrow: 1,
     padding: spacing.md,

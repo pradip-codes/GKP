@@ -3,6 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useTheme, makeS } from '../../../contexts/ThemeContext';
 import api from '../../../services/api';
+import { getApiV1Url } from '../../../config/api';
 import QuickAccessSection from './QuickAccessSection';
 import PartnerActionableQueues from './PartnerActionableQueues';
 import Customer360Drawer from './Customer360Drawer';
@@ -268,7 +269,7 @@ export default function PartnerDashboardComponent({ partner }) {
   const partnerId = partner?.Partner_id || partner?.partner_id || partner?.id;
   const kycStatus = partner?.kyc_status || 'pending';
   const partnerCode = partner?.partner_code || partner?.Partner_code || '';
-  const partnerName = partner?.full_name || partner?.name || partner?.first_name || 'Sanap Pratap';
+  const partnerName = partner?.full_name || partner?.name || partner?.first_name || 'Partner';
 
   useEffect(() => {
     if (!partnerId) return;
@@ -279,7 +280,7 @@ export default function PartnerDashboardComponent({ partner }) {
         const [dashRes, wallRes, teamRes, bannerRes, notifRes, leadsRes, bonusRes] = await Promise.all([
           isEmployee ? api.get('/applications/dashboard').catch(() => null) : (partnerId ? api.get(`/Partners/${partnerId}/dashboard`).catch(() => null) : Promise.resolve(null)),
           api.get('/wallet').catch(() => null),
-          api.get('team/dashboard').catch(() => null),
+          api.get('/team/dashboard').catch(() => null),
           api.get('/banners', { params: { page: 'offer' } }).catch(() => null),
           api.get('/notifications', { params: { limit: 10 } }).catch(() => null),
           api.get(isEmployee ? '/applications' : '/leads', { params: { limit: 100 } }).catch(() => null),
@@ -350,12 +351,12 @@ export default function PartnerDashboardComponent({ partner }) {
 
   // Dynamic values
   const w = walletData || { available_balance: 0, hold_balance: 0, total_earned: 0, total_withdrawn: 0 };
-  const walletBalance = `₹${parseFloat(w.available_balance || 12450).toLocaleString('en-IN', { minimumFractionDigits: 0 })}`;
-  const totalEarned = `₹${parseFloat(w.total_earned || 12450).toLocaleString('en-IN', { minimumFractionDigits: 0 })}`;
+  const walletBalance = `₹${parseFloat(w.available_balance || 0).toLocaleString('en-IN', { minimumFractionDigits: 0 })}`;
+  const totalEarned = `₹${parseFloat(w.total_earned || 0).toLocaleString('en-IN', { minimumFractionDigits: 0 })}`;
 
-  const kpiTotalApps = allLeads.length || 48;
-  const kpiApprovedApps = (Array.isArray(allLeads) ? allLeads : []).filter(lead => lead.status?.toLowerCase() === 'approved').length || 32;
-  const approvedPct = kpiTotalApps > 0 ? Math.round((kpiApprovedApps / kpiTotalApps) * 100) : 68;
+  const kpiTotalApps = allLeads.length;
+  const kpiApprovedApps = (Array.isArray(allLeads) ? allLeads : []).filter(lead => lead.status?.toLowerCase() === 'approved').length;
+  const approvedPct = kpiTotalApps > 0 ? Math.round((kpiApprovedApps / kpiTotalApps) * 100) : 0;
 
   // Recent applications list
   const getRecentApplications = () => {
@@ -378,8 +379,8 @@ export default function PartnerDashboardComponent({ partner }) {
         product: item.product_name || 'Financial Product',
         amount,
         status,
-        color: status === 'Approved' ? '#10B981' : status === 'Rejected' ? '#EF4444' : '#3B82F6',
-        bg: status === 'Approved' ? '#ECFDF5' : status === 'Rejected' ? '#FEE2E2' : '#EFF6FF'
+        color: status === 'Approved' ? '#10B981' : status === 'Rejected' ? '#EF4444' : '#10b981',
+        bg: status === 'Approved' ? '#ECFDF5' : status === 'Rejected' ? '#FEE2E2' : '#ecfdf5'
       };
     });
   };
@@ -401,8 +402,8 @@ export default function PartnerDashboardComponent({ partner }) {
       label: t('quickActions.addCustomer', 'Add Customer'),
       desc: t('quickActions.addCustomerDesc', 'Register new client profile'),
       icon: MdPeople,
-      color: '#2563EB',
-      bgLight: '#EFF6FF',
+      color: '#059669',
+      bgLight: '#ecfdf5',
       action: () => navigate(isEmployee ? '/employee/applications' : '/partner/customers', { state: { openAddModal: true } })
     },
     ...(!isEmployee ? [{
@@ -488,56 +489,6 @@ export default function PartnerDashboardComponent({ partner }) {
           </div>
         )}
 
-        {kycStatus !== 'approved' && (
-          <div
-            style={{
-              margin: '12px 0',
-              borderRadius: '16px',
-              padding: '14px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: '12px',
-              border: `1px solid ${kycStatus === 'rejected' ? '#EF4444' : '#F59E0B'}`,
-              background: kycStatus === 'rejected' ? 'rgba(239, 68, 68, 0.08)' : 'rgba(245, 158, 11, 0.08)'
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-              <span style={{ fontSize: '20px' }}>{kycStatus === 'rejected' ? '🔴' : '🟡'}</span>
-              <div>
-                <h4 style={{ fontWeight: 700, fontSize: '14px', margin: 0, color: kycStatus === 'rejected' ? '#DC2626' : '#D97706' }}>
-                  {kycStatus === 'rejected' ? 'KYC Rejected' : kycStatus === 'under_review' ? 'KYC Under Verification' : 'KYC Verification Pending'}
-                </h4>
-                <p style={{ fontSize: '12px', color: isDark ? C.textLight : '#4B5563', margin: '2px 0 0 0' }}>
-                  {kycStatus === 'rejected'
-                    ? ''
-                    : kycStatus === 'under_review'
-                    ? 'Submitted for admin review.'
-                    : 'Complete KYC to unlock full referral earnings.'}
-                </p>
-              </div>
-            </div>
-            {kycStatus !== 'under_review' && (
-              <button
-                onClick={() => navigate('/partner/kyc-centre')}
-                style={{
-                  padding: '6px 14px',
-                  borderRadius: '10px',
-                  color: '#FFFFFF',
-                  fontWeight: 700,
-                  fontSize: '12px',
-                  border: 'none',
-                  background: kycStatus === 'rejected' ? '#EF4444' : '#F59E0B',
-                  cursor: 'pointer',
-                  flexShrink: 0
-                }}
-              >
-                {kycStatus === 'rejected' ? 'Re-upload' : 'Complete KYC'}
-              </button>
-            )}
-          </div>
-        )}
-
         {/* ──── HERO BANNER SLIDER (OFFER BANNERS) ──── */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: '20px', marginBottom: '8px', paddingLeft: '4px', paddingRight: '4px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -602,7 +553,7 @@ export default function PartnerDashboardComponent({ partner }) {
                   style={{
                     width: '100%',
                     height: '100%',
-                    background: 'linear-gradient(135deg, #6E3FD6 0%, #1E40AF 100%)',
+                    background: 'linear-gradient(135deg, #6E3FD6 0%, #065f46 100%)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',

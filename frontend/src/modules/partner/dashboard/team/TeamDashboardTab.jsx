@@ -8,7 +8,7 @@ import { useTheme } from '../../../../contexts/ThemeContext';
 const KPI_CONFIGS = [
   { key: 'downline', color: '#6366f1', label: 'Total Downline', icon: Users },
   { key: 'joinings', color: '#10b981', label: 'New Joinings', icon: UserPlus },
-  { key: 'business', color: '#3b82f6', label: 'Team Business', icon: TrendingUp },
+  { key: 'business', color: '#10b981', label: 'Team Business', icon: TrendingUp },
   { key: 'commission', color: '#f59e0b', label: 'Team Commission', icon: DollarSign },
 ];
 
@@ -79,7 +79,7 @@ export default function TeamDashboardTab({ data, loading, onSelectMember }) {
       sub: 'Active recruits growth rate'
     },
     {
-      color: '#3b82f6', icon: TrendingUp, label: 'Team Business',
+      color: '#10b981', icon: TrendingUp, label: 'Team Business',
       value: fmt(data.team_business),
       badge: `${data.applications_approved} Approved`,
       sub: 'Total disbursals & credit limits'
@@ -108,7 +108,7 @@ export default function TeamDashboardTab({ data, loading, onSelectMember }) {
       ]
     },
     {
-      label: 'Applications Status', icon: FileText, iconColor: '#3b82f6',
+      label: 'Applications Status', icon: FileText, iconColor: '#10b981',
       items: [
         { val: data.applications_submitted, label: 'Total', color: textPrimary },
         { val: data.applications_pending, label: 'Pending', color: '#f59e0b' },

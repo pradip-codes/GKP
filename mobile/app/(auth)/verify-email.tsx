@@ -10,7 +10,7 @@ import {
   Alert,
 } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { colors } from '../../theme/colors';
+import { useTheme } from '../../contexts/ThemeContext';
 import { spacing } from '../../theme/spacing';
 import { Card } from '../../components/Card';
 import { Icon } from '../../components/Icon';
@@ -21,6 +21,8 @@ import { useTranslation } from 'react-i18next';
 
 export default function VerifyEmailScreen() {
   useTranslation(); // subscribe to language changes
+  const { colors, isDark } = useTheme();
+  const styles = React.useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const params = useLocalSearchParams<{ token?: string; email?: string }>();
   const [token, setToken] = useState(params.token || '');
   const [email, setEmail] = useState(params.email || '');
@@ -79,7 +81,7 @@ export default function VerifyEmailScreen() {
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
-          <Icon name="chevron-left" size={24} color="#fff" />
+          <Icon name="chevron-left" size={24} color={colors.text} />
         </TouchableOpacity>
         <View style={{ flex: 1 }}>
           <Text style={styles.headerSubtitle}>{i18n.t('verify_email.security_compliance','SECURITY & COMPLIANCE')} </Text>
@@ -113,17 +115,20 @@ export default function VerifyEmailScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   container: {
     flexGrow: 1,
     padding: spacing.md,
-    backgroundColor: '#0B1120',
+    backgroundColor: colors.bg,
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingTop: spacing.xl,
     paddingBottom: spacing.md,
+    maxWidth: 480,
+    width: '100%',
+    alignSelf: 'center',
   },
   backBtn: {
     marginRight: spacing.sm,
@@ -132,30 +137,33 @@ const styles = StyleSheet.create({
   headerSubtitle: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#94A3B8',
+    color: colors.textMid,
     letterSpacing: 1.5,
   },
   headerTitle: {
     fontSize: 22,
     fontWeight: '800',
-    color: '#fff',
+    color: colors.text,
   },
   card: {
     padding: spacing.lg,
-    borderRadius: 20,
-    backgroundColor: '#1E293B',
+    borderRadius: 8,
+    backgroundColor: colors.card,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: colors.border,
+    maxWidth: 480,
+    width: '100%',
+    alignSelf: 'center',
   },
   cardTitle: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#fff',
+    color: colors.text,
     marginBottom: 4,
   },
   cardSubtitle: {
     fontSize: 12,
-    color: colors.textLight,
+    color: colors.textMid,
     marginBottom: spacing.md,
   },
   inputLabel: {
@@ -165,31 +173,31 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   textInput: {
-    backgroundColor: '#0F172A',
+    backgroundColor: colors.inputBg,
     borderWidth: 1,
-    borderColor: '#334155',
-    borderRadius: 10,
+    borderColor: colors.inputBorder,
+    borderRadius: 8,
     paddingHorizontal: spacing.md,
     paddingVertical: 10,
     fontSize: 13,
-    color: '#fff',
+    color: colors.text,
     marginBottom: spacing.xs,
   },
   successContainer: {
     flexGrow: 1,
     padding: spacing.lg,
     justifyContent: 'center',
-    backgroundColor: '#0B1120',
+    backgroundColor: colors.bg,
   },
   successTitle: {
     fontSize: 22,
     fontWeight: '900',
-    color: '#fff',
+    color: colors.text,
     textAlign: 'center',
   },
   successSub: {
     fontSize: 13,
-    color: colors.textLight,
+    color: colors.textMid,
     marginTop: 4,
     textAlign: 'center',
   },

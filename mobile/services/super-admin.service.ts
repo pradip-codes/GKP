@@ -86,7 +86,9 @@ export const fetchBusinessStats = async (): Promise<BusinessStats> => {
 export const fetchAdminUsers = async (params: { page?: number; limit?: number; search?: string } = {}): Promise<{ admins: AdminUser[]; total: number }> => {
   try {
     const res = await apiClient.get('/superadmin/admins', { params });
-    return res.data?.data || res.data;
+    const payload = res.data?.data ?? res.data;
+    const list = Array.isArray(payload) ? payload : (payload?.admins || payload?.data || []);
+    return { admins: Array.isArray(list) ? list : [], total: payload?.total ?? (Array.isArray(list) ? list.length : 0) };
   } catch (err: any) {
     throw err.response?.data || { success: false, message: 'Failed to fetch admin users' };
   }
@@ -291,7 +293,7 @@ export const convertCandidateToEmployee = async (candidateId: string, payload: a
 
 export const rejectCandidate = async (candidateId: string, reason: string) => {
   try {
-    const res = await apiClient.post(`/hr/candidates/${candidateId}/reject`, { reason });
+    const res = await apiClient.post(`/hr/candidates/${candidateId}/reject`, { rejection_reason: reason });
     return res.data;
   } catch (err: any) {
     throw err.response?.data || { success: false, message: 'Failed to reject candidate' };
@@ -319,7 +321,7 @@ export const unassignEmployeeHierarchy = async (employeeId: string) => {
 /**
  * Fetch Partners List
  */
-export const fetchPartnersList = async (params: { search?: string; status?: string; kyc_filter?: string; page?: number; limit?: number } = {}) => {
+export const fetchPartnersList = async (params: { search?: string; status?: string; kyc_status?: string; kyc_filter?: string; page?: number; limit?: number } = {}) => {
   try {
     const res = await apiClient.get('/admin/partners', { params });
     return res.data;
@@ -409,7 +411,17 @@ export const deleteAnnouncement = async (id: string) => {
 /**
  * Audit Logs
  */
-export const fetchAuditLogs = async (params: { search?: string; action?: string; page?: number; limit?: number } = {}) => {
+export const fetchAuditLogs = async (
+  params: {
+    search?: string;
+    admin_user?: string;
+    action?: string;
+    start_date?: string;
+    end_date?: string;
+    page?: number;
+    limit?: number;
+  } = {}
+) => {
   try {
     const res = await apiClient.get('/superadmin/audit-logs', { params });
     return res.data;
@@ -703,6 +715,33 @@ export const rejectDocument = async (employeeId: string, documentType: string, r
     return res.data;
   } catch (err: any) {
     throw err.response?.data || { success: false, message: 'Failed to reject document' };
+  }
+};
+
+export const deleteEmployeeDocument = async (employeeId: string, documentType: string) => {
+  try {
+    const res = await apiClient.delete(`/employees/${employeeId}/documents/${encodeURIComponent(documentType)}`);
+    return res.data;
+  } catch (err: any) {
+    throw err.response?.data || { success: false, message: 'Failed to delete document' };
+  }
+};
+
+export const createEmployee = async (data: any) => {
+  try {
+    const res = await apiClient.post('/employees/create', data);
+    return res.data;
+  } catch (err: any) {
+    throw err.response?.data || { success: false, message: 'Failed to create employee' };
+  }
+};
+
+export const bulkAssignHierarchy = async (assignments: any[]) => {
+  try {
+    const res = await apiClient.post('/employees/bulk-hierarchy', { assignments });
+    return res.data;
+  } catch (err: any) {
+    throw err.response?.data || { success: false, message: 'Failed to assign hierarchy' };
   }
 };
 

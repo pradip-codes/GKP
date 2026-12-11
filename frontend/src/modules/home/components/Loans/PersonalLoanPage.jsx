@@ -97,7 +97,7 @@ export default function PersonalLoanPage({ onBack, C, isMobile }) {
             <span>/</span>
             <span onClick={() => navigate("/loans")} style={{ cursor: "pointer" }}>Loans</span>
             <span>/</span>
-            <span style={{ color: "#2563eb", fontWeight: 500 }}>Personal Loan</span>
+            <span style={{ color: "#059669", fontWeight: 500 }}>Personal Loan</span>
           </div>
         </div>
 
@@ -130,7 +130,7 @@ export default function PersonalLoanPage({ onBack, C, isMobile }) {
             onMouseEnter={e => {
               e.currentTarget.style.transform = "translateY(-4px)";
               e.currentTarget.style.boxShadow = "0 12px 24px rgba(0,0,0,0.06)";
-              e.currentTarget.style.borderColor = "#3b82f6";
+              e.currentTarget.style.borderColor = "#10b981";
             }}
             onMouseLeave={e => {
               e.currentTarget.style.transform = "none";
@@ -183,7 +183,7 @@ export default function PersonalLoanPage({ onBack, C, isMobile }) {
                     gap: "6px",
                     transition: "background 0.2s"
                   }}
-                  onMouseEnter={e => e.currentTarget.style.background = "#3b82f6"}
+                  onMouseEnter={e => e.currentTarget.style.background = "#10b981"}
                   onMouseLeave={e => e.currentTarget.style.background = "#0f172a"}
                 >
                   Apply Now <FaArrowRight size={12} />

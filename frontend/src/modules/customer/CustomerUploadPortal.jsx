@@ -5,6 +5,7 @@ import {
   FileText, Upload, CheckCircle, XCircle, Clock, ShieldCheck, 
   AlertTriangle, ArrowUpRight, History, Building2, UserCheck, RefreshCw, File
 } from 'lucide-react';
+import { setPageSEO } from '../../components/SEO';
 
 const CustomerUploadPortal = () => {
   const { token } = useParams();
@@ -31,6 +32,15 @@ const CustomerUploadPortal = () => {
       const res = await axios.get(`${API_BASE}/customer-portal/${token}`);
       if (res.data.success) {
         setPortalData(res.data.data);
+        const d = res.data.data;
+        const prodName = d.product_name || d.application?.product_name || d.product?.name || 'Application';
+        const bankName = d.bank_name || d.application?.bank_name || d.bank?.name || '';
+        setPageSEO({
+          title: `Upload Documents – ${bankName ? `${bankName} ` : ''}${prodName} | GharKaPaisa`,
+          description: `Securely upload your documents for your ${prodName} application at GharKaPaisa.`,
+          image: d.product?.image_url || d.product_image || d.bank?.logo_url || undefined,
+          noIndex: true,
+        });
       } else {
         setError(res.data.message || 'Unable to load portal');
       }
@@ -336,7 +346,7 @@ const CustomerUploadPortal = () => {
                       )}
 
                       {uploadedDoc && uploadedDoc.status === 'uploaded' && (
-                        <span style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px', fontWeight: 600, color: '#0369a1', background: '#e0f2fe', padding: '6px 12px', borderRadius: '20px' }}>
+                        <span style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px', fontWeight: 600, color: '#047857', background: '#d1fae5', padding: '6px 12px', borderRadius: '20px' }}>
                           <Clock size={14} /> Uploaded ✓
                         </span>
                       )}

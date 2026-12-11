@@ -425,7 +425,7 @@ export default function PartnerTeam() {
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8 }}>
                     {[
                       { href: inviteResult.whatsapp_link, label: 'WhatsApp', icon: MessageSquare, color: '#10b981' },
-                      { href: inviteResult.sms_link, label: 'SMS', icon: Send, color: '#3b82f6' },
+                      { href: inviteResult.sms_link, label: 'SMS', icon: Send, color: '#10b981' },
                       { href: inviteResult.email_link, label: 'Email', icon: Mail, color: '#ef4444' },
                     ].map(({ href, label, icon: Icon, color }) => (
                       <a key={label} href={href} target="_blank" rel="noreferrer"

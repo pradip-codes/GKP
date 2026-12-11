@@ -68,7 +68,7 @@ export default function MonthlyIncentiveReportView({ employeeId = null }) {
   const renderTargetBadge = (bm) => {
     if (!bm.is_department) {
       return (
-        <span style={{ padding: '4px 10px', borderRadius: '12px', fontSize: '11px', fontWeight: 800, background: '#3B82F615', color: '#3B82F6', border: '1px solid #3B82F630' }}>
+        <span style={{ padding: '4px 10px', borderRadius: '12px', fontSize: '11px', fontWeight: 800, background: '#10b98115', color: '#10b981', border: '1px solid #10b98130' }}>
           ⚡ Immediate (No Target)
         </span>
       );
@@ -181,12 +181,12 @@ export default function MonthlyIncentiveReportView({ employeeId = null }) {
             </div>
 
             <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '14px', padding: '16px', display: 'flex', alignItems: 'center', gap: '14px' }}>
-              <div style={{ width: '42px', height: '42px', borderRadius: '12px', background: '#3B82F615', color: '#3B82F6', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '18px' }}>
+              <div style={{ width: '42px', height: '42px', borderRadius: '12px', background: '#10b98115', color: '#10b981', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '18px' }}>
                 <FaCheck />
               </div>
               <div>
                 <span style={{ fontSize: '11px', color: C.textMid, fontWeight: 800, textTransform: 'uppercase' }}>Released Incentive</span>
-                <div style={{ fontSize: '20px', fontWeight: 900, color: '#3B82F6' }}>{formatINR(summary.total_incentive_released)}</div>
+                <div style={{ fontSize: '20px', fontWeight: 900, color: '#10b981' }}>{formatINR(summary.total_incentive_released)}</div>
               </div>
             </div>
 
@@ -252,7 +252,7 @@ export default function MonthlyIncentiveReportView({ employeeId = null }) {
                         {/* Assignment Type */}
                         <td style={{ padding: '14px 18px' }}>
                           {bm.is_department ? (
-                            <span style={{ padding: '3px 9px', borderRadius: '10px', fontSize: '11px', fontWeight: 800, background: '#8B5CF615', color: '#8B5CF6', border: '1px solid #8B5CF630' }}>
+                            <span style={{ padding: '3px 9px', borderRadius: '10px', fontSize: '11px', fontWeight: 800, background: '#05966915', color: '#059669', border: '1px solid #05966930' }}>
                               🏢 Department Bank
                             </span>
                           ) : (
@@ -383,9 +383,9 @@ export default function MonthlyIncentiveReportView({ employeeId = null }) {
                             {app.approval_sequence ? (
                               <span style={{
                                 padding: '3px 8px', borderRadius: '10px', fontSize: '10.5px', fontWeight: 800,
-                                background: app.approval_sequence <= (app.bank_target || 0) ? '#3B82F615' : '#10B98115',
-                                color: app.approval_sequence <= (app.bank_target || 0) ? '#3B82F6' : '#10B981',
-                                border: `1px solid ${app.approval_sequence <= (app.bank_target || 0) ? '#3B82F630' : '#10B98130'}`
+                                background: app.approval_sequence <= (app.bank_target || 0) ? '#10b98115' : '#10B98115',
+                                color: app.approval_sequence <= (app.bank_target || 0) ? '#10b981' : '#10B981',
+                                border: `1px solid ${app.approval_sequence <= (app.bank_target || 0) ? '#10b98130' : '#10B98130'}`
                               }}>
                                 #{app.approval_sequence} {app.bank_target > 0 ? (app.approval_sequence <= app.bank_target ? `(Quota ${app.approval_sequence}/${app.bank_target})` : '(Eligible)') : ''}
                               </span>

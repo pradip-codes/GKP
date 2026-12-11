@@ -9,15 +9,18 @@ import {
   Modal,
   RefreshControl,
   ActivityIndicator,
+  Alert,
 } from 'react-native';
 import { router } from 'expo-router';
 import { useTheme } from '../../contexts/ThemeContext';
-import { colors } from '../../theme/colors';
+import { useAuth } from '../../contexts/AuthContext';
 import { typography } from '../../theme/typography';
 import { spacing } from '../../theme/spacing';
 import { Card, StatusBadge, LoadingState, ErrorState } from '../../components';
+import { Icon } from '../../components/Icon';
 import { fetchLeads, LeadQueryParams } from '../../services/lead.service';
 import { LeadItem } from '../../types';
+import { buildCsvString, exportCsvFile, maskMobileLast4 } from '../../utils/csvExport';
 import i18n from '../../i18n';
 import { useTranslation } from 'react-i18next';
 
@@ -31,8 +34,46 @@ const maskMobile = (mobile?: string) => {
 
 export default function LeadsScreen() {
   useTranslation(); // subscribe to language changes
-  const { colors } = useTheme();
+  const { user } = useAuth();
+  const { isDark,  colors  } = useTheme();
+  const styles = React.useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const [leads, setLeads] = useState<LeadItem[]>([]);
+  const [exporting, setExporting] = useState(false);
+
+  const handleExportLeadsCSV = async () => {
+    if (exporting) return;
+    setExporting(true);
+    try {
+      const isSuperAdmin = ['SUPER_ADMIN', 'SUPERADMIN'].includes(String(user?.role || '').toUpperCase());
+      let list: any[] = leads;
+      try {
+        const res: any = await fetchLeads({ page: 1, limit: 1000, search: debouncedSearch.trim() || undefined, status: selectedStatus !== 'all' ? selectedStatus : undefined, ...(selectedPeriod !== 'all' ? { period: selectedPeriod } as any : {}) });
+        if (Array.isArray(res?.data) && res.data.length > 0) list = res.data;
+        else if (Array.isArray(res) && res.length > 0) list = res;
+      } catch { /* fallback to loaded */ }
+      if (!list.length) {
+        Alert.alert('Export', 'No lead records available to export.');
+        return;
+      }
+      const headers = ['Lead #', 'Customer Name', 'Mobile', 'Product', 'City', 'Process Type', 'Status', 'Created Date'];
+      const rows = list.map((l: any) => [
+        l.lead_number || l.id || '',
+        l.customer_name || 'N/A',
+        maskMobileLast4(l.mobile || l.customer_mobile, isSuperAdmin),
+        l.product_name || 'N/A',
+        l.city || 'N/A',
+        (l.process_type || 'N/A').replace(/_/g, ' '),
+        l.status || 'pending',
+        l.created_at ? new Date(l.created_at).toLocaleDateString('en-IN') : '',
+      ]);
+      const csv = buildCsvString(headers, rows);
+      await exportCsvFile(`GharKaPaisa_Leads_Export_${new Date().toISOString().split('T')[0]}.csv`, csv, 'Export Leads CSV');
+    } catch (e: any) {
+      Alert.alert('Export Failed', e?.message || 'Could not export leads');
+    } finally {
+      setExporting(false);
+    }
+  };
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -213,14 +254,24 @@ export default function LeadsScreen() {
           <Text style={styles.backBtnText}>{i18n.t('leads.back','← Back')} </Text>
         </TouchableOpacity>
         <Text style={styles.headerTitle}>{i18n.t('leads.leads_pipeline','Leads Pipeline')} </Text>
-        <TouchableOpacity
-          style={styles.filterToggleBtn}
-          onPress={() => setIsFilterModalVisible(true)}
-        >
-          <Text style={styles.filterToggleText}>
-            ⚙️ Filter {activeFilterCount > 0 ? `(${activeFilterCount})` : ''}
-          </Text>
-        </TouchableOpacity>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <TouchableOpacity
+            style={[styles.filterToggleBtn, { backgroundColor: colors.primary, flexDirection: 'row', alignItems: 'center', gap: 4, opacity: exporting ? 0.6 : 1 }]}
+            onPress={handleExportLeadsCSV}
+            disabled={exporting}
+          >
+            <Icon name="download" size={13} color="#FFFFFF" />
+            <Text style={[styles.filterToggleText, { color: '#FFFFFF' }]}>{exporting ? '...' : 'CSV'}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.filterToggleBtn}
+            onPress={() => setIsFilterModalVisible(true)}
+          >
+            <Text style={styles.filterToggleText}>
+              ⚙️ Filter {activeFilterCount > 0 ? `(${activeFilterCount})` : ''}
+            </Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
       {/* Search Input Bar */}
@@ -345,7 +396,7 @@ export default function LeadsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.bg,

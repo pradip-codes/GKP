@@ -517,7 +517,7 @@ function CategoryPage({ category, onBack, C, onItemClick, breadcrumbs, dynamicBa
             <React.Fragment key={idx}>
               {idx > 0 && <span>/</span>}
               {isLast ? (
-                <span style={{ color: "#2563eb", fontWeight: 500 }}>
+                <span style={{ color: "#059669", fontWeight: 500 }}>
                   {crumb.label}
                 </span>
               ) : crumb.action ? (
@@ -1016,7 +1016,7 @@ function CategoryPage({ category, onBack, C, onItemClick, breadcrumbs, dynamicBa
                 const getCardGradient = (name) => {
                   const n = name.toLowerCase();
                   if (n.includes('neo')) return 'linear-gradient(135deg, #87123F 0%, #5C0D2B 100%)';
-                  if (n.includes('zone')) return 'linear-gradient(135deg, #1D4ED8 0%, #0D5CAB 100%)';
+                  if (n.includes('zone')) return 'linear-gradient(135deg, #047857 0%, #0D5CAB 100%)';
                   if (n.includes('flipkart')) return 'linear-gradient(135deg, #0D5CAB 0%, #87123F 100%)';
                   if (n.includes('atlas')) return 'linear-gradient(135deg, #111 0%, #444 100%)';
                   if (n.includes('eterna')) return 'linear-gradient(135deg, #FF6600 0%, #B34700 100%)';
@@ -1423,7 +1423,7 @@ function FastagPage({ onBack, C, isMobile, breadcrumbs }) {
               <React.Fragment key={idx}>
                 {idx > 0 && <span>/</span>}
                 {isLast ? (
-                  <span style={{ color: "#2563eb", fontWeight: 500 }}>
+                  <span style={{ color: "#059669", fontWeight: 500 }}>
                     {crumb.label}
                   </span>
                 ) : crumb.action ? (
@@ -1509,7 +1509,7 @@ function TravelBookingPage({ onBack, C, isMobile, breadcrumbs }) {
               <React.Fragment key={idx}>
                 {idx > 0 && <span>/</span>}
                 {isLast ? (
-                  <span style={{ color: "#2563eb", fontWeight: 500 }}>
+                  <span style={{ color: "#059669", fontWeight: 500 }}>
                     {crumb.label}
                   </span>
                 ) : crumb.action ? (

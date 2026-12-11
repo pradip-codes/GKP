@@ -528,7 +528,7 @@ export default function EndOfDayReviewModal({
                       border: 'none',
                       background: (!newExtraTitle.trim() || submitting || addingExtra)
                         ? '#E2E8F0'
-                        : 'linear-gradient(135deg, #6D3DF5 0%, #8B5CF6 100%)',
+                        : 'linear-gradient(135deg, #6D3DF5 0%, #059669 100%)',
                       color: (!newExtraTitle.trim() || submitting || addingExtra) ? '#94A3B8' : '#FFFFFF',
                       display: 'flex',
                       alignItems: 'center',

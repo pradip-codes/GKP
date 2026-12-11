@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom';
 import api from '../../services/api';
 import { useTheme, makeS } from '../../contexts/ThemeContext';
 import { MdShield, MdCloudUpload, MdCheckCircle, MdError, MdPerson, MdDescription } from 'react-icons/md';
+import { setPageSEO } from '../../components/SEO';
 
 export default function PublicCustomerUploadPage() {
   const { token } = useParams();
@@ -42,6 +43,15 @@ export default function PublicCustomerUploadPage() {
       const res = await api.get(`/customer-portal/link/${token}`);
       if (res.data?.success) {
         setData(res.data.data);
+        const d = res.data.data;
+        const prodName = d.product_name || d.application?.product_name || d.product?.name || 'Application';
+        const bankName = d.bank_name || d.application?.bank_name || d.bank?.name || '';
+        setPageSEO({
+          title: `Upload Documents – ${bankName ? `${bankName} ` : ''}${prodName} | GharKaPaisa`,
+          description: `Securely upload your documents for your ${prodName} application at GharKaPaisa.`,
+          image: d.product?.image_url || d.product_image || d.bank?.logo_url || undefined,
+          noIndex: true,
+        });
         const cust = res.data.data.customer || {};
         setForm({
           full_name: cust.full_name || '',

@@ -114,9 +114,9 @@ export default function AttendanceVerificationSteps({ currentState }) {
                       width: '32px',
                       height: '32px',
                       borderRadius: '50%',
-                      background: '#EFF6FF',
-                      color: '#2563EB',
-                      border: '2px solid #2563EB',
+                      background: '#ecfdf5',
+                      color: '#059669',
+                      border: '2px solid #059669',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center'
@@ -162,7 +162,7 @@ export default function AttendanceVerificationSteps({ currentState }) {
                 <div style={{
                   fontSize: '13.5px',
                   fontWeight: 700,
-                  color: status === 'active' ? '#2563EB' : (status === 'completed' ? '#0F172A' : '#64748B')
+                  color: status === 'active' ? '#059669' : (status === 'completed' ? '#0F172A' : '#64748B')
                 }}>
                   {s.title}
                 </div>

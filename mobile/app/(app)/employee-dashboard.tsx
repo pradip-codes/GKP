@@ -7,12 +7,11 @@ import {
   RefreshControl,
   TouchableOpacity,
   ActivityIndicator,
-  Dimensions,
+  useWindowDimensions,
 } from 'react-native';
 import { router } from 'expo-router';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTheme } from '../../contexts/ThemeContext';
-import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { spacing } from '../../theme/spacing';
 import { Card } from '../../components/Card';
@@ -33,8 +32,6 @@ import { getTodayAttendance, AttendanceRecord } from '../../services/attendance.
 import apiClient from '../../services/api';
 import i18n from '../../i18n';
 import { useTranslation } from 'react-i18next';
-
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
 // ── Monthly performance helpers — ported from website EmployeeDashboardRedesigned ──
 const PERFORMANCE_PRODUCTS = [
@@ -140,6 +137,9 @@ const HR_MODULES = [
 export default function EmployeeDashboardScreen() {
   useTranslation(); // subscribe to language changes
   const { colors, isDark } = useTheme();
+  const { width: screenWidth } = useWindowDimensions();
+  const isTablet = screenWidth >= 768;
+  const styles = React.useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const { user, reloadUser } = useAuth();
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -391,7 +391,8 @@ export default function EmployeeDashboardScreen() {
           pagingEnabled
           showsHorizontalScrollIndicator={false}
           onMomentumScrollEnd={(e) => {
-            const index = Math.round(e.nativeEvent.contentOffset.x / (SCREEN_WIDTH - spacing.md * 2));
+            const cardW = Math.max(240, screenWidth - spacing.md * 2);
+            const index = Math.round(e.nativeEvent.contentOffset.x / cardW);
             setCurrentBannerIndex(index);
           }}
           style={styles.bannerScroll}
@@ -399,7 +400,7 @@ export default function EmployeeDashboardScreen() {
           {banners.map((banner, index) => (
             <TouchableOpacity
               key={banner.id}
-              style={[styles.bannerCard, { backgroundColor: banner.color }]}
+              style={[styles.bannerCard, { width: Math.max(240, screenWidth - spacing.md * 2), backgroundColor: banner.color }]}
               onPress={() => {
                 // Navigate to relevant page based on banner
                 if (banner.title.includes('Credit Card')) {
@@ -493,8 +494,8 @@ export default function EmployeeDashboardScreen() {
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={'#008A60'} />}
     >
       {/* Welcome Section — mirrors website EmployeeDashboard */}
-      <View style={styles.welcomeRow}>
-        <View style={{ flex: 1 }}>
+      <View style={[styles.welcomeRow, { flexWrap: 'wrap', gap: 10 }]}>
+        <View style={{ flex: 1, minWidth: 200 }}>
           <Text style={styles.greeting}>{greeting}, {firstName}</Text>
           <View style={styles.welcomeMetaRow}>
             <TouchableOpacity style={styles.appChip} onPress={() => router.push('/(app)/applications')} activeOpacity={0.7}>
@@ -512,7 +513,7 @@ export default function EmployeeDashboardScreen() {
       </View>
 
       {/* Top 3 Summary Cards — Attendance / Applications / Tasks */}
-      <View style={styles.summaryCol}>
+      <View style={[styles.summaryCol, isTablet && { flexDirection: 'row', flexWrap: 'wrap' }]}>
         <TouchableOpacity style={styles.summaryCard} onPress={() => router.push('/(app)/attendance')} activeOpacity={0.7}>
           <View style={[styles.summaryIcon, { backgroundColor: '#E8F7EF' }]}>
             <Icon name="calendar" size={20} color="#059669" />
@@ -846,7 +847,7 @@ export default function EmployeeDashboardScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.bg,
@@ -1142,7 +1143,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
   },
   bannerCard: {
-    width: SCREEN_WIDTH - spacing.md * 2,
     height: 140,
     borderRadius: 8,
     marginHorizontal: spacing.md,

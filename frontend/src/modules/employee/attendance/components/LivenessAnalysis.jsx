@@ -40,9 +40,9 @@ export default function LivenessAnalysis({ gpsProgress }) {
         <span style={{
           fontSize: '13px',
           fontWeight: 700,
-          color: '#0B74F6',
-          background: '#EFF6FF',
-          border: '1px solid #DBEAFE',
+          color: '#10b981',
+          background: '#ecfdf5',
+          border: '1px solid #d1fae5',
           padding: '4px 10px',
           borderRadius: '12px'
         }}>
@@ -66,7 +66,7 @@ export default function LivenessAnalysis({ gpsProgress }) {
             height: '68px',
             borderRadius: '50%',
             border: '4px solid #E5E7EB',
-            borderTopColor: '#0B74F6',
+            borderTopColor: '#10b981',
             borderRightColor: '#16A34A',
             marginBottom: '20px'
           }}
@@ -107,7 +107,7 @@ export default function LivenessAnalysis({ gpsProgress }) {
           style={{
             width: '60%',
             height: '100%',
-            background: 'linear-gradient(90deg, #0B74F6, #16A34A)',
+            background: 'linear-gradient(90deg, #10b981, #16A34A)',
             borderRadius: '3px'
           }}
         />

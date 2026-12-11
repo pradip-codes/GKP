@@ -13,11 +13,13 @@ import {
   Image,
   Linking,
   FlatList,
+  Share,
 } from 'react-native';
 import { router } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { useTheme } from '../../../contexts/ThemeContext';
-import { colors } from '../../../theme/colors';
+import { colors, darkColors } from '../../../theme/colors';
+import { exportCsvFile } from '../../../utils/csvExport';
 import { typography } from '../../../theme/typography';
 import { spacing } from '../../../theme/spacing';
 import { Card } from '../../../components/Card';
@@ -37,6 +39,10 @@ import {
   updateEmployeeInfo,
   approveDocument,
   rejectDocument,
+  deleteEmployeeDocument,
+  fetchAuditLogs,
+  createEmployee,
+  bulkAssignHierarchy,
   fetchEmployeeAttendance,
   verifyEmployeeKYC,
   updateEmployeeIdentityDetails,
@@ -66,13 +72,13 @@ import i18n from '../../../i18n';
 import { useTranslation } from 'react-i18next';
 
 
-const TEAL = '#008A60';
-const TEAL_DARK = '#006B4F';
-const TEAL_MID = '#0E9F6E';
-const TEAL_LIGHT = '#20B486';
+const TEAL = '#1B74BB';
+const TEAL_DARK = '#0851A1';
+const TEAL_MID = '#3B82F6';
+const TEAL_LIGHT = '#60A5FA';
 
 const HIERARCHY_LEVELS = [
-  { key: 'BRANCH_HEAD', label: 'Branch Head', short: 'BH', color: '#0E9F6E', bg: '#E8F5F0' },
+  { key: 'BRANCH_HEAD', label: 'Branch Head', short: 'BH', color: '#3B82F6', bg: '#E8F5F0' },
   { key: 'SENIOR_MANAGER', label: 'Senior Manager', short: 'SM', color: TEAL_DARK, bg: '#F5F3FF' },
   { key: 'MANAGER', label: 'Manager', short: 'MGR', color: '#0284C7', bg: '#E8F5F0' },
   { key: 'TEAM_LEADER', label: 'Team Leader', short: 'TL', color: '#D97706', bg: '#FFFBEB' },
@@ -87,8 +93,14 @@ const dashboardTabs = [
 
 export default function SuperAdminEmployeesScreen() {
   useTranslation(); // subscribe to language changes
-  const { colors } = useTheme();
-  const [activeTab, setActiveTab] = useState<'employees' | 'hierarchy' | 'candidates'>('employees');
+  const { colors, isDark } = useTheme();
+  const styles = createThemedStyles(isDark);
+  const [activeTab, setActiveTab] = useState<'employees' | 'hierarchy' | 'bonus' | 'candidates'>('employees');
+  const [empPage, setEmpPage] = useState(1);
+  const [empPageSize, setEmpPageSize] = useState<number | 'ALL'>(15);
+  const [officeBiometricOpen, setOfficeBiometricOpen] = useState(false);
+  const [selectedBonusMonth, setSelectedBonusMonth] = useState('ALL');
+  const [bonusSearchTerm, setBonusSearchTerm] = useState('');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -104,7 +116,10 @@ export default function SuperAdminEmployeesScreen() {
   // Employee 360 Drawer State
   const [employeeDrawerVisible, setEmployeeDrawerVisible] = useState(false);
   const [selectedEmployee, setSelectedEmployee] = useState<any>(null);
-  const [drawerTab, setDrawerTab] = useState<'overview' | 'kyc' | 'biometric' | 'team' | 'attendance' | 'actions'>('overview');
+  const [drawerTab, setDrawerTab] = useState<'overview' | 'kyc' | 'biometric' | 'team' | 'attendance' | 'activity' | 'actions'>('overview');
+  const [activityLogs, setActivityLogs] = useState<any[]>([]);
+  const [loadingActivity, setLoadingActivity] = useState(false);
+  const [recordsView, setRecordsView] = useState<'recent' | 'processed'>('recent');
   const [employee360Data, setEmployee360Data] = useState<any>(null);
   const [loading360, setLoading360] = useState(false);
 
@@ -158,7 +173,39 @@ export default function SuperAdminEmployeesScreen() {
     email_id: '',
     designation: '',
     department: '',
+    offered_salary: '',
+    work_location: '',
+    employment_type: '',
+    gender: '',
+    date_of_birth: '',
+    whatsapp_number: '',
+    emergency_contact_name: '',
+    emergency_contact_number: '',
+    manager_name: '',
+    current_address: '',
+    permanent_address: '',
   });
+
+  const fillEditForm = (emp: any) => {
+    setEditForm({
+      full_name: emp?.full_name || '',
+      mobile_number: emp?.mobile_number || '',
+      email_id: emp?.email_id || '',
+      designation: emp?.designation || '',
+      department: emp?.department || '',
+      offered_salary: emp?.offered_salary != null ? String(emp.offered_salary) : '',
+      work_location: emp?.work_location || '',
+      employment_type: emp?.employment_type || '',
+      gender: emp?.gender || '',
+      date_of_birth: emp?.date_of_birth || '',
+      whatsapp_number: emp?.whatsapp_number || '',
+      emergency_contact_name: emp?.emergency_contact_name || '',
+      emergency_contact_number: emp?.emergency_contact_number || '',
+      manager_name: emp?.manager_name || '',
+      current_address: emp?.current_address || '',
+      permanent_address: emp?.permanent_address || '',
+    });
+  };
 
   // Convert Candidate Modal State
   const [convertModalVisible, setConvertModalVisible] = useState(false);
@@ -170,6 +217,30 @@ export default function SuperAdminEmployeesScreen() {
   // Hierarchy Assignment Modal State
   const [hierarchyModalVisible, setHierarchyModalVisible] = useState(false);
   const [selectedHierarchyEmp, setSelectedHierarchyEmp] = useState<any>(null);
+
+  // Create Employee Modal State
+  const [createEmpModalVisible, setCreateEmpModalVisible] = useState(false);
+  const [creatingEmp, setCreatingEmp] = useState(false);
+  const [createForm, setCreateForm] = useState({
+    full_name: '',
+    mobile_number: '',
+    email_id: '',
+    designation: 'TC',
+    hierarchy_level: 'TC',
+    offered_salary: '25000',
+    work_location: 'Head Office',
+    department: 'Sales & Distribution',
+    branch_head_id: '',
+    senior_manager_id: '',
+    manager_id: '',
+    team_leader_id: '',
+  });
+
+  // Bulk Hierarchy Assign State
+  const [bulkModalVisible, setBulkModalVisible] = useState(false);
+  const [bulkSelectedIds, setBulkSelectedIds] = useState<string[]>([]);
+  const [bulkManagerId, setBulkManagerId] = useState('');
+  const [savingBulk, setSavingBulk] = useState(false);
   const [hierarchyLevel, setHierarchyLevel] = useState('TC');
   const [selectedBranchHeadId, setSelectedBranchHeadId] = useState<string>('');
   const [selectedSeniorManagerId, setSelectedSeniorManagerId] = useState<string>('');
@@ -179,6 +250,8 @@ export default function SuperAdminEmployeesScreen() {
 
   // Expanded Tree Levels State
   const [expandedTreeRole, setExpandedTreeRole] = useState<string | null>('BRANCH_HEAD');
+  const [selectedTreeRole, setSelectedTreeRole] = useState<'BRANCH_HEAD' | 'SENIOR_MANAGER' | 'MANAGER' | 'TEAM_LEADER'>('BRANCH_HEAD');
+  const [selectedTreePersonId, setSelectedTreePersonId] = useState<string>('');
 
   // Document Inspection Preview Modal State
   const [viewingDocModal, setViewingDocModal] = useState<{ key: string; label: string; url: string | null } | null>(null);
@@ -244,6 +317,7 @@ export default function SuperAdminEmployeesScreen() {
 
   useEffect(() => {
     loadData();
+    loadBonusRules();
   }, [loadData]);
 
   const onRefresh = () => {
@@ -508,10 +582,180 @@ export default function SuperAdminEmployeesScreen() {
     }
   };
 
+  const handleDeleteDoc = (docType: string, docLabel: string) => {
+    if (!selectedEmployee) return;
+    Alert.alert(
+      'Delete Document',
+      `Delete ${docLabel}? The employee will need to re-upload it.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await deleteEmployeeDocument(selectedEmployee.id, docType);
+              Alert.alert('Success', 'Document deleted');
+              fetchEmployee360(selectedEmployee.id);
+            } catch (err: any) {
+              Alert.alert('Error', err.message || 'Failed to delete document');
+            }
+          },
+        },
+      ]
+    );
+  };
+
+  const fetchActivity = async (emp: any) => {
+    if (!emp) return;
+    setLoadingActivity(true);
+    try {
+      const res = await fetchAuditLogs({
+        search: emp.email_id || emp.full_name || '',
+        limit: 30,
+      });
+      const logs = res?.logs || res?.data || res?.audit_logs || (Array.isArray(res) ? res : []);
+      setActivityLogs(Array.isArray(logs) ? logs : []);
+    } catch (err) {
+      console.error('Failed to fetch activity:', err);
+      setActivityLogs([]);
+    } finally {
+      setLoadingActivity(false);
+    }
+  };
+
+  const resetCreateForm = () => {
+    setCreateForm({
+      full_name: '',
+      mobile_number: '',
+      email_id: '',
+      designation: 'TC',
+      hierarchy_level: 'TC',
+      offered_salary: '25000',
+      work_location: 'Head Office',
+      department: 'Sales & Distribution',
+      branch_head_id: '',
+      senior_manager_id: '',
+      manager_id: '',
+      team_leader_id: '',
+    });
+  };
+
+  const handleCreateEmployee = async () => {
+    if (!createForm.full_name.trim() || !createForm.mobile_number.trim()) {
+      Alert.alert('Required', 'Full name and mobile number are required');
+      return;
+    }
+    try {
+      setCreatingEmp(true);
+      const res = await createEmployee({
+        ...createForm,
+        offered_salary: Number(createForm.offered_salary) || 0,
+        branch_head_id: createForm.branch_head_id || null,
+        senior_manager_id: createForm.senior_manager_id || null,
+        manager_id: createForm.manager_id || null,
+        team_leader_id: createForm.team_leader_id || null,
+      });
+      Alert.alert('Success', res?.message || 'Employee created successfully');
+      setCreateEmpModalVisible(false);
+      resetCreateForm();
+      loadData();
+    } catch (err: any) {
+      Alert.alert('Error', err.message || 'Failed to create employee');
+    } finally {
+      setCreatingEmp(false);
+    }
+  };
+
+  const openBulkModal = () => {
+    setBulkSelectedIds([]);
+    setBulkManagerId('');
+    setBulkModalVisible(true);
+  };
+
+  const toggleBulkEmp = (id: string) => {
+    setBulkSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  };
+
+  const handleBulkAssign = async () => {
+    const mgr = employees.find((e) => e.id === bulkManagerId);
+    if (!mgr) {
+      Alert.alert('Required', 'Please select a reporting manager');
+      return;
+    }
+    if (bulkSelectedIds.length === 0) {
+      Alert.alert('Required', 'Please select at least one employee');
+      return;
+    }
+    const mgrLevel = String(mgr.hierarchy_level || mgr.designation || '').toUpperCase();
+    const isTL = mgrLevel.includes('TEAM') || mgrLevel === 'TL';
+    const isMgr = mgrLevel.includes('MANAGER') && !isTL;
+    const isSM = mgrLevel.includes('SENIOR');
+    const isBH = mgrLevel.includes('BRANCH');
+
+    const assignments = bulkSelectedIds.map((id) => ({
+      employee_id: id,
+      hierarchy_level: 'TC',
+      branch_head_id: isBH ? mgr.id : (mgr.branch_head_id || null),
+      senior_manager_id: isSM ? mgr.id : isMgr || isTL ? (mgr.senior_manager_id || null) : (mgr.senior_manager_id || null),
+      manager_id: isMgr ? mgr.id : isTL ? (mgr.manager_id || null) : null,
+      team_leader_id: isTL ? mgr.id : null,
+    }));
+
+    try {
+      setSavingBulk(true);
+      await bulkAssignHierarchy(assignments);
+      setBulkModalVisible(false);
+      Alert.alert('Success', `Hierarchy assigned to ${assignments.length} employee(s)`);
+      loadData();
+    } catch (err: any) {
+      Alert.alert('Error', err.message || 'Failed to assign hierarchy');
+    } finally {
+      setSavingBulk(false);
+    }
+  };
+
+  const handleExportTree = async () => {
+    try {
+      const levelOf = (e: any) => String(e.hierarchy_level || e.designation || '').toUpperCase();
+      const nameOf = (id: any) => employees.find((x) => x.id === id)?.full_name || '';
+      const rows: string[] = ['Level,Role,Employee Name,Employee ID,Mobile Number,Reporting To'];
+      const sorted = [...employees].sort((a, b) => {
+        const order = ['BRANCH_HEAD', 'SENIOR_MANAGER', 'MANAGER', 'TEAM_LEADER', 'TC'];
+        const la = order.findIndex((o) => levelOf(a).includes(o)) ;
+        const lb = order.findIndex((o) => levelOf(b).includes(o));
+        return (la === -1 ? 9 : la) - (lb === -1 ? 9 : lb);
+      });
+      sorted.forEach((e) => {
+        const lvl = levelOf(e);
+        const role = lvl.includes('BRANCH') ? 'Branch Head'
+          : lvl.includes('SENIOR') ? 'Senior Manager'
+          : lvl.includes('MANAGER') && !lvl.includes('SENIOR') ? 'Manager'
+          : lvl.includes('TEAM') ? 'Team Leader' : 'TC';
+        const levelNum = lvl.includes('BRANCH') ? 1 : lvl.includes('SENIOR') ? 2 : lvl.includes('MANAGER') ? 3 : lvl.includes('TEAM') ? 4 : 5;
+        const reportTo = nameOf(e.branch_head_id) || nameOf(e.senior_manager_id) || nameOf(e.manager_id) || nameOf(e.team_leader_id) || 'Top Level';
+        rows.push(`Level ${levelNum},${role},"${e.full_name || ''}","${e.employee_id || e.employee_code || ''}","${e.mobile_number || ''}","${reportTo}"`);
+      });
+      const csv = rows.join('\n');
+      await exportCsvFile(
+        `employee_hierarchy_tree_${new Date().toISOString().slice(0, 10)}.csv`,
+        csv,
+        'Export Employee Hierarchy Tree'
+      );
+    } catch (err: any) {
+      Alert.alert('Error', 'Failed to export hierarchy tree');
+    }
+  };
+
   const handleSaveEmployeeEdit = async () => {
     if (!selectedEmployee) return;
     try {
-      await updateEmployeeInfo(selectedEmployee.id, editForm);
+      await updateEmployeeInfo(selectedEmployee.id, {
+        ...editForm,
+        offered_salary: Number(editForm.offered_salary) || 0,
+      } as any);
       Alert.alert(i18n.t('app_app_super_admin_employees.alert_success','Success'), i18n.t('app_app_super_admin_employees.alertmsg_employee_information_updated','Employee information updated'));
       setEditingEmployee(false);
       fetchEmployee360(selectedEmployee.id);
@@ -702,6 +946,59 @@ export default function SuperAdminEmployeesScreen() {
   };
 
   // Filtered supervisor candidates by role
+  const displayedEmployees = useMemo(() => {
+    let list = employees;
+    if (recordsView === 'recent') {
+      list = [...list].sort((a, b) => {
+        const dateA = new Date(a.updated_at || a.created_at || 0).getTime();
+        const dateB = new Date(b.updated_at || b.created_at || 0).getTime();
+        if (dateA !== dateB) return dateB - dateA;
+        return (b.id || 0) - (a.id || 0);
+      });
+    } else {
+      list = list.filter((e) => {
+        const act = String(e.activation_status || '').toUpperCase();
+        const ver = String(e.overall_verification_status || e.kyc_status || '').toUpperCase();
+        return act === 'APPROVED' || ver === 'VERIFIED' || ver === 'APPROVED';
+      });
+    }
+    return list;
+  }, [employees, recordsView]);
+
+  const totalEmployees = displayedEmployees.length;
+  const effectiveEmpPageSize = empPageSize === 'ALL' ? Math.max(totalEmployees, 1) : empPageSize;
+  const empTotalPages = Math.max(1, Math.ceil(totalEmployees / effectiveEmpPageSize));
+  const empSafePage = Math.min(empPage, empTotalPages);
+  const pagedEmployees = empPageSize === 'ALL'
+    ? displayedEmployees
+    : displayedEmployees.slice((empSafePage - 1) * effectiveEmpPageSize, empSafePage * effectiveEmpPageSize);
+
+  const uniqueDepartments = useMemo(() => {
+    const set = new Set<string>();
+    employees.forEach((e) => {
+      if (e.department && String(e.department).trim()) {
+        set.add(String(e.department).trim());
+      }
+    });
+    return Array.from(set).sort();
+  }, [employees]);
+
+  const kycPendingCount = useMemo(() => employees.filter((e) => {
+    const act = String(e.activation_status || '').toUpperCase();
+    const ver = String(e.overall_verification_status || e.kyc_status || '').toUpperCase();
+    return act !== 'APPROVED' && ver !== 'VERIFIED' && ver !== 'APPROVED';
+  }).length, [employees]);
+
+  const faceMissingCount = useMemo(() => employees.filter((e) =>
+    !e.biometric_enrolled && !e.face_enrolled && e.face_verification_status !== 'VERIFIED'
+  ).length, [employees]);
+
+  const attendanceActiveCount = useMemo(() => employees.filter((e) => e.attendance_enabled !== false).length, [employees]);
+
+  const activeEmployeesCount = useMemo(() => employees.filter((e) =>
+    (e.employee_status || '').toLowerCase() === 'active' || (e.activation_status || '').toUpperCase() === 'APPROVED'
+  ).length, [employees]);
+
   const branchHeads = useMemo(() => employees.filter((e) => {
     const role = (e.hierarchy_level || e.designation || '').toUpperCase();
     return role.includes('BRANCH') || role === 'BRANCH_HEAD';
@@ -779,13 +1076,7 @@ export default function SuperAdminEmployeesScreen() {
                     <Text style={styles.actionsBtnText}>{i18n.t('employees.actions','Actions')} </Text>
                   </TouchableOpacity>
                   <TouchableOpacity onPress={() => {
-                    setEditForm({
-                      full_name: emp?.full_name || '',
-                      mobile_number: emp?.mobile_number || '',
-                      email_id: emp?.email_id || '',
-                      designation: emp?.designation || '',
-                      department: emp?.department || '',
-                    });
+                    fillEditForm(emp);
                     setEditingEmployee(true);
                   }}>
                     <Icon name="edit-2" size={16} color={TEAL} />
@@ -896,6 +1187,100 @@ export default function SuperAdminEmployeesScreen() {
                       onChangeText={(t) => setEditForm({ ...editForm, department: t })}
                     />
                   </View>
+                  <View style={styles.editRow}>
+                    <Text style={styles.drawerLabel}>{i18n.t('employees.offered_salary_month','Offered Salary (₹/month)')} </Text>
+                    <TextInput
+                      style={styles.editInput}
+                      value={editForm.offered_salary}
+                      onChangeText={(t) => setEditForm({ ...editForm, offered_salary: t })}
+                      keyboardType="numeric"
+                    />
+                  </View>
+                  <View style={styles.editRow}>
+                    <Text style={styles.drawerLabel}>{i18n.t('employees.work_location','Work Location')} </Text>
+                    <TextInput
+                      style={styles.editInput}
+                      value={editForm.work_location}
+                      onChangeText={(t) => setEditForm({ ...editForm, work_location: t })}
+                    />
+                  </View>
+                  <View style={styles.editRow}>
+                    <Text style={styles.drawerLabel}>{i18n.t('employees.employment_type','Employment Type')} </Text>
+                    <TextInput
+                      style={styles.editInput}
+                      value={editForm.employment_type}
+                      onChangeText={(t) => setEditForm({ ...editForm, employment_type: t })}
+                    />
+                  </View>
+                  <View style={styles.editRow}>
+                    <Text style={styles.drawerLabel}>{i18n.t('employees.gender','Gender')} </Text>
+                    <TextInput
+                      style={styles.editInput}
+                      value={editForm.gender}
+                      onChangeText={(t) => setEditForm({ ...editForm, gender: t })}
+                    />
+                  </View>
+                  <View style={styles.editRow}>
+                    <Text style={styles.drawerLabel}>{i18n.t('employees.date_of_birth','Date of Birth')} </Text>
+                    <TextInput
+                      style={styles.editInput}
+                      value={editForm.date_of_birth}
+                      onChangeText={(t) => setEditForm({ ...editForm, date_of_birth: t })}
+                      placeholder="YYYY-MM-DD"
+                    />
+                  </View>
+                  <View style={styles.editRow}>
+                    <Text style={styles.drawerLabel}>{i18n.t('employees.whatsapp_number','WhatsApp Number')} </Text>
+                    <TextInput
+                      style={styles.editInput}
+                      value={editForm.whatsapp_number}
+                      onChangeText={(t) => setEditForm({ ...editForm, whatsapp_number: t })}
+                      keyboardType="phone-pad"
+                    />
+                  </View>
+                  <View style={styles.editRow}>
+                    <Text style={styles.drawerLabel}>{i18n.t('employees.emergency_contact_name','Emergency Contact Name')} </Text>
+                    <TextInput
+                      style={styles.editInput}
+                      value={editForm.emergency_contact_name}
+                      onChangeText={(t) => setEditForm({ ...editForm, emergency_contact_name: t })}
+                    />
+                  </View>
+                  <View style={styles.editRow}>
+                    <Text style={styles.drawerLabel}>{i18n.t('employees.emergency_contact_number','Emergency Contact Number')} </Text>
+                    <TextInput
+                      style={styles.editInput}
+                      value={editForm.emergency_contact_number}
+                      onChangeText={(t) => setEditForm({ ...editForm, emergency_contact_number: t })}
+                      keyboardType="phone-pad"
+                    />
+                  </View>
+                  <View style={styles.editRow}>
+                    <Text style={styles.drawerLabel}>{i18n.t('employees.manager_name','Manager Name')} </Text>
+                    <TextInput
+                      style={styles.editInput}
+                      value={editForm.manager_name}
+                      onChangeText={(t) => setEditForm({ ...editForm, manager_name: t })}
+                    />
+                  </View>
+                  <View style={styles.editRow}>
+                    <Text style={styles.drawerLabel}>{i18n.t('employees.current_address','Current Address')} </Text>
+                    <TextInput
+                      style={[styles.editInput, { minHeight: 60 }]}
+                      value={editForm.current_address}
+                      onChangeText={(t) => setEditForm({ ...editForm, current_address: t })}
+                      multiline
+                    />
+                  </View>
+                  <View style={styles.editRow}>
+                    <Text style={styles.drawerLabel}>{i18n.t('employees.permanent_address','Permanent Address')} </Text>
+                    <TextInput
+                      style={[styles.editInput, { minHeight: 60 }]}
+                      value={editForm.permanent_address}
+                      onChangeText={(t) => setEditForm({ ...editForm, permanent_address: t })}
+                      multiline
+                    />
+                  </View>
                   <View style={styles.editActions}>
                     <TouchableOpacity style={styles.editCancelBtn} onPress={() => setEditingEmployee(false)}>
                       <Text style={styles.editCancelText}>{i18n.t('employees.cancel','Cancel')} </Text>
@@ -946,10 +1331,10 @@ export default function SuperAdminEmployeesScreen() {
               <View style={styles.statusCard}>
                 <Text style={styles.statusCardLabel}>{i18n.t('employees.team_assignment','Team Assignment')} </Text>
                 <View style={styles.statusCardValueRow}>
-                  <View style={[styles.statusCardIcon, { backgroundColor: '#006B4F' }]}>
+                  <View style={[styles.statusCardIcon, { backgroundColor: '#0851A1' }]}>
                     <Icon name="users" size={12} color="#FFFFFF" />
                   </View>
-                  <Text style={[styles.statusCardValue, { color: '#006B4F' }]}>{i18n.t('employees.assigned','Assigned')} </Text>
+                  <Text style={[styles.statusCardValue, { color: '#0851A1' }]}>{i18n.t('employees.assigned','Assigned')} </Text>
                 </View>
                 <Text style={styles.statusCardSub}>{emp?.team_name || 'Team Alpha'}</Text>
               </View>
@@ -1025,7 +1410,7 @@ export default function SuperAdminEmployeesScreen() {
                 </View>
                 <View style={styles.activityItem}>
                   <View style={[styles.activityIcon, { backgroundColor: '#E8F5F0' }]}>
-                    <Icon name="file-text" size={12} color="#008A60" />
+                    <Icon name="file-text" size={12} color="#1B74BB" />
                   </View>
                   <View style={styles.activityContent}>
                     <Text style={styles.activityTitle}>{i18n.t('employees.kyc_documents_submitted','KYC documents submitted')} </Text>
@@ -1038,7 +1423,7 @@ export default function SuperAdminEmployeesScreen() {
                 </View>
                 <View style={styles.activityItem}>
                   <View style={[styles.activityIcon, { backgroundColor: '#E8F5F0' }]}>
-                    <Icon name="user" size={12} color="#006B4F" />
+                    <Icon name="user" size={12} color="#0851A1" />
                   </View>
                   <View style={styles.activityContent}>
                     <Text style={styles.activityTitle}>{i18n.t('employees.employee_created','Employee created')} </Text>
@@ -1226,7 +1611,7 @@ export default function SuperAdminEmployeesScreen() {
                           style={styles.viewDocBtn}
                           onPress={() => setViewingDocModal({ key: doc.key, label: doc.label, url: status.url })}
                         >
-                          <Icon name="eye" size={14} color="#008A60" />
+                          <Icon name="eye" size={14} color="#1B74BB" />
                           <Text style={styles.viewDocText}>{i18n.t('employees.view','View')} </Text>
                         </TouchableOpacity>
                       )}
@@ -1251,6 +1636,12 @@ export default function SuperAdminEmployeesScreen() {
                             }}
                           >
                             <Text style={styles.rejectDocText}>{i18n.t('employees.reject','✕ Reject')} </Text>
+                          </TouchableOpacity>
+                          <TouchableOpacity
+                            style={styles.deleteDocBtn}
+                            onPress={() => handleDeleteDoc(doc.key, doc.label)}
+                          >
+                            <Text style={styles.deleteDocText}>{i18n.t('employees.delete','Delete')} </Text>
                           </TouchableOpacity>
                         </>
                       )}
@@ -1447,7 +1838,7 @@ export default function SuperAdminEmployeesScreen() {
 
             {/* Bottom Info Banner Callout */}
             <View style={styles.infoBanner}>
-              <Icon name="info" size={16} color="#008A60" />
+              <Icon name="info" size={16} color="#1B74BB" />
               <Text style={styles.infoBannerText}>
                 This photo will be used to create the biometric reference for attendance face matching. It is separate from the profile photo.
               </Text>
@@ -1658,6 +2049,43 @@ export default function SuperAdminEmployeesScreen() {
           </ScrollView>
         );
 
+      case 'activity':
+        return (
+          <ScrollView style={styles.drawerScroll}>
+            <Text style={styles.drawerSectionTitle}>{i18n.t('employees.recent_activity','Recent Activity')} </Text>
+            {loadingActivity ? (
+              <ActivityIndicator size="large" color={TEAL} style={{ marginTop: 20 }} />
+            ) : activityLogs.length === 0 ? (
+              <Text style={styles.emptyDesc}>{i18n.t('employees.no_activity_found','No activity found for this employee.')} </Text>
+            ) : (
+              <View style={styles.activityTimeline}>
+                {activityLogs.map((log: any, idx: number) => (
+                  <View key={log.id || idx} style={styles.activityItem}>
+                    <View style={[styles.activityIcon, { backgroundColor: '#E8F0FE' }]}>
+                      <Icon name="clock" size={14} color={TEAL} />
+                    </View>
+                    <View style={styles.activityContent}>
+                      <Text style={styles.activityTitle}>{log.action || log.action_type || 'Activity'}</Text>
+                      <Text style={styles.activitySubtitle}>
+                        {log.description || log.details || log.module || ''}
+                        {log.performed_by ? ` • by ${log.performed_by}` : ''}
+                      </Text>
+                    </View>
+                    <View style={styles.activityTime}>
+                      <Text style={styles.activityDate}>
+                        {log.created_at ? new Date(log.created_at).toLocaleDateString() : ''}
+                      </Text>
+                      <Text style={styles.activityTimeText}>
+                        {log.created_at ? new Date(log.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}
+                      </Text>
+                    </View>
+                  </View>
+                ))}
+              </View>
+            )}
+          </ScrollView>
+        );
+
       case 'actions':
         return (
           <ScrollView style={styles.drawerScroll}>
@@ -1695,11 +2123,11 @@ export default function SuperAdminEmployeesScreen() {
 
               {/* 360 View */}
               <TouchableOpacity 
-                style={[styles.actionCard, { backgroundColor: '#20B48608', borderColor: '#20B48630' }]}
+                style={[styles.actionCard, { backgroundColor: '#60A5FA08', borderColor: '#60A5FA30' }]}
                 onPress={() => setDrawerTab('overview')}
               >
-                <View style={[styles.actionCardIcon, { backgroundColor: '#20B48620' }]}>
-                  <Icon name="eye" size={20} color="#008A60" />
+                <View style={[styles.actionCardIcon, { backgroundColor: '#60A5FA20' }]}>
+                  <Icon name="eye" size={20} color="#1B74BB" />
                 </View>
                 <View style={styles.actionCardContent}>
                   <Text style={styles.actionCardTitle}>{i18n.t('employees.360_view','360 View')} </Text>
@@ -1709,11 +2137,11 @@ export default function SuperAdminEmployeesScreen() {
 
               {/* Assign Team */}
               <TouchableOpacity 
-                style={[styles.actionCard, { backgroundColor: '#0B7A5508', borderColor: '#0B7A5530' }]}
+                style={[styles.actionCard, { backgroundColor: '#0A4E8C08', borderColor: '#0A4E8C30' }]}
                 onPress={() => openHierarchyModal(emp)}
               >
-                <View style={[styles.actionCardIcon, { backgroundColor: '#0B7A5520' }]}>
-                  <Icon name="git-branch" size={20} color="#006B4F" />
+                <View style={[styles.actionCardIcon, { backgroundColor: '#0A4E8C20' }]}>
+                  <Icon name="git-branch" size={20} color="#0851A1" />
                 </View>
                 <View style={styles.actionCardContent}>
                   <Text style={styles.actionCardTitle}>{i18n.t('employees.assign_team','Assign Team')} </Text>
@@ -1728,17 +2156,11 @@ export default function SuperAdminEmployeesScreen() {
                 style={styles.actionRowBtn}
                 onPress={() => {
                   setDrawerTab('overview');
-                  setEditForm({
-                    full_name: emp?.full_name || '',
-                    mobile_number: emp?.mobile_number || '',
-                    email_id: emp?.email_id || '',
-                    designation: emp?.designation || '',
-                    department: emp?.department || '',
-                  });
+                  fillEditForm(emp);
                   setEditingEmployee(true);
                 }}
               >
-                <Icon name="edit-2" size={20} color="#006B4F" />
+                <Icon name="edit-2" size={20} color="#0851A1" />
                 <View style={styles.actionRowContent}>
                   <Text style={styles.actionRowTitle}>{i18n.t('employees.edit_employee_details','Edit Employee Details')} </Text>
                   <Text style={styles.actionRowSub}>{i18n.t('employees.update_designation_department_contact_manager','Update designation, department, contact & manager')} </Text>
@@ -1833,217 +2255,237 @@ export default function SuperAdminEmployeesScreen() {
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
-          <Icon name="chevron-left" size={24} color="#fff" />
+          <Icon name="chevron-left" size={24} color={colors.text} />
         </TouchableOpacity>
         <View style={{ flex: 1 }}>
-          <Text style={styles.headerSubtitle}>{i18n.t('employees.super_admin','SUPER ADMIN')} </Text>
-          <Text style={styles.headerTitle}>{i18n.t('employees.staff_5_level_hierarchy','Staff & 5-Level Hierarchy')} </Text>
+          <Text style={styles.headerTitle}>Employee Management Center</Text>
         </View>
       </View>
 
-      {/* Tab Navigation */}
+      {/* Main Scrollable Content */}
       <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.tabScroll}
+        style={styles.contentList}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#1B74BB']} />}
+        contentContainerStyle={{ paddingBottom: 48 }}
+        keyboardShouldPersistTaps="handled"
       >
-        {dashboardTabs.map((tab) => (
+        {/* Top Action Buttons (Biometric & Office Desk + Add New Employee) */}
+        <View style={styles.topActionRow}>
           <TouchableOpacity
-            key={tab.id}
-            style={[
-              styles.tabButton,
-              {
-                backgroundColor: activeTab === tab.id ? TEAL : colors.card,
-                borderColor: activeTab === tab.id ? TEAL : colors.border,
-              },
-            ]}
-            onPress={() => setActiveTab(tab.id as any)}
-            activeOpacity={0.7}
+            style={styles.topActionSecondary}
+            onPress={() => setOfficeBiometricOpen(true)}
           >
-            <Text style={{ fontSize: 16 }}>{tab.icon}</Text>
-            <Text
-              style={[
-                styles.tabButtonText,
-                { color: activeTab === tab.id ? '#FFF' : colors.text },
-              ]}
-            >
-              {tab.label}
-            </Text>
+            <Icon name="shield" size={15} color="#1B74BB" />
+            <Text style={styles.topActionSecondaryText} numberOfLines={1}>Biometric & Office Desk</Text>
           </TouchableOpacity>
-        ))}
-      </ScrollView>
+          <TouchableOpacity
+            style={styles.topActionPrimary}
+            onPress={() => setCreateEmpModalVisible(true)}
+          >
+            <Icon name="plus" size={15} color="#FFFFFF" />
+            <Text style={styles.topActionPrimaryText} numberOfLines={1}>Add New Employee</Text>
+          </TouchableOpacity>
+        </View>
 
-      {/* KPI Cards */}
-      <View style={styles.kpiContainer}>
-        <View style={styles.kpiCard}>
-          <Text style={styles.kpiNumber}>{stats?.total_employees || employees.length}</Text>
-          <Text style={styles.kpiLabel}>{i18n.t('employees.total_staff','Total Staff')} </Text>
+        {/* 5 Operational Summary KPI Cards (Website Parity, Super Admin Theme) */}
+        <View style={styles.kpiGrid}>
+          <View style={styles.kpiCard}>
+            <Text style={styles.kpiLabel}>Total Employees</Text>
+            <Text style={[styles.kpiNumber, { color: '#1B74BB' }]}>{stats?.total_employees || employees.length}</Text>
+          </View>
+          <View style={styles.kpiCard}>
+            <Text style={styles.kpiLabel}>KYC Pending</Text>
+            <Text style={[styles.kpiNumber, { color: '#D97706' }]}>{kycPendingCount}</Text>
+          </View>
+          <View style={styles.kpiCard}>
+            <Text style={styles.kpiLabel}>Face Missing</Text>
+            <Text style={[styles.kpiNumber, { color: '#DC2626' }]}>{faceMissingCount}</Text>
+          </View>
+          <View style={styles.kpiCard}>
+            <Text style={styles.kpiLabel}>Attendance Active</Text>
+            <Text style={[styles.kpiNumber, { color: '#008A60' }]}>{attendanceActiveCount}</Text>
+          </View>
+          <View style={styles.kpiCard}>
+            <Text style={styles.kpiLabel}>Active Employees</Text>
+            <Text style={[styles.kpiNumber, { color: '#6366F1' }]}>{activeEmployeesCount}</Text>
+          </View>
         </View>
-        <View style={[styles.kpiCard, { borderColor: colors.success }]}>
-          <Text style={[styles.kpiNumber, { color: colors.success }]}>
-            {stats?.active_employees || employees.filter(e => (e.employee_status || '').toLowerCase() === 'active').length}
-          </Text>
-          <Text style={styles.kpiLabel}>{i18n.t('employees.active','Active')} </Text>
-        </View>
-        <View style={[styles.kpiCard, { borderColor: '#0E9F6E' }]}>
-          <Text style={[styles.kpiNumber, { color: '#0E9F6E' }]}>
-            {branchHeads.length + seniorManagers.length + managers.length + teamLeaders.length}
-          </Text>
-          <Text style={styles.kpiLabel}>{i18n.t('employees.supervisors','Supervisors')} </Text>
-        </View>
-        <View style={[styles.kpiCard, { borderColor: TEAL_DARK }]}>
-          <Text style={[styles.kpiNumber, { color: TEAL_DARK }]}>{candidates.length}</Text>
-          <Text style={styles.kpiLabel}>{i18n.t('employees.candidates','Candidates')} </Text>
-        </View>
-      </View>
 
-      {/* Tab Switcher */}
-      <View style={styles.tabContainer}>
-        <TouchableOpacity
-          style={[styles.tabBtn, activeTab === 'employees' && styles.activeTabBtn]}
-          onPress={() => setActiveTab('employees')}
+        {/* Single Unified Workspace Navigation Tabs */}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.tabScroll}
         >
-          <Icon
-            name="users"
-            size={15}
-            color={activeTab === 'employees' ? TEAL : colors.textLight}
-          />
-          <Text style={[styles.tabText, activeTab === 'employees' && styles.activeTabText]}>
-            Staff ({employees.length})
-          </Text>
-        </TouchableOpacity>
+          {([
+            { id: 'employees', label: 'Employees', icon: 'users', badge: employees.length },
+            { id: 'hierarchy', label: 'Hierarchy Tree', icon: 'git-branch', badge: null },
+            { id: 'bonus', label: 'Bonus & Targets', icon: 'award', badge: bonusRulesList.length || null },
+            { id: 'candidates', label: 'Candidates', icon: 'file-text', badge: candidates.length },
+          ] as const).map((tab) => {
+            const active = activeTab === tab.id;
+            return (
+              <TouchableOpacity
+                key={tab.id}
+                style={[
+                  styles.tabButton,
+                  {
+                    backgroundColor: active ? TEAL : colors.card,
+                    borderColor: active ? TEAL : colors.border,
+                  },
+                ]}
+                onPress={() => setActiveTab(tab.id)}
+                activeOpacity={0.75}
+              >
+                <Icon name={tab.icon as any} size={14} color={active ? '#FFFFFF' : colors.textMid} />
+                <Text
+                  style={[
+                    styles.tabButtonText,
+                    { color: active ? '#FFFFFF' : colors.text },
+                  ]}
+                >
+                  {tab.label}
+                </Text>
+                {tab.badge !== null && (
+                  <View style={[styles.tabBadge, { backgroundColor: active ? 'rgba(255,255,255,0.22)' : colors.bgTertiary }]}>
+                    <Text style={[styles.tabBadgeText, { color: active ? '#FFFFFF' : colors.text }]}>{tab.badge}</Text>
+                  </View>
+                )}
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
 
-        <TouchableOpacity
-          style={[styles.tabBtn, activeTab === 'hierarchy' && styles.activeTabBtn]}
-          onPress={() => setActiveTab('hierarchy')}
-        >
-          <Icon
-            name="git-branch"
-            size={15}
-            color={activeTab === 'hierarchy' ? TEAL : colors.textLight}
-          />
-          <Text style={[styles.tabText, activeTab === 'hierarchy' && styles.activeTabText]}>
-            Hierarchy Tree
-          </Text>
-        </TouchableOpacity>
+        {/* Search Input (For Employees & Candidates) */}
+        {(activeTab === 'employees' || activeTab === 'candidates') && (
+          <View style={styles.searchBox}>
+            <Icon name="search" size={18} color={colors.textLight} />
+            <TextInput
+              style={styles.searchInput}
+              placeholder={i18n.t('employees.search_by_name_id_mobile_or_designation','Search by Employee ID, Name, Mobile, or Designation...')}
+              placeholderTextColor={colors.textLight}
+              value={searchQuery}
+              onChangeText={(t) => {
+                setSearchQuery(t);
+                setEmpPage(1);
+              }}
+            />
+            {searchQuery.length > 0 && (
+              <TouchableOpacity onPress={() => { setSearchQuery(''); setEmpPage(1); }}>
+                <Icon name="x" size={16} color={colors.textLight} />
+              </TouchableOpacity>
+            )}
+          </View>
+        )}
 
-        <TouchableOpacity
-          style={[styles.tabBtn, activeTab === 'candidates' && styles.activeTabBtn]}
-          onPress={() => setActiveTab('candidates')}
-        >
-          <Icon
-            name="file-text"
-            size={15}
-            color={activeTab === 'candidates' ? TEAL : colors.textLight}
-          />
-          <Text style={[styles.tabText, activeTab === 'candidates' && styles.activeTabText]}>
-            Talent ({candidates.length})
-          </Text>
-        </TouchableOpacity>
-      </View>
-
-      {/* Search Input (For Employees & Candidates) */}
-      {activeTab !== 'hierarchy' && (
-        <View style={styles.searchBox}>
-          <Icon name="search" size={18} color={colors.textLight} />
-          <TextInput
-            style={styles.searchInput}
-            placeholder={i18n.t('employees.search_by_name_id_mobile_or_designation','Search by name, ID, mobile, or designation...')}
-            placeholderTextColor={colors.textLight}
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-          />
-          {searchQuery.length > 0 && (
-            <TouchableOpacity onPress={() => setSearchQuery('')}>
-              <Icon name="x" size={16} color={colors.textLight} />
-            </TouchableOpacity>
-          )}
-        </View>
-      )}
-
-      {/* Designation Filter Pills (Only for Employees Tab) */}
-      {activeTab === 'employees' && (
-        <View style={styles.pillsScrollWrapper}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.pillsContainer}>
+        {/* Designation Filter Pills */}
+        {activeTab === 'employees' && (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.pillsScrollWrapper} contentContainerStyle={styles.pillsContainer}>
             {designations.map((desg) => (
               <TouchableOpacity
                 key={desg}
                 style={[styles.pill, selectedDesignation === desg && styles.activePill]}
-                onPress={() => setSelectedDesignation(desg)}
+                onPress={() => { setSelectedDesignation(desg); setEmpPage(1); }}
               >
-                <Text
-                  style={[
-                    styles.pillText,
-                    selectedDesignation === desg && styles.activePillText,
-                  ]}
-                >
+                <Text style={[styles.pillText, selectedDesignation === desg && styles.activePillText]}>
                   {desg}
                 </Text>
               </TouchableOpacity>
             ))}
           </ScrollView>
-        </View>
-      )}
+        )}
 
-      {/* Action Required Filter (Only for Employees Tab) */}
-      {activeTab === 'employees' && (
-        <View style={styles.pillsScrollWrapper}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.pillsContainer}>
+        {/* Action Required Filter Pills */}
+        {activeTab === 'employees' && (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.pillsScrollWrapper} contentContainerStyle={styles.pillsContainer}>
             <TouchableOpacity
               style={[styles.pill, actionRequiredFilter === '' && styles.activePill]}
-              onPress={() => setActionRequiredFilter('')}
+              onPress={() => { setActionRequiredFilter(''); setEmpPage(1); }}
             >
               <Text style={[styles.pillText, actionRequiredFilter === '' && styles.activePillText]}>{i18n.t('employees.all_status','All Status')} </Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.pill, actionRequiredFilter === 'face_missing' && styles.activePill]}
-              onPress={() => setActionRequiredFilter('face_missing')}
+              onPress={() => { setActionRequiredFilter('face_missing'); setEmpPage(1); }}
             >
-              <Text style={[styles.pillText, actionRequiredFilter === 'face_missing' && styles.activePillText]}>{i18n.t('employees.face_missing','⚠️ Face Missing')} </Text>
+              <Text style={[styles.pillText, actionRequiredFilter === 'face_missing' && styles.activePillText]}>{i18n.t('employees.face_missing','Face Missing')} </Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.pill, actionRequiredFilter === 'kyc_pending' && styles.activePill]}
-              onPress={() => setActionRequiredFilter('kyc_pending')}
+              onPress={() => { setActionRequiredFilter('kyc_pending'); setEmpPage(1); }}
             >
-              <Text style={[styles.pillText, actionRequiredFilter === 'kyc_pending' && styles.activePillText]}>{i18n.t('employees.kyc_pending','⚠️ KYC Pending')} </Text>
+              <Text style={[styles.pillText, actionRequiredFilter === 'kyc_pending' && styles.activePillText]}>{i18n.t('employees.kyc_pending','KYC Pending')} </Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.pill, actionRequiredFilter === 'docs_missing' && styles.activePill]}
-              onPress={() => setActionRequiredFilter('docs_missing')}
+              onPress={() => { setActionRequiredFilter('docs_missing'); setEmpPage(1); }}
             >
-              <Text style={[styles.pillText, actionRequiredFilter === 'docs_missing' && styles.activePillText]}>{i18n.t('employees.docs_missing','⚠️ Docs Missing')} </Text>
+              <Text style={[styles.pillText, actionRequiredFilter === 'docs_missing' && styles.activePillText]}>{i18n.t('employees.docs_missing','Docs Missing')} </Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.pill, actionRequiredFilter === 'activation_pending' && styles.activePill]}
-              onPress={() => setActionRequiredFilter('activation_pending')}
+              onPress={() => { setActionRequiredFilter('activation_pending'); setEmpPage(1); }}
             >
-              <Text style={[styles.pillText, actionRequiredFilter === 'activation_pending' && styles.activePillText]}>{i18n.t('employees.activation_pending','⚠️ Activation Pending')} </Text>
+              <Text style={[styles.pillText, actionRequiredFilter === 'activation_pending' && styles.activePillText]}>{i18n.t('employees.activation_pending','Activation Pending')} </Text>
             </TouchableOpacity>
           </ScrollView>
-        </View>
-      )}
+        )}
 
-      {/* Main Content */}
-      {loading ? (
-        <View style={styles.centered}>
-          <ActivityIndicator size="large" color={TEAL} />
-          <Text style={styles.loadingText}>{i18n.t('employees.fetching_staff_records_hierarchy','Fetching staff records & hierarchy...')} </Text>
-        </View>
-      ) : (
-        <ScrollView
-          style={styles.contentList}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-          contentContainerStyle={{ paddingBottom: 40 }}
-        >
+        {/* Department Filter Pills */}
+        {activeTab === 'employees' && uniqueDepartments.length > 0 && (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.pillsScrollWrapper} contentContainerStyle={styles.pillsContainer}>
+            <TouchableOpacity
+              style={[styles.pill, departmentFilter === '' && styles.activePill]}
+              onPress={() => { setDepartmentFilter(''); setEmpPage(1); }}
+            >
+              <Text style={[styles.pillText, departmentFilter === '' && styles.activePillText]}>All Departments</Text>
+            </TouchableOpacity>
+            {uniqueDepartments.map((dept) => (
+              <TouchableOpacity
+                key={dept}
+                style={[styles.pill, departmentFilter === dept && styles.activePill]}
+                onPress={() => { setDepartmentFilter(dept); setEmpPage(1); }}
+              >
+                <Text style={[styles.pillText, departmentFilter === dept && styles.activePillText]}>{dept}</Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+        )}
+
+        {/* Main Content */}
+        {loading ? (
+          <View style={styles.centered}>
+            <ActivityIndicator size="large" color={TEAL} />
+            <Text style={styles.loadingText}>{i18n.t('employees.fetching_staff_records_hierarchy','Fetching staff records & hierarchy...')} </Text>
+          </View>
+        ) : (
+          <View>
           {activeTab === 'employees' && (
-            employees.length === 0 ? (
+            <View style={styles.recordsToggle}>
+              <TouchableOpacity
+                style={[styles.recordsToggleBtn, recordsView === 'recent' && styles.recordsToggleBtnActive]}
+                onPress={() => setRecordsView('recent')}
+              >
+                <Text style={[styles.recordsToggleText, recordsView === 'recent' && styles.recordsToggleTextActive]}>{i18n.t('employees.recent','Recent')} </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.recordsToggleBtn, recordsView === 'processed' && styles.recordsToggleBtnActive]}
+                onPress={() => setRecordsView('processed')}
+              >
+                <Text style={[styles.recordsToggleText, recordsView === 'processed' && styles.recordsToggleTextActive]}>{i18n.t('employees.processed','Processed')} </Text>
+              </TouchableOpacity>
+            </View>
+          )}
+
+          {activeTab === 'employees' && (
+            displayedEmployees.length === 0 ? (
               <View style={styles.emptyContainer}>
                 <Icon name="users" size={48} color={colors.textLight} />
                 <Text style={styles.emptyTitle}>{i18n.t('employees.no_employees_found','No Employees Found')} </Text>
                 <Text style={styles.emptyDesc}>{i18n.t('employees.try_adjusting_your_search_query_or_filter','Try adjusting your search query or filter.')} </Text>
               </View>
             ) : (
-              employees.map((emp) => {
+              pagedEmployees.map((emp) => {
                 const isActive = (emp.employee_status || '').toLowerCase() === 'active' || (emp.activation_status || '').toLowerCase() === 'approved';
                 const hBadge = getHierarchyBadge(emp);
                 const supervisorLabel = getSupervisorLabel(emp);
@@ -2095,6 +2537,35 @@ export default function SuperAdminEmployeesScreen() {
                         </Text>
                       </View>
 
+                      {/* Verification & Attendance Status Chips (Website Parity) */}
+                      <View style={styles.empStatusChipsRow}>
+                        {(() => {
+                          const kycVer = String(emp.overall_verification_status || emp.kyc_status || 'PENDING').toUpperCase();
+                          const kycOk = kycVer === 'VERIFIED' || kycVer === 'APPROVED';
+                          const faceOk = Boolean(emp.biometric_enrolled || emp.face_enrolled || emp.face_verification_status === 'VERIFIED');
+                          const attOk = emp.attendance_enabled !== false;
+                          return (
+                            <>
+                              <View style={[styles.miniChip, { backgroundColor: kycOk ? '#10B98115' : '#F59E0B15' }]}>
+                                <Text style={[styles.miniChipText, { color: kycOk ? '#059669' : '#D97706' }]}>
+                                  KYC: {kycOk ? 'Verified' : 'Pending'}
+                                </Text>
+                              </View>
+                              <View style={[styles.miniChip, { backgroundColor: faceOk ? '#10B98115' : '#EF444415' }]}>
+                                <Text style={[styles.miniChipText, { color: faceOk ? '#059669' : '#DC2626' }]}>
+                                  Face: {faceOk ? 'Enrolled' : 'Missing'}
+                                </Text>
+                              </View>
+                              <View style={[styles.miniChip, { backgroundColor: attOk ? '#1B74BB15' : '#64748B15' }]}>
+                                <Text style={[styles.miniChipText, { color: attOk ? '#1B74BB' : colors.textLight }]}>
+                                  Attendance: {attOk ? 'Active' : 'Off'}
+                                </Text>
+                              </View>
+                            </>
+                          );
+                        })()}
+                      </View>
+
                       <View style={styles.infoRow}>
                         <View style={styles.infoCol}>
                           <Text style={styles.infoLabel}>{i18n.t('employees.phone','Phone')} </Text>
@@ -2112,14 +2583,41 @@ export default function SuperAdminEmployeesScreen() {
                     </TouchableOpacity>
 
                     {/* Action Buttons */}
-                    <View style={styles.actionButtonsRow}>
+                    <View style={[styles.actionButtonsRow, { flexWrap: 'wrap' }]}>
                       <TouchableOpacity
-                        style={[styles.smallBtn, { backgroundColor: '#E8F5F0', borderColor: '#0E9F6E' }]}
+                        style={[styles.smallBtn, { backgroundColor: '#1B74BB15', borderColor: '#1B74BB' }]}
+                        onPress={() => openEmployeeDrawer(emp)}
+                      >
+                        <Icon name="eye" size={13} color="#1B74BB" />
+                        <Text style={[styles.smallBtnText, { color: '#1B74BB', fontWeight: '700' }]}>
+                          View 360°
+                        </Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={[styles.smallBtn, { backgroundColor: '#3B82F615', borderColor: '#3B82F6' }]}
                         onPress={() => openHierarchyModal(emp)}
                       >
-                        <Icon name="git-branch" size={13} color="#0E9F6E" />
-                        <Text style={[styles.smallBtnText, { color: '#0E9F6E', fontWeight: '700' }]}>
-                          Assign Hierarchy
+                        <Icon name="git-branch" size={13} color="#3B82F6" />
+                        <Text style={[styles.smallBtnText, { color: '#3B82F6', fontWeight: '700' }]}>
+                          Hierarchy
+                        </Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={[styles.smallBtn, { backgroundColor: '#008A6015', borderColor: '#008A60' }]}
+                        onPress={() => openDeptModal(emp)}
+                      >
+                        <Icon name="briefcase" size={13} color="#008A60" />
+                        <Text style={[styles.smallBtnText, { color: '#008A60', fontWeight: '700' }]}>
+                          Dept & Banks
+                        </Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={[styles.smallBtn, { backgroundColor: '#D9770615', borderColor: '#D97706' }]}
+                        onPress={() => openBonusModal(emp)}
+                      >
+                        <Icon name="award" size={13} color="#D97706" />
+                        <Text style={[styles.smallBtnText, { color: '#D97706', fontWeight: '700' }]}>
+                          Bonus
                         </Text>
                       </TouchableOpacity>
                       <TouchableOpacity
@@ -2134,7 +2632,7 @@ export default function SuperAdminEmployeesScreen() {
 
                       {!isActive && (
                         <TouchableOpacity
-                          style={[styles.smallBtn, { backgroundColor: colors.success, borderColor: colors.success, flex: 1 }]}
+                          style={[styles.smallBtn, { backgroundColor: colors.success, borderColor: colors.success }]}
                           onPress={() => handleActivate(emp.id, emp.full_name)}
                         >
                           <Icon name="check" size={13} color="#fff" />
@@ -2151,15 +2649,219 @@ export default function SuperAdminEmployeesScreen() {
           )}
 
           {/* HIERARCHY TREE VIEW */}
-          {activeTab === 'hierarchy' && (
+          {activeTab === 'employees' && totalEmployees > 0 && (
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 4, paddingVertical: 12, flexWrap: 'wrap', gap: 8 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <Text style={{ fontSize: 11, fontWeight: '700', color: colors.textLight }}>Show:</Text>
+                {([10, 15, 25, 50, 'ALL'] as const).map(n => (
+                  <TouchableOpacity key={String(n)} onPress={() => { setEmpPageSize(n); setEmpPage(1); }} style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, backgroundColor: empPageSize === n ? '#1B74BB' : (isDark ? '#1E293B' : '#E2E8F0') }}>
+                    <Text style={{ fontSize: 11, fontWeight: '700', color: empPageSize === n ? '#fff' : colors.text }}>{n === 'ALL' ? 'All' : n}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+              <Text style={{ fontSize: 12, fontWeight: '700', color: colors.text }}>Page {empSafePage} of {empTotalPages} • {totalEmployees} employees</Text>
+              {empPageSize !== 'ALL' && empTotalPages > 1 && (
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  <TouchableOpacity disabled={empSafePage <= 1} onPress={() => setEmpPage(p => Math.max(1, p - 1))} style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 8, backgroundColor: empSafePage <= 1 ? (isDark ? '#1E293B' : '#E2E8F0') : '#1B74BB' }}>
+                    <Text style={{ color: empSafePage <= 1 ? colors.textLight : '#fff', fontWeight: '700', fontSize: 12 }}>Previous</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity disabled={empSafePage >= empTotalPages} onPress={() => setEmpPage(p => Math.min(empTotalPages, p + 1))} style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 8, backgroundColor: empSafePage >= empTotalPages ? (isDark ? '#1E293B' : '#E2E8F0') : '#1B74BB' }}>
+                    <Text style={{ color: empSafePage >= empTotalPages ? colors.textLight : '#fff', fontWeight: '700', fontSize: 12 }}>Next</Text>
+                  </TouchableOpacity>
+                </View>
+              )}
+            </View>
+          )}
+
+          {activeTab === 'hierarchy' && (() => {
+            const activeRoleList =
+              selectedTreeRole === 'BRANCH_HEAD' ? branchHeads :
+              selectedTreeRole === 'SENIOR_MANAGER' ? seniorManagers :
+              selectedTreeRole === 'TEAM_LEADER' ? teamLeaders :
+              managers;
+            const currentPerson = activeRoleList.find((p) => p.id === selectedTreePersonId) || activeRoleList[0];
+            const activePersonId = currentPerson?.id;
+
+            const subSrMgrs = selectedTreeRole === 'BRANCH_HEAD' && activePersonId
+              ? seniorManagers.filter((sm) => sm.branch_head_id === activePersonId || sm.branch_head_name === currentPerson?.full_name)
+              : [];
+            const subManagers = selectedTreeRole === 'BRANCH_HEAD' && activePersonId
+              ? managers.filter((m) => m.branch_head_id === activePersonId || m.branch_head_name === currentPerson?.full_name || subSrMgrs.some((sm) => sm.id === m.senior_manager_id))
+              : selectedTreeRole === 'SENIOR_MANAGER' && activePersonId
+              ? managers.filter((m) => m.senior_manager_id === activePersonId || m.senior_manager_name === currentPerson?.full_name)
+              : [];
+            const subTLs = selectedTreeRole === 'TEAM_LEADER'
+              ? []
+              : activePersonId
+              ? teamLeaders.filter((tl) => tl.manager_id === activePersonId || tl.manager_name === currentPerson?.full_name || subManagers.some((m) => m.id === tl.manager_id))
+              : [];
+            const subTCs = activePersonId
+              ? (selectedTreeRole === 'TEAM_LEADER'
+                  ? telecallers.filter((tc) => tc.team_leader_id === activePersonId || tc.team_leader_name === currentPerson?.full_name)
+                  : telecallers.filter((tc) => tc.manager_id === activePersonId || tc.manager_name === currentPerson?.full_name || subTLs.some((tl) => tl.id === tc.team_leader_id)))
+              : [];
+
+            return (
             <View style={styles.treeWrapper}>
               <View style={styles.treeOverviewCard}>
-                <Text style={styles.treeOverviewTitle}>{i18n.t('employees.5_level_organizational_structure','5-Level Organizational Structure')} </Text>
+                <Text style={styles.treeOverviewTitle}>{i18n.t('employees.5_level_organizational_structure','Team Hierarchy Tree')} </Text>
                 <Text style={styles.treeOverviewSub}>
                   Branch Head ➔ Senior Manager ➔ Manager ➔ Team Leader ➔ TC
                 </Text>
+                <View style={styles.treeActionRow}>
+                  <TouchableOpacity style={styles.treeActionBtn} onPress={openBulkModal}>
+                    <Icon name="users" size={14} color={TEAL} />
+                    <Text style={styles.treeActionText}>Bulk Assign</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity style={styles.treeActionBtn} onPress={handleExportTree}>
+                    <Icon name="download" size={14} color={TEAL} />
+                    <Text style={styles.treeActionText}>Export CSV</Text>
+                  </TouchableOpacity>
+                </View>
               </View>
 
+              {/* Step 1: Select Role Level (Website Parity) */}
+              <View style={styles.treeOverviewCard}>
+                <Text style={[styles.infoLabel, { marginBottom: 8, textTransform: 'uppercase' }]}>
+                  Step 1: Select Hierarchy Role Level
+                </Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 12 }}>
+                  {([
+                    { id: 'BRANCH_HEAD', label: `Branch Heads (${branchHeads.length})` },
+                    { id: 'SENIOR_MANAGER', label: `Sr. Managers (${seniorManagers.length})` },
+                    { id: 'MANAGER', label: `Managers (${managers.length})` },
+                    { id: 'TEAM_LEADER', label: `Team Leaders (${teamLeaders.length})` },
+                  ] as const).map((r) => {
+                    const active = selectedTreeRole === r.id;
+                    return (
+                      <TouchableOpacity
+                        key={r.id}
+                        style={[styles.pill, active && styles.activePill]}
+                        onPress={() => { setSelectedTreeRole(r.id); setSelectedTreePersonId(''); }}
+                      >
+                        <Text style={[styles.pillText, active && styles.activePillText]}>{r.label}</Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+
+                <Text style={[styles.infoLabel, { marginBottom: 8, textTransform: 'uppercase' }]}>
+                  Step 2: Select Person
+                </Text>
+                {activeRoleList.length === 0 ? (
+                  <Text style={styles.treeEmptyMember}>No employees found at this level.</Text>
+                ) : (
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+                    {activeRoleList.map((p) => {
+                      const sel = currentPerson?.id === p.id;
+                      return (
+                        <TouchableOpacity
+                          key={p.id}
+                          style={[styles.pill, sel && styles.activePill]}
+                          onPress={() => setSelectedTreePersonId(p.id)}
+                        >
+                          <Text style={[styles.pillText, sel && styles.activePillText]}>
+                            {p.full_name} ({p.employee_id || p.id.slice(0, 6)})
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </ScrollView>
+                )}
+
+                {/* Visual Reporting Tree for Selected Person */}
+                {currentPerson && (
+                  <View style={{ marginTop: 14, paddingTop: 12, borderTopWidth: 1, borderTopColor: colors.border }}>
+                    <View style={[styles.treeMemberItem, { backgroundColor: '#1B74BB12', borderRadius: 8, paddingHorizontal: 10, borderBottomWidth: 0 }]}>
+                      <View style={styles.treeMemberInfo}>
+                        <Text style={[styles.treeMemberName, { color: '#1B74BB', fontSize: 13 }]}>{currentPerson.full_name}</Text>
+                        <Text style={styles.treeMemberSub}>
+                          {currentPerson.employee_id || currentPerson.mobile_number} • {getHierarchyBadge(currentPerson).label}
+                        </Text>
+                      </View>
+                      <TouchableOpacity style={styles.treeEditBtn} onPress={() => openHierarchyModal(currentPerson)}>
+                        <Icon name="edit-2" size={13} color={TEAL} />
+                      </TouchableOpacity>
+                    </View>
+
+                    {subSrMgrs.length > 0 && (
+                      <View style={{ marginLeft: 14, marginTop: 8, borderLeftWidth: 2, borderLeftColor: '#1B74BB40', paddingLeft: 10 }}>
+                        <Text style={[styles.infoLabel, { marginBottom: 4 }]}>Senior Managers ({subSrMgrs.length})</Text>
+                        {subSrMgrs.map((m) => (
+                          <View key={m.id} style={styles.treeMemberItem}>
+                            <View style={styles.treeMemberInfo}>
+                              <Text style={styles.treeMemberName}>{m.full_name}</Text>
+                              <Text style={styles.treeMemberSub}>{m.employee_id || m.mobile_number}</Text>
+                            </View>
+                            <TouchableOpacity style={styles.treeEditBtn} onPress={() => openHierarchyModal(m)}>
+                              <Icon name="edit-2" size={13} color={TEAL} />
+                            </TouchableOpacity>
+                          </View>
+                        ))}
+                      </View>
+                    )}
+
+                    {subManagers.length > 0 && (
+                      <View style={{ marginLeft: 14, marginTop: 8, borderLeftWidth: 2, borderLeftColor: '#0284C740', paddingLeft: 10 }}>
+                        <Text style={[styles.infoLabel, { marginBottom: 4 }]}>Managers ({subManagers.length})</Text>
+                        {subManagers.map((m) => (
+                          <View key={m.id} style={styles.treeMemberItem}>
+                            <View style={styles.treeMemberInfo}>
+                              <Text style={styles.treeMemberName}>{m.full_name}</Text>
+                              <Text style={styles.treeMemberSub}>{m.employee_id || m.mobile_number}</Text>
+                            </View>
+                            <TouchableOpacity style={styles.treeEditBtn} onPress={() => openHierarchyModal(m)}>
+                              <Icon name="edit-2" size={13} color={TEAL} />
+                            </TouchableOpacity>
+                          </View>
+                        ))}
+                      </View>
+                    )}
+
+                    {subTLs.length > 0 && (
+                      <View style={{ marginLeft: 14, marginTop: 8, borderLeftWidth: 2, borderLeftColor: '#D9770640', paddingLeft: 10 }}>
+                        <Text style={[styles.infoLabel, { marginBottom: 4 }]}>Team Leaders ({subTLs.length})</Text>
+                        {subTLs.map((m) => (
+                          <View key={m.id} style={styles.treeMemberItem}>
+                            <View style={styles.treeMemberInfo}>
+                              <Text style={styles.treeMemberName}>{m.full_name}</Text>
+                              <Text style={styles.treeMemberSub}>{m.employee_id || m.mobile_number}</Text>
+                            </View>
+                            <TouchableOpacity style={styles.treeEditBtn} onPress={() => openHierarchyModal(m)}>
+                              <Icon name="edit-2" size={13} color={TEAL} />
+                            </TouchableOpacity>
+                          </View>
+                        ))}
+                      </View>
+                    )}
+
+                    {subTCs.length > 0 && (
+                      <View style={{ marginLeft: 14, marginTop: 8, borderLeftWidth: 2, borderLeftColor: '#05966940', paddingLeft: 10 }}>
+                        <Text style={[styles.infoLabel, { marginBottom: 4 }]}>Telecallers / TCs ({subTCs.length})</Text>
+                        {subTCs.map((m) => (
+                          <View key={m.id} style={styles.treeMemberItem}>
+                            <View style={styles.treeMemberInfo}>
+                              <Text style={styles.treeMemberName}>{m.full_name}</Text>
+                              <Text style={styles.treeMemberSub}>{m.employee_id || m.mobile_number}</Text>
+                            </View>
+                            <TouchableOpacity style={styles.treeEditBtn} onPress={() => openHierarchyModal(m)}>
+                              <Icon name="edit-2" size={13} color={TEAL} />
+                            </TouchableOpacity>
+                          </View>
+                        ))}
+                      </View>
+                    )}
+
+                    {subSrMgrs.length === 0 && subManagers.length === 0 && subTLs.length === 0 && subTCs.length === 0 && (
+                      <Text style={[styles.treeEmptyMember, { marginTop: 8 }]}>
+                        No subordinates assigned under {currentPerson.full_name} yet.
+                      </Text>
+                    )}
+                  </View>
+                )}
+              </View>
+
+              {/* All 5 Levels Directory */}
               {HIERARCHY_LEVELS.map((lvl) => {
                 let members: any[] = [];
                 if (lvl.key === 'BRANCH_HEAD') members = branchHeads;
@@ -2219,7 +2921,8 @@ export default function SuperAdminEmployeesScreen() {
                 );
               })}
             </View>
-          )}
+            );
+          })()}
 
           {/* CANDIDATES TAB */}
           {activeTab === 'candidates' && (
@@ -2234,7 +2937,7 @@ export default function SuperAdminEmployeesScreen() {
                 <Card key={cand.id} style={styles.recordCard}>
                   <View style={styles.cardHeader}>
                     <View style={[styles.avatarCircle, { backgroundColor: '#E8F5F0' }]}>
-                      <Text style={[styles.avatarText, { color: '#006B4F' }]}>
+                      <Text style={[styles.avatarText, { color: '#0851A1' }]}>
                         {(cand.full_name || 'C').charAt(0).toUpperCase()}
                       </Text>
                     </View>
@@ -2245,7 +2948,7 @@ export default function SuperAdminEmployeesScreen() {
                       </Text>
                     </View>
                     <View style={[styles.statusBadge, { backgroundColor: '#E8F5F0' }]}>
-                      <Text style={[styles.statusBadgeText, { color: '#006B4F' }]}>
+                      <Text style={[styles.statusBadgeText, { color: '#0851A1' }]}>
                         {(cand.status || 'APPLIED').toUpperCase()}
                       </Text>
                     </View>
@@ -2294,8 +2997,191 @@ export default function SuperAdminEmployeesScreen() {
               ))
             )
           )}
-        </ScrollView>
-      )}
+
+          {/* BONUS & TARGETS TAB (Website Parity) */}
+          {activeTab === 'bonus' && (() => {
+            const safeBonusRules = Array.isArray(bonusRulesList) ? bonusRulesList : [];
+            const availableMonthsSet = new Set(
+              safeBonusRules.flatMap((r: any) => [
+                r?.start_date ? r.start_date.substring(0, 7) : null,
+                r?.end_date ? r.end_date.substring(0, 7) : null,
+              ]).filter(Boolean)
+            );
+            availableMonthsSet.add(new Date().toISOString().substring(0, 7));
+            const availableMonthsList = Array.from(availableMonthsSet).sort().reverse() as string[];
+
+            const displayRules = safeBonusRules.filter((rule: any) => {
+              if (!rule) return false;
+              if (selectedBonusMonth !== 'ALL') {
+                const sM = rule.start_date ? rule.start_date.substring(0, 7) : '';
+                const eM = rule.end_date ? rule.end_date.substring(0, 7) : '';
+                if (sM !== selectedBonusMonth && eM !== selectedBonusMonth) return false;
+              }
+              if (bonusSearchTerm.trim()) {
+                const q = bonusSearchTerm.toLowerCase().trim();
+                const nameMatch = (rule.employee_name || '').toLowerCase().includes(q);
+                const codeMatch = (rule.emp_code || '').toLowerCase().includes(q);
+                const bankMatch = (rule.bank_name || '').toLowerCase().includes(q);
+                const desigMatch = (rule.employee_designation || '').toLowerCase().includes(q);
+                if (!nameMatch && !codeMatch && !bankMatch && !desigMatch) return false;
+              }
+              return true;
+            });
+
+            const totalTargetsConfigured = displayRules.length;
+            const totalTargetCardsSum = displayRules.reduce((acc: number, r: any) => acc + parseInt(r?.target_count || 0, 10), 0);
+            const totalApprovedCardsSum = displayRules.reduce((acc: number, r: any) => acc + parseInt(r?.approved_count || 0, 10), 0);
+            const totalUnlockedBonusSum = displayRules.reduce((acc: number, r: any) => acc + (r?.target_achieved ? parseFloat(r?.earned_bonus || 0) : 0), 0);
+
+            return (
+              <View style={styles.bonusSection}>
+                <View style={styles.bonusHeaderRow}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.bonusTitle}>Employee Bonus & Department Target Manager</Text>
+                    <Text style={styles.bonusSub}>Assign monthly targets & card bonus rates across employees and departments</Text>
+                  </View>
+                  <TouchableOpacity style={styles.bonusCreateBtn} onPress={() => openBonusModal()}>
+                    <Icon name="plus" size={14} color="#FFFFFF" />
+                    <Text style={styles.bonusCreateBtnText}>Create Target</Text>
+                  </TouchableOpacity>
+                </View>
+
+                {/* Bonus Search Input */}
+                <View style={[styles.searchBox, { marginHorizontal: 0, marginTop: 10 }]}>
+                  <Icon name="search" size={16} color={colors.textLight} />
+                  <TextInput
+                    style={styles.searchInput}
+                    placeholder="Search Employee, Code, Bank or Role..."
+                    placeholderTextColor={colors.textLight}
+                    value={bonusSearchTerm}
+                    onChangeText={setBonusSearchTerm}
+                  />
+                  {bonusSearchTerm.length > 0 && (
+                    <TouchableOpacity onPress={() => setBonusSearchTerm('')}>
+                      <Icon name="x" size={15} color={colors.textLight} />
+                    </TouchableOpacity>
+                  )}
+                </View>
+
+                {/* Month Filter Pills */}
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.bonusMonthsScroll}>
+                  <TouchableOpacity
+                    style={[styles.pill, selectedBonusMonth === 'ALL' && styles.activePill]}
+                    onPress={() => setSelectedBonusMonth('ALL')}
+                  >
+                    <Text style={[styles.pillText, selectedBonusMonth === 'ALL' && styles.activePillText]}>All Target Months</Text>
+                  </TouchableOpacity>
+                  {availableMonthsList.map((mIso) => (
+                    <TouchableOpacity
+                      key={mIso}
+                      style={[styles.pill, selectedBonusMonth === mIso && styles.activePill]}
+                      onPress={() => setSelectedBonusMonth(mIso)}
+                    >
+                      <Text style={[styles.pillText, selectedBonusMonth === mIso && styles.activePillText]}>{mIso}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </ScrollView>
+
+                {/* Summary Badges */}
+                <View style={styles.bonusSummaryRow}>
+                  <View style={styles.bonusSummaryBadge}>
+                    <Text style={styles.bonusSummaryLabel}>Configured Targets</Text>
+                    <Text style={[styles.bonusSummaryValue, { color: '#1B74BB' }]}>{totalTargetsConfigured}</Text>
+                  </View>
+                  <View style={styles.bonusSummaryBadge}>
+                    <Text style={styles.bonusSummaryLabel}>Cards Approved</Text>
+                    <Text style={[styles.bonusSummaryValue, { color: '#1B74BB' }]}>{totalApprovedCardsSum} / {totalTargetCardsSum}</Text>
+                  </View>
+                  <View style={styles.bonusSummaryBadge}>
+                    <Text style={styles.bonusSummaryLabel}>Unlocked Bonus</Text>
+                    <Text style={[styles.bonusSummaryValue, { color: '#008A60' }]}>₹{totalUnlockedBonusSum.toLocaleString('en-IN')}</Text>
+                  </View>
+                </View>
+
+                {/* Rules Cards */}
+                {loadingRules ? (
+                  <View style={styles.centered}>
+                    <ActivityIndicator size="large" color="#1B74BB" />
+                    <Text style={styles.loadingText}>Loading bonus rules...</Text>
+                  </View>
+                ) : displayRules.length === 0 ? (
+                  <View style={styles.emptyContainer}>
+                    <Icon name="award" size={44} color={colors.textLight} />
+                    <Text style={styles.emptyTitle}>No Bonus Targets Found</Text>
+                    <Text style={styles.emptyDesc}>Tap "Create Target" to set up a new target and period bonus.</Text>
+                  </View>
+                ) : (
+                  displayRules.map((rule: any) => {
+                    const progressPct = Math.min(Number(rule.progress_percentage || 0), 100);
+                    return (
+                      <Card key={rule.id} style={styles.recordCard}>
+                        <View style={styles.cardHeader}>
+                          <View style={{ flex: 1 }}>
+                            <Text style={styles.recordName}>{rule.employee_name || 'Employee'}</Text>
+                            <Text style={[styles.recordSub, { color: '#1B74BB', fontWeight: '700' }]}>
+                              ID: {rule.emp_code || 'N/A'} • {rule.employee_designation || 'TC'}
+                            </Text>
+                          </View>
+                          <View style={[styles.statusBadge, { backgroundColor: '#1B74BB15', marginRight: 8 }]}>
+                            <Text style={[styles.statusBadgeText, { color: '#1B74BB' }]}>{rule.bank_name || 'Bank'}</Text>
+                          </View>
+                          <TouchableOpacity
+                            style={{ padding: 6, borderRadius: 8, backgroundColor: '#EF444415' }}
+                            onPress={() => handleDeleteBonusRule(rule.id)}
+                          >
+                            <Icon name="trash-2" size={14} color="#EF4444" />
+                          </TouchableOpacity>
+                        </View>
+
+                        <View style={styles.bonusProgressBox}>
+                          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                            <Text style={{ fontSize: 12, fontWeight: '700', color: colors.text }}>
+                              Progress: <Text style={{ color: '#1B74BB' }}>{rule.approved_count || 0} / {rule.target_count || 0} Cards</Text>
+                            </Text>
+                            <View style={[styles.statusBadge, { backgroundColor: rule.target_achieved ? '#10B98118' : '#F59E0B18' }]}>
+                              <Text style={[styles.statusBadgeText, { color: rule.target_achieved ? '#059669' : '#D97706' }]}>
+                                {rule.target_achieved ? `Unlocked: ₹${Number(rule.earned_bonus || 0).toLocaleString('en-IN')}` : 'Bonus Locked'}
+                              </Text>
+                            </View>
+                          </View>
+
+                          <View style={styles.progressTrack}>
+                            <View
+                              style={[
+                                styles.progressFill,
+                                {
+                                  width: `${progressPct}%` as any,
+                                  backgroundColor: rule.target_achieved ? '#008A60' : '#F59E0B',
+                                },
+                              ]}
+                            />
+                          </View>
+
+                          <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 }}>
+                            <Text style={{ fontSize: 11, fontWeight: '700', color: rule.target_achieved ? '#008A60' : '#D97706' }}>
+                              {rule.target_achieved
+                                ? 'Target Achieved'
+                                : `Needs ${rule.remaining_count ?? Math.max(0, (rule.target_count || 0) - (rule.approved_count || 0))} more cards`}
+                            </Text>
+                            <Text style={{ fontSize: 11, fontWeight: '700', color: colors.textMid }}>
+                              Rate: ₹{rule.bonus_per_card || 0} / Card
+                            </Text>
+                          </View>
+                        </View>
+
+                        <Text style={{ fontSize: 11, color: colors.textLight, marginTop: 8 }}>
+                          Period: {rule.start_date ? rule.start_date.substring(0, 10) : 'N/A'} to {rule.end_date ? rule.end_date.substring(0, 10) : 'N/A'}
+                        </Text>
+                      </Card>
+                    );
+                  })
+                )}
+              </View>
+            );
+          })()}
+          </View>
+        )}
+      </ScrollView>
 
       {/* Employee 360 Drawer Modal */}
       <Modal visible={employeeDrawerVisible} animationType="slide" transparent onRequestClose={() => setEmployeeDrawerVisible(false)}>
@@ -2319,12 +3205,19 @@ export default function SuperAdminEmployeesScreen() {
                 { key: 'biometric', label: 'Face Verification', icon: 'user-shield' },
                 { key: 'team', label: 'Access & Team', icon: 'users' },
                 { key: 'attendance', label: 'Attendance', icon: 'calendar' },
+                { key: 'activity', label: 'Activity', icon: 'clock' },
                 { key: 'actions', label: 'Actions', icon: 'bolt' },
               ].map((tab) => (
                 <TouchableOpacity
                   key={tab.key}
                   style={[styles.drawerTab, drawerTab === tab.key && styles.drawerTabActive]}
-                  onPress={() => setDrawerTab(tab.key as any)}
+                  onPress={() => {
+                    setDrawerTab(tab.key as any);
+                    if (tab.key === 'activity') {
+                      const e = employee360Data?.employee || selectedEmployee;
+                      if (e && activityLogs.length === 0) fetchActivity(e);
+                    }
+                  }}
                 >
                   <Icon name={tab.icon as any} size={16} color={drawerTab === tab.key ? TEAL : colors.textLight} />
                   <Text style={[styles.drawerTabText, drawerTab === tab.key && styles.drawerTabTextActive]}>
@@ -2338,6 +3231,167 @@ export default function SuperAdminEmployeesScreen() {
             <View style={styles.drawerBody}>
               {renderDrawerContent()}
             </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Create Employee Modal */}
+      <Modal visible={createEmpModalVisible} transparent animationType="slide">
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.modalCard, { maxHeight: '90%' }]}>
+            <View style={styles.modalHeaderRow}>
+              <Text style={styles.modalTitle}>Create Employee</Text>
+              <TouchableOpacity onPress={() => { setCreateEmpModalVisible(false); resetCreateForm(); }}>
+                <Icon name="x" size={22} color={colors.textLight} />
+              </TouchableOpacity>
+            </View>
+            <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+              {([
+                ['full_name', 'Full Name *'],
+                ['mobile_number', 'Mobile Number *'],
+                ['email_id', 'Email Address'],
+                ['designation', 'Designation'],
+                ['work_location', 'Work Location'],
+                ['department', 'Department'],
+              ] as const).map(([key, label]) => (
+                <View key={key} style={styles.editRow}>
+                  <Text style={styles.drawerLabel}>{label}</Text>
+                  <TextInput
+                    style={styles.editInput}
+                    value={(createForm as any)[key]}
+                    onChangeText={(t) => setCreateForm({ ...createForm, [key]: t })}
+                    keyboardType={key === 'mobile_number' ? 'phone-pad' : key === 'email_id' ? 'email-address' : 'default'}
+                  />
+                </View>
+              ))}
+
+              <View style={styles.editRow}>
+                <Text style={styles.drawerLabel}>Hierarchy Level</Text>
+                <View style={styles.hierarchyLevelRow}>
+                  {HIERARCHY_LEVELS.map((l) => (
+                    <TouchableOpacity
+                      key={l.key}
+                      style={[styles.hierarchyLevelChip, createForm.hierarchy_level === l.key && { backgroundColor: l.color }]}
+                      onPress={() => setCreateForm({ ...createForm, hierarchy_level: l.key })}
+                    >
+                      <Text style={[styles.hierarchyLevelChipText, createForm.hierarchy_level === l.key && { color: '#fff' }]}>{l.label}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </View>
+
+              <View style={styles.editRow}>
+                <Text style={styles.drawerLabel}>Offered Salary (₹/month)</Text>
+                <TextInput
+                  style={styles.editInput}
+                  value={createForm.offered_salary}
+                  onChangeText={(t) => setCreateForm({ ...createForm, offered_salary: t })}
+                  keyboardType="numeric"
+                />
+              </View>
+
+              {createForm.hierarchy_level !== 'BRANCH_HEAD' && (
+                <View style={styles.editRow}>
+                  <Text style={styles.drawerLabel}>Branch Head</Text>
+                  <EmployeePicker
+                    employees={branchHeads.filter((b) => b)}
+                    value={createForm.branch_head_id}
+                    onChange={(id) => setCreateForm({ ...createForm, branch_head_id: id })}
+                  />
+                </View>
+              )}
+              {(createForm.hierarchy_level === 'MANAGER' || createForm.hierarchy_level === 'TEAM_LEADER' || createForm.hierarchy_level === 'TC') && (
+                <View style={styles.editRow}>
+                  <Text style={styles.drawerLabel}>Senior Manager</Text>
+                  <EmployeePicker
+                    employees={seniorManagers}
+                    value={createForm.senior_manager_id}
+                    onChange={(id) => setCreateForm({ ...createForm, senior_manager_id: id })}
+                  />
+                </View>
+              )}
+              {(createForm.hierarchy_level === 'TEAM_LEADER' || createForm.hierarchy_level === 'TC') && (
+                <View style={styles.editRow}>
+                  <Text style={styles.drawerLabel}>Manager</Text>
+                  <EmployeePicker
+                    employees={managers}
+                    value={createForm.manager_id}
+                    onChange={(id) => setCreateForm({ ...createForm, manager_id: id })}
+                  />
+                </View>
+              )}
+              {createForm.hierarchy_level === 'TC' && (
+                <View style={styles.editRow}>
+                  <Text style={styles.drawerLabel}>Team Leader</Text>
+                  <EmployeePicker
+                    employees={teamLeaders}
+                    value={createForm.team_leader_id}
+                    onChange={(id) => setCreateForm({ ...createForm, team_leader_id: id })}
+                  />
+                </View>
+              )}
+
+              <TouchableOpacity
+                style={[styles.editSaveBtn, { marginTop: 8, opacity: creatingEmp ? 0.6 : 1 }]}
+                onPress={handleCreateEmployee}
+                disabled={creatingEmp}
+              >
+                {creatingEmp ? <ActivityIndicator size="small" color="#fff" /> : <Text style={styles.editSaveText}>Create Employee</Text>}
+              </TouchableOpacity>
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Bulk Hierarchy Assign Modal */}
+      <Modal visible={bulkModalVisible} transparent animationType="slide">
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.modalCard, { maxHeight: '90%' }]}>
+            <View style={styles.modalHeaderRow}>
+              <Text style={styles.modalTitle}>Bulk Assign Hierarchy</Text>
+              <TouchableOpacity onPress={() => setBulkModalVisible(false)}>
+                <Icon name="x" size={22} color={colors.textLight} />
+              </TouchableOpacity>
+            </View>
+            <ScrollView showsVerticalScrollIndicator={false}>
+              <Text style={styles.drawerSectionTitle}>1. Select Employees ({bulkSelectedIds.length})</Text>
+              {employees.map((emp) => {
+                const selected = bulkSelectedIds.includes(emp.id);
+                return (
+                  <TouchableOpacity
+                    key={emp.id}
+                    style={[styles.bulkEmpRow, selected && styles.bulkEmpRowActive]}
+                    onPress={() => toggleBulkEmp(emp.id)}
+                  >
+                    <View style={[styles.bulkEmpCheckbox, selected && styles.bulkEmpCheckboxActive]}>
+                      {selected && <Icon name="check" size={12} color="#fff" />}
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.bulkEmpName}>{emp.full_name}</Text>
+                      <Text style={styles.bulkEmpSub}>{emp.employee_id || emp.employee_code || ''} • {emp.designation || ''}</Text>
+                    </View>
+                  </TouchableOpacity>
+                );
+              })}
+
+              <Text style={[styles.drawerSectionTitle, { marginTop: 12 }]}>2. Reporting Manager</Text>
+              <EmployeePicker
+                employees={employees.filter((e) => !bulkSelectedIds.includes(e.id))}
+                value={bulkManagerId}
+                onChange={setBulkManagerId}
+              />
+              <Text style={styles.bulkEmpSub}>
+                Selected employees will be assigned as TC under this manager; the manager's own upline chain is inherited automatically.
+              </Text>
+
+              <TouchableOpacity
+                style={[styles.editSaveBtn, { marginTop: 12, opacity: savingBulk ? 0.6 : 1 }]}
+                onPress={handleBulkAssign}
+                disabled={savingBulk}
+              >
+                {savingBulk ? <ActivityIndicator size="small" color="#fff" /> : <Text style={styles.editSaveText}>Assign Hierarchy</Text>}
+              </TouchableOpacity>
+            </ScrollView>
           </View>
         </View>
       </Modal>
@@ -2391,7 +3445,7 @@ export default function SuperAdminEmployeesScreen() {
 
               {hierarchyLevel === 'BRANCH_HEAD' && (
                 <View style={styles.supervisoNoticeBox}>
-                  <Icon name="info" size={16} color="#0E9F6E" />
+                  <Icon name="info" size={16} color="#3B82F6" />
                   <Text style={styles.supervisoNoticeText}>
                     Branch Head is the top level in this operational hierarchy and reports directly to executive management.
                   </Text>
@@ -3107,26 +4161,36 @@ export default function SuperAdminEmployeesScreen() {
           loadData();
         }}
       />
+
+      {/* 7. Office Biometric & Missing Enrollments Desk Modal */}
+      <BiometricManagementModal
+        visible={officeBiometricOpen}
+        onClose={() => setOfficeBiometricOpen(false)}
+        employee={null}
+        onUpdated={loadData}
+      />
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const createThemedStyles = (dark: boolean) => {
+  const C = dark ? darkColors : colors;
+  return StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.bg,
+    backgroundColor: C.bg,
   },
   tabScroll: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+    paddingVertical: spacing.xs,
     gap: spacing.sm,
+    marginBottom: spacing.xs,
   },
   tabButton: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
     borderRadius: 8,
     borderWidth: 1,
   },
@@ -3134,64 +4198,120 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
   },
+  tabBadge: {
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  tabBadgeText: {
+    fontSize: 11,
+    fontWeight: '800',
+  },
   header: {
-    backgroundColor: '#0F172A',
+    backgroundColor: C.card,
     paddingHorizontal: spacing.md,
-    paddingTop: spacing.xl + 8,
-    paddingBottom: spacing.md,
+    paddingTop: 10,
+    paddingBottom: 12,
     flexDirection: 'row',
     alignItems: 'center',
+    borderBottomWidth: 1,
+    borderBottomColor: C.border,
   },
   backBtn: {
-    marginRight: spacing.md,
+    marginRight: spacing.sm,
     padding: 4,
   },
   headerSubtitle: {
     fontSize: 10,
     fontWeight: '800',
-    color: colors.textLight,
+    color: C.textLight,
     letterSpacing: 1.5,
   },
   headerTitle: {
-    fontSize: 20,
+    fontSize: 19,
     fontWeight: '800',
-    color: '#fff',
+    color: C.text,
+  },
+  topActionRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: spacing.sm,
+  },
+  topActionSecondary: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 10,
+    paddingHorizontal: 10,
+    borderRadius: 8,
+    backgroundColor: C.card,
+    borderWidth: 1,
+    borderColor: C.border,
+  },
+  topActionSecondaryText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: C.text,
+  },
+  topActionPrimary: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 10,
+    paddingHorizontal: 10,
+    borderRadius: 8,
+    backgroundColor: '#1B74BB',
+  },
+  topActionPrimaryText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  kpiGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginBottom: spacing.sm,
   },
   kpiContainer: {
     flexDirection: 'row',
     padding: spacing.sm,
     gap: spacing.xs,
-    backgroundColor: colors.card,
+    backgroundColor: C.card,
     borderBottomWidth: 1,
-    borderBottomColor: colors.borderLight,
+    borderBottomColor: C.borderLight,
   },
   kpiCard: {
-    flex: 1,
-    alignItems: 'center',
-    paddingVertical: spacing.sm,
-    backgroundColor: colors.bgTertiary,
+    width: '48.5%',
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    backgroundColor: C.card,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: C.border,
   },
   kpiNumber: {
-    fontSize: 16,
+    fontSize: 18,
     fontWeight: '800',
-    color: colors.text,
+    color: C.text,
+    marginTop: 2,
   },
   kpiLabel: {
-    fontSize: 10,
-    color: colors.textLight,
-    marginTop: 2,
+    fontSize: 11,
+    color: C.textLight,
     fontWeight: '600',
   },
   tabContainer: {
     flexDirection: 'row',
-    backgroundColor: colors.card,
+    backgroundColor: C.card,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.xs,
     borderBottomWidth: 1,
-    borderBottomColor: colors.border,
+    borderBottomColor: C.border,
     gap: spacing.xs,
   },
   tabBtn: {
@@ -3209,7 +4329,7 @@ const styles = StyleSheet.create({
   tabText: {
     fontSize: 12,
     fontWeight: '600',
-    color: colors.textLight,
+    color: C.textLight,
   },
   activeTabText: {
     color: TEAL,
@@ -3218,49 +4338,147 @@ const styles = StyleSheet.create({
   searchBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.card,
-    margin: spacing.md,
+    backgroundColor: C.card,
+    marginTop: spacing.xs,
     marginBottom: spacing.xs,
     paddingHorizontal: spacing.md,
     paddingVertical: 10,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: C.border,
     gap: spacing.sm,
   },
   searchInput: {
     flex: 1,
     fontSize: 13,
-    color: colors.text,
+    color: C.text,
     padding: 0,
   },
   pillsScrollWrapper: {
-    maxHeight: 44,
+    maxHeight: 42,
+    marginBottom: 4,
   },
   pillsContainer: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
+    paddingVertical: 4,
     gap: 6,
   },
   pill: {
     paddingHorizontal: 12,
     paddingVertical: 6,
-    backgroundColor: colors.card,
+    backgroundColor: C.card,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: C.border,
   },
   activePill: {
-    backgroundColor: '#0F172A',
-    borderColor: '#0F172A',
+    backgroundColor: TEAL,
+    borderColor: TEAL,
   },
   pillText: {
     fontSize: 11,
     fontWeight: '600',
-    color: colors.textMid,
+    color: C.textMid,
   },
   activePillText: {
-    color: '#fff',
+    color: '#FFFFFF',
+  },
+  empStatusChipsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: 8,
+  },
+  miniChip: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  miniChipText: {
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  bonusSection: {
+    gap: 10,
+  },
+  bonusHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: C.card,
+    padding: 14,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: C.border,
+  },
+  bonusTitle: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: C.text,
+  },
+  bonusSub: {
+    fontSize: 11,
+    color: C.textMid,
+    marginTop: 2,
+  },
+  bonusCreateBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: '#1B74BB',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 8,
+  },
+  bonusCreateBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  bonusMonthsScroll: {
+    gap: 6,
+    paddingVertical: 4,
+  },
+  bonusSummaryRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  bonusSummaryBadge: {
+    flex: 1,
+    backgroundColor: C.card,
+    borderWidth: 1,
+    borderColor: C.border,
+    borderRadius: 8,
+    padding: 10,
+  },
+  bonusSummaryLabel: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: C.textLight,
+  },
+  bonusSummaryValue: {
+    fontSize: 14,
+    fontWeight: '800',
+    marginTop: 2,
+  },
+  bonusProgressBox: {
+    marginTop: 10,
+    padding: 10,
+    borderRadius: 8,
+    backgroundColor: C.bgTertiary,
+    borderWidth: 1,
+    borderColor: C.border,
+  },
+  progressTrack: {
+    width: '100%',
+    height: 8,
+    borderRadius: 6,
+    backgroundColor: C.border,
+    overflow: 'hidden',
+  },
+  progressFill: {
+    height: '100%',
+    borderRadius: 6,
   },
   centered: {
     flex: 1,
@@ -3271,7 +4489,7 @@ const styles = StyleSheet.create({
   loadingText: {
     marginTop: spacing.md,
     fontSize: 13,
-    color: colors.textMid,
+    color: C.textMid,
   },
   contentList: {
     flex: 1,
@@ -3285,12 +4503,12 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 16,
     fontWeight: '700',
-    color: colors.text,
+    color: C.text,
     marginTop: spacing.md,
   },
   emptyDesc: {
     fontSize: 12,
-    color: colors.textMid,
+    color: C.textMid,
     marginTop: 4,
     textAlign: 'center',
   },
@@ -3317,11 +4535,11 @@ const styles = StyleSheet.create({
   recordName: {
     fontSize: 14,
     fontWeight: '700',
-    color: colors.text,
+    color: C.text,
   },
   recordSub: {
     fontSize: 11,
-    color: colors.textMid,
+    color: C.textMid,
     marginTop: 1,
   },
   statusBadge: {
@@ -3355,12 +4573,12 @@ const styles = StyleSheet.create({
   supervisorText: {
     flex: 1,
     fontSize: 11,
-    color: colors.textMid,
+    color: C.textMid,
     fontWeight: '500',
   },
   infoRow: {
     flexDirection: 'row',
-    backgroundColor: colors.bgTertiary,
+    backgroundColor: C.bgTertiary,
     borderRadius: 8,
     padding: spacing.sm,
     marginTop: spacing.sm,
@@ -3370,13 +4588,13 @@ const styles = StyleSheet.create({
   },
   infoLabel: {
     fontSize: 10,
-    color: colors.textLight,
+    color: C.textLight,
     fontWeight: '600',
   },
   infoValue: {
     fontSize: 12,
     fontWeight: '700',
-    color: colors.text,
+    color: C.text,
     marginTop: 2,
   },
   actionButtonsRow: {
@@ -3401,18 +4619,20 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   treeOverviewCard: {
-    backgroundColor: '#0F172A',
+    backgroundColor: C.card,
     borderRadius: 8,
     padding: spacing.md,
     marginBottom: spacing.xs,
+    borderWidth: 1,
+    borderColor: C.border,
   },
   treeOverviewTitle: {
-    color: '#fff',
+    color: C.text,
     fontSize: 14,
     fontWeight: '800',
   },
   treeOverviewSub: {
-    color: colors.textLight,
+    color: C.textLight,
     fontSize: 11,
     marginTop: 4,
   },
@@ -3440,21 +4660,21 @@ const styles = StyleSheet.create({
   treeLevelTitle: {
     fontSize: 13,
     fontWeight: '700',
-    color: colors.text,
+    color: C.text,
   },
   treeLevelCount: {
     fontSize: 11,
-    color: colors.textMid,
+    color: C.textMid,
   },
   treeMemberList: {
     marginTop: spacing.xs,
     paddingTop: spacing.xs,
     borderTopWidth: 1,
-    borderTopColor: colors.borderLight,
+    borderTopColor: C.borderLight,
   },
   treeEmptyMember: {
     fontSize: 11,
-    color: colors.textLight,
+    color: C.textLight,
     fontStyle: 'italic',
     padding: spacing.xs,
   },
@@ -3464,7 +4684,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     paddingHorizontal: spacing.xs,
     borderBottomWidth: 1,
-    borderBottomColor: colors.bgTertiary,
+    borderBottomColor: C.bgTertiary,
   },
   treeMemberInfo: {
     flex: 1,
@@ -3472,17 +4692,17 @@ const styles = StyleSheet.create({
   treeMemberName: {
     fontSize: 12,
     fontWeight: '700',
-    color: colors.text,
+    color: C.text,
   },
   treeMemberSub: {
     fontSize: 10,
-    color: colors.textMid,
+    color: C.textMid,
     marginTop: 1,
   },
   treeEditBtn: {
     padding: 6,
     borderRadius: 6,
-    backgroundColor: colors.borderLight,
+    backgroundColor: C.borderLight,
   },
   modalBackdrop: {
     flex: 1,
@@ -3491,7 +4711,7 @@ const styles = StyleSheet.create({
     padding: spacing.md,
   },
   modalCard: {
-    backgroundColor: colors.card,
+    backgroundColor: C.card,
     borderRadius: 8,
     padding: spacing.lg,
   },
@@ -3504,23 +4724,23 @@ const styles = StyleSheet.create({
   modalTitle: {
     fontSize: 17,
     fontWeight: '800',
-    color: colors.text,
+    color: C.text,
   },
   modalSub: {
     fontSize: 12,
-    color: colors.textMid,
+    color: C.textMid,
     marginTop: 2,
   },
   inputLabel: {
     fontSize: 12,
     fontWeight: '700',
-    color: colors.text,
+    color: C.text,
     marginBottom: 6,
   },
   subInputLabel: {
     fontSize: 11,
     fontWeight: '600',
-    color: colors.textMid,
+    color: C.textMid,
     marginBottom: 4,
   },
   levelSelectorContainer: {
@@ -3534,13 +4754,13 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: colors.inputBorder,
-    backgroundColor: colors.bgTertiary,
+    borderColor: C.inputBorder,
+    backgroundColor: C.bgTertiary,
   },
   levelSelectorText: {
     fontSize: 11,
     fontWeight: '600',
-    color: colors.text,
+    color: C.text,
   },
   supervisoNoticeBox: {
     flexDirection: 'row',
@@ -3552,7 +4772,7 @@ const styles = StyleSheet.create({
   },
   supervisoNoticeText: {
     fontSize: 11,
-    color: '#006B4F',
+    color: '#0851A1',
     flex: 1,
   },
   supervisorGroup: {
@@ -3567,8 +4787,8 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.card,
+    borderColor: C.border,
+    backgroundColor: C.card,
   },
   supervisorPillActive: {
     backgroundColor: TEAL,
@@ -3577,20 +4797,20 @@ const styles = StyleSheet.create({
   supervisorPillText: {
     fontSize: 11,
     fontWeight: '600',
-    color: colors.text,
+    color: C.text,
   },
   supervisorPillTextActive: {
     color: '#fff',
   },
   modalInput: {
-    backgroundColor: colors.bgTertiary,
+    backgroundColor: C.bgTertiary,
     borderWidth: 1,
-    borderColor: colors.inputBorder,
+    borderColor: C.inputBorder,
     borderRadius: 8,
     padding: 10,
     fontSize: 13,
     marginBottom: spacing.md,
-    color: colors.text,
+    color: C.text,
   },
   modalActions: {
     flexDirection: 'row',
@@ -3616,7 +4836,7 @@ const styles = StyleSheet.create({
   modalCancelText: {
     fontSize: 12,
     fontWeight: '700',
-    color: colors.textMid,
+    color: C.textMid,
   },
   modalConfirmBtn: {
     backgroundColor: TEAL,
@@ -3648,16 +4868,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.lg,
     borderBottomWidth: 1,
-    borderBottomColor: colors.border,
+    borderBottomColor: C.border,
   },
   drawerTitle: {
     fontSize: 18,
     fontWeight: '800',
-    color: colors.text,
+    color: C.text,
   },
   drawerSubtitle: {
     fontSize: 13,
-    color: colors.textMid,
+    color: C.textMid,
     marginTop: 2,
   },
   drawerTabs: {
@@ -3665,7 +4885,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     borderBottomWidth: 1,
-    borderBottomColor: colors.border,
+    borderBottomColor: C.border,
     gap: spacing.sm,
   },
   drawerTab: {
@@ -3683,7 +4903,7 @@ const styles = StyleSheet.create({
   drawerTabText: {
     fontSize: 11,
     fontWeight: '600',
-    color: colors.textLight,
+    color: C.textLight,
   },
   drawerTabTextActive: {
     color: TEAL,
@@ -3705,7 +4925,7 @@ const styles = StyleSheet.create({
   drawerLoadingText: {
     marginTop: spacing.sm,
     fontSize: 13,
-    color: colors.textMid,
+    color: C.textMid,
   },
   drawerSection: {
     marginBottom: spacing.lg,
@@ -3727,15 +4947,15 @@ const styles = StyleSheet.create({
     gap: 4,
     paddingHorizontal: 10,
     paddingVertical: 4,
-    backgroundColor: colors.bgTertiary,
+    backgroundColor: C.bgTertiary,
     borderRadius: 6,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: C.border,
   },
   actionsBtnText: {
     fontSize: 11,
     fontWeight: '800',
-    color: colors.text,
+    color: C.text,
   },
   statusCardsGrid: {
     flexDirection: 'row',
@@ -3750,11 +4970,11 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     padding: spacing.md,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: C.border,
   },
   statusCardLabel: {
     fontSize: 11,
-    color: colors.textLight,
+    color: C.textLight,
     fontWeight: '800',
     marginBottom: 4,
   },
@@ -3777,7 +4997,7 @@ const styles = StyleSheet.create({
   },
   statusCardSub: {
     fontSize: 11,
-    color: colors.textLight,
+    color: C.textLight,
     marginTop: 2,
   },
   viewAllBtn: {
@@ -3789,7 +5009,7 @@ const styles = StyleSheet.create({
   viewAllText: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#006B4F',
+    color: '#0851A1',
   },
   activityTimeline: {
     gap: 14,
@@ -3812,27 +5032,27 @@ const styles = StyleSheet.create({
   activityTitle: {
     fontSize: 12,
     fontWeight: '800',
-    color: colors.text,
+    color: C.text,
   },
   activitySubtitle: {
     fontSize: 11,
-    color: colors.textLight,
+    color: C.textLight,
   },
   activityTime: {
     alignItems: 'flex-end',
   },
   activityDate: {
     fontSize: 11,
-    color: colors.textLight,
+    color: C.textLight,
   },
   activityTimeText: {
     fontSize: 11,
-    color: colors.textLight,
+    color: C.textLight,
   },
   drawerSectionTitle: {
     fontSize: 14,
     fontWeight: '700',
-    color: colors.text,
+    color: C.text,
     marginBottom: spacing.md,
   },
   drawerInfoRow: {
@@ -3840,33 +5060,33 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingVertical: spacing.xs,
     borderBottomWidth: 1,
-    borderBottomColor: colors.border,
+    borderBottomColor: C.border,
   },
   drawerLabel: {
     fontSize: 12,
-    color: colors.textLight,
+    color: C.textLight,
     fontWeight: '600',
   },
   drawerValue: {
     fontSize: 13,
-    color: colors.text,
+    color: C.text,
     fontWeight: '600',
   },
   activeText: {
-    color: colors.success,
+    color: C.success,
   },
   editRow: {
     marginBottom: spacing.sm,
   },
   editInput: {
-    backgroundColor: colors.bgTertiary,
+    backgroundColor: C.bgTertiary,
     borderWidth: 1,
-    borderColor: colors.inputBorder,
+    borderColor: C.inputBorder,
     borderRadius: 8,
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 13,
-    color: colors.text,
+    color: C.text,
   },
   editActions: {
     flexDirection: 'row',
@@ -3876,14 +5096,14 @@ const styles = StyleSheet.create({
   editCancelBtn: {
     flex: 1,
     paddingVertical: 10,
-    backgroundColor: colors.borderLight,
+    backgroundColor: C.borderLight,
     borderRadius: 8,
     alignItems: 'center',
   },
   editCancelText: {
     fontSize: 12,
     fontWeight: '700',
-    color: colors.textMid,
+    color: C.textMid,
   },
   editSaveBtn: {
     flex: 1,
@@ -3899,12 +5119,12 @@ const styles = StyleSheet.create({
   },
   // Document Verification Styles
   docCard: {
-    backgroundColor: colors.bgTertiary,
+    backgroundColor: C.bgTertiary,
     borderRadius: 8,
     padding: spacing.md,
     marginBottom: spacing.sm,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: C.border,
   },
   docHeader: {
     flexDirection: 'row',
@@ -3915,7 +5135,7 @@ const styles = StyleSheet.create({
   docLabel: {
     fontSize: 13,
     fontWeight: '700',
-    color: colors.text,
+    color: C.text,
     flex: 1,
   },
   docStatusBadge: {
@@ -3947,7 +5167,7 @@ const styles = StyleSheet.create({
   viewDocText: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#006B4F',
+    color: '#0851A1',
   },
   docActions: {
     flexDirection: 'row',
@@ -3960,7 +5180,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 8,
-    backgroundColor: colors.success,
+    backgroundColor: C.success,
     borderRadius: 6,
     gap: 4,
   },
@@ -3984,18 +5204,57 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#FFFFFF',
   },
+  deleteDocBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 8,
+    backgroundColor: '#FEE2E2',
+    borderRadius: 6,
+    gap: 4,
+  },
+  deleteDocText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#B91C1C',
+  },
+  recordsToggle: {
+    flexDirection: 'row',
+    backgroundColor: dark?'#334155':'#F1F5F9',
+    borderRadius: 10,
+    padding: 3,
+    marginBottom: 12,
+  },
+  recordsToggleBtn: {
+    flex: 1,
+    paddingVertical: 8,
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  recordsToggleBtnActive: {
+    backgroundColor: TEAL,
+  },
+  recordsToggleText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: dark?dark?'#64748B':'#94A3B8':'#64748B',
+  },
+  recordsToggleTextActive: {
+    color: '#FFFFFF',
+  },
   rejectSection: {
     marginTop: spacing.sm,
   },
   rejectInput: {
-    backgroundColor: colors.bgTertiary,
+    backgroundColor: C.bgTertiary,
     borderWidth: 1,
-    borderColor: colors.inputBorder,
+    borderColor: C.inputBorder,
     borderRadius: 8,
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 13,
-    color: colors.text,
+    color: C.text,
     marginBottom: spacing.sm,
   },
   rejectActions: {
@@ -4005,14 +5264,14 @@ const styles = StyleSheet.create({
   rejectCancelBtn: {
     flex: 1,
     paddingVertical: 8,
-    backgroundColor: colors.borderLight,
+    backgroundColor: C.borderLight,
     borderRadius: 6,
     alignItems: 'center',
   },
   rejectCancelText: {
     fontSize: 11,
     fontWeight: '600',
-    color: colors.textMid,
+    color: C.textMid,
   },
   rejectConfirmBtn: {
     flex: 1,
@@ -4038,7 +5297,7 @@ const styles = StyleSheet.create({
   biometricTitle: {
     fontSize: 14,
     fontWeight: '700',
-    color: colors.text,
+    color: C.text,
     marginTop: spacing.md,
   },
   biometricStatus: {
@@ -4064,7 +5323,7 @@ const styles = StyleSheet.create({
   },
   biometricNote: {
     fontSize: 11,
-    color: colors.textMid,
+    color: C.textMid,
     textAlign: 'center',
     marginTop: spacing.md,
     fontStyle: 'italic',
@@ -4072,7 +5331,7 @@ const styles = StyleSheet.create({
   // Access Styles
   accessNote: {
     fontSize: 12,
-    color: colors.textMid,
+    color: C.textMid,
     textAlign: 'center',
     fontStyle: 'italic',
     marginBottom: spacing.md,
@@ -4080,7 +5339,7 @@ const styles = StyleSheet.create({
   accessInfo: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.bgTertiary,
+    backgroundColor: C.bgTertiary,
     padding: spacing.md,
     borderRadius: 8,
     gap: spacing.sm,
@@ -4088,14 +5347,14 @@ const styles = StyleSheet.create({
   accessText: {
     fontSize: 13,
     fontWeight: '600',
-    color: colors.text,
+    color: C.text,
   },
   // Attendance Styles
   monthSelector: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: colors.bgTertiary,
+    backgroundColor: C.bgTertiary,
     padding: spacing.sm,
     borderRadius: 8,
     marginBottom: spacing.md,
@@ -4106,7 +5365,7 @@ const styles = StyleSheet.create({
   monthText: {
     fontSize: 14,
     fontWeight: '700',
-    color: colors.text,
+    color: C.text,
   },
   attendanceStats: {
     flexDirection: 'row',
@@ -4115,23 +5374,23 @@ const styles = StyleSheet.create({
   attStatBox: {
     flex: 1,
     alignItems: 'center',
-    backgroundColor: colors.bgTertiary,
+    backgroundColor: C.bgTertiary,
     padding: spacing.md,
     borderRadius: 8,
   },
   attStatValue: {
     fontSize: 20,
     fontWeight: '800',
-    color: colors.text,
+    color: C.text,
   },
   attStatLabel: {
     fontSize: 11,
-    color: colors.textLight,
+    color: C.textLight,
     marginTop: 2,
   },
   noAttendanceText: {
     fontSize: 13,
-    color: colors.textMid,
+    color: C.textMid,
     textAlign: 'center',
     fontStyle: 'italic',
     padding: spacing.lg,
@@ -4139,7 +5398,7 @@ const styles = StyleSheet.create({
   // Activity Styles
   activityNote: {
     fontSize: 12,
-    color: colors.textMid,
+    color: C.textMid,
     textAlign: 'center',
     fontStyle: 'italic',
   },
@@ -4157,7 +5416,7 @@ const styles = StyleSheet.create({
   approveKycBtn: {
     marginTop: 10,
     padding: 10,
-    backgroundColor: colors.success,
+    backgroundColor: C.success,
     borderRadius: 8,
     alignItems: 'center',
   },
@@ -4171,13 +5430,13 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     padding: 16,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: C.border,
     marginBottom: spacing.lg,
   },
   identitySectionTitle: {
     fontSize: 14,
     fontWeight: 900,
-    color: colors.text,
+    color: C.text,
     marginBottom: 12,
   },
   identityForm: {
@@ -4191,20 +5450,20 @@ const styles = StyleSheet.create({
   },
   identityLabel: {
     fontSize: 11,
-    color: colors.textLight,
+    color: C.textLight,
     fontWeight: 800,
     marginBottom: 3,
   },
   identityInput: {
-    backgroundColor: colors.bgTertiary,
+    backgroundColor: C.bgTertiary,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: C.border,
     borderRadius: 8,
     paddingHorizontal: 10,
     paddingVertical: 7,
     fontSize: 12,
     fontWeight: 700,
-    color: colors.text,
+    color: C.text,
   },
   identityTextarea: {
     height: 60,
@@ -4223,11 +5482,11 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   docInspectionSection: {
-    backgroundColor: colors.bgTertiary,
+    backgroundColor: C.bgTertiary,
     borderRadius: 8,
     padding: 18,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: C.border,
   },
   docInspectionHeader: {
     flexDirection: 'row',
@@ -4238,7 +5497,7 @@ const styles = StyleSheet.create({
   docInspectionTitle: {
     fontSize: 14,
     fontWeight: 900,
-    color: colors.text,
+    color: C.text,
   },
   docCountBadge: {
     backgroundColor: `${TEAL}15`,
@@ -4342,7 +5601,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     padding: 10,
-    backgroundColor: '#006B4F',
+    backgroundColor: '#0851A1',
     borderRadius: 8,
     justifyContent: 'center',
   },
@@ -4356,14 +5615,14 @@ const styles = StyleSheet.create({
     padding: 10,
     backgroundColor: '#FFFFFF',
     borderWidth: 1.5,
-    borderColor: '#006B4F',
+    borderColor: '#0851A1',
     borderRadius: 8,
     alignItems: 'center',
   },
   completeVerificationText: {
     fontSize: 12,
     fontWeight: 800,
-    color: '#006B4F',
+    color: '#0851A1',
   },
   faceRefGrid: {
     flexDirection: 'row',
@@ -4375,21 +5634,21 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     padding: 14,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: C.border,
   },
   faceRefCardTitle: {
     fontSize: 13,
     fontWeight: 800,
-    color: colors.text,
+    color: C.text,
     marginBottom: 10,
   },
   faceImageContainer: {
     width: '100%',
     height: 180,
     borderRadius: 8,
-    backgroundColor: colors.borderLight,
+    backgroundColor: C.borderLight,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: C.border,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
@@ -4400,7 +5659,7 @@ const styles = StyleSheet.create({
   },
   faceImageText: {
     fontSize: 12,
-    color: colors.textLight,
+    color: C.textLight,
     marginTop: 4,
   },
   faceRefIcon: {
@@ -4423,17 +5682,17 @@ const styles = StyleSheet.create({
   },
   infoBannerText: {
     fontSize: 12,
-    color: '#006B4F',
+    color: '#0851A1',
     lineHeight: 18,
     flex: 1,
   },
   // Access & Team Tab Styles
   accessCard: {
-    backgroundColor: colors.bgTertiary,
+    backgroundColor: C.bgTertiary,
     borderRadius: 8,
     padding: 14,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: C.border,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
@@ -4448,7 +5707,7 @@ const styles = StyleSheet.create({
   },
   accessCardValue: {
     fontSize: 13,
-    color: colors.text,
+    color: C.text,
     fontWeight: 800,
   },
   manageBtn: {
@@ -4463,11 +5722,11 @@ const styles = StyleSheet.create({
   },
   // Attendance Tab Styles
   attendanceAccessCard: {
-    backgroundColor: colors.bgTertiary,
+    backgroundColor: C.bgTertiary,
     borderRadius: 8,
     padding: 14,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: C.border,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
@@ -4475,7 +5734,7 @@ const styles = StyleSheet.create({
   },
   attendanceAccessLabel: {
     fontSize: 12,
-    color: colors.textLight,
+    color: C.textLight,
     fontWeight: 700,
   },
   attendanceAccessValue: {
@@ -4501,7 +5760,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     padding: 10,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: C.border,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
@@ -4515,7 +5774,7 @@ const styles = StyleSheet.create({
   monthFilterText: {
     fontSize: 13,
     fontWeight: 900,
-    color: colors.text,
+    color: C.text,
   },
   monthFilterSelectors: {
     flexDirection: 'row',
@@ -4528,9 +5787,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 5,
     borderRadius: 6,
-    backgroundColor: colors.bgTertiary,
+    backgroundColor: C.bgTertiary,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: C.border,
   },
   monthDropdownItemActive: {
     backgroundColor: TEAL,
@@ -4539,7 +5798,7 @@ const styles = StyleSheet.create({
   monthDropdownText: {
     fontSize: 12,
     fontWeight: 700,
-    color: colors.text,
+    color: C.text,
   },
   monthDropdownTextActive: {
     color: '#FFFFFF',
@@ -4551,9 +5810,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 5,
     borderRadius: 6,
-    backgroundColor: colors.bgTertiary,
+    backgroundColor: C.bgTertiary,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: C.border,
   },
   yearDropdownItemActive: {
     backgroundColor: TEAL,
@@ -4562,7 +5821,7 @@ const styles = StyleSheet.create({
   yearDropdownText: {
     fontSize: 12,
     fontWeight: 700,
-    color: colors.text,
+    color: C.text,
   },
   yearDropdownTextActive: {
     color: '#FFFFFF',
@@ -4588,11 +5847,11 @@ const styles = StyleSheet.create({
     fontWeight: 900,
   },
   workingHoursBar: {
-    backgroundColor: colors.bgTertiary,
+    backgroundColor: C.bgTertiary,
     borderRadius: 8,
     padding: 8,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: C.border,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
@@ -4600,7 +5859,7 @@ const styles = StyleSheet.create({
   },
   workingHoursLabel: {
     fontSize: 12,
-    color: colors.textLight,
+    color: C.textLight,
     fontWeight: 700,
   },
   workingHoursValue: {
@@ -4611,7 +5870,7 @@ const styles = StyleSheet.create({
   dailyBreakdownTitle: {
     fontSize: 13,
     fontWeight: 900,
-    color: colors.text,
+    color: C.text,
     marginTop: 4,
     marginBottom: spacing.sm,
   },
@@ -4621,12 +5880,12 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     borderWidth: 1,
     borderStyle: 'dashed',
-    borderColor: colors.border,
+    borderColor: C.border,
     alignItems: 'center',
   },
   noDailyRecordsText: {
     fontSize: 12,
-    color: colors.textLight,
+    color: C.textLight,
     marginTop: 8,
   },
   dailyRecordsList: {
@@ -4637,7 +5896,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     padding: 12,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: C.border,
     gap: 8,
   },
   dailyRecordHeader: {
@@ -4648,7 +5907,7 @@ const styles = StyleSheet.create({
   dailyRecordDate: {
     fontSize: 13,
     fontWeight: 900,
-    color: colors.text,
+    color: C.text,
   },
   dailyRecordStatus: {
     paddingHorizontal: 3,
@@ -4662,7 +5921,7 @@ const styles = StyleSheet.create({
   dailyRecordTimeGrid: {
     flexDirection: 'row',
     gap: 8,
-    backgroundColor: colors.bgTertiary,
+    backgroundColor: C.bgTertiary,
     padding: 8,
     borderRadius: 6,
   },
@@ -4671,13 +5930,13 @@ const styles = StyleSheet.create({
   },
   timeGridLabel: {
     fontSize: 10,
-    color: colors.textLight,
+    color: C.textLight,
     marginBottom: 2,
   },
   timeGridValue: {
     fontSize: 11,
     fontWeight: 800,
-    color: colors.text,
+    color: C.text,
   },
   dailyRecordAudit: {
     flexDirection: 'row',
@@ -4685,7 +5944,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     flexWrap: 'wrap',
     fontSize: 11,
-    color: colors.textLight,
+    color: C.textLight,
     paddingTop: 2,
   },
   auditBadges: {
@@ -4737,11 +5996,11 @@ const styles = StyleSheet.create({
   actionCardTitle: {
     fontSize: 13,
     fontWeight: 800,
-    color: colors.text,
+    color: C.text,
   },
   actionCardSub: {
     fontSize: 11,
-    color: colors.textLight,
+    color: C.textLight,
     marginTop: 2,
   },
   additionalActions: {
@@ -4752,9 +6011,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 10,
     padding: 12,
-    backgroundColor: colors.bgTertiary,
+    backgroundColor: C.bgTertiary,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: C.border,
     borderRadius: 8,
     alignItems: 'center',
   },
@@ -4764,11 +6023,11 @@ const styles = StyleSheet.create({
   actionRowTitle: {
     fontSize: 13,
     fontWeight: 800,
-    color: colors.text,
+    color: C.text,
   },
   actionRowSub: {
     fontSize: 11,
-    color: colors.textLight,
+    color: C.textLight,
     fontWeight: 600,
     marginTop: 2,
   },
@@ -4800,14 +6059,14 @@ const styles = StyleSheet.create({
   docPreviewContainer: {
     width: '100%',
     height: 320,
-    backgroundColor: colors.bgTertiary,
+    backgroundColor: C.bgTertiary,
     borderRadius: 8,
     marginVertical: spacing.md,
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: C.border,
   },
   docPreviewImage: {
     width: '100%',
@@ -4820,7 +6079,7 @@ const styles = StyleSheet.create({
   },
   docPreviewEmptyText: {
     fontSize: 12,
-    color: colors.textLight,
+    color: C.textLight,
     marginTop: spacing.sm,
     textAlign: 'center',
   },
@@ -4845,15 +6104,15 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   docCloseBtn: {
-    backgroundColor: colors.borderLight,
+    backgroundColor: C.borderLight,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: C.border,
   },
   docCloseText: {
-    color: colors.text,
+    color: C.text,
     fontSize: 12,
     fontWeight: '800',
   },
@@ -4864,28 +6123,28 @@ const styles = StyleSheet.create({
   },
   auditTimeCard: {
     flex: 1,
-    backgroundColor: colors.bgTertiary,
+    backgroundColor: C.bgTertiary,
     padding: spacing.sm,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: C.border,
   },
   auditTimeLabel: {
     fontSize: 11,
-    color: colors.textLight,
+    color: C.textLight,
     fontWeight: '700',
   },
   auditTimeValue: {
     fontSize: 12,
     fontWeight: '800',
-    color: colors.text,
+    color: C.text,
     marginTop: 4,
   },
   auditTechnicalBox: {
-    backgroundColor: colors.bgTertiary,
+    backgroundColor: C.bgTertiary,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: C.border,
     padding: spacing.sm,
     marginVertical: spacing.xs,
   },
@@ -4894,14 +6153,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     borderBottomWidth: 1,
-    borderBottomColor: colors.border,
+    borderBottomColor: C.border,
     paddingBottom: spacing.xs,
     marginBottom: spacing.xs,
   },
   auditTechnicalTitle: {
     fontSize: 12,
     fontWeight: '900',
-    color: colors.teal,
+    color: C.teal,
   },
   auditTechnicalGrid: {
     gap: 6,
@@ -4913,15 +6172,15 @@ const styles = StyleSheet.create({
   },
   auditTechLabel: {
     fontSize: 11.5,
-    color: colors.textLight,
+    color: C.textLight,
   },
   auditTechValue: {
     fontSize: 11.5,
     fontWeight: '800',
-    color: colors.text,
+    color: C.text,
   },
   auditCloseBtn: {
-    backgroundColor: colors.teal,
+    backgroundColor: C.teal,
     borderRadius: 8,
     paddingVertical: spacing.sm,
     alignItems: 'center',
@@ -4938,7 +6197,7 @@ const styles = StyleSheet.create({
   },
   deptLoadingText: {
     fontSize: 12,
-    color: colors.textLight,
+    color: C.textLight,
     marginTop: spacing.sm,
   },
   deptBanksList: {
@@ -4951,9 +6210,9 @@ const styles = StyleSheet.create({
     padding: spacing.sm,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: C.border,
     marginBottom: spacing.xs,
-    backgroundColor: colors.bgTertiary,
+    backgroundColor: C.bgTertiary,
   },
   deptBankRowChecked: {
     borderColor: TEAL,
@@ -4964,7 +6223,7 @@ const styles = StyleSheet.create({
     height: 20,
     borderRadius: 4,
     borderWidth: 1.5,
-    borderColor: colors.inputBorder,
+    borderColor: C.inputBorder,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: spacing.sm,
@@ -4976,24 +6235,24 @@ const styles = StyleSheet.create({
   deptBankName: {
     fontSize: 13,
     fontWeight: '700',
-    color: colors.text,
+    color: C.text,
   },
   deptBankNameChecked: {
     color: TEAL,
     fontWeight: '800',
   },
   bonusFormCard: {
-    backgroundColor: colors.bgTertiary,
+    backgroundColor: C.bgTertiary,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: C.border,
     padding: spacing.sm,
     marginBottom: spacing.md,
   },
   bonusFormHeader: {
     fontSize: 13,
     fontWeight: '900',
-    color: colors.text,
+    color: C.text,
     marginBottom: spacing.xs,
   },
   bonusPickerScroll: {
@@ -5003,9 +6262,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 8,
-    backgroundColor: colors.card,
+    backgroundColor: C.card,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: C.border,
     marginRight: spacing.xs,
   },
   bonusPickerPillActive: {
@@ -5015,7 +6274,7 @@ const styles = StyleSheet.create({
   bonusPickerText: {
     fontSize: 11,
     fontWeight: '700',
-    color: colors.text,
+    color: C.text,
   },
   bonusPickerTextActive: {
     color: '#fff',
@@ -5045,37 +6304,37 @@ const styles = StyleSheet.create({
   bonusRulesTitle: {
     fontSize: 13,
     fontWeight: '800',
-    color: colors.text,
+    color: C.text,
     marginBottom: spacing.xs,
   },
   bonusNoRulesText: {
     fontSize: 12,
-    color: colors.textLight,
+    color: C.textLight,
     paddingVertical: spacing.sm,
   },
   bonusRuleItem: {
     flexDirection: 'row',
     alignItems: 'center',
     padding: spacing.sm,
-    backgroundColor: colors.bgTertiary,
+    backgroundColor: C.bgTertiary,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: C.border,
     marginBottom: spacing.xs,
   },
   bonusRuleEmployee: {
     fontSize: 12.5,
     fontWeight: '800',
-    color: colors.text,
+    color: C.text,
   },
   bonusRuleSub: {
     fontSize: 11,
-    color: colors.textLight,
+    color: C.textLight,
     marginTop: 2,
   },
   bonusRuleDates: {
     fontSize: 10.5,
-    color: colors.textLight,
+    color: C.textLight,
     marginTop: 1,
   },
   bonusDeleteBtn: {
@@ -5094,14 +6353,14 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   templatePreviewInput: {
-    backgroundColor: colors.bgTertiary,
+    backgroundColor: C.bgTertiary,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: C.border,
     borderRadius: 8,
     padding: spacing.sm,
     fontSize: 11.5,
     fontFamily: 'monospace',
-    color: colors.text,
+    color: C.text,
     marginBottom: spacing.md,
   },
   credentialsActionsGrid: {
@@ -5135,16 +6394,128 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   credCancelBtn: {
-    backgroundColor: colors.borderLight,
+    backgroundColor: C.borderLight,
     borderRadius: 8,
     paddingVertical: 8,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: C.border,
   },
   credCancelText: {
-    color: colors.text,
+    color: C.text,
     fontSize: 12,
     fontWeight: '700',
   },
+  createEmpTabBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: TEAL,
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    gap: 4,
+    marginLeft: 'auto',
+  },
+  createEmpTabText: {
+    color: '#fff',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  treeActionRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 10,
+  },
+  treeActionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#E8F0FE',
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    gap: 5,
+  },
+  treeActionText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: TEAL_DARK,
+  },
+  hierarchyLevelRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  hierarchyLevelChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 14,
+    backgroundColor: dark?'#334155':'#F1F5F9',
+  },
+  hierarchyLevelChipText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: dark?dark?'#64748B':'#94A3B8':'#475569',
+  },
+  bulkEmpRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 8,
+    paddingHorizontal: 8,
+    borderRadius: 8,
+    marginBottom: 4,
+    backgroundColor: dark?'#1E293B':'#F8FAFC',
+  },
+  bulkEmpRowActive: {
+    backgroundColor: '#E8F0FE',
+  },
+  bulkEmpCheckbox: {
+    width: 20,
+    height: 20,
+    borderRadius: 5,
+    borderWidth: 1.5,
+    borderColor: '#CBD5E1',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 10,
+  },
+  bulkEmpCheckboxActive: {
+    backgroundColor: TEAL,
+    borderColor: TEAL,
+  },
+  bulkEmpName: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: dark?'#0F172A':'#FFFFFF',
+  },
+  bulkEmpSub: {
+    fontSize: 11,
+    color: dark?dark?'#64748B':'#94A3B8':'#64748B',
+    marginTop: 1,
+  },
 });
+};
+
+// Light-theme fallback for module-level/sub components; main screen overrides with themed styles
+const styles = createThemedStyles(false);;
+
+const EmployeePicker = ({ employees, value, onChange }: { employees: any[]; value: string; onChange: (id: string) => void }) => (
+  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.supervisorPills}>
+    <TouchableOpacity
+      style={[styles.supervisorPill, !value && styles.supervisorPillActive]}
+      onPress={() => onChange('')}
+    >
+      <Text style={[styles.supervisorPillText, !value && styles.supervisorPillTextActive]}>None</Text>
+    </TouchableOpacity>
+    {(employees || []).map((e) => (
+      <TouchableOpacity
+        key={e.id}
+        style={[styles.supervisorPill, value === e.id && styles.supervisorPillActive]}
+        onPress={() => onChange(e.id)}
+      >
+        <Text style={[styles.supervisorPillText, value === e.id && styles.supervisorPillTextActive]}>
+          {e.full_name}
+        </Text>
+      </TouchableOpacity>
+    ))}
+  </ScrollView>
+);

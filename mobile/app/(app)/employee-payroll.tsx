@@ -9,6 +9,7 @@ import {
   RefreshControl,
   Alert,
   Modal,
+  useWindowDimensions,
 } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Icon } from '../../components/Icon';
@@ -42,6 +43,9 @@ export default function EmployeePayrollScreen() {
   useTranslation(); // subscribe to language changes
   const router = useRouter();
   const { colors, isDark } = useTheme();
+  const { width, height } = useWindowDimensions();
+  const isTablet = width >= 768;
+  const styles = React.useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const params = useLocalSearchParams<{ tab?: string }>();
 
   const [activeTab, setActiveTab] = useState(() => {
@@ -454,11 +458,11 @@ export default function EmployeePayrollScreen() {
       {/* Payslip detail modal */}
       <Modal visible={!!detail} transparent animationType="slide" onRequestClose={() => setDetail(null)}>
         <View style={styles.modalOverlay}>
-          <View style={[styles.modalBox, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <View style={[styles.modalBox, { backgroundColor: colors.card, borderColor: colors.border, maxHeight: height * 0.85, maxWidth: isTablet ? 640 : undefined, alignSelf: isTablet ? 'center' : undefined, width: isTablet ? '92%' : undefined }]}>
             {detailLoading ? (
               <ActivityIndicator color={'#008A60'} style={{ marginVertical: 30 }} />
             ) : detail ? (
-              <ScrollView style={{ maxHeight: 480 }}>
+              <ScrollView style={{ maxHeight: height * 0.65 }}>
                 <View style={styles.betweenRow}>
                   <Text style={[styles.cardTitle, { color: colors.text, marginBottom: 0 }]}>Payslip — {detail.monthName}</Text>
                   <TouchableOpacity onPress={() => setDetail(null)}><Icon name="x" size={18} color={colors.textLight} /></TouchableOpacity>
@@ -520,7 +524,7 @@ export default function EmployeePayrollScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   container: { flex: 1 },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   pageHeader: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.md, paddingTop: spacing.md, paddingBottom: spacing.xs, gap: 10 },

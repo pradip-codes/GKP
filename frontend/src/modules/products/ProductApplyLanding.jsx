@@ -10,6 +10,7 @@ import { getCleanImageUrl } from '../../utils/urlHelper';
 import { useFormPersistence } from '../../hooks/useFormPersistence';
 import LoadingLogo from '../../components/Loader/LoadingLogo';
 import PincodeAutoComplete, { isSbiPincodeValid } from '../../components/PincodeAutoComplete';
+import { setPageSEO } from '../../components/SEO';
 
 export default function ProductApplyLanding() {
   const { partnerCode, productId } = useParams();
@@ -59,6 +60,18 @@ export default function ProductApplyLanding() {
         if (json && json.success && json.data) {
           setProduct(json.data.product);
           setBank(json.data.bank || null);
+
+          // Product-specific Open Graph tags for partner-shared links
+          const p = json.data.product || {};
+          const ogTitle = `Apply for ${p.name || 'Product'}${json.data.bank?.name || p.bank_name ? ` – ${json.data.bank?.name || p.bank_name}` : ''} | GharKaPaisa`;
+          const ogDesc = (p.short_description || p.description || `Apply online for ${p.name || 'this product'} at GharKaPaisa.`)
+            .toString().replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200);
+          setPageSEO({
+            title: ogTitle,
+            description: ogDesc,
+            image: p.image_url || p.card_image_url || p.banner_url || json.data.bank?.logo_url || undefined,
+            noIndex: true,
+          });
         } else {
           setError(json.message || 'Product not found');
         }
@@ -124,7 +137,7 @@ export default function ProductApplyLanding() {
   };
 
   // Colors
-  const themeColor = bank?.theme_color || '#2563EB';
+  const themeColor = bank?.theme_color || '#059669';
   const bgPrimary = '#0F172A';
   const bgCard = '#1E293B';
   const textPrimary = '#F1F5F9';
@@ -209,7 +222,7 @@ export default function ProductApplyLanding() {
                 fontSize: isMobile ? '13px' : '14px',
                 fontWeight: 800,
                 cursor: 'default',
-                background: `linear-gradient(135deg, ${themeColor}, #1d4ed8)`,
+                background: `linear-gradient(135deg, ${themeColor}, #047857)`,
                 color: '#ffffff',
                 boxShadow: `0 4px 14px ${themeColor}40`,
                 display: 'inline-flex',
@@ -265,7 +278,7 @@ export default function ProductApplyLanding() {
                 boxSizing: 'border-box',
                 padding: '15px 16px',
                 borderRadius: '14px',
-                background: `linear-gradient(135deg, ${themeColor}, #1d4ed8)`,
+                background: `linear-gradient(135deg, ${themeColor}, #047857)`,
                 color: '#ffffff',
                 fontSize: isMobile ? '14px' : '15px',
                 fontWeight: 900,

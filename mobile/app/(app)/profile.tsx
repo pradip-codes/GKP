@@ -13,11 +13,12 @@ import {
 import { router } from 'expo-router';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTheme } from '../../contexts/ThemeContext';
-import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { spacing } from '../../theme/spacing';
 import { Card, Button, StatusBadge, ErrorState } from '../../components';
 import { Icon } from '../../components/Icon';
+import SuperAdminProfileView from '../../components/SuperAdminProfileView';
+import PartnerProfileView from '../../components/PartnerProfileView';
 import {
   updateProfile,
   requestEmailChange,
@@ -26,15 +27,50 @@ import {
   verifyMobileChange,
 } from '../../services/auth.service';
 import { fetchPartnerProfile } from '../../services/partner.service';
+import apiClient from '../../services/api';
 import i18n from '../../i18n';
 import { useTranslation } from 'react-i18next';
 
 export default function ProfileScreen() {
+  const { userRole, isSuperAdmin, isPartner } = useAuth();
+  if (isSuperAdmin || userRole === 'SUPER_ADMIN') {
+    return <SuperAdminProfileView defaultTab="profile" />;
+  }
+  if (isPartner || userRole === 'PARTNER' || userRole === 'TEAM_MEMBER') {
+    return <PartnerProfileView />;
+  }
+  return <StandardProfileScreen />;
+}
+
+function StandardProfileScreen() {
+  const { colors, isDark } = useTheme();
+  const styles = React.useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   useTranslation(); // subscribe to language changes
   const { user, userRole, logout, reloadUser } = useAuth();
   const [partner, setPartner] = useState<any>(null);
 
   const isPartnerRole = userRole === 'PARTNER' || userRole === 'TEAM_MEMBER';
+  const [bio, setBio] = useState<any>(null);
+  const [bioLoading, setBioLoading] = useState(false);
+
+  const loadBiometricStatus = async () => {
+    if (isPartnerRole) return;
+    setBioLoading(true);
+    try {
+      const res = await apiClient.get('/attendance/enrollment/status');
+      setBio(res.data?.data || res.data || null);
+    } catch {
+      setBio({ status: 'UNKNOWN', is_enrolled: false, message: 'Biometric status unavailable' });
+    } finally {
+      setBioLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!isPartnerRole) {
+      loadBiometricStatus();
+    }
+  }, [isPartnerRole]);
 
   useEffect(() => {
     if (!isPartnerRole) return;
@@ -327,17 +363,74 @@ export default function ProfileScreen() {
           </View>
         ) : null}
 
+        {((user as any)?.employee_code || (user as any)?.employee_id) ? (
+          <View style={styles.row}>
+            <Text style={styles.label}>Employee Code:</Text>
+            <Text style={styles.valBold}>{(user as any)?.employee_code || (user as any)?.employee_id}</Text>
+          </View>
+        ) : null}
+
         <View style={styles.row}>
           <Text style={styles.label}>{i18n.t('profile.account_status','Account Status:')} </Text>
           <Text style={styles.val}>{partner?.account_status || user?.status || 'Active'}</Text>
         </View>
+
+        {Array.isArray((user as any)?.assigned_banks || (user as any)?.permissions?.assigned_banks) &&
+          ((user as any)?.assigned_banks || (user as any)?.permissions?.assigned_banks).length > 0 && (
+          <View style={{ marginTop: spacing.sm }}>
+            <Text style={styles.label}>Assigned Banks</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
+              {((user as any)?.assigned_banks || (user as any)?.permissions?.assigned_banks).map((b: any, idx: number) => (
+                <View key={idx} style={{ backgroundColor: colors.primarySoft, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 }}>
+                  <Text style={{ fontSize: 11, fontWeight: '700', color: colors.primary }}>
+                    {b.name || b.bank_name || b.short_code || b.code}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          </View>
+        )}
       </Card>
+
+      {/* Biometric Verification Status (Web AdminProfile parity for staff/operators/HR) */}
+      {!isPartnerRole && (
+        <Card style={styles.card}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: spacing.xs }}>
+            <Text style={styles.sectionTitle}>Face Verification (Biometric)</Text>
+            <TouchableOpacity style={styles.changeBtn} onPress={loadBiometricStatus} disabled={bioLoading}>
+              <Text style={styles.changeBtnText}>{bioLoading ? 'Checking...' : 'Recheck'}</Text>
+            </TouchableOpacity>
+          </View>
+          {(() => {
+            const bioStatus = String(bio?.status || (bio?.is_enrolled ? 'ACTIVE' : 'NOT_ENROLLED')).toUpperCase();
+            const bioVerified = Boolean(bio?.is_enrolled) || ['ACTIVE', 'ENROLLED', 'VERIFIED', 'COMPLETED'].includes(bioStatus);
+            return (
+              <View style={{ gap: 6 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <Icon name={bioVerified ? 'checkmark-circle' : 'finger-print'} size={20} color={bioVerified ? '#10B981' : '#F59E0B'} />
+                  <Text style={{ fontSize: 13.5, fontWeight: '800', color: colors.text }}>
+                    {bioVerified ? 'Face Verified' : 'Not Enrolled'}
+                  </Text>
+                  <View style={{ backgroundColor: bioVerified ? '#10B98122' : '#F59E0B22', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999 }}>
+                    <Text style={{ fontSize: 10, fontWeight: '800', color: bioVerified ? '#10B981' : '#F59E0B' }}>{bioStatus}</Text>
+                  </View>
+                </View>
+                <Text style={{ fontSize: 12, color: colors.textMid, lineHeight: 17 }}>
+                  {bio?.message || (bioVerified
+                    ? 'Biometric reference enrolled for attendance verification.'
+                    : 'Complete face enrollment to enable biometric attendance verification.')}
+                </Text>
+              </View>
+            );
+          })()}
+        </Card>
+      )}
 
       {/* Security Navigation Link */}
       <Card style={styles.card}>
         <TouchableOpacity style={styles.securityRow} onPress={() => router.push('/security')}>
           <View style={styles.securityInfo}>
-            <Icon name="shield" size={18} color={'#008A60'} />
+            <Icon name="shield" size={18} color={colors.primary} />
             <View>
               <Text style={styles.securityTitle}>{i18n.t('profile.security_active_sessions','Security & Active Sessions')} </Text>
               <Text style={styles.securitySub}>{i18n.t('profile.change_password_view_active_devices_sessions','Change password, view active devices & sessions')} </Text>
@@ -462,7 +555,7 @@ export default function ProfileScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.bg,
@@ -479,7 +572,7 @@ const styles = StyleSheet.create({
     width: 64,
     height: 64,
     borderRadius: 32,
-    backgroundColor: '#008A60',
+    backgroundColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: spacing.xs,
@@ -498,7 +591,7 @@ const styles = StyleSheet.create({
   partnerCode: {
     fontSize: typography.sizes.xs,
     fontWeight: typography.weights.semibold,
-    color: '#008A60',
+    color: colors.primary,
     letterSpacing: 0.5,
     marginBottom: 4,
   },
@@ -555,7 +648,7 @@ const styles = StyleSheet.create({
   },
   valBold: {
     fontSize: typography.sizes.xs,
-    color: '#008A60',
+    color: colors.primary,
     fontWeight: typography.weights.bold,
     marginTop: 2,
   },
@@ -569,7 +662,7 @@ const styles = StyleSheet.create({
   },
   changeBtnText: {
     fontSize: 11,
-    color: '#008A60',
+    color: colors.primary,
     fontWeight: typography.weights.semibold,
   },
   row: {

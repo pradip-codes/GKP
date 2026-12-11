@@ -491,7 +491,7 @@ export default function CustomerTrackApplication() {
                           ? '#FEE2E2'
                           : '#F5F8F7',
                         border: isCurrent
-                          ? '1px solid #93C5FD'
+                          ? '1px solid #6ee7b7'
                           : isDone
                           ? '1px solid #A7F3D0'
                           : isRejected
@@ -503,7 +503,7 @@ export default function CustomerTrackApplication() {
                       }}
                     >
                       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
-                        <span style={{ fontSize: '11px', fontWeight: 800, color: isCurrent ? '#1D4ED8' : isDone ? '#008A60' : isRejected ? '#B91C1C' : '#64748B' }}>
+                        <span style={{ fontSize: '11px', fontWeight: 800, color: isCurrent ? '#047857' : isDone ? '#008A60' : isRejected ? '#B91C1C' : '#64748B' }}>
                           STAGE 0{stage.id}
                         </span>
                         {getStageIcon(stage.id, trackResult.current_stage, trackResult.stage_status)}

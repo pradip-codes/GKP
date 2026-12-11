@@ -3198,6 +3198,7 @@ router.get(['/bonus-rules', '/bonus-rules/all'], async (req, res, next) => {
       const cardsBeyondTarget = Math.max(0, approvedCount - targetCount);
       const earnedBonus = targetAchieved ? (cardsBeyondTarget * bonusPerCard) : 0;
       const projectedBonus = earnedBonus;
+      const progressPercentage = targetCount > 0 ? Math.min(100, Math.round((approvedCount / targetCount) * 100)) : 0;
       return {
         ...rule,
         approved_count: approvedCount,

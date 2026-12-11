@@ -117,6 +117,79 @@ export default function ManageWallet() {
   const [fundForm, setFundForm] = useState({ amount: '', payment_method: 'bank_transfer', notes: '', reference_number: '' });
   const [actionLoading, setActionLoading] = useState(false);
 
+  // ── Client-side global filters (Status / Txn Type / Product / Search) ──
+  const STATUS_GROUPS = {
+    pending: ['pending', 'hold', 'on_hold', 'held', 'review'],
+    approved: ['approved', 'accept'],
+    processing: ['processing', 'submitted', 'transfer', 'verification'],
+    completed: ['completed', 'processed', 'transferred', 'success', 'released', 'paid', 'confirmed'],
+    rejected: ['reject', 'failed', 'cancel']
+  };
+
+  const matchesStatusFilter = (rawStatus, kind) => {
+    if (filters.status === 'all' || kind === 'partner') return true;
+    const s = (rawStatus || '').toLowerCase();
+    const groups = STATUS_GROUPS[filters.status] || [filters.status];
+    return groups.some(k => s.includes(k));
+  };
+
+  const matchesTxnTypeFilter = (item, kind) => {
+    const t = filters.txnType;
+    if (t === 'all') return true;
+    if (kind === 'withdrawal') return t === 'debit' || t === 'settlement';
+    if (kind === 'fund') return t === 'add_funds';
+    if (kind === 'partner') return true;
+    if (kind === 'team' || kind === 'incentive') return t === 'credit';
+    const tt = `${item.transaction_type || ''} ${item.type || ''} ${item.txn_type || ''}`.toLowerCase();
+    const credit = parseFloat(item.credit || 0) > 0;
+    const debit = parseFloat(item.debit || 0) > 0;
+    if (t === 'credit') return credit || /commission|credit|incentive|adjust|refund|bonus|earning/.test(tt);
+    if (t === 'debit') return debit || /debit|withdraw|payout|fee|charge|penalty/.test(tt);
+    if (t === 'settlement') return /settle|withdraw|payout|transfer|disburse/.test(tt) || debit;
+    if (t === 'add_funds') return /fund|topup|top-up|add.?fund|deposit/.test(tt);
+    return true;
+  };
+
+  const PRODUCT_KEYS = { credit_card: 'card', loans: 'loan', insurance: 'insur' };
+  const matchesProductFilter = (item, kind) => {
+    if (filters.product === 'all') return true;
+    if (!['commission', 'ledger', 'incentive', 'team'].includes(kind)) return true;
+    const key = PRODUCT_KEYS[filters.product] || filters.product;
+    const hay = `${item.product_name || ''} ${item.product || ''} ${item.category || ''} ${item.product_type || ''} ${item.bank_name || ''}`.toLowerCase();
+    return hay.includes(key);
+  };
+
+  const matchesUserFilter = (item) => {
+    const q = (filters.userSearch || '').trim().toLowerCase();
+    if (!q) return true;
+    const hay = [
+      item.user_name, item.first_name, item.last_name, item.partner_code,
+      item.emp_code, item.employee_name, item.employee_code, item.name,
+      item.mobile, item.email, item.id, item.app_number,
+      item.customer_name, item.application_number, item.requested_by_name, item.requested_by_email
+    ].filter(Boolean).join(' ').toLowerCase();
+    return hay.includes(q);
+  };
+
+  const applyClientFilters = (arr, dateField, kind) => {
+    if (!Array.isArray(arr)) return [];
+    let out = arr;
+    if (dateField && (filters.fromDate || filters.toDate)) {
+      const start = filters.fromDate ? new Date(filters.fromDate).getTime() : 0;
+      const end = filters.toDate ? new Date(filters.toDate).setHours(23, 59, 59, 999) : Infinity;
+      out = out.filter(item => {
+        const d = new Date(item[dateField] || item.requested_at || item.created_at || Date.now()).getTime();
+        return d >= start && d <= end;
+      });
+    }
+    return out.filter(item =>
+      matchesStatusFilter(item.status ?? item.state, kind) &&
+      matchesTxnTypeFilter(item, kind) &&
+      matchesProductFilter(item, kind) &&
+      matchesUserFilter(item)
+    );
+  };
+
   const fetchAllDashboardData = useCallback(async () => {
     setLoading(true);
     try {
@@ -160,29 +233,20 @@ export default function ManageWallet() {
       if (rzData) setRazorpayBalance(rzData);
       if (incPayload) {
         const tableData = incPayload.table?.data || [];
-        const pending = (Array.isArray(tableData) ? tableData : []).filter(r => ['PENDING', 'HOLD', 'ON_HOLD', 'HELD', 'HELD_APPFILE_PENDING', 'HELD_TARGET_PENDING', 'IN_REVIEW'].includes((r.status || '').toUpperCase()));
-        const paid = (Array.isArray(tableData) ? tableData : []).filter(r => ['RELEASE', 'RELEASED', 'PAID', 'COMPLETED'].includes((r.status || '').toUpperCase()));
-        setEmployeeIncentives({ kpi: incPayload.kpi || {}, pending, paid, all: tableData });
+        const incFiltered = applyClientFilters(Array.isArray(tableData) ? tableData : [], 'created_at', 'incentive');
+        const pending = incFiltered.filter(r => ['PENDING', 'HOLD', 'ON_HOLD', 'HELD', 'HELD_APPFILE_PENDING', 'HELD_TARGET_PENDING', 'IN_REVIEW'].includes((r.status || '').toUpperCase()));
+        const paid = incFiltered.filter(r => ['RELEASE', 'RELEASED', 'PAID', 'COMPLETED'].includes((r.status || '').toUpperCase()));
+        setEmployeeIncentives({ kpi: incPayload.kpi || {}, pending, paid, all: incFiltered });
       }
 
-      // Client-side date filter safeguard
-      const filterByDate = (arr, dateField = 'created_at') => {
-        if (!Array.isArray(arr)) return [];
-        if (!filters.fromDate && !filters.toDate) return arr;
-        const start = filters.fromDate ? new Date(filters.fromDate).getTime() : 0;
-        const end = filters.toDate ? new Date(filters.toDate).setHours(23, 59, 59, 999) : Infinity;
-        return (Array.isArray(arr) ? arr : []).filter(item => {
-          const itemDate = new Date(item[dateField] || item.requested_at || item.created_at || Date.now()).getTime();
-          return itemDate >= start && itemDate <= end;
-        });
-      };
-
-      setWithdrawals(filterByDate(Array.isArray(wData) ? wData : [], 'requested_at'));
-      setAddFundsReqs(filterByDate(Array.isArray(fData) ? fData : [], 'created_at'));
-      setPendingCommissions(filterByDate(Array.isArray(cData) ? cData : [], 'created_at'));
-      setPartnersOverview(Array.isArray(pData) ? pData : []);
-      setLedgerEntries(filterByDate(Array.isArray(lData) ? lData : [], 'created_at'));
-      setTeamCommissions(tData && typeof tData === 'object' ? tData : { summary: {}, transactions: [] });
+      setWithdrawals(applyClientFilters(wData, 'requested_at', 'withdrawal'));
+      setAddFundsReqs(applyClientFilters(fData, 'created_at', 'fund'));
+      setPendingCommissions(applyClientFilters(cData, 'created_at', 'commission'));
+      setPartnersOverview(applyClientFilters(pData, null, 'partner'));
+      setLedgerEntries(applyClientFilters(lData, 'created_at', 'ledger'));
+      setTeamCommissions(tData && typeof tData === 'object'
+        ? { ...tData, transactions: applyClientFilters(tData.transactions, 'created_at', 'team') }
+        : { summary: {}, transactions: [] });
       setReconciliation(rData || {
         opening_balance: 0,
         total_credits: 0,
@@ -198,7 +262,7 @@ export default function ManageWallet() {
     } finally {
       setLoading(false);
     }
-  }, [filters.fromDate, filters.toDate, filters.role, filters.userSearch]);
+  }, [filters.fromDate, filters.toDate, filters.role, filters.userSearch, filters.status, filters.txnType, filters.product]);
 
   const handleReleaseIncentivePayout = async (incentiveId) => {
     setActionLoading(true);
@@ -507,6 +571,21 @@ export default function ManageWallet() {
     }
   };
 
+  const handleSubmitFundUTR = async (id) => {
+    const utr = window.prompt('Enter Bank UTR / Transaction Reference Number:');
+    if (!utr || !utr.trim()) return;
+    setActionLoading(true);
+    try {
+      await api.patch(`/wallet/admin/fund-requests/${id}/submit`, { reference_number: utr.trim() });
+      showToast(`UTR submitted for fund request ${id}`, 'success');
+      fetchAllDashboardData();
+    } catch (err) {
+      showToast(err.response?.data?.message || 'Failed to submit UTR', 'error');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
   const handleReconcileNow = async () => {
     setActionLoading(true);
     try {
@@ -526,10 +605,10 @@ export default function ManageWallet() {
 
   const getStatusBadge = (status) => {
     const s = (status || '').toLowerCase();
-    if (s.includes('approved') || s.includes('completed') || s.includes('credited') || s.includes('matched')) {
-      return { bg: '#DCFCE7', color: '#15803D', label: status || 'Approved' };
+    if (s.includes('approved') || s.includes('completed') || s.includes('credited') || s.includes('matched') || s.includes('confirmed') || s.includes('released') || s.includes('paid')) {
+      return { bg: '#dbeafe', color: '#1d4ed8', label: status || 'Approved' };
     }
-    if (s.includes('pending') || s.includes('review')) {
+    if (s.includes('pending') || s.includes('review') || s.includes('submitted') || s.includes('hold')) {
       return { bg: '#FEF3C7', color: '#B45309', label: status || 'Pending' };
     }
     if (s.includes('reject') || s.includes('failed')) {
@@ -551,9 +630,9 @@ export default function ManageWallet() {
           maxWidth: '420px',
           padding: '14px 20px',
           borderRadius: '12px',
-          background: toastNotification.type === 'error' ? '#FEE2E2' : '#DCFCE7',
-          color: toastNotification.type === 'error' ? '#991B1B' : '#166534',
-          border: `1.5px solid ${toastNotification.type === 'error' ? '#FCA5A5' : '#86EFAC'}`,
+          background: toastNotification.type === 'error' ? '#FEE2E2' : '#dbeafe',
+          color: toastNotification.type === 'error' ? '#991B1B' : '#1e40af',
+          border: `1.5px solid ${toastNotification.type === 'error' ? '#FCA5A5' : '#93c5fd'}`,
           fontWeight: 700,
           fontSize: '13px',
           display: 'flex',
@@ -712,8 +791,8 @@ export default function ManageWallet() {
                     : 0
               ).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
             </h3>
-            <span style={{ fontSize: '10.5px', color: '#10B981', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '4px', marginTop: '4px' }}>
-              <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#10B981', display: 'inline-block' }} /> 
+            <span style={{ fontSize: '10.5px', color: '#3b82f6', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '4px', marginTop: '4px' }}>
+              <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#3b82f6', display: 'inline-block' }} /> 
               {razorpayBalance?.is_simulated ? 'RazorpayX Simulated' : 'RazorpayX Live'}
             </span>
           </div>
@@ -723,7 +802,7 @@ export default function ManageWallet() {
         <div onClick={() => { setActiveTab('commissions'); setCommissionSubTab('approved'); }} style={{ ...S.card, padding: '18px', borderRadius: '16px', background: isDark ? '#18181B' : '#FFF', border: `1px solid ${C.border}`, display: 'flex', flexDirection: 'column', gap: '10px', cursor: 'pointer', transition: 'transform 0.15s ease' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <span style={{ fontSize: '11px', fontWeight: 800, color: C.textLight, textTransform: 'uppercase', letterSpacing: '0.3px' }}>Approved Commission</span>
-            <div style={{ width: '38px', height: '38px', borderRadius: '10px', background: '#ECFDF5', color: '#059669', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><MdCheckCircle size={22} /></div>
+            <div style={{ width: '38px', height: '38px', borderRadius: '10px', background: '#eff6ff', color: '#2563eb', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><MdCheckCircle size={22} /></div>
           </div>
           <div>
             <h3 style={{ fontSize: '18px', fontWeight: 900, color: C.green, margin: 0, letterSpacing: '-0.5px' }}>
@@ -1228,7 +1307,7 @@ export default function ManageWallet() {
                     onClick={handleBulkReleaseIncentives}
                     disabled={actionLoading}
                     style={{
-                      background: '#10B981',
+                      background: '#3b82f6',
                       color: '#FFF',
                       border: 'none',
                       borderRadius: '10px',
@@ -1239,7 +1318,7 @@ export default function ManageWallet() {
                       display: 'flex',
                       alignItems: 'center',
                       gap: '6px',
-                      boxShadow: '0 2px 8px rgba(16, 185, 129, 0.3)'
+                      boxShadow: '0 2px 8px rgba(59, 130, 246, 0.3)'
                     }}
                   >
                     <MdCheckCircle size={16} /> Release Selected ({selectedIncentives.length})
@@ -1297,9 +1376,9 @@ export default function ManageWallet() {
                   ₹{(parseFloat(employeeIncentives.kpi?.pending_payouts || 0) || (employeeIncentives.pending || []).reduce((a, b) => a + parseFloat(b.incentive_earned || 0), 0)).toLocaleString('en-IN')}
                 </div>
               </div>
-              <div style={{ background: isDark ? '#27272A' : '#ECFDF5', border: `1px solid ${isDark ? '#3F3F46' : '#A7F3D0'}`, padding: '12px 14px', borderRadius: '12px' }}>
-                <span style={{ fontSize: '11px', fontWeight: 800, color: '#059669', textTransform: 'uppercase' }}>Paid / Released</span>
-                <div style={{ fontSize: '18px', fontWeight: 900, color: '#059669', marginTop: '2px' }}>
+              <div style={{ background: isDark ? '#27272A' : '#eff6ff', border: `1px solid ${isDark ? '#3F3F46' : '#bfdbfe'}`, padding: '12px 14px', borderRadius: '12px' }}>
+                <span style={{ fontSize: '11px', fontWeight: 800, color: '#2563eb', textTransform: 'uppercase' }}>Paid / Released</span>
+                <div style={{ fontSize: '18px', fontWeight: 900, color: '#2563eb', marginTop: '2px' }}>
                   ₹{(parseFloat(employeeIncentives.kpi?.total_paid || 0) || (employeeIncentives.paid || []).reduce((a, b) => a + parseFloat(b.incentive_paid || b.incentive_earned || 0), 0)).toLocaleString('en-IN')}
                 </div>
               </div>
@@ -1488,12 +1567,12 @@ export default function ManageWallet() {
                             <div style={{ fontWeight: 600 }}>{row.product_name || 'Credit Card'}</div>
                             <span style={{ color: C.textLight, fontSize: '10px' }}>{row.bank_name || ''}</span>
                           </td>
-                          <td style={{ padding: '12px 8px', textAlign: 'right', fontWeight: 900, color: '#10B981', fontSize: '13.5px' }}>
+                          <td style={{ padding: '12px 8px', textAlign: 'right', fontWeight: 900, color: '#3b82f6', fontSize: '13.5px' }}>
                             ₹{parseFloat(row.incentive_earned || row.amount || 0).toLocaleString('en-IN')}
                           </td>
                           <td style={{ padding: '12px 8px', textAlign: 'center' }}>
                             {isReleased ? (
-                              <span style={{ padding: '4px 10px', borderRadius: '10px', background: '#DCFCE7', color: '#15803D', fontWeight: 800, fontSize: '10.5px' }}>
+                              <span style={{ padding: '4px 10px', borderRadius: '10px', background: '#dbeafe', color: '#1d4ed8', fontWeight: 800, fontSize: '10.5px' }}>
                                 RELEASED
                               </span>
                             ) : isHold ? (
@@ -1526,7 +1605,7 @@ export default function ManageWallet() {
                                   <button
                                     onClick={() => handleReleaseIncentivePayout(id)}
                                     disabled={actionLoading}
-                                    style={{ background: '#10B981', color: '#FFF', border: 'none', borderRadius: '6px', padding: '5px 10px', fontSize: '11px', fontWeight: 800, cursor: 'pointer' }}
+                                    style={{ background: '#3b82f6', color: '#FFF', border: 'none', borderRadius: '6px', padding: '5px 10px', fontSize: '11px', fontWeight: 800, cursor: 'pointer' }}
                                   >
                                     Release
                                   </button>
@@ -1592,7 +1671,12 @@ export default function ManageWallet() {
                         <td style={{ padding: '12px 8px', fontWeight: 800, color: C.text, fontFamily: 'monospace' }}>{f.id}</td>
                         <td style={{ padding: '12px 8px', fontWeight: 700 }}>{userName}</td>
                         <td style={{ padding: '12px 8px', color: C.textLight }}>{roleName}</td>
-                        <td style={{ padding: '12px 8px', color: C.text }}>{f.purpose || f.notes || 'Wallet Funding'}</td>
+                        <td style={{ padding: '12px 8px', color: C.text }}>
+                          {f.purpose || f.notes || 'Wallet Funding'}
+                          {f.reference_number && (
+                            <div style={{ fontSize: '10.5px', color: C.textLight, fontWeight: 600, marginTop: '2px' }}>UTR: {f.reference_number}</div>
+                          )}
+                        </td>
                         <td style={{ padding: '12px 8px', textAlign: 'right', fontWeight: 900, color: C.green, fontSize: '13.5px' }}>+₹{amt.toLocaleString('en-IN')}</td>
                         <td style={{ padding: '12px 8px', textAlign: 'center' }}>
                           <span style={{ background: badge.bg, color: badge.color, padding: '4px 10px', borderRadius: '10px', fontWeight: 800, fontSize: '10.5px' }}>{badge.label}</span>
@@ -1601,12 +1685,21 @@ export default function ManageWallet() {
                           {['confirmed', 'rejected'].includes((f.status || '').toLowerCase()) ? (
                             <span style={{ fontSize: '11px', color: C.textLight, fontWeight: 700 }}>Processed</span>
                           ) : (
-                            <div style={{ display: 'flex', gap: '6px', justifyContent: 'center' }}>
+                            <div style={{ display: 'flex', gap: '6px', justifyContent: 'center', flexWrap: 'wrap' }}>
+                              {!f.reference_number && (
+                                <button
+                                  onClick={() => handleSubmitFundUTR(f.id)}
+                                  disabled={actionLoading}
+                                  style={{ background: '#EFF6FF', color: '#1D4ED8', border: '1px solid #BFDBFE', borderRadius: '6px', padding: '5px 10px', fontSize: '11px', fontWeight: 800, cursor: 'pointer' }}
+                                >
+                                  Submit UTR
+                                </button>
+                              )}
                               <button 
                                 onClick={() => handleReconcileFundRequest(f.id, 'confirm')} 
                                 style={{ background: C.green, color: '#FFF', border: 'none', borderRadius: '6px', padding: '5px 10px', fontSize: '11px', fontWeight: 800, cursor: 'pointer' }}
                               >
-                                Confirm & Add
+                                Confirm Receipt
                               </button>
                               <button 
                                 onClick={() => handleReconcileFundRequest(f.id, 'reject')} 
@@ -1886,14 +1979,14 @@ export default function ManageWallet() {
 
                             {/* 6. Status */}
                             <td style={{ padding: '12px 8px', textAlign: 'center' }}>
-                              <span style={{ background: '#DCFCE7', color: '#15803D', padding: '4px 10px', borderRadius: '10px', fontWeight: 800, fontSize: '10.5px' }}>
+                              <span style={{ background: '#dbeafe', color: '#1d4ed8', padding: '4px 10px', borderRadius: '10px', fontWeight: 800, fontSize: '10.5px' }}>
                                 released
                               </span>
                             </td>
 
                             {/* 7. Action */}
                             <td style={{ padding: '12px 8px', textAlign: 'center' }}>
-                              <span style={{ background: '#ECFDF5', color: '#047857', padding: '4px 10px', borderRadius: '6px', fontWeight: 800, fontSize: '11px' }}>
+                              <span style={{ background: '#eff6ff', color: '#1d4ed8', padding: '4px 10px', borderRadius: '6px', fontWeight: 800, fontSize: '11px' }}>
                                 Wallet Credited
                               </span>
                             </td>
@@ -1967,7 +2060,7 @@ export default function ManageWallet() {
                         <td style={{ padding: '12px 8px', fontWeight: 700 }}>{tx.child_partner_name} ({tx.child_partner_code || 'Child'})</td>
                         <td style={{ padding: '12px 8px', color: C.textLight }}>{tx.parent_partner_name ? `${tx.parent_partner_name} (${tx.parent_partner_code})` : 'Direct Account'}</td>
                         <td style={{ padding: '12px 8px' }}>
-                          <span style={{ background: isOverride ? '#FEF3C7' : '#DCFCE7', color: isOverride ? '#B45309' : '#15803D', padding: '3px 8px', borderRadius: '6px', fontWeight: 800, fontSize: '10.5px' }}>
+                          <span style={{ background: isOverride ? '#FEF3C7' : '#dbeafe', color: isOverride ? '#B45309' : '#1d4ed8', padding: '3px 8px', borderRadius: '6px', fontWeight: 800, fontSize: '10.5px' }}>
                             {isOverride ? '10% OVERRIDE' : '90% DIRECT'}
                           </span>
                         </td>
@@ -1975,7 +2068,7 @@ export default function ManageWallet() {
                           +₹{parseFloat(tx.amount || 0).toLocaleString('en-IN')}
                         </td>
                         <td style={{ padding: '12px 8px' }}>
-                          <span style={{ background: '#DCFCE7', color: '#15803D', padding: '3px 8px', borderRadius: '6px', fontWeight: 800, fontSize: '10.5px' }}>
+                          <span style={{ background: '#dbeafe', color: '#1d4ed8', padding: '3px 8px', borderRadius: '6px', fontWeight: 800, fontSize: '10.5px' }}>
                             {tx.status || 'Completed'}
                           </span>
                         </td>
@@ -2008,7 +2101,7 @@ export default function ManageWallet() {
                   {(() => {
                     const safePartners = Array.isArray(partnersOverview) ? partnersOverview : [];
                     const totalBal = safePartners.reduce((sum, p) => sum + parseFloat(p?.balance || 0), 0) || 1;
-                    const fallbackColors = ['#3B82F6', '#10B981', '#F59E0B', '#8B5CF6', '#EC4899', '#6366F1', '#14B8A6'];
+                    const fallbackColors = ['#3B82F6', '#3b82f6', '#F59E0B', '#8B5CF6', '#EC4899', '#6366F1', '#0ea5e9'];
                     let currentAccumulated = 0;
 
                     return safePartners.map((p, idx) => {
@@ -2058,7 +2151,7 @@ export default function ManageWallet() {
                     {partnersOverview.length === 0 ? (
                       <tr><td colSpan={4} style={{ textAlign: 'center', padding: '20px', color: C.textLight, fontWeight: 600 }}>No partner records found</td></tr>
                     ) : partnersOverview.map((p, i) => {
-                      const fallbackColors = ['#3B82F6', '#10B981', '#F59E0B', '#8B5CF6', '#EC4899', '#6366F1', '#14B8A6'];
+                      const fallbackColors = ['#3B82F6', '#3b82f6', '#F59E0B', '#8B5CF6', '#EC4899', '#6366F1', '#0ea5e9'];
                       const itemColor = p.color || fallbackColors[i % fallbackColors.length];
                       return (
                         <tr key={i} style={{ borderBottom: `1px solid ${C.border}` }}>
@@ -2067,7 +2160,7 @@ export default function ManageWallet() {
                             {p.name}
                           </td>
                           <td style={{ padding: '10px' }}>
-                            <span style={{ background: '#DCFCE7', color: '#15803D', padding: '3px 8px', borderRadius: '8px', fontWeight: 800, fontSize: '10.5px' }}>{p.status || 'Active'}</span>
+                            <span style={{ background: '#dbeafe', color: '#1d4ed8', padding: '3px 8px', borderRadius: '8px', fontWeight: 800, fontSize: '10.5px' }}>{p.status || 'Active'}</span>
                           </td>
                           <td style={{ padding: '10px', textAlign: 'right', fontWeight: 900, color: C.text, fontSize: '13.5px' }}>₹{parseFloat(p.balance || 0).toLocaleString('en-IN')}</td>
                           <td style={{ padding: '10px', textAlign: 'center' }}>
@@ -2126,7 +2219,7 @@ export default function ManageWallet() {
                         <td style={{ padding: '12px 8px', fontWeight: 800, color: C.text, fontFamily: 'monospace' }}>{l.id}</td>
                         <td style={{ padding: '12px 8px', fontWeight: 700 }}>{userName}</td>
                         <td style={{ padding: '12px 8px' }}>
-                          <span style={{ background: isCredit ? '#DCFCE7' : '#FEE2E2', color: isCredit ? '#15803D' : '#B91C1C', padding: '3px 8px', borderRadius: '6px', fontWeight: 800, fontSize: '10.5px' }}>
+                          <span style={{ background: isCredit ? '#dbeafe' : '#FEE2E2', color: isCredit ? '#1d4ed8' : '#B91C1C', padding: '3px 8px', borderRadius: '6px', fontWeight: 800, fontSize: '10.5px' }}>
                             {isCredit ? 'CREDITED' : 'DEBITED'}
                           </span>
                         </td>
@@ -2260,7 +2353,7 @@ export default function ManageWallet() {
                       setViewDetailModalItem(null);
                       handleReleaseIncentivePayout(incId);
                     }}
-                    style={{ ...S.btn('primary'), background: '#10B981', color: '#FFF', padding: '8px 18px', borderRadius: '8px', fontWeight: 900 }}
+                    style={{ ...S.btn('primary'), background: '#3b82f6', color: '#FFF', padding: '8px 18px', borderRadius: '8px', fontWeight: 900 }}
                   >
                     ✅ Release Incentive Payout
                   </button>
@@ -2524,12 +2617,14 @@ export default function ManageWallet() {
               >
                 <MdRefresh size={18} /> Refresh Data
               </button>
-              <button
-                onClick={() => alert(`Exporting full data for ${activeFullViewModal} to CSV...`)}
-                style={{ background: C.teal, color: '#FFF', border: 'none', borderRadius: '10px', padding: '8px 16px', fontSize: '13px', fontWeight: 800, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}
-              >
-                <MdFileDownload size={18} /> Export Full Report
-              </button>
+              {activeFullViewModal !== 'reconciliation' && (
+                <button
+                  onClick={() => exportCSVReport(activeFullViewModal)}
+                  style={{ background: C.teal, color: '#FFF', border: 'none', borderRadius: '10px', padding: '8px 16px', fontSize: '13px', fontWeight: 800, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}
+                >
+                  <MdFileDownload size={18} /> Export Full Report
+                </button>
+              )}
               <button 
                 onClick={() => setActiveFullViewModal(null)} 
                 style={{ background: isDark ? '#27272A' : '#E2E8F0', border: 'none', borderRadius: '50%', width: '36px', height: '36px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: C.text }}
@@ -2669,7 +2764,12 @@ export default function ManageWallet() {
                             <td style={{ padding: '14px 10px', fontWeight: 900, color: C.teal, fontFamily: 'monospace' }}>{f.id}</td>
                             <td style={{ padding: '14px 10px', fontWeight: 800 }}>{userName}</td>
                             <td style={{ padding: '14px 10px', color: C.textLight, fontWeight: 700 }}>{f.role || 'Admin'}</td>
-                            <td style={{ padding: '14px 10px', color: C.text }}>{f.purpose || f.notes || 'Wallet Funding'}</td>
+                            <td style={{ padding: '14px 10px', color: C.text }}>
+                              {f.purpose || f.notes || 'Wallet Funding'}
+                              {f.reference_number && (
+                                <div style={{ fontSize: '11px', color: C.textLight, fontWeight: 600, marginTop: '2px' }}>UTR: {f.reference_number}</div>
+                              )}
+                            </td>
                             <td style={{ padding: '14px 10px', color: C.textLight, fontSize: '12px' }}>
                               {f.requested_at ? new Date(f.requested_at).toLocaleString('en-IN') : 'N/A'}
                             </td>
@@ -2678,7 +2778,17 @@ export default function ManageWallet() {
                               <span style={{ background: badge.bg, color: badge.color, padding: '4px 12px', borderRadius: '12px', fontWeight: 800, fontSize: '11.5px' }}>{badge.label}</span>
                             </td>
                             <td style={{ padding: '14px 10px', textAlign: 'center' }}>
-                              <button onClick={() => handleReconcileFundRequest(f.id, 'confirm')} style={{ background: C.bgSecondary, border: `1px solid ${C.border}`, borderRadius: '8px', padding: '6px 12px', fontSize: '12px', fontWeight: 800, color: C.teal, cursor: 'pointer' }}>Confirm Fund</button>
+                              {['confirmed', 'rejected'].includes((f.status || '').toLowerCase()) ? (
+                                <span style={{ fontSize: '11px', color: C.textLight, fontWeight: 700 }}>Processed</span>
+                              ) : (
+                                <div style={{ display: 'flex', gap: '6px', justifyContent: 'center', flexWrap: 'wrap' }}>
+                                  {!f.reference_number && (
+                                    <button onClick={() => handleSubmitFundUTR(f.id)} disabled={actionLoading} style={{ background: '#EFF6FF', border: '1px solid #BFDBFE', borderRadius: '8px', padding: '6px 10px', fontSize: '11.5px', fontWeight: 800, color: '#1D4ED8', cursor: 'pointer' }}>Submit UTR</button>
+                                  )}
+                                  <button onClick={() => handleReconcileFundRequest(f.id, 'confirm')} style={{ background: C.bgSecondary, border: `1px solid ${C.border}`, borderRadius: '8px', padding: '6px 12px', fontSize: '12px', fontWeight: 800, color: C.teal, cursor: 'pointer' }}>Confirm Receipt</button>
+                                  <button onClick={() => handleReconcileFundRequest(f.id, 'reject')} style={{ background: '#FEE2E2', border: '1px solid #FCA5A5', borderRadius: '8px', padding: '6px 10px', fontSize: '11.5px', fontWeight: 800, color: '#B91C1C', cursor: 'pointer' }}>Reject</button>
+                                </div>
+                              )}
                             </td>
                           </tr>
                         );
@@ -2768,7 +2878,7 @@ export default function ManageWallet() {
                               {p.name}
                             </td>
                             <td style={{ padding: '14px 10px' }}>
-                              <span style={{ background: '#DCFCE7', color: '#15803D', padding: '3px 10px', borderRadius: '10px', fontWeight: 800, fontSize: '11px' }}>{p.status || 'Active'}</span>
+                              <span style={{ background: '#dbeafe', color: '#1d4ed8', padding: '3px 10px', borderRadius: '10px', fontWeight: 800, fontSize: '11px' }}>{p.status || 'Active'}</span>
                             </td>
                             <td style={{ padding: '14px 10px', textAlign: 'right', fontWeight: 900, color: C.text, fontSize: '16px' }}>₹{amt.toLocaleString('en-IN')}</td>
                             <td style={{ padding: '14px 10px', textAlign: 'center' }}>
@@ -2824,7 +2934,7 @@ export default function ManageWallet() {
                             <td style={{ padding: '14px 10px', fontWeight: 900, color: C.teal, fontFamily: 'monospace' }}>{l.id}</td>
                             <td style={{ padding: '14px 10px', fontWeight: 800 }}>{userName}</td>
                             <td style={{ padding: '14px 10px' }}>
-                              <span style={{ background: isCredit ? '#DCFCE7' : '#FEE2E2', color: isCredit ? '#15803D' : '#B91C1C', padding: '4px 10px', borderRadius: '8px', fontWeight: 800, fontSize: '11.5px' }}>
+                              <span style={{ background: isCredit ? '#dbeafe' : '#FEE2E2', color: isCredit ? '#1d4ed8' : '#B91C1C', padding: '4px 10px', borderRadius: '8px', fontWeight: 800, fontSize: '11.5px' }}>
                                 {isCredit ? 'CREDITED' : 'DEBITED'}
                               </span>
                             </td>

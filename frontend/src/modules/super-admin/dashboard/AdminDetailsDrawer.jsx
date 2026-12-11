@@ -147,8 +147,8 @@ export default function AdminDetailsDrawer({
 
   const initials = getInitials ? getInitials(admin.fullName || admin.full_name) : 'AD';
   const isPS = initials === 'PS';
-  const avatarBg = isPS ? '#DBEAFE' : '#D1FAE5';
-  const avatarTextColor = isPS ? '#1D4ED8' : '#047857';
+  const avatarBg = isPS ? '#DBEAFE' : '#dbeafe';
+  const avatarTextColor = isPS ? '#1D4ED8' : '#1d4ed8';
 
   const assignedBanks = admin.assigned_banks || [];
 
@@ -175,7 +175,7 @@ export default function AdminDetailsDrawer({
   const getCategoryBadge = (catKey) => {
     switch (catKey) {
       case 'personal_loan':
-        return { label: 'Personal Loan', code: 'PL', bg: '#ECFDF5', color: '#047857', border: '#A7F3D0' };
+        return { label: 'Personal Loan', code: 'PL', bg: '#eff6ff', color: '#1d4ed8', border: '#bfdbfe' };
       case 'loc_eoc':
         return { label: 'Line of Credit', code: 'LOC', bg: '#F5F3FF', color: '#6D28D9', border: '#DDD6FE' };
       case 'business_loan':
@@ -283,8 +283,8 @@ Generated On        : ${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kol
           {/* Top Title & Actions Row */}
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <div style={{ width: '32px', height: '32px', borderRadius: '8px', background: `${C.teal || '#0D9488'}18`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <FaUserShield style={{ color: C.teal || '#0D9488', fontSize: '18px' }} />
+              <div style={{ width: '32px', height: '32px', borderRadius: '8px', background: `${C.teal || '#0284c7'}18`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <FaUserShield style={{ color: C.teal || '#0284c7', fontSize: '18px' }} />
               </div>
               <div>
                 <h2 style={{ fontSize: isMobile ? '16px' : '18px', fontWeight: 900, color: C.text || '#111827', margin: 0 }}>
@@ -302,9 +302,9 @@ Generated On        : ${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kol
                 type="button"
                 onClick={() => setDrawerActionsOpen(!drawerActionsOpen)}
                 style={{
-                  background: drawerActionsOpen ? (C.teal || '#0D9488') : `${C.teal || '#0D9488'}14`,
-                  border: `1px solid ${drawerActionsOpen ? (C.teal || '#0D9488') : `${C.teal || '#0D9488'}35`}`,
-                  color: drawerActionsOpen ? '#ffffff' : (C.teal || '#0D9488'),
+                  background: drawerActionsOpen ? (C.teal || '#0284c7') : `${C.teal || '#0284c7'}14`,
+                  border: `1px solid ${drawerActionsOpen ? (C.teal || '#0284c7') : `${C.teal || '#0284c7'}35`}`,
+                  color: drawerActionsOpen ? '#ffffff' : (C.teal || '#0284c7'),
                   padding: '6px 12px',
                   borderRadius: '20px',
                   fontSize: '12px',
@@ -357,7 +357,7 @@ Generated On        : ${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kol
                     onMouseEnter={(e) => e.currentTarget.style.background = C.bgSecondary || '#F3F4F6'}
                     onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}
                   >
-                    <FaDownload style={{ color: '#10B981' }} /> Download Profile Summary
+                    <FaDownload style={{ color: '#3b82f6' }} /> Download Profile Summary
                   </button>
 
                   <button
@@ -383,7 +383,7 @@ Generated On        : ${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kol
                     onMouseEnter={(e) => e.currentTarget.style.background = C.bgSecondary || '#F3F4F6'}
                     onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}
                   >
-                    <FaBuilding style={{ color: C.teal || '#0D9488' }} /> Assign Banks & Categories
+                    <FaBuilding style={{ color: C.teal || '#0284c7' }} /> Assign Banks & Categories
                   </button>
 
                   <button
@@ -402,7 +402,7 @@ Generated On        : ${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kol
                       textAlign: 'left',
                       fontSize: '12.5px',
                       fontWeight: 700,
-                      color: isAct ? '#DC2626' : '#059669',
+                      color: isAct ? '#DC2626' : '#2563eb',
                       cursor: (isSelf && isAct) ? 'not-allowed' : 'pointer',
                       opacity: (isSelf && isAct) ? 0.6 : 1,
                       display: 'flex',
@@ -414,7 +414,7 @@ Generated On        : ${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kol
                     }}
                     onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}
                   >
-                    {isAct ? <FaLock style={{ color: '#DC2626' }} /> : <FaCheck style={{ color: '#059669' }} />}
+                    {isAct ? <FaLock style={{ color: '#DC2626' }} /> : <FaCheck style={{ color: '#2563eb' }} />}
                     <span>{isAct ? 'Suspend Admin Account' : 'Activate / Restore Account'}</span>
                   </button>
 
@@ -549,8 +549,8 @@ Generated On        : ${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kol
 
                 {/* Status Badge */}
                 {isAct && (
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '2px 8px', borderRadius: '12px', fontSize: '11px', fontWeight: 700, color: '#059669', background: '#ECFDF5', border: '1px solid #A7F3D0' }}>
-                    <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#10B981' }}></span>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '2px 8px', borderRadius: '12px', fontSize: '11px', fontWeight: 700, color: '#2563eb', background: '#eff6ff', border: '1px solid #bfdbfe' }}>
+                    <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#3b82f6' }}></span>
                     Active
                   </span>
                 )}
@@ -568,7 +568,7 @@ Generated On        : ${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kol
                 )}
               </div>
 
-              <div style={{ fontSize: '12px', fontWeight: 700, color: C.teal || '#0D9488', marginTop: '3px', display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+              <div style={{ fontSize: '12px', fontWeight: 700, color: C.teal || '#0284c7', marginTop: '3px', display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
                 <span style={{ fontFamily: 'monospace' }}>ID: {admin.employeeId || admin.employee_id || admin._id}</span>
                 {admin.designation && <span>• {admin.designation}</span>}
                 {admin.department && <span>• {admin.department}</span>}
@@ -594,10 +594,10 @@ Generated On        : ${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kol
               style={{
                 width: '100%',
                 padding: '10px 14px',
-                background: !isAct ? '#F0FDF4' : '#FEF2F2',
-                border: `1px solid ${!isAct ? '#86EFAC' : '#FCA5A5'}`,
+                background: !isAct ? '#eff6ff' : '#FEF2F2',
+                border: `1px solid ${!isAct ? '#93c5fd' : '#FCA5A5'}`,
                 borderRadius: '10px',
-                color: !isAct ? '#166534' : '#DC2626',
+                color: !isAct ? '#1e40af' : '#DC2626',
                 fontWeight: 800,
                 fontSize: '12.5px',
                 textAlign: 'left',
@@ -611,7 +611,7 @@ Generated On        : ${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kol
               title={isSelf && isAct ? "Cannot suspend own account" : (!isAct ? "Activate / Restore Admin Account" : "Suspend Admin Account")}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                {!isAct ? <FaCheck style={{ color: '#10B981', fontSize: '14px' }} /> : <FaLock style={{ color: '#EF4444', fontSize: '14px' }} />}
+                {!isAct ? <FaCheck style={{ color: '#3b82f6', fontSize: '14px' }} /> : <FaLock style={{ color: '#EF4444', fontSize: '14px' }} />}
                 <div>
                   <div>{!isAct ? 'Activate / Restore Admin Account' : 'Suspend Admin Account'}</div>
                   <div style={{ fontSize: '10.5px', opacity: 0.8, fontWeight: 600 }}>
@@ -659,9 +659,9 @@ Generated On        : ${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kol
                   padding: isMobile ? '7px 12px' : '11px 14px',
                   border: 'none',
                   borderRadius: isMobile ? '16px' : '0px',
-                  background: isMobile ? (isActive ? (C.teal || '#0D9488') : (C.bgSecondary || '#F3F4F6')) : 'transparent',
-                  borderBottom: isMobile ? 'none' : (isActive ? `3px solid ${C.teal || '#0D9488'}` : '3px solid transparent'),
-                  color: isMobile ? (isActive ? '#FFFFFF' : (C.text || '#111827')) : (isActive ? (C.teal || '#0D9488') : (C.textMid || '#6B7280')),
+                  background: isMobile ? (isActive ? (C.teal || '#0284c7') : (C.bgSecondary || '#F3F4F6')) : 'transparent',
+                  borderBottom: isMobile ? 'none' : (isActive ? `3px solid ${C.teal || '#0284c7'}` : '3px solid transparent'),
+                  color: isMobile ? (isActive ? '#FFFFFF' : (C.text || '#111827')) : (isActive ? (C.teal || '#0284c7') : (C.textMid || '#6B7280')),
                   fontWeight: isActive ? 900 : 700,
                   fontSize: '12px',
                   cursor: 'pointer',
@@ -690,7 +690,7 @@ Generated On        : ${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kol
               <div style={{ background: C.card || '#FFFFFF', border: `1px solid ${C.border || '#E5E7EB'}`, borderRadius: '12px', padding: isMobile ? '14px' : '18px', boxShadow: '0 1px 3px rgba(0,0,0,0.03)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', borderBottom: `1px solid ${C.border || '#F3F4F6'}`, paddingBottom: '10px' }}>
                   <h4 style={{ fontSize: '14px', fontWeight: 900, color: C.text || '#111827', margin: 0, display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <FaUserCircle style={{ color: C.teal || '#0D9488' }} /> Administrator Profile Information
+                    <FaUserCircle style={{ color: C.teal || '#0284c7' }} /> Administrator Profile Information
                   </h4>
                   <button
                     type="button"
@@ -742,8 +742,8 @@ Generated On        : ${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kol
                   <div>
                     <span style={{ color: C.textMid || '#6B7280', fontSize: '11px', display: 'block', marginBottom: '2px' }}>Account Status</span>
                     {isAct && (
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '2px 8px', borderRadius: '12px', fontSize: '11px', fontWeight: 700, color: '#059669', background: '#ECFDF5', border: '1px solid #A7F3D0' }}>
-                        <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#10B981' }}></span>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '2px 8px', borderRadius: '12px', fontSize: '11px', fontWeight: 700, color: '#2563eb', background: '#eff6ff', border: '1px solid #bfdbfe' }}>
+                        <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#3b82f6' }}></span>
                         Active
                       </span>
                     )}
@@ -768,7 +768,7 @@ Generated On        : ${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kol
 
                   <div>
                     <span style={{ color: C.textMid || '#6B7280', fontSize: '11px', display: 'block', marginBottom: '2px' }}>Biometric Enrolled</span>
-                    <strong style={{ color: (admin.biometric_enrolled || kycData?.biometric_enrolled) ? '#059669' : '#D97706' }}>
+                    <strong style={{ color: (admin.biometric_enrolled || kycData?.biometric_enrolled) ? '#2563eb' : '#D97706' }}>
                       {(admin.biometric_enrolled || kycData?.biometric_enrolled) ? '✓ Enrolled' : 'Pending Enrollment'}
                     </strong>
                   </div>
@@ -784,7 +784,7 @@ Generated On        : ${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kol
                   <button
                     type="button"
                     onClick={() => setDrawerTab('kyc')}
-                    style={{ background: 'transparent', border: 'none', color: C.teal || '#0D9488', fontSize: '12px', fontWeight: 800, cursor: 'pointer' }}
+                    style={{ background: 'transparent', border: 'none', color: C.teal || '#0284c7', fontSize: '12px', fontWeight: 800, cursor: 'pointer' }}
                   >
                     View Full KYC →
                   </button>
@@ -842,9 +842,9 @@ Generated On        : ${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kol
                       fontWeight: 800,
                       padding: '2px 8px',
                       borderRadius: '4px',
-                      background: admin.working_hours?.isShiftActive ? '#ECFDF5' : '#FEF3C7',
-                      color: admin.working_hours?.isShiftActive ? '#047857' : '#B45309',
-                      border: `1px solid ${admin.working_hours?.isShiftActive ? '#A7F3D0' : '#FDE68A'}`,
+                      background: admin.working_hours?.isShiftActive ? '#eff6ff' : '#FEF3C7',
+                      color: admin.working_hours?.isShiftActive ? '#1d4ed8' : '#B45309',
+                      border: `1px solid ${admin.working_hours?.isShiftActive ? '#bfdbfe' : '#FDE68A'}`,
                       display: 'inline-block'
                     }}>
                       {admin.working_hours?.currentStatusTag || (admin.working_hours?.isShiftActive ? 'Shift Active' : 'Shift Closed')}
@@ -861,12 +861,12 @@ Generated On        : ${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kol
               <div style={{ background: C.card || '#FFFFFF', border: `1px solid ${C.border || '#E5E7EB'}`, borderRadius: '12px', padding: isMobile ? '14px' : '18px', boxShadow: '0 1px 3px rgba(0,0,0,0.03)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
                   <h4 style={{ fontSize: '14px', fontWeight: 900, color: C.text || '#111827', margin: 0, display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <FaBuilding style={{ color: C.teal || '#0D9488' }} /> Category Coverage Summary
+                    <FaBuilding style={{ color: C.teal || '#0284c7' }} /> Category Coverage Summary
                   </h4>
                   <button
                     type="button"
                     onClick={() => setDrawerTab('banks')}
-                    style={{ background: 'transparent', border: 'none', color: C.teal || '#0D9488', fontSize: '12px', fontWeight: 800, cursor: 'pointer' }}
+                    style={{ background: 'transparent', border: 'none', color: C.teal || '#0284c7', fontSize: '12px', fontWeight: 800, cursor: 'pointer' }}
                   >
                     View Banks →
                   </button>
@@ -877,9 +877,9 @@ Generated On        : ${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kol
                     <div style={{ fontSize: '16px', fontWeight: 900, color: '#1D4ED8' }}>{banksByCategory.credit_card.length}</div>
                     <div style={{ fontSize: '10px', fontWeight: 700, color: '#1E40AF', marginTop: '2px' }}>Credit Cards</div>
                   </div>
-                  <div style={{ background: '#ECFDF5', border: '1px solid #A7F3D0', borderRadius: '8px', padding: '8px 4px' }}>
-                    <div style={{ fontSize: '16px', fontWeight: 900, color: '#047857' }}>{banksByCategory.personal_loan.length}</div>
-                    <div style={{ fontSize: '10px', fontWeight: 700, color: '#065F46', marginTop: '2px' }}>Personal Loan</div>
+                  <div style={{ background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '8px', padding: '8px 4px' }}>
+                    <div style={{ fontSize: '16px', fontWeight: 900, color: '#1d4ed8' }}>{banksByCategory.personal_loan.length}</div>
+                    <div style={{ fontSize: '10px', fontWeight: 700, color: '#1e3a8a', marginTop: '2px' }}>Personal Loan</div>
                   </div>
                   <div style={{ background: '#F5F3FF', border: '1px solid #DDD6FE', borderRadius: '8px', padding: '8px 4px' }}>
                     <div style={{ fontSize: '16px', fontWeight: 900, color: '#6D28D9' }}>{banksByCategory.loc_eoc.length}</div>
@@ -903,8 +903,8 @@ Generated On        : ${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kol
               <div style={{
                 padding: '14px 18px',
                 borderRadius: '12px',
-                background: !isAct ? '#FEE2E215' : '#D1FAE515',
-                border: `1px solid ${!isAct ? '#FECACA' : '#A7F3D0'}`,
+                background: !isAct ? '#FEE2E215' : '#dbeafe15',
+                border: `1px solid ${!isAct ? '#FECACA' : '#bfdbfe'}`,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
@@ -912,7 +912,7 @@ Generated On        : ${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kol
                 gap: '10px'
               }}>
                 <div>
-                  <div style={{ fontSize: '13px', fontWeight: 900, color: !isAct ? '#DC2626' : '#065F46' }}>
+                  <div style={{ fontSize: '13px', fontWeight: 900, color: !isAct ? '#DC2626' : '#1e3a8a' }}>
                     KYC Approval Status: {!isAct ? '● ACCOUNT DEACTIVATED / SUSPENDED' : '✓ VERIFIED & APPROVED'}
                   </div>
                   <div style={{ fontSize: '11px', color: C.textMid || '#6B7280', marginTop: '2px' }}>
@@ -950,7 +950,7 @@ Generated On        : ${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kol
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', fontWeight: 900, color: C.text || '#111827' }}>
                       <FaIdCard style={{ color: '#2563EB' }} /> PAN Card
                     </div>
-                    <span style={{ fontSize: '10.5px', fontWeight: 800, color: '#059669', background: '#ECFDF5', padding: '2px 8px', borderRadius: '4px', border: '1px solid #A7F3D0' }}>
+                    <span style={{ fontSize: '10.5px', fontWeight: 800, color: '#2563eb', background: '#eff6ff', padding: '2px 8px', borderRadius: '4px', border: '1px solid #bfdbfe' }}>
                       VERIFIED ✓
                     </span>
                   </div>
@@ -969,7 +969,7 @@ Generated On        : ${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kol
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', fontWeight: 900, color: C.text || '#111827' }}>
                       <FaFileAlt style={{ color: '#7C3AED' }} /> Aadhaar Card
                     </div>
-                    <span style={{ fontSize: '10.5px', fontWeight: 800, color: '#059669', background: '#ECFDF5', padding: '2px 8px', borderRadius: '4px', border: '1px solid #A7F3D0' }}>
+                    <span style={{ fontSize: '10.5px', fontWeight: 800, color: '#2563eb', background: '#eff6ff', padding: '2px 8px', borderRadius: '4px', border: '1px solid #bfdbfe' }}>
                       VERIFIED ✓
                     </span>
                   </div>
@@ -986,9 +986,9 @@ Generated On        : ${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kol
                 <div style={{ background: C.card || '#FFFFFF', border: `1px solid ${C.border || '#E5E7EB'}`, borderRadius: '12px', padding: '16px', boxShadow: '0 1px 3px rgba(0,0,0,0.03)' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', fontWeight: 900, color: C.text || '#111827' }}>
-                      <FaUniversity style={{ color: '#059669' }} /> Bank Account Details
+                      <FaUniversity style={{ color: '#2563eb' }} /> Bank Account Details
                     </div>
-                    <span style={{ fontSize: '10.5px', fontWeight: 800, color: '#059669', background: '#ECFDF5', padding: '2px 8px', borderRadius: '4px', border: '1px solid #A7F3D0' }}>
+                    <span style={{ fontSize: '10.5px', fontWeight: 800, color: '#2563eb', background: '#eff6ff', padding: '2px 8px', borderRadius: '4px', border: '1px solid #bfdbfe' }}>
                       ACTIVE ✓
                     </span>
                   </div>
@@ -1029,7 +1029,7 @@ Generated On        : ${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kol
                     </div>
                     <div>
                       <span style={{ color: C.textMid || '#6B7280', fontSize: '11px' }}>Verification Status: </span>
-                      <strong style={{ color: '#059669' }}>Fully Verified By Super Admin</strong>
+                      <strong style={{ color: '#2563eb' }}>Fully Verified By Super Admin</strong>
                     </div>
                   </div>
                 </div>
@@ -1047,10 +1047,10 @@ Generated On        : ${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kol
               <div style={{ background: C.card || '#FFFFFF', border: `1px solid ${C.border || '#E5E7EB'}`, borderRadius: '12px', padding: isMobile ? '14px' : '18px', boxShadow: '0 1px 3px rgba(0,0,0,0.03)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', borderBottom: `1px solid ${C.border || '#F3F4F6'}`, paddingBottom: '10px' }}>
                   <h4 style={{ fontSize: '14px', fontWeight: 900, color: C.text || '#111827', margin: 0, display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <FaCamera style={{ color: '#059669' }} /> Face Biometric & Liveness Verification
+                    <FaCamera style={{ color: '#2563eb' }} /> Face Biometric & Liveness Verification
                   </h4>
-                  <span style={{ fontSize: '11px', fontWeight: 800, color: '#059669', background: '#ECFDF5', padding: '3px 10px', borderRadius: '20px', border: '1px solid #A7F3D0', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                    <CheckCircle2 size={12} color="#059669" /> ACTIVE & ENROLLED
+                  <span style={{ fontSize: '11px', fontWeight: 800, color: '#2563eb', background: '#eff6ff', padding: '3px 10px', borderRadius: '20px', border: '1px solid #bfdbfe', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                    <CheckCircle2 size={12} color="#2563eb" /> ACTIVE & ENROLLED
                   </span>
                 </div>
 
@@ -1084,7 +1084,7 @@ Generated On        : ${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kol
                     </div>
                     <div>
                       <span style={{ color: C.textMid || '#6B7280', fontSize: '11px' }}>Liveness Detection: </span>
-                      <strong style={{ color: '#059669' }}>Verified (Anti-Spoofing Active)</strong>
+                      <strong style={{ color: '#2563eb' }}>Verified (Anti-Spoofing Active)</strong>
                     </div>
                     <div>
                       <span style={{ color: C.textMid || '#6B7280', fontSize: '11px' }}>Shift Facial Punch: </span>
@@ -1107,7 +1107,7 @@ Generated On        : ${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kol
                     { title: 'Anti-Impersonation Protection', desc: 'Prevents unauthorized screen sharing or proxy operation of bank portals.' }
                   ].map((item, idx) => (
                     <div key={idx} style={{ display: 'flex', gap: '10px', alignItems: 'flex-start', background: isDark ? '#1F2937' : '#F9FAFB', padding: '10px 12px', borderRadius: '8px', border: `1px solid ${C.border || '#E5E7EB'}` }}>
-                      <CheckCircle2 size={16} color="#059669" style={{ marginTop: '2px', flexShrink: 0 }} />
+                      <CheckCircle2 size={16} color="#2563eb" style={{ marginTop: '2px', flexShrink: 0 }} />
                       <div>
                         <div style={{ fontSize: '12.5px', fontWeight: 800, color: C.text || '#111827' }}>{item.title}</div>
                         <div style={{ fontSize: '11.5px', color: C.textMid || '#6B7280', marginTop: '2px' }}>{item.desc}</div>
@@ -1129,7 +1129,7 @@ Generated On        : ${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kol
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', flexWrap: 'wrap', gap: '8px' }}>
                   <div>
                     <h4 style={{ fontSize: '14px', fontWeight: 900, color: C.text || '#111827', margin: 0, display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <FaBuilding style={{ color: C.teal || '#0D9488' }} /> Assigned Partner Banks & Verticals
+                      <FaBuilding style={{ color: C.teal || '#0284c7' }} /> Assigned Partner Banks & Verticals
                     </h4>
                     <div style={{ fontSize: '11.5px', color: C.textMid || '#6B7280', marginTop: '2px' }}>
                       Total {assignedBanks.length} institutional partners assigned to this administrator.
@@ -1140,7 +1140,7 @@ Generated On        : ${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kol
                     type="button"
                     onClick={() => onAssignBanks && onAssignBanks(admin)}
                     style={{
-                      background: C.teal || '#0D9488',
+                      background: C.teal || '#0284c7',
                       border: 'none',
                       color: '#FFFFFF',
                       padding: '7px 14px',
@@ -1174,7 +1174,7 @@ Generated On        : ${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kol
                   <button
                     type="button"
                     onClick={() => onAssignBanks && onAssignBanks(admin)}
-                    style={{ background: C.teal || '#0D9488', border: 'none', color: '#FFFFFF', padding: '8px 16px', borderRadius: '8px', fontSize: '12.5px', fontWeight: 800, cursor: 'pointer' }}
+                    style={{ background: C.teal || '#0284c7', border: 'none', color: '#FFFFFF', padding: '8px 16px', borderRadius: '8px', fontSize: '12.5px', fontWeight: 800, cursor: 'pointer' }}
                   >
                     + Assign Banks Now
                   </button>
@@ -1269,7 +1269,7 @@ Generated On        : ${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kol
                       desc: 'Authorized to dispatch customer applications directly to partner bank portals (e.g. HDFC, SBI, Axis, ICICI, etc.) for assigned categories.'
                     },
                     {
-                      icon: <Briefcase size={16} color="#059669" />,
+                      icon: <Briefcase size={16} color="#2563eb" />,
                       title: 'Application Pipeline & Stage Transitions',
                       desc: 'Review loan & card applicants, move stages from Lead to In-Progress, Underwriting, and Final Status.'
                     },
@@ -1328,17 +1328,17 @@ Generated On        : ${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kol
               <div style={{ background: C.card || '#FFFFFF', border: `1px solid ${C.border || '#E5E7EB'}`, borderRadius: '12px', padding: isMobile ? '14px' : '18px', boxShadow: '0 1px 3px rgba(0,0,0,0.03)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
                   <h4 style={{ fontSize: '14px', fontWeight: 900, color: C.text || '#111827', margin: 0, display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <FaClock style={{ color: '#059669' }} /> Daily Shift Attendance & Hours
+                    <FaClock style={{ color: '#2563eb' }} /> Daily Shift Attendance & Hours
                   </h4>
-                  <span style={{ fontSize: '11px', fontWeight: 800, color: admin.working_hours?.isShiftActive ? '#059669' : '#D97706', background: admin.working_hours?.isShiftActive ? '#ECFDF5' : '#FEF3C7', padding: '3px 10px', borderRadius: '20px', border: `1px solid ${admin.working_hours?.isShiftActive ? '#A7F3D0' : '#FDE68A'}` }}>
+                  <span style={{ fontSize: '11px', fontWeight: 800, color: admin.working_hours?.isShiftActive ? '#2563eb' : '#D97706', background: admin.working_hours?.isShiftActive ? '#eff6ff' : '#FEF3C7', padding: '3px 10px', borderRadius: '20px', border: `1px solid ${admin.working_hours?.isShiftActive ? '#bfdbfe' : '#FDE68A'}` }}>
                     {admin.working_hours?.currentStatusTag || (admin.working_hours?.isShiftActive ? '● Shift Active' : '● Shift Closed')}
                   </span>
                 </div>
 
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px', textAlign: 'center' }}>
-                  <div style={{ background: '#ECFDF5', border: '1px solid #A7F3D0', borderRadius: '10px', padding: '10px 6px' }}>
-                    <div style={{ fontSize: '18px', fontWeight: 900, color: '#047857' }}>22</div>
-                    <div style={{ fontSize: '10.5px', fontWeight: 700, color: '#065F46', marginTop: '2px' }}>Days Present</div>
+                  <div style={{ background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '10px', padding: '10px 6px' }}>
+                    <div style={{ fontSize: '18px', fontWeight: 900, color: '#1d4ed8' }}>22</div>
+                    <div style={{ fontSize: '10.5px', fontWeight: 700, color: '#1e3a8a', marginTop: '2px' }}>Days Present</div>
                   </div>
 
                   <div style={{ background: '#EFF6FF', border: '1px solid #BFDBFE', borderRadius: '10px', padding: '10px 6px' }}>
@@ -1366,10 +1366,10 @@ Generated On        : ${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kol
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '12px' }}>
                   {[
-                    { date: 'Today (Live Shift)', punchIn: '09:28 AM', punchOut: 'Active Now', status: 'PRESENT / ACTIVE', color: '#059669', bg: '#ECFDF5' },
-                    { date: 'Yesterday', punchIn: '09:31 AM', punchOut: '08:04 PM', status: 'FULL SHIFT', color: '#059669', bg: '#ECFDF5' },
-                    { date: '13 Nov 2026', punchIn: '09:30 AM', punchOut: '08:00 PM', status: 'FULL SHIFT', color: '#059669', bg: '#ECFDF5' },
-                    { date: '12 Nov 2026', punchIn: '09:35 AM', punchOut: '08:15 PM', status: 'FULL SHIFT', color: '#059669', bg: '#ECFDF5' }
+                    { date: 'Today (Live Shift)', punchIn: '09:28 AM', punchOut: 'Active Now', status: 'PRESENT / ACTIVE', color: '#2563eb', bg: '#eff6ff' },
+                    { date: 'Yesterday', punchIn: '09:31 AM', punchOut: '08:04 PM', status: 'FULL SHIFT', color: '#2563eb', bg: '#eff6ff' },
+                    { date: '13 Nov 2026', punchIn: '09:30 AM', punchOut: '08:00 PM', status: 'FULL SHIFT', color: '#2563eb', bg: '#eff6ff' },
+                    { date: '12 Nov 2026', punchIn: '09:35 AM', punchOut: '08:15 PM', status: 'FULL SHIFT', color: '#2563eb', bg: '#eff6ff' }
                   ].map((row, idx) => (
                     <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 10px', background: isDark ? '#1F2937' : '#F9FAFB', borderRadius: '8px', border: `1px solid ${C.border || '#E5E7EB'}` }}>
                       <div>
@@ -1406,9 +1406,9 @@ Generated On        : ${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kol
                     disabled={isSelf && isAct}
                     onClick={() => onToggleStatus && onToggleStatus(admin, isAct ? 'DEACTIVATE' : 'ACTIVATE', 'IMMEDIATE')}
                     style={{
-                      background: isAct ? '#FEF2F2' : '#ECFDF5',
-                      border: `1px solid ${isAct ? '#FEE2E2' : '#A7F3D0'}`,
-                      color: isAct ? '#DC2626' : '#059669',
+                      background: isAct ? '#FEF2F2' : '#eff6ff',
+                      border: `1px solid ${isAct ? '#FEE2E2' : '#bfdbfe'}`,
+                      color: isAct ? '#DC2626' : '#2563eb',
                       padding: '12px 14px',
                       borderRadius: '8px',
                       fontSize: '12.5px',
@@ -1427,7 +1427,7 @@ Generated On        : ${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kol
                       {isAct ? <UserX size={15} /> : <UserCheck size={15} />}
                       <span>{isAct ? 'Suspend Account' : 'Activate / Restore Account'}</span>
                     </div>
-                    <span style={{ fontSize: '11px', fontWeight: 500, color: isAct ? '#991B1B' : '#047857' }}>
+                    <span style={{ fontSize: '11px', fontWeight: 500, color: isAct ? '#991B1B' : '#1d4ed8' }}>
                       {isAct ? 'Suspend login access immediately' : 'Restore active portal credentials'}
                     </span>
                   </button>
@@ -1532,9 +1532,9 @@ Generated On        : ${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kol
                     type="button"
                     onClick={() => onAssignBanks && onAssignBanks(admin)}
                     style={{
-                      background: `${C.teal || '#0D9488'}12`,
-                      border: `1px solid ${C.teal || '#0D9488'}35`,
-                      color: C.teal || '#0D9488',
+                      background: `${C.teal || '#0284c7'}12`,
+                      border: `1px solid ${C.teal || '#0284c7'}35`,
+                      color: C.teal || '#0284c7',
                       padding: '12px 14px',
                       borderRadius: '8px',
                       fontSize: '12.5px',
@@ -1550,7 +1550,7 @@ Generated On        : ${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kol
                       <Building2 size={15} />
                       <span>Manage Bank Allocations</span>
                     </div>
-                    <span style={{ fontSize: '11px', fontWeight: 500, color: '#0F766E' }}>
+                    <span style={{ fontSize: '11px', fontWeight: 500, color: '#1e40af' }}>
                       Assign banks across CC, PL, BL & LOC
                     </span>
                   </button>

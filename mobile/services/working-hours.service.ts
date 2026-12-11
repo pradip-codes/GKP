@@ -15,6 +15,8 @@ export interface WorkingHoursConfig {
   holidays?: HolidayItem[];
   extensions?: ExtensionItem[];
   policies?: DepartmentPolicyItem[];
+  users?: any[];
+  extensionsToday?: any[];
 }
 
 export interface ExtensionItem {

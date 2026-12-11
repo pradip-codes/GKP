@@ -166,7 +166,7 @@ export const uploadCustomerDocument = async (tokenOrAppId: string, formData: any
 export const fetchBankCards = async (bankId: string) => {
   try {
     const res = await apiClient.get(`/products`, {
-      params: { bank_id: bankId, category: 'credit_card', is_active: 'true' },
+      params: { bank_id: bankId, category: 'credit_card', is_active: 'true', limit: 1000 },
     });
     return res.data;
   } catch (err: any) {
@@ -192,9 +192,9 @@ export const fetchBanks = async () => {
   }
 };
 
-export const fetchProducts = async (params?: { bank?: string; category?: string }) => {
+export const fetchProducts = async (params?: { bank?: string; category?: string; is_active?: string; limit?: number }) => {
   try {
-    const res = await apiClient.get('/products', { params });
+    const res = await apiClient.get('/products', { params: { is_active: 'true', limit: 1000, ...params } });
     return res.data;
   } catch (err: any) {
     throw err.response?.data || { success: false, message: 'Failed to fetch products' };
@@ -205,10 +205,20 @@ export const exportApplicationsCSV = async (params: ApplicationQueryParams = {})
   try {
     const res = await apiClient.get('/applications/export/csv', {
       params,
-      responseType: 'blob',
+      responseType: 'text',
     });
     return res.data;
   } catch (err: any) {
-    throw err.response?.data || { success: false, message: 'Failed to export applications' };
+    // Error responses may be JSON or text — surface message if available
+    const data = err?.response?.data;
+    if (typeof data === 'string') {
+      try {
+        const parsed = JSON.parse(data);
+        throw parsed || { success: false, message: 'Failed to export applications' };
+      } catch {
+        throw { success: false, message: data };
+      }
+    }
+    throw data || { success: false, message: 'Failed to export applications' };
   }
 };

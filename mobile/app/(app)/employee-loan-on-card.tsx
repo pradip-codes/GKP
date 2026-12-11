@@ -77,6 +77,7 @@ const CALC_TENURES = [6, 12, 18, 24, 36, 48, 60];
 export default function EmployeeLoanOnCreditCardScreen() {
   useTranslation(); // subscribe to language changes
   const { colors, isDark } = useTheme();
+  const styles = React.useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const { user } = useAuth();
   const router = useRouter();
 
@@ -113,7 +114,7 @@ export default function EmployeeLoanOnCreditCardScreen() {
     try {
       if (isRefresh) setRefreshing(true); else setLoading(true);
       setApiError(null);
-      const res = await apiClient.get('/products', { params: { limit: 1000 } });
+      const res = await apiClient.get('/products', { params: { is_active: 'true', limit: 1000 } });
       if (!isMountedRef.current) return;
 
       const prods = res.data?.data?.rows || res.data?.data || res.data?.products || [];
@@ -742,7 +743,7 @@ export default function EmployeeLoanOnCreditCardScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   container: { flex: 1 },
   scrollContent: { padding: spacing.md, paddingBottom: spacing.xxl, gap: 16 },
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
@@ -827,7 +828,7 @@ const styles = StyleSheet.create({
   applyBtnText: { color: '#fff', fontSize: 12.5, fontWeight: '800' },
   // Modals
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', padding: 16 },
-  modalCard: { borderRadius: 8, borderWidth: 1, maxHeight: '88%', overflow: 'hidden' },
+  modalCard: { borderRadius: 14, borderWidth: 1, maxHeight: '88%', maxWidth: 580, width: '100%', alignSelf: 'center', overflow: 'hidden' },
   applyModal: { padding: 20 },
   modalHead: { paddingHorizontal: 20, paddingTop: 18, paddingBottom: 14, borderBottomWidth: 1, flexDirection: 'row', alignItems: 'center' },
   modalTitle: { fontSize: 16, fontWeight: '900' },

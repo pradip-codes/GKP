@@ -6,6 +6,7 @@ import { useTheme } from '../../contexts/ThemeContext';
 import { useAuthStore } from '../../app/store/authStore';
 import { FiUser, FiSliders, FiBriefcase, FiFileText, FiAlertCircle } from 'react-icons/fi';
 import { getBankAppNumberConfig } from '../../utils/bankAppNumberUtils';
+import { setPageSEO } from '../../components/SEO';
 
 export default function CustomerPostApplyStep2() {
   const { token } = useParams();
@@ -129,6 +130,16 @@ export default function CustomerPostApplyStep2() {
         const json = await res.json();
         if (json && json.success && json.data) {
           setBankInfo(json.data);
+
+          // Open Graph tags for shared post-apply links
+          const prodName = json.data.product_name || json.data.product?.name || json.data.application_details?.product_name || 'Application';
+          const bankName = json.data.bank_name || json.data.bank?.name || json.data.application_details?.bank_name || '';
+          setPageSEO({
+            title: `Track Your ${bankName ? `${bankName} ` : ''}${prodName} Application | GharKaPaisa`,
+            description: `View your ${prodName} application status and complete pending details at GharKaPaisa.`,
+            image: json.data.product?.image_url || json.data.product_image || json.data.bank?.logo_url || undefined,
+            noIndex: true,
+          });
           
           const details = json.data.application_details || {};
           const cust = json.data.customer || {};
@@ -374,7 +385,7 @@ export default function CustomerPostApplyStep2() {
         <div style={{
           maxWidth: '720px',
           margin: '0 auto 24px',
-          background: 'linear-gradient(135deg, #1e40af 0%, #2563eb 100%)',
+          background: 'linear-gradient(135deg, #065f46 0%, #059669 100%)',
           borderRadius: '16px',
           padding: '18px 24px',
           display: 'flex',
@@ -382,7 +393,7 @@ export default function CustomerPostApplyStep2() {
           justifyContent: 'space-between',
           flexWrap: 'wrap',
           gap: '16px',
-          boxShadow: '0 10px 25px rgba(37, 99, 235, 0.25)',
+          boxShadow: '0 10px 25px rgba(5, 150, 105, 0.25)',
           color: '#ffffff'
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
@@ -407,7 +418,7 @@ export default function CustomerPostApplyStep2() {
               alignItems: 'center',
               gap: '8px',
               background: '#ffffff',
-              color: '#1e40af',
+              color: '#065f46',
               border: 'none',
               padding: '12px 22px',
               borderRadius: '12px',

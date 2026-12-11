@@ -3,8 +3,9 @@ import { View, Text, ScrollView, StyleSheet, TouchableOpacity, ActivityIndicator
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../contexts/ThemeContext';
 import apiClient from '../../services/api';
-import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
+import { Icon } from '../../components/Icon';
+import { buildCsvString, exportCsvFile } from '../../utils/csvExport';
 import i18n from '../../i18n';
 import { useTranslation } from 'react-i18next';
 
@@ -31,7 +32,8 @@ interface Withdrawal {
 
 export default function AdminWithdrawalsScreen() {
   useTranslation(); // subscribe to language changes
-  const { colors } = useTheme();
+  const { isDark,  colors  } = useTheme();
+  const styles = React.useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [withdrawals, setWithdrawals] = useState<Withdrawal[]>([]);
@@ -166,8 +168,44 @@ export default function AdminWithdrawalsScreen() {
 
   return (
     <ScrollView style={styles.container}>
-      <View style={styles.header}>
-        <Text style={styles.title}>{i18n.t('admin_withdrawals.withdrawal_management','Withdrawal Management')} </Text>
+      <View style={[styles.header, { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }]}>
+        <Text style={[styles.title, { flex: 1 }]}>{i18n.t('admin_withdrawals.withdrawal_management','Withdrawal Management')} </Text>
+        <TouchableOpacity
+          onPress={async () => {
+            if (!withdrawals.length) {
+              Alert.alert('Export', 'No withdrawal records to export.');
+              return;
+            }
+            try {
+              const headers = ['Partner Name', 'Partner Code', 'Mobile', 'Gross Amount', 'Net Amount', 'Bank Name', 'Account No', 'IFSC', 'UPI', 'Status', 'UTR', 'Requested At'];
+              const rows = withdrawals.map((w) => [
+                `${w.first_name || 'Partner'} ${w.last_name || ''}`.trim(),
+                w.partner_code || 'N/A',
+                w.mobile || 'N/A',
+                w.amount || 0,
+                w.net_amount ?? w.amount ?? 0,
+                w.bank_name || 'N/A',
+                w.account_number || 'N/A',
+                w.ifsc_code || 'N/A',
+                w.upi_id || 'N/A',
+                w.status || 'pending',
+                w.utr_number || 'N/A',
+                w.requested_at ? new Date(w.requested_at).toLocaleDateString('en-IN') : '',
+              ]);
+              await exportCsvFile(
+                `Settlement_Payout_Report_${new Date().toISOString().split('T')[0]}.csv`,
+                buildCsvString(headers, rows),
+                'Export Settlement CSV'
+              );
+            } catch (e: any) {
+              Alert.alert('Export Failed', e?.message || 'Could not export settlement report');
+            }
+          }}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: '#008A60', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8 }}
+        >
+          <Icon name="download" size={14} color="#FFFFFF" />
+          <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 12 }}>Export CSV</Text>
+        </TouchableOpacity>
       </View>
 
       <View style={styles.filterContainer}>
@@ -403,7 +441,7 @@ const getStatusColor = (status: string) => {
   }
 };
 
-const styles = StyleSheet.create({
+const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.bg,

@@ -51,7 +51,7 @@ export default function EmployeeSmartEmi() {
     bank: 'HDFC Bank',
     title: 'HDFC Bank EMI on Credit Card',
     logo: hdfcLogo,
-    accent: '#2563EB',
+    accent: '#059669',
     minTransaction: '₹2,500',
     minRoi: '1.15% per month (13.80% p.a.)',
     tenure: '3 - 48 Months',
@@ -99,7 +99,7 @@ export default function EmployeeSmartEmi() {
                 bank: bName,
                 title: p.name || 'Credit Card EMI & Smart EMI',
                 logo: getBankLogo(bName, p.bank_logo || p.logo || p.image_url),
-                accent: '#2563EB',
+                accent: '#059669',
                 minTransaction: p.joining_fee && p.joining_fee !== 'Nil' ? p.joining_fee : '₹2,500',
                 minRoi: p.interest_rate || '1.15% per month (13.80% p.a.)',
                 tenure: p.time_period || p.tenure || '3 - 48 Months',
@@ -350,9 +350,9 @@ export default function EmployeeSmartEmi() {
             style={{
               padding: '9px 16px',
               borderRadius: '12px',
-              border: `1px solid ${showCalculator ? '#4338CA' : C.border}`,
-              background: showCalculator ? '#4338CA15' : C.card,
-              color: showCalculator ? '#4338CA' : C.text,
+              border: `1px solid ${showCalculator ? '#065F46' : C.border}`,
+              background: showCalculator ? '#065F4615' : C.card,
+              color: showCalculator ? '#065F46' : C.text,
               fontSize: '13px',
               fontWeight: 800,
               cursor: 'pointer',
@@ -379,7 +379,7 @@ export default function EmployeeSmartEmi() {
           boxShadow: isDark ? '0 4px 20px rgba(0,0,0,0.2)' : '0 4px 18px rgba(15,23,42,0.03)'
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '20px', borderBottom: `1px solid ${C.border}`, paddingBottom: '14px' }}>
-            <div style={{ width: '38px', height: '38px', borderRadius: '10px', background: '#4338CA15', color: '#4338CA', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <div style={{ width: '38px', height: '38px', borderRadius: '10px', background: '#065F4615', color: '#065F46', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <FaCalculator size={18} />
             </div>
             <div>
@@ -397,7 +397,7 @@ export default function EmployeeSmartEmi() {
               <div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
                   <label style={{ fontSize: '13px', fontWeight: 700, color: C.textMid }}>Transaction / Purchase Value:</label>
-                  <strong style={{ fontSize: '16px', fontWeight: 900, color: '#4338CA' }}>₹{purchaseAmt.toLocaleString('en-IN')}</strong>
+                  <strong style={{ fontSize: '16px', fontWeight: 900, color: '#065F46' }}>₹{purchaseAmt.toLocaleString('en-IN')}</strong>
                 </div>
                 <input 
                   type="range" 
@@ -406,7 +406,7 @@ export default function EmployeeSmartEmi() {
                   step={2500} 
                   value={purchaseAmt} 
                   onChange={(e) => setPurchaseAmt(Number(e.target.value))}
-                  style={{ width: '100%', accentColor: '#4338CA', cursor: 'pointer' }}
+                  style={{ width: '100%', accentColor: '#065F46', cursor: 'pointer' }}
                 />
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: C.textLight, marginTop: '4px' }}>
                   <span>₹5,000</span>
@@ -429,8 +429,8 @@ export default function EmployeeSmartEmi() {
                       style={{
                         padding: '10px 8px',
                         borderRadius: '12px',
-                        border: `1px solid ${rateType === rt.id ? '#4338CA' : C.border}`,
-                        background: rateType === rt.id ? '#4338CA' : C.bgSecondary,
+                        border: `1px solid ${rateType === rt.id ? '#065F46' : C.border}`,
+                        background: rateType === rt.id ? '#065F46' : C.bgSecondary,
                         color: rateType === rt.id ? '#FFFFFF' : C.text,
                         textAlign: 'center',
                         cursor: 'pointer',
@@ -455,8 +455,8 @@ export default function EmployeeSmartEmi() {
                       style={{
                         padding: '8px 16px',
                         borderRadius: '10px',
-                        border: `1px solid ${tenure === m ? '#4338CA' : C.border}`,
-                        background: tenure === m ? '#4338CA' : C.bgSecondary,
+                        border: `1px solid ${tenure === m ? '#065F46' : C.border}`,
+                        background: tenure === m ? '#065F46' : C.bgSecondary,
                         color: tenure === m ? '#FFFFFF' : C.text,
                         fontSize: '13px',
                         fontWeight: 800,
@@ -488,7 +488,7 @@ export default function EmployeeSmartEmi() {
                   MONTHLY EMI INSTALLMENT
                 </span>
                 <div>
-                  <span style={{ fontSize: '32px', fontWeight: 900, color: '#4338CA' }}>
+                  <span style={{ fontSize: '32px', fontWeight: 900, color: '#065F46' }}>
                     ₹{emiDetails.emi.toLocaleString('en-IN')}
                   </span>
                   <span style={{ fontSize: '13px', color: C.textMid, marginLeft: '6px' }}>/ month</span>
@@ -517,7 +517,7 @@ export default function EmployeeSmartEmi() {
                 </div>
               </div>
 
-              <div style={{ background: '#4338CA10', padding: '10px 14px', borderRadius: '10px', display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', color: '#4338CA', fontWeight: 700 }}>
+              <div style={{ background: '#065F4610', padding: '10px 14px', borderRadius: '10px', display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', color: '#065F46', fontWeight: 700 }}>
                 <FaInfoCircle size={14} /> Note: Customer can convert purchases via SMS or NetBanking after swipe.
               </div>
             </div>
@@ -692,9 +692,9 @@ export default function EmployeeSmartEmi() {
                       flex: 1,
                       padding: '9px',
                       borderRadius: '10px',
-                      border: `1px solid ${compareList.includes(scheme.id) ? '#4338CA' : C.border}`,
-                      background: compareList.includes(scheme.id) ? '#4338CA15' : C.bgSecondary,
-                      color: compareList.includes(scheme.id) ? '#4338CA' : C.text,
+                      border: `1px solid ${compareList.includes(scheme.id) ? '#065F46' : C.border}`,
+                      background: compareList.includes(scheme.id) ? '#065F4615' : C.bgSecondary,
+                      color: compareList.includes(scheme.id) ? '#065F46' : C.text,
                       fontSize: '12.5px',
                       fontWeight: 700,
                       cursor: 'pointer',
@@ -740,7 +740,7 @@ export default function EmployeeSmartEmi() {
                       padding: '9px',
                       borderRadius: '10px',
                       border: 'none',
-                      background: '#4338CA',
+                      background: '#065F46',
                       color: '#FFFFFF',
                       fontSize: '12.5px',
                       fontWeight: 800,
@@ -830,7 +830,7 @@ export default function EmployeeSmartEmi() {
                   setShowBenefitsOffer(null);
                   setApplyScheme(schemeToApply);
                 }}
-                style={{ flex: 1.5, padding: '11px', borderRadius: '12px', border: 'none', background: '#4338CA', color: '#FFFFFF', fontWeight: 800, fontSize: '13.5px', cursor: 'pointer' }}
+                style={{ flex: 1.5, padding: '11px', borderRadius: '12px', border: 'none', background: '#065F46', color: '#FFFFFF', fontWeight: 800, fontSize: '13.5px', cursor: 'pointer' }}
               >
                 Submit Smart EMI Lead →
               </button>
@@ -934,8 +934,8 @@ export default function EmployeeSmartEmi() {
                     {/* Option 1: Lead punching only */}
                     <label style={{
                       display: 'flex', alignItems: 'flex-start', gap: '12px', padding: '12px 14px', borderRadius: '12px',
-                      border: `2px solid ${processBy === 'Punching Only' ? '#4338CA' : C.border}`,
-                      background: processBy === 'Punching Only' ? '#4338CA0D' : C.card,
+                      border: `2px solid ${processBy === 'Punching Only' ? '#065F46' : C.border}`,
+                      background: processBy === 'Punching Only' ? '#065F460D' : C.card,
                       cursor: 'pointer', transition: 'all 0.2s'
                     }}>
                       <input
@@ -944,7 +944,7 @@ export default function EmployeeSmartEmi() {
                         value="Punching Only"
                         checked={processBy === 'Punching Only'}
                         onChange={(e) => setProcessBy(e.target.value)}
-                        style={{ marginTop: '2px', accentColor: '#4338CA' }}
+                        style={{ marginTop: '2px', accentColor: '#065F46' }}
                       />
                       <div>
                         <div style={{ fontSize: '13.5px', fontWeight: 800, color: C.text }}>
@@ -959,8 +959,8 @@ export default function EmployeeSmartEmi() {
                     {/* Option 2: Linked share */}
                     <label style={{
                       display: 'flex', alignItems: 'flex-start', gap: '12px', padding: '12px 14px', borderRadius: '12px',
-                      border: `2px solid ${processBy === 'Linked share' ? '#4338CA' : C.border}`,
-                      background: processBy === 'Linked share' ? '#4338CA0D' : C.card,
+                      border: `2px solid ${processBy === 'Linked share' ? '#065F46' : C.border}`,
+                      background: processBy === 'Linked share' ? '#065F460D' : C.card,
                       cursor: 'pointer', transition: 'all 0.2s'
                     }}>
                       <input
@@ -969,7 +969,7 @@ export default function EmployeeSmartEmi() {
                         value="Linked share"
                         checked={processBy === 'Linked share'}
                         onChange={(e) => setProcessBy(e.target.value)}
-                        style={{ marginTop: '2px', accentColor: '#4338CA' }}
+                        style={{ marginTop: '2px', accentColor: '#065F46' }}
                       />
                       <div>
                         <div style={{ fontSize: '13.5px', fontWeight: 800, color: C.text }}>
@@ -984,8 +984,8 @@ export default function EmployeeSmartEmi() {
                     {/* Option 3: Direct bank process */}
                     <label style={{
                       display: 'flex', alignItems: 'flex-start', gap: '12px', padding: '12px 14px', borderRadius: '12px',
-                      border: `2px solid ${processBy === 'Direct link' ? '#4338CA' : C.border}`,
-                      background: processBy === 'Direct link' ? '#4338CA0D' : C.card,
+                      border: `2px solid ${processBy === 'Direct link' ? '#065F46' : C.border}`,
+                      background: processBy === 'Direct link' ? '#065F460D' : C.card,
                       cursor: 'pointer', transition: 'all 0.2s'
                     }}>
                       <input
@@ -994,7 +994,7 @@ export default function EmployeeSmartEmi() {
                         value="Direct link"
                         checked={processBy === 'Direct link'}
                         onChange={(e) => setProcessBy(e.target.value)}
-                        style={{ marginTop: '2px', accentColor: '#4338CA' }}
+                        style={{ marginTop: '2px', accentColor: '#065F46' }}
                       />
                       <div>
                         <div style={{ fontSize: '13.5px', fontWeight: 800, color: C.text }}>
@@ -1019,7 +1019,7 @@ export default function EmployeeSmartEmi() {
                   </button>
                   <button
                     type="submit"
-                    style={{ flex: 1, padding: '11px', borderRadius: '12px', border: 'none', background: '#4338CA', color: '#FFFFFF', fontSize: '13px', fontWeight: 800, cursor: 'pointer' }}
+                    style={{ flex: 1, padding: '11px', borderRadius: '12px', border: 'none', background: '#065F46', color: '#FFFFFF', fontSize: '13px', fontWeight: 800, cursor: 'pointer' }}
                   >
                     Submit Smart EMI Request
                   </button>

@@ -8,8 +8,8 @@ import {
 
 const DOC_TYPE_META = {
   PAYSLIP: { label: 'Salary Slip', category: 'payroll', color: '#008A60' },
-  PF_STATEMENT: { label: 'PF Statement', category: 'pf', color: '#1D4ED8' },
-  FORM16: { label: 'Form 16 / TDS', category: 'tax', color: '#7C3AED' },
+  PF_STATEMENT: { label: 'PF Statement', category: 'pf', color: '#047857' },
+  FORM16: { label: 'Form 16 / TDS', category: 'tax', color: '#047857' },
   SALARY_CERT: { label: 'Salary Certificate', category: 'hr', color: '#D97706' },
   EMPLOYMENT_CERT: { label: 'Employment Certificate', category: 'hr', color: '#D97706' },
   BANK_PROOF: { label: 'Bank Proof', category: 'hr', color: '#0E7490' },
@@ -26,9 +26,9 @@ const CATEGORY_LABELS = {
 
 const CATEGORY_COLORS = {
   payroll: '#008A60',
-  pf: '#1D4ED8',
+  pf: '#047857',
   hr: '#D97706',
-  tax: '#7C3AED',
+  tax: '#047857',
   other: '#6B7280'
 };
 
@@ -235,7 +235,7 @@ export default function EmployeeDocumentsReports() {
       {!loading && activeTab === 'pf' && (
         <div style={cardStyle}>
           <h3 style={{ margin: '0 0 16px', fontSize: '15px', fontWeight: 800 }}>
-            <FaShieldAlt style={{ color: '#1D4ED8', marginRight: 8 }} />Provident Fund — FY {year}
+            <FaShieldAlt style={{ color: '#047857', marginRight: 8 }} />Provident Fund — FY {year}
           </h3>
           {!pfSummary || pfSummary.monthsCount === 0 ? (
             <p style={{ color: C.textMid, fontSize: '13px', margin: 0 }}>
@@ -269,7 +269,7 @@ export default function EmployeeDocumentsReports() {
       {!loading && activeTab === 'tax' && (
         <div style={cardStyle}>
           <h3 style={{ margin: '0 0 16px', fontSize: '15px', fontWeight: 800 }}>
-            <FaReceipt style={{ color: '#7C3AED', marginRight: 8 }} />Tax Summary — FY {year}
+            <FaReceipt style={{ color: '#047857', marginRight: 8 }} />Tax Summary — FY {year}
           </h3>
           {!pfSummary || pfSummary.monthsCount === 0 ? (
             <p style={{ color: C.textMid, fontSize: '13px', margin: 0 }}>

@@ -413,7 +413,7 @@ export default function ManageProducts() {
           top: '24px',
           right: '24px',
           zIndex: 100000,
-          background: toast.type === 'success' ? '#10B981' : '#EF4444',
+          background: toast.type === 'success' ? '#3b82f6' : '#EF4444',
           color: '#FFFFFF',
           padding: '14px 22px',
           borderRadius: '12px',

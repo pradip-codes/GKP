@@ -133,7 +133,7 @@ export const fetchEmployeeProfile = async () => {
 // PRODUCTS CATALOG ENDPOINTS
 // ============================================================================
 
-export const fetchProductsList = async (params: { category?: string; bank_id?: string } = {}) => {
+export const fetchProductsList = async (params: { category?: string; bank_id?: string; is_active?: string; limit?: number; [key: string]: any } = {}) => {
   try {
     const res = await apiClient.get('/products', { params });
     return res.data;

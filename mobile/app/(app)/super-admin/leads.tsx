@@ -10,33 +10,101 @@ import {
   TextInput,
   Modal,
   Alert,
+  Linking,
+  ScrollView,
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import { colors } from '../../../theme/colors';
-import { typography } from '../../../theme/typography';
+import { colors, darkColors } from '../../../theme/colors';
+import { useTheme } from '../../../contexts/ThemeContext';
 import { spacing } from '../../../theme/spacing';
 import { Card } from '../../../components/Card';
 import { Icon } from '../../../components/Icon';
-import {
-  fetchSuperAdminLeads,
-  updateLeadStatus,
-} from '../../../services/super-admin.service';
 import apiClient from '../../../services/api';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import i18n from '../../../i18n';
 import { useTranslation } from 'react-i18next';
 
+const CATEGORIES = [
+  { id: 'all', label: 'All Direct Leads' },
+  { id: 'credit_card', label: 'Credit Cards' },
+  { id: 'insurance', label: 'Insurance' },
+];
+
+const LEAD_STATUSES = ['verified', 'contacted', 'converted', 'rejected'];
+
+const categoryLabel = (cat?: string) =>
+  !cat || cat === 'credit_card' ? 'Credit Card' : cat === 'insurance' ? 'Insurance' : String(cat).replace(/_/g, ' ');
 
 export default function SuperAdminLeadsScreen() {
-  useTranslation(); // subscribe to language changes
+  const { colors, isDark } = useTheme();
+  const styles = createThemedStyles(isDark);
+  useTranslation();
   const router = useRouter();
   const [leads, setLeads] = useState<any[]>([]);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(10);
+  const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [activeCategory, setActiveCategory] = useState('all');
   const [exporting, setExporting] = useState(false);
+
+  // Status modal
+  const [statusModalVisible, setStatusModalVisible] = useState(false);
+  const [statusTarget, setStatusTarget] = useState<any>(null);
+  const [statusUpdating, setStatusUpdating] = useState(false);
+
+  // Create lead modal
+  const [createModalVisible, setCreateModalVisible] = useState(false);
+  const [leadForm, setLeadForm] = useState({ customerName: '', mobile: '', category: 'credit_card', bankName: '', cardName: '' });
+  const [creating, setCreating] = useState(false);
+
+  const loadLeads = useCallback(async (isRefresh = false, p = page, lim = limit) => {
+    try {
+      if (isRefresh) setRefreshing(true);
+      else setLoading(true);
+      const res = await apiClient.get('/card-applications', {
+        params: {
+          page: p,
+          limit: lim,
+          category: activeCategory !== 'all' ? activeCategory : undefined,
+          search: search || undefined,
+        },
+      });
+      if (res.data?.success) {
+        setLeads(res.data.data || []);
+        setTotal(res.data.pagination?.total || (res.data.data || []).length);
+        setTotalPages(res.data.pagination?.totalPages || 1);
+      } else {
+        Alert.alert('Error', res.data?.message || 'Failed to load leads');
+      }
+    } catch (err: any) {
+      Alert.alert('Error', err.response?.data?.message || err.message || 'Failed to load direct leads');
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, [page, limit, activeCategory, search]);
+
+  useEffect(() => {
+    loadLeads(false, 1, limit);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeCategory, limit]);
+
+  useEffect(() => {
+    const t = setTimeout(() => loadLeads(false, 1, limit), 400);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search]);
+
+  const goPage = (p: number) => {
+    if (p < 1 || p > totalPages) return;
+    setPage(p);
+    loadLeads(false, p);
+  };
 
   // Export CSV — same backend endpoint as website (/superadmin/crm/bulk-export)
   const handleExportCsv = async () => {
@@ -44,7 +112,6 @@ export default function SuperAdminLeadsScreen() {
       setExporting(true);
       const res = await apiClient.get('/superadmin/crm/bulk-export', { responseType: 'arraybuffer' });
       const bytes = new Uint8Array(res.data as ArrayBuffer);
-      // Pure-JS base64 encode — global.btoa is unreliable in Hermes
       const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
       let base64 = '';
       for (let i = 0; i < bytes.length; i += 3) {
@@ -64,301 +131,347 @@ export default function SuperAdminLeadsScreen() {
       setExporting(false);
     }
   };
-  const [sourceFilter, setSourceFilter] = useState('ALL');
-  const [selectedLead, setSelectedLead] = useState<any>(null);
-  const [modalVisible, setModalVisible] = useState(false);
-  const [newStatus, setNewStatus] = useState('');
-  const [statusNotes, setStatusNotes] = useState('');
-  const [actionLoading, setActionLoading] = useState(false);
-  const [selectedLeadIds, setSelectedLeadIds] = useState<string[]>([]);
 
-  const statuses = ['ALL', 'NEW', 'IN_PROGRESS', 'CONVERTED', 'REJECTED'];
-  const sources = ['ALL', 'PARTNER', 'EMPLOYEE', 'CUSTOMER', 'DIRECT'];
-
-  const loadLeads = useCallback(async (isRefresh = false) => {
+  const handleStatusUpdate = async (status: string) => {
+    if (!statusTarget) return;
     try {
-      if (isRefresh) setRefreshing(true);
-      else setLoading(true);
-
-      const params: any = {};
-      if (search.trim()) params.search = search.trim();
-      if (statusFilter !== 'ALL') params.status = statusFilter.toLowerCase();
-
-      const res = await fetchSuperAdminLeads(params);
-      const list = Array.isArray(res) ? res : res.data || res.leads || [];
-      setLeads(list);
+      setStatusUpdating(true);
+      const res = await apiClient.put(`/card-applications/${statusTarget.id}/status`, { status });
+      if (res.data?.success) {
+        setStatusModalVisible(false);
+        loadLeads(true);
+      } else {
+        Alert.alert('Error', res.data?.message || 'Failed to update status');
+      }
     } catch (err: any) {
-      Alert.alert('Error', err.message || 'Failed to load leads');
+      Alert.alert('Error', err.response?.data?.message || 'Failed to update status');
     } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, [search, statusFilter]);
-
-  useEffect(() => {
-    loadLeads();
-  }, [loadLeads]);
-
-  const handleUpdateStatus = async () => {
-    if (!selectedLead || !newStatus) return;
-    setActionLoading(true);
-    try {
-      await updateLeadStatus(selectedLead.id || selectedLead._id, newStatus.toLowerCase(), statusNotes);
-      Alert.alert('Success', `Lead marked as ${newStatus}`);
-      setModalVisible(false);
-      setSelectedLead(null);
-      loadLeads();
-    } catch (err: any) {
-      Alert.alert('Error', err.message || 'Failed to update lead status');
-    } finally {
-      setActionLoading(false);
+      setStatusUpdating(false);
     }
   };
 
-  const openStatusModal = (lead: any) => {
-    setSelectedLead(lead);
-    setNewStatus(lead.status?.toUpperCase() || 'NEW');
-    setStatusNotes('');
-    setModalVisible(true);
+  const handleCreateLead = async () => {
+    if (!leadForm.customerName.trim() || !leadForm.mobile.trim() || !leadForm.bankName.trim() || !leadForm.cardName.trim()) {
+      Alert.alert('Required', 'Customer Name, Mobile, Bank/Provider, and Product/Card Name are required');
+      return;
+    }
+    try {
+      setCreating(true);
+      const res = await apiClient.post('/card-applications', leadForm);
+      if (res.data?.success) {
+        Alert.alert('Success', res.data?.message || 'Direct lead created successfully');
+        setCreateModalVisible(false);
+        setLeadForm({ customerName: '', mobile: '', category: 'credit_card', bankName: '', cardName: '' });
+        setPage(1);
+        loadLeads(false, 1);
+      } else {
+        Alert.alert('Error', res.data?.message || 'Failed to create direct lead');
+      }
+    } catch (err: any) {
+      Alert.alert('Error', err.response?.data?.message || 'Failed to create direct lead');
+    } finally {
+      setCreating(false);
+    }
   };
 
-  const getStatusColor = (status: string) => {
-    switch (status?.toUpperCase()) {
-      case 'CONVERTED':
-      case 'APPROVED':
-        return { bg: colors.successSoft, text: '#065F46' };
-      case 'IN_PROGRESS':
-      case 'PROCESSING':
-        return { bg: colors.warningSoft, text: '#92400E' };
-      case 'REJECTED':
-        return { bg: colors.errorSoft, text: '#991B1B' };
-      default:
-        return { bg: '#E0F2FE', text: '#0369A1' };
+  const openWhatsApp = (lead: any) => {
+    const phone = String(lead.mobile || '').replace(/\D/g, '');
+    if (!phone) {
+      Alert.alert('No Mobile', 'This lead has no mobile number');
+      return;
+    }
+    const text = encodeURIComponent(`Hello ${lead.customer_name || ''}, this is regarding your ${lead.card_name || 'product'} application.`);
+    Linking.openURL(`https://wa.me/${phone}?text=${text}`).catch(() =>
+      Alert.alert('Error', 'WhatsApp is not installed on this device')
+    );
+  };
+
+  const todayCount = leads.filter((l) => new Date(l.created_at).toDateString() === new Date().toDateString()).length;
+  const ccCount = leads.filter((l) => !l.category || l.category === 'credit_card').length;
+  const insCount = leads.filter((l) => l.category === 'insurance').length;
+
+  const statusColor = (s?: string) => {
+    switch ((s || 'verified').toLowerCase()) {
+      case 'converted': return { bg: '#DCFCE7', text: '#166534' };
+      case 'rejected': return { bg: colors.errorSoft, text: '#991B1B' };
+      case 'contacted': return { bg: '#E0F2FE', text: '#0369A1' };
+      default: return { bg: '#FEF3C7', text: '#92400E' };
     }
   };
 
   const renderLeadCard = ({ item }: { item: any }) => {
-    const statusTheme = getStatusColor(item.status);
-    const leadId = item.lead_no || item.id || item._id;
-    const isSelected = selectedLeadIds.includes(leadId);
-
+    const st = statusColor(item.status);
     return (
       <Card style={styles.leadCard}>
         <View style={styles.cardHeader}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <TouchableOpacity onPress={() => {
-              if (isSelected) {
-                setSelectedLeadIds(selectedLeadIds.filter(id => id !== leadId));
-              } else {
-                setSelectedLeadIds([...selectedLeadIds, leadId]);
-              }
-            }}>
-              <View style={[styles.checkbox, { 
-                backgroundColor: isSelected ? '#2563EB' : colors.borderLight,
-                borderColor: isSelected ? '#2563EB' : colors.border 
-              }]}>
-                {isSelected && <Text style={{ color: '#FFF', fontSize: 12, fontWeight: '900' }}>✓</Text>}
-              </View>
-            </TouchableOpacity>
-            <View style={styles.customerInfo}>
-              <Text style={styles.customerName}>{item.customer_name || item.name || 'Lead Contact'}</Text>
-              <Text style={styles.contactText}>
-                <Icon name="phone" size={12} color="#64748B" /> {item.mobile || item.phone || 'N/A'}
-              </Text>
-              {item.email ? (
-                <Text style={styles.contactText}>
-                  <Icon name="mail" size={12} color="#64748B" /> {item.email}
-                </Text>
-              ) : null}
-            </View>
-          </View>
-          <View style={[styles.statusBadge, { backgroundColor: statusTheme.bg }]}>
-            <Text style={[styles.statusText, { color: statusTheme.text }]}>
-              {item.status?.toUpperCase() || 'NEW'}
+          <View style={styles.customerInfo}>
+            <Text style={styles.customerName}>{item.customer_name || 'Customer'}</Text>
+            <Text style={styles.leadIdText}>ID: LEAD-{String(item.id || '').slice(0, 8)}</Text>
+            <Text style={styles.contactText}>
+              <Icon name="phone" size={11} color={colors.textMid} /> {item.mobile || 'N/A'}
             </Text>
+          </View>
+          <View style={[styles.statusBadge, { backgroundColor: st.bg }]}>
+            <Text style={[styles.statusText, { color: st.text }]}>{(item.status || 'verified').toUpperCase()}</Text>
           </View>
         </View>
 
         <View style={styles.detailsRow}>
           <View style={styles.detailItem}>
-            <Text style={styles.detailLabel}>{i18n.t('leads.product','Product')} </Text>
-            <Text style={styles.detailValue}>{item.product_name || item.category || 'Financial Product'}</Text>
-          </View>
-          <View style={styles.detailItem}>
-            <Text style={styles.detailLabel}>{i18n.t('leads.partner_source','Partner / Source')} </Text>
-            <Text style={styles.detailValue}>{item.partner_name || item.source || 'Direct'}</Text>
-          </View>
-          <View style={styles.detailItem}>
-            <Text style={styles.detailLabel}>{i18n.t('leads.date','Date')} </Text>
+            <Text style={styles.detailLabel}>Date</Text>
             <Text style={styles.detailValue}>
-              {item.created_at ? new Date(item.created_at).toLocaleDateString() : 'Recent'}
+              {item.created_at ? new Date(item.created_at).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—'}
             </Text>
+          </View>
+          <View style={styles.detailItem}>
+            <Text style={styles.detailLabel}>Category</Text>
+            <Text style={styles.detailValue}>{categoryLabel(item.category)}</Text>
+          </View>
+          <View style={styles.detailItem}>
+            <Text style={styles.detailLabel}>Bank / Provider</Text>
+            <Text style={[styles.detailValue, { color: '#008A60' }]}>{item.bank_name || '—'}</Text>
+          </View>
+          <View style={styles.detailItem}>
+            <Text style={styles.detailLabel}>Product / Card</Text>
+            <Text style={styles.detailValue}>{item.card_name || '—'}</Text>
           </View>
         </View>
 
         <View style={styles.cardActions}>
           <TouchableOpacity
-            style={styles.actionBtn}
-            onPress={() => openStatusModal(item)}
+            style={[styles.actionBtn, { backgroundColor: '#1B74BB15' }]}
+            onPress={() => { setStatusTarget(item); setStatusModalVisible(true); }}
           >
-            <Icon name="edit" size={14} color="#2563EB" />
-            <Text style={styles.actionBtnText}>{i18n.t('leads.update_status','Update Status')} </Text>
+            <Icon name="edit" size={14} color="#1B74BB" />
+            <Text style={[styles.actionBtnText, { color: '#1B74BB' }]}>Update Status</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.actionBtn, { backgroundColor: '#25D36618' }]}
+            onPress={() => openWhatsApp(item)}
+          >
+            <Icon name="message-circle" size={14} color="#128C7E" />
+            <Text style={[styles.actionBtnText, { color: '#128C7E' }]}>WhatsApp</Text>
           </TouchableOpacity>
         </View>
       </Card>
     );
   };
 
+  const listHeader = (
+    <View style={{ marginBottom: spacing.sm }}>
+      {/* Top Action Buttons (Website Parity) */}
+      <View style={styles.actionRowBtns}>
+        <TouchableOpacity style={styles.secondaryBtn} onPress={handleExportCsv} disabled={exporting}>
+          {exporting ? <ActivityIndicator size="small" color="#008A60" /> : <Icon name="download" size={14} color="#008A60" />}
+          <Text style={styles.secondaryBtnText}>Export CSV</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.exportBtn} onPress={() => setCreateModalVisible(true)}>
+          <Icon name="plus" size={14} color="#fff" />
+          <Text style={styles.exportBtnText}>Apply Direct Lead</Text>
+        </TouchableOpacity>
+      </View>
+
+      {/* 4 KPI Cards (Website 2x2 Grid) */}
+      <View style={styles.statsRow}>
+        <View style={styles.statChip}>
+          <Text style={styles.statLabel}>Total Direct Leads</Text>
+          <Text style={[styles.statNum, { color: '#1B74BB' }]}>{total}</Text>
+        </View>
+        <View style={styles.statChip}>
+          <Text style={styles.statLabel}>Active Batch (Today)</Text>
+          <Text style={[styles.statNum, { color: '#008A60' }]}>{todayCount}</Text>
+        </View>
+        <View style={styles.statChip}>
+          <Text style={styles.statLabel}>Credit Card Leads</Text>
+          <Text style={[styles.statNum, { color: '#3B82F6' }]}>{ccCount}</Text>
+        </View>
+        <View style={styles.statChip}>
+          <Text style={styles.statLabel}>Insurance Leads</Text>
+          <Text style={[styles.statNum, { color: '#D97706' }]}>{insCount}</Text>
+        </View>
+      </View>
+
+      {/* Category Tabs */}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.categoryRow}>
+        {CATEGORIES.map((cat) => {
+          const active = activeCategory === cat.id;
+          const catIcon = cat.id === 'credit_card' ? 'credit-card' : cat.id === 'insurance' ? 'shield' : 'list';
+          return (
+            <TouchableOpacity
+              key={cat.id}
+              style={[styles.categoryBtn, active && styles.categoryBtnActive]}
+              onPress={() => { setActiveCategory(cat.id); setPage(1); }}
+            >
+              <Icon name={catIcon as any} size={13} color={active ? '#FFFFFF' : colors.textMid} />
+              <Text style={[styles.categoryBtnText, active && styles.categoryBtnTextActive]}>{cat.label}</Text>
+            </TouchableOpacity>
+          );
+        })}
+      </ScrollView>
+
+      {/* Search & Refresh */}
+      <View style={styles.searchRow}>
+        <View style={styles.searchInputWrap}>
+          <Icon name="search" size={16} color={colors.textLight} />
+          <TextInput
+            style={styles.searchInput}
+            placeholder="Search by customer name, mobile, bank..."
+            placeholderTextColor={colors.textLight}
+            value={search}
+            onChangeText={setSearch}
+            onSubmitEditing={() => { setPage(1); loadLeads(false, 1, limit); }}
+          />
+          {search.length > 0 && (
+            <TouchableOpacity onPress={() => setSearch('')}>
+              <Icon name="x" size={15} color={colors.textLight} />
+            </TouchableOpacity>
+          )}
+        </View>
+        <TouchableOpacity style={styles.iconActionBtn} onPress={() => loadLeads(true)}>
+          <Icon name="refresh-cw" size={15} color="#1B74BB" />
+        </TouchableOpacity>
+      </View>
+    </View>
+  );
+
   return (
     <View style={styles.container}>
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
-          <Icon name="arrow-left" size={20} color="#fff" />
+          <Icon name="chevron-left" size={24} color={colors.text} />
         </TouchableOpacity>
         <View style={styles.headerTitleWrap}>
-          <Text style={styles.headerTitle}>{i18n.t('leads.lead_management','Lead Management')} </Text>
-          <Text style={styles.headerSubtitle}>{i18n.t('leads.real_time_crm_customer_pipeline','Real-time CRM customer pipeline')} </Text>
+          <Text style={styles.headerTitle}>Direct Product Leads</Text>
         </View>
-      </View>
-
-      {/* Search & Filter Bar */}
-      <View style={styles.searchBarWrap}>
-        <View style={styles.searchInputWrap}>
-          <Icon name="search" size={16} color="#94A3B8" />
-          <TextInput
-            style={styles.searchInput}
-            placeholder={i18n.t('leads.search_by_customer_name_or_phone','Search by customer name or phone...')}
-            placeholderTextColor="#94A3B8"
-            value={search}
-            onChangeText={setSearch}
-            onSubmitEditing={() => loadLeads()}
-          />
-        </View>
-
-        <TouchableOpacity style={styles.exportBtn} onPress={handleExportCsv} disabled={exporting}>
-          {exporting ? <ActivityIndicator size="small" color="#fff" /> : <Icon name="download" size={14} color="#fff" />}
-          <Text style={styles.exportBtnText}>Export CSV</Text>
-        </TouchableOpacity>
-
-        <FlatList
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          data={statuses}
-          keyExtractor={(item) => item}
-          contentContainerStyle={styles.filterList}
-          renderItem={({ item }) => (
-            <TouchableOpacity
-              style={[styles.filterChip, statusFilter === item && styles.activeFilterChip]}
-              onPress={() => setStatusFilter(item)}
-            >
-              <Text style={[styles.filterChipText, statusFilter === item && styles.activeFilterChipText]}>
-                {item}
-              </Text>
-            </TouchableOpacity>
-          )}
-        />
-
-        {/* Source Filter */}
-        <FlatList
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          data={sources}
-          keyExtractor={(item) => item}
-          contentContainerStyle={styles.filterList}
-          renderItem={({ item }) => (
-            <TouchableOpacity
-              style={[styles.filterChip, sourceFilter === item && styles.activeFilterChip]}
-              onPress={() => setSourceFilter(item)}
-            >
-              <Text style={[styles.filterChipText, sourceFilter === item && styles.activeFilterChipText]}>
-                {item}
-              </Text>
-            </TouchableOpacity>
-          )}
-        />
       </View>
 
       {/* Leads List */}
-      {loading ? (
+      {loading && leads.length === 0 ? (
         <View style={styles.centerContainer}>
-          <ActivityIndicator size="large" color={'#008A60'} />
-          <Text style={styles.loadingText}>{i18n.t('leads.fetching_dynamic_leads','Fetching dynamic leads...')} </Text>
+          <ActivityIndicator size="large" color={'#1B74BB'} />
+          <Text style={styles.loadingText}>Loading direct product leads...</Text>
         </View>
       ) : (
         <FlatList
           data={leads}
           keyExtractor={(item, index) => item.id || item._id || String(index)}
           renderItem={renderLeadCard}
+          ListHeaderComponent={listHeader}
           contentContainerStyle={styles.listContent}
-          refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={() => loadLeads(true)} colors={['#008A60']} />
-          }
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadLeads(true)} colors={['#1B74BB']} />}
           ListEmptyComponent={
             <View style={styles.emptyWrap}>
-              <Icon name="inbox" size={40} color="#94A3B8" />
-              <Text style={styles.emptyTitle}>{i18n.t('leads.no_leads_found','No leads found')} </Text>
-              <Text style={styles.emptySub}>{i18n.t('leads.try_searching_with_different_criteria','Try searching with different criteria.')} </Text>
+              <Icon name="inbox" size={40} color={colors.textLight} />
+              <Text style={styles.emptyTitle}>No direct leads found</Text>
+              <Text style={styles.emptySub}>Try searching with different criteria.</Text>
+            </View>
+          }
+          ListFooterComponent={
+            <View style={styles.paginationFooter}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <Text style={{ fontSize: 11, fontWeight: '700', color: colors.textLight }}>Show:</Text>
+                {[10, 25, 50].map((n) => (
+                  <TouchableOpacity
+                    key={n}
+                    onPress={() => { setLimit(n); setPage(1); }}
+                    style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, backgroundColor: limit === n ? '#1B74BB' : (isDark ? '#1E293B' : '#E2E8F0') }}
+                  >
+                    <Text style={{ fontSize: 11, fontWeight: '700', color: limit === n ? '#fff' : colors.text }}>{n}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+              <Text style={styles.pageInfo}>Page {page} of {totalPages} ({total} total leads)</Text>
+              {totalPages > 1 && (
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  <TouchableOpacity style={[styles.pageBtn, page <= 1 && { opacity: 0.45 }]} disabled={page <= 1} onPress={() => goPage(page - 1)}>
+                    <Text style={styles.pageBtnText}>Previous</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity style={[styles.pageBtn, page >= totalPages && { opacity: 0.45 }]} disabled={page >= totalPages} onPress={() => goPage(page + 1)}>
+                    <Text style={styles.pageBtnText}>Next</Text>
+                  </TouchableOpacity>
+                </View>
+              )}
             </View>
           }
         />
       )}
 
       {/* Status Update Modal */}
-      <Modal visible={modalVisible} transparent animationType="fade">
+      <Modal visible={statusModalVisible} transparent animationType="fade">
         <View style={styles.modalOverlay}>
           <View style={styles.modalCard}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>{i18n.t('leads.update_lead_status','Update Lead Status')} </Text>
-              <TouchableOpacity onPress={() => setModalVisible(false)}>
+              <Text style={styles.modalTitle}>Update Lead Status</Text>
+              <TouchableOpacity onPress={() => setStatusModalVisible(false)}>
                 <Icon name="x" size={20} color="#64748B" />
               </TouchableOpacity>
             </View>
-
-            <Text style={styles.modalLabel}>{i18n.t('leads.select_status','Select Status:')} </Text>
+            <Text style={styles.modalLabel}>{statusTarget?.customer_name} • {statusTarget?.mobile}</Text>
             <View style={styles.statusOptions}>
-              {['NEW', 'IN_PROGRESS', 'CONVERTED', 'REJECTED'].map((st) => (
+              {LEAD_STATUSES.map((st) => (
                 <TouchableOpacity
                   key={st}
-                  style={[styles.statusOptionBtn, newStatus === st && styles.activeStatusOptionBtn]}
-                  onPress={() => setNewStatus(st)}
+                  style={[styles.statusOptionBtn, (statusTarget?.status || 'verified') === st && styles.activeStatusOptionBtn]}
+                  onPress={() => handleStatusUpdate(st)}
+                  disabled={statusUpdating}
                 >
-                  <Text style={[styles.statusOptionText, newStatus === st && styles.activeStatusOptionText]}>
-                    {st}
-                  </Text>
+                  {statusUpdating ? <ActivityIndicator size="small" color="#fff" /> : (
+                    <Text style={[styles.statusOptionText, (statusTarget?.status || 'verified') === st && styles.activeStatusOptionText]}>
+                      {st.charAt(0).toUpperCase() + st.slice(1)}
+                    </Text>
+                  )}
                 </TouchableOpacity>
               ))}
             </View>
+          </View>
+        </View>
+      </Modal>
 
-            <Text style={styles.modalLabel}>{i18n.t('leads.action_notes_optional','Action Notes (Optional):')} </Text>
-            <TextInput
-              style={styles.notesInput}
-              placeholder={i18n.t('leads.add_remark_or_follow_up_details','Add remark or follow up details...')}
-              placeholderTextColor="#94A3B8"
-              multiline
-              numberOfLines={3}
-              value={statusNotes}
-              onChangeText={setStatusNotes}
-            />
-
-            <View style={styles.modalActions}>
-              <TouchableOpacity
-                style={styles.cancelBtn}
-                onPress={() => setModalVisible(false)}
-              >
-                <Text style={styles.cancelBtnText}>{i18n.t('leads.cancel','Cancel')} </Text>
+      {/* Create Lead Modal */}
+      <Modal visible={createModalVisible} transparent animationType="slide">
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Add Direct Lead</Text>
+              <TouchableOpacity onPress={() => setCreateModalVisible(false)}>
+                <Icon name="x" size={20} color="#64748B" />
               </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.saveBtn}
-                onPress={handleUpdateStatus}
-                disabled={actionLoading}
-              >
-                {actionLoading ? (
-                  <ActivityIndicator size="small" color="#fff" />
-                ) : (
-                  <Text style={styles.saveBtnText}>{i18n.t('leads.save_status','Save Status')} </Text>
-                )}
+            </View>
+            {([
+              ['customerName', 'Customer Name *'],
+              ['mobile', 'Mobile *'],
+              ['bankName', 'Bank / Provider *'],
+              ['cardName', 'Product / Card Name *'],
+            ] as const).map(([key, label]) => (
+              <View key={key} style={{ marginBottom: 10 }}>
+                <Text style={styles.modalLabel}>{label}</Text>
+                <TextInput
+                  style={styles.formInput}
+                  value={(leadForm as any)[key]}
+                  onChangeText={(t) => setLeadForm({ ...leadForm, [key]: t })}
+                  keyboardType={key === 'mobile' ? 'phone-pad' : 'default'}
+                />
+              </View>
+            ))}
+            <Text style={styles.modalLabel}>Category</Text>
+            <View style={styles.statusOptions}>
+              {CATEGORIES.filter((c) => c.id !== 'all').map((c) => (
+                <TouchableOpacity
+                  key={c.id}
+                  style={[styles.statusOptionBtn, leadForm.category === c.id && styles.activeStatusOptionBtn]}
+                  onPress={() => setLeadForm({ ...leadForm, category: c.id })}
+                >
+                  <Text style={[styles.statusOptionText, leadForm.category === c.id && styles.activeStatusOptionText]}>{c.label}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+            <View style={styles.modalActions}>
+              <TouchableOpacity style={styles.cancelBtn} onPress={() => setCreateModalVisible(false)}>
+                <Text style={styles.cancelBtnText}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.saveBtn} onPress={handleCreateLead} disabled={creating}>
+                {creating ? <ActivityIndicator size="small" color="#fff" /> : <Text style={styles.saveBtnText}>Create Lead</Text>}
               </TouchableOpacity>
             </View>
           </View>
@@ -368,96 +481,159 @@ export default function SuperAdminLeadsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createThemedStyles = (dark: boolean) => {
+  const C = dark ? darkColors : colors;
+  return StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.bgTertiary,
+    backgroundColor: C.bg,
   },
   header: {
-    backgroundColor: '#0F172A',
+    backgroundColor: C.card,
     paddingHorizontal: spacing.md,
-    paddingTop: spacing.xl,
-    paddingBottom: spacing.lg,
+    paddingTop: 10,
+    paddingBottom: 12,
     flexDirection: 'row',
     alignItems: 'center',
+    borderBottomWidth: 1,
+    borderBottomColor: C.border,
   },
   backBtn: {
-    marginRight: spacing.md,
-    padding: spacing.xs,
+    marginRight: spacing.sm,
+    padding: 4,
   },
   headerTitleWrap: {
     flex: 1,
   },
   headerTitle: {
-    fontSize: 20,
+    fontSize: 19,
     fontWeight: '800',
-    color: '#fff',
+    color: C.text,
   },
-  headerSubtitle: {
-    fontSize: 12,
-    color: colors.textLight,
+  statsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: spacing.sm,
+  },
+  statChip: {
+    width: '48.5%',
+    backgroundColor: C.card,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: C.border,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+  },
+  statNum: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: '#1B74BB',
     marginTop: 2,
   },
-  searchBarWrap: {
-    backgroundColor: colors.card,
-    padding: spacing.md,
-    borderBottomWidth: 1,
-    borderColor: colors.border,
+  statLabel: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: C.textLight,
   },
-  searchInputWrap: {
+  categoryRow: {
+    gap: 8,
+    paddingVertical: spacing.sm,
+  },
+  categoryBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.borderLight,
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: C.border,
+    backgroundColor: C.card,
+  },
+  categoryBtnActive: {
+    backgroundColor: '#1B74BB',
+    borderColor: '#1B74BB',
+  },
+  categoryBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: C.textMid,
+  },
+  categoryBtnTextActive: {
+    color: '#FFFFFF',
+  },
+  searchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 4,
+  },
+  searchInputWrap: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: C.card,
+    borderWidth: 1,
+    borderColor: C.border,
     borderRadius: 8,
     paddingHorizontal: spacing.sm,
-    marginBottom: spacing.sm,
   },
   searchInput: {
     flex: 1,
     height: 40,
     marginLeft: spacing.xs,
-    fontSize: 14,
-    color: '#1E293B',
+    fontSize: 13,
+    color: C.text,
   },
-  filterList: {
-    gap: spacing.xs,
-  },
-  filterChip: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: 6,
+  iconActionBtn: {
+    padding: 11,
     borderRadius: 8,
-    backgroundColor: colors.borderLight,
-    marginRight: 6,
+    borderWidth: 1,
+    borderColor: C.border,
+    backgroundColor: C.card,
   },
-  activeFilterChip: {
-    backgroundColor: '#008A60',
+  actionRowBtns: {
+    flexDirection: 'row',
+    gap: 8,
   },
-  exportBtn: {
+  secondaryBtn: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: 6,
-    backgroundColor: '#008A60',
+    borderWidth: 1,
+    borderColor: '#008A60',
+    backgroundColor: C.card,
     borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    marginLeft: 'auto',
-    alignSelf: 'center',
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  secondaryBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#008A60',
+  },
+  exportBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: '#1B74BB',
+    borderRadius: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
   },
   exportBtnText: {
-    color: '#fff',
+    color: '#FFFFFF',
     fontSize: 12,
     fontWeight: '800',
   },
-  filterChipText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: colors.textMid,
-  },
-  activeFilterChipText: {
-    color: '#fff',
-  },
   listContent: {
     padding: spacing.md,
+    paddingBottom: 40,
   },
   centerContainer: {
     flex: 1,
@@ -468,15 +644,15 @@ const styles = StyleSheet.create({
   loadingText: {
     marginTop: spacing.sm,
     fontSize: 14,
-    color: colors.textMid,
+    color: C.textMid,
   },
   leadCard: {
-    backgroundColor: colors.card,
+    backgroundColor: C.card,
     borderRadius: 8,
     padding: spacing.md,
     marginBottom: spacing.sm,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: C.border,
   },
   cardHeader: {
     flexDirection: 'row',
@@ -488,15 +664,20 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   customerName: {
-    fontSize: 16,
+    fontSize: 15,
+    fontWeight: '800',
+    color: C.text,
+  },
+  leadIdText: {
+    fontSize: 11,
     fontWeight: '700',
-    color: '#1E293B',
-    marginBottom: 4,
+    color: '#1B74BB',
+    marginTop: 2,
   },
   contactText: {
     fontSize: 12,
-    color: colors.textMid,
-    marginBottom: 2,
+    color: C.textMid,
+    marginTop: 2,
   },
   statusBadge: {
     paddingHorizontal: 8,
@@ -509,47 +690,77 @@ const styles = StyleSheet.create({
   },
   detailsRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
-    backgroundColor: colors.bgTertiary,
+    backgroundColor: C.bgTertiary,
     padding: spacing.sm,
     borderRadius: 8,
     marginBottom: spacing.sm,
+    gap: 6,
   },
   detailItem: {
-    flex: 1,
+    minWidth: '45%',
+    flexGrow: 1,
   },
   detailLabel: {
     fontSize: 10,
-    color: colors.textLight,
+    color: C.textLight,
     textTransform: 'uppercase',
     fontWeight: '600',
   },
   detailValue: {
     fontSize: 12,
-    fontWeight: '600',
-    color: '#334155',
+    fontWeight: '700',
+    color: C.text,
     marginTop: 2,
   },
   cardActions: {
     flexDirection: 'row',
     justifyContent: 'flex-end',
+    gap: 8,
     borderTopWidth: 1,
-    borderTopColor: colors.borderLight,
+    borderTopColor: C.borderLight,
     paddingTop: spacing.xs,
   },
   actionBtn: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 6,
+    justifyContent: 'center',
+    paddingVertical: 8,
     paddingHorizontal: 12,
-    borderRadius: 6,
-    backgroundColor: '#EFF6FF',
-    gap: 4,
+    borderRadius: 8,
+    gap: 5,
   },
   actionBtnText: {
     fontSize: 12,
+    fontWeight: '700',
+  },
+  paginationFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 6,
+    marginBottom: 16,
+    paddingHorizontal: 2,
+  },
+  pageBtn: {
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 8,
+    backgroundColor: '#1B74BB',
+  },
+  pageBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  pageInfo: {
+    fontSize: 11,
+    color: C.textMid,
     fontWeight: '600',
-    color: '#2563EB',
   },
   emptyWrap: {
     alignItems: 'center',
@@ -559,115 +770,109 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#475569',
+    color: C.text,
     marginTop: spacing.sm,
   },
   emptySub: {
     fontSize: 12,
-    color: colors.textLight,
+    color: C.textLight,
     marginTop: 4,
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
+    backgroundColor: 'rgba(0,0,0,0.55)',
     justifyContent: 'center',
     padding: spacing.md,
   },
   modalCard: {
-    backgroundColor: colors.card,
+    backgroundColor: C.card,
     borderRadius: 8,
     padding: spacing.lg,
+    maxHeight: '85%',
+    borderWidth: 1,
+    borderColor: C.border,
   },
   modalHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: spacing.md,
+    marginBottom: spacing.sm,
   },
   modalTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#1E293B',
+    fontSize: 16,
+    fontWeight: '800',
+    color: C.text,
   },
   modalLabel: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#475569',
-    marginBottom: spacing.xs,
-    marginTop: spacing.xs,
+    fontSize: 12,
+    fontWeight: '700',
+    color: C.textMid,
+    marginBottom: 6,
+    marginTop: 4,
   },
   statusOptions: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
-    marginBottom: spacing.md,
+    marginVertical: spacing.sm,
   },
   statusOptionBtn: {
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 8,
-    backgroundColor: colors.borderLight,
+    backgroundColor: C.bgTertiary,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: C.border,
   },
   activeStatusOptionBtn: {
-    backgroundColor: '#2563EB',
-    borderColor: '#2563EB',
+    backgroundColor: '#1B74BB',
+    borderColor: '#1B74BB',
   },
   statusOptionText: {
     fontSize: 12,
-    fontWeight: '600',
-    color: '#475569',
+    fontWeight: '700',
+    color: C.textMid,
   },
   activeStatusOptionText: {
-    color: '#fff',
+    color: '#FFFFFF',
   },
-  notesInput: {
+  formInput: {
     borderWidth: 1,
-    borderColor: colors.inputBorder,
+    borderColor: C.border,
     borderRadius: 8,
-    padding: spacing.sm,
-    fontSize: 14,
-    color: '#1E293B',
-    textAlignVertical: 'top',
-    height: 70,
-    marginBottom: spacing.lg,
+    paddingHorizontal: 10,
+    paddingVertical: 9,
+    fontSize: 13,
+    color: C.text,
+    backgroundColor: C.bg,
   },
   modalActions: {
     flexDirection: 'row',
     justifyContent: 'flex-end',
     gap: spacing.sm,
+    marginTop: spacing.md,
   },
   cancelBtn: {
     paddingHorizontal: 16,
-    paddingVertical: 10,
+    paddingVertical: 9,
     borderRadius: 8,
-    backgroundColor: colors.borderLight,
+    backgroundColor: C.borderLight,
   },
   cancelBtnText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: colors.textMid,
+    fontSize: 13,
+    fontWeight: '700',
+    color: C.textMid,
   },
   saveBtn: {
-    paddingHorizontal: 16,
-    paddingVertical: 10,
+    paddingHorizontal: 18,
+    paddingVertical: 9,
     borderRadius: 8,
-    backgroundColor: '#2563EB',
-    minWidth: 100,
-    alignItems: 'center',
+    backgroundColor: '#1B74BB',
   },
   saveBtnText: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '700',
     color: '#fff',
   },
-  checkbox: {
-    width: 20,
-    height: 20,
-    borderRadius: 4,
-    borderWidth: 1.5,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
 });
+};;

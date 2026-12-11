@@ -247,7 +247,7 @@ export default function EmployeeSalesReports() {
       case 'Rejected':
         return <span style={{ padding: '3px 10px', borderRadius: '8px', background: '#FEE2E2', color: '#991B1B', fontSize: '11.5px', fontWeight: 900 }}>Rejected ✕</span>;
       case 'Resubmitted':
-        return <span style={{ padding: '3px 10px', borderRadius: '8px', background: '#E0E7FF', color: '#3730A3', fontSize: '11.5px', fontWeight: 900 }}>Resubmitted</span>;
+        return <span style={{ padding: '3px 10px', borderRadius: '8px', background: '#D1FAE5', color: '#3730A3', fontSize: '11.5px', fontWeight: 900 }}>Resubmitted</span>;
       default:
         return <span style={{ padding: '3px 10px', borderRadius: '8px', background: '#FEF3C7', color: '#92400E', fontSize: '11.5px', fontWeight: 900 }}>Submitted ⏳</span>;
     }
@@ -306,8 +306,8 @@ export default function EmployeeSalesReports() {
 
           <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '18px', padding: '18px', boxShadow: '0 4px 12px rgba(0,0,0,0.02)' }}>
             <div style={{ fontSize: '12px', fontWeight: 800, color: C.textMid, marginBottom: '6px' }}>This Month's Cards</div>
-            <div style={{ fontSize: '26px', fontWeight: 900, color: '#3B82F6' }}>{stats.my_this_month_cards || 0}</div>
-            <div style={{ fontSize: '11px', color: '#3B82F6', fontWeight: 700, marginTop: '4px' }}>Current Month Progress</div>
+            <div style={{ fontSize: '26px', fontWeight: 900, color: '#10b981' }}>{stats.my_this_month_cards || 0}</div>
+            <div style={{ fontSize: '11px', color: '#10b981', fontWeight: 700, marginTop: '4px' }}>Current Month Progress</div>
           </div>
 
           {hasDownline && (

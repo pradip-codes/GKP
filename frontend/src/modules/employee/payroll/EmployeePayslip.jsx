@@ -218,7 +218,7 @@ export default function EmployeePayslip() {
     if (p.requestStatus === 'APPROVED') return { icon: <FaCheckCircle />, text: 'Approved — Downloadable', bg: '#D1FAE5', border: '#10B981', color: '#065F46' };
     if (p.requestStatus === 'REJECTED') return { icon: <FaTimesCircle />, text: `Rejected${p.requestRejectionReason ? ': ' + p.requestRejectionReason : ''}`, bg: '#FEE2E2', border: '#EF4444', color: '#991B1B' };
     if (p.requestStatus === 'PENDING') return { icon: <FaHourglassHalf />, text: 'Request Pending', bg: '#FEF3C7', border: '#F59E0B', color: '#92400E' };
-    return { icon: <FaPaperPlane />, text: 'Request Payslip', bg: '#EFF6FF', border: '#3B82F6', color: '#1E40AF' };
+    return { icon: <FaPaperPlane />, text: 'Request Payslip', bg: '#ecfdf5', border: '#10b981', color: '#065f46' };
   };
 
   const badge = statusBadge(selected);
@@ -373,7 +373,7 @@ export default function EmployeePayslip() {
             <div style={{ textAlign: isMobile ? 'left' : 'right' }}>
               <p style={{ margin: '0 0 2px 0', fontSize: '11.5px', color: '#6B7280', fontWeight: 600 }}>Payslip For the Month</p>
               <p style={{ margin: '0 0 6px 0', fontSize: '16px', fontWeight: 900, color: '#111827' }}>{detail.monthName}</p>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', background: detail.status === 'PAID' ? '#ECFDF5' : '#EFF6FF', border: `1px solid ${detail.status === 'PAID' ? '#A7F3D0' : '#BFDBFE'}`, borderRadius: '20px', padding: '3px 10px', color: detail.status === 'PAID' ? '#065F46' : '#1E40AF', fontSize: '11px', fontWeight: 800 }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', background: detail.status === 'PAID' ? '#ECFDF5' : '#ecfdf5', border: `1px solid ${detail.status === 'PAID' ? '#A7F3D0' : '#a7f3d0'}`, borderRadius: '20px', padding: '3px 10px', color: detail.status === 'PAID' ? '#065F46' : '#065f46', fontSize: '11px', fontWeight: 800 }}>
                 <FaCheckCircle /> Status: {detail.status}
               </span>
             </div>
@@ -457,7 +457,7 @@ export default function EmployeePayslip() {
           </div>
 
           {/* Net Pay */}
-          <div className="payslip-print-section" style={{ padding: isMobile ? '20px' : '20px 32px', background: '#2563EB', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexDirection: isMobile ? 'column' : 'row', gap: '8px', textAlign: isMobile ? 'center' : 'left' }}>
+          <div className="payslip-print-section" style={{ padding: isMobile ? '20px' : '20px 32px', background: '#059669', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexDirection: isMobile ? 'column' : 'row', gap: '8px', textAlign: isMobile ? 'center' : 'left' }}>
             <div>
               <p style={{ margin: '0 0 2px 0', fontSize: '12px', color: 'rgba(255,255,255,0.75)', fontWeight: 600 }}>NET PAY (TAKE HOME)</p>
               <p style={{ margin: 0, fontSize: isMobile ? '26px' : '32px', fontWeight: 900, color: '#FFFFFF' }}>{fmt(netPay)}</p>

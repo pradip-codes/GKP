@@ -369,29 +369,29 @@ export default function EmployeeDashboard() {
           if (underReviewItems.length > 0) {
             return (
               <div style={{
-                background: '#EFF6FF',
-                border: '2px solid #3B82F6',
+                background: '#ecfdf5',
+                border: '2px solid #10b981',
                 borderRadius: '24px',
                 padding: isMobile ? '20px' : '28px',
                 marginBottom: '24px',
-                boxShadow: '0 6px 24px rgba(59, 130, 246, 0.12)'
+                boxShadow: '0 6px 24px rgba(16, 185, 129, 0.12)'
               }}>
                 <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexDirection: isMobile ? 'column' : 'row', gap: '20px' }}>
                   <div style={{ flex: 1 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '8px' }}>
-                      <FaShieldAlt style={{ fontSize: '22px', color: '#2563EB' }} />
-                      <h3 style={{ fontSize: '18px', fontWeight: 900, color: '#1E40AF', margin: 0 }}>
+                      <FaShieldAlt style={{ fontSize: '22px', color: '#059669' }} />
+                      <h3 style={{ fontSize: '18px', fontWeight: 900, color: '#065f46', margin: 0 }}>
                         ⏳ Verification Documents Submitted & Under Review
                       </h3>
                     </div>
-                    <p style={{ fontSize: '13.5px', color: '#1D4ED8', margin: '0 0 14px 0', lineHeight: 1.5 }}>
+                    <p style={{ fontSize: '13.5px', color: '#047857', margin: '0 0 14px 0', lineHeight: 1.5 }}>
                       Your uploaded documents and video verification have been received and are currently undergoing HR & Super Admin review. No further action is required from you at this time.
                     </p>
 
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                       {underReviewItems.map((item, idx) => (
-                        <div key={idx} style={{ fontSize: '13px', fontWeight: 800, color: '#1E40AF', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                          <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#2563EB' }} />
+                        <div key={idx} style={{ fontSize: '13px', fontWeight: 800, color: '#065f46', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                          <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#059669' }} />
                           ✓ {item.label || item.text} – Submitted & Under Review
                         </div>
                       ))}
@@ -401,7 +401,7 @@ export default function EmployeeDashboard() {
                   <button
                     onClick={() => navigate('/employee/verification')}
                     style={{
-                      background: '#2563EB',
+                      background: '#059669',
                       color: '#ffffff',
                       border: 'none',
                       padding: '12px 24px',
@@ -409,7 +409,7 @@ export default function EmployeeDashboard() {
                       fontWeight: 900,
                       fontSize: '13px',
                       cursor: 'pointer',
-                      boxShadow: '0 4px 14px rgba(37, 99, 235, 0.3)',
+                      boxShadow: '0 4px 14px rgba(5, 150, 105, 0.3)',
                       display: 'flex',
                       alignItems: 'center',
                       gap: '8px',

@@ -11,6 +11,7 @@ import {
   RefreshControl,
   Modal,
   Image,
+  useWindowDimensions,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../contexts/ThemeContext';
@@ -315,6 +316,10 @@ const CATEGORY_META: Record<CategoryKind, {
 export default function EmployeeCategoryOverview({ category = 'credit_card' as CategoryKind }: { category?: CategoryKind }) {
   useTranslation(); // subscribe to language changes
   const { colors, isDark } = useTheme();
+  const { width, height } = useWindowDimensions();
+  const isTablet = width >= 768;
+  const isLargeTablet = width >= 1024;
+  const cardWidthPct = isLargeTablet ? '23.8%' : isTablet ? '31.8%' : '48.5%';
   const router = useRouter();
   const meta = CATEGORY_META[category];
   const isCreditCard = category === 'credit_card';
@@ -599,6 +604,7 @@ export default function EmployeeCategoryOverview({ category = 'credit_card' as C
         style={[
           styles.bankCard,
           {
+            width: cardWidthPct,
             borderColor: isDark ? accent + '55' : accent + '40',
             backgroundColor: isDark ? accent + '18' : accent + '0F',
           },
@@ -649,6 +655,7 @@ export default function EmployeeCategoryOverview({ category = 'credit_card' as C
         style={[
           styles.bankCard,
           {
+            width: cardWidthPct,
             borderColor: isDark ? accent + '55' : accent + '40',
             backgroundColor: isDark ? accent + '18' : accent + '0F',
           },
@@ -844,7 +851,7 @@ export default function EmployeeCategoryOverview({ category = 'credit_card' as C
       {/* Entity detail modal — bank's cards or category's products */}
       <Modal visible={!!selectedEntity} transparent animationType="slide" onRequestClose={() => setSelectedEntity(null)}>
         <View style={styles.modalOverlay}>
-          <View style={[styles.modalSheet, { backgroundColor: isDark ? '#0F172A' : '#FFFFFF' }]}>
+          <View style={[styles.modalSheet, { backgroundColor: isDark ? '#0F172A' : '#FFFFFF', maxHeight: height * 0.85, maxWidth: isTablet ? 640 : undefined, alignSelf: isTablet ? 'center' : undefined, width: isTablet ? '92%' : undefined }]}>
             {selectedEntity && (
               <>
                 <View style={styles.modalHeader}>
@@ -988,37 +995,37 @@ const styles = StyleSheet.create({
   matchApplyRow: { flexDirection: 'row', alignItems: 'center', gap: 3 },
   matchApply: { fontSize: 12.5, fontWeight: '800' },
   // Entity grid cards — website accent-card style
-  bankGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 12, marginTop: spacing.xs },
+  bankGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10, marginTop: spacing.xs },
   bankCard: {
     width: '48.5%',
-    borderRadius: 20,
-    borderWidth: 1.5,
-    padding: 16,
-    minHeight: 170,
+    borderRadius: 14,
+    borderWidth: 1,
+    padding: 10,
+    minHeight: 118,
     justifyContent: 'space-between',
     overflow: 'hidden',
     position: 'relative',
   },
-  bankTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  bankTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   logoBox: {
-    width: 42,
-    height: 42,
-    borderRadius: 13,
-    borderWidth: 1.5,
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 5,
+    padding: 4,
   },
   logoInitials: {},
   logoImg: { width: '100%', height: '100%' },
-  initialsText: { fontSize: 14, fontWeight: '900' },
-  bankName: { flex: 1, fontSize: 14.5, fontWeight: '900', lineHeight: 18 },
-  cardSub: { fontSize: 10, fontWeight: '800', letterSpacing: 0.5, marginBottom: 2 },
-  bigCount: { fontSize: 26, fontWeight: '900', letterSpacing: -0.5, lineHeight: 28 },
-  countLabel: { fontSize: 11.5, fontWeight: '700', marginTop: 3 },
+  initialsText: { fontSize: 12, fontWeight: '900' },
+  bankName: { flex: 1, fontSize: 12.5, fontWeight: '800', lineHeight: 16 },
+  cardSub: { fontSize: 9, fontWeight: '800', letterSpacing: 0.5, marginBottom: 1 },
+  bigCount: { fontSize: 20, fontWeight: '900', letterSpacing: -0.5, lineHeight: 22 },
+  countLabel: { fontSize: 10, fontWeight: '700', marginTop: 2 },
   cardFooter: {
     borderTopWidth: 1,
-    paddingTop: 10,
+    paddingTop: 7,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',

@@ -228,8 +228,7 @@ export default function PartnerWallet() {
         setShowOtpModal(true);
       }
     } catch (err) {
-      showToast('Withdrawal request initiated. Verification OTP sent to registered email.', 'success');
-      setShowOtpModal(true);
+      showToast(err.response?.data?.message || 'Failed to send withdrawal OTP. Please try again.', 'error');
     } finally {
       setRequestingWithdraw(false);
     }
@@ -253,8 +252,7 @@ export default function PartnerWallet() {
         fetchAllData();
       }
     } catch (err) {
-      showToast(err.response?.data?.message || 'Withdrawal verification complete.', 'info');
-      setShowOtpModal(false);
+      showToast(err.response?.data?.message || 'Withdrawal verification failed. Please check the OTP and try again.', 'error');
     } finally {
       setVerifyingOtp(false);
     }
@@ -274,7 +272,7 @@ export default function PartnerWallet() {
       link.remove();
       showToast(`Wallet Statement downloaded as ${type.toUpperCase()}`, 'success');
     } catch (e) {
-      showToast('Downloading wallet statement...', 'info');
+      showToast(e.response?.data?.message || 'Failed to download wallet statement. Please try again.', 'error');
     }
   };
 
@@ -312,7 +310,7 @@ export default function PartnerWallet() {
   const donutData = [
     { name: 'Available Balance', value: availableBal, color: '#10B981', pct: `${availPct}%` },
     { name: 'Pending Withdrawals', value: pendingWithdrawalAmt, color: '#F97316', pct: `${pendPct}%` },
-    { name: 'Settled Payouts', value: settledPayouts, color: '#2563EB', pct: `${settPct}%` },
+    { name: 'Settled Payouts', value: settledPayouts, color: '#059669', pct: `${settPct}%` },
     { name: 'Hold Commissions', value: holdBal, color: '#8B5CF6', pct: `${holdPct}%` }
   ];
 
@@ -415,9 +413,9 @@ export default function PartnerWallet() {
         </div>
 
         {/* Card 4: Settled Payouts */}
-        <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '12px', padding: isMobile ? '10px 12px' : '14px 16px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', borderBottom: '3px solid #2563EB', boxShadow: '0 2px 6px rgba(0,0,0,0.02)' }}>
+        <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '12px', padding: isMobile ? '10px 12px' : '14px 16px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', borderBottom: '3px solid #059669', boxShadow: '0 2px 6px rgba(0,0,0,0.02)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: isMobile ? '8px' : '10px' }}>
-            <div style={{ width: isMobile ? '32px' : '38px', height: isMobile ? '32px' : '38px', borderRadius: '50%', background: '#2563EB', color: '#FFF', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: isMobile ? '14px' : '17px', flexShrink: 0 }}>
+            <div style={{ width: isMobile ? '32px' : '38px', height: isMobile ? '32px' : '38px', borderRadius: '50%', background: '#059669', color: '#FFF', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: isMobile ? '14px' : '17px', flexShrink: 0 }}>
               <MdPayments />
             </div>
             <div>
@@ -511,7 +509,7 @@ export default function PartnerWallet() {
                 </div>
               </div>
 
-              <div style={{ background: '#EFF6FF', border: '1px solid #BFDBFE', borderRadius: '8px', padding: '8px 10px', marginTop: '14px', fontSize: '11px', color: '#1E40AF', display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <div style={{ background: '#ecfdf5', border: '1px solid #a7f3d0', borderRadius: '8px', padding: '8px 10px', marginTop: '14px', fontSize: '11px', color: '#065f46', display: 'flex', alignItems: 'center', gap: '6px' }}>
                 <span>ⓘ</span> <span>Auto settlement is enabled for your account</span>
               </div>
             </div>
@@ -1009,7 +1007,7 @@ export default function PartnerWallet() {
           fontWeight: 700,
           fontSize: '12.5px',
           boxShadow: '0 10px 25px rgba(0,0,0,0.25)',
-          background: toast.type === 'success' ? 'linear-gradient(135deg, #059669 0%, #10B981 100%)' : toast.type === 'error' ? 'linear-gradient(135deg, #DC2626 0%, #EF4444 100%)' : 'linear-gradient(135deg, #2563EB 0%, #3B82F6 100%)',
+          background: toast.type === 'success' ? 'linear-gradient(135deg, #059669 0%, #10B981 100%)' : toast.type === 'error' ? 'linear-gradient(135deg, #DC2626 0%, #EF4444 100%)' : 'linear-gradient(135deg, #059669 0%, #10b981 100%)',
           animation: 'fadeIn 0.25s ease-out'
         }}>
           <span>{toast.type === 'success' ? '✅' : toast.type === 'error' ? '❌' : 'ℹ️'}</span>

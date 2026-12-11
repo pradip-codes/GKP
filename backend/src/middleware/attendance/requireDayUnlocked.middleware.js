@@ -72,13 +72,19 @@ async function requireDayUnlocked(req, res, next) {
       return next();
     }
 
-    // Check if the current sub-route is exempt
-    const path = req.path || req.originalUrl || '';
+    // Check if the current sub-route is exempt.
+    // req.path is mount-relative (e.g. '/settings'), while EXEMPT_PATHS also
+    // contains '/employee/...' entries — match against both forms.
+    const relPath = req.path || '';
+    const fullPath = (req.originalUrl || '').replace(/^\/api\/v\d+/, '');
+    const candidates = [relPath, fullPath];
     const isExempt = EXEMPT_PATHS.some((exempt) => {
-      return path === exempt || 
-             path.startsWith(`${exempt}/`) || 
-             path.endsWith(exempt) || 
-             path.includes(exempt);
+      return candidates.some((p) =>
+        p === exempt ||
+        p.startsWith(`${exempt}/`) ||
+        p.endsWith(exempt) ||
+        p.includes(exempt)
+      );
     });
 
     if (isExempt) {

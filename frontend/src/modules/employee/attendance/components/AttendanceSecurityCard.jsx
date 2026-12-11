@@ -9,8 +9,8 @@ export default function AttendanceSecurityCard() {
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.35, delay: 0.24, ease: 'easeOut' }}
       style={{
-        background: '#EFF6FF',
-        border: '1px solid #DBEAFE',
+        background: '#ecfdf5',
+        border: '1px solid #d1fae5',
         borderRadius: '16px',
         padding: '16px 20px',
         display: 'flex',
@@ -22,7 +22,7 @@ export default function AttendanceSecurityCard() {
         width: '36px',
         height: '36px',
         borderRadius: '10px',
-        background: '#2563EB',
+        background: '#059669',
         color: '#FFFFFF',
         display: 'flex',
         alignItems: 'center',

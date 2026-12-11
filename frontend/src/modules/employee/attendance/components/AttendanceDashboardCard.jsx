@@ -54,9 +54,9 @@ export default function AttendanceDashboardCard({
   const getStatusBadgeStyle = () => {
     if (!isCheckedIn) {
       return {
-        bg: '#EFF6FF',
-        border: '#DBEAFE',
-        text: '#0B74F6'
+        bg: '#ecfdf5',
+        border: '#d1fae5',
+        text: '#10b981'
       };
     }
     if (!isCheckedOut) {
@@ -215,7 +215,7 @@ export default function AttendanceDashboardCard({
               height: '52px',
               borderRadius: '12px',
               border: 'none',
-              background: '#0B74F6',
+              background: '#10b981',
               color: '#FFFFFF',
               fontSize: '16px',
               fontWeight: 700,
@@ -224,11 +224,11 @@ export default function AttendanceDashboardCard({
               alignItems: 'center',
               justifyContent: 'center',
               gap: '10px',
-              boxShadow: '0 4px 16px rgba(11, 116, 246, 0.3)',
+              boxShadow: '0 4px 16px rgba(16, 185, 129, 0.3)',
               transition: 'all 0.2s ease'
             }}
             onMouseOver={(e) => { if (!loading) e.currentTarget.style.background = '#0963D2'; }}
-            onMouseOut={(e) => { if (!loading) e.currentTarget.style.background = '#0B74F6'; }}
+            onMouseOut={(e) => { if (!loading) e.currentTarget.style.background = '#10b981'; }}
           >
             <Play size={18} fill="#FFFFFF" /> Start Work
           </button>
@@ -242,7 +242,7 @@ export default function AttendanceDashboardCard({
               height: '52px',
               borderRadius: '12px',
               border: 'none',
-              background: shouldRemind ? '#D97706' : '#0B74F6',
+              background: shouldRemind ? '#D97706' : '#10b981',
               color: '#FFFFFF',
               fontSize: '16px',
               fontWeight: 700,
@@ -251,14 +251,14 @@ export default function AttendanceDashboardCard({
               alignItems: 'center',
               justifyContent: 'center',
               gap: '10px',
-              boxShadow: shouldRemind ? '0 4px 16px rgba(217, 119, 6, 0.35)' : '0 4px 16px rgba(11, 116, 246, 0.3)',
+              boxShadow: shouldRemind ? '0 4px 16px rgba(217, 119, 6, 0.35)' : '0 4px 16px rgba(16, 185, 129, 0.3)',
               transition: 'all 0.2s ease'
             }}
             onMouseOver={(e) => {
               if (!loading) e.currentTarget.style.background = shouldRemind ? '#B45309' : '#0963D2';
             }}
             onMouseOut={(e) => {
-              if (!loading) e.currentTarget.style.background = shouldRemind ? '#D97706' : '#0B74F6';
+              if (!loading) e.currentTarget.style.background = shouldRemind ? '#D97706' : '#10b981';
             }}
           >
             <LogOut size={18} /> {shouldRemind ? 'End Attendance' : 'End Work'}
@@ -311,7 +311,7 @@ export default function AttendanceDashboardCard({
           }}
           onMouseOver={(e) => {
             e.currentTarget.style.background = '#F9FAFB';
-            e.currentTarget.style.color = '#0B74F6';
+            e.currentTarget.style.color = '#10b981';
           }}
           onMouseOut={(e) => {
             e.currentTarget.style.background = 'transparent';
@@ -343,7 +343,7 @@ export default function AttendanceDashboardCard({
           }}
           onMouseOver={(e) => {
             e.currentTarget.style.background = '#F9FAFB';
-            e.currentTarget.style.color = '#0B74F6';
+            e.currentTarget.style.color = '#10b981';
           }}
           onMouseOut={(e) => {
             e.currentTarget.style.background = 'transparent';

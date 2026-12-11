@@ -453,7 +453,7 @@ export default function BiometricManagementModal({ isOpen, onClose, employee = n
         {/* Header */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', borderBottom: `1px solid ${C.border}`, paddingBottom: '16px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <FaUserShield style={{ fontSize: '24px', color: C.teal || '#0F766E' }} />
+            <FaUserShield style={{ fontSize: '24px', color: C.teal || '#1e40af' }} />
             <div>
               <h2 style={{ fontSize: '17px', fontWeight: 900, margin: 0, color: C.text }}>
                 BIOMETRIC ENROLLMENT DESK
@@ -491,9 +491,9 @@ export default function BiometricManagementModal({ isOpen, onClose, employee = n
                     <div>
                       <span style={{
                         padding: '6px 14px', borderRadius: '10px', fontSize: '12px', fontWeight: 900,
-                        background: statusData?.is_enrolled ? '#D1FAE5' : '#FEF3C7',
-                        color: statusData?.is_enrolled ? '#065F46' : '#92400E',
-                        border: `1px solid ${statusData?.is_enrolled ? '#6EE7B7' : '#FCD34D'}`
+                        background: statusData?.is_enrolled ? '#dbeafe' : '#FEF3C7',
+                        color: statusData?.is_enrolled ? '#1e3a8a' : '#92400E',
+                        border: `1px solid ${statusData?.is_enrolled ? '#93c5fd' : '#FCD34D'}`
                       }}>
                         {statusData?.is_enrolled ? '✓ BIOMETRIC ENROLLED (ACTIVE)' : '⚠️ FACE VERIFICATION MISSING'}
                       </span>
@@ -575,7 +575,7 @@ export default function BiometricManagementModal({ isOpen, onClose, employee = n
                   <button
                     onClick={() => setShowReEnrollModal(true)}
                     style={{
-                      padding: '10px 18px', borderRadius: '12px', background: C.teal || '#0F766E',
+                      padding: '10px 18px', borderRadius: '12px', background: C.teal || '#1e40af',
                       color: '#fff', border: 'none', fontWeight: 800, fontSize: '12.5px',
                       cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px',
                       boxShadow: '0 4px 12px rgba(15,118,110,0.3)'
@@ -588,17 +588,17 @@ export default function BiometricManagementModal({ isOpen, onClose, employee = n
                 {/* Signed Image Preview Box */}
                 {signedPreviewUrl && (
                   <div style={{ background: '#0F172A', borderRadius: '16px', padding: '16px', textAlign: 'center', marginBottom: '20px' }}>
-                    <div style={{ color: '#2DD4BF', fontSize: '11px', fontWeight: 800, marginBottom: '8px' }}>
+                    <div style={{ color: '#38bdf8', fontSize: '11px', fontWeight: 800, marginBottom: '8px' }}>
                       🔒 AUTHORIZED SIGNED S3 BIOMETRIC PREVIEW (EXPIRES IN 5 MINUTES)
                     </div>
-                    <img src={signedPreviewUrl} alt="Face Reference Preview" style={{ maxWidth: '220px', maxHeight: '220px', borderRadius: '12px', objectFit: 'cover', border: '2px solid #0F766E' }} />
+                    <img src={signedPreviewUrl} alt="Face Reference Preview" style={{ maxWidth: '220px', maxHeight: '220px', borderRadius: '12px', objectFit: 'cover', border: '2px solid #1e40af' }} />
                   </div>
                 )}
 
                 {/* Re-Enrollment Modal Box */}
                 {showReEnrollModal && (
-                  <div style={{ background: C.card, border: `2px solid ${C.teal || '#0F766E'}`, borderRadius: '18px', padding: '20px', marginBottom: '20px' }}>
-                    <h4 style={{ fontSize: '15px', fontWeight: 900, margin: '0 0 8px 0', color: C.teal || '#0F766E', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <div style={{ background: C.card, border: `2px solid ${C.teal || '#1e40af'}`, borderRadius: '18px', padding: '20px', marginBottom: '20px' }}>
+                    <h4 style={{ fontSize: '15px', fontWeight: 900, margin: '0 0 8px 0', color: C.teal || '#1e40af', display: 'flex', alignItems: 'center', gap: '6px' }}>
                       <FaExclamationTriangle color="#F59E0B" /> Super Admin Biometric Re-Enrollment
                     </h4>
                     <p style={{ fontSize: '12px', color: C.textMid, margin: '0 0 16px 0' }}>
@@ -619,7 +619,7 @@ export default function BiometricManagementModal({ isOpen, onClose, employee = n
                           <button
                             onClick={handleStartReEnrollment}
                             disabled={submittingReEnroll}
-                            style={{ background: C.teal || '#0F766E', color: '#fff', border: 'none', padding: '10px 18px', borderRadius: '10px', fontWeight: 800, fontSize: '12.5px', cursor: 'pointer' }}
+                            style={{ background: C.teal || '#1e40af', color: '#fff', border: 'none', padding: '10px 18px', borderRadius: '10px', fontWeight: 800, fontSize: '12.5px', cursor: 'pointer' }}
                           >
                             {submittingReEnroll ? 'Creating Session...' : 'Generate Re-Enrollment Session Token →'}
                           </button>
@@ -634,7 +634,7 @@ export default function BiometricManagementModal({ isOpen, onClose, employee = n
                       </div>
                     ) : (
                       <form onSubmit={handleCommitReEnrollment}>
-                        <div style={{ background: '#F0FDF4', border: '1px solid #BBF7D0', padding: '10px', borderRadius: '10px', fontSize: '12px', color: '#166534', fontWeight: 700, marginBottom: '14px' }}>
+                        <div style={{ background: '#eff6ff', border: '1px solid #bfdbfe', padding: '10px', borderRadius: '10px', fontSize: '12px', color: '#1e40af', fontWeight: 700, marginBottom: '14px' }}>
                           ✓ Session Active. Select new face image file to commit replacement:
                         </div>
                         <input
@@ -648,7 +648,7 @@ export default function BiometricManagementModal({ isOpen, onClose, employee = n
                           <button
                             type="submit"
                             disabled={submittingReEnroll}
-                            style={{ background: C.teal || '#0F766E', color: '#fff', border: 'none', padding: '12px 20px', borderRadius: '10px', fontWeight: 900, fontSize: '13px', cursor: 'pointer' }}
+                            style={{ background: C.teal || '#1e40af', color: '#fff', border: 'none', padding: '12px 20px', borderRadius: '10px', fontWeight: 900, fontSize: '13px', cursor: 'pointer' }}
                           >
                             {submittingReEnroll ? 'Committing New Reference...' : 'Commit & Lock New Reference'}
                           </button>
@@ -701,8 +701,8 @@ export default function BiometricManagementModal({ isOpen, onClose, employee = n
                               <td style={{ padding: '8px 12px' }}>
                                 <span style={{
                                   padding: '2px 6px', borderRadius: '4px', fontSize: '10.5px', fontWeight: 800,
-                                  background: rem.status === 'COMPLETED' ? '#D1FAE5' : rem.status === 'SEEN' ? '#DBEAFE' : '#FEF3C7',
-                                  color: rem.status === 'COMPLETED' ? '#065F46' : rem.status === 'SEEN' ? '#1E40AF' : '#92400E'
+                                  background: rem.status === 'COMPLETED' ? '#dbeafe' : rem.status === 'SEEN' ? '#DBEAFE' : '#FEF3C7',
+                                  color: rem.status === 'COMPLETED' ? '#1e3a8a' : rem.status === 'SEEN' ? '#1E40AF' : '#92400E'
                                 }}>
                                   {rem.status || 'SENT'}
                                 </span>
@@ -798,9 +798,9 @@ export default function BiometricManagementModal({ isOpen, onClose, employee = n
               {reminderAlert && (
                 <div style={{
                   padding: '10px 14px', borderRadius: '10px', fontSize: '12px', fontWeight: 700, marginBottom: '14px',
-                  background: reminderAlert.type === 'success' ? '#D1FAE5' : '#FEE2E2',
-                  color: reminderAlert.type === 'success' ? '#065F46' : '#991B1B',
-                  border: `1px solid ${reminderAlert.type === 'success' ? '#6EE7B7' : '#FCA5A5'}`
+                  background: reminderAlert.type === 'success' ? '#dbeafe' : '#FEE2E2',
+                  color: reminderAlert.type === 'success' ? '#1e3a8a' : '#991B1B',
+                  border: `1px solid ${reminderAlert.type === 'success' ? '#93c5fd' : '#FCA5A5'}`
                 }}>
                   {reminderAlert.text}
                 </div>

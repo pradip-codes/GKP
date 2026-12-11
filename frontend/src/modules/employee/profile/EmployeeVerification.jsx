@@ -720,8 +720,8 @@ export default function EmployeeVerification() {
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px', flexWrap: 'wrap' }}>
               <span style={{
                 fontSize: '10px', fontWeight: 800, padding: '3px 8px', borderRadius: '5px',
-                background: isOverallVerified ? C.greenLight : (allStepsReady ? '#E0F2FE' : C.goldLight),
-                color: isOverallVerified ? C.green : (allStepsReady ? '#0369A1' : C.gold),
+                background: isOverallVerified ? C.greenLight : (allStepsReady ? '#d1fae5' : C.goldLight),
+                color: isOverallVerified ? C.green : (allStepsReady ? '#047857' : C.gold),
                 textTransform: 'uppercase'
               }}>
                 {isOverallVerified ? 'ALL VERIFIED' : (allStepsReady ? 'READY' : 'IN PROGRESS')}
@@ -747,7 +747,7 @@ export default function EmployeeVerification() {
               onClick={handleSubmitVerification}
               style={{
                 padding: '10px 18px', borderRadius: '8px', border: 'none',
-                background: isOverallVerified ? C.green : (allStepsReady ? C.teal : '#0284C7'),
+                background: isOverallVerified ? C.green : (allStepsReady ? C.teal : '#059669'),
                 color: '#ffffff', fontWeight: 700, fontSize: '13px',
                 cursor: (submittingVerification || isOverallVerified) ? 'not-allowed' : 'pointer',
                 display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px',

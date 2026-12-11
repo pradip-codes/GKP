@@ -46,6 +46,7 @@ export default function RegisterScreen() {
   useTranslation(); // subscribe to language changes
   const { loginSession } = useAuth();
   const { colors, isDark } = useTheme();
+  const primary = '#047857';
 
   const [showWelcome, setShowWelcome] = useState(true);
   const [currentStep, setCurrentStep] = useState(0);
@@ -241,7 +242,7 @@ export default function RegisterScreen() {
           <View style={styles.welcomeHeader}>
             <Text style={[styles.welcomeTitle, { color: colors.text }]}>
               Welcome to{' '}
-              <Text style={{ color: colors.primary }}>{i18n.t('register.gharkapaisa','GharKaPaisa')} </Text>
+              <Text style={{ color: primary }}>{i18n.t('register.gharkapaisa','GharKaPaisa')} </Text>
             </Text>
             <Text style={[styles.welcomeSubtitle, { color: colors.textLight }]}>
               India's Trusted Financial Partner Platform
@@ -263,7 +264,7 @@ export default function RegisterScreen() {
           {/* Bottom actions */}
           <View style={styles.welcomeActions}>
             <TouchableOpacity
-              style={[styles.welcomePrimaryBtn, { backgroundColor: colors.primary }]}
+              style={[styles.welcomePrimaryBtn, { backgroundColor: primary }]}
               onPress={() => setShowWelcome(false)}
               activeOpacity={0.85}
             >
@@ -275,7 +276,7 @@ export default function RegisterScreen() {
               onPress={() => router.replace('/(auth)/login')}
               activeOpacity={0.7}
             >
-              <Text style={[styles.welcomeLoginLink, { color: colors.primary }]}>
+              <Text style={[styles.welcomeLoginLink, { color: primary }]}>
                 Already have an account? Sign In
               </Text>
             </TouchableOpacity>
@@ -292,7 +293,7 @@ export default function RegisterScreen() {
         <ScrollView contentContainerStyle={styles.successScroll}>
           <View style={[styles.successCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <View style={styles.successIconCircle}>
-              <Icon name="check-circle" size={40} color={colors.primary} />
+              <Icon name="check-circle" size={40} color={primary} />
             </View>
             <Text style={[styles.successTitle, { color: colors.text }]}>{i18n.t('register.welcome_to_gharkapaisa','Welcome to GharKaPaisa!')} </Text>
             <Text style={[styles.successSubtitle, { color: colors.textMid }]}>
@@ -302,12 +303,12 @@ export default function RegisterScreen() {
             {successData.partner_code && (
               <View style={[styles.codeBox, { backgroundColor: colors.bgSecondary, borderColor: colors.border }]}>
                 <Text style={[styles.codeBoxLabel, { color: colors.textLight }]}>{i18n.t('register.your_partner_code','YOUR PARTNER CODE')} </Text>
-                <Text style={[styles.codeBoxValue, { color: colors.primary }]}>{successData.partner_code}</Text>
+                <Text style={[styles.codeBoxValue, { color: primary }]}>{successData.partner_code}</Text>
               </View>
             )}
 
             <TouchableOpacity
-              style={[styles.primaryActionBtn, { backgroundColor: colors.primary }]}
+              style={[styles.primaryActionBtn, { backgroundColor: primary }]}
               onPress={() => router.replace('/(app)/partner-dashboard')}
               activeOpacity={0.85}
             >
@@ -346,7 +347,7 @@ export default function RegisterScreen() {
             onPress={() => router.replace('/(auth)/login')}
             activeOpacity={0.7}
           >
-            <Text style={[styles.signInLink, { color: colors.primary }]}>{i18n.t('register.sign_in','Sign In')} </Text>
+            <Text style={[styles.signInLink, { color: primary }]}>{i18n.t('register.sign_in','Sign In')} </Text>
           </TouchableOpacity>
         </View>
 
@@ -382,12 +383,12 @@ export default function RegisterScreen() {
                           styles.stepCircle,
                           {
                             backgroundColor: isActive
-                              ? colors.primary
+                              ? primary
                               : isCompleted
                               ? '#10B981'
                               : colors.bgSecondary,
                             borderColor: isActive
-                              ? colors.primary
+                              ? primary
                               : isCompleted
                               ? '#10B981'
                               : colors.border,
@@ -412,7 +413,7 @@ export default function RegisterScreen() {
                           styles.stepNodeLabel,
                           {
                             color: isActive
-                              ? colors.primary
+                              ? primary
                               : isCompleted
                               ? colors.text
                               : colors.textLight,
@@ -552,8 +553,8 @@ export default function RegisterScreen() {
                           style={[
                             styles.companyPill,
                             {
-                              backgroundColor: selected ? `${colors.primary}15` : colors.bgSecondary,
-                              borderColor: selected ? colors.primary : colors.border,
+                              backgroundColor: selected ? `${primary}15` : colors.bgSecondary,
+                              borderColor: selected ? primary : colors.border,
                             },
                           ]}
                           onPress={() => updateField('companyType', type.value)}
@@ -561,7 +562,7 @@ export default function RegisterScreen() {
                           <Text
                             style={[
                               styles.companyPillText,
-                              { color: selected ? colors.primary : colors.text, fontWeight: selected ? '800' : '600' },
+                              { color: selected ? primary : colors.text, fontWeight: selected ? '800' : '600' },
                             ]}
                           >
                             {type.label}
@@ -723,8 +724,8 @@ export default function RegisterScreen() {
                     style={[
                       styles.checkbox,
                       {
-                        backgroundColor: form.termsAgreed ? colors.primary : colors.bgSecondary,
-                        borderColor: form.termsAgreed ? colors.primary : colors.border,
+                        backgroundColor: form.termsAgreed ? primary : colors.bgSecondary,
+                        borderColor: form.termsAgreed ? primary : colors.border,
                       },
                     ]}
                   >
@@ -732,8 +733,8 @@ export default function RegisterScreen() {
                   </View>
                   <Text style={[styles.termsText, { color: colors.textMid }]}>
                     I confirm that the details provided are accurate and I agree to the{' '}
-                    <Text style={{ color: colors.primary, fontWeight: '700' }}>{i18n.t('register.terms_conditions','Terms & Conditions')} </Text> and{' '}
-                    <Text style={{ color: colors.primary, fontWeight: '700' }}>{i18n.t('register.privacy_policy','Privacy Policy')} </Text>.
+                    <Text style={{ color: primary, fontWeight: '700' }}>{i18n.t('register.terms_conditions','Terms & Conditions')} </Text> and{' '}
+                    <Text style={{ color: primary, fontWeight: '700' }}>{i18n.t('register.privacy_policy','Privacy Policy')} </Text>.
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -752,7 +753,7 @@ export default function RegisterScreen() {
               )}
 
               <TouchableOpacity
-                style={[styles.nextBtn, { backgroundColor: colors.primary }]}
+                style={[styles.nextBtn, { backgroundColor: primary }]}
                 onPress={handleNext}
                 disabled={loading}
                 activeOpacity={0.85}
@@ -795,7 +796,7 @@ export default function RegisterScreen() {
                     style={[
                       styles.bankOption,
                       { backgroundColor: colors.bgSecondary, borderColor: colors.border },
-                      form.bankName === bank && { backgroundColor: `${colors.primary}15`, borderColor: colors.primary },
+                      form.bankName === bank && { backgroundColor: `${primary}15`, borderColor: primary },
                     ]}
                     onPress={() => {
                       updateField('bankName', bank);
@@ -804,7 +805,7 @@ export default function RegisterScreen() {
                     activeOpacity={0.7}
                   >
                     <Text style={[styles.bankOptionText, { color: colors.text }]}>{bank}</Text>
-                    {form.bankName === bank && <Icon name="check" size={16} color={colors.primary} />}
+                    {form.bankName === bank && <Icon name="check" size={16} color={primary} />}
                   </TouchableOpacity>
                 ))}
               </ScrollView>
@@ -1130,7 +1131,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderRadius: 12,
     paddingVertical: 12,
-    shadowColor: '#1B74BB',
+    shadowColor: '#047857',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.25,
     shadowRadius: 10,

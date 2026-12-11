@@ -456,3 +456,21 @@ export const createEmployeeReferral = async (payload: {
     throw err.response?.data || { success: false, message: 'Failed to save referral' };
   }
 };
+
+export const assignEmployeeReferralToHr = async (referralId: string, preferred_hr_id: string) => {
+  try {
+    const res = await apiClient.post(`/employee-referrals/${referralId}/assign`, { preferred_hr_id });
+    return res.data;
+  } catch (err: any) {
+    throw err.response?.data || { success: false, message: 'Failed to assign referral to HR' };
+  }
+};
+
+export const markReferralBonusCredited = async (referralId: string) => {
+  try {
+    const res = await apiClient.post(`/employee-referrals/${referralId}/bonus-credit`);
+    return res.data;
+  } catch (err: any) {
+    throw err.response?.data || { success: false, message: 'Failed to mark referral bonus credited' };
+  }
+};

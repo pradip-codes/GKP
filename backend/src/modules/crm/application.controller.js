@@ -982,11 +982,11 @@ const syncEmployeeIncentiveLifecycle = async (dbOrClient, application, appFileGe
     ON CONFLICT (application_id) WHERE application_id IS NOT NULL DO UPDATE SET
       amount = EXCLUDED.amount,
       status = CASE 
-        WHEN employee_incentive_transactions.status IN ('RELEASE', 'RELEASED', 'PAID', 'COMPLETED') THEN employee_incentive_transactions.status
+        WHEN UPPER(employee_incentive_transactions.status::text) IN ('RELEASE', 'RELEASED', 'PAID', 'COMPLETED') THEN employee_incentive_transactions.status
         ELSE EXCLUDED.status
       END,
       hold_reason = CASE 
-        WHEN employee_incentive_transactions.status IN ('RELEASE', 'RELEASED', 'PAID', 'COMPLETED') THEN employee_incentive_transactions.hold_reason
+        WHEN UPPER(employee_incentive_transactions.status::text) IN ('RELEASE', 'RELEASED', 'PAID', 'COMPLETED') THEN employee_incentive_transactions.hold_reason
         ELSE EXCLUDED.hold_reason
       END,
       updated_at = NOW()
@@ -4614,6 +4614,8 @@ const exportApplicationsCSV = async (req, res, next) => {
 
         SELECT 
           COALESCE(NULLIF(l.lead_number, ''), CONCAT('LEAD-', UPPER(SUBSTRING(l.id::text, 1, 8)))) as app_number,
+          NULL::text as sales_claimed_by,
+          NULL::text as sales_claimed_by_name,
           COALESCE(NULLIF(l.customer_name, ''), NULLIF(c.full_name, ''), 'Customer') as customer_name,
           COALESCE(NULLIF(l.mobile, ''), NULLIF(l.customer_mobile, ''), c.mobile) as customer_mobile,
           c.email as customer_email,
@@ -6926,10 +6928,24 @@ const releaseCommission = async (req, res, next) => {
       client
     );
 
-    // 3. Call releaseHold to transition funds to Available Balance
+    // 3. Call releaseHold to transition funds to Available Balance.
+    // Release only the amount this partner actually holds — on team splits the
+    // child holds childPct and the parent holds parentPct separately, so the
+    // full commission_amount would over-credit the child.
+    const { rows: [heldRow] } = await client.query(`
+      SELECT COALESCE(SUM(credit), 0)::numeric as held_amount
+      FROM wallet_ledger
+      WHERE partner_id = $1 AND application_id = $2
+        AND LOWER(status) IN ('pending', 'pending approval')
+        AND transaction_type IN ('PERSONAL_COMMISSION', 'TEAM_COMMISSION', 'OVERRIDE_COMMISSION', 'REFERRAL_BONUS')
+    `, [app.partner_id, id]);
+    const releaseAmount = parseFloat(heldRow?.held_amount || 0) > 0
+      ? parseFloat(heldRow.held_amount)
+      : commissionAmount;
+
     await releaseHold(
       app.partner_id,
-      commissionAmount,
+      releaseAmount,
       {
         txn_id: childTxn?.id || null,
         application_id: id,

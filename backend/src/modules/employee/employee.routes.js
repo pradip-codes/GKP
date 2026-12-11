@@ -760,6 +760,25 @@ router.get('/profile', async (req, res, next) => {
   }
 });
 
+// POST /api/v1/employee/profile/photo — Upload own profile photo
+router.post('/profile/photo', upload.single('photo'), async (req, res, next) => {
+  try {
+    const empId = req.employee.id;
+    if (!req.file) return res.status(400).json({ success: false, message: 'Photo file is required' });
+
+    const { url, key } = await uploadToS3(req.file.buffer, req.file.originalname, `employee-profile/${empId}`);
+    const { getCloudFrontUrl } = require('../../services/aws/s3.service.js');
+    const photoUrl = getCloudFrontUrl(url) || url;
+
+    await query(`UPDATE employees SET profile_photo_url = $1, updated_at = NOW() WHERE id = $2`, [photoUrl, empId]);
+    await cache.del(`employee:profile:${empId}`).catch(() => {});
+
+    return res.json({ success: true, message: 'Profile photo uploaded successfully', data: { url: photoUrl, key } });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // POST /api/v1/employee/joining-form — Submit Joining Registration Form
 router.post('/joining-form', async (req, res, next) => {
   try {
@@ -1588,8 +1607,8 @@ router.get('/incentives', resolveEmployee, async (req, res, next) => {
 
     const stats = await query(`
       SELECT 
-        COALESCE(SUM(amount) FILTER (WHERE status IN ('RELEASE', 'RELEASED', 'PAID', 'COMPLETED')), 0) as total_paid,
-        COALESCE(SUM(amount) FILTER (WHERE status IN ('PENDING', 'HOLD', 'ON_HOLD', 'HELD')), 0) as pending_incentive,
+        COALESCE(SUM(amount) FILTER (WHERE UPPER(status::text) IN ('RELEASE', 'RELEASED', 'PAID', 'COMPLETED')), 0) as total_paid,
+        COALESCE(SUM(amount) FILTER (WHERE UPPER(status::text) IN ('PENDING', 'HOLD', 'ON_HOLD', 'HELD', 'HELD_APPFILE_PENDING', 'HELD_TARGET_PENDING', 'IN_REVIEW')), 0) as pending_incentive,
         COUNT(*) as total_leads_converted
       FROM employee_incentive_transactions
       WHERE employee_id = $1
