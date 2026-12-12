@@ -160,19 +160,19 @@ async function provisionStaffEmployeeRecord(params) {
         designation, department, branch_office, joining_date, employment_type,
         offered_salary, employee_status, activation_status, created_at, updated_at
       )
-      SELECT $1, $2::uuid, $3,
-             CASE WHEN $4::text IS NOT NULL
-                    AND NOT EXISTS (SELECT 1 FROM employees e2 WHERE e2.mobile_number = $4)
-                  THEN $4 ELSE $10 END,
+      SELECT $1::varchar, $2::uuid, $3::varchar,
+             CASE WHEN $4::varchar IS NOT NULL
+                    AND NOT EXISTS (SELECT 1 FROM employees e2 WHERE e2.mobile_number = $4::varchar)
+                  THEN $4::varchar ELSE $10::varchar END,
              NULL,
-             CASE WHEN $5::text IS NOT NULL
-                    AND NOT EXISTS (SELECT 1 FROM employees e2 WHERE e2.email_id = $5)
-                  THEN $5 ELSE $11 END,
-             $6, $7, $8,
+             CASE WHEN $5::varchar IS NOT NULL
+                    AND NOT EXISTS (SELECT 1 FROM employees e2 WHERE e2.email_id = $5::varchar)
+                  THEN $5::varchar ELSE $11::varchar END,
+             $6::varchar, $7::varchar, $8::varchar,
              COALESCE($9::date, CURRENT_DATE),
              'Full-time', 0, 'ACTIVE', 'APPROVED', NOW(), NOW()
       WHERE NOT EXISTS (SELECT 1 FROM employees e3 WHERE e3.user_id = $2::uuid)
-        AND NOT EXISTS (SELECT 1 FROM employees e4 WHERE e4.employee_id = $1)
+        AND NOT EXISTS (SELECT 1 FROM employees e4 WHERE e4.employee_id = $1::varchar)
       RETURNING id, employee_id`,
       [code, userId, name, userMobile, userEmail, desig, dept, branch, joinDate, placeholderMobile, placeholderEmail]
     );
