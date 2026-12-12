@@ -7,6 +7,7 @@ const { success, created, error, paginate, notFound } = require('../../utils/res
 const { normalizeBranchOffice, isValidBranchOffice } = require('../../constants/branches');
 const logger = require('../../config/logger');
 const cache = require('../../services/cache.service');
+const { provisionStaffEmployeeRecord } = require('../../services/staffEmployeeProvision.service');
 const isUuid = (str) => typeof str === 'string' && /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(str.trim());
 
 const resolveBankId = async (bId, client = null) => {
@@ -353,6 +354,22 @@ const createAdmin = async (req, res, next) => {
           employee_status = 'ACTIVE',
           activation_status = 'APPROVED'
       `, [uniqueEmployeeId, dbUser.id, fullName, formattedMobile, email, designation || 'Administrator', department || 'Operations']).catch(e => logger.warn('Employees sync note for Admin:', e.message));
+    }
+
+    // Safety net: guarantee an ACTIVE employees record for staff roles so they
+    // appear in Employee Attendance / Manual Mark and cannot bypass the gate.
+    // Idempotent — skips when a record already exists for this user.
+    if (['ADMIN', 'HR'].includes(normRole)) {
+      await provisionStaffEmployeeRecord({
+        userId: dbUser.id,
+        role: normRole,
+        fullName,
+        email,
+        mobile: formattedMobile,
+        designation: designation || (normRole === 'HR' ? 'HR Manager' : 'Administrator'),
+        department: department || (normRole === 'HR' ? 'Human Resources' : 'Operations'),
+        branchOffice: normBranch,
+      });
     }
 
     const isNewUserOpHead = ['Operational Head', 'OPERATIONAL_HEAD', 'OPERATIONAL HEAD', 'OPERATIONS HEAD', 'OPERATIONS_HEAD'].includes(dbUser.designation)

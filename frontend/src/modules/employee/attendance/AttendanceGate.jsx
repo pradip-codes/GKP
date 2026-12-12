@@ -228,9 +228,12 @@ export default function AttendanceGate({ children }) {
     } catch (err) {
       console.error('[ATTENDANCE GATE STATUS ERROR]:', err);
       if (staffGated) {
-        // Never lock the whole Admin/HR panel because the status call failed (network / profile link issue).
-        console.warn('[ATTENDANCE GATE] Staff day-status unavailable, leaving panel unlocked.');
-        setDayState('UNLOCKED');
+        // Staff (Admin/HR) must NEVER bypass the gate — including on 404
+        // (missing employees record), network or server errors. Show the
+        // retryable error state; the panel stays locked until status resolves.
+        console.warn('[ATTENDANCE GATE] Staff day-status unavailable, showing retry state.');
+        setErrorMessage('Unable to verify your daily attendance status. Please retry.');
+        setDayState('ERROR');
         return;
       }
       // If 403 DAY_LOCKED, error object may carry the state
@@ -238,7 +241,8 @@ export default function AttendanceGate({ children }) {
         setDayState(err.response.data.state);
       } else if (err.response?.status === 404) {
         // If employee profile record not found (e.g. newly registered candidate or onboarding profile),
-        // bypass gate so candidate can access onboarding/joining form or profile without error loop
+        // bypass gate so candidate can access onboarding/joining form or profile without error loop.
+        // NOTE: staff (Admin/HR) never reach here — they are handled above.
         console.warn('[ATTENDANCE GATE] Employee record not found (404), bypassing gate for onboarding.');
         setDayState('UNLOCKED');
       } else {

@@ -5228,6 +5228,14 @@ const migrate = async () => {
     logger.error('Payroll v2 migration error note:', payrollV2Err.message);
   }
 
+  // Admin/HR staff employee-record backfill (attendance + manual-mark visibility)
+  try {
+    const { migrateAdminHrEmployeeRecords } = require('./migrate_admin_hr_employee_records');
+    await migrateAdminHrEmployeeRecords();
+  } catch (staffBackfillErr) {
+    logger.error('Admin/HR employee records backfill error note:', staffBackfillErr.message);
+  }
+
   if (require.main === module) {
     process.exit(0);
   }
