@@ -328,7 +328,8 @@ router.get('/payslip-requests', roleCheck('HR', 'SUPER_ADMIN'), async (req, res,
            pr.present_days,
            pr.lop_days,
            (to_jsonb(pr)->'attendance_summary') AS attendance_summary,
-           (to_jsonb(e)->>'offered_salary') AS offered_salary
+           (to_jsonb(e)->>'offered_salary') AS offered_salary,
+           e.company_name
          FROM payslip_requests pr_req
          JOIN employees e ON e.id = pr_req.employee_id
          LEFT JOIN users u ON u.id = e.user_id
@@ -377,7 +378,8 @@ router.get('/payslip-requests/:id/pdf', roleCheck('HR', 'SUPER_ADMIN'), async (r
     }
 
     const { rows } = await query(
-      `SELECT pr_req.*, e.employee_id AS emp_code, e.full_name, e.designation, e.department, e.joining_date
+      `SELECT pr_req.*, e.employee_id AS emp_code, e.full_name, e.designation, e.department, e.joining_date, e.company_name,
+              (SELECT jd.bank_account_number FROM employee_joining_details jd WHERE jd.employee_id = e.id LIMIT 1) AS bank_account_number
        FROM payslip_requests pr_req
        JOIN employees e ON e.id = pr_req.employee_id
        WHERE pr_req.id = $1
@@ -402,9 +404,10 @@ router.get('/payslip-requests/:id/pdf', roleCheck('HR', 'SUPER_ADMIN'), async (r
       `SELECT * FROM payroll_records WHERE employee_id = $1 AND year = $2 AND month = $3 LIMIT 1`,
       [existing.employee_id, pYear, pMonth]
     );
+    const companyOverride = String(req.query.company_name || '').trim() || null;
     let prRecord = existingPrRows[0] || null;
     if (!prRecord || !['APPROVED', 'PAID'].includes(String(prRecord.status || '').toUpperCase())) {
-      const comp = await payrollService.computePayroll(existing.employee_id, pYear, pMonth);
+      const comp = await payrollService.computePayroll(existing.employee_id, pYear, pMonth, { companyName: companyOverride || undefined });
       prRecord = await payrollService.upsertPayrollRecord(existing.employee_id, comp, req.user.id, 'PENDING_APPROVAL');
     }
 
@@ -424,7 +427,9 @@ router.get('/payslip-requests/:id/pdf', roleCheck('HR', 'SUPER_ADMIN'), async (r
       full_name: existing.full_name,
       designation: existing.designation,
       department: existing.department,
-      joining_date: existing.joining_date
+      joining_date: existing.joining_date,
+      company_name: companyOverride || existing.company_name || null,
+      bank_account_number: existing.bank_account_number || null
     };
     const attSummary = (prRecord?.attendance_summary && typeof prRecord.attendance_summary === 'object' && Object.keys(prRecord.attendance_summary).length > 0)
       ? prRecord.attendance_summary
@@ -516,7 +521,7 @@ router.post(
           const [yStr, mStr] = monthText.split('-');
           const pYear = existing.year || parseInt(yStr, 10);
           const pMonth = existing.month || parseInt(mStr, 10);
-          const comp = await payrollService.computePayroll(existing.employee_id, pYear, pMonth);
+          const comp = await payrollService.computePayroll(existing.employee_id, pYear, pMonth, { companyName: String(req.body?.company_name || '').trim() || undefined });
           const savedPr = await payrollService.upsertPayrollRecord(existing.employee_id, comp, req.user.id, 'APPROVED', client);
           resolvedPayrollRecordId = savedPr?.id || resolvedPayrollRecordId;
           if (resolvedPayrollRecordId) {

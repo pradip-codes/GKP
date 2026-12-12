@@ -374,7 +374,7 @@ export default function EmployeePayslip() {
           {/* Header */}
           <div style={{ background: '#FFFFFF', color: '#111827', padding: isMobile ? '20px' : '24px 32px', borderBottom: '1px solid #E5E7EB', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexDirection: isMobile ? 'column' : 'row', gap: '12px' }}>
             <div>
-              <h2 style={{ margin: '0 0 4px 0', fontSize: '19px', fontWeight: 900, color: '#111827' }}>Yohesa Marketing And Consultation Pvt Ltd</h2>
+              <h2 style={{ margin: '0 0 4px 0', fontSize: '19px', fontWeight: 900, color: '#111827' }}>{detail.employee?.company_name || 'Yohesa Marketing And Consultation Pvt Ltd'}</h2>
               <p style={{ margin: 0, fontSize: '12px', color: '#4B5563' }}>Rajnandani Tower, 401-4010, Fourth Floor, Above HDFC Bank, Dighi, Pune - 411015</p>
             </div>
             <div style={{ textAlign: isMobile ? 'left' : 'right' }}>
@@ -408,15 +408,7 @@ export default function EmployeePayslip() {
               {[
                 ['Total Working Days', Number(detail.workingDays ?? detail.attendanceSummary?.workingDays ?? 0).toFixed(1)],
                 ['Present Days', Number(detail.presentDays ?? detail.attendanceSummary?.presentDays ?? 0).toFixed(1)],
-                ['Paid Leave Days', String(detail.leaveDays ?? detail.attendanceSummary?.leaveDays ?? 0)],
-                ['Unpaid Leave Days', String(detail.lopDays ?? detail.attendanceSummary?.lopDays ?? 0)],
-                ['Absent Days', Number(detail.attendanceSummary?.absentDays ?? detail.attendanceSummary?.raw?.ABSENT ?? 0).toFixed(1)],
-                ['Half Days', Number(detail.attendanceSummary?.halfDays ?? detail.attendanceSummary?.raw?.HALF_DAY ?? 0).toFixed(1)],
-                ['Late Marks', String(detail.lateCount ?? detail.attendanceSummary?.lateCount ?? 0)],
-                ['Holidays', Number(detail.attendanceSummary?.holidays ?? detail.attendanceSummary?.raw?.HOLIDAY ?? 0).toFixed(1)],
-                ['Week Off Days', String(detail.attendanceSummary?.weekOffDays ?? 0)],
-                ['Total Overtime Hours', `${Number(detail.overtimeHours ?? detail.attendanceSummary?.overtimeHours ?? 0).toFixed(2)} hrs`],
-                ['Total Payable Days', Number(detail.attendanceSummary?.payableDays ?? Math.max(0, (detail.workingDays ?? 0) - (detail.lopDays ?? 0))).toFixed(1)]
+                ['Bank Account No', detail.employee?.bank_account_number || '-']
               ].map(([k, v]) => (
                 <div key={k} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12.5px', padding: '3px 0' }}>
                   <span style={{ color: C.textMid }}>{k}</span>

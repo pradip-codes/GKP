@@ -40,6 +40,12 @@ export default function HRPayslipRequests() {
   const [previewUrl, setPreviewUrl] = useState('');
   const [previewLoading, setPreviewLoading] = useState(false);
   const [previewError, setPreviewError] = useState('');
+  const [companyName, setCompanyName] = useState('Yohesa Marketing And Consultation Pvt Ltd');
+  const COMPANIES = [
+    'Yohesa Marketing And Consultation Pvt Ltd',
+    'Yohesa Marketing Solutions',
+    'Yohesa Financial Services'
+  ];
 
   useEffect(() => () => {
     if (previewUrl) window.URL.revokeObjectURL(previewUrl);
@@ -73,6 +79,7 @@ export default function HRPayslipRequests() {
     setPreviewError('');
     try {
       const response = await api.get(`/hr/payslip-requests/${encodeURIComponent(requestId)}/pdf`, {
+        params: { company_name: companyName },
         responseType: 'blob'
       });
       const nextUrl = window.URL.createObjectURL(new Blob([response.data], { type: 'application/pdf' }));
@@ -89,6 +96,8 @@ export default function HRPayslipRequests() {
   };
 
   const openReview = (requestId) => {
+    const req = requests.find((r) => r.id === requestId);
+    setCompanyName(req?.company_name || 'Yohesa Marketing And Consultation Pvt Ltd');
     setReviewingId(requestId);
     setAction('APPROVE');
     setPayrollVerified(false);
@@ -105,6 +114,7 @@ export default function HRPayslipRequests() {
     try {
       const response = await api.post(`/hr/payslip-requests/${encodeURIComponent(requestId)}/review`, {
         action,
+        company_name: companyName,
         payroll_verified: payrollVerified,
         review_note: reviewNote
       });
@@ -260,6 +270,12 @@ export default function HRPayslipRequests() {
                     </label>
                     {action === 'APPROVE' && (
                       <>
+                        <label style={{ display: 'grid', gap: 6, color: C.textMid, fontSize: 13, fontWeight: 700 }}>
+                          Company (payslip header &amp; statutory rules)
+                          <select value={companyName} onChange={(event) => setCompanyName(event.target.value)} style={inputStyle}>
+                            {COMPANIES.map((name) => <option key={name} value={name}>{name}</option>)}
+                          </select>
+                        </label>
                         <label style={{ display: 'flex', gap: 9, alignItems: 'flex-start', color: C.text, fontSize: 13 }}>
                           <input type="checkbox" checked={payrollVerified} onChange={(event) => setPayrollVerified(event.target.checked)} required />
                           I verified this employee’s payroll record and previewed the auto-generated payslip PDF.

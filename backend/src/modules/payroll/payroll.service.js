@@ -1,5 +1,6 @@
 const { query } = require('../../config/database');
 const logger = require('../../config/logger');
+const { resolveCompany, DEFAULT_COMPANY_NAME } = require('./companies');
 
 // ── Config helpers (system_config with defaults) ──────────────────────────────
 async function getPayrollConfig() {
@@ -97,18 +98,25 @@ async function resolveSalaryStructure(employeeId) {
   );
   const offered = parseFloat(emp[0]?.offered_salary) || 0;
   if (offered > 0) {
+    // Updated salary structure: Basic 50% of Gross, HRA 40% of Basic,
+    // Conveyance 10% of Gross, Other Allowance = exact remaining balance.
+    const gross = offered;
+    const basic = Math.round(gross * 0.50);
+    const hra = Math.round(basic * 0.40);
+    const conveyance = Math.round(gross * 0.10);
+    const otherFixed = Math.round(gross - (basic + hra + conveyance));
     return {
       source: 'offered_salary',
       hasSalaryConfig: true,
       offeredSalary: offered,
-      basic: offered,
+      basic,
       da: 0,
-      hra: 0,
-      conveyance: 0,
+      hra,
+      conveyance,
       medicalAllowance: 0,
       specialAllowance: 0,
-      otherFixedAllowance: 0,
-      fixedGross: offered
+      otherFixedAllowance: otherFixed,
+      fixedGross: gross
     };
   }
 
@@ -314,14 +322,17 @@ const round2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
 
 // ── Core computation ──────────────────────────────────────────────────────────
 // Returns the full payroll computation for one employee/month (not persisted).
-async function computePayroll(employeeId, year, month) {
+async function computePayroll(employeeId, year, month, opts = {}) {
   const cfg = await getPayrollConfig();
   const structure = await resolveSalaryStructure(employeeId);
-  const { rows: empRows } = await query(`SELECT joining_date FROM employees WHERE id = $1`, [employeeId])
+  const { rows: empRows } = await query(`SELECT joining_date, company_name FROM employees WHERE id = $1`, [employeeId])
     .catch((e) => {
-      if (e.code === '42703') return { rows: [] };
+      if (e.code === '42703') return query(`SELECT joining_date FROM employees WHERE id = $1`, [employeeId]).catch(() => ({ rows: [] }));
       throw e;
     });
+  // Company selection: explicit override (HR payslip review) > employees.company_name > default
+  const company = resolveCompany(opts.companyName || empRows[0]?.company_name || DEFAULT_COMPANY_NAME);
+  const statutoryCompany = company.statutoryApplicable !== false;
   const attendance = await getAttendanceSummary(employeeId, year, month, empRows[0]?.joining_date || null, cfg.workingDaysType);
   const incentive = await getMonthIncentive(employeeId, year, month);
   const overtime = await getMonthOvertime(employeeId, year, month);
@@ -351,7 +362,7 @@ async function computePayroll(employeeId, year, month) {
 
   const fixedEarnings = round2(basic + da + hra + conveyance + medical + special + otherFixed);
   const grossEarnings = round2(fixedEarnings + incentives + overtimeAmount + bonusAmount + otherEarningsAmount);
-  const statutoryApplies = grossEarnings >= cfg.minSalary;
+  const statutoryApplies = statutoryCompany && grossEarnings >= cfg.minSalary;
 
   // Employee PF: 12% of (Basic + DA) capped at ₹15,000 wage ceiling
   const pfBase = Math.min(basic + da, cfg.pfCeiling);
@@ -374,12 +385,12 @@ async function computePayroll(employeeId, year, month) {
   // (no ₹16,000 minimum floor; annual_ctc is never re-divided here).
   const fixedBaseForEsi = structure.offeredSalary > 0 ? structure.offeredSalary : 0;
   const esiWageBase = Math.max(0, round2(grossEarnings - lopAmount));
-  const esiEligible = fixedBaseForEsi > 0 && fixedBaseForEsi <= cfg.esiCeiling && esiWageBase > 0;
+  const esiEligible = statutoryCompany && fixedBaseForEsi > 0 && fixedBaseForEsi <= cfg.esiCeiling && esiWageBase > 0;
   const employeeESI = esiEligible ? round2(esiWageBase * cfg.esiEmployeeRate) : 0;
   const employerESI = esiEligible ? round2(esiWageBase * cfg.esiEmployerRate) : 0;
 
-  // Professional tax (Maharashtra slabs including February ₹300)
-  const professionalTax = computeProfessionalTax(grossEarnings, month, cfg);
+  // Professional tax (Maharashtra slabs including February ₹300) — statutory companies only
+  const professionalTax = statutoryCompany ? computeProfessionalTax(grossEarnings, month, cfg) : 0;
 
   // Late fine: ₹50 per qualifying late mark, excluding marks already deducted from wallet
   const payrollLateCount = Math.max(0, attendance.lateCount - (walletLate.count || 0));
@@ -396,11 +407,11 @@ async function computePayroll(employeeId, year, month) {
   const earnings = [
     { label: 'Basic Salary', amount: round2(basic) },
     ...(da > 0 ? [{ label: 'Dearness Allowance', amount: round2(da) }] : []),
-    ...(hra > 0 ? [{ label: 'House Rent Allowance', amount: round2(hra) }] : []),
+    ...(hra > 0 ? [{ label: 'HRA', amount: round2(hra) }] : []),
     ...(conveyance > 0 ? [{ label: 'Conveyance Allowance', amount: round2(conveyance) }] : []),
     ...(medical > 0 ? [{ label: 'Medical Allowance', amount: round2(medical) }] : []),
     ...(special > 0 ? [{ label: 'Special Allowance', amount: round2(special) }] : []),
-    ...(otherFixed > 0 ? [{ label: 'Other Fixed Allowance', amount: round2(otherFixed) }] : []),
+    ...(otherFixed > 0 ? [{ label: 'Other Allowance', amount: round2(otherFixed) }] : []),
     { label: 'Incentives', amount: incentives },
     { label: 'Overtime', amount: overtimeAmount },
     ...(bonusAmount > 0 ? [{ label: 'Bonus', amount: bonusAmount }] : []),
@@ -458,6 +469,9 @@ async function computePayroll(employeeId, year, month) {
     month,
     monthName: `${MONTH_NAMES[month - 1]} ${year}`,
     salarySource: structure.source,
+    companyName: company.name,
+    company,
+    statutoryCompany,
     ...attendanceSummaryObj,
     attendanceSummary: attendanceSummaryObj,
     overtimeAmount,
@@ -502,7 +516,7 @@ async function upsertPayrollRecord(employeeId, computation, generatedBy, status 
     JSON.stringify(computation.employerContributions),
     JSON.stringify(computation.attendanceSummary || {}),
     computation.grossEarnings, computation.totalDeductions, computation.netPay,
-    status, generatedBy || null
+    status, generatedBy || null, computation.companyName || DEFAULT_COMPANY_NAME
   ];
   try {
     if (dbClient) await dbClient.query('SAVEPOINT upsert_pr_sp');
@@ -511,8 +525,8 @@ async function upsertPayrollRecord(employeeId, computation, generatedBy, status 
         employee_id, month, year, working_days, present_days, leave_days, lop_days, late_count,
         incentive_amount, overtime_amount, overtime_hours, bonus_amount, other_earnings_amount, advance_recovery_amount,
         earnings, deductions, employer_contributions, attendance_summary,
-        gross_earnings, total_deductions, net_pay, status, generated_by
-      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23)
+        gross_earnings, total_deductions, net_pay, status, generated_by, company_name
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24)
       ON CONFLICT (employee_id, year, month) DO UPDATE SET
         working_days = EXCLUDED.working_days,
         present_days = EXCLUDED.present_days,
@@ -535,6 +549,7 @@ async function upsertPayrollRecord(employeeId, computation, generatedBy, status 
         status = CASE WHEN payroll_records.status IN ('APPROVED','PAID') THEN payroll_records.status ELSE EXCLUDED.status END,
         rejection_reason = CASE WHEN payroll_records.status IN ('APPROVED','PAID') THEN payroll_records.rejection_reason ELSE NULL END,
         generated_by = EXCLUDED.generated_by,
+        company_name = EXCLUDED.company_name,
         updated_at = NOW()
       RETURNING *`,
       params

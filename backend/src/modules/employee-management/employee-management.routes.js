@@ -1399,7 +1399,8 @@ router.put('/:id', async (req, res, next) => {
       bank_account_number,
       bank_account_holder_name,
       ifsc_code,
-      admin_remarks
+      admin_remarks,
+      company_name
     } = req.body;
 
     const emailVal = email_id || email;
@@ -1437,6 +1438,7 @@ router.put('/:id', async (req, res, next) => {
            current_address = COALESCE($14, current_address),
            permanent_address = COALESCE($15, permanent_address),
            annual_ctc = COALESCE($17, annual_ctc),
+           company_name = COALESCE($18, company_name),
            updated_at = NOW()
        WHERE id = $16 RETURNING *`,
       [
@@ -1444,7 +1446,8 @@ router.put('/:id', async (req, res, next) => {
         work_location, whatsapp_number, date_of_birth, gender,
         offered_salary ? parseFloat(offered_salary) : null, employment_type,
         emergency_contact_name, emergency_contact_number,
-        current_address, permanent_address, id, effectiveAnnualCtc
+        current_address, permanent_address, id, effectiveAnnualCtc,
+        company_name || null
       ]
     );
 

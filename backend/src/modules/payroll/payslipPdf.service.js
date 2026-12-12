@@ -1,4 +1,9 @@
 const PDFDocument = require('pdfkit');
+const path = require('path');
+const fs = require('fs');
+const { resolveCompany } = require('./companies');
+
+const LOGO_PATH = path.join(__dirname, '../../assets/yohesa-logo.png');
 
 function numberToIndianWords(num) {
   const ones = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine',
@@ -39,18 +44,30 @@ function streamPayslipPdf(doc, r, e = {}, attSummary = {}) {
   const left = 36;
   const pageW = 595.28 - 72; // 523.28
 
-  // ── Header ──────────────────────────────────────────────────────────────────
-  doc.font('Helvetica-Bold').fontSize(15).fillColor('#111827')
-    .text('Yohesa Marketing And Consultation Pvt Ltd', left, 36, { width: 345 });
+  // Company resolution: persisted payroll record > employee profile > default
+  const company = resolveCompany(r.company_name || e.company_name);
+  const companyName = company.name;
+  const companyAddress = company.address;
+
+  // ── Header: YOHESA emblem + dynamic company name & shared Pune address ──────
+  let headerTextX = left;
+  if (fs.existsSync(LOGO_PATH)) {
+    try {
+      doc.image(LOGO_PATH, left, 30, { fit: [64, 64], align: 'left', valign: 'center' });
+      headerTextX = left + 76;
+    } catch (_) { /* fall back to text-only header */ }
+  }
+  doc.font('Helvetica-Bold').fontSize(13).fillColor('#111827')
+    .text(companyName, headerTextX, 34, { width: 330 });
   doc.font('Helvetica').fontSize(8.5).fillColor('#4B5563')
-    .text('Rajnandani Tower, 401-4010, Fourth Floor, Above HDFC Bank, Dighi, Pune - 411015', left, 56, { width: 345 });
+    .text(companyAddress, headerTextX, 52, { width: 340 });
 
   doc.font('Helvetica').fontSize(9).fillColor('#6B7280')
     .text('Payslip For the Month', left + 350, 36, { width: pageW - 350, align: 'right' });
   doc.font('Helvetica-Bold').fontSize(12).fillColor('#111827')
     .text(monthName, left + 350, 50, { width: pageW - 350, align: 'right' });
 
-  doc.moveTo(left, 80).lineTo(left + pageW, 80).strokeColor('#E5E7EB').lineWidth(1).stroke();
+  doc.moveTo(left, 78).lineTo(left + pageW, 78).strokeColor('#E5E7EB').lineWidth(1).stroke();
 
   // ── Side-by-Side Rounded Boxes: EMPLOYEE SUMMARY & ATTENDANCE SUMMARY ──────
   const boxY = 92;
@@ -85,32 +102,18 @@ function streamPayslipPdf(doc, r, e = {}, attSummary = {}) {
 
   const workingDays = Number(r.working_days ?? attSummary.workingDays ?? 0);
   const presentDays = Number(r.present_days ?? attSummary.presentDays ?? 0);
-  const paidLeaveDays = Number(r.leave_days ?? attSummary.leaveDays ?? 0);
-  const unpaidLeaveDays = Number(r.lop_days ?? attSummary.lopDays ?? 0);
-  const absentDays = Number(attSummary.absentDays ?? attSummary.raw?.ABSENT ?? 0);
-  const halfDays = Number(attSummary.halfDays ?? attSummary.raw?.HALF_DAY ?? 0);
-  const holidays = Number(attSummary.holidays ?? attSummary.raw?.HOLIDAY ?? 0);
-  const weekOffDays = Number(attSummary.weekOffDays ?? 0);
-  const overtimeHours = Number(r.overtime_hours ?? attSummary.overtimeHours ?? 0);
-  const payableDays = Number(attSummary.payableDays ?? Math.max(0, workingDays - unpaidLeaveDays));
+  const bankAccountNo = e.bank_account_number || e.bank_account_no || '-';
 
   const attRows = [
     ['Total Working Days', workingDays.toFixed(1)],
     ['Present Days', presentDays.toFixed(1)],
-    ['Paid Leave Days', String(paidLeaveDays)],
-    ['Unpaid Leave Days', String(unpaidLeaveDays)],
-    ['Absent Days', absentDays.toFixed(1)],
-    ['Half Days', halfDays.toFixed(1)],
-    ['Holidays', holidays.toFixed(1)],
-    ['Week Off Days', String(weekOffDays)],
-    ['Total Overtime Hours', `${overtimeHours.toFixed(2)} hrs`],
-    ['Total Payable Days', payableDays.toFixed(1)]
+    ['Bank Account No', String(bankAccountNo)]
   ];
-  let ay = boxY + 34;
+  let ay = boxY + 60;
   attRows.forEach(([k, v]) => {
-    doc.font('Helvetica').fontSize(8.3).fillColor('#4B5563').text(k, rightBoxX + 14, ay, { width: 118 });
-    doc.font('Helvetica-Bold').fontSize(8.3).fillColor('#111827').text(`: ${v}`, rightBoxX + 132, ay, { width: boxW - 144 });
-    ay += 15.5;
+    doc.font('Helvetica').fontSize(9).fillColor('#4B5563').text(k, rightBoxX + 14, ay, { width: 140 });
+    doc.font('Helvetica-Bold').fontSize(9).fillColor('#111827').text(`: ${v}`, rightBoxX + 154, ay, { width: boxW - 166 });
+    ay += 22;
   });
 
   // ── EARNINGS & DEDUCTIONS Two-Column Table ──────────────────────────────────

@@ -66,8 +66,15 @@ export default function EmployeeManagement() {
     emergency_contact_name: '',
     emergency_contact_number: '',
     current_address: '',
-    permanent_address: ''
+    permanent_address: '',
+    company_name: 'Yohesa Marketing And Consultation Pvt Ltd'
   });
+
+  const COMPANY_OPTIONS = [
+    'Yohesa Marketing And Consultation Pvt Ltd',
+    'Yohesa Marketing Solutions',
+    'Yohesa Financial Services'
+  ];
 
   // Inline 360 Document Inspection & Verification State
   const [docStatuses, setDocStatuses] = useState({
@@ -310,7 +317,8 @@ export default function EmployeeManagement() {
         emergency_contact_name: drawerEmp.emergency_contact_name || '',
         emergency_contact_number: drawerEmp.emergency_contact_number || '',
         current_address: drawerEmp.current_address || '',
-        permanent_address: drawerEmp.permanent_address || ''
+        permanent_address: drawerEmp.permanent_address || '',
+        company_name: drawerEmp.company_name || 'Yohesa Marketing And Consultation Pvt Ltd'
       });
       setDocIdentityFields({
         aadhaar_number: drawerEmp.aadhaar_number || '',
@@ -683,7 +691,8 @@ Generated On        : ${new Date().toLocaleString()}
         emergency_contact_name: editEmpForm.emergency_contact_name,
         emergency_contact_number: editEmpForm.emergency_contact_number,
         current_address: editEmpForm.current_address,
-        permanent_address: editEmpForm.permanent_address
+        permanent_address: editEmpForm.permanent_address,
+        company_name: editEmpForm.company_name
       };
       setDrawerEmp(updatedEmp);
       setEmployees(prev => prev.map(e => e.id === updatedEmp.id ? updatedEmp : e));
@@ -710,7 +719,8 @@ Generated On        : ${new Date().toLocaleString()}
         emergency_contact_name: editEmpForm.emergency_contact_name,
         emergency_contact_number: editEmpForm.emergency_contact_number,
         current_address: editEmpForm.current_address,
-        permanent_address: editEmpForm.permanent_address
+        permanent_address: editEmpForm.permanent_address,
+        company_name: editEmpForm.company_name
       };
       setDrawerEmp(updatedEmp);
       setEmployees(prev => prev.map(e => e.id === updatedEmp.id ? updatedEmp : e));
@@ -5938,6 +5948,19 @@ Generated On        : ${new Date().toLocaleString()}
                               <option value="Contract">Contract</option>
                               <option value="Probation">Probation</option>
                               <option value="Internship">Internship</option>
+                            </select>
+                          </div>
+
+                          <div>
+                            <label style={{ fontSize: '11px', fontWeight: 800, color: C.textMid, display: 'block', marginBottom: '4px' }}>Company</label>
+                            <select
+                              value={editEmpForm.company_name || 'Yohesa Marketing And Consultation Pvt Ltd'}
+                              onChange={(e) => setEditEmpForm({ ...editEmpForm, company_name: e.target.value })}
+                              style={{ width: '100%', padding: '7px 10px', background: C.bgSecondary, border: `1px solid ${C.border}`, borderRadius: '6px', color: C.text, fontSize: '12.5px', fontWeight: 700 }}
+                            >
+                              {COMPANY_OPTIONS.map((name) => (
+                                <option key={name} value={name}>{name}</option>
+                              ))}
                             </select>
                           </div>
 
