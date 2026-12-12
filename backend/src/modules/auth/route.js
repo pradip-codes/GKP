@@ -5,6 +5,8 @@
  */
 const express = require('express');
 const router  = express.Router();
+const { query } = require('../../config/database');
+const { startTechnicalAssessment, submitTechnicalAssessment, saveTechnicalAssessmentAnswer } = require('../public/candidate-assessment.service');
 const jwtAuth = require('../../middleware/authentication/jwtAuth.middleware.js');
 const roleCheck = require('../../middleware/authorization/role.middleware.js');
 const {
@@ -64,6 +66,82 @@ router.post('/change-password', jwtAuth, ctrl.changePassword);
 
 // Self account deletion (Requires JWT Auth)
 router.delete('/delete-account', jwtAuth, ctrl.deleteAccount);
+
+// ── Candidate: My Assessment ────────────────────────────────────────────────
+router.get('/my-assessments', jwtAuth, async (req, res) => {
+  try {
+    const userId = req.user?.id;
+    if (!userId) {
+      return res.status(401).json({ success: false, message: 'Authentication required.' });
+    }
+    const { rows: employees } = await query(
+      `SELECT candidate_id, employee_status, activation_status
+       FROM employees WHERE user_id = $1 ORDER BY created_at DESC LIMIT 1`,
+      [userId]
+    );
+    const employee = employees[0];
+    if (
+      !employee?.candidate_id ||
+      String(employee.employee_status || '').toUpperCase() !== 'ONBOARDING' ||
+      String(employee.activation_status || '').toUpperCase() !== 'PENDING'
+    ) {
+      return res.status(403).json({ success: false, message: 'Candidate assessment access is not available.' });
+    }
+    const { rows: assignments } = await query(
+      `SELECT a.id, a.assessment_type, a.status, a.assigned_at, a.due_at, a.completed_at,
+              latest_attempt.score_percentage, latest_attempt.total_questions,
+              latest_attempt.correct_answers, latest_attempt.submitted_at
+       FROM candidate_assessment_assignments a
+       LEFT JOIN LATERAL (
+         SELECT score_percentage, total_questions, correct_answers, submitted_at
+         FROM candidate_assessment_attempts
+         WHERE assignment_id = a.id ORDER BY attempt_number DESC LIMIT 1
+       ) latest_attempt ON TRUE
+       WHERE a.candidate_id = $1
+       ORDER BY CASE a.assessment_type WHEN 'TECHNICAL' THEN 1 WHEN 'AI_VOICE' THEN 2 ELSE 3 END, a.created_at ASC`,
+      [employee.candidate_id]
+    );
+    return res.json({
+      success: true,
+      message: assignments.length ? 'Assessments retrieved successfully.' : 'No assessments assigned yet.',
+      assessments: assignments
+    });
+  } catch (error) {
+    console.error('[Candidate My Assessments] Error:', error.message, error.stack);
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+router.post('/my-assessments/:assignmentId/start', jwtAuth, async (req, res) => {
+  try {
+    const result = await startTechnicalAssessment(req.user.id, req.params.assignmentId);
+    return res.json({ success: true, data: result });
+  } catch (error) {
+    console.error('[Assessment Start]', error);
+    return res.status(error.statusCode || 400).json({ success: false, message: error.message || 'Unable to start assessment.' });
+  }
+});
+
+router.post('/my-assessments/attempts/:attemptId/submit', jwtAuth, async (req, res) => {
+  try {
+    const result = await submitTechnicalAssessment(req.user.id, req.params.attemptId, req.body?.answers || {});
+    return res.json({ success: true, data: result });
+  } catch (error) {
+    console.error('[Assessment Submit]', error);
+    return res.status(error.statusCode || 400).json({ success: false, message: error.message || 'Unable to submit assessment.' });
+  }
+});
+
+router.post('/my-assessments/attempts/:attemptId/answer', jwtAuth, async (req, res) => {
+  try {
+    const { questionId, selectedOption } = req.body || {};
+    const result = await saveTechnicalAssessmentAnswer(req.user.id, req.params.attemptId, questionId, selectedOption);
+    return res.json({ success: true, data: result });
+  } catch (error) {
+    console.error('[Assessment Answer Save]', error);
+    return res.status(error.statusCode || 400).json({ success: false, message: error.message || 'Unable to save answer.' });
+  }
+});
 
 module.exports = router;
 

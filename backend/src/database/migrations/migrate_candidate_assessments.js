@@ -1,0 +1,168 @@
+
+const { query } = require('../../config/database');
+const logger = require('../../config/logger');
+
+async function migrateCandidateAssessments() {
+  try {
+    // Assessment assignments for each candidate
+    await query(`
+      CREATE TABLE IF NOT EXISTS candidate_assessment_assignments (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        candidate_id UUID NOT NULL REFERENCES employee_candidates(id) ON DELETE CASCADE,
+        assessment_type VARCHAR(30) NOT NULL
+          CHECK (assessment_type IN ('TECHNICAL', 'AI_VOICE')),
+        status VARCHAR(20) NOT NULL DEFAULT 'LOCKED'
+          CHECK (status IN ('LOCKED', 'ASSIGNED', 'IN_PROGRESS', 'COMPLETED', 'PASSED', 'FAILED')),
+        google_form_url TEXT,
+        google_response_id VARCHAR(255),
+        assigned_at TIMESTAMPTZ,
+        due_at TIMESTAMPTZ,
+        completed_at TIMESTAMPTZ,
+        created_at TIMESTAMPTZ DEFAULT NOW(),
+        updated_at TIMESTAMPTZ DEFAULT NOW(),
+        round_number INTEGER NOT NULL DEFAULT 1,
+        UNIQUE(candidate_id, assessment_type, round_number)
+      )
+    `);
+
+    await query(`
+      ALTER TABLE candidate_assessment_assignments
+      ADD COLUMN IF NOT EXISTS round_number INTEGER NOT NULL DEFAULT 1
+    `);
+
+    await query(`
+      ALTER TABLE candidate_assessment_assignments
+      DROP CONSTRAINT IF EXISTS candidate_assessment_assignments_candidate_id_assessment_type_key
+    `);
+
+    await query(`
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_candidate_assessment_round_unique
+      ON candidate_assessment_assignments(candidate_id, assessment_type, round_number)
+    `);
+
+    await query(`
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_candidate_voice_one_per_candidate
+      ON candidate_assessment_assignments(candidate_id)
+      WHERE assessment_type = 'AI_VOICE'
+    `);
+
+    // Technical question bank
+    await query(`
+      CREATE TABLE IF NOT EXISTS candidate_assessment_questions (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        role_category VARCHAR(100) NOT NULL,
+        topic VARCHAR(150),
+        question_text TEXT NOT NULL,
+        options JSONB NOT NULL,
+        correct_option VARCHAR(10) NOT NULL,
+        explanation TEXT,
+        difficulty VARCHAR(20) DEFAULT 'MEDIUM',
+        is_active BOOLEAN DEFAULT TRUE,
+        created_at TIMESTAMPTZ DEFAULT NOW(),
+        updated_at TIMESTAMPTZ DEFAULT NOW()
+      )
+    `);
+
+    await query(`
+      ALTER TABLE candidate_assessment_questions
+      ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW()
+    `);
+
+    await query(`
+      CREATE INDEX IF NOT EXISTS idx_candidate_questions_category_active
+      ON candidate_assessment_questions(role_category, is_active)
+    `);
+
+    await query(`
+      CREATE INDEX IF NOT EXISTS idx_candidate_questions_topic
+      ON candidate_assessment_questions(role_category, topic)
+    `);
+
+    // Candidate assessment attempts
+    await query(`
+      CREATE TABLE IF NOT EXISTS candidate_assessment_attempts (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        assignment_id UUID NOT NULL REFERENCES candidate_assessment_assignments(id) ON DELETE CASCADE,
+        attempt_number INTEGER NOT NULL DEFAULT 1,
+        questions_snapshot JSONB,
+        total_questions INTEGER DEFAULT 50,
+        correct_answers INTEGER DEFAULT 0,
+        score_percentage DECIMAL(5,2),
+        passing_score DECIMAL(5,2) DEFAULT 60,
+        status VARCHAR(20) DEFAULT 'IN_PROGRESS',
+        started_at TIMESTAMPTZ DEFAULT NOW(),
+        submitted_at TIMESTAMPTZ,
+        created_at TIMESTAMPTZ DEFAULT NOW(),
+        UNIQUE(assignment_id, attempt_number)
+      )
+    `);
+
+    // Individual candidate answers
+    await query(`
+      CREATE TABLE IF NOT EXISTS candidate_assessment_responses (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        attempt_id UUID NOT NULL REFERENCES candidate_assessment_attempts(id) ON DELETE CASCADE,
+        question_id UUID REFERENCES candidate_assessment_questions(id) ON DELETE SET NULL,
+        question_snapshot JSONB,
+        selected_option VARCHAR(10),
+        is_correct BOOLEAN,
+        answered_at TIMESTAMPTZ DEFAULT NOW(),
+        UNIQUE(attempt_id, question_id)
+      )
+    `);
+
+    // Mandatory AI voice assessment records
+    await query(`
+      CREATE TABLE IF NOT EXISTS candidate_voice_assessments (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        assignment_id UUID NOT NULL UNIQUE REFERENCES candidate_assessment_assignments(id) ON DELETE CASCADE,
+        recording_url TEXT,
+        transcript TEXT,
+        language VARCHAR(100),
+        fluency_score DECIMAL(5,2),
+        communication_score DECIMAL(5,2),
+        pronunciation_score DECIMAL(5,2),
+        listening_score DECIMAL(5,2),
+        confidence_score DECIMAL(5,2),
+        response_quality_score DECIMAL(5,2),
+        customer_handling_score DECIMAL(5,2),
+        overall_score DECIMAL(5,2),
+        ai_feedback JSONB,
+        review_status VARCHAR(20) DEFAULT 'PENDING',
+        reviewed_by UUID REFERENCES users(id) ON DELETE SET NULL,
+        reviewed_at TIMESTAMPTZ,
+        created_at TIMESTAMPTZ DEFAULT NOW(),
+        updated_at TIMESTAMPTZ DEFAULT NOW()
+      )
+    `);
+
+    // Indexes
+    await query(`
+      CREATE INDEX IF NOT EXISTS idx_candidate_assessment_candidate
+      ON candidate_assessment_assignments(candidate_id)
+    `);
+
+    await query(`
+      CREATE INDEX IF NOT EXISTS idx_candidate_assessment_status
+      ON candidate_assessment_assignments(status)
+    `);
+
+    await query(`
+      CREATE INDEX IF NOT EXISTS idx_candidate_questions_role
+      ON candidate_assessment_questions(role_category, is_active)
+    `);
+
+    await query(` 
+      CREATE INDEX IF NOT EXISTS idx_candidate_attempt_assignment
+      ON candidate_assessment_attempts(assignment_id)
+    `);
+
+    logger.info('[Migration] Candidate assessment schema ready.');
+    return { success: true };
+  } catch (error) {
+    logger.error('[Migration] Candidate assessment migration failed:', error);
+    throw error;
+  }
+}
+
+module.exports = { migrateCandidateAssessments };

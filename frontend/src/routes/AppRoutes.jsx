@@ -46,6 +46,7 @@ const EmployeeContests = lazy(() => import('../modules/employee/contests/Employe
 const EmployeeMySalary = lazy(() => import('../modules/employee/payroll/EmployeeMySalary'));
 const EmployeeHrDepartment = lazy(() => import('../modules/employee/hr/EmployeeHrDepartment'));
 const EmployeePayslip = lazy(() => import('../modules/employee/payroll/EmployeePayslip'));
+const CandidateMyAssessment = lazy(() => import('../modules/employee/CandidateMyAssessment'));
 const EmployeeDocumentsReports = lazy(() => import('../modules/employee/payroll/EmployeeDocumentsReports'));
 const HRAttendanceHistory = lazy(() => import('../modules/hr/HRAttendanceHistory'));
 const HRPayslipRequests = lazy(() => import('../modules/hr/HRPayslipRequests'));
@@ -370,6 +371,7 @@ const AppRoutes = () => {
             <Route path="/employee/settings" element={<EmployeeSettingsPortal />} />
             <Route path="/employee/sales-reports" element={<EmployeeSalesReports />} />
             <Route path="/employee/referrals" element={<EmployeeReferralManagement />} />
+            <Route path="/my-assessment" element={<CandidateMyAssessment />} />
             <Route path="/employee/hr/salary" element={<EmployeeMySalary />} />
             <Route path="/employee/hr/payslips" element={<EmployeePayslip />} />
             <Route path="/employee/hr/documents" element={<EmployeeDocumentsReports />} />

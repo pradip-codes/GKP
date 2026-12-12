@@ -1,0 +1,515 @@
+
+const { query, getClient } = require('../../config/database');
+const logger = require('../../config/logger');
+
+const BANKING_ROLES = [
+  'TC', 'TELECALLER', 'TL', 'TEAM LEADER', 'MANAGER',
+  'SENIOR MANAGER', 'BRANCH HEAD', 'FINANCIAL SALES EXECUTIVE',
+  'SALES EXECUTIVE', 'ADMINISTRATIVE SALES EXECUTIVE'
+];
+
+const HR_ROLES = [
+  'HR', 'HR EXECUTIVE', 'HR MANAGER', 'SENIOR HR MANAGER', 'RECRUITER'
+];
+
+const TOTAL_QUESTIONS = 20;
+const PASSING_SCORE = 60;
+const DURATION_MINUTES = 10;
+
+function getCandidateAssessmentCategory(targetRole) {
+  const role = String(targetRole || '')
+    .trim()
+    .toUpperCase()
+    .replace(/\s*\(.*?\)\s*/g, '')
+    .replace(/[_-]+/g, ' ')
+    .replace(/\s+/g, ' ');
+
+  if (BANKING_ROLES.includes(role)) return 'BANKING';
+  if (HR_ROLES.includes(role)) return 'HR';
+
+  return null;
+}
+
+async function assignCandidateAssessments(candidateId, targetRole) {
+  if (!candidateId) throw new Error('Candidate ID is required.');
+
+  const category = getCandidateAssessmentCategory(targetRole);
+
+  if (category) {
+    await query(
+      `INSERT INTO candidate_assessment_assignments
+       (candidate_id, assessment_type, status, assigned_at, round_number)
+       VALUES ($1, 'TECHNICAL', 'ASSIGNED', NOW(), 1)
+       ON CONFLICT (candidate_id, assessment_type, round_number)
+       DO NOTHING`,
+      [candidateId]
+    );
+  }
+
+  await query(
+    `INSERT INTO candidate_assessment_assignments
+     (candidate_id, assessment_type, status, assigned_at, round_number)
+     VALUES ($1, 'AI_VOICE', 'ASSIGNED', NOW(), 1)
+     ON CONFLICT DO NOTHING`,
+    [candidateId]
+  );
+
+  logger.info(`[Assessment] Assigned candidate ${candidateId}`);
+
+  return {
+    success: true,
+    technicalAssigned: Boolean(category),
+    voiceAssigned: true,
+    category
+  };
+}
+
+function shuffleArray(items) {
+  const result = [...items];
+
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+
+  return result;
+}
+
+  function normalizeOptions(options) {
+    if (Array.isArray(options)) {
+      return options.map((option, index) => ({
+        text: String(
+          typeof option === 'object' && option !== null
+            ? option.text ?? option.value ?? ''
+            : option
+        ),
+        originalKey: String(
+          typeof option === 'object' && option !== null
+            ? option.key ?? String.fromCharCode(65 + index)
+            : String.fromCharCode(65 + index)
+        )
+      }));
+    }
+
+    return Object.entries(options || {}).map(([key, value]) => ({
+      text: String(
+        typeof value === 'object' && value !== null
+          ? value.text ?? value.value ?? ''
+          : value
+      ),
+      originalKey: key
+    }));
+  }
+
+
+
+async function startTechnicalAssessment(userId, assignmentId) {
+  const client = await getClient();
+
+  try {
+    await client.query('BEGIN');
+
+    const { rows } = await client.query(
+      `SELECT a.*, c.target_role
+       FROM candidate_assessment_assignments a
+       JOIN employee_candidates c ON c.id = a.candidate_id
+       WHERE a.id = $1
+         AND a.assessment_type = 'TECHNICAL'
+         AND EXISTS (
+           SELECT 1 FROM employees e
+           WHERE e.candidate_id = c.id
+             AND e.user_id = $2
+             AND e.employee_status = 'ONBOARDING'
+             AND e.activation_status = 'PENDING'
+         )
+       FOR UPDATE OF a`,
+      [assignmentId, userId]
+    );
+
+    const assignment = rows[0];
+
+    if (!assignment) throw new Error('Assessment not available.');
+
+    if (assignment.status === 'LOCKED') {
+      throw new Error('This assessment is not yet available.');
+    }
+
+    if (!['ASSIGNED', 'IN_PROGRESS'].includes(assignment.status)) {
+      throw new Error('This assessment is not available.');
+    }
+
+    const { rows: existing } = await client.query(
+      `SELECT *
+       FROM candidate_assessment_attempts
+       WHERE assignment_id = $1 AND status = 'IN_PROGRESS'
+       ORDER BY started_at DESC
+       LIMIT 1
+       FOR UPDATE`,
+      [assignmentId]
+    );
+
+    if (existing.length) {
+      const attempt = existing[0];
+
+      const { rows: savedResponses } = await client.query(
+        `SELECT question_id, selected_option
+         FROM candidate_assessment_responses
+         WHERE attempt_id = $1`,
+        [attempt.id]
+      );
+
+      const savedAnswers = Object.fromEntries(
+        savedResponses.map(response => [
+          String(response.question_id),
+          response.selected_option
+        ])
+      );
+
+      await client.query('COMMIT');
+
+      return {
+        attemptId: attempt.id,
+        totalQuestions: (attempt.questions_snapshot || []).length,
+        questions: (attempt.questions_snapshot || []).map(q => ({
+          id: q.id,
+          question: q.question,
+          options: q.options
+        })),
+        answers: savedAnswers,
+        startedAt: attempt.started_at
+      };
+    }
+
+    const category = getCandidateAssessmentCategory(
+      assignment.target_role
+    );
+
+    if (!category) throw new Error('Invalid assessment category.');
+
+    const { rows: questions } = await client.query(
+      `SELECT id, topic, question_text, options, correct_option
+       FROM candidate_assessment_questions
+       WHERE role_category = $1 AND is_active = TRUE
+       ORDER BY RANDOM()
+       LIMIT $2`,
+      [category, TOTAL_QUESTIONS]
+    );
+
+    if (questions.length < TOTAL_QUESTIONS) {
+      throw new Error('Not enough active questions are available.');
+    }
+
+    const selected = shuffleArray(questions).slice(0, TOTAL_QUESTIONS);
+
+    const snapshot = selected.map(q => {
+      const shuffledOptions = shuffleArray(normalizeOptions(q.options));
+
+      return {
+        id: q.id,
+        question: q.question_text,
+        topic: q.topic,
+        options: shuffledOptions.map((o, i) => ({
+          key: String.fromCharCode(65 + i),
+          text: o.text
+        })),
+        correct_option: String.fromCharCode(
+          65 + shuffledOptions.findIndex(
+            o => o.originalKey === String(q.correct_option)
+          )
+        )
+      };
+    });
+
+    const { rows: attempts } = await client.query(
+      `SELECT COALESCE(MAX(attempt_number), 0) + 1 AS next_attempt
+       FROM candidate_assessment_attempts
+       WHERE assignment_id = $1`,
+      [assignmentId]
+    );
+
+    const { rows: created } = await client.query(
+      `INSERT INTO candidate_assessment_attempts
+       (assignment_id, attempt_number, questions_snapshot,
+        total_questions, passing_score, status)
+       VALUES ($1, $2, $3, $4, $5, 'IN_PROGRESS')
+       RETURNING id, started_at`,
+      [
+        assignmentId,
+        attempts[0].next_attempt,
+        JSON.stringify(snapshot),
+        TOTAL_QUESTIONS,
+        PASSING_SCORE
+      ]
+    );
+
+    await client.query(
+      `UPDATE candidate_assessment_assignments
+       SET status = 'IN_PROGRESS', updated_at = NOW()
+       WHERE id = $1`,
+      [assignmentId]
+    );
+
+    await client.query('COMMIT');
+
+    const attempt = created[0];
+
+    return {
+      attemptId: attempt.id,
+      totalQuestions: snapshot.length,
+      questions: snapshot.map(q => ({
+        id: q.id,
+        question: q.question,
+        options: q.options
+      })),
+      answers: {},
+      startedAt: attempt.started_at
+    };
+
+  } catch (error) {
+    try {
+      await client.query('ROLLBACK');
+    } catch (_) {}
+
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+
+async function saveTechnicalAssessmentAnswer(
+  userId,
+  attemptId,
+  questionId,
+  selectedOption
+) {
+  const { rows } = await query(
+    `SELECT a.id, a.questions_snapshot, a.started_at, a.status,
+            (NOW() >= a.started_at +
+              ($3::integer * INTERVAL '1 minute')) AS expired
+     FROM candidate_assessment_attempts a
+     JOIN candidate_assessment_assignments ca
+       ON ca.id = a.assignment_id
+     JOIN employees e ON e.candidate_id = ca.candidate_id
+     WHERE a.id = $1
+       AND e.user_id = $2
+       AND ca.assessment_type = 'TECHNICAL'
+       AND e.employee_status = 'ONBOARDING'
+       AND e.activation_status = 'PENDING'
+     LIMIT 1`,
+    [attemptId, userId, DURATION_MINUTES]
+  );
+
+  const attempt = rows[0];
+
+  if (!attempt || attempt.status !== 'IN_PROGRESS') {
+    throw new Error('Assessment attempt is not available.');
+  }
+
+  if (attempt.expired) {
+    throw new Error(
+      'Assessment time is over. Your test must be submitted.'
+    );
+  }
+
+  const snapshot = attempt.questions_snapshot || [];
+
+  const question = snapshot.find(
+    item => String(item.id) === String(questionId)
+  );
+
+  if (!question) {
+    throw new Error('Invalid assessment question.');
+  }
+
+  const selected = String(selectedOption || '');
+  const validOptions = (question.options || []).map(
+    option => option.key
+  );
+
+  if (!validOptions.includes(selected)) {
+    throw new Error('Invalid answer option.');
+  }
+
+  await query(
+    `INSERT INTO candidate_assessment_responses
+     (attempt_id, question_id, question_snapshot,
+      selected_option, is_correct)
+     VALUES ($1, $2, $3, $4, FALSE)
+     ON CONFLICT (attempt_id, question_id)
+     DO UPDATE SET
+       selected_option = EXCLUDED.selected_option,
+       question_snapshot = EXCLUDED.question_snapshot`,
+    [
+      attemptId,
+      question.id,
+      JSON.stringify({
+        question: question.question,
+        options: question.options
+      }),
+      selected
+    ]
+  );
+
+  return { saved: true };
+}
+
+
+async function submitTechnicalAssessment(userId, attemptId, answers) {
+  const client = await getClient();
+
+  try {
+    await client.query('BEGIN');
+
+    const { rows } = await client.query(
+      `SELECT a.*, ca.candidate_id, ca.id AS assignment_id
+       FROM candidate_assessment_attempts a
+       JOIN candidate_assessment_assignments ca
+         ON ca.id = a.assignment_id
+       WHERE a.id = $1
+         AND ca.assessment_type = 'TECHNICAL'
+         AND EXISTS (
+           SELECT 1
+           FROM employees e
+           WHERE e.candidate_id = ca.candidate_id
+             AND e.user_id = $2
+             AND e.employee_status = 'ONBOARDING'
+             AND e.activation_status = 'PENDING'
+         )
+       FOR UPDATE OF a, ca`,
+      [attemptId, userId]
+    );
+
+    const attempt = rows[0];
+
+    if (!attempt) throw new Error('Attempt not found.');
+
+    if (attempt.status !== 'IN_PROGRESS') {
+      throw new Error('This attempt has already been submitted.');
+    }
+
+    if (!answers || typeof answers !== 'object' || Array.isArray(answers)) {
+      throw new Error('Invalid assessment answers.');
+    }
+
+    const startedAt = new Date(attempt.started_at).getTime();
+    const expiresAt = startedAt + DURATION_MINUTES * 60 * 1000;
+    const expired = Date.now() >= expiresAt;
+
+    const snapshot = attempt.questions_snapshot || [];
+
+    const { rows: savedResponses } = await client.query(
+      `SELECT question_id, selected_option
+       FROM candidate_assessment_responses
+       WHERE attempt_id = $1`,
+      [attemptId]
+    );
+
+    const savedAnswers = Object.fromEntries(
+      savedResponses.map(response => [
+        String(response.question_id),
+        response.selected_option
+      ])
+    );
+
+    // Ignore answers submitted after the deadline.
+    const finalAnswers = expired
+      ? savedAnswers
+      : { ...savedAnswers, ...answers };
+
+    let correct = 0;
+
+    for (const question of snapshot) {
+      const selectedValue = String(
+        finalAnswers[question.id] || ''
+      );
+
+      const validOptions = (question.options || [])
+        .map(option => option.key);
+
+      const selected = validOptions.includes(selectedValue)
+        ? selectedValue
+        : '';
+
+      const isCorrect = selected !== ''
+        && selected === question.correct_option;
+
+      if (isCorrect) correct++;
+
+      await client.query(
+        `INSERT INTO candidate_assessment_responses
+         (attempt_id, question_id, question_snapshot,
+          selected_option, is_correct)
+         VALUES ($1, $2, $3, $4, $5)
+         ON CONFLICT (attempt_id, question_id)
+         DO UPDATE SET
+           selected_option = EXCLUDED.selected_option,
+           is_correct = EXCLUDED.is_correct`,
+        [
+          attemptId,
+          question.id,
+          JSON.stringify({
+            question: question.question,
+            options: question.options
+          }),
+          selected || null,
+          isCorrect
+        ]
+      );
+    }
+
+    const score = snapshot.length
+      ? Number(((correct / snapshot.length) * 100).toFixed(2))
+      : 0;
+
+    const passed = score >= PASSING_SCORE;
+
+    await client.query(
+      `UPDATE candidate_assessment_attempts
+       SET correct_answers = $1,
+           score_percentage = $2,
+           status = 'COMPLETED',
+           submitted_at = NOW()
+       WHERE id = $3`,
+      [correct, score, attemptId]
+    );
+
+    await client.query(
+      `UPDATE candidate_assessment_assignments
+       SET status = $1,
+           completed_at = NOW(),
+           updated_at = NOW()
+       WHERE id = $2`,
+      [
+        passed ? 'PASSED' : 'FAILED',
+        attempt.assignment_id
+      ]
+    );
+
+    await client.query('COMMIT');
+
+    return {
+      totalQuestions: snapshot.length,
+      correctAnswers: correct,
+      scorePercentage: score,
+      passingScore: PASSING_SCORE,
+      passed,
+      expired
+    };
+
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+
+module.exports = {
+  assignCandidateAssessments,
+  getCandidateAssessmentCategory,
+  startTechnicalAssessment,
+  submitTechnicalAssessment,
+  saveTechnicalAssessmentAnswer
+};

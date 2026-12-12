@@ -557,7 +557,30 @@ const login = async (req, res, next) => {
       }
     }
 
-    const redirectUrl = user.role === 'SUPER_ADMIN' ? '/super-admin/overview' :
+    // Check whether this employee is a registered candidate awaiting HR onboarding.
+    let candidateOnboarding = null;
+    if ((user.role || '').toUpperCase() === 'EMPLOYEE') {
+      const { rows: [empRow] } = await query(
+        `SELECT candidate_id, employee_status, activation_status
+         FROM employees WHERE user_id = $1 ORDER BY created_at DESC LIMIT 1`,
+        [user.id]
+      ).catch(() => ({ rows: [] }));
+      if (empRow) {
+        candidateOnboarding = {
+          candidate_id: empRow.candidate_id,
+          employee_status: empRow.employee_status,
+          activation_status: empRow.activation_status,
+          is_candidate_pending_onboarding:
+            Boolean(empRow.candidate_id) &&
+            String(empRow.employee_status || '').toUpperCase() === 'ONBOARDING' &&
+            String(empRow.activation_status || '').toUpperCase() === 'PENDING'
+        };
+      }
+    }
+
+    const redirectUrl = candidateOnboarding?.is_candidate_pending_onboarding
+      ? '/my-assessment'
+      : user.role === 'SUPER_ADMIN' ? '/super-admin/overview' :
       user.role === 'ADMIN' ? '/admin/dashboard' :
         user.role === 'HR' ? '/hr/dashboard' :
           user.role === 'EMPLOYEE' ? '/employee/dashboard' :
@@ -626,6 +649,11 @@ const login = async (req, res, next) => {
       has_loc_eoc: permissions?.has_loc_eoc || false,
       kyc_status: kycStatus,
       rejection_reason: rejectionReason,
+      candidate_id: candidateOnboarding?.candidate_id || null,
+      employee_status: candidateOnboarding?.employee_status || null,
+      activation_status: candidateOnboarding?.activation_status || null,
+      is_candidate_pending_onboarding: candidateOnboarding?.is_candidate_pending_onboarding || false,
+      assessment_redirect: candidateOnboarding?.is_candidate_pending_onboarding ? '/my-assessment' : null,
       redirect: redirectUrl
     });
   } catch (err) {

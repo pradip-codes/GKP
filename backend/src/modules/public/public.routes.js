@@ -7,6 +7,7 @@ const { sendOtpEmail, sendCandidateAssignedToHrEmail, sendCandidateRegistrationS
 const { uploadToS3 } = require('../../services/aws/s3.service');
 const { listActiveHrAccounts, resolveActiveHr } = require('../../services/hrDirectory.service');
 const { getAllBranches, normalizeBranchOffice, isValidBranchOffice } = require('../../constants/branches');
+const { assignCandidateAssessments } = require('./candidate-assessment.service');
 const multer = require('multer');
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 
@@ -552,6 +553,13 @@ router.post('/register', upload.single('resume'), async (req, res, next) => {
 
     const { rows } = await query(insertQuery, values);
     const registeredCand = rows[0];
+
+    // Automatically assign candidate assessments after registration
+    try {
+      await assignCandidateAssessments(registeredCand.id, target_role);
+    } catch (assessmentError) {
+      logger.error('[Candidate Registration] Assessment assignment failed:', assessmentError);
+    }
 
     // Automatically create initial employee and onboarding record for Super Admin & HR visibility
     (async () => {

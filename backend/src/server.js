@@ -584,6 +584,16 @@ const startServer = async () => {
       logger.warn('Candidate extended fields boot migration note:', candErr.message);
     }
 
+    // Candidate assessment schema + question bank (always run on boot)
+    try {
+      const { migrateCandidateAssessments } = require('./database/migrations/migrate_candidate_assessments.js');
+      await migrateCandidateAssessments();
+      const { seedCandidateAssessmentQuestions } = require('./database/seeds/seed-candidate-assessment-questions.js');
+      await seedCandidateAssessmentQuestions();
+    } catch (assessmentErr) {
+      logger.error('Candidate assessment migration/seed note:', assessmentErr.message);
+    }
+
     // Always ensure Payroll schema (salary structures, payroll records, payslip requests, documents) exists on boot
     try {
       const { migratePayroll } = require('./database/migrations/migrate_payroll.js');

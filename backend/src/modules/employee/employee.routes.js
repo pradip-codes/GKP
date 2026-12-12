@@ -4,6 +4,7 @@ const path = require('path');
 const { query, getClient } = require('../../config/database');
 const jwtAuth = require('../../middleware/authentication/jwtAuth.middleware');
 const roleCheck = require('../../middleware/authorization/role.middleware');
+const candidateOnboardingGuard = require('../../middleware/authorization/candidateOnboarding.middleware');
 const logger = require('../../config/logger');
 const { uploadToS3 } = require('../../services/aws/s3.service');
 const multer = require('multer');
@@ -410,6 +411,7 @@ async function resolveEmployee(req, res, next) {
 }
 
 router.use(resolveEmployee);
+router.use(candidateOnboardingGuard);
 
 // ── Daily Commitments & Attendance Gated Endpoints ─────────────────────────
 const commitmentsService = require('./employee-commitments.service');
