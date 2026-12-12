@@ -398,6 +398,12 @@ export default function EmployeePayslip() {
                 ['Employee Code', detail.employee?.emp_code || '—'],
                 ['Designation', detail.employee?.designation || '—'],
                 ['Department', detail.employee?.department || '—'],
+                ['Unit / Location', (() => {
+                  const raw = String(detail.employee?.branch_office || detail.employee?.work_location || '').trim();
+                  if (!raw) return '-';
+                  const city = raw.split('-')[0].trim();
+                  return city ? city.charAt(0).toUpperCase() + city.slice(1).toLowerCase() : raw;
+                })()],
                 ['Pay Period', detail.monthName]
               ].map(([k, v]) => (
                 <div key={k} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12.5px', padding: '3px 0' }}>
@@ -411,7 +417,10 @@ export default function EmployeePayslip() {
               {[
                 ['Total Working Days', Number(detail.workingDays ?? detail.attendanceSummary?.workingDays ?? 0).toFixed(1)],
                 ['Present Days', Number(detail.presentDays ?? detail.attendanceSummary?.presentDays ?? 0).toFixed(1)],
-                ['Bank Account No', detail.employee?.bank_account_number || '-']
+                ['Bank Name', detail.employee?.bank_name || '-'],
+                ['Bank Account No', detail.employee?.bank_account_number || '-'],
+                ['EPF No', detail.employee?.epf_number || '-'],
+                ['UAN No', detail.employee?.uan_number || '-']
               ].map(([k, v]) => (
                 <div key={k} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12.5px', padding: '3px 0' }}>
                   <span style={{ color: C.textMid }}>{k}</span>

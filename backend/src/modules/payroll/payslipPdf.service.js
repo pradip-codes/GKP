@@ -81,11 +81,19 @@ function streamPayslipPdf(doc, r, e = {}, attSummary = {}) {
   doc.font('Helvetica-Bold').fontSize(10.5).fillColor('#111827')
     .text('EMPLOYEE SUMMARY', left + 14, boxY + 12);
 
+  const unitLocation = (() => {
+    const raw = String(e.branch_office || e.work_location || '').trim();
+    if (!raw) return '-';
+    const city = raw.split('-')[0].trim();
+    return city ? city.charAt(0).toUpperCase() + city.slice(1).toLowerCase() : raw;
+  })();
+
   const empRows = [
     ['Employee Name', e.full_name || '—'],
     ['Designation', e.designation || '—'],
     ['Employee Code', e.emp_code || e.employee_id || '—'],
     ['Department', e.department || '—'],
+    ['Unit / Location', unitLocation],
     ['Pay Period', monthName],
     ['Pay Cycle', `From: 1 To: ${lastDay}`]
   ];
@@ -103,11 +111,18 @@ function streamPayslipPdf(doc, r, e = {}, attSummary = {}) {
   const workingDays = Number(r.working_days ?? attSummary.workingDays ?? 0);
   const presentDays = Number(r.present_days ?? attSummary.presentDays ?? 0);
   const bankAccountNo = e.bank_account_number || e.bank_account_no || '-';
+  const bankName = e.bank_name || '-';
+  const statutory = company.statutoryApplicable !== false;
+  const epfNo = statutory ? (e.epf_number || e.pf_number || '-') : 'N/A';
+  const uanNo = statutory ? (e.uan_number || '-') : 'N/A';
 
   const attRows = [
     ['Total Working Days', workingDays.toFixed(1)],
     ['Present Days', presentDays.toFixed(1)],
-    ['Bank Account No', String(bankAccountNo)]
+    ['Bank Name', String(bankName)],
+    ['Bank Account No', String(bankAccountNo)],
+    ['EPF No', String(epfNo)],
+    ['UAN No', String(uanNo)]
   ];
   let ay = boxY + 60;
   attRows.forEach(([k, v]) => {

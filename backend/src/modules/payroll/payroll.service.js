@@ -325,13 +325,19 @@ const round2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
 async function computePayroll(employeeId, year, month, opts = {}) {
   const cfg = await getPayrollConfig();
   const structure = await resolveSalaryStructure(employeeId);
-  const { rows: empRows } = await query(`SELECT joining_date, company_name FROM employees WHERE id = $1`, [employeeId])
+  const { rows: empRows } = await query(`SELECT joining_date, company_name, designation FROM employees WHERE id = $1`, [employeeId])
     .catch((e) => {
-      if (e.code === '42703') return query(`SELECT joining_date FROM employees WHERE id = $1`, [employeeId]).catch(() => ({ rows: [] }));
+      if (e.code === '42703') return query(`SELECT joining_date, company_name FROM employees WHERE id = $1`, [employeeId]).catch(() => ({ rows: [] }));
       throw e;
     });
-  // Company selection: explicit override (HR payslip review) > employees.company_name > default
-  const company = resolveCompany(opts.companyName || empRows[0]?.company_name || DEFAULT_COMPANY_NAME);
+  // Company selection: explicit override (HR/Super Admin payslip review) >
+  // employees.company_name (if still a valid company) > designation mapping > default.
+  // Legacy/unknown stored names (e.g. 'Yohesa Marketing Solutions') fall through
+  // to the designation-based mapping.
+  const { findCompany, companyForDesignation } = require('./companies');
+  const company = findCompany(opts.companyName)
+    || findCompany(empRows[0]?.company_name)
+    || companyForDesignation(empRows[0]?.designation);
   const statutoryCompany = company.statutoryApplicable !== false;
   const attendance = await getAttendanceSummary(employeeId, year, month, empRows[0]?.joining_date || null, cfg.workingDaysType);
   const incentive = await getMonthIncentive(employeeId, year, month);

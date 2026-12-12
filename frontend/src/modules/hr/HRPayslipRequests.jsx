@@ -43,7 +43,6 @@ export default function HRPayslipRequests() {
   const [companyName, setCompanyName] = useState('Yohesa Marketing And Consultation Pvt Ltd');
   const COMPANIES = [
     'Yohesa Marketing And Consultation Pvt Ltd',
-    'Yohesa Marketing Solutions',
     'Yohesa Financial Services'
   ];
 

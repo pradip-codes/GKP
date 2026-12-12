@@ -378,7 +378,7 @@ router.get('/payslip-requests/:id/pdf', roleCheck('HR', 'SUPER_ADMIN'), async (r
     }
 
     const { rows } = await query(
-      `SELECT pr_req.*, e.employee_id AS emp_code, e.full_name, e.designation, e.department, e.joining_date, e.company_name,
+      `SELECT pr_req.*, e.employee_id AS emp_code, e.full_name, e.designation, e.department, e.joining_date, e.company_name, e.branch_office, e.bank_name, e.epf_number, e.uan_number,
               (SELECT jd.bank_account_number FROM employee_joining_details jd WHERE jd.employee_id = e.id LIMIT 1) AS bank_account_number
        FROM payslip_requests pr_req
        JOIN employees e ON e.id = pr_req.employee_id

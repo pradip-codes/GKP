@@ -13,11 +13,6 @@ const COMPANIES = [
     address: PUNE_ADDRESS,
   },
   {
-    name: 'Yohesa Marketing Solutions',
-    statutoryApplicable: true,
-    address: PUNE_ADDRESS,
-  },
-  {
     name: 'Yohesa Financial Services',
     statutoryApplicable: false,
     address: PUNE_ADDRESS,
@@ -45,4 +40,31 @@ function resolveCompany(name) {
   return COMPANIES[0];
 }
 
-module.exports = { COMPANIES, DEFAULT_COMPANY_NAME, PUNE_ADDRESS, resolveCompany };
+/**
+ * Strict lookup — returns null for unknown/empty names (incl. legacy
+ * 'Yohesa Marketing Solutions') so callers can apply designation rules.
+ */
+function findCompany(name) {
+  const key = normalizeCompanyKey(name);
+  if (!key) return null;
+  const exact = COMPANIES.find((c) => normalizeCompanyKey(c.name) === key);
+  if (exact) return exact;
+  const partial = COMPANIES.find((c) => key.includes(normalizeCompanyKey(c.name)) || normalizeCompanyKey(c.name).includes(key));
+  return partial || null;
+}
+
+/**
+ * Designation-based default company.
+ * 'Financial Sales Executive' (or any designation containing
+ * 'financial'/'faincial') -> Yohesa Financial Services.
+ * Everything else -> Yohesa Marketing And Consultation Pvt Ltd.
+ */
+function companyForDesignation(designation) {
+  const d = normalizeCompanyKey(designation);
+  if (d.includes('financial') || d.includes('faincial')) {
+    return COMPANIES.find((c) => c.statutoryApplicable === false) || COMPANIES[0];
+  }
+  return COMPANIES.find((c) => c.statutoryApplicable === true) || COMPANIES[0];
+}
+
+module.exports = { COMPANIES, DEFAULT_COMPANY_NAME, PUNE_ADDRESS, resolveCompany, findCompany, companyForDesignation };

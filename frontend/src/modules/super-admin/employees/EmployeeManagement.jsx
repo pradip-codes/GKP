@@ -72,7 +72,6 @@ export default function EmployeeManagement() {
 
   const COMPANY_OPTIONS = [
     'Yohesa Marketing And Consultation Pvt Ltd',
-    'Yohesa Marketing Solutions',
     'Yohesa Financial Services'
   ];
 

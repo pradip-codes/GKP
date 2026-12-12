@@ -144,6 +144,9 @@ async function migratePayroll() {
     // Multi-company payslip support: company selector on employee & payroll record
     await query(`ALTER TABLE employees ADD COLUMN IF NOT EXISTS company_name VARCHAR(150)`);
     await query(`ALTER TABLE payroll_records ADD COLUMN IF NOT EXISTS company_name VARCHAR(150)`);
+    await query(`ALTER TABLE employees ADD COLUMN IF NOT EXISTS bank_name VARCHAR(150)`);
+    await query(`ALTER TABLE employees ADD COLUMN IF NOT EXISTS epf_number VARCHAR(50)`);
+    await query(`ALTER TABLE employees ADD COLUMN IF NOT EXISTS uan_number VARCHAR(50)`);
 
     logger.info('[MIGRATION COMPLETE] Payroll schema (salary structures, payroll records, payslip requests, employee documents) created.');
   } catch (err) {

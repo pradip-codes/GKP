@@ -111,7 +111,7 @@ router.get('/payslips/:id', async (req, res, next) => {
       return res.status(403).json({ success: false, message: 'Payslip is not approved yet' });
     }
     const { rows: emp } = await query(
-      `SELECT e.employee_id AS emp_code, e.full_name, e.designation, e.department, e.joining_date, e.company_name, u.email,
+      `SELECT e.employee_id AS emp_code, e.full_name, e.designation, e.department, e.joining_date, e.company_name, e.branch_office, e.bank_name, e.epf_number, e.uan_number, u.email,
               (SELECT jd.bank_account_number FROM employee_joining_details jd WHERE jd.employee_id = e.id LIMIT 1) AS bank_account_number
        FROM employees e LEFT JOIN users u ON u.id = e.user_id WHERE e.id = $1`,
       [req.employee.id]
@@ -185,7 +185,7 @@ router.get('/payslips/:id/download', async (req, res, next) => {
     const PDFDocument = require('pdfkit');
     const { streamPayslipPdf } = require('./payslipPdf.service');
     const { rows: emp } = await query(
-      `SELECT e.employee_id AS emp_code, e.full_name, e.designation, e.department, e.joining_date, e.company_name,
+      `SELECT e.employee_id AS emp_code, e.full_name, e.designation, e.department, e.joining_date, e.company_name, e.branch_office, e.bank_name, e.epf_number, e.uan_number,
               (SELECT jd.bank_account_number FROM employee_joining_details jd WHERE jd.employee_id = e.id LIMIT 1) AS bank_account_number
        FROM employees e WHERE e.id = $1`,
       [req.employee.id]
