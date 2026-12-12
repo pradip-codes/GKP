@@ -71,6 +71,9 @@ const getMe = async (req, res, next) => {
           COALESCE(e.employee_id, u.employee_id) as employee_id,
           COALESCE(e.employee_id, u.employee_id) as employee_code,
           e.id as employee_uuid,
+          e.candidate_id as emp_candidate_id,
+          e.employee_status as emp_employee_status,
+          e.activation_status as emp_activation_status,
           ap.id as partner_id, ap.partner_code, ap.first_name, ap.last_name,
           ap.kyc_status, ap.company_name, ap.profile_photo_url, ap.current_address,
           ap.business_location, ap.gst_number, ap.company_type, ap.pincode,
@@ -135,6 +138,14 @@ const getMe = async (req, res, next) => {
       user.category_assignments = categoryAssignments;
       user.has_loc_eoc = hasLocEoc;
     }
+
+    user.is_candidate_pending_onboarding =
+      (user.role || '').toUpperCase() === 'EMPLOYEE' &&
+      Boolean(user.emp_candidate_id) &&
+      String(user.emp_employee_status || '').toUpperCase() === 'ONBOARDING' &&
+      String(user.emp_activation_status || '').toUpperCase() === 'PENDING';
+    user.employee_status = user.emp_employee_status || null;
+    user.activation_status = user.emp_activation_status || null;
 
     await query(`UPDATE users SET last_login = NOW() WHERE id = $1`, [req.user.id]);
 
@@ -642,7 +653,11 @@ const login = async (req, res, next) => {
         status: user.status,
         assigned_banks: assignedBanks,
         has_loc_eoc: permissions?.has_loc_eoc || false,
-        permissions: permissions
+        permissions: permissions,
+        candidate_id: candidateOnboarding?.candidate_id || null,
+        employee_status: candidateOnboarding?.employee_status || null,
+        activation_status: candidateOnboarding?.activation_status || null,
+        is_candidate_pending_onboarding: candidateOnboarding?.is_candidate_pending_onboarding || false
       },
       permissions,
       assigned_banks: assignedBanks,
