@@ -1,8 +1,8 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { 
-  Calendar, CheckCircle2, Clock, Download, 
-  ShieldCheck, ArrowLeft, BarChart2 
+import {
+  Calendar, CheckCircle2, Download,
+  ShieldCheck, ArrowLeft, BarChart2
 } from 'lucide-react';
 
 export default function AttendanceHistoryView({
@@ -28,8 +28,6 @@ export default function AttendanceHistoryView({
     : typeof summary?.attendance_percentage === 'number'
       ? summary.attendance_percentage
       : (totalWorkingDays > 0 ? Math.round((presentCount / totalWorkingDays) * 100) : (presentCount > 0 ? 100 : 0));
-
-  const workHours = summary?.totalWorkingHoursFormatted || summary?.total_working_hours_formatted || summary?.formattedHours || '0h 0m';
 
   const formatTime = (timeStr) => {
     if (!timeStr) return '--';
@@ -63,21 +61,6 @@ export default function AttendanceHistoryView({
     } catch (e) {
       return dateStr;
     }
-  };
-
-  const formatDuration = (row) => {
-    if (row.duration_formatted && row.duration_formatted !== '--') {
-      return row.duration_formatted;
-    }
-    if (!row.check_in_time || !row.check_out_time) return '--';
-    const diff = new Date(row.check_out_time) - new Date(row.check_in_time);
-    const totalSecs = Math.max(0, Math.floor(diff / 1000));
-    if (totalSecs < 60) return '1 min';
-    const mins = Math.floor(totalSecs / 60);
-    if (mins < 60) return `${mins} min${mins === 1 ? '' : 's'}`;
-    const hours = Math.floor(mins / 60);
-    const remMins = mins % 60;
-    return remMins === 0 ? `${hours}h` : `${hours}h ${remMins}m`;
   };
 
   const getStatusBadge = (row) => {
@@ -251,17 +234,6 @@ export default function AttendanceHistoryView({
           <div style={{ fontSize: '24px', fontWeight: 700, color: '#16A34A' }}>{presentCount}</div>
         </div>
 
-        {/* Work Hours */}
-        <div style={{ background: '#FFFFFF', border: '1px solid #E5E7EB', borderRadius: '16px', padding: '18px 20px', boxShadow: '0 2px 8px rgba(0,0,0,0.02)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-            <span style={{ fontSize: '13px', color: '#6B7280', fontWeight: 600 }}>Work Hours</span>
-            <div style={{ width: '32px', height: '32px', borderRadius: '8px', background: '#ECFDF5', color: '#9333EA', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <Clock size={17} />
-            </div>
-          </div>
-          <div style={{ fontSize: '24px', fontWeight: 700, color: '#9333EA' }}>{workHours}</div>
-        </div>
-
         {/* Attendance % */}
         <div style={{ background: '#FFFFFF', border: '1px solid #E5E7EB', borderRadius: '16px', padding: '18px 20px', boxShadow: '0 2px 8px rgba(0,0,0,0.02)' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
@@ -290,7 +262,6 @@ export default function AttendanceHistoryView({
                 <th style={{ padding: '12px 16px' }}>Date</th>
                 <th style={{ padding: '12px 16px' }}>Start</th>
                 <th style={{ padding: '12px 16px' }}>End</th>
-                <th style={{ padding: '12px 16px' }}>Duration</th>
                 <th style={{ padding: '12px 16px' }}>Status</th>
                 <th style={{ padding: '12px 16px' }}>Verification</th>
               </tr>
@@ -309,9 +280,6 @@ export default function AttendanceHistoryView({
                       </td>
                       <td style={{ padding: '14px 16px', color: '#111827' }}>
                         {formatTime(row.check_out_time)}
-                      </td>
-                      <td style={{ padding: '14px 16px', color: '#6B7280', fontWeight: 500 }}>
-                        {formatDuration(row)}
                       </td>
                       <td style={{ padding: '14px 16px' }}>
                         <span style={{
@@ -345,7 +313,7 @@ export default function AttendanceHistoryView({
                 })
               ) : (
                 <tr>
-                  <td colSpan="6" style={{ textAlign: 'center', padding: '36px', color: '#6B7280', fontSize: '14px' }}>
+                  <td colSpan="5" style={{ textAlign: 'center', padding: '36px', color: '#6B7280', fontSize: '14px' }}>
                     No attendance records found for this period.
                   </td>
                 </tr>
