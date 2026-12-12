@@ -7,13 +7,16 @@
  * `employees` row, which hid them from Super Admin -> Employee Attendance and
  * let them bypass the daily attendance gate via the 404 onboarding bypass.
  *
- * `provisionStaffEmployeeRecord` is idempotent: it never updates or
- * duplicates an existing employees row for the same user_id.
+ * `provisionStaffEmployeeRecord` is idempotent: it never duplicates an
+ * existing employees row, and promotes stale ONBOARDING/PENDING staff rows
+ * to ACTIVE/APPROVED for active ADMIN/HR users.
  */
+const crypto = require('crypto');
 const { query } = require('../config/database');
 const logger = require('../config/logger');
 
 const STAFF_ROLES = ['ADMIN', 'HR'];
+const PROMOTABLE_STATUSES = ['ONBOARDING', 'PENDING'];
 
 const sanitize = (v, max = 100) => {
   const s = String(v ?? '').trim();
@@ -24,20 +27,21 @@ const sanitize = (v, max = 100) => {
  * Generate a unique staff employee code: ADM-0001 / HR-0001 ...
  * Uses a dedicated sequence so codes never collide with CAND##### / YOH-HR####.
  */
-async function generateStaffEmployeeCode(role) {
+async function generateStaffEmployeeCode(role, exec) {
   const prefix = String(role).toUpperCase() === 'HR' ? 'HR' : 'ADM';
+  const run = exec || query;
   for (let attempt = 0; attempt < 5; attempt++) {
     try {
-      const { rows } = await query(`SELECT nextval('staff_employee_code_seq') AS seq`);
+      const { rows } = await run(`SELECT nextval('staff_employee_code_seq') AS seq`);
       const code = `${prefix}-${String(rows[0].seq).padStart(4, '0')}`;
-      const { rows: dup } = await query(
+      const { rows: dup } = await run(
         `SELECT 1 FROM employees WHERE employee_id = $1 LIMIT 1`, [code]
       );
       if (!dup.length) return code;
     } catch (err) {
       // Sequence may not exist yet on very old DBs — fall back to random suffix.
       const code = `${prefix}-${String(Math.floor(1000 + Math.random() * 9000))}`;
-      const { rows: dup } = await query(
+      const { rows: dup } = await run(
         `SELECT 1 FROM employees WHERE employee_id = $1 LIMIT 1`, [code]
       ).catch(() => ({ rows: [] }));
       if (!dup.length) return code;
@@ -60,7 +64,7 @@ async function generateStaffEmployeeCode(role) {
  * @param {string} [params.department]
  * @param {string} [params.branchOffice]
  * @param {object} [params.client]      optional pg client for transactional use
- * @returns {Promise<{provisioned: boolean, employeeId?: string, reason?: string}>}
+ * @returns {Promise<{provisioned: boolean, promoted?: boolean, employeeId?: string, reason?: string}>}
  */
 async function provisionStaffEmployeeRecord(params) {
   const {
@@ -85,7 +89,7 @@ async function provisionStaffEmployeeRecord(params) {
     const { rows: [u] } = await exec(
       `SELECT id, role::text AS role, full_name, email, mobile, designation, department,
               branch_office, employee_id, status::text AS status, is_active, created_at::date AS created_at
-       FROM users WHERE id = $1 LIMIT 1`,
+       FROM users WHERE id = $1::uuid LIMIT 1`,
       [userId]
     );
     if (!u) return { provisioned: false, reason: 'user_not_found' };
@@ -98,18 +102,40 @@ async function provisionStaffEmployeeRecord(params) {
       return { provisioned: false, reason: 'user_inactive' };
     }
 
-    // Already provisioned? Never duplicate or touch existing rows.
+    // Existing employees row? Never duplicate — but promote stale
+    // ONBOARDING/PENDING staff rows to ACTIVE so they appear in attendance.
     const { rows: existing } = await exec(
-      `SELECT id, employee_id FROM employees WHERE user_id = $1 LIMIT 1`,
+      `SELECT id, employee_id, employee_status, activation_status
+       FROM employees WHERE user_id = $1::uuid LIMIT 1`,
       [userId]
     );
     if (existing.length) {
-      return { provisioned: false, reason: 'already_exists', employeeId: existing[0].employee_id };
+      const emp = existing[0];
+      const needsPromotion = PROMOTABLE_STATUSES.includes(String(emp.employee_status || '').toUpperCase())
+        || String(emp.activation_status || '').toUpperCase() === 'PENDING';
+      if (needsPromotion) {
+        const { rows: promoted } = await exec(
+          `UPDATE employees
+           SET employee_status = 'ACTIVE',
+               activation_status = 'APPROVED',
+               updated_at = NOW()
+           WHERE id = $1::uuid
+             AND (employee_status IN ('ONBOARDING', 'PENDING')
+                  OR activation_status = 'PENDING')
+           RETURNING id, employee_id`,
+          [emp.id]
+        );
+        if (promoted.length) {
+          logger.info(`[STAFF-PROVISION] Promoted employees record ${emp.employee_id} (${emp.employee_status}/${emp.activation_status} -> ACTIVE/APPROVED) for ${userRole} user ${userId}`);
+          return { provisioned: false, promoted: true, employeeId: emp.employee_id };
+        }
+      }
+      return { provisioned: false, reason: 'already_exists', employeeId: emp.employee_id };
     }
 
     const code = employeeCode
       || sanitize(u.employee_id, 20)
-      || await generateStaffEmployeeCode(userRole);
+      || await generateStaffEmployeeCode(userRole, exec);
     if (!code) return { provisioned: false, reason: 'code_generation_failed' };
 
     const name = sanitize(fullName || u.full_name, 100) || (userRole === 'HR' ? 'HR Executive' : 'Admin User');
@@ -122,49 +148,57 @@ async function provisionStaffEmployeeRecord(params) {
     const userMobile = sanitize(mobile || u.mobile, 15);
 
     // employees.email_id / mobile_number are UNIQUE NOT NULL — use the user's
-    // real values when free, otherwise deterministic unique placeholders so
-    // staff without contact details can still be provisioned safely.
-    const emailExpr = userEmail
-      ? `CASE WHEN EXISTS (SELECT 1 FROM employees e2 WHERE e2.email_id = $5)
-              THEN 'staff-' || substr(md5($2::text), 1, 10) || '@staff.local'
-              ELSE $5 END`
-      : `'staff-' || substr(md5($2::text), 1, 10) || '@staff.local'`;
-    const mobileExpr = userMobile
-      ? `CASE WHEN EXISTS (SELECT 1 FROM employees e2 WHERE e2.mobile_number = $6)
-              THEN 'ADMOB' || upper(substr(md5($2::text), 1, 9))
-              ELSE $6 END`
-      : `'ADMOB' || upper(substr(md5($2::text), 1, 9))`;
+    // real values when free, otherwise deterministic unique placeholders
+    // (derived from user_id hash in JS — no SQL-side type ambiguity).
+    const uidHash = crypto.createHash('md5').update(String(userId)).digest('hex');
+    const placeholderEmail = `staff-${uidHash.slice(0, 10)}@staff.local`;
+    const placeholderMobile = `ADMOB${uidHash.slice(0, 9).toUpperCase()}`;
 
-    const insertSql = `
-      INSERT INTO employees (
+    const { rows: inserted } = await exec(
+      `INSERT INTO employees (
         employee_id, user_id, full_name, mobile_number, whatsapp_number, email_id,
         designation, department, branch_office, joining_date, employment_type,
         offered_salary, employee_status, activation_status, created_at, updated_at
       )
-      SELECT $1, $2, $3,
-             ${mobileExpr},
+      SELECT $1, $2::uuid, $3,
+             CASE WHEN $4::text IS NOT NULL
+                    AND NOT EXISTS (SELECT 1 FROM employees e2 WHERE e2.mobile_number = $4)
+                  THEN $4 ELSE $10 END,
              NULL,
-             ${emailExpr},
-             $7, $8, $9,
-             COALESCE($10::date, CURRENT_DATE),
+             CASE WHEN $5::text IS NOT NULL
+                    AND NOT EXISTS (SELECT 1 FROM employees e2 WHERE e2.email_id = $5)
+                  THEN $5 ELSE $11 END,
+             $6, $7, $8,
+             COALESCE($9::date, CURRENT_DATE),
              'Full-time', 0, 'ACTIVE', 'APPROVED', NOW(), NOW()
-      WHERE NOT EXISTS (SELECT 1 FROM employees e3 WHERE e3.user_id = $2)
+      WHERE NOT EXISTS (SELECT 1 FROM employees e3 WHERE e3.user_id = $2::uuid)
         AND NOT EXISTS (SELECT 1 FROM employees e4 WHERE e4.employee_id = $1)
-      RETURNING id, employee_id
-    `;
-
-    const { rows: inserted } = await exec(insertSql, [
-      code, userId, name, null, userEmail, userMobile, desig, dept, branch, joinDate,
-    ]);
+      RETURNING id, employee_id`,
+      [code, userId, name, userMobile, userEmail, desig, dept, branch, joinDate, placeholderMobile, placeholderEmail]
+    );
 
     if (!inserted.length) {
       // Lost a race or hit a residual unique conflict — verify whether a row now exists.
       const { rows: recheck } = await exec(
-        `SELECT employee_id FROM employees WHERE user_id = $1 LIMIT 1`, [userId]
+        `SELECT employee_id, employee_status, activation_status FROM employees WHERE user_id = $1::uuid LIMIT 1`,
+        [userId]
       );
-      return recheck.length
-        ? { provisioned: false, reason: 'already_exists', employeeId: recheck[0].employee_id }
-        : { provisioned: false, reason: 'insert_skipped' };
+      if (recheck.length) {
+        const r = recheck[0];
+        const needsPromotion = PROMOTABLE_STATUSES.includes(String(r.employee_status || '').toUpperCase())
+          || String(r.activation_status || '').toUpperCase() === 'PENDING';
+        if (needsPromotion) {
+          await exec(
+            `UPDATE employees SET employee_status = 'ACTIVE', activation_status = 'APPROVED', updated_at = NOW()
+             WHERE id = (SELECT id FROM employees WHERE user_id = $1::uuid LIMIT 1)
+               AND (employee_status IN ('ONBOARDING', 'PENDING') OR activation_status = 'PENDING')`,
+            [userId]
+          ).catch(() => {});
+          return { provisioned: false, promoted: true, employeeId: r.employee_id };
+        }
+        return { provisioned: false, reason: 'already_exists', employeeId: r.employee_id };
+      }
+      return { provisioned: false, reason: 'insert_skipped' };
     }
 
     logger.info(`[STAFF-PROVISION] Created employees record ${inserted[0].employee_id} for ${userRole} user ${userId}`);

@@ -632,6 +632,15 @@ const startServer = async () => {
       logger.warn(`HR candidate name sync boot migration note: ${hrNameSyncErr.message}`);
     }
 
+    // Always provision/promote Admin & HR employee records on every boot,
+    // independent of AUTO_MIGRATE — required for attendance visibility & gate.
+    try {
+      const { migrateAdminHrEmployeeRecords } = require('./database/migrations/migrate_admin_hr_employee_records.js');
+      await migrateAdminHrEmployeeRecords();
+    } catch (staffBackfillErr) {
+      logger.warn(`Admin/HR employee records boot migration note: ${staffBackfillErr.message}`);
+    }
+
     // Initialize scheduled CRON jobs
     const { initReportJobs } = require('./jobs/report.job.js');
     initReportJobs();
