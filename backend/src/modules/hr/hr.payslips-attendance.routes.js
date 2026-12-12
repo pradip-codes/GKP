@@ -521,7 +521,17 @@ router.post(
           const [yStr, mStr] = monthText.split('-');
           const pYear = existing.year || parseInt(yStr, 10);
           const pMonth = existing.month || parseInt(mStr, 10);
-          const comp = await payrollService.computePayroll(existing.employee_id, pYear, pMonth, { companyName: String(req.body?.company_name || '').trim() || undefined });
+          const companyOverride = String(req.body?.company_name || '').trim();
+          const comp = await payrollService.computePayroll(existing.employee_id, pYear, pMonth, { companyName: companyOverride || undefined });
+          // Persist the explicitly selected company on the employee profile so
+          // future payslip generations default to the same company.
+          if (companyOverride) {
+            await client.query(
+              `UPDATE employees SET company_name = $2, updated_at = NOW()
+               WHERE id = $1 AND company_name IS DISTINCT FROM $2`,
+              [existing.employee_id, companyOverride]
+            ).catch((e) => logger.warn('[HR PAYSLIP] company_name sync warning:', e.message));
+          }
           const savedPr = await payrollService.upsertPayrollRecord(existing.employee_id, comp, req.user.id, 'APPROVED', client);
           resolvedPayrollRecordId = savedPr?.id || resolvedPayrollRecordId;
           if (resolvedPayrollRecordId) {

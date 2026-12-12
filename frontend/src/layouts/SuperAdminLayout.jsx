@@ -228,6 +228,7 @@ const SuperAdminLayout = () => {
         { path: '/super-admin/referrals', label: 'Employee Referrals', icon: <FaUserPlus size={16} /> },
         { path: '/super-admin/attendance', label: 'Employee Attendance', icon: <Icons.clock size={16} /> },
         { path: '/super-admin/hr', label: 'HR', icon: <Icons.profile size={16} /> },
+        { path: '/super-admin/hr/payslip-requests', label: 'Payslip Requests', icon: <Icons.profile size={16} /> },
       ]
     },
     {

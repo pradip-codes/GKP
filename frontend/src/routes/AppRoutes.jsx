@@ -461,6 +461,7 @@ const AppRoutes = () => {
             <Route path="/super-admin/employees" element={<EmployeeManagement />} />
             <Route path="/super-admin/attendance" element={<SuperAdminAttendanceDashboard />} />
             <Route path="/super-admin/hr" element={<HRDashboard />} />
+            <Route path="/super-admin/hr/payslip-requests" element={<HRPayslipRequests />} />
             <Route path="/super-admin/partners" element={<ManagePartners />} />
             <Route path="/super-admin/referrals" element={<EmployeeReferralManagement />} />
             <Route path="/super-admin/leads" element={<Navigate to="/super-admin/overview" replace />} />

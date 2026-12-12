@@ -373,9 +373,12 @@ export default function EmployeePayslip() {
         <div className="payslip-print-card" style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '20px', overflow: 'hidden' }}>
           {/* Header */}
           <div style={{ background: '#FFFFFF', color: '#111827', padding: isMobile ? '20px' : '24px 32px', borderBottom: '1px solid #E5E7EB', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexDirection: isMobile ? 'column' : 'row', gap: '12px' }}>
-            <div>
-              <h2 style={{ margin: '0 0 4px 0', fontSize: '19px', fontWeight: 900, color: '#111827' }}>{detail.employee?.company_name || 'Yohesa Marketing And Consultation Pvt Ltd'}</h2>
-              <p style={{ margin: 0, fontSize: '12px', color: '#4B5563' }}>Rajnandani Tower, 401-4010, Fourth Floor, Above HDFC Bank, Dighi, Pune - 411015</p>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+              <img src="/assets/yohesa-logo.png" alt="YOHESA" style={{ width: 56, height: 56, objectFit: 'contain', flexShrink: 0 }} />
+              <div>
+                <h2 style={{ margin: '0 0 4px 0', fontSize: '19px', fontWeight: 900, color: '#111827' }}>{detail.employee?.company_name || 'Yohesa Marketing And Consultation Pvt Ltd'}</h2>
+                <p style={{ margin: 0, fontSize: '12px', color: '#4B5563' }}>Rajnandani Tower, 401-4010, Fourth Floor, Above HDFC Bank, Dighi, Pune - 411015</p>
+              </div>
             </div>
             <div style={{ textAlign: isMobile ? 'left' : 'right' }}>
               <p style={{ margin: '0 0 2px 0', fontSize: '11.5px', color: '#6B7280', fontWeight: 600 }}>Payslip For the Month</p>
