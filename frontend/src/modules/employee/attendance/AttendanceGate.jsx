@@ -210,6 +210,18 @@ export default function AttendanceGate({ children }) {
     // Not logged in, or roles that are never gated (Super Admin, Partner, Agent, KYC operator...)
     const userRole = (user?.role || '').toUpperCase();
     const staffGated = isStaffAttendanceGateRequired(user);
+    // Pre-onboarding candidates (registered, awaiting HR onboarding) are exempt
+    // from the daily attendance gate — their employee APIs are locked by
+    // candidateOnboardingGuard anyway, so /day-status would 403.
+    const isPendingCandidate =
+      userRole === 'EMPLOYEE' &&
+      (user?.is_candidate_pending_onboarding === true ||
+        user?.employee_status === 'ONBOARDING' ||
+        user?.activation_status === 'PENDING');
+    if (isPendingCandidate) {
+      setDayState('UNLOCKED');
+      return;
+    }
     if (!user || (['SUPER_ADMIN', 'ADMIN', 'HR', 'PARTNER', 'AGENT'].includes(userRole) && !staffGated)) {
       setDayState('UNLOCKED');
       return;
@@ -227,6 +239,12 @@ export default function AttendanceGate({ children }) {
       setDayState(nextState);
     } catch (err) {
       console.error('[ATTENDANCE GATE STATUS ERROR]:', err);
+      // Pending onboarding candidates are locked out of employee APIs by
+      // candidateOnboardingGuard — send them straight to My Assessment.
+      if (err.response?.data?.code === 'CANDIDATE_ONBOARDING_PENDING') {
+        navigate('/my-assessment', { replace: true });
+        return;
+      }
       if (staffGated) {
         // Staff (Admin/HR) must NEVER bypass the gate — including on 404
         // (missing employees record), network or server errors. Show the
