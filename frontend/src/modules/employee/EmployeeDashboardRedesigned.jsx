@@ -16,13 +16,6 @@ import LoadingLogo from '../../components/Loader/LoadingLogo';
 import { useLocalStorageCache } from '../../hooks/useLocalStorageCache';
 import { useAttendanceGate } from './attendance/AttendanceGate';
 
-// Lazy load existing HR department modules for embedded view
-const MyIncentives = React.lazy(() => import('./incentives/MyIncentives'));
-const EmployeeMySalary = React.lazy(() => import('./hr/EmployeeMySalary'));
-const EmployeePayslip = React.lazy(() => import('./hr/EmployeePayslip'));
-const EmployeeDocumentsReports = React.lazy(() => import('./hr/EmployeeDocumentsReports'));
-const EmployeeSalesReports = React.lazy(() => import('./reports/EmployeeSalesReports'));
-
 // Static Banner Image Assets
 import offerBanner from '../home/components/banner/offerbanner.webp';
 import ltfBanner from '../home/components/banner/lifetimefree card.webp';
@@ -62,55 +55,6 @@ const resolveBannerImage = (url) => {
   }
   return offerBanner;
 };
-
-// 5 Existing HR Department Modules
-const hrDepartmentModules = [
-  {
-    id: 'incentive',
-    title: 'My Incentive',
-    desc: 'Earnings, contests, bonus ledger & commission payouts',
-    icon: FaGift,
-    color: '#10B981',
-    bg: '#D1FAE5',
-    route: '/employee/incentives'
-  },
-  {
-    id: 'salary',
-    title: 'My Salary',
-    desc: 'Monthly salary structure, base pay, earnings & deductions',
-    icon: FaRupeeSign,
-    color: '#059669',
-    bg: '#E8F7EF',
-    route: '/employee/salary'
-  },
-  {
-    id: 'payslip',
-    title: 'Payslip',
-    desc: 'Download, print & view official monthly salary payslips',
-    icon: FaFileInvoiceDollar,
-    color: '#10b981',
-    bg: '#EAF2FF',
-    route: '/employee/payslip'
-  },
-  {
-    id: 'document',
-    title: 'Document',
-    desc: 'Payroll documents, PF statements, tax Form-16 & HR certificates',
-    icon: FaFolderOpen,
-    color: '#059669',
-    bg: '#ECFDF5',
-    route: '/employee/documents'
-  },
-  {
-    id: 'report',
-    title: 'Report',
-    desc: 'Sales performance reports, card sales & operational insights',
-    icon: FaChartBar,
-    color: '#F59E0B',
-    bg: '#FFF1DF',
-    route: '/employee/sales-reports'
-  }
-];
 
 const PERFORMANCE_PRODUCTS = [
   { key: 'credit_cards', label: 'Credit Cards' },
@@ -228,31 +172,6 @@ export default function EmployeeDashboardRedesigned() {
   const navigate = useNavigate();
   const location = useLocation();
   const { openCheckOutReview } = useAttendanceGate() || {};
-  const hrDepartmentRef = useRef(null);
-
-  // HR Department state: toggled open/closed & selected active module
-  const [hrDepartmentOpen, setHrDepartmentOpen] = useState(() => {
-    if (typeof window !== 'undefined') {
-      const params = new URLSearchParams(window.location.search);
-      return params.get('tab') === 'hr' || 
-             params.get('section') === 'hr' || 
-             params.get('tab') === 'hr-department' || 
-             window.location.hash === '#hr-department' ||
-             window.location.pathname.includes('/hr-department');
-    }
-    return false;
-  });
-
-  const [activeHrModule, setActiveHrModule] = useState(() => {
-    if (typeof window !== 'undefined') {
-      const params = new URLSearchParams(window.location.search);
-      const mod = params.get('module');
-      if (['incentive', 'salary', 'payslip', 'document', 'report'].includes(mod)) {
-        return mod;
-      }
-    }
-    return null;
-  });
 
   const [employee, setEmployee] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -295,25 +214,6 @@ export default function EmployeeDashboardRedesigned() {
     const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
     setCurrentDate(now.toLocaleDateString('en-IN', options));
   }, []);
-
-  useEffect(() => {
-    const params = new URLSearchParams(location.search);
-    const isHrParam = params.get('tab') === 'hr' || 
-                      params.get('section') === 'hr' || 
-                      params.get('tab') === 'hr-department' || 
-                      location.hash === '#hr-department' ||
-                      location.pathname.includes('/hr-department');
-    if (isHrParam) {
-      setHrDepartmentOpen(true);
-      const mod = params.get('module');
-      if (['incentive', 'salary', 'payslip', 'document', 'report'].includes(mod)) {
-        setActiveHrModule(mod);
-      }
-      setTimeout(() => {
-        hrDepartmentRef.current?.scrollIntoView({ behavior: 'smooth' });
-      }, 150);
-    }
-  }, [location.search, location.hash, location.pathname]);
 
   // Client-side cache helpers
   const CACHE_PREFIX = 'employee_dashboard_cache_';

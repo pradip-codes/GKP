@@ -107,7 +107,7 @@ router.get('/payslips/:id', async (req, res, next) => {
     );
     if (rows.length === 0) return res.status(404).json({ success: false, message: 'Payslip not found' });
     const r = rows[0];
-    if (!['APPROVED', 'PAID'].includes(r.status)) {
+    if (!['APPROVED', 'PAID'].includes(r.status) && r.request_status !== 'APPROVED') {
       return res.status(403).json({ success: false, message: 'Payslip is not approved yet' });
     }
     const { rows: emp } = await query(
@@ -147,33 +147,6 @@ router.get('/payslips/:id', async (req, res, next) => {
         employee: emp[0] || {}
       }
     });
-  } catch (err) {
-    next(err);
-  }
-});
-
-// POST /api/v1/employee/payroll/payslips/:id/request — request payslip download
-router.post('/payslips/:id/request', async (req, res, next) => {
-  try {
-    const { rows: rec } = await query(
-      `SELECT * FROM payroll_records WHERE id = $1 AND employee_id = $2`,
-      [req.params.id, req.employee.id]
-    );
-    if (rec.length === 0) return res.status(404).json({ success: false, message: 'Payslip not found' });
-    if (!['APPROVED', 'PAID'].includes(rec[0].status)) {
-      return res.status(403).json({ success: false, message: 'Payroll is not approved yet' });
-    }
-
-    const { rows } = await query(
-      `INSERT INTO payslip_requests (employee_id, payroll_record_id, month, year, status)
-       VALUES ($1,$2,$3,$4,'PENDING')
-       ON CONFLICT (payroll_record_id) DO UPDATE SET
-         status = CASE WHEN payslip_requests.status = 'REJECTED' THEN 'PENDING' ELSE payslip_requests.status END,
-         rejection_reason = NULL, reviewed_by = NULL, reviewed_at = NULL, updated_at = NOW()
-       RETURNING *`,
-      [req.employee.id, rec[0].id, rec[0].month, rec[0].year]
-    );
-    res.json({ success: true, message: 'Payslip request submitted', data: rows[0] });
   } catch (err) {
     next(err);
   }

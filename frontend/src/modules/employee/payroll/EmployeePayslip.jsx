@@ -167,12 +167,19 @@ export default function EmployeePayslip() {
 
   const handleRequest = async () => {
     if (!selectedId) return;
+    const reqYear = detail?.year ?? selected?.year;
+    const reqMonth = detail?.month ?? selected?.month;
+    if (!reqYear || !reqMonth) {
+      setActionMsg('Unable to determine salary month for this payslip.');
+      return;
+    }
+    const salaryMonth = `${reqYear}-${String(reqMonth).padStart(2, '0')}`;
     setActionMsg('');
     try {
-      const res = await api.post(`/employee/payroll/payslips/${selectedId}/request`);
+      const res = await api.post('/employee/payslip-requests', { salary_month: salaryMonth });
       if (res.data?.success) {
         setActionMsg(res.data.message || 'Payslip request submitted');
-        fetchPayslips();
+        await Promise.all([fetchRequests({ showLoading: false }), fetchPayslips()]);
       }
     } catch (err) {
       setActionMsg(err.response?.data?.message || 'Request failed');
