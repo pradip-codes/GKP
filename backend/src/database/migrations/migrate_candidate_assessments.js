@@ -88,7 +88,7 @@ async function migrateCandidateAssessments() {
         total_questions INTEGER DEFAULT 50,
         correct_answers INTEGER DEFAULT 0,
         score_percentage DECIMAL(5,2),
-        passing_score DECIMAL(5,2) DEFAULT 60,
+        passing_score DECIMAL(5,2) DEFAULT 20,
         status VARCHAR(20) DEFAULT 'IN_PROGRESS',
         started_at TIMESTAMPTZ DEFAULT NOW(),
         submitted_at TIMESTAMPTZ,

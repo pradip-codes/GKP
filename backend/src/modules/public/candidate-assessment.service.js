@@ -13,7 +13,7 @@ const HR_ROLES = [
 ];
 
 const TOTAL_QUESTIONS = 20;
-const PASSING_SCORE = 60;
+const PASSING_SCORE = 20;
 const DURATION_MINUTES = 10;
 
 function getCandidateAssessmentCategory(targetRole) {
