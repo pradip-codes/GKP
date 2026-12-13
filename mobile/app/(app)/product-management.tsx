@@ -237,7 +237,7 @@ export default function ProductManagementScreen() {
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={'#008A60'} />
+        <ActivityIndicator size="large" color={colors.primary} />
         <Text style={styles.loadingText}>{i18n.t('product_management.loading_products','Loading products...')} </Text>
       </View>
     );
@@ -262,18 +262,18 @@ export default function ProductManagementScreen() {
       <ScrollView
         style={{ flex: 1 }}
         contentContainerStyle={{ paddingBottom: 40 }}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => fetchProducts(true)} colors={['#008A60']} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => fetchProducts(true)} colors={[colors.primary]} />}
         keyboardShouldPersistTaps="handled"
       >
         {/* 4 KPI Summary Cards */}
         <View style={styles.kpiGrid}>
           <View style={styles.kpiCard}>
             <Text style={styles.kpiLabel}>Total Products</Text>
-            <Text style={[styles.kpiValue, { color: '#008A60' }]}>{products.length}</Text>
+            <Text style={[styles.kpiValue, { color: colors.primary }]}>{products.length}</Text>
           </View>
           <View style={styles.kpiCard}>
             <Text style={styles.kpiLabel}>Active</Text>
-            <Text style={[styles.kpiValue, { color: '#008A60' }]}>{activeProductsCount}</Text>
+            <Text style={[styles.kpiValue, { color: colors.primary }]}>{activeProductsCount}</Text>
           </View>
           <View style={styles.kpiCard}>
             <Text style={styles.kpiLabel}>Featured</Text>
@@ -434,7 +434,7 @@ export default function ProductManagementScreen() {
                   </View>
                   <View style={styles.detailItem}>
                     <Text style={styles.detailLabel}>{i18n.t('product_management.commission','Commission')} </Text>
-                    <Text style={[styles.detailValue, { color: product.commission_enabled !== false ? '#008A60' : colors.textLight }]}>
+                    <Text style={[styles.detailValue, { color: product.commission_enabled !== false ? colors.primary : colors.textLight }]}>
                       {product.commission_enabled === false
                         ? 'Disabled'
                         : product.commission_type === 'percentage'
@@ -471,7 +471,7 @@ export default function ProductManagementScreen() {
                   <TouchableOpacity
                     key={String(n)}
                     onPress={() => { setPageSize(n); setPage(1); }}
-                    style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, backgroundColor: pageSize === n ? '#008A60' : (isDark ? '#1E293B' : '#E2E8F0') }}
+                    style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, backgroundColor: pageSize === n ? colors.primary : (isDark ? '#1E293B' : '#E2E8F0') }}
                   >
                     <Text style={{ fontSize: 11, fontWeight: '700', color: pageSize === n ? '#fff' : colors.text }}>{n === 'ALL' ? 'All' : n}</Text>
                   </TouchableOpacity>
@@ -483,14 +483,14 @@ export default function ProductManagementScreen() {
                   <TouchableOpacity
                     disabled={safePage <= 1}
                     onPress={() => setPage((p) => Math.max(1, p - 1))}
-                    style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 8, backgroundColor: safePage <= 1 ? (isDark ? '#1E293B' : '#E2E8F0') : '#008A60' }}
+                    style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 8, backgroundColor: safePage <= 1 ? (isDark ? '#1E293B' : '#E2E8F0') : colors.primary }}
                   >
                     <Text style={{ color: safePage <= 1 ? colors.textLight : '#fff', fontWeight: '700', fontSize: 12 }}>Previous</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
                     disabled={safePage >= totalPages}
                     onPress={() => setPage((p) => Math.min(totalPages, p + 1))}
-                    style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 8, backgroundColor: safePage >= totalPages ? (isDark ? '#1E293B' : '#E2E8F0') : '#008A60' }}
+                    style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 8, backgroundColor: safePage >= totalPages ? (isDark ? '#1E293B' : '#E2E8F0') : colors.primary }}
                   >
                     <Text style={{ color: safePage >= totalPages ? colors.textLight : '#fff', fontWeight: '700', fontSize: 12 }}>Next</Text>
                   </TouchableOpacity>
@@ -856,7 +856,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     color: colors.text,
   },
   addButton: {
-    backgroundColor: '#008A60',
+    backgroundColor: colors.primary,
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 8,
@@ -921,7 +921,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   resetBtnText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#008A60',
+    color: colors.primary,
   },
   productsContainer: {
     padding: 16,
@@ -1002,7 +1002,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   },
   actionButton: {
     flex: 1,
-    backgroundColor: '#008A60',
+    backgroundColor: colors.primary,
     paddingVertical: 10,
     borderRadius: 8,
     alignItems: 'center',
@@ -1038,8 +1038,8 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     borderColor: colors.border,
   },
   filterChipActive: {
-    backgroundColor: '#008A60',
-    borderColor: '#008A60',
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
   },
   filterChipText: {
     fontSize: typography.sizes.sm,
@@ -1086,7 +1086,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     borderBottomColor: 'transparent',
   },
   tabActive: {
-    borderBottomColor: '#008A60',
+    borderBottomColor: colors.primary,
   },
   tabText: {
     fontSize: typography.sizes.sm,
@@ -1094,7 +1094,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     fontWeight: typography.weights.semibold,
   },
   tabTextActive: {
-    color: '#008A60',
+    color: colors.primary,
     fontWeight: typography.weights.bold,
   },
   modalContent: {
@@ -1137,8 +1137,8 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     borderColor: colors.border,
   },
   toggleActive: {
-    backgroundColor: '#008A60',
-    borderColor: '#008A60',
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
   },
   toggleText: {
     fontSize: typography.sizes.sm,
@@ -1146,7 +1146,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     color: colors.text,
   },
   saveButton: {
-    backgroundColor: '#008A60',
+    backgroundColor: colors.primary,
     paddingVertical: 14,
     borderRadius: 8,
     alignItems: 'center',

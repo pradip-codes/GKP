@@ -121,7 +121,7 @@ export default function ProductsScreen() {
             </Text>
           </View>
           <TouchableOpacity onPress={() => router.push('/(public)/track-application' as any)} style={styles.trackPill}>
-            <Icon name="clock" size={13} color="#008A60" />
+            <Icon name="clock" size={13} color={'#008A60'} />
             <Text style={styles.trackPillText}>{i18n.t('products.track','Track')} </Text>
           </TouchableOpacity>
         </View>
@@ -179,7 +179,7 @@ export default function ProductsScreen() {
         {/* Products List */}
         {loading ? (
           <View style={styles.centerContainer}>
-            <ActivityIndicator size="large" color="#008A60" />
+            <ActivityIndicator size="large" color={'#008A60'} />
             <Text style={[styles.loadingText, { color: colors.textMid }]}>{i18n.t('products.fetching_best_verified_products','Fetching best verified products...')} </Text>
           </View>
         ) : error ? (

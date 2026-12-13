@@ -584,7 +584,7 @@ export default function EmployeeCategoryOverview({ category = 'credit_card' as C
           </View>
         </View>
         <View style={[styles.matchFooter, { borderTopColor: colors.border }]}>
-          <Text style={[styles.matchPayout, { color: '#059669' }]}>
+          <Text style={[styles.matchPayout, { color: colors.primary }]}>
             {payout > 0 ? `Earn ₹${payout.toLocaleString('en-IN')}` : 'Best Rate'}
           </Text>
           <View style={styles.matchApplyRow}>
@@ -859,12 +859,12 @@ export default function EmployeeCategoryOverview({ category = 'credit_card' as C
                     {entityLogo ? (
                       <Image source={{ uri: entityLogo }} style={styles.modalLogo} resizeMode="contain" />
                     ) : selectedEntity.type === 'category' ? (
-                      <View style={[styles.modalLogoFallback, { backgroundColor: (entityAccent || '#047857') + '22' }]}>
-                        <Icon name={selectedEntity.card!.icon} size={18} color={entityAccent || '#047857'} />
+                      <View style={[styles.modalLogoFallback, { backgroundColor: (entityAccent || colors.primary) + '22' }]}>
+                        <Icon name={selectedEntity.card!.icon} size={18} color={entityAccent || colors.primary} />
                       </View>
                     ) : (
-                      <View style={[styles.modalLogoFallback, { backgroundColor: (entityAccent || '#047857') + '22' }]}>
-                        <Text style={{ color: entityAccent || '#047857', fontWeight: '900', fontSize: 13 }}>{entityInitial}</Text>
+                      <View style={[styles.modalLogoFallback, { backgroundColor: (entityAccent || colors.primary) + '22' }]}>
+                        <Text style={{ color: entityAccent || colors.primary, fontWeight: '900', fontSize: 13 }}>{entityInitial}</Text>
                       </View>
                     )}
                     <View style={{ flex: 1 }}>
@@ -904,7 +904,7 @@ export default function EmployeeCategoryOverview({ category = 'credit_card' as C
                             {!!p.bank_name && (
                               <Text style={[styles.entityProductBank, { color: colors.textLight }]} numberOfLines={1}>{p.bank_name}</Text>
                             )}
-                            <Text style={[styles.entityProductPayout, { color: '#059669' }]}>
+                            <Text style={[styles.entityProductPayout, { color: colors.primary }]}>
                               {payout > 0 ? `Earn ₹${payout.toLocaleString('en-IN')}` : 'Best Rate'}
                             </Text>
                           </View>

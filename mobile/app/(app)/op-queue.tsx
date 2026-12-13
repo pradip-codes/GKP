@@ -411,7 +411,7 @@ export default function OperationalQueueScreen() {
           )}
           contentContainerStyle={styles.listContent}
           refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={'#EA580C'} />
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />
           }
           onEndReached={loadMore}
           onEndReachedThreshold={0.4}
@@ -544,7 +544,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     backgroundColor: colors.inputBg,
   },
   adminTabActive: {
-    backgroundColor: '#EA580C',
+    backgroundColor: colors.primary,
   },
   adminTabText: {
     fontSize: 11,

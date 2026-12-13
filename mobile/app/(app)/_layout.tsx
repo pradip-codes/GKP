@@ -194,8 +194,8 @@ export default function AppLayout() {
     if (!employeeGreen) return colors;
     return {
       ...colors,
-      primary: colors.teal,                 // #008A60 (home page green)
-      primaryDark: colors.tealDim,          // #007F5B
+      primary: colors.teal,                 // colors.primary (home page green)
+      primaryDark: colors.tealDim,          // colors.primaryDark
       primaryLight: '#34D399',
       primarySoft: isDark ? 'rgba(16,185,129,0.18)' : '#E8F7EF',  // soft green tint
       accent: '#9CD83D',                    // brand green
@@ -204,7 +204,7 @@ export default function AppLayout() {
       borderAccent: colors.teal,
       info: colors.teal,
       infoSoft: isDark ? 'rgba(0,138,96,0.18)' : '#E8F7EF',
-      sidebar: '#007F5B',
+      sidebar: colors.primaryDark,
       sidebarGradient: colors.teal,
       gradientPrimary: [colors.teal, colors.tealDim],
       gradientHero: [colors.tealDim, colors.teal],

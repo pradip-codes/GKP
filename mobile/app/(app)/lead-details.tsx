@@ -470,7 +470,7 @@ export default function LeadDetailsScreen() {
 
               {actionType === 'convert' && (
                 <View style={styles.infoBox}>
-                  <Icon name="info" size={16} color="#008A60" />
+                  <Icon name="info" size={16} color={colors.primary} />
                   <Text style={styles.infoText}>
                     This will convert the lead to a loan application. The customer will be notified and can complete the application process.
                   </Text>

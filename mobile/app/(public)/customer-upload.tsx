@@ -284,7 +284,7 @@ export default function CustomerUploadScreen() {
 
             <TouchableOpacity style={styles.sourceOptionBtn} onPress={handleTakePhoto}>
               <View style={[styles.sourceIconWrap, { backgroundColor: '#008A6020' }]}>
-                <Icon name="camera" size={20} color="#008A60" />
+                <Icon name="camera" size={20} color={colors.primary} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.sourceOptionTitle}>{i18n.t('customer_upload.take_photo','Take Photo')} </Text>

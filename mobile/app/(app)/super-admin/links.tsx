@@ -1092,7 +1092,7 @@ const createThemedStyles = (isDark: boolean, C: ThemeColors) =>
     bankBadgeText: { fontSize: 11, fontWeight: '800', color: BRAND_BLUE },
     bankLinkUrl: {
       fontSize: 12.5,
-      color: isDark ? '#1D4ED8' : BRAND_BLUE,
+      color: isDark ? C.primary : BRAND_BLUE,
       fontWeight: '600',
       marginTop: 6,
       textDecorationLine: 'underline',

@@ -50,7 +50,7 @@ export default function LifeInsuranceScreen() {
       </View>
 
       <View style={styles.hero}>
-        <Icon name="shield" size={48} color="#008A60" />
+        <Icon name="shield" size={48} color={colors.primary} />
         <Text style={styles.heroTitle}>{i18n.t('life_insurance.secure_your_family_s_future','Secure Your Family\'s Future')} </Text>
         <Text style={styles.heroSubtitle}>
           Life insurance plans to protect your loved ones financially
@@ -172,7 +172,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     paddingVertical: 4,
     borderRadius: 8,
   },
-  insurerText: { fontSize: 11, fontWeight: '700', color: '#008A60' },
+  insurerText: { fontSize: 11, fontWeight: '700', color: colors.primary },
   planDetails: {
     flexDirection: 'row',
     gap: spacing.md,

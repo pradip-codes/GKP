@@ -194,7 +194,7 @@ export default function EmployeeContestsScreen() {
     };
     const isCompleted = activeTab === 'COMPLETED';
     const imgUri = resolveMediaUrl(contest.image_url) || 'https://images.unsplash.com/photo-1559526324-4b87b5e36e44?auto=format&fit=crop&w=1200&q=80';
-    const badgeBg = activeTab === 'ACTIVE' ? ['#EF4444', '#DC2626'] : activeTab === 'UPCOMING' ? ['#F59E0B', '#D97706'] : ['#10B981', '#059669'];
+    const badgeBg = activeTab === 'ACTIVE' ? ['#EF4444', '#DC2626'] : activeTab === 'UPCOMING' ? ['#F59E0B', '#D97706'] : ['#10B981', colors.primary];
 
     return (
       <View key={contest.id} style={[styles.contestCard, { backgroundColor: cardBg, borderColor: borderCol }]}>

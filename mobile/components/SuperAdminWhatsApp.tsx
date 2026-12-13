@@ -1869,4 +1869,4 @@ const createStyles = (C: SAWAColors) =>
   });
 
 // The web page's info-box text uses a fixed dark blue; keep readable contrast in dark mode.
-const isDarkSafe = (C: SAWAColors) => (C.bg === '#F8FAFC' ? '#1E40AF' : '#1D4ED8');
+const isDarkSafe = (C: SAWAColors) => (C.bg === '#F8FAFC' ? '#1E40AF' : C.green);

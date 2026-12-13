@@ -14,7 +14,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../../contexts/ThemeContext';
-import { colors, darkColors } from '../../../theme/colors';
+import { colors, darkColors, type ThemeColors } from '../../../theme/colors';
 import { spacing } from '../../../theme/spacing';
 import { Icon } from '../../../components/Icon';
 import {
@@ -37,7 +37,7 @@ const STATUS_TABS = [
 export default function SuperAdminSupportScreen() {
   useTranslation();
   const { colors: themeC, isDark } = useTheme();
-  const styles = createThemedStyles(isDark);
+  const styles = createThemedStyles(themeC);
   const router = useRouter();
 
   const [tickets, setTickets] = useState<any[]>([]);
@@ -183,9 +183,9 @@ export default function SuperAdminSupportScreen() {
     switch (s) {
       case 'RESOLVED':
       case 'CLOSED':
-        return { bg: '#1D4ED820', text: '#1D4ED8' };
+        return { bg: '#1D4ED820', text: themeC.primary };
       case 'IN_PROGRESS':
-        return { bg: '#1D4ED820', text: '#1D4ED8' };
+        return { bg: '#1D4ED820', text: themeC.primary };
       default:
         return { bg: '#F59E0B20', text: '#D97706' };
     }
@@ -204,22 +204,22 @@ export default function SuperAdminSupportScreen() {
             <Text style={styles.headerSubtitle}>{i18n.t('support.resolve_member_applicant_inquiries', 'Resolve member & applicant inquiries')}</Text>
           </View>
           <TouchableOpacity style={styles.refreshBtn} onPress={() => loadTickets(true)}>
-            <Icon name="refresh-cw" size={16} color="#1D4ED8" />
+            <Icon name="refresh-cw" size={16} color={themeC.primary} />
           </TouchableOpacity>
         </View>
 
         <ScrollView
           style={styles.flex1}
           contentContainerStyle={styles.scrollContent}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadTickets(true)} tintColor="#1D4ED8" />}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadTickets(true)} tintColor={themeC.primary} />}
         >
           {/* KPI Summary Grid */}
           <View style={styles.kpiGrid}>
             {[
-              { label: 'Total Tickets', value: tickets.length, color: '#1D4ED8' },
+              { label: 'Total Tickets', value: tickets.length, color: themeC.primary },
               { label: 'Open', value: openCount, color: '#F59E0B' },
               { label: 'Active', value: activeCount, color: '#8B5CF6' },
-              { label: 'Resolved', value: resolvedCount, color: '#1D4ED8' },
+              { label: 'Resolved', value: resolvedCount, color: themeC.primary },
             ].map((k) => (
               <View key={k.label} style={[styles.kpiCard, { borderLeftColor: k.color }]}>
                 <Text style={styles.kpiLabel}>{k.label}</Text>
@@ -271,12 +271,12 @@ export default function SuperAdminSupportScreen() {
           {/* Content */}
           {loading ? (
             <View style={styles.centerContainer}>
-              <ActivityIndicator size="large" color="#1D4ED8" />
+              <ActivityIndicator size="large" color={themeC.primary} />
               <Text style={styles.loadingText}>{i18n.t('support.fetching_support_tickets', 'Fetching support tickets...')}</Text>
             </View>
           ) : paginatedTickets.length === 0 ? (
             <View style={styles.emptyWrap}>
-              <Icon name="check-circle" size={40} color="#1D4ED8" />
+              <Icon name="check-circle" size={40} color={themeC.primary} />
               <Text style={styles.emptyTitle}>{i18n.t('support.no_support_tickets', 'No support tickets')}</Text>
               <Text style={styles.emptySub}>{i18n.t('support.all_inquiries_are_up_to_date', 'All inquiries are up to date.')}</Text>
             </View>
@@ -324,7 +324,7 @@ export default function SuperAdminSupportScreen() {
 
                     <View style={styles.cardFooter}>
                       <TouchableOpacity style={styles.replyBtn} onPress={() => openDetail(item)}>
-                        <Icon name="message-square" size={14} color="#1D4ED8" />
+                        <Icon name="message-square" size={14} color={themeC.primary} />
                         <Text style={styles.replyBtnText}>View / Reply</Text>
                       </TouchableOpacity>
                       <TouchableOpacity
@@ -336,8 +336,8 @@ export default function SuperAdminSupportScreen() {
                           setTicketModalVisible(true);
                         }}
                       >
-                        <Icon name="check" size={14} color="#1D4ED8" />
-                        <Text style={[styles.replyBtnText, { color: '#1D4ED8' }]}>Resolve</Text>
+                        <Icon name="check" size={14} color={themeC.primary} />
+                        <Text style={[styles.replyBtnText, { color: themeC.primary }]}>Resolve</Text>
                       </TouchableOpacity>
                     </View>
                   </View>
@@ -535,8 +535,7 @@ export default function SuperAdminSupportScreen() {
   );
 }
 
-const createThemedStyles = (dark: boolean) => {
-  const C = dark ? darkColors : colors;
+const createThemedStyles = (C: ThemeColors) => {
   return StyleSheet.create({
     safeArea: { flex: 1, backgroundColor: C.bg },
     container: { flex: 1, backgroundColor: C.bg },
@@ -602,7 +601,7 @@ const createThemedStyles = (dark: boolean) => {
       borderWidth: 1,
       borderColor: C.border,
     },
-    activeFilterChip: { backgroundColor: '#1D4ED8', borderColor: '#1D4ED8' },
+    activeFilterChip: { backgroundColor: C.primary, borderColor: C.primary },
     filterChipText: { fontSize: 12, fontWeight: '700', color: C.textMid },
     activeFilterChipText: { color: '#fff' },
     centerContainer: { paddingVertical: 60, justifyContent: 'center', alignItems: 'center' },
@@ -622,14 +621,14 @@ const createThemedStyles = (dark: boolean) => {
       marginBottom: 6,
       gap: 8,
     },
-    ticketId: { fontSize: 11.5, fontWeight: '800', color: '#1D4ED8' },
+    ticketId: { fontSize: 11.5, fontWeight: '800', color: C.primary },
     statusBadge: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6 },
     statusText: { fontSize: 10.5, fontWeight: '800' },
     ticketSubject: { fontSize: 15, fontWeight: '800', color: C.text, marginBottom: 3 },
     ticketCategory: {
       fontSize: 10.5,
       fontWeight: '800',
-      color: '#1D4ED8',
+      color: C.primary,
       textTransform: 'uppercase',
       marginBottom: 4,
     },
@@ -656,7 +655,7 @@ const createThemedStyles = (dark: boolean) => {
       borderRadius: 8,
       gap: 5,
     },
-    replyBtnText: { fontSize: 12, fontWeight: '700', color: '#1D4ED8' },
+    replyBtnText: { fontSize: 12, fontWeight: '700', color: C.primary },
     emptyWrap: {
       alignItems: 'center',
       justifyContent: 'center',
@@ -687,11 +686,11 @@ const createThemedStyles = (dark: boolean) => {
       borderColor: C.border,
       backgroundColor: C.bg,
     },
-    limitPillActive: { backgroundColor: '#1D4ED8', borderColor: '#1D4ED8' },
+    limitPillActive: { backgroundColor: C.primary, borderColor: C.primary },
     limitPillText: { fontSize: 12, fontWeight: '700', color: C.textMid },
     limitPillTextActive: { color: '#FFFFFF' },
     pageNavRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-    pageBtn: { backgroundColor: '#1D4ED8', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 6 },
+    pageBtn: { backgroundColor: C.primary, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 6 },
     pageBtnDisabled: { opacity: 0.45 },
     pageBtnText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
     pageInfo: { fontSize: 12, fontWeight: '600', color: C.textMid },
@@ -727,7 +726,7 @@ const createThemedStyles = (dark: boolean) => {
       borderWidth: 1,
       borderColor: C.border,
     },
-    activeChip: { backgroundColor: '#1D4ED8', borderColor: '#1D4ED8' },
+    activeChip: { backgroundColor: C.primary, borderColor: C.primary },
     chipText: { fontSize: 11, fontWeight: '700', color: C.textMid },
     activeChipText: { color: '#fff' },
     input: {
@@ -756,7 +755,7 @@ const createThemedStyles = (dark: boolean) => {
       paddingHorizontal: 16,
       paddingVertical: 10,
       borderRadius: 8,
-      backgroundColor: '#1D4ED8',
+      backgroundColor: C.primary,
       minWidth: 80,
       alignItems: 'center',
     },
@@ -786,7 +785,7 @@ const createThemedStyles = (dark: boolean) => {
       borderWidth: 1,
       borderColor: C.border,
     },
-    replyBubbleRight: { alignSelf: 'flex-end', backgroundColor: '#1D4ED8' },
+    replyBubbleRight: { alignSelf: 'flex-end', backgroundColor: C.primary },
     replyBubbleText: { fontSize: 13, color: C.text },
     replyBubbleTime: { fontSize: 10, color: C.textLight, marginTop: 4, textAlign: 'right' },
   });

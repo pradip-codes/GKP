@@ -949,7 +949,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     borderRadius: 10,
     paddingVertical: 11,
     alignItems: 'center',
-    backgroundColor: '#008A60',
+    backgroundColor: colors.primary,
   },
   modalApplyText: { color: '#FFFFFF', fontSize: 12.5, fontWeight: '800' },
   benefitRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginBottom: 10 },

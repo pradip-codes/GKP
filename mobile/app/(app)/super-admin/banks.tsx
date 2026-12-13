@@ -15,7 +15,7 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../../contexts/ThemeContext';
-import { colors, darkColors } from '../../../theme/colors';
+import { colors, darkColors, type ThemeColors } from '../../../theme/colors';
 import { typography } from '../../../theme/typography';
 import { spacing } from '../../../theme/spacing';
 import { Card } from '../../../components/Card';
@@ -36,7 +36,7 @@ import { useTranslation } from 'react-i18next';
 export default function SuperAdminBanksScreen() {
   useTranslation(); // subscribe to language changes
   const { colors, isDark } = useTheme();
-  const styles = createThemedStyles(isDark);
+  const styles = createThemedStyles(colors);
   const router = useRouter();
   const [banks, setBanks] = useState<any[]>([]);
   const [admins, setAdmins] = useState<any[]>([]);
@@ -251,7 +251,7 @@ export default function SuperAdminBanksScreen() {
             <Image source={{ uri: logoUri }} style={styles.bankLogo} resizeMode="contain" />
           ) : (
             <View style={styles.bankLogoFallback}>
-              <Icon name="shield" size={16} color="#1D4ED8" />
+              <Icon name="shield" size={16} color={colors.primary} />
             </View>
           )}
           <View style={{ flex: 1 }}>
@@ -299,11 +299,11 @@ export default function SuperAdminBanksScreen() {
             setAssignModalVisible(true);
           }}
         >
-          <Icon name="user-check" size={14} color="#1D4ED8" />
+          <Icon name="user-check" size={14} color={colors.primary} />
           <Text style={styles.assignBtnText}>{i18n.t('banks.assign_operation_head','Assign Operation Head')} </Text>
         </TouchableOpacity>
         <TouchableOpacity style={styles.iconActionBtn} onPress={() => openEditBank(item)}>
-          <Icon name="edit-2" size={15} color="#1D4ED8" />
+          <Icon name="edit-2" size={15} color={colors.primary} />
         </TouchableOpacity>
         <TouchableOpacity style={[styles.iconActionBtn, { backgroundColor: '#FEE2E2' }]} onPress={() => setDeleteTarget(item)}>
           <Icon name="trash-2" size={15} color="#EF4444" />
@@ -322,7 +322,7 @@ export default function SuperAdminBanksScreen() {
           <Text style={styles.addBankBtnText}>New Bank</Text>
         </TouchableOpacity>
         <TouchableOpacity style={styles.refreshChipBtn} onPress={() => loadData(true)}>
-          <Icon name="refresh-cw" size={15} color="#1D4ED8" />
+          <Icon name="refresh-cw" size={15} color={colors.primary} />
           <Text style={styles.refreshChipText}>Refresh</Text>
         </TouchableOpacity>
       </View>
@@ -331,15 +331,15 @@ export default function SuperAdminBanksScreen() {
       <View style={styles.kpiGrid}>
         <View style={styles.kpiCard}>
           <Text style={styles.kpiLabel}>All Partners</Text>
-          <Text style={[styles.kpiValue, { color: '#1D4ED8' }]}>{banks.length}</Text>
+          <Text style={[styles.kpiValue, { color: colors.primary }]}>{banks.length}</Text>
         </View>
         <View style={styles.kpiCard}>
           <Text style={styles.kpiLabel}>Active</Text>
-          <Text style={[styles.kpiValue, { color: '#1D4ED8' }]}>{activeCount}</Text>
+          <Text style={[styles.kpiValue, { color: colors.primary }]}>{activeCount}</Text>
         </View>
         <View style={styles.kpiCard}>
           <Text style={styles.kpiLabel}>Credit Cards</Text>
-          <Text style={[styles.kpiValue, { color: '#1D4ED8' }]}>{creditCardCount}</Text>
+          <Text style={[styles.kpiValue, { color: colors.primary }]}>{creditCardCount}</Text>
         </View>
         <View style={styles.kpiCard}>
           <Text style={styles.kpiLabel}>Loans & NBFC</Text>
@@ -398,7 +398,7 @@ export default function SuperAdminBanksScreen() {
       {/* Content */}
       {loading ? (
         <View style={styles.centerContainer}>
-          <ActivityIndicator size="large" color={'#1D4ED8'} />
+          <ActivityIndicator size="large" color={colors.primary} />
           <Text style={styles.loadingText}>{i18n.t('banks.fetching_partner_banks','Fetching partner banks...')} </Text>
         </View>
       ) : (
@@ -409,7 +409,7 @@ export default function SuperAdminBanksScreen() {
           ListHeaderComponent={listHeader}
           contentContainerStyle={styles.listContent}
           refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={() => loadData(true)} colors={['#1D4ED8']} />
+            <RefreshControl refreshing={refreshing} onRefresh={() => loadData(true)} colors={[colors.primary]} />
           }
           ListEmptyComponent={
             <View style={styles.emptyWrap}>
@@ -427,7 +427,7 @@ export default function SuperAdminBanksScreen() {
                     <TouchableOpacity
                       key={String(n)}
                       onPress={() => { setPageSize(n); setPage(1); }}
-                      style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, backgroundColor: pageSize === n ? '#1D4ED8' : (isDark ? '#1E293B' : '#E2E8F0') }}
+                      style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, backgroundColor: pageSize === n ? colors.primary : (isDark ? '#1E293B' : '#E2E8F0') }}
                     >
                       <Text style={{ fontSize: 11, fontWeight: '700', color: pageSize === n ? '#fff' : colors.text }}>{n === 'ALL' ? 'All' : n}</Text>
                     </TouchableOpacity>
@@ -497,7 +497,7 @@ export default function SuperAdminBanksScreen() {
                   <Text style={styles.modalLabel}>Display Order</Text>
                   <TextInput style={styles.modalInput} placeholder="0" placeholderTextColor={colors.textLight} value={bankForm.display_order} onChangeText={(t) => setBankForm({ ...bankForm, display_order: t })} keyboardType="numeric" />
                   <TouchableOpacity style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12 }} onPress={() => setBankForm({ ...bankForm, is_active: !bankForm.is_active })}>
-                    <View style={[styles.checkbox, bankForm.is_active && { backgroundColor: '#1D4ED8', borderColor: '#1D4ED8' }]}>
+                    <View style={[styles.checkbox, bankForm.is_active && { backgroundColor: colors.primary, borderColor: colors.primary }]}>
                       {bankForm.is_active && <Icon name="check" size={14} color="#fff" />}
                     </View>
                     <Text style={{ fontSize: 13, fontWeight: '600', color: colors.text }}>Active</Text>
@@ -604,7 +604,7 @@ export default function SuperAdminBanksScreen() {
                     <Text style={styles.adminItemSub}>{item.designation || item.role}</Text>
                   </View>
                   {selectedAdminId === (item.id || item._id) ? (
-                    <Icon name="check" size={16} color="#1D4ED8" />
+                    <Icon name="check" size={16} color={colors.primary} />
                   ) : null}
                 </TouchableOpacity>
               )}
@@ -625,8 +625,7 @@ export default function SuperAdminBanksScreen() {
   );
 }
 
-const createThemedStyles = (dark: boolean) => {
-  const C = dark ? darkColors : colors;
+const createThemedStyles = (C: ThemeColors) => {
   return StyleSheet.create({
   container: {
     flex: 1,
@@ -665,7 +664,7 @@ const createThemedStyles = (dark: boolean) => {
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    backgroundColor: '#1D4ED8',
+    backgroundColor: C.primary,
     paddingVertical: 10,
     borderRadius: 8,
   },
@@ -791,7 +790,7 @@ const createThemedStyles = (dark: boolean) => {
   bankCodeText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#1D4ED8',
+    color: C.primary,
     marginTop: 1,
   },
   statusBadge: {
@@ -848,7 +847,7 @@ const createThemedStyles = (dark: boolean) => {
   assignBtnText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#1D4ED8',
+    color: C.primary,
   },
   emptyWrap: {
     alignItems: 'center',
@@ -921,7 +920,7 @@ const createThemedStyles = (dark: boolean) => {
     marginBottom: 6,
   },
   activeAdminItem: {
-    borderColor: '#1D4ED8',
+    borderColor: C.primary,
     backgroundColor: '#1D4ED815',
   },
   adminItemName: {
@@ -930,7 +929,7 @@ const createThemedStyles = (dark: boolean) => {
     color: C.text,
   },
   activeAdminText: {
-    color: '#1D4ED8',
+    color: C.primary,
   },
   paginationFooter: {
     flexDirection: 'row',
@@ -944,7 +943,7 @@ const createThemedStyles = (dark: boolean) => {
     paddingHorizontal: 14,
     paddingVertical: 7,
     borderRadius: 8,
-    backgroundColor: '#1D4ED8',
+    backgroundColor: C.primary,
   },
   pageBtnText: {
     color: '#FFF',
@@ -966,8 +965,8 @@ const createThemedStyles = (dark: boolean) => {
     alignItems: 'center',
   },
   modalTabBtnActive: {
-    backgroundColor: '#1D4ED8',
-    borderColor: '#1D4ED8',
+    backgroundColor: C.primary,
+    borderColor: C.primary,
   },
   modalTabText: {
     fontSize: 11,
@@ -998,7 +997,7 @@ const createThemedStyles = (dark: boolean) => {
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderRadius: 8,
-    backgroundColor: '#1D4ED8',
+    backgroundColor: C.primary,
     minWidth: 110,
     alignItems: 'center',
   },
@@ -1019,8 +1018,8 @@ const createThemedStyles = (dark: boolean) => {
     gap: 4,
   },
   catChipActive: {
-    backgroundColor: '#1D4ED8',
-    borderColor: '#1D4ED8',
+    backgroundColor: C.primary,
+    borderColor: C.primary,
   },
   catChipText: {
     fontSize: 11,
@@ -1064,7 +1063,7 @@ const createThemedStyles = (dark: boolean) => {
     paddingVertical: 10,
     paddingHorizontal: 18,
     borderRadius: 8,
-    backgroundColor: '#1D4ED8',
+    backgroundColor: C.primary,
     minWidth: 90,
     alignItems: 'center',
   },

@@ -64,7 +64,7 @@ export default function TrackApplicationScreen() {
     const s = (status || '').toUpperCase();
     if (['APPROVED', 'DISBURSED', 'CARD_ISSUED', 'SUCCESS'].includes(s)) return '#10B981';
     if (['REJECTED', 'DECLINED', 'CANCELLED'].includes(s)) return '#EF4444';
-    if (['IN_REVIEW', 'DOCUMENT_VERIFICATION', 'VKYC_PENDING', 'PROCESSING'].includes(s)) return '#008A60';
+    if (['IN_REVIEW', 'DOCUMENT_VERIFICATION', 'VKYC_PENDING', 'PROCESSING'].includes(s)) return colors.primary;
     return '#F59E0B';
   };
 

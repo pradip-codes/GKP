@@ -79,7 +79,7 @@ export default function CategoryOverviewScreen() {
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={'#008A60'} />
+        <ActivityIndicator size="large" color={colors.primary} />
         <Text style={styles.loadingText}>{i18n.t('category_overview.loading_category_overview','Loading category overview...')} </Text>
       </View>
     );
@@ -234,7 +234,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   },
   viewDetails: {
     fontSize: typography.sizes.sm,
-    color: '#008A60',
+    color: colors.primary,
     fontWeight: typography.weights.semibold,
   },
 });

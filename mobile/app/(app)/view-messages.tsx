@@ -294,7 +294,7 @@ export default function ViewMessagesScreen() {
               <RefreshControl
                 refreshing={refreshing}
                 onRefresh={() => searchAccounts(searchQuery, true)}
-                tintColor="#008A60"
+                tintColor={'#008A60'}
               />
             }
           >
@@ -326,7 +326,7 @@ export default function ViewMessagesScreen() {
 
             {searching ? (
               <View style={styles.centerBox}>
-                <ActivityIndicator size="large" color="#008A60" />
+                <ActivityIndicator size="large" color={'#008A60'} />
                 <Text style={styles.loadingText}>Searching accounts...</Text>
               </View>
             ) : usersPaged.items.length === 0 ? (
@@ -369,7 +369,7 @@ export default function ViewMessagesScreen() {
                       </View>
                       <View style={styles.viewBtn}>
                         <Text style={styles.viewBtnText}>Inspect</Text>
-                        <Icon name="chevron-right" size={14} color="#008A60" />
+                        <Icon name="chevron-right" size={14} color={'#008A60'} />
                       </View>
                     </TouchableOpacity>
                   );
@@ -387,7 +387,7 @@ export default function ViewMessagesScreen() {
               <RefreshControl
                 refreshing={loadingConvs}
                 onRefresh={() => loadConversations(selectedUser.id)}
-                tintColor="#008A60"
+                tintColor={'#008A60'}
               />
             }
           >
@@ -409,7 +409,7 @@ export default function ViewMessagesScreen() {
 
             {loadingConvs ? (
               <View style={styles.centerBox}>
-                <ActivityIndicator size="large" color="#008A60" />
+                <ActivityIndicator size="large" color={'#008A60'} />
                 <Text style={styles.loadingText}>Loading conversations...</Text>
               </View>
             ) : convsPaged.items.length === 0 ? (
@@ -444,7 +444,7 @@ export default function ViewMessagesScreen() {
                         </View>
                         <Text style={styles.userMeta} numberOfLines={2}>{lastMsg}</Text>
                       </View>
-                      <Icon name="chevron-right" size={18} color="#008A60" />
+                      <Icon name="chevron-right" size={18} color={'#008A60'} />
                     </TouchableOpacity>
                   );
                 })}
@@ -462,13 +462,13 @@ export default function ViewMessagesScreen() {
                 <RefreshControl
                   refreshing={loadingMsgs}
                   onRefresh={() => loadMessages(activeConv, selectedUser.id)}
-                  tintColor="#008A60"
+                  tintColor={'#008A60'}
                 />
               }
             >
               {loadingMsgs ? (
                 <View style={styles.centerBox}>
-                  <ActivityIndicator size="large" color="#008A60" />
+                  <ActivityIndicator size="large" color={'#008A60'} />
                   <Text style={styles.loadingText}>Loading messages...</Text>
                 </View>
               ) : messages.length === 0 ? (

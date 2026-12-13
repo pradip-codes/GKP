@@ -141,7 +141,7 @@ export const MinimalDock: React.FC<MinimalDockProps> = ({ items }) => {
   const { colors, isDark } = useTheme();
   const insets = useSafeAreaInsets();
 
-  const activeColor = isDark ? '#2DD4BF' : '#008A60';
+  const activeColor = isDark ? '#2DD4BF' : colors.primary;
   const inactiveColor = isDark ? 'rgba(255, 255, 255, 0.45)' : 'rgba(15, 23, 42, 0.42)';
 
   // Calculate bottom offset for iPhone home indicator or Android navigation bar

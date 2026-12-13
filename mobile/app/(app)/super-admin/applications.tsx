@@ -15,7 +15,7 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../../contexts/ThemeContext';
-import { colors, darkColors } from '../../../theme/colors';
+import { colors, darkColors, type ThemeColors } from '../../../theme/colors';
 import { typography } from '../../../theme/typography';
 import { spacing } from '../../../theme/spacing';
 import { Card } from '../../../components/Card';
@@ -34,7 +34,7 @@ import * as Sharing from 'expo-sharing';
 
 export default function SuperAdminApplicationsScreen() {
   const { colors, isDark } = useTheme();
-  const styles = createThemedStyles(isDark);
+  const styles = createThemedStyles(colors, isDark);
   useTranslation(); // subscribe to language changes
   const router = useRouter();
   const [applications, setApplications] = useState<any[]>([]);
@@ -333,7 +333,7 @@ export default function SuperAdminApplicationsScreen() {
     switch (s) {
       case 'APPROVED':
       case 'DISBURSED':
-        return { bg: colors.successSoft, text: '#1D4ED8' };
+        return { bg: colors.successSoft, text: colors.primary };
       case 'IN_REVIEW':
       case 'PROCESSING':
         return { bg: colors.warningSoft, text: '#92400E' };
@@ -356,15 +356,15 @@ export default function SuperAdminApplicationsScreen() {
           else setSelectedAppIds([...selectedAppIds, appId]);
         }}>
           <View style={[styles.checkbox, {
-            backgroundColor: isSelected ? '#1D4ED8' : colors.bgSecondary,
-            borderColor: isSelected ? '#1D4ED8' : colors.border
+            backgroundColor: isSelected ? colors.primary : colors.bgSecondary,
+            borderColor: isSelected ? colors.primary : colors.border
           }]}>
             {isSelected && <Text style={{ color: '#FFF', fontSize: 12, fontWeight: '900' }}>✓</Text>}
           </View>
         </TouchableOpacity>
         <Text style={[styles.tblCell, { flex: 0.9, fontSize: 10 }]}>{String(appId || '--').toUpperCase().startsWith('APP') ? String(appId).toUpperCase() : `APP${String(appId).slice(-8)}`}</Text>
         <Text style={[styles.tblCell, { flex: 1.3, fontWeight: '700' }]}>{item.customer_name || item.fullName || 'Applicant'}</Text>
-        <Text style={[styles.tblCell, { flex: 1.2 }]}>{item.bank_name || 'Bank'} • <Text style={{ color: '#1D4ED8', fontWeight: '700' }}>{item.product_name || item.product_type || 'Card'}</Text></Text>
+        <Text style={[styles.tblCell, { flex: 1.2 }]}>{item.bank_name || 'Bank'} • <Text style={{ color: colors.primary, fontWeight: '700' }}>{item.product_name || item.product_type || 'Card'}</Text></Text>
         <View style={{ flex: 1 }}>
           <Text style={[styles.tblCell, { fontSize: 10, color: colors.textLight }]} numberOfLines={1}>
             {[item.sales_claimed_by_code, item.employee_code, item.last_operator_code].filter(Boolean)[0] || item.partner_code || '—'}
@@ -392,7 +392,7 @@ export default function SuperAdminApplicationsScreen() {
         </View>
         <View style={styles.tblActions}>
           <TouchableOpacity style={styles.iconActionBtn} hitSlop={10} onPress={() => open360Drawer(item)}>
-            <Icon name="eye" size={15} color="#1D4ED8" />
+            <Icon name="eye" size={15} color={colors.primary} />
           </TouchableOpacity>
           <TouchableOpacity style={styles.iconActionBtn} hitSlop={10} onPress={() => openWhatsApp(item)}>
             <Icon name="logo-whatsapp" size={15} color="#128C7E" />
@@ -432,8 +432,8 @@ export default function SuperAdminApplicationsScreen() {
               }
             }}>
               <View style={[styles.checkbox, { 
-                backgroundColor: isSelected ? '#1D4ED8' : colors.bgSecondary,
-                borderColor: isSelected ? '#1D4ED8' : colors.border 
+                backgroundColor: isSelected ? colors.primary : colors.bgSecondary,
+                borderColor: isSelected ? colors.primary : colors.border 
               }]}>
                 {isSelected && <Text style={{ color: '#FFF', fontSize: 12, fontWeight: '900' }}>✓</Text>}
               </View>
@@ -505,8 +505,8 @@ export default function SuperAdminApplicationsScreen() {
               disabled={claimLoading === String(item.id || item._id)}
             >
               {claimLoading === String(item.id || item._id)
-                ? <ActivityIndicator size="small" color="#1D4ED8" />
-                : <Icon name="shield" size={14} color="#1D4ED8" />}
+                ? <ActivityIndicator size="small" color={colors.primary} />
+                : <Icon name="shield" size={14} color={colors.primary} />}
             </TouchableOpacity>
             <TouchableOpacity
               style={styles.rejectBtn}
@@ -551,20 +551,20 @@ export default function SuperAdminApplicationsScreen() {
           style={[styles.headerIconBtn, { borderColor: colors.border, backgroundColor: colors.bg }]}
           onPress={() => loadApplications(true)}
         >
-          <Icon name="refresh-cw" size={16} color="#1D4ED8" />
+          <Icon name="refresh-cw" size={16} color={colors.primary} />
         </TouchableOpacity>
       </View>
 
       <ScrollView
         style={{ flex: 1 }}
         contentContainerStyle={{ paddingBottom: 48 }}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadApplications(true)} colors={['#1D4ED8']} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadApplications(true)} colors={[colors.primary]} />}
         keyboardShouldPersistTaps="handled"
       >
         {/* Top Action Row (Website Parity: Apply Lead, Export CSV, Filter) */}
         <View style={styles.topActionRow}>
           <TouchableOpacity
-            style={[styles.exportBtn, { backgroundColor: '#1D4ED8', flex: 1, justifyContent: 'center', marginLeft: 0 }]}
+            style={[styles.exportBtn, { backgroundColor: colors.primary, flex: 1, justifyContent: 'center', marginLeft: 0 }]}
             onPress={() => router.push('/(app)/super-admin/leads' as any)}
           >
             <Icon name="plus" size={14} color="#fff" />
@@ -575,14 +575,14 @@ export default function SuperAdminApplicationsScreen() {
             onPress={handleExportCsv}
             disabled={exporting}
           >
-            {exporting ? <ActivityIndicator size="small" color="#1D4ED8" /> : <Icon name="download" size={14} color="#1D4ED8" />}
+            {exporting ? <ActivityIndicator size="small" color={colors.primary} /> : <Icon name="download" size={14} color={colors.primary} />}
             <Text style={[styles.exportBtnText, { color: colors.text }]}>Export CSV</Text>
           </TouchableOpacity>
           <TouchableOpacity
             style={[styles.exportBtn, { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 14, marginLeft: 0 }]}
             onPress={() => setShowFilter(true)}
           >
-            <Icon name="filter" size={14} color="#1D4ED8" />
+            <Icon name="filter" size={14} color={colors.primary} />
             <Text style={[styles.exportBtnText, { color: colors.text }]}>Filter</Text>
           </TouchableOpacity>
         </View>
@@ -618,9 +618,9 @@ export default function SuperAdminApplicationsScreen() {
         {/* 4 KPI Summary Cards (2x2 Grid, Super Admin Theme) */}
         <View style={styles.statsGrid}>
           {[
-            ['Pending', stats.pending, '#1D4ED8'],
+            ['Pending', stats.pending, colors.primary],
             ['Op. Verified', stats.opVerified, '#D97706'],
-            ['Approved', stats.approved, '#1D4ED8'],
+            ['Approved', stats.approved, colors.primary],
             ['Rejected', stats.rejected, '#DC2626'],
           ].map(([label, val, color]) => (
             <View key={label as string} style={styles.statChip}>
@@ -774,7 +774,7 @@ export default function SuperAdminApplicationsScreen() {
             
                   
             </ScrollView>
-            <TouchableOpacity style={{ backgroundColor: '#1D4ED8', borderRadius: 8, paddingVertical: 10, alignItems: 'center', marginTop: 8 }} onPress={() => setShowFilter(false)}>
+            <TouchableOpacity style={{ backgroundColor: colors.primary, borderRadius: 8, paddingVertical: 10, alignItems: 'center', marginTop: 8 }} onPress={() => setShowFilter(false)}>
               <Text style={{ color: '#fff', fontWeight: '800' }}>Apply</Text>
             </TouchableOpacity>
           </View>
@@ -784,7 +784,7 @@ export default function SuperAdminApplicationsScreen() {
       {/* Main List */}
       {loading ? (
         <View style={styles.centerContainer}>
-          <ActivityIndicator size="large" color={'#1D4ED8'} />
+          <ActivityIndicator size="large" color={colors.primary} />
           <Text style={styles.loadingText}>{i18n.t('applications.fetching_live_applications','Fetching live applications...')} </Text>
         </View>
       ) : (
@@ -820,7 +820,7 @@ export default function SuperAdminApplicationsScreen() {
                   <TouchableOpacity
                     key={String(n)}
                     onPress={() => { setPageSize(n); setPage(1); }}
-                    style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, backgroundColor: pageSize === n ? '#1D4ED8' : (isDark ? '#1E293B' : '#E2E8F0') }}
+                    style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, backgroundColor: pageSize === n ? colors.primary : (isDark ? '#1E293B' : '#E2E8F0') }}
                   >
                     <Text style={{ fontSize: 11, fontWeight: '700', color: pageSize === n ? '#fff' : colors.text }}>{n === 'ALL' ? 'All' : n}</Text>
                   </TouchableOpacity>
@@ -832,14 +832,14 @@ export default function SuperAdminApplicationsScreen() {
                   <TouchableOpacity
                     disabled={safePage <= 1}
                     onPress={() => setPage((p) => Math.max(1, p - 1))}
-                    style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 8, backgroundColor: safePage <= 1 ? (isDark ? '#1E293B' : '#E2E8F0') : '#1D4ED8' }}
+                    style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 8, backgroundColor: safePage <= 1 ? (isDark ? '#1E293B' : '#E2E8F0') : colors.primary }}
                   >
                     <Text style={{ color: safePage <= 1 ? colors.textLight : '#fff', fontWeight: '700', fontSize: 12 }}>Previous</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
                     disabled={safePage >= totalPages}
                     onPress={() => setPage((p) => Math.min(totalPages, p + 1))}
-                    style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 8, backgroundColor: safePage >= totalPages ? (isDark ? '#1E293B' : '#E2E8F0') : '#1D4ED8' }}
+                    style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 8, backgroundColor: safePage >= totalPages ? (isDark ? '#1E293B' : '#E2E8F0') : colors.primary }}
                   >
                     <Text style={{ color: safePage >= totalPages ? colors.textLight : '#fff', fontWeight: '700', fontSize: 12 }}>Next</Text>
                   </TouchableOpacity>
@@ -883,7 +883,7 @@ export default function SuperAdminApplicationsScreen() {
 
             <ScrollView style={{ maxHeight: 420 }} showsVerticalScrollIndicator={false}>
               {drawerLoading ? (
-                <ActivityIndicator size="large" color="#1D4ED8" style={{ marginVertical: 30 }} />
+                <ActivityIndicator size="large" color={colors.primary} style={{ marginVertical: 30 }} />
               ) : drawerTab === 'overview' ? (
                 <View>
                   {[
@@ -931,7 +931,7 @@ export default function SuperAdminApplicationsScreen() {
                   <Text style={styles.drawerEmpty}>No documents uploaded</Text>
                 ) : drawerDocs.map((doc: any, i: number) => (
                   <View key={doc.id || i} style={styles.docItem}>
-                    <Icon name="file-text" size={16} color="#1D4ED8" />
+                    <Icon name="file-text" size={16} color={colors.primary} />
                     <View style={{ flex: 1, marginLeft: 8 }}>
                       <Text style={styles.docName}>{doc.document_name || doc.name || doc.document_type || `Document ${i + 1}`}</Text>
                       <Text style={styles.docSub}>{doc.status || doc.verification_status || ''}</Text>
@@ -1067,8 +1067,7 @@ export default function SuperAdminApplicationsScreen() {
   );
 }
 
-const createThemedStyles = (dark: boolean) => {
-  const C = dark ? darkColors : colors;
+const createThemedStyles = (C: ThemeColors, dark: boolean) => {
   return StyleSheet.create({
   tblHeaderRow: {
     flexDirection: 'row',
@@ -1199,13 +1198,13 @@ const createThemedStyles = (dark: boolean) => {
     marginRight: 6,
   },
   activeFilterChip: {
-    backgroundColor: '#1D4ED8',
+    backgroundColor: C.primary,
   },
   exportBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: '#1D4ED8',
+    backgroundColor: C.primary,
     borderRadius: 8,
     paddingHorizontal: 12,
     paddingVertical: 8,
@@ -1437,7 +1436,7 @@ const createThemedStyles = (dark: boolean) => {
     borderRadius: 6,
     alignItems: 'center',
   },
-  drawerTabActive: { backgroundColor: '#1D4ED8' },
+  drawerTabActive: { backgroundColor: C.primary },
   drawerTabText: { fontSize: 11, fontWeight: '700', color: C.textMid },
   drawerTabTextActive: { color: '#fff' },
   drawerInfoRow: {
@@ -1461,7 +1460,7 @@ const createThemedStyles = (dark: boolean) => {
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: '#1D4ED8',
+    backgroundColor: C.primary,
     marginTop: 4,
     marginRight: 10,
   },
@@ -1476,7 +1475,7 @@ const createThemedStyles = (dark: boolean) => {
   },
   docName: { fontSize: 13, fontWeight: '700', color: C.text },
   docSub: { fontSize: 11, color: C.textLight, marginTop: 2 },
-  docView: { fontSize: 12, fontWeight: '800', color: '#1D4ED8' },
+  docView: { fontSize: 12, fontWeight: '800', color: C.primary },
   drawerFooter: {
     flexDirection: 'row',
     gap: 10,
@@ -1589,7 +1588,7 @@ const createThemedStyles = (dark: boolean) => {
   },
   activeTab: {
     borderBottomWidth: 2,
-    borderBottomColor: '#1D4ED8',
+    borderBottomColor: C.primary,
   },
   tabText: {
     fontSize: 13,
@@ -1597,7 +1596,7 @@ const createThemedStyles = (dark: boolean) => {
     color: C.textMid,
   },
   activeTabText: {
-    color: '#1D4ED8',
+    color: C.primary,
   },
   checkbox: {
     width: 20,
@@ -1635,8 +1634,8 @@ const createThemedStyles = (dark: boolean) => {
     borderColor: C.border,
   },
   filterOptionActive: {
-    backgroundColor: '#1D4ED8',
-    borderColor: '#1D4ED8',
+    backgroundColor: C.primary,
+    borderColor: C.primary,
   },
   filterOptionText: {
     fontSize: 12,
@@ -1647,7 +1646,7 @@ const createThemedStyles = (dark: boolean) => {
     color: '#fff',
   },
   applyFilterBtn: {
-    backgroundColor: '#1D4ED8',
+    backgroundColor: C.primary,
     paddingVertical: 12,
     borderRadius: 8,
     alignItems: 'center',

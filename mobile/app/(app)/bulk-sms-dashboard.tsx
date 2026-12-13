@@ -412,14 +412,14 @@ export default function BulkSmsDashboardScreen() {
             <Text style={styles.subtitle}>Campaigns, DLT templates & delivery analytics</Text>
           </View>
           <TouchableOpacity onPress={() => loadAll(true)} style={styles.refreshBtn}>
-            <Icon name="refresh-cw" size={16} color="#EA580C" />
+            <Icon name="refresh-cw" size={16} color={'#EA580C'} />
           </TouchableOpacity>
         </View>
 
         <ScrollView
           style={styles.flex1}
           contentContainerStyle={styles.mainScrollContent}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadAll(true)} tintColor="#EA580C" />}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadAll(true)} tintColor={'#EA580C'} />}
         >
           {/* 4 KPI Cards (Website Parity) */}
           <View style={styles.kpiGrid}>
@@ -455,7 +455,7 @@ export default function BulkSmsDashboardScreen() {
 
           {loading ? (
             <View style={styles.loadingContainer}>
-              <ActivityIndicator size="large" color="#EA580C" />
+              <ActivityIndicator size="large" color={'#EA580C'} />
               <Text style={styles.loadingText}>{i18n.t('bulk_sms_dashboard.loading', 'Loading Bulk SMS...')}</Text>
             </View>
           ) : activeTab === 'create' ? (
@@ -713,7 +713,7 @@ export default function BulkSmsDashboardScreen() {
                           style={styles.reportButton}
                           onPress={() => openDeliveryReport(campaign)}
                         >
-                          <Icon name="bar-chart-2" size={14} color="#EA580C" />
+                          <Icon name="bar-chart-2" size={14} color={'#EA580C'} />
                           <Text style={styles.reportButtonText}>Delivery Report</Text>
                         </TouchableOpacity>
                         <TouchableOpacity
@@ -731,7 +731,7 @@ export default function BulkSmsDashboardScreen() {
                             }
                           }}
                         >
-                          <Icon name="download" size={14} color="#EA580C" />
+                          <Icon name="download" size={14} color={'#EA580C'} />
                           <Text style={[styles.reportButtonText, { color: '#EA580C' }]}>CSV</Text>
                         </TouchableOpacity>
                         <TouchableOpacity
@@ -795,7 +795,7 @@ export default function BulkSmsDashboardScreen() {
                           {template.provider || 'MSG91'} · {template.sender_id || 'GHARKP'}
                         </Text>
                         <TouchableOpacity style={styles.reportButton} onPress={() => setPreviewTemplate(template)}>
-                          <Icon name="eye" size={14} color="#EA580C" />
+                          <Icon name="eye" size={14} color={'#EA580C'} />
                           <Text style={styles.reportButtonText}>Preview</Text>
                         </TouchableOpacity>
                       </View>
@@ -828,7 +828,7 @@ export default function BulkSmsDashboardScreen() {
               </View>
 
               {reportLoading ? (
-                <ActivityIndicator size="large" color="#EA580C" style={{ marginVertical: 30 }} />
+                <ActivityIndicator size="large" color={'#EA580C'} style={{ marginVertical: 30 }} />
               ) : (
                 <ScrollView style={{ maxHeight: 420 }}>
                   <View style={styles.statsGrid}>

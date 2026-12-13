@@ -223,7 +223,7 @@ export default function ServicesScreen() {
               </View>
             ) : (
               <>
-                <View style={[styles.serviceHero, { backgroundColor: `${activeService?.color || '#008A60'}15` }]}>
+                <View style={[styles.serviceHero, { backgroundColor: `${activeService?.color || colors.primary}15` }]}>
                   <Icon
                     name={activeService?.icon as any || 'zap'}
                     size={36}

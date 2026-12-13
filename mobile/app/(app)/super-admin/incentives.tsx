@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { colors as themeColors, darkColors } from '../../../theme/colors';
+import { colors as themeColors, darkColors, type ThemeColors } from '../../../theme/colors';
 import { useTheme } from '../../../contexts/ThemeContext';
 import apiClient from '../../../services/api';
 import { spacing } from '../../../theme/spacing';
@@ -82,8 +82,8 @@ const inr = (n: any) => '₹' + (Number(n) || 0).toLocaleString('en-IN');
 export default function SuperAdminIncentivesScreen() {
   const { t } = useTranslation();
   const { colors, isDark } = useTheme();
-  const C = isDark ? darkColors : themeColors;
-  const styles = createThemedStyles(isDark);
+  const C = colors;
+  const styles = createThemedStyles(colors);
   const router = useRouter();
 
   const [activeTab, setActiveTab] = useState('OVERVIEW');
@@ -377,11 +377,11 @@ export default function SuperAdminIncentivesScreen() {
                 fontWeight: '800',
                 color:
                   st === 'RELEASE' || st === 'RELEASED' || st === 'PAID'
-                    ? '#1D4ED8'
+                    ? colors.primary
                     : st === 'REJECTED'
                     ? '#EF4444'
                     : st === 'APPROVED'
-                    ? '#1D4ED8'
+                    ? colors.primary
                     : '#D97706',
               }}
             >
@@ -506,19 +506,19 @@ export default function SuperAdminIncentivesScreen() {
             }}
             style={styles.headerActionBtn}
           >
-            <Icon name="download" size={16} color="#1D4ED8" />
+            <Icon name="download" size={16} color={colors.primary} />
           </TouchableOpacity>
           <TouchableOpacity
             onPress={() => setShowFilters((v) => !v)}
             style={[styles.headerActionBtn, showFilters && styles.headerActionBtnActive]}
           >
-            <Icon name="filter" size={16} color={showFilters ? '#FFFFFF' : '#1D4ED8'} />
+            <Icon name="filter" size={16} color={showFilters ? '#FFFFFF' : colors.primary} />
           </TouchableOpacity>
           <TouchableOpacity
             onPress={() => (activeTab === 'HISTORICAL' ? fetchHistory() : fetchData(true))}
             style={styles.headerActionBtn}
           >
-            <Icon name="refresh-cw" size={16} color="#1D4ED8" />
+            <Icon name="refresh-cw" size={16} color={colors.primary} />
           </TouchableOpacity>
         </View>
 
@@ -529,7 +529,7 @@ export default function SuperAdminIncentivesScreen() {
             <RefreshControl
               refreshing={refreshing}
               onRefresh={() => (activeTab === 'HISTORICAL' ? fetchHistory() : fetchData(true))}
-              tintColor="#1D4ED8"
+              tintColor={colors.primary}
             />
           }
         >
@@ -623,7 +623,7 @@ export default function SuperAdminIncentivesScreen() {
           {/* Loading */}
           {loading && page === 1 && activeTab !== 'HISTORICAL' ? (
             <View style={styles.centered}>
-              <ActivityIndicator size="large" color="#1D4ED8" />
+              <ActivityIndicator size="large" color={colors.primary} />
               <Text style={styles.loadingText}>{t('inc.loading', 'Loading incentives...')}</Text>
             </View>
           ) : (
@@ -633,12 +633,12 @@ export default function SuperAdminIncentivesScreen() {
                 <>
                   <View style={styles.kpiGrid}>
                     {[
-                      { label: t('inc.kpiTotal', 'Total Earned'), value: inr(kpi.total_incentives ?? kpi.total_earned ?? kpi.total ?? kpi.gross), color: '#1D4ED8' },
+                      { label: t('inc.kpiTotal', 'Total Earned'), value: inr(kpi.total_incentives ?? kpi.total_earned ?? kpi.total ?? kpi.gross), color: colors.primary },
                       { label: t('inc.kpiPending', 'Pending'), value: inr(kpi.pending ?? kpi.pending_amount ?? kpi.pending_payouts), color: '#F59E0B' },
                       { label: t('inc.kpiApproved', 'Approved'), value: inr(kpi.approved ?? kpi.approved_amount), color: '#8B5CF6' },
-                      { label: t('inc.kpiReleased', 'Released / Paid'), value: inr(kpi.released ?? kpi.total_paid ?? kpi.released_amount ?? kpi.paid), color: '#1D4ED8' },
-                      { label: 'Employees Earning', value: `${kpi.active_earners ?? topEmployees.length} Staff`, color: '#1D4ED8' },
-                      { label: 'Active Rules', value: `${rulesList.length} Active`, color: '#1D4ED8' },
+                      { label: t('inc.kpiReleased', 'Released / Paid'), value: inr(kpi.released ?? kpi.total_paid ?? kpi.released_amount ?? kpi.paid), color: colors.primary },
+                      { label: 'Employees Earning', value: `${kpi.active_earners ?? topEmployees.length} Staff`, color: colors.primary },
+                      { label: 'Active Rules', value: `${rulesList.length} Active`, color: colors.primary },
                     ].map((k) => (
                       <View key={k.label} style={[styles.kpiCard, { borderLeftColor: k.color }]}>
                         <Text style={styles.kpiLabel}>{k.label}</Text>
@@ -670,7 +670,7 @@ export default function SuperAdminIncentivesScreen() {
                         <View key={idx} style={styles.miniRow}>
                           <Text style={styles.miniLabel}>{pt.display_date || pt.date || `Period ${idx + 1}`}</Text>
                           <Text style={styles.miniSub}>{pt.count ?? 0} payouts</Text>
-                          <Text style={[styles.miniVal, { color: '#1D4ED8' }]}>{inr(pt.total ?? pt.amount ?? pt.earned)}</Text>
+                          <Text style={[styles.miniVal, { color: colors.primary }]}>{inr(pt.total ?? pt.amount ?? pt.earned)}</Text>
                         </View>
                       ))
                     )}
@@ -709,7 +709,7 @@ export default function SuperAdminIncentivesScreen() {
                             {e.employee_name || e.full_name || e.name}
                             {e.emp_code || e.employee_code ? ` · ${e.emp_code || e.employee_code}` : ''}
                           </Text>
-                          <Text style={[styles.miniVal, { color: '#1D4ED8' }]}>
+                          <Text style={[styles.miniVal, { color: colors.primary }]}>
                             {inr(e.earned ?? e.total_incentive ?? e.total ?? e.amount)}
                           </Text>
                         </View>
@@ -743,7 +743,7 @@ export default function SuperAdminIncentivesScreen() {
                         <View style={styles.cardHeaderRow}>
                           <View style={{ flex: 1 }}>
                             <Text style={styles.rowName}>{tp.name}</Text>
-                            <Text style={[styles.rowMeta, { color: '#1D4ED8', fontWeight: '700' }]}>
+                            <Text style={[styles.rowMeta, { color: colors.primary, fontWeight: '700' }]}>
                               {tp.emp_code} · {tp.role}
                             </Text>
                           </View>
@@ -757,7 +757,7 @@ export default function SuperAdminIncentivesScreen() {
                               style={{
                                 fontSize: 10.5,
                                 fontWeight: '800',
-                                color: pct >= 100 ? '#1D4ED8' : pct >= 75 ? '#D97706' : '#EF4444',
+                                color: pct >= 100 ? colors.primary : pct >= 75 ? '#D97706' : '#EF4444',
                               }}
                             >
                               {tp.status}
@@ -772,21 +772,21 @@ export default function SuperAdminIncentivesScreen() {
                           </View>
                           <View style={styles.targetStat}>
                             <Text style={styles.targetStatLabel}>Approved</Text>
-                            <Text style={[styles.targetStatVal, { color: '#1D4ED8' }]}>{tp.approved}</Text>
+                            <Text style={[styles.targetStatVal, { color: colors.primary }]}>{tp.approved}</Text>
                           </View>
                           <View style={styles.targetStat}>
                             <Text style={styles.targetStatLabel}>Remaining</Text>
-                            <Text style={[styles.targetStatVal, { color: remaining === 0 ? '#1D4ED8' : '#EF4444' }]}>{remaining}</Text>
+                            <Text style={[styles.targetStatVal, { color: remaining === 0 ? colors.primary : '#EF4444' }]}>{remaining}</Text>
                           </View>
                           <View style={styles.targetStat}>
                             <Text style={styles.targetStatLabel}>Est. Bonus</Text>
-                            <Text style={[styles.targetStatVal, { color: '#1D4ED8' }]}>{inr(totalEst)}</Text>
+                            <Text style={[styles.targetStatVal, { color: colors.primary }]}>{inr(totalEst)}</Text>
                           </View>
                         </View>
 
                         <View style={styles.progressHeader}>
                           <Text style={styles.rowMeta}>Achievement Progress</Text>
-                          <Text style={[styles.rowMeta, { color: pct >= 100 ? '#1D4ED8' : '#1D4ED8', fontWeight: '800' }]}>
+                          <Text style={[styles.rowMeta, { color: pct >= 100 ? colors.primary : colors.primary, fontWeight: '800' }]}>
                             {pct}% ({tp.approved}/{tp.target})
                           </Text>
                         </View>
@@ -794,7 +794,7 @@ export default function SuperAdminIncentivesScreen() {
                           <View
                             style={[
                               styles.progressFill,
-                              { width: `${pct}%`, backgroundColor: pct >= 100 ? '#1D4ED8' : '#1D4ED8' },
+                              { width: `${pct}%`, backgroundColor: pct >= 100 ? colors.primary : colors.primary },
                             ]}
                           />
                         </View>
@@ -822,14 +822,14 @@ export default function SuperAdminIncentivesScreen() {
                           <Text style={styles.rowMeta}>{r.id} · {r.department} · {r.basis}</Text>
                         </View>
                         <View style={[styles.statusPill, { backgroundColor: '#1D4ED820' }]}>
-                          <Text style={{ fontSize: 10.5, fontWeight: '800', color: '#1D4ED8' }}>{r.status}</Text>
+                          <Text style={{ fontSize: 10.5, fontWeight: '800', color: colors.primary }}>{r.status}</Text>
                         </View>
                       </View>
                       <View style={styles.ruleFooter}>
                         <View style={styles.scopeBadge}>
                           <Text style={styles.scopeBadgeText}>{r.scope}</Text>
                         </View>
-                        <Text style={[styles.rowAmount, { color: '#1D4ED8', fontSize: 14 }]}>
+                        <Text style={[styles.rowAmount, { color: colors.primary, fontSize: 14 }]}>
                           {r.amount ? `₹${r.amount} / unit` : `₹${r.bonus_amount} @ ${r.target_count} cards`}
                         </Text>
                       </View>
@@ -858,7 +858,7 @@ export default function SuperAdminIncentivesScreen() {
                           <View style={styles.cardHeaderRow}>
                             <View style={{ flex: 1 }}>
                               <Text style={styles.rowName}>{emp.full_name || emp.employee_name || emp.name || 'Employee'}</Text>
-                              <Text style={[styles.rowMeta, { color: '#1D4ED8', fontWeight: '700' }]}>
+                              <Text style={[styles.rowMeta, { color: colors.primary, fontWeight: '700' }]}>
                                 {emp.emp_code || emp.employee_code || 'N/A'} · {emp.role || 'Staff'}
                               </Text>
                             </View>
@@ -891,7 +891,7 @@ export default function SuperAdminIncentivesScreen() {
                             </View>
                             <View style={styles.targetStat}>
                               <Text style={styles.targetStatLabel}>Paid</Text>
-                              <Text style={[styles.targetStatVal, { color: '#1D4ED8' }]}>{inr(paid)}</Text>
+                              <Text style={[styles.targetStatVal, { color: colors.primary }]}>{inr(paid)}</Text>
                             </View>
                             <View style={styles.targetStat}>
                               <Text style={styles.targetStatLabel}>Pending</Text>
@@ -911,7 +911,7 @@ export default function SuperAdminIncentivesScreen() {
                   <View style={styles.sectionHeaderRow}>
                     <Text style={styles.sectionLabel}>Pending & Held Payouts ({payoutList.length})</Text>
                     {selectedIds.length > 0 && (
-                      <TouchableOpacity style={[styles.primaryBtn, { backgroundColor: '#1D4ED8' }]} onPress={handleBulkRelease}>
+                      <TouchableOpacity style={[styles.primaryBtn, { backgroundColor: colors.primary }]} onPress={handleBulkRelease}>
                         <Icon name="check-circle" size={14} color="#FFFFFF" />
                         <Text style={styles.primaryBtnText}>Release ({selectedIds.length})</Text>
                       </TouchableOpacity>
@@ -919,7 +919,7 @@ export default function SuperAdminIncentivesScreen() {
                   </View>
                   {payoutList.length === 0 ? (
                     <View style={styles.emptyCard}>
-                      <Icon name="check-circle" size={32} color="#1D4ED8" />
+                      <Icon name="check-circle" size={32} color={colors.primary} />
                       <Text style={styles.emptyMini}>No pending or held incentive payouts awaiting release.</Text>
                     </View>
                   ) : (
@@ -941,7 +941,7 @@ export default function SuperAdminIncentivesScreen() {
                             {p.employee_name || p.name || '—'}
                             {p.reference || p.batch_id ? ` · ${p.reference || p.batch_id}` : ''}
                           </Text>
-                          <Text style={[styles.miniVal, { color: '#1D4ED8' }]}>{inr(p.amount)}</Text>
+                          <Text style={[styles.miniVal, { color: colors.primary }]}>{inr(p.amount)}</Text>
                         </View>
                       ))}
                     </View>
@@ -1008,7 +1008,7 @@ export default function SuperAdminIncentivesScreen() {
                   </View>
 
                   {historyLoading ? (
-                    <ActivityIndicator size="large" color="#1D4ED8" style={{ marginTop: 30 }} />
+                    <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: 30 }} />
                   ) : historyRows.length === 0 ? (
                     <View style={styles.emptyCard}>
                       <Icon name="archive" size={32} color={colors.textLight} />
@@ -1024,7 +1024,7 @@ export default function SuperAdminIncentivesScreen() {
                               {h.emp_code || h.employee_code || ''} · {h.role || ''} {h.month_year ? `· ${h.month_year}` : ''}
                             </Text>
                           </View>
-                          <Text style={[styles.rowAmount, { color: '#1D4ED8' }]}>
+                          <Text style={[styles.rowAmount, { color: colors.primary }]}>
                             {inr(h.total_incentive ?? h.incentive_earned ?? h.amount ?? 0)}
                           </Text>
                         </View>
@@ -1057,7 +1057,7 @@ export default function SuperAdminIncentivesScreen() {
                   <View style={styles.miniRow}><Text style={styles.miniLabel}>Target Bonus</Text><Text style={styles.miniVal}>{inr(whyData.target_bonus)}</Text></View>
                   <View style={[styles.miniRow, { borderBottomWidth: 0, marginTop: 4 }]}>
                     <Text style={[styles.miniLabel, { fontWeight: '800', color: C.text }]}>Total Earned</Text>
-                    <Text style={[styles.miniVal, { color: '#1D4ED8', fontSize: 16 }]}>{inr(whyData.total_earned)}</Text>
+                    <Text style={[styles.miniVal, { color: colors.primary, fontSize: 16 }]}>{inr(whyData.total_earned)}</Text>
                   </View>
                 </>
               )}
@@ -1158,8 +1158,7 @@ export default function SuperAdminIncentivesScreen() {
   );
 }
 
-const createThemedStyles = (dark: boolean) => {
-  const C = dark ? darkColors : themeColors;
+const createThemedStyles = (C: ThemeColors) => {
   return StyleSheet.create({
     safeArea: { flex: 1, backgroundColor: C.bg },
     container: { flex: 1, backgroundColor: C.bg },
@@ -1188,8 +1187,8 @@ const createThemedStyles = (dark: boolean) => {
       justifyContent: 'center',
     },
     headerActionBtnActive: {
-      backgroundColor: '#1D4ED8',
-      borderColor: '#1D4ED8',
+      backgroundColor: C.primary,
+      borderColor: C.primary,
     },
     mainScroll: { flex: 1 },
     mainScrollContent: { padding: spacing.md, paddingBottom: 48 },
@@ -1202,7 +1201,7 @@ const createThemedStyles = (dark: boolean) => {
       borderWidth: 1,
       borderColor: C.border,
     },
-    tabActive: { backgroundColor: '#1D4ED8', borderColor: '#1D4ED8' },
+    tabActive: { backgroundColor: C.primary, borderColor: C.primary },
     tabText: { fontSize: 12, fontWeight: '700', color: C.textMid },
     tabTextActive: { color: '#FFFFFF' },
     searchRow: {
@@ -1228,7 +1227,7 @@ const createThemedStyles = (dark: boolean) => {
       borderWidth: 1,
       borderColor: C.border,
     },
-    filterChipActive: { backgroundColor: '#1D4ED8', borderColor: '#1D4ED8' },
+    filterChipActive: { backgroundColor: C.primary, borderColor: C.primary },
     filterChipText: { fontSize: 11.5, fontWeight: '700', color: C.textMid },
     filterChipTextActive: { color: '#FFFFFF' },
     expandedFilterCard: {
@@ -1267,7 +1266,7 @@ const createThemedStyles = (dark: boolean) => {
     cardTitle: { fontSize: 14, fontWeight: '800', color: C.text },
     freqRow: { flexDirection: 'row', backgroundColor: C.bgTertiary, borderRadius: 6, padding: 2, gap: 2 },
     freqBtn: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 5 },
-    freqBtnActive: { backgroundColor: '#1D4ED8' },
+    freqBtnActive: { backgroundColor: C.primary },
     freqText: { fontSize: 11, fontWeight: '700', color: C.textMid },
     freqTextActive: { color: '#FFFFFF' },
     miniRow: {
@@ -1295,7 +1294,7 @@ const createThemedStyles = (dark: boolean) => {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 6,
-      backgroundColor: '#1D4ED8',
+      backgroundColor: C.primary,
       paddingHorizontal: 12,
       paddingVertical: 7,
       borderRadius: 8,
@@ -1320,11 +1319,11 @@ const createThemedStyles = (dark: boolean) => {
       justifyContent: 'center',
       marginTop: 2,
     },
-    checkboxActive: { backgroundColor: '#1D4ED8', borderColor: '#1D4ED8' },
+    checkboxActive: { backgroundColor: C.primary, borderColor: C.primary },
     rowName: { fontSize: 14, fontWeight: '800', color: C.text },
     rowMeta: { fontSize: 11.5, color: C.textMid, marginTop: 2 },
     rowSubMeta: { fontSize: 11, color: C.textLight, marginTop: 2 },
-    rowAmount: { fontSize: 15, fontWeight: '900', color: '#1D4ED8' },
+    rowAmount: { fontSize: 15, fontWeight: '900', color: C.primary },
     rowBottom: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
     statusPill: { borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3 },
     rowDate: { fontSize: 11, color: C.textLight, flex: 1 },
@@ -1360,16 +1359,16 @@ const createThemedStyles = (dark: boolean) => {
       paddingHorizontal: 8,
       paddingVertical: 3,
     },
-    scopeBadgeText: { fontSize: 11, fontWeight: '800', color: '#1D4ED8' },
+    scopeBadgeText: { fontSize: 11, fontWeight: '800', color: C.primary },
     whyBtn: {
       paddingHorizontal: 10,
       paddingVertical: 5,
       borderRadius: 6,
       borderWidth: 1,
-      borderColor: '#1D4ED8',
+      borderColor: C.primary,
       backgroundColor: '#1D4ED812',
     },
-    whyBtnText: { fontSize: 11, fontWeight: '800', color: '#1D4ED8' },
+    whyBtnText: { fontSize: 11, fontWeight: '800', color: C.primary },
     paginationBox: {
       marginTop: 8,
       padding: 12,
@@ -1389,11 +1388,11 @@ const createThemedStyles = (dark: boolean) => {
       borderColor: C.border,
       backgroundColor: C.bg,
     },
-    limitPillActive: { backgroundColor: '#1D4ED8', borderColor: '#1D4ED8' },
+    limitPillActive: { backgroundColor: C.primary, borderColor: C.primary },
     limitPillText: { fontSize: 12, fontWeight: '700', color: C.textMid },
     limitPillTextActive: { color: '#FFFFFF' },
     pageNavRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-    pageBtn: { backgroundColor: '#1D4ED8', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 6 },
+    pageBtn: { backgroundColor: C.primary, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 6 },
     pageBtnDisabled: { opacity: 0.45 },
     pageBtnText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
     pageInfo: { fontSize: 12, fontWeight: '600', color: C.textMid },
@@ -1435,7 +1434,7 @@ const createThemedStyles = (dark: boolean) => {
       paddingHorizontal: 16,
       paddingVertical: 10,
       borderRadius: 8,
-      backgroundColor: '#1D4ED8',
+      backgroundColor: C.primary,
     },
     saveBtnText: { fontSize: 13, fontWeight: '700', color: '#FFFFFF' },
   });

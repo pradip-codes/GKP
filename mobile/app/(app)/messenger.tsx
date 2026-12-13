@@ -2069,7 +2069,7 @@ const createStyles = (colors: SAColors, isDark: boolean) => StyleSheet.create({
     borderRadius: 8,
   },
   msgBubbleMe: {
-    backgroundColor: '#008A60',
+    backgroundColor: colors.accent,
     borderBottomRightRadius: 4,
   },
   msgBubbleOther: {
@@ -2081,7 +2081,7 @@ const createStyles = (colors: SAColors, isDark: boolean) => StyleSheet.create({
   senderName: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#008A60',
+    color: colors.accent,
     marginBottom: 2,
   },
   attachmentImage: {
@@ -2273,7 +2273,7 @@ const createStyles = (colors: SAColors, isDark: boolean) => StyleSheet.create({
   },
   replyQuote: {
     borderLeftWidth: 3,
-    borderLeftColor: '#008A60',
+    borderLeftColor: colors.accent,
     backgroundColor: 'rgba(219,234,254,0.6)',
     borderRadius: 6,
     paddingHorizontal: 8,
@@ -2287,7 +2287,7 @@ const createStyles = (colors: SAColors, isDark: boolean) => StyleSheet.create({
   replyQuoteName: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#008A60',
+    color: colors.accent,
   },
   replyQuoteNameMe: {
     color: '#DBEAFE',
@@ -2337,7 +2337,7 @@ const createStyles = (colors: SAColors, isDark: boolean) => StyleSheet.create({
   replyBarName: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#008A60',
+    color: colors.accent,
   },
   replyBarText: {
     fontSize: 11,
@@ -2384,7 +2384,7 @@ const createStyles = (colors: SAColors, isDark: boolean) => StyleSheet.create({
     color: colors.textMid,
   },
   modeTabTextActive: {
-    color: '#008A60',
+    color: colors.accent,
   },
   groupNameInput: {
     borderWidth: 1,
@@ -2408,11 +2408,11 @@ const createStyles = (colors: SAColors, isDark: boolean) => StyleSheet.create({
     marginRight: spacing.sm,
   },
   checkCircleActive: {
-    backgroundColor: '#008A60',
-    borderColor: '#008A60',
+    backgroundColor: colors.accent,
+    borderColor: colors.accent,
   },
   createGroupBtn: {
-    backgroundColor: '#008A60',
+    backgroundColor: colors.accent,
     borderRadius: 8,
     paddingVertical: 12,
     alignItems: 'center',

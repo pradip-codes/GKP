@@ -13,7 +13,7 @@ import {
 import { router } from 'expo-router';
 import { useAuth } from '../../../contexts/AuthContext';
 import { useTheme } from '../../../contexts/ThemeContext';
-import { colors, darkColors } from '../../../theme/colors';
+import { colors, darkColors, type ThemeColors } from '../../../theme/colors';
 import { typography } from '../../../theme/typography';
 import { spacing } from '../../../theme/spacing';
 import { Button } from '../../../components/Button';
@@ -48,7 +48,7 @@ export default function SuperAdminDashboardScreen() {
   useTranslation(); // subscribe to language changes
   const { user } = useAuth();
   const { colors, isDark } = useTheme();
-  const styles = createThemedStyles(isDark);
+  const styles = createThemedStyles(colors);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [metrics, setMetrics] = useState<any>(null);
@@ -358,7 +358,7 @@ export default function SuperAdminDashboardScreen() {
     (name || '?').split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
 
   const statusMeta: Record<string, { label: string; color: string; bg: string }> = {
-    ACTIVE: { label: 'Active', color: '#1D4ED8', bg: '#D1FAE5' },
+    ACTIVE: { label: 'Active', color: colors.primary, bg: '#D1FAE5' },
     INACTIVE: { label: 'Inactive', color: '#64748B', bg: '#F1F5F9' },
     SCHEDULED: { label: 'Scheduled', color: '#8B5CF6', bg: '#EDE9FE' },
   };
@@ -369,12 +369,12 @@ export default function SuperAdminDashboardScreen() {
 
   const filterTabs = [
     { id: 'ALL' as const, label: 'All Accounts', count: statusCounts.total, color: '#6D3DF6' },
-    { id: 'ACTIVE' as const, label: 'Active', count: statusCounts.active, color: '#1D4ED8' },
+    { id: 'ACTIVE' as const, label: 'Active', count: statusCounts.active, color: colors.primary },
     { id: 'INACTIVE' as const, label: 'Inactive', count: statusCounts.inactive, color: '#64748B' },
     { id: 'SCHEDULED' as const, label: 'Scheduled', count: statusCounts.scheduled, color: '#8B5CF6' },
   ];
 
-  const TEAL = '#1D4ED8';
+  const TEAL = colors.primary;
 
   if (loading) {
     return <LoadingState message="Loading Administrator Directory..." />;
@@ -384,7 +384,7 @@ export default function SuperAdminDashboardScreen() {
     <ScrollView
       style={[styles.container, { backgroundColor: colors.bg }]}
       contentContainerStyle={styles.content}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#1D4ED8']} />}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.primary]} />}
     >
       {error && (
         <View style={styles.errorBanner}>
@@ -659,7 +659,7 @@ export default function SuperAdminDashboardScreen() {
             <Text style={styles.modalTitle}>Rows per page</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 12 }}>
               {[10, 25, 50, 100].map(n => (
-                <TouchableOpacity key={n} onPress={() => setTempPageSize(n)} style={{ paddingHorizontal: 16, paddingVertical: 10, borderRadius: 8, backgroundColor: tempPageSize === n ? '#1D4ED8' : (isDark ? '#1E293B' : '#E2E8F0'), borderWidth: 1, borderColor: tempPageSize === n ? '#1D4ED8' : colors.border }}>
+                <TouchableOpacity key={n} onPress={() => setTempPageSize(n)} style={{ paddingHorizontal: 16, paddingVertical: 10, borderRadius: 8, backgroundColor: tempPageSize === n ? colors.primary : (isDark ? '#1E293B' : '#E2E8F0'), borderWidth: 1, borderColor: tempPageSize === n ? colors.primary : colors.border }}>
                   <Text style={{ fontSize: 13, fontWeight: '700', color: tempPageSize === n ? '#fff' : colors.text }}>{n}</Text>
                 </TouchableOpacity>
               ))}
@@ -789,7 +789,7 @@ export default function SuperAdminDashboardScreen() {
               <Text style={styles.label}>{i18n.t('dashboard.designation','Designation')} </Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingBottom: 4 }}>
                 {ADMIN_DESIGNATIONS.map((d) => (
-                  <TouchableOpacity key={d} onPress={() => setForm({ ...form, designation: d })} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 14, backgroundColor: form.designation === d ? '#1D4ED8' : (isDark ? '#1E293B' : '#E2E8F0'), borderWidth: 1, borderColor: form.designation === d ? '#1D4ED8' : colors.border }}>
+                  <TouchableOpacity key={d} onPress={() => setForm({ ...form, designation: d })} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 14, backgroundColor: form.designation === d ? colors.primary : (isDark ? '#1E293B' : '#E2E8F0'), borderWidth: 1, borderColor: form.designation === d ? colors.primary : colors.border }}>
                     <Text style={{ fontSize: 11, fontWeight: '600', color: form.designation === d ? '#fff' : colors.text }}>{d}</Text>
                   </TouchableOpacity>
                 ))}
@@ -841,8 +841,7 @@ export default function SuperAdminDashboardScreen() {
 
 const ADMIN_DESIGNATIONS = ['Operational Head','Backend','Administrative Operator','Administrative Sales Executive','PAN Checker','Remark Operator','QD Operator','KYC Operator','Final Status Operator','Card Activation Operator','Querable Operator','Physical Curable Operator','Digital Curable Operator','Email Curable Operator','Super Admin','Senior Manager','Manager','Team Leader','Telecaller'];
 
-const createThemedStyles = (dark: boolean) => {
-  const C = dark ? darkColors : colors;
+const createThemedStyles = (C: ThemeColors) => {
   return StyleSheet.create({
   container: {
     flex: 1,

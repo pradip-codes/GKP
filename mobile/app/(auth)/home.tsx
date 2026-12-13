@@ -290,7 +290,7 @@ export default function HomeScreen() {
   const softBg = isDark ? '#0D1411' : '#E8F7EF';
   const cardBg = isDark ? colors.card : '#FFFFFF';
   const borderColor = isDark ? 'rgba(255,255,255,0.12)' : '#E3EBE8';
-  const tealColor = colors.teal || '#008A60';
+  const tealColor = colors.teal || colors.primary;
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.bg }]}>
@@ -740,7 +740,7 @@ export default function HomeScreen() {
         <View style={[styles.footerContainer, { backgroundColor: isDark ? '#063F38' : '#E8F7EF', borderColor }]}>
           {/* Brand Column */}
           <Text style={[styles.footerBrand, { color: isDark ? '#FFFFFF' : colors.text }]}>{i18n.t('home.gharkapaisa','GharKaPaisa')} </Text>
-          <Text style={[styles.footerTagline, { color: colors.teal || '#008A60' }]}>{t('home.financial_product_discovery_application_','Financial Product Discovery & Application Platform')}</Text>
+          <Text style={[styles.footerTagline, { color: colors.teal || colors.primary }]}>{t('home.financial_product_discovery_application_','Financial Product Discovery & Application Platform')}</Text>
           <Text style={[styles.footerDesc, { color: isDark ? 'rgba(255,255,255,0.85)' : (colors.textMid || '#475569') }]}>
             India's trusted platform for Credit Cards, Loans, Insurance & Financial Services.
           </Text>
@@ -804,7 +804,7 @@ export default function HomeScreen() {
           {/* Policies & Company */}
           <Text style={[styles.footerColTitle, { color: isDark ? '#FFFFFF' : colors.text, marginBottom: 10 }]}>{t('home.policies_company','Policies & Company')}</Text>
           <TouchableOpacity
-            style={[styles.careersBtn, { backgroundColor: colors.teal || '#008A60' }]}
+            style={[styles.careersBtn, { backgroundColor: colors.teal || colors.primary }]}
             onPress={() => router.push('/(public)/careers' as any)}
           >
             <Text style={styles.careersBtnText}>{t('home.careers_jobs','Careers / Jobs')}</Text>
@@ -835,15 +835,15 @@ export default function HomeScreen() {
           <View style={styles.quickLinksRow}>
             <Text style={[styles.quickLinksLabel, { color: isDark ? '#FFFFFF' : colors.text }]}>{i18n.t('home.quick_links','Quick Links:')} </Text>
             <TouchableOpacity onPress={() => router.push('/(auth)/products')}>
-              <Text style={[styles.quickLink, { color: colors.teal || '#008A60' }]}>{i18n.t('home.products','Products')} </Text>
+              <Text style={[styles.quickLink, { color: colors.teal || colors.primary }]}>{i18n.t('home.products','Products')} </Text>
             </TouchableOpacity>
             <Text style={{ color: isDark ? 'rgba(255,255,255,0.4)' : colors.border }}> | </Text>
             <TouchableOpacity onPress={() => router.push('/(public)/careers' as any)}>
-              <Text style={[styles.quickLink, { color: colors.teal || '#008A60', fontWeight: '800', textDecorationLine: 'underline' }]}>{i18n.t('home.career','Career')} </Text>
+              <Text style={[styles.quickLink, { color: colors.teal || colors.primary, fontWeight: '800', textDecorationLine: 'underline' }]}>{i18n.t('home.career','Career')} </Text>
             </TouchableOpacity>
             <Text style={{ color: isDark ? 'rgba(255,255,255,0.4)' : colors.border }}> | </Text>
             <TouchableOpacity onPress={() => router.push('/(public)/contact' as any)}>
-              <Text style={[styles.quickLink, { color: colors.teal || '#008A60' }]}>{t('home.contact_us','Contact Us')}</Text>
+              <Text style={[styles.quickLink, { color: colors.teal || colors.primary }]}>{t('home.contact_us','Contact Us')}</Text>
             </TouchableOpacity>
           </View>
 
@@ -867,7 +867,7 @@ export default function HomeScreen() {
             key: 'home',
             label: 'Home',
             icon: 'home',
-            color: '#008A60',
+            color: colors.primary,
             active: true,
             onPress: () => router.push('/(auth)/home' as any),
           },
@@ -875,7 +875,7 @@ export default function HomeScreen() {
             key: 'cards',
             label: 'Credit Cards',
             icon: 'card',
-            color: '#008A60',
+            color: colors.primary,
             active: false,
             onPress: () => router.push({ pathname: '/(auth)/bank-cards', params: { bank: 'ALL' } } as any),
           },

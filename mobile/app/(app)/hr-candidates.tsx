@@ -384,25 +384,25 @@ export default function HrCandidatesScreen() {
 
                   <View style={styles.quickRow}>
                     <TouchableOpacity style={styles.quickBtn} onPress={() => setModal({ kind: 'detail', candidate })}>
-                      <Icon name="eye" size={14} color={colors.primary} />
-                      <Text style={[styles.quickBtnText, { color: colors.primary }]}>{i18n.t('common.view', 'View')}</Text>
+                      <Icon name="eye" size={14} color={'#EA580C'} />
+                      <Text style={[styles.quickBtnText, { color: '#EA580C' }]}>{i18n.t('common.view', 'View')}</Text>
                     </TouchableOpacity>
                     {candidate.resume_url ? (
                       <TouchableOpacity style={styles.quickBtn} onPress={() => Linking.openURL(candidate.resume_url as string)}>
-                        <Icon name="file-text" size={14} color={colors.primary} />
-                        <Text style={[styles.quickBtnText, { color: colors.primary }]}>{i18n.t('hr_candidates.view_resume', 'Resume')}</Text>
+                        <Icon name="file-text" size={14} color={'#EA580C'} />
+                        <Text style={[styles.quickBtnText, { color: '#EA580C' }]}>{i18n.t('hr_candidates.view_resume', 'Resume')}</Text>
                       </TouchableOpacity>
                     ) : null}
                     {candidate.mobile_number ? (
                       <TouchableOpacity style={styles.quickBtn} onPress={() => Linking.openURL(`tel:${candidate.mobile_number}`)}>
-                        <Icon name="call" size={14} color={colors.primary} />
-                        <Text style={[styles.quickBtnText, { color: colors.primary }]}>{i18n.t('common.call', 'Call')}</Text>
+                        <Icon name="call" size={14} color={'#EA580C'} />
+                        <Text style={[styles.quickBtnText, { color: '#EA580C' }]}>{i18n.t('common.call', 'Call')}</Text>
                       </TouchableOpacity>
                     ) : null}
                     {candidate.email_id ? (
                       <TouchableOpacity style={styles.quickBtn} onPress={() => Linking.openURL(`mailto:${candidate.email_id}`)}>
-                        <Icon name="mail" size={14} color={colors.primary} />
-                        <Text style={[styles.quickBtnText, { color: colors.primary }]}>{i18n.t('common.email', 'Email')}</Text>
+                        <Icon name="mail" size={14} color={'#EA580C'} />
+                        <Text style={[styles.quickBtnText, { color: '#EA580C' }]}>{i18n.t('common.email', 'Email')}</Text>
                       </TouchableOpacity>
                     ) : null}
                   </View>
@@ -657,7 +657,7 @@ const ModalActions = ({
     <TouchableOpacity style={[modalActionStyles.btn, { backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.border }]} onPress={onCancel}>
       <Text style={[modalActionStyles.btnText, { color: colors.text }]}>{i18n.t('common.cancel', 'Cancel')}</Text>
     </TouchableOpacity>
-    <TouchableOpacity style={[modalActionStyles.btn, { backgroundColor: confirmColor || colors.primary }]} onPress={onConfirm} disabled={loading}>
+    <TouchableOpacity style={[modalActionStyles.btn, { backgroundColor: confirmColor || '#EA580C' }]} onPress={onConfirm} disabled={loading}>
       {loading ? <ActivityIndicator size="small" color="#FFF" /> : <Text style={modalActionStyles.btnText}>{confirmLabel}</Text>}
     </TouchableOpacity>
   </View>

@@ -440,7 +440,7 @@ export default function EmployeeSettingsScreen() {
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14, gap: 8 }}>
                 <Text style={{ fontSize: 14.5, fontWeight: '800', color: colors.text }}>{i18n.t('employee_settings.onboarding_step_progress','Onboarding Step Progress')} </Text>
                 <View style={[styles.kycBadge, { backgroundColor: kyc.kyc_status === 'VERIFIED' ? '#D1FAE5' : '#FEF3C7' }]}>
-                  <Text style={{ fontSize: 11.5, fontWeight: '800', color: kyc.kyc_status === 'VERIFIED' ? '#065F46' : '#92400E' }}>
+                  <Text style={{ fontSize: 11.5, fontWeight: '800', color: kyc.kyc_status === 'VERIFIED' ? colors.primaryDark : '#92400E' }}>
                     KYC {kyc.kyc_status || 'VERIFIED'}
                   </Text>
                 </View>

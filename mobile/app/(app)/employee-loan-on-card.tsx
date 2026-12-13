@@ -382,7 +382,7 @@ export default function EmployeeLoanOnCreditCardScreen() {
     <View style={[styles.container, { backgroundColor: colors.bg }]}>
       <ScrollView
         contentContainerStyle={styles.scrollContent}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => fetchDynamicOffers(true)} tintColor={'#008A60'} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => fetchDynamicOffers(true)} tintColor={colors.primary} />}
       >
         {/* Header */}
         <View style={styles.headerRow}>

@@ -134,7 +134,7 @@ export default function EmployeeTeamScreen() {
                       <Text style={{ fontSize: 14.5, fontWeight: '800', color: colors.text, marginTop: 2 }}>{m.full_name}</Text>
                     </View>
                     <View style={{ backgroundColor: approved ? '#D1FAE5' : '#FEF3C7', borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4 }}>
-                      <Text style={{ fontSize: 11, fontWeight: '800', color: approved ? '#065F46' : '#92400E' }}>{m.activation_status || 'PENDING'}</Text>
+                      <Text style={{ fontSize: 11, fontWeight: '800', color: approved ? colors.primaryDark : '#92400E' }}>{m.activation_status || 'PENDING'}</Text>
                     </View>
                   </View>
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>

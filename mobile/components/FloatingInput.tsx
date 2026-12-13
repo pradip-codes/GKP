@@ -39,7 +39,7 @@ export const FloatingInput: React.FC<FloatingInputProps> = ({
   ...inputProps
 }) => {
   const { colors } = useTheme();
-  const teal = colors.teal || '#008A60';
+  const teal = colors.teal || colors.primary;
   const [focused, setFocused] = useState(false);
   const floated = focused || value.length > 0;
 

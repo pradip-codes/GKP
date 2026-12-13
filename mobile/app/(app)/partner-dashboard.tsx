@@ -177,12 +177,12 @@ function SectionHeader({ title, actionLabel, onAction }: { title: string; action
   const { colors } = useTheme();
   return (
     <View style={styles.sectionHeaderRow}>
-      <View style={[styles.sectionLine, { backgroundColor: colors.primary + '55' }]} />
+      <View style={[styles.sectionLine, { backgroundColor: '#0D5CAB' + '55' }]} />
       <Text style={[styles.sectionHeaderTitle, { color: colors.text }]}>{title}</Text>
-      <View style={[styles.sectionLine, { backgroundColor: colors.primary + '55' }]} />
+      <View style={[styles.sectionLine, { backgroundColor: '#0D5CAB' + '55' }]} />
       {actionLabel && onAction ? (
         <TouchableOpacity onPress={onAction} style={styles.sectionAction}>
-          <Text style={[styles.sectionActionText, { color: colors.primary }]}>{actionLabel} →</Text>
+          <Text style={[styles.sectionActionText, { color: '#0D5CAB' }]}>{actionLabel} →</Text>
         </TouchableOpacity>
       ) : null}
     </View>
@@ -305,7 +305,7 @@ export default function PartnerDashboardScreen() {
   if (loading) {
     return (
       <View style={[styles.centerContainer, { backgroundColor: colors.bg }]}>
-        <ActivityIndicator size="large" color={colors.primary} />
+        <ActivityIndicator size="large" color={'#0D5CAB'} />
         <Text style={[styles.loadingText, { color: colors.textLight }]}>{i18n.t('partner_dashboard.loading_partner_workspace','Loading Partner Workspace...')} </Text>
       </View>
     );
@@ -391,7 +391,7 @@ export default function PartnerDashboardScreen() {
       style={[styles.container, { backgroundColor: colors.bg }]}
       contentContainerStyle={styles.contentContainer}
       refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={() => loadDashboard(true)} colors={[colors.primary]} tintColor={colors.primary} />
+        <RefreshControl refreshing={refreshing} onRefresh={() => loadDashboard(true)} colors={['#0D5CAB']} tintColor={'#0D5CAB'} />
       }
     >
       {error ? (
@@ -460,7 +460,7 @@ export default function PartnerDashboardScreen() {
             >
               <View style={{ flex: 1 }}>
                 <Text style={[styles.urgentCustomer, { color: colors.text }]}>
-                  {q.customer} <Text style={{ color: colors.primary }}>({q.bank})</Text>
+                  {q.customer} <Text style={{ color: '#0D5CAB' }}>({q.bank})</Text>
                 </Text>
                 <Text style={styles.urgentIssue} numberOfLines={1}>{q.issue}</Text>
               </View>
@@ -478,7 +478,7 @@ export default function PartnerDashboardScreen() {
         </TouchableOpacity>
         <View style={[styles.kpiDivider, { backgroundColor: colors.border }]} />
         <TouchableOpacity style={styles.kpiItem} onPress={() => router.push('/(app)/partner-applications' as any)}>
-          <Text style={[styles.kpiVal, { color: colors.primary }]}>{totalLeadsCount}</Text>
+          <Text style={[styles.kpiVal, { color: '#0D5CAB' }]}>{totalLeadsCount}</Text>
           <Text style={[styles.kpiLbl, { color: colors.textLight }]}>Total Leads</Text>
         </TouchableOpacity>
         <View style={[styles.kpiDivider, { backgroundColor: colors.border }]} />
@@ -558,19 +558,19 @@ export default function PartnerDashboardScreen() {
           <View style={styles.panelHeaderRow}>
             <Text style={[styles.panelTitle, { color: isDark ? colors.text : '#111827' }]}>{i18n.t('partner_dashboard.recent_applications','Recent Applications')} </Text>
             <TouchableOpacity onPress={() => router.push('/(app)/partner-applications' as any)}>
-              <Text style={[styles.panelLink, { color: colors.primary }]}>{i18n.t('partner_dashboard.view_all','View All')} </Text>
+              <Text style={[styles.panelLink, { color: '#0D5CAB' }]}>{i18n.t('partner_dashboard.view_all','View All')} </Text>
             </TouchableOpacity>
           </View>
           {recentApps.length === 0 ? (
-            <View style={[styles.emptyState, { borderColor: colors.primary + '40', backgroundColor: colors.primarySoft }]}>
-              <View style={[styles.emptyIconCircle, { backgroundColor: colors.primary + '1A' }]}>
-                <Icon name="people" size={20} color={colors.primary} />
+            <View style={[styles.emptyState, { borderColor: '#0D5CAB' + '40', backgroundColor: colors.primarySoft }]}>
+              <View style={[styles.emptyIconCircle, { backgroundColor: '#0D5CAB' + '1A' }]}>
+                <Icon name="people" size={20} color={'#0D5CAB'} />
               </View>
               <Text style={[styles.emptyTitle, { color: colors.text }]}>{i18n.t('partner_dashboard.no_recent_applications_yet','No recent applications yet')} </Text>
               <Text style={[styles.emptyDesc, { color: colors.textLight }]}>
                 Share credit cards and loan links with customers to start earning commissions.
               </Text>
-              <TouchableOpacity style={[styles.exploreBtn, { backgroundColor: colors.primary }]} onPress={() => router.push('/(app)/products' as any)}>
+              <TouchableOpacity style={[styles.exploreBtn, { backgroundColor: '#0D5CAB' }]} onPress={() => router.push('/(app)/products' as any)}>
                 <Text style={styles.exploreBtnText}>{i18n.t('partner_dashboard.explore_products','Explore Products')} </Text>
                 <Icon name="chevron-right" size={14} color="#FFFFFF" />
               </TouchableOpacity>

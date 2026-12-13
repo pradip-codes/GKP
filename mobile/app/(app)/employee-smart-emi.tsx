@@ -399,7 +399,7 @@ export default function EmployeeSmartEmiScreen() {
     <View style={[styles.container, { backgroundColor: colors.bg }]}>
       <ScrollView
         contentContainerStyle={styles.scrollContent}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => fetchDynamicSchemes(true)} tintColor={'#008A60'} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => fetchDynamicSchemes(true)} tintColor={colors.primary} />}
       >
         {/* Header */}
         <View style={styles.headerRow}>

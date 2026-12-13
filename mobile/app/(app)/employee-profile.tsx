@@ -250,7 +250,7 @@ export default function EmployeeProfileScreen() {
               {[
                 ['Registration Status', `✓ ${jDetails.form_status || 'SUBMITTED'}`, '#10B981'],
                 ['Date of Joining', jDetails.joining_date ? new Date(jDetails.joining_date).toLocaleDateString('en-IN') : 'Active', colors.text],
-                ['Offered Monthly Salary', jDetails.offered_salary || emp.offered_salary ? `₹${Number(jDetails.offered_salary || emp.offered_salary).toLocaleString('en-IN')}` : 'Not Specified', '#059669'],
+                ['Offered Monthly Salary', jDetails.offered_salary || emp.offered_salary ? `₹${Number(jDetails.offered_salary || emp.offered_salary).toLocaleString('en-IN')}` : 'Not Specified', '#047857'],
               ].map(([label, value, color]) => (
                 <View key={label as string} style={[styles.miniStat, { backgroundColor: bgSecondary, borderColor: borderCol, flexBasis: '30%', flexGrow: 1 }]}>
                   <Text style={[styles.infoLabel, { color: colors.textMid }]}>{label}</Text>
@@ -351,8 +351,8 @@ export default function EmployeeProfileScreen() {
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
               <View style={{ flexBasis: '47%', flexGrow: 1 }}><StatCard label={i18n.t('employee_profile.total_applications','TOTAL APPLICATIONS')} value={String(totalApps)} /></View>
               <View style={{ flexBasis: '47%', flexGrow: 1 }}><StatCard label={i18n.t('employee_profile.approved_conversions','APPROVED CONVERSIONS')} value={String(approvedApps)} color="#10B981" /></View>
-              <View style={{ flexBasis: '47%', flexGrow: 1 }}><StatCard label={i18n.t('employee_profile.approval_rate','APPROVAL RATE')} value={`${approvalRate}%`} color="#047857" /></View>
-              <View style={{ flexBasis: '47%', flexGrow: 1 }}><StatCard label={i18n.t('employee_profile.total_incentives','TOTAL INCENTIVES')} value={`₹${Number(totalIncentives).toLocaleString('en-IN')}`} color="#059669" /></View>
+              <View style={{ flexBasis: '47%', flexGrow: 1 }}><StatCard label={i18n.t('employee_profile.approval_rate','APPROVAL RATE')} value={`${approvalRate}%`} color={'#047857'} /></View>
+              <View style={{ flexBasis: '47%', flexGrow: 1 }}><StatCard label={i18n.t('employee_profile.total_incentives','TOTAL INCENTIVES')} value={`₹${Number(totalIncentives).toLocaleString('en-IN')}`} color={'#047857'} /></View>
               <View style={{ flexBasis: '47%', flexGrow: 1 }}><StatCard label={i18n.t('employee_profile.leads_generated','LEADS GENERATED')} value={String(leadsGenerated)} color="#8B5CF6" /></View>
               <View style={{ flexBasis: '47%', flexGrow: 1 }}><StatCard label={i18n.t('employee_profile.team_subordinates','TEAM SUBORDINATES')} value={String(teamSize)} color="#F59E0B" /></View>
             </View>
@@ -398,7 +398,7 @@ export default function EmployeeProfileScreen() {
             <View style={[styles.card, { backgroundColor: cardBg, borderColor: borderCol }]}>
               <Text style={[styles.cardTitle, { color: ACCENT }]}>{i18n.t('employee_profile.incentive_summary','Incentive Summary')} </Text>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-                <View style={{ flexBasis: '47%', flexGrow: 1 }}><StatCard label={i18n.t('employee_profile.total_earned','TOTAL EARNED')} value={`₹${Number(totalIncentives).toLocaleString('en-IN')}`} color="#059669" /></View>
+                <View style={{ flexBasis: '47%', flexGrow: 1 }}><StatCard label={i18n.t('employee_profile.total_earned','TOTAL EARNED')} value={`₹${Number(totalIncentives).toLocaleString('en-IN')}`} color={'#047857'} /></View>
                 <View style={{ flexBasis: '47%', flexGrow: 1 }}><StatCard label={i18n.t('employee_profile.paid_out','PAID OUT')} value={`₹${Number(incSummary.total_paid ?? emp.total_paid_incentives ?? 0).toLocaleString('en-IN')}`} color="#10B981" /></View>
                 <View style={{ flexBasis: '47%', flexGrow: 1 }}><StatCard label={i18n.t('employee_profile.pending','PENDING')} value={`₹${Number(incSummary.total_pending ?? emp.pending_incentives ?? 0).toLocaleString('en-IN')}`} color="#F59E0B" /></View>
               </View>
@@ -519,8 +519,8 @@ export default function EmployeeProfileScreen() {
           <StatCard label={i18n.t('employee_profile.team_size','TEAM SIZE')} value={String(teamSize)} color={ACCENT} />
           <StatCard label={i18n.t('employee_profile.total_apps','TOTAL APPS')} value={String(totalApps)} />
           <StatCard label={i18n.t('employee_profile.approved','APPROVED')} value={String(approvedApps)} color="#10B981" />
-          <StatCard label={i18n.t('employee_profile.approval_rate','APPROVAL RATE')} value={`${approvalRate}%`} color="#047857" />
-          <StatCard label={i18n.t('employee_profile.incentives','INCENTIVES')} value={`₹${Number(totalIncentives).toLocaleString('en-IN')}`} color="#059669" />
+          <StatCard label={i18n.t('employee_profile.approval_rate','APPROVAL RATE')} value={`${approvalRate}%`} color={'#047857'} />
+          <StatCard label={i18n.t('employee_profile.incentives','INCENTIVES')} value={`₹${Number(totalIncentives).toLocaleString('en-IN')}`} color={'#047857'} />
           <StatCard label={i18n.t('employee_profile.leads','LEADS')} value={String(leadsGenerated)} color="#8B5CF6" />
           <StatCard label={i18n.t('employee_profile.active_members','ACTIVE MEMBERS')} value={String(activeMembers)} color="#F59E0B" />
         </View>

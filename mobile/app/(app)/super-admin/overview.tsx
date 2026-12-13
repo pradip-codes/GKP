@@ -16,7 +16,7 @@ import { LogoLoader } from '../../../components/LogoLoader';
 import { useTheme } from '../../../contexts/ThemeContext';
 import { Icon } from '../../../components/Icon';
 import apiClient from '../../../services/api';
-import { colors, darkColors } from '../../../theme/colors';
+import { colors, darkColors, type ThemeColors } from '../../../theme/colors';
 import { typography } from '../../../theme/typography';
 import { spacing } from '../../../theme/spacing';
 import i18n from '../../../i18n';
@@ -233,7 +233,7 @@ export default function SuperAdminOverviewScreen() {
     { label: 'Pending KYC', value: stats.pendingKycPartners, color: '#F97316', tab: 'partners' as TabId },
     { label: 'Total Leads', value: stats.totalApps, color: TEAL, tab: 'applications' as TabId },
     { label: 'Pending Leads', value: stats.pendingApps, color: '#EAB308', tab: 'applications' as TabId },
-    { label: 'Approved Leads', value: stats.approvedApps, color: '#1D4ED8', tab: 'applications' as TabId },
+    { label: 'Approved Leads', value: stats.approvedApps, color: tc.primary, tab: 'applications' as TabId },
     { label: 'Rejected Leads', value: stats.rejectedApps, color: '#EF4444', tab: 'applications' as TabId },
     { label: 'Total Withdrawals', value: inr(stats.totalWithdrawalAmount), color: TEAL_DEEP, tab: 'financials' as TabId },
     { label: 'Pending Withdrawals', value: stats.pendingWithdrawals, color: '#EC4899', tab: 'financials' as TabId },
@@ -242,7 +242,7 @@ export default function SuperAdminOverviewScreen() {
     { label: 'Total Partners', value: stats.partners, color: TEAL, tab: 'partners' as TabId },
     { label: 'Total Commission', value: inr(stats.totalCommission), color: '#7C3AED', tab: 'financials' as TabId },
     { label: 'Commission Pending', value: inr(stats.commissionPending), color: '#F59E0B', tab: 'financials' as TabId },
-    { label: 'Approved Withdrawal Value', value: inr(stats.totalWithdrawalAmount), color: '#1D4ED8', tab: 'financials' as TabId },
+    { label: 'Approved Withdrawal Value', value: inr(stats.totalWithdrawalAmount), color: tc.primary, tab: 'financials' as TabId },
     { label: 'Pending Withdrawal Value', value: inr(stats.pendingWithdrawalAmount), color: '#EC4899', tab: 'financials' as TabId },
     { label: 'Total Customers', value: stats.customers, color: TEAL_LIGHT, tab: 'customers' as TabId },
   ];
@@ -275,7 +275,7 @@ export default function SuperAdminOverviewScreen() {
 
   const statusBadge = (s?: string) => {
     const v = (s || 'pending').toLowerCase();
-    const color = ['approved', 'commission_released', 'commission_received', 'completed'].includes(v) ? '#1D4ED8' : ['rejected', 'cancelled'].includes(v) ? '#EF4444' : '#F59E0B';
+    const color = ['approved', 'commission_released', 'commission_received', 'completed'].includes(v) ? tc.primary : ['rejected', 'cancelled'].includes(v) ? '#EF4444' : '#F59E0B';
     return (
       <View style={[styles.badge, { backgroundColor: color + '18' }]}>
         <Text style={[styles.badgeText, { color }]}>{(s || 'PENDING').toUpperCase()}</Text>
@@ -500,11 +500,11 @@ export default function SuperAdminOverviewScreen() {
                   </Text>
                   <Text style={{ fontSize: 11, color: textMuted }} numberOfLines={1}>{p.email} {p.mobile ? `• ${p.mobile}` : ''}</Text>
                   <View style={{ flexDirection: 'row', gap: 6, marginTop: 4 }}>
-                    <View style={[styles.badge, { backgroundColor: (p.kyc_status === 'approved' ? '#1D4ED8' : '#EA580C') + '18' }]}>
-                      <Text style={[styles.badgeText, { color: p.kyc_status === 'approved' ? '#1D4ED8' : '#EA580C' }]}>{(p.kyc_status || 'PENDING').toUpperCase()}</Text>
+                    <View style={[styles.badge, { backgroundColor: (p.kyc_status === 'approved' ? tc.primary : '#EA580C') + '18' }]}>
+                      <Text style={[styles.badgeText, { color: p.kyc_status === 'approved' ? tc.primary : '#EA580C' }]}>{(p.kyc_status || 'PENDING').toUpperCase()}</Text>
                     </View>
-                    <View style={[styles.badge, { backgroundColor: ((p.account_status || p.status) === 'active' ? '#1D4ED8' : '#EF4444') + '18' }]}>
-                      <Text style={[styles.badgeText, { color: (p.account_status || p.status) === 'active' ? '#1D4ED8' : '#EF4444' }]}>{(p.account_status || p.status || 'ACTIVE').toUpperCase()}</Text>
+                    <View style={[styles.badge, { backgroundColor: ((p.account_status || p.status) === 'active' ? tc.primary : '#EF4444') + '18' }]}>
+                      <Text style={[styles.badgeText, { color: (p.account_status || p.status) === 'active' ? tc.primary : '#EF4444' }]}>{(p.account_status || p.status || 'ACTIVE').toUpperCase()}</Text>
                     </View>
                   </View>
                 </View>
@@ -604,7 +604,7 @@ export default function SuperAdminOverviewScreen() {
                   <View style={{ flexDirection: 'row', gap: 6, marginTop: 4, alignItems: 'center' }}>
                     {processBadge(a.process_type)}
                     {statusBadge(a.status)}
-                    {!!a.commission_amount && <Text style={{ fontSize: 11, fontWeight: '800', color: '#1D4ED8' }}>{inr(a.commission_amount)}</Text>}
+                    {!!a.commission_amount && <Text style={{ fontSize: 11, fontWeight: '800', color: tc.primary }}>{inr(a.commission_amount)}</Text>}
                   </View>
                 </View>
                 <TouchableOpacity style={styles.viewBtn} onPress={() => handleViewTrace(a)}>
@@ -672,7 +672,7 @@ export default function SuperAdminOverviewScreen() {
                     </Text>
                   </View>
                   <View style={{ alignItems: 'flex-end' }}>
-                    <Text style={{ fontSize: 13, fontWeight: '900', color: parseFloat(r.amount || 0) < 0 ? '#EF4444' : '#1D4ED8' }}>
+                    <Text style={{ fontSize: 13, fontWeight: '900', color: parseFloat(r.amount || 0) < 0 ? '#EF4444' : tc.primary }}>
                       {parseFloat(r.amount || 0) < 0 ? '-' : '+'}{inr(Math.abs(parseFloat(r.amount || 0)))}
                     </Text>
                     {statusBadge(r.status)}
@@ -688,8 +688,7 @@ export default function SuperAdminOverviewScreen() {
   );
 }
 
-const createThemedStyles = (dark: boolean) => {
-  const C = dark ? darkColors : colors;
+const createThemedStyles = (C: ThemeColors) => {
   return StyleSheet.create({
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: C.bg },
   pageTitle: { fontSize: 22, fontWeight: '900', letterSpacing: -0.5 },
@@ -731,4 +730,4 @@ const createThemedStyles = (dark: boolean) => {
 };
 
 // Light-theme fallback for module-level/sub components; main screen overrides with themed styles
-const styles = createThemedStyles(false);;
+const styles = createThemedStyles(colors);;

@@ -151,7 +151,7 @@ export default function ProductDetailScreen() {
   if (loading) {
     return (
       <View style={[styles.centerContainer, { backgroundColor: colors.bg }]}>
-        <ActivityIndicator size="large" color="#008A60" />
+        <ActivityIndicator size="large" color={'#008A60'} />
         <Text style={[styles.loadingText, { color: colors.textMid }]}>{i18n.t('product_detail.loading_card_specifications','Loading card specifications...')} </Text>
       </View>
     );
@@ -366,7 +366,7 @@ export default function ProductDetailScreen() {
                 </Text>
                 {product.eligibility?.map((e, i) => (
                   <View key={i} style={styles.checkRow}>
-                    <Icon name="user-check" size={16} color="#008A60" />
+                    <Icon name="user-check" size={16} color={'#008A60'} />
                     <Text style={[styles.checkText, { color: colors.text }]}>{itemLabel(e)}</Text>
                   </View>
                 ))}

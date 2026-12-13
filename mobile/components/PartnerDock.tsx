@@ -25,7 +25,7 @@ export const PartnerDock: React.FC<PartnerDockProps> = ({ items }) => {
   const insets = useSafeAreaInsets();
   const bottomOffset = Math.max(insets.bottom, Platform.OS === 'ios' ? 12 : 8);
 
-  const activeColor = colors.primary;
+  const activeColor = '#0D5CAB';
   const inactiveColor = isDark ? 'rgba(241,245,249,0.55)' : '#64748B';
 
   return (
@@ -45,7 +45,7 @@ export const PartnerDock: React.FC<PartnerDockProps> = ({ items }) => {
             return (
               <View key={item.id} style={styles.centerWrap}>
                 <TouchableOpacity
-                  style={[styles.centerBtn, { backgroundColor: colors.primary, borderColor: isDark ? colors.bg : '#FFFFFF', shadowColor: colors.primaryDark }]}
+                  style={[styles.centerBtn, { backgroundColor: '#0D5CAB', borderColor: isDark ? colors.bg : '#FFFFFF', shadowColor: '#083E7A' }]}
                   onPress={item.onPress}
                   activeOpacity={0.85}
                 >
