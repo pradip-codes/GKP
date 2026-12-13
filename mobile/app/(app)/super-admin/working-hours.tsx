@@ -517,7 +517,7 @@ export default function AdminWorkingHoursScreen() {
     borderBottomColor: 'transparent',
     },
     tabItemActive: {
-    borderBottomColor: '#008A60',
+    borderBottomColor: '#1D4ED8',
     },
     tabLabel: {
     fontSize: 11,
@@ -649,8 +649,8 @@ export default function AdminWorkingHoursScreen() {
     backgroundColor: C.card,
     },
     pageSizeChipActive: {
-    backgroundColor: '#1B74BB',
-    borderColor: '#1B74BB',
+    backgroundColor: '#1D4ED8',
+    borderColor: '#1D4ED8',
     },
     pageSizeText: {
     fontSize: 11,
@@ -817,7 +817,7 @@ export default function AdminWorkingHoursScreen() {
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: '#008A60',
+    backgroundColor: '#1D4ED8',
     borderRadius: 8,
     paddingVertical: 14,
     marginTop: spacing.md,
@@ -838,7 +838,7 @@ export default function AdminWorkingHoursScreen() {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: '#008A60',
+    backgroundColor: '#1D4ED8',
     paddingVertical: 8,
     paddingHorizontal: 12,
     borderRadius: 8,
@@ -952,8 +952,8 @@ export default function AdminWorkingHoursScreen() {
     borderColor: C.border,
     },
     scopeBtnActive: {
-    backgroundColor: '#008A60',
-    borderColor: '#008A60',
+    backgroundColor: '#1D4ED8',
+    borderColor: '#1D4ED8',
     },
     scopeBtnText: {
     fontSize: 11,
@@ -984,7 +984,7 @@ export default function AdminWorkingHoursScreen() {
     paddingVertical: 10,
     paddingHorizontal: 16,
     borderRadius: 8,
-    backgroundColor: '#008A60',
+    backgroundColor: '#1D4ED8',
     },
     modalSubmitText: {
     fontSize: 12,
@@ -1011,7 +1011,7 @@ export default function AdminWorkingHoursScreen() {
       <ScrollView
         style={styles.container}
         contentContainerStyle={styles.contentContainer}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadAllData(true)} colors={['#008A60']} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadAllData(true)} colors={['#1D4ED8']} />}
       >
         {/* Action Buttons */}
         <View style={styles.actionRow}>
@@ -1019,7 +1019,7 @@ export default function AdminWorkingHoursScreen() {
             style={styles.actionBtn}
             onPress={() => setShowGlobalDaysModal(true)}
           >
-            <Icon name="calendar" size={18} color="#008A60" />
+            <Icon name="calendar" size={18} color="#1D4ED8" />
             <Text style={styles.actionBtnText}>Global Working Days</Text>
           </TouchableOpacity>
           <TouchableOpacity
@@ -1029,21 +1029,21 @@ export default function AdminWorkingHoursScreen() {
               setShowHolidayModal(true);
             }}
           >
-            <Icon name="plus-circle" size={18} color="#008A60" />
+            <Icon name="plus-circle" size={18} color="#1D4ED8" />
             <Text style={styles.actionBtnText}>Add Holiday</Text>
           </TouchableOpacity>
           <TouchableOpacity
             style={styles.actionBtn}
             onPress={() => router.push('/super-admin/employees')}
           >
-            <Icon name="people" size={18} color="#008A60" />
+            <Icon name="people" size={18} color="#1D4ED8" />
             <Text style={styles.actionBtnText}>Manage Users</Text>
           </TouchableOpacity>
           <TouchableOpacity
             style={styles.actionBtn}
             onPress={() => setShowExtendModal(true)}
           >
-            <Icon name="time" size={18} color="#008A60" />
+            <Icon name="time" size={18} color="#1D4ED8" />
             <Text style={styles.actionBtnText}>Extend Time</Text>
           </TouchableOpacity>
         </View>
@@ -1074,7 +1074,7 @@ export default function AdminWorkingHoursScreen() {
             style={[styles.tabItem, activeTab === 'users' && styles.tabItemActive]}
             onPress={() => setActiveTab('users')}
           >
-            <Icon name="people" size={15} color={activeTab === 'users' ? '#1B74BB' : colors.textLight} />
+            <Icon name="people" size={15} color={activeTab === 'users' ? '#1D4ED8' : colors.textLight} />
             <Text style={[styles.tabLabel, activeTab === 'users' && styles.tabLabelActive]}>
               Users ({users.length})
             </Text>
@@ -1084,7 +1084,7 @@ export default function AdminWorkingHoursScreen() {
             style={[styles.tabItem, activeTab === 'policies' && styles.tabItemActive]}
             onPress={() => setActiveTab('policies')}
           >
-            <Icon name="briefcase" size={15} color={activeTab === 'policies' ? '#1B74BB' : colors.textLight} />
+            <Icon name="briefcase" size={15} color={activeTab === 'policies' ? '#1D4ED8' : colors.textLight} />
             <Text style={[styles.tabLabel, activeTab === 'policies' && styles.tabLabelActive]}>
               Weekly Policies ({policies.length})
             </Text>
@@ -1094,7 +1094,7 @@ export default function AdminWorkingHoursScreen() {
             style={[styles.tabItem, activeTab === 'holidays' && styles.tabItemActive]}
             onPress={() => setActiveTab('holidays')}
           >
-            <Icon name="calendar" size={15} color={activeTab === 'holidays' ? '#1B74BB' : colors.textLight} />
+            <Icon name="calendar" size={15} color={activeTab === 'holidays' ? '#1D4ED8' : colors.textLight} />
             <Text style={[styles.tabLabel, activeTab === 'holidays' && styles.tabLabelActive]}>
               Holidays Calendar ({holidays.length})
             </Text>
@@ -1104,7 +1104,7 @@ export default function AdminWorkingHoursScreen() {
             style={[styles.tabItem, activeTab === 'extensions' && styles.tabItemActive]}
             onPress={() => setActiveTab('extensions')}
           >
-            <Icon name="time" size={15} color={activeTab === 'extensions' ? '#1B74BB' : colors.textLight} />
+            <Icon name="time" size={15} color={activeTab === 'extensions' ? '#1D4ED8' : colors.textLight} />
             <Text style={[styles.tabLabel, activeTab === 'extensions' && styles.tabLabelActive]}>
               Extension Logs ({extensions.length})
             </Text>
@@ -1112,7 +1112,7 @@ export default function AdminWorkingHoursScreen() {
         </ScrollView>
         {loading && !refreshing ? (
           <View style={styles.centerContainer}>
-            <ActivityIndicator size="large" color={'#008A60'} />
+            <ActivityIndicator size="large" color={'#1D4ED8'} />
             <Text style={styles.subtleText}>{i18n.t('working_hours.loading_working_hours_settings','Loading working hours settings...')} </Text>
           </View>
         ) : (
@@ -1193,7 +1193,7 @@ export default function AdminWorkingHoursScreen() {
                           const st = String(user.accountStatus || user.status || 'active').toLowerCase();
                           return (
                           <View key={user.id || `${displayId}-${startIdx + index}`} style={[styles.tableRow, index % 2 === 0 ? styles.tableRowEven : styles.tableRowOdd]}>
-                            <Text style={[styles.tableCellText, { color: '#1B74BB', fontWeight: '700' }]} numberOfLines={1}>
+                            <Text style={[styles.tableCellText, { color: '#1D4ED8', fontWeight: '700' }]} numberOfLines={1}>
                               {displayId}
                             </Text>
                             <View style={[styles.tableCell, { flex: 1.8, paddingHorizontal: 4 }]}>
@@ -1454,7 +1454,7 @@ export default function AdminWorkingHoursScreen() {
                         <View style={{ flex: 1 }}>
                           <Text style={styles.itemTitle}>{appliedTo}</Text>
                           <Text style={styles.itemDate}>Date: {extDate}</Text>
-                          <Text style={[styles.itemMeta, { color: '#059669', fontWeight: '700' }]}>Extended Hours: {extHours}</Text>
+                          <Text style={[styles.itemMeta, { color: '#1D4ED8', fontWeight: '700' }]}>Extended Hours: {extHours}</Text>
                         </View>
                         <View style={{ alignItems: 'flex-end', gap: 6 }}>
                           <View style={{ backgroundColor: ext.is_revoked ? '#F1F5F9' : '#DCFCE7', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6 }}>
@@ -1651,7 +1651,7 @@ export default function AdminWorkingHoursScreen() {
               <Switch
                 value={holidayOptional}
                 onValueChange={setHolidayOptional}
-                trackColor={{ false: C.border, true: '#008A60' }}
+                trackColor={{ false: C.border, true: '#1D4ED8' }}
               />
             </View>
 
@@ -1717,8 +1717,8 @@ export default function AdminWorkingHoursScreen() {
                       paddingVertical: 7,
                       borderRadius: 8,
                       borderWidth: 1,
-                      borderColor: selected ? '#008A60' : C.border,
-                      backgroundColor: selected ? '#008A60' : C.bgSecondary,
+                      borderColor: selected ? '#1D4ED8' : C.border,
+                      backgroundColor: selected ? '#1D4ED8' : C.bgSecondary,
                     }}
                   >
                     <Text style={{ fontSize: 12, fontWeight: '700', color: selected ? '#FFFFFF' : C.text }}>{day}</Text>

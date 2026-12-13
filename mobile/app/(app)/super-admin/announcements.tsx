@@ -23,7 +23,7 @@ import { exportCsvFile } from '../../../utils/csvExport';
 // Super Admin Announcement Manager — mirrors the website page
 // (frontend/src/modules/super-admin/notifications/ManageAnnouncements.jsx).
 // The website uses the shared Super Admin theme (`useTheme()`), i.e. the brand
-// green accent (#008A60 light / #00D4AA dark) on a slate/green surface. All KPI
+// green accent (#1D4ED8 light / #00D4AA dark) on a slate/green surface. All KPI
 // colors, priority/status badges and layout mirror the web page.
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -132,8 +132,8 @@ const getSAColors = (isDark: boolean) => ({
   text: isDark ? '#F1F5F9' : '#101828',
   textMid: isDark ? '#CBD5E1' : '#475569',
   textLight: isDark ? '#94A3B8' : '#64748B',
-  primary: isDark ? '#00D4AA' : '#008A60',
-  primaryDark: isDark ? '#00B898' : '#007F5B',
+  primary: isDark ? '#00D4AA' : '#1D4ED8',
+  primaryDark: isDark ? '#00B898' : '#1D4ED8',
   primarySoft: isDark ? 'rgba(0,212,170,0.15)' : '#DDF8EA',
   primaryBorder: isDark ? 'rgba(0,212,170,0.45)' : '#A5E6CE',
   border: isDark ? '#1E293B' : '#E3EBE8',

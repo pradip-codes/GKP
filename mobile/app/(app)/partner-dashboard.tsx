@@ -214,7 +214,7 @@ const QUICK_ACCESS = [
 
 const SELL_EARN_CARDS = [
   { id: 'personal-loan', title: 'Personal Loan', value: '₹5 Lakh', valueColor: '#2FA35B', bg: '#E3F5EA', color: '#2FA35B', icon: 'cash', route: '/(app)/products?category=personal_loan' },
-  { id: 'credit-cards', title: 'Credit Cards', value: '₹1 Lakh', valueColor: '#1B74BB', bg: '#EBF3FB', color: '#1B74BB', icon: 'credit-card', route: '/(app)/products?category=credit_card' },
+  { id: 'credit-cards', title: 'Credit Cards', value: '₹1 Lakh', valueColor: '#0D5CAB', bg: '#EBF3FB', color: '#0D5CAB', icon: 'credit-card', route: '/(app)/products?category=credit_card' },
   { id: 'insurance', title: 'Insurance', value: '₹5 Lakh', valueColor: '#E8862E', bg: '#FCE7E1', color: '#E8862E', icon: 'shield', route: '/(app)/products?category=insurance' },
   { id: 'bank-accounts', title: 'Bank Accounts', value: '₹10k', valueColor: '#3A78D6', bg: '#E2ECFB', color: '#3A78D6', icon: 'business', route: '/(app)/products?category=bank_account' },
   { id: 'demat', title: 'Demat Accounts', value: '₹10k', valueColor: '#E0473E', bg: '#FCE7E1', color: '#E0473E', icon: 'trending-up', route: '/(app)/products?category=demat' },
@@ -339,7 +339,7 @@ export default function PartnerDashboardScreen() {
     const initials = names.map((n: string) => n[0]).join('').toUpperCase().slice(0, 2);
     const statusRaw = String(item.status || 'Pending').toLowerCase();
     let status = 'Under Review';
-    let color = '#3B82F6';
+    let color = '#0D5CAB';
     let bg = '#EFF6FF';
     if (statusRaw === 'approved' || statusRaw === 'converted') { status = 'Approved'; color = '#10B981'; bg = '#ECFDF5'; }
     if (statusRaw === 'rejected' || statusRaw === 'cancelled') { status = 'Rejected'; color = '#EF4444'; bg = '#FEE2E2'; }
@@ -371,7 +371,7 @@ export default function PartnerDashboardScreen() {
       desc: 'Register new client profile',
       icon: 'people',
       bg: '#EFF6FF',
-      color: '#2563EB',
+      color: '#0D5CAB',
       route: '/(app)/customers',
     },
     {
@@ -762,7 +762,7 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
   },
   sectionAction: { position: 'absolute', right: 0 },
-  sectionActionText: { color: '#1B74BB', fontSize: 12.5, fontWeight: '700' },
+  sectionActionText: { color: '#0D5CAB', fontSize: 12.5, fontWeight: '700' },
 
   earnGrid: {
     flexDirection: 'row',
@@ -808,7 +808,7 @@ const styles = StyleSheet.create({
   },
   urgentCustomer: { fontSize: 13, fontWeight: '700' },
   urgentIssue: { fontSize: 11.5, color: '#DC2626', fontWeight: '600', marginTop: 2 },
-  urgentResolve: { fontSize: 12, fontWeight: '800', color: '#1B74BB' },
+  urgentResolve: { fontSize: 12, fontWeight: '800', color: '#0D5CAB' },
   kpiStrip: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -842,7 +842,7 @@ const styles = StyleSheet.create({
   },
   panelTitle: { fontSize: 14, fontWeight: '800', marginBottom: 12 },
   panelHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
-  panelLink: { color: '#1B74BB', fontSize: 12, fontWeight: '700' },
+  panelLink: { color: '#0D5CAB', fontSize: 12, fontWeight: '700' },
 
   qaActionRow: {
     flexDirection: 'row',
@@ -885,7 +885,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 7,
     borderRadius: 10,
-    backgroundColor: '#1B74BB',
+    backgroundColor: '#0D5CAB',
   },
   exploreBtnText: { color: '#FFFFFF', fontSize: 12, fontWeight: '800' },
 

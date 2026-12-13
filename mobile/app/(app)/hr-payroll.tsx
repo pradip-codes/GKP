@@ -36,7 +36,7 @@ const ADJUSTMENT_TYPES = ['BONUS', 'INCENTIVE', 'ADVANCE', 'LOAN_EMI', 'DEDUCTIO
 
 const STATUS_TAGS: Record<string, { bg: string; color: string; border: string; label: string }> = {
   PENDING_APPROVAL: { bg: '#FFFBEB', color: '#92400E', border: '#FDE68A', label: 'Pending Approval' },
-  APPROVED: { bg: '#ECFDF5', color: '#065F46', border: '#A7F3D0', label: 'Approved' },
+  APPROVED: { bg: '#ECFDF5', color: '#EA580C', border: '#A7F3D0', label: 'Approved' },
   PAID: { bg: '#EFF6FF', color: '#1E40AF', border: '#BFDBFE', label: 'Disbursed / Paid' },
   REJECTED: { bg: '#FEF2F2', color: '#991B1B', border: '#FECACA', label: 'Declined' },
   PENDING: { bg: '#FFFBEB', color: '#92400E', border: '#FDE68A', label: 'Pending' },
@@ -74,7 +74,7 @@ export default function HRPayrollScreen() {
   const border = tc.border;
   const textPrimary = tc.text;
   const textMuted = tc.textMid;
-  const accent = tc.teal || '#008A60';
+  const accent = tc.teal || '#EA580C';
 
   const now = new Date();
   const [tab, setTab] = useState<TabId>('records');
@@ -496,7 +496,7 @@ export default function HRPayrollScreen() {
           </TouchableOpacity>
           {tab === 'records' && records.some((r) => r.status === 'PENDING_APPROVAL') && (
             <TouchableOpacity style={styles.bulkBtn} onPress={handleBulkApprove} disabled={actionLoading === 'bulk'}>
-              <Text style={{ fontSize: 12, fontWeight: '700', color: '#065F46' }}>{i18n.t('hr_payroll.approve_pending','Approve Pending')} </Text>
+              <Text style={{ fontSize: 12, fontWeight: '700', color: '#EA580C' }}>{i18n.t('hr_payroll.approve_pending','Approve Pending')} </Text>
             </TouchableOpacity>
           )}
         </View>
@@ -536,7 +536,7 @@ export default function HRPayrollScreen() {
                   <View style={{ flexDirection: 'row', gap: 10, marginTop: 4 }}>
                     <Text style={{ fontSize: 11, color: textMuted }}>Gross {inr(r.gross_earnings)}</Text>
                     <Text style={{ fontSize: 11, color: '#991B1B' }}>Ded {inr(r.total_deductions)}</Text>
-                    <Text style={{ fontSize: 11, fontWeight: '700', color: '#008A60' }}>{inr(r.net_pay)}</Text>
+                    <Text style={{ fontSize: 11, fontWeight: '700', color: '#EA580C' }}>{inr(r.net_pay)}</Text>
                   </View>
                   <Text style={{ fontSize: 10, color: textMuted, marginTop: 2 }}>{r.lop_days || 0} LOP · {r.late_count || 0} late marks</Text>
                   {r.status === 'REJECTED' && !!r.rejection_reason && (
@@ -550,7 +550,7 @@ export default function HRPayrollScreen() {
                   <View style={{ flexDirection: 'row', gap: 6 }}>
                     {['PENDING_APPROVAL', 'DRAFT', 'REJECTED'].includes(r.status) && (
                       <TouchableOpacity style={styles.miniBtn} onPress={() => handleRecordAction(r.id, 'approve')} disabled={!!actionLoading}>
-                        <Text style={{ fontSize: 10, fontWeight: '700', color: '#065F46' }}>{i18n.t('hr_payroll.approve','Approve')} </Text>
+                        <Text style={{ fontSize: 10, fontWeight: '700', color: '#EA580C' }}>{i18n.t('hr_payroll.approve','Approve')} </Text>
                       </TouchableOpacity>
                     )}
                     {r.status === 'APPROVED' && (
@@ -593,7 +593,7 @@ export default function HRPayrollScreen() {
 
           <View style={[styles.card, { backgroundColor: cardBg, borderColor: border }]}>
             {reqLoading ? (
-              <ActivityIndicator color="#008A60" style={{ paddingVertical: 30 }} />
+              <ActivityIndicator color="#EA580C" style={{ paddingVertical: 30 }} />
             ) : requests.length === 0 ? (
               <Text style={{ color: textMuted, textAlign: 'center', paddingVertical: 30, fontSize: 13 }}>{i18n.t('hr_payroll.no_pending_payslip_requests_from_employees','No payslip requests match these filters.')} </Text>
             ) : requests.map((r) => (
@@ -603,7 +603,7 @@ export default function HRPayrollScreen() {
                     <Text style={{ fontSize: 13, fontWeight: '600', color: textPrimary }}>{r.full_name}</Text>
                     <Text style={{ fontSize: 11, color: textMuted }}>{r.employee_code} • {r.salary_month}</Text>
                     <Text style={{ fontSize: 11, color: textMuted, marginTop: 2 }}>
-                      Net: <Text style={{ color: '#008A60', fontWeight: '600' }}>{inr(r.net_pay)}</Text>
+                      Net: <Text style={{ color: '#EA580C', fontWeight: '600' }}>{inr(r.net_pay)}</Text>
                       {r.requested_at ? ` • Requested ${new Date(r.requested_at).toLocaleDateString('en-IN')}` : ''}
                     </Text>
                   </View>
@@ -630,7 +630,7 @@ export default function HRPayrollScreen() {
                   {r.status === 'PENDING' && (
                     <>
                       <TouchableOpacity style={[styles.miniBtn, { backgroundColor: '#ECFDF5', borderColor: '#A7F3D0' }]} onPress={() => openReviewModal({ kind: 'request', action: 'approve', id: r.id, name: r.full_name })} disabled={!!actionLoading}>
-                        <Text style={{ fontSize: 10, fontWeight: '700', color: '#065F46' }}>{i18n.t('hr_payroll.approve','Approve')} </Text>
+                        <Text style={{ fontSize: 10, fontWeight: '700', color: '#EA580C' }}>{i18n.t('hr_payroll.approve','Approve')} </Text>
                       </TouchableOpacity>
                       <TouchableOpacity style={[styles.miniBtn, { borderColor: '#FECACA' }]} onPress={() => openReviewModal({ kind: 'request', action: 'reject', id: r.id, name: r.full_name })} disabled={!!actionLoading}>
                         <Text style={{ fontSize: 10, fontWeight: '700', color: '#991B1B' }}>{i18n.t('hr_payroll.reject','Reject')} </Text>
@@ -660,8 +660,8 @@ export default function HRPayrollScreen() {
       {tab === 'documents' && (
         <View style={{ gap: 12 }}>
           <TouchableOpacity style={[styles.card, { backgroundColor: cardBg, borderColor: border, borderStyle: 'dashed', alignItems: 'center', paddingVertical: 18 }]} onPress={() => setShowDocForm(true)}>
-            <Icon name="cloud-upload" size={22} color={'#008A60'} />
-            <Text style={{ fontSize: 13, fontWeight: '700', color: '#008A60', marginTop: 6 }}>{i18n.t('hr_payroll.upload_document','Upload Document')} </Text>
+            <Icon name="cloud-upload" size={22} color={'#EA580C'} />
+            <Text style={{ fontSize: 13, fontWeight: '700', color: '#EA580C', marginTop: 6 }}>{i18n.t('hr_payroll.upload_document','Upload Document')} </Text>
             <Text style={{ fontSize: 11, color: textMuted, marginTop: 2 }}>{i18n.t('hr_payroll.salary_letters_experience_letters_tax_proofs','Salary letters, experience letters, tax proofs')} </Text>
           </TouchableOpacity>
 
@@ -672,7 +672,7 @@ export default function HRPayrollScreen() {
           ) : documents.map((d) => (
             <View key={d.id} style={[styles.card, { backgroundColor: cardBg, borderColor: border, flexDirection: 'row', alignItems: 'center' }]}>
               <View style={{ width: 38, height: 38, borderRadius: 8, backgroundColor: '#EEF2FF', justifyContent: 'center', alignItems: 'center', marginRight: 10 }}>
-                <Icon name="document-text" size={18} color={'#008A60'} />
+                <Icon name="document-text" size={18} color={'#EA580C'} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={{ fontSize: 13, fontWeight: '700', color: textPrimary }} numberOfLines={1}>{d.name || d.doc_type}</Text>
@@ -769,7 +769,7 @@ export default function HRPayrollScreen() {
                   <Text style={{ fontSize: 11, color: textMuted }}>{String(o.ot_date || '').slice(0, 10)} • {o.approved_hours}h × {o.multiplier} @ ₹{o.hourly_rate}</Text>
                   {!!o.remarks && <Text style={{ fontSize: 10, color: textMuted }}>{o.remarks}</Text>}
                 </View>
-                <Text style={{ fontSize: 12, fontWeight: '700', color: '#008A60' }}>{inr(o.ot_amount)}</Text>
+                <Text style={{ fontSize: 12, fontWeight: '700', color: '#EA580C' }}>{inr(o.ot_amount)}</Text>
               </View>
             ))}
           </View>
@@ -786,7 +786,7 @@ export default function HRPayrollScreen() {
                   {!!a.remarks && <Text style={{ fontSize: 10, color: textMuted }}>{a.remarks}</Text>}
                 </View>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                  <Text style={{ fontSize: 12, fontWeight: '700', color: '#008A60' }}>{inr(a.amount)}</Text>
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: '#EA580C' }}>{inr(a.amount)}</Text>
                   <TouchableOpacity onPress={() => handleDeleteAdjustment(a.id)} style={{ padding: 4 }}>
                     <Icon name="trash" size={15} color="#EF4444" />
                   </TouchableOpacity>
@@ -807,7 +807,7 @@ export default function HRPayrollScreen() {
           </Text>
           <Text style={styles.fieldLabel}>{i18n.t('hr_payroll.employee','Employee *')} </Text>
           {renderEmployeeChips(structEmp, loadStructure)}
-          {structLoading && <ActivityIndicator color="#008A60" style={{ marginTop: 10 }} />}
+          {structLoading && <ActivityIndicator color="#EA580C" style={{ marginTop: 10 }} />}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 12 }}>
             {SALARY_FIELDS.map(([key, label]) => (
               <View key={key} style={{ width: '48%' }}>
@@ -843,7 +843,7 @@ export default function HRPayrollScreen() {
 
             {reviewModal?.kind === 'request' && reviewModal.action === 'approve' && (
               <TouchableOpacity style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 14 }} onPress={() => setVerifyChecked((v) => !v)}>
-                <View style={{ width: 20, height: 20, borderRadius: 4, borderWidth: 1, borderColor: verifyChecked ? '#008A60' : border, backgroundColor: verifyChecked ? '#008A60' : 'transparent', justifyContent: 'center', alignItems: 'center' }}>
+                <View style={{ width: 20, height: 20, borderRadius: 4, borderWidth: 1, borderColor: verifyChecked ? '#EA580C' : border, backgroundColor: verifyChecked ? '#EA580C' : 'transparent', justifyContent: 'center', alignItems: 'center' }}>
                   {verifyChecked && <Icon name="checkmark" size={14} color="#fff" />}
                 </View>
                 <Text style={{ fontSize: 12, color: textPrimary, flex: 1 }}>I verified this employee's payroll record</Text>
@@ -861,7 +861,7 @@ export default function HRPayrollScreen() {
             />
 
             <TouchableOpacity
-              style={[styles.generateBtn, { marginTop: 16, justifyContent: 'center', backgroundColor: reviewModal?.action === 'approve' ? '#008A60' : '#991B1B' }]}
+              style={[styles.generateBtn, { marginTop: 16, justifyContent: 'center', backgroundColor: reviewModal?.action === 'approve' ? '#EA580C' : '#991B1B' }]}
               onPress={submitReviewModal}
             >
               <Text style={{ color: '#fff', fontSize: 13, fontWeight: '600' }}>
@@ -885,7 +885,7 @@ export default function HRPayrollScreen() {
               <ScrollView nestedScrollEnabled>
                 {employees.map((e) => (
                   <TouchableOpacity key={e.id} onPress={() => setDocForm({ ...docForm, employee_id: String(e.id) })} style={{ paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: border }}>
-                    <Text style={{ fontSize: 13, fontWeight: docForm.employee_id === String(e.id) ? '700' : '500', color: docForm.employee_id === String(e.id) ? '#008A60' : textPrimary }}>
+                    <Text style={{ fontSize: 13, fontWeight: docForm.employee_id === String(e.id) ? '700' : '500', color: docForm.employee_id === String(e.id) ? '#EA580C' : textPrimary }}>
                       {empLabel(e)}
                     </Text>
                   </TouchableOpacity>
@@ -932,9 +932,9 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   card: { borderRadius: 8, padding: 16, borderWidth: 1 },
   picker: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6, flexDirection: 'row', alignItems: 'center' },
   chip: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, marginRight: 6 },
-  chipActive: { backgroundColor: colors.teal || '#008A60' },
+  chipActive: { backgroundColor: colors.teal || '#EA580C' },
   yearChip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 8, borderWidth: 1 },
-  generateBtn: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.teal || '#008A60', borderRadius: 8, paddingHorizontal: 14, paddingVertical: 9 },
+  generateBtn: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.teal || '#EA580C', borderRadius: 8, paddingHorizontal: 14, paddingVertical: 9 },
   bulkBtn: { paddingHorizontal: 12, paddingVertical: 9, borderRadius: 8, borderWidth: 1, borderColor: '#A7F3D0', backgroundColor: '#ECFDF5' },
   fieldLabel: { fontSize: 12, fontWeight: '700', color: '#64748B', marginBottom: 6, marginTop: 4 },
   input: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10, fontSize: 13, color: colors.text },

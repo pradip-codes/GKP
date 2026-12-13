@@ -316,7 +316,7 @@ export default function EmployeeSalesReportScreen() {
         <View style={styles.kpiGrid}>
           {kpi('MY TOTAL REPORTS', stats.my_total_reports, colors.text, 'Lifetime Submissions')}
           {kpi('MY CARDS SOLD', stats.my_total_cards, '#10B981', 'Total Approved Cards')}
-          {kpi("THIS MONTH'S CARDS", stats.my_this_month_cards, '#3B82F6', 'Current Month Progress')}
+          {kpi("THIS MONTH'S CARDS", stats.my_this_month_cards, '#047857', 'Current Month Progress')}
           {hasDownline && kpi('TEAM CARDS SOLD', stats.team_total_cards, ACCENT, 'From Assigned Downline')}
         </View>
 

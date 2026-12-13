@@ -150,8 +150,8 @@ export default function TeamDashboardScreen() {
           <Text style={styles.kpiValue}>{emp.total_applications || 0}</Text>
         </View>
         <View style={styles.kpiCard}>
-          <Text style={[styles.kpiLabel, { color: '#059669' }]}>{i18n.t('team_dashboard.approved_cards','Approved Cards')} </Text>
-          <Text style={[styles.kpiValue, { color: '#059669' }]}>{emp.approved_applications || 0}</Text>
+          <Text style={[styles.kpiLabel, { color: '#0D5CAB' }]}>{i18n.t('team_dashboard.approved_cards','Approved Cards')} </Text>
+          <Text style={[styles.kpiValue, { color: '#0D5CAB' }]}>{emp.approved_applications || 0}</Text>
         </View>
         <View style={styles.kpiCard}>
           <Text style={[styles.kpiLabel, { color: '#D97706' }]}>{i18n.t('team_dashboard.active_members','Active Members')} </Text>

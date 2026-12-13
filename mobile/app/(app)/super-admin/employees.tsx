@@ -72,17 +72,17 @@ import i18n from '../../../i18n';
 import { useTranslation } from 'react-i18next';
 
 
-const TEAL = '#1B74BB';
-const TEAL_DARK = '#0851A1';
-const TEAL_MID = '#3B82F6';
-const TEAL_LIGHT = '#60A5FA';
+const TEAL = '#1D4ED8';
+const TEAL_DARK = '#1D4ED8';
+const TEAL_MID = '#1D4ED8';
+const TEAL_LIGHT = '#1D4ED8';
 
 const HIERARCHY_LEVELS = [
-  { key: 'BRANCH_HEAD', label: 'Branch Head', short: 'BH', color: '#3B82F6', bg: '#E8F5F0' },
+  { key: 'BRANCH_HEAD', label: 'Branch Head', short: 'BH', color: '#1D4ED8', bg: '#E8F5F0' },
   { key: 'SENIOR_MANAGER', label: 'Senior Manager', short: 'SM', color: TEAL_DARK, bg: '#F5F3FF' },
   { key: 'MANAGER', label: 'Manager', short: 'MGR', color: '#0284C7', bg: '#E8F5F0' },
   { key: 'TEAM_LEADER', label: 'Team Leader', short: 'TL', color: '#D97706', bg: '#FFFBEB' },
-  { key: 'TC', label: 'TC / Telecaller', short: 'TC', color: '#059669', bg: '#ECFDF5' },
+  { key: 'TC', label: 'TC / Telecaller', short: 'TC', color: '#1D4ED8', bg: '#ECFDF5' },
 ];
 
 const dashboardTabs = [
@@ -1101,7 +1101,7 @@ export default function SuperAdminEmployeesScreen() {
                   <View style={styles.drawerInfoRow}>
                     <Text style={styles.drawerLabel}>{i18n.t('employees.account_status','Account Status')} </Text>
                     <View style={[styles.statusBadge, { backgroundColor: emp?.activation_status === 'APPROVED' ? colors.successSoft : colors.warningSoft }]}>
-                      <Text style={[styles.statusBadgeText, { color: emp?.activation_status === 'APPROVED' ? '#065F46' : '#92400E' }]}>
+                      <Text style={[styles.statusBadgeText, { color: emp?.activation_status === 'APPROVED' ? '#1D4ED8' : '#92400E' }]}>
                         {emp?.activation_status === 'APPROVED' ? '✓ Active' : '● Pending'}
                       </Text>
                     </View>
@@ -1129,7 +1129,7 @@ export default function SuperAdminEmployeesScreen() {
                   <View style={styles.drawerInfoRow}>
                     <Text style={styles.drawerLabel}>{i18n.t('employees.attendance_access','Attendance Access')} </Text>
                     <View style={[styles.statusBadge, { backgroundColor: (emp?.attendance_access === false || emp?.attendance_enabled === false) ? colors.errorSoft : colors.successSoft }]}>
-                      <Text style={[styles.statusBadgeText, { color: (emp?.attendance_access === false || emp?.attendance_enabled === false) ? '#991B1B' : '#065F46' }]}>
+                      <Text style={[styles.statusBadgeText, { color: (emp?.attendance_access === false || emp?.attendance_enabled === false) ? '#991B1B' : '#1D4ED8' }]}>
                         {(emp?.attendance_access === false || emp?.attendance_enabled === false) ? '✕ Disabled' : '✓ Enabled'}
                       </Text>
                     </View>
@@ -1301,7 +1301,7 @@ export default function SuperAdminEmployeesScreen() {
                   <View style={[styles.statusCardIcon, { backgroundColor: colors.success }]}>
                     <Icon name="check" size={12} color="#FFFFFF" />
                   </View>
-                  <Text style={[styles.statusCardValue, { color: '#059669' }]}>{i18n.t('employees.completed','Completed')} </Text>
+                  <Text style={[styles.statusCardValue, { color: '#1D4ED8' }]}>{i18n.t('employees.completed','Completed')} </Text>
                 </View>
                 <Text style={styles.statusCardSub}>{i18n.t('employees.all_documents_verified','All documents verified')} </Text>
               </View>
@@ -1323,7 +1323,7 @@ export default function SuperAdminEmployeesScreen() {
                   <View style={[styles.statusCardIcon, { backgroundColor: colors.success }]}>
                     <Icon name="check" size={12} color="#FFFFFF" />
                   </View>
-                  <Text style={[styles.statusCardValue, { color: '#059669' }]}>{i18n.t('employees.enabled','Enabled')} </Text>
+                  <Text style={[styles.statusCardValue, { color: '#1D4ED8' }]}>{i18n.t('employees.enabled','Enabled')} </Text>
                 </View>
                 <Text style={styles.statusCardSub}>{i18n.t('employees.can_mark_attendance','Can mark attendance')} </Text>
               </View>
@@ -1331,10 +1331,10 @@ export default function SuperAdminEmployeesScreen() {
               <View style={styles.statusCard}>
                 <Text style={styles.statusCardLabel}>{i18n.t('employees.team_assignment','Team Assignment')} </Text>
                 <View style={styles.statusCardValueRow}>
-                  <View style={[styles.statusCardIcon, { backgroundColor: '#0851A1' }]}>
+                  <View style={[styles.statusCardIcon, { backgroundColor: '#1D4ED8' }]}>
                     <Icon name="users" size={12} color="#FFFFFF" />
                   </View>
-                  <Text style={[styles.statusCardValue, { color: '#0851A1' }]}>{i18n.t('employees.assigned','Assigned')} </Text>
+                  <Text style={[styles.statusCardValue, { color: '#1D4ED8' }]}>{i18n.t('employees.assigned','Assigned')} </Text>
                 </View>
                 <Text style={styles.statusCardSub}>{emp?.team_name || 'Team Alpha'}</Text>
               </View>
@@ -1397,7 +1397,7 @@ export default function SuperAdminEmployeesScreen() {
               <View style={styles.activityTimeline}>
                 <View style={styles.activityItem}>
                   <View style={[styles.activityIcon, { backgroundColor: colors.successSoft }]}>
-                    <Icon name="check" size={12} color="#059669" />
+                    <Icon name="check" size={12} color="#1D4ED8" />
                   </View>
                   <View style={styles.activityContent}>
                     <Text style={styles.activityTitle}>{i18n.t('employees.employee_account_activated','Employee account activated')} </Text>
@@ -1410,7 +1410,7 @@ export default function SuperAdminEmployeesScreen() {
                 </View>
                 <View style={styles.activityItem}>
                   <View style={[styles.activityIcon, { backgroundColor: '#E8F5F0' }]}>
-                    <Icon name="file-text" size={12} color="#1B74BB" />
+                    <Icon name="file-text" size={12} color="#1D4ED8" />
                   </View>
                   <View style={styles.activityContent}>
                     <Text style={styles.activityTitle}>{i18n.t('employees.kyc_documents_submitted','KYC documents submitted')} </Text>
@@ -1423,7 +1423,7 @@ export default function SuperAdminEmployeesScreen() {
                 </View>
                 <View style={styles.activityItem}>
                   <View style={[styles.activityIcon, { backgroundColor: '#E8F5F0' }]}>
-                    <Icon name="user" size={12} color="#0851A1" />
+                    <Icon name="user" size={12} color="#1D4ED8" />
                   </View>
                   <View style={styles.activityContent}>
                     <Text style={styles.activityTitle}>{i18n.t('employees.employee_created','Employee created')} </Text>
@@ -1448,7 +1448,7 @@ export default function SuperAdminEmployeesScreen() {
               borderColor: emp?.activation_status === 'APPROVED' ? '#A7F3D0' : '#FDE68A'
             }]}>
               <Text style={[styles.kycBannerText, { 
-                color: emp?.activation_status === 'APPROVED' ? '#065F46' : '#92400E'
+                color: emp?.activation_status === 'APPROVED' ? '#1D4ED8' : '#92400E'
               }]}>
                 KYC Approval Status: {emp?.activation_status === 'APPROVED' ? '✓ VERIFIED & APPROVED' : '⏳ PENDING SUPER ADMIN APPROVAL'}
               </Text>
@@ -1590,7 +1590,7 @@ export default function SuperAdminEmployeesScreen() {
                                      status.status === 'submitted' ? '#FDE68A' : '#E5E7EB'
                       }]}>
                         <Text style={[styles.docStatusText, { 
-                          color: status.status === 'verified' ? '#065F46' : 
+                          color: status.status === 'verified' ? '#1D4ED8' : 
                                status.status === 'rejected' ? '#991B1B' : 
                                status.status === 'submitted' ? '#92400E' : '#6B7280'
                         }]}>
@@ -1611,7 +1611,7 @@ export default function SuperAdminEmployeesScreen() {
                           style={styles.viewDocBtn}
                           onPress={() => setViewingDocModal({ key: doc.key, label: doc.label, url: status.url })}
                         >
-                          <Icon name="eye" size={14} color="#1B74BB" />
+                          <Icon name="eye" size={14} color="#1D4ED8" />
                           <Text style={styles.viewDocText}>{i18n.t('employees.view','View')} </Text>
                         </TouchableOpacity>
                       )}
@@ -1703,13 +1703,13 @@ export default function SuperAdminEmployeesScreen() {
                     <Icon name="check" size={18} color="#FFFFFF" />
                   </View>
                   <View style={styles.biometricCalloutContent}>
-                    <Text style={[styles.biometricCalloutTitle, { color: '#065F46' }]}>
+                    <Text style={[styles.biometricCalloutTitle, { color: '#1D4ED8' }]}>
                       Attendance Biometric Reference Enrolled & Locked
                     </Text>
-                    <Text style={[styles.biometricCalloutSub, { color: '#047857' }]}>
-                      Biometric Version: V1 | Enrolled Date: {emp?.activated_at ? new Date(emp.activated_at).toLocaleDateString() : 'Active'} | Status: <Text style={{ color: '#059669' }}>{i18n.t('employees.active','ACTIVE ✓')} </Text>
+                    <Text style={[styles.biometricCalloutSub, { color: '#1D4ED8' }]}>
+                      Biometric Version: V1 | Enrolled Date: {emp?.activated_at ? new Date(emp.activated_at).toLocaleDateString() : 'Active'} | Status: <Text style={{ color: '#1D4ED8' }}>{i18n.t('employees.active','ACTIVE ✓')} </Text>
                     </Text>
-                    <Text style={[styles.biometricCalloutNote, { color: '#065F46' }]}>
+                    <Text style={[styles.biometricCalloutNote, { color: '#1D4ED8' }]}>
                       Your biometric reference is locked. Employees cannot replace it. Re-enrollment requires Super Admin authorization.
                     </Text>
                   </View>
@@ -1817,7 +1817,7 @@ export default function SuperAdminEmployeesScreen() {
                       <Image source={{ uri: emp.face_reference_url }} style={styles.faceImgPreview} resizeMode="cover" />
                     ) : (
                       <View style={styles.faceEnrolledBox}>
-                        <Icon name="check-circle" size={28} color="#059669" />
+                        <Icon name="check-circle" size={28} color="#1D4ED8" />
                         <Text style={styles.faceEnrolledTitle}>{i18n.t('employees.face_reference_enrolled','Face Reference Enrolled')} </Text>
                         <Text style={styles.faceEnrolledSub}>{i18n.t('employees.biometric_active_and_locked_for_attendance','Biometric active and locked for attendance.')} </Text>
                       </View>
@@ -1838,7 +1838,7 @@ export default function SuperAdminEmployeesScreen() {
 
             {/* Bottom Info Banner Callout */}
             <View style={styles.infoBanner}>
-              <Icon name="info" size={16} color="#1B74BB" />
+              <Icon name="info" size={16} color="#1D4ED8" />
               <Text style={styles.infoBannerText}>
                 This photo will be used to create the biometric reference for attendance face matching. It is separate from the profile photo.
               </Text>
@@ -1885,7 +1885,7 @@ export default function SuperAdminEmployeesScreen() {
               <View>
                 <Text style={styles.attendanceAccessLabel}>{i18n.t('employees.attendance_access_biometric_status','Attendance Access & Biometric Status')} </Text>
                 <Text style={[styles.attendanceAccessValue, { 
-                  color: (emp?.face_verification_status === 'VERIFIED' || emp?.biometric_enrolled) ? '#059669' : '#DC2626'
+                  color: (emp?.face_verification_status === 'VERIFIED' || emp?.biometric_enrolled) ? '#1D4ED8' : '#DC2626'
                 }]}>
                   {(emp?.face_verification_status === 'VERIFIED' || emp?.biometric_enrolled) ? '✓ ENABLED (Face Registered)' : '🔒 RESTRICTED (Face Reference Missing)'}
                 </Text>
@@ -1937,8 +1937,8 @@ export default function SuperAdminEmployeesScreen() {
             {attendanceData?.summary && (
               <View style={styles.attendanceSummaryCards}>
                 <View style={[styles.attSummaryCard, { backgroundColor: colors.successSoft, borderColor: '#A7F3D0' }]}>
-                  <Text style={[styles.attSummaryLabel, { color: '#065F46' }]}>{i18n.t('employees.present','PRESENT')} </Text>
-                  <Text style={[styles.attSummaryValue, { color: '#047857' }]}>{attendanceData.summary.totalPresent || 0}</Text>
+                  <Text style={[styles.attSummaryLabel, { color: '#1D4ED8' }]}>{i18n.t('employees.present','PRESENT')} </Text>
+                  <Text style={[styles.attSummaryValue, { color: '#1D4ED8' }]}>{attendanceData.summary.totalPresent || 0}</Text>
                 </View>
                 <View style={[styles.attSummaryCard, { backgroundColor: colors.warningSoft, borderColor: '#FDE68A' }]}>
                   <Text style={[styles.attSummaryLabel, { color: '#92400E' }]}>{i18n.t('employees.late','LATE')} </Text>
@@ -1993,7 +1993,7 @@ export default function SuperAdminEmployeesScreen() {
                   }
 
                   const statusColors: any = {
-                    PRESENT: { bg: colors.successSoft, color: '#065F46', label: '✓ PRESENT' },
+                    PRESENT: { bg: colors.successSoft, color: '#1D4ED8', label: '✓ PRESENT' },
                     LATE: { bg: colors.warningSoft, color: '#92400E', label: '⚠️ LATE' },
                     HALF_DAY: { bg: '#FFEDD5', color: '#C2410C', label: '🌗 HALF DAY' },
                     LEAVE: { bg: '#E8F5F0', color: '#6B21A8', label: '🏖 LEAVE' },
@@ -2123,11 +2123,11 @@ export default function SuperAdminEmployeesScreen() {
 
               {/* 360 View */}
               <TouchableOpacity 
-                style={[styles.actionCard, { backgroundColor: '#60A5FA08', borderColor: '#60A5FA30' }]}
+                style={[styles.actionCard, { backgroundColor: '#1D4ED808', borderColor: '#1D4ED830' }]}
                 onPress={() => setDrawerTab('overview')}
               >
-                <View style={[styles.actionCardIcon, { backgroundColor: '#60A5FA20' }]}>
-                  <Icon name="eye" size={20} color="#1B74BB" />
+                <View style={[styles.actionCardIcon, { backgroundColor: '#1D4ED820' }]}>
+                  <Icon name="eye" size={20} color="#1D4ED8" />
                 </View>
                 <View style={styles.actionCardContent}>
                   <Text style={styles.actionCardTitle}>{i18n.t('employees.360_view','360 View')} </Text>
@@ -2141,7 +2141,7 @@ export default function SuperAdminEmployeesScreen() {
                 onPress={() => openHierarchyModal(emp)}
               >
                 <View style={[styles.actionCardIcon, { backgroundColor: '#0A4E8C20' }]}>
-                  <Icon name="git-branch" size={20} color="#0851A1" />
+                  <Icon name="git-branch" size={20} color="#1D4ED8" />
                 </View>
                 <View style={styles.actionCardContent}>
                   <Text style={styles.actionCardTitle}>{i18n.t('employees.assign_team','Assign Team')} </Text>
@@ -2160,7 +2160,7 @@ export default function SuperAdminEmployeesScreen() {
                   setEditingEmployee(true);
                 }}
               >
-                <Icon name="edit-2" size={20} color="#0851A1" />
+                <Icon name="edit-2" size={20} color="#1D4ED8" />
                 <View style={styles.actionRowContent}>
                   <Text style={styles.actionRowTitle}>{i18n.t('employees.edit_employee_details','Edit Employee Details')} </Text>
                   <Text style={styles.actionRowSub}>{i18n.t('employees.update_designation_department_contact_manager','Update designation, department, contact & manager')} </Text>
@@ -2265,7 +2265,7 @@ export default function SuperAdminEmployeesScreen() {
       {/* Main Scrollable Content */}
       <ScrollView
         style={styles.contentList}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#1B74BB']} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#1D4ED8']} />}
         contentContainerStyle={{ paddingBottom: 48 }}
         keyboardShouldPersistTaps="handled"
       >
@@ -2275,7 +2275,7 @@ export default function SuperAdminEmployeesScreen() {
             style={styles.topActionSecondary}
             onPress={() => setOfficeBiometricOpen(true)}
           >
-            <Icon name="shield" size={15} color="#1B74BB" />
+            <Icon name="shield" size={15} color="#1D4ED8" />
             <Text style={styles.topActionSecondaryText} numberOfLines={1}>Biometric & Office Desk</Text>
           </TouchableOpacity>
           <TouchableOpacity
@@ -2291,7 +2291,7 @@ export default function SuperAdminEmployeesScreen() {
         <View style={styles.kpiGrid}>
           <View style={styles.kpiCard}>
             <Text style={styles.kpiLabel}>Total Employees</Text>
-            <Text style={[styles.kpiNumber, { color: '#1B74BB' }]}>{stats?.total_employees || employees.length}</Text>
+            <Text style={[styles.kpiNumber, { color: '#1D4ED8' }]}>{stats?.total_employees || employees.length}</Text>
           </View>
           <View style={styles.kpiCard}>
             <Text style={styles.kpiLabel}>KYC Pending</Text>
@@ -2303,7 +2303,7 @@ export default function SuperAdminEmployeesScreen() {
           </View>
           <View style={styles.kpiCard}>
             <Text style={styles.kpiLabel}>Attendance Active</Text>
-            <Text style={[styles.kpiNumber, { color: '#008A60' }]}>{attendanceActiveCount}</Text>
+            <Text style={[styles.kpiNumber, { color: '#1D4ED8' }]}>{attendanceActiveCount}</Text>
           </View>
           <View style={styles.kpiCard}>
             <Text style={styles.kpiLabel}>Active Employees</Text>
@@ -2547,17 +2547,17 @@ export default function SuperAdminEmployeesScreen() {
                           return (
                             <>
                               <View style={[styles.miniChip, { backgroundColor: kycOk ? '#10B98115' : '#F59E0B15' }]}>
-                                <Text style={[styles.miniChipText, { color: kycOk ? '#059669' : '#D97706' }]}>
+                                <Text style={[styles.miniChipText, { color: kycOk ? '#1D4ED8' : '#D97706' }]}>
                                   KYC: {kycOk ? 'Verified' : 'Pending'}
                                 </Text>
                               </View>
                               <View style={[styles.miniChip, { backgroundColor: faceOk ? '#10B98115' : '#EF444415' }]}>
-                                <Text style={[styles.miniChipText, { color: faceOk ? '#059669' : '#DC2626' }]}>
+                                <Text style={[styles.miniChipText, { color: faceOk ? '#1D4ED8' : '#DC2626' }]}>
                                   Face: {faceOk ? 'Enrolled' : 'Missing'}
                                 </Text>
                               </View>
-                              <View style={[styles.miniChip, { backgroundColor: attOk ? '#1B74BB15' : '#64748B15' }]}>
-                                <Text style={[styles.miniChipText, { color: attOk ? '#1B74BB' : colors.textLight }]}>
+                              <View style={[styles.miniChip, { backgroundColor: attOk ? '#1D4ED815' : '#64748B15' }]}>
+                                <Text style={[styles.miniChipText, { color: attOk ? '#1D4ED8' : colors.textLight }]}>
                                   Attendance: {attOk ? 'Active' : 'Off'}
                                 </Text>
                               </View>
@@ -2585,29 +2585,29 @@ export default function SuperAdminEmployeesScreen() {
                     {/* Action Buttons */}
                     <View style={[styles.actionButtonsRow, { flexWrap: 'wrap' }]}>
                       <TouchableOpacity
-                        style={[styles.smallBtn, { backgroundColor: '#1B74BB15', borderColor: '#1B74BB' }]}
+                        style={[styles.smallBtn, { backgroundColor: '#1D4ED815', borderColor: '#1D4ED8' }]}
                         onPress={() => openEmployeeDrawer(emp)}
                       >
-                        <Icon name="eye" size={13} color="#1B74BB" />
-                        <Text style={[styles.smallBtnText, { color: '#1B74BB', fontWeight: '700' }]}>
+                        <Icon name="eye" size={13} color="#1D4ED8" />
+                        <Text style={[styles.smallBtnText, { color: '#1D4ED8', fontWeight: '700' }]}>
                           View 360°
                         </Text>
                       </TouchableOpacity>
                       <TouchableOpacity
-                        style={[styles.smallBtn, { backgroundColor: '#3B82F615', borderColor: '#3B82F6' }]}
+                        style={[styles.smallBtn, { backgroundColor: '#1D4ED815', borderColor: '#1D4ED8' }]}
                         onPress={() => openHierarchyModal(emp)}
                       >
-                        <Icon name="git-branch" size={13} color="#3B82F6" />
-                        <Text style={[styles.smallBtnText, { color: '#3B82F6', fontWeight: '700' }]}>
+                        <Icon name="git-branch" size={13} color="#1D4ED8" />
+                        <Text style={[styles.smallBtnText, { color: '#1D4ED8', fontWeight: '700' }]}>
                           Hierarchy
                         </Text>
                       </TouchableOpacity>
                       <TouchableOpacity
-                        style={[styles.smallBtn, { backgroundColor: '#008A6015', borderColor: '#008A60' }]}
+                        style={[styles.smallBtn, { backgroundColor: '#1D4ED815', borderColor: '#1D4ED8' }]}
                         onPress={() => openDeptModal(emp)}
                       >
-                        <Icon name="briefcase" size={13} color="#008A60" />
-                        <Text style={[styles.smallBtnText, { color: '#008A60', fontWeight: '700' }]}>
+                        <Icon name="briefcase" size={13} color="#1D4ED8" />
+                        <Text style={[styles.smallBtnText, { color: '#1D4ED8', fontWeight: '700' }]}>
                           Dept & Banks
                         </Text>
                       </TouchableOpacity>
@@ -2654,7 +2654,7 @@ export default function SuperAdminEmployeesScreen() {
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                 <Text style={{ fontSize: 11, fontWeight: '700', color: colors.textLight }}>Show:</Text>
                 {([10, 15, 25, 50, 'ALL'] as const).map(n => (
-                  <TouchableOpacity key={String(n)} onPress={() => { setEmpPageSize(n); setEmpPage(1); }} style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, backgroundColor: empPageSize === n ? '#1B74BB' : (isDark ? '#1E293B' : '#E2E8F0') }}>
+                  <TouchableOpacity key={String(n)} onPress={() => { setEmpPageSize(n); setEmpPage(1); }} style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, backgroundColor: empPageSize === n ? '#1D4ED8' : (isDark ? '#1E293B' : '#E2E8F0') }}>
                     <Text style={{ fontSize: 11, fontWeight: '700', color: empPageSize === n ? '#fff' : colors.text }}>{n === 'ALL' ? 'All' : n}</Text>
                   </TouchableOpacity>
                 ))}
@@ -2662,10 +2662,10 @@ export default function SuperAdminEmployeesScreen() {
               <Text style={{ fontSize: 12, fontWeight: '700', color: colors.text }}>Page {empSafePage} of {empTotalPages} • {totalEmployees} employees</Text>
               {empPageSize !== 'ALL' && empTotalPages > 1 && (
                 <View style={{ flexDirection: 'row', gap: 8 }}>
-                  <TouchableOpacity disabled={empSafePage <= 1} onPress={() => setEmpPage(p => Math.max(1, p - 1))} style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 8, backgroundColor: empSafePage <= 1 ? (isDark ? '#1E293B' : '#E2E8F0') : '#1B74BB' }}>
+                  <TouchableOpacity disabled={empSafePage <= 1} onPress={() => setEmpPage(p => Math.max(1, p - 1))} style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 8, backgroundColor: empSafePage <= 1 ? (isDark ? '#1E293B' : '#E2E8F0') : '#1D4ED8' }}>
                     <Text style={{ color: empSafePage <= 1 ? colors.textLight : '#fff', fontWeight: '700', fontSize: 12 }}>Previous</Text>
                   </TouchableOpacity>
-                  <TouchableOpacity disabled={empSafePage >= empTotalPages} onPress={() => setEmpPage(p => Math.min(empTotalPages, p + 1))} style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 8, backgroundColor: empSafePage >= empTotalPages ? (isDark ? '#1E293B' : '#E2E8F0') : '#1B74BB' }}>
+                  <TouchableOpacity disabled={empSafePage >= empTotalPages} onPress={() => setEmpPage(p => Math.min(empTotalPages, p + 1))} style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 8, backgroundColor: empSafePage >= empTotalPages ? (isDark ? '#1E293B' : '#E2E8F0') : '#1D4ED8' }}>
                     <Text style={{ color: empSafePage >= empTotalPages ? colors.textLight : '#fff', fontWeight: '700', fontSize: 12 }}>Next</Text>
                   </TouchableOpacity>
                 </View>
@@ -2772,9 +2772,9 @@ export default function SuperAdminEmployeesScreen() {
                 {/* Visual Reporting Tree for Selected Person */}
                 {currentPerson && (
                   <View style={{ marginTop: 14, paddingTop: 12, borderTopWidth: 1, borderTopColor: colors.border }}>
-                    <View style={[styles.treeMemberItem, { backgroundColor: '#1B74BB12', borderRadius: 8, paddingHorizontal: 10, borderBottomWidth: 0 }]}>
+                    <View style={[styles.treeMemberItem, { backgroundColor: '#1D4ED812', borderRadius: 8, paddingHorizontal: 10, borderBottomWidth: 0 }]}>
                       <View style={styles.treeMemberInfo}>
-                        <Text style={[styles.treeMemberName, { color: '#1B74BB', fontSize: 13 }]}>{currentPerson.full_name}</Text>
+                        <Text style={[styles.treeMemberName, { color: '#1D4ED8', fontSize: 13 }]}>{currentPerson.full_name}</Text>
                         <Text style={styles.treeMemberSub}>
                           {currentPerson.employee_id || currentPerson.mobile_number} • {getHierarchyBadge(currentPerson).label}
                         </Text>
@@ -2785,7 +2785,7 @@ export default function SuperAdminEmployeesScreen() {
                     </View>
 
                     {subSrMgrs.length > 0 && (
-                      <View style={{ marginLeft: 14, marginTop: 8, borderLeftWidth: 2, borderLeftColor: '#1B74BB40', paddingLeft: 10 }}>
+                      <View style={{ marginLeft: 14, marginTop: 8, borderLeftWidth: 2, borderLeftColor: '#1D4ED840', paddingLeft: 10 }}>
                         <Text style={[styles.infoLabel, { marginBottom: 4 }]}>Senior Managers ({subSrMgrs.length})</Text>
                         {subSrMgrs.map((m) => (
                           <View key={m.id} style={styles.treeMemberItem}>
@@ -2836,7 +2836,7 @@ export default function SuperAdminEmployeesScreen() {
                     )}
 
                     {subTCs.length > 0 && (
-                      <View style={{ marginLeft: 14, marginTop: 8, borderLeftWidth: 2, borderLeftColor: '#05966940', paddingLeft: 10 }}>
+                      <View style={{ marginLeft: 14, marginTop: 8, borderLeftWidth: 2, borderLeftColor: '#1D4ED840', paddingLeft: 10 }}>
                         <Text style={[styles.infoLabel, { marginBottom: 4 }]}>Telecallers / TCs ({subTCs.length})</Text>
                         {subTCs.map((m) => (
                           <View key={m.id} style={styles.treeMemberItem}>
@@ -2937,7 +2937,7 @@ export default function SuperAdminEmployeesScreen() {
                 <Card key={cand.id} style={styles.recordCard}>
                   <View style={styles.cardHeader}>
                     <View style={[styles.avatarCircle, { backgroundColor: '#E8F5F0' }]}>
-                      <Text style={[styles.avatarText, { color: '#0851A1' }]}>
+                      <Text style={[styles.avatarText, { color: '#1D4ED8' }]}>
                         {(cand.full_name || 'C').charAt(0).toUpperCase()}
                       </Text>
                     </View>
@@ -2948,7 +2948,7 @@ export default function SuperAdminEmployeesScreen() {
                       </Text>
                     </View>
                     <View style={[styles.statusBadge, { backgroundColor: '#E8F5F0' }]}>
-                      <Text style={[styles.statusBadgeText, { color: '#0851A1' }]}>
+                      <Text style={[styles.statusBadgeText, { color: '#1D4ED8' }]}>
                         {(cand.status || 'APPLIED').toUpperCase()}
                       </Text>
                     </View>
@@ -3086,22 +3086,22 @@ export default function SuperAdminEmployeesScreen() {
                 <View style={styles.bonusSummaryRow}>
                   <View style={styles.bonusSummaryBadge}>
                     <Text style={styles.bonusSummaryLabel}>Configured Targets</Text>
-                    <Text style={[styles.bonusSummaryValue, { color: '#1B74BB' }]}>{totalTargetsConfigured}</Text>
+                    <Text style={[styles.bonusSummaryValue, { color: '#1D4ED8' }]}>{totalTargetsConfigured}</Text>
                   </View>
                   <View style={styles.bonusSummaryBadge}>
                     <Text style={styles.bonusSummaryLabel}>Cards Approved</Text>
-                    <Text style={[styles.bonusSummaryValue, { color: '#1B74BB' }]}>{totalApprovedCardsSum} / {totalTargetCardsSum}</Text>
+                    <Text style={[styles.bonusSummaryValue, { color: '#1D4ED8' }]}>{totalApprovedCardsSum} / {totalTargetCardsSum}</Text>
                   </View>
                   <View style={styles.bonusSummaryBadge}>
                     <Text style={styles.bonusSummaryLabel}>Unlocked Bonus</Text>
-                    <Text style={[styles.bonusSummaryValue, { color: '#008A60' }]}>₹{totalUnlockedBonusSum.toLocaleString('en-IN')}</Text>
+                    <Text style={[styles.bonusSummaryValue, { color: '#1D4ED8' }]}>₹{totalUnlockedBonusSum.toLocaleString('en-IN')}</Text>
                   </View>
                 </View>
 
                 {/* Rules Cards */}
                 {loadingRules ? (
                   <View style={styles.centered}>
-                    <ActivityIndicator size="large" color="#1B74BB" />
+                    <ActivityIndicator size="large" color="#1D4ED8" />
                     <Text style={styles.loadingText}>Loading bonus rules...</Text>
                   </View>
                 ) : displayRules.length === 0 ? (
@@ -3118,12 +3118,12 @@ export default function SuperAdminEmployeesScreen() {
                         <View style={styles.cardHeader}>
                           <View style={{ flex: 1 }}>
                             <Text style={styles.recordName}>{rule.employee_name || 'Employee'}</Text>
-                            <Text style={[styles.recordSub, { color: '#1B74BB', fontWeight: '700' }]}>
+                            <Text style={[styles.recordSub, { color: '#1D4ED8', fontWeight: '700' }]}>
                               ID: {rule.emp_code || 'N/A'} • {rule.employee_designation || 'TC'}
                             </Text>
                           </View>
-                          <View style={[styles.statusBadge, { backgroundColor: '#1B74BB15', marginRight: 8 }]}>
-                            <Text style={[styles.statusBadgeText, { color: '#1B74BB' }]}>{rule.bank_name || 'Bank'}</Text>
+                          <View style={[styles.statusBadge, { backgroundColor: '#1D4ED815', marginRight: 8 }]}>
+                            <Text style={[styles.statusBadgeText, { color: '#1D4ED8' }]}>{rule.bank_name || 'Bank'}</Text>
                           </View>
                           <TouchableOpacity
                             style={{ padding: 6, borderRadius: 8, backgroundColor: '#EF444415' }}
@@ -3136,10 +3136,10 @@ export default function SuperAdminEmployeesScreen() {
                         <View style={styles.bonusProgressBox}>
                           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
                             <Text style={{ fontSize: 12, fontWeight: '700', color: colors.text }}>
-                              Progress: <Text style={{ color: '#1B74BB' }}>{rule.approved_count || 0} / {rule.target_count || 0} Cards</Text>
+                              Progress: <Text style={{ color: '#1D4ED8' }}>{rule.approved_count || 0} / {rule.target_count || 0} Cards</Text>
                             </Text>
                             <View style={[styles.statusBadge, { backgroundColor: rule.target_achieved ? '#10B98118' : '#F59E0B18' }]}>
-                              <Text style={[styles.statusBadgeText, { color: rule.target_achieved ? '#059669' : '#D97706' }]}>
+                              <Text style={[styles.statusBadgeText, { color: rule.target_achieved ? '#1D4ED8' : '#D97706' }]}>
                                 {rule.target_achieved ? `Unlocked: ₹${Number(rule.earned_bonus || 0).toLocaleString('en-IN')}` : 'Bonus Locked'}
                               </Text>
                             </View>
@@ -3151,14 +3151,14 @@ export default function SuperAdminEmployeesScreen() {
                                 styles.progressFill,
                                 {
                                   width: `${progressPct}%` as any,
-                                  backgroundColor: rule.target_achieved ? '#008A60' : '#F59E0B',
+                                  backgroundColor: rule.target_achieved ? '#1D4ED8' : '#F59E0B',
                                 },
                               ]}
                             />
                           </View>
 
                           <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 }}>
-                            <Text style={{ fontSize: 11, fontWeight: '700', color: rule.target_achieved ? '#008A60' : '#D97706' }}>
+                            <Text style={{ fontSize: 11, fontWeight: '700', color: rule.target_achieved ? '#1D4ED8' : '#D97706' }}>
                               {rule.target_achieved
                                 ? 'Target Achieved'
                                 : `Needs ${rule.remaining_count ?? Math.max(0, (rule.target_count || 0) - (rule.approved_count || 0))} more cards`}
@@ -3445,7 +3445,7 @@ export default function SuperAdminEmployeesScreen() {
 
               {hierarchyLevel === 'BRANCH_HEAD' && (
                 <View style={styles.supervisoNoticeBox}>
-                  <Icon name="info" size={16} color="#3B82F6" />
+                  <Icon name="info" size={16} color="#1D4ED8" />
                   <Text style={styles.supervisoNoticeText}>
                     Branch Head is the top level in this operational hierarchy and reports directly to executive management.
                   </Text>
@@ -3792,15 +3792,15 @@ export default function SuperAdminEmployeesScreen() {
                   </View>
                   <View style={styles.auditTechnicalRow}>
                     <Text style={styles.auditTechLabel}>{i18n.t('employees.verification_status','Verification Status:')} </Text>
-                    <Text style={[styles.auditTechValue, { color: '#059669' }]}>{selectedDayAttendance?.verification_status || 'VERIFIED'}</Text>
+                    <Text style={[styles.auditTechValue, { color: '#1D4ED8' }]}>{selectedDayAttendance?.verification_status || 'VERIFIED'}</Text>
                   </View>
                   <View style={styles.auditTechnicalRow}>
                     <Text style={styles.auditTechLabel}>{i18n.t('employees.face_match_status','Face Match Status:')} </Text>
-                    <Text style={[styles.auditTechValue, { color: '#059669' }]}>{selectedDayAttendance?.face_status || 'PASSED'}</Text>
+                    <Text style={[styles.auditTechValue, { color: '#1D4ED8' }]}>{selectedDayAttendance?.face_status || 'PASSED'}</Text>
                   </View>
                   <View style={styles.auditTechnicalRow}>
                     <Text style={styles.auditTechLabel}>{i18n.t('employees.liveness_check','Liveness Check:')} </Text>
-                    <Text style={[styles.auditTechValue, { color: '#059669' }]}>{selectedDayAttendance?.liveness_status || 'PASSED'}</Text>
+                    <Text style={[styles.auditTechValue, { color: '#1D4ED8' }]}>{selectedDayAttendance?.liveness_status || 'PASSED'}</Text>
                   </View>
                   <View style={styles.auditTechnicalRow}>
                     <Text style={styles.auditTechLabel}>{i18n.t('employees.environment_status','Environment Status:')} </Text>
@@ -4104,7 +4104,7 @@ export default function SuperAdminEmployeesScreen() {
 
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
                 <Text style={styles.inputLabel}>{i18n.t('employees.message_template_preview','Message Template Preview:')} </Text>
-                {credentialsCopied && <Text style={{ fontSize: 11, color: '#059669', fontWeight: '800' }}>{i18n.t('employees.copied','✓ Copied!')} </Text>}
+                {credentialsCopied && <Text style={{ fontSize: 11, color: '#1D4ED8', fontWeight: '800' }}>{i18n.t('employees.copied','✓ Copied!')} </Text>}
               </View>
 
               <TextInput
@@ -4264,7 +4264,7 @@ const createThemedStyles = (dark: boolean) => {
     paddingVertical: 10,
     paddingHorizontal: 10,
     borderRadius: 8,
-    backgroundColor: '#1B74BB',
+    backgroundColor: '#1D4ED8',
   },
   topActionPrimaryText: {
     fontSize: 12,
@@ -4425,7 +4425,7 @@ const createThemedStyles = (dark: boolean) => {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: '#1B74BB',
+    backgroundColor: '#1D4ED8',
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 8,
@@ -4772,7 +4772,7 @@ const createThemedStyles = (dark: boolean) => {
   },
   supervisoNoticeText: {
     fontSize: 11,
-    color: '#0851A1',
+    color: '#1D4ED8',
     flex: 1,
   },
   supervisorGroup: {
@@ -5009,7 +5009,7 @@ const createThemedStyles = (dark: boolean) => {
   viewAllText: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#0851A1',
+    color: '#1D4ED8',
   },
   activityTimeline: {
     gap: 14,
@@ -5167,7 +5167,7 @@ const createThemedStyles = (dark: boolean) => {
   viewDocText: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#0851A1',
+    color: '#1D4ED8',
   },
   docActions: {
     flexDirection: 'row',
@@ -5582,7 +5582,7 @@ const createThemedStyles = (dark: boolean) => {
     alignItems: 'center',
     gap: 6,
     padding: 10,
-    backgroundColor: '#059669',
+    backgroundColor: '#1D4ED8',
     borderRadius: 8,
     justifyContent: 'center',
   },
@@ -5601,7 +5601,7 @@ const createThemedStyles = (dark: boolean) => {
     alignItems: 'center',
     gap: 6,
     padding: 10,
-    backgroundColor: '#0851A1',
+    backgroundColor: '#1D4ED8',
     borderRadius: 8,
     justifyContent: 'center',
   },
@@ -5615,14 +5615,14 @@ const createThemedStyles = (dark: boolean) => {
     padding: 10,
     backgroundColor: '#FFFFFF',
     borderWidth: 1.5,
-    borderColor: '#0851A1',
+    borderColor: '#1D4ED8',
     borderRadius: 8,
     alignItems: 'center',
   },
   completeVerificationText: {
     fontSize: 12,
     fontWeight: 800,
-    color: '#0851A1',
+    color: '#1D4ED8',
   },
   faceRefGrid: {
     flexDirection: 'row',
@@ -5682,7 +5682,7 @@ const createThemedStyles = (dark: boolean) => {
   },
   infoBannerText: {
     fontSize: 12,
-    color: '#0851A1',
+    color: '#1D4ED8',
     lineHeight: 18,
     flex: 1,
   },
@@ -6044,12 +6044,12 @@ const createThemedStyles = (dark: boolean) => {
   faceEnrolledTitle: {
     fontSize: 13,
     fontWeight: '800',
-    color: '#065F46',
+    color: '#1D4ED8',
     marginTop: spacing.xs,
   },
   faceEnrolledSub: {
     fontSize: 11,
-    color: '#047857',
+    color: '#1D4ED8',
     textAlign: 'center',
     marginTop: 2,
   },

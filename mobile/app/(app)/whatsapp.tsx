@@ -252,7 +252,7 @@ function WhatsAppWorkspace() {
       case 'DELIVERED':
         return { label: 'DELIVERED', color: '#14B8A6' };
       case 'SENT':
-        return { label: 'SENT', color: '#3B82F6' };
+        return { label: 'SENT', color: '#008A60' };
       case 'FAILED':
         return { label: 'FAILED', color: '#EF4444' };
       default:

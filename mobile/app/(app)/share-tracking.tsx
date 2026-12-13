@@ -227,7 +227,7 @@ export default function ShareTrackingScreen() {
 const getStatusColor = (status: string) => {
   switch (status) {
     case 'active': return '#10B981';
-    case 'converted': return '#3B82F6';
+    case 'converted': return '#008A60';
     case 'expired': return '#EF4444';
     default: return '#6B7280';
   }

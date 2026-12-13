@@ -20,7 +20,7 @@ const ActionButton: React.FC<ActionButtonProps> = ({
 }) => {
   const variantStyles = {
     primary: {
-      backgroundColor: '#3B82F6',
+      backgroundColor: '#EA580C',
       textColor: '#FFFFFF',
     },
     secondary: {

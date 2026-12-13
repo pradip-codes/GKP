@@ -237,7 +237,7 @@ export default function ProductManagementScreen() {
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={'#1B74BB'} />
+        <ActivityIndicator size="large" color={'#008A60'} />
         <Text style={styles.loadingText}>{i18n.t('product_management.loading_products','Loading products...')} </Text>
       </View>
     );
@@ -262,14 +262,14 @@ export default function ProductManagementScreen() {
       <ScrollView
         style={{ flex: 1 }}
         contentContainerStyle={{ paddingBottom: 40 }}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => fetchProducts(true)} colors={['#1B74BB']} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => fetchProducts(true)} colors={['#008A60']} />}
         keyboardShouldPersistTaps="handled"
       >
         {/* 4 KPI Summary Cards */}
         <View style={styles.kpiGrid}>
           <View style={styles.kpiCard}>
             <Text style={styles.kpiLabel}>Total Products</Text>
-            <Text style={[styles.kpiValue, { color: '#1B74BB' }]}>{products.length}</Text>
+            <Text style={[styles.kpiValue, { color: '#008A60' }]}>{products.length}</Text>
           </View>
           <View style={styles.kpiCard}>
             <Text style={styles.kpiLabel}>Active</Text>
@@ -471,7 +471,7 @@ export default function ProductManagementScreen() {
                   <TouchableOpacity
                     key={String(n)}
                     onPress={() => { setPageSize(n); setPage(1); }}
-                    style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, backgroundColor: pageSize === n ? '#1B74BB' : (isDark ? '#1E293B' : '#E2E8F0') }}
+                    style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, backgroundColor: pageSize === n ? '#008A60' : (isDark ? '#1E293B' : '#E2E8F0') }}
                   >
                     <Text style={{ fontSize: 11, fontWeight: '700', color: pageSize === n ? '#fff' : colors.text }}>{n === 'ALL' ? 'All' : n}</Text>
                   </TouchableOpacity>
@@ -483,14 +483,14 @@ export default function ProductManagementScreen() {
                   <TouchableOpacity
                     disabled={safePage <= 1}
                     onPress={() => setPage((p) => Math.max(1, p - 1))}
-                    style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 8, backgroundColor: safePage <= 1 ? (isDark ? '#1E293B' : '#E2E8F0') : '#1B74BB' }}
+                    style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 8, backgroundColor: safePage <= 1 ? (isDark ? '#1E293B' : '#E2E8F0') : '#008A60' }}
                   >
                     <Text style={{ color: safePage <= 1 ? colors.textLight : '#fff', fontWeight: '700', fontSize: 12 }}>Previous</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
                     disabled={safePage >= totalPages}
                     onPress={() => setPage((p) => Math.min(totalPages, p + 1))}
-                    style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 8, backgroundColor: safePage >= totalPages ? (isDark ? '#1E293B' : '#E2E8F0') : '#1B74BB' }}
+                    style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 8, backgroundColor: safePage >= totalPages ? (isDark ? '#1E293B' : '#E2E8F0') : '#008A60' }}
                   >
                     <Text style={{ color: safePage >= totalPages ? colors.textLight : '#fff', fontWeight: '700', fontSize: 12 }}>Next</Text>
                   </TouchableOpacity>
@@ -856,7 +856,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     color: colors.text,
   },
   addButton: {
-    backgroundColor: '#1B74BB',
+    backgroundColor: '#008A60',
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 8,
@@ -921,7 +921,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   resetBtnText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#1B74BB',
+    color: '#008A60',
   },
   productsContainer: {
     padding: 16,
@@ -1002,7 +1002,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   },
   actionButton: {
     flex: 1,
-    backgroundColor: '#1B74BB',
+    backgroundColor: '#008A60',
     paddingVertical: 10,
     borderRadius: 8,
     alignItems: 'center',
@@ -1038,8 +1038,8 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     borderColor: colors.border,
   },
   filterChipActive: {
-    backgroundColor: '#1B74BB',
-    borderColor: '#1B74BB',
+    backgroundColor: '#008A60',
+    borderColor: '#008A60',
   },
   filterChipText: {
     fontSize: typography.sizes.sm,
@@ -1086,7 +1086,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     borderBottomColor: 'transparent',
   },
   tabActive: {
-    borderBottomColor: '#1B74BB',
+    borderBottomColor: '#008A60',
   },
   tabText: {
     fontSize: typography.sizes.sm,
@@ -1094,7 +1094,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     fontWeight: typography.weights.semibold,
   },
   tabTextActive: {
-    color: '#1B74BB',
+    color: '#008A60',
     fontWeight: typography.weights.bold,
   },
   modalContent: {
@@ -1137,8 +1137,8 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     borderColor: colors.border,
   },
   toggleActive: {
-    backgroundColor: '#1B74BB',
-    borderColor: '#1B74BB',
+    backgroundColor: '#008A60',
+    borderColor: '#008A60',
   },
   toggleText: {
     fontSize: typography.sizes.sm,
@@ -1146,7 +1146,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     color: colors.text,
   },
   saveButton: {
-    backgroundColor: '#1B74BB',
+    backgroundColor: '#008A60',
     paddingVertical: 14,
     borderRadius: 8,
     alignItems: 'center',

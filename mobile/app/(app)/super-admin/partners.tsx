@@ -517,7 +517,7 @@ export default function SuperAdminPartnersScreen() {
 
       <ScrollView
         style={styles.contentList}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#008A60']} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#1D4ED8']} />}
         contentContainerStyle={{ paddingBottom: 40 }}
         keyboardShouldPersistTaps="handled"
       >
@@ -525,11 +525,11 @@ export default function SuperAdminPartnersScreen() {
         <View style={styles.kpiGrid}>
           <View style={styles.kpiCard}>
             <Text style={styles.kpiLabel}>Total Partners</Text>
-            <Text style={[styles.kpiValue, { color: '#1B74BB' }]}>{partners.length}</Text>
+            <Text style={[styles.kpiValue, { color: '#1D4ED8' }]}>{partners.length}</Text>
           </View>
           <View style={styles.kpiCard}>
             <Text style={styles.kpiLabel}>Active</Text>
-            <Text style={[styles.kpiValue, { color: '#008A60' }]}>{activeCount}</Text>
+            <Text style={[styles.kpiValue, { color: '#1D4ED8' }]}>{activeCount}</Text>
           </View>
           <View style={styles.kpiCard}>
             <Text style={styles.kpiLabel}>Pending KYC</Text>
@@ -600,7 +600,7 @@ export default function SuperAdminPartnersScreen() {
             return (
               <TouchableOpacity
                 key={opt.key}
-                style={[styles.filterPill, active && { backgroundColor: '#1B74BB', borderColor: '#1B74BB' }]}
+                style={[styles.filterPill, active && { backgroundColor: '#1D4ED8', borderColor: '#1D4ED8' }]}
                 onPress={() => setKycFilter(opt.key)}
               >
                 <Text style={[styles.filterText, active && styles.activeFilterText]}>{opt.label}</Text>
@@ -612,7 +612,7 @@ export default function SuperAdminPartnersScreen() {
         {/* Partner List */}
         {loading ? (
           <View style={styles.centered}>
-            <ActivityIndicator size="large" color="#008A60" />
+            <ActivityIndicator size="large" color="#1D4ED8" />
             <Text style={styles.loadingText}>{i18n.t('partners.loading_partners','Loading partners...')} </Text>
           </View>
         ) : (
@@ -631,7 +631,7 @@ export default function SuperAdminPartnersScreen() {
                 const fullName = partner.full_name || partner.name || [partner.first_name, partner.last_name].filter(Boolean).join(' ') || 'Partner';
                 const pCode = partner.Partner_code || partner.partner_code || partner.referral_code || ('ID: ' + String(partner.id || '').substring(0, 8));
 
-                let badgeColor = '#008A60';
+                let badgeColor = '#1D4ED8';
                 let badgeBg = '#DCFCE7';
                 if (status === 'SUSPENDED' || status === 'BLOCKED') {
                   badgeColor = '#EF4444';
@@ -658,7 +658,7 @@ export default function SuperAdminPartnersScreen() {
                           {pCode} • {partner.city || 'India'}{partner.created_at ? ` • ${String(partner.created_at).slice(0, 10)}` : ''}
                         </Text>
                         {!!partner.parent_code && (
-                          <Text style={[styles.partnerSub, { color: '#1B74BB', fontWeight: '700' }]}>
+                          <Text style={[styles.partnerSub, { color: '#1D4ED8', fontWeight: '700' }]}>
                             Child of: {partner.parent_code}
                           </Text>
                         )}
@@ -679,7 +679,7 @@ export default function SuperAdminPartnersScreen() {
                       </View>
                       <View style={styles.infoCol}>
                         <Text style={styles.infoLabel}>{i18n.t('partners.kyc_status','KYC Status')} </Text>
-                        <Text style={[styles.infoValue, { color: isKycPending ? '#D97706' : kycStat === 'REJECTED' ? '#EF4444' : '#008A60' }]}>
+                        <Text style={[styles.infoValue, { color: isKycPending ? '#D97706' : kycStat === 'REJECTED' ? '#EF4444' : '#1D4ED8' }]}>
                           {kycStat}
                         </Text>
                       </View>
@@ -695,14 +695,14 @@ export default function SuperAdminPartnersScreen() {
                     {isKycPending && (
                       <View style={styles.kycActionRow}>
                         <TouchableOpacity
-                          style={[styles.kycBtn, { backgroundColor: '#1B74BB' }]}
+                          style={[styles.kycBtn, { backgroundColor: '#1D4ED8' }]}
                           onPress={() => openKycReview(partner)}
                         >
                           <Icon name="eye" size={14} color="#fff" />
                           <Text style={styles.kycBtnText}>{i18n.t('partners.review_kyc','Review KYC')} </Text>
                         </TouchableOpacity>
                         <TouchableOpacity
-                          style={[styles.kycBtn, { backgroundColor: '#008A60' }]}
+                          style={[styles.kycBtn, { backgroundColor: '#1D4ED8' }]}
                           onPress={() => handleKYCAction(partner.id, fullName, true)}
                         >
                           <Icon name="check" size={14} color="#fff" />
@@ -721,7 +721,7 @@ export default function SuperAdminPartnersScreen() {
                     {/* Actions Row */}
                     <View style={styles.cardActions}>
                       <TouchableOpacity
-                        style={[styles.actionBtn, { flex: 1, justifyContent: 'center', backgroundColor: '#008A60', borderColor: '#008A60' }]}
+                        style={[styles.actionBtn, { flex: 1, justifyContent: 'center', backgroundColor: '#1D4ED8', borderColor: '#1D4ED8' }]}
                         onPress={() => openViewManage(partner)}
                       >
                         <Icon name="eye" size={14} color="#FFFFFF" />
@@ -732,8 +732,8 @@ export default function SuperAdminPartnersScreen() {
                           style={[styles.actionBtn, styles.restoreBtn]}
                           onPress={() => handleRestorePartner(partner.id || partner.user_id, fullName)}
                         >
-                          <Icon name="refresh-cw" size={14} color="#008A60" />
-                          <Text style={[styles.actionBtnLabel, { color: '#008A60' }]}>Restore</Text>
+                          <Icon name="refresh-cw" size={14} color="#1D4ED8" />
+                          <Text style={[styles.actionBtnLabel, { color: '#1D4ED8' }]}>Restore</Text>
                         </TouchableOpacity>
                       )}
                       <TouchableOpacity
@@ -802,20 +802,20 @@ export default function SuperAdminPartnersScreen() {
                           {(doc.file_name || doc.fileName || doc.document_name || 'Document')}
                           {doc.rejection_reason ? ` • ${doc.rejection_reason}` : ''}
                         </Text>
-                        <Text style={{ fontSize: 10, fontWeight: '800', color: status === 'approved' ? '#059669' : status === 'rejected' ? '#EF4444' : '#F59E0B', marginTop: 2 }}>
+                        <Text style={{ fontSize: 10, fontWeight: '800', color: status === 'approved' ? '#1D4ED8' : status === 'rejected' ? '#EF4444' : '#F59E0B', marginTop: 2 }}>
                           {status.toUpperCase()}
                         </Text>
                       </View>
                       <View style={{ alignItems: 'flex-end', gap: 6 }}>
                         <TouchableOpacity
-                          style={[styles.docActionBtn, { backgroundColor: '#1B74BB' }]}
+                          style={[styles.docActionBtn, { backgroundColor: '#1D4ED8' }]}
                           disabled={reviewLoading}
                           onPress={() => openDocViewer(doc)}
                         >
                           <Text style={styles.docActionText}>View</Text>
                         </TouchableOpacity>
                         <TouchableOpacity
-                          style={[styles.docActionBtn, { backgroundColor: '#059669' }]}
+                          style={[styles.docActionBtn, { backgroundColor: '#1D4ED8' }]}
                           disabled={reviewLoading}
                           onPress={() => handleVerifyDoc(docType, 'approved')}
                         >
@@ -902,7 +902,7 @@ export default function SuperAdminPartnersScreen() {
 
                     {loadingProfile ? (
                       <View style={{ paddingVertical: 32, alignItems: 'center' }}>
-                        <ActivityIndicator size="large" color="#008A60" />
+                        <ActivityIndicator size="large" color="#1D4ED8" />
                         <Text style={[styles.modalSub, { marginTop: 8 }]}>Loading partner data...</Text>
                       </View>
                     ) : (
@@ -965,7 +965,7 @@ export default function SuperAdminPartnersScreen() {
                                     </Text>
                                     <Text style={{ fontSize: 11, color: colors.textMid, marginTop: 2 }}>
                                       No: {doc.doc_number || 'N/A'} • Status:{' '}
-                                      <Text style={{ fontWeight: '800', color: isVer ? '#008A60' : isRej ? '#EF4444' : '#D97706' }}>
+                                      <Text style={{ fontWeight: '800', color: isVer ? '#1D4ED8' : isRej ? '#EF4444' : '#D97706' }}>
                                         {dStatus.toUpperCase()}
                                       </Text>
                                     </Text>
@@ -976,13 +976,13 @@ export default function SuperAdminPartnersScreen() {
                                     )}
                                     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
                                       <TouchableOpacity
-                                        style={[styles.docActionBtn, { backgroundColor: '#1B74BB' }]}
+                                        style={[styles.docActionBtn, { backgroundColor: '#1D4ED8' }]}
                                         onPress={() => openDocViewer(doc, p.id)}
                                       >
                                         <Text style={styles.docActionText}>View File</Text>
                                       </TouchableOpacity>
                                       <TouchableOpacity
-                                        style={[styles.docActionBtn, { backgroundColor: isVer ? '#008A60' : '#059669' }]}
+                                        style={[styles.docActionBtn, { backgroundColor: isVer ? '#1D4ED8' : '#1D4ED8' }]}
                                         disabled={detailActionLoading}
                                         onPress={() => handleDetailDocVerify(docType, 'approved')}
                                       >
@@ -1012,7 +1012,7 @@ export default function SuperAdminPartnersScreen() {
                             <Text style={[styles.modalTitle, { fontSize: 14 }]}>KYC Verification Video</Text>
                             <Text style={{ fontSize: 11, color: colors.textMid, marginTop: 2 }}>
                               Duration: {videoDoc.video_duration || 0}s • Status:{' '}
-                              <Text style={{ fontWeight: '800', color: videoStatus === 'approved' ? '#008A60' : videoStatus === 'rejected' ? '#EF4444' : '#D97706' }}>
+                              <Text style={{ fontWeight: '800', color: videoStatus === 'approved' ? '#1D4ED8' : videoStatus === 'rejected' ? '#EF4444' : '#D97706' }}>
                                 {videoStatus.toUpperCase()}
                               </Text>
                             </Text>
@@ -1023,7 +1023,7 @@ export default function SuperAdminPartnersScreen() {
                             )}
                             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
                               <TouchableOpacity
-                                style={[styles.docActionBtn, { backgroundColor: '#1B74BB' }]}
+                                style={[styles.docActionBtn, { backgroundColor: '#1D4ED8' }]}
                                 onPress={() => {
                                   const url = videoPlayUrl || videoDoc.signed_url || videoDoc.video_url;
                                   if (url) Linking.openURL(url).catch(() => Alert.alert('Failed', 'Could not open video link.'));
@@ -1033,7 +1033,7 @@ export default function SuperAdminPartnersScreen() {
                                 <Text style={styles.docActionText}>View Video</Text>
                               </TouchableOpacity>
                               <TouchableOpacity
-                                style={[styles.docActionBtn, { backgroundColor: '#008A60' }]}
+                                style={[styles.docActionBtn, { backgroundColor: '#1D4ED8' }]}
                                 disabled={detailActionLoading}
                                 onPress={() => handleDetailDocVerify('video', 'approved')}
                               >
@@ -1106,8 +1106,8 @@ export default function SuperAdminPartnersScreen() {
                             style={[styles.actionBtn, { justifyContent: 'center', paddingVertical: 10 }]}
                             onPress={() => setShowWalletForm((v) => !v)}
                           >
-                            <Icon name="wallet" size={15} color="#1B74BB" />
-                            <Text style={[styles.actionBtnLabel, { color: '#1B74BB' }]}>
+                            <Icon name="wallet" size={15} color="#1D4ED8" />
+                            <Text style={[styles.actionBtnLabel, { color: '#1D4ED8' }]}>
                               {showWalletForm ? 'Hide Wallet Adjustment' : 'Manual Wallet Adjustment'}
                             </Text>
                           </TouchableOpacity>
@@ -1118,7 +1118,7 @@ export default function SuperAdminPartnersScreen() {
                                 {(['credit', 'debit'] as const).map((tp) => (
                                   <TouchableOpacity
                                     key={tp}
-                                    style={[styles.segmentBtn, walletForm.txn_type === tp && { backgroundColor: tp === 'credit' ? '#008A60' : '#EF4444' }]}
+                                    style={[styles.segmentBtn, walletForm.txn_type === tp && { backgroundColor: tp === 'credit' ? '#1D4ED8' : '#EF4444' }]}
                                     onPress={() => setWalletForm((prev) => ({ ...prev, txn_type: tp }))}
                                   >
                                     <Text style={[styles.segmentText, walletForm.txn_type === tp && { color: '#fff' }]}>
@@ -1156,7 +1156,7 @@ export default function SuperAdminPartnersScreen() {
                           <Text style={[styles.modalTitle, { fontSize: 14, marginBottom: 8 }]}>KYC Status Management</Text>
                           <View style={{ flexDirection: 'row', gap: 8 }}>
                             <TouchableOpacity
-                              style={[styles.kycBtn, { backgroundColor: '#008A60', opacity: pKycStatus === 'approved' ? 0.5 : 1 }]}
+                              style={[styles.kycBtn, { backgroundColor: '#1D4ED8', opacity: pKycStatus === 'approved' ? 0.5 : 1 }]}
                               disabled={detailActionLoading || pKycStatus === 'approved'}
                               onPress={async () => {
                                 try {
@@ -1460,8 +1460,8 @@ const createThemedStyles = (dark: boolean) => {
     borderColor: C.border,
   },
   activeFilterPill: {
-    backgroundColor: '#008A60',
-    borderColor: '#008A60',
+    backgroundColor: '#1D4ED8',
+    borderColor: '#1D4ED8',
   },
   filterText: {
     fontSize: 12,
@@ -1523,7 +1523,7 @@ const createThemedStyles = (dark: boolean) => {
   avatarText: {
     fontSize: 15,
     fontWeight: '800',
-    color: '#1B74BB',
+    color: '#1D4ED8',
   },
   partnerName: {
     fontSize: 14,
@@ -1689,7 +1689,7 @@ const createThemedStyles = (dark: boolean) => {
     borderRadius: 8,
   },
   segmentBtnActive: {
-    backgroundColor: '#008A60',
+    backgroundColor: '#1D4ED8',
   },
   segmentText: {
     fontSize: 12,

@@ -322,14 +322,14 @@ export default function SuperAdminCommissionsScreen() {
             <Text style={styles.headerSubtitle}>{i18n.t('commissions.configure_payout_rates_partner_rewards', 'Configure payout rates, overrides & partner splits')}</Text>
           </View>
           <TouchableOpacity style={styles.refreshBtn} onPress={() => loadData(true)}>
-            <Icon name="refresh-cw" size={16} color="#1B74BB" />
+            <Icon name="refresh-cw" size={16} color="#1D4ED8" />
           </TouchableOpacity>
         </View>
 
         <ScrollView
           style={styles.flex1}
           contentContainerStyle={styles.mainScrollContent}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadData(true)} tintColor="#1B74BB" />}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadData(true)} tintColor="#1D4ED8" />}
         >
           {/* Tab Navigation */}
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabScroll}>
@@ -377,7 +377,7 @@ export default function SuperAdminCommissionsScreen() {
           {/* Content */}
           {loading ? (
             <View style={styles.centerContainer}>
-              <ActivityIndicator size="large" color="#1B74BB" />
+              <ActivityIndicator size="large" color="#1D4ED8" />
               <Text style={styles.loadingText}>{i18n.t('commissions.loading_commission_data', 'Loading commission data...')}</Text>
             </View>
           ) : activeTab === 'OVERRIDES' ? (
@@ -482,7 +482,7 @@ export default function SuperAdminCommissionsScreen() {
                               )
                             }
                           >
-                            <View style={[styles.checkbox, isChecked && { backgroundColor: '#1B74BB', borderColor: '#1B74BB' }]}>
+                            <View style={[styles.checkbox, isChecked && { backgroundColor: '#1D4ED8', borderColor: '#1D4ED8' }]}>
                               {isChecked && <Icon name="check" size={12} color="#FFFFFF" />}
                             </View>
                           </TouchableOpacity>
@@ -493,7 +493,7 @@ export default function SuperAdminCommissionsScreen() {
                         </View>
                         <View style={styles.partnerStats}>
                           <View>
-                            <Text style={[styles.partnerStatNum, { color: '#008A60' }]}>
+                            <Text style={[styles.partnerStatNum, { color: '#1D4ED8' }]}>
                               {inr(item.total_commission || item.commission_earned || 0)}
                             </Text>
                             <Text style={styles.partnerStatLabel}>Earned</Text>
@@ -505,7 +505,7 @@ export default function SuperAdminCommissionsScreen() {
                             <Text style={styles.partnerStatLabel}>Pending</Text>
                           </View>
                           <View>
-                            <Text style={[styles.partnerStatNum, { color: '#1B74BB' }]}>
+                            <Text style={[styles.partnerStatNum, { color: '#1D4ED8' }]}>
                               {item.applications_count ?? item.total_applications ?? '—'}
                             </Text>
                             <Text style={styles.partnerStatLabel}>Apps</Text>
@@ -605,7 +605,7 @@ export default function SuperAdminCommissionsScreen() {
                       <Text style={styles.partnerMeta}>
                         {m.mobile || m.email || ''} · {m.role || 'PARTNER'}
                       </Text>
-                      <Text style={[styles.partnerMeta, { color: '#1B74BB', fontWeight: '700' }]}>
+                      <Text style={[styles.partnerMeta, { color: '#1D4ED8', fontWeight: '700' }]}>
                         Rate: {m.commission_rate != null ? `${m.commission_rate}%` : 'Default'}
                       </Text>
                     </View>
@@ -625,17 +625,17 @@ export default function SuperAdminCommissionsScreen() {
             </>
           ) : (
             <View>
-              <View style={[styles.metricCard, { borderLeftWidth: 4, borderLeftColor: '#008A60' }]}>
+              <View style={[styles.metricCard, { borderLeftWidth: 4, borderLeftColor: '#1D4ED8' }]}>
                 <Text style={styles.metricLabel}>{i18n.t('commissions.total_commission_disbursed', 'Total Commission Disbursed')}</Text>
-                <Text style={[styles.metricValue, { color: '#008A60' }]}>{inr(overview?.total_paid || 0)}</Text>
+                <Text style={[styles.metricValue, { color: '#1D4ED8' }]}>{inr(overview?.total_paid || 0)}</Text>
               </View>
               <View style={[styles.metricCard, { borderLeftWidth: 4, borderLeftColor: '#F59E0B' }]}>
                 <Text style={styles.metricLabel}>{i18n.t('commissions.pending_approval_payouts', 'Pending Approval Payouts')}</Text>
                 <Text style={[styles.metricValue, { color: '#D97706' }]}>{inr(overview?.pending_payouts || 0)}</Text>
               </View>
-              <View style={[styles.metricCard, { borderLeftWidth: 4, borderLeftColor: '#1B74BB' }]}>
+              <View style={[styles.metricCard, { borderLeftWidth: 4, borderLeftColor: '#1D4ED8' }]}>
                 <Text style={styles.metricLabel}>{i18n.t('commissions.active_earning_partners', 'Active Earning Partners')}</Text>
-                <Text style={[styles.metricValue, { color: '#1B74BB' }]}>{overview?.active_earners || partners.length || 0} Partners</Text>
+                <Text style={[styles.metricValue, { color: '#1D4ED8' }]}>{overview?.active_earners || partners.length || 0} Partners</Text>
               </View>
               <View style={[styles.metricCard, { borderLeftWidth: 4, borderLeftColor: '#8B5CF6' }]}>
                 <Text style={styles.metricLabel}>Configured Override Rules</Text>
@@ -869,7 +869,7 @@ const createThemedStyles = (dark: boolean) => {
       borderColor: C.border,
       backgroundColor: C.card,
     },
-    tabButtonActive: { backgroundColor: '#1B74BB', borderColor: '#1B74BB' },
+    tabButtonActive: { backgroundColor: '#1D4ED8', borderColor: '#1D4ED8' },
     tabButtonText: { fontSize: 12, fontWeight: '700', color: C.textMid },
     tabButtonTextActive: { color: '#FFFFFF' },
     searchRow: {
@@ -895,7 +895,7 @@ const createThemedStyles = (dark: boolean) => {
     addBtn: {
       flexDirection: 'row',
       alignItems: 'center',
-      backgroundColor: '#1B74BB',
+      backgroundColor: '#1D4ED8',
       paddingHorizontal: 12,
       paddingVertical: 7,
       borderRadius: 8,
@@ -930,12 +930,12 @@ const createThemedStyles = (dark: boolean) => {
     },
     tierText: { fontSize: 11, fontWeight: '700', color: '#D97706' },
     payoutBadge: {
-      backgroundColor: '#008A6020',
+      backgroundColor: '#1D4ED820',
       paddingHorizontal: 10,
       paddingVertical: 4,
       borderRadius: 6,
     },
-    payoutText: { fontSize: 13, fontWeight: '800', color: '#008A60' },
+    payoutText: { fontSize: 13, fontWeight: '800', color: '#1D4ED8' },
     productName: { fontSize: 15, fontWeight: '700', color: C.text, marginBottom: 4 },
     subDetail: { fontSize: 12, color: C.textMid, marginBottom: 4 },
     cardFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 6 },
@@ -1001,7 +1001,7 @@ const createThemedStyles = (dark: boolean) => {
       borderWidth: 1,
       borderColor: C.border,
     },
-    activeChip: { backgroundColor: '#1B74BB', borderColor: '#1B74BB' },
+    activeChip: { backgroundColor: '#1D4ED8', borderColor: '#1D4ED8' },
     chipText: { fontSize: 11.5, fontWeight: '600', color: C.textMid },
     activeChipText: { color: '#fff' },
     input: {
@@ -1029,7 +1029,7 @@ const createThemedStyles = (dark: boolean) => {
       paddingHorizontal: 16,
       paddingVertical: 10,
       borderRadius: 8,
-      backgroundColor: '#1B74BB',
+      backgroundColor: '#1D4ED8',
       minWidth: 90,
       alignItems: 'center',
     },
@@ -1043,22 +1043,22 @@ const createThemedStyles = (dark: boolean) => {
       borderColor: C.border,
       marginRight: 8,
     },
-    statusChipActive: { backgroundColor: '#1B74BB', borderColor: '#1B74BB' },
+    statusChipActive: { backgroundColor: '#1D4ED8', borderColor: '#1D4ED8' },
     statusChipText: { fontSize: 11.5, fontWeight: '700', color: C.textMid },
     statusChipTextActive: { color: '#fff' },
     bulkBar: {
       flexDirection: 'row',
       justifyContent: 'space-between',
       alignItems: 'center',
-      backgroundColor: '#1B74BB15',
+      backgroundColor: '#1D4ED815',
       borderWidth: 1,
-      borderColor: '#1B74BB40',
+      borderColor: '#1D4ED840',
       borderRadius: 8,
       paddingHorizontal: 12,
       paddingVertical: 8,
       marginBottom: 10,
     },
-    bulkBarText: { fontSize: 12.5, fontWeight: '700', color: '#1B74BB' },
+    bulkBarText: { fontSize: 12.5, fontWeight: '700', color: '#1D4ED8' },
     partnerCard: {
       backgroundColor: C.card,
       borderRadius: 8,
@@ -1126,11 +1126,11 @@ const createThemedStyles = (dark: boolean) => {
       borderColor: C.border,
       backgroundColor: C.bg,
     },
-    limitPillActive: { backgroundColor: '#1B74BB', borderColor: '#1B74BB' },
+    limitPillActive: { backgroundColor: '#1D4ED8', borderColor: '#1D4ED8' },
     limitPillText: { fontSize: 12, fontWeight: '700', color: C.textMid },
     limitPillTextActive: { color: '#FFFFFF' },
     pageNavRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-    pageBtn: { backgroundColor: '#1B74BB', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 6 },
+    pageBtn: { backgroundColor: '#1D4ED8', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 6 },
     pageBtnDisabled: { opacity: 0.45 },
     pageBtnText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
     pageInfo: { fontSize: 12, fontWeight: '600', color: C.textMid },

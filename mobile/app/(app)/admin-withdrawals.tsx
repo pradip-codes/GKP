@@ -160,7 +160,7 @@ export default function AdminWithdrawalsScreen() {
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={'#008A60'} />
+        <ActivityIndicator size="large" color={'#EA580C'} />
         <Text style={styles.loadingText}>{i18n.t('admin_withdrawals.loading_withdrawals','Loading withdrawals...')} </Text>
       </View>
     );
@@ -201,7 +201,7 @@ export default function AdminWithdrawalsScreen() {
               Alert.alert('Export Failed', e?.message || 'Could not export settlement report');
             }
           }}
-          style={{ flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: '#008A60', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8 }}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: '#EA580C', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8 }}
         >
           <Icon name="download" size={14} color="#FFFFFF" />
           <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 12 }}>Export CSV</Text>
@@ -435,7 +435,7 @@ const getStatusColor = (status: string) => {
   switch (status) {
     case 'approved': return '#10B981';
     case 'rejected': return '#EF4444';
-    case 'processing': return '#3B82F6';
+    case 'processing': return '#EA580C';
     case 'pending': return '#F59E0B';
     default: return '#6B7280';
   }
@@ -483,8 +483,8 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     borderColor: colors.border,
   },
   filterChipActive: {
-    backgroundColor: '#008A60',
-    borderColor: '#008A60',
+    backgroundColor: '#EA580C',
+    borderColor: '#EA580C',
   },
   filterChipText: {
     fontSize: typography.sizes.sm,
@@ -560,7 +560,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   amountValue: {
     fontSize: typography.sizes.xl,
     fontWeight: typography.weights.bold,
-    color: '#008A60',
+    color: '#EA580C',
   },
   bankDetails: {
     marginBottom: 12,
@@ -629,7 +629,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     borderColor: colors.border,
   },
   viewPartnerButtonText: {
-    color: '#008A60',
+    color: '#EA580C',
     fontSize: typography.sizes.sm,
     fontWeight: typography.weights.semibold,
   },
@@ -654,7 +654,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     color: '#10B981',
   },
   retryButton: {
-    backgroundColor: '#3B82F6',
+    backgroundColor: '#EA580C',
     paddingVertical: 10,
     borderRadius: 8,
     alignItems: 'center',

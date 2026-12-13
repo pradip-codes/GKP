@@ -119,7 +119,7 @@ export default function PenaltySettingsScreen() {
   if (loading) {
     return (
       <View style={styles.centerContainer}>
-        <ActivityIndicator size="large" color={'#1B74BB'} />
+        <ActivityIndicator size="large" color={'#1D4ED8'} />
         <Text style={styles.loadingText}>{i18n.t('penalty_settings.loading_penalty_settings','Loading penalty settings...')} </Text>
       </View>
     );
@@ -128,7 +128,7 @@ export default function PenaltySettingsScreen() {
   return (
     <ScrollView
       style={styles.container}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#1B74BB']} />}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#1D4ED8']} />}
     >
       {/* Header */}
       <View style={styles.header}>
@@ -155,7 +155,7 @@ export default function PenaltySettingsScreen() {
             value={penaltyEnabled}
             onValueChange={handleTogglePenalty}
             disabled={toggleLoading}
-            trackColor={{ false: colors.border, true: '#1B74BB' }}
+            trackColor={{ false: colors.border, true: '#1D4ED8' }}
             thumbColor={penaltyEnabled ? '#fff' : colors.textLight}
           />
         </View>
@@ -173,19 +173,19 @@ export default function PenaltySettingsScreen() {
       <Card style={styles.rulesCard}>
         <Text style={styles.sectionTitle}>{i18n.t('penalty_settings.penalty_rules','Penalty Rules')} </Text>
         <View style={styles.ruleItem}>
-          <Icon name="clock" size={16} color={'#1B74BB'} />
+          <Icon name="clock" size={16} color={'#1D4ED8'} />
           <Text style={styles.ruleText}>{i18n.t('penalty_settings.penalty_applies_after_7_00_pm_check_out','Penalty applies after 7:00 PM check-out')} </Text>
         </View>
         <View style={styles.ruleItem}>
-          <Icon name="clock" size={16} color={'#1B74BB'} />
+          <Icon name="clock" size={16} color={'#1D4ED8'} />
           <Text style={styles.ruleText}>{i18n.t('penalty_settings.50_per_hour_after_7_pm','₹50 per hour after 7 PM')} </Text>
         </View>
         <View style={styles.ruleItem}>
-          <Icon name="clock" size={16} color={'#1B74BB'} />
+          <Icon name="clock" size={16} color={'#1D4ED8'} />
           <Text style={styles.ruleText}>{i18n.t('penalty_settings.25_per_30_minutes_after_7_pm','₹25 per 30 minutes after 7 PM')} </Text>
         </View>
         <View style={styles.ruleItem}>
-          <Icon name="wallet" size={16} color={'#1B74BB'} />
+          <Icon name="wallet" size={16} color={'#1D4ED8'} />
           <Text style={styles.ruleText}>{i18n.t('penalty_settings.deduction_logged_in_wallet_transactions','Deduction logged in wallet transactions')} </Text>
         </View>
       </Card>
@@ -210,7 +210,7 @@ export default function PenaltySettingsScreen() {
         <View style={styles.cardHeader}>
           <Text style={styles.sectionTitle}>{i18n.t('penalty_settings.recent_penalties','Recent Penalties')} </Text>
           <TouchableOpacity onPress={onRefresh}>
-            <Icon name="refresh-cw" size={20} color={'#1B74BB'} />
+            <Icon name="refresh-cw" size={20} color={'#1D4ED8'} />
           </TouchableOpacity>
         </View>
 

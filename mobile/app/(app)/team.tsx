@@ -310,7 +310,7 @@ export default function TeamScreen() {
           </View>
           <View style={styles.summaryCol}>
             <Text style={styles.summaryLabel}>{i18n.t('team.active','Active')} </Text>
-            <Text style={[styles.summaryValue, { color: '#059669' }]}>
+            <Text style={[styles.summaryValue, { color: '#0D5CAB' }]}>
               {teamSummary.active_members || teamMembers.filter((m: any) => m.is_active || m.status === 'ACTIVE').length}
             </Text>
           </View>
@@ -403,7 +403,7 @@ export default function TeamScreen() {
               />
 
               <View style={styles.infoBox}>
-                <Icon name="info" size={16} color="#3B82F6" />
+                <Icon name="info" size={16} color="#0D5CAB" />
                 <Text style={styles.infoText}>
                   An invitation with login credentials will be sent to the team member via SMS and email.
                 </Text>
@@ -558,7 +558,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     fontWeight: '700',
   },
   statusTextActive: {
-    color: '#065F46',
+    color: '#0D5CAB',
   },
   statusTextInactive: {
     color: '#4B5563',

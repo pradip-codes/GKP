@@ -27,7 +27,7 @@ const DEFAULT_TRAVEL_TYPES: TravelType[] = [
     title: 'Flight Booking',
     description: 'Domestic & International flights with zero convenience fees',
     icon: 'plane',
-    color: '#3B82F6',
+    color: '#008A60',
     bg: '#EFF6FF',
     tag: 'Cheapest Airfare',
   },

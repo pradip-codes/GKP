@@ -16,7 +16,7 @@ interface CategoryStats {
 }
 
 const categories = [
-  { id: 'credit-card', name: 'Credit Cards', icon: '💳', color: '#3B82F6' },
+  { id: 'credit-card', name: 'Credit Cards', icon: '💳', color: '#008A60' },
   { id: 'personal-loan', name: 'Personal Loans', icon: '💰', color: '#10B981' },
   { id: 'business-loan', name: 'Business Loans', icon: '🏢', color: '#F59E0B' },
   { id: 'insurance', name: 'Insurance', icon: '🛡️', color: '#8B5CF6' },

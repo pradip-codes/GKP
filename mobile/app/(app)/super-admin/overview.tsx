@@ -28,10 +28,10 @@ import { useTranslation } from 'react-i18next';
 type TabId = 'overview' | 'customers' | 'partners' | 'employees' | 'team' | 'applications' | 'admins' | 'financials';
 
 // Home-page teal palette
-const TEAL = '#1B74BB';
-const TEAL_DARK = '#0851A1';
-const TEAL_MID = '#3B82F6';
-const TEAL_LIGHT = '#60A5FA';
+const TEAL = '#1D4ED8';
+const TEAL_DARK = '#1D4ED8';
+const TEAL_MID = '#1D4ED8';
+const TEAL_LIGHT = '#1D4ED8';
 const TEAL_DEEP = '#0A4E8C';
 
 const inr = (n: any) => `₹${parseFloat(n || 0).toLocaleString('en-IN')}`;
@@ -233,7 +233,7 @@ export default function SuperAdminOverviewScreen() {
     { label: 'Pending KYC', value: stats.pendingKycPartners, color: '#F97316', tab: 'partners' as TabId },
     { label: 'Total Leads', value: stats.totalApps, color: TEAL, tab: 'applications' as TabId },
     { label: 'Pending Leads', value: stats.pendingApps, color: '#EAB308', tab: 'applications' as TabId },
-    { label: 'Approved Leads', value: stats.approvedApps, color: '#059669', tab: 'applications' as TabId },
+    { label: 'Approved Leads', value: stats.approvedApps, color: '#1D4ED8', tab: 'applications' as TabId },
     { label: 'Rejected Leads', value: stats.rejectedApps, color: '#EF4444', tab: 'applications' as TabId },
     { label: 'Total Withdrawals', value: inr(stats.totalWithdrawalAmount), color: TEAL_DEEP, tab: 'financials' as TabId },
     { label: 'Pending Withdrawals', value: stats.pendingWithdrawals, color: '#EC4899', tab: 'financials' as TabId },
@@ -242,7 +242,7 @@ export default function SuperAdminOverviewScreen() {
     { label: 'Total Partners', value: stats.partners, color: TEAL, tab: 'partners' as TabId },
     { label: 'Total Commission', value: inr(stats.totalCommission), color: '#7C3AED', tab: 'financials' as TabId },
     { label: 'Commission Pending', value: inr(stats.commissionPending), color: '#F59E0B', tab: 'financials' as TabId },
-    { label: 'Approved Withdrawal Value', value: inr(stats.totalWithdrawalAmount), color: '#059669', tab: 'financials' as TabId },
+    { label: 'Approved Withdrawal Value', value: inr(stats.totalWithdrawalAmount), color: '#1D4ED8', tab: 'financials' as TabId },
     { label: 'Pending Withdrawal Value', value: inr(stats.pendingWithdrawalAmount), color: '#EC4899', tab: 'financials' as TabId },
     { label: 'Total Customers', value: stats.customers, color: TEAL_LIGHT, tab: 'customers' as TabId },
   ];
@@ -275,7 +275,7 @@ export default function SuperAdminOverviewScreen() {
 
   const statusBadge = (s?: string) => {
     const v = (s || 'pending').toLowerCase();
-    const color = ['approved', 'commission_released', 'commission_received', 'completed'].includes(v) ? '#059669' : ['rejected', 'cancelled'].includes(v) ? '#EF4444' : '#F59E0B';
+    const color = ['approved', 'commission_released', 'commission_received', 'completed'].includes(v) ? '#1D4ED8' : ['rejected', 'cancelled'].includes(v) ? '#EF4444' : '#F59E0B';
     return (
       <View style={[styles.badge, { backgroundColor: color + '18' }]}>
         <Text style={[styles.badgeText, { color }]}>{(s || 'PENDING').toUpperCase()}</Text>
@@ -500,11 +500,11 @@ export default function SuperAdminOverviewScreen() {
                   </Text>
                   <Text style={{ fontSize: 11, color: textMuted }} numberOfLines={1}>{p.email} {p.mobile ? `• ${p.mobile}` : ''}</Text>
                   <View style={{ flexDirection: 'row', gap: 6, marginTop: 4 }}>
-                    <View style={[styles.badge, { backgroundColor: (p.kyc_status === 'approved' ? '#059669' : '#EA580C') + '18' }]}>
-                      <Text style={[styles.badgeText, { color: p.kyc_status === 'approved' ? '#059669' : '#EA580C' }]}>{(p.kyc_status || 'PENDING').toUpperCase()}</Text>
+                    <View style={[styles.badge, { backgroundColor: (p.kyc_status === 'approved' ? '#1D4ED8' : '#EA580C') + '18' }]}>
+                      <Text style={[styles.badgeText, { color: p.kyc_status === 'approved' ? '#1D4ED8' : '#EA580C' }]}>{(p.kyc_status || 'PENDING').toUpperCase()}</Text>
                     </View>
-                    <View style={[styles.badge, { backgroundColor: ((p.account_status || p.status) === 'active' ? '#059669' : '#EF4444') + '18' }]}>
-                      <Text style={[styles.badgeText, { color: (p.account_status || p.status) === 'active' ? '#059669' : '#EF4444' }]}>{(p.account_status || p.status || 'ACTIVE').toUpperCase()}</Text>
+                    <View style={[styles.badge, { backgroundColor: ((p.account_status || p.status) === 'active' ? '#1D4ED8' : '#EF4444') + '18' }]}>
+                      <Text style={[styles.badgeText, { color: (p.account_status || p.status) === 'active' ? '#1D4ED8' : '#EF4444' }]}>{(p.account_status || p.status || 'ACTIVE').toUpperCase()}</Text>
                     </View>
                   </View>
                 </View>
@@ -604,7 +604,7 @@ export default function SuperAdminOverviewScreen() {
                   <View style={{ flexDirection: 'row', gap: 6, marginTop: 4, alignItems: 'center' }}>
                     {processBadge(a.process_type)}
                     {statusBadge(a.status)}
-                    {!!a.commission_amount && <Text style={{ fontSize: 11, fontWeight: '800', color: '#059669' }}>{inr(a.commission_amount)}</Text>}
+                    {!!a.commission_amount && <Text style={{ fontSize: 11, fontWeight: '800', color: '#1D4ED8' }}>{inr(a.commission_amount)}</Text>}
                   </View>
                 </View>
                 <TouchableOpacity style={styles.viewBtn} onPress={() => handleViewTrace(a)}>
@@ -672,7 +672,7 @@ export default function SuperAdminOverviewScreen() {
                     </Text>
                   </View>
                   <View style={{ alignItems: 'flex-end' }}>
-                    <Text style={{ fontSize: 13, fontWeight: '900', color: parseFloat(r.amount || 0) < 0 ? '#EF4444' : '#059669' }}>
+                    <Text style={{ fontSize: 13, fontWeight: '900', color: parseFloat(r.amount || 0) < 0 ? '#EF4444' : '#1D4ED8' }}>
                       {parseFloat(r.amount || 0) < 0 ? '-' : '+'}{inr(Math.abs(parseFloat(r.amount || 0)))}
                     </Text>
                     {statusBadge(r.status)}

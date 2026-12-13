@@ -671,7 +671,7 @@ const modalActionStyles = StyleSheet.create({
 const getStatusColor = (status?: string) => {
   switch ((status || '').toUpperCase()) {
     case 'EMPLOYEE_CREATED': return '#10B981';
-    case 'SELECTED': return '#3B82F6';
+    case 'SELECTED': return '#EA580C';
     case 'INTERVIEWED': return '#8B5CF6';
     case 'INTERVIEW_PENDING': return '#F59E0B';
     case 'REGISTERED': return '#6B7280';

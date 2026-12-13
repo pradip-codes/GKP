@@ -193,7 +193,7 @@ export default function EmployeePayrollScreen() {
     const s = (status || '').toLowerCase();
     const map: Record<string, { bg: string; fg: string; label: string }> = {
       approved: { bg: '#DCFCE7', fg: '#166534', label: 'Approved' },
-      paid: { bg: '#DBEAFE', fg: '#1D4ED8', label: 'Paid' },
+      paid: { bg: '#DBEAFE', fg: '#047857', label: 'Paid' },
       pending: { bg: '#FEF3C7', fg: '#B45309', label: 'Pending' },
       rejected: { bg: '#FEE2E2', fg: '#991B1B', label: 'Rejected' },
       draft: { bg: '#F1F5F9', fg: '#475569', label: 'Draft' },

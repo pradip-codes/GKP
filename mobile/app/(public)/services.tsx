@@ -15,7 +15,7 @@ const services = [
     id: 'mobile-recharge',
     title: 'Mobile Recharge',
     icon: 'smartphone',
-    color: '#3B82F6',
+    color: '#008A60',
     description: 'Recharge any mobile operator instantly',
   },
   {
@@ -223,7 +223,7 @@ export default function ServicesScreen() {
               </View>
             ) : (
               <>
-                <View style={[styles.serviceHero, { backgroundColor: `${activeService?.color || '#3B82F6'}15` }]}>
+                <View style={[styles.serviceHero, { backgroundColor: `${activeService?.color || '#008A60'}15` }]}>
                   <Icon
                     name={activeService?.icon as any || 'zap'}
                     size={36}

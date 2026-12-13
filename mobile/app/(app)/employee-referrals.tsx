@@ -293,7 +293,7 @@ export default function EmployeeReferralsScreen() {
   if (loading) {
     return (
       <View style={styles.centerContainer}>
-        <ActivityIndicator size="large" color={isAdminOrHr ? '#1B74BB' : '#008A60'} />
+        <ActivityIndicator size="large" color={isAdminOrHr ? '#047857' : '#008A60'} />
         <Text style={styles.loadingText}>{i18n.t('employee_referrals.loading_referral_links','Loading Referrals...')} </Text>
       </View>
     );
@@ -321,20 +321,20 @@ export default function EmployeeReferralsScreen() {
             </Text>
           </View>
           <TouchableOpacity onPress={() => loadData(true)} style={styles.saRefreshBtn}>
-            <Icon name="refresh-cw" size={17} color="#1B74BB" />
+            <Icon name="refresh-cw" size={17} color="#047857" />
           </TouchableOpacity>
         </View>
 
         <ScrollView
           style={{ flex: 1 }}
           contentContainerStyle={styles.contentContainer}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadData(true)} colors={['#1B74BB']} />}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadData(true)} colors={['#047857']} />}
           keyboardShouldPersistTaps="handled"
         >
           {/* 5 Summary KPI Cards (Website Parity, Super Admin Theme) */}
           <View style={styles.saKpiGrid}>
             {[
-              { label: 'Total Referrals', value: refSummary.total ?? referrals.length, color: '#1B74BB' },
+              { label: 'Total Referrals', value: refSummary.total ?? referrals.length, color: '#047857' },
               { label: 'Link Verified', value: refSummary.verified ?? 0, color: '#008A60' },
               { label: 'Interview in Progress', value: refSummary.inPipeline ?? 0, color: '#D97706' },
               { label: 'Bonus Eligible', value: refSummary.bonusEligible ?? 0, color: '#6366F1' },
@@ -396,7 +396,7 @@ export default function EmployeeReferralsScreen() {
                   <View style={{ minWidth: '45%' }}>
                     <Text style={styles.refItemLabel}>Referral source</Text>
                     <Text style={[styles.refItemValue, { color: colors.text }]}>{r.referring_employee_name || '—'}</Text>
-                    {r.referral_code ? <Text style={[styles.refItemSub, { color: '#1B74BB', fontWeight: '700' }]}>{r.referral_code}</Text> : null}
+                    {r.referral_code ? <Text style={[styles.refItemSub, { color: '#047857', fontWeight: '700' }]}>{r.referral_code}</Text> : null}
                   </View>
                   <View style={{ minWidth: '45%' }}>
                     <Text style={styles.refItemLabel}>Assigned HR</Text>
@@ -424,7 +424,7 @@ export default function EmployeeReferralsScreen() {
                         disabled={actionId === r.id}
                         onPress={() => setAssignModalReferral(r)}
                       >
-                        <Icon name="user-plus" size={13} color="#1B74BB" />
+                        <Icon name="user-plus" size={13} color="#047857" />
                         <Text style={styles.saAssignBtnText}>Assign to HR</Text>
                       </TouchableOpacity>
                     )}
@@ -459,7 +459,7 @@ export default function EmployeeReferralsScreen() {
                   <TouchableOpacity
                     key={String(n)}
                     onPress={() => { setRefPageSize(n); setRefPage(1); }}
-                    style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, backgroundColor: refPageSize === n ? '#1B74BB' : (isDark ? '#1E293B' : '#E2E8F0') }}
+                    style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, backgroundColor: refPageSize === n ? '#047857' : (isDark ? '#1E293B' : '#E2E8F0') }}
                   >
                     <Text style={{ fontSize: 11, fontWeight: '700', color: refPageSize === n ? '#fff' : colors.text }}>{n === 'ALL' ? 'All' : n}</Text>
                   </TouchableOpacity>
@@ -471,14 +471,14 @@ export default function EmployeeReferralsScreen() {
                   <TouchableOpacity
                     disabled={refSafePage <= 1}
                     onPress={() => setRefPage((p) => Math.max(1, p - 1))}
-                    style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 8, backgroundColor: refSafePage <= 1 ? (isDark ? '#1E293B' : '#E2E8F0') : '#1B74BB' }}
+                    style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 8, backgroundColor: refSafePage <= 1 ? (isDark ? '#1E293B' : '#E2E8F0') : '#047857' }}
                   >
                     <Text style={{ color: refSafePage <= 1 ? colors.textLight : '#fff', fontWeight: '700', fontSize: 12 }}>Previous</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
                     disabled={refSafePage >= refTotalPages}
                     onPress={() => setRefPage((p) => Math.min(refTotalPages, p + 1))}
-                    style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 8, backgroundColor: refSafePage >= refTotalPages ? (isDark ? '#1E293B' : '#E2E8F0') : '#1B74BB' }}
+                    style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 8, backgroundColor: refSafePage >= refTotalPages ? (isDark ? '#1E293B' : '#E2E8F0') : '#047857' }}
                   >
                     <Text style={{ color: refSafePage >= refTotalPages ? colors.textLight : '#fff', fontWeight: '700', fontSize: 12 }}>Next</Text>
                   </TouchableOpacity>
@@ -511,7 +511,7 @@ export default function EmployeeReferralsScreen() {
                       disabled={actionId === assignModalReferral?.id}
                       onPress={() => assignModalReferral && handleAssignHr(assignModalReferral.id, hr.id)}
                     >
-                      <Icon name="user-check" size={16} color="#1B74BB" />
+                      <Icon name="user-check" size={16} color="#047857" />
                       <Text style={[styles.hrOptionText, { color: colors.text }]}>{hr.full_name}</Text>
                     </TouchableOpacity>
                   ))
@@ -982,13 +982,13 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     paddingVertical: 8,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#1B74BB',
-    backgroundColor: '#1B74BB15',
+    borderColor: '#047857',
+    backgroundColor: '#04785715',
   },
   saAssignBtnText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#1B74BB',
+    color: '#047857',
   },
   saCreditBtn: {
     flexDirection: 'row',

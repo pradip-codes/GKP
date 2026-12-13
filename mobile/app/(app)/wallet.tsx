@@ -274,7 +274,7 @@ export default function WalletScreen() {
   const breakdown = [
     { name: 'Available Balance', value: availableBal, color: '#10B981', pct: (availableBal / totalSum) * 100 },
     { name: 'Pending Withdrawals', value: pendingWithdrawalAmt, color: '#F97316', pct: (pendingWithdrawalAmt / totalSum) * 100 },
-    { name: 'Settled Payouts', value: settledPayouts, color: '#2563EB', pct: (settledPayouts / totalSum) * 100 },
+    { name: 'Settled Payouts', value: settledPayouts, color: '#008A60', pct: (settledPayouts / totalSum) * 100 },
     { name: 'Hold Commissions', value: holdBal, color: '#8B5CF6', pct: (holdBal / totalSum) * 100 },
   ];
 
@@ -318,7 +318,7 @@ export default function WalletScreen() {
     { label: 'Available Balance', value: formatINR(availableBal), sub: 'Withdrawable Balance', icon: 'wallet', color: '#10B981' },
     { label: 'Pending Withdrawals', value: formatINR(pendingWithdrawalAmt), sub: `${pendingWithdrawalList.length} Request${pendingWithdrawalList.length === 1 ? '' : 's'} Pending`, icon: 'clock', color: '#F97316' },
     { label: 'Total Earnings', value: formatINR(totalEarnings), sub: 'Lifetime Gross Earnings', icon: 'trending-up', color: '#8B5CF6' },
-    { label: 'Settled Payouts', value: formatINR(settledPayouts), sub: 'Disbursed to Bank Account', icon: 'cash', color: '#2563EB' },
+    { label: 'Settled Payouts', value: formatINR(settledPayouts), sub: 'Disbursed to Bank Account', icon: 'cash', color: '#008A60' },
     { label: 'Success Rate', value: `${successRate}%`, sub: 'Payout Success Rate', icon: 'analytics', color: '#06B6D4' },
   ];
 

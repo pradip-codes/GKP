@@ -25,7 +25,7 @@ const insuranceTypes = [
     title: 'Life Insurance',
     description: 'Secure your family\'s financial future',
     icon: 'shield',
-    color: '#3B82F6',
+    color: '#008A60',
     bg: '#EFF6FF',
   },
   {

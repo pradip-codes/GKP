@@ -129,7 +129,7 @@ const getPerformanceStageStatus = (value: any): 'pending' | 'approved' | null =>
 const HR_MODULES = [
   { id: 'incentive', title: 'My Incentive', desc: 'Earnings, contests, bonus ledger & commission payouts', icon: 'gift', color: '#EC4899', bg: '#FCE7F3', route: '/(app)/employee-incentives' },
   { id: 'salary', title: 'My Salary', desc: 'Monthly salary structure, base pay, earnings & deductions', icon: 'cash', color: '#059669', bg: '#E8F7EF', route: '/(app)/employee-payroll?tab=salary' },
-  { id: 'payslip', title: 'Payslip', desc: 'Download, print & view official monthly salary payslips', icon: 'receipt', color: '#3B82F6', bg: '#EAF2FF', route: '/(app)/employee-payroll?tab=payslips' },
+  { id: 'payslip', title: 'Payslip', desc: 'Download, print & view official monthly salary payslips', icon: 'receipt', color: '#047857', bg: '#EAF2FF', route: '/(app)/employee-payroll?tab=payslips' },
   { id: 'document', title: 'Document', desc: 'Payroll documents, PF statements, tax Form-16 & HR certificates', icon: 'folder', color: '#8B5CF6', bg: '#F1EBFF', route: '/(app)/employee-payroll?tab=documents' },
   { id: 'report', title: 'Report', desc: 'Sales performance reports, card sales & operational insights', icon: 'stats-chart', color: '#F59E0B', bg: '#FFF1DF', route: '/(app)/employee-sales-report' },
 ];
@@ -296,7 +296,7 @@ export default function EmployeeDashboardScreen() {
   const isPunchedIn = !!todayAttendance?.check_in_time;
   const isPunchedOut = !!todayAttendance?.check_out_time;
   const attStatusLabel = isPunchedOut ? 'Completed' : isPunchedIn ? 'Working' : 'Not Marked';
-  const attStatusColor = isPunchedOut ? '#065F46' : isPunchedIn ? '#1D4ED8' : '#92400E';
+  const attStatusColor = isPunchedOut ? '#065F46' : isPunchedIn ? '#047857' : '#92400E';
   const attStatusBg = isPunchedOut ? '#D1FAE5' : isPunchedIn ? '#DBEAFE' : '#FEF3C7';
   const attSubtitle = isPunchedOut
     ? 'Attendance completed for today'
@@ -669,7 +669,7 @@ export default function EmployeeDashboardScreen() {
         {[
           { icon: 'card', color: '#8B5CF6', bg: '#F1EBFF', title: 'Credit Cards', desc: 'Premium pre-approved credit cards', route: '/(app)/employee-credit-cards' },
           { icon: 'cash', color: '#059669', bg: '#E8F7EF', title: 'Personal Loan', desc: 'Instant disbursement with lowest rate', route: '/(app)/employee-loans' },
-          { icon: 'card', color: '#3B82F6', bg: '#EAF2FF', title: 'Loan on Credit Card', desc: 'Instant limit-backed cash loans', route: '/(app)/employee-loan-on-card' },
+          { icon: 'card', color: '#047857', bg: '#EAF2FF', title: 'Loan on Credit Card', desc: 'Instant limit-backed cash loans', route: '/(app)/employee-loan-on-card' },
           { icon: 'phone-portrait', color: '#F59E0B', bg: '#FFF1DF', title: 'Smart EMI', desc: 'Convert transactions to monthly EMI', route: '/(app)/employee-smart-emi' },
           { icon: 'shield', color: '#F97316', bg: '#FFF1DF', title: 'Insurance', desc: 'Life, health & vehicle insurance', route: '/(app)/employee-insurance' },
           { icon: 'business', color: '#0D9488', bg: '#CCFBF1', title: 'All Loans', desc: 'Business, home & collateral loans', route: '/(app)/employee-loans' },
@@ -700,7 +700,7 @@ export default function EmployeeDashboardScreen() {
           { icon: 'file-text', color: '#8B5CF6', bg: '#F1EBFF', title: 'My Applications', desc: 'Track and submit client applications', route: '/(app)/applications' },
           { icon: 'calendar', color: '#059669', bg: '#E8F7EF', title: 'Mark Attendance', desc: 'Daily check-in & check-out', route: '/(app)/attendance' },
           { icon: 'stats-chart', color: '#F59E0B', bg: '#FFF1DF', title: 'View Sales Report', desc: 'Commission & performance insights', route: '/(app)/employee-sales-report' },
-          { icon: 'people', color: '#3B82F6', bg: '#EAF2FF', title: 'My Team', desc: 'Team members & partner network', route: '/(app)/employee-team' },
+          { icon: 'people', color: '#047857', bg: '#EAF2FF', title: 'My Team', desc: 'Team members & partner network', route: '/(app)/employee-team' },
           { icon: 'gift', color: '#EC4899', bg: '#FCE7F3', title: 'My Incentives', desc: 'Earnings, contests & bonus ledger', route: '/(app)/employee-incentives' },
           { icon: 'chatbubble', color: '#6366F1', bg: '#EEF2FF', title: 'Team Messenger', desc: 'Direct staff messaging & queries', route: '/(app)/messenger' },
         ].map((action) => (

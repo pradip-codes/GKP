@@ -747,8 +747,8 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     borderColor: '#E2E8F0',
   },
   productChipSelected: {
-    backgroundColor: '#2563EB',
-    borderColor: '#1D4ED8',
+    backgroundColor: '#008A60',
+    borderColor: '#008A60',
   },
   productChipText: {
     fontSize: 12,
@@ -774,8 +774,8 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     borderColor: 'transparent',
   },
   processCardSelected: {
-    backgroundColor: '#2563EB',
-    borderColor: '#1D4ED8',
+    backgroundColor: '#008A60',
+    borderColor: '#008A60',
   },
   processNumber: {
     width: 24,
@@ -856,8 +856,8 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     borderColor: '#E2E8F0',
   },
   businessTypeChipSelected: {
-    backgroundColor: '#2563EB',
-    borderColor: '#1D4ED8',
+    backgroundColor: '#008A60',
+    borderColor: '#008A60',
   },
   businessTypeText: {
     fontSize: 11,
@@ -882,8 +882,8 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     alignItems: 'center',
   },
   checkboxChecked: {
-    backgroundColor: '#2563EB',
-    borderColor: '#1D4ED8',
+    backgroundColor: '#008A60',
+    borderColor: '#008A60',
   },
   termsText: {
     fontSize: 12,
@@ -895,7 +895,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     color: '#64748B',
   },
   submitBtn: {
-    backgroundColor: '#2563EB',
+    backgroundColor: '#008A60',
     paddingVertical: 14,
     borderRadius: 10,
     alignItems: 'center',
@@ -961,7 +961,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     marginBottom: 12,
   },
   verifyButton: {
-    backgroundColor: '#2563EB',
+    backgroundColor: '#008A60',
   },
   modalButtonText: {
     color: '#FFFFFF',
@@ -974,7 +974,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     marginBottom: 8,
   },
   resendButtonText: {
-    color: '#2563EB',
+    color: '#008A60',
     fontSize: typography.sizes.sm,
     fontWeight: '600',
   },
@@ -989,7 +989,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   },
   linkText: {
     fontSize: typography.sizes.sm,
-    color: '#2563EB',
+    color: '#008A60',
     backgroundColor: '#F8FAFC',
     borderWidth: 1,
     borderColor: '#CBD5E1',

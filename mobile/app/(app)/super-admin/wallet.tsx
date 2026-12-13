@@ -311,14 +311,14 @@ export default function SuperAdminWalletScreen() {
           style={{ padding: 7, borderRadius: 8, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.border }}
           onPress={onRefresh}
         >
-          <Icon name="refresh-cw" size={16} color="#1B74BB" />
+          <Icon name="refresh-cw" size={16} color="#1D4ED8" />
         </TouchableOpacity>
       </View>
 
       <ScrollView
         style={{ flex: 1 }}
         contentContainerStyle={{ paddingBottom: 48 }}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#1B74BB']} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#1D4ED8']} />}
         keyboardShouldPersistTaps="handled"
       >
       {/* Tab Navigation */}
@@ -334,8 +334,8 @@ export default function SuperAdminWalletScreen() {
             style={[
               styles.tabButton,
               {
-                backgroundColor: activeTab === tab.id ? '#1B74BB' : colors.card,
-                borderColor: activeTab === tab.id ? '#1B74BB' : colors.border,
+                backgroundColor: activeTab === tab.id ? '#1D4ED8' : colors.card,
+                borderColor: activeTab === tab.id ? '#1D4ED8' : colors.border,
               },
             ]}
             onPress={() => setActiveTab(tab.id as any)}
@@ -372,7 +372,7 @@ export default function SuperAdminWalletScreen() {
         <View style={styles.kpiRow}>
           <View style={styles.miniKpi}>
             <Text style={styles.miniKpiLabel}>{i18n.t('wallet.total_disbursed','Total Disbursed')} </Text>
-            <Text style={[styles.miniKpiValue, { color: '#008A60' }]}>
+            <Text style={[styles.miniKpiValue, { color: '#1D4ED8' }]}>
               ₹{(overview?.total_paid_out || overview?.totalPaidOut || 0).toLocaleString('en-IN')}
             </Text>
           </View>
@@ -387,7 +387,7 @@ export default function SuperAdminWalletScreen() {
         {/* RazorpayX live balance — website parity */}
         <View style={styles.miniKpi}>
           <Text style={styles.miniKpiLabel}>RazorpayX Live Balance</Text>
-          <Text style={[styles.miniKpiValue, { color: '#1B74BB' }]}>
+          <Text style={[styles.miniKpiValue, { color: '#1D4ED8' }]}>
             {razorpayBalance !== null ? `₹${razorpayBalance.toLocaleString('en-IN')}` : '—'}
           </Text>
         </View>
@@ -396,10 +396,10 @@ export default function SuperAdminWalletScreen() {
       {/* Action row — Manual Adjust + Export (website parity) */}
       <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: spacing.md, marginBottom: 8 }}>
         <TouchableOpacity style={styles.actionRowBtn} onPress={() => setManualModalVisible(true)}>
-          <Icon name="plus-circle" size={15} color="#1B74BB" />
+          <Icon name="plus-circle" size={15} color="#1D4ED8" />
           <Text style={styles.actionRowBtnText}>Manual Adjust</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={[styles.actionRowBtn, { backgroundColor: '#1B74BB', borderColor: '#1B74BB' }]} onPress={handleExportCsv} disabled={exporting}>
+        <TouchableOpacity style={[styles.actionRowBtn, { backgroundColor: '#1D4ED8', borderColor: '#1D4ED8' }]} onPress={handleExportCsv} disabled={exporting}>
           {exporting ? <ActivityIndicator size="small" color="#fff" /> : <Icon name="download" size={15} color="#fff" />}
           <Text style={[styles.actionRowBtnText, { color: '#fff' }]}>Export CSV</Text>
         </TouchableOpacity>
@@ -423,7 +423,7 @@ export default function SuperAdminWalletScreen() {
       {/* Withdrawals List */}
       {loading ? (
         <View style={styles.centered}>
-          <ActivityIndicator size="large" color={'#1B74BB'} />
+          <ActivityIndicator size="large" color={'#1D4ED8'} />
           <Text style={styles.loadingText}>{i18n.t('wallet.loading_settlements','Loading settlements...')} </Text>
         </View>
       ) : (
@@ -537,7 +537,7 @@ export default function SuperAdminWalletScreen() {
                   <TouchableOpacity
                     key={String(n)}
                     onPress={() => { setWPageSize(n); setWPage(1); }}
-                    style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, backgroundColor: wPageSize === n ? '#1B74BB' : (isDark ? '#1E293B' : '#E2E8F0') }}
+                    style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, backgroundColor: wPageSize === n ? '#1D4ED8' : (isDark ? '#1E293B' : '#E2E8F0') }}
                   >
                     <Text style={{ fontSize: 11, fontWeight: '700', color: wPageSize === n ? '#fff' : colors.text }}>{n === 'ALL' ? 'All' : n}</Text>
                   </TouchableOpacity>
@@ -549,14 +549,14 @@ export default function SuperAdminWalletScreen() {
                   <TouchableOpacity
                     disabled={wSafePage <= 1}
                     onPress={() => setWPage((p) => Math.max(1, p - 1))}
-                    style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 8, backgroundColor: wSafePage <= 1 ? (isDark ? '#1E293B' : '#E2E8F0') : '#1B74BB' }}
+                    style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 8, backgroundColor: wSafePage <= 1 ? (isDark ? '#1E293B' : '#E2E8F0') : '#1D4ED8' }}
                   >
                     <Text style={{ color: wSafePage <= 1 ? colors.textLight : '#fff', fontWeight: '700', fontSize: 12 }}>Previous</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
                     disabled={wSafePage >= wTotalPages}
                     onPress={() => setWPage((p) => Math.min(wTotalPages, p + 1))}
-                    style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 8, backgroundColor: wSafePage >= wTotalPages ? (isDark ? '#1E293B' : '#E2E8F0') : '#1B74BB' }}
+                    style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 8, backgroundColor: wSafePage >= wTotalPages ? (isDark ? '#1E293B' : '#E2E8F0') : '#1D4ED8' }}
                   >
                     <Text style={{ color: wSafePage >= wTotalPages ? colors.textLight : '#fff', fontWeight: '700', fontSize: 12 }}>Next</Text>
                   </TouchableOpacity>
@@ -572,7 +572,7 @@ export default function SuperAdminWalletScreen() {
       ) : (
       <View style={[styles.contentList, { padding: spacing.md }]}>
         {tabLoading ? (
-          <ActivityIndicator size="large" color="#1B74BB" style={{ marginTop: 40 }} />
+          <ActivityIndicator size="large" color="#1D4ED8" style={{ marginTop: 40 }} />
         ) : activeTab === 'commissions' ? (
           <>
             <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
@@ -589,10 +589,10 @@ export default function SuperAdminWalletScreen() {
                     <Text style={styles.partnerName}>{c.partner_name || c.name || c.partner_id || 'Commission'}</Text>
                     <Text style={styles.reqSub}>{c.product || c.type || c.source || ''} • {c.created_at ? new Date(c.created_at).toLocaleDateString('en-IN') : ''}</Text>
                   </View>
-                  <Text style={{ fontSize: 15, fontWeight: '800', color: '#1B74BB' }}>₹{(c.amount || c.commission_amount || 0).toLocaleString('en-IN')}</Text>
+                  <Text style={{ fontSize: 15, fontWeight: '800', color: '#1D4ED8' }}>₹{(c.amount || c.commission_amount || 0).toLocaleString('en-IN')}</Text>
                 </View>
                 {commSubTab === 'pending' && (
-                  <TouchableOpacity style={[styles.actionBtn, { backgroundColor: '#059669', alignSelf: 'flex-end', marginTop: 8 }]} onPress={() => releaseCommission(c.id)}>
+                  <TouchableOpacity style={[styles.actionBtn, { backgroundColor: '#1D4ED8', alignSelf: 'flex-end', marginTop: 8 }]} onPress={() => releaseCommission(c.id)}>
                     <Icon name="check" size={13} color="#fff" />
                     <Text style={styles.actionBtnText}>Release</Text>
                   </TouchableOpacity>
@@ -610,7 +610,7 @@ export default function SuperAdminWalletScreen() {
                 ['Total', incKpi.total ?? incKpi.total_count ?? incentives.length],
               ].map(([l, v]) => (
                 <View key={l as string} style={{ flex: 1, backgroundColor: colors.card, borderRadius: 8, borderWidth: 1, borderColor: colors.border, padding: 10, alignItems: 'center' }}>
-                  <Text style={{ fontSize: 15, fontWeight: '800', color: '#1B74BB' }}>{v}</Text>
+                  <Text style={{ fontSize: 15, fontWeight: '800', color: '#1D4ED8' }}>{v}</Text>
                   <Text style={{ fontSize: 9, fontWeight: '700', color: colors.textLight }}>{l}</Text>
                 </View>
               ))}
@@ -629,10 +629,10 @@ export default function SuperAdminWalletScreen() {
                     <Text style={styles.partnerName}>{inc.employee_name || inc.name || inc.employee_id || 'Incentive'}</Text>
                     <Text style={styles.reqSub}>{inc.type || inc.reason || ''} • {(inc.status || '').toUpperCase()}</Text>
                   </View>
-                  <Text style={{ fontSize: 15, fontWeight: '800', color: '#1B74BB' }}>₹{(inc.amount || 0).toLocaleString('en-IN')}</Text>
+                  <Text style={{ fontSize: 15, fontWeight: '800', color: '#1D4ED8' }}>₹{(inc.amount || 0).toLocaleString('en-IN')}</Text>
                 </View>
                 {['PENDING', 'HOLD', 'ON_HOLD', 'IN_REVIEW'].includes((inc.status || '').toUpperCase()) && (
-                  <TouchableOpacity style={[styles.actionBtn, { backgroundColor: '#059669', alignSelf: 'flex-end', marginTop: 8 }]} onPress={() => updateIncentiveStatus(inc.id, 'RELEASED')}>
+                  <TouchableOpacity style={[styles.actionBtn, { backgroundColor: '#1D4ED8', alignSelf: 'flex-end', marginTop: 8 }]} onPress={() => updateIncentiveStatus(inc.id, 'RELEASED')}>
                     <Text style={styles.actionBtnText}>Mark Paid</Text>
                   </TouchableOpacity>
                 )}
@@ -648,7 +648,7 @@ export default function SuperAdminWalletScreen() {
                     <Text style={styles.partnerName}>{t.member_name || t.name || t.team_member_id || 'Member'}</Text>
                     <Text style={styles.reqSub}>{t.role || t.level || ''} • {t.created_at ? new Date(t.created_at).toLocaleDateString('en-IN') : ''}</Text>
                   </View>
-                  <Text style={{ fontSize: 15, fontWeight: '800', color: '#1B74BB' }}>₹{(t.amount || t.commission || 0).toLocaleString('en-IN')}</Text>
+                  <Text style={{ fontSize: 15, fontWeight: '800', color: '#1D4ED8' }}>₹{(t.amount || t.commission || 0).toLocaleString('en-IN')}</Text>
                 </View>
                 <Text style={styles.reqSub}>Rate: {t.commission_rate ?? t.rate ?? '—'}% • Status: {(t.status || 'PENDING').toUpperCase()}</Text>
               </Card>
@@ -685,10 +685,10 @@ export default function SuperAdminWalletScreen() {
                     <Text style={styles.partnerName}>{f.partner_name || f.requested_by || 'Request'}</Text>
                     <Text style={styles.reqSub}>{f.created_at ? new Date(f.created_at).toLocaleDateString('en-IN') : ''} • {(f.status || 'PENDING').toUpperCase()}</Text>
                   </View>
-                  <Text style={{ fontSize: 15, fontWeight: '800', color: '#1B74BB' }}>₹{(f.amount || 0).toLocaleString('en-IN')}</Text>
+                  <Text style={{ fontSize: 15, fontWeight: '800', color: '#1D4ED8' }}>₹{(f.amount || 0).toLocaleString('en-IN')}</Text>
                 </View>
                 {['PENDING', 'REQUESTED'].includes((f.status || '').toUpperCase()) && (
-                  <TouchableOpacity style={[styles.actionBtn, { backgroundColor: '#059669', alignSelf: 'flex-end', marginTop: 8 }]} onPress={() => Alert.alert('Approve', 'Approve this fund request?', [
+                  <TouchableOpacity style={[styles.actionBtn, { backgroundColor: '#1D4ED8', alignSelf: 'flex-end', marginTop: 8 }]} onPress={() => Alert.alert('Approve', 'Approve this fund request?', [
                     { text: 'Cancel', style: 'cancel' },
                     { text: 'Approve', onPress: async () => { try { await apiClient.post(`/wallet/admin/fund-requests/${f.id}/approve`); loadWalletData(); } catch (e: any) { Alert.alert('Error', e?.response?.data?.message || 'Failed'); } } },
                   ])}>
@@ -707,7 +707,7 @@ export default function SuperAdminWalletScreen() {
                     <Text style={styles.partnerName}>{l.description || l.type || 'Transaction'}</Text>
                     <Text style={styles.reqSub}>{l.partner_name || l.user_name || ''} • {l.created_at ? new Date(l.created_at).toLocaleDateString('en-IN') : ''}</Text>
                   </View>
-                  <Text style={{ fontSize: 15, fontWeight: '800', color: (l.type || '').toLowerCase() === 'credit' ? '#059669' : '#DC2626' }}>
+                  <Text style={{ fontSize: 15, fontWeight: '800', color: (l.type || '').toLowerCase() === 'credit' ? '#1D4ED8' : '#DC2626' }}>
                     {(l.type || '').toLowerCase() === 'credit' ? '+' : '−'}₹{(Math.abs(l.amount || 0)).toLocaleString('en-IN')}
                   </Text>
                 </View>
@@ -733,7 +733,7 @@ export default function SuperAdminWalletScreen() {
               {(['credit', 'debit'] as const).map((t) => (
                 <TouchableOpacity
                   key={t}
-                  style={[styles.typeBtn, manualType === t && { backgroundColor: t === 'credit' ? '#059669' : '#DC2626', borderColor: t === 'credit' ? '#059669' : '#DC2626' }]}
+                  style={[styles.typeBtn, manualType === t && { backgroundColor: t === 'credit' ? '#1D4ED8' : '#DC2626', borderColor: t === 'credit' ? '#1D4ED8' : '#DC2626' }]}
                   onPress={() => setManualType(t)}
                 >
                   <Text style={[styles.typeBtnText, manualType === t && { color: '#fff' }]}>{t === 'credit' ? 'Credit +' : 'Debit −'}</Text>
@@ -754,7 +754,7 @@ export default function SuperAdminWalletScreen() {
               <TouchableOpacity style={styles.modalCancelBtn} onPress={() => setManualModalVisible(false)} disabled={manualLoading}>
                 <Text style={styles.modalCancelText}>Cancel</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={[styles.modalConfirmBtn, { backgroundColor: manualType === 'credit' ? '#059669' : '#DC2626' }]} onPress={handleManualAdjust} disabled={manualLoading}>
+              <TouchableOpacity style={[styles.modalConfirmBtn, { backgroundColor: manualType === 'credit' ? '#1D4ED8' : '#DC2626' }]} onPress={handleManualAdjust} disabled={manualLoading}>
                 {manualLoading ? <ActivityIndicator size="small" color="#fff" /> : <Text style={styles.modalConfirmText}>{manualType === 'credit' ? 'Credit' : 'Debit'}</Text>}
               </TouchableOpacity>
             </View>
@@ -938,7 +938,7 @@ const createThemedStyles = (dark: boolean) => {
     borderRadius: 6,
   },
   activeFilterBtn: {
-    backgroundColor: `${'#1B74BB'}15`,
+    backgroundColor: `${'#1D4ED8'}15`,
   },
   filterBtnText: {
     fontSize: 12,
@@ -946,7 +946,7 @@ const createThemedStyles = (dark: boolean) => {
     color: C.textLight,
   },
   activeFilterBtnText: {
-    color: '#1B74BB',
+    color: '#1D4ED8',
     fontWeight: '700',
   },
   centered: {
@@ -1001,7 +1001,7 @@ const createThemedStyles = (dark: boolean) => {
   avatarText: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#1B74BB',
+    color: '#1D4ED8',
   },
   partnerName: {
     fontSize: 14,
@@ -1039,7 +1039,7 @@ const createThemedStyles = (dark: boolean) => {
   amountValue: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#1B74BB',
+    color: '#1D4ED8',
   },
   bankBox: {
     backgroundColor: C.bgTertiary,
@@ -1151,7 +1151,7 @@ const createThemedStyles = (dark: boolean) => {
     gap: 6,
     backgroundColor: C.card,
     borderWidth: 1,
-    borderColor: '#1B74BB',
+    borderColor: '#1D4ED8',
     borderRadius: 8,
     paddingHorizontal: 14,
     paddingVertical: 9,
@@ -1159,7 +1159,7 @@ const createThemedStyles = (dark: boolean) => {
   actionRowBtnText: {
     fontSize: 12,
     fontWeight: '800',
-    color: '#1B74BB',
+    color: '#1D4ED8',
   },
   typeBtn: {
     flex: 1,

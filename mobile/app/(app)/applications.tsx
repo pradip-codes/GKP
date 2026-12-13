@@ -98,7 +98,7 @@ export default function ApplicationsScreen() {
   const isCompact = width < 380;
   const isTablet = width >= 768;
   const isEmployeeRole = String(user?.role || '').toUpperCase() === 'EMPLOYEE';
-  const themeColor = isEmployeeRole ? '#008A60' : '#1B74BB';
+  const themeColor = isEmployeeRole ? '#008A60' : '#008A60';
   const { scope: scopeParam } = useLocalSearchParams<{ scope?: string }>();
   const isPartnerRole = user?.role === 'PARTNER' || user?.role === 'TEAM_MEMBER' || user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN';
   const [appScope, setAppScope] = useState<string>(scopeParam === 'team' && user?.role !== 'TEAM_MEMBER' ? 'team' : 'my');

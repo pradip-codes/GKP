@@ -18,7 +18,7 @@ import apiClient from '../services/api';
 // Super Admin palette — mirrors the website Super Admin WhatsApp page
 // (frontend/src/modules/super-admin/whatsapp/SuperAdminWhatsApp.jsx). The web
 // page uses a light surface (#F8FAFC / #FFFFFF) with the WhatsApp green accent
-// (#059669) and a dark gradient banner (#0F172A → #1E293B). Dark-mode values
+// (#1D4ED8) and a dark gradient banner (#0F172A → #1E293B). Dark-mode values
 // follow the Super Admin panel dark tokens for consistency on mobile.
 // ─────────────────────────────────────────────────────────────────────────────
 const getSAWAColors = (isDark: boolean) => ({
@@ -30,13 +30,13 @@ const getSAWAColors = (isDark: boolean) => ({
   textLight: isDark ? '#94A3B8' : '#64748B',
   border: isDark ? '#1E293B' : '#E2E8F0',
   borderLight: isDark ? '#334155' : '#F1F5F9',
-  green: isDark ? '#10B981' : '#059669',
-  greenDark: isDark ? '#059669' : '#047857',
+  green: isDark ? '#10B981' : '#1D4ED8',
+  greenDark: isDark ? '#1D4ED8' : '#1D4ED8',
   greenText: isDark ? '#34D399' : '#15803D',
   greenBg: isDark ? 'rgba(5,150,105,0.16)' : '#DCFCE7',
   bannerFrom: '#0F172A',
   bannerTo: '#1E293B',
-  blue: isDark ? '#60A5FA' : '#2563EB',
+  blue: isDark ? '#1D4ED8' : '#1D4ED8',
   blueBg: isDark ? 'rgba(37,99,235,0.16)' : '#EFF6FF',
   blueBorder: isDark ? '#1E40AF' : '#BFDBFE',
   amber: isDark ? '#FBBF24' : '#92400E',
@@ -518,8 +518,8 @@ export default function SuperAdminWhatsApp() {
 
   const statusColor = (st: string) => {
     const s = (st || '').toUpperCase();
-    if (s === 'SENT') return { color: isDark ? '#60A5FA' : '#1D4ED8', bg: isDark ? 'rgba(29,78,216,0.2)' : '#EFF6FF', label: '✓ Sent' };
-    if (s === 'DELIVERED') return { color: isDark ? '#34D399' : '#047857', bg: isDark ? 'rgba(4,120,87,0.2)' : '#ECFDF5', label: '✓✓ Delivered' };
+    if (s === 'SENT') return { color: isDark ? '#1D4ED8' : '#1D4ED8', bg: isDark ? 'rgba(29,78,216,0.2)' : '#EFF6FF', label: '✓ Sent' };
+    if (s === 'DELIVERED') return { color: isDark ? '#34D399' : '#1D4ED8', bg: isDark ? 'rgba(4,120,87,0.2)' : '#ECFDF5', label: '✓✓ Delivered' };
     if (s === 'READ') return { color: isDark ? '#4ADE80' : '#15803D', bg: isDark ? 'rgba(21,128,61,0.2)' : '#F0FDF4', label: '✓✓ Read' };
     if (s === 'FAILED') return { color: isDark ? '#F87171' : '#B91C1C', bg: isDark ? 'rgba(185,28,28,0.2)' : '#FEF2F2', label: '✕ Failed' };
     return { color: C.textLight, bg: C.chipBg, label: s };
@@ -1869,4 +1869,4 @@ const createStyles = (C: SAWAColors) =>
   });
 
 // The web page's info-box text uses a fixed dark blue; keep readable contrast in dark mode.
-const isDarkSafe = (C: SAWAColors) => (C.bg === '#F8FAFC' ? '#1E40AF' : '#93C5FD');
+const isDarkSafe = (C: SAWAColors) => (C.bg === '#F8FAFC' ? '#1E40AF' : '#1D4ED8');

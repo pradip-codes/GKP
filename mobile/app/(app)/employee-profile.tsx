@@ -42,7 +42,7 @@ const kycBadge = (state: string) => {
     case 'VERIFIED': return { bg: 'rgba(16,185,129,0.25)', border: '#10B981', color: '#34D399', label: 'KYC Verified' };
     case 'REJECTED': return { bg: 'rgba(239,68,68,0.25)', border: '#EF4444', color: '#FCA5A5', label: 'KYC Rejected (Action Required)' };
     case 'SUBMITTED':
-    case 'PENDING': return { bg: 'rgba(59,130,246,0.25)', border: '#3B82F6', color: '#60A5FA', label: 'KYC Submitted (Under Review)' };
+    case 'PENDING': return { bg: 'rgba(59,130,246,0.25)', border: '#047857', color: '#047857', label: 'KYC Submitted (Under Review)' };
     default: return { bg: 'rgba(245,158,11,0.25)', border: '#F59E0B', color: '#FBBF24', label: 'KYC Pending Submission' };
   }
 };
@@ -351,7 +351,7 @@ export default function EmployeeProfileScreen() {
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
               <View style={{ flexBasis: '47%', flexGrow: 1 }}><StatCard label={i18n.t('employee_profile.total_applications','TOTAL APPLICATIONS')} value={String(totalApps)} /></View>
               <View style={{ flexBasis: '47%', flexGrow: 1 }}><StatCard label={i18n.t('employee_profile.approved_conversions','APPROVED CONVERSIONS')} value={String(approvedApps)} color="#10B981" /></View>
-              <View style={{ flexBasis: '47%', flexGrow: 1 }}><StatCard label={i18n.t('employee_profile.approval_rate','APPROVAL RATE')} value={`${approvalRate}%`} color="#3B82F6" /></View>
+              <View style={{ flexBasis: '47%', flexGrow: 1 }}><StatCard label={i18n.t('employee_profile.approval_rate','APPROVAL RATE')} value={`${approvalRate}%`} color="#047857" /></View>
               <View style={{ flexBasis: '47%', flexGrow: 1 }}><StatCard label={i18n.t('employee_profile.total_incentives','TOTAL INCENTIVES')} value={`₹${Number(totalIncentives).toLocaleString('en-IN')}`} color="#059669" /></View>
               <View style={{ flexBasis: '47%', flexGrow: 1 }}><StatCard label={i18n.t('employee_profile.leads_generated','LEADS GENERATED')} value={String(leadsGenerated)} color="#8B5CF6" /></View>
               <View style={{ flexBasis: '47%', flexGrow: 1 }}><StatCard label={i18n.t('employee_profile.team_subordinates','TEAM SUBORDINATES')} value={String(teamSize)} color="#F59E0B" /></View>
@@ -519,7 +519,7 @@ export default function EmployeeProfileScreen() {
           <StatCard label={i18n.t('employee_profile.team_size','TEAM SIZE')} value={String(teamSize)} color={ACCENT} />
           <StatCard label={i18n.t('employee_profile.total_apps','TOTAL APPS')} value={String(totalApps)} />
           <StatCard label={i18n.t('employee_profile.approved','APPROVED')} value={String(approvedApps)} color="#10B981" />
-          <StatCard label={i18n.t('employee_profile.approval_rate','APPROVAL RATE')} value={`${approvalRate}%`} color="#3B82F6" />
+          <StatCard label={i18n.t('employee_profile.approval_rate','APPROVAL RATE')} value={`${approvalRate}%`} color="#047857" />
           <StatCard label={i18n.t('employee_profile.incentives','INCENTIVES')} value={`₹${Number(totalIncentives).toLocaleString('en-IN')}`} color="#059669" />
           <StatCard label={i18n.t('employee_profile.leads','LEADS')} value={String(leadsGenerated)} color="#8B5CF6" />
           <StatCard label={i18n.t('employee_profile.active_members','ACTIVE MEMBERS')} value={String(activeMembers)} color="#F59E0B" />
@@ -553,7 +553,7 @@ function getStatusColor(status?: string): string {
     case 'APPROVED': case 'SUCCESS': case 'DISBURSED': return '#10B981';
     case 'REJECTED': case 'FAILED': return '#EF4444';
     case 'PENDING': case 'PROCESSING': case 'SUBMITTED': return '#F59E0B';
-    default: return '#3B82F6';
+    default: return '#047857';
   }
 }
 

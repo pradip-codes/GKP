@@ -875,7 +875,7 @@ export default function HomeScreen() {
             key: 'cards',
             label: 'Credit Cards',
             icon: 'card',
-            color: '#2563EB',
+            color: '#008A60',
             active: false,
             onPress: () => router.push({ pathname: '/(auth)/bank-cards', params: { bank: 'ALL' } } as any),
           },

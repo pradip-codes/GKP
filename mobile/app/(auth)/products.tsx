@@ -121,7 +121,7 @@ export default function ProductsScreen() {
             </Text>
           </View>
           <TouchableOpacity onPress={() => router.push('/(public)/track-application' as any)} style={styles.trackPill}>
-            <Icon name="clock" size={13} color="#2563EB" />
+            <Icon name="clock" size={13} color="#008A60" />
             <Text style={styles.trackPillText}>{i18n.t('products.track','Track')} </Text>
           </TouchableOpacity>
         </View>
@@ -161,8 +161,8 @@ export default function ProductsScreen() {
                   style={[
                     styles.filterChip,
                     {
-                      backgroundColor: active ? '#2563EB' : isDark ? colors.card : '#FFFFFF',
-                      borderColor: active ? '#2563EB' : colors.border,
+                      backgroundColor: active ? '#008A60' : isDark ? colors.card : '#FFFFFF',
+                      borderColor: active ? '#008A60' : colors.border,
                     },
                   ]}
                   onPress={() => setSelectedBank(bank)}
@@ -179,7 +179,7 @@ export default function ProductsScreen() {
         {/* Products List */}
         {loading ? (
           <View style={styles.centerContainer}>
-            <ActivityIndicator size="large" color="#2563EB" />
+            <ActivityIndicator size="large" color="#008A60" />
             <Text style={[styles.loadingText, { color: colors.textMid }]}>{i18n.t('products.fetching_best_verified_products','Fetching best verified products...')} </Text>
           </View>
         ) : error ? (
@@ -338,7 +338,7 @@ const styles = StyleSheet.create({
   trackPillText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#2563EB',
+    color: '#008A60',
   },
   searchWrap: {
     paddingHorizontal: 16,
@@ -412,7 +412,7 @@ const styles = StyleSheet.create({
     width: 32,
     height: 24,
     borderRadius: 4,
-    backgroundColor: '#2563EB',
+    backgroundColor: '#008A60',
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -488,7 +488,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: '#2563EB',
+    backgroundColor: '#008A60',
     paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: 10,
@@ -515,7 +515,7 @@ const styles = StyleSheet.create({
   },
   retryBtn: {
     marginTop: 14,
-    backgroundColor: '#2563EB',
+    backgroundColor: '#008A60',
     paddingHorizontal: 18,
     paddingVertical: 8,
     borderRadius: 8,

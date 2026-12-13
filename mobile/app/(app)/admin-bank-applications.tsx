@@ -21,11 +21,11 @@ const CATEGORIES = ['', 'Simply Save', 'Regalia', 'Infinia', 'Diners', 'Millenni
 
 const stageColor = (s: string) => {
   const v = (s || '').toLowerCase();
-  if (v.includes('approv') || v.includes('disburs') || v.includes('deliver')) return '#059669';
+  if (v.includes('approv') || v.includes('disburs') || v.includes('deliver')) return '#EA580C';
   if (v.includes('declin') || v.includes('reject') || v.includes('cancel')) return '#DC2626';
   if (v.includes('verif') || v.includes('pan') || v.includes('operational')) return '#8B5CF6';
   if (v.includes('pending') || v.includes('pack') || v.includes('dispatch')) return '#D97706';
-  return '#1B74BB';
+  return '#EA580C';
 };
 
 const unwrap = (d: any) => {
@@ -211,14 +211,14 @@ export default function AdminBankApplicationsScreen() {
               }
             }}
             disabled={exporting}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#1B74BB', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, marginRight: 6, opacity: exporting ? 0.6 : 1 }}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#EA580C', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, marginRight: 6, opacity: exporting ? 0.6 : 1 }}
           >
             <Icon name="download" size={13} color="#fff" />
             <Text style={{ fontSize: 11, fontWeight: '800', color: '#fff' }}>{exporting ? '...' : 'CSV'}</Text>
           </TouchableOpacity>
         )}
         {selectedBank && (
-          <TouchableOpacity onPress={() => setShowAddModal(true)} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#059669', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, marginRight: 6 }}>
+          <TouchableOpacity onPress={() => setShowAddModal(true)} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#EA580C', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, marginRight: 6 }}>
             <Icon name="add" size={13} color="#fff" />
             <Text style={{ fontSize: 11, fontWeight: '800', color: '#fff' }}>Add</Text>
           </TouchableOpacity>
@@ -237,10 +237,10 @@ export default function AdminBankApplicationsScreen() {
             <TouchableOpacity
               key={b.id}
               onPress={() => setSelectedBank(active ? null : b)}
-              style={{ paddingHorizontal: 14, paddingVertical: 8, borderRadius: 99, borderWidth: 1.5, borderColor: active ? '#1B74BB' : C.border, backgroundColor: active ? '#1B74BB' : C.card, flexDirection: 'row', alignItems: 'center', gap: 6 }}
+              style={{ paddingHorizontal: 14, paddingVertical: 8, borderRadius: 99, borderWidth: 1.5, borderColor: active ? '#EA580C' : C.border, backgroundColor: active ? '#EA580C' : C.card, flexDirection: 'row', alignItems: 'center', gap: 6 }}
             >
               {(b.logo_url || b.logo) ? (
-                <Icon name="business" size={13} color={active ? '#fff' : '#1B74BB'} />
+                <Icon name="business" size={13} color={active ? '#fff' : '#EA580C'} />
               ) : null}
               <Text style={{ fontSize: 12, fontWeight: active ? '800' : '600', color: active ? '#fff' : C.text }} numberOfLines={1}>
                 {b.name || b.bank_name || b.short_code}
@@ -271,7 +271,7 @@ export default function AdminBankApplicationsScreen() {
       {/* Stats */}
       {selectedBank && !loading && (
         <View style={{ flexDirection: 'row', paddingHorizontal: spacing.md, gap: 8, marginBottom: 4 }}>
-          {[['Total', stats.total, '#1B74BB'], ['In Pipeline', stats.pending, '#D97706'], ['Approved', stats.approved, '#059669'], ['Declined', stats.declined, '#DC2626']].map(([l, v, c]: any) => (
+          {[['Total', stats.total, '#EA580C'], ['In Pipeline', stats.pending, '#D97706'], ['Approved', stats.approved, '#EA580C'], ['Declined', stats.declined, '#DC2626']].map(([l, v, c]: any) => (
             <View key={l} style={{ flex: 1, alignItems: 'center', backgroundColor: C.card, borderRadius: 10, borderWidth: 1, borderColor: C.border, borderLeftWidth: 3, borderLeftColor: c, paddingVertical: 8 }}>
               <Text style={{ fontSize: 15, fontWeight: '900', color: c }}>{v}</Text>
               <Text style={{ fontSize: 9, fontWeight: '700', color: C.textLight, textTransform: 'uppercase' }}>{l}</Text>
@@ -290,7 +290,7 @@ export default function AdminBankApplicationsScreen() {
           </Text>
         </View>
       ) : loading ? (
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><ActivityIndicator size="large" color="#1B74BB" /></View>
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><ActivityIndicator size="large" color="#EA580C" /></View>
       ) : applications.length === 0 ? (
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 30 }}>
           <Icon name="inbox" size={40} color={C.textLight} />
@@ -298,7 +298,7 @@ export default function AdminBankApplicationsScreen() {
         </View>
       ) : (
         <ScrollView
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(page, true)} colors={['#1B74BB']} />}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(page, true)} colors={['#EA580C']} />}
           contentContainerStyle={{ padding: spacing.md, paddingBottom: 100 }}
         >
           {applications.map((a: any, idx: number) => {
@@ -312,7 +312,7 @@ export default function AdminBankApplicationsScreen() {
                 activeOpacity={0.8}
               >
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <Text style={{ fontSize: 12.5, fontWeight: '800', color: '#1B74BB' }}>#{(a.application_no || a.app_number || a.id || '').toString().toUpperCase()}</Text>
+                  <Text style={{ fontSize: 12.5, fontWeight: '800', color: '#EA580C' }}>#{(a.application_no || a.app_number || a.id || '').toString().toUpperCase()}</Text>
                   <View style={{ backgroundColor: sc + '18', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 99 }}>
                     <Text style={{ fontSize: 9.5, fontWeight: '800', color: sc }}>{String(stage).replace(/_/g, ' ').toUpperCase()}</Text>
                   </View>
@@ -333,11 +333,11 @@ export default function AdminBankApplicationsScreen() {
           {/* Pagination */}
           {totalPages > 1 && (
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 }}>
-              <TouchableOpacity disabled={page <= 1} onPress={() => load(page - 1)} style={{ paddingHorizontal: 14, paddingVertical: 8, borderRadius: 8, backgroundColor: page <= 1 ? (isDark ? '#1E293B' : '#E2E8F0') : '#1B74BB' }}>
+              <TouchableOpacity disabled={page <= 1} onPress={() => load(page - 1)} style={{ paddingHorizontal: 14, paddingVertical: 8, borderRadius: 8, backgroundColor: page <= 1 ? (isDark ? '#1E293B' : '#E2E8F0') : '#EA580C' }}>
                 <Text style={{ color: page <= 1 ? C.textLight : '#fff', fontWeight: '700', fontSize: 12 }}>Prev</Text>
               </TouchableOpacity>
               <Text style={{ fontSize: 12, fontWeight: '800', color: C.text }}>Page {page} of {totalPages} • {total} apps</Text>
-              <TouchableOpacity disabled={page >= totalPages} onPress={() => load(page + 1)} style={{ paddingHorizontal: 14, paddingVertical: 8, borderRadius: 8, backgroundColor: page >= totalPages ? (isDark ? '#1E293B' : '#E2E8F0') : '#1B74BB' }}>
+              <TouchableOpacity disabled={page >= totalPages} onPress={() => load(page + 1)} style={{ paddingHorizontal: 14, paddingVertical: 8, borderRadius: 8, backgroundColor: page >= totalPages ? (isDark ? '#1E293B' : '#E2E8F0') : '#EA580C' }}>
                 <Text style={{ color: page >= totalPages ? C.textLight : '#fff', fontWeight: '700', fontSize: 12 }}>Next</Text>
               </TouchableOpacity>
             </View>
@@ -364,7 +364,7 @@ export default function AdminBankApplicationsScreen() {
                   <Text style={{ fontSize: 12, fontWeight: '700', color: C.text, marginBottom: 6 }}>{label}</Text>
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
                     {opts.map((o: string) => (
-                      <TouchableOpacity key={o} onPress={() => setter(o)} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 14, backgroundColor: val === o ? '#1B74BB' : (isDark ? '#1E293B' : '#E2E8F0') }}>
+                      <TouchableOpacity key={o} onPress={() => setter(o)} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 14, backgroundColor: val === o ? '#EA580C' : (isDark ? '#1E293B' : '#E2E8F0') }}>
                         <Text style={{ fontSize: 11, fontWeight: '600', color: val === o ? '#fff' : C.text }}>{o ? o.replace(/_/g, ' ') : 'All'}</Text>
                       </TouchableOpacity>
                     ))}
@@ -375,7 +375,7 @@ export default function AdminBankApplicationsScreen() {
             <TouchableOpacity onPress={() => { setFinalStage(''); setQdStatus(''); setDispatchStage(''); setCategory(''); }} style={{ borderWidth: 1, borderColor: C.border, borderRadius: 8, paddingVertical: 10, alignItems: 'center', marginTop: 4 }}>
               <Text style={{ color: C.textLight, fontWeight: '700', fontSize: 12 }}>Clear All</Text>
             </TouchableOpacity>
-            <TouchableOpacity onPress={() => setShowFilter(false)} style={{ backgroundColor: '#1B74BB', borderRadius: 8, paddingVertical: 11, alignItems: 'center', marginTop: 8 }}>
+            <TouchableOpacity onPress={() => setShowFilter(false)} style={{ backgroundColor: '#EA580C', borderRadius: 8, paddingVertical: 11, alignItems: 'center', marginTop: 8 }}>
               <Text style={{ color: '#fff', fontWeight: '800' }}>Apply</Text>
             </TouchableOpacity>
           </View>
@@ -395,16 +395,16 @@ export default function AdminBankApplicationsScreen() {
             </View>
             <View style={{ flexDirection: 'row', gap: 6, marginBottom: 10 }}>
               {(['overview', 'timeline'] as const).map(t => (
-                <TouchableOpacity key={t} onPress={() => setDetailTab(t)} style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 6, backgroundColor: detailTab === t ? '#1B74BB' : (isDark ? '#1E293B' : '#E2E8F0') }}>
+                <TouchableOpacity key={t} onPress={() => setDetailTab(t)} style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 6, backgroundColor: detailTab === t ? '#EA580C' : (isDark ? '#1E293B' : '#E2E8F0') }}>
                   <Text style={{ fontSize: 11, fontWeight: '700', color: detailTab === t ? '#fff' : C.text, textTransform: 'capitalize' }}>{t}</Text>
                 </TouchableOpacity>
               ))}
               <View style={{ flex: 1 }} />
-              <TouchableOpacity onPress={() => { setStatusForm({ final_stage: detail?.final_stage || '', timeline_note: '', decline_reason: '' }); setShowStatusModal(true); }} style={{ backgroundColor: '#059669', borderRadius: 6, paddingHorizontal: 12, paddingVertical: 6 }}>
+              <TouchableOpacity onPress={() => { setStatusForm({ final_stage: detail?.final_stage || '', timeline_note: '', decline_reason: '' }); setShowStatusModal(true); }} style={{ backgroundColor: '#EA580C', borderRadius: 6, paddingHorizontal: 12, paddingVertical: 6 }}>
                 <Text style={{ fontSize: 11, fontWeight: '800', color: '#fff' }}>Update Status</Text>
               </TouchableOpacity>
             </View>
-            {detailLoading ? <ActivityIndicator color="#1B74BB" style={{ marginVertical: 30 }} /> : (
+            {detailLoading ? <ActivityIndicator color="#EA580C" style={{ marginVertical: 30 }} /> : (
               <ScrollView style={{ maxHeight: 460 }} showsVerticalScrollIndicator={false}>
                 {detailTab === 'overview' && detail && (
                   <View>
@@ -451,7 +451,7 @@ export default function AdminBankApplicationsScreen() {
             <Text style={{ fontSize: 16, fontWeight: '800', color: C.text, marginBottom: 12 }}>Update Final Stage</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, marginBottom: 12 }}>
               {FINAL_STAGES.filter(Boolean).map(s => (
-                <TouchableOpacity key={s} onPress={() => setStatusForm(f => ({ ...f, final_stage: s }))} style={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 14, backgroundColor: statusForm.final_stage === s ? '#059669' : (isDark ? '#1E293B' : '#E2E8F0') }}>
+                <TouchableOpacity key={s} onPress={() => setStatusForm(f => ({ ...f, final_stage: s }))} style={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 14, backgroundColor: statusForm.final_stage === s ? '#EA580C' : (isDark ? '#1E293B' : '#E2E8F0') }}>
                   <Text style={{ fontSize: 11, fontWeight: '700', color: statusForm.final_stage === s ? '#fff' : C.text }}>{s.replace(/_/g, ' ')}</Text>
                 </TouchableOpacity>
               ))}
@@ -464,7 +464,7 @@ export default function AdminBankApplicationsScreen() {
               <TouchableOpacity onPress={() => setShowStatusModal(false)} style={{ flex: 1, borderWidth: 1, borderColor: C.border, borderRadius: 8, paddingVertical: 11, alignItems: 'center' }}>
                 <Text style={{ color: C.textLight, fontWeight: '700' }}>Cancel</Text>
               </TouchableOpacity>
-              <TouchableOpacity onPress={submitStatus} disabled={submitting} style={{ flex: 1, backgroundColor: '#059669', borderRadius: 8, paddingVertical: 11, alignItems: 'center' }}>
+              <TouchableOpacity onPress={submitStatus} disabled={submitting} style={{ flex: 1, backgroundColor: '#EA580C', borderRadius: 8, paddingVertical: 11, alignItems: 'center' }}>
                 <Text style={{ color: '#fff', fontWeight: '800' }}>{submitting ? 'Saving...' : 'Save Status'}</Text>
               </TouchableOpacity>
             </View>
@@ -502,13 +502,13 @@ export default function AdminBankApplicationsScreen() {
               <Text style={{ fontSize: 11, fontWeight: '700', color: C.textLight, marginBottom: 4 }}>Card Category</Text>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 14 }}>
                 {CATEGORIES.filter(Boolean).map(c => (
-                  <TouchableOpacity key={c} onPress={() => setAddForm(f => ({ ...f, credit_card_category: c }))} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 14, backgroundColor: addForm.credit_card_category === c ? '#1B74BB' : (isDark ? '#1E293B' : '#E2E8F0') }}>
+                  <TouchableOpacity key={c} onPress={() => setAddForm(f => ({ ...f, credit_card_category: c }))} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 14, backgroundColor: addForm.credit_card_category === c ? '#EA580C' : (isDark ? '#1E293B' : '#E2E8F0') }}>
                     <Text style={{ fontSize: 11, fontWeight: '600', color: addForm.credit_card_category === c ? '#fff' : C.text }}>{c}</Text>
                   </TouchableOpacity>
                 ))}
               </View>
             </ScrollView>
-            <TouchableOpacity onPress={submitAdd} disabled={submitting} style={{ backgroundColor: '#059669', borderRadius: 8, paddingVertical: 12, alignItems: 'center', marginTop: 8 }}>
+            <TouchableOpacity onPress={submitAdd} disabled={submitting} style={{ backgroundColor: '#EA580C', borderRadius: 8, paddingVertical: 12, alignItems: 'center', marginTop: 8 }}>
               <Text style={{ color: '#fff', fontWeight: '800' }}>{submitting ? 'Creating...' : 'Create Application'}</Text>
             </TouchableOpacity>
           </View>

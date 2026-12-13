@@ -283,8 +283,8 @@ export default function CustomerUploadScreen() {
             <Text style={styles.sourceModalSubtitle}>Upload {docType.replace('_', ' ')}</Text>
 
             <TouchableOpacity style={styles.sourceOptionBtn} onPress={handleTakePhoto}>
-              <View style={[styles.sourceIconWrap, { backgroundColor: '#3B82F620' }]}>
-                <Icon name="camera" size={20} color="#3B82F6" />
+              <View style={[styles.sourceIconWrap, { backgroundColor: '#008A6020' }]}>
+                <Icon name="camera" size={20} color="#008A60" />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.sourceOptionTitle}>{i18n.t('customer_upload.take_photo','Take Photo')} </Text>

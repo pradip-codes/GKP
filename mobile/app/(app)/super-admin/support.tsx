@@ -183,9 +183,9 @@ export default function SuperAdminSupportScreen() {
     switch (s) {
       case 'RESOLVED':
       case 'CLOSED':
-        return { bg: '#008A6020', text: '#008A60' };
+        return { bg: '#1D4ED820', text: '#1D4ED8' };
       case 'IN_PROGRESS':
-        return { bg: '#1B74BB20', text: '#1B74BB' };
+        return { bg: '#1D4ED820', text: '#1D4ED8' };
       default:
         return { bg: '#F59E0B20', text: '#D97706' };
     }
@@ -204,22 +204,22 @@ export default function SuperAdminSupportScreen() {
             <Text style={styles.headerSubtitle}>{i18n.t('support.resolve_member_applicant_inquiries', 'Resolve member & applicant inquiries')}</Text>
           </View>
           <TouchableOpacity style={styles.refreshBtn} onPress={() => loadTickets(true)}>
-            <Icon name="refresh-cw" size={16} color="#1B74BB" />
+            <Icon name="refresh-cw" size={16} color="#1D4ED8" />
           </TouchableOpacity>
         </View>
 
         <ScrollView
           style={styles.flex1}
           contentContainerStyle={styles.scrollContent}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadTickets(true)} tintColor="#1B74BB" />}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadTickets(true)} tintColor="#1D4ED8" />}
         >
           {/* KPI Summary Grid */}
           <View style={styles.kpiGrid}>
             {[
-              { label: 'Total Tickets', value: tickets.length, color: '#1B74BB' },
+              { label: 'Total Tickets', value: tickets.length, color: '#1D4ED8' },
               { label: 'Open', value: openCount, color: '#F59E0B' },
               { label: 'Active', value: activeCount, color: '#8B5CF6' },
-              { label: 'Resolved', value: resolvedCount, color: '#008A60' },
+              { label: 'Resolved', value: resolvedCount, color: '#1D4ED8' },
             ].map((k) => (
               <View key={k.label} style={[styles.kpiCard, { borderLeftColor: k.color }]}>
                 <Text style={styles.kpiLabel}>{k.label}</Text>
@@ -271,12 +271,12 @@ export default function SuperAdminSupportScreen() {
           {/* Content */}
           {loading ? (
             <View style={styles.centerContainer}>
-              <ActivityIndicator size="large" color="#1B74BB" />
+              <ActivityIndicator size="large" color="#1D4ED8" />
               <Text style={styles.loadingText}>{i18n.t('support.fetching_support_tickets', 'Fetching support tickets...')}</Text>
             </View>
           ) : paginatedTickets.length === 0 ? (
             <View style={styles.emptyWrap}>
-              <Icon name="check-circle" size={40} color="#008A60" />
+              <Icon name="check-circle" size={40} color="#1D4ED8" />
               <Text style={styles.emptyTitle}>{i18n.t('support.no_support_tickets', 'No support tickets')}</Text>
               <Text style={styles.emptySub}>{i18n.t('support.all_inquiries_are_up_to_date', 'All inquiries are up to date.')}</Text>
             </View>
@@ -324,11 +324,11 @@ export default function SuperAdminSupportScreen() {
 
                     <View style={styles.cardFooter}>
                       <TouchableOpacity style={styles.replyBtn} onPress={() => openDetail(item)}>
-                        <Icon name="message-square" size={14} color="#1B74BB" />
+                        <Icon name="message-square" size={14} color="#1D4ED8" />
                         <Text style={styles.replyBtnText}>View / Reply</Text>
                       </TouchableOpacity>
                       <TouchableOpacity
-                        style={[styles.replyBtn, { backgroundColor: '#008A6018', borderColor: '#008A6040' }]}
+                        style={[styles.replyBtn, { backgroundColor: '#1D4ED818', borderColor: '#1D4ED840' }]}
                         onPress={() => {
                           setSelectedTicket(item);
                           setNewStatus(String(item.status || 'OPEN').toUpperCase() === 'OPEN' ? 'RESOLVED' : String(item.status).toUpperCase());
@@ -336,8 +336,8 @@ export default function SuperAdminSupportScreen() {
                           setTicketModalVisible(true);
                         }}
                       >
-                        <Icon name="check" size={14} color="#008A60" />
-                        <Text style={[styles.replyBtnText, { color: '#008A60' }]}>Resolve</Text>
+                        <Icon name="check" size={14} color="#1D4ED8" />
+                        <Text style={[styles.replyBtnText, { color: '#1D4ED8' }]}>Resolve</Text>
                       </TouchableOpacity>
                     </View>
                   </View>
@@ -602,7 +602,7 @@ const createThemedStyles = (dark: boolean) => {
       borderWidth: 1,
       borderColor: C.border,
     },
-    activeFilterChip: { backgroundColor: '#1B74BB', borderColor: '#1B74BB' },
+    activeFilterChip: { backgroundColor: '#1D4ED8', borderColor: '#1D4ED8' },
     filterChipText: { fontSize: 12, fontWeight: '700', color: C.textMid },
     activeFilterChipText: { color: '#fff' },
     centerContainer: { paddingVertical: 60, justifyContent: 'center', alignItems: 'center' },
@@ -622,14 +622,14 @@ const createThemedStyles = (dark: boolean) => {
       marginBottom: 6,
       gap: 8,
     },
-    ticketId: { fontSize: 11.5, fontWeight: '800', color: '#1B74BB' },
+    ticketId: { fontSize: 11.5, fontWeight: '800', color: '#1D4ED8' },
     statusBadge: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6 },
     statusText: { fontSize: 10.5, fontWeight: '800' },
     ticketSubject: { fontSize: 15, fontWeight: '800', color: C.text, marginBottom: 3 },
     ticketCategory: {
       fontSize: 10.5,
       fontWeight: '800',
-      color: '#1B74BB',
+      color: '#1D4ED8',
       textTransform: 'uppercase',
       marginBottom: 4,
     },
@@ -650,13 +650,13 @@ const createThemedStyles = (dark: boolean) => {
       alignItems: 'center',
       paddingVertical: 7,
       paddingHorizontal: 12,
-      backgroundColor: '#1B74BB15',
+      backgroundColor: '#1D4ED815',
       borderWidth: 1,
-      borderColor: '#1B74BB40',
+      borderColor: '#1D4ED840',
       borderRadius: 8,
       gap: 5,
     },
-    replyBtnText: { fontSize: 12, fontWeight: '700', color: '#1B74BB' },
+    replyBtnText: { fontSize: 12, fontWeight: '700', color: '#1D4ED8' },
     emptyWrap: {
       alignItems: 'center',
       justifyContent: 'center',
@@ -687,11 +687,11 @@ const createThemedStyles = (dark: boolean) => {
       borderColor: C.border,
       backgroundColor: C.bg,
     },
-    limitPillActive: { backgroundColor: '#1B74BB', borderColor: '#1B74BB' },
+    limitPillActive: { backgroundColor: '#1D4ED8', borderColor: '#1D4ED8' },
     limitPillText: { fontSize: 12, fontWeight: '700', color: C.textMid },
     limitPillTextActive: { color: '#FFFFFF' },
     pageNavRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-    pageBtn: { backgroundColor: '#1B74BB', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 6 },
+    pageBtn: { backgroundColor: '#1D4ED8', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 6 },
     pageBtnDisabled: { opacity: 0.45 },
     pageBtnText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
     pageInfo: { fontSize: 12, fontWeight: '600', color: C.textMid },
@@ -727,7 +727,7 @@ const createThemedStyles = (dark: boolean) => {
       borderWidth: 1,
       borderColor: C.border,
     },
-    activeChip: { backgroundColor: '#1B74BB', borderColor: '#1B74BB' },
+    activeChip: { backgroundColor: '#1D4ED8', borderColor: '#1D4ED8' },
     chipText: { fontSize: 11, fontWeight: '700', color: C.textMid },
     activeChipText: { color: '#fff' },
     input: {
@@ -756,7 +756,7 @@ const createThemedStyles = (dark: boolean) => {
       paddingHorizontal: 16,
       paddingVertical: 10,
       borderRadius: 8,
-      backgroundColor: '#1B74BB',
+      backgroundColor: '#1D4ED8',
       minWidth: 80,
       alignItems: 'center',
     },
@@ -786,7 +786,7 @@ const createThemedStyles = (dark: boolean) => {
       borderWidth: 1,
       borderColor: C.border,
     },
-    replyBubbleRight: { alignSelf: 'flex-end', backgroundColor: '#1B74BB' },
+    replyBubbleRight: { alignSelf: 'flex-end', backgroundColor: '#1D4ED8' },
     replyBubbleText: { fontSize: 13, color: C.text },
     replyBubbleTime: { fontSize: 10, color: C.textLight, marginTop: 4, textAlign: 'right' },
   });

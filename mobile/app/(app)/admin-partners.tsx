@@ -223,7 +223,7 @@ export default function AdminPartnersScreen() {
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={'#008A60'} />
+        <ActivityIndicator size="large" color={'#EA580C'} />
         <Text style={styles.loadingText}>{i18n.t('admin_partners.loading_partners','Loading partners...')} </Text>
       </View>
     );
@@ -393,7 +393,7 @@ export default function AdminPartnersScreen() {
 
           {loadingProfile ? (
             <View style={styles.loadingContainer}>
-              <ActivityIndicator size="large" color={'#008A60'} />
+              <ActivityIndicator size="large" color={'#EA580C'} />
             </View>
           ) : partnerProfile ? (
             <ScrollView style={styles.modalContent}>
@@ -529,7 +529,7 @@ export default function AdminPartnersScreen() {
             <KycVideoPlayer uri={videoUrl} />
           ) : (
             <View style={styles.loadingContainer}>
-              <ActivityIndicator size="large" color={'#008A60'} />
+              <ActivityIndicator size="large" color={'#EA580C'} />
             </View>
           )}
         </View>
@@ -643,8 +643,8 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     borderColor: colors.border,
   },
   filterChipActive: {
-    backgroundColor: '#008A60',
-    borderColor: '#008A60',
+    backgroundColor: '#EA580C',
+    borderColor: '#EA580C',
   },
   filterChipText: {
     fontSize: typography.sizes.sm,
@@ -770,7 +770,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     fontWeight: typography.weights.bold,
   },
   viewButton: {
-    backgroundColor: '#008A60',
+    backgroundColor: '#EA580C',
     paddingVertical: 12,
     borderRadius: 8,
     alignItems: 'center',
@@ -856,8 +856,8 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     borderColor: colors.border,
   },
   txnTypeButtonActive: {
-    backgroundColor: '#008A60',
-    borderColor: '#008A60',
+    backgroundColor: '#EA580C',
+    borderColor: '#EA580C',
   },
   txnTypeButtonText: {
     color: colors.text,
@@ -865,7 +865,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     fontWeight: typography.weights.bold,
   },
   walletSubmitButton: {
-    backgroundColor: '#008A60',
+    backgroundColor: '#EA580C',
     paddingVertical: 12,
     borderRadius: 8,
     alignItems: 'center',
@@ -901,7 +901,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     fontWeight: typography.weights.bold,
   },
   playVideoButton: {
-    backgroundColor: '#008A60',
+    backgroundColor: '#EA580C',
     paddingVertical: 8,
     borderRadius: 6,
     alignItems: 'center',
@@ -922,7 +922,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     borderColor: colors.border,
   },
   viewDocButtonText: {
-    color: '#008A60',
+    color: '#EA580C',
     fontSize: typography.sizes.sm,
     fontWeight: typography.weights.bold,
   },

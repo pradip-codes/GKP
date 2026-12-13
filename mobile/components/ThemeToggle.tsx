@@ -2,7 +2,6 @@ import React, { useEffect, useRef } from 'react';
 import { TouchableOpacity, View, StyleSheet, Animated, StyleProp, ViewStyle } from 'react-native';
 import Svg, { Path, Circle, Line } from 'react-native-svg';
 import { useTheme } from '../contexts/ThemeContext';
-import { BRAND } from '../theme/colors';
 
 // Lucide-style Sun SVG icon
 const SunIcon: React.FC<{ size?: number; color?: string }> = ({ size = 16, color = '#64748B' }) => (
@@ -39,7 +38,7 @@ interface ThemeToggleProps {
 }
 
 export const ThemeToggle: React.FC<ThemeToggleProps> = ({ style, size = 'md' }) => {
-  const { isDark, toggleTheme } = useTheme();
+  const { isDark, toggleTheme, colors } = useTheme();
 
   // Animation for the thumb slide (0 for light, 1 for dark)
   const animValue = useRef(new Animated.Value(isDark ? 1 : 0)).current;
@@ -76,18 +75,18 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({ style, size = 'md' }) 
           width,
           height,
           borderRadius: height / 2,
-          backgroundColor: isDark ? '#233D5B' : '#E2E8F0',
-          borderColor: isDark ? '#34465D' : '#CBD5E1',
+          backgroundColor: colors.bgTertiary,
+          borderColor: colors.border,
         },
         style,
       ]}
     >
       {/* Background Icons */}
       <View style={[styles.iconSlot, { left: 6 }]}>
-        <SunIcon size={isSmall ? 13 : 15} color={isDark ? '#64748B' : '#1B74BB'} />
+        <SunIcon size={isSmall ? 13 : 15} color={isDark ? colors.textLight : colors.warning} />
       </View>
       <View style={[styles.iconSlot, { right: 6 }]}>
-        <MoonIcon size={isSmall ? 13 : 15} color={isDark ? '#9CD83D' : '#94A3B8'} />
+        <MoonIcon size={isSmall ? 13 : 15} color={isDark ? colors.primary : colors.textLight} />
       </View>
 
       {/* Sliding Thumb */}
@@ -98,15 +97,15 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({ style, size = 'md' }) 
             width: thumbSize,
             height: thumbSize,
             borderRadius: thumbSize / 2,
-            backgroundColor: isDark ? '#19283C' : '#FFFFFF',
+            backgroundColor: colors.cardElevated,
             transform: [{ translateX }],
           },
         ]}
       >
         {isDark ? (
-          <MoonIcon size={isSmall ? 12 : 14} color={BRAND.brandGreen} />
+          <MoonIcon size={isSmall ? 12 : 14} color={colors.primary} />
         ) : (
-          <SunIcon size={isSmall ? 12 : 14} color={BRAND.primaryBlue} />
+          <SunIcon size={isSmall ? 12 : 14} color={colors.warning} />
         )}
       </Animated.View>
     </TouchableOpacity>

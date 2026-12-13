@@ -64,8 +64,8 @@ const getSAColors = (isDark: boolean) => ({
   textLight: isDark ? '#64748B' : '#94A3B8',
   border: isDark ? '#1E293B' : '#E2E8F0',
   borderLight: isDark ? '#1E293B' : '#F1F5F9',
-  accent: '#2563EB',
-  accentDark: '#1D4ED8',
+  accent: '#008A60',
+  accentDark: '#008A60',
   accentText: '#1E40AF',
   accentSoft: isDark ? 'rgba(37,99,235,0.16)' : '#EFF6FF',
   accentBorder: isDark ? 'rgba(37,99,235,0.4)' : '#BFDBFE',
@@ -87,7 +87,7 @@ type SAColors = ReturnType<typeof getSAColors>;
 
 const CONV_TYPE_META: Record<string, { color: string; icon: string }> = {
   DIRECT: { color: '#0EA5E9', icon: 'person' },
-  GROUP: { color: '#3B82F6', icon: 'people' },
+  GROUP: { color: '#008A60', icon: 'people' },
   APPLICATION: { color: '#F59E0B', icon: 'document-text' },
   DEPARTMENT: { color: '#8B5CF6', icon: 'people' },
 };
@@ -939,7 +939,7 @@ export default function MessengerScreen() {
               <Icon
                 name="pin"
                 size={16}
-                color={activeConv.is_pinned ? '#2563EB' : colors.textLight}
+                color={activeConv.is_pinned ? '#008A60' : colors.textLight}
               />
             </TouchableOpacity>
           </View>
@@ -1004,7 +1004,7 @@ export default function MessengerScreen() {
 
                           {!isImage && attachment && (
                             <View style={[styles.docCard, isMe && styles.docCardMe]}>
-                              <Icon name="document-text" size={20} color={isMe ? '#BFDBFE' : '#3B82F6'} />
+                              <Icon name="document-text" size={20} color={isMe ? '#BFDBFE' : '#008A60'} />
                               <View style={{ flex: 1, marginLeft: 8 }}>
                                 <Text style={[styles.docName, isMe && { color: '#fff' }]} numberOfLines={1}>
                                   {attachment.file_name || 'Attachment'}
@@ -1031,7 +1031,7 @@ export default function MessengerScreen() {
                               <Icon
                                 name={item.is_read || (item.reads && item.reads.length > 0) ? 'check-double' : 'check'}
                                 size={13}
-                                color={item.is_read || (item.reads && item.reads.length > 0) ? '#93C5FD' : '#BFDBFE'}
+                                color={item.is_read || (item.reads && item.reads.length > 0) ? '#008A60' : '#BFDBFE'}
                               />
                             )}
                           </View>
@@ -1412,7 +1412,7 @@ export default function MessengerScreen() {
                   <View style={styles.convInfo}>
                     <View style={styles.convRow}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, flex: 1 }}>
-                        {isPinned && <Icon name="pin" size={11} color="#2563EB" />}
+                        {isPinned && <Icon name="pin" size={11} color="#008A60" />}
                         <Text style={[styles.convTitle, hasUnread && styles.unreadTitle]} numberOfLines={1}>
                           {displayName}
                         </Text>
@@ -2069,7 +2069,7 @@ const createStyles = (colors: SAColors, isDark: boolean) => StyleSheet.create({
     borderRadius: 8,
   },
   msgBubbleMe: {
-    backgroundColor: '#2563EB',
+    backgroundColor: '#008A60',
     borderBottomRightRadius: 4,
   },
   msgBubbleOther: {
@@ -2081,7 +2081,7 @@ const createStyles = (colors: SAColors, isDark: boolean) => StyleSheet.create({
   senderName: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#2563EB',
+    color: '#008A60',
     marginBottom: 2,
   },
   attachmentImage: {
@@ -2273,7 +2273,7 @@ const createStyles = (colors: SAColors, isDark: boolean) => StyleSheet.create({
   },
   replyQuote: {
     borderLeftWidth: 3,
-    borderLeftColor: '#93C5FD',
+    borderLeftColor: '#008A60',
     backgroundColor: 'rgba(219,234,254,0.6)',
     borderRadius: 6,
     paddingHorizontal: 8,
@@ -2287,7 +2287,7 @@ const createStyles = (colors: SAColors, isDark: boolean) => StyleSheet.create({
   replyQuoteName: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#2563EB',
+    color: '#008A60',
   },
   replyQuoteNameMe: {
     color: '#DBEAFE',
@@ -2337,7 +2337,7 @@ const createStyles = (colors: SAColors, isDark: boolean) => StyleSheet.create({
   replyBarName: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#2563EB',
+    color: '#008A60',
   },
   replyBarText: {
     fontSize: 11,
@@ -2384,7 +2384,7 @@ const createStyles = (colors: SAColors, isDark: boolean) => StyleSheet.create({
     color: colors.textMid,
   },
   modeTabTextActive: {
-    color: '#2563EB',
+    color: '#008A60',
   },
   groupNameInput: {
     borderWidth: 1,
@@ -2408,11 +2408,11 @@ const createStyles = (colors: SAColors, isDark: boolean) => StyleSheet.create({
     marginRight: spacing.sm,
   },
   checkCircleActive: {
-    backgroundColor: '#2563EB',
-    borderColor: '#2563EB',
+    backgroundColor: '#008A60',
+    borderColor: '#008A60',
   },
   createGroupBtn: {
-    backgroundColor: '#2563EB',
+    backgroundColor: '#008A60',
     borderRadius: 8,
     paddingVertical: 12,
     alignItems: 'center',

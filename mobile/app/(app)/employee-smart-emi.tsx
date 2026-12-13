@@ -15,7 +15,7 @@ import { useTranslation } from 'react-i18next';
 
 // Website accent for Smart EMI pages
 const ACCENT = '#4338CA';
-const SCHEME_ACCENT = '#2563EB';
+const SCHEME_ACCENT = '#047857';
 
 const DEFAULT_SMART_EMI_APPLY_URL = 'https://applyonline.hdfc.bank.in/loan-against-assets/smartemi/smartemi?rpo=total&Channel=DSA&DSACode=XYOH&LC1=YOH5&LC2=YOH5&SMCode=S54558&LGCode=YOH5';
 
