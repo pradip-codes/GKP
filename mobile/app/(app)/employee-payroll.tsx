@@ -255,10 +255,10 @@ export default function EmployeePayrollScreen() {
                 {/* Net pay hero */}
                 <View style={[styles.cardBox, card, { backgroundColor: colors.primary, borderColor: colors.primary }]}>
                   <Text style={{ color: '#D1FAE5', fontSize: 11, fontWeight: '700', textTransform: 'uppercase' }}>Net Pay — {MONTHS[selMonth - 1]} {selYear}</Text>
-                  <Text style={{ color: '#FFF', fontSize: 30, fontWeight: '900', marginTop: 4 }}>{fmt(computed?.netPay ?? record?.net_pay)}</Text>
+                  <Text style={{ color: '#FFF', fontSize: 30, fontWeight: '900', marginTop: 4 }}>{fmt(record?.net_pay ?? computed?.netPay)}</Text>
                   <View style={{ flexDirection: 'row', gap: 14, marginTop: 8 }}>
-                    <Text style={{ color: '#A7F3D0', fontSize: 11 }}>Gross: {fmt(computed?.grossEarnings ?? record?.gross_earnings)}</Text>
-                    <Text style={{ color: '#FECACA', fontSize: 11 }}>Deductions: -{fmt(computed?.totalDeductions ?? record?.total_deductions)}</Text>
+                    <Text style={{ color: '#A7F3D0', fontSize: 11 }}>Gross: {fmt(record?.gross_earnings ?? computed?.grossEarnings)}</Text>
+                    <Text style={{ color: '#FECACA', fontSize: 11 }}>Deductions: -{fmt(record?.total_deductions ?? computed?.totalDeductions)}</Text>
                   </View>
                   {record && <View style={{ marginTop: 8 }}>{statusChip(record.status)}</View>}
                 </View>

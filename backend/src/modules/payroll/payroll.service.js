@@ -173,6 +173,37 @@ async function resolveSalaryStructure(employeeId) {
   };
 }
 
+// ── Company holidays applicable to an employee for the month ─────────────────
+// Scoped exactly like working-hours resolution: GLOBAL / ROLE / DESIGNATION / USER.
+async function getHolidayDatesForEmployee(employeeId, year, month) {
+  const { start, end } = monthRange(year, month);
+  try {
+    const { rows: empRows } = await query(
+      `SELECT e.user_id, e.designation, u.role::text AS role
+       FROM employees e LEFT JOIN users u ON u.id = e.user_id WHERE e.id = $1`,
+      [employeeId]
+    );
+    const emp = empRows[0];
+    if (!emp) return new Set();
+    const { rows } = await query(
+      `SELECT holiday_date::text AS d FROM admin_working_hour_holidays
+       WHERE is_active = TRUE AND holiday_date BETWEEN $1::date AND $2::date
+         AND (
+           scope_type = 'GLOBAL'
+           OR (scope_type = 'USER' AND user_id = $3)
+           OR (scope_type = 'DESIGNATION' AND $4 = ANY(designations))
+           OR (scope_type = 'ROLE' AND $5 = ANY(roles))
+         )`,
+      [start, end, emp.user_id || null, emp.designation || '', emp.role || '']
+    );
+    return new Set(rows.map((r) => String(r.d).slice(0, 10)));
+  } catch (e) {
+    if (e.code === '42P01' || e.code === '42703') return new Set();
+    logger.warn(`[PAYROLL] holiday lookup failed for employee ${employeeId}: ${e.message}`);
+    return new Set();
+  }
+}
+
 // ── Attendance summary for the month ──────────────────────────────────────────
 async function getAttendanceSummary(employeeId, year, month, joiningDate = null, workingDaysType = 'MON_SAT') {
   const { start, end } = monthRange(year, month);
@@ -190,10 +221,33 @@ async function getAttendanceSummary(employeeId, year, month, joiningDate = null,
   rows.forEach((r) => { summary[r.status] = (summary[r.status] || 0) + r.cnt; });
   const hasAttendanceData = rows.length > 0;
 
-  const workingDays = countWorkingDays(year, month, joiningDate, workingDaysType);
+  // Company holidays reduce working days (they are paid, never LOP).
+  const holidayDates = await getHolidayDatesForEmployee(employeeId, year, month);
+  let workingDays = countWorkingDays(year, month, joiningDate, workingDaysType);
+  if (holidayDates.size > 0) {
+    const joinDt = joiningDate ? new Date(joiningDate) : null;
+    const joinMid = joinDt && !Number.isNaN(joinDt.getTime())
+      ? new Date(joinDt.getFullYear(), joinDt.getMonth(), joinDt.getDate())
+      : null;
+    let holidayWorkingDays = 0;
+    for (const dstr of holidayDates) {
+      const dt = new Date(`${dstr}T00:00:00`);
+      if (Number.isNaN(dt.getTime())) continue;
+      if (joinMid && dt < joinMid) continue;
+      if (workingDaysType === 'CALENDAR' || workingDaysType === 'FIXED_30' || dt.getDay() !== 0) {
+        holidayWorkingDays++;
+      }
+    }
+    workingDays = Math.max(0, workingDays - holidayWorkingDays);
+  }
   const presentDays = summary.PRESENT + summary.LATE + summary.HALF_DAY * 0.5;
   const leaveDays = summary.LEAVE;
-  const paidDays = presentDays + leaveDays + (summary.HOLIDAY || 0);
+  // Marked HOLIDAY rows already excluded via calendar holidays when present;
+  // credit only marked holidays beyond the calendar count (ad-hoc holidays).
+  const holidayCredit = holidayDates.size > 0
+    ? Math.max(0, (summary.HOLIDAY || 0) - holidayDates.size)
+    : (summary.HOLIDAY || 0);
+  const paidDays = presentDays + leaveDays + holidayCredit;
 
   // Elapsed past working days (< today IST) so zero-attendance past months deduct accurately
   const todayIstStr = new Intl.DateTimeFormat('en-CA', {
@@ -213,6 +267,8 @@ async function getAttendanceSummary(employeeId, year, month, joiningDate = null,
     for (let d = 1; d < Math.min(curD, lastDay + 1); d++) {
       const dt = new Date(year, month - 1, d);
       if (joinValid && dt < joinValid) continue;
+      const iso = `${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      if (holidayDates.has(iso)) continue;
       if (workingDaysType === 'CALENDAR' || workingDaysType === 'FIXED_30' || dt.getDay() !== 0) {
         elapsedWorkingDays++;
       }
@@ -236,7 +292,7 @@ async function getAttendanceSummary(employeeId, year, month, joiningDate = null,
     lateCount: summary.LATE,
     halfDays: summary.HALF_DAY,
     absentDays: summary.ABSENT + unmarkedAbsentDays,
-    holidays: summary.HOLIDAY || 0,
+    holidays: holidayDates.size || summary.HOLIDAY || 0,
     weekOffDays: countWeekOffs(year, month),
     payableDays: Math.max(0, workingDays - lopDays),
     hasAttendanceData,
@@ -247,12 +303,14 @@ async function getAttendanceSummary(employeeId, year, month, joiningDate = null,
 // ── Incentive earned in the month (from incentive + bonus transactions) ───────
 async function getMonthIncentive(employeeId, year, month) {
   const { start, end } = monthRange(year, month);
+  // Only Super-Admin-RELEASED incentives enter salary. Types in use:
+  // DIRECT (application sync), BONUS (target rules), EARNED (legacy).
   const { rows } = await query(
     `SELECT COALESCE(SUM(amount),0)::float AS total, COUNT(*)::int AS cnt
      FROM employee_incentive_transactions
      WHERE employee_id = $1
-       AND transaction_type = 'EARNED'
-       AND status NOT IN ('CANCELLED','REVERSED','FAILED')
+       AND UPPER(transaction_type::text) IN ('EARNED','DIRECT','BONUS')
+       AND UPPER(status::text) IN ('RELEASE','RELEASED','PAID','COMPLETED')
        AND created_at::date BETWEEN $2::date AND $3::date`,
     [employeeId, start, end]
   ).catch((e) => {
@@ -263,6 +321,7 @@ async function getMonthIncentive(employeeId, year, month) {
     `SELECT COALESCE(SUM(bonus_amount),0)::float AS total
      FROM employee_bonus_transactions
      WHERE employee_id = $1
+       AND UPPER(status::text) IN ('RELEASE','RELEASED','PAID','COMPLETED')
        AND created_at::date BETWEEN $2::date AND $3::date`,
     [employeeId, start, end]
   ).catch(() => ({ rows: [{ total: 0 }] }));
@@ -390,7 +449,8 @@ async function computePayroll(employeeId, year, month, opts = {}) {
   // eligible only when the fixed monthly employees.offered_salary is > 0 and <= ₹21,000 ceiling
   // (no ₹16,000 minimum floor; annual_ctc is never re-divided here).
   const fixedBaseForEsi = structure.offeredSalary > 0 ? structure.offeredSalary : 0;
-  const esiWageBase = Math.max(0, round2(grossEarnings - lopAmount));
+  // Overtime is excluded from ESI wages (statutory definition).
+  const esiWageBase = Math.max(0, round2(grossEarnings - lopAmount - overtimeAmount));
   const esiEligible = statutoryCompany && fixedBaseForEsi > 0 && fixedBaseForEsi <= cfg.esiCeiling && esiWageBase > 0;
   const employeeESI = esiEligible ? round2(esiWageBase * cfg.esiEmployeeRate) : 0;
   const employerESI = esiEligible ? round2(esiWageBase * cfg.esiEmployerRate) : 0;
@@ -441,7 +501,7 @@ async function computePayroll(employeeId, year, month, opts = {}) {
   ];
 
   const totalDeductions = round2(deductions.reduce((t, d) => t + d.amount, 0));
-  const netPay = round2(grossEarnings - totalDeductions);
+  let netPay = round2(grossEarnings - totalDeductions);
 
   const warnings = [];
   if (!structure.hasSalaryConfig || fixedEarnings <= 0) {
@@ -449,6 +509,10 @@ async function computePayroll(employeeId, year, month, opts = {}) {
   }
   if (!attendance.hasAttendanceData) {
     warnings.push('Zero attendance records found for this month — verify attendance before approving.');
+  }
+  if (netPay < 0) {
+    warnings.push(`Deductions exceed gross earnings by ₹${Math.abs(netPay).toFixed(2)} — net pay floored at ₹0; recover the excess next month.`);
+    netPay = 0;
   }
 
   const attendanceSummaryObj = {
@@ -642,6 +706,33 @@ async function getEmployeeMonthView(employeeId, year, month) {
     `SELECT * FROM payslip_requests WHERE payroll_record_id = $1`, [record.id]
   ) : { rows: [] };
 
+  // Once HR has approved/paid the month, the employee must see the SNAPSHOT
+  // exactly as on the payslip — never a live recomputation that can drift
+  // when attendance/incentives change afterwards.
+  let computed = comp;
+  if (record && ['APPROVED', 'PAID'].includes(String(record.status || '').toUpperCase())) {
+    computed = {
+      ...comp,
+      earnings: record.earnings || comp.earnings,
+      deductions: record.deductions || comp.deductions,
+      employerContributions: record.employer_contributions || comp.employerContributions,
+      grossEarnings: parseFloat(record.gross_earnings || 0),
+      totalDeductions: parseFloat(record.total_deductions || 0),
+      netPay: parseFloat(record.net_pay || 0),
+      workingDays: record.working_days,
+      presentDays: parseFloat(record.present_days || 0),
+      leaveDays: parseFloat(record.leave_days || 0),
+      lopDays: parseFloat(record.lop_days || 0),
+      lateCount: record.late_count,
+      overtimeAmount: parseFloat(record.overtime_amount || 0),
+      overtimeHours: parseFloat(record.overtime_hours || 0),
+      bonusAmount: parseFloat(record.bonus_amount || 0),
+      otherEarningsAmount: parseFloat(record.other_earnings_amount || 0),
+      advanceRecoveryAmount: parseFloat(record.advance_recovery_amount || 0),
+      attendanceSummary: record.attendance_summary || comp.attendanceSummary,
+    };
+  }
+
   return {
     month,
     year,
@@ -662,7 +753,7 @@ async function getEmployeeMonthView(employeeId, year, month) {
       rejection_reason: reqRows[0].rejection_reason,
       reviewed_at: reqRows[0].reviewed_at
     } : null,
-    computed: comp
+    computed
   };
 }
 

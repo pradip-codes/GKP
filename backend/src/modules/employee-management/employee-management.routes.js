@@ -2913,7 +2913,9 @@ router.post('/incentives/:id/update-status', async (req, res, next) => {
       }
     }
 
-    const isPaid = uppercaseStatus === 'RELEASE';
+    // RELEASE only makes the incentive eligible for payroll; it becomes PAID
+    // (paid_at set) when HR marks the payroll record paid.
+    const isPaid = false;
 
     const { rows } = await query(
       `UPDATE employee_incentive_transactions
@@ -2990,7 +2992,9 @@ router.post('/incentives/bulk-update-status', async (req, res, next) => {
       }
     }
 
-    const isPaid = uppercaseStatus === 'RELEASE';
+    // RELEASE only makes the incentive eligible for payroll; it becomes PAID
+    // (paid_at set) when HR marks the payroll record paid.
+    const isPaid = false;
 
     const { rows } = await query(
       `UPDATE employee_incentive_transactions

@@ -159,9 +159,9 @@ export default function HRPayrollScreen() {
       if (statusFilter !== 'ALL') params.status = statusFilter;
       if (monthKey) params.month = monthKey;
       if (reqSearch.trim()) params.search = reqSearch.trim();
-      const res = await apiClient.get('/hr/payslip-requests', { params });
-      setRequests(arr(res.data?.data?.requests));
-      setReqPagination(res.data?.data?.pagination || null);
+      const res = await apiClient.get('/hr/payroll/payslip-requests', { params });
+      setRequests(arr(res.data?.data?.requests || res.data?.data));
+      setReqPagination(res.data?.pagination || res.data?.data?.pagination || null);
     } catch (e: any) {
       console.error('HR payslip request fetch error', e);
       Alert.alert('Error', e.response?.data?.message || 'Failed to load payslip requests');
@@ -208,11 +208,11 @@ export default function HRPayrollScreen() {
     } finally { setActionLoading(null); }
   };
 
-  // Unified payslip review — same endpoint the website uses.
+  // Unified payslip review on the canonical payroll endpoint.
   const handleRequestReview = async (id: string, action: 'approve' | 'reject', note: string) => {
     try {
       setActionLoading('req' + id + action);
-      await apiClient.post(`/hr/payslip-requests/${id}/review`, {
+      await apiClient.post(`/hr/payroll/payslip-requests/${id}/review`, {
         action: action === 'approve' ? 'APPROVE' : 'REJECT',
         payroll_verified: action === 'approve',
         review_note: note.trim(),

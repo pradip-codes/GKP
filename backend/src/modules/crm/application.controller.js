@@ -933,8 +933,10 @@ const syncEmployeeIncentiveLifecycle = async (dbOrClient, application, appFileGe
   }
   if (!customerName) customerName = 'Customer';
 
-  // Calculate incentive amount
-  let incentiveAmount = 500;
+  // Calculate incentive amount: employee product link first, then the
+  // product's configured commission. Never invent a flat default — if no
+  // amount is configured for this product, no incentive is earned.
+  let incentiveAmount = 0;
   if (dbApp.product_id) {
     const { rows: [link] } = await dbQuery(
       `SELECT incentive_amount FROM employee_product_links WHERE employee_id = $1 AND product_id = $2 AND status = 'ACTIVE' LIMIT 1`,
@@ -943,9 +945,13 @@ const syncEmployeeIncentiveLifecycle = async (dbOrClient, application, appFileGe
     if (link && link.incentive_amount) {
       incentiveAmount = parseFloat(link.incentive_amount);
     } else {
-      const { rows: [prod] } = await dbQuery(`SELECT COALESCE(commission_amount, commission_value, 500) as default_amt FROM products WHERE id = $1`, [dbApp.product_id]);
+      const { rows: [prod] } = await dbQuery(`SELECT COALESCE(commission_amount, commission_value) as default_amt FROM products WHERE id = $1`, [dbApp.product_id]);
       if (prod && prod.default_amt) incentiveAmount = parseFloat(prod.default_amt);
     }
+  }
+  if (!incentiveAmount || incentiveAmount <= 0) {
+    logger.warn(`[INCENTIVE] Skipping incentive for application ${appId}: no incentive amount configured for employee ${employeeId} / product ${dbApp.product_id}`);
+    return;
   }
 
   // Determine Incentive Lifecycle Status (PENDING vs HOLD vs RELEASE)
