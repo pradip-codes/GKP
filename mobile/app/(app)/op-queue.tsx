@@ -530,6 +530,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   },
   adminBar: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     backgroundColor: colors.card,
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xs,

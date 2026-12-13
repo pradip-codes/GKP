@@ -43,7 +43,7 @@ const ThemeContext = createContext<ThemeContextValue | null>(null);
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const systemScheme = useColorScheme();
   const pathname = usePathname();
-  const { userRole } = useAuth();
+  const { userRole, userDesignation } = useAuth();
   const [theme, setThemeState] = useState<ThemeMode>('light');
   const [isLoaded, setIsLoaded] = useState(false);
 
@@ -91,8 +91,8 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const isDark = theme === 'dark';
 
   const panel = useMemo<PanelId>(
-    () => getPanelFromPath(pathname) ?? getPanelFromRole(userRole),
-    [pathname, userRole],
+    () => getPanelFromPath(pathname) ?? getPanelFromRole(userRole, userDesignation),
+    [pathname, userRole, userDesignation],
   );
 
   const colors = useMemo(() => getPanelColors(panel, isDark), [panel, isDark]);

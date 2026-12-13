@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTheme } from '../../contexts/ThemeContext';
 import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator } from 'react-native';
 
 interface ActionButtonProps {
@@ -18,9 +19,10 @@ const ActionButton: React.FC<ActionButtonProps> = ({
   loading = false,
   icon,
 }) => {
+  const { colors } = useTheme();
   const variantStyles = {
     primary: {
-      backgroundColor: '#EA580C',
+      backgroundColor: colors.primary,
       textColor: '#FFFFFF',
     },
     secondary: {
@@ -28,11 +30,11 @@ const ActionButton: React.FC<ActionButtonProps> = ({
       textColor: '#FFFFFF',
     },
     danger: {
-      backgroundColor: '#EF4444',
+      backgroundColor: colors.error,
       textColor: '#FFFFFF',
     },
     success: {
-      backgroundColor: '#10B981',
+      backgroundColor: colors.success,
       textColor: '#FFFFFF',
     },
   };

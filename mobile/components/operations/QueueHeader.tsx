@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, TextInput, TouchableOpacity } from 'react-native';
-import { colors } from '../../theme/colors';
+import { useTheme } from '../../contexts/ThemeContext';
+import type { ThemeColors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { spacing } from '../../theme/spacing';
 import i18n from '../../i18n';
@@ -31,6 +32,8 @@ export const QueueHeader: React.FC<QueueHeaderProps> = ({
   onFilterPress = () => {},
   hasActiveFilters,
 }) => {
+  const { colors } = useTheme();
+  const styles = React.useMemo(() => createStyles(colors), [colors]);
   const displayTotal = totalCount !== undefined ? totalCount : count || 0;
 
   return (
@@ -97,14 +100,14 @@ export const QueueHeader: React.FC<QueueHeaderProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (C: ThemeColors) => StyleSheet.create({
   container: {
     paddingHorizontal: spacing.md,
     paddingTop: spacing.md,
     paddingBottom: spacing.sm,
-    backgroundColor: colors.card,
+    backgroundColor: C.card,
     borderBottomWidth: 1,
-    borderBottomColor: colors.border,
+    borderBottomColor: C.border,
   },
   titleRow: {
     flexDirection: 'row',
@@ -118,15 +121,15 @@ const styles = StyleSheet.create({
   title: {
     fontSize: typography.sizes.lg,
     fontWeight: typography.weights.extrabold,
-    color: colors.text,
+    color: C.text,
   },
   subtitle: {
     fontSize: typography.sizes.xs,
-    color: colors.textLight,
+    color: C.textLight,
     marginTop: 2,
   },
   totalBadge: {
-    backgroundColor: colors.primary,
+    backgroundColor: C.primary,
     paddingHorizontal: 12,
     paddingVertical: 4,
     borderRadius: spacing.radius.lg,
@@ -166,10 +169,10 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.inputBg,
+    backgroundColor: C.inputBg,
     borderRadius: spacing.radius.md,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: C.border,
     paddingHorizontal: spacing.sm,
     height: 40,
   },
@@ -180,7 +183,7 @@ const styles = StyleSheet.create({
   searchInput: {
     flex: 1,
     fontSize: typography.sizes.xs,
-    color: colors.text,
+    color: C.text,
     paddingVertical: 0,
   },
   clearBtn: {
@@ -188,26 +191,26 @@ const styles = StyleSheet.create({
   },
   clearBtnText: {
     fontSize: 12,
-    color: colors.textLight,
+    color: C.textLight,
   },
   filterBtn: {
     paddingHorizontal: spacing.sm,
     height: 40,
     borderRadius: spacing.radius.md,
     borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.inputBg,
+    borderColor: C.border,
+    backgroundColor: C.inputBg,
     justifyContent: 'center',
     alignItems: 'center',
   },
   filterBtnActive: {
-    backgroundColor: colors.primaryDark,
-    borderColor: colors.primary,
+    backgroundColor: C.primaryDark,
+    borderColor: C.primary,
   },
   filterIcon: {
     fontSize: typography.sizes.xs,
     fontWeight: typography.weights.bold,
-    color: colors.text,
+    color: C.text,
   },
   filterIconActive: {
     color: '#FFF',

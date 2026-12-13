@@ -10,7 +10,6 @@ import { spacing } from '../../theme/spacing';
 import { Icon } from '../../components/Icon';
 import apiClient from '../../services/api';
 import { buildApplicationsExportCsv, exportCsvFile } from '../../utils/csvExport';
-import { lightColors as colors, darkColors } from '../../theme/colors';
 
 const inr = (n: any) => `₹${Number(n || 0).toLocaleString('en-IN')}`;
 
@@ -37,8 +36,7 @@ const unwrap = (d: any) => {
 export default function AdminBankApplicationsScreen() {
   const router = useRouter();
   const { user } = useAuth();
-  const { isDark } = useTheme();
-  const C = isDark ? darkColors : colors;
+  const { colors: C, isDark } = useTheme();
   const [exporting, setExporting] = useState(false);
 
   const [banks, setBanks] = useState<any[]>([]);

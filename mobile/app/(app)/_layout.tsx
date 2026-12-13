@@ -13,7 +13,7 @@ import { PartnerDock } from '../../components/PartnerDock';
 import { PartnerTopBar } from '../../components/PartnerTopBar';
 import { EmployeeTopBar } from '../../components/EmployeeTopBar';
 import { SuperAdminTopBar, SuperAdminNavDrawer } from '../../components/SuperAdminTopBar';
-import { PanelTopBar, PanelNavDrawer, ADMIN_NAV_SECTIONS, HR_NAV_SECTIONS, OPERATOR_NAV_SECTIONS, isOperatorDesignation, getAdminNavSections } from '../../components/PanelChrome';
+import { PanelTopBar, PanelNavDrawer, ADMIN_NAV_SECTIONS, HR_NAV_SECTIONS, OPERATOR_NAV_SECTIONS, isOperatorDesignation, getAdminNavSections, getOperatorNavSections } from '../../components/PanelChrome';
 import { notificationService } from '../../services/notification.service';
 import { typography } from '../../theme/typography';
 import { getUnreadCount } from '../../services/messenger.service';
@@ -763,7 +763,7 @@ export default function AppLayout() {
         <PanelNavDrawer
           visible={panelMenuOpen}
           onClose={() => setPanelMenuOpen(false)}
-          sections={isOperatorUser ? OPERATOR_NAV_SECTIONS : getAdminNavSections(userDesignation)}
+          sections={isOperatorUser ? getOperatorNavSections(userDesignation) : getAdminNavSections(userDesignation)}
           brand={isOperatorUser ? t('panels.operator') : t('panels.admin')}
           subtitle={isOperatorUser ? String(userDesignation || t('panels.adminSubtitle')) : t('panels.adminSubtitle')}
         />

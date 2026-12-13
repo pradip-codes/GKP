@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, Modal, TouchableOpacity, ScrollView, TextInput } from 'react-native';
-import { colors } from '../../theme/colors';
+import { useTheme } from '../../contexts/ThemeContext';
+import type { ThemeColors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { spacing } from '../../theme/spacing';
 import { Button } from '../Button';
@@ -34,6 +35,8 @@ export const QueueFilterSheet: React.FC<QueueFilterSheetProps> = ({
   onReset,
   initialFilters = {},
 }) => {
+  const { colors } = useTheme();
+  const styles = React.useMemo(() => createStyles(colors), [colors]);
   const [status, setStatus] = useState(initialFilters.status || '');
   const [kycStatus, setKycStatus] = useState(initialFilters.kyc_status || '');
   const [vkycStage, setVkycStage] = useState(initialFilters.vkyc_stage || '');
@@ -163,14 +166,14 @@ export const QueueFilterSheet: React.FC<QueueFilterSheetProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (C: ThemeColors) => StyleSheet.create({
   overlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.5)',
     justifyContent: 'flex-end',
   },
   sheetContainer: {
-    backgroundColor: colors.card,
+    backgroundColor: C.card,
     borderTopLeftRadius: spacing.radius.lg,
     borderTopRightRadius: spacing.radius.lg,
     maxHeight: '80%',
@@ -185,14 +188,14 @@ const styles = StyleSheet.create({
   sheetTitle: {
     fontSize: typography.sizes.md,
     fontWeight: typography.weights.extrabold,
-    color: colors.text,
+    color: C.text,
   },
   closeBtn: {
     padding: 4,
   },
   closeBtnText: {
     fontSize: 18,
-    color: colors.textLight,
+    color: C.textLight,
   },
   sheetContent: {
     marginBottom: spacing.md,
@@ -200,7 +203,7 @@ const styles = StyleSheet.create({
   sectionLabel: {
     fontSize: typography.sizes.xs,
     fontWeight: typography.weights.bold,
-    color: colors.textMid,
+    color: C.textMid,
     marginTop: spacing.sm,
     marginBottom: spacing.xs,
   },
@@ -213,31 +216,31 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
     paddingVertical: 6,
     borderRadius: spacing.radius.sm,
-    backgroundColor: colors.inputBg,
+    backgroundColor: C.inputBg,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: C.border,
   },
   chipActive: {
-    backgroundColor: colors.primaryDark,
-    borderColor: colors.primary,
+    backgroundColor: C.primaryDark,
+    borderColor: C.primary,
   },
   chipText: {
     fontSize: 11,
     fontWeight: typography.weights.bold,
-    color: colors.text,
+    color: C.text,
   },
   chipTextActive: {
     color: '#FFF',
   },
   textInput: {
-    backgroundColor: colors.inputBg,
+    backgroundColor: C.inputBg,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: C.border,
     borderRadius: spacing.radius.md,
     paddingHorizontal: spacing.sm,
     height: 42,
     fontSize: typography.sizes.xs,
-    color: colors.text,
+    color: C.text,
   },
   dateRow: {
     flexDirection: 'row',

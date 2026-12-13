@@ -14,7 +14,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../contexts/ThemeContext';
-import { colors as lightColors, darkColors } from '../../theme/colors';
+import { colors as lightColors, darkColors, type ThemeColors } from '../../theme/colors';
 import { spacing } from '../../theme/spacing';
 import { Icon } from '../../components/Icon';
 import apiClient from '../../services/api';
@@ -68,7 +68,7 @@ export default function BulkSmsDashboardScreen() {
   useTranslation();
   const router = useRouter();
   const { isDark, colors: themeC } = useTheme();
-  const styles = React.useMemo(() => createStyles(isDark), [isDark]);
+  const styles = React.useMemo(() => createStyles(themeC, isDark), [themeC, isDark]);
 
   const [activeTab, setActiveTab] = useState<'create' | 'campaigns' | 'templates'>('campaigns');
   const [loading, setLoading] = useState(true);
@@ -945,8 +945,7 @@ const getApprovalColor = (status?: string) => {
   }
 };
 
-const createStyles = (isDark: boolean) => {
-  const C = isDark ? darkColors : lightColors;
+const createStyles = (C: ThemeColors, isDark: boolean) => {
   return StyleSheet.create({
     safeArea: { flex: 1, backgroundColor: C.bg },
     container: { flex: 1, backgroundColor: C.bg },

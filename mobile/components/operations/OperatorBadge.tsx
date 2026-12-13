@@ -1,4 +1,6 @@
 import React from 'react';
+import { useTheme } from '../../contexts/ThemeContext';
+import type { ThemeColors } from '../../theme/colors';
 import { View, Text, StyleSheet } from 'react-native';
 
 interface OperatorBadgeProps {
@@ -14,6 +16,8 @@ const OperatorBadge: React.FC<OperatorBadgeProps> = ({
   designation,
   size = 'medium',
 }) => {
+  const { colors } = useTheme();
+  const styles = React.useMemo(() => createStyles(colors), [colors]);
   const sizeStyles = {
     small: {
       container: { paddingHorizontal: 8, paddingVertical: 4 },
@@ -50,19 +54,19 @@ const OperatorBadge: React.FC<OperatorBadgeProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (C: ThemeColors) => StyleSheet.create({
   container: {
-    backgroundColor: '#F0FDF4',
+    backgroundColor: C.primarySoft,
     borderRadius: 6,
     borderWidth: 1,
-    borderColor: '#BBF7D0',
+    borderColor: C.primary,
   },
   name: {
-    color: '#166534',
+    color: C.primaryDark,
     fontWeight: '600',
   },
   code: {
-    color: '#15803D',
+    color: C.primary,
     marginTop: 2,
   },
 });

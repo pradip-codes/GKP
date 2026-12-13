@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, StyleProp, ViewStyle } from 'react-native';
-import { colors } from '../../theme/colors';
+import { useTheme } from '../../contexts/ThemeContext';
+import type { ThemeColors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { spacing } from '../../theme/spacing';
 import { Card } from '../Card';
@@ -28,6 +29,8 @@ export const OperationalQueueCard: React.FC<OperationalQueueCardProps> = ({
   onAction,
   style,
 }) => {
+  const { colors } = useTheme();
+  const styles = React.useMemo(() => createStyles(colors), [colors]);
   const appItem = item || application || {};
   // Privacy Helper: Mask Mobile
   const maskMobile = (num?: string) => {
@@ -190,7 +193,7 @@ export const OperationalQueueCard: React.FC<OperationalQueueCardProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (C: ThemeColors) => StyleSheet.create({
   cardContainer: {
     padding: spacing.md,
     marginBottom: spacing.sm,
@@ -204,11 +207,11 @@ const styles = StyleSheet.create({
   appNumberText: {
     fontSize: typography.sizes.md,
     fontWeight: typography.weights.extrabold,
-    color: colors.primary,
+    color: C.primary,
   },
   bankRefText: {
     fontSize: typography.sizes.xs,
-    color: colors.textLight,
+    color: C.textLight,
     fontWeight: typography.weights.bold,
     marginTop: 2,
   },
@@ -224,19 +227,19 @@ const styles = StyleSheet.create({
   },
   label: {
     fontSize: 10,
-    color: colors.textLight,
+    color: C.textLight,
     fontWeight: typography.weights.bold,
     textTransform: 'uppercase',
   },
   valueText: {
     fontSize: typography.sizes.xs,
     fontWeight: typography.weights.bold,
-    color: colors.text,
+    color: C.text,
     marginTop: 1,
   },
   panText: {
     letterSpacing: 1,
-    color: colors.primaryDark,
+    color: C.primaryDark,
   },
   badgeRow: {
     flexDirection: 'row',
@@ -259,11 +262,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingTop: spacing.xs,
     borderTopWidth: 1,
-    borderTopColor: colors.border,
+    borderTopColor: C.border,
   },
   dateText: {
     fontSize: 11,
-    color: colors.textLight,
+    color: C.textLight,
   },
   actionButtonGroup: {
     flexDirection: 'row',
@@ -285,7 +288,7 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
   },
   detailsBtnText: {
-    color: colors.primary,
+    color: C.primary,
     fontSize: 11,
     fontWeight: typography.weights.bold,
   },
