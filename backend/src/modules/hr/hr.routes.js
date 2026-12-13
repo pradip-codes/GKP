@@ -130,7 +130,34 @@ router.get('/candidates', async (req, res, next) => {
     queryStr += ` ORDER BY created_at DESC LIMIT $${params.length + 1} OFFSET $${params.length + 2}`;
     params.push(parseInt(limit), parseInt(offset));
 
-    const { rows } = await query(queryStr, params);
+    let rows;
+    try {
+      const res = await query(queryStr, params);
+      rows = res.rows;
+    } catch (joinErr) {
+      // If the assessment join fails (e.g., assessment tables not yet migrated),
+      // fall back to the plain candidate list so the pipeline never 500s.
+      logger.warn('[HR candidates] assessment join failed, using fallback query:', joinErr.message);
+      const fallbackParams = [...params];
+      let fb = `SELECT * FROM employee_candidates WHERE 1=1`;
+      // Rebuild the same filters without the lateral join.
+      const fbParams = [];
+      if (userRole === 'HR') {
+        const hrBranch = normalizeBranchOffice(req.user?.branch_office);
+        fbParams.push(userId, userName);
+        fb += ` AND (assigned_hr_id = $1 OR (assigned_hr_id IS NULL AND NULLIF(TRIM($2::text), '') IS NOT NULL AND (LOWER(TRIM(assigned_hr_name)) = LOWER(TRIM($2::text)) OR LOWER(TRIM(hr_name)) = LOWER(TRIM($2::text)))))`;
+        if (hrBranch) {
+          fbParams.push(hrBranch);
+          fb += ` AND (branch_office IS NULL OR UPPER(TRIM(branch_office)) = $${fbParams.length})`;
+        }
+      }
+      if (status) { fbParams.push(status); fb += ` AND interview_status = $${fbParams.length}`; }
+      if (search) { fbParams.push(`%${search}%`); fb += ` AND (full_name ILIKE $${fbParams.length} OR mobile_number ILIKE $${fbParams.length} OR email_id ILIKE $${fbParams.length} OR reference_code ILIKE $${fbParams.length})`; }
+      fb += ` ORDER BY created_at DESC LIMIT $${fbParams.length + 1} OFFSET $${fbParams.length + 2}`;
+      fbParams.push(parseInt(limit), parseInt(offset));
+      const fbRes = await query(fb, fbParams);
+      rows = fbRes.rows;
+    }
 
     // Count query
     let countStr = `SELECT COUNT(*) FROM employee_candidates WHERE 1=1`;
