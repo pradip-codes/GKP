@@ -186,14 +186,48 @@ async function startTechnicalAssessment(userId, assignmentId) {
 
     if (!category) throw new Error('Invalid assessment category.');
 
-    const { rows: questions } = await client.query(
-      `SELECT id, topic, question_text, options, correct_option
-       FROM candidate_assessment_questions
-       WHERE role_category = $1 AND is_active = TRUE
-       ORDER BY RANDOM()
-       LIMIT $2`,
-      [category, TOTAL_QUESTIONS]
+    // Exclude questions already shown in this candidate's previous attempts
+    // so a re-assigned test always presents a fresh shuffled set.
+    const { rows: prevAttempts } = await client.query(
+      `SELECT questions_snapshot
+       FROM candidate_assessment_attempts a
+       JOIN candidate_assessment_assignments pa ON pa.id = a.assignment_id
+       WHERE pa.candidate_id = $1 AND pa.assessment_type = 'TECHNICAL'`,
+      [assignment.candidate_id]
     );
+    const seenIds = new Set();
+    for (const att of prevAttempts) {
+      for (const q of (att.questions_snapshot || [])) {
+        if (q && q.id) seenIds.add(String(q.id));
+      }
+    }
+    const seenArr = [...seenIds];
+
+    let questions = [];
+    if (seenArr.length) {
+      const { rows } = await client.query(
+        `SELECT id, topic, question_text, options, correct_option
+         FROM candidate_assessment_questions
+         WHERE role_category = $1 AND is_active = TRUE
+           AND id::text <> ALL($3::text[])
+         ORDER BY RANDOM()
+         LIMIT $2`,
+        [category, TOTAL_QUESTIONS, seenArr]
+      );
+      questions = rows;
+    }
+    if (questions.length < TOTAL_QUESTIONS) {
+      // Pool exhausted — fall back to the full bank rather than block the test.
+      const { rows } = await client.query(
+        `SELECT id, topic, question_text, options, correct_option
+         FROM candidate_assessment_questions
+         WHERE role_category = $1 AND is_active = TRUE
+         ORDER BY RANDOM()
+         LIMIT $2`,
+        [category, TOTAL_QUESTIONS]
+      );
+      questions = rows;
+    }
 
     if (questions.length < TOTAL_QUESTIONS) {
       throw new Error('Not enough active questions are available.');
@@ -485,6 +519,22 @@ async function submitTechnicalAssessment(userId, attemptId, answers) {
         attempt.assignment_id
       ]
     );
+
+    // Auto-reject candidates who fail the technical test so they appear
+    // under the Rejected tab in HR / Super Admin candidate pipelines.
+    // The candidate record is preserved (never deleted).
+    if (!passed) {
+      await client.query(
+        `UPDATE employee_candidates
+         SET interview_status = 'REJECTED',
+             interview_feedback = COALESCE(interview_feedback, '') ||
+               CASE WHEN COALESCE(interview_feedback, '') = '' THEN '' ELSE E'\n' END ||
+               'Auto-rejected: Technical assessment score ' || $2::text || '% (below 20% passing mark).',
+             updated_at = NOW()
+         WHERE id = $1`,
+        [attempt.candidate_id, score]
+      ).catch((e) => logger.warn('[Assessment] candidate reject update warning:', e.message));
+    }
 
     await client.query('COMMIT');
 

@@ -42,6 +42,9 @@ export default function HRDashboard() {
   // Selected candidate modal state
   const [viewCandModal, setViewCandModal] = useState(null);
   const [resumePreview, setResumePreview] = useState(null);
+  const [assessmentReview, setAssessmentReview] = useState(null);
+  const [assessmentReviewLoading, setAssessmentReviewLoading] = useState(false);
+  const [reAssigningId, setReAssigningId] = useState(null);
   const [selectedCandModal, setSelectedCandModal] = useState(null);
   const [interviewModal, setInterviewModal] = useState(null);
   
@@ -280,6 +283,41 @@ export default function HRDashboard() {
       }
     } catch (err) {
       alert(err.response?.data?.message || 'Failed to assign candidate to HR');
+    }
+  };
+
+  const openAssessmentReview = async (cand) => {
+    setAssessmentReviewLoading(true);
+    setAssessmentReview({ loading: true, candidate: cand });
+    try {
+      const res = await api.get(`/hr/candidates/${cand.id}/assessment-review`);
+      if (res.data?.success) {
+        setAssessmentReview({ ...res.data.data, candidate: cand });
+      } else {
+        setAssessmentReview({ error: res.data?.message || 'Unable to load assessment.', candidate: cand });
+      }
+    } catch (err) {
+      setAssessmentReview({ error: err.response?.data?.message || 'Unable to load assessment.', candidate: cand });
+    } finally {
+      setAssessmentReviewLoading(false);
+    }
+  };
+
+  const handleReAssignAssessment = async (cand) => {
+    if (!window.confirm(`Re-assign a fresh Technical Test to ${cand.full_name}? Previous answers will not be reused.`)) return;
+    setReAssigningId(cand.id);
+    try {
+      const res = await api.post(`/hr/candidates/${cand.id}/re-assign-assessment`);
+      if (res.data?.success) {
+        alert(res.data.message || 'Assessment re-assigned.');
+        fetchHRData();
+      } else {
+        alert(res.data?.message || 'Failed to re-assign assessment.');
+      }
+    } catch (err) {
+      alert(err.response?.data?.message || 'Failed to re-assign assessment.');
+    } finally {
+      setReAssigningId(null);
     }
   };
 
@@ -663,6 +701,7 @@ export default function HRDashboard() {
                         <th style={{ padding: '10px 16px', fontWeight: 600 }}>Qualification</th>
                         <th style={{ padding: '10px 16px', fontWeight: 600 }}>Experience</th>
                         {isSuperAdmin && <th style={{ padding: '10px 16px', fontWeight: 600 }}>Assigned HR</th>}
+                        <th style={{ padding: '10px 16px', fontWeight: 600 }}>Test Score</th>
                         <th style={{ padding: '10px 16px', fontWeight: 600 }}>Status</th>
                         <th style={{ padding: '10px 16px', fontWeight: 600, textAlign: 'right' }}>Actions</th>
                       </tr>
@@ -760,6 +799,33 @@ export default function HRDashboard() {
                             );
                           })()}
                           <td style={{ padding: '12px 16px' }}>
+                            {(() => {
+                              const score = cand.tech_score_percentage;
+                              const correct = cand.tech_correct_answers;
+                              const total = cand.tech_total_questions;
+                              const aStatus = String(cand.tech_assessment_status || '').toUpperCase();
+                              if (score === null || score === undefined) {
+                                return <span style={{ fontSize: '12px', color: C.textMid }}>—</span>;
+                              }
+                              const passed = aStatus === 'PASSED' || Number(score) >= 20;
+                              return (
+                                <div style={{ display: 'inline-flex', flexDirection: 'column', gap: '3px' }}>
+                                  <span style={{ fontSize: '12px', fontWeight: 700, color: C.text, fontFamily: MONO_FONT }}>
+                                    {correct ?? '—'}/{total ?? '—'} ({Number(score).toFixed(0)}%)
+                                  </span>
+                                  <span style={{
+                                    fontSize: '10px', fontWeight: 700, padding: '1px 6px', borderRadius: '4px', alignSelf: 'flex-start',
+                                    background: passed ? '#DCFCE7' : '#FEE2E2',
+                                    color: passed ? '#15803D' : '#B91C1C',
+                                    border: `1px solid ${passed ? '#86EFAC' : '#FCA5A5'}`
+                                  }}>
+                                    {passed ? 'PASSED' : 'REJECTED'}
+                                  </span>
+                                </div>
+                              );
+                            })()}
+                          </td>
+                          <td style={{ padding: '12px 16px' }}>
                             {renderStatusBadge(cand.interview_status)}
                           </td>
                           <td style={{ padding: '12px 16px', textAlign: 'right' }}>
@@ -782,6 +848,46 @@ export default function HRDashboard() {
                                 }}
                               >
                                 <FaEye style={{ fontSize: '11px', color: C.textMid }} /> Review
+                              </button>
+                              <button
+                                onClick={() => openAssessmentReview(cand)}
+                                title="View technical test score & Q&A"
+                                style={{
+                                  background: C.card,
+                                  color: C.text,
+                                  border: `1px solid ${C.border}`,
+                                  padding: '5px 9px',
+                                  borderRadius: '4px',
+                                  fontSize: '12px',
+                                  fontWeight: 500,
+                                  cursor: 'pointer',
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: '4px'
+                                }}
+                              >
+                                <FaFileAlt style={{ fontSize: '11px', color: C.textMid }} /> Test
+                              </button>
+                              <button
+                                onClick={() => handleReAssignAssessment(cand)}
+                                disabled={reAssigningId === cand.id}
+                                title="Re-assign a fresh shuffled technical test"
+                                style={{
+                                  background: C.card,
+                                  color: '#1D4ED8',
+                                  border: '1px solid #BFDBFE',
+                                  padding: '5px 9px',
+                                  borderRadius: '4px',
+                                  fontSize: '12px',
+                                  fontWeight: 600,
+                                  cursor: reAssigningId === cand.id ? 'wait' : 'pointer',
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: '4px',
+                                  opacity: reAssigningId === cand.id ? 0.6 : 1
+                                }}
+                              >
+                                <FaSync style={{ fontSize: '11px' }} /> {reAssigningId === cand.id ? '...' : 'Re-Assign'}
                               </button>
                               {cand.resume_url && (
                                 <button
@@ -1149,6 +1255,47 @@ export default function HRDashboard() {
                     <div style={{ fontSize: '13px', fontWeight: 600, color: C.text }}>
                       {viewCandModal.assigned_hr_name || viewCandModal.hr_name || 'Unassigned'}
                     </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Technical Assessment Summary */}
+              <div style={{ background: C.bgSecondary, padding: '12px 14px', borderRadius: '6px', border: `1px solid ${C.border}`, marginBottom: '16px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+                  <div>
+                    <div style={{ fontSize: '11px', fontWeight: 600, color: C.textMid, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                      Practical / Technical Test
+                    </div>
+                    <div style={{ fontSize: '13px', fontWeight: 700, color: C.text, marginTop: '3px', fontFamily: MONO_FONT }}>
+                      {viewCandModal.tech_score_percentage !== null && viewCandModal.tech_score_percentage !== undefined
+                        ? `${viewCandModal.tech_correct_answers ?? '—'}/${viewCandModal.tech_total_questions ?? '—'} (${Number(viewCandModal.tech_score_percentage).toFixed(0)}%)`
+                        : 'Not attempted'}
+                    </div>
+                  </div>
+                  <div style={{ display: 'inline-flex', gap: '8px', alignItems: 'center' }}>
+                    {viewCandModal.tech_assessment_status && (
+                      <span style={{
+                        fontSize: '11px', fontWeight: 700, padding: '3px 10px', borderRadius: '4px',
+                        background: String(viewCandModal.tech_assessment_status).toUpperCase() === 'PASSED' ? '#DCFCE7' : '#FEE2E2',
+                        color: String(viewCandModal.tech_assessment_status).toUpperCase() === 'PASSED' ? '#15803D' : '#B91C1C',
+                        border: `1px solid ${String(viewCandModal.tech_assessment_status).toUpperCase() === 'PASSED' ? '#86EFAC' : '#FCA5A5'}`
+                      }}>
+                        {String(viewCandModal.tech_assessment_status).toUpperCase()}
+                      </span>
+                    )}
+                    <button
+                      onClick={() => openAssessmentReview(viewCandModal)}
+                      style={{ background: C.card, color: C.text, border: `1px solid ${C.border}`, padding: '6px 12px', borderRadius: '6px', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}
+                    >
+                      View Test Paper / Q&amp;A
+                    </button>
+                    <button
+                      onClick={() => { setViewCandModal(null); handleReAssignAssessment(viewCandModal); }}
+                      disabled={reAssigningId === viewCandModal.id}
+                      style={{ background: '#EFF6FF', color: '#1D4ED8', border: '1px solid #BFDBFE', padding: '6px 12px', borderRadius: '6px', fontSize: '12px', fontWeight: 700, cursor: reAssigningId === viewCandModal.id ? 'wait' : 'pointer' }}
+                    >
+                      {reAssigningId === viewCandModal.id ? 'Re-assigning...' : 'Re-Assign Test'}
+                    </button>
                   </div>
                 </div>
               </div>
@@ -1554,6 +1701,78 @@ export default function HRDashboard() {
                   </button>
                 </div>
               </form>
+            </div>
+          </div>
+        )}
+
+        {/* ══════════════════════════════════════════════════════════════════
+            MODAL: Technical Assessment Q&A Review
+           ══════════════════════════════════════════════════════════════════ */}
+        {assessmentReview && (
+          <div style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.55)', backdropFilter: 'blur(2px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1200, padding: '16px' }}>
+            <div style={{ background: C.card, borderRadius: '12px', width: '100%', maxWidth: '780px', maxHeight: '90vh', display: 'flex', flexDirection: 'column', border: `1px solid ${C.border}`, boxShadow: '0 8px 30px rgba(0,0,0,0.2)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px 20px', borderBottom: `1px solid ${C.border}` }}>
+                <div>
+                  <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 700, color: C.text }}>
+                    Technical Test — {assessmentReview.candidate?.full_name || assessmentReview.candidate?.reference_code || ''}
+                  </h3>
+                  {assessmentReview.attempt && (
+                    <div style={{ fontSize: '12px', color: C.textMid, marginTop: '3px', fontFamily: MONO_FONT }}>
+                      Attempt #{assessmentReview.attempt.attempt_number} · Score: {assessmentReview.attempt.correct_answers}/{assessmentReview.attempt.total_questions} ({Number(assessmentReview.attempt.score_percentage || 0).toFixed(0)}%) · {assessmentReview.attempt.assignment_status}
+                    </div>
+                  )}
+                </div>
+                <button onClick={() => setAssessmentReview(null)} style={{ background: C.bgSecondary, border: `1px solid ${C.border}`, color: C.textMid, width: '30px', height: '30px', borderRadius: '4px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <FaTimes style={{ fontSize: '12px' }} />
+                </button>
+              </div>
+              <div style={{ overflowY: 'auto', padding: '16px 20px' }}>
+                {assessmentReview.loading || assessmentReviewLoading ? (
+                  <div style={{ padding: '30px', textAlign: 'center', color: C.textMid, fontSize: '13px' }}>Loading test paper...</div>
+                ) : assessmentReview.error ? (
+                  <div style={{ padding: '20px', color: '#B91C1C', fontSize: '13px' }}>{assessmentReview.error}</div>
+                ) : !assessmentReview.questions || assessmentReview.questions.length === 0 ? (
+                  <div style={{ padding: '30px', textAlign: 'center', color: C.textMid, fontSize: '13px' }}>No technical test attempt found for this candidate.</div>
+                ) : (
+                  <div style={{ display: 'grid', gap: '14px' }}>
+                    {assessmentReview.questions.map((q) => (
+                      <div key={q.id || q.index} style={{ border: `1px solid ${C.border}`, borderRadius: '8px', padding: '12px 14px', background: C.bgSecondary }}>
+                        <div style={{ display: 'flex', gap: '8px', alignItems: 'flex-start' }}>
+                          <span style={{ fontSize: '11px', fontWeight: 700, color: C.textMid, fontFamily: MONO_FONT, marginTop: '2px' }}>Q{q.index}</span>
+                          <div style={{ flex: 1 }}>
+                            {q.topic && <div style={{ fontSize: '11px', color: C.textMid, marginBottom: '3px' }}>{q.topic}</div>}
+                            <div style={{ fontSize: '13px', fontWeight: 600, color: C.text, marginBottom: '8px' }}>{q.question}</div>
+                            <div style={{ display: 'grid', gap: '5px' }}>
+                              {(q.options || []).map((opt) => {
+                                const isSel = opt.isSelected;
+                                const isCorr = opt.isCorrect;
+                                let bg = C.card;
+                                let border = C.border;
+                                let color = C.text;
+                                if (isCorr) { bg = '#F0FDF4'; border = '#86EFAC'; color = '#14532D'; }
+                                if (isSel && !isCorr) { bg = '#FEF2F2'; border = '#FCA5A5'; color = '#7F1D1D'; }
+                                if (isSel && isCorr) { bg = '#DCFCE7'; border = '#22C55E'; color = '#14532D'; }
+                                return (
+                                  <div key={opt.key} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '6px 10px', borderRadius: '6px', background: bg, border: `1px solid ${border}`, fontSize: '12.5px', color }}>
+                                    <span style={{ fontWeight: 700, fontFamily: MONO_FONT, minWidth: '18px' }}>{opt.key}.</span>
+                                    <span style={{ flex: 1 }}>{opt.text}</span>
+                                    {isCorr && <span style={{ fontSize: '10px', fontWeight: 800, color: '#15803D' }}>CORRECT</span>}
+                                    {isSel && !isCorr && <span style={{ fontSize: '10px', fontWeight: 800, color: '#B91C1C' }}>SELECTED (WRONG)</span>}
+                                    {isSel && isCorr && <span style={{ fontSize: '10px', fontWeight: 800, color: '#15803D' }}>SELECTED ✓</span>}
+                                  </div>
+                                );
+                              })}
+                            </div>
+                            {q.selected_option === null && (
+                              <div style={{ fontSize: '11px', color: '#B45309', marginTop: '6px', fontWeight: 600 }}>Not answered</div>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         )}

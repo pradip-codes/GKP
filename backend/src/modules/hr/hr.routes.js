@@ -88,7 +88,22 @@ router.get('/candidates', async (req, res, next) => {
     const userId = req.user?.id;
     const userName = req.user?.full_name || req.user?.fullName || '';
 
-    let queryStr = `SELECT * FROM employee_candidates WHERE 1=1`;
+    let queryStr = `SELECT ec.*,
+      tech_attempt.correct_answers AS tech_correct_answers,
+      tech_attempt.total_questions AS tech_total_questions,
+      tech_attempt.score_percentage AS tech_score_percentage,
+      tech_attempt.submitted_at AS tech_submitted_at,
+      tech_attempt.tech_assessment_status,
+      FROM employee_candidates ec
+      LEFT JOIN LATERAL (
+        SELECT a.status AS tech_assessment_status, att.correct_answers, att.total_questions, att.score_percentage, att.submitted_at
+        FROM candidate_assessment_assignments a
+        JOIN candidate_assessment_attempts att ON att.assignment_id = a.id
+        WHERE a.candidate_id = ec.id AND a.assessment_type = 'TECHNICAL'
+        ORDER BY att.attempt_number DESC
+        LIMIT 1
+      ) tech_attempt ON TRUE
+      WHERE 1=1`;
     const params = [];
 
     // HR users see ONLY candidates assigned specifically to them (within their branch if assigned)
@@ -373,6 +388,147 @@ router.get('/candidates/:id', async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Candidate not found' });
     }
     res.json({ success: true, data: rows[0] });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// GET /api/v1/hr/candidates/:id/assessment-review — Full technical test Q&A for HR / Super Admin
+router.get('/candidates/:id/assessment-review', async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const { rows: candRows } = await query(
+      `SELECT id, full_name, reference_code, target_role FROM employee_candidates WHERE id = $1`,
+      [id]
+    );
+    if (candRows.length === 0) {
+      return res.status(404).json({ success: false, message: 'Candidate not found' });
+    }
+
+    const { rows: attempts } = await query(
+      `SELECT att.id AS attempt_id, att.attempt_number, att.questions_snapshot,
+              att.total_questions, att.correct_answers, att.score_percentage,
+              att.status, att.started_at, att.submitted_at, a.status AS assignment_status
+       FROM candidate_assessment_attempts att
+       JOIN candidate_assessment_assignments a ON a.id = att.assignment_id
+       WHERE a.candidate_id = $1 AND a.assessment_type = 'TECHNICAL'
+       ORDER BY att.attempt_number DESC`,
+      [id]
+    );
+
+    const latest = attempts[0] || null;
+    let questions = [];
+    if (latest?.questions_snapshot) {
+      const snapshot = latest.questions_snapshot;
+      const qIds = (Array.isArray(snapshot) ? snapshot : []).map((q) => q.id).filter(Boolean);
+      const { rows: respRows } = qIds.length
+        ? await query(
+            `SELECT question_id, selected_option, is_correct FROM candidate_assessment_responses WHERE attempt_id = $1`,
+            [latest.attempt_id]
+          )
+        : { rows: [] };
+      const respMap = new Map(respRows.map((r) => [String(r.question_id), r]));
+      questions = (Array.isArray(snapshot) ? snapshot : []).map((q, idx) => {
+        const resp = respMap.get(String(q.id));
+        const options = Array.isArray(q.options) ? q.options : [];
+        const correctKey = String(q.correct_option || '');
+        const selectedKey = resp?.selected_option != null ? String(resp.selected_option) : null;
+        return {
+          index: idx + 1,
+          id: q.id,
+          topic: q.topic || null,
+          question: q.question,
+          options: options.map((o) => ({
+            key: o.key,
+            text: o.text,
+            isCorrect: o.key === correctKey,
+            isSelected: o.key === selectedKey
+          })),
+          selected_option: selectedKey,
+          correct_option: correctKey,
+          is_correct: Boolean(resp?.is_correct)
+        };
+      });
+    }
+
+    res.json({
+      success: true,
+      data: {
+        candidate: candRows[0],
+        attempt: latest
+          ? {
+              attempt_id: latest.attempt_id,
+              attempt_number: latest.attempt_number,
+              total_questions: latest.total_questions,
+              correct_answers: latest.correct_answers,
+              score_percentage: latest.score_percentage,
+              status: latest.status,
+              assignment_status: latest.assignment_status,
+              started_at: latest.started_at,
+              submitted_at: latest.submitted_at
+            }
+          : null,
+        questions
+      }
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// POST /api/v1/hr/candidates/:id/re-assign-assessment — Fresh shuffled technical test
+router.post('/candidates/:id/re-assign-assessment', async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const { rows: candRows } = await query(
+      `SELECT id, full_name, target_role, interview_status FROM employee_candidates WHERE id = $1`,
+      [id]
+    );
+    if (candRows.length === 0) {
+      return res.status(404).json({ success: false, message: 'Candidate not found' });
+    }
+    const cand = candRows[0];
+
+    // Reset the linked employee record to active pre-onboarding so the
+    // candidate login redirects to /my-assessment again.
+    await query(
+      `UPDATE employees
+       SET employee_status = 'ONBOARDING',
+           activation_status = 'PENDING',
+           updated_at = NOW()
+       WHERE candidate_id = $1`,
+      [id]
+    );
+
+    // Move the candidate out of Rejected back to an active pipeline status.
+    if (String(cand.interview_status || '').toUpperCase() === 'REJECTED') {
+      await query(
+        `UPDATE employee_candidates
+         SET interview_status = 'INTERVIEW_PENDING', updated_at = NOW()
+         WHERE id = $1`,
+        [id]
+      );
+    }
+
+    // New TECHNICAL assignment round — startTechnicalAssessment excludes
+    // questions already shown in previous attempts automatically.
+    const { rows: roundRows } = await query(
+      `SELECT COALESCE(MAX(round_number), 0) + 1 AS next_round
+       FROM candidate_assessment_assignments
+       WHERE candidate_id = $1 AND assessment_type = 'TECHNICAL'`,
+      [id]
+    );
+    const nextRound = roundRows[0]?.next_round || 1;
+    await query(
+      `INSERT INTO candidate_assessment_assignments
+       (candidate_id, assessment_type, status, assigned_at, round_number)
+       VALUES ($1, 'TECHNICAL', 'ASSIGNED', NOW(), $2)
+       ON CONFLICT (candidate_id, assessment_type, round_number) DO NOTHING`,
+      [id, nextRound]
+    );
+
+    logger.info(`[HR] Re-assigned technical assessment to candidate ${id} (round ${nextRound}) by ${req.user?.id}`);
+    res.json({ success: true, message: 'Assessment re-assigned with fresh questions.', data: { round_number: nextRound } });
   } catch (err) {
     next(err);
   }
