@@ -14,7 +14,6 @@ const { normalizeBranchOffice } = require('../../constants/branches');
 // HR Endpoints protected by auth and role (HR, ADMIN, SUPER_ADMIN)
 router.use(jwtAuth);
 router.use(roleCheck('HR', 'ADMIN', 'SUPER_ADMIN'));
-router.use(require('../../middleware/authorization/officeGeofence.middleware'));
 
 // Helper: Generate unique Employee ID using sequence or fallback
 async function generateEmployeeId() {

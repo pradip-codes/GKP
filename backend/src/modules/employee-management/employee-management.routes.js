@@ -54,7 +54,6 @@ const resolveS3Url = async (urlOrKey) => {
 // Protect routes: Super Admin and Admin only
 router.use(jwtAuth);
 router.use(roleCheck('SUPER_ADMIN', 'ADMIN'));
-router.use(require('../../middleware/authorization/officeGeofence.middleware'));
 
 // In-memory verification state cache (60s TTL) to prevent N+1 query storms during search & pagination
 const verificationStateCache = new Map();

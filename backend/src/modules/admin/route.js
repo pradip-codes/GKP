@@ -16,7 +16,6 @@ const { validate, commissionRules } = require('../../middleware/validation/valid
 
 // All admin routes require authenticated Firebase token
 router.use(jwtAuth);
-router.use(require('../../middleware/authorization/officeGeofence.middleware'));
 
 // ── GET /admin/designation-rules (Read-Only Audit API) ────────────────────────
 router.get('/designation-rules', roleCheck('ADMIN', 'SUPER_ADMIN'), designationAuditCtrl.getDesignationRulesAudit);

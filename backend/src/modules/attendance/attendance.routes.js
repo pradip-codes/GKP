@@ -1,29 +1,10 @@
 const express = require('express');
 const router = express.Router();
 const { authenticate, syncUser } = require('../../middleware/authentication/auth.middleware');
-const officeSessionService = require('../../services/geofence/officeSession.service');
 const ctrl = require('./attendance.controller');
 
 // Require authentication for all attendance endpoints
 router.use(authenticate, syncUser);
-
-// Live office geofence session check — verifies GPS against active office
-// building polygons and issues a short-lived x-office-geo-token for
-// office-restricted roles (ADMIN / HR). SUPER_ADMIN is exempt client-side.
-router.post('/geofence-check', async (req, res, next) => {
-  try {
-    const { latitude, longitude, accuracy } = req.body || {};
-    const result = await officeSessionService.verifyOfficeLocation({
-      userId: req.user.id,
-      latitude,
-      longitude,
-      accuracy
-    });
-    return res.json({ success: true, ...result });
-  } catch (err) {
-    next(err);
-  }
-});
 
 router.post('/check-in', ctrl.checkIn);
 router.post('/check-out', ctrl.checkOut);
