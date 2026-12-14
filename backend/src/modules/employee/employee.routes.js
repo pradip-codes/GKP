@@ -292,6 +292,29 @@ router.post('/login', async (req, res, next) => {
 // ── Authenticated Employee Endpoints ─────────────────────────────────────────
 router.use(jwtAuth);
 
+// GET /day-status — registered BEFORE resolveEmployee so it can NEVER 404 on
+// profile resolution. Self-provisions/links the employees row via the shared
+// resolver, then returns today's IST attendance/commitments state.
+router.get('/day-status', candidateOnboardingGuard, async (req, res, next) => {
+  try {
+    const commitmentsService = require('./employee-commitments.service');
+    const { resolveEmployeeId } = require('../attendance/resolve-employee.helper');
+    const run = () => commitmentsService.getDayStatus({ reqUser: req.user });
+    try {
+      return res.json(await run());
+    } catch (firstErr) {
+      // Profile may not exist yet — provision once and retry before failing.
+      if (firstErr.statusCode === 400 || /not linked/i.test(firstErr.message || '')) {
+        await resolveEmployeeId(req.user).catch(() => null);
+        return res.json(await run());
+      }
+      throw firstErr;
+    }
+  } catch (err) {
+    next(err);
+  }
+});
+
 // Middleware to resolve employee table record id for authenticated user
 async function resolveEmployee(req, res, next) {
   try {
@@ -480,15 +503,8 @@ router.use(candidateOnboardingGuard);
 const commitmentsService = require('./employee-commitments.service');
 const requireDayUnlocked = require('../../middleware/attendance/requireDayUnlocked.middleware');
 
-// GET /day-status — Check employee daily status (NOT_CHECKED_IN, NEEDS_COMMITMENTS, UNLOCKED, CHECKED_OUT)
-router.get('/day-status', async (req, res, next) => {
-  try {
-    const result = await commitmentsService.getDayStatus({ reqUser: req.user });
-    return res.json(result);
-  } catch (err) {
-    next(err);
-  }
-});
+// GET /day-status is registered earlier (right after jwtAuth) so it never
+// depends on resolveEmployee succeeding — see the dedicated handler above.
 
 // POST /attendance/check-in & /check-in — Mark attendance
 const handleCheckIn = async (req, res, next) => {
