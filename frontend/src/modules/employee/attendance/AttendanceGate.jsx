@@ -210,14 +210,13 @@ export default function AttendanceGate({ children }) {
     // Not logged in, or roles that are never gated (Super Admin, Partner, Agent, KYC operator...)
     const userRole = (user?.role || '').toUpperCase();
     const staffGated = isStaffAttendanceGateRequired(user);
-    // Pre-onboarding candidates (registered, awaiting HR onboarding) are exempt
-    // from the daily attendance gate — their employee APIs are locked by
-    // candidateOnboardingGuard anyway, so /day-status would 403.
+    // Pre-onboarding candidates WITH an assigned assessment are exempt from
+    // the daily attendance gate — their employee APIs are locked by
+    // candidateOnboardingGuard anyway, so /day-status would 403. Older
+    // pending candidates without an assessment follow the normal flow.
     const isPendingCandidate =
       userRole === 'EMPLOYEE' &&
-      (user?.is_candidate_pending_onboarding === true ||
-        user?.employee_status === 'ONBOARDING' ||
-        user?.activation_status === 'PENDING');
+      user?.is_candidate_pending_onboarding === true;
     if (isPendingCandidate) {
       setDayState('UNLOCKED');
       return;

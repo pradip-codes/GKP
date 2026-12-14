@@ -212,6 +212,8 @@ useEffect(() => {
   if (attempt) {
     const question = attempt.questions[currentQuestion];
     const total = attempt.questions.length;
+    const minutes = String(Math.floor(remainingSeconds / 60)).padStart(2, '0');
+    const seconds = String(remainingSeconds % 60).padStart(2, '0');
 
     if (!question) {
       return (
@@ -229,6 +231,12 @@ useEffect(() => {
             <div>
                 <h1>Technical Assessment</h1>
                 <p>Answer all 20 questions and submit when you are ready.</p>
+            </div>
+            <div
+              className={`candidate-assessment-timer${remainingSeconds <= 60 ? ' danger' : ''}`}
+              title="Time remaining — the test auto-submits at 00:00"
+            >
+              {minutes}:{seconds}
             </div>
         </div>
         <div className="candidate-assessment-card">

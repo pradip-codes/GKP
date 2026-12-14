@@ -159,6 +159,12 @@
   font-variant-numeric: tabular-nums;
 }
 
+.candidate-assessment-timer.danger {
+  color: #b91c1c;
+  background: #fef2f2;
+  border-color: #fecaca;
+}
+
 .candidate-assessment-progress {
   width: 100%;
   height: 7px;

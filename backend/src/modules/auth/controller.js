@@ -139,11 +139,30 @@ const getMe = async (req, res, next) => {
       user.has_loc_eoc = hasLocEoc;
     }
 
+    // Pending-onboarding redirect applies ONLY to candidates who actually have
+    // an assessment assignment (new registrations / HR re-assigns). Older
+    // candidates without one follow the normal onboarding flow.
+    let hasAssessmentAssignment = false;
+    if (
+      (user.role || '').toUpperCase() === 'EMPLOYEE' &&
+      user.emp_candidate_id
+    ) {
+      const { rows: [ar] } = await query(
+        `SELECT EXISTS(
+           SELECT 1 FROM candidate_assessment_assignments
+           WHERE candidate_id = $1
+         ) AS has`,
+        [user.emp_candidate_id]
+      ).catch(() => ({ rows: [{ has: false }] }));
+      hasAssessmentAssignment = Boolean(ar?.has);
+    }
+
     user.is_candidate_pending_onboarding =
       (user.role || '').toUpperCase() === 'EMPLOYEE' &&
       Boolean(user.emp_candidate_id) &&
       String(user.emp_employee_status || '').toUpperCase() === 'ONBOARDING' &&
-      String(user.emp_activation_status || '').toUpperCase() === 'PENDING';
+      String(user.emp_activation_status || '').toUpperCase() === 'PENDING' &&
+      hasAssessmentAssignment;
     user.employee_status = user.emp_employee_status || null;
     user.activation_status = user.emp_activation_status || null;
 
@@ -577,14 +596,30 @@ const login = async (req, res, next) => {
         [user.id]
       ).catch(() => ({ rows: [] }));
       if (empRow) {
+        const isPending =
+          Boolean(empRow.candidate_id) &&
+          String(empRow.employee_status || '').toUpperCase() === 'ONBOARDING' &&
+          String(empRow.activation_status || '').toUpperCase() === 'PENDING';
+
+        // Only candidates with an actual assessment assignment are sent to
+        // /my-assessment; older pending candidates keep the normal flow.
+        let hasAssessment = false;
+        if (isPending && empRow.candidate_id) {
+          const { rows: [ar] } = await query(
+            `SELECT EXISTS(
+               SELECT 1 FROM candidate_assessment_assignments
+               WHERE candidate_id = $1
+             ) AS has`,
+            [empRow.candidate_id]
+          ).catch(() => ({ rows: [{ has: false }] }));
+          hasAssessment = Boolean(ar?.has);
+        }
+
         candidateOnboarding = {
           candidate_id: empRow.candidate_id,
           employee_status: empRow.employee_status,
           activation_status: empRow.activation_status,
-          is_candidate_pending_onboarding:
-            Boolean(empRow.candidate_id) &&
-            String(empRow.employee_status || '').toUpperCase() === 'ONBOARDING' &&
-            String(empRow.activation_status || '').toUpperCase() === 'PENDING'
+          is_candidate_pending_onboarding: isPending && hasAssessment
         };
       }
     }
