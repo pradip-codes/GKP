@@ -13,12 +13,81 @@ import { getApiV1Url } from '../../../config/api';
 import LoadingLogo from '../../../components/Loader/LoadingLogo';
 import FaceVerificationModal from './FaceVerificationModal';
 
+const JOINING_TERMS = {
+  PUNE: [
+    {
+      title: 'Login Time',
+      text: 'Login time is 9:30 AM sharp. Login after 9:30 AM will be marked late. ₹50 deduction per late mark, subject to applicable law.'
+    },
+    {
+      title: 'Notice Period',
+      text: 'A 30-day notice period is mandatory before resignation.'
+    },
+    {
+      title: 'Sandwich Leave',
+      text: 'Leave taken before and after a weekly off may result in deduction for both days, as per company policy and applicable law.'
+    },
+    {
+      title: 'Salary Date',
+      text: 'Monthly salary for the 1st to 30th/31st will be credited on the 15th of the following month.'
+    },
+    {
+      title: 'Unplanned Leave',
+      text: 'Unplanned leave without prior approval may attract a ₹500 penalty, subject to applicable law.'
+    },
+    {
+      title: 'Policy Acceptance',
+      text: 'All employees must follow company rules and HR policies. Acceptance of these terms is mandatory at the time of joining.'
+    }
+  ],
+  PATNA: [
+    {
+      title: 'Working Hours',
+      text: 'Office working hours are from 10:00 AM to 7:00 PM. All employees are required to follow the designated login and logout timings.'
+    },
+    {
+      title: 'Training Period',
+      text: 'Initial 7 days of training are unpaid. If an employee generates a card during training, a bonus of ₹400 per card is applicable, subject to company verification and approval.'
+    },
+    {
+      title: 'Late Login Policy',
+      text: 'Login after 10:00 AM: TC ₹50 per late login; TL/Manager ₹100 per late login.'
+    },
+    {
+      title: 'Salary Cycle',
+      text: 'Salary for the period 1st to 30th/31st will be credited on the 15th of the following month.'
+    },
+    {
+      title: 'Notice Period',
+      text: 'A mandatory 30-day notice period applies before resignation, as per policy and applicable terms.'
+    },
+    {
+      title: 'Leave Policy',
+      text: 'Sandwich leave applies when leave is taken on both Saturday and Sunday, subject to policy and law. Unplanned leave without prior approval may attract a ₹500 penalty, subject to applicable law and policy.'
+    },
+    {
+      title: 'Fraud & Misconduct',
+      text: 'If fraud detected and verified by Internal Back Office is attributable to an employee, disciplinary action and recovery of losses where legally justified may apply. A ₹5,000 penalty may apply subject to applicable law. The company may initiate FIR/legal proceedings where warranted.'
+    },
+    {
+      title: 'Performance & Termination',
+      text: 'Employees must meet assigned targets and maintain satisfactory performance. Consistent underperformance may lead to review, corrective action, or termination in accordance with law and company policy.'
+    },
+    {
+      title: 'Policy Acceptance',
+      text: 'Employees must read, understand and comply with company rules, regulations and HR policies. Acceptance is mandatory at joining.'
+    }
+  ]
+};
+
 export default function EmployeeVerification() {
   const { C } = useTheme();
   const navigate = useNavigate();
 
   const [loading, setLoading] = useState(true);
   const [verState, setVerState] = useState(null);
+  const [joiningTermsChecked, setJoiningTermsChecked] = useState([]);
+  const [submittingJoiningTerms, setSubmittingJoiningTerms] = useState(false);
   const [uploadingDoc, setUploadingDoc] = useState({});
   const [fileInputs, setFileInputs] = useState({});
   const [activeSection, setActiveSection] = useState('documents'); // 'information' | 'documents' | 'video' | 'face'
@@ -45,6 +114,12 @@ export default function EmployeeVerification() {
       const res = await axios.get(`${getApiV1Url()}/employee/verification-status`);
       if (res.data?.success) {
         setVerState(res.data.data);
+
+        setActiveSection(
+          res.data.data.joining_terms_accepted === true
+            ? 'documents'
+            : 'joiningTerms'
+        );
       }
     } catch (err) {
       console.error('Failed to fetch verification status:', err);
@@ -87,6 +162,83 @@ export default function EmployeeVerification() {
       alert(err.response?.data?.message || `Failed to upload ${docType}`);
     } finally {
       setUploadingDoc(prev => ({ ...prev, [docType]: false }));
+    }
+  };
+  const branchCode = String(verState?.branch_code || '').trim().toUpperCase();
+  const joiningTerms = JOINING_TERMS[branchCode] || [];
+  const joiningTermsAccepted = verState?.joining_terms_accepted === true;
+
+  const handleJoiningTermCheck = (index, checked) => {
+    setJoiningTermsChecked(prev =>
+      checked
+        ? [...prev, index]
+        : prev.filter(item => item !== index)
+    );
+  };
+
+  const handleJoiningTermsSubmit = async () => {
+    if (!joiningTerms.length) {
+      alert(`Joining terms are not configured for branch: ${branchCode || 'UNKNOWN'}. Please contact HR.`);
+      return;
+    }
+
+    if (joiningTermsChecked.length !== joiningTerms.length) {
+      alert('Please accept all joining terms before continuing.');
+      return;
+    }
+
+    setSubmittingJoiningTerms(true);
+
+    try {
+      const res = await axios.post(
+        `${getApiV1Url()}/employee/joining-terms-acceptance`,
+        {
+          checked_items: branchCode === 'PATNA'
+  ? [
+      'working_hours',
+      'training_period',
+      'late_login_policy',
+      'salary_cycle',
+      'notice_period',
+      'leave_policy',
+      'fraud_misconduct',
+      'performance_termination',
+      'policy_acceptance'
+    ]
+  : [
+      'login_time',
+      'notice_period',
+      'sandwich_leave',
+      'salary_date',
+      'unplanned_leave',
+      'policy_acceptance'
+    ]
+        }
+      );
+
+      if (res.data?.success) {
+        console.log('JOINING TERMS SAVE:', res.data);
+        const verifyRes = await axios.get(
+          `${getApiV1Url()}/employee/verification-status`
+        );
+        console.log('JOINING TERMS VERIFICATION:', verifyRes.data);
+        const accepted =
+          verifyRes.data?.data?.joining_terms_accepted === true &&
+          String(verifyRes.data?.data?.joining_terms_branch || '').toUpperCase() === branchCode;
+        if (accepted) {
+          setVerState(verifyRes.data.data);
+          setActiveSection('documents');
+          alert('Joining terms accepted successfully.');
+
+          navigate('/employee/kyc?step=2', { replace: true });
+        } else {
+          alert('Acceptance was submitted, but verification status is not updated. Your checked terms have been retained. Please try again or contact HR.');
+        }
+      }
+    } catch (err) {
+      alert(err.response?.data?.message || 'Failed to submit joining terms.');
+    } finally {
+      setSubmittingJoiningTerms(false);
     }
   };
 
@@ -147,8 +299,16 @@ export default function EmployeeVerification() {
   const isDocsDone = approved_docs_count === total_docs_count || (documents.length > 0 && documents.every(d => d.status === 'APPROVED' || d.status === 'UNDER_REVIEW'));
   const isVideoDone = video_status === 'VERIFIED' || video_status === 'UNDER_REVIEW';
 
-  const completedCount = (isInfoDone ? 1 : 0) + (isDocsDone ? 1 : 0) + (isVideoDone ? 1 : 0) + (isFaceVerified ? 1 : 0);
-  const allStepsReady = completedCount === 4;
+const isJoiningTermsDone = joiningTermsAccepted === true;
+
+const completedCount =
+  (isJoiningTermsDone ? 1 : 0) +
+  (isInfoDone ? 1 : 0) +
+  (isDocsDone ? 1 : 0) +
+  (isVideoDone ? 1 : 0) +
+  (isFaceVerified ? 1 : 0);
+
+const allStepsReady = completedCount === 5;
 
   return (
     <div style={{ background: C.bg, minHeight: '100vh', padding: isMobile ? '16px 12px 80px' : '24px 24px 80px', fontFamily: "'Inter', sans-serif", color: C.text }}>
@@ -237,17 +397,71 @@ export default function EmployeeVerification() {
         {/* Step Breakdown Cards Header */}
         <div style={{
           display: 'grid',
-          gridTemplateColumns: isNarrowMobile ? '1fr' : isMobile ? 'repeat(2, 1fr)' : 'repeat(4, 1fr)',
+          gridTemplateColumns: isNarrowMobile ? '1fr' : isMobile ? 'repeat(2, 1fr)' : 'repeat(5, 1fr)',
           gap: isMobile ? '12px' : '16px',
           marginBottom: '24px'
         }}>
+          {/* Card 0: Joining Terms */}
+          <div
+            onClick={() => setActiveSection('joiningTerms')}
+            style={{
+              background: C.card,
+              border: `2px solid ${activeSection === 'joiningTerms' ? C.teal : C.border}`,
+              borderRadius: '14px',
+              padding: isMobile ? '14px' : '16px',
+              cursor: 'pointer',
+              transition: 'all 0.2s',
+              boxShadow: activeSection === 'joiningTerms'
+                ? '0 2px 12px rgba(15, 118, 110, 0.12)'
+                : 'none'
+            }}
+          >
+            <div style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              marginBottom: '10px'
+            }}>
+              <strong style={{
+                fontSize: isMobile ? '13px' : '14px',
+                color: C.text,
+                fontWeight: 700
+              }}>
+                Joining Terms
+              </strong>
+
+              <span style={{
+                fontSize: '10px',
+                fontWeight: 800,
+                padding: '3px 8px',
+                borderRadius: '5px',
+                background: joiningTermsAccepted ? C.greenLight : C.goldLight,
+                color: joiningTermsAccepted ? C.green : C.gold
+              }}>
+                {joiningTermsAccepted ? 'ACCEPTED' : 'PENDING'}
+              </span>
+            </div>
+
+            <p style={{
+              fontSize: '11px',
+              color: C.textMid,
+              margin: 0,
+              lineHeight: 1.3
+            }}>
+              {joiningTermsAccepted
+                ? 'Joining terms accepted'
+                : 'Read and accept all joining terms'}
+            </p>
+          </div>
           {/* Card 1: Information */}
           <div
-            onClick={() => setActiveSection('information')}
+            onClick={() => joiningTermsAccepted && setActiveSection('information')}
             style={{
               background: C.card, border: `2px solid ${activeSection === 'information' ? C.teal : C.border}`,
               borderRadius: '14px', padding: isMobile ? '14px' : '16px', cursor: 'pointer', transition: 'all 0.2s',
-              boxShadow: activeSection === 'information' ? '0 2px 12px rgba(15, 118, 110, 0.12)' : 'none'
+              boxShadow: activeSection === 'information' ? '0 2px 12px rgba(15, 118, 110, 0.12)' : 'none',
+              opacity: joiningTermsAccepted ? 1 : 0.45,
+cursor: joiningTermsAccepted ? 'pointer' : 'not-allowed',
             }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
@@ -275,11 +489,13 @@ export default function EmployeeVerification() {
 
           {/* Card 2: Documents */}
           <div
-            onClick={() => setActiveSection('documents')}
+            onClick={() => joiningTermsAccepted && setActiveSection('documents')}
             style={{
               background: C.card, border: `2px solid ${activeSection === 'documents' ? C.teal : C.border}`,
               borderRadius: '14px', padding: isMobile ? '14px' : '16px', cursor: 'pointer', transition: 'all 0.2s',
-              boxShadow: activeSection === 'documents' ? '0 2px 12px rgba(15, 118, 110, 0.12)' : 'none'
+              boxShadow: activeSection === 'documents' ? '0 2px 12px rgba(15, 118, 110, 0.12)' : 'none',
+              opacity: joiningTermsAccepted ? 1 : 0.45,
+              cursor: joiningTermsAccepted ? 'pointer' : 'not-allowed',
             }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
@@ -307,11 +523,13 @@ export default function EmployeeVerification() {
 
           {/* Card 3: Video */}
           <div
-            onClick={() => setActiveSection('video')}
+            onClick={() => joiningTermsAccepted && setActiveSection('video')}
             style={{
               background: C.card, border: `2px solid ${activeSection === 'video' ? C.teal : C.border}`,
               borderRadius: '14px', padding: isMobile ? '14px' : '16px', cursor: 'pointer', transition: 'all 0.2s',
-              boxShadow: activeSection === 'video' ? '0 2px 12px rgba(15, 118, 110, 0.12)' : 'none'
+              boxShadow: activeSection === 'video' ? '0 2px 12px rgba(15, 118, 110, 0.12)' : 'none',
+              opacity: joiningTermsAccepted ? 1 : 0.45,
+              cursor: joiningTermsAccepted ? 'pointer' : 'not-allowed',
             }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
@@ -339,11 +557,13 @@ export default function EmployeeVerification() {
 
           {/* Card 4: Face Verification */}
           <div
-            onClick={() => setActiveSection('face')}
+            onClick={() => joiningTermsAccepted && setActiveSection('face')}
             style={{
               background: C.card, border: `2px solid ${activeSection === 'face' ? C.teal : C.border}`,
               borderRadius: '14px', padding: isMobile ? '14px' : '16px', cursor: 'pointer', transition: 'all 0.2s',
-              boxShadow: activeSection === 'face' ? '0 2px 12px rgba(15, 118, 110, 0.12)' : 'none'
+              boxShadow: activeSection === 'face' ? '0 2px 12px rgba(15, 118, 110, 0.12)' : 'none',
+              opacity: joiningTermsAccepted ? 1 : 0.45,
+              cursor: joiningTermsAccepted ? 'pointer' : 'not-allowed',
             }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
@@ -369,6 +589,162 @@ export default function EmployeeVerification() {
             </p>
           </div>
         </div>
+        
+        {/* SECTION 0: BRANCH-SPECIFIC JOINING TERMS */}
+        {activeSection === 'joiningTerms' && (
+          <div style={{
+            background: C.card,
+            border: `1px solid ${C.border}`,
+            borderRadius: '16px',
+            padding: isMobile ? '16px' : '20px',
+            boxShadow: '0 2px 12px rgba(0,0,0,0.04)'
+          }}>
+            <div style={{
+              marginBottom: '18px',
+              borderBottom: `1px solid ${C.border}`,
+              paddingBottom: '14px'
+            }}>
+              <h3 style={{
+                fontSize: isMobile ? '17px' : '20px',
+                fontWeight: 800,
+                color: C.text,
+                margin: '0 0 6px 0'
+              }}>
+                EMPLOYEE JOINING – TERMS & CONDITIONS
+              </h3>
+
+              <p style={{
+                fontSize: '13px',
+                fontWeight: 700,
+                color: C.textMid,
+                margin: '0 0 4px 0'
+              }}>
+                Yohesa Marketing & Consultation Pvt. Ltd.
+              </p>
+
+              {branchCode === 'PATNA' && (
+                <div style={{
+                  display: 'inline-block',
+                  marginTop: '8px',
+                  padding: '5px 10px',
+                  borderRadius: '6px',
+                  background: C.bgSecondary,
+                  color: C.teal,
+                  fontSize: '11px',
+                  fontWeight: 800
+                }}>
+                  PATNA OFFICE
+                </div>
+              )}
+
+              <p style={{
+                fontSize: '12px',
+                color: C.textMid,
+                margin: '12px 0 0 0',
+                lineHeight: 1.5
+              }}>
+                Please read each joining term carefully and tick every checkbox
+                to confirm your acceptance. All terms must be accepted before
+                proceeding with document verification.
+              </p>
+            </div>
+
+            {joiningTerms.map((term, index) => (
+              <label
+                key={index}
+                style={{
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  gap: '12px',
+                  padding: '13px',
+                  marginBottom: '10px',
+                  borderRadius: '10px',
+                  border: `1px solid ${
+                    joiningTermsChecked.includes(index) ? C.teal : C.border
+                  }`,
+                  background: joiningTermsChecked.includes(index)
+                    ? `${C.teal}0D`
+                    : C.bgSecondary,
+                  cursor: 'pointer'
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={
+                    joiningTermsAccepted
+                      ? true
+                      : joiningTermsChecked.includes(index)
+                  }
+                  disabled={joiningTermsAccepted}
+                  onChange={(e) => handleJoiningTermCheck(index, e.target.checked)}
+                />
+
+                <span style={{
+                  fontSize: '13px',
+                  color: C.text,
+                  lineHeight: 1.55
+                }}>
+                  <strong style={{
+                    display: 'block',
+                    marginBottom: '3px',
+                    fontWeight: 800
+                  }}>
+                    {index + 1}. {term.title}
+                  </strong>
+                  {term.text}
+                </span>
+              </label>
+            ))}
+
+            <div style={{
+              marginTop: '16px',
+              padding: '12px',
+              borderRadius: '9px',
+              background: C.bgSecondary,
+              border: `1px solid ${C.border}`,
+              fontSize: '12px',
+              color: C.textMid,
+              fontWeight: 600
+            }}>
+              Accepted: {joiningTermsChecked.length} of {joiningTerms.length} terms
+            </div>
+            {!joiningTermsAccepted && (
+            <button
+              type="button"
+              disabled={
+                joiningTermsChecked.length !== joiningTerms.length ||
+                submittingJoiningTerms
+              }
+              onClick={handleJoiningTermsSubmit}
+              style={{
+                width: '100%',
+                marginTop: '16px',
+                padding: '12px',
+                borderRadius: '9px',
+                border: 'none',
+                background:
+                  joiningTermsChecked.length === joiningTerms.length &&
+                  !submittingJoiningTerms
+                    ? C.teal
+                    : C.border,
+                color: '#ffffff',
+                fontSize: '13px',
+                fontWeight: 800,
+                cursor:
+                  joiningTermsChecked.length === joiningTerms.length &&
+                  !submittingJoiningTerms
+                    ? 'pointer'
+                    : 'not-allowed',
+                opacity: submittingJoiningTerms ? 0.7 : 1
+              }}
+            >
+              {submittingJoiningTerms
+                ? 'Submitting Acceptance...'
+                : 'Accept All Terms & Continue'}
+            </button>
+            )}
+          </div>
+        )}
 
         {/* SECTION 2: DOCUMENTS LIST (STATE-DRIVEN WORKFLOW) */}
         {activeSection === 'documents' && (
@@ -720,8 +1096,8 @@ export default function EmployeeVerification() {
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px', flexWrap: 'wrap' }}>
               <span style={{
                 fontSize: '10px', fontWeight: 800, padding: '3px 8px', borderRadius: '5px',
-                background: isOverallVerified ? C.greenLight : (allStepsReady ? '#d1fae5' : C.goldLight),
-                color: isOverallVerified ? C.green : (allStepsReady ? '#047857' : C.gold),
+                background: isOverallVerified ? C.greenLight : (allStepsReady ? '#E0F2FE' : C.goldLight),
+                color: isOverallVerified ? C.green : (allStepsReady ? '#0369A1' : C.gold),
                 textTransform: 'uppercase'
               }}>
                 {isOverallVerified ? 'ALL VERIFIED' : (allStepsReady ? 'READY' : 'IN PROGRESS')}
@@ -747,7 +1123,7 @@ export default function EmployeeVerification() {
               onClick={handleSubmitVerification}
               style={{
                 padding: '10px 18px', borderRadius: '8px', border: 'none',
-                background: isOverallVerified ? C.green : (allStepsReady ? C.teal : '#059669'),
+                background: isOverallVerified ? C.green : (allStepsReady ? C.teal : '#0284C7'),
                 color: '#ffffff', fontWeight: 700, fontSize: '13px',
                 cursor: (submittingVerification || isOverallVerified) ? 'not-allowed' : 'pointer',
                 display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px',

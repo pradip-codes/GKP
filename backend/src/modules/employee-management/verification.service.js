@@ -185,6 +185,26 @@ async function calculateEmployeeVerificationState(employeeId) {
     });
   }
 
+  // 4A. Fetch Joining Terms Acceptance
+  const joiningTermsRes = await query(`
+    SELECT joining_terms_accepted,
+           joining_terms_accepted_at,
+           joining_terms_version,
+           joining_terms_branch,
+           joining_terms_checked_items
+    FROM employee_onboarding_checklist
+    WHERE employee_id = $1
+    LIMIT 1
+  `, [employeeId]);
+
+  const joiningTerms = joiningTermsRes.rows[0] || {
+    joining_terms_accepted: false,
+    joining_terms_accepted_at: null,
+    joining_terms_version: null,
+    joining_terms_branch: null,
+    joining_terms_checked_items: []
+  };
+
   // 5. Fetch Video Verification details
   const termsRes = await query(`
     SELECT * FROM employee_terms_acceptance WHERE employee_id = $1 ORDER BY accepted_at DESC LIMIT 1
@@ -416,10 +436,24 @@ async function calculateEmployeeVerificationState(employeeId) {
   const rawPhotoKey = employee.profile_photo_url || employee.user_profile_photo_url || photoDoc?.document_url || null;
   const resolvedProfilePhoto = rawPhotoKey ? await resolveS3Url(rawPhotoKey) : null;
 
+  // Derive branch (PATNA vs PUNE) from branch_office / branch_name / work_location
+  const branchText = [
+    employee.branch_office,
+    employee.branch_name,
+    employee.work_location,
+    joining?.work_location
+  ].filter(Boolean).join(' ').toUpperCase();
+  const branchCode = branchText.includes('PATNA') ? 'PATNA' : 'PUNE';
+
   return {
     employee_id: employeeId,
     employee_code: employee.employee_id,
     full_name: employee.full_name,
+    branch_code: branchCode,
+    branch: employee.branch_office || null,
+    branch_office: employee.branch_office || null,
+    branch_name: employee.branch_name || null,
+    work_location: employee.work_location || joining?.work_location || null,
     profile_photo_url: resolvedProfilePhoto,
     overall_status: overallStatus,
     information_status: infoStatus,
@@ -448,7 +482,12 @@ async function calculateEmployeeVerificationState(employeeId) {
     under_review_items: underReviewItems,
     missing_document_names: missingItems.map(m => m.text),
     under_review_document_names: underReviewItems.map(u => u.text),
-    joining_details: joining
+    joining_details: joining,
+    joining_terms_accepted: joiningTerms.joining_terms_accepted === true,
+    joining_terms_accepted_at: joiningTerms.joining_terms_accepted_at,
+    joining_terms_version: joiningTerms.joining_terms_version,
+    joining_terms_branch: joiningTerms.joining_terms_branch,
+    joining_terms_checked_items: joiningTerms.joining_terms_checked_items || []
   };
 }
 

@@ -2266,6 +2266,122 @@ router.get('/verification-status', async (req, res, next) => {
   }
 });
 
+// POST /api/v1/employee/joining-terms-acceptance
+// Save branch-specific joining terms acceptance
+router.post('/joining-terms-acceptance', async (req, res, next) => {
+  try {
+    const empId = req.employee.id;
+    const { checked_items } = req.body;
+
+    // Resolve the employee's registered branch from branch_office / branch_name /
+    // work_location across the employee row, joining details and candidate record.
+    const empRes = await query(
+      `SELECT e.branch_office, e.branch_name, e.work_location, e.candidate_id,
+              jd.work_location AS joining_work_location,
+              c.branch_office AS candidate_branch_office
+       FROM employees e
+       LEFT JOIN employee_joining_details jd ON jd.employee_id = e.id
+       LEFT JOIN employee_candidates c ON c.id = e.candidate_id
+       WHERE e.id = $1
+       ORDER BY jd.created_at DESC NULLS LAST
+       LIMIT 1`,
+      [empId]
+    );
+
+    if (!empRes.rows.length) {
+      return res.status(404).json({
+        success: false,
+        message: 'Employee not found.'
+      });
+    }
+
+    const emp = empRes.rows[0];
+    const branchText = [
+      emp.branch_office,
+      emp.branch_name,
+      emp.work_location,
+      emp.joining_work_location,
+      emp.candidate_branch_office
+    ].filter(Boolean).join(' ').toUpperCase();
+
+    const isPatna = branchText.includes('PATNA');
+    const branchCode = isPatna ? 'PATNA' : 'PUNE';
+
+    // Expected joining term identifiers by registered branch
+    const expectedItems = isPatna
+      ? [
+          'working_hours',
+          'training_period',
+          'late_login_policy',
+          'salary_cycle',
+          'notice_period',
+          'leave_policy',
+          'fraud_misconduct',
+          'performance_termination',
+          'policy_acceptance'
+        ]
+      : [
+          'login_time',
+          'notice_period',
+          'sandwich_leave',
+          'salary_date',
+          'unplanned_leave',
+          'policy_acceptance'
+        ];
+
+    if (
+      !Array.isArray(checked_items) ||
+      checked_items.length !== expectedItems.length ||
+      !expectedItems.every(item => checked_items.includes(item))
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please acknowledge every applicable joining term.'
+      });
+    }
+
+    const termsVersion = '1.0';
+
+    // Upsert into the onboarding checklist (employee_id is UNIQUE)
+    const { rows } = await query(
+      `INSERT INTO employee_onboarding_checklist (
+         employee_id,
+         joining_terms_accepted,
+         joining_terms_accepted_at,
+         joining_terms_version,
+         joining_terms_branch,
+         joining_terms_checked_items
+       ) VALUES ($1, true, NOW(), $2, $3, $4::jsonb)
+       ON CONFLICT (employee_id) DO UPDATE SET
+         joining_terms_accepted = true,
+         joining_terms_accepted_at = NOW(),
+         joining_terms_version = EXCLUDED.joining_terms_version,
+         joining_terms_branch = EXCLUDED.joining_terms_branch,
+         joining_terms_checked_items = EXCLUDED.joining_terms_checked_items,
+         updated_at = NOW()
+       RETURNING joining_terms_accepted,
+                 joining_terms_accepted_at,
+                 joining_terms_version,
+                 joining_terms_branch,
+                 joining_terms_checked_items`,
+      [empId, termsVersion, branchCode, JSON.stringify(expectedItems)]
+    );
+
+    // Invalidate verification cache
+    await cache.del(`employee:verification:${empId}`).catch(err => {
+      logger.warn('[Cache] Failed to invalidate verification cache:', err.message);
+    });
+
+    res.json({
+      success: true,
+      message: 'Joining terms accepted successfully.',
+      data: rows[0]
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // POST /api/v1/employee/upload-document — Upload individual document with guard for approved docs
 router.post('/upload-document', upload.single('file'), async (req, res, next) => {
   try {
@@ -2369,6 +2485,59 @@ router.post('/upload-document', upload.single('file'), async (req, res, next) =>
 router.post('/submit-verification', async (req, res, next) => {
   try {
     const empId = req.employee.id;
+
+    // Block verification submission until branch joining terms are accepted
+    const joiningTermsRes = await query(`
+      SELECT joining_terms_accepted, joining_terms_branch
+      FROM employee_onboarding_checklist
+      WHERE employee_id = $1
+      LIMIT 1
+    `, [empId]);
+
+    const joiningTermsRecord = joiningTermsRes.rows[0];
+
+    if (!joiningTermsRecord || joiningTermsRecord.joining_terms_accepted !== true) {
+      return res.status(403).json({
+        success: false,
+        message: 'Please accept all Employee Joining Terms & Conditions before submitting verification.'
+      });
+    }
+
+    // Ensure acceptance belongs to the employee's currently registered branch
+    const empBranchRes = await query(
+      `SELECT e.branch_office, e.branch_name, e.work_location,
+              jd.work_location AS joining_work_location,
+              c.branch_office AS candidate_branch_office
+       FROM employees e
+       LEFT JOIN employee_joining_details jd ON jd.employee_id = e.id
+       LEFT JOIN employee_candidates c ON c.id = e.candidate_id
+       WHERE e.id = $1
+       ORDER BY jd.created_at DESC NULLS LAST
+       LIMIT 1`,
+      [empId]
+    );
+
+    const empBranch = empBranchRes.rows[0] || {};
+    const currentBranchText = [
+      empBranch.branch_office,
+      empBranch.branch_name,
+      empBranch.work_location,
+      empBranch.joining_work_location,
+      empBranch.candidate_branch_office
+    ].filter(Boolean).join(' ').toUpperCase();
+    const currentBranch = currentBranchText.includes('PATNA') ? 'PATNA' : 'PUNE';
+
+    const acceptedBranch = String(
+      joiningTermsRecord.joining_terms_branch || ''
+    ).trim().toUpperCase();
+
+    if (acceptedBranch !== currentBranch) {
+      return res.status(403).json({
+        success: false,
+        message: 'Your branch joining terms acceptance is missing or outdated. Please contact HR.'
+      });
+    }
+
     const vState = await calculateEmployeeVerificationState(empId);
 
     // Invalidate cache when verification is submitted

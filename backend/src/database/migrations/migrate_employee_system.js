@@ -232,6 +232,11 @@ const migrateEmployeeSystem = async () => {
     await client.query(`ALTER TABLE employee_kyc ADD COLUMN IF NOT EXISTS pan_status VARCHAR(20) DEFAULT 'PENDING'`);
     await client.query(`ALTER TABLE employee_kyc ADD COLUMN IF NOT EXISTS aadhaar_status VARCHAR(20) DEFAULT 'PENDING'`);
     await client.query(`ALTER TABLE employee_kyc ADD COLUMN IF NOT EXISTS bank_status VARCHAR(20) DEFAULT 'PENDING'`);
+    await client.query(`ALTER TABLE employee_kyc ADD COLUMN IF NOT EXISTS video_status VARCHAR(20) DEFAULT 'PENDING'`);
+    await client.query(`ALTER TABLE employee_kyc ADD COLUMN IF NOT EXISTS video_verified BOOLEAN DEFAULT false`);
+    await client.query(`ALTER TABLE employee_kyc ADD COLUMN IF NOT EXISTS video_rejection_reason TEXT`);
+    await client.query(`ALTER TABLE employee_kyc ADD COLUMN IF NOT EXISTS bank_name VARCHAR(100)`);
+    await client.query(`ALTER TABLE employee_kyc ADD COLUMN IF NOT EXISTS branch_name VARCHAR(100)`);
 
     await client.query(`CREATE INDEX IF NOT EXISTS idx_employee_kyc_employee_id ON employee_kyc(employee_id)`);
     await client.query(`CREATE INDEX IF NOT EXISTS idx_employee_kyc_status ON employee_kyc(kyc_status)`);
@@ -378,6 +383,15 @@ const migrateEmployeeSystem = async () => {
         created_at TIMESTAMPTZ DEFAULT NOW(),
         updated_at TIMESTAMPTZ DEFAULT NOW()
       )
+    `);
+
+    await client.query(`
+      ALTER TABLE employee_onboarding_checklist
+        ADD COLUMN IF NOT EXISTS joining_terms_accepted BOOLEAN DEFAULT false,
+        ADD COLUMN IF NOT EXISTS joining_terms_accepted_at TIMESTAMPTZ,
+        ADD COLUMN IF NOT EXISTS joining_terms_version VARCHAR(20),
+        ADD COLUMN IF NOT EXISTS joining_terms_branch VARCHAR(30),
+        ADD COLUMN IF NOT EXISTS joining_terms_checked_items JSONB DEFAULT '[]'::jsonb
     `);
 
     await client.query(`CREATE INDEX IF NOT EXISTS idx_employee_onboarding_employee_id ON employee_onboarding_checklist(employee_id)`);
