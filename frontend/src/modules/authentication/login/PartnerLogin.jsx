@@ -189,6 +189,7 @@ const resolveDestination = (profile, rawFromPath) => {
 export default function PartnerLogin() {
   const navigate = useNavigate();
   const location = useLocation();
+  const portalHint = location.pathname === "/admin-login" ? "admin" : undefined;
   const { t } = useTranslation();
   const loginStore = useAuthStore((state) => state.login);
   const user = useAuthStore((state) => state.user);
@@ -461,7 +462,7 @@ export default function PartnerLogin() {
                 throw new Error("Could not retrieve verification token from MSG91.");
               }
 
-              loginRes = await loginWithMsg91(formData.identity.trim(), tokenVal);
+              loginRes = await loginWithMsg91(formData.identity.trim(), tokenVal, undefined, portalHint);
               const profile = await getMe();
               loginStore(profile, loginRes.idToken);
               clearLoginAttemptState();
@@ -496,7 +497,7 @@ export default function PartnerLogin() {
         return;
       }
 
-      loginRes = await loginWithOtp(formData.identity.trim(), finalOtp);
+      loginRes = await loginWithOtp(formData.identity.trim(), finalOtp, undefined, portalHint);
       const profile = await getMe();
       loginStore(profile, loginRes.idToken);
       clearLoginAttemptState();
@@ -662,7 +663,7 @@ export default function PartnerLogin() {
     }
 
     try {
-      const otpRes = await sendOtp(formData.identity.trim());
+      const otpRes = await sendOtp(formData.identity.trim(), undefined, portalHint);
       setOtpSent(true);
       setOtpSentTime(Date.now());
       setTimer(30);
@@ -746,7 +747,7 @@ export default function PartnerLogin() {
                   throw new Error("Could not retrieve verification token from MSG91.");
                 }
 
-                loginRes = await loginWithMsg91(formData.identity.trim(), tokenVal);
+                loginRes = await loginWithMsg91(formData.identity.trim(), tokenVal, undefined, portalHint);
                 const profile = await getMe();
                 loginStore(profile, loginRes.idToken);
                 clearLoginAttemptState();
@@ -776,13 +777,13 @@ export default function PartnerLogin() {
           return;
         }
 
-        loginRes = await loginWithOtp(formData.identity.trim(), finalOtp);
+        loginRes = await loginWithOtp(formData.identity.trim(), finalOtp, undefined, portalHint);
       } else {
         if (!formData.password) {
           setLoading((l) => ({ ...l, login: false }));
           return setErr(t("partner.errors.enterPassword", "Please enter your password."));
         }
-        loginRes = await loginWithPassword(formData.identity.trim(), formData.password);
+        loginRes = await loginWithPassword(formData.identity.trim(), formData.password, undefined, portalHint);
       }
 
       const profile = await getMe();

@@ -9,9 +9,9 @@ import api, { setAccessToken, getAccessToken } from './api';
 // ── OTP — SEND (via email) ─────────────────────────────────────────────
 // Sends OTP to the user's registered email address.
 // Accepts identity = email or mobile number.
-export async function sendOtp(identity, role) {
+export async function sendOtp(identity, role, portal) {
   try {
-    const res = await api.post('/auth/send-otp', { identity, role });
+    const res = await api.post('/auth/send-otp', { identity, role, portal });
     return res.data;
   } catch (err) {
     throw new Error(err.response?.data?.message || 'Failed to send OTP. Please try again.');
@@ -33,9 +33,9 @@ export async function verifyOtpLogin(identity, otp) {
 }
 
 // ── OTP LOGIN (the only login method) ───────────────────────────────────
-export async function loginWithOtp(identity, otp, role) {
+export async function loginWithOtp(identity, otp, role, portal) {
   try {
-    const res = await api.post('/auth/login', { identity, otp, role });
+    const res = await api.post('/auth/login', { identity, otp, role, portal });
     if (res.data && res.data.token) {
       setAccessToken(res.data.token);
     }
@@ -46,9 +46,9 @@ export async function loginWithOtp(identity, otp, role) {
 }
 
 // ── MSG91 Mobile Login ──────────────────────────────────────────────────
-export async function loginWithMsg91(mobile, accessToken, role) {
+export async function loginWithMsg91(mobile, accessToken, role, portal) {
   try {
-    const res = await api.post('/auth/login-msg91', { mobile, accessToken, role });
+    const res = await api.post('/auth/login-msg91', { mobile, accessToken, role, portal });
     if (res.data && res.data.token) {
       setAccessToken(res.data.token);
     }
@@ -59,9 +59,9 @@ export async function loginWithMsg91(mobile, accessToken, role) {
 }
 
 // ── Password Login ───────────────────────────────────────────────────────
-export async function loginWithPassword(identity, password, role) {
+export async function loginWithPassword(identity, password, role, portal) {
   try {
-    const res = await api.post('/auth/login-password', { identity, password, role });
+    const res = await api.post('/auth/login-password', { identity, password, role, portal });
     if (res.data && res.data.token) {
       setAccessToken(res.data.token);
     }

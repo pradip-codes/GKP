@@ -23,6 +23,61 @@ const normalizeIdentity = (value) => {
   return identity.includes('@') ? identity.toLowerCase() : identity;
 };
 
+const ADMIN_PORTAL_ROLE_PRIORITY = {
+  SUPER_ADMIN: 0,
+  ADMIN: 1,
+  HR: 2,
+  EMPLOYEE: 3,
+};
+
+/**
+ * Shared flexible user lookup for sendOtp, login (OTP), loginWithMsg91, and loginPassword.
+ * Supports email, employee_id, 10-digit mobile, +91..., 91..., and normalized 10-digit mobile.
+ * When portal === 'admin', prioritizes staff/admin accounts over partner/customer accounts.
+ */
+const findUsersByIdentity = async (rawIdentity, reqRole = '', portal = '') => {
+  const raw = String(rawIdentity || '').trim();
+  const identity = normalizeIdentity(raw);
+  if (!identity) return [];
+
+  const rawDigits = raw.replace(/\D/g, '');
+  const cleanMobile = rawDigits.length === 12 && rawDigits.startsWith('91')
+    ? rawDigits.slice(2)
+    : (rawDigits.length === 10 ? rawDigits : '');
+  const mobilePlus91 = cleanMobile ? `+91${cleanMobile}` : '';
+  const mobile91 = cleanMobile ? `91${cleanMobile}` : '';
+
+  let userQuery = `
+    SELECT * FROM users
+    WHERE (
+      LOWER(email) = LOWER($1)
+      OR LOWER(COALESCE(employee_id, '')) = LOWER($1)
+      OR mobile = $1
+      OR ($2 <> '' AND (
+        mobile = $2
+        OR mobile = $3
+        OR mobile = $4
+        OR RIGHT(REGEXP_REPLACE(COALESCE(mobile, ''), '\\D', '', 'g'), 10) = $2
+      ))
+    )
+  `;
+  const queryParams = [identity, cleanMobile, mobilePlus91, mobile91];
+  if (reqRole) {
+    userQuery += ` AND role = $5`;
+    queryParams.push(reqRole);
+  }
+
+  const { rows } = await query(userQuery, queryParams);
+  if (String(portal || '').toLowerCase() === 'admin' && rows.length > 1) {
+    return [...rows].sort((a, b) => {
+      const pa = ADMIN_PORTAL_ROLE_PRIORITY[String(a.role || '').toUpperCase()] ?? 99;
+      const pb = ADMIN_PORTAL_ROLE_PRIORITY[String(b.role || '').toUpperCase()] ?? 99;
+      return pa - pb;
+    });
+  }
+  return rows;
+};
+
 const buildVerificationLink = (token) => {
   const frontendUrl = (process.env.FRONTEND_URL || 'https://gharkapaisa.in')
     .split(',')[0]
@@ -249,17 +304,7 @@ const sendOtp = async (req, res, next) => {
     const cleanMobile = rawDigits.length === 12 && rawDigits.startsWith('91') ? rawDigits.slice(2) : rawDigits;
 
     // Look up the user to get their email and mobile address
-    let userQuery = `
-      SELECT email, mobile, email_verified 
-      FROM users 
-      WHERE (LOWER(email) = LOWER($1) OR mobile = $1 OR mobile = $2 OR mobile = $3)
-    `;
-    let queryParams = [identity, cleanMobile, `+91${cleanMobile}`];
-    if (reqRole) {
-      userQuery += ` AND role = $4`;
-      queryParams.push(reqRole);
-    }
-    const { rows: matchedUsers } = await query(userQuery, queryParams);
+    const matchedUsers = await findUsersByIdentity(identity, reqRole, req.body.portal);
     // Same contact can map to multiple role accounts — prefer the account whose
     // email/mobile directly matches the entered identity.
     const isEmailIdentity = identity.includes('@');
@@ -511,19 +556,20 @@ const login = async (req, res, next) => {
     let reqRole = String(req.body.role || '').toUpperCase().trim();
     if (reqRole === 'SUPERADMIN') reqRole = 'SUPER_ADMIN';
 
-    let userQuery = `SELECT * FROM users WHERE (LOWER(email) = LOWER($1) OR mobile = $2)`;
-    let queryParams = [identity, identity];
-    if (reqRole) {
-      userQuery += ` AND role = $3`;
-      queryParams.push(reqRole);
-    }
-    const { rows: matchedUsers } = await query(userQuery, queryParams);
-    // Same email/mobile can map to multiple role accounts — prefer the most
-    // recently active account instead of an arbitrary row.
-    const [user] = matchedUsers.sort((a, b) =>
-      new Date(b.last_login || 0) - new Date(a.last_login || 0) ||
-      new Date(b.created_at || 0) - new Date(a.created_at || 0)
-    );
+    const matchedUsers = await findUsersByIdentity(identity, reqRole, req.body.portal);
+    // Same email/mobile can map to multiple role accounts — prefer portal match, then most recently active.
+    const isAdminPortal = String(req.body.portal || '').toLowerCase() === 'admin';
+    const [user] = matchedUsers.sort((a, b) => {
+      if (isAdminPortal) {
+        const pa = ADMIN_PORTAL_ROLE_PRIORITY[String(a.role || '').toUpperCase()] ?? 99;
+        const pb = ADMIN_PORTAL_ROLE_PRIORITY[String(b.role || '').toUpperCase()] ?? 99;
+        if (pa !== pb) return pa - pb;
+      }
+      return (
+        new Date(b.last_login || 0) - new Date(a.last_login || 0) ||
+        new Date(b.created_at || 0) - new Date(a.created_at || 0)
+      );
+    });
 
     if (!user) { await security.recordFailedLogin(null, req, 'unknown_account'); return error(res, 'No account found with this email or mobile', 401); }
     // Password lockouts/cooldowns do not block OTP verification — OTP is the designated recovery path.
@@ -749,18 +795,20 @@ const loginWithMsg91 = async (req, res, next) => {
     let reqRole = String(req.body.role || '').toUpperCase().trim();
     if (reqRole === 'SUPERADMIN') reqRole = 'SUPER_ADMIN';
 
-    let userQuery = `SELECT * FROM users WHERE mobile = $1`;
-    let queryParams = [mobile];
-    if (reqRole) {
-      userQuery += ` AND role = $2`;
-      queryParams.push(reqRole);
-    }
-    const { rows: matchedUsers } = await query(userQuery, queryParams);
-    // Same mobile can map to multiple role accounts — prefer the most recently active.
-    const [user] = matchedUsers.sort((a, b) =>
-      new Date(b.last_login || 0) - new Date(a.last_login || 0) ||
-      new Date(b.created_at || 0) - new Date(a.created_at || 0)
-    );
+    const matchedUsers = await findUsersByIdentity(mobile, reqRole, req.body.portal);
+    // Same mobile can map to multiple role accounts — prefer portal match, then most recently active.
+    const isAdminPortal = String(req.body.portal || '').toLowerCase() === 'admin';
+    const [user] = matchedUsers.sort((a, b) => {
+      if (isAdminPortal) {
+        const pa = ADMIN_PORTAL_ROLE_PRIORITY[String(a.role || '').toUpperCase()] ?? 99;
+        const pb = ADMIN_PORTAL_ROLE_PRIORITY[String(b.role || '').toUpperCase()] ?? 99;
+        if (pa !== pb) return pa - pb;
+      }
+      return (
+        new Date(b.last_login || 0) - new Date(a.last_login || 0) ||
+        new Date(b.created_at || 0) - new Date(a.created_at || 0)
+      );
+    });
 
     if (!user) { await security.recordFailedLogin(null, req, 'unknown_account'); return error(res, 'No account found with this mobile number', 401); }
     // Password lockouts/cooldowns do not block OTP verification — OTP is the designated recovery path.
@@ -1323,33 +1371,7 @@ const loginPassword = async (req, res, next) => {
     if (reqRole === 'SUPERADMIN') reqRole = 'SUPER_ADMIN';
 
     // Support flexible lookup: email, employee_id, clean 10-digit mobile, 91..., or +91...
-    const rawDigits = rawIdentity.replace(/\D/g, '');
-    const cleanMobile = rawDigits.length === 12 && rawDigits.startsWith('91')
-      ? rawDigits.slice(2)
-      : (rawDigits.length === 10 ? rawDigits : '');
-    const mobilePlus91 = cleanMobile ? `+91${cleanMobile}` : '';
-    const mobile91 = cleanMobile ? `91${cleanMobile}` : '';
-
-    let userQuery = `
-      SELECT * FROM users 
-      WHERE (
-        LOWER(email) = LOWER($1)
-        OR LOWER(COALESCE(employee_id, '')) = LOWER($1)
-        OR mobile = $1
-        OR ($2 <> '' AND (
-          mobile = $2
-          OR mobile = $3
-          OR mobile = $4
-          OR RIGHT(REGEXP_REPLACE(COALESCE(mobile, ''), '\\D', '', 'g'), 10) = $2
-        ))
-      )
-    `;
-    let queryParams = [identity, cleanMobile, mobilePlus91, mobile91];
-    if (reqRole) {
-      userQuery += ` AND role = $5`;
-      queryParams.push(reqRole);
-    }
-    const { rows: matchedUsers } = await query(userQuery, queryParams);
+    const matchedUsers = await findUsersByIdentity(rawIdentity, reqRole, req.body.portal);
 
     if (!matchedUsers.length) { 
       await security.recordFailedLogin(null, req, 'unknown_account'); 

@@ -4,6 +4,7 @@ import { useAuthStore } from '../app/store/authStore';
 import api from '../services/api';
 
 const POLL_INTERVAL_MS = 60 * 1000; // re-verify live GPS every 60 seconds
+const INCONCLUSIVE_RETRY_MS = 15 * 1000; // faster retry while verification is pending
 const TOKEN_STORAGE_KEY = 'office_geo_token';
 const RESTRICTED_MESSAGE = 'Access restricted to authorized office premises. You have been logged out.';
 
@@ -31,6 +32,14 @@ const getPosition = () => new Promise((resolve, reject) => {
     maximumAge: 30000
   });
 });
+
+// A denial is DEFINITIVE only when the backend confirms the device is outside
+// every office polygon (LOCATION_MISMATCH / OUTSIDE_BUILDING). LOW_ACCURACY,
+// INVALID_COORDINATES and transport failures are inconclusive — the session
+// is kept and verification retried instead of logging the user out.
+const isDefinitiveDenial = (data) =>
+  data && data.allowed === false &&
+  (data.status === 'LOCATION_MISMATCH' || data.reason === 'OUTSIDE_BUILDING');
 
 const BlockedScreen = ({ message }) => (
   <div style={{
@@ -73,6 +82,9 @@ const CheckingScreen = () => (
     <p style={{ fontSize: '13.5px', fontWeight: 700, color: '#475569', margin: 0 }}>
       Verifying office location…
     </p>
+    <p style={{ fontSize: '12px', color: '#94A3B8', margin: 0 }}>
+      Please enable location services and stay inside authorized office premises.
+    </p>
     <style>{`@keyframes gkp-geo-spin { to { transform: rotate(360deg); } }`}</style>
   </div>
 );
@@ -82,27 +94,40 @@ const CheckingScreen = () => (
  * - Checks live GPS on mount, every 60s, on tab focus/visibility.
  * - On success stores the signed office geo token (sent as x-office-geo-token
  *   on API requests) and renders children.
- * - On denial / outside all office polygons → clears session and redirects
- *   to login. SUPER_ADMIN and non-office roles are exempt.
+ * - Definitive denial (outside all office polygons, or browser location
+ *   permission denied) → clears session and redirects to login.
+ * - Inconclusive results (poor GPS accuracy, GPS unavailable, network/server
+ *   errors) keep the session and keep retrying — children are NOT rendered
+ *   without a valid geo token, so office-restricted APIs can never 403-loop
+ *   the user back to login.
+ * - SUPER_ADMIN and non-office roles are exempt.
  */
 export default function OfficeGeofenceGuard({ children }) {
   const user = useAuthStore((s) => s.user);
   const logout = useAuthStore((s) => s.logout);
   const navigate = useNavigate();
-  const [blocked, setBlocked] = useState(false);
-  const [checking, setChecking] = useState(true);
+  const [phase, setPhase] = useState('checking'); // 'checking' | 'verified' | 'blocked'
   const runningRef = useRef(false);
+  const retryTimerRef = useRef(null);
   const enforced = isOfficeRestrictedRole(user?.role);
 
+  const clearRetryTimer = () => {
+    if (retryTimerRef.current) {
+      clearTimeout(retryTimerRef.current);
+      retryTimerRef.current = null;
+    }
+  };
+
   const forceLogout = useCallback(() => {
+    clearRetryTimer();
     storeOfficeGeoToken(null);
     try { if (logout) logout(); } catch {}
-    setBlocked(true);
+    setPhase('blocked');
     setTimeout(() => navigate('/admin-login', { replace: true }), 2500);
   }, [logout, navigate]);
 
   const runCheck = useCallback(async () => {
-    if (!enforced || blocked || runningRef.current) return;
+    if (!enforced || phase === 'blocked' || runningRef.current) return;
     runningRef.current = true;
     try {
       const pos = await getPosition();
@@ -114,38 +139,52 @@ export default function OfficeGeofenceGuard({ children }) {
       }, { skipLoader: true, skipCache: true });
       const data = res.data || {};
       if (data.allowed && data.token) {
+        clearRetryTimer();
         storeOfficeGeoToken(data.token);
-        setChecking(false);
+        setPhase('verified');
         return;
       }
-      // Definitive denial from backend (outside all office polygons)
-      forceLogout();
-    } catch (err) {
-      const body = err?.response?.data;
-      if (body && body.allowed === false) {
+      if (isDefinitiveDenial(data)) {
         forceLogout();
         return;
       }
-      // Geolocation permission denied / unsupported / timed out → restrict
+      // Inconclusive (e.g. LOW_ACCURACY on desktop GPS) — keep session, retry soon.
+      scheduleRetry();
+    } catch (err) {
+      const body = err?.response?.data;
+      if (isDefinitiveDenial(body)) {
+        forceLogout();
+        return;
+      }
+      // Geolocation permission denied / unsupported → restrict access.
       if (!navigator.geolocation || err?.code === 1 || err?.message === 'GEOLOCATION_UNSUPPORTED') {
         forceLogout();
         return;
       }
-      // Transient network/server failure → inconclusive; keep session and
-      // retry on the next interval (backend token TTL bridges the gap).
+      // POSITION_UNAVAILABLE / TIMEOUT / network / server errors → inconclusive.
       console.warn('[OfficeGeofence] Check inconclusive:', err?.message || err);
-      setChecking(false);
+      scheduleRetry();
     } finally {
       runningRef.current = false;
     }
-  }, [enforced, blocked, forceLogout]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enforced, phase, forceLogout]);
+
+  const scheduleRetry = useCallback(() => {
+    clearRetryTimer();
+    retryTimerRef.current = setTimeout(() => {
+      retryTimerRef.current = null;
+      runCheck();
+    }, INCONCLUSIVE_RETRY_MS);
+  }, [runCheck]);
 
   useEffect(() => {
     if (!enforced) {
-      setChecking(false);
+      setPhase('verified');
       return undefined;
     }
 
+    setPhase('checking');
     runCheck();
     const timer = setInterval(runCheck, POLL_INTERVAL_MS);
     const onVisible = () => {
@@ -160,6 +199,7 @@ export default function OfficeGeofenceGuard({ children }) {
 
     return () => {
       clearInterval(timer);
+      clearRetryTimer();
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('focus', runCheck);
       window.removeEventListener('office:geofence_required', onGeoRequired);
@@ -167,7 +207,7 @@ export default function OfficeGeofenceGuard({ children }) {
   }, [enforced, runCheck, forceLogout]);
 
   if (!enforced) return children;
-  if (blocked) return <BlockedScreen message={RESTRICTED_MESSAGE} />;
-  if (checking) return <CheckingScreen />;
+  if (phase === 'blocked') return <BlockedScreen message={RESTRICTED_MESSAGE} />;
+  if (phase !== 'verified') return <CheckingScreen />;
   return children;
 }
