@@ -413,7 +413,7 @@ router.get('/payslip-requests/:id/pdf', roleCheck('HR', 'SUPER_ADMIN'), async (r
 
     if (prRecord?.id && !existing.payroll_record_id) {
       await query(
-        `UPDATE payslip_requests SET payroll_record_id = NULL WHERE payroll_record_id = $1 AND id <> $2 AND status = 'REJECTED'`,
+        `UPDATE payslip_requests SET payroll_record_id = NULL WHERE payroll_record_id = $1 AND id <> $2`,
         [prRecord.id, reqId]
       ).catch(() => {});
       await query(
@@ -563,7 +563,7 @@ router.post(
           await client.query(
             `UPDATE payslip_requests
              SET payroll_record_id = NULL
-             WHERE payroll_record_id = $1 AND id <> $2 AND status = 'REJECTED'`,
+             WHERE payroll_record_id = $1 AND id <> $2`,
             [resolvedPayrollRecordId, reqId]
           );
           await client.query('RELEASE SAVEPOINT clear_rej_sp');

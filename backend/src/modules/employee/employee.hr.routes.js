@@ -307,18 +307,18 @@ router.get('/payslip-requests/:id/download', roleCheck('EMPLOYEE'), async (req, 
     const monthLabel = reqRow.salary_month || `${reqRow.year}-${String(reqRow.month).padStart(2, '0')}`;
     const fileName = reqRow.payslip_file_name || `payslip-${monthLabel}.pdf`;
 
-    // Auto-generated PDF stream endpoint when no external S3/local file is attached
+    // Always stream the freshly generated 2-part Payslip PDF when a payroll record exists
+    if (reqRow.resolved_payroll_id) {
+      return success(res, {
+        url: `/api/v1/employee/payroll/payslips/${reqRow.resolved_payroll_id}/download`,
+        fileName,
+        streamViaApi: true
+      });
+    }
     if (reqRow.payslip_file_url && reqRow.payslip_file_url.startsWith('/api/v1/employee/payroll/payslips/')) {
       return success(res, { url: reqRow.payslip_file_url, fileName, streamViaApi: true });
     }
     if (!reqRow.payslip_file_key && !reqRow.payslip_file_url) {
-      if (reqRow.resolved_payroll_id) {
-        return success(res, {
-          url: `/api/v1/employee/payroll/payslips/${reqRow.resolved_payroll_id}/download`,
-          fileName,
-          streamViaApi: true
-        });
-      }
       return notFound(res, 'Official payslip file is not attached to this request');
     }
 
