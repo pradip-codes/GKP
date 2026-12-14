@@ -69,8 +69,8 @@ function streamPayslipPdf(doc, r, e = {}, attSummary = {}) {
   let headerTextX = left;
   if (fs.existsSync(LOGO_PATH)) {
     try {
-      doc.image(LOGO_PATH, left, 30, { fit: [64, 64], align: 'left', valign: 'center' });
-      headerTextX = left + 76;
+      doc.image(LOGO_PATH, left, 30, { fit: [42, 38], align: 'left', valign: 'center' });
+      headerTextX = left + 52;
     } catch (logoErr) {
       warnLogoOnce(`failed to render ${LOGO_PATH}: ${logoErr.message}`);
     }
@@ -144,11 +144,11 @@ function streamPayslipPdf(doc, r, e = {}, attSummary = {}) {
     ['EPF No', String(epfNo)],
     ['UAN No', String(uanNo)]
   ];
-  let ay = boxY + 60;
+  let ay = boxY + 36;
   attRows.forEach(([k, v]) => {
-    doc.font('Helvetica').fontSize(9).fillColor('#4B5563').text(k, rightBoxX + 14, ay, { width: 140 });
-    doc.font('Helvetica-Bold').fontSize(9).fillColor('#111827').text(`: ${v}`, rightBoxX + 154, ay, { width: boxW - 166 });
-    ay += 22;
+    doc.font('Helvetica').fontSize(8.5).fillColor('#4B5563').text(k, rightBoxX + 14, ay, { width: 140 });
+    doc.font('Helvetica-Bold').fontSize(8.5).fillColor('#111827').text(`: ${v}`, rightBoxX + 154, ay, { width: boxW - 166 });
+    ay += 20;
   });
 
   // ── EARNINGS & DEDUCTIONS Two-Column Table ──────────────────────────────────

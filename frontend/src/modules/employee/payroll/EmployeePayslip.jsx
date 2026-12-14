@@ -375,7 +375,7 @@ export default function EmployeePayslip() {
           {/* Header */}
           <div style={{ background: '#FFFFFF', color: '#111827', padding: isMobile ? '20px' : '24px 32px', borderBottom: '1px solid #E5E7EB', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexDirection: isMobile ? 'column' : 'row', gap: '12px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-              <img src={yohesaLogo} alt="YOHESA" style={{ width: 56, height: 56, objectFit: 'contain', flexShrink: 0 }} />
+              <img src={yohesaLogo} alt="YOHESA" style={{ width: 40, height: 40, objectFit: 'contain', flexShrink: 0 }} />
               <div>
                 <h2 style={{ margin: '0 0 4px 0', fontSize: '19px', fontWeight: 900, color: '#111827' }}>{detail.employee?.company_name || 'Yohesa Marketing And Consultation Pvt Ltd'}</h2>
                 <p style={{ margin: 0, fontSize: '12px', color: '#4B5563' }}>Rajnandani Tower, 401-4010, Fourth Floor, Above HDFC Bank, Dighi, Pune - 411015</p>
