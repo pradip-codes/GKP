@@ -100,6 +100,11 @@ api.interceptors.request.use((config) => {
   }
   const token = getAccessToken();
   if (token) config.headers.Authorization = `Bearer ${token}`;
+  // Attach the live office geofence session token (ADMIN/HR office lock)
+  try {
+    const geoToken = localStorage.getItem('office_geo_token');
+    if (geoToken) config.headers['x-office-geo-token'] = geoToken;
+  } catch (e) {}
   return config;
 }, (err) => {
   const isBackground = Boolean(
@@ -186,6 +191,16 @@ api.interceptors.response.use(
     if (err.response.status === 429) {
       const retryAfter = err.response.headers?.['retry-after'] || err.response.headers?.['Retry-After'];
       console.warn(`[API] Rate limited (429) on ${originalRequest?.url}. Retry after: ${retryAfter || 'a moment'}`);
+      return Promise.reject(err);
+    }
+
+    // Office geofence session missing/expired for office-restricted roles —
+    // let OfficeGeofenceGuard clear the session and redirect to login.
+    if (err.response?.status === 403 && err.response?.data?.code === 'OFFICE_GEOFENCE_REQUIRED') {
+      try {
+        localStorage.removeItem('office_geo_token');
+        window.dispatchEvent(new CustomEvent('office:geofence_required'));
+      } catch (e) {}
       return Promise.reject(err);
     }
 

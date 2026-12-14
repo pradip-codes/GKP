@@ -3,6 +3,7 @@ import { Routes, Route, Navigate } from 'react-router-dom';
 import ProtectedRoute from './ProtectedRoute';
 import RoleRoute from './RoleRoute';
 import AttendanceGate from '../modules/employee/attendance/AttendanceGate';
+import OfficeGeofenceGuard from '../components/OfficeGeofenceGuard';
 import { useAuthStore } from '../app/store/authStore';
 import logo from '../assets/logos/logo.webp';
 import GkpLoader from '../components/Loader/GkpLoader';
@@ -385,7 +386,7 @@ const AppRoutes = () => {
       {/* HR Protected Routes */}
       <Route element={<ProtectedRoute />}>
         <Route element={<RoleRoute allowedRoles={['HR', 'ADMIN', 'SUPER_ADMIN']} />}>
-          <Route element={<AttendanceGate><AdminLayout /></AttendanceGate>}>
+          <Route element={<AttendanceGate><OfficeGeofenceGuard><AdminLayout /></OfficeGeofenceGuard></AttendanceGate>}>
             <Route path="/hr" element={<HRDashboard />} />
             <Route path="/hr/dashboard" element={<HRDashboard />} />
             <Route path="/hr/candidates" element={<HRDashboard />} />
@@ -405,7 +406,7 @@ const AppRoutes = () => {
       {/* Admin & KYC Operator Protected Routes */}
       <Route element={<ProtectedRoute />}>
         <Route element={<RoleRoute allowedRoles={['ADMIN', 'SUPER_ADMIN', 'KYC_OPERATOR']} />}>
-          <Route element={<AttendanceGate><AdminLayout /></AttendanceGate>}>
+          <Route element={<AttendanceGate><OfficeGeofenceGuard><AdminLayout /></OfficeGeofenceGuard></AttendanceGate>}>
             <Route path="/admin/dashboard" element={<AdminDashboard />} />
             <Route path="/admin/attendance" element={<EmployeeAttendance />} />
             <Route path="/admin/kyc-operator" element={<KycOperatorDashboard />} />
@@ -456,7 +457,7 @@ const AppRoutes = () => {
       {/* Super Admin Protected Routes */}
       <Route element={<ProtectedRoute />}>
         <Route element={<RoleRoute allowedRoles={['SUPER_ADMIN']} />}>
-          <Route element={<SuperAdminLayout />}>
+          <Route element={<OfficeGeofenceGuard><SuperAdminLayout /></OfficeGeofenceGuard>}>
             <Route path="/super-admin" element={<Navigate to="/super-admin/overview" replace />} />
             <Route path="/super-admin/overview" element={<SuperAdminOverview />} />
             <Route path="/super-admin/dashboard" element={<SuperAdminDashboard />} />

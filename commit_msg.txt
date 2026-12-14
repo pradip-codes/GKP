@@ -1,0 +1,15 @@
+feat(security): live office geofence enforcement with auto-logout for ADMIN/HR
+
+- POST /attendance/geofence-check verifies live GPS against active office
+  building polygons and issues a short-lived signed x-office-geo-token
+- officeGeofenceGuard middleware requires a valid token on /admin, /hr,
+  and employee-management API requests for ADMIN/HR roles (SUPER_ADMIN exempt)
+- OfficeGeofenceGuard component re-verifies GPS on login, every 60s, and on
+  tab focus/visibility; clears session and redirects to login when outside
+  all office polygons or when location permission is denied
+- api.js attaches the geo token to requests and triggers logout on
+  OFFICE_GEOFENCE_REQUIRED 403 responses
+
+Generated with [Devin](https://devin.ai)
+
+Co-Authored-By: Devin <158243242+devin-ai-integration[bot]@users.noreply.github.com>
