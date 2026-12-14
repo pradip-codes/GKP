@@ -30,7 +30,7 @@ const toSlug = (text: string) =>
 
 const getBankAccent = (slug: string, name: string): string => {
   const s = (slug || name || '').toLowerCase();
-  if (s.includes('hdfc')) return '#2563EB';
+  if (s.includes('hdfc')) return '#047857';
   if (s.includes('sbi')) return '#0284C7';
   if (s.includes('icici')) return '#F97316';
   if (s.includes('axis')) return '#E11D48';
@@ -38,15 +38,15 @@ const getBankAccent = (slug: string, name: string): string => {
   if (s.includes('idfc')) return '#DC2626';
   if (s.includes('au')) return '#D97706';
   if (s.includes('hsbc')) return '#E11D48';
-  if (s.includes('federal')) return '#2563EB';
+  if (s.includes('federal')) return '#047857';
   if (s.includes('baroda') || s.includes('bob')) return '#EA580C';
-  if (s.includes('yes')) return '#2563EB';
+  if (s.includes('yes')) return '#047857';
   if (s.includes('kotak')) return '#DC2626';
   if (s.includes('dcb')) return '#0284C7';
   if (s.includes('rbl')) return '#0284C7';
   if (s.includes('equitas')) return '#059669';
   if (s.includes('sbm')) return '#4F46E5';
-  return '#2563EB';
+  return '#047857';
 };
 
 const CARD_CATEGORIES = ['credit_card', 'co_branded_card', 'fd_card'];
@@ -228,7 +228,7 @@ interface CategoryCard {
 }
 
 const LOAN_CATEGORY_CARDS: CategoryCard[] = [
-  { title: 'Personal Loan', sub: 'Loan Category', slug: 'personal-loan', accent: '#2563EB', icon: 'cash', defaultOffers: 12 },
+  { title: 'Personal Loan', sub: 'Loan Category', slug: 'personal-loan', accent: '#047857', icon: 'cash', defaultOffers: 12 },
   { title: 'Home Loan', sub: 'Loan Category', slug: 'home-loan', accent: '#059669', icon: 'home', defaultOffers: 8 },
   { title: 'Business Loan', sub: 'Loan Category', slug: 'business-loan', accent: '#7C3AED', icon: 'business', defaultOffers: 10 },
   { title: 'Loan Against Property', sub: 'Loan Category', slug: 'loan-against-property', accent: '#D97706', icon: 'business', defaultOffers: 6 },
@@ -238,7 +238,7 @@ const LOAN_CATEGORY_CARDS: CategoryCard[] = [
 
 const INSURANCE_CATEGORY_CARDS: CategoryCard[] = [
   { title: 'Health Insurance', sub: 'Insurance Policy', slug: 'health-insurance', accent: '#059669', icon: 'medkit', defaultOffers: 12 },
-  { title: 'Life Insurance', sub: 'Insurance Policy', slug: 'life-insurance', accent: '#2563EB', icon: 'shield', defaultOffers: 8 },
+  { title: 'Life Insurance', sub: 'Insurance Policy', slug: 'life-insurance', accent: '#047857', icon: 'shield', defaultOffers: 8 },
   { title: 'General Insurance', sub: 'Insurance Policy', slug: 'general-insurance', accent: '#D97706', icon: 'umbrella', defaultOffers: 15 },
   { title: 'Motor Insurance', sub: 'Insurance Policy', slug: 'motor-insurance', accent: '#E11D48', icon: 'car', defaultOffers: 9 },
   { title: 'Term Insurance', sub: 'Insurance Policy', slug: 'term-insurance', accent: '#7C3AED', icon: 'receipt', defaultOffers: 7 },
@@ -584,7 +584,7 @@ export default function EmployeeCategoryOverview({ category = 'credit_card' as C
           </View>
         </View>
         <View style={[styles.matchFooter, { borderTopColor: colors.border }]}>
-          <Text style={[styles.matchPayout, { color: '#059669' }]}>
+          <Text style={[styles.matchPayout, { color: colors.primary }]}>
             {payout > 0 ? `Earn ₹${payout.toLocaleString('en-IN')}` : 'Best Rate'}
           </Text>
           <View style={styles.matchApplyRow}>
@@ -859,12 +859,12 @@ export default function EmployeeCategoryOverview({ category = 'credit_card' as C
                     {entityLogo ? (
                       <Image source={{ uri: entityLogo }} style={styles.modalLogo} resizeMode="contain" />
                     ) : selectedEntity.type === 'category' ? (
-                      <View style={[styles.modalLogoFallback, { backgroundColor: (entityAccent || '#2563EB') + '22' }]}>
-                        <Icon name={selectedEntity.card!.icon} size={18} color={entityAccent || '#2563EB'} />
+                      <View style={[styles.modalLogoFallback, { backgroundColor: (entityAccent || colors.primary) + '22' }]}>
+                        <Icon name={selectedEntity.card!.icon} size={18} color={entityAccent || colors.primary} />
                       </View>
                     ) : (
-                      <View style={[styles.modalLogoFallback, { backgroundColor: (entityAccent || '#2563EB') + '22' }]}>
-                        <Text style={{ color: entityAccent || '#2563EB', fontWeight: '900', fontSize: 13 }}>{entityInitial}</Text>
+                      <View style={[styles.modalLogoFallback, { backgroundColor: (entityAccent || colors.primary) + '22' }]}>
+                        <Text style={{ color: entityAccent || colors.primary, fontWeight: '900', fontSize: 13 }}>{entityInitial}</Text>
                       </View>
                     )}
                     <View style={{ flex: 1 }}>
@@ -904,7 +904,7 @@ export default function EmployeeCategoryOverview({ category = 'credit_card' as C
                             {!!p.bank_name && (
                               <Text style={[styles.entityProductBank, { color: colors.textLight }]} numberOfLines={1}>{p.bank_name}</Text>
                             )}
-                            <Text style={[styles.entityProductPayout, { color: '#059669' }]}>
+                            <Text style={[styles.entityProductPayout, { color: colors.primary }]}>
                               {payout > 0 ? `Earn ₹${payout.toLocaleString('en-IN')}` : 'Best Rate'}
                             </Text>
                           </View>

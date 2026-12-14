@@ -51,7 +51,8 @@ export const downloadPayslipPdf = async (id: string, month?: number, year?: numb
   const result = await FileSystem.downloadAsync(`${API_BASE_URL}${BASE}/payslips/${id}/download`, fileUri, {
     headers: token ? { Authorization: `Bearer ${token}` } : {},
   });
-  if (result.status !== 200) throw new Error('Payslip download not approved yet');
+  if (result.status === 403) throw new Error('Payslip download not approved yet');
+  if (result.status !== 200) throw new Error(`Payslip download failed (${result.status}). Please try again.`);
   if (await Sharing.isAvailableAsync()) {
     await Sharing.shareAsync(result.uri, { mimeType: 'application/pdf', dialogTitle: 'Payslip', UTI: 'com.adobe.pdf' });
   }

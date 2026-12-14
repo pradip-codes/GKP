@@ -2,33 +2,46 @@ const { query } = require('../../config/database');
 const { success, created, error, notFound } = require('../../utils/response/response');
 const { logAction } = require('../admin/audit.service.js');
 
-// Create public support contact query (from Contact Us page)
+const clean = (value) => String(value ?? '').trim();
+
+// Create public support contact query (from the Contact Us page on the website and the app)
 const createPublicContactQuery = async (req, res, next) => {
   try {
-    const { fullName, mobile, description } = req.body;
-    if (!fullName || !mobile || !description) {
-      return error(res, 'Full Name, Mobile Number, and Description of Issue are required', 400);
-    }
+    const body = req.body || {};
+    // App versions already installed send name / emailOrPhone / message
+    const fullName = clean(body.fullName || body.name);
+    const description = clean(body.description || body.message);
+    const either = clean(body.emailOrPhone);
+    const email = clean(body.email) || (either.includes('@') ? either : '');
+    const rawMobile = clean(body.mobile) || (either.includes('@') ? '' : either);
 
-    if (!/^[6-9]\d{9}$/.test(String(mobile).trim())) {
+    if (!fullName || !description || (!rawMobile && !email)) {
+      return error(res, 'Full Name, Mobile Number or Email, and Description of Issue are required', 400);
+    }
+    if (fullName.length > 200) return error(res, 'Full Name is too long', 400);
+
+    // Accept +91 / 0 prefixes, spaces and dashes
+    const mobile = rawMobile.replace(/[\s()-]/g, '').replace(/^(\+?91|0)(?=[6-9]\d{9}$)/, '');
+    if (mobile && !/^[6-9]\d{9}$/.test(mobile)) {
       return error(res, 'Please provide a valid 10-digit mobile number', 400);
     }
+    if (email && (email.length > 255 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) {
+      return error(res, 'Please provide a valid email address', 400);
+    }
 
-    // Insert into support_tickets table
+    const subject = (clean(body.subject) || `Support Query from ${fullName}`).slice(0, 255);
+
     const { rows: [ticket] } = await query(`
-      INSERT INTO support_tickets (customer_name, mobile, subject, description, category, priority, status)
-      VALUES ($1, $2, $3, $4, 'General Contact Query', 'medium', 'open')
+      INSERT INTO support_tickets (customer_name, mobile, contact_email, subject, description, category, priority, status)
+      VALUES ($1, $2, $3, $4, $5, 'General Contact Query', 'medium', 'open')
       RETURNING *
-    `, [fullName.trim(), mobile.trim(), `Support Query from ${fullName.trim()}`, description.trim()]);
+    `, [fullName, mobile || null, email || null, subject, description]);
 
     // Dispatch email to support@gharkapaisa.in
     try {
       const { sendContactQueryEmail } = require('../../services/email/email.service');
-      sendContactQueryEmail({
-        fullName: fullName.trim(),
-        mobile: mobile.trim(),
-        description: description.trim()
-      }).catch(err => console.error('Failed to send contact query email:', err.message));
+      sendContactQueryEmail({ fullName, mobile, email, description })
+        .catch(err => console.error('Failed to send contact query email:', err.message));
     } catch (e) {
       console.error('Email dispatch error:', e.message);
     }
@@ -39,12 +52,15 @@ const createPublicContactQuery = async (req, res, next) => {
   }
 };
 
-// Create a new support ticket (Partner)
+// Create a new support ticket (partners, and staff without a partner profile)
 const createTicket = async (req, res, next) => {
   try {
-    const { subject, description, category, priority } = req.body;
-    if (!subject || !description || !category) {
-      return error(res, 'Subject, description, and category are required', 400);
+    const subject = clean(req.body.subject).slice(0, 255);
+    const description = clean(req.body.description);
+    const category = clean(req.body.category) || 'Other'; // the app does not ask for a category
+    const priority = clean(req.body.priority).toLowerCase() || 'medium';
+    if (!subject || !description) {
+      return error(res, 'Subject and description are required', 400);
     }
 
     // Resolve partner ID
@@ -54,14 +70,17 @@ const createTicket = async (req, res, next) => {
       if (p) partnerId = p.id;
     }
 
+    // Staff have no partner profile, so the ticket carries their own contact details
+    let contact = {};
     if (!partnerId) {
-      return error(res, 'Partner profile required to create ticket', 403);
+      const { rows: [u] } = await query(`SELECT full_name, email, mobile FROM users WHERE id = $1`, [req.user.id]);
+      contact = u || {};
     }
 
     const { rows: [ticket] } = await query(`
-      INSERT INTO support_tickets (partner_id, subject, description, category, priority, status)
-      VALUES ($1, $2, $3, $4, $5, 'open') RETURNING *
-    `, [partnerId, subject.trim(), description.trim(), category, priority || 'medium']);
+      INSERT INTO support_tickets (partner_id, customer_name, mobile, contact_email, subject, description, category, priority, status)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'open') RETURNING *
+    `, [partnerId || null, contact.full_name || null, contact.mobile || null, contact.email || null, subject, description, category, priority]);
 
     await logAction(req, 'CREATE_SUPPORT_TICKET', ticket.id, { subject });
 
@@ -84,7 +103,7 @@ const listTickets = async (req, res, next) => {
                COALESCE(NULLIF(to_jsonb(t)->>'customer_name', ''), pp.first_name, 'Contact Lead') as first_name,
                COALESCE(pp.last_name, '') as last_name,
                COALESCE(pp.partner_code, 'PUBLIC') as partner_code,
-               COALESCE(NULLIF(to_jsonb(t)->>'contact_email', ''), u.email, 'support@gharkapaisa.in') as partner_email,
+               COALESCE(NULLIF(to_jsonb(t)->>'contact_email', ''), u.email) as partner_email,
                COALESCE(NULLIF(to_jsonb(t)->>'mobile', ''), u.mobile) as mobile
         FROM support_tickets t
         LEFT JOIN partner_profiles pp ON pp.id = t.partner_id
@@ -128,7 +147,7 @@ const getTicketDetail = async (req, res, next) => {
              COALESCE(NULLIF(to_jsonb(t)->>'customer_name', ''), pp.first_name, 'Contact Lead') as first_name,
              COALESCE(pp.last_name, '') as last_name,
              COALESCE(pp.partner_code, 'PUBLIC') as partner_code,
-             COALESCE(NULLIF(to_jsonb(t)->>'contact_email', ''), u.email, 'support@gharkapaisa.in') as partner_email,
+             COALESCE(NULLIF(to_jsonb(t)->>'contact_email', ''), u.email) as partner_email,
              COALESCE(NULLIF(to_jsonb(t)->>'mobile', ''), u.mobile) as mobile
       FROM support_tickets t
       LEFT JOIN partner_profiles pp ON pp.id = t.partner_id

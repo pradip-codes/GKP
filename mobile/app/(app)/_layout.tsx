@@ -13,7 +13,7 @@ import { PartnerDock } from '../../components/PartnerDock';
 import { PartnerTopBar } from '../../components/PartnerTopBar';
 import { EmployeeTopBar } from '../../components/EmployeeTopBar';
 import { SuperAdminTopBar, SuperAdminNavDrawer } from '../../components/SuperAdminTopBar';
-import { PanelTopBar, PanelNavDrawer, ADMIN_NAV_SECTIONS, HR_NAV_SECTIONS, OPERATOR_NAV_SECTIONS, isOperatorDesignation, getAdminNavSections } from '../../components/PanelChrome';
+import { PanelTopBar, PanelNavDrawer, ADMIN_NAV_SECTIONS, HR_NAV_SECTIONS, OPERATOR_NAV_SECTIONS, isOperatorDesignation, getAdminNavSections, getOperatorNavSections } from '../../components/PanelChrome';
 import { notificationService } from '../../services/notification.service';
 import { typography } from '../../theme/typography';
 import { getUnreadCount } from '../../services/messenger.service';
@@ -194,8 +194,8 @@ export default function AppLayout() {
     if (!employeeGreen) return colors;
     return {
       ...colors,
-      primary: colors.teal,                 // #008A60 (home page green)
-      primaryDark: colors.tealDim,          // #007F5B
+      primary: colors.teal,                 // colors.primary (home page green)
+      primaryDark: colors.tealDim,          // colors.primaryDark
       primaryLight: '#34D399',
       primarySoft: isDark ? 'rgba(16,185,129,0.18)' : '#E8F7EF',  // soft green tint
       accent: '#9CD83D',                    // brand green
@@ -204,7 +204,7 @@ export default function AppLayout() {
       borderAccent: colors.teal,
       info: colors.teal,
       infoSoft: isDark ? 'rgba(0,138,96,0.18)' : '#E8F7EF',
-      sidebar: '#007F5B',
+      sidebar: colors.primaryDark,
       sidebarGradient: colors.teal,
       gradientPrimary: [colors.teal, colors.tealDim],
       gradientHero: [colors.tealDim, colors.teal],
@@ -259,10 +259,9 @@ export default function AppLayout() {
       const isBackend = /BACKEND|ADMINISTRATIVE[\s_]*OPERATOR/i.test(userDesignation || '');
       const isSalesExec = /ADMINISTRATIVE[\s_]*SALES[\s_]*EXECUTIVE/i.test(userDesignation || '');
 
-      // Block non-SUPER_ADMIN from /super-admin/* (except /super-admin/commissions for full ADMIN)
+      // Block non-SUPER_ADMIN from /super-admin/*
       if (pathname.startsWith('/super-admin')) {
-        const allowComm = role === 'ADMIN' && !isOperatorUser && !isOpHead && pathname.startsWith('/super-admin/commissions');
-        if (!allowComm) return roleHome;
+        return roleHome;
       }
 
       // Restricted operator designations (KYC, PAN, QD, Remark, Final, Card Activation, Querable, Curable, Sales Exec, Backend)
@@ -763,7 +762,7 @@ export default function AppLayout() {
         <PanelNavDrawer
           visible={panelMenuOpen}
           onClose={() => setPanelMenuOpen(false)}
-          sections={isOperatorUser ? OPERATOR_NAV_SECTIONS : getAdminNavSections(userDesignation)}
+          sections={isOperatorUser ? getOperatorNavSections(userDesignation) : getAdminNavSections(userDesignation)}
           brand={isOperatorUser ? t('panels.operator') : t('panels.admin')}
           subtitle={isOperatorUser ? String(userDesignation || t('panels.adminSubtitle')) : t('panels.adminSubtitle')}
         />

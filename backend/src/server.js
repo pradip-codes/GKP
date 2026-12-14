@@ -520,6 +520,22 @@ const startServer = async () => {
       logger.warn('Application performance optimization auto migration note:', perfErr.message);
     }
 
+    // Always ensure support_tickets accepts Contact Us queries (no partner profile) on boot
+    try {
+      const { migrateSupportContactTickets } = require('./database/migrations/migrate_support_contact_tickets.js');
+      await migrateSupportContactTickets();
+    } catch (supportErr) {
+      logger.warn(`Support contact tickets auto migration note: ${supportErr.message}`);
+    }
+
+    // Always ensure incentive releases can be credited to the employee's wallet
+    try {
+      const { migrateIncentiveWalletRelease } = require('./database/migrations/migrate_incentive_wallet_release.js');
+      await migrateIncentiveWalletRelease();
+    } catch (incentiveErr) {
+      logger.error(`Incentive wallet release auto migration failed: ${incentiveErr.message}`);
+    }
+
     // Always ensure Bulk SMS tables exist on boot
     try {
       const migrateBulkSms = require('./database/migrations/migrate_bulk_sms.js');

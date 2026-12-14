@@ -28,6 +28,8 @@ router.delete('/users/:id', roleCheck('SUPER_ADMIN'), logAdminAction('DELETE_USE
 
 // ── POST /admin/approve-kyc ──────────────────────────────────────────────────
 router.post('/approve-kyc', roleCheck('ADMIN', 'SUPER_ADMIN'), logAdminAction('APPROVE_KYC'), partnerCtrl.approvePartnerKYC);
+router.post('/kyc/verify-document', roleCheck('ADMIN', 'SUPER_ADMIN'), superAdminCtrl.verifyDocument);
+router.post('/kyc/request-changes', roleCheck('ADMIN', 'SUPER_ADMIN'), superAdminCtrl.requestChangesKYC);
 
 // ── POST /admin/update-role ──────────────────────────────────────────────────
 router.post('/update-role', roleCheck('ADMIN', 'SUPER_ADMIN'), logAdminAction('UPDATE_ROLE'), authCtrl.setRole);

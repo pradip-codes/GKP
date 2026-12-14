@@ -22,8 +22,8 @@ import { spacing } from '../../../theme/spacing';
 import { Icon } from '../../../components/Icon';
 import apiClient from '../../../services/api';
 
-const BRAND_BLUE = '#1B74BB';
-const BRAND_DEEP_BLUE = '#0851A1';
+const BRAND_BLUE = '#1D4ED8';
+const BRAND_DEEP_BLUE = '#1D4ED8';
 
 /**
  * Validates that a Direct Process link is a non-empty, well-formed HTTP/HTTPS URL.
@@ -1092,7 +1092,7 @@ const createThemedStyles = (isDark: boolean, C: ThemeColors) =>
     bankBadgeText: { fontSize: 11, fontWeight: '800', color: BRAND_BLUE },
     bankLinkUrl: {
       fontSize: 12.5,
-      color: isDark ? '#60A5FA' : BRAND_BLUE,
+      color: isDark ? C.primary : BRAND_BLUE,
       fontWeight: '600',
       marginTop: 6,
       textDecorationLine: 'underline',

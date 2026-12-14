@@ -151,7 +151,7 @@ export default function ProductDetailScreen() {
   if (loading) {
     return (
       <View style={[styles.centerContainer, { backgroundColor: colors.bg }]}>
-        <ActivityIndicator size="large" color="#2563EB" />
+        <ActivityIndicator size="large" color={'#008A60'} />
         <Text style={[styles.loadingText, { color: colors.textMid }]}>{i18n.t('product_detail.loading_card_specifications','Loading card specifications...')} </Text>
       </View>
     );
@@ -257,7 +257,7 @@ export default function ProductDetailScreen() {
               </View>
               <View style={[styles.kpiBox, { backgroundColor: isDark ? '#1F2937' : '#F9FAFB' }]}>
                 <Text style={[styles.kpiLabel, { color: colors.textLight }]}>{i18n.t('product_detail.credit_limit','Credit Limit')} </Text>
-                <Text style={[styles.kpiVal, { color: '#2563EB' }]}>{i18n.t('product_detail.up_to_5_lakh','Up to ₹5 Lakh')} </Text>
+                <Text style={[styles.kpiVal, { color: '#008A60' }]}>{i18n.t('product_detail.up_to_5_lakh','Up to ₹5 Lakh')} </Text>
               </View>
             </View>
           </View>
@@ -282,13 +282,13 @@ export default function ProductDetailScreen() {
                   onPress={() => setActiveTab(tab.id as any)}
                   style={[
                     styles.tabItem,
-                    active && { borderBottomColor: '#2563EB', borderBottomWidth: 2 },
+                    active && { borderBottomColor: '#008A60', borderBottomWidth: 2 },
                   ]}
                 >
                   <Text
                     style={[
                       styles.tabItemText,
-                      { color: active ? '#2563EB' : colors.textMid, fontWeight: active ? '800' : '600' },
+                      { color: active ? '#008A60' : colors.textMid, fontWeight: active ? '800' : '600' },
                     ]}
                   >
                     {tab.label}
@@ -366,7 +366,7 @@ export default function ProductDetailScreen() {
                 </Text>
                 {product.eligibility?.map((e, i) => (
                   <View key={i} style={styles.checkRow}>
-                    <Icon name="user-check" size={16} color="#2563EB" />
+                    <Icon name="user-check" size={16} color={'#008A60'} />
                     <Text style={[styles.checkText, { color: colors.text }]}>{itemLabel(e)}</Text>
                   </View>
                 ))}
@@ -496,7 +496,7 @@ const styles = StyleSheet.create({
     width: 32,
     height: 24,
     borderRadius: 4,
-    backgroundColor: '#2563EB',
+    backgroundColor: '#008A60',
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -651,7 +651,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: '#2563EB',
+    backgroundColor: '#008A60',
     paddingHorizontal: 24,
     paddingVertical: 11,
     borderRadius: 12,
@@ -678,7 +678,7 @@ const styles = StyleSheet.create({
   },
   goBackBtn: {
     marginTop: 16,
-    backgroundColor: '#2563EB',
+    backgroundColor: '#008A60',
     paddingHorizontal: 20,
     paddingVertical: 10,
     borderRadius: 10,

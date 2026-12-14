@@ -14,7 +14,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../contexts/ThemeContext';
-import { colors as lightColors, darkColors } from '../../theme/colors';
+import { colors as lightColors, darkColors, type ThemeColors } from '../../theme/colors';
 import { spacing } from '../../theme/spacing';
 import { Icon } from '../../components/Icon';
 import apiClient from '../../services/api';
@@ -68,7 +68,7 @@ export default function BulkSmsDashboardScreen() {
   useTranslation();
   const router = useRouter();
   const { isDark, colors: themeC } = useTheme();
-  const styles = React.useMemo(() => createStyles(isDark), [isDark]);
+  const styles = React.useMemo(() => createStyles(themeC, isDark), [themeC, isDark]);
 
   const [activeTab, setActiveTab] = useState<'create' | 'campaigns' | 'templates'>('campaigns');
   const [loading, setLoading] = useState(true);
@@ -412,21 +412,21 @@ export default function BulkSmsDashboardScreen() {
             <Text style={styles.subtitle}>Campaigns, DLT templates & delivery analytics</Text>
           </View>
           <TouchableOpacity onPress={() => loadAll(true)} style={styles.refreshBtn}>
-            <Icon name="refresh-cw" size={16} color="#1B74BB" />
+            <Icon name="refresh-cw" size={16} color={'#EA580C'} />
           </TouchableOpacity>
         </View>
 
         <ScrollView
           style={styles.flex1}
           contentContainerStyle={styles.mainScrollContent}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadAll(true)} tintColor="#1B74BB" />}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadAll(true)} tintColor={'#EA580C'} />}
         >
           {/* 4 KPI Cards (Website Parity) */}
           <View style={styles.kpiGrid}>
             {[
-              { label: 'Total Campaigns', value: stats.total_campaigns || campaigns.length, color: '#1B74BB' },
+              { label: 'Total Campaigns', value: stats.total_campaigns || campaigns.length, color: '#EA580C' },
               { label: 'Messages Sent', value: stats.messages_sent || 0, color: '#8B5CF6' },
-              { label: 'Delivered', value: stats.delivered || 0, color: '#008A60' },
+              { label: 'Delivered', value: stats.delivered || 0, color: '#EA580C' },
               { label: 'Failed', value: stats.failed || 0, color: '#EF4444' },
             ].map((k) => (
               <View key={k.label} style={[styles.kpiCard, { borderLeftColor: k.color }]}>
@@ -455,7 +455,7 @@ export default function BulkSmsDashboardScreen() {
 
           {loading ? (
             <View style={styles.loadingContainer}>
-              <ActivityIndicator size="large" color="#1B74BB" />
+              <ActivityIndicator size="large" color={'#EA580C'} />
               <Text style={styles.loadingText}>{i18n.t('bulk_sms_dashboard.loading', 'Loading Bulk SMS...')}</Text>
             </View>
           ) : activeTab === 'create' ? (
@@ -529,7 +529,7 @@ export default function BulkSmsDashboardScreen() {
                         onPress={() => setSelectedTemplateId(tpl.id)}
                       >
                         <View style={styles.cardHeader}>
-                          <Text style={[styles.tplSelectTitle, active && { color: '#1B74BB' }]}>{tpl.name}</Text>
+                          <Text style={[styles.tplSelectTitle, active && { color: '#EA580C' }]}>{tpl.name}</Text>
                           <Text style={styles.cardSubtitle}>{tpl.sender_id || 'GHARKP'}</Text>
                         </View>
                         <Text style={styles.templateText} numberOfLines={2}>
@@ -693,7 +693,7 @@ export default function BulkSmsDashboardScreen() {
                           <Text style={styles.statLabel}>{i18n.t('bulk_sms_dashboard.sent', 'Sent')}</Text>
                         </View>
                         <View style={styles.statItem}>
-                          <Text style={[styles.statValue, { color: '#008A60' }]}>{campaign.delivered_count ?? 0}</Text>
+                          <Text style={[styles.statValue, { color: '#EA580C' }]}>{campaign.delivered_count ?? 0}</Text>
                           <Text style={styles.statLabel}>{i18n.t('bulk_sms_dashboard.delivered', 'Delivered')}</Text>
                         </View>
                         <View style={styles.statItem}>
@@ -713,7 +713,7 @@ export default function BulkSmsDashboardScreen() {
                           style={styles.reportButton}
                           onPress={() => openDeliveryReport(campaign)}
                         >
-                          <Icon name="bar-chart-2" size={14} color="#1B74BB" />
+                          <Icon name="bar-chart-2" size={14} color={'#EA580C'} />
                           <Text style={styles.reportButtonText}>Delivery Report</Text>
                         </TouchableOpacity>
                         <TouchableOpacity
@@ -731,8 +731,8 @@ export default function BulkSmsDashboardScreen() {
                             }
                           }}
                         >
-                          <Icon name="download" size={14} color="#008A60" />
-                          <Text style={[styles.reportButtonText, { color: '#008A60' }]}>CSV</Text>
+                          <Icon name="download" size={14} color={'#EA580C'} />
+                          <Text style={[styles.reportButtonText, { color: '#EA580C' }]}>CSV</Text>
                         </TouchableOpacity>
                         <TouchableOpacity
                           style={[styles.sendButton, { flex: 1, marginTop: 0 }]}
@@ -795,7 +795,7 @@ export default function BulkSmsDashboardScreen() {
                           {template.provider || 'MSG91'} · {template.sender_id || 'GHARKP'}
                         </Text>
                         <TouchableOpacity style={styles.reportButton} onPress={() => setPreviewTemplate(template)}>
-                          <Icon name="eye" size={14} color="#1B74BB" />
+                          <Icon name="eye" size={14} color={'#EA580C'} />
                           <Text style={styles.reportButtonText}>Preview</Text>
                         </TouchableOpacity>
                       </View>
@@ -828,7 +828,7 @@ export default function BulkSmsDashboardScreen() {
               </View>
 
               {reportLoading ? (
-                <ActivityIndicator size="large" color="#1B74BB" style={{ marginVertical: 30 }} />
+                <ActivityIndicator size="large" color={'#EA580C'} style={{ marginVertical: 30 }} />
               ) : (
                 <ScrollView style={{ maxHeight: 420 }}>
                   <View style={styles.statsGrid}>
@@ -839,7 +839,7 @@ export default function BulkSmsDashboardScreen() {
                       <Text style={styles.statLabel}>Sent</Text>
                     </View>
                     <View style={styles.statItem}>
-                      <Text style={[styles.statValue, { color: '#008A60' }]}>
+                      <Text style={[styles.statValue, { color: '#EA580C' }]}>
                         {reportBreakdown?.delivered_count ?? reportModalCampaign?.delivered_count ?? 0}
                       </Text>
                       <Text style={styles.statLabel}>Delivered</Text>
@@ -895,7 +895,7 @@ export default function BulkSmsDashboardScreen() {
                 <Text style={styles.templateText}>{previewTemplate?.content || ''}</Text>
               </View>
               <TouchableOpacity
-                style={[styles.sendButton, { marginTop: 14, backgroundColor: '#1B74BB' }]}
+                style={[styles.sendButton, { marginTop: 14, backgroundColor: '#EA580C' }]}
                 onPress={() => {
                   if (previewTemplate) {
                     setSelectedTemplateId(previewTemplate.id);
@@ -918,9 +918,9 @@ const getStatusColor = (status?: string) => {
   switch ((status || '').toUpperCase()) {
     case 'COMPLETED':
     case 'DELIVERED':
-      return '#008A60';
+      return '#EA580C';
     case 'SCHEDULED':
-      return '#1B74BB';
+      return '#EA580C';
     case 'SENDING':
     case 'PROCESSING':
       return '#F59E0B';
@@ -935,7 +935,7 @@ const getStatusColor = (status?: string) => {
 const getApprovalColor = (status?: string) => {
   switch ((status || '').toLowerCase()) {
     case 'approved':
-      return '#008A60';
+      return '#EA580C';
     case 'pending':
       return '#F59E0B';
     case 'rejected':
@@ -945,8 +945,7 @@ const getApprovalColor = (status?: string) => {
   }
 };
 
-const createStyles = (isDark: boolean) => {
-  const C = isDark ? darkColors : lightColors;
+const createStyles = (C: ThemeColors, isDark: boolean) => {
   return StyleSheet.create({
     safeArea: { flex: 1, backgroundColor: C.bg },
     container: { flex: 1, backgroundColor: C.bg },
@@ -1005,9 +1004,9 @@ const createStyles = (isDark: boolean) => {
       borderBottomWidth: 3,
       borderBottomColor: 'transparent',
     },
-    tabActive: { borderBottomColor: '#1B74BB', backgroundColor: '#1B74BB10' },
+    tabActive: { borderBottomColor: '#EA580C', backgroundColor: '#EA580C10' },
     tabText: { fontSize: 12.5, color: C.textMid, fontWeight: '700' },
-    tabTextActive: { color: '#1B74BB', fontWeight: '800' },
+    tabTextActive: { color: '#EA580C', fontWeight: '800' },
     loadingContainer: { paddingVertical: 60, justifyContent: 'center', alignItems: 'center' },
     loadingText: { marginTop: 10, color: C.textMid, fontSize: 13 },
     sectionWrap: { gap: 10 },
@@ -1033,7 +1032,7 @@ const createStyles = (isDark: boolean) => {
       borderWidth: 1,
       borderColor: C.border,
     },
-    filterChipActive: { backgroundColor: '#1B74BB', borderColor: '#1B74BB' },
+    filterChipActive: { backgroundColor: '#EA580C', borderColor: '#EA580C' },
     filterChipText: { fontSize: 11.5, fontWeight: '700', color: C.textMid },
     filterChipTextActive: { color: '#FFFFFF' },
     emptyContainer: {
@@ -1085,12 +1084,12 @@ const createStyles = (isDark: boolean) => {
       paddingVertical: 10,
       borderRadius: 8,
       borderWidth: 1,
-      borderColor: '#1B74BB',
-      backgroundColor: '#1B74BB12',
+      borderColor: '#EA580C',
+      backgroundColor: '#EA580C12',
     },
-    reportButtonText: { fontSize: 12.5, fontWeight: '700', color: '#1B74BB' },
+    reportButtonText: { fontSize: 12.5, fontWeight: '700', color: '#EA580C' },
     sendButton: {
-      backgroundColor: '#008A60',
+      backgroundColor: '#EA580C',
       paddingVertical: 10,
       borderRadius: 8,
       alignItems: 'center',
@@ -1119,7 +1118,7 @@ const createStyles = (isDark: boolean) => {
     },
     inlineInputRow: { flexDirection: 'row', gap: 8, alignItems: 'center', marginBottom: 6 },
     primaryBtn: {
-      backgroundColor: '#1B74BB',
+      backgroundColor: '#EA580C',
       paddingHorizontal: 14,
       paddingVertical: 10,
       borderRadius: 8,
@@ -1135,15 +1134,15 @@ const createStyles = (isDark: boolean) => {
       borderColor: C.border,
     },
     recipientsHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-    recipientsCount: { fontSize: 12, fontWeight: '800', color: '#008A60' },
+    recipientsCount: { fontSize: 12, fontWeight: '800', color: '#EA580C' },
     clearText: { fontSize: 12, fontWeight: '700', color: '#EF4444' },
     numberChip: {
-      backgroundColor: '#1B74BB18',
+      backgroundColor: '#EA580C18',
       borderRadius: 6,
       paddingHorizontal: 8,
       paddingVertical: 4,
     },
-    numberChipText: { fontSize: 11.5, fontWeight: '700', color: '#1B74BB' },
+    numberChipText: { fontSize: 11.5, fontWeight: '700', color: '#EA580C' },
     moreText: { fontSize: 11.5, color: C.textMid, alignSelf: 'center', marginLeft: 4 },
     tplSelectCard: {
       borderWidth: 1,
@@ -1153,7 +1152,7 @@ const createStyles = (isDark: boolean) => {
       padding: 10,
       marginTop: 8,
     },
-    tplSelectCardActive: { borderColor: '#1B74BB', backgroundColor: '#1B74BB10' },
+    tplSelectCardActive: { borderColor: '#EA580C', backgroundColor: '#EA580C10' },
     tplSelectTitle: { fontSize: 13.5, fontWeight: '800', color: C.text },
     complianceRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginVertical: 12 },
     checkbox: {
@@ -1165,7 +1164,7 @@ const createStyles = (isDark: boolean) => {
       alignItems: 'center',
       justifyContent: 'center',
     },
-    checkboxActive: { backgroundColor: '#1B74BB', borderColor: '#1B74BB' },
+    checkboxActive: { backgroundColor: '#EA580C', borderColor: '#EA580C' },
     complianceText: { flex: 1, fontSize: 12, color: C.textMid, lineHeight: 17 },
     paginationBox: {
       marginTop: 4,
@@ -1186,11 +1185,11 @@ const createStyles = (isDark: boolean) => {
       borderColor: C.border,
       backgroundColor: C.bg,
     },
-    limitPillActive: { backgroundColor: '#1B74BB', borderColor: '#1B74BB' },
+    limitPillActive: { backgroundColor: '#EA580C', borderColor: '#EA580C' },
     limitPillText: { fontSize: 12, fontWeight: '700', color: C.textMid },
     limitPillTextActive: { color: '#FFFFFF' },
     pageNavRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-    pageBtn: { backgroundColor: '#1B74BB', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 6 },
+    pageBtn: { backgroundColor: '#EA580C', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 6 },
     pageBtnDisabled: { opacity: 0.45 },
     pageBtnText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
     pageInfo: { fontSize: 12, fontWeight: '600', color: C.textMid },

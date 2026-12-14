@@ -129,7 +129,7 @@ const getPerformanceStageStatus = (value: any): 'pending' | 'approved' | null =>
 const HR_MODULES = [
   { id: 'incentive', title: 'My Incentive', desc: 'Earnings, contests, bonus ledger & commission payouts', icon: 'gift', color: '#EC4899', bg: '#FCE7F3', route: '/(app)/employee-incentives' },
   { id: 'salary', title: 'My Salary', desc: 'Monthly salary structure, base pay, earnings & deductions', icon: 'cash', color: '#059669', bg: '#E8F7EF', route: '/(app)/employee-payroll?tab=salary' },
-  { id: 'payslip', title: 'Payslip', desc: 'Download, print & view official monthly salary payslips', icon: 'receipt', color: '#3B82F6', bg: '#EAF2FF', route: '/(app)/employee-payroll?tab=payslips' },
+  { id: 'payslip', title: 'Payslip', desc: 'Download, print & view official monthly salary payslips', icon: 'receipt', color: '#047857', bg: '#EAF2FF', route: '/(app)/employee-payroll?tab=payslips' },
   { id: 'document', title: 'Document', desc: 'Payroll documents, PF statements, tax Form-16 & HR certificates', icon: 'folder', color: '#8B5CF6', bg: '#F1EBFF', route: '/(app)/employee-payroll?tab=documents' },
   { id: 'report', title: 'Report', desc: 'Sales performance reports, card sales & operational insights', icon: 'stats-chart', color: '#F59E0B', bg: '#FFF1DF', route: '/(app)/employee-sales-report' },
 ];
@@ -168,14 +168,14 @@ export default function EmployeeDashboardScreen() {
   const STATIC_BANNERS = [
     { id: 1, title: 'Credit Card Bonus', subtitle: 'Earn up to ₹3,500 per card', color: '#0F766E' },
     { id: 2, title: 'Loan Contest', subtitle: 'Top performers win rewards', color: '#7C3AED' },
-    { id: 3, title: 'Smart EMI', subtitle: 'Convert spends to EMIs', color: '#059669' },
+    { id: 3, title: 'Smart EMI', subtitle: 'Convert spends to EMIs', color: colors.primary },
   ];
   const banners = apiBanners.length > 0
     ? apiBanners.map((b: any, i: number) => ({
         id: b.id ?? i,
         title: b.title || b.name || 'Offer',
         subtitle: b.subtitle || b.description || '',
-        color: b.theme_color || b.color || ['#0F766E', '#7C3AED', '#059669', '#B45309'][i % 4],
+        color: b.theme_color || b.color || ['#0F766E', '#7C3AED', colors.primary, '#B45309'][i % 4],
       }))
     : STATIC_BANNERS;
 
@@ -296,7 +296,7 @@ export default function EmployeeDashboardScreen() {
   const isPunchedIn = !!todayAttendance?.check_in_time;
   const isPunchedOut = !!todayAttendance?.check_out_time;
   const attStatusLabel = isPunchedOut ? 'Completed' : isPunchedIn ? 'Working' : 'Not Marked';
-  const attStatusColor = isPunchedOut ? '#065F46' : isPunchedIn ? '#1D4ED8' : '#92400E';
+  const attStatusColor = isPunchedOut ? colors.primaryDark : isPunchedIn ? colors.primary : '#92400E';
   const attStatusBg = isPunchedOut ? '#D1FAE5' : isPunchedIn ? '#DBEAFE' : '#FEF3C7';
   const attSubtitle = isPunchedOut
     ? 'Attendance completed for today'
@@ -306,7 +306,7 @@ export default function EmployeeDashboardScreen() {
 
   const pendingTasksCount = (verificationStatus?.missing_items || []).length;
   const taskStatusLabel = pendingTasksCount > 0 ? `${pendingTasksCount} Action Reqd` : 'Completed';
-  const taskStatusColor = pendingTasksCount > 0 ? '#92400E' : '#065F46';
+  const taskStatusColor = pendingTasksCount > 0 ? '#92400E' : colors.primaryDark;
   const taskStatusBg = pendingTasksCount > 0 ? '#FEF3C7' : '#D1FAE5';
 
   // Check if employee needs onboarding
@@ -440,7 +440,7 @@ export default function EmployeeDashboardScreen() {
   if (loading && !refreshing) {
     return (
       <View style={styles.centerContainer}>
-        <ActivityIndicator size="large" color={'#008A60'} />
+        <ActivityIndicator size="large" color={colors.primary} />
         <Text style={styles.loadingText}>{i18n.t('employee_dashboard.loading_personal_performance_workspace','Loading Personal Performance Workspace...')} </Text>
       </View>
     );
@@ -452,7 +452,7 @@ export default function EmployeeDashboardScreen() {
       <ScrollView
         style={styles.container}
         contentContainerStyle={styles.content}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={'#008A60'} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
       >
         <Card style={styles.onboardingCard}>
           <Text style={styles.onboardingTitle}>{i18n.t('employee_dashboard.complete_your_onboarding','⚠️ Complete Your Onboarding')} </Text>
@@ -491,7 +491,7 @@ export default function EmployeeDashboardScreen() {
     <ScrollView
       style={styles.container}
       contentContainerStyle={styles.content}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={'#008A60'} />}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
     >
       {/* Welcome Section — mirrors website EmployeeDashboard */}
       <View style={[styles.welcomeRow, { flexWrap: 'wrap', gap: 10 }]}>
@@ -507,7 +507,7 @@ export default function EmployeeDashboardScreen() {
           </View>
         </View>
         <View style={styles.dateChip}>
-          <Icon name="calendar" size={12} color={'#008A60'} />
+          <Icon name="calendar" size={12} color={colors.primary} />
           <Text style={styles.dateChipText} numberOfLines={1}>{currentDate}</Text>
         </View>
       </View>
@@ -516,7 +516,7 @@ export default function EmployeeDashboardScreen() {
       <View style={[styles.summaryCol, isTablet && { flexDirection: 'row', flexWrap: 'wrap' }]}>
         <TouchableOpacity style={styles.summaryCard} onPress={() => router.push('/(app)/attendance')} activeOpacity={0.7}>
           <View style={[styles.summaryIcon, { backgroundColor: '#E8F7EF' }]}>
-            <Icon name="calendar" size={20} color="#059669" />
+            <Icon name="calendar" size={20} color={colors.primary} />
           </View>
           <View style={{ flex: 1 }}>
             <View style={styles.summaryTitleRow}>
@@ -527,7 +527,7 @@ export default function EmployeeDashboardScreen() {
             </View>
             <Text style={styles.summarySub} numberOfLines={1}>{attSubtitle}</Text>
           </View>
-          <Icon name="chevron-right" size={16} color="#059669" />
+          <Icon name="chevron-right" size={16} color={colors.primary} />
         </TouchableOpacity>
 
         <TouchableOpacity style={styles.summaryCard} onPress={() => router.push('/(app)/applications')} activeOpacity={0.7}>
@@ -585,7 +585,7 @@ export default function EmployeeDashboardScreen() {
               <TouchableOpacity
                 key={m.value}
                 onPress={() => setPerformanceMonth(m.value)}
-                style={[styles.monthChip, active && { backgroundColor: '#008A60', borderColor: '#008A60' }]}
+                style={[styles.monthChip, active && { backgroundColor: colors.primary, borderColor: colors.primary }]}
               >
                 <Text style={[styles.monthChipText, { color: active ? '#fff' : colors.textMid }]}>{m.label}</Text>
               </TouchableOpacity>
@@ -595,14 +595,14 @@ export default function EmployeeDashboardScreen() {
 
         {monthlyPerfLoading ? (
           <View style={styles.perfLoading}>
-            <ActivityIndicator size="small" color={'#008A60'} />
+            <ActivityIndicator size="small" color={colors.primary} />
             <Text style={[styles.perfLoadingText, { color: colors.textMid }]}>{i18n.t('employee_dashboard.loading_performance','Loading performance...')} </Text>
           </View>
         ) : monthlyPerfError ? (
           <View style={styles.perfLoading}>
             <Text style={[styles.perfLoadingText, { color: '#EF4444' }]}>{i18n.t('employee_dashboard.could_not_load_monthly_performance','Could not load monthly performance.')} </Text>
             <TouchableOpacity onPress={() => setPerformanceMonth((p) => p)}>
-              <Text style={{ color: '#008A60', fontWeight: '700', marginTop: 4 }}>{i18n.t('employee_dashboard.retry','Retry')} </Text>
+              <Text style={{ color: colors.primary, fontWeight: '700', marginTop: 4 }}>{i18n.t('employee_dashboard.retry','Retry')} </Text>
             </TouchableOpacity>
           </View>
         ) : monthlyApps.length === 0 ? (
@@ -612,7 +612,7 @@ export default function EmployeeDashboardScreen() {
             {/* Status summary chips */}
             <View style={styles.perfStatusRow}>
               {[
-                { label: 'Approved', count: monthlyStatusCounts.approved, color: '#059669' },
+                { label: 'Approved', count: monthlyStatusCounts.approved, color: colors.primary },
                 { label: 'Pending', count: monthlyStatusCounts.pending, color: '#F59E0B' },
                 { label: 'Rejected', count: monthlyStatusCounts.rejected, color: '#EF4444' },
               ].map((s) => (
@@ -633,7 +633,7 @@ export default function EmployeeDashboardScreen() {
                 return (
                   <View key={key} style={styles.trendDay}>
                     <Text style={[styles.trendCount, { color: colors.textLight }]}>{count > 0 ? count : ''}</Text>
-                    <View style={[styles.trendBar, { height: barHeight, backgroundColor: count > 0 ? '#008A60' : (isDark ? '#334155' : '#E2E8F0') }]} />
+                    <View style={[styles.trendBar, { height: barHeight, backgroundColor: count > 0 ? colors.primary : (isDark ? '#334155' : '#E2E8F0') }]} />
                     <Text style={[styles.trendDayLabel, { color: colors.textLight }]}>{i + 1}</Text>
                   </View>
                 );
@@ -668,8 +668,8 @@ export default function EmployeeDashboardScreen() {
       <View style={styles.servicesGrid}>
         {[
           { icon: 'card', color: '#8B5CF6', bg: '#F1EBFF', title: 'Credit Cards', desc: 'Premium pre-approved credit cards', route: '/(app)/employee-credit-cards' },
-          { icon: 'cash', color: '#059669', bg: '#E8F7EF', title: 'Personal Loan', desc: 'Instant disbursement with lowest rate', route: '/(app)/employee-loans' },
-          { icon: 'card', color: '#3B82F6', bg: '#EAF2FF', title: 'Loan on Credit Card', desc: 'Instant limit-backed cash loans', route: '/(app)/employee-loan-on-card' },
+          { icon: 'cash', color: colors.primary, bg: '#E8F7EF', title: 'Personal Loan', desc: 'Instant disbursement with lowest rate', route: '/(app)/employee-loans' },
+          { icon: 'card', color: colors.primary, bg: '#EAF2FF', title: 'Loan on Credit Card', desc: 'Instant limit-backed cash loans', route: '/(app)/employee-loan-on-card' },
           { icon: 'phone-portrait', color: '#F59E0B', bg: '#FFF1DF', title: 'Smart EMI', desc: 'Convert transactions to monthly EMI', route: '/(app)/employee-smart-emi' },
           { icon: 'shield', color: '#F97316', bg: '#FFF1DF', title: 'Insurance', desc: 'Life, health & vehicle insurance', route: '/(app)/employee-insurance' },
           { icon: 'business', color: '#0D9488', bg: '#CCFBF1', title: 'All Loans', desc: 'Business, home & collateral loans', route: '/(app)/employee-loans' },
@@ -686,8 +686,8 @@ export default function EmployeeDashboardScreen() {
             <Text style={[styles.serviceTitle, { color: colors.text }]}>{service.title}</Text>
             <Text style={[styles.serviceDesc, { color: colors.textMid }]} numberOfLines={2}>{service.desc}</Text>
             <View style={styles.serviceExploreRow}>
-              <Text style={[styles.serviceExplore, { color: '#008A60' }]}>{i18n.t('employee_dashboard.explore','Explore')} </Text>
-              <Icon name="arrow-forward" size={11} color={'#008A60'} />
+              <Text style={[styles.serviceExplore, { color: colors.primary }]}>{i18n.t('employee_dashboard.explore','Explore')} </Text>
+              <Icon name="arrow-forward" size={11} color={colors.primary} />
             </View>
           </TouchableOpacity>
         ))}
@@ -698,9 +698,9 @@ export default function EmployeeDashboardScreen() {
       <View style={styles.quickActionsCol}>
         {[
           { icon: 'file-text', color: '#8B5CF6', bg: '#F1EBFF', title: 'My Applications', desc: 'Track and submit client applications', route: '/(app)/applications' },
-          { icon: 'calendar', color: '#059669', bg: '#E8F7EF', title: 'Mark Attendance', desc: 'Daily check-in & check-out', route: '/(app)/attendance' },
+          { icon: 'calendar', color: colors.primary, bg: '#E8F7EF', title: 'Mark Attendance', desc: 'Daily check-in & check-out', route: '/(app)/attendance' },
           { icon: 'stats-chart', color: '#F59E0B', bg: '#FFF1DF', title: 'View Sales Report', desc: 'Commission & performance insights', route: '/(app)/employee-sales-report' },
-          { icon: 'people', color: '#3B82F6', bg: '#EAF2FF', title: 'My Team', desc: 'Team members & partner network', route: '/(app)/employee-team' },
+          { icon: 'people', color: colors.primary, bg: '#EAF2FF', title: 'My Team', desc: 'Team members & partner network', route: '/(app)/employee-team' },
           { icon: 'gift', color: '#EC4899', bg: '#FCE7F3', title: 'My Incentives', desc: 'Earnings, contests & bonus ledger', route: '/(app)/employee-incentives' },
           { icon: 'chatbubble', color: '#6366F1', bg: '#EEF2FF', title: 'Team Messenger', desc: 'Direct staff messaging & queries', route: '/(app)/messenger' },
         ].map((action) => (
@@ -763,7 +763,7 @@ export default function EmployeeDashboardScreen() {
 
       {/* HR Department — same collapsible module hub as the website dashboard */}
       <TouchableOpacity
-        style={[styles.hrCard, { backgroundColor: colors.card, borderColor: hrOpen ? '#008A60' : colors.border }]}
+        style={[styles.hrCard, { backgroundColor: colors.card, borderColor: hrOpen ? colors.primary : colors.border }]}
         onPress={() => setHrOpen((v) => !v)}
         activeOpacity={0.8}
       >
@@ -800,7 +800,7 @@ export default function EmployeeDashboardScreen() {
                 <Text style={[styles.hrModuleTitle, { color: colors.text }]}>{mod.title}</Text>
                 <Text style={[styles.hrModuleDesc, { color: colors.textMid }]} numberOfLines={2}>{mod.desc}</Text>
                 <View style={styles.hrModuleOpen}>
-                  <Text style={{ fontSize: 11, fontWeight: '700', color: '#008A60' }}>{i18n.t('employee_dashboard.open','Open →')} </Text>
+                  <Text style={{ fontSize: 11, fontWeight: '700', color: colors.primary }}>{i18n.t('employee_dashboard.open','Open →')} </Text>
                 </View>
               </TouchableOpacity>
             ))}
@@ -811,7 +811,7 @@ export default function EmployeeDashboardScreen() {
       {/* Tips / Action Required — mirrors website dashboard tip card */}
       <View style={[styles.tipCard, { backgroundColor: isDark ? colors.card : '#F0FDF4', borderColor: isDark ? colors.border : '#BBF7D0' }]}>
         <View style={styles.tipHeader}>
-          <View style={[styles.tipIcon, { backgroundColor: '#008A60' }]}>
+          <View style={[styles.tipIcon, { backgroundColor: colors.primary }]}>
             <Icon name="flash" size={16} color="#fff" />
           </View>
           <View>
@@ -829,7 +829,7 @@ export default function EmployeeDashboardScreen() {
               : 'Pre-approved lifetime free credit cards and instant personal loans are currently offering high payout rates. Recommend them to your clients today.'}
         </Text>
         <TouchableOpacity
-          style={[styles.tipBtn, { backgroundColor: '#008A60' }]}
+          style={[styles.tipBtn, { backgroundColor: colors.primary }]}
           onPress={() => {
             if (pendingTasksCount > 0) router.push('/(app)/profile' as any);
             else if (!isPunchedIn) router.push('/(app)/attendance' as any);
@@ -878,7 +878,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     width: 50,
     height: 50,
     borderRadius: 8,
-    backgroundColor: '#008A60',
+    backgroundColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -985,7 +985,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   perfValue: {
     fontSize: typography.sizes.lg,
     fontWeight: typography.weights.bold,
-    color: '#008A60',
+    color: colors.primary,
   },
   perfLabel: {
     fontSize: typography.sizes.xs,
@@ -999,7 +999,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   },
   incentiveCard: {
     backgroundColor: colors.card,
-    borderColor: '#008A60',
+    borderColor: colors.primary,
   },
   incentiveHeader: {
     flexDirection: 'row',
@@ -1088,7 +1088,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   appNumber: {
     fontSize: typography.sizes.xs,
     fontWeight: typography.weights.bold,
-    color: '#008A60',
+    color: colors.primary,
   },
   appCustomer: {
     fontSize: typography.sizes.sm,
@@ -1194,7 +1194,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     marginHorizontal: 3,
   },
   bannerDotActive: {
-    backgroundColor: '#008A60',
+    backgroundColor: colors.primary,
     width: 20,
   },
   // Website-parity dashboard styles
@@ -1283,7 +1283,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     marginTop: spacing.md,
     marginBottom: spacing.xs,
   },
-  sectionLink: { fontSize: 12, fontWeight: '600', color: '#008A60' },
+  sectionLink: { fontSize: 12, fontWeight: '600', color: colors.primary },
   servicesGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -1415,7 +1415,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     width: 46,
     height: 46,
     borderRadius: 8,
-    backgroundColor: '#008A60',
+    backgroundColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1429,7 +1429,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     borderWidth: 1,
     borderColor: '#A7F3D0',
   },
-  hrBadgeText: { fontSize: 10, fontWeight: '800', color: '#008A60' },
+  hrBadgeText: { fontSize: 10, fontWeight: '800', color: colors.primary },
   hrSubtitle: { fontSize: 12, marginTop: 3 },
   hrGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 },
   hrModule: {

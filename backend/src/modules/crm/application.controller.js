@@ -933,8 +933,10 @@ const syncEmployeeIncentiveLifecycle = async (dbOrClient, application, appFileGe
   }
   if (!customerName) customerName = 'Customer';
 
-  // Calculate incentive amount
-  let incentiveAmount = 500;
+  // Calculate incentive amount: employee product link first, then the
+  // product's configured commission. Never invent a flat default — if no
+  // amount is configured for this product, no incentive is earned.
+  let incentiveAmount = 0;
   if (dbApp.product_id) {
     const { rows: [link] } = await dbQuery(
       `SELECT incentive_amount FROM employee_product_links WHERE employee_id = $1 AND product_id = $2 AND status = 'ACTIVE' LIMIT 1`,
@@ -943,9 +945,13 @@ const syncEmployeeIncentiveLifecycle = async (dbOrClient, application, appFileGe
     if (link && link.incentive_amount) {
       incentiveAmount = parseFloat(link.incentive_amount);
     } else {
-      const { rows: [prod] } = await dbQuery(`SELECT COALESCE(commission_amount, commission_value, 500) as default_amt FROM products WHERE id = $1`, [dbApp.product_id]);
+      const { rows: [prod] } = await dbQuery(`SELECT COALESCE(commission_amount, commission_value) as default_amt FROM products WHERE id = $1`, [dbApp.product_id]);
       if (prod && prod.default_amt) incentiveAmount = parseFloat(prod.default_amt);
     }
+  }
+  if (!incentiveAmount || incentiveAmount <= 0) {
+    logger.warn(`[INCENTIVE] Skipping incentive for application ${appId}: no incentive amount configured for employee ${employeeId} / product ${dbApp.product_id}`);
+    return;
   }
 
   // Determine Incentive Lifecycle Status (PENDING vs HOLD vs RELEASE)
@@ -980,7 +986,10 @@ const syncEmployeeIncentiveLifecycle = async (dbOrClient, application, appFileGe
       $7::text
     )
     ON CONFLICT (application_id) WHERE application_id IS NOT NULL DO UPDATE SET
-      amount = EXCLUDED.amount,
+      amount = CASE
+        WHEN UPPER(employee_incentive_transactions.status::text) IN ('RELEASE', 'RELEASED', 'PAID', 'COMPLETED') THEN employee_incentive_transactions.amount
+        ELSE EXCLUDED.amount
+      END,
       status = CASE 
         WHEN UPPER(employee_incentive_transactions.status::text) IN ('RELEASE', 'RELEASED', 'PAID', 'COMPLETED') THEN employee_incentive_transactions.status
         ELSE EXCLUDED.status
@@ -7151,7 +7160,7 @@ const updateRemarkOperatorApplication = async (req, res, next) => {
 
     // Fetch application to verify bank assignment
     const { rows: [app] } = await client.query(
-      `SELECT a.*, p.bank_id FROM applications a JOIN products p ON p.id = a.product_id WHERE a.id::text = $1 OR a.id = $1 FOR UPDATE`,
+      `SELECT a.*, p.bank_id FROM applications a JOIN products p ON p.id = a.product_id WHERE a.id::text = $1 FOR UPDATE`,
       [id]
     );
 

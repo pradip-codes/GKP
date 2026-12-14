@@ -1,7 +1,17 @@
 import React, { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react';
 import { useColorScheme } from 'react-native';
+import { usePathname } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { lightColors, darkColors, ThemeColors, BRAND } from '../theme/colors';
+import {
+  ThemeColors,
+  BRAND,
+  lightColors,
+  PanelId,
+  getPanelColors,
+  getPanelFromPath,
+  getPanelFromRole,
+} from '../theme/colors';
+import { useAuth } from './AuthContext';
 
 const THEME_STORAGE_KEY = '@gkp_theme';
 
@@ -10,6 +20,8 @@ type ThemeMode = 'light' | 'dark';
 interface ThemeContextValue {
   isDark: boolean;
   theme: ThemeMode;
+  /** Panel flavour currently in effect (main / employee / partner / superadmin / admin). */
+  panel: PanelId;
   colors: ThemeColors;
   toggleTheme: () => void;
   setTheme: (mode: ThemeMode) => void;
@@ -18,8 +30,20 @@ interface ThemeContextValue {
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
+/**
+ * Panel resolution:
+ *  1. Explicit panel routes win (super-admin/* → blue, employee-* → green,
+ *     partner-* → partner blue, admin/hr/work → orange, public/auth → main).
+ *  2. Shared screens (wallet, products, applications…) use the logged-in
+ *     user's role panel.
+ *  3. Logged-out / unknown → main (website emerald).
+ * Light/dark mode is orthogonal and persisted; every panel defines both.
+ * NOTE: must be rendered inside <AuthProvider> (uses useAuth for role).
+ */
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const systemScheme = useColorScheme();
+  const pathname = usePathname();
+  const { userRole, userDesignation } = useAuth();
   const [theme, setThemeState] = useState<ThemeMode>('light');
   const [isLoaded, setIsLoaded] = useState(false);
 
@@ -65,19 +89,30 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, [theme, setTheme]);
 
   const isDark = theme === 'dark';
-  const colors = useMemo(() => (isDark ? darkColors : lightColors), [isDark]);
+
+  const panel = useMemo<PanelId>(
+    () => getPanelFromPath(pathname) ?? getPanelFromRole(userRole, userDesignation),
+    [pathname, userRole, userDesignation],
+  );
+
+  const colors = useMemo(() => getPanelColors(panel, isDark), [panel, isDark]);
 
   const value = useMemo(
     () => ({
       isDark,
       theme,
+      panel,
       colors,
       toggleTheme,
       setTheme,
       brand: BRAND,
     }),
-    [isDark, theme, colors, toggleTheme, setTheme]
+    [isDark, theme, panel, colors, toggleTheme, setTheme]
   );
+
+  // Avoid rendering children with the wrong panel flash before the saved
+  // light/dark preference is restored (panel itself is synchronous).
+  void isLoaded;
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 };
@@ -89,6 +124,7 @@ export const useTheme = (): ThemeContextValue => {
     return {
       isDark: false,
       theme: 'light',
+      panel: 'main',
       colors: lightColors,
       toggleTheme: () => {},
       setTheme: () => {},
@@ -99,4 +135,3 @@ export const useTheme = (): ThemeContextValue => {
 };
 
 export default ThemeContext;
-

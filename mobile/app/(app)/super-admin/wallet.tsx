@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   View,
   Text,
@@ -10,18 +10,14 @@ import {
   RefreshControl,
   Modal,
   TextInput,
-  FlatList,
 } from 'react-native';
 import { router } from 'expo-router';
 import { useTheme } from '../../../contexts/ThemeContext';
-import { colors, darkColors } from '../../../theme/colors';
-import { typography } from '../../../theme/typography';
+import { type ThemeColors } from '../../../theme/colors';
 import { spacing } from '../../../theme/spacing';
 import { Card } from '../../../components/Card';
 import { Icon } from '../../../components/Icon';
-import { Button } from '../../../components/Button';
 import {
-  fetchSuperAdminWalletOverview,
   fetchWithdrawalRequests,
   approveWithdrawalRequest,
   rejectWithdrawalRequest,
@@ -29,786 +25,747 @@ import {
   fetchRazorpayBalance,
 } from '../../../services/super-admin.service';
 import apiClient from '../../../services/api';
-import * as FileSystem from 'expo-file-system/legacy';
-import * as Sharing from 'expo-sharing';
 import i18n from '../../../i18n';
 import { useTranslation } from 'react-i18next';
+import { buildCsvString, exportCsvFile } from '../../../utils/csvExport';
+import { SearchPickerModal, searchPartners, type PickerItem } from '../../../components/admin/SearchPickerModal';
+import { PaymentDetailModal, commissionDetail, incentiveDetail, money, type PaymentDetail } from '../../../components/admin/PaymentDetailModal';
 
+type TabId = 'overview' | 'commissions' | 'withdrawals' | 'incentives' | 'team' | 'partners' | 'add_funds' | 'ledger';
+type WithdrawalFilter = 'PENDING' | 'APPROVED' | 'REJECTED' | 'ALL';
+
+/** One text-entry dialog shared by every action that needs a reason, note or reference. */
+interface PromptState {
+  title: string;
+  sub: string;
+  label: string;
+  placeholder: string;
+  required: boolean;
+  confirmLabel: string;
+  danger?: boolean;
+  onSubmit: (text: string) => Promise<void>;
+}
+
+const WALLET_TABS: { id: TabId; label: string; icon: string }[] = [
+  { id: 'overview', label: 'Overview', icon: '📊' },
+  { id: 'commissions', label: 'Commissions', icon: '💰' },
+  { id: 'withdrawals', label: 'Withdrawals', icon: '💳' },
+  { id: 'incentives', label: 'Incentives', icon: '🎁' },
+  { id: 'team', label: 'Team', icon: '👥' },
+  { id: 'partners', label: 'Partners', icon: '🤝' },
+  { id: 'add_funds', label: 'Add Funds', icon: '➕' },
+  { id: 'ledger', label: 'Ledger', icon: '📜' },
+];
+
+const WITHDRAWAL_GROUPS: Record<Exclude<WithdrawalFilter, 'ALL'>, string[]> = {
+  PENDING: ['PENDING', 'PROCESSING', 'FAILED'],
+  APPROVED: ['APPROVED', 'PROCESSED', 'TRANSFERRED', 'COMPLETED', 'PAID'],
+  REJECTED: ['REJECTED', 'CANCELLED'],
+};
+const INCENTIVE_PAID = ['RELEASE', 'RELEASED', 'PAID', 'COMPLETED'];
+const INCENTIVE_ON_HOLD = ['HOLD', 'ON_HOLD', 'HELD', 'HELD_APPFILE_PENDING', 'HELD_TARGET_PENDING'];
+
+const up = (s: any) => String(s || '').toUpperCase();
+const shortDate = (d: any) => (d ? new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
+const shortId = (id: any) => (id ? String(id).slice(0, 8) : 'N/A');
+const personName = (r: any) => `${r.first_name || ''} ${r.last_name || ''}`.trim() || r.user_name || r.partner_code || 'Partner';
+const rowsOf = (res: any): any[] => (Array.isArray(res?.data?.data) ? res.data.data : []);
+const errorText = (e: any, fallback: string) => e?.response?.data?.message || e?.message || fallback;
 
 export default function SuperAdminWalletScreen() {
   useTranslation(); // subscribe to language changes
-  const { colors, isDark } = useTheme();
-  const styles = createThemedStyles(isDark);
+  const { colors } = useTheme();
+  const styles = useMemo(() => createThemedStyles(colors), [colors]);
+
+  const [activeTab, setActiveTab] = useState<TabId>('overview');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [activeTab, setActiveTab] = useState<'overview' | 'commissions' | 'withdrawals' | 'incentives' | 'team' | 'partners' | 'add_funds' | 'ledger'>('overview');
-  const [statusFilter, setStatusFilter] = useState<'PENDING' | 'APPROVED' | 'REJECTED' | 'ALL'>('PENDING');
-
-  const [overview, setOverview] = useState<any>(null);
-  const [withdrawals, setWithdrawals] = useState<any[]>([]);
-  const [wPage, setWPage] = useState(1);
-  const [wPageSize, setWPageSize] = useState<number | 'ALL'>(15);
-  const [razorpayBalance, setRazorpayBalance] = useState<number | null>(null);
+  const [loadError, setLoadError] = useState('');
+  const [busyId, setBusyId] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
 
-  // Manual wallet adjustment modal (website parity)
-  const [manualModalVisible, setManualModalVisible] = useState(false);
-  const [manualPartnerId, setManualPartnerId] = useState('');
+  const [summary, setSummary] = useState<any>(null);
+  const [withdrawals, setWithdrawals] = useState<any[]>([]);
+  const [statusFilter, setStatusFilter] = useState<WithdrawalFilter>('PENDING');
+  const [wPage, setWPage] = useState(1);
+  const [wPageSize, setWPageSize] = useState<number | 'ALL'>(15);
+  const [commSubTab, setCommSubTab] = useState<'pending' | 'approved'>('pending');
+  const [incSubTab, setIncSubTab] = useState<'pending' | 'paid' | 'all'>('pending');
+  const [incKpi, setIncKpi] = useState<any>({});
+  const [teamSummary, setTeamSummary] = useState<any>({});
+  const [rows, setRows] = useState<any[]>([]);
+  // `search` follows the keyboard, `query` is what the lists are loaded with once typing pauses
+  const [search, setSearch] = useState('');
+  const [query, setQuery] = useState('');
+
+  const [detail, setDetail] = useState<PaymentDetail | null>(null);
+  const [prompt, setPrompt] = useState<PromptState | null>(null);
+  const [promptText, setPromptText] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  // Manual adjustment
+  const [manualVisible, setManualVisible] = useState(false);
+  const [pickerVisible, setPickerVisible] = useState(false);
+  const [manualPartner, setManualPartner] = useState<PickerItem | null>(null);
   const [manualAmount, setManualAmount] = useState('');
   const [manualType, setManualType] = useState<'credit' | 'debit'>('credit');
   const [manualDesc, setManualDesc] = useState('');
-  const [manualLoading, setManualLoading] = useState(false);
 
-  // Action Modal State
-  const [actionModalVisible, setActionModalVisible] = useState(false);
-  const [isApproving, setIsApproving] = useState(true);
-  const [selectedWithdrawal, setSelectedWithdrawal] = useState<any>(null);
-  const [noteOrReason, setNoteOrReason] = useState('');
-  const [processing, setProcessing] = useState(false);
+  // New fund request
+  const [fundVisible, setFundVisible] = useState(false);
+  const [fundAmount, setFundAmount] = useState('');
+  const [fundRef, setFundRef] = useState('');
+  const [fundNotes, setFundNotes] = useState('');
 
-  const [commissions, setCommissions] = useState<any[]>([]);
-  const [commSubTab, setCommSubTab] = useState<'pending' | 'approved'>('pending');
-  const [incentives, setIncentives] = useState<any[]>([]);
-  const [incSubTab, setIncSubTab] = useState<'pending' | 'paid' | 'all'>('pending');
-  const [incKpi, setIncKpi] = useState<any>({});
-  const [teamCommissions, setTeamCommissions] = useState<any[]>([]);
-  const [partnersOverview, setPartnersOverview] = useState<any[]>([]);
-  const [fundRequests, setFundRequests] = useState<any[]>([]);
-  const [ledgerEntries, setLedgerEntries] = useState<any[]>([]);
-  const [tabLoading, setTabLoading] = useState(false);
+  // Ignores a slow answer for a tab the user has already left
+  const requestNo = useRef(0);
 
-  const walletTabs = [
-    { id: 'overview', label: 'Overview', icon: '📊' },
-    { id: 'commissions', label: 'Commissions', icon: '💰' },
-    { id: 'withdrawals', label: 'Withdrawals', icon: '💳' },
-    { id: 'incentives', label: 'Incentives', icon: '🎁' },
-    { id: 'team', label: 'Team', icon: '👥' },
-    { id: 'partners', label: 'Partners', icon: '🤝' },
-    { id: 'add_funds', label: 'Add Funds', icon: '➕' },
-    { id: 'ledger', label: 'Ledger', icon: '📜' },
-  ];
-
-  // Lazy-load tab data — same endpoints as website ManageWallet
-  useEffect(() => {
-    if (activeTab === 'overview') return;
-    const load = async () => {
-      setTabLoading(true);
-      try {
-        switch (activeTab) {
-          case 'commissions': {
-            const res = await apiClient.get(commSubTab === 'pending' ? '/wallet/admin/commissions/pending' : '/wallet/admin/commissions/approved', { params: { limit: 200 } });
-            setCommissions(res.data?.data || res.data || []);
-            break;
-          }
-          case 'incentives': {
-            const res = await apiClient.get('/employees/incentives/overview', { params: { limit: 500 } });
-            const d = res.data?.data || res.data || {};
-            setIncKpi(d.kpi || {});
-            const table = d.table?.data || d.data || [];
-            const arr = Array.isArray(table) ? table : [];
-            setIncentives(incSubTab === 'pending'
-              ? arr.filter((r: any) => ['PENDING','HOLD','ON_HOLD','HELD','HELD_APPFILE_PENDING','HELD_TARGET_PENDING','IN_REVIEW'].includes((r.status||'').toUpperCase()))
-              : incSubTab === 'paid'
-              ? arr.filter((r: any) => ['RELEASE','RELEASED','PAID','COMPLETED'].includes((r.status||'').toUpperCase()))
-              : arr);
-            break;
-          }
-          case 'team': {
-            const res = await apiClient.get('/wallet/admin/team-commissions', { params: { limit: 200 } });
-            setTeamCommissions(res.data?.data || res.data || []);
-            break;
-          }
-          case 'partners': {
-            const res = await apiClient.get('/wallet/admin/partners-overview');
-            setPartnersOverview(res.data?.data || res.data || []);
-            break;
-          }
-          case 'add_funds': {
-            const res = await apiClient.get('/wallet/admin/fund-requests', { params: { limit: 200 } });
-            setFundRequests(res.data?.data || res.data || []);
-            break;
-          }
-          case 'ledger': {
-            const res = await apiClient.get('/wallet/ledger', { params: { limit: 200 } });
-            setLedgerEntries(res.data?.data || res.data || []);
-            break;
-          }
-        }
-      } catch (e) {
-        console.warn('Tab load failed', e);
-      } finally {
-        setTabLoading(false);
+  const load = useCallback(async (isRefresh = false) => {
+    const current = ++requestNo.current;
+    const isStale = () => current !== requestNo.current;
+    if (isRefresh) setRefreshing(true);
+    else { setLoading(true); setRows([]); }
+    setLoadError('');
+    const searchParam = query || undefined;
+    try {
+      if (activeTab === 'overview' || activeTab === 'withdrawals') {
+        const [balance, list] = await Promise.all([
+          fetchRazorpayBalance(),
+          fetchWithdrawalRequests({ status: 'all', limit: 500, search: activeTab === 'withdrawals' ? searchParam : undefined }),
+        ]);
+        if (isStale()) return;
+        setSummary(balance);
+        setWithdrawals(Array.isArray(list?.data) ? list.data : []);
+      } else if (activeTab === 'commissions') {
+        const res = await apiClient.get(`/wallet/admin/commissions/${commSubTab}`, { params: { limit: 200, search: searchParam } });
+        if (!isStale()) setRows(rowsOf(res));
+      } else if (activeTab === 'incentives') {
+        const res = await apiClient.get('/employees/incentives/overview', { params: { limit: 500, search: searchParam } });
+        if (isStale()) return;
+        setIncKpi(res.data?.kpi || {});
+        const all: any[] = Array.isArray(res.data?.table?.data) ? res.data.table.data : [];
+        setRows(incSubTab === 'all' ? all : all.filter((r) => INCENTIVE_PAID.includes(up(r.status)) === (incSubTab === 'paid')));
+      } else if (activeTab === 'team') {
+        const res = await apiClient.get('/wallet/admin/team-commissions', { params: { search: searchParam } });
+        if (isStale()) return;
+        setTeamSummary(res.data?.data?.summary || {});
+        setRows(Array.isArray(res.data?.data?.transactions) ? res.data.data.transactions : []);
+      } else {
+        const url = { partners: '/wallet/admin/partners-overview', add_funds: '/wallet/admin/fund-requests', ledger: '/wallet/ledger' }[activeTab];
+        const res = await apiClient.get(url, { params: { limit: 200, search: searchParam } });
+        if (isStale()) return;
+        const list = rowsOf(res);
+        // The server searches the ledger; partner wallets and fund requests are matched here
+        const q = query.toLowerCase();
+        setRows(activeTab === 'ledger' || !q ? list : list.filter((r) => [r.name, r.partner_code, r.partner_id, r.id, r.requested_by_name, r.reference_number, r.notes].some((v) => String(v || '').toLowerCase().includes(q))));
       }
-    };
-    load();
-  }, [activeTab, commSubTab, incSubTab]);
-
-  const releaseCommission = async (id: any) => {
-    try {
-      await apiClient.post(`/wallet/admin/commissions/${id}/release`);
-      Alert.alert('Released', 'Commission released');
-      setActiveTab('overview'); setTimeout(() => setActiveTab('commissions'), 50);
     } catch (e: any) {
-      Alert.alert('Error', e?.response?.data?.message || 'Release failed');
-    }
-  };
-
-  const processWithdrawal = async (id: any, action: 'transfer' | 'reject') => {
-    try {
-      await apiClient.post(`/wallet/admin/withdrawals/${id}/process`, { action, approved: action === 'transfer' });
-      Alert.alert('Done', `Withdrawal ${action === 'transfer' ? 'transferred' : 'rejected'}`);
-      loadWalletData();
-    } catch (e: any) {
-      Alert.alert('Error', e?.response?.data?.message || 'Process failed');
-    }
-  };
-
-  const updateIncentiveStatus = async (id: any, status: string) => {
-    try {
-      await apiClient.post(`/employees/incentives/${id}/update-status`, { status });
-      Alert.alert('Updated', 'Incentive status updated');
-      setActiveTab('overview'); setTimeout(() => setActiveTab('incentives'), 50);
-    } catch (e: any) {
-      Alert.alert('Error', e?.response?.data?.message || 'Update failed');
-    }
-  };
-
-  const loadWalletData = useCallback(async () => {
-    try {
-      setLoading(true);
-      const [overviewRes, withdrawalsRes, rzRes] = await Promise.all([
-        fetchSuperAdminWalletOverview().catch(() => null),
-        fetchWithdrawalRequests({
-          status: statusFilter !== 'ALL' ? statusFilter : undefined,
-        }).catch(() => ({ data: [] })),
-        fetchRazorpayBalance(),
-      ]);
-
-      if (overviewRes?.data || overviewRes) {
-        setOverview(overviewRes.data || overviewRes);
-      }
-
-      const list = Array.isArray(withdrawalsRes?.data)
-        ? withdrawalsRes.data
-        : Array.isArray(withdrawalsRes?.withdrawals)
-        ? withdrawalsRes.withdrawals
-        : Array.isArray(withdrawalsRes)
-        ? withdrawalsRes
-        : [];
-      setWithdrawals(list);
-      if (rzRes?.available_balance != null) setRazorpayBalance(rzRes.available_balance);
-    } catch (err: any) {
-      Alert.alert('Error', err.message || 'Failed to load wallet data');
+      if (!isStale()) setLoadError(errorText(e, 'Could not load this section'));
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      if (!isStale()) { setLoading(false); setRefreshing(false); }
     }
-  }, [statusFilter]);
+  }, [activeTab, commSubTab, incSubTab, query]);
+
+  useEffect(() => { load(); }, [load]);
 
   useEffect(() => {
-    loadWalletData();
-  }, [loadWalletData]);
+    const timer = setTimeout(() => { setQuery(search.trim()); setWPage(1); }, 400);
+    return () => clearTimeout(timer);
+  }, [search]);
 
-  const onRefresh = () => {
-    setRefreshing(true);
-    loadWalletData();
+  const openPrompt = (p: PromptState) => { setPromptText(''); setPrompt(p); };
+
+  const submitPrompt = async () => {
+    if (!prompt) return;
+    if (prompt.required && !promptText.trim()) return Alert.alert('Required', `${prompt.label} is required.`);
+    try {
+      setSubmitting(true);
+      await prompt.onSubmit(promptText.trim());
+      setPrompt(null);
+      load(true);
+    } catch (e: any) {
+      Alert.alert('Failed', errorText(e, 'Could not complete this action'));
+    } finally {
+      setSubmitting(false);
+    }
   };
 
-  // Manual wallet adjustment — POST /superadmin/wallet/manual-credit|debit
+  /** Ask first, then run the request, show what the server said and refresh the list. */
+  const confirmAndRun = (title: string, message: string, confirmLabel: string, id: string, request: () => Promise<any>, danger = false) => {
+    Alert.alert(title, message, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: confirmLabel,
+        style: danger ? 'destructive' : 'default',
+        onPress: async () => {
+          try {
+            setBusyId(id);
+            const res = await request();
+            Alert.alert('Done', res?.data?.message || 'Completed');
+          } catch (e: any) {
+            Alert.alert('Failed', errorText(e, 'Could not complete this action'));
+          } finally {
+            setBusyId(null);
+            load(true);
+          }
+        },
+      },
+    ]);
+  };
+
+  // ── Withdrawals ──
+  const approveWithdrawal = (w: any) => openPrompt({
+    title: 'Approve Withdrawal',
+    sub: `Approve ${money(w.amount)} for ${personName(w)}. No money is sent yet; use Pay on the Approved list to transfer.`,
+    label: 'Note', placeholder: 'Optional note', required: false, confirmLabel: 'Approve',
+    onSubmit: async (text) => { await approveWithdrawalRequest(w.id, text || 'Approved by Super Admin'); },
+  });
+  const rejectWithdrawal = (w: any) => openPrompt({
+    title: 'Reject Withdrawal',
+    sub: `Reject ${money(w.amount)} for ${personName(w)}. The amount goes back to the wallet.`,
+    label: 'Reason', placeholder: 'e.g. Bank account mismatch', required: true, confirmLabel: 'Reject', danger: true,
+    onSubmit: async (text) => { await rejectWithdrawalRequest(w.id, text); },
+  });
+  const payWithdrawal = (w: any) => confirmAndRun(
+    'Pay via RazorpayX',
+    `This sends real money: ${money(w.net_amount || w.amount)} to ${personName(w)}, A/C ${w.account_number || 'N/A'}. Continue?`,
+    'Pay now', w.id,
+    () => apiClient.post(`/wallet/admin/withdrawals/${w.id}/process`, { action: 'transfer', approved: true }),
+  );
+
+  // ── Commissions ──
+  const releaseCommission = (c: any) => confirmAndRun(
+    'Release Commission', `Credit ${money(c.amount)} to ${c.user_name || 'the partner'}'s wallet?`, 'Release', c.id,
+    () => apiClient.post(`/wallet/admin/commissions/${c.id}/release`, {}),
+  );
+  const rejectCommission = (c: any) => openPrompt({
+    title: 'Reject Commission',
+    sub: `Permanently reject ${money(c.amount)} for ${c.user_name || 'this partner'}. This cannot be undone.`,
+    label: 'Reason', placeholder: 'e.g. Duplicate application', required: true, confirmLabel: 'Reject', danger: true,
+    onSubmit: async (text) => { await apiClient.post(`/wallet/admin/commissions/${c.id}/reject`, { remarks: text }); },
+  });
+
+  // ── Incentives ──
+  const releaseIncentive = (r: any) => confirmAndRun(
+    'Release Incentive', `Add ${money(r.incentive_earned)} to ${r.employee_name || 'this employee'}'s wallet? This cannot be taken back here.`, 'Release', r.incentive_id,
+    () => apiClient.post(`/employees/incentives/${r.incentive_id}/update-status`, { status: 'RELEASE' }),
+  );
+  const holdIncentive = (r: any) => openPrompt({
+    title: 'Hold Incentive',
+    sub: `Hold ${money(r.incentive_earned)} for ${r.employee_name || 'this employee'}.`,
+    label: 'Hold reason', placeholder: 'e.g. App file pending', required: true, confirmLabel: 'Hold', danger: true,
+    onSubmit: async (text) => { await apiClient.post(`/employees/incentives/${r.incentive_id}/update-status`, { status: 'HOLD', hold_reason: text }); },
+  });
+
+  // ── Fund requests ──
+  const submitUtr = (f: any) => openPrompt({
+    title: 'Submit UTR',
+    sub: `Bank reference for the ${money(f.amount)} transfer.`,
+    label: 'UTR / Reference number', placeholder: 'e.g. UTR98218391823', required: true, confirmLabel: 'Submit',
+    onSubmit: async (text) => { await apiClient.patch(`/wallet/admin/fund-requests/${f.id}/submit`, { reference_number: text }); },
+  });
+  const reconcileFund = (f: any, action: 'confirm' | 'reject') => confirmAndRun(
+    action === 'confirm' ? 'Confirm Receipt' : 'Reject Request',
+    action === 'confirm' ? `Confirm that ${money(f.amount)} was received in the bank?` : `Reject the ${money(f.amount)} request?`,
+    action === 'confirm' ? 'Confirm' : 'Reject', f.id,
+    () => apiClient.patch(`/wallet/admin/fund-requests/${f.id}/reconcile`, { action }),
+    action === 'reject',
+  );
+  const createFundRequest = async () => {
+    const amount = parseFloat(fundAmount);
+    if (!(amount > 0)) return Alert.alert('Invalid amount', 'Enter an amount greater than 0.');
+    try {
+      setSubmitting(true);
+      const res = await apiClient.post('/wallet/admin/fund-requests', {
+        amount,
+        payment_method: 'bank_transfer',
+        reference_number: fundRef.trim() || undefined,
+        notes: fundNotes.trim() || undefined,
+      });
+      setFundVisible(false);
+      setFundAmount(''); setFundRef(''); setFundNotes('');
+      const bank = res.data?.data?.business_bank_details;
+      Alert.alert('Request created', bank ? `Transfer ${money(amount)} to:\n${bank.account_name}\n${bank.bank_name}\nA/C ${bank.account_number}\nIFSC ${bank.ifsc_code}` : 'Fund request created.');
+      load(true);
+    } catch (e: any) {
+      Alert.alert('Failed', errorText(e, 'Could not create the request'));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  // ── Manual adjustment ──
   const handleManualAdjust = async () => {
-    const amt = parseFloat(manualAmount);
-    if (!manualPartnerId.trim()) return Alert.alert('Partner ID required', 'Enter the partner profile ID.');
-    if (isNaN(amt) || amt <= 0) return Alert.alert('Invalid amount', 'Enter a valid amount greater than 0.');
+    const amount = parseFloat(manualAmount);
+    if (!manualPartner) return Alert.alert('Partner required', 'Choose a partner.');
+    if (!(amount > 0)) return Alert.alert('Invalid amount', 'Enter an amount greater than 0.');
     try {
-      setManualLoading(true);
-      await manualWalletAdjust(manualPartnerId.trim(), amt, manualType, manualDesc.trim() || undefined);
-      Alert.alert('Success', `Wallet ${manualType === 'credit' ? 'credited' : 'debited'} by ₹${amt.toLocaleString('en-IN')}`);
-      setManualModalVisible(false);
-      setManualPartnerId(''); setManualAmount(''); setManualDesc('');
-      loadWalletData();
-    } catch (err: any) {
-      Alert.alert('Failed', err.message || 'Could not adjust wallet');
+      setSubmitting(true);
+      await manualWalletAdjust(manualPartner.id, amount, manualType, manualDesc.trim() || undefined);
+      setManualVisible(false);
+      setManualPartner(null); setManualAmount(''); setManualDesc('');
+      Alert.alert('Success', `Wallet ${manualType === 'credit' ? 'credited' : 'debited'} by ${money(amount)}`);
+      load(true);
+    } catch (e: any) {
+      Alert.alert('Failed', errorText(e, 'Could not adjust the wallet'));
     } finally {
-      setManualLoading(false);
+      setSubmitting(false);
     }
   };
 
-  // Export CSV — mirrors website wallet export
-  const handleExportCsv = async () => {
+  const filteredWithdrawals = statusFilter === 'ALL'
+    ? withdrawals
+    : withdrawals.filter((w) => WITHDRAWAL_GROUPS[statusFilter].includes(up(w.status)));
+
+  // ── Export of whatever the open tab shows ──
+  const handleExport = async () => {
+    let headers: string[];
+    let data: any[][];
+    if (activeTab === 'overview' || activeTab === 'withdrawals') {
+      headers = ['Partner', 'Code', 'Amount', 'TDS', 'Net Amount', 'Status', 'Requested At', 'UTR', 'Note'];
+      data = filteredWithdrawals.map((w) => [personName(w), w.partner_code, w.amount, w.tds_amount, w.net_amount, w.status, shortDate(w.requested_at || w.created_at), w.utr, w.rejection_reason || w.admin_note]);
+    } else if (activeTab === 'commissions' || activeTab === 'team') {
+      headers = ['Beneficiary', 'Code', 'Product ID', 'Product', 'Bank', 'Application', 'Customer', 'Mobile', 'Type', 'Amount', 'Status', 'Date'];
+      data = rows.map((c) => [c.user_name || c.child_partner_name, c.partner_code || c.child_partner_code, c.product_id, c.product_name, c.bank_name, c.app_number, c.customer_name, c.customer_mobile, c.transaction_type, c.amount, c.status, shortDate(c.created_at)]);
+    } else if (activeTab === 'incentives') {
+      headers = ['Employee', 'Code', 'Product ID', 'Product', 'Bank', 'Application', 'Customer', 'Mobile', 'Amount', 'Status', 'Payment Reference', 'Date'];
+      data = rows.map((r) => [r.employee_name, r.emp_code, r.product_id, r.product_name, r.bank_name, r.app_number, r.customer_name, r.customer_mobile, r.incentive_earned, r.status, r.payment_reference, shortDate(r.created_at)]);
+    } else if (activeTab === 'partners') {
+      headers = ['Partner', 'Code', 'Status', 'Balance'];
+      data = rows.map((p) => [p.name, p.partner_code, p.status, p.balance]);
+    } else if (activeTab === 'add_funds') {
+      headers = ['Requested By', 'Amount', 'Status', 'Reference', 'Notes', 'Date'];
+      data = rows.map((f) => [f.requested_by_name, f.amount, f.status, f.reference_number, f.notes, shortDate(f.created_at)]);
+    } else {
+      headers = ['User', 'Code', 'Type', 'Credit', 'Debit', 'Balance After', 'Status', 'Description', 'Date'];
+      data = rows.map((l) => [personName(l), l.partner_code, l.transaction_type, l.credit, l.debit, l.balance_after, l.status, l.description, shortDate(l.created_at)]);
+    }
+    if (!data.length) return Alert.alert('Export', 'There are no records to export.');
     try {
       setExporting(true);
-      if (!withdrawals.length) return Alert.alert('Export', 'No withdrawal records to export.');
-      const esc = (v: any) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-      const headers = ['Partner', 'Amount', 'Status', 'Requested At', 'UTR', 'Notes'];
-      const rows = withdrawals.map((w: any) => [
-        w.partner_name || w.user_name || w.partner_code,
-        w.amount,
-        w.status,
-        w.created_at ? new Date(w.created_at).toLocaleDateString('en-IN') : '',
-        w.utr_number || w.transaction_reference || '',
-        w.admin_note || w.rejection_reason || w.notes || '',
-      ].map(esc).join(','));
-      const csv = '\uFEFF' + [headers.map(esc).join(','), ...rows].join('\n');
-      const uri = `${FileSystem.cacheDirectory}wallet_withdrawals_${Date.now()}.csv`;
-      await FileSystem.writeAsStringAsync(uri, csv, { encoding: (FileSystem as any).EncodingType?.UTF8 ?? 'utf8' });
-      if (await Sharing.isAvailableAsync()) {
-        await Sharing.shareAsync(uri, { mimeType: 'text/csv', dialogTitle: 'Export Withdrawals' });
-      } else {
-        Alert.alert('Export', `Saved to ${uri}`);
-      }
-    } catch (err: any) {
-      Alert.alert('Export Failed', err.message || 'Could not export');
+      await exportCsvFile(`wallet_${activeTab}_${new Date().toISOString().slice(0, 10)}.csv`, buildCsvString(headers, data.map((r) => r.map((v) => v ?? ''))), 'Export');
+    } catch (e: any) {
+      Alert.alert('Export failed', errorText(e, 'Could not export'));
     } finally {
       setExporting(false);
     }
   };
 
-  const handleAction = async () => {
-    if (!selectedWithdrawal) return;
-    try {
-      setProcessing(true);
-      if (isApproving) {
-        await approveWithdrawalRequest(selectedWithdrawal.id, noteOrReason || 'Approved by Super Admin');
-        // Website parity: trigger RazorpayX transfer via process endpoint
-        try { await processWithdrawal(selectedWithdrawal.id, 'transfer'); } catch {}
-        Alert.alert('Approved', `Withdrawal of ₹${selectedWithdrawal.amount} approved`);
-      } else {
-        if (!noteOrReason.trim()) {
-          Alert.alert(i18n.t('app_app_super_admin_wallet.alert_required','Required'), i18n.t('app_app_super_admin_wallet.alertmsg_please_enter_a_reason_for_reje','Please enter a reason for rejection'));
-          setProcessing(false);
-          return;
-        }
-        await rejectWithdrawalRequest(selectedWithdrawal.id, noteOrReason);
-        Alert.alert('Rejected', `Withdrawal request rejected`);
-      }
-      setActionModalVisible(false);
-      loadWalletData();
-    } catch (err: any) {
-      Alert.alert('Action Failed', err.message || 'Could not process withdrawal');
-    } finally {
-      setProcessing(false);
-    }
+  // ── Small render helpers ──
+  const renderBadge = (status: any) => {
+    const s = up(status) || 'PENDING';
+    const good = [...WITHDRAWAL_GROUPS.APPROVED, ...INCENTIVE_PAID, 'CONFIRMED', 'CREDITED', 'ACTIVE'].includes(s);
+    const bad = [...WITHDRAWAL_GROUPS.REJECTED, 'FAILED'].includes(s);
+    const color = good ? colors.success : bad ? colors.danger : '#D97706';
+    return (
+      <View style={[styles.statusBadge, { backgroundColor: `${color}20` }]}>
+        <Text style={[styles.statusBadgeText, { color }]}>{s.replace(/_/g, ' ')}</Text>
+      </View>
+    );
   };
 
-  const filterTabs = [
-    { key: 'PENDING', label: 'Pending' },
-    { key: 'APPROVED', label: 'Approved' },
-    { key: 'REJECTED', label: 'Rejected' },
-    { key: 'ALL', label: 'All Requests' },
-  ];
+  const renderButton = (label: string, onPress: () => void, color: string, id?: string) => {
+    const busy = id !== undefined && busyId === id;
+    return (
+      <TouchableOpacity key={label} style={[styles.actionBtn, { backgroundColor: color }, busy && { opacity: 0.6 }]} onPress={onPress} disabled={busy}>
+        <Text style={styles.actionBtnText}>{label}</Text>
+      </TouchableOpacity>
+    );
+  };
+
+  const renderPills = (options: string[][], value: string, onChange: (v: any) => void) => (
+    <View style={styles.filterRow}>
+      {options.map(([key, label]) => (
+        <TouchableOpacity key={key} style={[styles.filterBtn, value === key && styles.activeFilterBtn]} onPress={() => onChange(key)}>
+          <Text style={[styles.filterBtnText, value === key && styles.activeFilterBtnText]}>{label}</Text>
+        </TouchableOpacity>
+      ))}
+    </View>
+  );
+
+  const renderKpis = (items: string[][]) => (
+    <View style={styles.kpiRow}>
+      {items.map(([label, value]) => (
+        <View key={label} style={styles.miniKpi}>
+          <Text style={styles.miniKpiLabel}>{label}</Text>
+          <Text style={styles.miniKpiValue}>{value}</Text>
+        </View>
+      ))}
+    </View>
+  );
+
+  /** Product, application and customer lines shared by commission, team and incentive cards. */
+  const renderProduct = (r: any) => (
+    <View style={styles.bankBox}>
+      <Text style={styles.bankValue}>{r.product_name || 'N/A'}{r.bank_name ? ` • ${r.bank_name}` : ''}</Text>
+      <Text style={styles.bankSub}>Product ID: {shortId(r.product_id)} • App: {r.app_number || 'N/A'}</Text>
+      <Text style={styles.bankSub}>Customer: {r.customer_name || 'N/A'}{r.customer_mobile ? ` (${r.customer_mobile})` : ''}</Text>
+    </View>
+  );
+
+  const renderHead = (title: string, sub: string, amount: string, status: any, amountColor = colors.primary) => (
+    <View style={styles.cardHeader}>
+      <View style={{ flex: 1, marginRight: 8 }}>
+        <Text style={styles.partnerName}>{title}</Text>
+        <Text style={styles.reqSub}>{sub}</Text>
+      </View>
+      <View style={{ alignItems: 'flex-end', gap: 4 }}>
+        <Text style={{ fontSize: 15, fontWeight: '800', color: amountColor }}>{amount}</Text>
+        {renderBadge(status)}
+      </View>
+    </View>
+  );
+
+  const renderWithdrawals = () => {
+    const total = filteredWithdrawals.length;
+    const size = wPageSize === 'ALL' ? Math.max(total, 1) : wPageSize;
+    const pages = Math.max(1, Math.ceil(total / size));
+    const page = Math.min(wPage, pages);
+    return (
+      <>
+        {renderPills([['PENDING', 'Pending'], ['APPROVED', 'Approved'], ['REJECTED', 'Rejected'], ['ALL', 'All']], statusFilter, (v) => { setStatusFilter(v); setWPage(1); })}
+        {total === 0 && <Text style={styles.emptyDesc}>{i18n.t('wallet.no_withdrawal_requests', 'No Withdrawal Requests')}</Text>}
+        {filteredWithdrawals.slice((page - 1) * size, page * size).map((w) => (
+          <Card key={w.id} style={styles.reqCard}>
+            {renderHead(personName(w), `${w.partner_code || ''} • ${shortDate(w.requested_at || w.created_at)}`, money(w.amount), w.status)}
+            <View style={styles.bankBox}>
+              <Text style={styles.bankValue}>{w.bank_name || 'Bank N/A'} • A/C: {w.account_number || 'N/A'}</Text>
+              <Text style={styles.bankSub}>IFSC: {w.ifsc_code || 'N/A'}{w.upi_id ? ` • UPI: ${w.upi_id}` : ''}</Text>
+              {w.net_amount != null && <Text style={styles.bankSub}>TDS: {money(w.tds_amount)} • Net: {money(w.net_amount)}</Text>}
+              {!!w.utr && <Text style={styles.bankSub}>UTR: {w.utr}</Text>}
+              {!!w.rejection_reason && <Text style={[styles.bankSub, { color: colors.danger }]}>Reason: {w.rejection_reason}</Text>}
+            </View>
+            {up(w.status) === 'PENDING' && (
+              <View style={styles.actionRow}>
+                {renderButton('Reject', () => rejectWithdrawal(w), colors.danger, w.id)}
+                {renderButton('Approve', () => approveWithdrawal(w), colors.success, w.id)}
+              </View>
+            )}
+            {up(w.status) === 'APPROVED' && (
+              <View style={styles.actionRow}>{renderButton('Pay via RazorpayX', () => payWithdrawal(w), colors.primary, w.id)}</View>
+            )}
+          </Card>
+        ))}
+        {total > 0 && (
+          <View style={styles.pager}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              {([15, 50, 'ALL'] as const).map((n) => (
+                <TouchableOpacity key={String(n)} onPress={() => { setWPageSize(n); setWPage(1); }} style={[styles.pageBtn, wPageSize === n && { backgroundColor: colors.primary }]}>
+                  <Text style={[styles.pageBtnText, wPageSize === n && { color: '#fff' }]}>{n === 'ALL' ? 'All' : n}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+            <Text style={styles.reqSub}>Page {page} of {pages} • {total} requests</Text>
+            {pages > 1 && (
+              <View style={{ flexDirection: 'row', gap: 6 }}>
+                <TouchableOpacity disabled={page <= 1} onPress={() => setWPage(page - 1)} style={[styles.pageBtn, page <= 1 && { opacity: 0.4 }]}><Text style={styles.pageBtnText}>Previous</Text></TouchableOpacity>
+                <TouchableOpacity disabled={page >= pages} onPress={() => setWPage(page + 1)} style={[styles.pageBtn, page >= pages && { opacity: 0.4 }]}><Text style={styles.pageBtnText}>Next</Text></TouchableOpacity>
+              </View>
+            )}
+          </View>
+        )}
+      </>
+    );
+  };
+
+  const renderOverview = () => {
+    const val = (key: string) => (summary ? money(summary[key]) : '—');
+    const pendingCount = withdrawals.filter((w) => up(w.status) === 'PENDING').length;
+    return (
+      <View style={{ marginBottom: spacing.md }}>
+        <View style={[styles.overviewCard, { marginBottom: spacing.sm }]}>
+          <Text style={styles.overviewLabel}>{i18n.t('wallet.pending_settlements', 'Pending Settlements')}</Text>
+          <Text style={[styles.overviewAmount, { color: '#F59E0B' }]}>{val('pending_payouts')}</Text>
+          <Text style={styles.overviewSub}>{pendingCount} requests awaiting action</Text>
+        </View>
+        {renderKpis([[i18n.t('wallet.total_disbursed', 'Total Disbursed'), val('total_payouts')], ['Paid Today', val('todays_payouts')]])}
+        {renderKpis([['Owed to Partners', val('partner_liability')], ['Failed Payouts', val('failed_payouts')]])}
+        {renderKpis([[summary?.is_simulated ? 'RazorpayX Balance (simulated)' : 'RazorpayX Live Balance', val('available_balance')]])}
+      </View>
+    );
+  };
+
+  const renderTab = () => {
+    if (activeTab === 'overview') return <>{renderOverview()}{renderWithdrawals()}</>;
+    if (activeTab === 'withdrawals') return renderWithdrawals();
+
+    if (activeTab === 'commissions') return (
+      <>
+        {renderPills([['pending', 'Pending'], ['approved', 'Released']], commSubTab, setCommSubTab)}
+        {rows.length === 0 && <Text style={styles.emptyDesc}>No {commSubTab === 'pending' ? 'pending' : 'released'} commissions</Text>}
+        {rows.map((c) => (
+          <Card key={c.id} style={styles.reqCard}>
+            {renderHead(c.user_name || 'Partner', `${c.partner_code || ''} • ${shortDate(c.released_at || c.created_at)}`, money(c.amount), c.status)}
+            {renderProduct(c)}
+            <View style={styles.actionRow}>
+              {renderButton('View', () => setDetail(commissionDetail(c)), '#64748B')}
+              {commSubTab === 'pending' && renderButton('Reject', () => rejectCommission(c), colors.danger, c.id)}
+              {commSubTab === 'pending' && renderButton('Release', () => releaseCommission(c), colors.primary, c.id)}
+            </View>
+          </Card>
+        ))}
+      </>
+    );
+
+    if (activeTab === 'incentives') return (
+      <>
+        {renderKpis([['Earned', money(incKpi.total_earned)], ['Released', money(incKpi.total_paid)]])}
+        {renderKpis([['Pending', money(incKpi.pending_payouts)], ['On Hold', money(incKpi.on_hold)]])}
+        {renderPills([['pending', 'Pending'], ['paid', 'Released'], ['all', 'All']], incSubTab, setIncSubTab)}
+        {rows.length === 0 && <Text style={styles.emptyDesc}>No incentives</Text>}
+        {rows.map((r) => {
+          const s = up(r.status) || 'PENDING';
+          return (
+            <Card key={r.incentive_id} style={styles.reqCard}>
+              {renderHead(r.employee_name || 'Employee', `${r.emp_code || ''} • ${shortDate(r.created_at)}`, money(r.incentive_earned), s)}
+              {renderProduct(r)}
+              <View style={styles.actionRow}>
+                {renderButton('View', () => setDetail(incentiveDetail(r)), '#64748B')}
+                {s === 'PENDING' && renderButton('Hold', () => holdIncentive(r), '#D97706', r.incentive_id)}
+                {(s === 'PENDING' || INCENTIVE_ON_HOLD.includes(s)) && renderButton('Release', () => releaseIncentive(r), colors.primary, r.incentive_id)}
+              </View>
+            </Card>
+          );
+        })}
+      </>
+    );
+
+    if (activeTab === 'team') return (
+      <>
+        {renderKpis([['Team Members', String(teamSummary.total_team_members || 0)], ['Parent Partners', String(teamSummary.active_parent_partners || 0)]])}
+        {renderKpis([['Team Commission', money(teamSummary.total_team_commission)], ['Override Commission', money(teamSummary.total_override_commission)]])}
+        {rows.length === 0 && <Text style={styles.emptyDesc}>No team commissions</Text>}
+        {rows.map((t) => (
+          <Card key={t.id} style={styles.reqCard}>
+            {renderHead(t.child_partner_name || t.child_partner_code || 'Partner', `${t.child_partner_code || ''} • ${shortDate(t.created_at)}`, money(t.amount), t.status)}
+            <Text style={styles.reqSub}>Parent: {t.parent_partner_name || 'None'} • {up(t.transaction_type).replace(/_/g, ' ')}</Text>
+            {renderProduct(t)}
+            <View style={styles.actionRow}>{renderButton('View', () => setDetail(commissionDetail(t)), '#64748B')}</View>
+          </Card>
+        ))}
+      </>
+    );
+
+    if (activeTab === 'partners') return (
+      <>
+        {rows.length === 0 && <Text style={styles.emptyDesc}>No partner wallets</Text>}
+        {rows.map((p, i) => (
+          <Card key={p.partner_id || i} style={styles.reqCard}>{renderHead(p.name || 'Partner', p.partner_code || '', money(p.balance), p.status)}</Card>
+        ))}
+      </>
+    );
+
+    if (activeTab === 'add_funds') return (
+      <>
+        <View style={[styles.actionRow, { marginTop: 0, marginBottom: spacing.sm }]}>{renderButton('New Fund Request', () => setFundVisible(true), colors.primary)}</View>
+        {rows.length === 0 && <Text style={styles.emptyDesc}>No fund requests</Text>}
+        {rows.map((f) => {
+          const s = up(f.status);
+          return (
+            <Card key={f.id} style={styles.reqCard}>
+              {renderHead(f.requested_by_name || 'Admin', shortDate(f.created_at), money(f.amount), s)}
+              <Text style={styles.reqSub}>UTR: {f.reference_number || 'Not submitted'}</Text>
+              {!!f.notes && <Text style={styles.reqSub}>{f.notes}</Text>}
+              {!['CONFIRMED', 'REJECTED'].includes(s) && (
+                <View style={styles.actionRow}>
+                  {renderButton('Reject', () => reconcileFund(f, 'reject'), colors.danger, f.id)}
+                  {s !== 'SUBMITTED' && renderButton('Submit UTR', () => submitUtr(f), '#64748B', f.id)}
+                  {renderButton('Confirm', () => reconcileFund(f, 'confirm'), colors.success, f.id)}
+                </View>
+              )}
+            </Card>
+          );
+        })}
+      </>
+    );
+
+    return (
+      <>
+        {rows.length === 0 && <Text style={styles.emptyDesc}>No ledger entries</Text>}
+        {rows.map((l) => {
+          const isCredit = Number(l.credit) > 0;
+          return (
+            <Card key={l.id} style={styles.reqCard}>
+              {renderHead(personName(l), `${l.partner_code || ''} • ${shortDate(l.created_at)}`, `${isCredit ? '+' : '−'}${money(isCredit ? l.credit : l.debit)}`, l.status, isCredit ? colors.success : colors.danger)}
+              <Text style={[styles.reqSub, { marginTop: 6 }]}>{l.description || up(l.transaction_type).replace(/_/g, ' ') || 'Ledger entry'}</Text>
+              {l.balance_after != null && <Text style={styles.reqSub}>Balance after: {money(l.balance_after)}</Text>}
+            </Card>
+          );
+        })}
+      </>
+    );
+  };
 
   return (
     <View style={styles.container}>
-      {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
           <Icon name="chevron-left" size={24} color={colors.text} />
         </TouchableOpacity>
         <View style={{ flex: 1 }}>
-          <Text style={styles.headerTitle}>{i18n.t('wallet.wallet_settlements','Wallet & Settlements')} </Text>
+          <Text style={styles.headerTitle}>{i18n.t('wallet.wallet_settlements', 'Wallet & Settlements')}</Text>
         </View>
         <TouchableOpacity
           style={{ padding: 7, borderRadius: 8, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.border }}
-          onPress={onRefresh}
+          onPress={() => load(true)}
+          accessibilityLabel="Refresh"
         >
-          <Icon name="refresh-cw" size={16} color="#1B74BB" />
+          <Icon name="refresh-cw" size={16} color={colors.primary} />
         </TouchableOpacity>
       </View>
 
       <ScrollView
         style={{ flex: 1 }}
         contentContainerStyle={{ paddingBottom: 48 }}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#1B74BB']} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(true)} colors={[colors.primary]} />}
         keyboardShouldPersistTaps="handled"
       >
-      {/* Tab Navigation */}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={{ flexGrow: 0 }}
-        contentContainerStyle={styles.tabScroll}
-      >
-        {walletTabs.map((tab) => (
-          <TouchableOpacity
-            key={tab.id}
-            style={[
-              styles.tabButton,
-              {
-                backgroundColor: activeTab === tab.id ? '#1B74BB' : colors.card,
-                borderColor: activeTab === tab.id ? '#1B74BB' : colors.border,
-              },
-            ]}
-            onPress={() => setActiveTab(tab.id as any)}
-            activeOpacity={0.7}
-          >
-            <Text style={{ fontSize: 15 }}>{tab.icon}</Text>
-            <Text
-              style={[
-                styles.tabButtonText,
-                { color: activeTab === tab.id ? '#FFF' : colors.text },
-              ]}
-            >
-              {tab.label}
-            </Text>
-          </TouchableOpacity>
-        ))}
-      </ScrollView>
-
-      {/* Tab content — overview/withdrawals vs new tabs */}
-      {(activeTab === 'overview' || activeTab === 'withdrawals') ? (
-      <>
-      {/* Financial KPI Banner */}
-      <View style={styles.overviewContainer}>
-        <View style={styles.overviewCard}>
-          <Text style={styles.overviewLabel}>{i18n.t('wallet.pending_settlements','Pending Settlements')} </Text>
-          <Text style={[styles.overviewAmount, { color: '#F59E0B' }]}>
-            ₹{(overview?.pending_payouts || overview?.pendingWithdrawalAmount || 0).toLocaleString('en-IN')}
-          </Text>
-          <Text style={styles.overviewSub}>
-            {overview?.pending_count || withdrawals.filter((w) => (w.status || '').toUpperCase() === 'PENDING').length} Requests awaiting action
-          </Text>
-        </View>
-
-        <View style={styles.kpiRow}>
-          <View style={styles.miniKpi}>
-            <Text style={styles.miniKpiLabel}>{i18n.t('wallet.total_disbursed','Total Disbursed')} </Text>
-            <Text style={[styles.miniKpiValue, { color: '#008A60' }]}>
-              ₹{(overview?.total_paid_out || overview?.totalPaidOut || 0).toLocaleString('en-IN')}
-            </Text>
-          </View>
-          <View style={styles.miniKpi}>
-            <Text style={styles.miniKpiLabel}>{i18n.t('wallet.system_escrow','System Escrow')} </Text>
-            <Text style={styles.miniKpiValue}>
-              ₹{(overview?.system_balance || overview?.escrowBalance || 0).toLocaleString('en-IN')}
-            </Text>
-          </View>
-        </View>
-
-        {/* RazorpayX live balance — website parity */}
-        <View style={styles.miniKpi}>
-          <Text style={styles.miniKpiLabel}>RazorpayX Live Balance</Text>
-          <Text style={[styles.miniKpiValue, { color: '#1B74BB' }]}>
-            {razorpayBalance !== null ? `₹${razorpayBalance.toLocaleString('en-IN')}` : '—'}
-          </Text>
-        </View>
-      </View>
-
-      {/* Action row — Manual Adjust + Export (website parity) */}
-      <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: spacing.md, marginBottom: 8 }}>
-        <TouchableOpacity style={styles.actionRowBtn} onPress={() => setManualModalVisible(true)}>
-          <Icon name="plus-circle" size={15} color="#1B74BB" />
-          <Text style={styles.actionRowBtnText}>Manual Adjust</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={[styles.actionRowBtn, { backgroundColor: '#1B74BB', borderColor: '#1B74BB' }]} onPress={handleExportCsv} disabled={exporting}>
-          {exporting ? <ActivityIndicator size="small" color="#fff" /> : <Icon name="download" size={15} color="#fff" />}
-          <Text style={[styles.actionRowBtnText, { color: '#fff' }]}>Export CSV</Text>
-        </TouchableOpacity>
-      </View>
-
-      {/* Filter Tabs */}
-      <View style={styles.filterRow}>
-        {filterTabs.map((tab) => (
-          <TouchableOpacity
-            key={tab.key}
-            style={[styles.filterBtn, statusFilter === tab.key && styles.activeFilterBtn]}
-            onPress={() => { setStatusFilter(tab.key as any); setWPage(1); }}
-          >
-            <Text style={[styles.filterBtnText, statusFilter === tab.key && styles.activeFilterBtnText]}>
-              {tab.label}
-            </Text>
-          </TouchableOpacity>
-        ))}
-      </View>
-
-      {/* Withdrawals List */}
-      {loading ? (
-        <View style={styles.centered}>
-          <ActivityIndicator size="large" color={'#1B74BB'} />
-          <Text style={styles.loadingText}>{i18n.t('wallet.loading_settlements','Loading settlements...')} </Text>
-        </View>
-      ) : (
-        <View style={styles.contentList}>
-          {withdrawals.length === 0 ? (
-            <View style={styles.emptyContainer}>
-              <Icon name="credit-card" size={48} color={colors.textLight} />
-              <Text style={styles.emptyTitle}>{i18n.t('wallet.no_withdrawal_requests','No Withdrawal Requests')} </Text>
-              <Text style={styles.emptyDesc}>No requests match the {statusFilter.toLowerCase()} filter.</Text>
-            </View>
-          ) : (() => {
-            const totalW = withdrawals.length;
-            const effWSize = wPageSize === 'ALL' ? Math.max(totalW, 1) : wPageSize;
-            const wTotalPages = Math.max(1, Math.ceil(totalW / effWSize));
-            const wSafePage = Math.min(wPage, wTotalPages);
-            const pagedWithdrawals = wPageSize === 'ALL'
-              ? withdrawals
-              : withdrawals.slice((wSafePage - 1) * effWSize, wSafePage * effWSize);
-
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={styles.tabScroll}>
+          {WALLET_TABS.map((tab) => {
+            const active = activeTab === tab.id;
             return (
-            <>
-            {pagedWithdrawals.map((req) => {
-              const status = (req.status || 'PENDING').toUpperCase();
-              const isPending = status === 'PENDING';
-
-              let badgeBg = colors.warningSoft;
-              let badgeColor = '#B45309';
-              if (status === 'APPROVED' || status === 'PAID') {
-                badgeBg = '#DCFCE7';
-                badgeColor = '#15803D';
-              } else if (status === 'REJECTED') {
-                badgeBg = colors.errorSoft;
-                badgeColor = '#B91C1C';
-              }
-
-              return (
-                <Card key={req.id} style={styles.reqCard}>
-                  <View style={styles.cardHeader}>
-                    <View style={styles.avatarCircle}>
-                      <Text style={styles.avatarText}>₹</Text>
-                    </View>
-                    <View style={{ flex: 1, marginLeft: spacing.sm }}>
-                      <Text style={styles.partnerName}>{req.partner_name || req.user_name || 'Partner'}</Text>
-                      <Text style={styles.reqSub}>
-                        {req.partner_code ? `Code: ${req.partner_code} • ` : ''}
-                        {new Date(req.created_at || Date.now()).toLocaleDateString('en-IN', {
-                          day: 'numeric',
-                          month: 'short',
-                          year: 'numeric',
-                        })}
-                      </Text>
-                    </View>
-                    <View style={[styles.statusBadge, { backgroundColor: badgeBg }]}>
-                      <Text style={[styles.statusBadgeText, { color: badgeColor }]}>{status}</Text>
-                    </View>
-                  </View>
-
-                  <View style={styles.amountBox}>
-                    <Text style={styles.amountLabel}>{i18n.t('wallet.requested_amount','Requested Amount')} </Text>
-                    <Text style={styles.amountValue}>₹{(req.amount || 0).toLocaleString('en-IN')}</Text>
-                  </View>
-
-                  {/* Bank Info */}
-                  <View style={styles.bankBox}>
-                    <Text style={styles.bankLabel}>{i18n.t('wallet.bank_details','Bank Details')} </Text>
-                    <Text style={styles.bankValue}>
-                      {req.bank_name || 'Bank'} • A/C: {req.account_number || '••••••••'}
-                    </Text>
-                    <Text style={styles.bankSub}>IFSC: {req.ifsc_code || 'N/A'}</Text>
-                  </View>
-
-                  {/* Action Buttons */}
-                  {isPending && (
-                    <View style={styles.actionRow}>
-                      <TouchableOpacity
-                        style={[styles.actionBtn, { backgroundColor: '#EF4444' }]}
-                        onPress={() => {
-                          setSelectedWithdrawal(req);
-                          setIsApproving(false);
-                          setNoteOrReason('');
-                          setActionModalVisible(true);
-                        }}
-                      >
-                        <Icon name="x" size={14} color="#fff" />
-                        <Text style={styles.actionBtnText}>{i18n.t('wallet.reject','Reject')} </Text>
-                      </TouchableOpacity>
-
-                      <TouchableOpacity
-                        style={[styles.actionBtn, { backgroundColor: colors.success, flex: 2 }]}
-                        onPress={() => {
-                          setSelectedWithdrawal(req);
-                          setIsApproving(true);
-                          setNoteOrReason('');
-                          setActionModalVisible(true);
-                        }}
-                      >
-                        <Icon name="check" size={14} color="#fff" />
-                        <Text style={styles.actionBtnText}>{i18n.t('wallet.approve_pay','Approve & Pay')} </Text>
-                      </TouchableOpacity>
-                    </View>
-                  )}
-                </Card>
-              );
-            })}
-
-            {/* Pagination */}
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, paddingVertical: 10 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Text style={{ fontSize: 11, fontWeight: '700', color: colors.textLight }}>Show:</Text>
-                {([10, 15, 25, 50, 'ALL'] as const).map((n) => (
-                  <TouchableOpacity
-                    key={String(n)}
-                    onPress={() => { setWPageSize(n); setWPage(1); }}
-                    style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, backgroundColor: wPageSize === n ? '#1B74BB' : (isDark ? '#1E293B' : '#E2E8F0') }}
-                  >
-                    <Text style={{ fontSize: 11, fontWeight: '700', color: wPageSize === n ? '#fff' : colors.text }}>{n === 'ALL' ? 'All' : n}</Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-              <Text style={{ fontSize: 12, fontWeight: '700', color: colors.text }}>Page {wSafePage} of {wTotalPages} • {totalW} requests</Text>
-              {wPageSize !== 'ALL' && wTotalPages > 1 && (
-                <View style={{ flexDirection: 'row', gap: 8 }}>
-                  <TouchableOpacity
-                    disabled={wSafePage <= 1}
-                    onPress={() => setWPage((p) => Math.max(1, p - 1))}
-                    style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 8, backgroundColor: wSafePage <= 1 ? (isDark ? '#1E293B' : '#E2E8F0') : '#1B74BB' }}
-                  >
-                    <Text style={{ color: wSafePage <= 1 ? colors.textLight : '#fff', fontWeight: '700', fontSize: 12 }}>Previous</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    disabled={wSafePage >= wTotalPages}
-                    onPress={() => setWPage((p) => Math.min(wTotalPages, p + 1))}
-                    style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 8, backgroundColor: wSafePage >= wTotalPages ? (isDark ? '#1E293B' : '#E2E8F0') : '#1B74BB' }}
-                  >
-                    <Text style={{ color: wSafePage >= wTotalPages ? colors.textLight : '#fff', fontWeight: '700', fontSize: 12 }}>Next</Text>
-                  </TouchableOpacity>
-                </View>
-              )}
-            </View>
-            </>
+              <TouchableOpacity
+                key={tab.id}
+                style={[styles.tabButton, { backgroundColor: active ? colors.primary : colors.card, borderColor: active ? colors.primary : colors.border }]}
+                onPress={() => setActiveTab(tab.id)}
+                activeOpacity={0.7}
+              >
+                <Text style={{ fontSize: 15 }}>{tab.icon}</Text>
+                <Text style={[styles.tabButtonText, { color: active ? '#FFF' : colors.text }]}>{tab.label}</Text>
+              </TouchableOpacity>
             );
-          })()}
+          })}
+        </ScrollView>
+
+        <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: spacing.md }}>
+          <TouchableOpacity style={styles.actionRowBtn} onPress={() => setManualVisible(true)}>
+            <Icon name="plus-circle" size={15} color={colors.primary} />
+            <Text style={styles.actionRowBtnText}>Manual Adjust</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={[styles.actionRowBtn, { backgroundColor: colors.primary }]} onPress={handleExport} disabled={exporting}>
+            {exporting ? <ActivityIndicator size="small" color="#fff" /> : <Icon name="download" size={15} color="#fff" />}
+            <Text style={[styles.actionRowBtnText, { color: '#fff' }]}>Export CSV</Text>
+          </TouchableOpacity>
         </View>
-      )}
-      </>
-      ) : (
-      <View style={[styles.contentList, { padding: spacing.md }]}>
-        {tabLoading ? (
-          <ActivityIndicator size="large" color="#1B74BB" style={{ marginTop: 40 }} />
-        ) : activeTab === 'commissions' ? (
-          <>
-            <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
-              {(['pending', 'approved'] as const).map((t) => (
-                <TouchableOpacity key={t} style={[styles.filterBtn, commSubTab === t && styles.activeFilterBtn]} onPress={() => setCommSubTab(t)}>
-                  <Text style={[styles.filterBtnText, commSubTab === t && styles.activeFilterBtnText]}>{t.toUpperCase()}</Text>
-                </TouchableOpacity>
-              ))}
+
+        {activeTab !== 'overview' && (
+          <View style={styles.searchBox}>
+            <Icon name="search" size={16} color={colors.textLight} />
+            <TextInput
+              style={styles.searchInput}
+              value={search}
+              onChangeText={setSearch}
+              placeholder="Product ID, name or transaction ID"
+              placeholderTextColor={colors.textLight}
+              autoCapitalize="none"
+              autoCorrect={false}
+              returnKeyType="search"
+              accessibilityLabel="Search transactions"
+            />
+            {search.length > 0 && (
+              <TouchableOpacity onPress={() => setSearch('')} hitSlop={10} accessibilityLabel="Clear search"><Icon name="x" size={16} color={colors.textLight} /></TouchableOpacity>
+            )}
+          </View>
+        )}
+
+        <View style={styles.contentList}>
+          {loading ? (
+            <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: 40 }} />
+          ) : loadError ? (
+            <View style={{ alignItems: 'center', paddingVertical: 40, gap: 12 }}>
+              <Text style={styles.emptyDesc}>{loadError}</Text>
+              <TouchableOpacity style={styles.actionRowBtn} onPress={() => load()}><Text style={styles.actionRowBtnText}>Try again</Text></TouchableOpacity>
             </View>
-            {commissions.length === 0 ? <Text style={styles.emptyDesc}>No {commSubTab} commissions</Text> : commissions.map((c: any, i: number) => (
-              <Card key={c.id || i} style={styles.reqCard}>
-                <View style={styles.cardHeader}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.partnerName}>{c.partner_name || c.name || c.partner_id || 'Commission'}</Text>
-                    <Text style={styles.reqSub}>{c.product || c.type || c.source || ''} • {c.created_at ? new Date(c.created_at).toLocaleDateString('en-IN') : ''}</Text>
-                  </View>
-                  <Text style={{ fontSize: 15, fontWeight: '800', color: '#1B74BB' }}>₹{(c.amount || c.commission_amount || 0).toLocaleString('en-IN')}</Text>
-                </View>
-                {commSubTab === 'pending' && (
-                  <TouchableOpacity style={[styles.actionBtn, { backgroundColor: '#059669', alignSelf: 'flex-end', marginTop: 8 }]} onPress={() => releaseCommission(c.id)}>
-                    <Icon name="check" size={13} color="#fff" />
-                    <Text style={styles.actionBtnText}>Release</Text>
-                  </TouchableOpacity>
-                )}
-              </Card>
-            ))}
-          </>
-        ) : activeTab === 'incentives' ? (
-          <>
-            {/* KPI row — website incPayload.kpi parity */}
-            <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
-              {[
-                ['Pending', incKpi.pending ?? incKpi.pending_count ?? '—'],
-                ['Paid', incKpi.paid ?? incKpi.paid_count ?? '—'],
-                ['Total', incKpi.total ?? incKpi.total_count ?? incentives.length],
-              ].map(([l, v]) => (
-                <View key={l as string} style={{ flex: 1, backgroundColor: colors.card, borderRadius: 8, borderWidth: 1, borderColor: colors.border, padding: 10, alignItems: 'center' }}>
-                  <Text style={{ fontSize: 15, fontWeight: '800', color: '#1B74BB' }}>{v}</Text>
-                  <Text style={{ fontSize: 9, fontWeight: '700', color: colors.textLight }}>{l}</Text>
-                </View>
-              ))}
-            </View>
-            <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
-              {(['pending', 'paid', 'all'] as const).map((t) => (
-                <TouchableOpacity key={t} style={[styles.filterBtn, incSubTab === t && styles.activeFilterBtn]} onPress={() => setIncSubTab(t)}>
-                  <Text style={[styles.filterBtnText, incSubTab === t && styles.activeFilterBtnText]}>{t.toUpperCase()}</Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-            {incentives.length === 0 ? <Text style={styles.emptyDesc}>No incentives</Text> : incentives.map((inc: any, i: number) => (
-              <Card key={inc.id || i} style={styles.reqCard}>
-                <View style={styles.cardHeader}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.partnerName}>{inc.employee_name || inc.name || inc.employee_id || 'Incentive'}</Text>
-                    <Text style={styles.reqSub}>{inc.type || inc.reason || ''} • {(inc.status || '').toUpperCase()}</Text>
-                  </View>
-                  <Text style={{ fontSize: 15, fontWeight: '800', color: '#1B74BB' }}>₹{(inc.amount || 0).toLocaleString('en-IN')}</Text>
-                </View>
-                {['PENDING', 'HOLD', 'ON_HOLD', 'IN_REVIEW'].includes((inc.status || '').toUpperCase()) && (
-                  <TouchableOpacity style={[styles.actionBtn, { backgroundColor: '#059669', alignSelf: 'flex-end', marginTop: 8 }]} onPress={() => updateIncentiveStatus(inc.id, 'RELEASED')}>
-                    <Text style={styles.actionBtnText}>Mark Paid</Text>
-                  </TouchableOpacity>
-                )}
-              </Card>
-            ))}
-          </>
-        ) : activeTab === 'team' ? (
-          <>
-            {teamCommissions.length === 0 ? <Text style={styles.emptyDesc}>No team commissions</Text> : teamCommissions.map((t: any, i: number) => (
-              <Card key={t.id || i} style={styles.reqCard}>
-                <View style={styles.cardHeader}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.partnerName}>{t.member_name || t.name || t.team_member_id || 'Member'}</Text>
-                    <Text style={styles.reqSub}>{t.role || t.level || ''} • {t.created_at ? new Date(t.created_at).toLocaleDateString('en-IN') : ''}</Text>
-                  </View>
-                  <Text style={{ fontSize: 15, fontWeight: '800', color: '#1B74BB' }}>₹{(t.amount || t.commission || 0).toLocaleString('en-IN')}</Text>
-                </View>
-                <Text style={styles.reqSub}>Rate: {t.commission_rate ?? t.rate ?? '—'}% • Status: {(t.status || 'PENDING').toUpperCase()}</Text>
-              </Card>
-            ))}
-          </>
-        ) : activeTab === 'partners' ? (
-          <>
-            {partnersOverview.length === 0 ? <Text style={styles.emptyDesc}>No partner wallets</Text> : partnersOverview.map((p: any, i: number) => (
-              <Card key={p.id || p.partner_id || i} style={styles.reqCard}>
-                <View style={styles.cardHeader}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.partnerName}>{p.partner_name || p.name || 'Partner'}</Text>
-                    <Text style={styles.reqSub}>{p.partner_code || p.mobile || ''}</Text>
-                  </View>
-                </View>
-                <View style={{ flexDirection: 'row', justifyContent: 'space-around', marginTop: 8 }}>
-                  {[['Balance', p.balance ?? p.wallet_balance], ['Earned', p.total_earned], ['Pending', p.pending_amount]].map(([l, v]) => (
-                    <View key={l as string} style={{ alignItems: 'center' }}>
-                      <Text style={{ fontSize: 14, fontWeight: '800', color: colors.text }}>₹{(Number(v) || 0).toLocaleString('en-IN')}</Text>
-                      <Text style={{ fontSize: 9, fontWeight: '700', color: colors.textLight }}>{l}</Text>
-                    </View>
-                  ))}
-                </View>
-              </Card>
-            ))}
-          </>
-        ) : activeTab === 'add_funds' ? (
-          <>
-            <Text style={styles.sectionTitle}>Fund Requests</Text>
-            {fundRequests.length === 0 ? <Text style={styles.emptyDesc}>No fund requests</Text> : fundRequests.map((f: any, i: number) => (
-              <Card key={f.id || i} style={styles.reqCard}>
-                <View style={styles.cardHeader}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.partnerName}>{f.partner_name || f.requested_by || 'Request'}</Text>
-                    <Text style={styles.reqSub}>{f.created_at ? new Date(f.created_at).toLocaleDateString('en-IN') : ''} • {(f.status || 'PENDING').toUpperCase()}</Text>
-                  </View>
-                  <Text style={{ fontSize: 15, fontWeight: '800', color: '#1B74BB' }}>₹{(f.amount || 0).toLocaleString('en-IN')}</Text>
-                </View>
-                {['PENDING', 'REQUESTED'].includes((f.status || '').toUpperCase()) && (
-                  <TouchableOpacity style={[styles.actionBtn, { backgroundColor: '#059669', alignSelf: 'flex-end', marginTop: 8 }]} onPress={() => Alert.alert('Approve', 'Approve this fund request?', [
-                    { text: 'Cancel', style: 'cancel' },
-                    { text: 'Approve', onPress: async () => { try { await apiClient.post(`/wallet/admin/fund-requests/${f.id}/approve`); loadWalletData(); } catch (e: any) { Alert.alert('Error', e?.response?.data?.message || 'Failed'); } } },
-                  ])}>
-                    <Text style={styles.actionBtnText}>Approve</Text>
-                  </TouchableOpacity>
-                )}
-              </Card>
-            ))}
-          </>
-        ) : activeTab === 'ledger' ? (
-          <>
-            {ledgerEntries.length === 0 ? <Text style={styles.emptyDesc}>No ledger entries</Text> : ledgerEntries.map((l: any, i: number) => (
-              <Card key={l.id || i} style={styles.reqCard}>
-                <View style={styles.cardHeader}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.partnerName}>{l.description || l.type || 'Transaction'}</Text>
-                    <Text style={styles.reqSub}>{l.partner_name || l.user_name || ''} • {l.created_at ? new Date(l.created_at).toLocaleDateString('en-IN') : ''}</Text>
-                  </View>
-                  <Text style={{ fontSize: 15, fontWeight: '800', color: (l.type || '').toLowerCase() === 'credit' ? '#059669' : '#DC2626' }}>
-                    {(l.type || '').toLowerCase() === 'credit' ? '+' : '−'}₹{(Math.abs(l.amount || 0)).toLocaleString('en-IN')}
-                  </Text>
-                </View>
-                <Text style={styles.reqSub}>Balance: ₹{(l.balance_after ?? l.running_balance ?? 0).toLocaleString('en-IN')}</Text>
-              </Card>
-            ))}
-          </>
-        ) : null}
-      </View>
-      )}
+          ) : renderTab()}
+        </View>
       </ScrollView>
 
-      {/* Confirmation Modal */}
-      {/* Manual Wallet Adjustment Modal — website parity */}
-      <Modal visible={manualModalVisible} transparent animationType="fade" onRequestClose={() => setManualModalVisible(false)}>
+      <PaymentDetailModal detail={detail} onClose={() => setDetail(null)} />
+
+      {/* Reason / note / reference */}
+      <Modal visible={!!prompt} transparent animationType="fade" onRequestClose={() => setPrompt(null)}>
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Manual Wallet Adjustment</Text>
-            <Text style={styles.modalSub}>Credit or debit a partner wallet directly (creates a ledger entry).</Text>
-
-            <Text style={styles.modalLabel}>Type</Text>
-            <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
-              {(['credit', 'debit'] as const).map((t) => (
-                <TouchableOpacity
-                  key={t}
-                  style={[styles.typeBtn, manualType === t && { backgroundColor: t === 'credit' ? '#059669' : '#DC2626', borderColor: t === 'credit' ? '#059669' : '#DC2626' }]}
-                  onPress={() => setManualType(t)}
-                >
-                  <Text style={[styles.typeBtnText, manualType === t && { color: '#fff' }]}>{t === 'credit' ? 'Credit +' : 'Debit −'}</Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-
-            <Text style={styles.modalLabel}>Partner Profile ID *</Text>
-            <TextInput style={styles.modalInput} placeholder="e.g. 51a9086a-..." placeholderTextColor={colors.textLight} value={manualPartnerId} onChangeText={setManualPartnerId} autoCapitalize="none" />
-
-            <Text style={styles.modalLabel}>Amount (₹) *</Text>
-            <TextInput style={styles.modalInput} placeholder="0.00" placeholderTextColor={colors.textLight} value={manualAmount} onChangeText={setManualAmount} keyboardType="decimal-pad" />
-
-            <Text style={styles.modalLabel}>Description</Text>
-            <TextInput style={styles.modalInput} placeholder="Reason for adjustment" placeholderTextColor={colors.textLight} value={manualDesc} onChangeText={setManualDesc} />
-
+            <Text style={styles.modalTitle}>{prompt?.title}</Text>
+            <Text style={styles.modalSub}>{prompt?.sub}</Text>
+            <Text style={styles.modalLabel}>{prompt?.label}{prompt?.required ? ' *' : ''}</Text>
+            <TextInput style={styles.modalInput} value={promptText} onChangeText={setPromptText} placeholder={prompt?.placeholder} placeholderTextColor={colors.textLight} />
             <View style={styles.modalActions}>
-              <TouchableOpacity style={styles.modalCancelBtn} onPress={() => setManualModalVisible(false)} disabled={manualLoading}>
-                <Text style={styles.modalCancelText}>Cancel</Text>
+              <TouchableOpacity style={styles.modalCancelBtn} onPress={() => setPrompt(null)} disabled={submitting}>
+                <Text style={styles.modalCancelText}>{i18n.t('wallet.cancel', 'Cancel')}</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={[styles.modalConfirmBtn, { backgroundColor: manualType === 'credit' ? '#059669' : '#DC2626' }]} onPress={handleManualAdjust} disabled={manualLoading}>
-                {manualLoading ? <ActivityIndicator size="small" color="#fff" /> : <Text style={styles.modalConfirmText}>{manualType === 'credit' ? 'Credit' : 'Debit'}</Text>}
+              <TouchableOpacity style={[styles.modalConfirmBtn, { backgroundColor: prompt?.danger ? colors.danger : colors.primary }]} onPress={submitPrompt} disabled={submitting}>
+                {submitting ? <ActivityIndicator size="small" color="#fff" /> : <Text style={styles.modalConfirmText}>{prompt?.confirmLabel}</Text>}
               </TouchableOpacity>
             </View>
           </View>
         </View>
       </Modal>
 
-      <Modal visible={actionModalVisible} transparent animationType="fade">
+      {/* Manual wallet adjustment */}
+      <Modal visible={manualVisible} transparent animationType="fade" onRequestClose={() => setManualVisible(false)}>
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>
-              {isApproving ? 'Approve Settlement' : 'Reject Settlement'}
-            </Text>
-            <Text style={styles.modalSub}>
-              {isApproving
-                ? `Confirm payout of ₹${selectedWithdrawal?.amount} to ${selectedWithdrawal?.partner_name || 'partner'}.`
-                : `Specify the reason for rejecting this payout request.`}
-            </Text>
-
-            <Text style={styles.inputLabel}>
-              {isApproving ? 'Transaction Reference / Notes (Optional)' : 'Rejection Reason (Required)'}
-            </Text>
-            <TextInput
-              style={styles.modalInput}
-              value={noteOrReason}
-              onChangeText={setNoteOrReason}
-              placeholder={isApproving ? 'e.g. UTR12345678 or NEFT ref' : 'e.g. Invalid bank details / account mismatch'}
-              multiline={!isApproving}
-              numberOfLines={isApproving ? 1 : 3}
-            />
-
+            <Text style={styles.modalTitle}>Manual Wallet Adjustment</Text>
+            <Text style={styles.modalSub}>Credit or debit a partner wallet directly (creates a ledger entry).</Text>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              {(['credit', 'debit'] as const).map((t) => {
+                const tone = t === 'credit' ? colors.primary : colors.danger;
+                return (
+                  <TouchableOpacity key={t} style={[styles.typeBtn, manualType === t && { backgroundColor: tone, borderColor: tone }]} onPress={() => setManualType(t)}>
+                    <Text style={[styles.typeBtnText, manualType === t && { color: '#fff' }]}>{t === 'credit' ? 'Credit +' : 'Debit −'}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+            <Text style={styles.modalLabel}>Partner *</Text>
+            <TouchableOpacity style={styles.modalInput} onPress={() => setPickerVisible(true)}>
+              <Text style={{ fontSize: 13, color: manualPartner ? colors.text : colors.textLight }}>
+                {manualPartner ? `${manualPartner.label}${manualPartner.sub ? ` (${manualPartner.sub})` : ''}` : 'Choose a partner'}
+              </Text>
+            </TouchableOpacity>
+            <Text style={styles.modalLabel}>Amount (₹) *</Text>
+            <TextInput style={styles.modalInput} placeholder="0.00" placeholderTextColor={colors.textLight} value={manualAmount} onChangeText={setManualAmount} keyboardType="decimal-pad" />
+            <Text style={styles.modalLabel}>Description</Text>
+            <TextInput style={styles.modalInput} placeholder="Reason for adjustment" placeholderTextColor={colors.textLight} value={manualDesc} onChangeText={setManualDesc} />
             <View style={styles.modalActions}>
-              <TouchableOpacity
-                style={styles.modalCancelBtn}
-                onPress={() => setActionModalVisible(false)}
-                disabled={processing}
-              >
-                <Text style={styles.modalCancelText}>{i18n.t('wallet.cancel','Cancel')} </Text>
+              <TouchableOpacity style={styles.modalCancelBtn} onPress={() => setManualVisible(false)} disabled={submitting}>
+                <Text style={styles.modalCancelText}>Cancel</Text>
               </TouchableOpacity>
-              <TouchableOpacity
-                style={[
-                  styles.modalConfirmBtn,
-                  { backgroundColor: isApproving ? colors.success : '#EF4444' },
-                ]}
-                onPress={handleAction}
-                disabled={processing}
-              >
-                {processing ? (
-                  <ActivityIndicator size="small" color="#fff" />
-                ) : (
-                  <Text style={styles.modalConfirmText}>
-                    {isApproving ? 'Confirm Approval' : 'Reject Request'}
-                  </Text>
-                )}
+              <TouchableOpacity style={[styles.modalConfirmBtn, { backgroundColor: manualType === 'credit' ? colors.primary : colors.danger }]} onPress={handleManualAdjust} disabled={submitting}>
+                {submitting ? <ActivityIndicator size="small" color="#fff" /> : <Text style={styles.modalConfirmText}>{manualType === 'credit' ? 'Credit' : 'Debit'}</Text>}
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+        {/* Nested so iOS can show it above the adjustment dialog */}
+        <SearchPickerModal
+          visible={pickerVisible}
+          title="Choose Partner"
+          search={searchPartners}
+          onClose={() => setPickerVisible(false)}
+          onSelect={(p) => { setManualPartner(p); setPickerVisible(false); }}
+        />
+      </Modal>
+
+      {/* New fund request */}
+      <Modal visible={fundVisible} transparent animationType="fade" onRequestClose={() => setFundVisible(false)}>
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>New Fund Request</Text>
+            <Text style={styles.modalSub}>Records a bank transfer into the RazorpayX business account.</Text>
+            <Text style={styles.modalLabel}>Amount (₹) *</Text>
+            <TextInput style={styles.modalInput} placeholder="0.00" placeholderTextColor={colors.textLight} value={fundAmount} onChangeText={setFundAmount} keyboardType="decimal-pad" />
+            <Text style={styles.modalLabel}>UTR / Reference (if already transferred)</Text>
+            <TextInput style={styles.modalInput} placeholder="Optional" placeholderTextColor={colors.textLight} value={fundRef} onChangeText={setFundRef} />
+            <Text style={styles.modalLabel}>Notes</Text>
+            <TextInput style={styles.modalInput} placeholder="Optional" placeholderTextColor={colors.textLight} value={fundNotes} onChangeText={setFundNotes} />
+            <View style={styles.modalActions}>
+              <TouchableOpacity style={styles.modalCancelBtn} onPress={() => setFundVisible(false)} disabled={submitting}>
+                <Text style={styles.modalCancelText}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={[styles.modalConfirmBtn, { backgroundColor: colors.primary }]} onPress={createFundRequest} disabled={submitting}>
+                {submitting ? <ActivityIndicator size="small" color="#fff" /> : <Text style={styles.modalConfirmText}>Create</Text>}
               </TouchableOpacity>
             </View>
           </View>
@@ -818,8 +775,7 @@ export default function SuperAdminWalletScreen() {
   );
 }
 
-const createThemedStyles = (dark: boolean) => {
-  const C = dark ? darkColors : colors;
+const createThemedStyles = (C: ThemeColors) => {
   return StyleSheet.create({
   container: {
     flex: 1,
@@ -857,27 +813,10 @@ const createThemedStyles = (dark: boolean) => {
     marginRight: spacing.sm,
     padding: 4,
   },
-  headerSubtitle: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: C.textLight,
-    letterSpacing: 1.5,
-  },
   headerTitle: {
     fontSize: 19,
     fontWeight: '800',
     color: C.text,
-  },
-  sectionTitle: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: C.text,
-    marginBottom: 8,
-  },
-  overviewContainer: {
-    paddingHorizontal: spacing.md,
-    paddingBottom: spacing.sm,
-    gap: spacing.sm,
   },
   overviewCard: {
     backgroundColor: C.card,
@@ -902,8 +841,11 @@ const createThemedStyles = (dark: boolean) => {
   },
   kpiRow: {
     flexDirection: 'row',
+    marginBottom: spacing.sm,
     gap: spacing.sm,
   },
+  searchBox: { flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: spacing.md, marginTop: spacing.sm, paddingHorizontal: 12, height: 44, borderRadius: 10, borderWidth: 1, borderColor: C.border, backgroundColor: C.card },
+  searchInput: { flex: 1, fontSize: 14, color: C.text, padding: 0 },
   miniKpi: {
     flex: 1,
     backgroundColor: C.card,
@@ -925,10 +867,12 @@ const createThemedStyles = (dark: boolean) => {
   },
   filterRow: {
     flexDirection: 'row',
+    marginBottom: spacing.sm,
+    borderRadius: 8,
     backgroundColor: C.card,
     padding: spacing.xs,
-    borderBottomWidth: 1,
-    borderBottomColor: C.border,
+    borderWidth: 1,
+    borderColor: C.border,
     gap: 4,
   },
   filterBtn: {
@@ -938,7 +882,7 @@ const createThemedStyles = (dark: boolean) => {
     borderRadius: 6,
   },
   activeFilterBtn: {
-    backgroundColor: `${'#1B74BB'}15`,
+    backgroundColor: `${C.primary}15`,
   },
   filterBtnText: {
     fontSize: 12,
@@ -946,34 +890,12 @@ const createThemedStyles = (dark: boolean) => {
     color: C.textLight,
   },
   activeFilterBtnText: {
-    color: '#1B74BB',
+    color: C.primary,
     fontWeight: '700',
-  },
-  centered: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: spacing.xl,
-  },
-  loadingText: {
-    marginTop: spacing.md,
-    fontSize: 13,
-    color: C.textMid,
   },
   contentList: {
     flex: 1,
     padding: spacing.md,
-  },
-  emptyContainer: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 60,
-  },
-  emptyTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: C.text,
-    marginTop: spacing.md,
   },
   emptyDesc: {
     fontSize: 12,
@@ -989,19 +911,6 @@ const createThemedStyles = (dark: boolean) => {
   cardHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-  },
-  avatarCircle: {
-    width: 36,
-    height: 36,
-    borderRadius: 8,
-    backgroundColor: '#EEF2FF',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarText: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: '#1B74BB',
   },
   partnerName: {
     fontSize: 14,
@@ -1022,35 +931,11 @@ const createThemedStyles = (dark: boolean) => {
     fontSize: 10,
     fontWeight: '800',
   },
-  amountBox: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    backgroundColor: C.bgTertiary,
-    borderRadius: 8,
-    padding: spacing.sm,
-    marginTop: spacing.sm,
-  },
-  amountLabel: {
-    fontSize: 12,
-    color: C.textMid,
-    fontWeight: '600',
-  },
-  amountValue: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: '#1B74BB',
-  },
   bankBox: {
     backgroundColor: C.bgTertiary,
     borderRadius: 8,
     padding: spacing.sm,
     marginTop: spacing.xs,
-  },
-  bankLabel: {
-    fontSize: 10,
-    color: C.textLight,
-    fontWeight: '600',
   },
   bankValue: {
     fontSize: 12,
@@ -1104,12 +989,6 @@ const createThemedStyles = (dark: boolean) => {
     marginTop: 4,
     marginBottom: spacing.md,
   },
-  inputLabel: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: C.text,
-    marginBottom: 4,
-  },
   modalInput: {
     backgroundColor: C.bgTertiary,
     borderWidth: 1,
@@ -1151,7 +1030,7 @@ const createThemedStyles = (dark: boolean) => {
     gap: 6,
     backgroundColor: C.card,
     borderWidth: 1,
-    borderColor: '#1B74BB',
+    borderColor: C.primary,
     borderRadius: 8,
     paddingHorizontal: 14,
     paddingVertical: 9,
@@ -1159,7 +1038,7 @@ const createThemedStyles = (dark: boolean) => {
   actionRowBtnText: {
     fontSize: 12,
     fontWeight: '800',
-    color: '#1B74BB',
+    color: C.primary,
   },
   typeBtn: {
     flex: 1,
@@ -1174,6 +1053,25 @@ const createThemedStyles = (dark: boolean) => {
     fontWeight: '800',
     color: C.textMid,
   },
+  pager: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    paddingVertical: 10,
+  },
+  pageBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+    backgroundColor: C.bgTertiary,
+  },
+  pageBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: C.text,
+  },
   modalLabel: {
     fontSize: 12,
     fontWeight: '700',
@@ -1182,4 +1080,4 @@ const createThemedStyles = (dark: boolean) => {
     marginTop: 8,
   },
 });
-};;
+};

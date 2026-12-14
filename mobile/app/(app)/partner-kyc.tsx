@@ -225,7 +225,7 @@ export default function PartnerKycScreen() {
   const uploadedCount = [docStatus('pan'), docStatus('cancelled_cheque'), videoStatus].filter((s) => s !== 'missing').length;
 
   const statusMeta: Record<string, { label: string; bg: string; fg: string }> = {
-    approved: { label: 'Approved', bg: '#DCFCE7', fg: '#059669' },
+    approved: { label: 'Approved', bg: '#DCFCE7', fg: colors.primary },
     pending: { label: 'Pending Review', bg: '#FEF3C7', fg: '#D97706' },
     rejected: { label: 'Rejected', bg: '#FEE2E2', fg: '#DC2626' },
     missing: { label: 'Not Uploaded', bg: '#F1F5F9', fg: '#94A3B8' },
@@ -263,7 +263,7 @@ export default function PartnerKycScreen() {
         <View style={[styles.statusCard, isApproved ? styles.statusCardApproved : isRejected ? styles.statusCardRejected : styles.statusCardPending]}>
           <View style={styles.statusRow}>
             <View style={[styles.statusIconBg, { backgroundColor: isApproved ? '#DCFCE7' : isRejected ? '#FEE2E2' : '#FEF3C7' }]}>
-              <Icon name={isApproved ? 'check-circle' : isRejected ? 'alert-circle' : 'clock'} size={20} color={isApproved ? '#059669' : isRejected ? '#DC2626' : '#D97706'} />
+              <Icon name={isApproved ? 'check-circle' : isRejected ? 'alert-circle' : 'clock'} size={20} color={isApproved ? colors.primary : isRejected ? '#DC2626' : '#D97706'} />
             </View>
             <View style={{ flex: 1, marginLeft: 12 }}>
               <Text style={styles.statusHeading}>
@@ -413,7 +413,7 @@ export default function PartnerKycScreen() {
 
           {videoUploaded && !videoUri && (
             <View style={styles.videoUploadedNote}>
-              <Icon name="check-circle" size={16} color="#059669" />
+              <Icon name="check-circle" size={16} color={colors.primary} />
               <Text style={styles.videoUploadedText}>
                 Verification video already uploaded{kycData?.video?.video_duration ? ` (${kycData.video.video_duration}s)` : ''} — status: {videoStatus}
               </Text>
@@ -626,14 +626,14 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     fontWeight: '700',
   },
   finalSubmitBtn: {
-    backgroundColor: '#059669',
+    backgroundColor: colors.primary,
     borderRadius: 14,
     paddingVertical: 15,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: spacing.xs,
     elevation: 3,
-    shadowColor: '#059669',
+    shadowColor: colors.primary,
     shadowOpacity: 0.3,
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 3 },
@@ -657,7 +657,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   videoUploadedText: {
     flex: 1,
     fontSize: 12,
-    color: '#065F46',
+    color: colors.primary,
     fontWeight: '600',
   },
   btnDisabled: {

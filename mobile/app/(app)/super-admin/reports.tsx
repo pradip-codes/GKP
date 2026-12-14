@@ -166,7 +166,7 @@ function getStatusPillColors(status: string | undefined, isDark: boolean, C: The
   }
   return {
     bg: isDark ? 'rgba(27, 116, 187, 0.16)' : '#DBEAFE',
-    text: isDark ? '#60A5FA' : C.primary,
+    text: isDark ? '#1D4ED8' : C.primary,
   };
 }
 

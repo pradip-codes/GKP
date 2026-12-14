@@ -26,17 +26,17 @@ export function PanelTopBar({ brand, subtitle, onMenuPress, messengerUnread = 0,
   const { colors: themeColors, isDark, toggleTheme } = useTheme();
 
   return (
-    <View style={[styles.navbar, { backgroundColor: isDark ? themeColors.card : '#FFFFFF', borderColor: themeColors.border }]}>
+    <View style={[styles.navbar, { backgroundColor: themeColors.card, borderColor: themeColors.border }]}>
       <View style={styles.navbarLeft}>
         <Image source={require('../assets/images/logo.png')} style={styles.navbarLogo} resizeMode="contain" />
-        <View>
-          <Text style={[styles.navbarBrand, { color: isDark ? themeColors.text : '#111827' }]}>{brand}</Text>
-          <Text style={[styles.navbarSub, { color: themeColors.textLight }]}>{subtitle}</Text>
+        <View style={{ flex: 1 }}>
+          <Text numberOfLines={1} style={[styles.navbarBrand, { color: themeColors.text }]}>{brand}</Text>
+          <Text numberOfLines={1} style={[styles.navbarSub, { color: themeColors.textLight }]}>{subtitle}</Text>
         </View>
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <TouchableOpacity
-          style={[styles.iconBtn, { backgroundColor: isDark ? themeColors.bg : '#F3F4F6' }]}
+          style={[styles.iconBtn, { backgroundColor: themeColors.bgSecondary }]}
           onPress={() => router.push('/(app)/messenger' as any)}
           activeOpacity={0.8}
         >
@@ -48,7 +48,7 @@ export function PanelTopBar({ brand, subtitle, onMenuPress, messengerUnread = 0,
           )}
         </TouchableOpacity>
         <TouchableOpacity
-          style={[styles.iconBtn, { backgroundColor: isDark ? themeColors.bg : '#F3F4F6' }]}
+          style={[styles.iconBtn, { backgroundColor: themeColors.bgSecondary }]}
           onPress={() => router.push('/(app)/notifications' as any)}
           activeOpacity={0.8}
         >
@@ -60,14 +60,14 @@ export function PanelTopBar({ brand, subtitle, onMenuPress, messengerUnread = 0,
           )}
         </TouchableOpacity>
         <TouchableOpacity
-          style={[styles.iconBtn, { backgroundColor: isDark ? themeColors.bg : '#F3F4F6' }]}
+          style={[styles.iconBtn, { backgroundColor: themeColors.bgSecondary }]}
           onPress={toggleTheme}
           activeOpacity={0.8}
         >
           <Icon name={isDark ? 'sunny' : 'moon'} size={18} color={themeColors.primary} />
         </TouchableOpacity>
         <TouchableOpacity onPress={onMenuPress} style={styles.iconBtn} activeOpacity={0.7}>
-          <Icon name="menu" size={20} color={isDark ? themeColors.text : '#111827'} />
+          <Icon name="menu" size={20} color={themeColors.text} />
         </TouchableOpacity>
       </View>
     </View>
@@ -86,7 +86,7 @@ interface PanelNavDrawerProps {
 export function PanelNavDrawer({ visible, onClose, sections, brand, subtitle }: PanelNavDrawerProps) {
   const router = useRouter();
   const { t } = useTranslation();
-  const { colors: themeColors, isDark } = useTheme();
+  const { colors: themeColors } = useTheme();
   const [activeSection, setActiveSection] = React.useState<string | null>(null);
 
   useEffect(() => {
@@ -108,15 +108,15 @@ export function PanelNavDrawer({ visible, onClose, sections, brand, subtitle }: 
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <View style={styles.drawerOverlay}>
         <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={onClose} />
-        <View style={[styles.drawer, { backgroundColor: isDark ? themeColors.card : '#FFFFFF', borderColor: themeColors.border }]}>
+        <View style={[styles.drawer, { backgroundColor: themeColors.card, borderColor: themeColors.border }]}>
           <View style={[styles.drawerHeader, { borderBottomColor: themeColors.border }]}>
             <Image source={require('../assets/images/logo.png')} style={styles.drawerLogo} resizeMode="contain" />
             <View style={{ flex: 1 }}>
-              <Text style={[styles.drawerTitle, { color: isDark ? themeColors.text : '#111827' }]}>{brand.toUpperCase()}</Text>
-              <Text style={[styles.drawerSub, { color: themeColors.primary }]}>{subtitle}</Text>
+              <Text numberOfLines={1} style={[styles.drawerTitle, { color: themeColors.text }]}>{brand.toUpperCase()}</Text>
+              <Text numberOfLines={1} style={[styles.drawerSub, { color: themeColors.primary }]}>{subtitle}</Text>
             </View>
             <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-              <Icon name="x" size={20} color={isDark ? themeColors.text : '#111827'} />
+              <Icon name="x" size={20} color={themeColors.text} />
             </TouchableOpacity>
           </View>
 
@@ -135,13 +135,13 @@ export function PanelNavDrawer({ visible, onClose, sections, brand, subtitle }: 
                     style={[
                       styles.catChip,
                       {
-                        backgroundColor: activeSection === s.title ? themeColors.primary + '14' : (isDark ? themeColors.bg : '#F8FAFC'),
+                        backgroundColor: activeSection === s.title ? themeColors.primary + '14' : themeColors.bgSecondary,
                         borderColor: activeSection === s.title ? themeColors.primary : themeColors.border,
                       },
                     ]}
                     onPress={() => setActiveSection(activeSection === s.title ? null : s.title)}
                   >
-                    <Text style={[styles.catChipText, { color: activeSection === s.title ? themeColors.primary : (isDark ? themeColors.textMid : '#475569') }]}>
+                    <Text style={[styles.catChipText, { color: activeSection === s.title ? themeColors.primary : themeColors.textMid }]}>
                       {s.titleKey ? t(s.titleKey) : s.title}
                     </Text>
                   </TouchableOpacity>
@@ -160,7 +160,7 @@ export function PanelNavDrawer({ visible, onClose, sections, brand, subtitle }: 
                     activeOpacity={0.7}
                   >
                     <Icon name={item.icon} size={18} color={themeColors.textMid || themeColors.textLight} />
-                    <Text style={[styles.navItemText, { color: isDark ? themeColors.text : '#1F2937' }]}>{item.k ? t(item.k) : item.label}</Text>
+                    <Text style={[styles.navItemText, { color: themeColors.text }]}>{item.k ? t(item.k) : item.label}</Text>
                     <Icon name="chevron-right" size={16} color={themeColors.textLight} />
                   </TouchableOpacity>
                 ))}
@@ -193,7 +193,6 @@ export const ADMIN_NAV_SECTIONS: PanelNavSection[] = [
     items: [
       { label: 'Partners', k: 'drawer.partners', icon: 'handshake', route: '/(app)/admin-partners' },
       { label: 'Wallet & Payouts', k: 'drawer.walletPayouts', icon: 'wallet', route: '/(app)/admin-withdrawals' },
-      { label: 'Commissions', k: 'drawer.commissions', icon: 'cash', route: '/(app)/super-admin/commissions' },
       { label: 'Products', k: 'drawer.products', icon: 'grid', route: '/(app)/product-management' },
       { label: 'Product Links', k: 'drawer.productLinks', icon: 'link', route: '/(app)/product-links' },
       { label: 'Designation Rules', k: 'drawer.designationRules', icon: 'shield', route: '/(app)/admin-designation-rules' },
@@ -232,6 +231,45 @@ export const OPERATOR_NAV_SECTIONS: PanelNavSection[] = [
     ],
   },
 ];
+
+/**
+ * Operator drawer filtered by designation (matches the route guards in (app)/_layout):
+ * Sales Executive also gets Dashboard/Leads/Products; Backend (Administrative
+ * Operator) also gets Dashboard/Bank-wise Apps/Loans/Insurance/Leads.
+ * Pure queue designations (KYC/PAN/QD/Remark/Final/Querable/Curable/Card Activation)
+ * keep the reduced queue-only drawer.
+ */
+export function getOperatorNavSections(designation?: string | null): PanelNavSection[] {
+  const d = String(designation || '').toUpperCase().replace(/[_-]+/g, ' ').trim();
+  const isSalesExec = /ADMINISTRATIVE\s*SALES\s*EXECUTIVE|SALES\s*EXECUTIVE/.test(d);
+  const isBackend = /BACKEND|ADMINISTRATIVE\s*OPERATOR/.test(d);
+  if (!isSalesExec && !isBackend) return OPERATOR_NAV_SECTIONS;
+
+  const extra: PanelNavItem[] = [
+    { label: 'Dashboard', k: 'drawer.dashboard', icon: 'grid', route: '/(app)/admin-dashboard' },
+  ];
+  if (isSalesExec) {
+    extra.push(
+      { label: 'Customers / Leads', k: 'drawer.customersLeads', icon: 'people', route: '/(app)/leads' },
+      { label: 'Products', k: 'drawer.products', icon: 'grid', route: '/(app)/products' },
+    );
+  }
+  if (isBackend) {
+    extra.push(
+      { label: 'Bank-wise Card Apps', k: 'drawer.bankCardApps', icon: 'business', route: '/(app)/admin-bank-applications' },
+      { label: 'Applications', k: 'drawer.applications', icon: 'document-text', route: '/(app)/op-queue' },
+      { label: 'Loans', k: 'drawer.loans', icon: 'cash', route: '/(app)/admin-loans' },
+      { label: 'Insurance', k: 'drawer.insurance', icon: 'shield', route: '/(app)/admin-insurance' },
+      { label: 'Customers / Leads', k: 'drawer.customersLeads', icon: 'people', route: '/(app)/leads' },
+    );
+  }
+
+  return OPERATOR_NAV_SECTIONS.map((sec, i) =>
+    i === 0
+      ? { ...sec, items: [sec.items[0], ...extra.filter((e) => !sec.items.some((it) => it.route === e.route))] }
+      : sec,
+  );
+}
 
 // Designations that get the reduced operator drawer instead of the full admin nav.
 // Mirrors the website AdminLayout role checks (operators lose Dashboard, Credit
@@ -273,7 +311,6 @@ export function getAdminNavSections(designation?: string | null): PanelNavSectio
   ]);
   const opHeadBlocked = new Set([
     '/(app)/admin-withdrawals',
-    '/(app)/super-admin/commissions',
     '/(app)/admin-designation-rules',
   ]);
 

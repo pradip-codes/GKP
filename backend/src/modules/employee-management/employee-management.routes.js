@@ -2286,7 +2286,12 @@ router.get('/incentives/overview', async (req, res, next) => {
         e.full_name ILIKE $${sIdx} OR 
         e.employee_id ILIKE $${sIdx} OR 
         a.app_number ILIKE $${sIdx} OR 
-        it.customer_name ILIKE $${sIdx}
+        it.customer_name ILIKE $${sIdx} OR
+        it.id::text ILIKE $${sIdx} OR
+        it.product_id::text ILIKE $${sIdx} OR
+        p.name ILIKE $${sIdx} OR
+        it.payment_reference ILIKE $${sIdx} OR
+        it.wallet_ledger_id::text ILIKE $${sIdx}
       )`);
     }
 
@@ -2675,6 +2680,8 @@ router.get('/incentives/overview', async (req, res, next) => {
         it.payment_method,
         it.payment_reference,
         it.paid_at,
+        it.released_at,
+        it.wallet_ledger_id::text as wallet_transaction_id,
         it.created_at,
         it.updated_at,
         mgr.full_name as manager_name,
@@ -2882,144 +2889,73 @@ router.get('/incentive-history', async (req, res, next) => {
   }
 });
 
-// ── PUT /api/v1/employees/incentives/:id/status — Super Admin Update Payout/Incentive Status ──
+// ── Incentive status changes: PENDING, HOLD or RELEASE ──
+// RELEASE credits the employee's wallet, so a released incentive is final.
+const changeIncentiveStatus = async (incentiveIds, body, userId) => {
+  let status = String(body.status || '').toUpperCase().trim();
+  if (['PAID', 'COMPLETED', 'RELEASED'].includes(status)) status = 'RELEASE';
+  if (['ON_HOLD', 'HELD', 'HELD_APPFILE_PENDING', 'HELD_TARGET_PENDING'].includes(status)) status = 'HOLD';
+  if (!['PENDING', 'HOLD', 'RELEASE'].includes(status)) {
+    throw Object.assign(new Error('Status must be PENDING, HOLD, or RELEASE.'), { statusCode: 400 });
+  }
+
+  if (status === 'RELEASE') {
+    const { releaseIncentivesToWallet } = require('../wallet/incentive-release.service.js');
+    const { released, skipped } = await releaseIncentivesToWallet({
+      incentiveIds, processedBy: userId, paymentReference: body.payment_reference || null
+    });
+    if (released.length === 0) {
+      throw Object.assign(new Error('Already released. Nothing was credited again.'), { statusCode: 409 });
+    }
+    return { status, rows: released, skipped: skipped.length };
+  }
+
+  // The status check is inside the UPDATE, so a release that lands first always wins
+  const { rows } = await query(
+    `UPDATE employee_incentive_transactions
+     SET status = $1::varchar,
+         hold_reason = CASE WHEN $1::varchar = 'HOLD' THEN COALESCE($2, hold_reason, 'App File Pending') ELSE NULL END,
+         updated_at = NOW(),
+         processed_by = $3
+     WHERE id = ANY($4::uuid[])
+       AND UPPER(status::text) NOT IN ('RELEASE', 'RELEASED', 'PAID', 'COMPLETED')
+     RETURNING *`,
+    [status, body.hold_reason || null, userId, incentiveIds]
+  );
+  if (rows.length === 0) {
+    throw Object.assign(new Error('Incentive not found, or it is already released and cannot be changed.'), { statusCode: 400 });
+  }
+  return { status, rows, skipped: incentiveIds.length - rows.length };
+};
+
+// ── POST /api/v1/employees/incentives/:id/update-status ──
 router.post('/incentives/:id/update-status', async (req, res, next) => {
   try {
-    const { id } = req.params;
-    const { status, payment_reference, payment_method = 'BANK_TRANSFER', hold_reason } = req.body;
-
-    if (!status) {
-      return res.status(400).json({ success: false, message: 'Status is required' });
-    }
-
-    let uppercaseStatus = status.toUpperCase().trim();
-    if (['PAID', 'COMPLETED', 'RELEASED'].includes(uppercaseStatus)) uppercaseStatus = 'RELEASE';
-    if (['ON_HOLD', 'HELD', 'HELD_APPFILE_PENDING', 'HELD_TARGET_PENDING'].includes(uppercaseStatus)) uppercaseStatus = 'HOLD';
-
-    const ALLOWED_LIFECYCLE_STATUSES = new Set(['PENDING', 'HOLD', 'RELEASE']);
-    if (!ALLOWED_LIFECYCLE_STATUSES.has(uppercaseStatus)) {
-      return res.status(400).json({ success: false, message: 'Invalid status. Employee incentive status must be PENDING, HOLD, or RELEASE.' });
-    }
-
-    // Safety Gate: If transitioning to RELEASE, verify underlying application is approved
-    if (uppercaseStatus === 'RELEASE') {
-      const { rows: [existingTxn] } = await query(`SELECT application_id FROM employee_incentive_transactions WHERE id = $1`, [id]);
-      if (existingTxn && existingTxn.application_id) {
-        const { rows: [app] } = await query(`SELECT status FROM applications WHERE id = $1`, [existingTxn.application_id]);
-        const INCENTIVE_ELIGIBLE = new Set(['approved', 'super_admin_approved', 'sanctioned', 'disbursed', 'commission_released', 'commission_received', 'released']);
-        if (!app || !INCENTIVE_ELIGIBLE.has(String(app.status || '').toLowerCase().trim())) {
-          return res.status(400).json({ success: false, message: 'Cannot release incentive for an application that is not in an approved state.' });
-        }
-      }
-    }
-
-    const isPaid = uppercaseStatus === 'RELEASE';
-
-    const { rows } = await query(
-      `UPDATE employee_incentive_transactions
-       SET status = $1::varchar,
-           payment_reference = COALESCE($2, payment_reference),
-           payment_method = COALESCE($3, payment_method),
-           hold_reason = CASE WHEN $1::varchar = 'HOLD' THEN COALESCE($4, hold_reason, 'App File Pending') ELSE NULL END,
-           paid_at = CASE WHEN $5::boolean THEN NOW() ELSE paid_at END,
-           updated_at = NOW(),
-           processed_by = $6
-       WHERE id = $7
-       RETURNING *`,
-      [uppercaseStatus, payment_reference || null, payment_method, hold_reason || null, isPaid, req.user?.id || null, id]
-    );
-
-    if (rows.length === 0) {
-      return res.status(404).json({ success: false, message: 'Incentive transaction not found' });
-    }
-
-    const updatedTxn = rows[0];
-    if (isPaid && updatedTxn.bonus_rule_id) {
-      await query(
-        `UPDATE employee_bonus_transactions SET status = 'PAID', paid_at = NOW() WHERE employee_id = $1 AND bonus_rule_id = $2`,
-        [updatedTxn.employee_id, updatedTxn.bonus_rule_id]
-      ).catch(err => logger.warn('Silent catch warning:', err.message));
-    }
-
+    const { status, rows } = await changeIncentiveStatus([req.params.id], req.body, req.user?.id || null);
     res.json({
       success: true,
-      message: `Incentive transaction updated to ${uppercaseStatus}`,
-      data: updatedTxn
+      message: status === 'RELEASE' ? "Incentive released and added to the employee's wallet" : `Incentive transaction updated to ${status}`,
+      data: rows[0]
     });
   } catch (err) {
     next(err);
   }
 });
 
-// ── POST /api/v1/employees/incentives/bulk-update-status — Super Admin Bulk Update Incentive Status ──
+// ── POST /api/v1/employees/incentives/bulk-update-status ──
 router.post('/incentives/bulk-update-status', async (req, res, next) => {
   try {
-    const { incentive_ids, status, payment_reference, payment_method = 'BANK_TRANSFER', hold_reason } = req.body;
-
+    const { incentive_ids } = req.body;
     if (!Array.isArray(incentive_ids) || incentive_ids.length === 0) {
       return res.status(400).json({ success: false, message: 'incentive_ids array is required' });
     }
-
-    if (!status) {
-      return res.status(400).json({ success: false, message: 'Status is required' });
-    }
-
-    let uppercaseStatus = status.toUpperCase().trim();
-    if (['PAID', 'COMPLETED', 'RELEASED'].includes(uppercaseStatus)) uppercaseStatus = 'RELEASE';
-    if (['ON_HOLD', 'HELD', 'HELD_APPFILE_PENDING', 'HELD_TARGET_PENDING'].includes(uppercaseStatus)) uppercaseStatus = 'HOLD';
-
-    const ALLOWED_LIFECYCLE_STATUSES = new Set(['PENDING', 'HOLD', 'RELEASE']);
-    if (!ALLOWED_LIFECYCLE_STATUSES.has(uppercaseStatus)) {
-      return res.status(400).json({ success: false, message: 'Invalid status. Employee incentive status must be PENDING, HOLD, or RELEASE.' });
-    }
-
-    // Safety Gate: Check underlying applications for RELEASE
-    if (uppercaseStatus === 'RELEASE') {
-      const { rows: txns } = await query(
-        `SELECT eit.id, eit.application_id, a.status as app_status
-         FROM employee_incentive_transactions eit
-         LEFT JOIN applications a ON a.id = eit.application_id
-         WHERE eit.id = ANY($1::uuid[])`,
-        [incentive_ids]
-      );
-      const INCENTIVE_ELIGIBLE = new Set(['approved', 'super_admin_approved', 'sanctioned', 'disbursed', 'commission_released', 'commission_received', 'released']);
-      for (const t of txns) {
-        if (t.application_id && (!t.app_status || !INCENTIVE_ELIGIBLE.has(String(t.app_status).toLowerCase().trim()))) {
-          return res.status(400).json({ success: false, message: `Cannot release incentive ${t.id}: linked application is not approved.` });
-        }
-      }
-    }
-
-    const isPaid = uppercaseStatus === 'RELEASE';
-
-    const { rows } = await query(
-      `UPDATE employee_incentive_transactions
-       SET status = $1::varchar,
-           payment_reference = COALESCE($2, payment_reference),
-           payment_method = COALESCE($3, payment_method),
-           hold_reason = CASE WHEN $1::varchar = 'HOLD' THEN COALESCE($4, hold_reason, 'App File Pending') ELSE NULL END,
-           paid_at = CASE WHEN $5::boolean THEN NOW() ELSE paid_at END,
-           updated_at = NOW(),
-           processed_by = $6
-       WHERE id = ANY($7::uuid[])
-       RETURNING *`,
-      [uppercaseStatus, payment_reference || null, payment_method, hold_reason || null, isPaid, req.user?.id || null, incentive_ids]
-    );
-
-    if (isPaid && rows.length > 0) {
-      for (const updatedTxn of rows) {
-        if (updatedTxn.bonus_rule_id) {
-          await query(
-            `UPDATE employee_bonus_transactions SET status = 'PAID', paid_at = NOW() WHERE employee_id = $1 AND bonus_rule_id = $2`,
-            [updatedTxn.employee_id, updatedTxn.bonus_rule_id]
-          ).catch(err => logger.warn('Silent catch warning:', err.message));
-        }
-      }
-    }
-
+    const { status, rows, skipped } = await changeIncentiveStatus(incentive_ids, req.body, req.user?.id || null);
+    const note = skipped ? ` ${skipped} already released and left unchanged.` : '';
     res.json({
       success: true,
-      message: `Successfully updated ${rows.length} incentive transaction(s) to ${uppercaseStatus}`,
+      message: (status === 'RELEASE'
+        ? `${rows.length} incentive(s) released and added to employee wallets.`
+        : `${rows.length} incentive(s) updated to ${status}.`) + note,
       count: rows.length,
       data: rows
     });

@@ -813,7 +813,8 @@ const sendCandidateRegistrationSuccessEmail = async ({ candidateEmail, candidate
   });
 };
 
-const sendContactQueryEmail = async ({ fullName, mobile, description }) => {
+const sendContactQueryEmail = async ({ fullName, mobile, email, description }) => {
+  const contact = [mobile, email].filter(Boolean).join(' / ');
   const supportEmail = 'support@gharkapaisa.in';
   const html = `
     <!DOCTYPE html>
@@ -847,7 +848,7 @@ const sendContactQueryEmail = async ({ fullName, mobile, description }) => {
                   <!-- Query Details Box -->
                   <div style="background:#f8fafc; border: 1.5px dashed #0d9488; border-radius:12px; padding: 20px; margin: 24px 0;">
                     <p style="margin: 0 0 10px 0; font-size: 14px; color: #334155;"><strong>Full Name:</strong> <span style="color: #0f172a; font-weight: bold;">${fullName}</span></p>
-                    <p style="margin: 0 0 10px 0; font-size: 14px; color: #334155;"><strong>Mobile Number:</strong> <span style="color: #0f172a; font-weight: bold;">${mobile}</span></p>
+                    <p style="margin: 0 0 10px 0; font-size: 14px; color: #334155;"><strong>Contact:</strong> <span style="color: #0f172a; font-weight: bold;">${contact}</span></p>
                     <p style="margin: 0; font-size: 14px; color: #334155;"><strong>Description of Issue:</strong></p>
                     <div style="margin-top: 6px; padding: 12px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; color: #1e293b; font-size: 13.5px; line-height: 1.5; white-space: pre-wrap;">${description}</div>
                   </div>
@@ -873,9 +874,9 @@ const sendContactQueryEmail = async ({ fullName, mobile, description }) => {
 
   return sendEmail({
     to: supportEmail,
-    subject: `[Contact Form] Support Query from ${fullName} (${mobile})`,
+    subject: `[Contact Form] Support Query from ${fullName} (${contact})`,
     html,
-    text: `New Support Contact Query:\nFull Name: ${fullName}\nMobile: ${mobile}\nIssue: ${description}`
+    text: `New Support Contact Query:\nFull Name: ${fullName}\nContact: ${contact}\nIssue: ${description}`
   });
 };
 

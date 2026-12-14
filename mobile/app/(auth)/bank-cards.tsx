@@ -234,8 +234,8 @@ export default function BankCardsScreen() {
                     <Text style={styles.trustBadgeText}>{i18n.t('bank_cards.instant_approval','Instant Approval')} </Text>
                   </View>
                   <View style={[styles.trustBadge, { backgroundColor: '#EFF6FF' }]}>
-                    <Icon name="shield" size={12} color="#2563EB" />
-                    <Text style={[styles.trustBadgeText, { color: '#2563EB' }]}>{i18n.t('bank_cards.zero_paperwork','Zero Paperwork')} </Text>
+                    <Icon name="shield" size={12} color={colors.primary} />
+                    <Text style={[styles.trustBadgeText, { color: colors.primary }]}>{i18n.t('bank_cards.zero_paperwork','Zero Paperwork')} </Text>
                   </View>
                 </View>
               </View>

@@ -79,7 +79,7 @@ export default function ShareTrackingScreen() {
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={colors.primary} />
+        <ActivityIndicator size="large" color={'#008A60'} />
         <Text style={styles.loadingText}>{i18n.t('share_tracking.loading_share_tracking','Loading share tracking...')} </Text>
       </View>
     );
@@ -183,17 +183,17 @@ export default function ShareTrackingScreen() {
 
               <View style={styles.metricsRow}>
                 <View style={styles.metricItem}>
-                  <Icon name="mouse-pointer" size={16} color={colors.primary} />
+                  <Icon name="mouse-pointer" size={16} color={'#008A60'} />
                   <Text style={styles.metricValue}>{item.total_clicks || 0}</Text>
                   <Text style={styles.metricLabel}>{i18n.t('share_tracking.clicks','Clicks')} </Text>
                 </View>
                 <View style={styles.metricItem}>
-                  <Icon name="users" size={16} color={colors.primary} />
+                  <Icon name="users" size={16} color={'#008A60'} />
                   <Text style={styles.metricValue}>{item.unique_clicks || 0}</Text>
                   <Text style={styles.metricLabel}>{i18n.t('share_tracking.unique','Unique')} </Text>
                 </View>
                 <View style={styles.metricItem}>
-                  <Icon name="check-circle" size={16} color={colors.primary} />
+                  <Icon name="check-circle" size={16} color={'#008A60'} />
                   <Text style={styles.metricValue}>{item.conversions || 0}</Text>
                   <Text style={styles.metricLabel}>{i18n.t('share_tracking.converted','Converted')} </Text>
                 </View>
@@ -213,7 +213,7 @@ export default function ShareTrackingScreen() {
                   }
                 }}
               >
-                <Icon name="link" size={14} color={colors.primary} />
+                <Icon name="link" size={14} color={'#008A60'} />
                 <Text style={styles.viewLinkText}>{i18n.t('share_tracking.view_link','View Link')} </Text>
               </TouchableOpacity>
             </Card>
@@ -227,7 +227,7 @@ export default function ShareTrackingScreen() {
 const getStatusColor = (status: string) => {
   switch (status) {
     case 'active': return '#10B981';
-    case 'converted': return '#3B82F6';
+    case 'converted': return '#008A60';
     case 'expired': return '#EF4444';
     default: return '#6B7280';
   }
@@ -302,8 +302,8 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     borderColor: colors.border,
   },
   filterChipActive: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
+    backgroundColor: '#008A60',
+    borderColor: '#008A60',
   },
   filterChipText: {
     fontSize: typography.sizes.sm,
@@ -328,7 +328,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   summaryValue: {
     fontSize: typography.sizes.xl,
     fontWeight: typography.weights.bold,
-    color: colors.primary,
+    color: '#008A60',
   },
   summaryLabel: {
     fontSize: typography.sizes.xs,
@@ -432,7 +432,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   viewLinkText: {
     marginLeft: spacing.sm,
     fontSize: typography.sizes.sm,
-    color: colors.primary,
+    color: '#008A60',
     fontWeight: typography.weights.semibold,
   },
 });

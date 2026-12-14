@@ -32,7 +32,7 @@ const CATEGORY_PILLS = [
 // Mirrors website getStatusBadge()
 const statusBadge = (status: string) => {
   const s = (status || '').toLowerCase();
-  if (s === 'commission_received') return { label: 'Commission Received', color: '#059669' };
+  if (s === 'commission_received') return { label: 'Commission Received', color: '#0D5CAB' };
   if (s === 'commission_released') return { label: 'Commission Released', color: '#06B6D4' };
   if (s === 'approved' || s === 'disbursed') return { label: 'Approved', color: '#10B981' };
   if (s === 'operational_verified') return { label: 'Operational Verified', color: '#8B5CF6' };
@@ -67,7 +67,7 @@ export default function PartnerApplicationsScreen() {
   const isTablet = width >= 768;
   const isCompact = width < 380;
   const isEmployeeRole = String(user?.role || '').toUpperCase() === 'EMPLOYEE';
-  const themeColor = isEmployeeRole ? '#008A60' : '#1B74BB';
+  const themeColor = isEmployeeRole ? '#0D5CAB' : '#0D5CAB';
   const C = isDark ? darkColors : colors;
 
   const [applications, setApplications] = useState<any[]>([]);
@@ -337,7 +337,7 @@ export default function PartnerApplicationsScreen() {
 
   // Website parity: KPI funnel cards (clickable filters)
   const kpis = [
-    { label: 'Total Leads', val: sorted.length, color: '#1B74BB', commKey: '', statusKey: '' },
+    { label: 'Total Leads', val: sorted.length, color: '#0D5CAB', commKey: '', statusKey: '' },
     { label: 'Commission Pending', val: sorted.filter(a => ['pending', 'unpaid', 'initiated', 'due'].includes(String(a.commission_status || '').toLowerCase())).length, color: '#F59E0B', commKey: 'pending', statusKey: '' },
     { label: 'Commission Received', val: sorted.filter(a => ['released', 'paid', 'received', 'credited', 'commission_released', 'commission_received'].includes(String(a.commission_status || '').toLowerCase())).length, color: '#06B6D4', commKey: 'credited', statusKey: '' },
     { label: 'Rejected', val: sorted.filter(a => String(a.status || '').toLowerCase() === 'rejected').length, color: '#EF4444', commKey: '', statusKey: 'rejected' },
@@ -349,7 +349,7 @@ export default function PartnerApplicationsScreen() {
   };
 
   if (loading) {
-    return <View style={{ flex: 1, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center' }}><ActivityIndicator size="large" color="#1B74BB" /></View>;
+    return <View style={{ flex: 1, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center' }}><ActivityIndicator size="large" color="#0D5CAB" /></View>;
   }
 
   return (
@@ -378,7 +378,7 @@ export default function PartnerApplicationsScreen() {
             <TouchableOpacity
               key={cat.id}
               onPress={() => { setCategoryFilter(cat.id === 'all' ? '' : cat.id); setPage(1); }}
-              style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 99, borderWidth: 1.5, borderColor: active ? '#1B74BB' : C.border, backgroundColor: active ? '#1B74BB' : C.card }}
+              style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 99, borderWidth: 1.5, borderColor: active ? '#0D5CAB' : C.border, backgroundColor: active ? '#0D5CAB' : C.card }}
             >
               <Text style={{ fontSize: 11.5, fontWeight: active ? '800' : '600', color: active ? '#fff' : C.textLight }}>{cat.label}</Text>
             </TouchableOpacity>
@@ -426,7 +426,7 @@ export default function PartnerApplicationsScreen() {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: spacing.md, paddingVertical: 8, backgroundColor: isDark ? '#172033' : '#EBF3FB' }}>
           <Text style={{ fontSize: 12, fontWeight: '700', color: C.text, flex: 1 }}>{selected.length} selected</Text>
           <TextInput value={bulkStatus} onChangeText={setBulkStatus} placeholder="new status" placeholderTextColor={C.textLight} style={{ backgroundColor: C.card, borderWidth: 1, borderColor: C.border, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 5, fontSize: 12, color: C.text, width: 110 }} />
-          <TouchableOpacity onPress={bulkUpdate} style={{ backgroundColor: '#1B74BB', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 6 }}>
+          <TouchableOpacity onPress={bulkUpdate} style={{ backgroundColor: '#0D5CAB', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 6 }}>
             <Text style={{ color: '#fff', fontSize: 11, fontWeight: '800' }}>Update</Text>
           </TouchableOpacity>
         </View>
@@ -471,7 +471,7 @@ export default function PartnerApplicationsScreen() {
                       <View style={{ backgroundColor: proc.color + '18', paddingHorizontal: 7, paddingVertical: 3, borderRadius: 6, borderWidth: 1, borderColor: proc.color + '40' }}>
                         <Text style={{ fontSize: 9.5, fontWeight: '800', color: proc.color }}>{proc.label}</Text>
                       </View>
-                      <Text style={{ fontSize: 12, fontWeight: '800', color: Number(a.commission_amount) > 0 ? '#059669' : C.textLight }}>{inr(a.commission_amount)}</Text>
+                      <Text style={{ fontSize: 12, fontWeight: '800', color: Number(a.commission_amount) > 0 ? '#0D5CAB' : C.textLight }}>{inr(a.commission_amount)}</Text>
                     </View>
                     {/* Website order & labels: Assign -> Share -> View -> Track -> Remark */}
                     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, borderTopWidth: 1, borderTopColor: C.border, paddingTop: 8 }}>
@@ -556,7 +556,7 @@ export default function PartnerApplicationsScreen() {
                     </View>
                     {/* Commission */}
                     <View style={{ flex: 0.9 }}>
-                      <Text style={{ fontSize: 11, fontWeight: '800', color: Number(a.commission_amount) > 0 ? '#059669' : C.textLight }}>{inr(a.commission_amount)}</Text>
+                      <Text style={{ fontSize: 11, fontWeight: '800', color: Number(a.commission_amount) > 0 ? '#0D5CAB' : C.textLight }}>{inr(a.commission_amount)}</Text>
                       <Text style={{ fontSize: 9, fontWeight: '700', color: C.textLight }} numberOfLines={1}>{a.commission_status || '—'}</Text>
                     </View>
                     {/* Actions — Website order & labels: Assign -> Share -> View -> Track -> Remark */}
@@ -590,7 +590,7 @@ export default function PartnerApplicationsScreen() {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <Text style={{ fontSize: 11, fontWeight: '700', color: C.textLight }}>Show:</Text>
               {[10, 15, 25, 50].map(n => (
-                <TouchableOpacity key={n} onPress={() => { setPageSize(n); setPage(1); }} style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6, backgroundColor: pageSize === n ? '#1B74BB' : (isDark ? '#1E293B' : '#E2E8F0') }}>
+                <TouchableOpacity key={n} onPress={() => { setPageSize(n); setPage(1); }} style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6, backgroundColor: pageSize === n ? '#0D5CAB' : (isDark ? '#1E293B' : '#E2E8F0') }}>
                   <Text style={{ fontSize: 11, fontWeight: '700', color: pageSize === n ? '#fff' : C.text }}>{n}</Text>
                 </TouchableOpacity>
               ))}
@@ -599,11 +599,11 @@ export default function PartnerApplicationsScreen() {
               {((safePage - 1) * pageSize) + 1}-{Math.min(safePage * pageSize, sorted.length)} of {sorted.length}
             </Text>
             <View style={{ flexDirection: 'row', gap: 8 }}>
-              <TouchableOpacity disabled={safePage <= 1} onPress={() => setPage(p => Math.max(1, p - 1))} style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 8, backgroundColor: safePage <= 1 ? (isDark ? '#1E293B' : '#E2E8F0') : '#1B74BB' }}>
+              <TouchableOpacity disabled={safePage <= 1} onPress={() => setPage(p => Math.max(1, p - 1))} style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 8, backgroundColor: safePage <= 1 ? (isDark ? '#1E293B' : '#E2E8F0') : '#0D5CAB' }}>
                 <Text style={{ color: safePage <= 1 ? C.textLight : '#fff', fontWeight: '700', fontSize: 12 }}>Prev</Text>
               </TouchableOpacity>
               <Text style={{ fontSize: 12, fontWeight: '800', color: C.text, alignSelf: 'center' }}>Page {safePage} of {totalPages}</Text>
-              <TouchableOpacity disabled={safePage >= totalPages} onPress={() => setPage(p => Math.min(totalPages, p + 1))} style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 8, backgroundColor: safePage >= totalPages ? (isDark ? '#1E293B' : '#E2E8F0') : '#1B74BB' }}>
+              <TouchableOpacity disabled={safePage >= totalPages} onPress={() => setPage(p => Math.min(totalPages, p + 1))} style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 8, backgroundColor: safePage >= totalPages ? (isDark ? '#1E293B' : '#E2E8F0') : '#0D5CAB' }}>
                 <Text style={{ color: safePage >= totalPages ? C.textLight : '#fff', fontWeight: '700', fontSize: 12 }}>Next</Text>
               </TouchableOpacity>
             </View>
@@ -622,12 +622,12 @@ export default function PartnerApplicationsScreen() {
             <ScrollView showsVerticalScrollIndicator={false}>
               <Text style={{ fontSize: 12, fontWeight: '700', color: C.textLight, marginBottom: 6 }}>{sorted.length} applications found</Text>
               {[
-                ['Status', <View key="st" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 12 }}>{STATUSES.map(s => <TouchableOpacity key={s} onPress={() => setStatusFilter(s)} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 14, backgroundColor: statusFilter === s ? '#1B74BB' : (isDark ? '#1E293B' : '#E2E8F0') }}><Text style={{ fontSize: 11, fontWeight: '600', color: statusFilter === s ? '#fff' : C.text }}>{s ? s.replace(/_/g, ' ') : 'All'}</Text></TouchableOpacity>)}</View>],
+                ['Status', <View key="st" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 12 }}>{STATUSES.map(s => <TouchableOpacity key={s} onPress={() => setStatusFilter(s)} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 14, backgroundColor: statusFilter === s ? '#0D5CAB' : (isDark ? '#1E293B' : '#E2E8F0') }}><Text style={{ fontSize: 11, fontWeight: '600', color: statusFilter === s ? '#fff' : C.text }}>{s ? s.replace(/_/g, ' ') : 'All'}</Text></TouchableOpacity>)}</View>],
                 ['Commission', <View key="c" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 12 }}>{COMM_STATUSES.map(s => <TouchableOpacity key={s} onPress={() => setCommFilter(s)} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 14, backgroundColor: commFilter === s ? '#7C3AED' : (isDark ? '#1E293B' : '#E2E8F0') }}><Text style={{ fontSize: 11, fontWeight: '600', color: commFilter === s ? '#fff' : C.text }}>{s === 'credited' ? 'Released' : (s || 'All')}</Text></TouchableOpacity>)}</View>],
-                ['Category', <View key="cat" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 12 }}>{CATEGORY_PILLS.map(c => <TouchableOpacity key={c.id} onPress={() => setCategoryFilter(c.id === 'all' ? '' : c.id)} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 14, backgroundColor: (categoryFilter || 'all') === c.id ? '#059669' : (isDark ? '#1E293B' : '#E2E8F0') }}><Text style={{ fontSize: 11, fontWeight: '600', color: (categoryFilter || 'all') === c.id ? '#fff' : C.text }}>{c.label}</Text></TouchableOpacity>)}</View>],
+                ['Category', <View key="cat" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 12 }}>{CATEGORY_PILLS.map(c => <TouchableOpacity key={c.id} onPress={() => setCategoryFilter(c.id === 'all' ? '' : c.id)} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 14, backgroundColor: (categoryFilter || 'all') === c.id ? '#0D5CAB' : (isDark ? '#1E293B' : '#E2E8F0') }}><Text style={{ fontSize: 11, fontWeight: '600', color: (categoryFilter || 'all') === c.id ? '#fff' : C.text }}>{c.label}</Text></TouchableOpacity>)}</View>],
                 ['Team Member', <View key="m" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 12 }}>
-                  <TouchableOpacity onPress={() => setMemberFilter('')} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 14, backgroundColor: !memberFilter ? '#1B74BB' : (isDark ? '#1E293B' : '#E2E8F0') }}><Text style={{ fontSize: 11, fontWeight: '600', color: !memberFilter ? '#fff' : C.text }}>All Team Members</Text></TouchableOpacity>
-                  {teamMembers.slice(0, 10).map((m: any) => <TouchableOpacity key={m.id || m.employee_id || m.user_id} onPress={() => setMemberFilter(String(m.user_id || m.id || m.employee_id))} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 14, backgroundColor: memberFilter === String(m.user_id || m.id || m.employee_id) ? '#1B74BB' : (isDark ? '#1E293B' : '#E2E8F0') }}><Text style={{ fontSize: 11, fontWeight: '600', color: memberFilter === String(m.user_id || m.id || m.employee_id) ? '#fff' : C.text }}>{m.full_name || m.name || m.email}</Text></TouchableOpacity>)}
+                  <TouchableOpacity onPress={() => setMemberFilter('')} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 14, backgroundColor: !memberFilter ? '#0D5CAB' : (isDark ? '#1E293B' : '#E2E8F0') }}><Text style={{ fontSize: 11, fontWeight: '600', color: !memberFilter ? '#fff' : C.text }}>All Team Members</Text></TouchableOpacity>
+                  {teamMembers.slice(0, 10).map((m: any) => <TouchableOpacity key={m.id || m.employee_id || m.user_id} onPress={() => setMemberFilter(String(m.user_id || m.id || m.employee_id))} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 14, backgroundColor: memberFilter === String(m.user_id || m.id || m.employee_id) ? '#0D5CAB' : (isDark ? '#1E293B' : '#E2E8F0') }}><Text style={{ fontSize: 11, fontWeight: '600', color: memberFilter === String(m.user_id || m.id || m.employee_id) ? '#fff' : C.text }}>{m.full_name || m.name || m.email}</Text></TouchableOpacity>)}
                 </View>],
               ].map(([label, el]: any) => (
                 <View key={label} style={{ marginBottom: 4 }}>
@@ -636,7 +636,7 @@ export default function PartnerApplicationsScreen() {
                 </View>
               ))}
             </ScrollView>
-            <TouchableOpacity onPress={() => setShowFilter(false)} style={{ backgroundColor: '#1B74BB', borderRadius: 8, paddingVertical: 10, alignItems: 'center', marginTop: 8 }}>
+            <TouchableOpacity onPress={() => setShowFilter(false)} style={{ backgroundColor: '#0D5CAB', borderRadius: 8, paddingVertical: 10, alignItems: 'center', marginTop: 8 }}>
               <Text style={{ color: '#fff', fontWeight: '800' }}>Apply</Text>
             </TouchableOpacity>
           </View>

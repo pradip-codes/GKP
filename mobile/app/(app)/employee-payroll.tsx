@@ -193,7 +193,7 @@ export default function EmployeePayrollScreen() {
     const s = (status || '').toLowerCase();
     const map: Record<string, { bg: string; fg: string; label: string }> = {
       approved: { bg: '#DCFCE7', fg: '#166534', label: 'Approved' },
-      paid: { bg: '#DBEAFE', fg: '#1D4ED8', label: 'Paid' },
+      paid: { bg: '#DBEAFE', fg: colors.primary, label: 'Paid' },
       pending: { bg: '#FEF3C7', fg: '#B45309', label: 'Pending' },
       rejected: { bg: '#FEE2E2', fg: '#991B1B', label: 'Rejected' },
       draft: { bg: '#F1F5F9', fg: '#475569', label: 'Draft' },
@@ -220,20 +220,20 @@ export default function EmployeePayrollScreen() {
       </View>
 
       {loading ? (
-        <View style={styles.center}><ActivityIndicator size="large" color={'#008A60'} /></View>
+        <View style={styles.center}><ActivityIndicator size="large" color={colors.primary} /></View>
       ) : (
         <>
           {/* Tabs */}
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tabBar} contentContainerStyle={{ gap: 4 }}>
             {TABS.map((t) => (
-              <TouchableOpacity key={t.id} onPress={() => setActiveTab(t.id)} style={[styles.tabBtn, activeTab === t.id && { borderBottomColor: '#008A60' }]}>
-                <Icon name={t.icon} size={13} color={activeTab === t.id ? '#008A60' : colors.textLight} />
-                <Text style={[styles.tabLabel, { color: activeTab === t.id ? '#008A60' : colors.textLight }]}>{t.label}</Text>
+              <TouchableOpacity key={t.id} onPress={() => setActiveTab(t.id)} style={[styles.tabBtn, activeTab === t.id && { borderBottomColor: colors.primary }]}>
+                <Icon name={t.icon} size={13} color={activeTab === t.id ? colors.primary : colors.textLight} />
+                <Text style={[styles.tabLabel, { color: activeTab === t.id ? colors.primary : colors.textLight }]}>{t.label}</Text>
               </TouchableOpacity>
             ))}
           </ScrollView>
 
-          <ScrollView contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadAll(true)} colors={['#008A60']} tintColor={'#008A60'} />}>
+          <ScrollView contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadAll(true)} colors={[colors.primary]} tintColor={colors.primary} />}>
 
             {/* ── MY SALARY ── */}
             {activeTab === 'salary' && (
@@ -243,7 +243,7 @@ export default function EmployeePayrollScreen() {
                   {(availableMonths.length ? availableMonths : [{ month: selMonth, year: selYear }]).map((m: any, i: number) => {
                     const active = m.month === selMonth && m.year === selYear;
                     return (
-                      <TouchableOpacity key={i} onPress={() => { setSelMonth(m.month); setSelYear(m.year); }} style={[styles.monthChip, { backgroundColor: active ? '#008A60' : colors.card, borderColor: active ? '#008A60' : colors.border }]}>
+                      <TouchableOpacity key={i} onPress={() => { setSelMonth(m.month); setSelYear(m.year); }} style={[styles.monthChip, { backgroundColor: active ? colors.primary : colors.card, borderColor: active ? colors.primary : colors.border }]}>
                         <Text style={{ fontSize: 11, fontWeight: '700', color: active ? '#FFF' : colors.text }}>
                           {MONTHS[m.month - 1]?.slice(0, 3)} {m.year}
                         </Text>
@@ -253,12 +253,12 @@ export default function EmployeePayrollScreen() {
                 </ScrollView>
 
                 {/* Net pay hero */}
-                <View style={[styles.cardBox, card, { backgroundColor: '#008A60', borderColor: '#008A60' }]}>
+                <View style={[styles.cardBox, card, { backgroundColor: colors.primary, borderColor: colors.primary }]}>
                   <Text style={{ color: '#D1FAE5', fontSize: 11, fontWeight: '700', textTransform: 'uppercase' }}>Net Pay — {MONTHS[selMonth - 1]} {selYear}</Text>
-                  <Text style={{ color: '#FFF', fontSize: 30, fontWeight: '900', marginTop: 4 }}>{fmt(computed?.netPay ?? record?.net_pay)}</Text>
+                  <Text style={{ color: '#FFF', fontSize: 30, fontWeight: '900', marginTop: 4 }}>{fmt(record?.net_pay ?? computed?.netPay)}</Text>
                   <View style={{ flexDirection: 'row', gap: 14, marginTop: 8 }}>
-                    <Text style={{ color: '#A7F3D0', fontSize: 11 }}>Gross: {fmt(computed?.grossEarnings ?? record?.gross_earnings)}</Text>
-                    <Text style={{ color: '#FECACA', fontSize: 11 }}>Deductions: -{fmt(computed?.totalDeductions ?? record?.total_deductions)}</Text>
+                    <Text style={{ color: '#A7F3D0', fontSize: 11 }}>Gross: {fmt(record?.gross_earnings ?? computed?.grossEarnings)}</Text>
+                    <Text style={{ color: '#FECACA', fontSize: 11 }}>Deductions: -{fmt(record?.total_deductions ?? computed?.totalDeductions)}</Text>
                   </View>
                   {record && <View style={{ marginTop: 8 }}>{statusChip(record.status)}</View>}
                 </View>
@@ -266,7 +266,7 @@ export default function EmployeePayrollScreen() {
                 {/* Earnings */}
                 <View style={[styles.cardBox, card, { padding: 14 }]}>
                   <Text style={[styles.cardTitle, { color: colors.text }]}>{i18n.t('employee_payroll.earnings','Earnings')} </Text>
-                  {(computed?.earnings || []).map((l: any, i: number) => <Line key={i} label={l.label} amount={l.amount} color="#059669" />)}
+                  {(computed?.earnings || []).map((l: any, i: number) => <Line key={i} label={l.label} amount={l.amount} color={colors.primary} />)}
                 </View>
 
                 {/* Deductions */}
@@ -305,7 +305,7 @@ export default function EmployeePayrollScreen() {
                 {/* Payslip request status */}
                 {reqStatus && (
                   <View style={[styles.cardBox, card, { padding: 12, flexDirection: 'row', alignItems: 'center', gap: 10 }]}>
-                    <Icon name="document-text" size={18} color={'#008A60'} />
+                    <Icon name="document-text" size={18} color={colors.primary} />
                     <View style={{ flex: 1 }}>
                       <Text style={[styles.bold, { color: colors.text, fontSize: 12 }]}>Payslip request: {reqStatus}</Text>
                       {salary?.payslipRequest?.rejection_reason ? (
@@ -339,7 +339,7 @@ export default function EmployeePayrollScreen() {
                           </Text>
                         </View>
                         <View style={{ alignItems: 'flex-end', gap: 6 }}>
-                          <Text style={{ fontSize: 15, fontWeight: '900', color: '#008A60' }}>{fmt(p.netPay)}</Text>
+                          <Text style={{ fontSize: 15, fontWeight: '900', color: colors.primary }}>{fmt(p.netPay)}</Text>
                           {statusChip(p.payrollStatus)}
                         </View>
                       </View>
@@ -357,11 +357,11 @@ export default function EmployeePayrollScreen() {
                       {/* Actions */}
                       <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
                         {p.downloadable ? (
-                          <TouchableOpacity style={[styles.actionBtn, { backgroundColor: '#008A60' }]} onPress={() => handleDownload(p.id, p.month, p.year)} disabled={actionLoading === p.id}>
+                          <TouchableOpacity style={[styles.actionBtn, { backgroundColor: colors.primary }]} onPress={() => handleDownload(p.id, p.month, p.year)} disabled={actionLoading === p.id}>
                             {actionLoading === p.id ? <ActivityIndicator color="#FFF" size="small" /> : <><Icon name="download" size={13} color="#FFF" /><Text style={styles.actionBtnText}>{i18n.t('employee_payroll.download_pdf','Download PDF')} </Text></>}
                           </TouchableOpacity>
                         ) : p.requestStatus !== 'PENDING' && p.requestStatus !== 'APPROVED' ? (
-                          <TouchableOpacity style={[styles.actionBtn, { backgroundColor: '#008A60' }]} onPress={() => handleRequestPayslip(p.id)} disabled={actionLoading === p.id}>
+                          <TouchableOpacity style={[styles.actionBtn, { backgroundColor: colors.primary }]} onPress={() => handleRequestPayslip(p.id)} disabled={actionLoading === p.id}>
                             {actionLoading === p.id ? <ActivityIndicator color="#FFF" size="small" /> : <Text style={styles.actionBtnText}>{i18n.t('employee_payroll.request_payslip','Request Payslip')} </Text>}
                           </TouchableOpacity>
                         ) : (
@@ -394,7 +394,7 @@ export default function EmployeePayrollScreen() {
                   documents.map((d) => (
                     <View key={d.id} style={[styles.cardBox, card, { padding: 14, flexDirection: 'row', alignItems: 'center', gap: 10 }]}>
                       <View style={[styles.docIcon, { backgroundColor: colors.bg, borderColor: colors.border }]}>
-                        <Icon name="document-text" size={18} color={'#008A60'} />
+                        <Icon name="document-text" size={18} color={colors.primary} />
                       </View>
                       <View style={{ flex: 1 }}>
                         <Text style={[styles.bold, { color: colors.text, fontSize: 12 }]} numberOfLines={1}>{d.name || d.doc_type}</Text>
@@ -403,7 +403,7 @@ export default function EmployeePayrollScreen() {
                         </Text>
                       </View>
                       {statusChip(d.status || 'active')}
-                      <TouchableOpacity onPress={() => openPayrollDocument(d.id)} style={[styles.actionBtn, { backgroundColor: '#008A60', paddingHorizontal: 10 }]}>
+                      <TouchableOpacity onPress={() => openPayrollDocument(d.id)} style={[styles.actionBtn, { backgroundColor: colors.primary, paddingHorizontal: 10 }]}>
                         <Icon name="download" size={13} color="#FFF" />
                       </TouchableOpacity>
                     </View>
@@ -417,7 +417,7 @@ export default function EmployeePayrollScreen() {
               <View style={{ gap: 14 }}>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
                   {[pfYear - 1, pfYear, pfYear + 1].map((y) => (
-                    <TouchableOpacity key={y} onPress={() => setPfYear(y)} style={[styles.monthChip, { backgroundColor: y === pfYear ? '#008A60' : colors.card, borderColor: y === pfYear ? '#008A60' : colors.border }]}>
+                    <TouchableOpacity key={y} onPress={() => setPfYear(y)} style={[styles.monthChip, { backgroundColor: y === pfYear ? colors.primary : colors.card, borderColor: y === pfYear ? colors.primary : colors.border }]}>
                       <Text style={{ fontSize: 11, fontWeight: '700', color: y === pfYear ? '#FFF' : colors.text }}>{y}</Text>
                     </TouchableOpacity>
                   ))}
@@ -444,7 +444,7 @@ export default function EmployeePayrollScreen() {
                 <View style={[styles.cardBox, card, { padding: 14 }]}>
                   <Text style={[styles.cardTitle, { color: colors.text }]}>{i18n.t('employee_payroll.year_to_date_earnings','Year-to-Date Earnings')} </Text>
                   <Line label={i18n.t('employee_payroll.gross_earnings_ytd','Gross Earnings (YTD)')} amount={pf?.grossYtd} />
-                  <Line label={i18n.t('employee_payroll.net_pay_ytd','Net Pay (YTD)')} amount={pf?.netYtd} color="#059669" />
+                  <Line label={i18n.t('employee_payroll.net_pay_ytd','Net Pay (YTD)')} amount={pf?.netYtd} color={colors.primary} />
                   <Text style={[styles.muted, { color: colors.textLight, fontSize: 10, marginTop: 4 }]}>
                     Based on {pf?.monthsCount || 0} approved payroll month(s)
                   </Text>
@@ -460,7 +460,7 @@ export default function EmployeePayrollScreen() {
         <View style={styles.modalOverlay}>
           <View style={[styles.modalBox, { backgroundColor: colors.card, borderColor: colors.border, maxHeight: height * 0.85, maxWidth: isTablet ? 640 : undefined, alignSelf: isTablet ? 'center' : undefined, width: isTablet ? '92%' : undefined }]}>
             {detailLoading ? (
-              <ActivityIndicator color={'#008A60'} style={{ marginVertical: 30 }} />
+              <ActivityIndicator color={colors.primary} style={{ marginVertical: 30 }} />
             ) : detail ? (
               <ScrollView style={{ maxHeight: height * 0.65 }}>
                 <View style={styles.betweenRow}>
@@ -481,7 +481,7 @@ export default function EmployeePayrollScreen() {
                   ))}
                 </View>
                 <Text style={[styles.cardTitle, { color: colors.text, marginTop: 12 }]}>{i18n.t('employee_payroll.earnings','Earnings')} </Text>
-                {(detail.earnings || []).map((l: any, i: number) => <Line key={i} label={l.label} amount={l.amount} color="#059669" />)}
+                {(detail.earnings || []).map((l: any, i: number) => <Line key={i} label={l.label} amount={l.amount} color={colors.primary} />)}
                 <Text style={[styles.cardTitle, { color: colors.text, marginTop: 8 }]}>{i18n.t('employee_payroll.deductions','Deductions')} </Text>
                 {(detail.deductions || []).filter((d: any) => d.amount > 0).map((l: any, i: number) => <Line key={i} label={l.label} amount={l.amount} note={l.note} color="#DC2626" />)}
                 {(detail.employerContributions || []).length > 0 && (
@@ -501,11 +501,11 @@ export default function EmployeePayrollScreen() {
                 </View>
                 <View style={styles.betweenRow}>
                   <Text style={{ fontSize: 15, fontWeight: '900', color: colors.text }}>{i18n.t('employee_payroll.net_pay','Net Pay')} </Text>
-                  <Text style={{ fontSize: 17, fontWeight: '900', color: '#008A60' }}>{fmt(detail.netPay)}</Text>
+                  <Text style={{ fontSize: 17, fontWeight: '900', color: colors.primary }}>{fmt(detail.netPay)}</Text>
                 </View>
                 <View style={{ marginTop: 12 }}>
                   {detail.downloadable ? (
-                    <TouchableOpacity style={[styles.actionBtn, { backgroundColor: '#008A60', alignSelf: 'flex-start' }]} onPress={() => { setDetail(null); handleDownload(detail.id, detail.month, detail.year); }}>
+                    <TouchableOpacity style={[styles.actionBtn, { backgroundColor: colors.primary, alignSelf: 'flex-start' }]} onPress={() => { setDetail(null); handleDownload(detail.id, detail.month, detail.year); }}>
                       <Icon name="download" size={14} color="#FFF" />
                       <Text style={styles.actionBtnText}>{i18n.t('employee_payroll.download_pdf','Download PDF')} </Text>
                     </TouchableOpacity>

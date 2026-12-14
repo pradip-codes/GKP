@@ -14,7 +14,7 @@ import {
   ScrollView,
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import { colors, darkColors } from '../../../theme/colors';
+import { colors, darkColors, type ThemeColors } from '../../../theme/colors';
 import { useTheme } from '../../../contexts/ThemeContext';
 import { spacing } from '../../../theme/spacing';
 import { Card } from '../../../components/Card';
@@ -38,7 +38,7 @@ const categoryLabel = (cat?: string) =>
 
 export default function SuperAdminLeadsScreen() {
   const { colors, isDark } = useTheme();
-  const styles = createThemedStyles(isDark);
+  const styles = createThemedStyles(colors);
   useTranslation();
   const router = useRouter();
   const [leads, setLeads] = useState<any[]>([]);
@@ -229,7 +229,7 @@ export default function SuperAdminLeadsScreen() {
           </View>
           <View style={styles.detailItem}>
             <Text style={styles.detailLabel}>Bank / Provider</Text>
-            <Text style={[styles.detailValue, { color: '#008A60' }]}>{item.bank_name || '—'}</Text>
+            <Text style={[styles.detailValue, { color: colors.primary }]}>{item.bank_name || '—'}</Text>
           </View>
           <View style={styles.detailItem}>
             <Text style={styles.detailLabel}>Product / Card</Text>
@@ -239,11 +239,11 @@ export default function SuperAdminLeadsScreen() {
 
         <View style={styles.cardActions}>
           <TouchableOpacity
-            style={[styles.actionBtn, { backgroundColor: '#1B74BB15' }]}
+            style={[styles.actionBtn, { backgroundColor: '#1D4ED815' }]}
             onPress={() => { setStatusTarget(item); setStatusModalVisible(true); }}
           >
-            <Icon name="edit" size={14} color="#1B74BB" />
-            <Text style={[styles.actionBtnText, { color: '#1B74BB' }]}>Update Status</Text>
+            <Icon name="edit" size={14} color={colors.primary} />
+            <Text style={[styles.actionBtnText, { color: colors.primary }]}>Update Status</Text>
           </TouchableOpacity>
           <TouchableOpacity
             style={[styles.actionBtn, { backgroundColor: '#25D36618' }]}
@@ -262,7 +262,7 @@ export default function SuperAdminLeadsScreen() {
       {/* Top Action Buttons (Website Parity) */}
       <View style={styles.actionRowBtns}>
         <TouchableOpacity style={styles.secondaryBtn} onPress={handleExportCsv} disabled={exporting}>
-          {exporting ? <ActivityIndicator size="small" color="#008A60" /> : <Icon name="download" size={14} color="#008A60" />}
+          {exporting ? <ActivityIndicator size="small" color={colors.primary} /> : <Icon name="download" size={14} color={colors.primary} />}
           <Text style={styles.secondaryBtnText}>Export CSV</Text>
         </TouchableOpacity>
         <TouchableOpacity style={styles.exportBtn} onPress={() => setCreateModalVisible(true)}>
@@ -275,15 +275,15 @@ export default function SuperAdminLeadsScreen() {
       <View style={styles.statsRow}>
         <View style={styles.statChip}>
           <Text style={styles.statLabel}>Total Direct Leads</Text>
-          <Text style={[styles.statNum, { color: '#1B74BB' }]}>{total}</Text>
+          <Text style={[styles.statNum, { color: colors.primary }]}>{total}</Text>
         </View>
         <View style={styles.statChip}>
           <Text style={styles.statLabel}>Active Batch (Today)</Text>
-          <Text style={[styles.statNum, { color: '#008A60' }]}>{todayCount}</Text>
+          <Text style={[styles.statNum, { color: colors.primary }]}>{todayCount}</Text>
         </View>
         <View style={styles.statChip}>
           <Text style={styles.statLabel}>Credit Card Leads</Text>
-          <Text style={[styles.statNum, { color: '#3B82F6' }]}>{ccCount}</Text>
+          <Text style={[styles.statNum, { color: colors.primary }]}>{ccCount}</Text>
         </View>
         <View style={styles.statChip}>
           <Text style={styles.statLabel}>Insurance Leads</Text>
@@ -328,7 +328,7 @@ export default function SuperAdminLeadsScreen() {
           )}
         </View>
         <TouchableOpacity style={styles.iconActionBtn} onPress={() => loadLeads(true)}>
-          <Icon name="refresh-cw" size={15} color="#1B74BB" />
+          <Icon name="refresh-cw" size={15} color={colors.primary} />
         </TouchableOpacity>
       </View>
     </View>
@@ -349,7 +349,7 @@ export default function SuperAdminLeadsScreen() {
       {/* Leads List */}
       {loading && leads.length === 0 ? (
         <View style={styles.centerContainer}>
-          <ActivityIndicator size="large" color={'#1B74BB'} />
+          <ActivityIndicator size="large" color={colors.primary} />
           <Text style={styles.loadingText}>Loading direct product leads...</Text>
         </View>
       ) : (
@@ -359,7 +359,7 @@ export default function SuperAdminLeadsScreen() {
           renderItem={renderLeadCard}
           ListHeaderComponent={listHeader}
           contentContainerStyle={styles.listContent}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadLeads(true)} colors={['#1B74BB']} />}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadLeads(true)} colors={[colors.primary]} />}
           ListEmptyComponent={
             <View style={styles.emptyWrap}>
               <Icon name="inbox" size={40} color={colors.textLight} />
@@ -375,7 +375,7 @@ export default function SuperAdminLeadsScreen() {
                   <TouchableOpacity
                     key={n}
                     onPress={() => { setLimit(n); setPage(1); }}
-                    style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, backgroundColor: limit === n ? '#1B74BB' : (isDark ? '#1E293B' : '#E2E8F0') }}
+                    style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, backgroundColor: limit === n ? colors.primary : (isDark ? '#1E293B' : '#E2E8F0') }}
                   >
                     <Text style={{ fontSize: 11, fontWeight: '700', color: limit === n ? '#fff' : colors.text }}>{n}</Text>
                   </TouchableOpacity>
@@ -481,8 +481,7 @@ export default function SuperAdminLeadsScreen() {
   );
 }
 
-const createThemedStyles = (dark: boolean) => {
-  const C = dark ? darkColors : colors;
+const createThemedStyles = (C: ThemeColors) => {
   return StyleSheet.create({
   container: {
     flex: 1,
@@ -528,7 +527,7 @@ const createThemedStyles = (dark: boolean) => {
   statNum: {
     fontSize: 18,
     fontWeight: '800',
-    color: '#1B74BB',
+    color: C.primary,
     marginTop: 2,
   },
   statLabel: {
@@ -552,8 +551,8 @@ const createThemedStyles = (dark: boolean) => {
     backgroundColor: C.card,
   },
   categoryBtnActive: {
-    backgroundColor: '#1B74BB',
-    borderColor: '#1B74BB',
+    backgroundColor: C.primary,
+    borderColor: C.primary,
   },
   categoryBtnText: {
     fontSize: 12,
@@ -604,7 +603,7 @@ const createThemedStyles = (dark: boolean) => {
     justifyContent: 'center',
     gap: 6,
     borderWidth: 1,
-    borderColor: '#008A60',
+    borderColor: C.primary,
     backgroundColor: C.card,
     borderRadius: 8,
     paddingHorizontal: 14,
@@ -613,7 +612,7 @@ const createThemedStyles = (dark: boolean) => {
   secondaryBtnText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#008A60',
+    color: C.primary,
   },
   exportBtn: {
     flex: 1,
@@ -621,7 +620,7 @@ const createThemedStyles = (dark: boolean) => {
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    backgroundColor: '#1B74BB',
+    backgroundColor: C.primary,
     borderRadius: 8,
     paddingHorizontal: 14,
     paddingVertical: 10,
@@ -671,7 +670,7 @@ const createThemedStyles = (dark: boolean) => {
   leadIdText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#1B74BB',
+    color: C.primary,
     marginTop: 2,
   },
   contactText: {
@@ -750,7 +749,7 @@ const createThemedStyles = (dark: boolean) => {
     paddingHorizontal: 14,
     paddingVertical: 7,
     borderRadius: 8,
-    backgroundColor: '#1B74BB',
+    backgroundColor: C.primary,
   },
   pageBtnText: {
     fontSize: 12,
@@ -825,8 +824,8 @@ const createThemedStyles = (dark: boolean) => {
     borderColor: C.border,
   },
   activeStatusOptionBtn: {
-    backgroundColor: '#1B74BB',
-    borderColor: '#1B74BB',
+    backgroundColor: C.primary,
+    borderColor: C.primary,
   },
   statusOptionText: {
     fontSize: 12,
@@ -867,7 +866,7 @@ const createThemedStyles = (dark: boolean) => {
     paddingHorizontal: 18,
     paddingVertical: 9,
     borderRadius: 8,
-    backgroundColor: '#1B74BB',
+    backgroundColor: C.primary,
   },
   saveBtnText: {
     fontSize: 13,

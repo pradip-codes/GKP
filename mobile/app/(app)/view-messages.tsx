@@ -294,7 +294,7 @@ export default function ViewMessagesScreen() {
               <RefreshControl
                 refreshing={refreshing}
                 onRefresh={() => searchAccounts(searchQuery, true)}
-                tintColor="#1B74BB"
+                tintColor={'#008A60'}
               />
             }
           >
@@ -326,7 +326,7 @@ export default function ViewMessagesScreen() {
 
             {searching ? (
               <View style={styles.centerBox}>
-                <ActivityIndicator size="large" color="#1B74BB" />
+                <ActivityIndicator size="large" color={'#008A60'} />
                 <Text style={styles.loadingText}>Searching accounts...</Text>
               </View>
             ) : usersPaged.items.length === 0 ? (
@@ -369,7 +369,7 @@ export default function ViewMessagesScreen() {
                       </View>
                       <View style={styles.viewBtn}>
                         <Text style={styles.viewBtnText}>Inspect</Text>
-                        <Icon name="chevron-right" size={14} color="#1B74BB" />
+                        <Icon name="chevron-right" size={14} color={'#008A60'} />
                       </View>
                     </TouchableOpacity>
                   );
@@ -387,7 +387,7 @@ export default function ViewMessagesScreen() {
               <RefreshControl
                 refreshing={loadingConvs}
                 onRefresh={() => loadConversations(selectedUser.id)}
-                tintColor="#1B74BB"
+                tintColor={'#008A60'}
               />
             }
           >
@@ -409,7 +409,7 @@ export default function ViewMessagesScreen() {
 
             {loadingConvs ? (
               <View style={styles.centerBox}>
-                <ActivityIndicator size="large" color="#1B74BB" />
+                <ActivityIndicator size="large" color={'#008A60'} />
                 <Text style={styles.loadingText}>Loading conversations...</Text>
               </View>
             ) : convsPaged.items.length === 0 ? (
@@ -444,7 +444,7 @@ export default function ViewMessagesScreen() {
                         </View>
                         <Text style={styles.userMeta} numberOfLines={2}>{lastMsg}</Text>
                       </View>
-                      <Icon name="chevron-right" size={18} color="#1B74BB" />
+                      <Icon name="chevron-right" size={18} color={'#008A60'} />
                     </TouchableOpacity>
                   );
                 })}
@@ -462,13 +462,13 @@ export default function ViewMessagesScreen() {
                 <RefreshControl
                   refreshing={loadingMsgs}
                   onRefresh={() => loadMessages(activeConv, selectedUser.id)}
-                  tintColor="#1B74BB"
+                  tintColor={'#008A60'}
                 />
               }
             >
               {loadingMsgs ? (
                 <View style={styles.centerBox}>
-                  <ActivityIndicator size="large" color="#1B74BB" />
+                  <ActivityIndicator size="large" color={'#008A60'} />
                   <Text style={styles.loadingText}>Loading messages...</Text>
                 </View>
               ) : messages.length === 0 ? (
@@ -552,11 +552,11 @@ const createStyles = (isDark: boolean) => {
       paddingHorizontal: 10,
       paddingVertical: 6,
       borderRadius: 8,
-      backgroundColor: '#1B74BB18',
+      backgroundColor: '#008A6018',
       borderWidth: 1,
-      borderColor: '#1B74BB40',
+      borderColor: '#008A6040',
     },
-    switchBtnText: { fontSize: 12, fontWeight: '700', color: '#1B74BB' },
+    switchBtnText: { fontSize: 12, fontWeight: '700', color: '#008A60' },
     auditBanner: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -625,11 +625,11 @@ const createStyles = (isDark: boolean) => {
       width: 42,
       height: 42,
       borderRadius: 21,
-      backgroundColor: '#1B74BB18',
+      backgroundColor: '#008A6018',
       alignItems: 'center',
       justifyContent: 'center',
     },
-    avatarText: { fontSize: 16, fontWeight: '800', color: '#1B74BB' },
+    avatarText: { fontSize: 16, fontWeight: '800', color: '#008A60' },
     userTopRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     userName: { fontSize: 14.5, fontWeight: '800', color: C.text, flexShrink: 1 },
     roleBadge: {
@@ -648,11 +648,11 @@ const createStyles = (isDark: boolean) => {
       paddingHorizontal: 10,
       paddingVertical: 6,
       borderRadius: 8,
-      backgroundColor: '#1B74BB15',
+      backgroundColor: '#008A6015',
       borderWidth: 1,
-      borderColor: '#1B74BB40',
+      borderColor: '#008A6040',
     },
-    viewBtnText: { fontSize: 12, fontWeight: '700', color: '#1B74BB' },
+    viewBtnText: { fontSize: 12, fontWeight: '700', color: '#008A60' },
     convHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
     convTime: { fontSize: 11, color: C.textLight },
     msgBubble: {
@@ -668,9 +668,9 @@ const createStyles = (isDark: boolean) => {
     },
     msgBubbleRight: {
       alignSelf: 'flex-end',
-      backgroundColor: '#1B74BB',
+      backgroundColor: '#008A60',
     },
-    msgSender: { fontSize: 11, fontWeight: '800', color: '#1B74BB', marginBottom: 3 },
+    msgSender: { fontSize: 11, fontWeight: '800', color: '#008A60', marginBottom: 3 },
     msgText: { fontSize: 13.5, color: C.text, lineHeight: 19 },
     msgTime: { fontSize: 10, color: C.textLight, marginTop: 4, alignSelf: 'flex-end' },
     readOnlyFooter: {
@@ -703,11 +703,11 @@ const createStyles = (isDark: boolean) => {
       borderColor: C.border,
       backgroundColor: C.bg,
     },
-    limitPillActive: { backgroundColor: '#1B74BB', borderColor: '#1B74BB' },
+    limitPillActive: { backgroundColor: '#008A60', borderColor: '#008A60' },
     limitPillText: { fontSize: 12, fontWeight: '700', color: C.textMid },
     limitPillTextActive: { color: '#FFFFFF' },
     pageNavRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-    pageBtn: { backgroundColor: '#1B74BB', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 6 },
+    pageBtn: { backgroundColor: '#008A60', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 6 },
     pageBtnDisabled: { opacity: 0.45 },
     pageBtnText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
     pageInfo: { fontSize: 12, fontWeight: '600', color: C.textMid },

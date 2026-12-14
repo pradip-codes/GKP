@@ -1,4 +1,5 @@
 const rateLimit = require('express-rate-limit');
+const { query } = require('../../config/database');
 const { error } = require('../../utils/response/response');
 
 const withdrawalOtpLimiter = rateLimit({
@@ -26,8 +27,22 @@ const validateBankDetails = (req, res, next) => {
 
 const validateWithdrawalAmount = (req, res, next) => {
   const amount = Number(req.body.amount);
-  if (!Number.isFinite(amount) || amount <= 0 || Math.round(amount * 100) !== amount * 100) return error(res, 'Amount must be a positive value with at most two decimal places');
+  if (!Number.isFinite(amount) || amount <= 0 || Math.abs(Math.round(amount * 100) - amount * 100) > 1e-6) return error(res, 'Amount must be a positive value with at most two decimal places');
   next();
 };
 
-module.exports = { withdrawalOtpLimiter, validateBankDetails, validateWithdrawalAmount };
+// Partners get req.partner from syncUser. Employees also own a wallet once an incentive is released to them.
+const attachOwnWallet = async (req, res, next) => {
+  try {
+    const role = String(req.user?.role || '').toUpperCase();
+    if (!req.partner && req.user?.id && !['ADMIN', 'SUPER_ADMIN'].includes(role)) {
+      const { rows: [owner] } = await query(`SELECT id, kyc_status FROM partner_profiles WHERE user_id = $1 LIMIT 1`, [req.user.id]);
+      if (owner) req.partner = owner;
+    }
+    next();
+  } catch (err) {
+    next(err);
+  }
+};
+
+module.exports = { withdrawalOtpLimiter, validateBankDetails, validateWithdrawalAmount, attachOwnWallet };

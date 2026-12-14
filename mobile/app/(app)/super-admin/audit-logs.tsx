@@ -23,7 +23,7 @@ import { fetchAuditLogs } from '../../../services/super-admin.service';
 import i18n from '../../../i18n';
 import { useTranslation } from 'react-i18next';
 
-const BRAND_BLUE = '#1B74BB';
+const BRAND_BLUE = '#1D4ED8';
 const PAGE_LIMIT = 15;
 
 // Exact System Action options from website AuditLogs.jsx

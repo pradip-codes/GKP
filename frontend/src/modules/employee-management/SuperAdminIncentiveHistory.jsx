@@ -33,19 +33,19 @@ export default function SuperAdminIncentiveHistory() {
 
   useEffect(() => {
     // Load employee list and bank list for filters
-    api.get('/employee-management/list?limit=500').then(res => {
-      if (res.data?.success) setEmployeeList(res.data.employees || []);
+    api.get('/employees?limit=500&lite=true').then(res => {
+      if (res.data?.success) setEmployeeList((res.data.data || []).map(e => ({ ...e, emp_code: e.emp_code || e.employee_id })));
     }).catch(() => {});
 
-    api.get('/public/banks').then(res => {
-      if (res.data?.success) setBankList(res.data.banks || []);
+    api.get('/banks/active').then(res => {
+      if (res.data?.success) setBankList(res.data.data || []);
     }).catch(() => {});
   }, []);
 
   const fetchHistory = async () => {
     setLoading(true);
     try {
-      const res = await api.get('/employee-management/incentive-history', {
+      const res = await api.get('/employees/incentive-history', {
         params: {
           year: selectedYear,
           month: selectedMonth,

@@ -65,9 +65,9 @@ ON applications(status, created_at DESC);
 Deploy the application code via AWS SSM or GitHub Actions:
 ```bash
 sudo -u ubuntu -H bash -c '
-  cd /home/ubuntu/GharKaPaisa/backend &&
-  git fetch origin master &&
-  git reset --hard origin/master &&
+  cd /home/ubuntu/GKP/backend &&
+  git fetch origin main &&
+  git reset --hard origin/main &&
   npm ci --production &&
   node --check src/server.js &&
   pm2 reload gharkapaisa-backend --update-env
@@ -83,7 +83,7 @@ Immediately after reload, verify service health across all instances:
 
 ### 1. Application HTTP Health Check
 ```bash
-curl -I -s http://localhost:5000/api/v1/health || curl -I -s http://localhost:5000/
+curl -I -s http://localhost:5000/health
 ```
 Expected: `HTTP/1.1 200 OK`
 
@@ -98,7 +98,7 @@ Inspect logs for:
 - Clean database pool initialization.
 
 ### 3. Critical API Smoke Test
-Send a synthetic authenticated request to `/api/v1/crm/applications?page=1&limit=10`:
+Send a synthetic authenticated request to `/api/v1/applications?page=1&limit=10`:
 - Confirm response status is `200 OK`.
 - Confirm response payload includes expected keys: `data`, `count`, `statusCounts`.
 - Confirm response time is under 500ms.
@@ -115,7 +115,7 @@ If the regression is caused by application code (not database schema):
 2. Roll back via AWS SSM on all EC2 instances:
    ```bash
    sudo -u ubuntu -H bash -c '
-     cd /home/ubuntu/GharKaPaisa/backend &&
+     cd /home/ubuntu/GKP/backend &&
      git reset --hard PREV_SHA &&
      pm2 reload gharkapaisa-backend --update-env
    '

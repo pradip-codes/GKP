@@ -79,7 +79,7 @@ export default function AdminDashboardScreen() {
   // Same cards as website, role-filtered (superAdminOnly hidden for operators; zero values hidden)
   const allStatCards = [
     { label: isAdministrativeOperator ? 'Total Leads' : 'Pending Leads', val: isAdministrativeOperator ? leadStats.total_leads || 0 : leadStats.pending_leads || 0, icon: 'people', color: '#F59E0B', bg: '#F59E0B15', path: '/leads' },
-    { label: "Today's Leads", val: leadStats.todays_leads || 0, icon: 'trending-up', color: '#3B82F6', bg: '#3B82F615', path: '/leads' },
+    { label: "Today's Leads", val: leadStats.todays_leads || 0, icon: 'trending-up', color: tc.primary, bg: '#EA580C15', path: '/leads' },
     { label: 'Pending KYC', val: partnerStats.pending_kyc || 0, icon: 'shield', color: '#8B5CF6', bg: '#8B5CF615', path: '/admin-partners', superAdminOnly: true },
     { label: 'Pending Withdrawals', val: withdrawalStats.pending_withdrawals || 0, icon: 'wallet', color: '#EF4444', bg: '#EF444415', path: '/admin-withdrawals', superAdminOnly: true },
     { label: 'Total Partners', val: partnerStats.total || 0, icon: 'people-circle', color: '#10B981', bg: '#10B98115', path: '/admin-partners', superAdminOnly: true },
@@ -94,7 +94,7 @@ export default function AdminDashboardScreen() {
   if (loading) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator size="large" color={'#008A60'} />
+        <ActivityIndicator size="large" color={tc.primary} />
         <Text style={{ color: textMuted, marginTop: 10 }}>{i18n.t('admin_dashboard.loading_admin_dashboard','Loading admin dashboard...')} </Text>
       </View>
     );
@@ -104,7 +104,7 @@ export default function AdminDashboardScreen() {
     <ScrollView
       style={{ flex: 1, backgroundColor: isDark ? '#0d1428' : tc.bg }}
       contentContainerStyle={{ padding: 16, paddingBottom: 120, gap: 20 }}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => fetchData(true)} colors={['#008A60']} />}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => fetchData(true)} colors={[tc.primary]} />}
     >
       {/* Top banner — "Admin Dashboard Analytics" */}
       <View style={[styles.headerCard, { backgroundColor: cardBg, borderColor: border }]}>
@@ -144,7 +144,7 @@ export default function AdminDashboardScreen() {
         return (
           <View style={[styles.section, { backgroundColor: cardBg, borderColor: border }]}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 }}>
-              <Icon name="stats-chart" size={18} color="#008A60" />
+              <Icon name="stats-chart" size={18} color={tc.primary} />
               <Text style={{ fontSize: 15, fontWeight: '900', color: textPrimary }}>Daily Analytics (14 days)</Text>
             </View>
             <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 4, height: 90 }}>
@@ -155,7 +155,7 @@ export default function AdminDashboardScreen() {
                 return (
                   <View key={i} style={{ flex: 1, alignItems: 'center', justifyContent: 'flex-end', height: '100%' }}>
                     <Text style={{ fontSize: 8, fontWeight: '700', color: textMuted, marginBottom: 2 }}>{val || ''}</Text>
-                    <View style={{ width: '70%', height: h, borderRadius: 8, backgroundColor: '#008A60' }} />
+                    <View style={{ width: '70%', height: h, borderRadius: 8, backgroundColor: tc.primary }} />
                     <Text style={{ fontSize: 8, color: textMuted, marginTop: 3 }}>{label}</Text>
                   </View>
                 );
@@ -201,7 +201,7 @@ export default function AdminDashboardScreen() {
               <View key={idx} style={[styles.pipeRow, { borderColor: border }]}>
                 <View style={{ flex: 1 }}>
                   <Text style={{ fontSize: 13, fontWeight: '700', color: textPrimary }} numberOfLines={1}>{p.first_name} {p.last_name}</Text>
-                  <Text style={{ fontSize: 10, fontWeight: '800', color: '#3B82F6' }}>{p.partner_code || p.code || ''}</Text>
+                  <Text style={{ fontSize: 10, fontWeight: '800', color: tc.primary }}>{p.partner_code || p.code || ''}</Text>
                 </View>
                 <Text style={{ fontSize: 12, fontWeight: '700', color: textMuted }}>{p.total_cases ?? p.cases ?? p.applications ?? 0} cases</Text>
                 <Text style={{ fontSize: 13, fontWeight: '800', color: '#10B981' }}>₹{parseFloat(p.total_commission || p.commission || 0).toLocaleString('en-IN')}</Text>
@@ -235,7 +235,7 @@ export default function AdminDashboardScreen() {
         ].map((a) => (
           <TouchableOpacity key={a.title} style={[styles.actionCard, { backgroundColor: cardBg, borderColor: border }]} onPress={() => router.push(a.path as any)} activeOpacity={0.75}>
             <View style={[styles.actionIconWrap, { backgroundColor: bgSecondary }]}>
-              <Icon name={a.icon} size={20} color={'#008A60'} />
+              <Icon name={a.icon} size={20} color={tc.primary} />
             </View>
             <View style={{ flex: 1, marginLeft: 12 }}>
               <Text style={{ fontSize: 14, fontWeight: '700', color: textPrimary }}>{a.title}</Text>

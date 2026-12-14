@@ -20,6 +20,9 @@ const DEFAULT_COMMISSIONS = [];
 const DEFAULT_PARTNERS = [];
 const DEFAULT_LEDGER = [];
 
+// Only the newest request may fill the screen, so a slow answer cannot undo a later search
+const latestRequest = { no: 0 };
+
 export default function ManageWallet() {
   const { C, isDark } = useTheme();
   const S = makeS(C);
@@ -99,6 +102,7 @@ export default function ManageWallet() {
   const [manualAdjModal, setManualAdjModal] = useState(false);
   const [addFundsModal, setAddFundsModal] = useState(false);
   const [selectedItem, setSelectedItem] = useState(null);
+  const [releasedCommissions, setReleasedCommissions] = useState([]);
   const [viewDetailModalItem, setViewDetailModalItem] = useState(null);
   const [rejectModalItem, setRejectModalItem] = useState(null); // { item, type, reason }
   const [activeFullViewModal, setActiveFullViewModal] = useState(null);
@@ -159,14 +163,18 @@ export default function ManageWallet() {
     return hay.includes(key);
   };
 
-  const matchesUserFilter = (item) => {
+  // These lists are searched by the server, which also looks at columns the rows do not carry
+  const SERVER_SEARCHED = ['withdrawal', 'commission', 'ledger', 'incentive', 'team'];
+
+  const matchesUserFilter = (item, kind) => {
     const q = (filters.userSearch || '').trim().toLowerCase();
-    if (!q) return true;
+    if (!q || SERVER_SEARCHED.includes(kind)) return true;
     const hay = [
       item.user_name, item.first_name, item.last_name, item.partner_code,
       item.emp_code, item.employee_name, item.employee_code, item.name,
       item.mobile, item.email, item.id, item.app_number,
-      item.customer_name, item.application_number, item.requested_by_name, item.requested_by_email
+      item.customer_name, item.application_number, item.requested_by_name, item.requested_by_email,
+      item.reference_number, item.partner_id, item.notes
     ].filter(Boolean).join(' ').toLowerCase();
     return hay.includes(q);
   };
@@ -186,20 +194,22 @@ export default function ManageWallet() {
       matchesStatusFilter(item.status ?? item.state, kind) &&
       matchesTxnTypeFilter(item, kind) &&
       matchesProductFilter(item, kind) &&
-      matchesUserFilter(item)
+      matchesUserFilter(item, kind)
     );
   };
 
   const fetchAllDashboardData = useCallback(async () => {
+    const requestNo = ++latestRequest.no;
     setLoading(true);
     try {
       const queryParams = { 
         limit: 500, 
         from_date: filters.fromDate, 
-        to_date: filters.toDate 
+        to_date: filters.toDate,
+        search: filters.userSearch.trim() || undefined
       };
 
-      const [wRes, fRes, cRes, pRes, lRes, rRes, tRes, rzRes, incRes] = await Promise.allSettled([
+      const [wRes, fRes, cRes, pRes, lRes, rRes, tRes, rzRes, incRes, relRes] = await Promise.allSettled([
         api.get('/wallet/admin/withdrawals', { params: { ...queryParams, status: 'all' } }),
         api.get('/wallet/admin/fund-requests', { params: queryParams }),
         api.get('/wallet/admin/commissions/pending', { params: queryParams }),
@@ -215,14 +225,17 @@ export default function ManageWallet() {
             startDate: filters.fromDate || undefined,
             endDate: filters.toDate || undefined,
             role: filters.role !== 'all' ? filters.role : undefined,
-            search: filters.userSearch || undefined
+            search: filters.userSearch.trim() || undefined
           }
-        })
+        }),
+        api.get('/wallet/admin/commissions/approved', { params: queryParams })
       ]);
+      if (requestNo !== latestRequest.no) return;
 
       const wData = wRes.status === 'fulfilled' ? (wRes.value?.data?.data || wRes.value?.data || []) : [];
       const fData = fRes.status === 'fulfilled' ? (fRes.value?.data?.data || fRes.value?.data || []) : [];
       const cData = cRes.status === 'fulfilled' ? (cRes.value?.data?.data || cRes.value?.data || []) : [];
+      const relData = relRes.status === 'fulfilled' ? (relRes.value?.data?.data || []) : [];
       const pData = pRes.status === 'fulfilled' ? (pRes.value?.data?.data || pRes.value?.data || []) : [];
       const lData = lRes.status === 'fulfilled' ? (lRes.value?.data?.data || lRes.value?.data || []) : [];
       const rData = rRes.status === 'fulfilled' ? (rRes.value?.data?.data || rRes.value?.data || null) : null;
@@ -242,6 +255,7 @@ export default function ManageWallet() {
       setWithdrawals(applyClientFilters(wData, 'requested_at', 'withdrawal'));
       setAddFundsReqs(applyClientFilters(fData, 'created_at', 'fund'));
       setPendingCommissions(applyClientFilters(cData, 'created_at', 'commission'));
+      setReleasedCommissions(applyClientFilters(relData, 'released_at', 'commission'));
       setPartnersOverview(applyClientFilters(pData, null, 'partner'));
       setLedgerEntries(applyClientFilters(lData, 'created_at', 'ledger'));
       setTeamCommissions(tData && typeof tData === 'object'
@@ -260,21 +274,22 @@ export default function ManageWallet() {
     } catch (e) {
       console.error('Error loading wallet settlement data', e);
     } finally {
-      setLoading(false);
+      if (requestNo === latestRequest.no) setLoading(false);
     }
   }, [filters.fromDate, filters.toDate, filters.role, filters.userSearch, filters.status, filters.txnType, filters.product]);
 
   const handleReleaseIncentivePayout = async (incentiveId) => {
+    if (!window.confirm("Release this incentive? The money is added to the employee's wallet and cannot be taken back here.")) return;
     setActionLoading(true);
     try {
       const refNo = `REL-${Date.now().toString(36).toUpperCase()}`;
       const res = await api.post(`/employees/incentives/${incentiveId}/update-status`, {
         status: 'RELEASE',
         payment_reference: refNo,
-        payment_method: 'BANK_TRANSFER'
+        payment_method: 'WALLET'
       });
       if (res.data?.success) {
-        showToast(`Incentive payout released successfully! Ref: ${refNo}`, 'success');
+        showToast(res.data.message || `Incentive released to the employee's wallet. Ref: ${refNo}`, 'success');
         fetchAllDashboardData();
       }
     } catch (err) {
@@ -309,7 +324,7 @@ export default function ManageWallet() {
       showToast('Please select at least one incentive transaction to release.', 'error');
       return;
     }
-    if (!window.confirm(`Are you sure you want to BULK RELEASE ${selectedIncentives.length} incentive payout(s)?`)) return;
+    if (!window.confirm(`Release ${selectedIncentives.length} incentive(s)? The money is added to each employee's wallet and cannot be taken back here.`)) return;
     setActionLoading(true);
     try {
       const refNo = `BATCH-${Date.now().toString(36).toUpperCase()}`;
@@ -317,7 +332,7 @@ export default function ManageWallet() {
         incentive_ids: selectedIncentives,
         status: 'RELEASE',
         payment_reference: refNo,
-        payment_method: 'BANK_TRANSFER'
+        payment_method: 'WALLET'
       });
       if (res.data?.success) {
         showToast(`Bulk Release Success: ${res.data.message || `${selectedIncentives.length} payouts released`}`, 'success');
@@ -332,9 +347,10 @@ export default function ManageWallet() {
   };
 
   useEffect(() => {
+    // Wait until typing in the search box pauses
     const timer = setTimeout(() => {
       fetchAllDashboardData();
-    }, 0);
+    }, filters.userSearch ? 400 : 0);
     // Real-time polling every 30 seconds for live updates
     const interval = setInterval(() => {
       fetchAllDashboardData();
@@ -343,7 +359,7 @@ export default function ManageWallet() {
       clearTimeout(timer);
       clearInterval(interval);
     };
-  }, [fetchAllDashboardData]);
+  }, [fetchAllDashboardData, filters.userSearch]);
 
   const exportCSVReport = (tab) => {
     let dataToExport;
@@ -393,6 +409,9 @@ export default function ManageWallet() {
       dataToExport = (teamCommissions.transactions || []).map(t => ({
         'Transaction ID': t.id,
         'App Number': t.app_number || '',
+        'Product ID': t.product_id || '',
+        'Product': t.product_name || '',
+        'Customer Name': t.customer_name || '',
         'Child Partner': `${t.child_partner_name || ''} (${t.child_partner_code || ''})`,
         'Parent Partner': `${t.parent_partner_name || ''} (${t.parent_partner_code || ''})`,
         'Amount': t.amount || 0,
@@ -406,7 +425,9 @@ export default function ManageWallet() {
         'Employee Code': inc.emp_code || '',
         'Role': inc.role || '',
         'Application Number': inc.app_number || '',
+        'Product ID': inc.product_id || '',
         'Product': inc.product_name || '',
+        'Bank': inc.bank_name || '',
         'Customer Name': inc.customer_name || '',
         'Customer Mobile': inc.customer_mobile || '',
         'Earned Amount': inc.incentive_earned || 0,
@@ -416,10 +437,19 @@ export default function ManageWallet() {
         'Date': inc.created_at || ''
       }));
     } else {
-      dataToExport = pendingCommissions.map(c => ({
+      dataToExport = (activeTabName === 'commissions' && commissionSubTab === 'approved' ? releasedCommissions : pendingCommissions).map(c => ({
         'Transaction ID': c.id,
         'Partner': c.user_name || `${c.first_name || ''} ${c.last_name || ''}`.trim() || c.partner_code || 'Partner',
+        'Partner Code': c.partner_code || '',
+        'Application Number': c.app_number || '',
+        'Product ID': c.product_id || '',
+        'Product': c.product_name || '',
+        'Bank': c.bank_name || '',
+        'Customer Name': c.customer_name || '',
+        'Customer Mobile': c.customer_mobile || '',
+        'Type': c.transaction_type || '',
         'Amount': c.credit || c.amount || 0,
+        'Status': c.status || '',
         'Description': c.description || '',
         'Date': c.created_at || ''
       }));
@@ -532,12 +562,13 @@ export default function ManageWallet() {
   const handleProcessPayout = async (id) => {
     setActionLoading(true);
     try {
-      await api.post(`/wallet/admin/withdrawals/${id}/process`, { action: 'transfer', approved: true });
-      showToast(`Payout processed via Razorpay for withdrawal ${id}!`, 'success');
+      const res = await api.post(`/wallet/admin/withdrawals/${id}/process`, { action: 'transfer', approved: true });
+      showToast(res.data?.message || `Payment sent through RazorpayX for withdrawal ${id}`, 'success');
       setSelectedItem(null);
       fetchAllDashboardData();
     } catch (err) {
       showToast(err.response?.data?.message || `Payout processing failed for ${id}`, 'error');
+      fetchAllDashboardData();
     } finally {
       setActionLoading(false);
     }
@@ -702,6 +733,27 @@ export default function ManageWallet() {
         </div>
       </div>
 
+      {/* ── TRANSACTION SEARCH ── */}
+      <div style={{ position: 'relative' }}>
+        <MdSearch size={20} style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', color: C.textLight }} />
+        <input
+          type="text"
+          aria-label="Search transactions"
+          placeholder="Search by product ID, employee or partner name, or transaction ID"
+          value={filters.userSearch}
+          onChange={e => setFilters({ ...filters, userSearch: e.target.value })}
+          style={{ ...S.input, width: '100%', boxSizing: 'border-box', padding: '12px 84px 12px 42px', borderRadius: '12px', fontSize: '13.5px' }}
+        />
+        {filters.userSearch && (
+          <button
+            onClick={() => setFilters({ ...filters, userSearch: '' })}
+            style={{ position: 'absolute', right: '10px', top: '50%', transform: 'translateY(-50%)', background: 'transparent', border: 'none', color: C.textLight, fontSize: '12.5px', fontWeight: 700, cursor: 'pointer' }}
+          >
+            Clear
+          </button>
+        )}
+      </div>
+
       {/* ── GLOBAL FILTERS BAR ── */}
       {showFilterBar && (
         <div style={{ ...S.card, padding: '16px', borderRadius: '14px', background: isDark ? '#18181B' : '#FFF', border: `1px solid ${C.border}`, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '12px', alignItems: 'center' }}>
@@ -760,11 +812,6 @@ export default function ManageWallet() {
             </select>
           </div>
 
-          <div>
-            <label style={{ fontSize: '11px', fontWeight: 800, color: C.textLight, display: 'block', marginBottom: '4px' }}>SEARCH USER</label>
-            <input type="text" placeholder="ID or Name..." style={{ ...S.input, padding: '6px 10px', fontSize: '12px' }} value={filters.userSearch} onChange={e => setFilters({ ...filters, userSearch: e.target.value })} />
-          </div>
-
           <div style={{ display: 'flex', gap: '8px', marginTop: '16px' }}>
             <button onClick={() => setFilters({ fromDate: '2026-08-01', toDate: new Date().toISOString().split('T')[0], role: 'all', userSearch: '', status: 'all', txnType: 'all', product: 'all', bank: 'all' })} style={{ ...S.btn('outline'), padding: '6px 12px', fontSize: '12px' }}>Reset</button>
             <button onClick={fetchAllDashboardData} style={{ ...S.btn('primary'), background: C.teal, padding: '6px 14px', fontSize: '12px' }}>Apply Filter</button>
@@ -807,13 +854,7 @@ export default function ManageWallet() {
           <div>
             <h3 style={{ fontSize: '18px', fontWeight: 900, color: C.green, margin: 0, letterSpacing: '-0.5px' }}>
               ₹{(() => {
-                const approvedComms = (Array.isArray(ledgerEntries) ? ledgerEntries : []).filter(l => {
-                  const isCredit = (l.type === 'Credited' || parseFloat(l.credit || 0) > 0 || (l.transaction_type || '').toLowerCase().includes('commission'));
-                  const statusStr = (l.status || '').toLowerCase();
-                  const isApproved = statusStr.includes('approved') || statusStr.includes('released') || statusStr.includes('completed') || statusStr.includes('credited') || statusStr.includes('success');
-                  return isCredit && isApproved;
-                });
-                const sum = approvedComms.reduce((acc, c) => acc + parseFloat(c.credit || c.amount || 0), 0);
+                const sum = releasedCommissions.reduce((acc, c) => acc + parseFloat(c.credit || c.amount || 0), 0);
                 return sum.toLocaleString('en-IN', { minimumFractionDigits: 2 });
               })()}
             </h3>
@@ -1081,8 +1122,8 @@ export default function ManageWallet() {
                             </td>
                             <td style={{ padding: '12px 8px', color: C.textLight }}>{roleName}</td>
                             <td style={{ padding: '12px 8px', fontSize: '11.5px' }}>
-                              <div style={{ fontWeight: 600 }}>{w.bank_name || 'HDFC Bank'}</div>
-                              <div style={{ color: C.textLight, fontSize: '10.5px' }}>A/c: {w.account_number || '•••• 8911'} | IFSC: {w.ifsc_code || 'HDFC0001234'}</div>
+                              <div style={{ fontWeight: 600 }}>{w.bank_name || 'N/A'}</div>
+                              <div style={{ color: C.textLight, fontSize: '10.5px' }}>A/c: {w.account_number || 'N/A'} | IFSC: {w.ifsc_code || 'N/A'}</div>
                             </td>
                             <td style={{ padding: '12px 8px', textAlign: 'right', fontWeight: 900, color: C.text, fontSize: '13.5px' }}>₹{amt.toLocaleString('en-IN')}</td>
                             <td style={{ padding: '12px 8px', textAlign: 'center' }}>
@@ -1377,7 +1418,7 @@ export default function ManageWallet() {
                 </div>
               </div>
               <div style={{ background: isDark ? '#27272A' : '#eff6ff', border: `1px solid ${isDark ? '#3F3F46' : '#bfdbfe'}`, padding: '12px 14px', borderRadius: '12px' }}>
-                <span style={{ fontSize: '11px', fontWeight: 800, color: '#2563eb', textTransform: 'uppercase' }}>Paid / Released</span>
+                <span style={{ fontSize: '11px', fontWeight: 800, color: '#2563eb', textTransform: 'uppercase' }}>Released</span>
                 <div style={{ fontSize: '18px', fontWeight: 900, color: '#2563eb', marginTop: '2px' }}>
                   ₹{(parseFloat(employeeIncentives.kpi?.total_paid || 0) || (employeeIncentives.paid || []).reduce((a, b) => a + parseFloat(b.incentive_paid || b.incentive_earned || 0), 0)).toLocaleString('en-IN')}
                 </div>
@@ -1394,7 +1435,7 @@ export default function ManageWallet() {
             <div style={{ display: 'flex', gap: '10px', borderBottom: `1px solid ${C.border}`, paddingBottom: '10px', flexWrap: 'wrap' }}>
               {[
                 { id: 'pending', label: 'Pending Release', count: (employeeIncentives.pending || []).length },
-                { id: 'paid', label: 'Released & Paid', count: (employeeIncentives.paid || []).length },
+                { id: 'paid', label: 'Released', count: (employeeIncentives.paid || []).length },
                 { id: 'all', label: 'All Transactions', count: (employeeIncentives.all || []).length }
               ].map(st => (
                 <button
@@ -1428,7 +1469,7 @@ export default function ManageWallet() {
                 <MdSearch size={18} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: C.textLight }} />
                 <input
                   type="text"
-                  placeholder="Filter by employee name, code, app ID, customer..."
+                  placeholder="Filter by product ID, employee, transaction ID, app ID..."
                   value={incentiveSearch}
                   onChange={e => setIncentiveSearch(e.target.value)}
                   style={{
@@ -1503,13 +1544,10 @@ export default function ManageWallet() {
 
                     if (incentiveSearch.trim()) {
                       const q = incentiveSearch.toLowerCase().trim();
-                      list = list.filter(r =>
-                        (r.employee_name || '').toLowerCase().includes(q) ||
-                        (r.emp_code || '').toLowerCase().includes(q) ||
-                        (r.app_number || '').toLowerCase().includes(q) ||
-                        (r.customer_name || '').toLowerCase().includes(q) ||
-                        (r.product_name || '').toLowerCase().includes(q)
-                      );
+                      list = list.filter(r => [
+                        r.employee_name, r.emp_code, r.app_number, r.customer_name, r.product_name,
+                        r.product_id, r.incentive_id, r.wallet_transaction_id, r.payment_reference
+                      ].some(v => String(v || '').toLowerCase().includes(q)));
                     }
 
                     if (list.length === 0) {
@@ -1565,7 +1603,8 @@ export default function ManageWallet() {
                           </td>
                           <td style={{ padding: '12px 8px', fontSize: '11.5px', color: C.text }}>
                             <div style={{ fontWeight: 600 }}>{row.product_name || 'Credit Card'}</div>
-                            <span style={{ color: C.textLight, fontSize: '10px' }}>{row.bank_name || ''}</span>
+                            <span style={{ color: C.textLight, fontSize: '10px', display: 'block' }}>{row.bank_name || ''}</span>
+                            <span style={{ color: C.textLight, fontSize: '10px' }}>Product ID: <span title={row.product_id || ''} style={{ fontFamily: 'monospace' }}>{row.product_id ? row.product_id.slice(0, 8) : 'N/A'}</span></span>
                           </td>
                           <td style={{ padding: '12px 8px', textAlign: 'right', fontWeight: 900, color: '#3b82f6', fontSize: '13.5px' }}>
                             ₹{parseFloat(row.incentive_earned || row.amount || 0).toLocaleString('en-IN')}
@@ -1773,21 +1812,7 @@ export default function ManageWallet() {
               >
                 <span>Approved & Released</span>
                 <span style={{ background: commissionSubTab === 'approved' ? 'rgba(255,255,255,0.25)' : (isDark ? '#3F3F46' : '#E2E8F0'), padding: '2px 8px', borderRadius: '12px', fontSize: '11px' }}>
-                  {(Array.isArray(ledgerEntries) ? ledgerEntries : []).filter(l => {
-                    const st = (l.status || '').toLowerCase();
-                    const tt = (l.transaction_type || '').toUpperCase();
-                    const desc = (l.description || '').toLowerCase();
-                    const amt = parseFloat(l.credit || l.amount || 0);
-
-                    if (st.includes('pending') || st.includes('reject')) return false;
-
-                    const isReleaseTxn = tt === 'COMMISSION_RELEASE' || tt === 'COMMISSION_RELEASED' || tt === 'COMMISSION_CREDIT';
-                    const isCreditTxn = (l.type === 'Credited' || amt > 0) && 
-                      (desc.includes('commission') || desc.includes('incentive') || desc.includes('release') || tt.includes('COMMISSION') || tt.includes('INCENTIVE'));
-                    const isValidStatus = st.includes('approved') || st.includes('released') || st.includes('completed') || st.includes('success') || st.includes('credited') || st.includes('settled') || st === '' || !st;
-
-                    return (isReleaseTxn || isCreditTxn) && (isReleaseTxn || isValidStatus);
-                  }).length}
+                  {releasedCommissions.length}
                 </span>
               </button>
             </div>
@@ -1833,7 +1858,10 @@ export default function ManageWallet() {
                                 {c.app_number ? `#${c.app_number.replace(/^#/, '')}` : `#APP-${c.id?.slice(0, 8)}`}
                               </div>
                               <div style={{ color: C.text, fontSize: '11.5px', fontWeight: 600 }}>
-                                {c.product_name || c.product || 'Credit Card Application'}
+                                {c.product_name || 'N/A'}
+                              </div>
+                              <div style={{ fontSize: '10.5px', color: C.textLight }}>
+                                {c.bank_name ? `${c.bank_name} • ` : ''}Product ID: <span title={c.product_id || ''} style={{ fontFamily: 'monospace' }}>{c.product_id ? c.product_id.slice(0, 8) : 'N/A'}</span>
                               </div>
                             </td>
 
@@ -1864,7 +1892,7 @@ export default function ManageWallet() {
                             {/* 6. Status */}
                             <td style={{ padding: '12px 8px', textAlign: 'center' }}>
                               <span style={{ background: '#FEF3C7', color: '#D97706', padding: '4px 10px', borderRadius: '10px', fontWeight: 800, fontSize: '10.5px' }}>
-                                pending
+                                {(c.status || 'pending').toLowerCase()}
                               </span>
                             </td>
 
@@ -1878,10 +1906,16 @@ export default function ManageWallet() {
                                   RELEASE
                                 </button>
                                 <button
-                                  onClick={() => handleRejectCommission(c.id, 'Held by admin')}
+                                  onClick={() => setRejectModalItem({ item: c, type: 'commission', reason: '' })}
+                                  style={{ background: 'none', color: '#EF4444', border: '1px solid #EF4444', borderRadius: '6px', padding: '5px 10px', fontSize: '11px', fontWeight: 800, cursor: 'pointer' }}
+                                >
+                                  REJECT
+                                </button>
+                                <button
+                                  onClick={() => setViewDetailModalItem({ ...c, type: 'commission' })}
                                   style={{ background: isDark ? '#27272A' : '#E2E8F0', color: C.text, border: 'none', borderRadius: '6px', padding: '5px 10px', fontSize: '11px', fontWeight: 800, cursor: 'pointer' }}
                                 >
-                                  HOLD
+                                  VIEW
                                 </button>
                               </div>
                             </td>
@@ -1911,21 +1945,7 @@ export default function ManageWallet() {
                   </thead>
                   <tbody>
                     {(() => {
-                      const approvedList = (Array.isArray(ledgerEntries) ? ledgerEntries : []).filter(l => {
-                        const st = (l.status || '').toLowerCase();
-                        const tt = (l.transaction_type || '').toUpperCase();
-                        const desc = (l.description || '').toLowerCase();
-                        const amt = parseFloat(l.credit || l.amount || 0);
-
-                        if (st.includes('pending') || st.includes('reject')) return false;
-
-                        const isReleaseTxn = tt === 'COMMISSION_RELEASE' || tt === 'COMMISSION_RELEASED' || tt === 'COMMISSION_CREDIT';
-                        const isCreditTxn = (l.type === 'Credited' || amt > 0) && 
-                          (desc.includes('commission') || desc.includes('incentive') || desc.includes('release') || tt.includes('COMMISSION') || tt.includes('INCENTIVE'));
-                        const isValidStatus = st.includes('approved') || st.includes('released') || st.includes('completed') || st.includes('success') || st.includes('credited') || st.includes('settled') || st === '' || !st;
-
-                        return (isReleaseTxn || isCreditTxn) && (isReleaseTxn || isValidStatus);
-                      });
+                      const approvedList = releasedCommissions;
 
                       if (approvedList.length === 0) {
                         return (
@@ -1949,20 +1969,23 @@ export default function ManageWallet() {
                                 {c.app_number ? `#${c.app_number.replace(/^#/, '')}` : `#APP-${c.id?.slice(0, 8)}`}
                               </div>
                               <div style={{ color: C.text, fontSize: '11.5px', fontWeight: 600 }}>
-                                {c.product_name || c.product || 'Tata Neu Infinity HDFC Bank Credit Card'}
+                                {c.product_name || 'N/A'}
+                              </div>
+                              <div style={{ fontSize: '10.5px', color: C.textLight }}>
+                                {c.bank_name ? `${c.bank_name} • ` : ''}Product ID: <span title={c.product_id || ''} style={{ fontFamily: 'monospace' }}>{c.product_id ? c.product_id.slice(0, 8) : 'N/A'}</span>
                               </div>
                             </td>
 
                             {/* 2. Customer */}
                             <td style={{ padding: '12px 8px', color: C.text }}>
-                              <div style={{ fontWeight: 700 }}>{c.customer_name || 'sanap pratap'}</div>
-                              <div style={{ fontSize: '10.5px', color: C.textLight }}>{c.customer_mobile || c.mobile || '8010447825'}</div>
+                              <div style={{ fontWeight: 700 }}>{c.customer_name || 'N/A'}</div>
+                              <div style={{ fontSize: '10.5px', color: C.textLight }}>{c.customer_mobile || 'N/A'}</div>
                             </td>
 
                             {/* 3. Partner */}
                             <td style={{ padding: '12px 8px', color: C.text }}>
                               <div style={{ fontWeight: 700 }}>{userName}</div>
-                              <span style={{ fontSize: '10.5px', color: C.teal, fontWeight: 800 }}>{c.partner_code || 'AG01019'}</span>
+                              <span style={{ fontSize: '10.5px', color: C.teal, fontWeight: 800 }}>{c.partner_code || 'N/A'}</span>
                             </td>
 
                             {/* 4. Process Type */}
@@ -1980,15 +2003,18 @@ export default function ManageWallet() {
                             {/* 6. Status */}
                             <td style={{ padding: '12px 8px', textAlign: 'center' }}>
                               <span style={{ background: '#dbeafe', color: '#1d4ed8', padding: '4px 10px', borderRadius: '10px', fontWeight: 800, fontSize: '10.5px' }}>
-                                released
+                                {(c.status || 'released').toLowerCase()}
                               </span>
                             </td>
 
                             {/* 7. Action */}
                             <td style={{ padding: '12px 8px', textAlign: 'center' }}>
-                              <span style={{ background: '#eff6ff', color: '#1d4ed8', padding: '4px 10px', borderRadius: '6px', fontWeight: 800, fontSize: '11px' }}>
-                                Wallet Credited
-                              </span>
+                                <button
+                                  onClick={() => setViewDetailModalItem({ ...c, type: 'commission' })}
+                                  style={{ background: isDark ? '#27272A' : '#E2E8F0', color: C.text, border: 'none', borderRadius: '6px', padding: '5px 10px', fontSize: '11px', fontWeight: 800, cursor: 'pointer' }}
+                                >
+                                  VIEW
+                                </button>
                             </td>
                           </tr>
                         );
@@ -2246,14 +2272,14 @@ export default function ManageWallet() {
       {/* ── MODAL: VIEW DETAILED RECORD ── */}
       {viewDetailModalItem && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 99999, padding: '16px' }}>
-          <div style={{ ...S.card, background: isDark ? '#18181B' : C.card, maxWidth: '540px', width: '100%', padding: '24px', borderRadius: '16px', border: `1px solid ${C.border}`, boxShadow: '0 20px 25px -5px rgba(0,0,0,0.3)' }}>
+          <div style={{ ...S.card, background: isDark ? '#18181B' : C.card, maxWidth: '540px', width: '100%', maxHeight: '90vh', overflowY: 'auto', padding: '24px', borderRadius: '16px', border: `1px solid ${C.border}`, boxShadow: '0 20px 25px -5px rgba(0,0,0,0.3)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', borderBottom: `1px solid ${C.border}`, paddingBottom: '12px' }}>
               <div>
                 <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 900, color: C.text }}>
                   Transaction Details & Comprehensive Oversight
                 </h3>
                 <span style={{ fontSize: '11px', color: C.textLight, fontWeight: 700 }}>
-                  ID: <span style={{ fontFamily: 'monospace' }}>{viewDetailModalItem.id}</span>
+                  ID: <span style={{ fontFamily: 'monospace' }}>{viewDetailModalItem.incentive_id || viewDetailModalItem.id}</span>
                 </span>
               </div>
               <button onClick={() => setViewDetailModalItem(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: C.textLight, fontSize: '18px', fontWeight: 900 }}>✕</button>
@@ -2294,36 +2320,50 @@ export default function ManageWallet() {
                 </div>
               </div>
 
-              {viewDetailModalItem.type === 'incentive' && (
+              {['incentive', 'commission'].includes(viewDetailModalItem.type) && (
                 <div style={{ padding: '10px 14px', borderRadius: '8px', background: isDark ? '#27272A' : '#F8FAFC', border: `1px solid ${C.border}`, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
-                  <div><strong>Application:</strong> #{viewDetailModalItem.app_number || 'N/A'}</div>
-                  <div><strong>Product:</strong> {viewDetailModalItem.product_name || 'Credit Card'}</div>
-                  <div><strong>Customer:</strong> {viewDetailModalItem.customer_name || 'Customer'}</div>
-                  <div><strong>Mobile:</strong> {viewDetailModalItem.customer_mobile || 'N/A'}</div>
-                  {viewDetailModalItem.payment_reference && (
-                    <div style={{ gridColumn: 'span 2' }}><strong>Payment Reference:</strong> <span style={{ fontFamily: 'monospace' }}>{viewDetailModalItem.payment_reference}</span></div>
-                  )}
+                  {[
+                    ['Product', viewDetailModalItem.product_name],
+                    ['Bank', viewDetailModalItem.bank_name],
+                    ['Product ID', viewDetailModalItem.product_id, true],
+                    ['Application No.', viewDetailModalItem.app_number],
+                    ['Application Status', viewDetailModalItem.application_status],
+                    ['Customer', viewDetailModalItem.customer_name],
+                    ['Customer Mobile', viewDetailModalItem.customer_mobile],
+                    ['Process Type', viewDetailModalItem.process_type],
+                    ['Transaction Type', viewDetailModalItem.transaction_type],
+                    ...(viewDetailModalItem.type === 'incentive' ? [
+                      ['Released Amount', `₹${parseFloat(viewDetailModalItem.incentive_paid || 0).toLocaleString('en-IN')}`],
+                      ['Incentive ID', viewDetailModalItem.incentive_id, true],
+                      ['Wallet Transaction ID', viewDetailModalItem.wallet_transaction_id, true],
+                      ['Payment Method', viewDetailModalItem.payment_method],
+                      ['Payment Reference', viewDetailModalItem.payment_reference, true],
+                      ['Released At', (viewDetailModalItem.released_at || viewDetailModalItem.paid_at) ? new Date(viewDetailModalItem.released_at || viewDetailModalItem.paid_at).toLocaleString('en-IN') : null],
+                      ['Manager', viewDetailModalItem.manager_name],
+                      ['Team Leader', viewDetailModalItem.team_leader_name],
+                    ] : [
+                      ['Released At', viewDetailModalItem.released_at ? new Date(viewDetailModalItem.released_at).toLocaleString('en-IN') : null],
+                      ['Reference', viewDetailModalItem.reference_number, true],
+                      ['Description', viewDetailModalItem.description, true],
+                    ])
+                  ].map(([label, value, wide]) => (
+                    <div key={label} style={{ gridColumn: wide ? 'span 2' : 'auto', overflowWrap: 'anywhere' }}>
+                      <strong>{label}:</strong> {value || 'N/A'}
+                    </div>
+                  ))}
                   {viewDetailModalItem.hold_reason && (
                     <div style={{ gridColumn: 'span 2', color: '#8B5CF6' }}><strong>Hold Reason:</strong> {viewDetailModalItem.hold_reason}</div>
                   )}
                 </div>
               )}
 
-              {viewDetailModalItem.bank_name && viewDetailModalItem.type !== 'incentive' && (
+              {viewDetailModalItem.bank_name && !['incentive', 'commission'].includes(viewDetailModalItem.type) && (
                 <div style={{ padding: '10px 14px', borderRadius: '8px', background: isDark ? '#27272A' : '#F8FAFC', border: `1px solid ${C.border}` }}>
                   <span style={{ fontSize: '11px', color: C.textLight, display: 'block', fontWeight: 700 }}>Bank Settlement Account</span>
                   <div><strong>Bank:</strong> {viewDetailModalItem.bank_name}</div>
                   <div><strong>Account Number:</strong> {viewDetailModalItem.account_number || 'N/A'}</div>
                   <div><strong>IFSC Code:</strong> {viewDetailModalItem.ifsc_code || 'N/A'}</div>
                   {viewDetailModalItem.upi_id && <div><strong>UPI ID:</strong> {viewDetailModalItem.upi_id}</div>}
-                </div>
-              )}
-
-              {viewDetailModalItem.product && viewDetailModalItem.type !== 'incentive' && (
-                <div style={{ padding: '10px 14px', borderRadius: '8px', background: isDark ? '#27272A' : '#F8FAFC', border: `1px solid ${C.border}` }}>
-                  <span style={{ fontSize: '11px', color: C.textLight, display: 'block', fontWeight: 700 }}>Product / Application Source</span>
-                  <div><strong>Product Name:</strong> {viewDetailModalItem.product}</div>
-                  {viewDetailModalItem.lead_id && <div><strong>Lead ID:</strong> #{viewDetailModalItem.lead_id}</div>}
                 </div>
               )}
 
@@ -2355,7 +2395,7 @@ export default function ManageWallet() {
                     }}
                     style={{ ...S.btn('primary'), background: '#3b82f6', color: '#FFF', padding: '8px 18px', borderRadius: '8px', fontWeight: 900 }}
                   >
-                    ✅ Release Incentive Payout
+                    ✅ Release to Wallet
                   </button>
                   {!['HOLD', 'ON_HOLD', 'HELD'].some(h => (viewDetailModalItem.status || '').toUpperCase().includes(h)) && (
                     <button
@@ -2833,9 +2873,9 @@ export default function ManageWallet() {
                             <td style={{ padding: '14px 10px', fontWeight: 900, color: C.teal, fontFamily: 'monospace' }}>{c.id}</td>
                             <td style={{ padding: '14px 10px', fontWeight: 800 }}>{userName}</td>
                             <td style={{ padding: '14px 10px', color: C.textLight, fontWeight: 700 }}>{c.role || 'Partner'}</td>
-                            <td style={{ padding: '14px 10px', color: C.text, fontWeight: 600 }}>{c.product || 'Lead Commission'}</td>
+                            <td style={{ padding: '14px 10px', color: C.text, fontWeight: 600 }}>{c.product_name || 'N/A'}{c.app_number ? ` (#${String(c.app_number).replace(/^#/, '')})` : ''}</td>
                             <td style={{ padding: '14px 10px', color: C.textLight, fontSize: '12px' }}>
-                              {c.requested_at ? new Date(c.requested_at).toLocaleString('en-IN') : 'N/A'}
+                              {c.created_at ? new Date(c.created_at).toLocaleString('en-IN') : 'N/A'}
                             </td>
                             <td style={{ padding: '14px 10px', textAlign: 'right', fontWeight: 900, color: C.green, fontSize: '15px' }}>+₹{amt.toLocaleString('en-IN')}</td>
                             <td style={{ padding: '14px 10px', textAlign: 'center' }}>

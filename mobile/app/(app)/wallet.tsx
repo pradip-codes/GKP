@@ -14,6 +14,7 @@ import {
 import { useRouter } from 'expo-router';
 import { Icon } from '../../components/Icon';
 import { useTheme } from '../../contexts/ThemeContext';
+import { useAuth } from '../../contexts/AuthContext';
 import { colors as baseColors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { spacing } from '../../theme/spacing';
@@ -47,6 +48,9 @@ export default function WalletScreen() {
   useTranslation(); // subscribe to language changes
   const router = useRouter();
   const { colors, isDark } = useTheme();
+  // Employees use the same wallet for their released incentives
+  const { userRole } = useAuth();
+  const isPartnerAccount = ['PARTNER', 'TEAM_MEMBER'].includes(String(userRole || '').toUpperCase());
   const styles = React.useMemo(() => createStyles(colors, isDark), [colors, isDark]);
 
   const [activeTab, setActiveTab] = useState('overview');
@@ -130,13 +134,14 @@ export default function WalletScreen() {
   }, []);
 
   const fetchKyc = useCallback(async () => {
+    if (!isPartnerAccount) return;
     try {
       const res = await fetchPartnerKycStatus();
       if (res?.success) setKycStatus(res.data?.kyc_status || '');
     } catch (e) {
       /* non-blocking */
     }
-  }, []);
+  }, [isPartnerAccount]);
 
   const fetchAllData = useCallback(async (isRefresh = false) => {
     if (isRefresh) setRefreshing(true);
@@ -274,7 +279,7 @@ export default function WalletScreen() {
   const breakdown = [
     { name: 'Available Balance', value: availableBal, color: '#10B981', pct: (availableBal / totalSum) * 100 },
     { name: 'Pending Withdrawals', value: pendingWithdrawalAmt, color: '#F97316', pct: (pendingWithdrawalAmt / totalSum) * 100 },
-    { name: 'Settled Payouts', value: settledPayouts, color: '#2563EB', pct: (settledPayouts / totalSum) * 100 },
+    { name: 'Settled Payouts', value: settledPayouts, color: colors.primary, pct: (settledPayouts / totalSum) * 100 },
     { name: 'Hold Commissions', value: holdBal, color: '#8B5CF6', pct: (holdBal / totalSum) * 100 },
   ];
 
@@ -318,7 +323,7 @@ export default function WalletScreen() {
     { label: 'Available Balance', value: formatINR(availableBal), sub: 'Withdrawable Balance', icon: 'wallet', color: '#10B981' },
     { label: 'Pending Withdrawals', value: formatINR(pendingWithdrawalAmt), sub: `${pendingWithdrawalList.length} Request${pendingWithdrawalList.length === 1 ? '' : 's'} Pending`, icon: 'clock', color: '#F97316' },
     { label: 'Total Earnings', value: formatINR(totalEarnings), sub: 'Lifetime Gross Earnings', icon: 'trending-up', color: '#8B5CF6' },
-    { label: 'Settled Payouts', value: formatINR(settledPayouts), sub: 'Disbursed to Bank Account', icon: 'cash', color: '#2563EB' },
+    { label: 'Settled Payouts', value: formatINR(settledPayouts), sub: 'Disbursed to Bank Account', icon: 'cash', color: colors.primary },
     { label: 'Success Rate', value: `${successRate}%`, sub: 'Payout Success Rate', icon: 'analytics', color: '#06B6D4' },
   ];
 
@@ -370,7 +375,7 @@ export default function WalletScreen() {
       {/* Header: title + Sync + Statement */}
       <View style={styles.pageHeader}>
         <View style={{ flex: 1 }}>
-          <Text style={[styles.pageTitle, { color: colors.text }]}>{i18n.t('wallet.partner_wallet','Partner Wallet')} </Text>
+          <Text style={[styles.pageTitle, { color: colors.text }]}>{isPartnerAccount ? i18n.t('wallet.partner_wallet','Partner Wallet') : 'My Wallet'} </Text>
           <Text style={[styles.pageSub, { color: colors.textLight }]}>{i18n.t('wallet.manage_your_balance_withdrawals_earnings_and_pay','Manage your balance, withdrawals, earnings and payouts')} </Text>
         </View>
         <View style={{ flexDirection: 'row', gap: 8 }}>

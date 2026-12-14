@@ -42,19 +42,21 @@ export default function RootLayout() {
 
   if (!ready) {
     return (
-      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#0d1428' }}>
-        <ActivityIndicator size="large" color="#3B82F6" />
+      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#0A0F0D' }}>
+        <ActivityIndicator size="large" color="#008A60" />
       </View>
     );
   }
 
   return (
-    <ThemeProvider>
-      <SafeAreaProvider>
-        <AuthProvider>
+    // AuthProvider must wrap ThemeProvider: the theme resolves the current
+    // panel (employee/partner/superadmin/admin) from the logged-in role.
+    <AuthProvider>
+      <ThemeProvider>
+        <SafeAreaProvider>
           <RootNavigation />
-        </AuthProvider>
-      </SafeAreaProvider>
-    </ThemeProvider>
+        </SafeAreaProvider>
+      </ThemeProvider>
+    </AuthProvider>
   );
 }

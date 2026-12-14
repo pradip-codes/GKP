@@ -14,7 +14,7 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../../contexts/ThemeContext';
-import { colors, darkColors } from '../../../theme/colors';
+import { colors, darkColors, type ThemeColors } from '../../../theme/colors';
 import { typography } from '../../../theme/typography';
 import { spacing } from '../../../theme/spacing';
 import { Card } from '../../../components/Card';
@@ -43,10 +43,10 @@ const UPDATE_STATUSES = ['new', 'in_review', 'verified', 'disbursed', 'rejected'
 
 const statusColor = (status: string) => {
   const s = (status || '').toLowerCase();
-  if (s === 'disbursed' || s === 'verified' || s === 'approved') return '#059669';
+  if (s === 'disbursed' || s === 'verified' || s === 'approved') return '#1D4ED8';
   if (s === 'rejected' || s === 'declined') return '#DC2626';
   if (s === 'in_review' || s === 'in review' || s === 'pending') return '#D97706';
-  return '#1B74BB';
+  return '#1D4ED8';
 };
 
 const loanTypeLabel = (slug: string) =>
@@ -102,7 +102,7 @@ const normalizeItem = (item: any) => {
 export default function SuperAdminLoanApplicationsScreen() {
   const router = useRouter();
   const { colors, isDark } = useTheme();
-  const styles = createThemedStyles(isDark);
+  const styles = createThemedStyles(colors);
   const [applications, setApplications] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -344,13 +344,13 @@ export default function SuperAdminLoanApplicationsScreen() {
       {/* 8 KPI Cards Grid (Website Parity, Super Admin Theme) */}
       <View style={styles.statsGrid}>
         {[
-          ['Total', stats.total, '#1B74BB'],
+          ['Total', stats.total, colors.primary],
           ['Loans', stats.loans, '#6366F1'],
           ['LOC / EOC', stats.locEoc, '#8B5CF6'],
-          ['New', stats.new, '#1B74BB'],
+          ['New', stats.new, colors.primary],
           ['In Review', stats.inReview, '#D97706'],
-          ['Verified', stats.verified, '#059669'],
-          ['Disbursed', stats.disbursed, '#008A60'],
+          ['Verified', stats.verified, colors.primary],
+          ['Disbursed', stats.disbursed, colors.primary],
           ['Rejected', stats.rejected, '#DC2626'],
         ].map(([label, val, color]) => (
           <View key={label as string} style={styles.statChip}>
@@ -384,7 +384,7 @@ export default function SuperAdminLoanApplicationsScreen() {
           return (
             <TouchableOpacity
               key={f.key}
-              style={[styles.chip, { backgroundColor: active ? '#1B74BB' : colors.card, borderColor: active ? '#1B74BB' : colors.border }]}
+              style={[styles.chip, { backgroundColor: active ? colors.primary : colors.card, borderColor: active ? colors.primary : colors.border }]}
               onPress={() => { setRecentTab(f.key as any); setSubFilter('all'); setPage(1); }}
             >
               <Text style={[styles.chipText, { color: active ? '#FFF' : colors.textMid }]}>{f.label}</Text>
@@ -396,7 +396,7 @@ export default function SuperAdminLoanApplicationsScreen() {
       {/* Sub-category filter — loan types or LOC/EOC */}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
         <TouchableOpacity
-          style={[styles.chip, { backgroundColor: subFilter === 'all' ? '#1B74BB' : colors.card, borderColor: subFilter === 'all' ? '#1B74BB' : colors.border }]}
+          style={[styles.chip, { backgroundColor: subFilter === 'all' ? colors.primary : colors.card, borderColor: subFilter === 'all' ? colors.primary : colors.border }]}
           onPress={() => { setSubFilter('all'); setPage(1); }}
         >
           <Text style={[styles.chipText, { color: subFilter === 'all' ? '#FFF' : colors.textMid }]}>All Types</Text>
@@ -406,7 +406,7 @@ export default function SuperAdminLoanApplicationsScreen() {
           return (
             <TouchableOpacity
               key={s}
-              style={[styles.chip, { backgroundColor: active ? '#1B74BB' : colors.card, borderColor: active ? '#1B74BB' : colors.border }]}
+              style={[styles.chip, { backgroundColor: active ? colors.primary : colors.card, borderColor: active ? colors.primary : colors.border }]}
               onPress={() => { setSubFilter(s); setPage(1); }}
             >
               <Text style={[styles.chipText, { color: active ? '#FFF' : colors.textMid }]}>{s}</Text>
@@ -419,7 +419,7 @@ export default function SuperAdminLoanApplicationsScreen() {
       {uniqueBanks.length > 0 && (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
           <TouchableOpacity
-            style={[styles.chip, { backgroundColor: bankFilter === 'all' ? '#1B74BB' : colors.card, borderColor: bankFilter === 'all' ? '#1B74BB' : colors.border }]}
+            style={[styles.chip, { backgroundColor: bankFilter === 'all' ? colors.primary : colors.card, borderColor: bankFilter === 'all' ? colors.primary : colors.border }]}
             onPress={() => { setBankFilter('all'); setPage(1); }}
           >
             <Text style={[styles.chipText, { color: bankFilter === 'all' ? '#FFF' : colors.textMid }]}>All Banks</Text>
@@ -429,7 +429,7 @@ export default function SuperAdminLoanApplicationsScreen() {
             return (
               <TouchableOpacity
                 key={b}
-                style={[styles.chip, { backgroundColor: active ? '#1B74BB' : colors.card, borderColor: active ? '#1B74BB' : colors.border }]}
+                style={[styles.chip, { backgroundColor: active ? colors.primary : colors.card, borderColor: active ? colors.primary : colors.border }]}
                 onPress={() => { setBankFilter(b); setPage(1); }}
               >
                 <Text style={[styles.chipText, { color: active ? '#FFF' : colors.textMid }]}>{b}</Text>
@@ -446,7 +446,7 @@ export default function SuperAdminLoanApplicationsScreen() {
           return (
             <TouchableOpacity
               key={f.key}
-              style={[styles.chip, { backgroundColor: active ? '#1B74BB' : colors.card, borderColor: active ? '#1B74BB' : colors.border }]}
+              style={[styles.chip, { backgroundColor: active ? colors.primary : colors.card, borderColor: active ? colors.primary : colors.border }]}
               onPress={() => { setStatusFilter(f.key); setPage(1); }}
             >
               <Text style={[styles.chipText, { color: active ? '#FFF' : colors.textMid }]}>{f.label}</Text>
@@ -467,13 +467,13 @@ export default function SuperAdminLoanApplicationsScreen() {
           <Text style={[styles.title, { color: colors.text }]}>Loan & LOC/EOC Applications</Text>
         </View>
         <TouchableOpacity onPress={() => load(true)} style={[styles.refreshBtn, { borderColor: colors.border, backgroundColor: colors.bg }]}>
-          <Icon name="refresh-cw" size={16} color="#1B74BB" />
+          <Icon name="refresh-cw" size={16} color={colors.primary} />
         </TouchableOpacity>
       </View>
 
       {loading ? (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color="#1B74BB" />
+          <ActivityIndicator size="large" color={colors.primary} />
         </View>
       ) : (
         <FlatList
@@ -482,7 +482,7 @@ export default function SuperAdminLoanApplicationsScreen() {
           renderItem={renderItem}
           ListHeaderComponent={listHeader}
           contentContainerStyle={styles.list}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(true)} tintColor="#1B74BB" colors={['#1B74BB']} />}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(true)} tintColor={colors.primary} colors={[colors.primary]} />}
           ListEmptyComponent={
             <View style={styles.center}>
               <Icon name="document-text-outline" size={44} color={colors.textLight} />
@@ -497,7 +497,7 @@ export default function SuperAdminLoanApplicationsScreen() {
                   <TouchableOpacity
                     key={String(n)}
                     onPress={() => { setPageSize(n); setPage(1); }}
-                    style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, backgroundColor: pageSize === n ? '#1B74BB' : (isDark ? '#1E293B' : '#E2E8F0') }}
+                    style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, backgroundColor: pageSize === n ? colors.primary : (isDark ? '#1E293B' : '#E2E8F0') }}
                   >
                     <Text style={{ fontSize: 11, fontWeight: '700', color: pageSize === n ? '#fff' : colors.text }}>{n === 'ALL' ? 'All' : n}</Text>
                   </TouchableOpacity>
@@ -555,7 +555,7 @@ export default function SuperAdminLoanApplicationsScreen() {
                     return (
                       <TouchableOpacity
                         key={stepNum}
-                        style={[styles.stepTab, { backgroundColor: active ? '#1B74BB' : colors.bg, borderColor: active ? '#1B74BB' : colors.border }]}
+                        style={[styles.stepTab, { backgroundColor: active ? colors.primary : colors.bg, borderColor: active ? colors.primary : colors.border }]}
                         onPress={() => setProcessStep(stepNum)}
                       >
                         <Text style={[styles.stepTabText, { color: active ? '#FFF' : colors.textMid }]}>{label}</Text>
@@ -623,10 +623,10 @@ export default function SuperAdminLoanApplicationsScreen() {
                         return (
                           <TouchableOpacity
                             key={s}
-                            style={[styles.statusOption, { borderColor: active ? '#1B74BB' : colors.border, backgroundColor: active ? '#1B74BB15' : 'transparent' }]}
+                            style={[styles.statusOption, { borderColor: active ? colors.primary : colors.border, backgroundColor: active ? '#1D4ED815' : 'transparent' }]}
                             onPress={() => setNewStatus(s)}
                           >
-                            <Text style={[styles.statusOptionText, { color: active ? '#1B74BB' : colors.textLight }]}>
+                            <Text style={[styles.statusOptionText, { color: active ? colors.primary : colors.textLight }]}>
                               {s.replace('_', ' ').toUpperCase()}
                             </Text>
                           </TouchableOpacity>
@@ -664,8 +664,7 @@ export default function SuperAdminLoanApplicationsScreen() {
   );
 }
 
-const createThemedStyles = (dark: boolean) => {
-  const C = dark ? darkColors : colors;
+const createThemedStyles = (C: ThemeColors) => {
   return StyleSheet.create({
   container: { flex: 1 },
   header: {
@@ -728,7 +727,7 @@ const createThemedStyles = (dark: boolean) => {
   card: { padding: spacing.md, borderRadius: 8 },
   cardTop: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
   appName: { fontSize: 15, fontWeight: '800', color: C.text },
-  appSub: { fontSize: 12, marginTop: 2, textTransform: 'capitalize', color: '#1B74BB', fontWeight: '700' },
+  appSub: { fontSize: 12, marginTop: 2, textTransform: 'capitalize', color: C.primary, fontWeight: '700' },
   statusBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 },
   statusText: { fontSize: 10, fontWeight: '800' },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 },
@@ -738,7 +737,7 @@ const createThemedStyles = (dark: boolean) => {
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    backgroundColor: '#1B74BB',
+    backgroundColor: C.primary,
     borderRadius: 8,
     paddingVertical: 9,
     marginTop: 12,
@@ -758,7 +757,7 @@ const createThemedStyles = (dark: boolean) => {
     paddingHorizontal: 14,
     paddingVertical: 7,
     borderRadius: 8,
-    backgroundColor: '#1B74BB',
+    backgroundColor: C.primary,
   },
   pageBtnText: { color: '#FFF', fontSize: 12, fontWeight: '700' },
   footerCount: { fontSize: 11, fontWeight: '600' },
@@ -802,7 +801,7 @@ const createThemedStyles = (dark: boolean) => {
     marginTop: 4,
   },
   saveBtn: {
-    backgroundColor: '#1B74BB',
+    backgroundColor: C.primary,
     borderRadius: 8,
     paddingVertical: 13,
     alignItems: 'center',

@@ -17,7 +17,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import { router } from 'expo-router';
 import { useTheme } from '../../../contexts/ThemeContext';
-import { colors, darkColors } from '../../../theme/colors';
+import { colors, darkColors, type ThemeColors } from '../../../theme/colors';
 import { typography } from '../../../theme/typography';
 import { spacing } from '../../../theme/spacing';
 import { Card } from '../../../components/Card';
@@ -52,7 +52,7 @@ interface AttendanceRecord {
 export default function SuperAdminAttendanceScreen() {
   useTranslation(); // subscribe to language changes
   const { colors, isDark } = useTheme();
-  const styles = createThemedStyles(isDark);
+  const styles = createThemedStyles(colors, isDark);
   const [activeTab, setActiveTab] = useState<'today' | 'history' | 'reports' | 'buildings' | 'enrollment'>('today');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -565,9 +565,9 @@ export default function SuperAdminAttendanceScreen() {
       case 'LATE':
         return '#F59E0B';
       case 'HALF_DAY':
-        return '#0851A1';
+        return colors.primary;
       case 'LEAVE':
-        return '#0851A1';
+        return colors.primary;
       case 'ABSENT':
         return '#EF4444';
       default:
@@ -578,7 +578,7 @@ export default function SuperAdminAttendanceScreen() {
   if (loading) {
     return (
       <View style={styles.centerContainer}>
-        <ActivityIndicator size="large" color={'#1B74BB'} />
+        <ActivityIndicator size="large" color={colors.primary} />
         <Text style={styles.loadingText}>{i18n.t('attendance.loading_attendance_data','Loading attendance data...')} </Text>
       </View>
     );
@@ -587,7 +587,7 @@ export default function SuperAdminAttendanceScreen() {
   return (
     <ScrollView
       style={styles.container}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#1B74BB']} />}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.primary]} />}
     >
       {/* Header */}
       <View style={styles.header}>
@@ -601,14 +601,14 @@ export default function SuperAdminAttendanceScreen() {
             style={styles.headerIconBtn}
             accessibilityLabel="Refresh Attendance"
           >
-            <Icon name="refresh-cw" size={17} color="#1B74BB" />
+            <Icon name="refresh-cw" size={17} color={colors.primary} />
           </TouchableOpacity>
           <TouchableOpacity
             onPress={() => router.push('/super-admin/working-hours' as any)}
             style={styles.headerIconBtn}
             accessibilityLabel="Working Hours Settings"
           >
-            <Icon name="clock" size={17} color="#1B74BB" />
+            <Icon name="clock" size={17} color={colors.primary} />
           </TouchableOpacity>
           <TouchableOpacity
             onPress={() => router.push('/super-admin/penalty-settings' as any)}
@@ -656,7 +656,7 @@ export default function SuperAdminAttendanceScreen() {
               placeholderTextColor={colors.textLight}
             />
             <TouchableOpacity onPress={() => setShowCalendar(true)}>
-              <Icon name="calendar" size={16} color={'#1B74BB'} />
+              <Icon name="calendar" size={16} color={colors.primary} />
             </TouchableOpacity>
           </View>
         </View>
@@ -673,7 +673,7 @@ export default function SuperAdminAttendanceScreen() {
       {(activeTab === 'today' || activeTab === 'history') && summary && (
         <View style={styles.summaryGrid}>
           <View style={styles.summaryCard}>
-            <Text style={[styles.summaryValue, { color: '#1B74BB' }]}>{summary.totalEmployees}</Text>
+            <Text style={[styles.summaryValue, { color: colors.primary }]}>{summary.totalEmployees}</Text>
             <Text style={styles.summaryLabel}>{i18n.t('attendance.total_employees','Total Employees')} </Text>
           </View>
           <View style={styles.summaryCard}>
@@ -702,7 +702,7 @@ export default function SuperAdminAttendanceScreen() {
 
           {enrollmentLoading && missingList.length === 0 ? (
             <View style={styles.centerContainer}>
-              <ActivityIndicator size="large" color={'#1B74BB'} />
+              <ActivityIndicator size="large" color={colors.primary} />
               <Text style={styles.loadingText}>{i18n.t('attendance.loading_employees','Loading employees...')} </Text>
             </View>
           ) : missingList.length === 0 ? (
@@ -726,7 +726,7 @@ export default function SuperAdminAttendanceScreen() {
 
                 <View style={styles.enrollActions}>
                   <TouchableOpacity
-                    style={[styles.enrollBtn, { backgroundColor: '#1B74BB' }]}
+                    style={[styles.enrollBtn, { backgroundColor: colors.primary }]}
                     onPress={() => openBiometricModal(emp)}
                     disabled={enrollBusy}
                   >
@@ -755,7 +755,7 @@ export default function SuperAdminAttendanceScreen() {
             <View style={[styles.summaryCard, { borderLeftColor: '#F59E0B' }]}><Text style={[styles.summaryValue, { color: '#F59E0B' }]}>{reportSummary.late_count ?? 0}</Text><Text style={styles.summaryLabel}>Late</Text></View>
             <View style={[styles.summaryCard, { borderLeftColor: '#8B5CF6' }]}><Text style={[styles.summaryValue, { color: '#8B5CF6' }]}>{reportSummary.half_day_count ?? 0}</Text><Text style={styles.summaryLabel}>Half Day</Text></View>
             <View style={[styles.summaryCard, { borderLeftColor: '#EF4444' }]}><Text style={[styles.summaryValue, { color: '#EF4444' }]}>{reportSummary.leave_count ?? reportSummary.absent_count ?? 0}</Text><Text style={styles.summaryLabel}>Leave/Absent</Text></View>
-            <View style={[styles.summaryCard, { borderLeftColor: '#1B74BB' }]}><Text style={[styles.summaryValue, { color: '#1B74BB' }]}>{reportSummary.total_working_duration || '0h'}</Text><Text style={styles.summaryLabel}>Work Duration</Text></View>
+            <View style={[styles.summaryCard, { borderLeftColor: colors.primary }]}><Text style={[styles.summaryValue, { color: colors.primary }]}>{reportSummary.total_working_duration || '0h'}</Text><Text style={styles.summaryLabel}>Work Duration</Text></View>
           </View>
         )}
 
@@ -795,11 +795,11 @@ export default function SuperAdminAttendanceScreen() {
         </ScrollView>
 
         <View style={styles.exportRow}>
-          <TouchableOpacity style={[styles.exportBtn, { backgroundColor: '#1B74BB' }]} onPress={() => handleExport('csv')} disabled={exporting}>
+          <TouchableOpacity style={[styles.exportBtn, { backgroundColor: colors.primary }]} onPress={() => handleExport('csv')} disabled={exporting}>
             {exporting ? <ActivityIndicator size="small" color="#fff" /> : <Icon name="download" size={13} color="#fff" />}
             <Text style={styles.exportBtnText}>CSV</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={[styles.exportBtn, { backgroundColor: '#1D4ED8' }]} onPress={() => handleExport('xlsx')} disabled={exporting}>
+          <TouchableOpacity style={[styles.exportBtn, { backgroundColor: colors.primary }]} onPress={() => handleExport('xlsx')} disabled={exporting}>
             {exporting ? <ActivityIndicator size="small" color="#fff" /> : <Icon name="download" size={13} color="#fff" />}
             <Text style={styles.exportBtnText}>Excel</Text>
           </TouchableOpacity>
@@ -830,8 +830,8 @@ export default function SuperAdminAttendanceScreen() {
             </View>
             <View style={styles.rowActions}>
               <TouchableOpacity style={styles.rowActionBtn} onPress={() => openManualModal(record)}>
-                <Icon name="edit-2" size={13} color="#1B74BB" />
-                <Text style={[styles.rowActionText, { color: '#1B74BB' }]}>Mark</Text>
+                <Icon name="edit-2" size={13} color={colors.primary} />
+                <Text style={[styles.rowActionText, { color: colors.primary }]}>Mark</Text>
               </TouchableOpacity>
               <TouchableOpacity style={styles.rowActionBtn} onPress={() => handleReAttendance(record)}>
                 <Icon name="rotate-cw" size={13} color="#F59E0B" />
@@ -864,7 +864,7 @@ export default function SuperAdminAttendanceScreen() {
           </TouchableOpacity>
         </View>
         {buildingsLoading ? (
-          <ActivityIndicator size="large" color={'#1B74BB'} style={{ marginTop: 20 }} />
+          <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: 20 }} />
         ) : buildings.length === 0 ? (
           <Card style={styles.emptyCard}>
             <Icon name="map-pin" size={48} color={colors.textLight} />
@@ -884,8 +884,8 @@ export default function SuperAdminAttendanceScreen() {
             </View>
             <View style={styles.rowActions}>
               <TouchableOpacity style={styles.rowActionBtn} onPress={() => openBuildingModal(b)}>
-                <Icon name="edit-2" size={13} color="#1B74BB" />
-                <Text style={[styles.rowActionText, { color: '#1B74BB' }]}>Edit</Text>
+                <Icon name="edit-2" size={13} color={colors.primary} />
+                <Text style={[styles.rowActionText, { color: colors.primary }]}>Edit</Text>
               </TouchableOpacity>
               <TouchableOpacity style={styles.rowActionBtn} onPress={() => handleDeleteBuilding(b)}>
                 <Icon name="trash-2" size={13} color="#EF4444" />
@@ -905,7 +905,7 @@ export default function SuperAdminAttendanceScreen() {
           <View style={styles.exportRow}>
             {records.length > 0 && (
               <TouchableOpacity
-                style={[styles.exportBtn, { backgroundColor: '#008A60' }]}
+                style={[styles.exportBtn, { backgroundColor: colors.primary }]}
                 onPress={() => openManualModal(records[0])}
               >
                 <Icon name="edit-2" size={12} color="#fff" />
@@ -915,7 +915,7 @@ export default function SuperAdminAttendanceScreen() {
             {activeTab === 'history' && (
               <>
                 <TouchableOpacity
-                  style={[styles.exportBtn, { backgroundColor: '#1B74BB' }]}
+                  style={[styles.exportBtn, { backgroundColor: colors.primary }]}
                   onPress={() => handleExport('csv')}
                   disabled={exporting}
                 >
@@ -923,7 +923,7 @@ export default function SuperAdminAttendanceScreen() {
                   <Text style={styles.exportBtnText}>CSV</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
-                  style={[styles.exportBtn, { backgroundColor: '#1D4ED8' }]}
+                  style={[styles.exportBtn, { backgroundColor: colors.primary }]}
                   onPress={() => handleExport('xlsx')}
                   disabled={exporting}
                 >
@@ -1068,7 +1068,7 @@ export default function SuperAdminAttendanceScreen() {
                   </View>
                   {paged.map((record: any, idx: number) => (
                     <View key={record.id || `${record.employee_id}-${idx}`} style={[styles.recordCard, styles.tableRow, { width: 880, backgroundColor: idx % 2 === 0 ? (isDark ? '#1E293B' : '#FFFFFF') : (isDark ? '#172033' : '#F8FAFC') }]}>
-                      <Text style={[styles.tableCell, { flex: 0.9, color: '#1B74BB', fontWeight: '700' }]}>{txt(record.employee_code || record.employee_id || '--')}</Text>
+                      <Text style={[styles.tableCell, { flex: 0.9, color: colors.primary, fontWeight: '700' }]}>{txt(record.employee_code || record.employee_id || '--')}</Text>
                       <Text style={[styles.tableCell, { flex: 1.4, fontWeight: '700' }]}>{txt(record.full_name)}</Text>
                       <Text style={[styles.tableCell, { flex: 1.1 }]}>{txt(record.department)}</Text>
                       <Text style={[styles.tableCell, { flex: 0.9 }]}>{formatTime(record.check_in_time)}</Text>
@@ -1082,8 +1082,8 @@ export default function SuperAdminAttendanceScreen() {
                       </View>
                       <View style={[styles.tableActions, { flex: 1.3 }]}>
                         <TouchableOpacity style={styles.rowActionBtn} onPress={() => openManualModal(record)}>
-                          <Icon name="edit-2" size={13} color="#1B74BB" />
-                          <Text style={[styles.rowActionText, { color: '#1B74BB' }]}>Mark</Text>
+                          <Icon name="edit-2" size={13} color={colors.primary} />
+                          <Text style={[styles.rowActionText, { color: colors.primary }]}>Mark</Text>
                         </TouchableOpacity>
                         <TouchableOpacity style={styles.rowActionBtn} onPress={() => handleReAttendance(record)}>
                           <Icon name="rotate-cw" size={13} color="#F59E0B" />
@@ -1099,7 +1099,7 @@ export default function SuperAdminAttendanceScreen() {
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                   <Text style={{ fontSize: 11, fontWeight: '700', color: colors.textLight }}>Show:</Text>
                   {([10, 15, 25, 50, 'ALL'] as const).map(n => (
-                    <TouchableOpacity key={String(n)} onPress={() => { setRecPageSize(n); setRecPage(1); }} style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, backgroundColor: recPageSize === n ? '#1B74BB' : (isDark ? '#1E293B' : '#F1F5F9') }}>
+                    <TouchableOpacity key={String(n)} onPress={() => { setRecPageSize(n); setRecPage(1); }} style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, backgroundColor: recPageSize === n ? colors.primary : (isDark ? '#1E293B' : '#F1F5F9') }}>
                       <Text style={{ fontSize: 11, fontWeight: '700', color: recPageSize === n ? '#fff' : colors.text }}>{n === 'ALL' ? 'All' : n}</Text>
                     </TouchableOpacity>
                   ))}
@@ -1107,10 +1107,10 @@ export default function SuperAdminAttendanceScreen() {
                 <Text style={{ fontSize: 12, fontWeight: '700', color: colors.text }}>Page {sp} of {tp} • {total} records</Text>
                 {recPageSize !== 'ALL' && tp > 1 && (
                   <View style={{ flexDirection: 'row', gap: 8 }}>
-                    <TouchableOpacity disabled={sp <= 1} onPress={() => setRecPage(p => Math.max(1, p - 1))} style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 8, backgroundColor: sp <= 1 ? (isDark ? '#1E293B' : '#E2E8F0') : '#1B74BB' }}>
+                    <TouchableOpacity disabled={sp <= 1} onPress={() => setRecPage(p => Math.max(1, p - 1))} style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 8, backgroundColor: sp <= 1 ? (isDark ? '#1E293B' : '#E2E8F0') : colors.primary }}>
                       <Text style={{ color: sp <= 1 ? colors.textLight : '#fff', fontWeight: '700', fontSize: 12 }}>Previous</Text>
                     </TouchableOpacity>
-                    <TouchableOpacity disabled={sp >= tp} onPress={() => setRecPage(p => Math.min(tp, p + 1))} style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 8, backgroundColor: sp >= tp ? (isDark ? '#1E293B' : '#E2E8F0') : '#1B74BB' }}>
+                    <TouchableOpacity disabled={sp >= tp} onPress={() => setRecPage(p => Math.min(tp, p + 1))} style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 8, backgroundColor: sp >= tp ? (isDark ? '#1E293B' : '#E2E8F0') : colors.primary }}>
                       <Text style={{ color: sp >= tp ? colors.textLight : '#fff', fontWeight: '700', fontSize: 12 }}>Next</Text>
                     </TouchableOpacity>
                   </View>
@@ -1155,7 +1155,7 @@ export default function SuperAdminAttendanceScreen() {
                   cells.push(
                     <TouchableOpacity key={d} style={{ width: '14.28%', aspectRatio: 1, alignItems: 'center', justifyContent: 'center' }}
                       onPress={() => { setSelectedDate(iso); setShowCalendar(false); }}>
-                      <View style={{ width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: sel ? '#1B74BB' : 'transparent' }}>
+                      <View style={{ width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: sel ? colors.primary : 'transparent' }}>
                         <Text style={{ fontSize: 13, fontWeight: sel ? '800' : '600', color: sel ? '#fff' : colors.text }}>{d}</Text>
                       </View>
                     </TouchableOpacity>
@@ -1165,7 +1165,7 @@ export default function SuperAdminAttendanceScreen() {
               })()}
             </View>
             <TouchableOpacity onPress={() => setShowCalendar(false)} style={{ marginTop: 10, alignSelf: 'center' }}>
-              <Text style={{ color: '#1B74BB', fontWeight: '700', fontSize: 13 }}>Close</Text>
+              <Text style={{ color: colors.primary, fontWeight: '700', fontSize: 13 }}>Close</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -1320,8 +1320,7 @@ export default function SuperAdminAttendanceScreen() {
   );
 }
 
-const createThemedStyles = (dark: boolean) => {
-  const C = dark ? darkColors : colors;
+const createThemedStyles = (C: ThemeColors, dark: boolean) => {
   return StyleSheet.create({
   container: {
     flex: 1,
@@ -1390,8 +1389,8 @@ const createThemedStyles = (dark: boolean) => {
     backgroundColor: C.card,
   },
   activeTab: {
-    backgroundColor: '#1B74BB',
-    borderColor: '#1B74BB',
+    backgroundColor: C.primary,
+    borderColor: C.primary,
   },
   tabText: {
     fontSize: 12,
@@ -1527,8 +1526,8 @@ const createThemedStyles = (dark: boolean) => {
     backgroundColor: C.card,
   },
   periodChipActive: {
-    backgroundColor: '#1B74BB',
-    borderColor: '#1B74BB',
+    backgroundColor: C.primary,
+    borderColor: C.primary,
   },
   periodChipText: {
     fontSize: 12,
@@ -1739,7 +1738,7 @@ const createThemedStyles = (dark: boolean) => {
     color: C.textLight,
   },
   modalConfirmBtn: {
-    backgroundColor: '#1B74BB',
+    backgroundColor: C.primary,
     paddingVertical: 10,
     paddingHorizontal: 18,
     borderRadius: 8,
@@ -1799,7 +1798,7 @@ const createThemedStyles = (dark: boolean) => {
     paddingHorizontal: 14,
     paddingVertical: 7,
     borderRadius: 7,
-    backgroundColor: '#1B74BB',
+    backgroundColor: C.primary,
   },
   pageBtnText: {
     fontSize: 12,
@@ -1814,7 +1813,7 @@ const createThemedStyles = (dark: boolean) => {
   addBuildingBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#1B74BB',
+    backgroundColor: C.primary,
     borderRadius: 8,
     paddingHorizontal: 10,
     paddingVertical: 6,
@@ -1847,8 +1846,8 @@ const createThemedStyles = (dark: boolean) => {
     borderColor: C.border,
   },
   innerTabActive: {
-    backgroundColor: '#1B74BB',
-    borderColor: '#1B74BB',
+    backgroundColor: C.primary,
+    borderColor: C.primary,
   },
   innerTabText: {
     fontSize: 12,
@@ -1878,7 +1877,7 @@ const createThemedStyles = (dark: boolean) => {
     backgroundColor: dark?'#334155':dark?'#334155':'#E2E8F0',
   },
   chipActive: {
-    backgroundColor: '#1B74BB',
+    backgroundColor: C.primary,
   },
   chipText: {
     fontSize: 11,
@@ -1889,7 +1888,7 @@ const createThemedStyles = (dark: boolean) => {
     color: '#fff',
   },
   modalSubmitBtn: {
-    backgroundColor: '#1B74BB',
+    backgroundColor: C.primary,
     borderRadius: 8,
     paddingVertical: 11,
     alignItems: 'center',

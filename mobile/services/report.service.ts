@@ -7,7 +7,7 @@ export const reportService = {
    */
   getApplicationReport: async (filters: ReportFilterParams = {}): Promise<{ success: boolean; count: number; data: any[] }> => {
     try {
-      const response = await apiClient.get('/reports/applications', { params: filters });
+      const response = await apiClient.get('/super-admin/reports/applications', { params: filters });
       return {
         success: response.data?.success === true,
         count: response.data?.count || 0,
@@ -24,7 +24,7 @@ export const reportService = {
    */
   getCustomerReport: async (filters: ReportFilterParams = {}): Promise<{ success: boolean; count: number; data: any[] }> => {
     try {
-      const response = await apiClient.get('/reports/customers', { params: filters });
+      const response = await apiClient.get('/super-admin/reports/customers', { params: filters });
       return {
         success: response.data?.success === true,
         count: response.data?.count || 0,
@@ -41,7 +41,7 @@ export const reportService = {
    */
   getEmployeeReport: async (filters: ReportFilterParams = {}): Promise<{ success: boolean; count: number; variant?: string; data: any[] }> => {
     try {
-      const response = await apiClient.get('/reports/employees', { params: filters });
+      const response = await apiClient.get('/super-admin/reports/employees', { params: filters });
       return {
         success: response.data?.success === true,
         count: response.data?.count || 0,
@@ -59,7 +59,7 @@ export const reportService = {
    */
   getPartnerReport: async (filters: ReportFilterParams = {}): Promise<{ success: boolean; count: number; data: any[] }> => {
     try {
-      const response = await apiClient.get('/reports/partners', { params: filters });
+      const response = await apiClient.get('/super-admin/reports/partners', { params: filters });
       return {
         success: response.data?.success === true,
         count: response.data?.count || 0,
@@ -76,7 +76,7 @@ export const reportService = {
    */
   getAdminReport: async (filters: ReportFilterParams = {}): Promise<{ success: boolean; count: number; data: any[] }> => {
     try {
-      const response = await apiClient.get('/reports/admins', { params: filters });
+      const response = await apiClient.get('/super-admin/reports/admins', { params: filters });
       return {
         success: response.data?.success === true,
         count: response.data?.count || 0,
@@ -95,7 +95,7 @@ export const reportService = {
     filters: ReportFilterParams = {}
   ): Promise<{ success: boolean; metrics?: SystemReportMetrics; count: number; data: any[] }> => {
     try {
-      const response = await apiClient.get('/reports/complete', { params: filters });
+      const response = await apiClient.get('/super-admin/reports/complete', { params: filters });
       return {
         success: response.data?.success === true,
         metrics: response.data?.metrics,
@@ -114,19 +114,19 @@ export const reportService = {
   getExportEndpoint: (category: ReportCategory): string => {
     switch (category) {
       case 'APPLICATIONS':
-        return '/reports/applications/export';
+        return '/super-admin/reports/applications/export';
       case 'CUSTOMERS':
-        return '/reports/customers/export';
+        return '/super-admin/reports/customers/export';
       case 'EMPLOYEES':
-        return '/reports/employees/export';
+        return '/super-admin/reports/employees/export';
       case 'PARTNERS':
-        return '/reports/partners/export';
+        return '/super-admin/reports/partners/export';
       case 'ADMINS':
-        return '/reports/admins/export';
+        return '/super-admin/reports/admins/export';
       case 'SYSTEM':
-        return '/reports/complete/export';
+        return '/super-admin/reports/complete/export';
       default:
-        return '/reports/applications/export';
+        return '/super-admin/reports/applications/export';
     }
   }
 };

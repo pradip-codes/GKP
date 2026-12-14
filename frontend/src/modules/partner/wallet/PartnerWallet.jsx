@@ -42,6 +42,8 @@ export default function PartnerWallet() {
   const { C, isDark } = useTheme();
   const S = makeS(C);
   const user = useAuthStore((state) => state.user);
+  // Employees use the same wallet for their released incentives
+  const isPartnerAccount = ['PARTNER', 'TEAM_MEMBER'].includes(String(user?.role || '').toUpperCase());
 
   // Responsive mobile state
   const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
@@ -129,6 +131,7 @@ export default function PartnerWallet() {
   };
 
   const fetchKYCStatus = async () => {
+    if (!isPartnerAccount) return;
     try {
       const res = await api.get('/partner/kyc/status');
       if (res.data?.success) setKycStatus(res.data.data.kyc_status);
@@ -354,7 +357,7 @@ export default function PartnerWallet() {
       {/* ── Top Header Section (Scaled to 90%) ── */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: isMobile ? 'flex-start' : 'center', flexDirection: isMobile ? 'column' : 'row', gap: '10px' }}>
         <div>
-          <h1 style={{ fontSize: isMobile ? '18px' : '21px', fontWeight: 900, color: C.text, margin: 0 }}>Partner Wallet</h1>
+          <h1 style={{ fontSize: isMobile ? '18px' : '21px', fontWeight: 900, color: C.text, margin: 0 }}>{isPartnerAccount ? 'Partner Wallet' : 'My Wallet'}</h1>
           <p style={{ fontSize: '11.5px', color: C.textLight, margin: '2px 0 0 0' }}>Manage your balance, withdrawals, earnings and payouts</p>
         </div>
         <div style={{ display: 'flex', gap: '8px', width: isMobile ? '100%' : 'auto' }}>
@@ -757,7 +760,7 @@ export default function PartnerWallet() {
                 { label: 'Withdrawal History', icon: MdPayments, action: () => setActiveTab('withdrawals') },
                 { label: 'Commission Breakup', icon: MdReceipt, action: () => setActiveTab('breakup') },
                 { label: 'Download Statement', icon: MdFileDownload, action: () => handleDownloadStatement('pdf') },
-                { label: 'Help & Support', icon: MdHelpOutline, action: () => window.location.href = '/partner/support' }
+                ...(isPartnerAccount ? [{ label: 'Help & Support', icon: MdHelpOutline, action: () => window.location.href = '/partner/support' }] : [])
               ].map((act, i) => (
                 <button
                   key={i}

@@ -252,7 +252,7 @@ function WhatsAppWorkspace() {
       case 'DELIVERED':
         return { label: 'DELIVERED', color: '#14B8A6' };
       case 'SENT':
-        return { label: 'SENT', color: '#3B82F6' };
+        return { label: 'SENT', color: colors.primary };
       case 'FAILED':
         return { label: 'FAILED', color: '#EF4444' };
       default:
@@ -281,7 +281,7 @@ function WhatsAppWorkspace() {
 
         {item.document_name && (
           <View style={styles.docRow}>
-            <Icon name="file-text" size={12} color={'#008A60'} />
+            <Icon name="file-text" size={12} color={colors.primary} />
             <Text style={styles.docName} numberOfLines={1}>
               {item.document_name}
             </Text>
@@ -381,7 +381,7 @@ function WhatsAppWorkspace() {
                   value={searchQuery}
                   onChangeText={handleSearchChange}
                 />
-                {searching && <ActivityIndicator size="small" color={'#008A60'} />}
+                {searching && <ActivityIndicator size="small" color={colors.primary} />}
               </View>
 
               {/* Search Results Dropdown */}
@@ -401,7 +401,7 @@ function WhatsAppWorkspace() {
                             : `${rec.designation} | Mobile: ${rec.mobile_masked}`}
                         </Text>
                       </View>
-                      <Icon name="chevron-right" size={14} color={'#008A60'} />
+                      <Icon name="chevron-right" size={14} color={colors.primary} />
                     </TouchableOpacity>
                   ))}
                 </View>
@@ -434,7 +434,7 @@ function WhatsAppWorkspace() {
                   }
                 >
                   <Text style={styles.navActionText}>{i18n.t('whatsapp.view_full_application_details','View Full Application Details')} </Text>
-                  <Icon name="arrow-up-right" size={12} color={'#008A60'} />
+                  <Icon name="arrow-up-right" size={12} color={colors.primary} />
                 </TouchableOpacity>
               )}
             </Card>
@@ -443,7 +443,7 @@ function WhatsAppWorkspace() {
           {/* Template Selection */}
           <Text style={styles.sectionTitle}>{i18n.t('whatsapp.3_select_approved_template','3. Select Approved Template')} </Text>
           {loadingTemplates ? (
-            <ActivityIndicator size="small" color={'#008A60'} />
+            <ActivityIndicator size="small" color={colors.primary} />
           ) : (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.templateScroll}>
               {templates.map((tpl) => (
@@ -536,7 +536,7 @@ function WhatsAppWorkspace() {
                 <RefreshControl
                   refreshing={refreshingHistory}
                   onRefresh={handleRefreshHistory}
-                  tintColor={'#008A60'}
+                  tintColor={colors.primary}
                 />
               }
               ListEmptyComponent={
@@ -595,7 +595,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     borderBottomColor: 'transparent',
   },
   activeTabBtn: {
-    borderBottomColor: '#008A60',
+    borderBottomColor: colors.primary,
   },
   tabBtnText: {
     fontSize: typography.sizes.sm,
@@ -603,7 +603,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     color: colors.textMid,
   },
   activeTabBtnText: {
-    color: '#008A60',
+    color: colors.primary,
   },
   content: {
     flex: 1,
@@ -633,8 +633,8 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     alignItems: 'center',
   },
   activeTypePill: {
-    backgroundColor: '#008A60',
-    borderColor: '#008A60',
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
   },
   typePillText: {
     fontSize: typography.sizes.xs,
@@ -690,7 +690,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   },
   selectedCard: {
     backgroundColor: colors.card,
-    borderColor: '#008A60',
+    borderColor: colors.primary,
   },
   selectedHeader: {
     flexDirection: 'row',
@@ -707,7 +707,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   },
   selectedSub: {
     fontSize: typography.sizes.xs,
-    color: '#008A60',
+    color: colors.primary,
     marginTop: 2,
   },
   changeBtn: {
@@ -730,7 +730,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   },
   navActionText: {
     fontSize: typography.sizes.xs,
-    color: '#008A60',
+    color: colors.primary,
     fontWeight: typography.weights.semibold,
   },
   templateScroll: {
@@ -747,8 +747,8 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     marginRight: spacing.xs,
   },
   activeTemplateChip: {
-    backgroundColor: '#008A60',
-    borderColor: '#008A60',
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
   },
   templateChipText: {
     fontSize: typography.sizes.xs,
@@ -788,8 +788,8 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     backgroundColor: colors.card,
   },
   activeToggleBtn: {
-    borderColor: '#008A60',
-    backgroundColor: '#008A60',
+    borderColor: colors.primary,
+    backgroundColor: colors.primary,
   },
   toggleBtnText: {
     fontSize: typography.sizes.xs,
@@ -864,7 +864,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   },
   docName: {
     fontSize: 11,
-    color: '#008A60',
+    color: colors.primary,
     fontWeight: typography.weights.semibold,
   },
   historyFooter: {

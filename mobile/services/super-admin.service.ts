@@ -222,7 +222,7 @@ export const manualWalletAdjust = async (partner_id: string, amount: number, txn
 /**
  * RazorpayX live balance — mirrors website wallet overview card
  */
-export const fetchRazorpayBalance = async (): Promise<{ available_balance: number } | null> => {
+export const fetchRazorpayBalance = async (): Promise<any> => {
   try {
     const res = await apiClient.get('/wallet/admin/razorpay/balance');
     return res.data?.data ?? res.data;
@@ -351,7 +351,7 @@ export const fetchSuperAdminWalletOverview = async () => {
   }
 };
 
-export const fetchWithdrawalRequests = async (params: { status?: string; page?: number; limit?: number } = {}) => {
+export const fetchWithdrawalRequests = async (params: { status?: string; page?: number; limit?: number; search?: string } = {}) => {
   try {
     const res = await apiClient.get('/superadmin/wallet/withdrawals', { params });
     return res.data;
@@ -362,7 +362,7 @@ export const fetchWithdrawalRequests = async (params: { status?: string; page?: 
 
 export const approveWithdrawalRequest = async (withdrawalId: string, notes?: string) => {
   try {
-    const res = await apiClient.post('/superadmin/wallet/approve', { withdrawal_id: withdrawalId, notes });
+    const res = await apiClient.post('/superadmin/wallet/approve', { id: withdrawalId, admin_note: notes });
     return res.data;
   } catch (err: any) {
     throw err.response?.data || { success: false, message: 'Failed to approve withdrawal' };
@@ -371,7 +371,7 @@ export const approveWithdrawalRequest = async (withdrawalId: string, notes?: str
 
 export const rejectWithdrawalRequest = async (withdrawalId: string, reason: string) => {
   try {
-    const res = await apiClient.post('/superadmin/wallet/reject', { withdrawal_id: withdrawalId, reason });
+    const res = await apiClient.post('/superadmin/wallet/reject', { id: withdrawalId, rejection_reason: reason });
     return res.data;
   } catch (err: any) {
     throw err.response?.data || { success: false, message: 'Failed to reject withdrawal' };
@@ -667,9 +667,9 @@ export const fetchSupportTicketsList = async (params: { status?: string; page?: 
   }
 };
 
-export const updateTicketStatus = async (ticketId: string, status: string, responseNote?: string) => {
+export const updateTicketStatus = async (ticketId: string, status: string) => {
   try {
-    const res = await apiClient.put(`/support/tickets/${ticketId}`, { status, response: responseNote });
+    const res = await apiClient.patch(`/support/tickets/${ticketId}/status`, { status });
     return res.data;
   } catch (err: any) {
     throw err.response?.data || { success: false, message: 'Failed to update ticket status' };

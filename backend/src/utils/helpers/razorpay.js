@@ -265,7 +265,8 @@ const createRazorpayPayout = async (fundAccountId, amountRupees, withdrawalId, o
         Authorization: `Basic ${auth}`,
         'Content-Type': 'application/json',
         'X-Payout-Idempotency': idempotencyKey
-      }
+      },
+      timeout: 30000
     });
     await logPayoutApiCall(withdrawalId, { url, method: 'POST', headers: { 'X-Payout-Idempotency': idempotencyKey }, body: requestBody }, res.data, res.status);
     return res.data;
@@ -273,7 +274,10 @@ const createRazorpayPayout = async (fundAccountId, amountRupees, withdrawalId, o
     const errorResponse = err.response ? err.response.data : { message: err.message };
     const status = err.response ? err.response.status : 500;
     await logPayoutApiCall(withdrawalId, { url, method: 'POST', headers: { 'X-Payout-Idempotency': idempotencyKey }, body: requestBody }, errorResponse, status);
-    throw new Error(errorResponse.error?.description || 'Failed to initiate Razorpay payout');
+    const payoutError = new Error(errorResponse.error?.description || 'Failed to initiate Razorpay payout');
+    // Only a clear refusal proves no money moved. No reply, a server error or a clash leaves it unknown.
+    payoutError.payoutUnknown = !err.response || status >= 500 || [408, 409, 429].includes(status);
+    throw payoutError;
   }
 };
 

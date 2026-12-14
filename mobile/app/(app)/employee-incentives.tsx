@@ -3,6 +3,7 @@ import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
   ActivityIndicator, RefreshControl, Modal, Image, Alert, useWindowDimensions,
 } from 'react-native';
+import { useRouter } from 'expo-router';
 import { useTheme } from '../../contexts/ThemeContext';
 import { Icon } from '../../components/Icon';
 import { spacing } from '../../theme/spacing';
@@ -18,9 +19,9 @@ const inr = (v: any) => `₹${Number(v || 0).toLocaleString('en-IN')}`;
 function StatusBadge({ status }: { status?: string }) {
   const s = String(status || 'PENDING').toUpperCase();
   let bg = '#EF444420', color = '#EF4444', label = 'REJECTED';
-  if (['PAID', 'COMPLETED', 'RELEASE', 'RELEASED'].includes(s)) { bg = '#10B98120'; color = '#10B981'; label = 'PAID / RELEASED'; }
+  if (['PAID', 'COMPLETED', 'RELEASE', 'RELEASED'].includes(s)) { bg = '#10B98120'; color = '#10B981'; label = 'RELEASED'; }
   else if (['PENDING', 'HOLD', 'ON_HOLD', 'HELD', 'HELD_APPFILE_PENDING', 'HELD_TARGET_PENDING'].includes(s)) { bg = '#F59E0B20'; color = '#F59E0B'; label = 'PENDING'; }
-  else if (s === 'IN_REVIEW') { bg = '#3B82F620'; color = '#3B82F6'; label = 'IN REVIEW'; }
+  else if (s === 'IN_REVIEW') { bg = '#04785720'; color = '#047857'; label = 'IN REVIEW'; }
   return (
     <View style={{ backgroundColor: bg, borderWidth: 1, borderColor: `${color}40`, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4, alignSelf: 'center' }}>
       <Text style={{ fontSize: 10.5, fontWeight: '800', color }}>{label}</Text>
@@ -165,7 +166,7 @@ function MonthlyReport({ isDark, cardBg, bgSecondary, borderCol, colors, isTable
           <View style={styles.kpiGrid}>
             {kpi('credit-card', 'APPROVED CARDS', String(summary.total_approved_cards || 0), colors.text)}
             {kpi('cash', 'INCENTIVE EARNED', inr(summary.total_incentive_earned), '#10B981')}
-            {kpi('check', 'RELEASED INCENTIVE', inr(summary.total_incentive_released), '#3B82F6')}
+            {kpi('check', 'RELEASED INCENTIVE', inr(summary.total_incentive_released), '#047857')}
             {kpi('clock', 'HELD / PENDING', inr(summary.total_incentive_held), '#F59E0B')}
           </View>
 
@@ -229,8 +230,8 @@ function MonthlyReport({ isDark, cardBg, bgSecondary, borderCol, colors, isTable
                       <Text style={{ fontSize: 10, fontWeight: '800', color: isFileYes ? '#10B981' : '#F59E0B' }}>App File: {isFileYes ? 'YES' : (app.app_file_generated || 'NO')}</Text>
                     </View>
                     {!!app.approval_sequence && (
-                      <View style={{ backgroundColor: app.approval_sequence <= (app.bank_target || 0) ? '#3B82F615' : '#10B98115', borderWidth: 1, borderColor: app.approval_sequence <= (app.bank_target || 0) ? '#3B82F630' : '#10B98130', borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3 }}>
-                        <Text style={{ fontSize: 10, fontWeight: '800', color: app.approval_sequence <= (app.bank_target || 0) ? '#3B82F6' : '#10B981' }}>#{app.approval_sequence}{app.bank_target > 0 ? (app.approval_sequence <= app.bank_target ? ` (Quota ${app.approval_sequence}/${app.bank_target})` : ' (Eligible)') : ''}</Text>
+                      <View style={{ backgroundColor: app.approval_sequence <= (app.bank_target || 0) ? '#04785715' : '#10B98115', borderWidth: 1, borderColor: app.approval_sequence <= (app.bank_target || 0) ? '#04785730' : '#10B98130', borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3 }}>
+                        <Text style={{ fontSize: 10, fontWeight: '800', color: app.approval_sequence <= (app.bank_target || 0) ? '#047857' : '#10B981' }}>#{app.approval_sequence}{app.bank_target > 0 ? (app.approval_sequence <= app.bank_target ? ` (Quota ${app.approval_sequence}/${app.bank_target})` : ' (Eligible)') : ''}</Text>
                       </View>
                     )}
                   </View>
@@ -245,6 +246,7 @@ function MonthlyReport({ isDark, cardBg, bgSecondary, borderCol, colors, isTable
 }
 
 export default function EmployeeIncentivesScreen() {
+  const router = useRouter();
   useTranslation(); // subscribe to language changes
   const { colors, isDark } = useTheme();
   const { width } = useWindowDimensions();
@@ -326,6 +328,14 @@ export default function EmployeeIncentivesScreen() {
           </TouchableOpacity>
         )}
       </View>
+
+      <TouchableOpacity
+        onPress={() => router.push('/(app)/wallet' as any)}
+        style={{ backgroundColor: ACCENT, borderRadius: 12, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: 14 }}
+      >
+        <Icon name="wallet" size={16} color="#fff" />
+        <Text style={{ fontSize: 13.5, fontWeight: '800', color: '#fff' }}>My Wallet & Withdraw</Text>
+      </TouchableOpacity>
 
       {/* View switcher */}
       <View style={[styles.switcher, { backgroundColor: cardBg, borderColor: borderCol }]}>

@@ -177,12 +177,12 @@ function SectionHeader({ title, actionLabel, onAction }: { title: string; action
   const { colors } = useTheme();
   return (
     <View style={styles.sectionHeaderRow}>
-      <View style={[styles.sectionLine, { backgroundColor: colors.primary + '55' }]} />
+      <View style={[styles.sectionLine, { backgroundColor: '#0D5CAB' + '55' }]} />
       <Text style={[styles.sectionHeaderTitle, { color: colors.text }]}>{title}</Text>
-      <View style={[styles.sectionLine, { backgroundColor: colors.primary + '55' }]} />
+      <View style={[styles.sectionLine, { backgroundColor: '#0D5CAB' + '55' }]} />
       {actionLabel && onAction ? (
         <TouchableOpacity onPress={onAction} style={styles.sectionAction}>
-          <Text style={[styles.sectionActionText, { color: colors.primary }]}>{actionLabel} →</Text>
+          <Text style={[styles.sectionActionText, { color: '#0D5CAB' }]}>{actionLabel} →</Text>
         </TouchableOpacity>
       ) : null}
     </View>
@@ -214,7 +214,7 @@ const QUICK_ACCESS = [
 
 const SELL_EARN_CARDS = [
   { id: 'personal-loan', title: 'Personal Loan', value: '₹5 Lakh', valueColor: '#2FA35B', bg: '#E3F5EA', color: '#2FA35B', icon: 'cash', route: '/(app)/products?category=personal_loan' },
-  { id: 'credit-cards', title: 'Credit Cards', value: '₹1 Lakh', valueColor: '#1B74BB', bg: '#EBF3FB', color: '#1B74BB', icon: 'credit-card', route: '/(app)/products?category=credit_card' },
+  { id: 'credit-cards', title: 'Credit Cards', value: '₹1 Lakh', valueColor: '#0D5CAB', bg: '#EBF3FB', color: '#0D5CAB', icon: 'credit-card', route: '/(app)/products?category=credit_card' },
   { id: 'insurance', title: 'Insurance', value: '₹5 Lakh', valueColor: '#E8862E', bg: '#FCE7E1', color: '#E8862E', icon: 'shield', route: '/(app)/products?category=insurance' },
   { id: 'bank-accounts', title: 'Bank Accounts', value: '₹10k', valueColor: '#3A78D6', bg: '#E2ECFB', color: '#3A78D6', icon: 'business', route: '/(app)/products?category=bank_account' },
   { id: 'demat', title: 'Demat Accounts', value: '₹10k', valueColor: '#E0473E', bg: '#FCE7E1', color: '#E0473E', icon: 'trending-up', route: '/(app)/products?category=demat' },
@@ -305,7 +305,7 @@ export default function PartnerDashboardScreen() {
   if (loading) {
     return (
       <View style={[styles.centerContainer, { backgroundColor: colors.bg }]}>
-        <ActivityIndicator size="large" color={colors.primary} />
+        <ActivityIndicator size="large" color={'#0D5CAB'} />
         <Text style={[styles.loadingText, { color: colors.textLight }]}>{i18n.t('partner_dashboard.loading_partner_workspace','Loading Partner Workspace...')} </Text>
       </View>
     );
@@ -339,7 +339,7 @@ export default function PartnerDashboardScreen() {
     const initials = names.map((n: string) => n[0]).join('').toUpperCase().slice(0, 2);
     const statusRaw = String(item.status || 'Pending').toLowerCase();
     let status = 'Under Review';
-    let color = '#3B82F6';
+    let color = '#0D5CAB';
     let bg = '#EFF6FF';
     if (statusRaw === 'approved' || statusRaw === 'converted') { status = 'Approved'; color = '#10B981'; bg = '#ECFDF5'; }
     if (statusRaw === 'rejected' || statusRaw === 'cancelled') { status = 'Rejected'; color = '#EF4444'; bg = '#FEE2E2'; }
@@ -371,7 +371,7 @@ export default function PartnerDashboardScreen() {
       desc: 'Register new client profile',
       icon: 'people',
       bg: '#EFF6FF',
-      color: '#2563EB',
+      color: '#0D5CAB',
       route: '/(app)/customers',
     },
     {
@@ -391,7 +391,7 @@ export default function PartnerDashboardScreen() {
       style={[styles.container, { backgroundColor: colors.bg }]}
       contentContainerStyle={styles.contentContainer}
       refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={() => loadDashboard(true)} colors={[colors.primary]} tintColor={colors.primary} />
+        <RefreshControl refreshing={refreshing} onRefresh={() => loadDashboard(true)} colors={['#0D5CAB']} tintColor={'#0D5CAB'} />
       }
     >
       {error ? (
@@ -460,7 +460,7 @@ export default function PartnerDashboardScreen() {
             >
               <View style={{ flex: 1 }}>
                 <Text style={[styles.urgentCustomer, { color: colors.text }]}>
-                  {q.customer} <Text style={{ color: colors.primary }}>({q.bank})</Text>
+                  {q.customer} <Text style={{ color: '#0D5CAB' }}>({q.bank})</Text>
                 </Text>
                 <Text style={styles.urgentIssue} numberOfLines={1}>{q.issue}</Text>
               </View>
@@ -478,7 +478,7 @@ export default function PartnerDashboardScreen() {
         </TouchableOpacity>
         <View style={[styles.kpiDivider, { backgroundColor: colors.border }]} />
         <TouchableOpacity style={styles.kpiItem} onPress={() => router.push('/(app)/partner-applications' as any)}>
-          <Text style={[styles.kpiVal, { color: colors.primary }]}>{totalLeadsCount}</Text>
+          <Text style={[styles.kpiVal, { color: '#0D5CAB' }]}>{totalLeadsCount}</Text>
           <Text style={[styles.kpiLbl, { color: colors.textLight }]}>Total Leads</Text>
         </TouchableOpacity>
         <View style={[styles.kpiDivider, { backgroundColor: colors.border }]} />
@@ -558,19 +558,19 @@ export default function PartnerDashboardScreen() {
           <View style={styles.panelHeaderRow}>
             <Text style={[styles.panelTitle, { color: isDark ? colors.text : '#111827' }]}>{i18n.t('partner_dashboard.recent_applications','Recent Applications')} </Text>
             <TouchableOpacity onPress={() => router.push('/(app)/partner-applications' as any)}>
-              <Text style={[styles.panelLink, { color: colors.primary }]}>{i18n.t('partner_dashboard.view_all','View All')} </Text>
+              <Text style={[styles.panelLink, { color: '#0D5CAB' }]}>{i18n.t('partner_dashboard.view_all','View All')} </Text>
             </TouchableOpacity>
           </View>
           {recentApps.length === 0 ? (
-            <View style={[styles.emptyState, { borderColor: colors.primary + '40', backgroundColor: colors.primarySoft }]}>
-              <View style={[styles.emptyIconCircle, { backgroundColor: colors.primary + '1A' }]}>
-                <Icon name="people" size={20} color={colors.primary} />
+            <View style={[styles.emptyState, { borderColor: '#0D5CAB' + '40', backgroundColor: colors.primarySoft }]}>
+              <View style={[styles.emptyIconCircle, { backgroundColor: '#0D5CAB' + '1A' }]}>
+                <Icon name="people" size={20} color={'#0D5CAB'} />
               </View>
               <Text style={[styles.emptyTitle, { color: colors.text }]}>{i18n.t('partner_dashboard.no_recent_applications_yet','No recent applications yet')} </Text>
               <Text style={[styles.emptyDesc, { color: colors.textLight }]}>
                 Share credit cards and loan links with customers to start earning commissions.
               </Text>
-              <TouchableOpacity style={[styles.exploreBtn, { backgroundColor: colors.primary }]} onPress={() => router.push('/(app)/products' as any)}>
+              <TouchableOpacity style={[styles.exploreBtn, { backgroundColor: '#0D5CAB' }]} onPress={() => router.push('/(app)/products' as any)}>
                 <Text style={styles.exploreBtnText}>{i18n.t('partner_dashboard.explore_products','Explore Products')} </Text>
                 <Icon name="chevron-right" size={14} color="#FFFFFF" />
               </TouchableOpacity>
@@ -762,7 +762,7 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
   },
   sectionAction: { position: 'absolute', right: 0 },
-  sectionActionText: { color: '#1B74BB', fontSize: 12.5, fontWeight: '700' },
+  sectionActionText: { color: '#0D5CAB', fontSize: 12.5, fontWeight: '700' },
 
   earnGrid: {
     flexDirection: 'row',
@@ -808,7 +808,7 @@ const styles = StyleSheet.create({
   },
   urgentCustomer: { fontSize: 13, fontWeight: '700' },
   urgentIssue: { fontSize: 11.5, color: '#DC2626', fontWeight: '600', marginTop: 2 },
-  urgentResolve: { fontSize: 12, fontWeight: '800', color: '#1B74BB' },
+  urgentResolve: { fontSize: 12, fontWeight: '800', color: '#0D5CAB' },
   kpiStrip: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -842,7 +842,7 @@ const styles = StyleSheet.create({
   },
   panelTitle: { fontSize: 14, fontWeight: '800', marginBottom: 12 },
   panelHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
-  panelLink: { color: '#1B74BB', fontSize: 12, fontWeight: '700' },
+  panelLink: { color: '#0D5CAB', fontSize: 12, fontWeight: '700' },
 
   qaActionRow: {
     flexDirection: 'row',
@@ -885,7 +885,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 7,
     borderRadius: 10,
-    backgroundColor: '#1B74BB',
+    backgroundColor: '#0D5CAB',
   },
   exploreBtnText: { color: '#FFFFFF', fontSize: 12, fontWeight: '800' },
 

@@ -441,6 +441,7 @@ export default function EmployeeLayout() {
               {navItems.find(n => n.path === location.pathname)?.label || 
                 productSubItems.find(n => n.path === location.pathname)?.label ||
                 (location.pathname === '/employee/incentives' ? 'My Incentive' :
+                 location.pathname === '/employee/wallet' ? 'My Wallet' :
                  (location.pathname === '/employee/salary' || location.pathname === '/employee/hr/salary') ? 'My Salary' :
                  (location.pathname === '/employee/payslip' || location.pathname === '/employee/hr/payslips') ? 'Payslip' :
                  (location.pathname === '/employee/documents' || location.pathname === '/employee/hr/documents') ? 'Document' :
