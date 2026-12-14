@@ -1322,17 +1322,31 @@ const loginPassword = async (req, res, next) => {
     let reqRole = String(req.body.role || '').toUpperCase().trim();
     if (reqRole === 'SUPERADMIN') reqRole = 'SUPER_ADMIN';
 
-    // Support flexible mobile lookup: clean 10-digit, 91..., or +91...
+    // Support flexible lookup: email, employee_id, clean 10-digit mobile, 91..., or +91...
     const rawDigits = rawIdentity.replace(/\D/g, '');
-    const cleanMobile = rawDigits.length === 12 && rawDigits.startsWith('91') ? rawDigits.slice(2) : rawDigits;
+    const cleanMobile = rawDigits.length === 12 && rawDigits.startsWith('91')
+      ? rawDigits.slice(2)
+      : (rawDigits.length === 10 ? rawDigits : '');
+    const mobilePlus91 = cleanMobile ? `+91${cleanMobile}` : '';
+    const mobile91 = cleanMobile ? `91${cleanMobile}` : '';
 
     let userQuery = `
       SELECT * FROM users 
-      WHERE (LOWER(email) = LOWER($1) OR mobile = $1 OR mobile = $2 OR mobile = $3)
+      WHERE (
+        LOWER(email) = LOWER($1)
+        OR LOWER(COALESCE(employee_id, '')) = LOWER($1)
+        OR mobile = $1
+        OR ($2 <> '' AND (
+          mobile = $2
+          OR mobile = $3
+          OR mobile = $4
+          OR RIGHT(REGEXP_REPLACE(COALESCE(mobile, ''), '\\D', '', 'g'), 10) = $2
+        ))
+      )
     `;
-    let queryParams = [identity, cleanMobile, `+91${cleanMobile}`];
+    let queryParams = [identity, cleanMobile, mobilePlus91, mobile91];
     if (reqRole) {
-      userQuery += ` AND role = $4`;
+      userQuery += ` AND role = $5`;
       queryParams.push(reqRole);
     }
     const { rows: matchedUsers } = await query(userQuery, queryParams);
@@ -1372,10 +1386,20 @@ const loginPassword = async (req, res, next) => {
     }
 
     // 3. The same email/mobile can belong to multiple role accounts (e.g. EMPLOYEE + PARTNER).
-    // Verify the password against every match.
+    // If none of the matched accounts have a password set, guide to OTP instead of locking out.
+    const usersWithPassword = matchedUsers.filter(u => Boolean(u.password_hash));
+    if (usersWithPassword.length === 0) {
+      return res.status(401).json({
+        success: false,
+        code: 'PASSWORD_NOT_SET',
+        require_otp: true,
+        message: 'Password login is not set for this account. Please log in using OTP or reset your password.'
+      });
+    }
+
+    // Verify the password against every matched account that has password_hash.
     let user = null;
-    for (const candidate of matchedUsers) {
-      if (!candidate.password_hash) continue;
+    for (const candidate of usersWithPassword) {
       const ok = await bcrypt.compare(password, candidate.password_hash);
       if (ok) {
         user = candidate;
