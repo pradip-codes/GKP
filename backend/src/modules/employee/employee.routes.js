@@ -335,7 +335,27 @@ async function resolveEmployee(req, res, next) {
     }
 
     if (rows.length === 0) {
+      const userRole = String(req.user?.role || '').toUpperCase();
+      const isStaffUser = ['ADMIN', 'HR', 'SUPER_ADMIN', 'KYC_OPERATOR'].includes(userRole) || userRole.startsWith('HR_');
+
+      // Staff accounts (ADMIN/HR/SUPER_ADMIN/operators) must NEVER go through
+      // the candidate ONBOARDING/PENDING flow — provision/link an ACTIVE,
+      // APPROVED employees profile via the shared attendance helper instead.
+      if (isStaffUser) {
+        try {
+          const { resolveEmployeeId } = require('../attendance/resolve-employee.helper');
+          const staffEmpId = await resolveEmployeeId(req.user);
+          if (staffEmpId) {
+            const { rows: staffRows } = await query(`SELECT * FROM employees WHERE id = $1 LIMIT 1`, [staffEmpId]);
+            if (staffRows.length > 0) rows = staffRows;
+          }
+        } catch (staffErr) {
+          logger.warn('[EMPLOYEE ROUTE] Staff employee provisioning notice:', staffErr.message);
+        }
+      }
+
       // Auto-create employee record if user registered via candidate portal
+      if (rows.length === 0) {
       const rawMobile = req.user?.mobile || '';
       const cleanMobile = rawMobile ? String(rawMobile).replace(/\D/g, '').slice(-10) : '';
       const email = (req.user?.email || '').trim().toLowerCase();
@@ -357,27 +377,61 @@ async function resolveEmployee(req, res, next) {
 
       const effectiveMobile = rawMobile || cand.mobile_number || (cleanMobile ? cleanMobile : `emp_${Date.now()}`);
       const effectiveEmail = email || cand.email_id || `employee_${empCode.toLowerCase()}@internal.local`;
+      const empStatus = isStaffUser ? 'ACTIVE' : 'ONBOARDING';
+      const actStatus = isStaffUser ? 'APPROVED' : 'PENDING';
 
       const createRes = await query(
         `INSERT INTO employees (
           employee_id, user_id, candidate_id, full_name, mobile_number, email_id,
           designation, department, joining_date, employment_type, offered_salary,
-          employee_status, activation_status
+          employee_status, activation_status, activated_at
         ) VALUES (
           $1, $2, $3, $4, $5, $6,
           $7, 'Sales & Support', CURRENT_DATE, 'Full-time', 18000,
-          'ONBOARDING', 'PENDING'
-        ) ON CONFLICT (mobile_number) DO UPDATE SET user_id = EXCLUDED.user_id RETURNING *`,
+          $8, $9, $10
+        ) ON CONFLICT (mobile_number) DO UPDATE SET
+          user_id = COALESCE(employees.user_id, EXCLUDED.user_id),
+          employee_status = CASE WHEN EXCLUDED.employee_status = 'ACTIVE' THEN 'ACTIVE' ELSE employees.employee_status END,
+          activation_status = CASE WHEN EXCLUDED.activation_status = 'APPROVED' THEN 'APPROVED' ELSE employees.activation_status END,
+          activated_at = COALESCE(employees.activated_at, EXCLUDED.activated_at)
+        RETURNING *`,
         [
           empCode, req.user?.id || null, cand.id || null, req.user?.full_name || cand.full_name || 'Employee',
           effectiveMobile, effectiveEmail,
-          cand.target_role || 'TC'
+          cand.target_role || (isStaffUser ? (userRole === 'HR' || userRole.startsWith('HR_') ? 'HR Manager' : 'Administrator') : 'TC'),
+          empStatus, actStatus, isStaffUser ? new Date() : null
         ]
       ).catch(e => {
         logger.warn('[EMPLOYEE ROUTE] Auto-create employee fallback notice:', e.message);
         return { rows: [] };
       });
       rows = createRes.rows;
+      }
+
+      // Last resort: the INSERT above can still fail on OTHER unique columns
+      // (employee_id / email_id / user_id) — adopt the conflicting existing
+      // row instead of returning 404.
+      if (rows.length === 0) {
+        const rawMobile = req.user?.mobile || '';
+        const cleanMobile = rawMobile ? String(rawMobile).replace(/\D/g, '').slice(-10) : '';
+        const email = (req.user?.email || '').trim().toLowerCase();
+        const { rows: adopted } = await query(
+          `SELECT * FROM employees
+           WHERE user_id = $1
+              OR (LENGTH($2) = 10 AND RIGHT(REGEXP_REPLACE(COALESCE(mobile_number, ''), '\\D', '', 'g'), 10) = $2)
+              OR (LENGTH($3) > 0 AND email_id IS NOT NULL AND LOWER(TRIM(email_id)) = $3)
+           ORDER BY CASE WHEN employee_status != 'TERMINATED' THEN 0 ELSE 1 END, created_at DESC
+           LIMIT 1`,
+          [req.user?.id || null, cleanMobile, email]
+        ).catch(() => ({ rows: [] }));
+        if (adopted.length > 0) {
+          rows = adopted;
+          if (req.user?.id && !rows[0].user_id) {
+            await query(`UPDATE employees SET user_id = $1 WHERE id = $2`, [req.user.id, rows[0].id]).catch(() => {});
+            rows[0].user_id = req.user.id;
+          }
+        }
+      }
     }
 
     if (rows.length > 0) {

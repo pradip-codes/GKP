@@ -333,7 +333,8 @@ async function carryOverPendingTasks(employeeId, todayDate) {
  */
 async function getDayStatus({ reqUser }) {
   await ensureTasksTableExists();
-  const { employeeIds, canonicalId: employeeId } = await resolveLinkedEmployeeIds(reqUser);
+  const { employeeIds, canonicalId } = await resolveLinkedEmployeeIds(reqUser);
+  const employeeId = canonicalId || employeeIds[0] || null;
   if (!employeeId || employeeIds.length === 0) {
     const error = new Error('Authenticated user is not linked to an active employee profile');
     error.statusCode = 400;
