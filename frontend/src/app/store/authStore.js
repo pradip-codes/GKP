@@ -23,13 +23,13 @@ export const useAuthStore = create((set, get) => {
     },
     
     logout: async () => {
-      clearAccessToken();
-      set({ user: null, token: null, isAuthenticated: false });
-      
       try {
         await api.post('/auth/logout');
       } catch (err) {
         console.warn('Logout request failed:', err);
+      } finally {
+        clearAccessToken();
+        set({ user: null, token: null, isAuthenticated: false });
       }
     },
     

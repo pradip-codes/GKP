@@ -207,8 +207,8 @@ api.interceptors.response.use(
     // Handle 401 Unauthorized and attempt token refresh
     if (err.response.status === 401 && !originalRequest._retry) {
       const requestUrl = originalRequest.url || '';
-      // Don't try to refresh if the request is to login or refresh itself
-      if (requestUrl.includes('/auth/login') || requestUrl.includes('/auth/refresh') || requestUrl.includes('auth/refresh')) {
+      // Don't try to refresh if the request is to login, logout, or refresh itself
+      if (requestUrl.includes('/auth/login') || requestUrl.includes('/auth/logout') || requestUrl.includes('/auth/refresh') || requestUrl.includes('auth/refresh')) {
         return Promise.reject(err);
       }
 
