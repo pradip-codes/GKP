@@ -1,7 +1,7 @@
 /**
  * Centralized HDFC Credit Card Decline Codes and Curing Designation Mapping
- * Total 51 codes across Curable Designations (Email Curable codes merged into Digital Curable):
- * - PHYSICAL_CURABLE: 26 codes
+ * Total 52 codes across Curable Designations (Email Curable codes merged into Digital Curable):
+ * - PHYSICAL_CURABLE: 27 codes
  * - DIGITAL_CURABLE: 25 codes (17 Digital + 8 formerly Email Curable codes)
  * - EMAIL_CURABLE: 0 codes (merged into DIGITAL_CURABLE; constant kept for legacy compatibility)
  */
@@ -19,7 +19,7 @@ const CURING_DESIGNATION_LABELS = {
 };
 
 const HDFC_DECLINE_CODES = [
-  // --- PHYSICAL CURING (26 codes) ---
+  // --- PHYSICAL CURING (27 codes) ---
   { code: '41', type: 'SALARY CHECK NEGATIVE', designation: CURING_DESIGNATIONS.PHYSICAL_CURABLE },
   { code: '15R', type: 'RESI PHYSCL REPEAT CUR FAILURE', designation: CURING_DESIGNATIONS.PHYSICAL_CURABLE },
   { code: '82', type: 'LOW INCOME', designation: CURING_DESIGNATIONS.PHYSICAL_CURABLE },
@@ -44,6 +44,7 @@ const HDFC_DECLINE_CODES = [
   { code: '151', type: 'RES VERIF NEGATIVE CURABLE', designation: CURING_DESIGNATIONS.PHYSICAL_CURABLE },
   { code: '34A', type: 'NAME MM BETWEEN APPL & PROOF', designation: CURING_DESIGNATIONS.PHYSICAL_CURABLE },
   { code: '35', type: 'DOB MISMATCH', designation: CURING_DESIGNATIONS.PHYSICAL_CURABLE },
+  { code: '35A', type: 'DOB MM WITH EXISTING CARD', designation: CURING_DESIGNATIONS.PHYSICAL_CURABLE },
   { code: '16R', type: 'POOR CONTACT REPEAT', designation: CURING_DESIGNATIONS.PHYSICAL_CURABLE },
   { code: '427', type: 'MOBILE MISMATCH', designation: CURING_DESIGNATIONS.PHYSICAL_CURABLE },
 

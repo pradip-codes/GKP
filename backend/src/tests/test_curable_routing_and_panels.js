@@ -26,7 +26,7 @@ const physicalCodes = HDFC_DECLINE_CODES.filter(c => c.designation === CURING_DE
 const digitalCodes = HDFC_DECLINE_CODES.filter(c => c.designation === CURING_DESIGNATIONS.DIGITAL_CURABLE).map(c => c.code.toUpperCase());
 const emailCodes = HDFC_DECLINE_CODES.filter(c => c.designation === CURING_DESIGNATIONS.EMAIL_CURABLE).map(c => c.code.toUpperCase());
 
-assert.strictEqual(physicalCodes.length, 26, 'Physical Curable must have 26 codes');
+assert.strictEqual(physicalCodes.length, 27, 'Physical Curable must have 27 codes');
 assert.strictEqual(digitalCodes.length, 25, 'Digital Curable must have 25 codes (17 Digital + 8 merged Email Curable)');
 assert.strictEqual(emailCodes.length, 0, 'Email Curable codes must be merged into Digital Curable (0 separate codes)');
 
@@ -40,12 +40,14 @@ for (const code of digitalCodes) {
 
 // Check helper lookups
 assert.strictEqual(getHdfcCuringDesignation('41'), 'PHYSICAL_CURABLE');
+assert.strictEqual(getHdfcCuringDesignation('35A'), 'PHYSICAL_CURABLE');
+assert.strictEqual(getHdfcDeclineCodeInfo('35A')?.type, 'DOB MM WITH EXISTING CARD');
 assert.strictEqual(getHdfcCuringDesignation('86D'), 'DIGITAL_CURABLE');
 assert.strictEqual(getHdfcCuringDesignation('418'), 'DIGITAL_CURABLE');
 assert.strictEqual(getHdfcCuringDesignation('None'), null);
 assert.strictEqual(getHdfcCuringDesignation('CIBIL decline'), null);
 
-console.log('✓ All 51 codes correctly mapped without overlaps (26 Physical, 25 Digital including 8 merged Email Curable codes).\n');
+console.log('✓ All 52 codes correctly mapped without overlaps (27 Physical, 25 Digital including 8 merged Email Curable codes).\n');
 
 
 // ── Test 2: Simulate Application Controller Curable Panel Filter Logic ──
