@@ -337,6 +337,7 @@ async function resolveEmployee(req, res, next) {
     if (rows.length === 0) {
       const userRole = String(req.user?.role || '').toUpperCase();
       const isStaffUser = ['ADMIN', 'HR', 'SUPER_ADMIN', 'KYC_OPERATOR'].includes(userRole) || userRole.startsWith('HR_');
+      let attemptedEmpCode = null;
 
       // Staff accounts (ADMIN/HR/SUPER_ADMIN/operators) must NEVER go through
       // the candidate ONBOARDING/PENDING flow — provision/link an ACTIVE,
@@ -374,9 +375,16 @@ async function resolveEmployee(req, res, next) {
         const seqRes = await query(`SELECT nextval('candidate_reference_seq') AS seq`).catch(() => ({ rows: [] }));
         empCode = seqRes.rows[0]?.seq ? `CAND${seqRes.rows[0].seq}` : `CAND${Math.floor(10000 + Math.random() * 90000)}`;
       }
+      attemptedEmpCode = empCode;
 
-      const effectiveMobile = rawMobile || cand.mobile_number || (cleanMobile ? cleanMobile : `emp_${Date.now()}`);
-      const effectiveEmail = email || cand.email_id || `employee_${empCode.toLowerCase()}@internal.local`;
+      // mobile_number is VARCHAR(15) — normalize to digits (last 10) so raw
+      // "+91 98xxx xxxxx" style values can never overflow the column.
+      const rawMobileValue = rawMobile || cand.mobile_number || cleanMobile || '';
+      const mobileDigits = String(rawMobileValue).replace(/\D/g, '');
+      const effectiveMobile = mobileDigits.length >= 10
+        ? mobileDigits.slice(-10)
+        : (String(rawMobileValue).trim().slice(0, 15) || `emp${Date.now().toString().slice(-10)}`);
+      const effectiveEmail = (email || cand.email_id || `employee_${empCode.toLowerCase()}@internal.local`).slice(0, 100);
       const empStatus = isStaffUser ? 'ACTIVE' : 'ONBOARDING';
       const actStatus = isStaffUser ? 'APPROVED' : 'PENDING';
 
@@ -418,11 +426,12 @@ async function resolveEmployee(req, res, next) {
         const { rows: adopted } = await query(
           `SELECT * FROM employees
            WHERE user_id = $1
+              OR employee_id = $4
               OR (LENGTH($2) = 10 AND RIGHT(REGEXP_REPLACE(COALESCE(mobile_number, ''), '\\D', '', 'g'), 10) = $2)
               OR (LENGTH($3) > 0 AND email_id IS NOT NULL AND LOWER(TRIM(email_id)) = $3)
            ORDER BY CASE WHEN employee_status != 'TERMINATED' THEN 0 ELSE 1 END, created_at DESC
            LIMIT 1`,
-          [req.user?.id || null, cleanMobile, email]
+          [req.user?.id || null, cleanMobile, email, attemptedEmpCode || '']
         ).catch(() => ({ rows: [] }));
         if (adopted.length > 0) {
           rows = adopted;
