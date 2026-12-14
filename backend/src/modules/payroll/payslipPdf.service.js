@@ -3,7 +3,23 @@ const path = require('path');
 const fs = require('fs');
 const { resolveCompany } = require('./companies');
 
-const LOGO_PATH = path.join(__dirname, '../../assets/yohesa-logo.png');
+// Resolve the YOHESA emblem across common deploy layouts so the payslip logo
+// is found whether the process runs from src/, backend/, or the repo root.
+const LOGO_CANDIDATES = [
+  path.join(__dirname, '../../assets/yohesa-logo.png'),   // src/modules/payroll -> src/assets
+  path.join(__dirname, '../../../assets/yohesa-logo.png'), // -> backend/assets
+  path.join(process.cwd(), 'src/assets/yohesa-logo.png'),
+  path.join(process.cwd(), 'assets/yohesa-logo.png'),
+  path.join(process.cwd(), 'public/assets/yohesa-logo.png')
+];
+const LOGO_PATH = LOGO_CANDIDATES.find((p) => fs.existsSync(p)) || LOGO_CANDIDATES[0];
+let logoWarned = false;
+function warnLogoOnce(message) {
+  if (!logoWarned) {
+    logoWarned = true;
+    console.warn(`[PAYSLIP] Logo issue: ${message}`);
+  }
+}
 
 function numberToIndianWords(num) {
   const ones = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine',
@@ -55,7 +71,11 @@ function streamPayslipPdf(doc, r, e = {}, attSummary = {}) {
     try {
       doc.image(LOGO_PATH, left, 30, { fit: [64, 64], align: 'left', valign: 'center' });
       headerTextX = left + 76;
-    } catch (_) { /* fall back to text-only header */ }
+    } catch (logoErr) {
+      warnLogoOnce(`failed to render ${LOGO_PATH}: ${logoErr.message}`);
+    }
+  } else {
+    warnLogoOnce(`logo file not found (checked: ${LOGO_CANDIDATES.join(', ')})`);
   }
   doc.font('Helvetica-Bold').fontSize(13).fillColor('#111827')
     .text(companyName, headerTextX, 34, { width: 330 });
