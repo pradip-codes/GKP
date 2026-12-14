@@ -100,6 +100,56 @@ async function ensureTasksTableExists() {
 
 const { resolveEmployeeId } = require('../attendance/resolve-employee.helper');
 
+const normalizeMobile10Local = (mobile) => {
+  const digits = String(mobile || '').replace(/\D/g, '');
+  return digits.length >= 10 ? digits.slice(-10) : '';
+};
+
+/**
+ * Resolve ALL non-terminated employees rows linked to this user.
+ * Re-onboarded candidates can end up with duplicate employee profiles
+ * (candidate row + auto-provisioned staff row), and attendance may have been
+ * marked against any of them. Day-status and attendance lookups must span
+ * every linked id; writes stay on the canonical resolved id.
+ */
+async function resolveLinkedEmployeeIds(reqUser) {
+  const canonicalId = await resolveEmployeeId(reqUser);
+  const ids = [];
+  const seen = new Set();
+  const push = (id) => {
+    if (id && !seen.has(id)) { seen.add(id); ids.push(id); }
+  };
+  push(canonicalId);
+
+  try {
+    const empCode = String(
+      reqUser?.employeeId || reqUser?.employee_id || reqUser?.employee_code || reqUser?.emp_code || ''
+    ).trim();
+    const mobileRaw = String(reqUser?.mobile || reqUser?.mobile_number || reqUser?.phone || '').trim();
+    const mobile10 = normalizeMobile10Local(mobileRaw);
+    const email = String(reqUser?.email || reqUser?.email_id || '').toLowerCase().trim();
+
+    const { rows } = await query(
+      `SELECT id FROM employees
+       WHERE employee_status != 'TERMINATED'
+         AND (
+           ($1::uuid IS NOT NULL AND user_id = $1::uuid)
+           OR ($2 <> '' AND employee_id = $2)
+           OR ($3 <> '' AND mobile_number = $3)
+           OR ($4 <> '' AND LENGTH(REGEXP_REPLACE(COALESCE(mobile_number, ''), '[^0-9]', '', 'g')) >= 10
+                AND RIGHT(REGEXP_REPLACE(COALESCE(mobile_number, ''), '[^0-9]', '', 'g'), 10) = $4)
+           OR ($5 <> '' AND email_id IS NOT NULL AND LOWER(TRIM(email_id)) = $5)
+         )`,
+      [reqUser?.id || null, empCode, mobileRaw, mobile10, email]
+    );
+    (rows || []).forEach((r) => push(r.id));
+  } catch (e) {
+    logger.warn('[EMPLOYEE COMMITMENTS] Linked employee ids lookup failed:', e.message);
+  }
+
+  return { employeeIds: ids, canonicalId };
+}
+
 /**
  * Helper: Server date in Asia/Kolkata (YYYY-MM-DD)
  */
@@ -283,8 +333,8 @@ async function carryOverPendingTasks(employeeId, todayDate) {
  */
 async function getDayStatus({ reqUser }) {
   await ensureTasksTableExists();
-  const employeeId = await resolveEmployeeId(reqUser);
-  if (!employeeId) {
+  const { employeeIds, canonicalId: employeeId } = await resolveLinkedEmployeeIds(reqUser);
+  if (!employeeId || employeeIds.length === 0) {
     const error = new Error('Authenticated user is not linked to an active employee profile');
     error.statusCode = 400;
     throw error;
@@ -292,24 +342,28 @@ async function getDayStatus({ reqUser }) {
 
   const todayDate = await getKolkataDateString();
 
-  // 1. Run idempotent carry-over
+  // 1. Run idempotent carry-over (writes stay on the canonical employee id)
   await carryOverPendingTasks(employeeId, todayDate);
 
-  // 2. Fetch today's attendance record
+  // 2. Fetch today's attendance record across ALL linked employee profiles
+  //    (duplicate employee rows must not hide an existing check-in). Prefer
+  //    the canonical profile's row, then any row that actually has check-in.
   const { rows: [attendance] } = await query(
-    `SELECT id, check_in_time, check_out_time, commitments_submitted_at, status, attendance_type 
-     FROM employee_attendance 
-     WHERE employee_id = $1 AND attendance_date = $2 LIMIT 1`,
-    [employeeId, todayDate]
+    `SELECT id, check_in_time, check_out_time, commitments_submitted_at, status, attendance_type
+     FROM employee_attendance
+     WHERE employee_id = ANY($1::uuid[]) AND attendance_date = $2
+     ORDER BY (employee_id = $3::uuid) DESC, (check_in_time IS NOT NULL) DESC, created_at DESC
+     LIMIT 1`,
+    [employeeIds, todayDate, employeeId]
   );
 
-  // 3. Fetch today's tasks
+  // 3. Fetch today's tasks across all linked employee profiles
   const { rows: allTasks } = await query(
     `SELECT id, employee_id, task_date, title, status, completed_at, carried_from_date, carry_count, original_task_id, task_type, submitted_at, created_at
      FROM employee_tasks
-     WHERE employee_id = $1 AND task_date = $2
+     WHERE employee_id = ANY($1::uuid[]) AND task_date = $2
      ORDER BY (carried_from_date IS NOT NULL) DESC, created_at ASC`,
-    [employeeId, todayDate]
+    [employeeIds, todayDate]
   );
 
   const carryOverTasks = allTasks.filter(t => (t.carried_from_date !== null || t.carry_count > 0) && t.task_type !== 'EXTRA');
@@ -374,8 +428,8 @@ async function getDayStatus({ reqUser }) {
  */
 async function executeCheckIn({ reqUser, body = {} }) {
   await ensureTasksTableExists();
-  const employeeId = await resolveEmployeeId(reqUser);
-  if (!employeeId) {
+  const { employeeIds, canonicalId: employeeId } = await resolveLinkedEmployeeIds(reqUser);
+  if (!employeeId || employeeIds.length === 0) {
     const error = new Error('Authenticated user is not linked to an active employee profile');
     error.statusCode = 400;
     throw error;
@@ -384,20 +438,50 @@ async function executeCheckIn({ reqUser, body = {} }) {
   const todayDate = await getKolkataDateString();
   const { attendanceType, status: resolvedStatus, isPartTime } = evaluateAttendanceType(new Date());
 
-  // Upsert attendance record with attendance_type and status
-  const { rows: [attendance] } = await query(
-    `INSERT INTO employee_attendance 
-     (employee_id, attendance_date, check_in_time, check_in, status, attendance_type, verification_status, source, created_at, updated_at)
-     VALUES ($1, $2, NOW(), NOW(), $3, $4, 'VERIFIED', 'WEB', NOW(), NOW())
-     ON CONFLICT (employee_id, attendance_date) DO UPDATE SET 
-       check_in_time = COALESCE(employee_attendance.check_in_time, NOW()),
-       check_in = COALESCE(employee_attendance.check_in, NOW()),
-       status = $3,
-       attendance_type = $4,
-       updated_at = NOW()
-     RETURNING id, check_in_time, check_out_time, commitments_submitted_at, status, attendance_type`,
-    [employeeId, todayDate, resolvedStatus, attendanceType]
+  // Find today's attendance row across ALL linked employee profiles so a
+  // check-in marked against a duplicate profile is reused instead of
+  // creating a second row (or hitting the unique constraint).
+  const { rows: [existingAny] } = await query(
+    `SELECT id, employee_id, check_in_time, check_out_time
+     FROM employee_attendance
+     WHERE employee_id = ANY($1::uuid[]) AND attendance_date = $2
+     ORDER BY (employee_id = $3::uuid) DESC, (check_in_time IS NOT NULL) DESC, created_at DESC
+     LIMIT 1`,
+    [employeeIds, todayDate, employeeId]
   );
+
+  let attendance;
+  if (existingAny) {
+    // Idempotent upsert on the existing row (keeps first check-in timestamp,
+    // refreshes status/type — same semantics as the previous ON CONFLICT).
+    const { rows: [upd] } = await query(
+      `UPDATE employee_attendance
+       SET check_in_time = COALESCE(check_in_time, NOW()),
+           check_in = COALESCE(check_in, NOW()),
+           status = $2,
+           attendance_type = $3,
+           updated_at = NOW()
+       WHERE id = $1
+       RETURNING id, check_in_time, check_out_time, commitments_submitted_at, status, attendance_type`,
+      [existingAny.id, resolvedStatus, attendanceType]
+    );
+    attendance = upd;
+  } else {
+    const { rows: [ins] } = await query(
+      `INSERT INTO employee_attendance
+       (employee_id, attendance_date, check_in_time, check_in, status, attendance_type, verification_status, source, created_at, updated_at)
+       VALUES ($1, $2, NOW(), NOW(), $3, $4, 'VERIFIED', 'WEB', NOW(), NOW())
+       ON CONFLICT (employee_id, attendance_date) DO UPDATE SET
+         check_in_time = COALESCE(employee_attendance.check_in_time, NOW()),
+         check_in = COALESCE(employee_attendance.check_in, NOW()),
+         status = $3,
+         attendance_type = $4,
+         updated_at = NOW()
+       RETURNING id, check_in_time, check_out_time, commitments_submitted_at, status, attendance_type`,
+      [employeeId, todayDate, resolvedStatus, attendanceType]
+    );
+    attendance = ins;
+  }
 
   // Trigger carry-over check
   await carryOverPendingTasks(employeeId, todayDate);
@@ -420,8 +504,8 @@ async function executeCheckIn({ reqUser, body = {} }) {
  */
 async function getTodayTasks({ reqUser }) {
   await ensureTasksTableExists();
-  const employeeId = await resolveEmployeeId(reqUser);
-  if (!employeeId) {
+  const { employeeIds, canonicalId: employeeId } = await resolveLinkedEmployeeIds(reqUser);
+  if (!employeeId || employeeIds.length === 0) {
     const error = new Error('Employee profile not found');
     error.statusCode = 400;
     throw error;
@@ -433,9 +517,9 @@ async function getTodayTasks({ reqUser }) {
   const { rows: allTasks } = await query(
     `SELECT id, employee_id, task_date, title, status, completed_at, carried_from_date, carry_count, original_task_id, task_type, submitted_at, created_at
      FROM employee_tasks
-     WHERE employee_id = $1 AND task_date = $2
+     WHERE employee_id = ANY($1::uuid[]) AND task_date = $2
      ORDER BY (carried_from_date IS NOT NULL) DESC, created_at ASC`,
-    [employeeId, todayDate]
+    [employeeIds, todayDate]
   );
 
   const carryOver = allTasks.filter(t => (t.carried_from_date !== null || t.carry_count > 0) && t.task_type !== 'EXTRA');
@@ -455,8 +539,8 @@ async function getTodayTasks({ reqUser }) {
  */
 async function addDraftTask({ reqUser, title }) {
   await ensureTasksTableExists();
-  const employeeId = await resolveEmployeeId(reqUser);
-  if (!employeeId) {
+  const { employeeIds, canonicalId: employeeId } = await resolveLinkedEmployeeIds(reqUser);
+  if (!employeeId || employeeIds.length === 0) {
     const error = new Error('Employee profile not found');
     error.statusCode = 400;
     throw error;
@@ -479,8 +563,11 @@ async function addDraftTask({ reqUser, title }) {
 
   // Check if commitments are already submitted for today
   const { rows: [attendance] } = await query(
-    `SELECT commitments_submitted_at FROM employee_attendance WHERE employee_id = $1 AND attendance_date = $2`,
-    [employeeId, todayDate]
+    `SELECT commitments_submitted_at FROM employee_attendance
+     WHERE employee_id = ANY($1::uuid[]) AND attendance_date = $2
+     ORDER BY (employee_id = $3::uuid) DESC, (check_in_time IS NOT NULL) DESC, created_at DESC
+     LIMIT 1`,
+    [employeeIds, todayDate, employeeId]
   );
 
   if (attendance && attendance.commitments_submitted_at) {
@@ -521,18 +608,18 @@ async function addDraftTask({ reqUser, title }) {
  */
 async function deleteDraftTask({ reqUser, taskId }) {
   await ensureTasksTableExists();
-  const employeeId = await resolveEmployeeId(reqUser);
-  if (!employeeId) {
+  const { employeeIds, canonicalId: employeeId } = await resolveLinkedEmployeeIds(reqUser);
+  if (!employeeId || employeeIds.length === 0) {
     const error = new Error('Employee profile not found');
     error.statusCode = 400;
     throw error;
   }
 
   const { rows: [task] } = await query(
-    `SELECT id, employee_id, submitted_at, carried_from_date 
-     FROM employee_tasks 
-     WHERE id = $1 AND employee_id = $2`,
-    [taskId, employeeId]
+    `SELECT id, employee_id, submitted_at, carried_from_date
+     FROM employee_tasks
+     WHERE id = $1 AND employee_id = ANY($2::uuid[])`,
+    [taskId, employeeIds]
   );
 
   if (!task) {
@@ -567,8 +654,8 @@ async function deleteDraftTask({ reqUser, taskId }) {
  */
 async function submitCommitments({ reqUser }) {
   await ensureTasksTableExists();
-  const employeeId = await resolveEmployeeId(reqUser);
-  if (!employeeId) {
+  const { employeeIds, canonicalId: employeeId } = await resolveLinkedEmployeeIds(reqUser);
+  if (!employeeId || employeeIds.length === 0) {
     const error = new Error('Employee profile not found');
     error.statusCode = 400;
     throw error;
@@ -576,12 +663,14 @@ async function submitCommitments({ reqUser }) {
 
   const todayDate = await getKolkataDateString();
 
-  // Check if attendance exists
+  // Check if attendance exists across all linked employee profiles
   const { rows: [attendance] } = await query(
-    `SELECT id, check_in_time, commitments_submitted_at 
-     FROM employee_attendance 
-     WHERE employee_id = $1 AND attendance_date = $2`,
-    [employeeId, todayDate]
+    `SELECT id, check_in_time, commitments_submitted_at
+     FROM employee_attendance
+     WHERE employee_id = ANY($1::uuid[]) AND attendance_date = $2
+     ORDER BY (employee_id = $3::uuid) DESC, (check_in_time IS NOT NULL) DESC, created_at DESC
+     LIMIT 1`,
+    [employeeIds, todayDate, employeeId]
   );
 
   if (!attendance || !attendance.check_in_time) {
@@ -590,10 +679,10 @@ async function submitCommitments({ reqUser }) {
     throw error;
   }
 
-  // Count total tasks for today (draft + carried)
+  // Count total tasks for today (draft + carried) across linked profiles
   const { rows: countRes } = await query(
-    `SELECT COUNT(*)::int AS count FROM employee_tasks WHERE employee_id = $1 AND task_date = $2`,
-    [employeeId, todayDate]
+    `SELECT COUNT(*)::int AS count FROM employee_tasks WHERE employee_id = ANY($1::uuid[]) AND task_date = $2`,
+    [employeeIds, todayDate]
   );
 
   const totalTasks = countRes[0]?.count || 0;
@@ -603,12 +692,12 @@ async function submitCommitments({ reqUser }) {
     throw error;
   }
 
-  // Lock draft tasks
+  // Lock draft tasks across linked profiles
   await query(
-    `UPDATE employee_tasks 
-     SET submitted_at = NOW() 
-     WHERE employee_id = $1 AND task_date = $2 AND submitted_at IS NULL`,
-    [employeeId, todayDate]
+    `UPDATE employee_tasks
+     SET submitted_at = NOW()
+     WHERE employee_id = ANY($1::uuid[]) AND task_date = $2 AND submitted_at IS NULL`,
+    [employeeIds, todayDate]
   );
 
   // Update attendance record
@@ -632,8 +721,8 @@ async function submitCommitments({ reqUser }) {
  */
 async function addExtraTask({ reqUser, title, isCompleted = true }) {
   await ensureTasksTableExists();
-  const employeeId = await resolveEmployeeId(reqUser);
-  if (!employeeId) {
+  const { employeeIds, canonicalId: employeeId } = await resolveLinkedEmployeeIds(reqUser);
+  if (!employeeId || employeeIds.length === 0) {
     const error = new Error('Employee profile not found');
     error.statusCode = 400;
     throw error;
@@ -654,12 +743,14 @@ async function addExtraTask({ reqUser, title, isCompleted = true }) {
 
   const todayDate = await getKolkataDateString();
 
-  // Validate employee has checked in today
+  // Validate employee has checked in today (across linked profiles)
   const { rows: [attendance] } = await query(
-    `SELECT id, check_in_time, check_out_time, commitments_submitted_at 
-     FROM employee_attendance 
-     WHERE employee_id = $1 AND attendance_date = $2`,
-    [employeeId, todayDate]
+    `SELECT id, check_in_time, check_out_time, commitments_submitted_at
+     FROM employee_attendance
+     WHERE employee_id = ANY($1::uuid[]) AND attendance_date = $2
+     ORDER BY (employee_id = $3::uuid) DESC, (check_in_time IS NOT NULL) DESC, created_at DESC
+     LIMIT 1`,
+    [employeeIds, todayDate, employeeId]
   );
 
   if (!attendance || !attendance.check_in_time) {
@@ -707,8 +798,8 @@ async function addExtraTask({ reqUser, title, isCompleted = true }) {
  */
 async function executeCheckOut({ reqUser, completedTaskIds = [], extraTasks = [], verificationSessionId }) {
   await ensureTasksTableExists();
-  const employeeId = await resolveEmployeeId(reqUser);
-  if (!employeeId) {
+  const { employeeIds, canonicalId: employeeId } = await resolveLinkedEmployeeIds(reqUser);
+  if (!employeeId || employeeIds.length === 0) {
     const error = new Error('Employee profile not found');
     error.statusCode = 400;
     throw error;
@@ -788,12 +879,15 @@ async function executeCheckOut({ reqUser, completedTaskIds = [], extraTasks = []
       throw error;
     }
 
-    // 4. Fetch today's attendance record FOR UPDATE
+    // 4. Fetch today's attendance record FOR UPDATE (across linked profiles)
     const { rows: [attendance] } = await client.query(
-      `SELECT id, check_in_time, check_out_time, commitments_submitted_at, status 
-       FROM employee_attendance 
-       WHERE employee_id = $1 AND attendance_date = $2 FOR UPDATE`,
-      [employeeId, todayDate]
+      `SELECT id, check_in_time, check_out_time, commitments_submitted_at, status
+       FROM employee_attendance
+       WHERE employee_id = ANY($1::uuid[]) AND attendance_date = $2
+       ORDER BY (employee_id = $3::uuid) DESC, (check_in_time IS NOT NULL) DESC, created_at DESC
+       LIMIT 1
+       FOR UPDATE`,
+      [employeeIds, todayDate, employeeId]
     );
 
     if (!attendance || !attendance.check_in_time) {
@@ -928,8 +1022,8 @@ async function executeCheckOut({ reqUser, completedTaskIds = [], extraTasks = []
  */
 async function cancelCheckOut({ reqUser }) {
   await ensureTasksTableExists();
-  const employeeId = await resolveEmployeeId(reqUser);
-  if (!employeeId) {
+  const { employeeIds, canonicalId: employeeId } = await resolveLinkedEmployeeIds(reqUser);
+  if (!employeeId || employeeIds.length === 0) {
     const error = new Error('Employee profile not found');
     error.statusCode = 400;
     throw error;
@@ -938,10 +1032,12 @@ async function cancelCheckOut({ reqUser }) {
   const todayDate = await getKolkataDateString();
 
   const { rows: [attendance] } = await query(
-    `SELECT id, check_in_time, check_out_time, commitments_submitted_at 
-     FROM employee_attendance 
-     WHERE employee_id = $1 AND attendance_date = $2`,
-    [employeeId, todayDate]
+    `SELECT id, check_in_time, check_out_time, commitments_submitted_at
+     FROM employee_attendance
+     WHERE employee_id = ANY($1::uuid[]) AND attendance_date = $2
+     ORDER BY (employee_id = $3::uuid) DESC, (check_in_time IS NOT NULL) DESC, created_at DESC
+     LIMIT 1`,
+    [employeeIds, todayDate, employeeId]
   );
 
   if (!attendance || !attendance.check_out_time) {
@@ -985,6 +1081,7 @@ async function cancelCheckOut({ reqUser }) {
 module.exports = {
   ensureTasksTableExists,
   resolveEmployeeId,
+  resolveLinkedEmployeeIds,
   getKolkataDateString,
   getKolkataClockParts,
   isLateCheckIn,

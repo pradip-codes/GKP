@@ -7,7 +7,8 @@ const {
   evaluateCheckOutStatus,
   isLateCheckIn,
   isHalfDayCheckOut,
-  ensureTasksTableExists
+  ensureTasksTableExists,
+  resolveLinkedEmployeeIds
 } = require('../employee/employee-commitments.service');
 
 const isValidUuid = (str) => typeof str === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(str);
@@ -280,6 +281,7 @@ function evaluateAttendanceReminder({ attendance, workingHoursConfig, now = new 
  */
 const checkIn = async ({ verificationSessionId, reqUser, source = 'WEB' }) => {
   const authEmpId = await resolveEmployeeId(reqUser);
+  const { employeeIds: linkedEmpIds } = await resolveLinkedEmployeeIds(reqUser).catch(() => ({ employeeIds: [authEmpId].filter(Boolean) }));
 
   if (!authEmpId) {
     const error = new Error('Authenticated user context is not associated with an employee profile');
@@ -338,10 +340,15 @@ const checkIn = async ({ verificationSessionId, reqUser, source = 'WEB' }) => {
   try {
     await client.query('BEGIN');
 
-    // 2. Check existing attendance record for today (Asia/Kolkata)
+    // 2. Check existing attendance record for today (Asia/Kolkata) across all
+    //    linked employee profiles so duplicate rows can't hide a check-in.
     const { rows: [existing] } = await client.query(
-      `SELECT id, check_in_time, check_out_time FROM employee_attendance WHERE employee_id = $1 AND attendance_date = $2 FOR UPDATE`,
-      [authEmpId, todayDate]
+      `SELECT id, employee_id, check_in_time, check_out_time FROM employee_attendance
+       WHERE employee_id = ANY($1::uuid[]) AND attendance_date = $2
+       ORDER BY (employee_id = $3::uuid) DESC, (check_in_time IS NOT NULL) DESC, created_at DESC
+       LIMIT 1
+       FOR UPDATE`,
+      [linkedEmpIds.length ? linkedEmpIds : [authEmpId], todayDate, authEmpId]
     );
 
     if (existing && existing.check_in_time) {
@@ -439,6 +446,23 @@ const checkIn = async ({ verificationSessionId, reqUser, source = 'WEB' }) => {
     return record;
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});
+
+    // Idempotent check-in: if a concurrent request already inserted today's
+    // attendance row (unique_employee_attendance_date), return it cleanly
+    // instead of surfacing a 500 duplicate-key error.
+    if (err.code === '23505') {
+      try {
+        const { rows: [dup] } = await query(
+          `SELECT * FROM employee_attendance WHERE employee_id = $1 AND attendance_date = $2 LIMIT 1`,
+          [authEmpId, todayDate]
+        );
+        if (dup) {
+          logger.info(`[ATTENDANCE] Check-in hit duplicate key for employee ${authEmpId} on ${todayDate}; returning existing record.`);
+          return { ...dup, already_checked_in: true };
+        }
+      } catch (_) {}
+    }
+
     logger.error('[ATTENDANCE SERVICE CHECK-IN ERROR]', {
       message: err.message,
       code: err.code,
@@ -457,6 +481,7 @@ const checkIn = async ({ verificationSessionId, reqUser, source = 'WEB' }) => {
  */
 const checkOut = async ({ verificationSessionId, reqUser, source = 'WEB' }) => {
   const authEmpId = await resolveEmployeeId(reqUser);
+  const { employeeIds: linkedEmpIds } = await resolveLinkedEmployeeIds(reqUser).catch(() => ({ employeeIds: [authEmpId].filter(Boolean) }));
 
   if (!authEmpId) {
     const error = new Error('Authenticated user context is not associated with an employee profile');
@@ -470,12 +495,15 @@ const checkOut = async ({ verificationSessionId, reqUser, source = 'WEB' }) => {
   try {
     await client.query('BEGIN');
 
-    // 1. Fetch today's attendance record
+    // 1. Fetch today's attendance record across all linked employee profiles
     const { rows: [existing] } = await client.query(
-      `SELECT id, employee_id, attendance_date, check_in_time, check_out_time, status, verification_status, verification_reference, source 
-       FROM employee_attendance 
-       WHERE employee_id = $1 AND attendance_date = $2 FOR UPDATE`,
-      [authEmpId, todayDate]
+      `SELECT id, employee_id, attendance_date, check_in_time, check_out_time, status, verification_status, verification_reference, source
+       FROM employee_attendance
+       WHERE employee_id = ANY($1::uuid[]) AND attendance_date = $2
+       ORDER BY (employee_id = $3::uuid) DESC, (check_in_time IS NOT NULL) DESC, created_at DESC
+       LIMIT 1
+       FOR UPDATE`,
+      [linkedEmpIds.length ? linkedEmpIds : [authEmpId], todayDate, authEmpId]
     );
 
     // Rule: Must be checked in first

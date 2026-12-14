@@ -226,6 +226,27 @@ export default function AttendanceGate({ children }) {
       return;
     }
 
+    // Day-level unlock cache keyed by IST date: once attendance is verified
+    // today, refreshes/background re-checks must never re-lock the panel.
+    // The cache expires automatically at the next Asia/Kolkata calendar day.
+    const todayIst = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+    const GATE_CACHE_KEY = 'gkp_attendance_gate_state';
+    const CACHED_STATES = ['NEEDS_COMMITMENTS', 'UNLOCKED', 'CHECKED_OUT'];
+    const readCachedState = () => {
+      try {
+        const parsed = JSON.parse(localStorage.getItem(GATE_CACHE_KEY) || 'null');
+        return parsed && parsed.date === todayIst && CACHED_STATES.includes(parsed.state)
+          ? parsed.state
+          : null;
+      } catch {
+        return null;
+      }
+    };
+    const cachedState = readCachedState();
+    if (cachedState) {
+      setDayState(cachedState);
+    }
+
     try {
       setErrorMessage('');
       const data = await employeeCommitmentsService.getDayStatus();
@@ -235,6 +256,21 @@ export default function AttendanceGate({ children }) {
         // Staff only need Step 1 (check-in). No commitments screen, no lock after check-out.
         if (nextState === 'NEEDS_COMMITMENTS' || nextState === 'CHECKED_OUT') nextState = 'UNLOCKED';
       }
+      if (cachedState && !CACHED_STATES.includes(nextState)) {
+        // Server reports NOT_CHECKED_IN even though attendance was already
+        // verified today (e.g., duplicate employee profile resolved
+        // differently) — keep the cached unlocked state for the day.
+        return;
+      }
+      if (CACHED_STATES.includes(nextState)) {
+        try {
+          localStorage.setItem(GATE_CACHE_KEY, JSON.stringify({ date: todayIst, state: nextState }));
+        } catch {}
+      } else {
+        try {
+          localStorage.removeItem(GATE_CACHE_KEY);
+        } catch {}
+      }
       setDayState(nextState);
     } catch (err) {
       console.error('[ATTENDANCE GATE STATUS ERROR]:', err);
@@ -242,6 +278,11 @@ export default function AttendanceGate({ children }) {
       // candidateOnboardingGuard — send them straight to My Assessment.
       if (err.response?.data?.code === 'CANDIDATE_ONBOARDING_PENDING') {
         navigate('/my-assessment', { replace: true });
+        return;
+      }
+      // Transient failure after today's attendance was already verified —
+      // keep the cached unlocked state instead of re-locking the panel.
+      if (cachedState) {
         return;
       }
       if (staffGated) {
