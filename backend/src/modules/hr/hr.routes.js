@@ -527,15 +527,16 @@ router.post('/candidates/:id/re-assign-assessment', async (req, res, next) => {
       [id]
     );
 
-    // Move the candidate out of Rejected back to an active pipeline status.
-    if (String(cand.interview_status || '').toUpperCase() === 'REJECTED') {
-      await query(
-        `UPDATE employee_candidates
-         SET interview_status = 'INTERVIEW_PENDING', updated_at = NOW()
-         WHERE id = $1`,
-        [id]
-      );
-    }
+    // Move the candidate back to an active pre-onboarding pipeline status and
+    // clear any prior HR conversion so the pending-onboarding lock re-engages.
+    await query(
+      `UPDATE employee_candidates
+       SET interview_status = 'INTERVIEW_PENDING',
+           converted_to_employee_id = NULL,
+           updated_at = NOW()
+       WHERE id = $1`,
+      [id]
+    );
 
     // New TECHNICAL assignment round — startTechnicalAssessment excludes
     // questions already shown in previous attempts automatically.
@@ -698,17 +699,20 @@ router.post('/candidates/:id/select', async (req, res, next) => {
         employee_id, user_id, candidate_id, full_name, mobile_number, email_id,
         date_of_birth, current_address, designation, department, joining_date,
         employment_type, offered_salary, annual_ctc, recruitment_source, interviewer_id,
-        interview_feedback, interview_result, employee_status, activation_status, created_by,
+        interview_feedback, interview_result, employee_status, activation_status, activated_at, created_by,
         fluent_languages, branch_office
       ) VALUES (
         $1, $2, $3, $4, $5, $6,
         $7, $8, $9, $10, $11,
         $12, $13, $20, $14, $15,
-        $16, 'SELECTED', 'ONBOARDING', 'PENDING', $17, $18, $19
+        $16, 'SELECTED', 'ACTIVE', 'APPROVED', NOW(), $17, $18, $19
       ) ON CONFLICT (user_id) DO UPDATE SET
           designation = EXCLUDED.designation,
           offered_salary = EXCLUDED.offered_salary,
           annual_ctc = EXCLUDED.annual_ctc,
+          employee_status = 'ACTIVE',
+          activation_status = 'APPROVED',
+          activated_at = COALESCE(employees.activated_at, NOW()),
           branch_office = COALESCE(EXCLUDED.branch_office, employees.branch_office),
           updated_at = NOW()
         RETURNING *`,

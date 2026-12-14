@@ -17,18 +17,27 @@ const candidateOnboardingGuard = async (req, res, next) => {
       return next();
     }
 
-    // Only lock candidates who actually have an assessment assignment.
-    // Older pending candidates (registered before the assessment feature)
-    // keep access to their normal employee APIs.
+    // Only lock candidates who actually have an assessment assignment AND
+    // have not already been onboarded by HR. Older pending candidates and
+    // HR-converted employees keep access to their normal employee APIs.
     const { rows: [ar] } = await query(
-      `SELECT EXISTS(
-         SELECT 1 FROM candidate_assessment_assignments
-         WHERE candidate_id = $1
-       ) AS has`,
+      `SELECT
+         EXISTS(
+           SELECT 1 FROM candidate_assessment_assignments
+           WHERE candidate_id = $1
+         ) AS has_assignment,
+         EXISTS(
+           SELECT 1 FROM employee_candidates
+           WHERE id = $1
+             AND (
+               interview_status = 'EMPLOYEE_CREATED'
+               OR converted_to_employee_id IS NOT NULL
+             )
+         ) AS already_onboarded`,
       [employee.candidate_id]
-    ).catch(() => ({ rows: [{ has: false }] }));
+    ).catch(() => ({ rows: [{ has_assignment: false, already_onboarded: false }] }));
 
-    if (!ar?.has) {
+    if (!ar?.has_assignment || ar?.already_onboarded) {
       return next();
     }
 

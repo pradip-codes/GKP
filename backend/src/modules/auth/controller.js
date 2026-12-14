@@ -143,18 +143,29 @@ const getMe = async (req, res, next) => {
     // an assessment assignment (new registrations / HR re-assigns). Older
     // candidates without one follow the normal onboarding flow.
     let hasAssessmentAssignment = false;
+    let candidateAlreadyOnboarded = false;
     if (
       (user.role || '').toUpperCase() === 'EMPLOYEE' &&
       user.emp_candidate_id
     ) {
       const { rows: [ar] } = await query(
-        `SELECT EXISTS(
-           SELECT 1 FROM candidate_assessment_assignments
-           WHERE candidate_id = $1
-         ) AS has`,
+        `SELECT
+           EXISTS(
+             SELECT 1 FROM candidate_assessment_assignments
+             WHERE candidate_id = $1
+           ) AS has_assignment,
+           EXISTS(
+             SELECT 1 FROM employee_candidates
+             WHERE id = $1
+               AND (
+                 interview_status = 'EMPLOYEE_CREATED'
+                 OR converted_to_employee_id IS NOT NULL
+               )
+           ) AS already_onboarded`,
         [user.emp_candidate_id]
-      ).catch(() => ({ rows: [{ has: false }] }));
-      hasAssessmentAssignment = Boolean(ar?.has);
+      ).catch(() => ({ rows: [{ has_assignment: false, already_onboarded: false }] }));
+      hasAssessmentAssignment = Boolean(ar?.has_assignment);
+      candidateAlreadyOnboarded = Boolean(ar?.already_onboarded);
     }
 
     user.is_candidate_pending_onboarding =
@@ -162,7 +173,8 @@ const getMe = async (req, res, next) => {
       Boolean(user.emp_candidate_id) &&
       String(user.emp_employee_status || '').toUpperCase() === 'ONBOARDING' &&
       String(user.emp_activation_status || '').toUpperCase() === 'PENDING' &&
-      hasAssessmentAssignment;
+      hasAssessmentAssignment &&
+      !candidateAlreadyOnboarded;
     user.employee_status = user.emp_employee_status || null;
     user.activation_status = user.emp_activation_status || null;
 
@@ -603,23 +615,36 @@ const login = async (req, res, next) => {
 
         // Only candidates with an actual assessment assignment are sent to
         // /my-assessment; older pending candidates keep the normal flow.
+        // Candidates already converted by HR (EMPLOYEE_CREATED) are treated
+        // as onboarded even if their employee row is stale.
         let hasAssessment = false;
+        let alreadyOnboarded = false;
         if (isPending && empRow.candidate_id) {
           const { rows: [ar] } = await query(
-            `SELECT EXISTS(
-               SELECT 1 FROM candidate_assessment_assignments
-               WHERE candidate_id = $1
-             ) AS has`,
+            `SELECT
+               EXISTS(
+                 SELECT 1 FROM candidate_assessment_assignments
+                 WHERE candidate_id = $1
+               ) AS has_assignment,
+               EXISTS(
+                 SELECT 1 FROM employee_candidates
+                 WHERE id = $1
+                   AND (
+                     interview_status = 'EMPLOYEE_CREATED'
+                     OR converted_to_employee_id IS NOT NULL
+                   )
+               ) AS already_onboarded`,
             [empRow.candidate_id]
-          ).catch(() => ({ rows: [{ has: false }] }));
-          hasAssessment = Boolean(ar?.has);
+          ).catch(() => ({ rows: [{ has_assignment: false, already_onboarded: false }] }));
+          hasAssessment = Boolean(ar?.has_assignment);
+          alreadyOnboarded = Boolean(ar?.already_onboarded);
         }
 
         candidateOnboarding = {
           candidate_id: empRow.candidate_id,
           employee_status: empRow.employee_status,
           activation_status: empRow.activation_status,
-          is_candidate_pending_onboarding: isPending && hasAssessment
+          is_candidate_pending_onboarding: isPending && hasAssessment && !alreadyOnboarded
         };
       }
     }
