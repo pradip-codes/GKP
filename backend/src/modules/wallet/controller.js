@@ -1,5 +1,5 @@
 const { query, getClient } = require('../../config/database');
-const { processWithdrawal, getWalletSummary, debitAvailable, adminAdjustWallet, syncWalletBalance, manualReleaseCommission, manualRejectCommission } = require('./service.js');
+const { processWithdrawal, lockWithdrawal, bookSettlement, getWalletSummary, debitAvailable, adminAdjustWallet, syncWalletBalance, manualReleaseCommission, manualRejectCommission } = require('./service.js');
 const { getPaginationParams } = require('../../utils/helpers/helpers');
 const { success, error, notFound, paginate } = require('../../utils/response/response');
 const { logAction } = require('../admin/audit.service.js');
@@ -13,6 +13,16 @@ const {
   WITHDRAWAL_WEEKLY_LIMIT,
   WITHDRAWAL_DUPLICATE_WINDOW_MINUTES
 } = require('./constants.js');
+
+const isWalletAdmin = (req) => ['ADMIN', 'SUPER_ADMIN'].includes(String(req.user?.role || '').toUpperCase());
+
+// Adds "one of these columns contains the search text" to a query, or nothing when there is no search
+const addSearch = (search, values, columns) => {
+  const text = String(search || '').trim();
+  if (!text) return '';
+  values.push(`%${text}%`);
+  return ` AND (${columns.map((column) => `${column} ILIKE $${values.length}`).join(' OR ')})`;
+};
 
 // GET /wallet / GET /wallet/:PartnerId
 const getWallet = async (req, res, next) => {
@@ -82,7 +92,7 @@ const getTransactions = async (req, res, next) => {
       values.push(to_date + ' 23:59:59'); 
     }
     if (search) {
-      where += ` AND (wl.description ILIKE $${idx} OR wl.reference_number ILIKE $${idx})`;
+      where += ` AND (wl.description ILIKE $${idx} OR wl.reference_number ILIKE $${idx} OR wl.id::text ILIKE $${idx} OR wl.product_id::text ILIKE $${idx})`;
       idx++;
       values.push(`%${search}%`);
     }
@@ -281,7 +291,7 @@ const getBankDetails = async (req, res, next) => {
 const saveBankDetails = async (req, res, next) => {
   try {
     const PartnerId = req.partner?.id;
-    if (!PartnerId) return error(res, 'Partner profile not found');
+    if (!PartnerId) return error(res, 'Your wallet opens when your first incentive or commission is released. You can add a bank account then.');
 
     const { bank_name, account_number, ifsc_code, account_holder_name, upi_id } = req.body;
     if (!bank_name && !upi_id) {
@@ -433,8 +443,7 @@ const requestWithdrawal = async (req, res, next) => {
     return error(res, 'Maximum single withdrawal limit is ₹50,000 per request');
   }
 
-  const userRole = (req.user?.role || req.user?.user_role || '').toUpperCase();
-  if (userRole === 'PARTNER' && !req.withdrawalOtpVerified) {
+  if (!req.withdrawalOtp) {
     return error(res, 'Verify the withdrawal OTP before submitting a request', 401);
   }
 
@@ -448,6 +457,29 @@ const requestWithdrawal = async (req, res, next) => {
     if (!wallet) {
       await client.query('ROLLBACK');
       return notFound(res, 'Wallet not found');
+    }
+
+    // A repeated submit (double tap, lost reply) returns the request that already exists
+    const clientKey = req.headers?.['idempotency-key'] || req.headers?.['x-idempotency-key'] || req.body?.idempotency_key;
+    if (clientKey) {
+      const { rows: [existingWr] } = await client.query(
+        `SELECT id, amount, status FROM wallet_withdrawals WHERE partner_id = $1 AND idempotency_key = $2`,
+        [PartnerId, String(clientKey)]
+      );
+      if (existingWr) {
+        await client.query('COMMIT');
+        return success(res, { withdrawal: existingWr, already_exists: true }, 'Duplicate withdrawal request recognized idempotently.');
+      }
+    }
+
+    // The code is used up in this same transaction: it works once, and is kept if the request is refused below
+    const { rows: [otpRow] } = await client.query(
+      `DELETE FROM otp_verifications WHERE identity = $1 AND otp_hash = $2 AND expires_at > NOW() RETURNING identity`,
+      [req.withdrawalOtp.identity, req.withdrawalOtp.hash]
+    );
+    if (!otpRow) {
+      await client.query('ROLLBACK');
+      return error(res, 'Invalid or expired OTP', 400);
     }
 
     if (parseFloat(wallet.available_balance) < parsedAmount) {
@@ -503,19 +535,6 @@ const requestWithdrawal = async (req, res, next) => {
     const tdsAmount = Math.round((parsedAmount * 0.02) * 100) / 100;
     const netAmount = Math.round((parsedAmount - tdsAmount) * 100) / 100;
 
-    // Client-provided or server-generated Idempotency-Key check
-    const clientKey = req.headers['idempotency-key'] || req.headers['x-idempotency-key'] || req.body?.idempotency_key;
-    if (clientKey) {
-      const { rows: [existingWr] } = await client.query(
-        `SELECT id, amount, status FROM wallet_withdrawals WHERE partner_id = $1 AND idempotency_key = $2`,
-        [PartnerId, String(clientKey)]
-      );
-      if (existingWr) {
-        await client.query('COMMIT');
-        return success(res, { withdrawal: existingWr, already_exists: true }, 'Duplicate withdrawal request recognized idempotently.');
-      }
-    }
-
     // Insert pending withdrawal request
     const idempotencyKey = clientKey ? String(clientKey) : `gkp-withdrawal-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
     const { rows: [wr] } = await client.query(`
@@ -540,6 +559,17 @@ const requestWithdrawal = async (req, res, next) => {
 
     await client.query('COMMIT');
     await logAction(req, 'REQUEST_WITHDRAWAL', wr.id, { partner_id: PartnerId, amount: parsedAmount, tds_rate: tdsRate, tds_amount: tdsAmount, net_amount: netAmount, remarks: String(remarks || '').trim() || null });
+
+    // Tell the Super Admins there is a request to pay
+    try {
+      const { createNotification } = require('../notifications/service.js');
+      const { rows: admins } = await query(`SELECT id FROM users WHERE role::text = 'SUPER_ADMIN' AND COALESCE(is_active, true)`);
+      await Promise.all(admins.map((admin) => createNotification(
+        admin.id, 'Withdrawal Request', `A withdrawal of ₹${parsedAmount.toLocaleString('en-IN')} is waiting for payment.`, 'info', '/super-admin/wallet?tab=withdrawals'
+      )));
+    } catch (notifyErr) {
+      logger.warn(`Withdrawal request notification failed: ${notifyErr.message}`);
+    }
 
     // Send SMS for withdrawal request received
     try {
@@ -569,121 +599,62 @@ const requestWithdrawal = async (req, res, next) => {
   }
 };
 
-// GET /wallet/withdrawals (Admin — list all pending)
+// GET /wallet/withdrawals (Admin: every request; anyone else: their own)
 const listWithdrawals = async (req, res, next) => {
   try {
-    if (req.user?.role === 'PARTNER') {
+    if (!isWalletAdmin(req)) {
       return listPartnerWithdrawals(req, res, next);
     }
     const { page, limit, offset } = getPaginationParams(req.query);
-    const { status = 'pending' } = req.query;
-
-    let countQuery = '';
-    let dataQuery = '';
-    let params = [];
-
-    if (!status || status === 'all') {
-      countQuery = `SELECT COUNT(*) FROM wallet_withdrawals`;
-      dataQuery = `
-        SELECT wr.*, 
-          COALESCE(ap.partner_code, 'PARTNER') as partner_code, 
-          COALESCE(ap.first_name, u.full_name, 'Partner') as first_name, 
-          COALESCE(ap.last_name, '') as last_name, 
-          COALESCE(u.mobile, '') as mobile, 
-          pbd.upi_id
-        FROM wallet_withdrawals wr
-        LEFT JOIN partner_profiles ap ON (ap.id = wr.partner_id OR ap.user_id = wr.partner_id)
-        LEFT JOIN users u ON (u.id = wr.partner_id OR u.id = ap.user_id)
-        LEFT JOIN partner_bank_details pbd ON (pbd.partner_id = ap.id OR pbd.partner_id = wr.partner_id)
-        ORDER BY COALESCE(wr.requested_at, wr.created_at, NOW()) DESC
-        LIMIT $1 OFFSET $2
-      `;
-      params = [limit, offset];
-    } else if (status === 'pending') {
-      countQuery = `SELECT COUNT(*) FROM wallet_withdrawals WHERE status IN ('pending', 'approved', 'processing', 'failed')`;
-      dataQuery = `
-        SELECT wr.*, 
-          COALESCE(ap.partner_code, 'PARTNER') as partner_code, 
-          COALESCE(ap.first_name, u.full_name, 'Partner') as first_name, 
-          COALESCE(ap.last_name, '') as last_name, 
-          COALESCE(u.mobile, '') as mobile, 
-          pbd.upi_id
-        FROM wallet_withdrawals wr
-        LEFT JOIN partner_profiles ap ON (ap.id = wr.partner_id OR ap.user_id = wr.partner_id)
-        LEFT JOIN users u ON (u.id = wr.partner_id OR u.id = ap.user_id)
-        LEFT JOIN partner_bank_details pbd ON (pbd.partner_id = ap.id OR pbd.partner_id = wr.partner_id)
-        WHERE wr.status IN ('pending', 'approved', 'processing', 'failed')
-        ORDER BY COALESCE(wr.requested_at, wr.created_at, NOW()) ASC
-        LIMIT $1 OFFSET $2
-      `;
-      params = [limit, offset];
-    } else if (status === 'processed') {
-      countQuery = `SELECT COUNT(*) FROM wallet_withdrawals WHERE status IN ('processed', 'transferred')`;
-      dataQuery = `
-        SELECT wr.*, 
-          COALESCE(ap.partner_code, 'PARTNER') as partner_code, 
-          COALESCE(ap.first_name, u.full_name, 'Partner') as first_name, 
-          COALESCE(ap.last_name, '') as last_name, 
-          COALESCE(u.mobile, '') as mobile, 
-          pbd.upi_id
-        FROM wallet_withdrawals wr
-        LEFT JOIN partner_profiles ap ON (ap.id = wr.partner_id OR ap.user_id = wr.partner_id)
-        LEFT JOIN users u ON (u.id = wr.partner_id OR u.id = ap.user_id)
-        LEFT JOIN partner_bank_details pbd ON (pbd.partner_id = ap.id OR pbd.partner_id = wr.partner_id)
-        WHERE wr.status IN ('processed', 'transferred')
-        ORDER BY COALESCE(wr.requested_at, wr.created_at, NOW()) DESC
-        LIMIT $1 OFFSET $2
-      `;
-      params = [limit, offset];
-    } else {
-      countQuery = `SELECT COUNT(*) FROM wallet_withdrawals WHERE status = $1`;
-      dataQuery = `
-        SELECT wr.*, 
-          COALESCE(ap.partner_code, 'PARTNER') as partner_code, 
-          COALESCE(ap.first_name, u.full_name, 'Partner') as first_name, 
-          COALESCE(ap.last_name, '') as last_name, 
-          COALESCE(u.mobile, '') as mobile, 
-          pbd.upi_id
-        FROM wallet_withdrawals wr
-        LEFT JOIN partner_profiles ap ON (ap.id = wr.partner_id OR ap.user_id = wr.partner_id)
-        LEFT JOIN users u ON (u.id = wr.partner_id OR u.id = ap.user_id)
-        LEFT JOIN partner_bank_details pbd ON (pbd.partner_id = ap.id OR pbd.partner_id = wr.partner_id)
-        WHERE wr.status = $1
-        ORDER BY COALESCE(wr.requested_at, wr.created_at, NOW()) DESC
-        LIMIT $2 OFFSET $3
-      `;
-      params = [status, limit, offset];
+    const status = String(req.query.status || 'pending').toLowerCase();
+    const values = [];
+    let where = 'WHERE 1=1';
+    if (status === 'pending') where += ` AND wr.status IN ('pending', 'approved', 'processing', 'failed')`;
+    else if (status === 'processed') where += ` AND wr.status IN ('processed', 'transferred')`;
+    else if (status !== 'all') {
+      values.push(status);
+      where += ` AND wr.status = $${values.length}`;
     }
-
-    let [count, data] = await Promise.all([
-      query(countQuery, params.length === 3 ? [params[0]] : []),
-      query(dataQuery, params),
+    where += addSearch(req.query.search, values, [
+      'wr.id::text', 'wr.utr', 'wr.razorpay_payout_id', 'ap.partner_code', `CONCAT(ap.first_name, ' ', ap.last_name)`,
+      'emp.full_name', 'emp.employee_id', 'u.full_name', 'u.mobile'
     ]);
 
-    if ((!data.rows || data.rows.length === 0) && (!count.rows || count.rows[0]?.count == 0)) {
-      try {
-        const fbCount = await query(`SELECT COUNT(*) FROM wallet_withdrawals`);
-        const fbData = await query(`
-          SELECT wr.id::text as id, wr.partner_id::text as partner_id, wr.amount, wr.status,
-            COALESCE(wr.created_at, NOW()) as requested_at,
-            wr.bank_name, wr.account_number, wr.ifsc_code,
-            COALESCE(ap.partner_code, 'PARTNER') as partner_code,
-            COALESCE(ap.first_name, u.full_name, 'Partner') as first_name,
-            COALESCE(ap.last_name, '') as last_name,
-            COALESCE(u.mobile, '') as mobile
-          FROM wallet_withdrawals wr
-          LEFT JOIN partner_profiles ap ON (ap.id::text = wr.partner_id::text OR ap.user_id::text = wr.partner_id::text)
-          LEFT JOIN users u ON (u.id::text = wr.partner_id::text OR u.id::text = ap.user_id::text)
-          ORDER BY wr.created_at DESC
-          LIMIT $1 OFFSET $2
-        `, [limit, offset]);
+    const from = `
+      FROM wallet_withdrawals wr
+      LEFT JOIN LATERAL (
+        SELECT * FROM partner_profiles x WHERE x.id = wr.partner_id OR x.user_id = wr.partner_id LIMIT 1
+      ) ap ON TRUE
+      LEFT JOIN LATERAL (
+        SELECT * FROM users x WHERE x.id = wr.partner_id OR x.id = ap.user_id LIMIT 1
+      ) u ON TRUE
+      LEFT JOIN LATERAL (
+        SELECT * FROM employees x WHERE x.user_id = u.id LIMIT 1
+      ) emp ON TRUE`;
 
-        if (fbData.rows && fbData.rows.length > 0) {
-          count = fbCount;
-          data = fbData;
-        }
-      } catch (_) {}
-    }
+    const [count, data] = await Promise.all([
+      query(`SELECT COUNT(*) ${from} ${where}`, values),
+      query(`
+        SELECT wr.*,
+          COALESCE(emp.employee_id, ap.partner_code, 'PARTNER') as partner_code,
+          COALESCE(emp.full_name, ap.first_name, u.full_name, 'Partner') as first_name,
+          CASE WHEN emp.id IS NULL THEN COALESCE(ap.last_name, '') ELSE '' END as last_name,
+          CASE WHEN emp.id IS NULL THEN 'Partner' ELSE 'Employee' END as account_type,
+          emp.full_name as employee_name,
+          emp.employee_id as emp_code,
+          COALESCE(u.mobile, '') as mobile,
+          pbd.upi_id
+        ${from}
+        LEFT JOIN LATERAL (
+          SELECT b.upi_id FROM partner_bank_details b
+          WHERE b.partner_id = wr.partner_id OR b.partner_id = ap.id
+          ORDER BY (b.id = wr.bank_account_id) DESC NULLS LAST, b.is_primary DESC NULLS LAST LIMIT 1
+        ) pbd ON TRUE
+        ${where}
+        ORDER BY COALESCE(wr.requested_at, NOW()) ${status === 'pending' ? 'ASC' : 'DESC'}
+        LIMIT $${values.length + 1} OFFSET $${values.length + 2}
+      `, [...values, limit, offset])
+    ]);
 
     const { rows: [privacySetting] } = await query("SELECT value FROM system_settings WHERE key = 'admin_privacy_mode'");
     const isPrivacyOn = privacySetting && privacySetting.value === 'on';
@@ -693,8 +664,9 @@ const listWithdrawals = async (req, res, next) => {
       if (shouldMask) {
         return {
           ...row,
-          first_name: 'Partner',
+          first_name: row.account_type,
           last_name: row.partner_code,
+          employee_name: null,
           mobile: '**********',
           account_number: 'HIDDEN',
           ifsc_code: 'HIDDEN',
@@ -794,36 +766,11 @@ const getCashfreeAccountSummary = async (req, res, next) => {
   }
 };
 
-// POST /wallet/admin/withdrawals/:id/cashfree-payout (Process payout directly via Cashfree)
-const processCashfreeWithdrawalPayout = async (req, res, next) => {
-  try {
-    const { id } = req.params;
-    const { mode = 'IMPS', narration = 'GharKaPaisa Cashfree Settlement' } = req.body;
-
-    const cfUtr = `CF_${Date.now()}_${Math.floor(1000 + Math.random() * 9000)}`;
-
-    const payoutOptions = {
-      mode,
-      narration,
-      purpose: 'settlement',
-      gateway: 'CASHFREE',
-      utr: cfUtr
-    };
-
-    await processWithdrawal(id, 'transfer', req.user.id, cfUtr, null, `Settled via Cashfree (${mode})`, payoutOptions);
-
-    await logAction(req, 'CASHFREE_PAYOUT_SETTLEMENT', id, { utr_number: cfUtr, mode, gateway: 'CASHFREE' });
-
-    return success(res, {
-      withdrawal_id: id,
-      utr: cfUtr,
-      gateway: 'Cashfree',
-      status: 'transferred'
-    }, `Settlement payout successfully processed via Cashfree (UTR: ${cfUtr})`);
-  } catch (err) {
-    next(err);
-  }
-};
+// POST /wallet/admin/withdrawals/:id/cashfree-payout
+// Cashfree Payouts is not connected. This used to invent a bank reference and mark the
+// request as paid without sending money, so it now refuses instead.
+const processCashfreeWithdrawalPayout = (req, res) =>
+  error(res, 'Cashfree payouts are not connected. Use Pay, which sends the money through RazorpayX.', 501);
 
 // PATCH /wallet/withdrawals/:id/process (Super Admin / Admin approval)
 const processWithdrawalRequest = async (req, res, next) => {
@@ -848,12 +795,21 @@ const processWithdrawalRequest = async (req, res, next) => {
       purpose: 'payout'
     };
 
-    await processWithdrawal(id, determinedAction, req.user.id, utr_number, rejection_reason, admin_note, payoutOptions);
+    const result = await processWithdrawal(id, determinedAction, req.user.id, utr_number, rejection_reason, admin_note, payoutOptions);
 
     const actionName = determinedAction === 'transfer' ? 'TRANSFER_WITHDRAWAL' : (determinedAction === 'approve' ? 'APPROVE_WITHDRAWAL' : 'REJECT_WITHDRAWAL');
-    await logAction(req, actionName, id, { utr_number, rejection_reason, admin_note, mode, narration });
+    await logAction(req, actionName, id, { utr_number, rejection_reason, admin_note, mode, narration, status: result.status });
 
-    return success(res, {}, `Withdrawal successfully processed: ${determinedAction}`);
+    if (result.status === 'failed') {
+      return error(res, "The bank refused this payout. The money is back in the account's wallet.", 502);
+    }
+    const messages = {
+      transferred: `Paid successfully. Bank reference: ${result.utr}`,
+      processing: 'Payout sent. It will show as paid when the bank confirms it.',
+      approved: 'Withdrawal approved. Press Pay to send the money.',
+      rejected: "Withdrawal rejected. The money is back in the account's wallet."
+    };
+    return success(res, { status: result.status, utr: result.utr }, messages[result.status]);
   } catch (err) {
     next(err);
   }
@@ -990,6 +946,13 @@ const getWalletLedger = async (req, res, next) => {
     const values = [];
     let idx = 1;
 
+    // Only admins may read the whole ledger; everyone else sees their own lines
+    if (!isWalletAdmin(req)) {
+      where += ` AND (wl.partner_id = $${idx} OR wl.partner_id IN (SELECT id FROM partner_profiles WHERE user_id = $${idx}))`;
+      idx++;
+      values.push(req.user.id);
+    }
+
     if (partner_id) {
       where += ` AND wl.partner_id = $${idx++}`;
       values.push(partner_id);
@@ -1002,34 +965,48 @@ const getWalletLedger = async (req, res, next) => {
       where += ` AND wl.status = $${idx++}`;
       values.push(status);
     }
-    if (search) {
-      where += ` AND (wl.description ILIKE $${idx} OR ap.partner_code ILIKE $${idx} OR ap.first_name ILIKE $${idx})`;
-      idx++;
-      values.push(`%${search}%`);
-    }
+    where += addSearch(search, values, [
+      'wl.id::text', 'wl.reference_number', 'wl.description', 'ap.partner_code', `CONCAT(ap.first_name, ' ', ap.last_name)`,
+      'emp.full_name', 'emp.employee_id', 'u.full_name', 'a.app_number', 'a2.app_number',
+      'wl.product_id::text', 'p.id::text', 'p2.id::text', 'p.name', 'p2.name', 'c.full_name'
+    ]);
+    idx = values.length + 1;
 
-    const [count, data] = await Promise.all([
-      query(`
-        SELECT COUNT(*) 
+    const from = `
         FROM wallet_ledger wl
-        LEFT JOIN partner_profiles ap ON (ap.id = wl.partner_id OR ap.user_id = wl.partner_id)
-        ${where}
-      `, values),
-      query(`
-        SELECT wl.*, 
-               COALESCE(ap.partner_code, 'PARTNER') as partner_code, 
-               COALESCE(ap.first_name, u.full_name, 'Partner') as first_name, 
-               COALESCE(ap.last_name, '') as last_name,
-               COALESCE(a.app_number, a2.app_number, wl.reference_number, 'N/A') as app_number, 
-               COALESCE(p.name, p2.name, 'Approved Credit Card') as product_name
-        FROM wallet_ledger wl
-        LEFT JOIN partner_profiles ap ON (ap.id = wl.partner_id OR ap.user_id = wl.partner_id)
-        LEFT JOIN users u ON (u.id = wl.partner_id OR u.id = ap.user_id)
+        LEFT JOIN LATERAL (
+          SELECT * FROM partner_profiles x WHERE x.id = wl.partner_id OR x.user_id = wl.partner_id LIMIT 1
+        ) ap ON TRUE
+        LEFT JOIN LATERAL (
+          SELECT * FROM users x WHERE x.id = wl.partner_id OR x.id = ap.user_id LIMIT 1
+        ) u ON TRUE
+        LEFT JOIN LATERAL (SELECT * FROM employees x WHERE x.user_id = u.id LIMIT 1) emp ON TRUE
         LEFT JOIN applications a ON a.id = wl.application_id
-        LEFT JOIN products p ON p.id = a.product_id
         LEFT JOIN wallet_ledger wl_orig ON (wl_orig.id::text = wl.reference_number)
         LEFT JOIN applications a2 ON (a2.id = wl_orig.application_id OR a2.id::text = wl.reference_number)
+        LEFT JOIN products p ON p.id = COALESCE(a.product_id, wl.product_id)
         LEFT JOIN products p2 ON p2.id = a2.product_id
+        LEFT JOIN banks b ON b.id = COALESCE(p.bank_id, p2.bank_id)
+        LEFT JOIN customers c ON c.id = COALESCE(a.customer_id, a2.customer_id)`;
+
+    const [count, data] = await Promise.all([
+      query(`SELECT COUNT(*) ${from} ${where}`, values),
+      query(`
+        SELECT wl.*,
+               COALESCE(emp.employee_id, ap.partner_code, 'PARTNER') as partner_code,
+               COALESCE(emp.full_name, ap.first_name, u.full_name, 'Partner') as first_name,
+               CASE WHEN emp.id IS NULL THEN COALESCE(ap.last_name, '') ELSE '' END as last_name,
+               emp.full_name as employee_name,
+               emp.employee_id as emp_code,
+               COALESCE(a.app_number, a2.app_number, wl.reference_number, 'N/A') as app_number, 
+               COALESCE(wl.product_id, p.id, wl_orig.product_id, p2.id)::text as product_id,
+               COALESCE(p.name, p2.name) as product_name,
+               b.name as bank_name,
+               COALESCE(a.status::text, a2.status::text) as application_status,
+               COALESCE(a.process_type::text, a2.process_type::text) as process_type,
+               c.full_name as customer_name,
+               COALESCE(c.mobile, a.customer_mobile, a2.customer_mobile) as customer_mobile
+        ${from}
         ${where}
         ORDER BY wl.created_at DESC
         LIMIT $${idx++} OFFSET $${idx++}
@@ -1289,16 +1266,9 @@ const exportStatementExcel = async (req, res, next) => {
 // ── Withdrawal OTP: Send ─────────────────────────────────────────────
 const sendWithdrawalOTP = async (req, res, next) => {
   try {
-    let partnerId = req.partner?.id;
+    const partnerId = req.partner?.id;
     let targetEmail = req.user?.email;
-
-    if (!partnerId && req.user) {
-      const { rows: [p] } = await query(`SELECT id FROM partner_profiles WHERE user_id = $1`, [req.user.id]);
-      if (p) partnerId = p.id;
-      else partnerId = req.user.id;
-    }
-
-    if (!partnerId) return error(res, 'Partner profile not found');
+    if (!partnerId) return error(res, 'Your wallet opens when your first incentive is released.', 404);
 
     const { amount } = req.body;
     const parsedAmount = parseFloat(amount);
@@ -1313,11 +1283,11 @@ const sendWithdrawalOTP = async (req, res, next) => {
       targetEmail = profile?.email;
     }
 
-    if (!targetEmail) targetEmail = 'partner@gharkapaisa.com';
+    if (!targetEmail) return error(res, 'Add an email address to your profile first. The withdrawal code is sent there.');
 
     // Generate 6-digit OTP — bound to the requested amount so it cannot be
     // replayed for a different (larger) withdrawal within its validity window.
-    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+    const otp = crypto.randomInt(100000, 1000000).toString();
     const otpHash = crypto.createHash('sha256').update(otp).digest('hex');
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 min
     const otpIdentity = `withdrawal:${partnerId}:${parsedAmount.toFixed(2)}`;
@@ -1348,37 +1318,21 @@ const sendWithdrawalOTP = async (req, res, next) => {
 };
 
 // ── Withdrawal OTP: Verify & Create ──────────────────────────────────
+// requestWithdrawal checks and uses up the code in the same transaction that creates the request.
 const verifyWithdrawalOTP = async (req, res, next) => {
   try {
-    let partnerId = req.partner?.id;
-    if (!partnerId && req.user) {
-      const { rows: [p] } = await query(`SELECT id FROM partner_profiles WHERE user_id = $1`, [req.user.id]);
-      if (p) partnerId = p.id;
-      else partnerId = req.user.id;
-    }
-
-    if (!partnerId) return error(res, 'Partner profile not found');
+    const partnerId = req.partner?.id;
+    if (!partnerId) return error(res, 'Wallet not found for this account', 404);
 
     const { otp, amount } = req.body;
     if (!otp) return error(res, 'OTP is required');
     const parsedAmount = parseFloat(amount);
     if (isNaN(parsedAmount) || parsedAmount < 100) return error(res, 'A valid withdrawal amount is required to verify the OTP');
 
-    // OTP identity is bound to the amount it was issued for
-    const otpIdentity = `withdrawal:${partnerId}:${parsedAmount.toFixed(2)}`;
-    const otpHash = crypto.createHash('sha256').update(otp.toString().trim()).digest('hex');
-    const { rows: [record] } = await query(
-      `SELECT * FROM otp_verifications WHERE identity = $1 AND otp_hash = $2 AND expires_at > NOW()`,
-      [otpIdentity, otpHash]
-    );
-
-    if (!record) return error(res, 'Invalid or expired OTP', 401);
-
-    // Delete used OTP
-    await query(`DELETE FROM otp_verifications WHERE id = $1`, [record.id]);
-
-    // Now proceed with the actual withdrawal
-    req.withdrawalOtpVerified = true;
+    req.withdrawalOtp = {
+      identity: `withdrawal:${partnerId}:${parsedAmount.toFixed(2)}`,
+      hash: crypto.createHash('sha256').update(String(otp).trim()).digest('hex')
+    };
     return requestWithdrawal(req, res, next);
   } catch (err) {
     next(err);
@@ -1397,6 +1351,9 @@ const cancelWithdrawal = async (req, res, next) => {
   try {
     await client.query('BEGIN');
 
+    await client.query(
+      `SELECT id FROM partner_wallets WHERE partner_id = (SELECT partner_id FROM wallet_withdrawals WHERE id = $1) FOR UPDATE`, [id]
+    );
     const { rows: [wr] } = await client.query(
       `SELECT * FROM wallet_withdrawals WHERE id = $1 AND partner_id = $2 AND status = 'pending' FOR UPDATE`,
       [id, partnerId]
@@ -1452,8 +1409,10 @@ const cancelWithdrawal = async (req, res, next) => {
 
 // ── Retry Failed Withdrawal ──────────────────────────────────────────
 const retryWithdrawal = async (req, res, next) => {
-  const partnerId = req.partner?.id;
-  if (!partnerId) return error(res, 'Partner profile not found');
+  // Admins retry on behalf of the partner who owns the withdrawal; everyone else only their own.
+  const isAdminRetry = ['ADMIN', 'SUPER_ADMIN'].includes((req.user?.role || '').toUpperCase());
+  let partnerId = isAdminRetry ? null : req.partner?.id;
+  if (!isAdminRetry && !partnerId) return error(res, 'Partner profile not found');
 
   const { id } = req.params;
   if (!id) return error(res, 'Withdrawal ID is required');
@@ -1461,14 +1420,35 @@ const retryWithdrawal = async (req, res, next) => {
   const client = await getClient();
   try {
     await client.query('BEGIN');
+    await client.query(
+      `SELECT id FROM partner_wallets WHERE partner_id = (SELECT partner_id FROM wallet_withdrawals WHERE id = $1) FOR UPDATE`, [id]
+    );
     const { rows: [failedWr] } = await client.query(
-      `SELECT * FROM wallet_withdrawals WHERE id = $1 AND partner_id = $2 FOR UPDATE`,
-      [id, partnerId]
+      `SELECT * FROM wallet_withdrawals WHERE id = $1 AND ($3::boolean OR partner_id = $2::uuid) FOR UPDATE`,
+      [id, partnerId, isAdminRetry]
     );
 
     if (!failedWr) {
       await client.query('ROLLBACK');
       return error(res, 'No withdrawal request found to retry', 404);
+    }
+    partnerId = failedWr.partner_id;
+
+    const { rows: alreadyRetried } = await client.query(
+      `SELECT 1 FROM wallet_withdrawal_events e
+       JOIN wallet_withdrawals w ON w.id = e.withdrawal_id
+       WHERE w.partner_id = $1 AND e.remarks = $2 LIMIT 1`,
+      [partnerId, `Retry of withdrawal ${id}`]
+    );
+    if (alreadyRetried.length) {
+      await client.query('ROLLBACK');
+      return error(res, 'This withdrawal has already been retried. Please use the newer request.');
+    }
+
+    // Only a payout the bank refused may be repeated without a new OTP
+    if (!isAdminRetry && ['rejected', 'cancelled'].includes(failedWr.status)) {
+      await client.query('ROLLBACK');
+      return error(res, 'Please make a new withdrawal request and verify it with an OTP.');
     }
 
     if (!['failed', 'rejected', 'cancelled'].includes(failedWr.status)) {
@@ -1497,9 +1477,9 @@ const retryWithdrawal = async (req, res, next) => {
 
     // Re-submit withdrawal request
     const { rows: [newWr] } = await client.query(`
-      INSERT INTO wallet_withdrawals (wallet_id, partner_id, amount, bank_name, account_number, ifsc_code, status, bank_account_id)
-      VALUES ($1, $2, $3, $4, $5, $6, 'pending', $7) RETURNING id
-    `, [wallet.id, partnerId, amount, failedWr.bank_name, failedWr.account_number, failedWr.ifsc_code, failedWr.bank_account_id]);
+      INSERT INTO wallet_withdrawals (wallet_id, partner_id, amount, tds_rate, tds_amount, net_amount, bank_name, account_number, ifsc_code, status, bank_account_id)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'pending', $10) RETURNING id
+    `, [wallet.id, partnerId, amount, failedWr.tds_rate, failedWr.tds_amount, failedWr.net_amount, failedWr.bank_name, failedWr.account_number, failedWr.ifsc_code, failedWr.bank_account_id]);
     await client.query(`INSERT INTO wallet_withdrawal_events (withdrawal_id,status,remarks,changed_by) VALUES ($1,'pending',$2,$3)`, [newWr.id, `Retry of withdrawal ${id}`, req.user?.id || null]);
 
     const { debitAvailable } = require('./service');
@@ -1557,7 +1537,7 @@ const getAllBankDetails = async (req, res, next) => {
   try {
     const role = (req.user?.role || '').toUpperCase();
 
-    if (role === 'ADMIN' || role === 'SUPER_ADMIN' || role === 'EMPLOYEE') {
+    if (role === 'ADMIN' || role === 'SUPER_ADMIN') {
       const { rows } = await query(`
         SELECT
           pp.id as partner_id,
@@ -1922,28 +1902,38 @@ const rejectCommission = async (req, res, next) => {
   }
 };
 
+// A commission can be found by transaction ID, product ID, application or person
+const COMMISSION_SEARCH_COLUMNS = [
+  'wl.id::text', 'wl.reference_number', 'p.id::text', 'p.name', 'a.app_number', 'c.full_name',
+  'ap.partner_code', `CONCAT(ap.first_name, ' ', ap.last_name)`, 'emp.full_name', 'emp.employee_id', 'u.full_name'
+];
+
 // GET /wallet/commissions/pending — Retrieve list of pending commission approvals
 const getPendingCommissions = async (req, res, next) => {
   try {
     const { page, limit, offset } = getPaginationParams(req.query);
-
-    const [count, data] = await Promise.all([
-      query(`
-        SELECT COUNT(DISTINCT wl.id) as count
+    const values = [];
+    const from = `
         FROM wallet_ledger wl
         LEFT JOIN partner_profiles ap ON (ap.id = wl.partner_id OR ap.user_id = wl.partner_id)
-        LEFT JOIN employees emp ON (emp.id = wl.partner_id OR emp.user_id = wl.partner_id)
-        LEFT JOIN users u ON (u.id = wl.partner_id OR u.id = ap.user_id OR u.id = emp.user_id)
+        LEFT JOIN users u ON (u.id = wl.partner_id OR u.id = ap.user_id)
+        LEFT JOIN employees emp ON (emp.id = wl.partner_id OR emp.user_id = wl.partner_id OR emp.user_id = u.id)
+        LEFT JOIN applications a ON a.id = wl.application_id
+        LEFT JOIN customers c ON c.id = a.customer_id
+        LEFT JOIN products p ON p.id = COALESCE(wl.product_id, a.product_id)
+        LEFT JOIN banks b ON b.id = COALESCE(wl.bank_id, p.bank_id)
         WHERE LOWER(COALESCE(wl.status::text, '')) IN ('pending', 'pending approval', 'on_hold', 'held', 'processing')
-          AND LOWER(COALESCE(wl.status::text, '')) NOT IN ('released', 'approved', 'rejected', 'completed')
           AND wl.credit > 0
           AND wl.id NOT IN (SELECT commission_ledger_id FROM commission_decisions)
           AND NOT EXISTS (
-            SELECT 1 FROM wallet_ledger sub 
-            WHERE sub.reference_number = wl.id::text 
+            SELECT 1 FROM wallet_ledger sub
+            WHERE sub.reference_number = wl.id::text
               AND sub.transaction_type IN ('COMMISSION_RELEASE', 'COMMISSION_REJECTED', 'COMMISSION_REJECT')
           )
-      `),
+          ${addSearch(req.query.search, values, COMMISSION_SEARCH_COLUMNS)}`;
+
+    const [count, data] = await Promise.all([
+      query(`SELECT COUNT(DISTINCT wl.id) as count ${from}`, values),
       query(`
         SELECT wl.id::text as id, wl.credit as amount, wl.credit, wl.created_at, wl.status, wl.description,
                wl.partner_id,
@@ -1970,25 +1960,92 @@ const getPendingCommissions = async (req, res, next) => {
                  END
                ) as role,
                COALESCE(a.app_number, wl.reference_number, 'N/A') as app_number,
-               COALESCE(p.name, 'Credit Product') as product_name
-        FROM wallet_ledger wl
-        LEFT JOIN partner_profiles ap ON (ap.id = wl.partner_id OR ap.user_id = wl.partner_id)
-        LEFT JOIN users u ON (u.id = wl.partner_id OR u.id = ap.user_id)
-        LEFT JOIN employees emp ON (emp.id = wl.partner_id OR emp.user_id = wl.partner_id OR emp.user_id = u.id)
-        LEFT JOIN applications a ON a.id = wl.application_id
-        LEFT JOIN products p ON p.id = a.product_id
-        WHERE LOWER(COALESCE(wl.status::text, '')) IN ('pending', 'pending approval', 'on_hold', 'held', 'processing')
-          AND LOWER(COALESCE(wl.status::text, '')) NOT IN ('released', 'approved', 'rejected', 'completed')
-          AND wl.credit > 0
-          AND wl.id NOT IN (SELECT commission_ledger_id FROM commission_decisions)
-          AND NOT EXISTS (
-            SELECT 1 FROM wallet_ledger sub 
-            WHERE sub.reference_number = wl.id::text 
-              AND sub.transaction_type IN ('COMMISSION_RELEASE', 'COMMISSION_REJECTED', 'COMMISSION_REJECT')
-          )
+               wl.transaction_type, wl.reference_number,
+               wl.application_id::text as application_id,
+               a.status::text as application_status,
+               COALESCE(a.process_type::text, 'lead punching') as process_type,
+               COALESCE(wl.product_id, a.product_id)::text as product_id,
+               COALESCE(p.name, 'N/A') as product_name,
+               b.name as bank_name,
+               c.full_name as customer_name,
+               COALESCE(c.mobile, a.customer_mobile) as customer_mobile
+        ${from}
         ORDER BY wl.created_at DESC
-        LIMIT $1 OFFSET $2
-      `, [limit, offset])
+        LIMIT $${values.length + 1} OFFSET $${values.length + 2}
+      `, [...values, limit, offset])
+    ]);
+
+    return paginate(res, data.rows, parseInt(count.rows[0]?.count || 0), page, limit);
+  } catch (err) {
+    next(err);
+  }
+};
+
+// GET /wallet/admin/commissions/approved — Released commissions with full payment details.
+// A manual release appends a COMMISSION_RELEASE row that only points back to the
+// original hold through reference_number, so details come from that original row.
+const getReleasedCommissions = async (req, res, next) => {
+  try {
+    const { page, limit, offset } = getPaginationParams(req.query);
+    const values = [];
+    const where = `
+      WHERE wl.credit > 0
+        AND LOWER(COALESCE(wl.status::text, '')) IN ('released', 'approved', 'completed', 'credited')
+        AND wl.transaction_type IN ('COMMISSION_RELEASE', 'PERSONAL_COMMISSION', 'TEAM_COMMISSION', 'OVERRIDE_COMMISSION', 'REFERRAL_BONUS')
+        AND NOT EXISTS (
+          SELECT 1 FROM wallet_ledger sub
+          WHERE sub.reference_number = wl.id::text
+            AND sub.transaction_type = 'COMMISSION_RELEASE'
+        )
+        ${addSearch(req.query.search, values, COMMISSION_SEARCH_COLUMNS)}`;
+    const from = `
+        FROM wallet_ledger wl
+        LEFT JOIN wallet_ledger orig ON wl.transaction_type = 'COMMISSION_RELEASE' AND orig.id::text = wl.reference_number
+        LEFT JOIN LATERAL (
+          SELECT * FROM partner_profiles x WHERE x.id = wl.partner_id OR x.user_id = wl.partner_id LIMIT 1
+        ) ap ON TRUE
+        LEFT JOIN LATERAL (
+          SELECT * FROM users x WHERE x.id = wl.partner_id OR x.id = ap.user_id LIMIT 1
+        ) u ON TRUE
+        LEFT JOIN LATERAL (
+          SELECT * FROM employees x WHERE x.id = wl.partner_id OR x.user_id = u.id LIMIT 1
+        ) emp ON TRUE
+        LEFT JOIN applications a ON a.id = COALESCE(wl.application_id, orig.application_id)
+        LEFT JOIN customers c ON c.id = a.customer_id
+        LEFT JOIN products p ON p.id = COALESCE(wl.product_id, orig.product_id, a.product_id)
+        LEFT JOIN banks b ON b.id = p.bank_id`;
+
+    const [count, data] = await Promise.all([
+      query(`SELECT COUNT(*) as count ${from} ${where}`, values),
+      query(`
+        SELECT wl.id::text as id, wl.credit as amount, wl.credit, wl.status, wl.description,
+               wl.partner_id,
+               COALESCE(orig.created_at, wl.created_at) as created_at,
+               wl.created_at as released_at,
+               COALESCE(orig.transaction_type, wl.transaction_type) as transaction_type,
+               wl.reference_number,
+               COALESCE(ap.partner_code, emp.employee_id, 'USER') as partner_code,
+               COALESCE(
+                 NULLIF(TRIM(emp.full_name), ''),
+                 NULLIF(TRIM(u.full_name), ''),
+                 NULLIF(TRIM(CONCAT(ap.first_name, ' ', ap.last_name)), ''),
+                 'Beneficiary Member'
+               ) as user_name,
+               COALESCE(NULLIF(emp.designation, ''), CASE WHEN emp.id IS NOT NULL THEN 'Employee' ELSE 'Partner' END) as role,
+               COALESCE(a.app_number, 'N/A') as app_number,
+               a.id::text as application_id,
+               a.status::text as application_status,
+               COALESCE(a.process_type::text, 'lead punching') as process_type,
+               p.id::text as product_id,
+               COALESCE(p.name, 'N/A') as product_name,
+               b.name as bank_name,
+               c.full_name as customer_name,
+               COALESCE(c.mobile, a.customer_mobile) as customer_mobile
+        ${from}
+        ${where}
+        ORDER BY wl.created_at DESC
+        LIMIT $${values.length + 1} OFFSET $${values.length + 2}
+      `, [...values, limit, offset])
     ]);
 
     return paginate(res, data.rows, parseInt(count.rows[0]?.count || 0), page, limit);
@@ -2000,6 +2057,12 @@ const getPendingCommissions = async (req, res, next) => {
 // GET /wallet/admin/team-commissions — Team Commission Breakdown & Hierarchy Overview
 const getTeamCommissionsBreakdown = async (req, res, next) => {
   try {
+    const values = [];
+    const searchSql = addSearch(req.query.search, values, [
+      'wl.id::text', 'wl.reference_number', 'p.id::text', 'p.name', 'a.app_number', 'c.full_name',
+      'ap_child.partner_code', `CONCAT(ap_child.first_name, ' ', ap_child.last_name)`,
+      'ap_parent.partner_code', `CONCAT(ap_parent.first_name, ' ', ap_parent.last_name)`
+    ]);
     const { rows: teamRows } = await query(`
       SELECT 
         wl.id,
@@ -2013,17 +2076,28 @@ const getTeamCommissionsBreakdown = async (req, res, next) => {
         ap_parent.partner_code as parent_partner_code,
         TRIM(CONCAT(ap_parent.first_name, ' ', ap_parent.last_name)) as parent_partner_name,
         COALESCE(a.app_number, wl.reference_number, 'N/A') as app_number,
-        COALESCE(p.name, 'Credit Product') as product_name
+        wl.application_id::text as application_id,
+        a.status::text as application_status,
+        COALESCE(wl.product_id, a.product_id)::text as product_id,
+        COALESCE(p.name, 'N/A') as product_name,
+        b.name as bank_name,
+        c.full_name as customer_name,
+        COALESCE(c.mobile, a.customer_mobile) as customer_mobile
       FROM wallet_ledger wl
       JOIN partner_profiles ap_child ON ap_child.id = wl.partner_id
       LEFT JOIN partner_profiles ap_parent ON ap_parent.id = ap_child.parent_partner_id
       LEFT JOIN applications a ON a.id = wl.application_id
-      LEFT JOIN products p ON p.id = a.product_id
-      WHERE wl.transaction_type IN ('TEAM_COMMISSION', 'OVERRIDE_COMMISSION')
-         OR ap_child.parent_partner_id IS NOT NULL
+      LEFT JOIN customers c ON c.id = a.customer_id
+      LEFT JOIN products p ON p.id = COALESCE(wl.product_id, a.product_id)
+      LEFT JOIN banks b ON b.id = COALESCE(wl.bank_id, p.bank_id)
+      WHERE (wl.transaction_type IN ('TEAM_COMMISSION', 'OVERRIDE_COMMISSION')
+         OR ap_child.parent_partner_id IS NOT NULL)
+        -- Follow-up rows repeat a commission that is already listed with its details
+        AND wl.transaction_type NOT IN ('COMMISSION_RELEASE', 'COMMISSION_REJECTED')
+        ${searchSql}
       ORDER BY wl.created_at DESC
       LIMIT 100
-    `);
+    `, values);
 
     // Hierarchy summary
     const { rows: [summary] } = await query(`
@@ -2135,7 +2209,7 @@ const getAddFundsRequests = async (req, res, next) => {
     let where = 'WHERE 1=1';
     const params = [];
     if (status) {
-      where += ` AND (LOWER(rfr.status) = LOWER($1) OR LOWER(fr.status) = LOWER($1))`;
+      where += ` AND LOWER(rfr.status) = LOWER($1)`;
       params.push(status);
     }
 
@@ -2341,14 +2415,12 @@ const handleRazorpayWebhook = async (req, res, next) => {
       try {
         await client.query('BEGIN');
 
-        // Find matching withdrawal record under FOR UPDATE row lock
-        let { rows: [wr] } = await client.query(
-          `SELECT wr.*, w.id as wallet_id 
-           FROM wallet_withdrawals wr
-           JOIN partner_wallets w ON w.partner_id = wr.partner_id
-           WHERE wr.razorpay_payout_id = $1 OR wr.id::text = $2 FOR UPDATE`,
+        // Find the withdrawal, then lock it in the same order as every other money action
+        const { rows: [match] } = await client.query(
+          `SELECT id FROM wallet_withdrawals WHERE razorpay_payout_id = $1 OR id::text = $2 LIMIT 1`,
           [payoutId, referenceId || payoutId]
         );
+        const wr = match ? await lockWithdrawal(client, match.id) : null;
 
         if (!wr) {
           await client.query('ROLLBACK');
@@ -2381,47 +2453,12 @@ const handleRazorpayWebhook = async (req, res, next) => {
             return success(res, { received: true, already_processed: true }, 'Withdrawal already transferred');
           }
 
-          // Deduct wallet balance ONLY on state transition (Exact Decimal SQL Arithmetic)
-          await client.query(`
-            UPDATE partner_wallets 
-            SET available_balance = available_balance - $1::numeric,
-                hold_balance = GREATEST(0, COALESCE(hold_balance, 0) - $1::numeric),
-                total_withdrawn = COALESCE(total_withdrawn, 0) + $1::numeric,
-                updated_at = NOW() 
-            WHERE partner_id = $2
-          `, [amountInr, partnerId]);
-
-          // Append-Only Settlement Record (Zero UPDATE on wallet_ledger)
-          // The payout debit MUST be booked here — without it syncWalletBalance
-          // recomputes available_balance with no deduction and the partner is
-          // paid out AND keeps the balance.
-          await client.query(`
-            INSERT INTO wallet_ledger (
-              wallet_id, partner_id, transaction_type, credit, debit, description, reference_number, status, created_by
-            )
-            SELECT $1::uuid, $2::uuid, 'WITHDRAWAL_SETTLED'::varchar, 0, $3::numeric, $4::text, $5::text, 'Released'::varchar, NULL::uuid
-            WHERE NOT EXISTS (
-              SELECT 1 FROM wallet_ledger
-              WHERE transaction_type = 'WITHDRAWAL_SETTLED'
-                AND reference_number = $5::text
-                AND LOWER(status) IN ('released', 'approved', 'completed')
-            )
-          `, [
-            wr.wallet_id, partnerId, amountInr,
-            `Withdrawal payout settled via Razorpay webhook - UTR: ${utr || payoutId}`,
-            withdrawalId.toString()
-          ]);
-
-          await client.query(`
-            INSERT INTO wallet_withdrawal_events (withdrawal_id, status, remarks, changed_by)
-            VALUES ($1, 'RAZORPAY_PAYOUT_SUCCESS', $2, NULL)
-          `, [withdrawalId, `Payout confirmed processed via Razorpay Webhook (UTR: ${utr || payoutId})`]);
-
-          await client.query(`
-            INSERT INTO partner_settlements (withdrawal_id, partner_id, payment_mode, utr_number, settled_at, status)
-            VALUES ($1, $2, 'RazorpayX Payout', $3, NOW(), 'completed')
-            ON CONFLICT (withdrawal_id) DO NOTHING
-          `, [withdrawalId, partnerId, utr || payoutId]);
+          // Book the debit; syncWalletBalance then works out the balance from the ledger.
+          // The amount was already locked when it was requested, so it must not be subtracted again here.
+          await bookSettlement(client, wr, {
+            reference: utr || payoutId, paymentMode: 'RazorpayX Payout',
+            description: `Withdrawal payout settled via Razorpay webhook - UTR: ${utr || payoutId}`
+          });
 
           await syncWalletBalance(partnerId, client);
           await client.query('COMMIT');
@@ -2454,7 +2491,7 @@ const handleRazorpayWebhook = async (req, res, next) => {
             logger.warn(`Failed to send payout success notification: ${notifyErr.message}`);
           }
 
-        } else if (event === 'payout.reversed') {
+        } else if (event === 'payout.reversed' && wr.status !== 'processing') {
           // ── Dedicated Reversal Accounting ──────────────────────────────────────────
           // Payout WAS ALREADY transferred and money was deducted. Bank/Razorpay later reversed it.
           const { rows: [reversedWr] } = await client.query(`
@@ -2472,15 +2509,6 @@ const handleRazorpayWebhook = async (req, res, next) => {
             await query(`UPDATE razorpay_webhook_events SET status = 'PROCESSED', processed_at = NOW() WHERE event_id = $1`, [eventId]);
             return success(res, { received: true, already_processed: true }, 'Withdrawal not in transferred state');
           }
-
-          // Return money back to partner's available_balance & decrease total_withdrawn
-          await client.query(`
-            UPDATE partner_wallets 
-            SET available_balance = available_balance + $1::numeric,
-                total_withdrawn = GREATEST(0, COALESCE(total_withdrawn, 0) - $1::numeric),
-                updated_at = NOW() 
-            WHERE partner_id = $2
-          `, [amountInr, partnerId]);
 
           // Append-Only Reversal Entry in wallet_ledger (Zero UPDATE to existing rows)
           await client.query(`
@@ -2525,14 +2553,14 @@ const handleRazorpayWebhook = async (req, res, next) => {
             logger.warn(`Failed to send payout reversal notification: ${notifyErr.message}`);
           }
 
-        } else if (['payout.failed', 'payout.rejected'].includes(event)) {
-          // Payout failed BEFORE transfer (money was in hold_balance)
+        } else if (['payout.failed', 'payout.rejected', 'payout.reversed'].includes(event)) {
+          // The payout never reached the account, so only the lock is lifted: there is no debit to reverse
           const { rows: [failedWr] } = await client.query(`
             UPDATE wallet_withdrawals SET
               status = 'failed',
               failure_reason = $1,
               updated_at = NOW()
-            WHERE id = $2 AND status NOT IN ('failed', 'transferred', 'reversed')
+            WHERE id = $2 AND status NOT IN ('failed', 'transferred', 'reversed', 'rejected', 'cancelled')
             RETURNING id
           `, [failureReason, withdrawalId]);
 
@@ -2724,6 +2752,7 @@ module.exports = {
   releaseCommission,
   rejectCommission,
   getPendingCommissions,
+  getReleasedCommissions,
   createAddFundsRequest,
   getAddFundsRequests,
   submitAddFundsUTR,

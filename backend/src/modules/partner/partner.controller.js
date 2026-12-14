@@ -1513,7 +1513,7 @@ const changeParentPartner = async (req, res, next) => {
 
     await client.query(`
       UPDATE partner_profiles
-      SET parent_partner_id = $1, team_level = $2, team_joined_at = CASE WHEN $1 IS NOT NULL THEN NOW() ELSE NULL END
+      SET parent_partner_id = $1::uuid, team_level = $2, team_joined_at = CASE WHEN $1::uuid IS NOT NULL THEN NOW() ELSE NULL END
       WHERE id = $3
     `, [new_parent_id, newTeamLevel, PartnerId]);
 

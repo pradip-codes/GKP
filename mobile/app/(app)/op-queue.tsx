@@ -93,14 +93,6 @@ export default function OperationalQueueScreen() {
   const [bankRefInput, setBankRefInput] = useState('');
   const [submittingAction, setSubmittingAction] = useState(false);
 
-  // Concurrency & Confirmation Dialog
-  const [confirmDialog, setConfirmDialog] = useState<{
-    visible: boolean;
-    title: string;
-    message: string;
-    actionPayload: () => Promise<void>;
-  }>({ visible: false, title: '', message: '', actionPayload: async () => {} });
-
   const isFetchingRef = useRef(false);
   const searchTimeoutRef = useRef<any>(null);
 
@@ -280,7 +272,14 @@ export default function OperationalQueueScreen() {
         });
         Alert.alert(i18n.t('app_app_op_queue.alert_success','Success'), i18n.t('app_app_op_queue.alertmsg_qd_information_saved','QD Information Saved'));
       } else if (actionType === 'UPDATE_REMARK') {
-        await updateRemarkOperatorRemark(appId, {
+        if (!actionRemarks.trim()) {
+          Alert.alert('Required', 'Enter a remark');
+          setSubmittingAction(false);
+          return;
+        }
+        // The operator endpoint needs a bank assignment, which full admins may not have
+        const saveRemark = isFullAdmin ? updateApplicationVerification : updateRemarkOperatorRemark;
+        await saveRemark(appId, {
           bank_remark: actionRemarks,
           user_remark: actionRemarks,
         });
@@ -301,7 +300,7 @@ export default function OperationalQueueScreen() {
         }
         await updateApplicationVerification(appId, {
           status: 'rejected',
-          final_status: 'Rejected',
+          final_status: 'Declined',
           decline_reason: actionRemarks,
           user_remark: actionRemarks,
         });
@@ -320,22 +319,17 @@ export default function OperationalQueueScreen() {
     }
   };
 
-  // Helper for Final Status Confirmation Dialog
-  const triggerFinalActionConfirmation = (app: ApplicationItem, statusType: 'APPROVE' | 'DECLINE') => {
-    setSelectedApp(app);
-    if (statusType === 'APPROVE') {
-      setActionType('APPROVE_FINAL');
-      setConfirmDialog({
-        visible: true,
-        title: 'Approve Application',
-        message: `Are you sure you want to APPROVE application ${app.app_number || app.bank_application_number}?`,
-        actionPayload: async () => submitOperatorAction(),
-      });
-    } else {
-      setActionType('DECLINE_FINAL');
-      handleOpenAction(app, 'DECLINE_FINAL');
-    }
+  // Full admins have no operator designation, so their buttons follow the selected tab
+  const isFullAdmin = isSuperAdmin || (roleUpper === 'ADMIN' && !isRestrictedOperator);
+  const tabActions: Record<string, string[]> = {
+    ALL: ['UPDATE_REMARK', 'APPROVE_FINAL', 'DECLINE_FINAL'],
+    KYC: ['VERIFY_KYC'],
+    PAN: ['VERIFY_PAN'],
+    QD: ['UPDATE_QD'],
+    REMARK: ['UPDATE_REMARK'],
+    FINAL: ['APPROVE_FINAL', 'DECLINE_FINAL'],
   };
+  const adminActions = isFullAdmin ? (tabActions[activeQueueTab] || ['UPDATE_REMARK']) : undefined;
 
   const getWorkspaceTitle = () => {
     if (opIdentity.includes('KYC')) return 'KYC Operator Queue';
@@ -367,9 +361,12 @@ export default function OperationalQueueScreen() {
       />
 
       {/* Admin Queue Selector Bar — hidden for designation-locked operators */}
-      {(isSuperAdmin || (roleUpper === 'ADMIN' && !isRestrictedOperator)) && (
+      {isFullAdmin && (
         <View style={styles.adminBar}>
-          {['ALL', 'KYC', 'PAN', 'QD', 'REMARK', 'FINAL', 'CARD_ACTIVATION', 'QUERABLE', 'PHYSICAL', 'DIGITAL', 'EMAIL'].map(q => (
+          {['ALL', 'KYC', 'PAN', 'QD', 'REMARK', 'FINAL', 'CARD_ACTIVATION', 'QUERABLE', 'PHYSICAL', 'DIGITAL', 'EMAIL']
+            // The backend limits the KYC queue to KYC Operators and Super Admin
+            .filter(q => q !== 'KYC' || isSuperAdmin)
+            .map(q => (
             <TouchableOpacity
               key={q}
               style={[styles.adminTab, activeQueueTab === q && styles.adminTabActive]}
@@ -400,13 +397,8 @@ export default function OperationalQueueScreen() {
               item={item}
               userDesignation={userDesignation}
               onPress={() => router.push({ pathname: '/(app)/application-details', params: { id: item.id } })}
-              onAction={type => {
-                if (type === 'FINAL_STATUS') {
-                  triggerFinalActionConfirmation(item, 'APPROVE');
-                } else {
-                  handleOpenAction(item, type);
-                }
-              }}
+              actions={adminActions}
+              onAction={type => handleOpenAction(item, type)}
             />
           )}
           contentContainerStyle={styles.listContent}
@@ -493,27 +485,6 @@ export default function OperationalQueueScreen() {
                 onPress={submitOperatorAction}
                 disabled={submittingAction}
                 style={{ flex: 1.5 }}
-              />
-            </View>
-          </View>
-        </View>
-      </Modal>
-
-      {/* Confirmation Modal */}
-      <Modal visible={confirmDialog.visible} animationType="fade" transparent onRequestClose={() => setConfirmDialog(p => ({ ...p, visible: false }))}>
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContainer}>
-            <Text style={styles.modalTitle}>{confirmDialog.title}</Text>
-            <Text style={styles.modalSub}>{confirmDialog.message}</Text>
-            <View style={styles.modalActions}>
-              <Button title={i18n.t('op_queue.no_cancel','No, Cancel')} onPress={() => setConfirmDialog(p => ({ ...p, visible: false }))} variant="outline" style={{ flex: 1 }} />
-              <Button
-                title={i18n.t('op_queue.yes_confirm','Yes, Confirm')}
-                onPress={async () => {
-                  setConfirmDialog(p => ({ ...p, visible: false }));
-                  await confirmDialog.actionPayload();
-                }}
-                style={{ flex: 1 }}
               />
             </View>
           </View>

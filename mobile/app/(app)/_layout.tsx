@@ -259,10 +259,9 @@ export default function AppLayout() {
       const isBackend = /BACKEND|ADMINISTRATIVE[\s_]*OPERATOR/i.test(userDesignation || '');
       const isSalesExec = /ADMINISTRATIVE[\s_]*SALES[\s_]*EXECUTIVE/i.test(userDesignation || '');
 
-      // Block non-SUPER_ADMIN from /super-admin/* (except /super-admin/commissions for full ADMIN)
+      // Block non-SUPER_ADMIN from /super-admin/*
       if (pathname.startsWith('/super-admin')) {
-        const allowComm = role === 'ADMIN' && !isOperatorUser && !isOpHead && pathname.startsWith('/super-admin/commissions');
-        if (!allowComm) return roleHome;
+        return roleHome;
       }
 
       // Restricted operator designations (KYC, PAN, QD, Remark, Final, Card Activation, Querable, Curable, Sales Exec, Backend)

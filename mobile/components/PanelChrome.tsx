@@ -193,7 +193,6 @@ export const ADMIN_NAV_SECTIONS: PanelNavSection[] = [
     items: [
       { label: 'Partners', k: 'drawer.partners', icon: 'handshake', route: '/(app)/admin-partners' },
       { label: 'Wallet & Payouts', k: 'drawer.walletPayouts', icon: 'wallet', route: '/(app)/admin-withdrawals' },
-      { label: 'Commissions', k: 'drawer.commissions', icon: 'cash', route: '/(app)/super-admin/commissions' },
       { label: 'Products', k: 'drawer.products', icon: 'grid', route: '/(app)/product-management' },
       { label: 'Product Links', k: 'drawer.productLinks', icon: 'link', route: '/(app)/product-links' },
       { label: 'Designation Rules', k: 'drawer.designationRules', icon: 'shield', route: '/(app)/admin-designation-rules' },
@@ -312,7 +311,6 @@ export function getAdminNavSections(designation?: string | null): PanelNavSectio
   ]);
   const opHeadBlocked = new Set([
     '/(app)/admin-withdrawals',
-    '/(app)/super-admin/commissions',
     '/(app)/admin-designation-rules',
   ]);
 

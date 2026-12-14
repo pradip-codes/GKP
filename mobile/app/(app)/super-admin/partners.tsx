@@ -464,7 +464,7 @@ export default function SuperAdminPartnersScreen() {
             try {
               setDeactivatingTeam(true);
               const pid = partner.id || partner.user_id;
-              await apiClient.patch(`/partner/${pid}/deactivate-team`, {});
+              await apiClient.patch(`/Partners/${pid}/deactivate-team`, { team_status: 'INACTIVE' });
               Alert.alert('Done', 'Team members deactivated.');
               loadPartners();
             } catch (err: any) {

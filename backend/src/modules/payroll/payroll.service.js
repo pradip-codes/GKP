@@ -311,6 +311,7 @@ async function getMonthIncentive(employeeId, year, month) {
      WHERE employee_id = $1
        AND UPPER(transaction_type::text) IN ('EARNED','DIRECT','BONUS')
        AND UPPER(status::text) IN ('RELEASE','RELEASED','PAID','COMPLETED')
+       AND wallet_ledger_id IS NULL -- already paid into the employee's wallet
        AND created_at::date BETWEEN $2::date AND $3::date`,
     [employeeId, start, end]
   ).catch((e) => {

@@ -102,7 +102,9 @@ export default function ManageSupportTickets() {
       t.subject.toLowerCase().includes(search.toLowerCase()) ||
       id.includes(search.toLowerCase()) ||
       name.includes(search.toLowerCase()) ||
-      code.includes(search.toLowerCase());
+      code.includes(search.toLowerCase()) ||
+      (t.mobile || '').includes(search) ||
+      (t.partner_email || '').toLowerCase().includes(search.toLowerCase());
     const matchStatus =
       statusFilter === 'all' ||
       t.status === statusFilter ||
@@ -260,8 +262,14 @@ export default function ManageSupportTickets() {
                     {`${selected.first_name || ''} ${selected.last_name || ''}`.trim()}
                     {selected.partner_code ? ` (${selected.partner_code})` : ''}
                   </span>
-                  {selected.partner_email ? ` · ${selected.partner_email}` : ''}
+                  {selected.mobile && <> · <a href={`tel:${selected.mobile}`} style={{ color: C.teal }}>{selected.mobile}</a></>}
+                  {selected.partner_email && <> · <a href={`mailto:${selected.partner_email}`} style={{ color: C.teal }}>{selected.partner_email}</a></>}
                 </p>
+                {!selected.partner_id && (
+                  <p style={{ fontSize: '11px', color: C.textMid, margin: '4px 0 0' }}>
+                    This person cannot see replies written here. Please call or email them.
+                  </p>
+                )}
               </div>
               <div style={{ display: 'flex', gap: '6px', flexShrink: 0 }}>
                 {selected.status !== 'resolved' && selected.status !== 'closed' && (

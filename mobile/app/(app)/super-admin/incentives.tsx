@@ -21,6 +21,8 @@ import { Icon } from '../../../components/Icon';
 import { buildCsvString, exportCsvFile } from '../../../utils/csvExport';
 import { useTranslation } from 'react-i18next';
 import i18n from '../../../i18n';
+import { fetchBonusRules } from '../../../services/super-admin.service';
+import { PaymentDetailModal, incentiveDetail, type PaymentDetail } from '../../../components/admin/PaymentDetailModal';
 
 const TABS = [
   { id: 'OVERVIEW', label: 'Overview' },
@@ -41,41 +43,18 @@ const DATE_PRESETS = [
   { id: 'ALL', label: 'All Time' },
 ];
 
-const STATUS_ACTIONS: Record<string, { label: string; status: string; color: string }[]> = {
-  PENDING: [
-    { label: 'Approve', status: 'APPROVED', color: '#1D4ED8' },
-    { label: 'Hold', status: 'HOLD', color: '#F59E0B' },
-    { label: 'Reject', status: 'REJECTED', color: '#EF4444' },
-  ],
-  APPROVED: [
-    { label: 'Release', status: 'RELEASE', color: '#1D4ED8' },
-    { label: 'Hold', status: 'HOLD', color: '#F59E0B' },
-  ],
-  HOLD: [
-    { label: 'Release', status: 'RELEASE', color: '#1D4ED8' },
-    { label: 'Reject', status: 'REJECTED', color: '#EF4444' },
-  ],
-  ON_HOLD: [
-    { label: 'Release', status: 'RELEASE', color: '#1D4ED8' },
-  ],
-  HELD: [
-    { label: 'Release', status: 'RELEASE', color: '#1D4ED8' },
-  ],
+// The server accepts only PENDING, HOLD and RELEASE
+type StatusAction = { label: string; status: string; color: string };
+const RELEASE_ACTION: StatusAction = { label: 'Release', status: 'RELEASE', color: '#1D4ED8' };
+const HOLD_ACTION: StatusAction = { label: 'Hold', status: 'HOLD', color: '#F59E0B' };
+const STATUS_ACTIONS: Record<string, StatusAction[]> = {
+  PENDING: [RELEASE_ACTION, HOLD_ACTION],
+  HOLD: [RELEASE_ACTION],
+  ON_HOLD: [RELEASE_ACTION],
+  HELD: [RELEASE_ACTION],
+  HELD_APPFILE_PENDING: [RELEASE_ACTION],
+  HELD_TARGET_PENDING: [RELEASE_ACTION],
 };
-
-const DEFAULT_RULES = [
-  { id: 'RUL-101', name: 'Credit Card Approval Rate', scope: 'Global', department: 'Sales', basis: 'Approval', amount: 250, bank: 'All Banks', overrideCount: 2, status: 'Active' },
-  { id: 'RUL-102', name: 'Personal Loan Disbursal Bonus', scope: 'Product', department: 'Sales', basis: 'Disbursal', amount: 500, bank: 'HDFC Bank', overrideCount: 0, status: 'Active' },
-  { id: 'RUL-103', name: 'HDFC Bank Special Campaign', scope: 'Bank', department: 'Verification', basis: 'Approval', amount: 300, bank: 'HDFC Bank', overrideCount: 5, status: 'Active' },
-  { id: 'RUL-104', name: 'Monthly Target Achievement Bonus', scope: 'Department', department: 'Sales', basis: 'Target Achievement', target_count: 50, bonus_amount: 5000, bank: 'All Banks', overrideCount: 0, status: 'Active' },
-];
-
-const TARGET_PROGRESS = [
-  { emp_code: 'YOH-TC0042', name: 'Sharad Yohesa', role: 'Team Coordinator', target: 50, approved: 42, rate: 200, bonus: 2000, status: 'On Track' },
-  { emp_code: 'YOH-TC0089', name: 'Pooja Sharma', role: 'Telecaller', target: 40, approved: 40, rate: 250, bonus: 3000, status: 'Target Achieved' },
-  { emp_code: 'YOH-TL0012', name: 'Vikram Singh', role: 'Team Leader', target: 100, approved: 88, rate: 300, bonus: 5000, status: 'On Track' },
-  { emp_code: 'YOH-TC0104', name: 'Amit Verma', role: 'Telecaller', target: 35, approved: 18, rate: 200, bonus: 1500, status: 'Behind Target' },
-];
 
 const inr = (n: any) => '₹' + (Number(n) || 0).toLocaleString('en-IN');
 
@@ -112,15 +91,10 @@ export default function SuperAdminIncentivesScreen() {
 
   // Modals
   const [whyData, setWhyData] = useState<any>(null);
-  const [rulesList, setRulesList] = useState<any[]>(DEFAULT_RULES);
-  const [showRuleModal, setShowRuleModal] = useState(false);
-  const [ruleForm, setRuleForm] = useState({
-    name: '',
-    scope: 'Global',
-    department: 'Sales',
-    basis: 'Approval',
-    amount: '',
-  });
+  const [detail, setDetail] = useState<PaymentDetail | null>(null);
+  // Real bonus rules with live target progress; they are created on the Employees screen
+  const [bonusRules, setBonusRules] = useState<any[]>([]);
+  const [rulesState, setRulesState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [holdModalRow, setHoldModalRow] = useState<any>(null);
   const [holdReason, setHoldReason] = useState('');
 
@@ -185,13 +159,31 @@ export default function SuperAdminIncentivesScreen() {
     }
   }, [activeTab, page, limit, search, statusFilter, roleFilter, startDate, endDate, trendFreq]);
 
+  const loadRules = useCallback(async () => {
+    try {
+      const res = await fetchBonusRules();
+      setBonusRules(Array.isArray(res?.data) ? res.data : []);
+      setRulesState('ready');
+    } catch {
+      setRulesState('error');
+    }
+  }, []);
+
+  useEffect(() => { loadRules(); }, [loadRules]);
+
+  const refreshAll = () => {
+    loadRules();
+    if (activeTab === 'HISTORICAL') fetchHistory();
+    else fetchData(true);
+  };
+
   const fetchHistory = useCallback(async () => {
     try {
       setHistoryLoading(true);
-      const res = await apiClient.get('/employee-management/incentive-history', {
+      const res = await apiClient.get('/employees/incentive-history', {
         params: { month: historyMonth, year: historyYear },
       });
-      const rows = res.data?.data || res.data?.history || (Array.isArray(res.data) ? res.data : []);
+      const rows = res.data?.records;
       setHistoryRows(Array.isArray(rows) ? rows : []);
     } catch (e) {
       console.error('History fetch error:', e);
@@ -222,12 +214,13 @@ export default function SuperAdminIncentivesScreen() {
       const payload: any = { status };
       if (status === 'RELEASE') {
         payload.payment_reference = `REL-${id.slice(0, 8)}-${Date.now().toString(36).toUpperCase()}`;
-        payload.payment_method = 'BANK_TRANSFER';
+        payload.payment_method = 'WALLET';
       }
       if (status === 'HOLD' && customReason) {
         payload.hold_reason = customReason;
       }
-      await apiClient.post(`/employees/incentives/${id}/update-status`, payload);
+      const res = await apiClient.post(`/employees/incentives/${id}/update-status`, payload);
+      if (status === 'RELEASE') Alert.alert('Released', res.data?.message || "Added to the employee's wallet.");
       fetchData(true);
     } catch (e: any) {
       Alert.alert('Error', e?.response?.data?.message || 'Status update failed');
@@ -242,7 +235,7 @@ export default function SuperAdminIncentivesScreen() {
       setHoldReason(row.hold_reason || 'App file generated pending / Target audit');
       return;
     }
-    Alert.alert('Update Status', `Mark incentive as ${status}?`, [
+    Alert.alert(status === 'RELEASE' ? 'Release Incentive' : 'Update Status', status === 'RELEASE' ? `Add ${inr(row.incentive_earned)} to ${row.employee_name || 'this employee'}'s wallet? This cannot be taken back here.` : `Mark incentive as ${status}?`, [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Confirm', onPress: () => updateStatus(row, status) },
     ]);
@@ -250,7 +243,7 @@ export default function SuperAdminIncentivesScreen() {
 
   const handleBulkRelease = () => {
     if (selectedIds.length === 0) return;
-    Alert.alert('Bulk Release', `Release ${selectedIds.length} selected incentive payout(s)?`, [
+    Alert.alert('Bulk Release', `Release ${selectedIds.length} selected incentive(s)? The money is added to each employee's wallet.`, [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Release All',
@@ -261,7 +254,7 @@ export default function SuperAdminIncentivesScreen() {
               incentive_ids: selectedIds,
               status: 'RELEASE',
               payment_reference: refNo,
-              payment_method: 'BANK_TRANSFER',
+              payment_method: 'WALLET',
             });
             Alert.alert('Success', res.data?.message || `${selectedIds.length} payout(s) released.`);
             setSelectedIds([]);
@@ -272,28 +265,6 @@ export default function SuperAdminIncentivesScreen() {
         },
       },
     ]);
-  };
-
-  const handleCreateRule = () => {
-    if (!ruleForm.name.trim() || !ruleForm.amount.trim()) {
-      Alert.alert('Validation', 'Please enter rule name and incentive amount.');
-      return;
-    }
-    const newRule = {
-      id: `RUL-${Math.floor(105 + Math.random() * 890)}`,
-      name: ruleForm.name.trim(),
-      scope: ruleForm.scope,
-      department: ruleForm.department,
-      basis: ruleForm.basis,
-      amount: Number(ruleForm.amount) || 0,
-      bank: 'All Banks',
-      overrideCount: 0,
-      status: 'Active',
-    };
-    setRulesList((prev) => [newRule, ...prev]);
-    setShowRuleModal(false);
-    setRuleForm({ name: '', scope: 'Global', department: 'Sales', basis: 'Approval', amount: '' });
-    Alert.alert('Created', 'Incentive rule added.');
   };
 
   const kpi = data?.kpi || {};
@@ -307,14 +278,14 @@ export default function SuperAdminIncentivesScreen() {
     : Object.entries(data?.by_status || {}).map(([k, v]: any) => ({
         status: k,
         count: typeof v === 'object' ? (v.count ?? 0) : v,
-        amount: typeof v === 'object' ? (v.total ?? v.amount ?? 0) : 0,
+        amount: typeof v === 'object' ? (v.total ?? v.amount ?? v.earned ?? 0) : 0,
       }));
   const byRole: any[] = Array.isArray(data?.by_role)
     ? data.by_role
     : Object.entries(data?.by_role || {}).map(([k, v]: any) => ({
         role: k,
         count: typeof v === 'object' ? (v.count ?? 0) : v,
-        amount: typeof v === 'object' ? (v.total ?? v.amount ?? 0) : 0,
+        amount: typeof v === 'object' ? (v.total ?? v.amount ?? v.earned ?? 0) : 0,
       }));
 
   const rowStatus = (r: any) => String(r.status || r.incentive_status || 'PENDING').toUpperCase();
@@ -328,7 +299,7 @@ export default function SuperAdminIncentivesScreen() {
     const st = rowStatus(r);
     const actions = STATUS_ACTIONS[st] || [];
     const isChecked = selectedIds.includes(id);
-    const amt = r.incentive_earned ?? r.amount ?? r.incentive_amount ?? r.commission_amount ?? 0;
+    const amt = r.incentive_earned ?? 0;
 
     return (
       <View key={id} style={styles.rowCard}>
@@ -345,6 +316,7 @@ export default function SuperAdminIncentivesScreen() {
               {r.product_name ? ` · ${r.product_name}` : ''}
               {r.bank_name ? ` · ${r.bank_name}` : ''}
             </Text>
+            <Text style={styles.rowSubMeta}>Product ID: {r.product_id ? String(r.product_id).slice(0, 8) : 'N/A'}</Text>
             {(r.app_number || r.customer_name) && (
               <Text style={styles.rowSubMeta}>
                 {r.app_number ? `#${String(r.app_number).replace(/^#/, '')}` : ''}
@@ -394,6 +366,9 @@ export default function SuperAdminIncentivesScreen() {
             <View style={{ flex: 1 }} />
           )}
           <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
+            <TouchableOpacity style={[styles.actionBtn, { borderColor: colors.border }]} onPress={() => setDetail(incentiveDetail(r))}>
+              <Text style={{ fontSize: 11, fontWeight: '800', color: colors.text }}>View</Text>
+            </TouchableOpacity>
             {actions.map((a) => (
               <TouchableOpacity
                 key={a.status}
@@ -482,17 +457,30 @@ export default function SuperAdminIncentivesScreen() {
                 return;
               }
               try {
-                const headers = ['Employee Name', 'Emp Code', 'Designation', 'Product', 'Bank', 'Application #', 'Customer', 'Incentive Amount', 'Status', 'Date'];
+                if (activeTab === 'HISTORICAL') {
+                  await exportCsvFile(
+                    `Incentive_Archive_${historyYear}_${historyMonth}.csv`,
+                    buildCsvString(
+                      ['Employee', 'Emp Code', 'Designation', 'Bank', 'Target Cards', 'Approved Cards', 'Earned', 'Released', 'Held'],
+                      historyRows.map((h: any) => [h.employee_name, h.emp_code, h.designation, h.bank_name, h.target_cards, h.approved_cards, h.earned_incentive, h.released_incentive, h.held_incentive].map((v) => v ?? '')),
+                    ),
+                    'Export Incentive Archive CSV'
+                  );
+                  return;
+                }
+                const headers = ['Employee Name', 'Emp Code', 'Designation', 'Product ID', 'Product', 'Bank', 'Application #', 'Customer', 'Incentive Amount', 'Status', 'Payment Reference', 'Date'];
                 const rows = rowsToExport.map((r: any) => [
                   r.employee_name || r.full_name || 'Employee',
                   r.emp_code || r.employee_code || 'N/A',
                   r.designation || r.role || 'N/A',
+                  r.product_id || 'N/A',
                   r.product_name || 'N/A',
                   r.bank_name || 'N/A',
                   r.app_number || 'N/A',
                   r.customer_name || 'N/A',
-                  r.incentive_earned ?? r.amount ?? r.incentive_amount ?? r.commission_amount ?? 0,
+                  r.incentive_earned ?? 0,
                   rowStatus(r),
+                  r.payment_reference || '',
                   r.created_at ? new Date(r.created_at).toLocaleDateString('en-IN') : '',
                 ]);
                 await exportCsvFile(
@@ -515,7 +503,7 @@ export default function SuperAdminIncentivesScreen() {
             <Icon name="filter" size={16} color={showFilters ? '#FFFFFF' : colors.primary} />
           </TouchableOpacity>
           <TouchableOpacity
-            onPress={() => (activeTab === 'HISTORICAL' ? fetchHistory() : fetchData(true))}
+            onPress={refreshAll}
             style={styles.headerActionBtn}
           >
             <Icon name="refresh-cw" size={16} color={colors.primary} />
@@ -528,7 +516,7 @@ export default function SuperAdminIncentivesScreen() {
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
-              onRefresh={() => (activeTab === 'HISTORICAL' ? fetchHistory() : fetchData(true))}
+              onRefresh={refreshAll}
               tintColor={colors.primary}
             />
           }
@@ -559,7 +547,7 @@ export default function SuperAdminIncentivesScreen() {
                 <Icon name="search" size={16} color={colors.textLight} />
                 <TextInput
                   style={styles.searchInput}
-                  placeholder={i18n.t('incentives.search_employee_product', 'Search employee, product...')}
+                  placeholder={'Product ID, name or transaction ID'}
                   placeholderTextColor={colors.textLight}
                   value={search}
                   onChangeText={setSearch}
@@ -589,7 +577,7 @@ export default function SuperAdminIncentivesScreen() {
                 <View style={styles.expandedFilterCard}>
                   <Text style={styles.filterGroupLabel}>Status Filter</Text>
                   <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipScroll}>
-                    {['', 'PENDING', 'APPROVED', 'RELEASE', 'HOLD', 'REJECTED'].map((s) => (
+                    {['', 'PENDING', 'RELEASE', 'HOLD'].map((s) => (
                       <TouchableOpacity
                         key={s || 'all'}
                         onPress={() => setStatusFilter(s)}
@@ -633,12 +621,12 @@ export default function SuperAdminIncentivesScreen() {
                 <>
                   <View style={styles.kpiGrid}>
                     {[
-                      { label: t('inc.kpiTotal', 'Total Earned'), value: inr(kpi.total_incentives ?? kpi.total_earned ?? kpi.total ?? kpi.gross), color: colors.primary },
-                      { label: t('inc.kpiPending', 'Pending'), value: inr(kpi.pending ?? kpi.pending_amount ?? kpi.pending_payouts), color: '#F59E0B' },
-                      { label: t('inc.kpiApproved', 'Approved'), value: inr(kpi.approved ?? kpi.approved_amount), color: '#8B5CF6' },
-                      { label: t('inc.kpiReleased', 'Released / Paid'), value: inr(kpi.released ?? kpi.total_paid ?? kpi.released_amount ?? kpi.paid), color: colors.primary },
-                      { label: 'Employees Earning', value: `${kpi.active_earners ?? topEmployees.length} Staff`, color: colors.primary },
-                      { label: 'Active Rules', value: `${rulesList.length} Active`, color: colors.primary },
+                      { label: t('inc.kpiTotal', 'Total Earned'), value: inr(kpi.total_earned), color: colors.primary },
+                      { label: t('inc.kpiPending', 'Pending'), value: inr(kpi.pending_payouts), color: '#F59E0B' },
+                      { label: 'On Hold', value: inr(kpi.on_hold), color: '#8B5CF6' },
+                      { label: t('inc.kpiReleased', 'Released'), value: inr(kpi.total_paid), color: colors.primary },
+                      { label: 'Employees Earning', value: `${kpi.employees_earned ?? 0} Staff`, color: colors.primary },
+                      { label: 'Active Rules', value: `${bonusRules.filter((r) => String(r.status).toUpperCase() === 'ACTIVE').length} Active`, color: colors.primary },
                     ].map((k) => (
                       <View key={k.label} style={[styles.kpiCard, { borderLeftColor: k.color }]}>
                         <Text style={styles.kpiLabel}>{k.label}</Text>
@@ -734,10 +722,25 @@ export default function SuperAdminIncentivesScreen() {
               {activeTab === 'TARGETS' && (
                 <>
                   <Text style={styles.sectionLabel}>Target Progress & Performance Breakdown</Text>
-                  {TARGET_PROGRESS.map((tp, idx) => {
-                    const pct = Math.min(100, Math.round((tp.approved / tp.target) * 100));
-                    const remaining = Math.max(0, tp.target - tp.approved);
-                    const totalEst = tp.approved * tp.rate + (pct >= 100 ? tp.bonus : 0);
+                  {bonusRules.length === 0 && (
+                    <View style={styles.emptyCard}>
+                      <Icon name="target" size={32} color={colors.textLight} />
+                      <Text style={styles.emptyMini}>
+                        {rulesState === 'loading' ? 'Loading bonus rules...' : rulesState === 'error' ? 'Could not load bonus rules. Pull down to retry.' : 'No bonus rules have been created yet.'}
+                      </Text>
+                    </View>
+                  )}
+                  {bonusRules.map((r, idx) => {
+                    const pct = r.progress_percentage || 0;
+                    const remaining = r.remaining_count || 0;
+                    const tp = {
+                      name: r.employee_name,
+                      emp_code: r.emp_code,
+                      role: `${r.employee_designation || 'Staff'} · ${r.bank_name}`,
+                      target: r.target_count,
+                      approved: r.approved_count,
+                      status: r.target_achieved ? 'Target Achieved' : 'In Progress',
+                    };
                     return (
                       <View key={idx} style={styles.card}>
                         <View style={styles.cardHeaderRow}>
@@ -779,8 +782,8 @@ export default function SuperAdminIncentivesScreen() {
                             <Text style={[styles.targetStatVal, { color: remaining === 0 ? colors.primary : '#EF4444' }]}>{remaining}</Text>
                           </View>
                           <View style={styles.targetStat}>
-                            <Text style={styles.targetStatLabel}>Est. Bonus</Text>
-                            <Text style={[styles.targetStatVal, { color: colors.primary }]}>{inr(totalEst)}</Text>
+                            <Text style={styles.targetStatLabel}>Bonus Earned</Text>
+                            <Text style={[styles.targetStatVal, { color: colors.primary }]}>{inr(r.earned_bonus)}</Text>
                           </View>
                         </View>
 
@@ -808,18 +811,25 @@ export default function SuperAdminIncentivesScreen() {
               {activeTab === 'RULES' && (
                 <>
                   <View style={styles.sectionHeaderRow}>
-                    <Text style={styles.sectionLabel}>Incentive Rules & Overrides ({rulesList.length})</Text>
-                    <TouchableOpacity style={styles.primaryBtn} onPress={() => setShowRuleModal(true)}>
-                      <Icon name="plus" size={14} color="#FFFFFF" />
-                      <Text style={styles.primaryBtnText}>Create Rule</Text>
+                    <Text style={styles.sectionLabel}>Bonus Rules ({bonusRules.length})</Text>
+                    <TouchableOpacity style={styles.primaryBtn} onPress={() => router.push('/super-admin/employees' as any)}>
+                      <Text style={styles.primaryBtnText}>Manage in Employees</Text>
                     </TouchableOpacity>
                   </View>
-                  {rulesList.map((r) => (
+                  {bonusRules.length === 0 && (
+                    <View style={styles.emptyCard}>
+                      <Icon name="target" size={32} color={colors.textLight} />
+                      <Text style={styles.emptyMini}>
+                        {rulesState === 'loading' ? 'Loading bonus rules...' : rulesState === 'error' ? 'Could not load bonus rules. Pull down to retry.' : 'No bonus rules have been created yet.'}
+                      </Text>
+                    </View>
+                  )}
+                  {bonusRules.map((r) => (
                     <View key={r.id} style={styles.card}>
                       <View style={styles.cardHeaderRow}>
                         <View style={{ flex: 1 }}>
-                          <Text style={styles.rowName}>{r.name}</Text>
-                          <Text style={styles.rowMeta}>{r.id} · {r.department} · {r.basis}</Text>
+                          <Text style={styles.rowName}>{r.employee_name}</Text>
+                          <Text style={styles.rowMeta}>{r.emp_code} · {new Date(r.start_date).toLocaleDateString('en-IN')} – {new Date(r.end_date).toLocaleDateString('en-IN')}</Text>
                         </View>
                         <View style={[styles.statusPill, { backgroundColor: '#1D4ED820' }]}>
                           <Text style={{ fontSize: 10.5, fontWeight: '800', color: colors.primary }}>{r.status}</Text>
@@ -827,10 +837,10 @@ export default function SuperAdminIncentivesScreen() {
                       </View>
                       <View style={styles.ruleFooter}>
                         <View style={styles.scopeBadge}>
-                          <Text style={styles.scopeBadgeText}>{r.scope}</Text>
+                          <Text style={styles.scopeBadgeText}>{r.bank_name}</Text>
                         </View>
                         <Text style={[styles.rowAmount, { color: colors.primary, fontSize: 14 }]}>
-                          {r.amount ? `₹${r.amount} / unit` : `₹${r.bonus_amount} @ ${r.target_count} cards`}
+                          {inr(r.bonus_per_card)} / card above {r.target_count}
                         </Text>
                       </View>
                     </View>
@@ -865,19 +875,10 @@ export default function SuperAdminIncentivesScreen() {
                             <TouchableOpacity
                               style={styles.whyBtn}
                               onPress={() =>
-                                setWhyData({
-                                  employee_name: emp.full_name || emp.employee_name || emp.name,
-                                  emp_code: emp.emp_code || emp.employee_code || 'N/A',
-                                  approved_apps: apps || 42,
-                                  eligible_rate: 200,
-                                  base_incentive: (apps || 42) * 200,
-                                  target_bonus: 2000,
-                                  total_earned: earned || (apps || 42) * 200 + 2000,
-                                  rule_version: 'INC-2026-V03',
-                                })
+                                setWhyData({ ...emp, apps, earned, paid, pending })
                               }
                             >
-                              <Text style={styles.whyBtnText}>WHY?</Text>
+                              <Text style={styles.whyBtnText}>Details</Text>
                             </TouchableOpacity>
                           </View>
                           <View style={styles.targetStatsRow}>
@@ -890,7 +891,7 @@ export default function SuperAdminIncentivesScreen() {
                               <Text style={styles.targetStatVal}>{inr(earned)}</Text>
                             </View>
                             <View style={styles.targetStat}>
-                              <Text style={styles.targetStatLabel}>Paid</Text>
+                              <Text style={styles.targetStatLabel}>Released</Text>
                               <Text style={[styles.targetStatVal, { color: colors.primary }]}>{inr(paid)}</Text>
                             </View>
                             <View style={styles.targetStat}>
@@ -939,7 +940,7 @@ export default function SuperAdminIncentivesScreen() {
                         <View key={i} style={styles.miniRow}>
                           <Text style={[styles.miniLabel, { flex: 1 }]} numberOfLines={1}>
                             {p.employee_name || p.name || '—'}
-                            {p.reference || p.batch_id ? ` · ${p.reference || p.batch_id}` : ''}
+                            {p.payment_reference ? ` · ${p.payment_reference}` : ''}
                           </Text>
                           <Text style={[styles.miniVal, { color: colors.primary }]}>{inr(p.amount)}</Text>
                         </View>
@@ -1019,14 +1020,14 @@ export default function SuperAdminIncentivesScreen() {
                       <View key={idx} style={styles.rowCard}>
                         <View style={styles.rowTop}>
                           <View style={{ flex: 1 }}>
-                            <Text style={styles.rowName}>{h.employee_name || h.full_name || 'Employee'}</Text>
-                            <Text style={styles.rowMeta}>
-                              {h.emp_code || h.employee_code || ''} · {h.role || ''} {h.month_year ? `· ${h.month_year}` : ''}
+                            <Text style={styles.rowName}>{h.employee_name || 'Employee'}</Text>
+                            <Text style={styles.rowMeta}>{h.emp_code || ''} · {h.designation || 'Staff'} · {h.bank_name || ''}</Text>
+                            <Text style={styles.rowSubMeta}>
+                              Cards: {h.approved_cards ?? 0}{h.target_cards ? ` / ${h.target_cards} target` : ''}{h.target_achieved ? ' · Target achieved' : ''}
                             </Text>
+                            <Text style={styles.rowSubMeta}>Released: {inr(h.released_incentive)} · Held: {inr(h.held_incentive)}</Text>
                           </View>
-                          <Text style={[styles.rowAmount, { color: colors.primary }]}>
-                            {inr(h.total_incentive ?? h.incentive_earned ?? h.amount ?? 0)}
-                          </Text>
+                          <Text style={[styles.rowAmount, { color: colors.primary }]}>{inr(h.earned_incentive)}</Text>
                         </View>
                       </View>
                     ))
@@ -1042,22 +1043,27 @@ export default function SuperAdminIncentivesScreen() {
           <View style={styles.modalOverlay}>
             <View style={styles.modalCard}>
               <View style={styles.cardHeaderRow}>
-                <Text style={styles.modalTitle}>Calculation Breakdown ("WHY")</Text>
+                <Text style={styles.modalTitle}>Incentive Breakdown</Text>
                 <TouchableOpacity onPress={() => setWhyData(null)}>
                   <Icon name="x" size={20} color={C.textMid} />
                 </TouchableOpacity>
               </View>
               {whyData && (
                 <>
-                  <Text style={styles.rowName}>{whyData.employee_name}</Text>
-                  <Text style={[styles.rowMeta, { marginBottom: 12 }]}>{whyData.emp_code} · Rule {whyData.rule_version}</Text>
-                  <View style={styles.miniRow}><Text style={styles.miniLabel}>Approved Apps</Text><Text style={styles.miniVal}>{whyData.approved_apps}</Text></View>
-                  <View style={styles.miniRow}><Text style={styles.miniLabel}>Eligible Rate / App</Text><Text style={styles.miniVal}>{inr(whyData.eligible_rate)}</Text></View>
-                  <View style={styles.miniRow}><Text style={styles.miniLabel}>Base Incentive</Text><Text style={styles.miniVal}>{inr(whyData.base_incentive)}</Text></View>
-                  <View style={styles.miniRow}><Text style={styles.miniLabel}>Target Bonus</Text><Text style={styles.miniVal}>{inr(whyData.target_bonus)}</Text></View>
+                  <Text style={styles.rowName}>{whyData.full_name}</Text>
+                  <Text style={[styles.rowMeta, { marginBottom: 12 }]}>{whyData.emp_code} · {whyData.role || 'Staff'}</Text>
+                  {[
+                    ['Applications', whyData.apps],
+                    ['Approved Applications', whyData.approved || 0],
+                    ['Released', inr(whyData.paid)],
+                    ['Pending', inr(whyData.pending)],
+                    ['On Hold', inr(whyData.hold)],
+                  ].map(([label, value]) => (
+                    <View key={label} style={styles.miniRow}><Text style={styles.miniLabel}>{label}</Text><Text style={styles.miniVal}>{value}</Text></View>
+                  ))}
                   <View style={[styles.miniRow, { borderBottomWidth: 0, marginTop: 4 }]}>
                     <Text style={[styles.miniLabel, { fontWeight: '800', color: C.text }]}>Total Earned</Text>
-                    <Text style={[styles.miniVal, { color: colors.primary, fontSize: 16 }]}>{inr(whyData.total_earned)}</Text>
+                    <Text style={[styles.miniVal, { color: colors.primary, fontSize: 16 }]}>{inr(whyData.earned)}</Text>
                   </View>
                 </>
               )}
@@ -1065,56 +1071,7 @@ export default function SuperAdminIncentivesScreen() {
           </View>
         </Modal>
 
-        {/* Create Rule Modal */}
-        <Modal visible={showRuleModal} transparent animationType="fade" onRequestClose={() => setShowRuleModal(false)}>
-          <View style={styles.modalOverlay}>
-            <View style={styles.modalCard}>
-              <View style={styles.cardHeaderRow}>
-                <Text style={styles.modalTitle}>Create Incentive Rule</Text>
-                <TouchableOpacity onPress={() => setShowRuleModal(false)}>
-                  <Icon name="x" size={20} color={C.textMid} />
-                </TouchableOpacity>
-              </View>
-              <Text style={styles.filterGroupLabel}>Rule Name</Text>
-              <TextInput
-                style={styles.modalInput}
-                placeholder="e.g. Gold Loan Disbursal Bonus"
-                placeholderTextColor={C.textLight}
-                value={ruleForm.name}
-                onChangeText={(v) => setRuleForm((p) => ({ ...p, name: v }))}
-              />
-              <Text style={[styles.filterGroupLabel, { marginTop: 10 }]}>Scope</Text>
-              <View style={styles.chipWrap}>
-                {['Global', 'Department', 'Bank', 'Product'].map((sc) => (
-                  <TouchableOpacity
-                    key={sc}
-                    onPress={() => setRuleForm((p) => ({ ...p, scope: sc }))}
-                    style={[styles.filterChip, ruleForm.scope === sc && styles.filterChipActive]}
-                  >
-                    <Text style={[styles.filterChipText, ruleForm.scope === sc && styles.filterChipTextActive]}>{sc}</Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-              <Text style={[styles.filterGroupLabel, { marginTop: 10 }]}>Rate / Amount (₹)</Text>
-              <TextInput
-                style={styles.modalInput}
-                placeholder="e.g. 300"
-                placeholderTextColor={C.textLight}
-                keyboardType="numeric"
-                value={ruleForm.amount}
-                onChangeText={(v) => setRuleForm((p) => ({ ...p, amount: v }))}
-              />
-              <View style={styles.modalActions}>
-                <TouchableOpacity style={styles.cancelBtn} onPress={() => setShowRuleModal(false)}>
-                  <Text style={styles.cancelBtnText}>Cancel</Text>
-                </TouchableOpacity>
-                <TouchableOpacity style={styles.saveBtn} onPress={handleCreateRule}>
-                  <Text style={styles.saveBtnText}>Save Rule</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-          </View>
-        </Modal>
+        <PaymentDetailModal detail={detail} onClose={() => setDetail(null)} />
 
         {/* Hold Reason Modal */}
         <Modal visible={!!holdModalRow} transparent animationType="fade" onRequestClose={() => setHoldModalRow(null)}>

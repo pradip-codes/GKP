@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, ScrollView, StyleSheet, TouchableOpacity, TextInput, ActivityIndicator, Alert, Modal, Image } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, TouchableOpacity, TextInput, ActivityIndicator, Alert, Modal, Image, Linking, Switch } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../contexts/ThemeContext';
 import apiClient from '../../services/api';
+import { PickerItem, SearchPickerModal, searchPartners } from '../../components/admin/SearchPickerModal';
 import { typography } from '../../theme/typography';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import i18n from '../../i18n';
@@ -66,6 +67,16 @@ export default function AdminPartnersScreen() {
   const [docRejectReasons, setDocRejectReasons] = useState<Record<string, string>>({});
   const [activeRejectDoc, setActiveRejectDoc] = useState<string | null>(null);
   const [rejectText, setRejectText] = useState('');
+
+  // KYC rejection / change request
+  const [kycRejectPartner, setKycRejectPartner] = useState<Partner | null>(null);
+  const [kycRejectReason, setKycRejectReason] = useState('');
+  const [kycRejectDocs, setKycRejectDocs] = useState<string[]>([]);
+  const [kycRejecting, setKycRejecting] = useState(false);
+
+  // Team controls
+  const [showParentPicker, setShowParentPicker] = useState(false);
+  const [savingTeam, setSavingTeam] = useState(false);
 
   // Video player state
   const [videoUrl, setVideoUrl] = useState<string>('');
@@ -143,18 +154,20 @@ export default function AdminPartnersScreen() {
     fetchPartnerProfile(partner.id);
   };
 
-  const handleDocReview = async (docType: string, status: string) => {
+  const handleDocReview = async (docType: string, status: string, reason?: string) => {
     try {
-      await apiClient.post(`/admin/partner/kyc/document/${selectedPartner?.id}/review`, {
-        doc_type: docType,
-        verification_status: status,
-        rejection_reason: status === 'rejected' ? docRejectReasons[docType] : undefined,
+      await apiClient.post('/admin/kyc/verify-document', {
+        partnerId: selectedPartner?.id,
+        docType,
+        status,
+        rejectionReason: status === 'rejected' ? reason : undefined,
       });
+      fetchPartners();
       await fetchPartnerProfile(selectedPartner!.id);
       Alert.alert('Success', `Document ${status}`);
-    } catch (error) {
+    } catch (error: any) {
       console.error('Failed to review document:', error);
-      Alert.alert(i18n.t('app_app_admin_partners.alert_error','Error'), i18n.t('app_app_admin_partners.alertmsg_failed_to_update_document_stat','Failed to update document status'));
+      Alert.alert(i18n.t('app_app_admin_partners.alert_error','Error'), error?.response?.data?.message || i18n.t('app_app_admin_partners.alertmsg_failed_to_update_document_stat','Failed to update document status'));
     }
   };
 
@@ -164,40 +177,125 @@ export default function AdminPartnersScreen() {
       return;
     }
     try {
-      await apiClient.post(`/admin/partner/${selectedPartner?.id}/wallet/adjust`, walletForm);
+      await apiClient.post('/admin/wallet/adjust', { ...walletForm, partner_id: selectedPartner?.id });
       Alert.alert(i18n.t('app_app_admin_partners.alert_success','Success'), i18n.t('app_app_admin_partners.alertmsg_wallet_adjusted_successfully','Wallet adjusted successfully'));
       setShowWalletForm(false);
       setWalletForm({ amount: '', txn_type: 'credit', description: '' });
       fetchPartnerProfile(selectedPartner!.id);
-    } catch (error) {
+    } catch (error: any) {
       console.error('Failed to adjust wallet:', error);
-      Alert.alert(i18n.t('app_app_admin_partners.alert_error','Error'), i18n.t('app_app_admin_partners.alertmsg_failed_to_adjust_wallet','Failed to adjust wallet'));
+      Alert.alert(i18n.t('app_app_admin_partners.alert_error','Error'), error?.response?.data?.message || i18n.t('app_app_admin_partners.alertmsg_failed_to_adjust_wallet','Failed to adjust wallet'));
     }
   };
 
-  const handleKycDecision = async (partnerId: string, approved: boolean) => {
+  const handleApproveKyc = (partnerId: string) => {
+    Alert.alert('Approve KYC', "Are you sure you want to approve this partner's KYC?", [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Approve',
+        onPress: async () => {
+          try {
+            await apiClient.post('/admin/approve-kyc', { partnerId, approved: true });
+            fetchPartners();
+            Alert.alert('Success', 'KYC approved successfully');
+          } catch (error: any) {
+            Alert.alert('Error', error?.response?.data?.message || 'Failed to update KYC status');
+          }
+        },
+      },
+    ]);
+  };
+
+  // With documents ticked this asks for corrections; with none it rejects the whole KYC (same as the website)
+  const submitKycRejection = async () => {
+    if (!kycRejectPartner) return;
+    const reason = kycRejectReason.trim();
+    if (!reason) {
+      Alert.alert('Required', 'Please enter a reason');
+      return;
+    }
+    setKycRejecting(true);
+    try {
+      if (kycRejectDocs.length > 0) {
+        await apiClient.post('/admin/kyc/request-changes', {
+          partnerId: kycRejectPartner.id,
+          rejection_reason: reason,
+          rejected_documents: kycRejectDocs,
+        });
+      } else {
+        await apiClient.post('/admin/approve-kyc', { partnerId: kycRejectPartner.id, approved: false, rejection_reason: reason });
+      }
+      Alert.alert('Success', kycRejectDocs.length > 0 ? 'Changes requested from the partner' : 'KYC rejected');
+      setKycRejectPartner(null);
+      fetchPartners();
+    } catch (error: any) {
+      Alert.alert('Error', error?.response?.data?.message || 'Failed to update KYC status');
+    } finally {
+      setKycRejecting(false);
+    }
+  };
+
+  const changeParent = (parent: PickerItem | null) => {
+    setShowParentPicker(false);
+    const partner = selectedPartner;
+    if (!partner) return;
+    if (parent?.id === partner.id) {
+      Alert.alert('Not allowed', 'A partner cannot be their own parent');
+      return;
+    }
     Alert.alert(
-      approved ? 'Approve KYC' : 'Reject KYC',
-      `Are you sure you want to ${approved ? 'approve' : 'reject'} this partner's KYC?`,
+      parent ? 'Change parent' : 'Remove parent',
+      parent
+        ? `Move this partner and their whole team under ${parent.label}?`
+        : 'Remove the parent? This partner and their team will no longer sit under anyone.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
-          text: approved ? 'Approve' : 'Reject',
-          style: approved ? 'default' : 'destructive',
+          text: 'Confirm',
           onPress: async () => {
+            setSavingTeam(true);
             try {
-              await apiClient.post('/admin/approve-kyc', {
-                partnerId,
-                approved,
-                ...(approved ? {} : { rejection_reason: 'Rejected by admin' }),
-              });
+              await apiClient.patch(`/Partners/${partner.id}/change-parent`, { new_parent_id: parent?.id || null });
+              setSelectedPartner({ ...partner, parent_code: parent ? (parent.sub || '').split(' • ')[0] || parent.label : undefined });
               fetchPartners();
-              Alert.alert('Success', `KYC ${approved ? 'approved' : 'rejected'} successfully`);
-            } catch (error) {
-              console.error('Failed to update KYC:', error);
-              Alert.alert(i18n.t('app_app_admin_partners.alert_error','Error'), i18n.t('app_app_admin_partners.alertmsg_failed_to_update_kyc_status','Failed to update KYC status'));
+              Alert.alert('Success', parent ? 'Parent changed' : 'Parent removed');
+            } catch (error: any) {
+              Alert.alert('Error', error?.response?.data?.message || 'Failed to change parent');
+            } finally {
+              setSavingTeam(false);
             }
           },
+        },
+      ]
+    );
+  };
+
+  // Sends only the field that changed: re-sending INACTIVE would deactivate the members again
+  const updateTeam = async (changes: { team_status?: string; allow_team_creation?: boolean }) => {
+    if (!selectedPartner) return;
+    setSavingTeam(true);
+    try {
+      await apiClient.patch(`/Partners/${selectedPartner.id}/deactivate-team`, changes);
+      setPartnerProfile((prev: any) => ({ ...prev, ...changes }));
+    } catch (error: any) {
+      Alert.alert('Error', error?.response?.data?.message || 'Failed to update the team');
+    } finally {
+      setSavingTeam(false);
+    }
+  };
+
+  const toggleTeamActive = (active: boolean) => {
+    Alert.alert(
+      active ? 'Activate team' : 'Deactivate team',
+      active
+        ? 'Mark this team active again? Member accounts that were deactivated must be reactivated separately.'
+        : "Deactivate this team? All of the partner's direct team members will lose access to their accounts.",
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: active ? 'Activate' : 'Deactivate',
+          style: active ? 'default' : 'destructive',
+          onPress: () => updateTeam({ team_status: active ? 'ACTIVE' : 'INACTIVE' }),
         },
       ]
     );
@@ -356,13 +454,13 @@ export default function AdminPartnersScreen() {
                 <View style={styles.kycActions}>
                   <TouchableOpacity
                     style={[styles.kycButton, styles.kycApproveButton]}
-                    onPress={() => handleKycDecision(partner.id, true)}
+                    onPress={() => handleApproveKyc(partner.id)}
                   >
                     <Text style={styles.kycButtonText}>{i18n.t('admin_partners.approve_kyc','Approve KYC')} </Text>
                   </TouchableOpacity>
                   <TouchableOpacity
                     style={[styles.kycButton, styles.kycRejectButton]}
-                    onPress={() => handleKycDecision(partner.id, false)}
+                    onPress={() => { setKycRejectReason(''); setKycRejectDocs([]); setKycRejectPartner(partner); }}
                   >
                     <Text style={styles.kycButtonText}>{i18n.t('admin_partners.reject_kyc','Reject KYC')} </Text>
                   </TouchableOpacity>
@@ -405,6 +503,44 @@ export default function AdminPartnersScreen() {
                 <Text style={styles.infoText}>Partner Code: {selectedPartner?.partner_code}</Text>
                 <Text style={styles.infoText}>Company: {selectedPartner?.company_name}</Text>
                 <Text style={styles.infoText}>Wallet Balance: ₹{partnerProfile.wallet_balance || 0}</Text>
+              </View>
+
+              <View style={styles.section}>
+                <Text style={styles.sectionTitle}>Team</Text>
+                <Text style={styles.infoText}>Parent: {selectedPartner?.parent_code || 'None'}</Text>
+                <View style={{ flexDirection: 'row', gap: 8, marginVertical: 8 }}>
+                  <TouchableOpacity style={[styles.walletSubmitButton, { flex: 1 }]} disabled={savingTeam} onPress={() => setShowParentPicker(true)}>
+                    <Text style={styles.walletSubmitButtonText}>Change parent</Text>
+                  </TouchableOpacity>
+                  {!!selectedPartner?.parent_code && (
+                    <TouchableOpacity style={[styles.walletSubmitButton, { flex: 1, backgroundColor: '#64748B' }]} disabled={savingTeam} onPress={() => changeParent(null)}>
+                      <Text style={styles.walletSubmitButtonText}>Remove parent</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 6 }}>
+                  <Text style={styles.infoText}>Team active</Text>
+                  <Switch
+                    value={(partnerProfile.team_status || 'ACTIVE') === 'ACTIVE'}
+                    disabled={savingTeam}
+                    onValueChange={toggleTeamActive}
+                  />
+                </View>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 6 }}>
+                  <Text style={styles.infoText}>Can add team members</Text>
+                  <Switch
+                    value={partnerProfile.allow_team_creation !== false}
+                    disabled={savingTeam}
+                    onValueChange={v => updateTeam({ allow_team_creation: v })}
+                  />
+                </View>
+                <SearchPickerModal
+                  visible={showParentPicker}
+                  title="Choose new parent"
+                  search={searchPartners}
+                  onSelect={changeParent}
+                  onClose={() => setShowParentPicker(false)}
+                />
               </View>
 
               <View style={styles.section}>
@@ -487,7 +623,10 @@ export default function AdminPartnersScreen() {
                       </Text>
                     </View>
                     {doc.signed_url && (
-                      <TouchableOpacity style={styles.viewDocButton}>
+                      <TouchableOpacity
+                        style={styles.viewDocButton}
+                        onPress={() => Linking.openURL(doc.signed_url).catch(() => Alert.alert('Error', 'Could not open this document'))}
+                      >
                         <Text style={styles.viewDocButtonText}>{i18n.t('admin_partners.view_document','View Document')} </Text>
                       </TouchableOpacity>
                     )}
@@ -535,6 +674,51 @@ export default function AdminPartnersScreen() {
         </View>
       </Modal>
 
+      {/* KYC rejection / change request */}
+      <Modal visible={!!kycRejectPartner} animationType="fade" transparent onRequestClose={() => setKycRejectPartner(null)}>
+        <View style={styles.rejectModalOverlay}>
+          <View style={styles.rejectModalContent}>
+            <Text style={styles.rejectModalTitle}>Reject KYC or request changes</Text>
+            <Text style={styles.rejectModalSubtitle}>{kycRejectPartner?.first_name} {kycRejectPartner?.last_name}</Text>
+            <Text style={[styles.infoText, { marginTop: 8 }]}>Tick the documents that need correcting. The others will be marked approved. Leave all unticked to reject the whole KYC.</Text>
+            {([['pan', 'PAN card'], ['cancelled_cheque', 'Cancelled cheque'], ['video', 'Video KYC']] as const).map(([key, label]) => {
+              const checked = kycRejectDocs.includes(key);
+              return (
+                <TouchableOpacity
+                  key={key}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked }}
+                  onPress={() => setKycRejectDocs(checked ? kycRejectDocs.filter(d => d !== key) : [...kycRejectDocs, key])}
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 }}
+                >
+                  <View style={{ width: 22, height: 22, borderRadius: 5, borderWidth: 2, borderColor: checked ? colors.primary : colors.border, backgroundColor: checked ? colors.primary : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+                    {checked && <Text style={{ color: '#fff', fontWeight: '900', fontSize: 13 }}>✓</Text>}
+                  </View>
+                  <Text style={{ color: colors.text, fontSize: 14, fontWeight: '600' }}>{label}</Text>
+                </TouchableOpacity>
+              );
+            })}
+            <TextInput
+              style={styles.rejectReasonInput}
+              placeholder="Reason (sent to the partner)"
+              value={kycRejectReason}
+              onChangeText={setKycRejectReason}
+              multiline
+              numberOfLines={4}
+              placeholderTextColor={colors.textLight}
+            />
+            <View style={styles.rejectModalActions}>
+              <TouchableOpacity style={[styles.rejectModalButton, styles.cancelRejectButton]} onPress={() => setKycRejectPartner(null)}>
+                <Text style={styles.rejectModalButtonText}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={[styles.rejectModalButton, styles.confirmRejectButton]} disabled={kycRejecting} onPress={submitKycRejection}>
+                <Text style={styles.rejectModalButtonText}>{kycRejecting ? 'Saving...' : kycRejectDocs.length > 0 ? 'Request changes' : 'Reject KYC'}</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
       {/* Document Rejection Modal */}
       <Modal visible={!!activeRejectDoc} animationType="fade" transparent onRequestClose={() => setActiveRejectDoc(null)}>
         <View style={styles.rejectModalOverlay}>
@@ -561,8 +745,12 @@ export default function AdminPartnersScreen() {
                 style={[styles.rejectModalButton, styles.confirmRejectButton]}
                 onPress={async () => {
                   if (activeRejectDoc) {
-                    setDocRejectReasons({ ...docRejectReasons, [activeRejectDoc]: rejectText });
-                    await handleDocReview(activeRejectDoc, 'rejected');
+                    const reason = rejectText.trim();
+                    if (!reason) {
+                      Alert.alert('Required', 'Please enter a rejection reason');
+                      return;
+                    }
+                    await handleDocReview(activeRejectDoc, 'rejected', reason);
                     setActiveRejectDoc(null);
                     setRejectText('');
                   }

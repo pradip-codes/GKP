@@ -3,6 +3,7 @@ import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
   ActivityIndicator, RefreshControl, Modal, Image, Alert, useWindowDimensions,
 } from 'react-native';
+import { useRouter } from 'expo-router';
 import { useTheme } from '../../contexts/ThemeContext';
 import { Icon } from '../../components/Icon';
 import { spacing } from '../../theme/spacing';
@@ -18,7 +19,7 @@ const inr = (v: any) => `₹${Number(v || 0).toLocaleString('en-IN')}`;
 function StatusBadge({ status }: { status?: string }) {
   const s = String(status || 'PENDING').toUpperCase();
   let bg = '#EF444420', color = '#EF4444', label = 'REJECTED';
-  if (['PAID', 'COMPLETED', 'RELEASE', 'RELEASED'].includes(s)) { bg = '#10B98120'; color = '#10B981'; label = 'PAID / RELEASED'; }
+  if (['PAID', 'COMPLETED', 'RELEASE', 'RELEASED'].includes(s)) { bg = '#10B98120'; color = '#10B981'; label = 'RELEASED'; }
   else if (['PENDING', 'HOLD', 'ON_HOLD', 'HELD', 'HELD_APPFILE_PENDING', 'HELD_TARGET_PENDING'].includes(s)) { bg = '#F59E0B20'; color = '#F59E0B'; label = 'PENDING'; }
   else if (s === 'IN_REVIEW') { bg = '#04785720'; color = '#047857'; label = 'IN REVIEW'; }
   return (
@@ -245,6 +246,7 @@ function MonthlyReport({ isDark, cardBg, bgSecondary, borderCol, colors, isTable
 }
 
 export default function EmployeeIncentivesScreen() {
+  const router = useRouter();
   useTranslation(); // subscribe to language changes
   const { colors, isDark } = useTheme();
   const { width } = useWindowDimensions();
@@ -326,6 +328,14 @@ export default function EmployeeIncentivesScreen() {
           </TouchableOpacity>
         )}
       </View>
+
+      <TouchableOpacity
+        onPress={() => router.push('/(app)/wallet' as any)}
+        style={{ backgroundColor: ACCENT, borderRadius: 12, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: 14 }}
+      >
+        <Icon name="wallet" size={16} color="#fff" />
+        <Text style={{ fontSize: 13.5, fontWeight: '800', color: '#fff' }}>My Wallet & Withdraw</Text>
+      </TouchableOpacity>
 
       {/* View switcher */}
       <View style={[styles.switcher, { backgroundColor: cardBg, borderColor: borderCol }]}>

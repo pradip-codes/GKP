@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, TextInput, ActivityIndicator, Modal, RefreshControl } from 'react-native';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, TextInput, ActivityIndicator, Modal, RefreshControl, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '../../contexts/ThemeContext';
 import { typography } from '../../theme/typography';
@@ -71,7 +71,8 @@ export default function SupportScreen() {
       const newTicket = await createTicket({
         subject: subject.trim(),
         description: description.trim(),
-        priority
+        priority: priority.toLowerCase(),
+        category: 'Other',
       });
       if (newTicket) {
         setTickets(prev => [newTicket, ...prev]);
@@ -80,8 +81,9 @@ export default function SupportScreen() {
       setDescription('');
       setModalVisible(false);
       fetchSupportTickets();
-    } catch (e) {
-      console.error(e);
+      Alert.alert('Ticket submitted', 'Our support team has received your request.');
+    } catch (e: any) {
+      Alert.alert('Could not submit', e?.response?.data?.message || 'Please check your connection and try again.');
     } finally {
       setCreating(false);
     }
@@ -133,7 +135,7 @@ export default function SupportScreen() {
                   <Text style={styles.ticketSubject}>{item.subject}</Text>
                   <View style={[
                     styles.statusPill,
-                    item.status === 'RESOLVED' ? styles.statusResolved : styles.statusOpen
+                    ['RESOLVED', 'CLOSED'].includes(String(item.status).toUpperCase()) ? styles.statusResolved : styles.statusOpen
                   ]}>
                     <Text style={styles.statusText}>{item.status}</Text>
                   </View>

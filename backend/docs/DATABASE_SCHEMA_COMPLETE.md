@@ -3544,3 +3544,1975 @@ erDiagram
 ---
 
 This documentation provides a comprehensive overview of the database structure. For specific queries or implementation details, refer to the migration file at `backend/src/database/migrations/migrate.js`.
+
+---
+
+## Additional tables (generated from code, 14 December 2026)
+
+These 91 tables are created by the backend code but were missing above. Columns come from the first `CREATE TABLE` found plus any plain `ADD COLUMN` statements. The live database may differ, so check it before writing a migration.
+
+### `admin_working_hour_extensions`
+
+Source: `backend/src/database/migrations/migrate.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT uuid_generate_v4() |
+| `user_id` | UUID REFERENCES users(id) ON DELETE CASCADE |
+| `apply_to` | VARCHAR(20) DEFAULT 'SPECIFIC' |
+| `extension_date` | DATE NOT NULL |
+| `original_end_time` | VARCHAR(10) DEFAULT '08:00 PM' |
+| `extended_end_time` | VARCHAR(10) NOT NULL |
+| `reason` | TEXT |
+| `created_by` | UUID REFERENCES users(id) |
+| `created_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `roles` | VARCHAR(50) (added later) |
+| `designations` | VARCHAR(100) (added later) |
+| `user_ids` | UUID (added later) |
+| `original_start_time` | VARCHAR(20) (added later) |
+| `extended_start_time` | VARCHAR(20) (added later) |
+| `start_date` | DATE (added later) |
+| `end_date` | DATE (added later) |
+| `is_revoked` | BOOLEAN (added later) |
+| `updated_at` | TIMESTAMPTZ (added later) |
+
+### `admin_working_hour_holidays`
+
+Source: `backend/src/database/migrations/migrate_working_hours_phase2.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT uuid_generate_v4() |
+| `holiday_name` | VARCHAR(255) NOT NULL |
+| `holiday_date` | DATE NOT NULL |
+| `reason` | TEXT |
+| `scope_type` | VARCHAR(20) NOT NULL DEFAULT 'GLOBAL' CHECK (scope_type IN ('GLOBAL', 'ROLE', 'DESIGNATION', 'USER')) |
+| `roles` | VARCHAR(50)[] DEFAULT '{}' |
+| `designations` | VARCHAR(100)[] DEFAULT '{}' |
+| `user_id` | UUID REFERENCES users(id) ON DELETE CASCADE |
+| `is_active` | BOOLEAN DEFAULT TRUE |
+| `created_by` | UUID REFERENCES users(id) |
+| `created_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `updated_at` | TIMESTAMPTZ DEFAULT NOW() |
+
+### `admin_working_hour_policies`
+
+Source: `backend/src/database/migrations/migrate_working_hours_phase2.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT uuid_generate_v4() |
+| `name` | VARCHAR(255) NOT NULL DEFAULT 'Working Hours Policy' |
+| `scope_type` | VARCHAR(20) NOT NULL DEFAULT 'GLOBAL' CHECK (scope_type IN ('GLOBAL', 'ROLE', 'DESIGNATION', 'USER')) |
+| `roles` | VARCHAR(50)[] DEFAULT '{}' |
+| `designations` | VARCHAR(100)[] DEFAULT '{}' |
+| `user_ids` | UUID[] DEFAULT '{}' |
+| `grace_period` | INT DEFAULT 0 |
+| `user_id` | UUID REFERENCES users(id) ON DELETE CASCADE |
+| `timezone` | VARCHAR(50) DEFAULT 'Asia/Kolkata' |
+| `is_enabled` | BOOLEAN DEFAULT TRUE |
+| `priority` | INT DEFAULT 0 |
+| `schedule_config` | JSONB NOT NULL DEFAULT '{ "monday": {"is_working": true, "start_time": "09:30 AM", "end_time": "08:00 PM"}, "tuesday": {"is_working": true, "start_time": "09:30 AM", "end_time": "08:00 PM"}, "wednesday": {"is_working": true, "start_time": "09:30 AM", "end_time": "08:00 PM"}, "thursday": {"is_working": true, "start_time": "09:30 AM", "end_time": "08:00 PM"}, "friday": {"is_working": true, "start_time": "09:30 AM", "end_time": "08:00 PM"}, "saturday": {"is_working": true, "start_time": "09:30 AM", "end_time": "08:00 PM"}, "sunday": {"is_working": false, "start_time": "09:30 AM", "end_time": "08:00 PM"} }'::jsonb |
+| `created_by` | UUID REFERENCES users(id) |
+| `created_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `updated_at` | TIMESTAMPTZ DEFAULT NOW() |
+
+### `admin_working_hour_schedule_days`
+
+Source: `backend/src/database/migrations/migrate_working_hours_phase2.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT uuid_generate_v4() |
+| `policy_id` | UUID NOT NULL REFERENCES admin_working_hour_policies(id) ON DELETE CASCADE |
+| `day_of_week` | VARCHAR(15) NOT NULL CHECK (day_of_week IN ('MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY')) |
+| `day_number` | INT NOT NULL CHECK (day_number BETWEEN 1 AND 7) |
+| `is_working` | BOOLEAN DEFAULT TRUE |
+| `start_time` | VARCHAR(10) DEFAULT '09:30 AM' |
+| `end_time` | VARCHAR(10) DEFAULT '08:00 PM' |
+| `created_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `updated_at` | TIMESTAMPTZ DEFAULT NOW() |
+
+Constraints: `UNIQUE(policy_id, day_of_week)`
+
+### `admin_working_hours`
+
+Source: `backend/src/database/migrations/migrate.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT uuid_generate_v4() |
+| `user_id` | UUID REFERENCES users(id) ON DELETE CASCADE |
+| `designation` | VARCHAR(100) |
+| `start_time` | VARCHAR(10) DEFAULT '09:30 AM' |
+| `end_time` | VARCHAR(10) DEFAULT '08:00 PM' |
+| `timezone` | VARCHAR(50) DEFAULT 'Asia/Kolkata' |
+| `is_enabled` | BOOLEAN DEFAULT TRUE |
+| `created_by` | UUID REFERENCES users(id) |
+| `created_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `updated_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `days_schedule` | JSONB (added later) |
+
+### `application_employee_assignments`
+
+Source: `backend/src/database/migrations/migrate_application_employee_assignment.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT uuid_generate_v4() |
+| `application_id` | UUID NOT NULL REFERENCES applications(id) ON DELETE CASCADE |
+| `assigned_to_employee_id` | UUID |
+| `assigned_to_user_id` | UUID |
+| `assigned_to_name` | VARCHAR(150) |
+| `assigned_to_code` | VARCHAR(50) |
+| `assigned_by_user_id` | UUID |
+| `assigned_by_employee_id` | UUID |
+| `assigned_by_name` | VARCHAR(150) |
+| `assigned_by_code` | VARCHAR(50) |
+| `assignment_notes` | TEXT |
+| `created_at` | TIMESTAMPTZ DEFAULT NOW() |
+
+### `application_operator_history`
+
+Source: `backend/src/database/migrations/migrate.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT uuid_generate_v4() |
+| `application_id` | UUID NOT NULL REFERENCES applications(id) ON DELETE CASCADE |
+| `operator_id` | UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE |
+| `operator_name` | VARCHAR(255) |
+| `operator_role` | VARCHAR(100) |
+| `operator_designation` | VARCHAR(100) |
+| `operator_code` | VARCHAR(100) |
+| `action_type` | VARCHAR(100) NOT NULL |
+| `field_changes` | JSONB DEFAULT '{}' |
+| `notes` | TEXT |
+| `created_at` | TIMESTAMPTZ DEFAULT NOW() |
+
+### `attendance_environment_references`
+
+Source: `backend/src/database/migrations/migrate_biometric_enrollment_phase2.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT uuid_generate_v4() |
+| `reference_code` | VARCHAR(20) NOT NULL UNIQUE |
+| `reference_name` | VARCHAR(255) NOT NULL |
+| `s3_bucket` | VARCHAR(255) NOT NULL |
+| `s3_key` | VARCHAR(500) NOT NULL |
+| `image_hash` | VARCHAR(64) NOT NULL |
+| `environment_status` | VARCHAR(20) NOT NULL DEFAULT 'ACTIVE' CHECK (environment_status IN ('ACTIVE', 'REVOKED')) |
+| `provider` | VARCHAR(50) DEFAULT 'LOCAL_S3' |
+| `provider_reference_id` | TEXT |
+| `capture_description` | TEXT |
+| `created_by` | UUID REFERENCES users(id) |
+| `created_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `updated_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `revoked_at` | TIMESTAMPTZ |
+| `lighting_condition` | VARCHAR(20) (added later) |
+| `capture_angle` | VARCHAR(20) (added later) |
+| `reference_group` | VARCHAR(50) (added later) |
+| `priority_order` | INT (added later) |
+| `active_from_time` | TIME (added later) |
+| `active_to_time` | TIME (added later) |
+| `seasonal_validity` | VARCHAR(20) (added later) |
+| `fallback_enabled` | BOOLEAN (added later) |
+| `fallback_reason` | TEXT (added later) |
+
+### `attendance_offline_queue`
+
+Source: `backend/src/database/migrations/migrate_attendance_harden_phase2.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT uuid_generate_v4() |
+| `employee_id` | UUID NOT NULL REFERENCES employees(id) ON DELETE CASCADE |
+| `attendance_date` | DATE NOT NULL |
+| `check_in_time` | TIMESTAMPTZ NOT NULL |
+| `check_out_time` | TIMESTAMPTZ |
+| `captured_image_hash` | VARCHAR(64) NOT NULL |
+| `captured_image_path` | TEXT |
+| `device_nonce` | VARCHAR(64) NOT NULL |
+| `device_signature` | TEXT |
+| `location_latitude` | DECIMAL(10, 8) |
+| `location_longitude` | DECIMAL(11, 8) |
+| `location_accuracy` | DECIMAL(10, 2) |
+| `mock_location_detected` | BOOLEAN DEFAULT FALSE |
+| `sync_status` | VARCHAR(20) DEFAULT 'PENDING' CHECK ( sync_status IN ('PENDING', 'SYNCING', 'SYNCED', 'FAILED', 'CONFLICT') ) |
+| `sync_attempts` | INT DEFAULT 0 |
+| `sync_error` | TEXT |
+| `synced_at` | TIMESTAMPTZ |
+| `created_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `updated_at` | TIMESTAMPTZ DEFAULT NOW() |
+
+### `attendance_penalties`
+
+Source: `backend/src/database/migrations/migrate_attendance_penalties.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT gen_random_uuid() |
+| `attendance_id` | UUID NOT NULL REFERENCES attendance(id) ON DELETE CASCADE |
+| `employee_id` | UUID NOT NULL REFERENCES employees(id) ON DELETE CASCADE |
+| `check_out_time` | TIMESTAMP WITH TIME ZONE NOT NULL |
+| `penalty_amount` | DECIMAL(10, 2) NOT NULL |
+| `calculated_at` | TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW() |
+
+Constraints: `UNIQUE(attendance_id)`
+
+### `attendance_rate_limits`
+
+Source: `backend/src/database/migrations/migrate_attendance_harden_production.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT uuid_generate_v4() |
+| `employee_id` | UUID NOT NULL REFERENCES employees(id) ON DELETE CASCADE |
+| `rate_limit_window_minutes` | INT DEFAULT 15 |
+| `max_attempts_per_window` | INT DEFAULT 5 |
+| `current_attempt_count` | INT DEFAULT 0 |
+| `window_start_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `is_blocked` | BOOLEAN DEFAULT FALSE |
+| `blocked_until` | TIMESTAMPTZ |
+| `block_reason` | VARCHAR(100) |
+| `total_attempts_today` | INT DEFAULT 0 |
+| `last_attempt_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `created_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `updated_at` | TIMESTAMPTZ DEFAULT NOW() |
+
+Constraints: `UNIQUE(employee_id)`
+
+### `attendance_tasks`
+
+Source: `backend/src/database/migrations/migrate_attendance_tasks.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT gen_random_uuid() |
+| `attendance_id` | UUID NOT NULL REFERENCES attendance(id) ON DELETE CASCADE |
+| `task` | TEXT NOT NULL |
+| `status` | VARCHAR(20) NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING', 'COMPLETED')) |
+| `created_at` | TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW() |
+| `completed_at` | TIMESTAMP WITH TIME ZONE |
+
+### `attendance_verification_queue`
+
+Source: `backend/src/database/migrations/migrate_attendance_harden_production.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT uuid_generate_v4() |
+| `verification_session_id` | UUID NOT NULL REFERENCES attendance_verification_sessions(id) ON DELETE CASCADE |
+| `employee_id` | UUID NOT NULL REFERENCES employees(id) ON DELETE CASCADE |
+| `queue_status` | VARCHAR(20) DEFAULT 'PENDING' CHECK ( queue_status IN ('PENDING', 'PROCESSING', 'COMPLETED', 'FAILED', 'TIMEOUT') ) |
+| `priority` | INT DEFAULT 5 CHECK (priority BETWEEN 1 AND 10) |
+| `retry_count` | INT DEFAULT 0 |
+| `max_retries` | INT DEFAULT 3 |
+| `error_message` | TEXT |
+| `processing_started_at` | TIMESTAMPTZ |
+| `processing_completed_at` | TIMESTAMPTZ |
+| `timeout_at` | TIMESTAMPTZ |
+| `created_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `updated_at` | TIMESTAMPTZ DEFAULT NOW() |
+
+### `attendance_verification_sessions`
+
+Source: `backend/src/database/migrations/migrate_attendance_verification_phase3.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT uuid_generate_v4() |
+| `employee_id` | UUID NOT NULL REFERENCES employees(id) ON DELETE CASCADE |
+| `status` | VARCHAR(40) NOT NULL DEFAULT 'CREATED' CHECK ( status IN ( 'CREATED', 'LIVENESS_PENDING', 'LIVENESS_PASSED', 'LIVENESS_FAILED', 'FACE_PENDING', 'FACE_PASSED', 'FACE_MISMATCH', 'ENVIRONMENT_PENDING', 'ENVIRONMENT_PASSED', 'ENVIRONMENT_MISMATCH', 'PASSED', 'FAILED', 'EXPIRED' ) ) |
+| `liveness_status` | VARCHAR(40) NOT NULL DEFAULT 'PENDING' CHECK ( liveness_status IN ('PENDING', 'PASSED', 'FAILED', 'EXPIRED', 'PROVIDER_NOT_CONFIGURED') ) |
+| `face_status` | VARCHAR(40) NOT NULL DEFAULT 'PENDING' CHECK ( face_status IN ('PENDING', 'PASSED', 'FAILED', 'MISMATCH', 'REFERENCE_NOT_FOUND', 'PROVIDER_NOT_CONFIGURED') ) |
+| `environment_status` | VARCHAR(40) NOT NULL DEFAULT 'PENDING' CHECK ( environment_status IN ('PENDING', 'PASSED', 'FAILED', 'MISMATCH', 'NO_ACTIVE_REFERENCES', 'PROVIDER_NOT_CONFIGURED') ) |
+| `matched_environment_code` | VARCHAR(20) |
+| `failure_reason` | VARCHAR(100) |
+| `provider_liveness_session_id` | TEXT |
+| `expires_at` | TIMESTAMPTZ NOT NULL |
+| `completed_at` | TIMESTAMPTZ |
+| `created_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `updated_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `consumed_at` | TIMESTAMPTZ (added later) |
+| `offline_mode` | BOOLEAN (added later) |
+| `offline_queue_id` | UUID (added later) |
+| `offline_synced_at` | TIMESTAMPTZ (added later) |
+| `offline_sync_status` | VARCHAR(20) (added later) |
+| `challenge_token` | VARCHAR(64) (added later) |
+| `challenge_type` | VARCHAR(20) (added later) |
+| `challenge_completed_at` | TIMESTAMPTZ (added later) |
+| `client_ip_address` | VARCHAR(45) (added later) |
+| `client_user_agent` | TEXT (added later) |
+| `client_network_bssid` | VARCHAR(100) (added later) |
+| `client_latitude` | DECIMAL(10, 8) (added later) |
+| `client_longitude` | DECIMAL(11, 8) (added later) |
+| `client_location_accuracy` | DECIMAL(10, 2) (added later) |
+| `network_verification_status` | VARCHAR(20) (added later) |
+| `geo_verification_status` | VARCHAR(20) (added later) |
+| `face_quality_score` | DECIMAL(5, 2) (added later) |
+| `lighting_condition` | VARCHAR(20) (added later) |
+| `occlusion_detected` | BOOLEAN (added later) |
+| `retry_count` | INT (added later) |
+| `last_retry_at` | TIMESTAMPTZ (added later) |
+| `rollback_reason` | VARCHAR(100) (added later) |
+| `rolled_back_at` | TIMESTAMPTZ (added later) |
+| `location_lat` | NUMERIC (added later) |
+| `location_lng` | NUMERIC (added later) |
+| `location_accuracy` | NUMERIC (added later) |
+| `location_status` | VARCHAR(40) (added later) |
+| `matched_building_id` | UUID (added later) |
+| `matched_building_name` | VARCHAR(150) (added later) |
+
+### `bank_direct_process_links`
+
+Source: `backend/src/database/migrations/migrate_bank_direct_process_links.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT uuid_generate_v4() |
+| `bank_id` | UUID NOT NULL UNIQUE REFERENCES banks(id) ON DELETE CASCADE |
+| `direct_process_link` | TEXT NOT NULL |
+| `created_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `updated_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `created_by` | UUID REFERENCES users(id) ON DELETE SET NULL |
+| `updated_by` | UUID REFERENCES users(id) ON DELETE SET NULL |
+
+### `bank_requirements`
+
+Source: `backend/src/database/migrations/migrate_hr_profiles_and_bank_requirements.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT uuid_generate_v4() |
+| `bank_id` | UUID REFERENCES banks(id) ON DELETE CASCADE |
+| `product_id` | UUID REFERENCES products(id) ON DELETE CASCADE |
+| `fields` | JSONB NOT NULL DEFAULT '[]'::jsonb |
+| `created_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `updated_at` | TIMESTAMPTZ DEFAULT NOW() |
+
+### `blocked_users`
+
+Source: `backend/src/database/migrations/migrate_messenger.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT uuid_generate_v4() |
+| `user_id` | UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE |
+| `blocked_user_id` | UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE |
+| `created_at` | TIMESTAMPTZ DEFAULT NOW() |
+
+Constraints: `UNIQUE(user_id, blocked_user_id)`
+
+### `bulk_sms_campaigns`
+
+Source: `backend/src/database/migrations/migrate_bulk_sms.js`
+
+| Column | Definition |
+|---|---|
+| `id` | VARCHAR(255) PRIMARY KEY |
+| `campaign_name` | VARCHAR(255) NOT NULL |
+| `template_id` | VARCHAR(255) REFERENCES sms_templates(id) ON DELETE SET NULL |
+| `sender_id` | VARCHAR(50) NOT NULL DEFAULT 'GHARKP' |
+| `status` | VARCHAR(50) DEFAULT 'DRAFT' |
+| `total_recipients` | INT DEFAULT 0 |
+| `valid_recipients` | INT DEFAULT 0 |
+| `invalid_recipients` | INT DEFAULT 0 |
+| `duplicate_recipients` | INT DEFAULT 0 |
+| `sent_count` | INT DEFAULT 0 |
+| `delivered_count` | INT DEFAULT 0 |
+| `failed_count` | INT DEFAULT 0 |
+| `pending_count` | INT DEFAULT 0 |
+| `file_name` | VARCHAR(255) |
+| `file_size` | INT DEFAULT 0 |
+| `scheduled_at` | TIMESTAMPTZ |
+| `started_at` | TIMESTAMPTZ |
+| `completed_at` | TIMESTAMPTZ |
+| `created_by` | VARCHAR(255) |
+| `created_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `updated_at` | TIMESTAMPTZ DEFAULT NOW() |
+
+### `bulk_sms_recipients`
+
+Source: `backend/src/database/migrations/migrate_bulk_sms.js`
+
+| Column | Definition |
+|---|---|
+| `id` | VARCHAR(255) PRIMARY KEY |
+| `campaign_id` | VARCHAR(255) NOT NULL REFERENCES bulk_sms_campaigns(id) ON DELETE CASCADE |
+| `mobile_number` | VARCHAR(30) NOT NULL |
+| `normalized_mobile_number` | VARCHAR(30) NOT NULL |
+| `recipient_name` | VARCHAR(255) |
+| `status` | VARCHAR(50) DEFAULT 'QUEUED' |
+| `variables` | JSONB DEFAULT '{}' |
+| `msg91_message_id` | VARCHAR(100) |
+| `sent_at` | TIMESTAMPTZ |
+| `delivered_at` | TIMESTAMPTZ |
+| `failure_reason` | TEXT |
+| `created_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `updated_at` | TIMESTAMPTZ DEFAULT NOW() |
+
+### `candidate_assessment_assignments`
+
+Source: `backend/src/database/migrations/migrate_candidate_assessments.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT gen_random_uuid() |
+| `candidate_id` | UUID NOT NULL REFERENCES employee_candidates(id) ON DELETE CASCADE |
+| `assessment_type` | VARCHAR(30) NOT NULL CHECK (assessment_type IN ('TECHNICAL', 'AI_VOICE')) |
+| `status` | VARCHAR(20) NOT NULL DEFAULT 'LOCKED' CHECK (status IN ('LOCKED', 'ASSIGNED', 'IN_PROGRESS', 'COMPLETED', 'PASSED', 'FAILED')) |
+| `google_form_url` | TEXT |
+| `google_response_id` | VARCHAR(255) |
+| `assigned_at` | TIMESTAMPTZ |
+| `due_at` | TIMESTAMPTZ |
+| `completed_at` | TIMESTAMPTZ |
+| `created_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `updated_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `round_number` | INTEGER NOT NULL DEFAULT 1 |
+
+Constraints: `UNIQUE(candidate_id, assessment_type, round_number)`
+
+### `candidate_assessment_attempts`
+
+Source: `backend/src/database/migrations/migrate_candidate_assessments.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT gen_random_uuid() |
+| `assignment_id` | UUID NOT NULL REFERENCES candidate_assessment_assignments(id) ON DELETE CASCADE |
+| `attempt_number` | INTEGER NOT NULL DEFAULT 1 |
+| `questions_snapshot` | JSONB |
+| `total_questions` | INTEGER DEFAULT 50 |
+| `correct_answers` | INTEGER DEFAULT 0 |
+| `score_percentage` | DECIMAL(5,2) |
+| `passing_score` | DECIMAL(5,2) DEFAULT 20 |
+| `status` | VARCHAR(20) DEFAULT 'IN_PROGRESS' |
+| `started_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `submitted_at` | TIMESTAMPTZ |
+| `created_at` | TIMESTAMPTZ DEFAULT NOW() |
+
+Constraints: `UNIQUE(assignment_id, attempt_number)`
+
+### `candidate_assessment_questions`
+
+Source: `backend/src/database/migrations/migrate_candidate_assessments.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT gen_random_uuid() |
+| `role_category` | VARCHAR(100) NOT NULL |
+| `topic` | VARCHAR(150) |
+| `question_text` | TEXT NOT NULL |
+| `options` | JSONB NOT NULL |
+| `correct_option` | VARCHAR(10) NOT NULL |
+| `explanation` | TEXT |
+| `difficulty` | VARCHAR(20) DEFAULT 'MEDIUM' |
+| `is_active` | BOOLEAN DEFAULT TRUE |
+| `created_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `updated_at` | TIMESTAMPTZ DEFAULT NOW() |
+
+### `candidate_assessment_responses`
+
+Source: `backend/src/database/migrations/migrate_candidate_assessments.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT gen_random_uuid() |
+| `attempt_id` | UUID NOT NULL REFERENCES candidate_assessment_attempts(id) ON DELETE CASCADE |
+| `question_id` | UUID REFERENCES candidate_assessment_questions(id) ON DELETE SET NULL |
+| `question_snapshot` | JSONB |
+| `selected_option` | VARCHAR(10) |
+| `is_correct` | BOOLEAN |
+| `answered_at` | TIMESTAMPTZ DEFAULT NOW() |
+
+Constraints: `UNIQUE(attempt_id, question_id)`
+
+### `candidate_voice_assessments`
+
+Source: `backend/src/database/migrations/migrate_candidate_assessments.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT gen_random_uuid() |
+| `assignment_id` | UUID NOT NULL UNIQUE REFERENCES candidate_assessment_assignments(id) ON DELETE CASCADE |
+| `recording_url` | TEXT |
+| `transcript` | TEXT |
+| `language` | VARCHAR(100) |
+| `fluency_score` | DECIMAL(5,2) |
+| `communication_score` | DECIMAL(5,2) |
+| `pronunciation_score` | DECIMAL(5,2) |
+| `listening_score` | DECIMAL(5,2) |
+| `confidence_score` | DECIMAL(5,2) |
+| `response_quality_score` | DECIMAL(5,2) |
+| `customer_handling_score` | DECIMAL(5,2) |
+| `overall_score` | DECIMAL(5,2) |
+| `ai_feedback` | JSONB |
+| `review_status` | VARCHAR(20) DEFAULT 'PENDING' |
+| `reviewed_by` | UUID REFERENCES users(id) ON DELETE SET NULL |
+| `reviewed_at` | TIMESTAMPTZ |
+| `created_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `updated_at` | TIMESTAMPTZ DEFAULT NOW() |
+
+### `chatbot_analytics`
+
+Source: `backend/src/database/migrations/migrate_chatbot.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT gen_random_uuid() |
+| `session_id` | VARCHAR(255) |
+| `user_id` | UUID |
+| `user_role` | VARCHAR(50) |
+| `intent_detected` | VARCHAR(100) |
+| `action_taken` | VARCHAR(100) |
+| `resolution_status` | VARCHAR(50) |
+| `satisfaction_rating` | INTEGER |
+| `chat_duration_seconds` | INTEGER |
+| `created_at` | TIMESTAMP DEFAULT NOW() |
+
+### `chatbot_conversations`
+
+Source: `backend/src/database/migrations/migrate_chatbot.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT gen_random_uuid() |
+| `user_id` | UUID |
+| `session_id` | VARCHAR(255) UNIQUE NOT NULL |
+| `user_role` | VARCHAR(50) |
+| `started_at` | TIMESTAMP DEFAULT NOW() |
+| `last_activity_at` | TIMESTAMP DEFAULT NOW() |
+| `status` | VARCHAR(50) DEFAULT 'ACTIVE' |
+| `metadata` | JSONB DEFAULT '{}' |
+| `created_at` | TIMESTAMP DEFAULT NOW() |
+| `updated_at` | TIMESTAMP DEFAULT NOW() |
+
+### `chatbot_handoffs`
+
+Source: `backend/src/database/migrations/migrate_chatbot.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT gen_random_uuid() |
+| `conversation_id` | UUID REFERENCES chatbot_conversations(id) |
+| `assigned_to` | UUID |
+| `assigned_at` | TIMESTAMP DEFAULT NOW() |
+| `status` | VARCHAR(50) DEFAULT 'PENDING' |
+| `notes` | TEXT |
+| `created_at` | TIMESTAMP DEFAULT NOW() |
+| `updated_at` | TIMESTAMP DEFAULT NOW() |
+
+### `chatbot_intents`
+
+Source: `backend/src/database/migrations/migrate_chatbot.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT gen_random_uuid() |
+| `intent_name` | VARCHAR(100) UNIQUE NOT NULL |
+| `description` | TEXT |
+| `training_phrases` | TEXT[] |
+| `response_template` | TEXT |
+| `chips` | JSONB DEFAULT '[]' |
+| `required_role` | VARCHAR(50)[] |
+| `is_active` | BOOLEAN DEFAULT true |
+| `priority` | INTEGER DEFAULT 0 |
+| `created_at` | TIMESTAMP DEFAULT NOW() |
+| `updated_at` | TIMESTAMP DEFAULT NOW() |
+
+### `chatbot_messages`
+
+Source: `backend/src/database/migrations/migrate_chatbot.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT gen_random_uuid() |
+| `conversation_id` | UUID REFERENCES chatbot_conversations(id) ON DELETE CASCADE |
+| `sender` | VARCHAR(50) NOT NULL |
+| `message_text` | TEXT NOT NULL |
+| `message_type` | VARCHAR(50) DEFAULT 'TEXT' |
+| `intent` | VARCHAR(100) |
+| `confidence_score` | DECIMAL(5,2) |
+| `metadata` | JSONB DEFAULT '{}' |
+| `created_at` | TIMESTAMP DEFAULT NOW() |
+
+### `commission_decisions`
+
+Source: `backend/src/database/migrations/migrate_financial_tables.js`
+
+| Column | Definition |
+|---|---|
+| `commission_ledger_id` | UUID PRIMARY KEY REFERENCES wallet_ledger(id) ON DELETE RESTRICT |
+| `decision` | VARCHAR(30) NOT NULL CHECK (decision IN ('RELEASED', 'REJECTED')) |
+| `decided_by` | UUID REFERENCES users(id) ON DELETE SET NULL |
+| `decided_at` | TIMESTAMPTZ NOT NULL DEFAULT NOW() |
+| `remarks` | TEXT |
+
+### `contest_participants`
+
+Source: `backend/src/database/migrations/migrate_contests.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT gen_random_uuid() |
+| `contest_id` | UUID NOT NULL REFERENCES contests(id) ON DELETE CASCADE |
+| `employee_id` | UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE |
+| `current_value` | NUMERIC DEFAULT 0 |
+| `target_value` | NUMERIC NOT NULL |
+| `status` | VARCHAR(30) DEFAULT 'ACTIVE' |
+| `qualified_at` | TIMESTAMPTZ |
+| `reward_status` | VARCHAR(30) DEFAULT 'PENDING' |
+| `created_at` | TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP |
+| `updated_at` | TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP |
+
+Constraints: `UNIQUE(contest_id, employee_id)`
+
+### `contests`
+
+Source: `backend/src/database/migrations/migrate_contests.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT gen_random_uuid() |
+| `title` | VARCHAR(255) NOT NULL |
+| `short_description` | TEXT |
+| `description` | TEXT |
+| `image_url` | TEXT |
+| `image_key` | TEXT |
+| `contest_type` | VARCHAR(100) DEFAULT 'credit_card' |
+| `target_value` | NUMERIC NOT NULL DEFAULT 50 |
+| `target_unit` | VARCHAR(100) DEFAULT 'Approved Applications' |
+| `reward_type` | VARCHAR(50) DEFAULT 'Fixed Amount' |
+| `reward_value` | NUMERIC DEFAULT 5000 |
+| `start_date` | TIMESTAMPTZ NOT NULL |
+| `end_date` | TIMESTAMPTZ NOT NULL |
+| `department_id` | VARCHAR(100) DEFAULT 'All' |
+| `eligible_employees` | VARCHAR(100) DEFAULT 'All' |
+| `status` | VARCHAR(30) DEFAULT 'ACTIVE' |
+| `created_by` | UUID REFERENCES users(id) ON DELETE SET NULL |
+| `updated_by` | UUID REFERENCES users(id) ON DELETE SET NULL |
+| `created_at` | TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP |
+| `updated_at` | TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP |
+
+### `conversation_participants`
+
+Source: `backend/src/database/migrations/migrate_messenger.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT uuid_generate_v4() |
+| `conversation_id` | UUID NOT NULL REFERENCES conversations(id) ON DELETE CASCADE |
+| `user_id` | UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE |
+| `role` | VARCHAR(50) DEFAULT 'MEMBER' |
+| `joined_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `left_at` | TIMESTAMPTZ |
+| `is_muted` | BOOLEAN DEFAULT FALSE |
+| `is_archived` | BOOLEAN DEFAULT FALSE |
+| `is_pinned` | BOOLEAN DEFAULT FALSE |
+| `is_starred` | BOOLEAN DEFAULT FALSE |
+| `last_read_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `cleared_at` | TIMESTAMPTZ (added later) |
+
+Constraints: `UNIQUE(conversation_id, user_id)`
+
+### `conversations`
+
+Source: `backend/src/database/migrations/migrate_messenger.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT uuid_generate_v4() |
+| `conversation_type` | VARCHAR(50) NOT NULL DEFAULT 'DIRECT' |
+| `name` | VARCHAR(255) |
+| `description` | TEXT |
+| `avatar_url` | VARCHAR(500) |
+| `application_id` | UUID REFERENCES applications(id) ON DELETE CASCADE |
+| `created_by` | UUID REFERENCES users(id) |
+| `last_message_id` | UUID |
+| `last_message_text` | TEXT |
+| `last_message_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `created_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `updated_at` | TIMESTAMPTZ DEFAULT NOW() |
+
+### `device_integrity_logs`
+
+Source: `backend/src/database/migrations/migrate_attendance_harden_phase2.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT uuid_generate_v4() |
+| `employee_id` | UUID NOT NULL REFERENCES employees(id) ON DELETE CASCADE |
+| `verification_session_id` | UUID REFERENCES attendance_verification_sessions(id) ON DELETE SET NULL |
+| `platform` | VARCHAR(20) NOT NULL CHECK ( platform IN ('ios', 'android', 'web') ) |
+| `device_model` | VARCHAR(100) |
+| `os_version` | VARCHAR(50) |
+| `app_version` | VARCHAR(50) |
+| `integrity_token_valid` | BOOLEAN |
+| `integrity_score` | INT |
+| `integrity_checks` | JSONB |
+| `risk_flags` | TEXT[] |
+| `rooted_jailbroken` | BOOLEAN DEFAULT FALSE |
+| `emulator_detected` | BOOLEAN DEFAULT FALSE |
+| `created_at` | TIMESTAMPTZ DEFAULT NOW() |
+
+### `device_tokens`
+
+Source: `backend/src/database/migrations/migrate_device_tokens.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT uuid_generate_v4() |
+| `user_id` | UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE |
+| `token` | TEXT NOT NULL UNIQUE |
+| `device_type` | VARCHAR(30) DEFAULT 'mobile' |
+| `platform` | VARCHAR(30) |
+| `is_active` | BOOLEAN DEFAULT TRUE |
+| `last_seen_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `created_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `updated_at` | TIMESTAMPTZ DEFAULT NOW() |
+
+### `employee_attendance`
+
+Source: `backend/src/database/migrations/migrate_employee_attendance_phase4.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT uuid_generate_v4() |
+| `employee_id` | UUID NOT NULL REFERENCES employees(id) ON DELETE CASCADE |
+| `attendance_date` | DATE NOT NULL |
+| `check_in_time` | TIMESTAMPTZ NULL |
+| `check_out_time` | TIMESTAMPTZ NULL |
+| `status` | VARCHAR(20) NOT NULL DEFAULT 'PRESENT' CHECK ( status IN ('PRESENT', 'ABSENT', 'LATE', 'HALF_DAY', 'LEAVE') ) |
+| `verification_status` | VARCHAR(20) NOT NULL DEFAULT 'VERIFIED' CHECK ( verification_status IN ('VERIFIED', 'FAILED', 'MANUAL') ) |
+| `verification_session_id` | UUID REFERENCES attendance_verification_sessions(id) ON DELETE SET NULL |
+| `verification_reference` | TEXT |
+| `source` | VARCHAR(20) NOT NULL DEFAULT 'WEB' CHECK ( source IN ('WEB', 'MOBILE') ) |
+| `liveness_status` | VARCHAR(40) |
+| `face_status` | VARCHAR(40) |
+| `environment_status` | VARCHAR(40) |
+| `matched_environment_code` | VARCHAR(20) |
+| `device_info` | JSONB |
+| `location_lat` | NUMERIC |
+| `location_lng` | NUMERIC |
+| `created_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `updated_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `similarity_score` | DECIMAL(5, 2) (added later) |
+| `pin_verified` | BOOLEAN (added later) |
+| `pin_verification_method` | VARCHAR(20) (added later) |
+| `twin_suspected` | BOOLEAN (added later) |
+| `twin_verification_required` | BOOLEAN (added later) |
+| `environment_bypass_enabled` | BOOLEAN (added later) |
+| `environment_bypass_reason` | VARCHAR(100) (added later) |
+| `environment_bypass_approved_by` | UUID (added later) |
+| `environment_bypass_approved_at` | TIMESTAMPTZ (added later) |
+| `attendance_type` | VARCHAR(20) (added later) |
+| `is_re_attendance` | BOOLEAN (added later) |
+| `re_attendance_granted_at` | TIMESTAMPTZ (added later) |
+| `re_attendance_granted_by` | UUID (added later) |
+| `commitments_submitted_at` | TIMESTAMPTZ (added later) |
+| `check_in` | TIMESTAMPTZ (added later) |
+| `check_out` | TIMESTAMPTZ (added later) |
+| `date` | DATE (added later) |
+| `matched_building_name` | VARCHAR(150) (added later) |
+| `location_status` | VARCHAR(40) (added later) |
+
+Constraints: `CONSTRAINT unique_employee_attendance_date UNIQUE(employee_id, attendance_date)`
+
+### `employee_attendance_pins`
+
+Source: `backend/src/database/migrations/migrate_attendance_harden_phase2.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT uuid_generate_v4() |
+| `employee_id` | UUID NOT NULL REFERENCES employees(id) ON DELETE CASCADE |
+| `pin_hash` | VARCHAR(255) NOT NULL |
+| `pin_method` | VARCHAR(20) DEFAULT 'APP_PIN' CHECK ( pin_method IN ('APP_PIN', 'SMS_OTP', 'EMAIL_OTP') ) |
+| `is_active` | BOOLEAN DEFAULT TRUE |
+| `created_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `last_used_at` | TIMESTAMPTZ |
+| `expires_at` | TIMESTAMPTZ |
+
+Constraints: `UNIQUE(employee_id, is_active)`
+
+### `employee_bank_assignments`
+
+Source: `backend/src/database/migrations/migrate_employee_bonus_departments.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT uuid_generate_v4() |
+| `employee_id` | UUID NOT NULL REFERENCES employees(id) ON DELETE CASCADE |
+| `bank_id` | UUID NOT NULL REFERENCES banks(id) ON DELETE CASCADE |
+| `assigned_by` | UUID REFERENCES users(id) |
+| `created_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `updated_at` | TIMESTAMPTZ DEFAULT NOW() |
+
+Constraints: `UNIQUE(employee_id, bank_id)`
+
+### `employee_biometric_templates`
+
+Source: `backend/src/database/migrations/migrate_biometric_enrollment_phase2.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT uuid_generate_v4() |
+| `employee_id` | UUID NOT NULL REFERENCES employees(id) ON DELETE CASCADE |
+| `version` | INT NOT NULL DEFAULT 1 |
+| `status` | VARCHAR(20) NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE', 'PENDING', 'REVOKED', 'FAILED')) |
+| `s3_bucket` | VARCHAR(255) NOT NULL |
+| `s3_key` | VARCHAR(500) NOT NULL |
+| `face_provider` | VARCHAR(50) DEFAULT 'LOCAL_S3' |
+| `face_provider_id` | TEXT |
+| `image_hash` | VARCHAR(64) NOT NULL |
+| `enrollment_source` | VARCHAR(50) NOT NULL DEFAULT 'KYC_FACE_ENROLLMENT' CHECK (enrollment_source IN ('KYC_FACE_ENROLLMENT', 'SUPER_ADMIN_RE_ENROLLMENT', 'ADMIN_ENROLLMENT')) |
+| `enrolled_by` | UUID REFERENCES users(id) |
+| `enrolled_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `revoked_at` | TIMESTAMPTZ |
+| `revoked_by` | UUID REFERENCES users(id) |
+| `revocation_reason` | TEXT |
+| `created_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `updated_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `admin_review_status` | VARCHAR(20) (added later) |
+| `admin_reviewed_by` | UUID (added later) |
+| `admin_reviewed_at` | TIMESTAMPTZ (added later) |
+| `admin_review_notes` | TEXT (added later) |
+| `employee_code` | VARCHAR(50) (added later) |
+| `rekognition_collection_id` | VARCHAR(255) (added later) |
+| `rekognition_face_id` | TEXT (added later) |
+| `provider_user_id` | TEXT (added later) |
+
+### `employee_bonus_rules`
+
+Source: `backend/src/database/migrations/migrate_employee_bonus_departments.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT uuid_generate_v4() |
+| `employee_id` | UUID NOT NULL REFERENCES employees(id) ON DELETE CASCADE |
+| `bank_id` | UUID NOT NULL REFERENCES banks(id) ON DELETE CASCADE |
+| `start_date` | DATE NOT NULL |
+| `end_date` | DATE NOT NULL |
+| `target_count` | INTEGER NOT NULL DEFAULT 0 |
+| `bonus_per_card` | DECIMAL(12,2) NOT NULL DEFAULT 0.00 |
+| `status` | VARCHAR(20) DEFAULT 'ACTIVE' |
+| `created_by` | UUID REFERENCES users(id) |
+| `created_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `updated_at` | TIMESTAMPTZ DEFAULT NOW() |
+
+### `employee_bonus_transactions`
+
+Source: `backend/src/database/migrations/migrate_employee_bonus_departments.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT uuid_generate_v4() |
+| `employee_id` | UUID NOT NULL REFERENCES employees(id) ON DELETE CASCADE |
+| `bank_id` | UUID NOT NULL REFERENCES banks(id) ON DELETE CASCADE |
+| `application_id` | UUID REFERENCES applications(id) ON DELETE SET NULL |
+| `bonus_rule_id` | UUID REFERENCES employee_bonus_rules(id) ON DELETE CASCADE |
+| `bonus_amount` | DECIMAL(12,2) NOT NULL DEFAULT 0.00 |
+| `status` | VARCHAR(20) DEFAULT 'EARNED' |
+| `earned_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `paid_at` | TIMESTAMPTZ |
+
+Constraints: `UNIQUE(application_id, bonus_rule_id)`
+
+### `employee_candidates`
+
+Source: `backend/src/database/migrations/migrate_employee_system.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT uuid_generate_v4() |
+| `reference_code` | VARCHAR(20) UNIQUE NOT NULL |
+| `full_name` | VARCHAR(100) NOT NULL |
+| `mobile_number` | VARCHAR(15) UNIQUE NOT NULL |
+| `email_id` | VARCHAR(100) UNIQUE NOT NULL |
+| `date_of_birth` | DATE |
+| `current_address` | TEXT |
+| `highest_qualification` | VARCHAR(100) NOT NULL |
+| `passing_year` | INTEGER |
+| `experience_type` | VARCHAR(20) NOT NULL |
+| `total_experience_years` | DECIMAL(10,2) |
+| `current_company` | VARCHAR(100) |
+| `current_designation` | VARCHAR(100) |
+| `last_salary_ctc` | DECIMAL(12,2) |
+| `expected_salary` | DECIMAL(12,2) |
+| `immediate_joining` | BOOLEAN DEFAULT false |
+| `notice_period_days` | INTEGER |
+| `comfortable_with_location` | BOOLEAN DEFAULT true |
+| `relevant_experience` | BOOLEAN |
+| `how_did_you_hear` | VARCHAR(50) |
+| `referred_by_employee_id` | UUID |
+| `resume_url` | TEXT |
+| `resume_file_name` | VARCHAR(255) |
+| `mobile_verified` | BOOLEAN DEFAULT false |
+| `email_verified` | BOOLEAN DEFAULT false |
+| `otp_verified` | BOOLEAN DEFAULT false |
+| `interview_status` | VARCHAR(20) DEFAULT 'REGISTERED' |
+| `interviewer_id` | UUID REFERENCES users(id) |
+| `interview_feedback` | TEXT |
+| `interview_date` | DATE |
+| `interview_rating` | INTEGER |
+| `offered_salary` | DECIMAL(12,2) |
+| `offered_designation` | VARCHAR(100) |
+| `offered_department` | VARCHAR(100) |
+| `expected_joining_date` | DATE |
+| `rejection_reason` | TEXT |
+| `rejection_date` | TIMESTAMP |
+| `converted_to_employee_id` | UUID REFERENCES users(id) |
+| `conversion_date` | TIMESTAMP |
+| `created_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `updated_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `created_by` | UUID REFERENCES users(id) |
+| `updated_by` | UUID REFERENCES users(id) |
+| `branch_office` | VARCHAR(100) (added later) |
+| `first_name` | VARCHAR(100) (added later) |
+| `middle_name` | VARCHAR(100) (added later) |
+| `last_name` | VARCHAR(100) (added later) |
+| `age` | INTEGER (added later) |
+| `address_flat_no` | VARCHAR(255) (added later) |
+| `address_society` | VARCHAR(255) (added later) |
+| `address_area` | VARCHAR(255) (added later) |
+| `address_state` | VARCHAR(100) (added later) |
+| `address_district` | VARCHAR(100) (added later) |
+| `address_city` | VARCHAR(100) (added later) |
+| `pincode` | VARCHAR(10) (added later) |
+| `education_stream` | VARCHAR(100) (added later) |
+| `education_detail` | VARCHAR(255) (added later) |
+| `pursuing_year` | VARCHAR(30) (added later) |
+| `previous_salary` | DECIMAL(12,2) (added later) |
+| `selected_hr` | VARCHAR(100) (added later) |
+| `hr_reference` | VARCHAR(255) (added later) |
+| `fluent_languages` | TEXT (added later) |
+| `hr_name` | VARCHAR(100) (added later) |
+| `target_role` | VARCHAR(100) (added later) |
+| `assigned_hr_id` | UUID (added later) |
+| `assigned_hr_name` | VARCHAR(100) (added later) |
+| `employee_id` | VARCHAR(50) (added later) |
+| `annual_ctc` | NUMERIC (added later) |
+
+### `employee_deletion_requests`
+
+Source: `backend/src/database/migrations/migrate_employee_settings_and_deletion.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT gen_random_uuid() |
+| `employee_id` | UUID NOT NULL REFERENCES employees(id) ON DELETE CASCADE |
+| `user_id` | UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE |
+| `reason` | TEXT |
+| `status` | VARCHAR(50) DEFAULT 'PENDING' |
+| `reviewed_by` | UUID REFERENCES users(id) |
+| `reviewed_at` | TIMESTAMP |
+| `processed_at` | TIMESTAMP |
+| `rejection_reason` | TEXT |
+| `requested_at` | TIMESTAMP DEFAULT CURRENT_TIMESTAMP |
+| `created_at` | TIMESTAMP DEFAULT CURRENT_TIMESTAMP |
+
+### `employee_documents`
+
+Source: `backend/src/database/migrations/migrate_employee_system.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT uuid_generate_v4() |
+| `employee_id` | UUID NOT NULL REFERENCES employees(id) |
+| `document_type` | VARCHAR(50) NOT NULL |
+| `document_url` | TEXT NOT NULL |
+| `document_key` | TEXT NOT NULL |
+| `document_file_name` | VARCHAR(255) |
+| `document_size` | INTEGER |
+| `document_mime_type` | VARCHAR(100) |
+| `verification_status` | VARCHAR(20) DEFAULT 'PENDING' |
+| `verified_by` | UUID REFERENCES users(id) |
+| `verified_at` | TIMESTAMPTZ |
+| `rejection_reason` | TEXT |
+| `created_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `updated_at` | TIMESTAMPTZ DEFAULT NOW() |
+
+### `employee_hierarchy`
+
+Source: `backend/src/database/migrations/migrate_employee_system.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT uuid_generate_v4() |
+| `employee_id` | UUID NOT NULL REFERENCES employees(id) |
+| `team_leader_id` | UUID REFERENCES employees(id) |
+| `manager_id` | UUID REFERENCES employees(id) |
+| `hierarchy_level` | VARCHAR(20) NOT NULL |
+| `assigned_by` | UUID REFERENCES users(id) |
+| `assigned_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `is_active` | BOOLEAN DEFAULT true |
+| `created_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `updated_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `senior_manager_id` | UUID (added later) |
+| `branch_head_id` | UUID (added later) |
+
+### `employee_incentive_monthly_records`
+
+Source: `backend/src/database/migrations/create_versioned_incentive_history_tables.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT uuid_generate_v4() |
+| `employee_id` | UUID NOT NULL REFERENCES employees(id) ON DELETE CASCADE |
+| `year` | INTEGER NOT NULL |
+| `month` | INTEGER NOT NULL |
+| `bank_id` | UUID NOT NULL REFERENCES banks(id) ON DELETE CASCADE |
+| `product_id` | UUID REFERENCES products(id) ON DELETE SET NULL |
+| `department_assigned` | BOOLEAN DEFAULT false |
+| `target_cards` | INTEGER DEFAULT 0 |
+| `approved_cards` | INTEGER DEFAULT 0 |
+| `target_achieved` | BOOLEAN DEFAULT false |
+| `incentive_per_card` | DECIMAL(12,2) DEFAULT 0.00 |
+| `bonus_per_card` | DECIMAL(12,2) DEFAULT 0.00 |
+| `total_incentive` | DECIMAL(12,2) DEFAULT 0.00 |
+| `total_bonus` | DECIMAL(12,2) DEFAULT 0.00 |
+| `status` | VARCHAR(30) DEFAULT 'COMPLETED' |
+| `created_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `updated_at` | TIMESTAMPTZ DEFAULT NOW() |
+
+Constraints: `CONSTRAINT unique_emp_month_bank UNIQUE(employee_id, year, month, bank_id)`
+
+### `employee_incentive_rules`
+
+Source: `backend/src/database/migrations/create_versioned_incentive_history_tables.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT uuid_generate_v4() |
+| `employee_id` | UUID NOT NULL REFERENCES employees(id) ON DELETE CASCADE |
+| `bank_id` | UUID NOT NULL REFERENCES banks(id) ON DELETE CASCADE |
+| `product_id` | UUID REFERENCES products(id) ON DELETE CASCADE |
+| `department_assigned` | BOOLEAN DEFAULT false |
+| `target_cards` | INTEGER DEFAULT 0 |
+| `incentive_per_card` | DECIMAL(12,2) DEFAULT 0.00 |
+| `bonus_per_card` | DECIMAL(12,2) DEFAULT 0.00 |
+| `effective_from` | DATE NOT NULL |
+| `effective_to` | DATE NOT NULL |
+| `status` | VARCHAR(20) DEFAULT 'ACTIVE' |
+| `created_by` | UUID REFERENCES users(id) |
+| `created_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `updated_at` | TIMESTAMPTZ DEFAULT NOW() |
+
+### `employee_incentive_transactions`
+
+Source: `backend/src/database/migrations/migrate_employee_system.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT uuid_generate_v4() |
+| `employee_id` | UUID NOT NULL REFERENCES employees(id) |
+| `product_id` | UUID REFERENCES products(id) |
+| `application_id` | UUID REFERENCES applications(id) |
+| `transaction_type` | VARCHAR(20) NOT NULL |
+| `amount` | DECIMAL(10,2) NOT NULL |
+| `incentive_type` | VARCHAR(20) |
+| `status` | VARCHAR(20) DEFAULT 'PENDING' |
+| `hold_until` | DATE |
+| `release_date` | DATE |
+| `hold_reason` | TEXT |
+| `payment_method` | VARCHAR(50) |
+| `payment_reference` | VARCHAR(100) |
+| `paid_at` | TIMESTAMPTZ |
+| `application_status` | VARCHAR(20) |
+| `customer_name` | VARCHAR(100) |
+| `created_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `updated_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `processed_by` | UUID REFERENCES users(id) |
+| `bank_id` | UUID (added later) |
+| `bonus_rule_id` | UUID (added later) |
+| `direct_incentive_amount` | DECIMAL(10,2) (added later) |
+| `bonus_amount` | DECIMAL(10,2) (added later) |
+
+### `employee_joining_details`
+
+Source: `backend/src/database/migrations/migrate_employee_system.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT uuid_generate_v4() |
+| `employee_id` | UUID NOT NULL REFERENCES employees(id) UNIQUE |
+| `full_name` | VARCHAR(100) NOT NULL |
+| `mobile_number` | VARCHAR(15) NOT NULL |
+| `whatsapp_number` | VARCHAR(15) |
+| `email_id` | VARCHAR(100) NOT NULL |
+| `date_of_birth` | DATE NOT NULL |
+| `gender` | VARCHAR(10) NOT NULL |
+| `current_address` | TEXT NOT NULL |
+| `permanent_address` | TEXT |
+| `emergency_contact_name` | VARCHAR(100) NOT NULL |
+| `emergency_contact_number` | VARCHAR(15) NOT NULL |
+| `designation` | VARCHAR(100) NOT NULL |
+| `department` | VARCHAR(100) |
+| `joining_date` | DATE NOT NULL |
+| `work_location` | VARCHAR(100) NOT NULL |
+| `reporting_manager` | VARCHAR(100) |
+| `employment_type` | VARCHAR(50) NOT NULL |
+| `highest_qualification` | VARCHAR(100) NOT NULL |
+| `passing_year` | INTEGER |
+| `experience_type` | VARCHAR(20) NOT NULL |
+| `previous_company` | VARCHAR(100) |
+| `previous_designation` | VARCHAR(100) |
+| `total_experience_years` | DECIMAL(10,2) |
+| `offered_salary` | DECIMAL(12,2) NOT NULL |
+| `incentive_structure` | TEXT |
+| `target_applicable` | TEXT |
+| `notice_period_days` | INTEGER |
+| `referred_by` | VARCHAR(100) |
+| `recruitment_source` | VARCHAR(50) |
+| `bank_account_holder_name` | VARCHAR(100) NOT NULL |
+| `bank_account_number` | VARCHAR(50) NOT NULL |
+| `ifsc_code` | VARCHAR(20) NOT NULL |
+| `pan_number` | VARCHAR(20) |
+| `aadhaar_number` | VARCHAR(20) |
+| `declaration_accepted` | BOOLEAN DEFAULT false |
+| `declaration_date` | DATE |
+| `signature_ip_address` | VARCHAR(50) |
+| `form_status` | VARCHAR(20) DEFAULT 'DRAFT' |
+| `submitted_at` | TIMESTAMPTZ |
+| `reviewed_by` | UUID REFERENCES users(id) |
+| `reviewed_at` | TIMESTAMPTZ |
+| `review_notes` | TEXT |
+| `created_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `updated_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `annual_ctc` | NUMERIC (added later) |
+
+### `employee_kyc`
+
+Source: `backend/src/database/migrations/migrate_employee_system.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT uuid_generate_v4() |
+| `employee_id` | UUID NOT NULL REFERENCES employees(id) UNIQUE |
+| `pan_number` | VARCHAR(20) UNIQUE |
+| `pan_document_url` | TEXT |
+| `pan_document_key` | TEXT |
+| `pan_verified` | BOOLEAN DEFAULT false |
+| `pan_verified_date` | TIMESTAMPTZ |
+| `pan_rejection_reason` | TEXT |
+| `aadhaar_number` | VARCHAR(20) UNIQUE |
+| `aadhaar_document_url` | TEXT |
+| `aadhaar_document_key` | TEXT |
+| `aadhaar_verified` | BOOLEAN DEFAULT false |
+| `aadhaar_verified_date` | TIMESTAMPTZ |
+| `aadhaar_rejection_reason` | TEXT |
+| `bank_account_number` | VARCHAR(50) |
+| `bank_account_holder_name` | VARCHAR(100) |
+| `ifsc_code` | VARCHAR(20) |
+| `bank_document_url` | TEXT |
+| `bank_document_key` | TEXT |
+| `bank_verified` | BOOLEAN DEFAULT false |
+| `bank_verified_date` | TIMESTAMPTZ |
+| `bank_rejection_reason` | TEXT |
+| `kyc_status` | VARCHAR(20) DEFAULT 'PENDING' |
+| `submitted_at` | TIMESTAMPTZ |
+| `reviewed_by` | UUID REFERENCES users(id) |
+| `reviewed_at` | TIMESTAMPTZ |
+| `review_notes` | TEXT |
+| `created_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `updated_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `pan_status` | VARCHAR(20) (added later) |
+| `aadhaar_status` | VARCHAR(20) (added later) |
+| `bank_status` | VARCHAR(20) (added later) |
+
+### `employee_official_documents`
+
+Source: `backend/src/database/migrations/migrate_payroll.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT uuid_generate_v4() |
+| `employee_id` | UUID NOT NULL REFERENCES employees(id) ON DELETE CASCADE |
+| `doc_type` | VARCHAR(30) NOT NULL CHECK (doc_type IN ('PAYSLIP','PF_STATEMENT','FORM16','SALARY_CERT','EMPLOYMENT_CERT','BANK_PROOF','OTHER')) |
+| `name` | VARCHAR(200) NOT NULL |
+| `period` | VARCHAR(60) |
+| `issued_on` | DATE |
+| `file_url` | TEXT |
+| `file_key` | VARCHAR(255) |
+| `file_size` | BIGINT |
+| `mime_type` | VARCHAR(100) |
+| `status` | VARCHAR(20) NOT NULL DEFAULT 'AVAILABLE' CHECK (status IN ('AVAILABLE','PENDING','ARCHIVED')) |
+| `uploaded_by` | UUID REFERENCES users(id) |
+| `created_at` | TIMESTAMPTZ NOT NULL DEFAULT NOW() |
+| `updated_at` | TIMESTAMPTZ NOT NULL DEFAULT NOW() |
+
+### `employee_onboarding_checklist`
+
+Source: `backend/src/database/migrations/migrate_employee_system.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT uuid_generate_v4() |
+| `employee_id` | UUID NOT NULL REFERENCES employees(id) UNIQUE |
+| `interview_completed` | BOOLEAN DEFAULT false |
+| `interview_completed_at` | TIMESTAMPTZ |
+| `employee_created` | BOOLEAN DEFAULT false |
+| `employee_created_at` | TIMESTAMPTZ |
+| `terms_pending` | BOOLEAN DEFAULT true |
+| `terms_completed` | BOOLEAN DEFAULT false |
+| `terms_completed_at` | TIMESTAMPTZ |
+| `joining_form_completed` | BOOLEAN DEFAULT false |
+| `joining_form_completed_at` | TIMESTAMPTZ |
+| `kyc_submitted` | BOOLEAN DEFAULT false |
+| `kyc_submitted_at` | TIMESTAMPTZ |
+| `kyc_verified` | BOOLEAN DEFAULT false |
+| `kyc_verified_at` | TIMESTAMPTZ |
+| `documents_completed` | BOOLEAN DEFAULT false |
+| `documents_completed_at` | TIMESTAMPTZ |
+| `hr_verified` | BOOLEAN DEFAULT false |
+| `hr_verified_at` | TIMESTAMPTZ |
+| `links_assigned` | BOOLEAN DEFAULT false |
+| `links_assigned_at` | TIMESTAMPTZ |
+| `activated` | BOOLEAN DEFAULT false |
+| `activated_at` | TIMESTAMPTZ |
+| `overall_progress` | INTEGER DEFAULT 0 |
+| `current_stage` | VARCHAR(50) |
+| `created_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `updated_at` | TIMESTAMPTZ DEFAULT NOW() |
+
+### `employee_overtime_records`
+
+Source: `backend/src/database/migrations/migrate_payroll_v2.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT uuid_generate_v4() |
+| `employee_id` | UUID NOT NULL REFERENCES employees(id) ON DELETE CASCADE |
+| `ot_date` | DATE NOT NULL |
+| `approved_hours` | NUMERIC(5,2) NOT NULL DEFAULT 0 |
+| `hourly_rate` | DECIMAL(10,2) NOT NULL DEFAULT 0 |
+| `multiplier` | NUMERIC(4,2) NOT NULL DEFAULT 2.00 |
+| `ot_amount` | DECIMAL(12,2) NOT NULL DEFAULT 0 |
+| `status` | VARCHAR(20) NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING','APPROVED','REJECTED')) |
+| `approved_by` | UUID REFERENCES users(id) |
+| `approved_at` | TIMESTAMPTZ |
+| `remarks` | TEXT |
+| `created_by` | UUID REFERENCES users(id) |
+| `created_at` | TIMESTAMPTZ NOT NULL DEFAULT NOW() |
+| `updated_at` | TIMESTAMPTZ NOT NULL DEFAULT NOW() |
+
+### `employee_payroll_adjustments`
+
+Source: `backend/src/database/migrations/migrate_payroll_v2.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT uuid_generate_v4() |
+| `employee_id` | UUID NOT NULL REFERENCES employees(id) ON DELETE CASCADE |
+| `month` | INTEGER NOT NULL CHECK (month BETWEEN 1 AND 12) |
+| `year` | INTEGER NOT NULL |
+| `adjustment_type` | VARCHAR(30) NOT NULL CHECK ( adjustment_type IN ('BONUS','SPECIAL_INCENTIVE','OTHER_EARNING','SALARY_ADVANCE','LOAN_EMI','OTHER_DEDUCTION') ) |
+| `label` | VARCHAR(160) NOT NULL |
+| `amount` | DECIMAL(12,2) NOT NULL DEFAULT 0 |
+| `status` | VARCHAR(20) NOT NULL DEFAULT 'APPROVED' CHECK (status IN ('PENDING','APPROVED','REJECTED')) |
+| `reference_id` | VARCHAR(100) |
+| `approved_by` | UUID REFERENCES users(id) |
+| `remarks` | TEXT |
+| `created_at` | TIMESTAMPTZ NOT NULL DEFAULT NOW() |
+| `updated_at` | TIMESTAMPTZ NOT NULL DEFAULT NOW() |
+
+### `employee_product_links`
+
+Source: `backend/src/database/migrations/migrate_employee_system.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT uuid_generate_v4() |
+| `employee_id` | UUID NOT NULL REFERENCES employees(id) |
+| `product_id` | UUID NOT NULL REFERENCES products(id) |
+| `employee_referral_url` | TEXT NOT NULL |
+| `base_apply_url` | TEXT |
+| `incentive_amount` | DECIMAL(10,2) NOT NULL |
+| `incentive_type` | VARCHAR(20) DEFAULT 'FIXED' |
+| `incentive_tier` | VARCHAR(20) |
+| `status` | VARCHAR(20) DEFAULT 'ACTIVE' |
+| `assigned_by` | UUID REFERENCES users(id) |
+| `assigned_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `created_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `updated_at` | TIMESTAMPTZ DEFAULT NOW() |
+
+Constraints: `UNIQUE(employee_id, product_id)`
+
+### `employee_referrals`
+
+Source: `backend/src/database/migrations/migrate_hr_referrals_payslips.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT uuid_generate_v4() |
+| `referring_employee_id` | UUID NOT NULL REFERENCES employees(id) ON DELETE CASCADE |
+| `candidate_name` | VARCHAR(120) NOT NULL |
+| `mobile_number` | VARCHAR(20) NOT NULL |
+| `relationship` | VARCHAR(60) NOT NULL |
+| `preferred_hr_id` | UUID REFERENCES users(id) ON DELETE SET NULL |
+| `assigned_hr_id` | UUID REFERENCES users(id) ON DELETE SET NULL |
+| `referral_code` | VARCHAR(50) NOT NULL |
+| `bonus_status` | VARCHAR(30) NOT NULL DEFAULT 'pending' |
+| `bonus_credited_at` | TIMESTAMPTZ |
+| `bonus_credited_by` | UUID REFERENCES users(id) ON DELETE SET NULL |
+| `created_at` | TIMESTAMPTZ NOT NULL DEFAULT NOW() |
+| `updated_at` | TIMESTAMPTZ NOT NULL DEFAULT NOW() |
+
+Constraints: `CONSTRAINT uq_emp_referral_emp_mobile UNIQUE (referring_employee_id, mobile_number)`
+
+### `employee_salary_structures`
+
+Source: `backend/src/database/migrations/migrate_payroll.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT uuid_generate_v4() |
+| `employee_id` | UUID NOT NULL REFERENCES employees(id) ON DELETE CASCADE |
+| `basic` | DECIMAL(12,2) NOT NULL DEFAULT 0 |
+| `da` | DECIMAL(12,2) NOT NULL DEFAULT 0 |
+| `hra` | DECIMAL(12,2) NOT NULL DEFAULT 0 |
+| `special_allowance` | DECIMAL(12,2) NOT NULL DEFAULT 0 |
+| `effective_from` | DATE NOT NULL DEFAULT CURRENT_DATE |
+| `effective_to` | DATE |
+| `is_active` | BOOLEAN NOT NULL DEFAULT true |
+| `created_by` | UUID REFERENCES users(id) |
+| `created_at` | TIMESTAMPTZ NOT NULL DEFAULT NOW() |
+| `updated_at` | TIMESTAMPTZ NOT NULL DEFAULT NOW() |
+| `conveyance` | DECIMAL(12,2) (added later) |
+| `medical_allowance` | DECIMAL(12,2) (added later) |
+| `other_fixed_allowance` | DECIMAL(12,2) (added later) |
+
+### `employee_sales_report_banks`
+
+Source: `backend/src/database/migrations/migrate_sales_reports.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT uuid_generate_v4() |
+| `report_id` | UUID NOT NULL REFERENCES employee_sales_reports(id) ON DELETE CASCADE |
+| `bank_id` | UUID REFERENCES banks(id) ON DELETE SET NULL |
+| `bank_name` | VARCHAR(100) NOT NULL |
+| `cards_sold` | INTEGER NOT NULL DEFAULT 0 |
+| `created_at` | TIMESTAMPTZ DEFAULT NOW() |
+
+### `employee_sales_reports`
+
+Source: `backend/src/database/migrations/migrate_sales_reports.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT uuid_generate_v4() |
+| `employee_id` | UUID NOT NULL REFERENCES employees(id) ON DELETE CASCADE |
+| `report_date` | DATE NOT NULL DEFAULT CURRENT_DATE |
+| `total_cards` | INTEGER NOT NULL DEFAULT 0 |
+| `remark` | TEXT |
+| `photo_url` | TEXT |
+| `photo_key` | TEXT |
+| `status` | VARCHAR(20) DEFAULT 'Submitted' |
+| `submitted_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `reviewed_by` | UUID REFERENCES users(id) |
+| `reviewed_at` | TIMESTAMPTZ |
+| `review_remark` | TEXT |
+| `created_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `updated_at` | TIMESTAMPTZ DEFAULT NOW() |
+
+### `employee_settings`
+
+Source: `backend/src/database/migrations/migrate_employee_settings_and_deletion.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT gen_random_uuid() |
+| `employee_id` | UUID NOT NULL REFERENCES employees(id) ON DELETE CASCADE |
+| `user_id` | UUID REFERENCES users(id) ON DELETE CASCADE |
+| `push_notifications_enabled` | BOOLEAN DEFAULT true |
+| `email_alerts_enabled` | BOOLEAN DEFAULT true |
+| `sms_alerts_enabled` | BOOLEAN DEFAULT true |
+| `sound_enabled` | BOOLEAN DEFAULT true |
+| `created_at` | TIMESTAMP DEFAULT CURRENT_TIMESTAMP |
+| `updated_at` | TIMESTAMP DEFAULT CURRENT_TIMESTAMP |
+
+Constraints: `UNIQUE(employee_id)`
+
+### `employee_tasks`
+
+Source: `backend/src/database/migrations/migrate_employee_commitments_and_gate.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT uuid_generate_v4() |
+| `employee_id` | UUID NOT NULL REFERENCES employees(id) ON DELETE CASCADE |
+| `task_date` | DATE NOT NULL |
+| `title` | VARCHAR(255) NOT NULL |
+| `status` | VARCHAR(20) NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'completed')) |
+| `completed_at` | TIMESTAMPTZ NULL |
+| `carried_from_date` | DATE NULL |
+| `carry_count` | INT NOT NULL DEFAULT 0 |
+| `original_task_id` | UUID NULL |
+| `submitted_at` | TIMESTAMPTZ NULL |
+| `created_at` | TIMESTAMPTZ NOT NULL DEFAULT NOW() |
+| `task_type` | VARCHAR(20) (added later) |
+
+### `employee_terms_acceptance`
+
+Source: `backend/src/database/migrations/migrate_employee_system.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT uuid_generate_v4() |
+| `employee_id` | UUID NOT NULL REFERENCES employees(id) UNIQUE |
+| `terms_version` | VARCHAR(20) NOT NULL |
+| `terms_content` | TEXT NOT NULL |
+| `accepted` | BOOLEAN DEFAULT false |
+| `accepted_at` | TIMESTAMPTZ |
+| `acceptance_ip_address` | VARCHAR(50) |
+| `video_url` | TEXT |
+| `video_key` | TEXT |
+| `video_uploaded_at` | TIMESTAMPTZ |
+| `video_file_name` | VARCHAR(255) |
+| `video_size` | INTEGER |
+| `verification_status` | VARCHAR(20) DEFAULT 'PENDING' |
+| `verified_by` | UUID REFERENCES users(id) |
+| `verified_at` | TIMESTAMPTZ |
+| `verification_notes` | TEXT |
+| `created_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `updated_at` | TIMESTAMPTZ DEFAULT NOW() |
+
+### `employee_verification_reminders`
+
+Source: `backend/src/modules/employee-management/employee-management.routes.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT uuid_generate_v4() |
+| `employee_id` | UUID NOT NULL REFERENCES employees(id) ON DELETE CASCADE |
+| `sent_by` | UUID REFERENCES users(id) ON DELETE SET NULL |
+| `message` | TEXT |
+| `missing_documents` | JSONB |
+| `created_at` | TIMESTAMPTZ DEFAULT NOW() |
+
+### `environment_bypass_approvals`
+
+Source: `backend/src/database/migrations/migrate_attendance_environment_bypass.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT uuid_generate_v4() |
+| `employee_id` | UUID NOT NULL REFERENCES employees(id) ON DELETE CASCADE |
+| `requested_by` | UUID REFERENCES users(id) |
+| `approved_by` | UUID NOT NULL REFERENCES users(id) |
+| `bypass_reason` | TEXT NOT NULL |
+| `start_date` | DATE NOT NULL |
+| `end_date` | DATE NOT NULL |
+| `bypass_start_date` | DATE |
+| `bypass_end_date` | DATE |
+| `bypass_location` | BOOLEAN DEFAULT TRUE |
+| `bypass_face` | BOOLEAN DEFAULT FALSE |
+| `bypass_type` | VARCHAR(50) DEFAULT 'LOCATION' |
+| `status` | VARCHAR(20) DEFAULT 'APPROVED' |
+| `approved_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `is_active` | BOOLEAN DEFAULT TRUE |
+| `created_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `updated_at` | TIMESTAMPTZ DEFAULT NOW() |
+
+### `face_verification_reminders`
+
+Source: `backend/src/database/migrations/migrate_face_verification_reminders_phase10.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT uuid_generate_v4() |
+| `employee_id` | UUID NOT NULL REFERENCES employees(id) ON DELETE CASCADE |
+| `sent_by` | UUID REFERENCES users(id) |
+| `message` | TEXT |
+| `status` | VARCHAR(20) NOT NULL DEFAULT 'SENT' CHECK (status IN ('SENT', 'SEEN', 'COMPLETED', 'CANCELLED')) |
+| `sent_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `seen_at` | TIMESTAMPTZ |
+| `completed_at` | TIMESTAMPTZ |
+| `created_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `updated_at` | TIMESTAMPTZ DEFAULT NOW() |
+
+### `fund_requests`
+
+Source: `backend/src/database/migrations/migrate_add_funds.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT uuid_generate_v4() |
+| `partner_id` | UUID REFERENCES partner_profiles(id) ON DELETE CASCADE |
+| `amount` | DECIMAL(15,2) NOT NULL |
+| `payment_method` | VARCHAR(50) DEFAULT 'bank_transfer' |
+| `status` | VARCHAR(50) DEFAULT 'pending' |
+| `reference_number` | VARCHAR(100) |
+| `purpose` | TEXT |
+| `created_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `updated_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `processed_by` | UUID REFERENCES users(id) ON DELETE SET NULL |
+| `processed_at` | TIMESTAMPTZ |
+| `remarks` | TEXT |
+
+### `hr_profiles`
+
+Source: `backend/src/database/migrations/migrate_hr_profiles_and_bank_requirements.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT uuid_generate_v4() |
+| `user_id` | UUID REFERENCES users(id) ON DELETE CASCADE |
+| `employee_id` | VARCHAR(50) UNIQUE |
+| `full_name` | VARCHAR(100) NOT NULL |
+| `email` | VARCHAR(150) |
+| `mobile_number` | VARCHAR(20) |
+| `designation` | VARCHAR(100) DEFAULT 'HR Manager' |
+| `department` | VARCHAR(100) DEFAULT 'Human Resources' |
+| `status` | VARCHAR(20) DEFAULT 'active' |
+| `created_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `updated_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `branch_office` | VARCHAR(100) (added later) |
+
+### `identity_change_challenges`
+
+Source: `backend/src/database/migrations/migrate_identity_change_challenges.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT uuid_generate_v4() |
+| `user_id` | UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE |
+| `type` | VARCHAR(50) NOT NULL |
+| `new_value` | VARCHAR(255) NOT NULL |
+| `old_otp_hash` | VARCHAR(255) NOT NULL |
+| `new_otp_hash` | VARCHAR(255) NOT NULL |
+| `verified_at` | TIMESTAMPTZ |
+| `expires_at` | TIMESTAMPTZ NOT NULL |
+| `created_at` | TIMESTAMPTZ DEFAULT NOW() |
+
+### `message_attachments`
+
+Source: `backend/src/database/migrations/migrate_messenger.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT uuid_generate_v4() |
+| `message_id` | UUID NOT NULL REFERENCES messages(id) ON DELETE CASCADE |
+| `file_name` | VARCHAR(255) NOT NULL |
+| `file_url` | TEXT NOT NULL |
+| `file_type` | VARCHAR(100) |
+| `file_size` | BIGINT |
+| `storage_key` | TEXT |
+| `created_at` | TIMESTAMPTZ DEFAULT NOW() |
+
+### `message_reads`
+
+Source: `backend/src/database/migrations/migrate_messenger.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT uuid_generate_v4() |
+| `message_id` | UUID NOT NULL REFERENCES messages(id) ON DELETE CASCADE |
+| `user_id` | UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE |
+| `read_at` | TIMESTAMPTZ DEFAULT NOW() |
+
+Constraints: `UNIQUE(message_id, user_id)`
+
+### `messages`
+
+Source: `backend/src/database/migrations/migrate_messenger.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT uuid_generate_v4() |
+| `conversation_id` | UUID NOT NULL REFERENCES conversations(id) ON DELETE CASCADE |
+| `sender_id` | UUID NOT NULL REFERENCES users(id) |
+| `message_type` | VARCHAR(50) DEFAULT 'TEXT' |
+| `message_text` | TEXT |
+| `reply_to_message_id` | UUID REFERENCES messages(id) |
+| `is_edited` | BOOLEAN DEFAULT FALSE |
+| `edited_at` | TIMESTAMPTZ |
+| `deleted_at` | TIMESTAMPTZ |
+| `created_at` | TIMESTAMPTZ DEFAULT NOW() |
+
+### `messenger_assignments`
+
+Source: `backend/src/database/migrations/migrate_messenger.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT uuid_generate_v4() |
+| `account_user_id` | UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE |
+| `assigned_messenger_user_id` | UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE |
+| `assigned_by` | UUID REFERENCES users(id) ON DELETE SET NULL |
+| `removed_by` | UUID REFERENCES users(id) ON DELETE SET NULL |
+| `removed_at` | TIMESTAMPTZ |
+| `status` | VARCHAR(20) NOT NULL DEFAULT 'ACTIVE' |
+| `created_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `updated_at` | TIMESTAMPTZ DEFAULT NOW() |
+
+Constraints: `UNIQUE (account_user_id, assigned_messenger_user_id)`
+
+### `office_building_geofences`
+
+Source: `backend/src/database/migrations/migrate_office_building_geofences.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT uuid_generate_v4() |
+| `name` | VARCHAR(150) NOT NULL |
+| `code` | VARCHAR(50) UNIQUE NOT NULL |
+| `address` | TEXT |
+| `latitude` | NUMERIC |
+| `longitude` | NUMERIC |
+| `radius_meters` | INTEGER DEFAULT 10 |
+| `polygon_coordinates` | JSONB NOT NULL |
+| `tolerance_meters` | INTEGER NOT NULL DEFAULT 10 |
+| `is_active` | BOOLEAN NOT NULL DEFAULT TRUE |
+| `created_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `updated_at` | TIMESTAMPTZ DEFAULT NOW() |
+
+### `office_network_whitelist`
+
+Source: `backend/src/database/migrations/migrate_attendance_harden_production.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT uuid_generate_v4() |
+| `office_code` | VARCHAR(20) NOT NULL UNIQUE |
+| `office_name` | VARCHAR(255) NOT NULL |
+| `allowed_bssids` | TEXT[] |
+| `allowed_ip_ranges` | TEXT[] |
+| `allowed_ip_addresses` | TEXT[] |
+| `geo_fence_enabled` | BOOLEAN DEFAULT FALSE |
+| `geo_fence_center_lat` | DECIMAL(10, 8) |
+| `geo_fence_center_lon` | DECIMAL(11, 8) |
+| `geo_fence_radius_meters` | INT DEFAULT 100 |
+| `fallback_enabled` | BOOLEAN DEFAULT TRUE |
+| `network_status` | VARCHAR(20) DEFAULT 'ACTIVE' CHECK ( network_status IN ('ACTIVE', 'INACTIVE', 'MAINTENANCE') ) |
+| `created_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `updated_at` | TIMESTAMPTZ DEFAULT NOW() |
+
+### `payroll_records`
+
+Source: `backend/src/database/migrations/migrate_payroll.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT uuid_generate_v4() |
+| `employee_id` | UUID NOT NULL REFERENCES employees(id) ON DELETE CASCADE |
+| `month` | INTEGER NOT NULL CHECK (month BETWEEN 1 AND 12) |
+| `year` | INTEGER NOT NULL |
+| `working_days` | INTEGER NOT NULL DEFAULT 0 |
+| `present_days` | NUMERIC(5,1) NOT NULL DEFAULT 0 |
+| `leave_days` | NUMERIC(5,1) NOT NULL DEFAULT 0 |
+| `lop_days` | NUMERIC(5,1) NOT NULL DEFAULT 0 |
+| `late_count` | INTEGER NOT NULL DEFAULT 0 |
+| `incentive_amount` | DECIMAL(12,2) NOT NULL DEFAULT 0 |
+| `earnings` | JSONB NOT NULL DEFAULT '[]'::jsonb |
+| `deductions` | JSONB NOT NULL DEFAULT '[]'::jsonb |
+| `employer_contributions` | JSONB NOT NULL DEFAULT '[]'::jsonb |
+| `gross_earnings` | DECIMAL(12,2) NOT NULL DEFAULT 0 |
+| `total_deductions` | DECIMAL(12,2) NOT NULL DEFAULT 0 |
+| `net_pay` | DECIMAL(12,2) NOT NULL DEFAULT 0 |
+| `status` | VARCHAR(20) NOT NULL DEFAULT 'PENDING_APPROVAL' CHECK ( status IN ('DRAFT','PENDING_APPROVAL','APPROVED','PAID','REJECTED') ) |
+| `rejection_reason` | TEXT |
+| `generated_by` | UUID REFERENCES users(id) |
+| `approved_by` | UUID REFERENCES users(id) |
+| `approved_at` | TIMESTAMPTZ |
+| `paid_at` | TIMESTAMPTZ |
+| `created_at` | TIMESTAMPTZ NOT NULL DEFAULT NOW() |
+| `updated_at` | TIMESTAMPTZ NOT NULL DEFAULT NOW() |
+| `company_name` | VARCHAR(150) (added later) |
+| `overtime_amount` | DECIMAL(12,2) (added later) |
+| `overtime_hours` | NUMERIC(6,2) (added later) |
+| `bonus_amount` | DECIMAL(12,2) (added later) |
+| `other_earnings_amount` | DECIMAL(12,2) (added later) |
+| `advance_recovery_amount` | DECIMAL(12,2) (added later) |
+| `attendance_summary` | JSONB (added later) |
+
+Constraints: `CONSTRAINT uq_payroll_emp_month UNIQUE(employee_id, year, month)`
+
+### `payslip_requests`
+
+Source: `backend/src/database/migrations/migrate_hr_referrals_payslips.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT uuid_generate_v4() |
+| `employee_id` | UUID NOT NULL REFERENCES employees(id) ON DELETE CASCADE |
+| `payroll_record_id` | UUID REFERENCES payroll_records(id) ON DELETE CASCADE |
+| `month` | INTEGER NOT NULL |
+| `year` | INTEGER NOT NULL |
+| `status` | VARCHAR(20) NOT NULL DEFAULT 'PENDING' CHECK ( status IN ('PENDING','APPROVED','REJECTED') ) |
+| `rejection_reason` | TEXT |
+| `reviewed_by` | UUID REFERENCES users(id) |
+| `reviewed_at` | TIMESTAMPTZ |
+| `created_at` | TIMESTAMPTZ NOT NULL DEFAULT NOW() |
+| `updated_at` | TIMESTAMPTZ NOT NULL DEFAULT NOW() |
+| `salary_month` | VARCHAR(7) (added later) |
+| `requested_at` | TIMESTAMPTZ (added later) |
+| `review_note` | TEXT (added later) |
+| `payroll_verified` | BOOLEAN (added later) |
+| `payslip_file_key` | VARCHAR(500) (added later) |
+| `payslip_file_name` | VARCHAR(255) (added later) |
+| `payslip_file_url` | TEXT (added later) |
+
+### `razorpay_fund_requests`
+
+Source: `backend/src/database/migrations/migrate_add_funds.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT uuid_generate_v4() |
+| `amount` | DECIMAL(15,2) NOT NULL |
+| `requested_by` | UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE |
+| `payment_method` | VARCHAR(50) NOT NULL DEFAULT 'bank_transfer' |
+| `status` | VARCHAR(50) NOT NULL DEFAULT 'PENDING' |
+| `reference_number` | VARCHAR(100) |
+| `notes` | TEXT |
+| `reconciled_at` | TIMESTAMPTZ |
+| `reconciled_by` | UUID REFERENCES users(id) ON DELETE SET NULL |
+| `created_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `updated_at` | TIMESTAMPTZ DEFAULT NOW() |
+
+### `razorpay_processed_payments`
+
+Source: `backend/src/database/migrations/migrate_financial_tables.js`
+
+| Column | Definition |
+|---|---|
+| `payment_id` | VARCHAR(100) PRIMARY KEY |
+| `order_id` | VARCHAR(100) NOT NULL |
+| `partner_id` | UUID NOT NULL REFERENCES partner_profiles(id) ON DELETE CASCADE |
+| `amount` | NUMERIC(15,2) NOT NULL |
+| `status` | VARCHAR(50) DEFAULT 'COMPLETED' |
+| `processed_at` | TIMESTAMPTZ DEFAULT NOW() |
+
+### `razorpay_webhook_events`
+
+Source: `backend/src/database/migrations/migrate_financial_tables.js`
+
+| Column | Definition |
+|---|---|
+| `event_id` | VARCHAR(100) PRIMARY KEY |
+| `event_type` | VARCHAR(100) NOT NULL |
+| `status` | VARCHAR(50) NOT NULL DEFAULT 'RECEIVED' |
+| `error_message` | TEXT |
+| `received_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `processed_at` | TIMESTAMPTZ |
+
+### `sms_templates`
+
+Source: `backend/src/database/migrations/migrate_bulk_sms.js`
+
+| Column | Definition |
+|---|---|
+| `id` | VARCHAR(255) PRIMARY KEY |
+| `name` | VARCHAR(255) NOT NULL |
+| `provider` | VARCHAR(50) DEFAULT 'MSG91' |
+| `provider_template_id` | VARCHAR(100) NOT NULL UNIQUE |
+| `sender_id` | VARCHAR(50) NOT NULL DEFAULT 'GHARKP' |
+| `content` | TEXT NOT NULL |
+| `template_type` | VARCHAR(50) DEFAULT 'Promotional' |
+| `approval_status` | VARCHAR(50) DEFAULT 'APPROVED' |
+| `variables` | JSONB DEFAULT '[]' |
+| `preview_url` | VARCHAR(500) |
+| `created_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `updated_at` | TIMESTAMPTZ DEFAULT NOW() |
+
+### `system_config`
+
+Source: `backend/src/database/migrations/migrate_attendance_penalties.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT gen_random_uuid() |
+| `config_key` | VARCHAR(100) UNIQUE NOT NULL |
+| `config_value` | TEXT NOT NULL |
+| `description` | TEXT |
+| `updated_by` | UUID REFERENCES users(id) |
+| `updated_at` | TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW() |
+
+### `travel_utility_transactions`
+
+Source: `backend/src/modules/travel-utilities/controller.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT uuid_generate_v4() |
+| `partner_id` | UUID NOT NULL |
+| `service_id` | VARCHAR(50) NOT NULL |
+| `category` | VARCHAR(20) NOT NULL DEFAULT 'utility' |
+| `identifier` | VARCHAR(150) |
+| `provider` | VARCHAR(150) |
+| `amount` | DECIMAL(15,2) NOT NULL DEFAULT 0 |
+| `margin_percent` | DECIMAL(5,2) NOT NULL DEFAULT 0 |
+| `margin_amount` | DECIMAL(15,2) NOT NULL DEFAULT 0 |
+| `status` | VARCHAR(30) NOT NULL DEFAULT 'SUCCESS' |
+| `reference_number` | VARCHAR(80) |
+| `created_at` | TIMESTAMP DEFAULT NOW() |
+
+### `wallet_withdrawal_events`
+
+Source: `backend/src/database/migrations/migrate_wallet_engine.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT uuid_generate_v4() |
+| `withdrawal_id` | UUID NOT NULL REFERENCES wallet_withdrawals(id) ON DELETE CASCADE |
+| `status` | VARCHAR(50) NOT NULL |
+| `remarks` | TEXT |
+| `changed_by` | UUID REFERENCES users(id) |
+| `created_at` | TIMESTAMPTZ DEFAULT NOW() |
+
+### `whatsapp_consents`
+
+Source: `backend/src/database/migrations/migrate_whatsapp.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT uuid_generate_v4() |
+| `customer_id` | UUID REFERENCES customers(id) ON DELETE CASCADE |
+| `mobile` | VARCHAR(20) NOT NULL |
+| `marketing_opt_in` | BOOLEAN DEFAULT TRUE |
+| `utility_opt_in` | BOOLEAN DEFAULT TRUE |
+| `product_offer_opt_in` | BOOLEAN DEFAULT TRUE |
+| `consent_source` | VARCHAR(100) DEFAULT 'APPLICATION_FORM' |
+| `consent_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `opted_out_at` | TIMESTAMPTZ |
+| `created_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `updated_at` | TIMESTAMPTZ DEFAULT NOW() |
+
+### `whatsapp_delivery_events`
+
+Source: `backend/src/database/migrations/migrate_whatsapp.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT uuid_generate_v4() |
+| `message_id` | UUID REFERENCES whatsapp_messages(id) ON DELETE CASCADE |
+| `meta_message_id` | VARCHAR(255) |
+| `event_type` | VARCHAR(50) NOT NULL |
+| `event_payload` | JSONB DEFAULT '{}' |
+| `event_time` | TIMESTAMPTZ DEFAULT NOW() |
+| `created_at` | TIMESTAMPTZ DEFAULT NOW() |
+
+### `whatsapp_message_policies`
+
+Source: `backend/src/database/migrations/migrate_whatsapp.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT uuid_generate_v4() |
+| `category` | VARCHAR(50) NOT NULL UNIQUE |
+| `sender_presentation` | VARCHAR(100) DEFAULT 'GharKaPaisa Official' |
+| `template_header` | VARCHAR(100) DEFAULT 'GharKaPaisa' |
+| `is_enabled` | BOOLEAN DEFAULT TRUE |
+| `updated_at` | TIMESTAMPTZ DEFAULT NOW() |
+
+### `whatsapp_messages`
+
+Source: `backend/src/database/migrations/migrate_whatsapp.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT uuid_generate_v4() |
+| `message_uuid` | VARCHAR(100) UNIQUE NOT NULL |
+| `sender_user_id` | UUID REFERENCES users(id) ON DELETE SET NULL |
+| `sender_role` | VARCHAR(50) |
+| `sender_designation` | VARCHAR(100) |
+| `recipient_type` | VARCHAR(50) DEFAULT 'CUSTOMER' |
+| `recipient_user_id` | UUID REFERENCES users(id) ON DELETE SET NULL |
+| `recipient_name` | VARCHAR(255) |
+| `recipient_mobile` | VARCHAR(20) NOT NULL |
+| `customer_id` | UUID REFERENCES customers(id) ON DELETE SET NULL |
+| `partner_id` | UUID REFERENCES partner_profiles(id) ON DELETE SET NULL |
+| `employee_id` | UUID REFERENCES employees(id) ON DELETE SET NULL |
+| `application_id` | UUID REFERENCES applications(id) ON DELETE SET NULL |
+| `lead_id` | UUID REFERENCES leads(id) ON DELETE SET NULL |
+| `message_type` | VARCHAR(50) DEFAULT 'TEMPLATE' |
+| `template_id` | UUID REFERENCES whatsapp_templates(id) ON DELETE SET NULL |
+| `template_name` | VARCHAR(100) |
+| `document_id` | VARCHAR(255) |
+| `document_name` | VARCHAR(255) |
+| `document_url` | TEXT |
+| `document_type` | VARCHAR(50) |
+| `message_body` | TEXT |
+| `template_variables` | JSONB DEFAULT '{}' |
+| `meta_message_id` | VARCHAR(255) |
+| `status` | VARCHAR(50) DEFAULT 'SENT' |
+| `failure_reason` | TEXT |
+| `meta_response` | JSONB DEFAULT '{}' |
+| `created_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `sent_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `delivered_at` | TIMESTAMPTZ |
+| `read_at` | TIMESTAMPTZ |
+| `failed_at` | TIMESTAMPTZ |
+
+### `whatsapp_sender_configs`
+
+Source: `backend/src/database/migrations/migrate_whatsapp.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT uuid_generate_v4() |
+| `business_name` | VARCHAR(100) DEFAULT 'GharKaPaisa' |
+| `display_name` | VARCHAR(100) DEFAULT 'GharKaPaisa Official' |
+| `phone_number` | VARCHAR(50) DEFAULT '+1 555-888-9619' |
+| `phone_number_id` | VARCHAR(100) DEFAULT '1479811178545953' |
+| `waba_id` | VARCHAR(100) DEFAULT '1152896627449094' |
+| `meta_app_id` | VARCHAR(100) DEFAULT '38773576468924779' |
+| `status` | VARCHAR(20) DEFAULT 'LIVE' |
+| `is_default` | BOOLEAN DEFAULT TRUE |
+| `purpose` | VARCHAR(50) DEFAULT 'ALL' |
+| `created_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `updated_at` | TIMESTAMPTZ DEFAULT NOW() |
+
+### `whatsapp_settings`
+
+Source: `backend/src/database/migrations/migrate_whatsapp.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT uuid_generate_v4() |
+| `business_name` | VARCHAR(100) DEFAULT 'GharKaPaisa' |
+| `phone_number` | VARCHAR(50) DEFAULT '+919999999999' |
+| `phone_number_id` | VARCHAR(100) DEFAULT 'WABA_PHONE_ID' |
+| `waba_id` | VARCHAR(100) DEFAULT 'WABA_ACCOUNT_ID' |
+| `meta_app_id` | VARCHAR(100) DEFAULT 'META_APP_ID' |
+| `webhook_verify_token` | VARCHAR(255) DEFAULT 'gharkapaisa_meta_webhook_secret_2026' |
+| `is_live` | BOOLEAN DEFAULT FALSE |
+| `mock_mode` | BOOLEAN DEFAULT TRUE |
+| `last_webhook_at` | TIMESTAMPTZ |
+| `updated_by` | UUID REFERENCES users(id) ON DELETE SET NULL |
+| `created_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `updated_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `access_token` | TEXT (added later) |
+| `app_secret` | TEXT (added later) |
+| `api_version` | VARCHAR(20) (added later) |
+
+### `whatsapp_templates`
+
+Source: `backend/src/database/migrations/migrate_whatsapp.js`
+
+| Column | Definition |
+|---|---|
+| `id` | UUID PRIMARY KEY DEFAULT uuid_generate_v4() |
+| `template_name` | VARCHAR(100) UNIQUE NOT NULL |
+| `meta_template_name` | VARCHAR(100) |
+| `template_category` | VARCHAR(50) NOT NULL |
+| `language` | VARCHAR(10) DEFAULT 'en' |
+| `meta_template_id` | VARCHAR(100) |
+| `header_type` | VARCHAR(20) DEFAULT 'TEXT' |
+| `header_content` | TEXT DEFAULT 'GharKaPaisa' |
+| `body` | TEXT NOT NULL |
+| `footer` | TEXT DEFAULT 'GharKaPaisa Financial Services' |
+| `buttons` | JSONB DEFAULT '[]' |
+| `variables` | JSONB DEFAULT '[]' |
+| `sample_values` | JSONB DEFAULT '{}' |
+| `status` | VARCHAR(20) DEFAULT 'APPROVED' |
+| `allowed_roles` | JSONB DEFAULT '["SUPER_ADMIN","ADMIN","EMPLOYEE","PARTNER","TEAM_MEMBER"]' |
+| `allowed_designations` | JSONB DEFAULT '[]' |
+| `created_by` | UUID REFERENCES users(id) ON DELETE SET NULL |
+| `approved_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `created_at` | TIMESTAMPTZ DEFAULT NOW() |
+| `updated_at` | TIMESTAMPTZ DEFAULT NOW() |

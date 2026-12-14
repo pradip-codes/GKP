@@ -364,6 +364,7 @@ const AppRoutes = () => {
             <Route path="/employee/hr-department" element={<EmployeeHrDepartment />} />
             <Route path="/employee/team" element={<MyTeam />} />
             <Route path="/employee/incentives" element={<MyIncentives />} />
+            <Route path="/employee/wallet" element={<PartnerWallet />} />
             <Route path="/employee/contests" element={<EmployeeContests />} />
             <Route path="/employee/contests/:id" element={<EmployeeContests />} />
             <Route path="/employee/profile" element={<EmployeeProfile />} />

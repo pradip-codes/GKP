@@ -145,7 +145,7 @@ export default function ProductManagementScreen() {
 
   const handleToggleActive = async (productId: string, currentStatus: boolean) => {
     try {
-      await apiClient.put(`/products/status`, {
+      await apiClient.patch(`/products/${productId}/status`, {
         id: productId,
         is_active: !currentStatus,
       });

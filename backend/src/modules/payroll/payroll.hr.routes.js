@@ -213,6 +213,7 @@ router.post('/records/:id/mark-paid', async (req, res, next) => {
          SET status = 'PAID', paid_at = NOW(), updated_at = NOW()
          WHERE employee_id = $1
            AND UPPER(status::text) IN ('RELEASE','RELEASED')
+           AND wallet_ledger_id IS NULL -- wallet-credited incentives are not part of salary
            AND created_at::date BETWEEN $2::date AND $3::date`,
         [rec.employee_id, monthStart, monthEnd]
       );

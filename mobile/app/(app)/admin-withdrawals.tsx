@@ -137,9 +137,9 @@ export default function AdminWithdrawalsScreen() {
               await apiClient.post(`/wallet/withdrawals/${withdrawalId}/retry`);
               Alert.alert(i18n.t('app_app_admin_withdrawals.alert_success','Success'), i18n.t('app_app_admin_withdrawals.alertmsg_payout_retry_submitted','Payout retry submitted'));
               fetchWithdrawals();
-            } catch (error) {
+            } catch (error: any) {
               console.error('Failed to retry payout:', error);
-              Alert.alert(i18n.t('app_app_admin_withdrawals.alert_error','Error'), i18n.t('app_app_admin_withdrawals.alertmsg_failed_to_retry_payout','Failed to retry payout'));
+              Alert.alert(i18n.t('app_app_admin_withdrawals.alert_error','Error'), error?.response?.data?.message || i18n.t('app_app_admin_withdrawals.alertmsg_failed_to_retry_payout','Failed to retry payout'));
             }
           },
         },

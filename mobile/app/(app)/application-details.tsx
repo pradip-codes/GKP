@@ -188,9 +188,9 @@ export default function ApplicationDetailsScreen() {
           onPress: async () => {
             try {
               setVerifyingDoc(docId);
-              await apiClient.post(`/applications/${id}/documents/${docId}/verify`, {
-                approved,
-                remarks: approved ? 'Document verified by admin' : 'Document rejected by admin',
+              await apiClient.put(`/applications/${id}/documents/${docId}/verify`, {
+                status: approved ? 'approved' : 'rejected',
+                rejection_reason: approved ? undefined : 'Document rejected by admin',
               });
               Alert.alert('Success', `Document ${approved ? 'approved' : 'rejected'} successfully`);
               // Reload documents
@@ -199,7 +199,7 @@ export default function ApplicationDetailsScreen() {
                 setDocuments(docsRes.data);
               }
             } catch (err: any) {
-              Alert.alert('Error', err?.message || 'Failed to verify document');
+              Alert.alert('Error', err?.response?.data?.message || err?.message || 'Failed to verify document');
             } finally {
               setVerifyingDoc(null);
             }

@@ -46,6 +46,7 @@ export function EmployeeTopBar({ onMenuPress, unreadCount = 0, isManager = false
     { icon: 'wallet', label: 'My Salary & Payslips', route: '/(app)/employee-payroll' },
     { icon: 'folder', label: 'Documents & Reports', route: '/(app)/employee-payroll?tab=documents' },
     { icon: 'gift', label: 'My Incentives', route: '/(app)/employee-incentives' },
+    { icon: 'cash', label: 'My Wallet & Withdraw', route: '/(app)/wallet' },
     { icon: 'trophy', label: 'Contests', route: '/(app)/employee-contests' },
     ...(isManager ? [{ icon: 'people', label: 'My Team', route: '/(app)/employee-team' }] : []),
     { icon: 'notifications', label: 'Notifications', route: '/(app)/notifications' },

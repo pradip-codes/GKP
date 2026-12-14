@@ -986,7 +986,10 @@ const syncEmployeeIncentiveLifecycle = async (dbOrClient, application, appFileGe
       $7::text
     )
     ON CONFLICT (application_id) WHERE application_id IS NOT NULL DO UPDATE SET
-      amount = EXCLUDED.amount,
+      amount = CASE
+        WHEN UPPER(employee_incentive_transactions.status::text) IN ('RELEASE', 'RELEASED', 'PAID', 'COMPLETED') THEN employee_incentive_transactions.amount
+        ELSE EXCLUDED.amount
+      END,
       status = CASE 
         WHEN UPPER(employee_incentive_transactions.status::text) IN ('RELEASE', 'RELEASED', 'PAID', 'COMPLETED') THEN employee_incentive_transactions.status
         ELSE EXCLUDED.status
@@ -7157,7 +7160,7 @@ const updateRemarkOperatorApplication = async (req, res, next) => {
 
     // Fetch application to verify bank assignment
     const { rows: [app] } = await client.query(
-      `SELECT a.*, p.bank_id FROM applications a JOIN products p ON p.id = a.product_id WHERE a.id::text = $1 OR a.id = $1 FOR UPDATE`,
+      `SELECT a.*, p.bank_id FROM applications a JOIN products p ON p.id = a.product_id WHERE a.id::text = $1 FOR UPDATE`,
       [id]
     );
 

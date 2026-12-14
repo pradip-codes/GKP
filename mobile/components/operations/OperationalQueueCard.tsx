@@ -15,6 +15,8 @@ export interface OperationalQueueCardProps {
   userDesignation?: string;
   onPress: () => void;
   onAction?: (actionType: string) => void;
+  /** Actions to offer. When omitted they follow the operator's designation. */
+  actions?: string[];
   showOperatorInfo?: boolean;
   showFinalStatus?: boolean;
   showDispatchStage?: boolean;
@@ -27,6 +29,7 @@ export const OperationalQueueCard: React.FC<OperationalQueueCardProps> = ({
   userDesignation = '',
   onPress,
   onAction,
+  actions,
   style,
 }) => {
   const { colors } = useTheme();
@@ -56,11 +59,16 @@ export const OperationalQueueCard: React.FC<OperationalQueueCardProps> = ({
     : 'N/A';
 
   const desigUpper = (userDesignation || '').toUpperCase();
-  const isKycOp = desigUpper.includes('KYC');
-  const isPanChecker = desigUpper.includes('PAN');
-  const isQdOp = desigUpper.includes('QD');
-  const isRemarkOp = desigUpper.includes('REMARK');
-  const isFinalOp = desigUpper.includes('FINAL');
+  const isDecided = ['approved', 'rejected', 'disbursed', 'cancelled'].includes(String(appItem.status || '').toLowerCase());
+  const offered = actions ?? [
+    desigUpper.includes('KYC') && 'VERIFY_KYC',
+    desigUpper.includes('PAN') && 'VERIFY_PAN',
+    desigUpper.includes('QD') && 'UPDATE_QD',
+    desigUpper.includes('REMARK') && 'UPDATE_REMARK',
+    desigUpper.includes('FINAL') && 'APPROVE_FINAL',
+    desigUpper.includes('FINAL') && 'DECLINE_FINAL',
+  ];
+  const can = (type: string) => Boolean(onAction) && offered.includes(type);
 
   return (
     <Card style={[styles.cardContainer, style]} onPress={onPress}>
@@ -139,48 +147,57 @@ export const OperationalQueueCard: React.FC<OperationalQueueCardProps> = ({
         <Text style={styles.dateText}>{formattedDate}</Text>
 
         <View style={styles.actionButtonGroup}>
-          {onAction && isKycOp && (
+          {can('VERIFY_KYC') && (
             <TouchableOpacity
               style={[styles.actionBtn, { backgroundColor: colors.primary }]}
-              onPress={() => onAction('VERIFY_KYC')}
+              onPress={() => onAction?.('VERIFY_KYC')}
             >
               <Text style={styles.actionBtnText}>{i18n.t('operationalqueuecard.verify_kyc','Verify KYC')} </Text>
             </TouchableOpacity>
           )}
 
-          {onAction && isPanChecker && (
+          {can('VERIFY_PAN') && (
             <TouchableOpacity
               style={[styles.actionBtn, { backgroundColor: colors.info }]}
-              onPress={() => onAction('VERIFY_PAN')}
+              onPress={() => onAction?.('VERIFY_PAN')}
             >
               <Text style={styles.actionBtnText}>{i18n.t('operationalqueuecard.check_pan','Check PAN')} </Text>
             </TouchableOpacity>
           )}
 
-          {onAction && isQdOp && (
+          {can('UPDATE_QD') && (
             <TouchableOpacity
               style={[styles.actionBtn, { backgroundColor: '#8B5CF6' }]}
-              onPress={() => onAction('UPDATE_QD')}
+              onPress={() => onAction?.('UPDATE_QD')}
             >
               <Text style={styles.actionBtnText}>{i18n.t('operationalqueuecard.qd_update','QD Update')} </Text>
             </TouchableOpacity>
           )}
 
-          {onAction && isRemarkOp && (
+          {can('UPDATE_REMARK') && (
             <TouchableOpacity
               style={[styles.actionBtn, { backgroundColor: colors.warning }]}
-              onPress={() => onAction('UPDATE_REMARK')}
+              onPress={() => onAction?.('UPDATE_REMARK')}
             >
               <Text style={styles.actionBtnText}>{i18n.t('operationalqueuecard.add_remark','Add Remark')} </Text>
             </TouchableOpacity>
           )}
 
-          {onAction && isFinalOp && (
+          {can('APPROVE_FINAL') && !isDecided && (
             <TouchableOpacity
               style={[styles.actionBtn, { backgroundColor: colors.success }]}
-              onPress={() => onAction('FINAL_STATUS')}
+              onPress={() => onAction?.('APPROVE_FINAL')}
             >
-              <Text style={styles.actionBtnText}>{i18n.t('operationalqueuecard.final_action','Final Action')} </Text>
+              <Text style={styles.actionBtnText}>Approve</Text>
+            </TouchableOpacity>
+          )}
+
+          {can('DECLINE_FINAL') && !isDecided && (
+            <TouchableOpacity
+              style={[styles.actionBtn, { backgroundColor: colors.danger }]}
+              onPress={() => onAction?.('DECLINE_FINAL')}
+            >
+              <Text style={styles.actionBtnText}>Decline</Text>
             </TouchableOpacity>
           )}
 
@@ -270,6 +287,9 @@ const createStyles = (C: ThemeColors) => StyleSheet.create({
   },
   actionButtonGroup: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    flexShrink: 1,
+    justifyContent: 'flex-end',
     gap: spacing.xs,
     alignItems: 'center',
   },

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput,
-  ActivityIndicator, Modal, RefreshControl, Alert, Share,
+  ActivityIndicator, Modal, RefreshControl, Alert, Share, Platform,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -9,13 +9,20 @@ import { useAuth } from '../../contexts/AuthContext';
 import { spacing } from '../../theme/spacing';
 import { Icon } from '../../components/Icon';
 import apiClient from '../../services/api';
+import { BankCardEditModal } from '../../components/admin/BankCardEditModal';
+import { BankCardReportsModal } from '../../components/admin/BankCardReportsModal';
+import { SearchPickerModal, searchExecutives } from '../../components/admin/SearchPickerModal';
+import { DISPATCH_STAGES, FINAL_STAGES, QD_STATUSES, bankCardBase, isSbiBank } from '../../components/admin/bankCards';
 import { buildApplicationsExportCsv, exportCsvFile } from '../../utils/csvExport';
 
 const inr = (n: any) => `₹${Number(n || 0).toLocaleString('en-IN')}`;
 
-const FINAL_STAGES = ['', 'pending', 'qd_pending', 'qd_done', 'pan_check', 'operational_verified', 'approved', 'declined', 'disbursed', 'cancelled'];
-const QD_STATUSES = ['', 'pending', 'submitted', 'verified', 'rejected'];
-const DISPATCH_STAGES = ['', 'pending', 'packed', 'dispatched', 'delivered'];
+// The list also includes rows from the main applications table, which use the lower-case statuses.
+const FINAL_STAGE_FILTERS = ['', ...FINAL_STAGES, 'operational_verified', 'disbursed', 'cancelled'];
+const SBI_STAGE_FILTERS = ['', ...FINAL_STAGES];
+const QD_FILTERS = ['', ...QD_STATUSES];
+const DISPATCH_FILTERS = ['', ...DISPATCH_STAGES];
+const SBI_CATEGORIES = ['', 'Simply Save', 'Simply Click', 'Prime', 'Elite', 'Pulse'];
 const CATEGORIES = ['', 'Simply Save', 'Regalia', 'Infinia', 'Diners', 'Millennia', 'Other'];
 
 const stageColor = (s: string) => {
@@ -59,8 +66,13 @@ export default function AdminBankApplicationsScreen() {
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailTab, setDetailTab] = useState<'overview' | 'timeline'>('overview');
   const [timeline, setTimeline] = useState<any[]>([]);
-  const [showStatusModal, setShowStatusModal] = useState(false);
-  const [statusForm, setStatusForm] = useState({ final_stage: '', timeline_note: '', decline_reason: '' });
+  const [detailSource, setDetailSource] = useState<'bank-card' | 'application' | null>(null);
+  const [editing, setEditing] = useState<{ record: any; tab: 'details' | 'status' } | null>(null);
+  const [showReports, setShowReports] = useState(false);
+  const [showExecutivePicker, setShowExecutivePicker] = useState(false);
+  const [processByName, setProcessByName] = useState('');
+  const sbi = isSbiBank(selectedBank);
+  const categories = sbi ? SBI_CATEGORIES : CATEGORIES;
   const [showAddModal, setShowAddModal] = useState(false);
   const [addForm, setAddForm] = useState({ customer_name: '', customer_mobile: '', pan_number: '', resident_pincode: '', credit_card_category: 'Simply Save', process_by: '' });
   const [submitting, setSubmitting] = useState(false);
@@ -74,17 +86,18 @@ export default function AdminBankApplicationsScreen() {
     }).catch(() => {});
   }, []);
 
+  const listFilters = (): Record<string, any> => {
+    const q = search.trim() || undefined;
+    return sbi
+      ? { search: q, finalStage: finalStage || undefined, qdStatus: qdStatus || undefined, dispatchStatus: dispatchStage || undefined, cardCategory: category || undefined }
+      : { bank_id: selectedBank?.id, search: q, final_stage: finalStage || undefined, qd_status: qdStatus || undefined, dispatch_stage: dispatchStage || undefined, category: category || undefined };
+  };
+
   const load = useCallback(async (p = 1, isRefresh = false) => {
     if (!selectedBank) { setLoading(false); return; }
     try {
       isRefresh ? setRefreshing(true) : setLoading(true);
-      const params: any = { page: p, limit: 20, bank_id: selectedBank.id };
-      if (search.trim()) params.search = search.trim();
-      if (finalStage) params.final_stage = finalStage;
-      if (qdStatus) params.qd_status = qdStatus;
-      if (dispatchStage) params.dispatch_stage = dispatchStage;
-      if (category) params.category = category;
-      const res = await apiClient.get('/admin/bank-cards', { params });
+      const res = await apiClient.get(bankCardBase(sbi), { params: { page: p, limit: 20, ...listFilters() } });
       const i = unwrap(res.data);
       const list = Array.isArray(i) ? i : (i?.applications || i?.data || []);
       const pg = i?.pagination || res.data?.pagination || {};
@@ -103,31 +116,26 @@ export default function AdminBankApplicationsScreen() {
   useEffect(() => { setPage(1); }, [selectedBank, search, finalStage, qdStatus, dispatchStage, category]);
 
   const openDetail = async (app: any) => {
-    setDetail(app); setDetailTab('overview'); setTimeline([]); setDetailLoading(true);
+    setDetail(app); setDetailSource(null); setDetailTab('overview'); setTimeline([]); setDetailLoading(true);
+    const id = app.id || app.application_id;
     try {
-      const res = await apiClient.get(`/admin/bank-cards/${app.id || app.application_id}`);
+      const res = await apiClient.get(`${bankCardBase(sbi)}/${id}`);
       const i = unwrap(res.data);
-      setDetail(i?.application || i || app);
-      const t = i?.timeline || [];
+      const record = i?.application || i || app;
+      setDetail(record);
+      // Rows from the main applications table lack the bank-card columns and are edited on the application screen
+      setDetailSource(sbi || 'curable_solved' in record ? 'bank-card' : 'application');
+      const t = sbi ? unwrap((await apiClient.get(`${bankCardBase(true)}/${id}/timeline`)).data) : i?.timeline;
       setTimeline(Array.isArray(t) ? t : []);
     } catch { /* keep list data */ }
     finally { setDetailLoading(false); }
   };
 
-  const submitStatus = async () => {
-    if (!detail || !statusForm.final_stage) { Alert.alert('Required', 'Select a final stage'); return; }
-    try {
-      setSubmitting(true);
-      await apiClient.patch(`/admin/bank-cards/${detail.id}/status`, {
-        final_stage: statusForm.final_stage,
-        timeline_note: statusForm.timeline_note || undefined,
-        decline_reason: statusForm.final_stage.toLowerCase().includes('declin') ? statusForm.decline_reason : undefined,
-      });
-      Alert.alert('Success', 'Status updated');
-      setShowStatusModal(false); setDetail(null); load(page, true);
-    } catch (e: any) {
-      Alert.alert('Error', e?.response?.data?.message || 'Status update failed');
-    } finally { setSubmitting(false); }
+  const closeDetailThen = (next: () => void) => {
+    setDetail(null);
+    // iOS cannot present a new modal while the previous one is still closing
+    if (Platform.OS === 'ios') setTimeout(next, 400);
+    else next();
   };
 
   const submitAdd = async () => {
@@ -137,8 +145,8 @@ export default function AdminBankApplicationsScreen() {
     }
     try {
       setSubmitting(true);
-      await apiClient.post('/admin/bank-cards', {
-        bank_id: selectedBank.id,
+      await apiClient.post(bankCardBase(sbi), {
+        bank_id: sbi ? undefined : selectedBank.id,
         customer_name: f.customer_name.trim(),
         customer_mobile: f.customer_mobile.trim(),
         pan_number: f.pan_number.trim().toUpperCase(),
@@ -186,8 +194,8 @@ export default function AdminBankApplicationsScreen() {
               try {
                 let list = applications;
                 try {
-                  const res = await apiClient.get('/admin/bank-cards', {
-                    params: { page: 1, limit: 1000, bank_id: selectedBank.id, search: search.trim() || undefined, final_stage: finalStage || undefined },
+                  const res = await apiClient.get(bankCardBase(sbi), {
+                    params: { page: 1, limit: 1000, ...listFilters() },
                   });
                   const inner = unwrap(res.data);
                   const arr = Array.isArray(inner) ? inner : (inner?.applications || inner?.data || []);
@@ -216,7 +224,7 @@ export default function AdminBankApplicationsScreen() {
           </TouchableOpacity>
         )}
         {selectedBank && (
-          <TouchableOpacity onPress={() => setShowAddModal(true)} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#EA580C', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, marginRight: 6 }}>
+          <TouchableOpacity onPress={() => { setProcessByName(''); setAddForm(f => ({ ...f, process_by: '', credit_card_category: categories[1] })); setShowAddModal(true); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#EA580C', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, marginRight: 6 }}>
             <Icon name="add" size={13} color="#fff" />
             <Text style={{ fontSize: 11, fontWeight: '800', color: '#fff' }}>Add</Text>
           </TouchableOpacity>
@@ -234,7 +242,7 @@ export default function AdminBankApplicationsScreen() {
           return (
             <TouchableOpacity
               key={b.id}
-              onPress={() => setSelectedBank(active ? null : b)}
+              onPress={() => { setFinalStage(''); setQdStatus(''); setDispatchStage(''); setCategory(''); setApplications([]); setSelectedBank(active ? null : b); }}
               style={{ paddingHorizontal: 14, paddingVertical: 8, borderRadius: 99, borderWidth: 1.5, borderColor: active ? '#EA580C' : C.border, backgroundColor: active ? '#EA580C' : C.card, flexDirection: 'row', alignItems: 'center', gap: 6 }}
             >
               {(b.logo_url || b.logo) ? (
@@ -247,6 +255,13 @@ export default function AdminBankApplicationsScreen() {
           );
         })}
       </ScrollView>
+
+      {selectedBank && (
+        <TouchableOpacity onPress={() => setShowReports(true)} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginHorizontal: spacing.md, marginBottom: 8, paddingVertical: 9, borderRadius: 8, borderWidth: 1, borderColor: C.border, backgroundColor: C.card }}>
+          <Icon name="stats-chart" size={14} color="#EA580C" />
+          <Text style={{ fontSize: 12.5, fontWeight: '800', color: C.text }}>View report</Text>
+        </TouchableOpacity>
+      )}
 
       {/* Search */}
       {selectedBank && (
@@ -353,10 +368,10 @@ export default function AdminBankApplicationsScreen() {
             </View>
             <ScrollView showsVerticalScrollIndicator={false}>
               {([
-                ['Final Stage', FINAL_STAGES, finalStage, setFinalStage],
-                ['QD Status', QD_STATUSES, qdStatus, setQdStatus],
-                ['Dispatch Stage', DISPATCH_STAGES, dispatchStage, setDispatchStage],
-                ['Card Category', CATEGORIES, category, setCategory],
+                ['Final Stage', sbi ? SBI_STAGE_FILTERS : FINAL_STAGE_FILTERS, finalStage, setFinalStage],
+                ['QD Status', QD_FILTERS, qdStatus, setQdStatus],
+                ['Dispatch Stage', DISPATCH_FILTERS, dispatchStage, setDispatchStage],
+                ['Card Category', categories, category, setCategory],
               ] as const).map(([label, opts, val, setter]: any) => (
                 <View key={label} style={{ marginBottom: 14 }}>
                   <Text style={{ fontSize: 12, fontWeight: '700', color: C.text, marginBottom: 6 }}>{label}</Text>
@@ -398,9 +413,21 @@ export default function AdminBankApplicationsScreen() {
                 </TouchableOpacity>
               ))}
               <View style={{ flex: 1 }} />
-              <TouchableOpacity onPress={() => { setStatusForm({ final_stage: detail?.final_stage || '', timeline_note: '', decline_reason: '' }); setShowStatusModal(true); }} style={{ backgroundColor: '#EA580C', borderRadius: 6, paddingHorizontal: 12, paddingVertical: 6 }}>
-                <Text style={{ fontSize: 11, fontWeight: '800', color: '#fff' }}>Update Status</Text>
-              </TouchableOpacity>
+              {detailSource === 'bank-card' && (
+                <>
+                  <TouchableOpacity onPress={() => { const record = detail; closeDetailThen(() => setEditing({ record, tab: 'details' })); }} style={{ borderWidth: 1, borderColor: '#EA580C', borderRadius: 6, paddingHorizontal: 12, paddingVertical: 6 }}>
+                    <Text style={{ fontSize: 11, fontWeight: '800', color: '#EA580C' }}>Edit</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity onPress={() => { const record = detail; closeDetailThen(() => setEditing({ record, tab: 'status' })); }} style={{ backgroundColor: '#EA580C', borderRadius: 6, paddingHorizontal: 12, paddingVertical: 6 }}>
+                    <Text style={{ fontSize: 11, fontWeight: '800', color: '#fff' }}>Status</Text>
+                  </TouchableOpacity>
+                </>
+              )}
+              {detailSource === 'application' && (
+                <TouchableOpacity onPress={() => { const id = detail.id; setDetail(null); router.push({ pathname: '/(app)/application-details', params: { id } }); }} style={{ backgroundColor: '#EA580C', borderRadius: 6, paddingHorizontal: 12, paddingVertical: 6 }}>
+                  <Text style={{ fontSize: 11, fontWeight: '800', color: '#fff' }}>Open application</Text>
+                </TouchableOpacity>
+              )}
             </View>
             {detailLoading ? <ActivityIndicator color="#EA580C" style={{ marginVertical: 30 }} /> : (
               <ScrollView style={{ maxHeight: 460 }} showsVerticalScrollIndicator={false}>
@@ -411,7 +438,7 @@ export default function AdminBankApplicationsScreen() {
                       ['Mobile', detail.customer_mobile || detail.mobile],
                       ['PAN', detail.pan_number],
                       ['Card Category', detail.credit_card_category || detail.category],
-                      ['Process By', detail.process_by],
+                      ['Process By', detail.executive_name],
                       ['Pincode', detail.resident_pincode],
                       ['Final Stage', detail.final_stage],
                       ['QD Status', detail.qd_status],
@@ -442,33 +469,15 @@ export default function AdminBankApplicationsScreen() {
         </View>
       </Modal>
 
-      {/* Status update modal */}
-      <Modal visible={showStatusModal} transparent animationType="slide" onRequestClose={() => setShowStatusModal(false)}>
-        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' }}>
-          <View style={{ backgroundColor: C.card, borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: 16 }}>
-            <Text style={{ fontSize: 16, fontWeight: '800', color: C.text, marginBottom: 12 }}>Update Final Stage</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, marginBottom: 12 }}>
-              {FINAL_STAGES.filter(Boolean).map(s => (
-                <TouchableOpacity key={s} onPress={() => setStatusForm(f => ({ ...f, final_stage: s }))} style={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 14, backgroundColor: statusForm.final_stage === s ? '#EA580C' : (isDark ? '#1E293B' : '#E2E8F0') }}>
-                  <Text style={{ fontSize: 11, fontWeight: '700', color: statusForm.final_stage === s ? '#fff' : C.text }}>{s.replace(/_/g, ' ')}</Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
-            {statusForm.final_stage.toLowerCase().includes('declin') && (
-              <TextInput value={statusForm.decline_reason} onChangeText={v => setStatusForm(f => ({ ...f, decline_reason: v }))} placeholder="Decline reason (required)" placeholderTextColor={C.textLight} style={{ borderWidth: 1, borderColor: C.border, borderRadius: 8, padding: 10, fontSize: 13, color: C.text, marginBottom: 10 }} />
-            )}
-            <TextInput value={statusForm.timeline_note} onChangeText={v => setStatusForm(f => ({ ...f, timeline_note: v }))} placeholder="Timeline note (optional)" placeholderTextColor={C.textLight} multiline style={{ borderWidth: 1, borderColor: C.border, borderRadius: 8, padding: 10, fontSize: 13, color: C.text, minHeight: 60, marginBottom: 12 }} />
-            <View style={{ flexDirection: 'row', gap: 8 }}>
-              <TouchableOpacity onPress={() => setShowStatusModal(false)} style={{ flex: 1, borderWidth: 1, borderColor: C.border, borderRadius: 8, paddingVertical: 11, alignItems: 'center' }}>
-                <Text style={{ color: C.textLight, fontWeight: '700' }}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity onPress={submitStatus} disabled={submitting} style={{ flex: 1, backgroundColor: '#EA580C', borderRadius: 8, paddingVertical: 11, alignItems: 'center' }}>
-                <Text style={{ color: '#fff', fontWeight: '800' }}>{submitting ? 'Saving...' : 'Save Status'}</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
+      <BankCardEditModal
+        visible={!!editing}
+        record={editing?.record}
+        sbi={sbi}
+        initialTab={editing?.tab}
+        onClose={() => setEditing(null)}
+        onSaved={() => { setEditing(null); load(page, true); }}
+      />
+      <BankCardReportsModal visible={showReports} bank={selectedBank} sbi={sbi} onClose={() => setShowReports(false)} />
 
       {/* Add application modal */}
       <Modal visible={showAddModal} transparent animationType="slide" onRequestClose={() => setShowAddModal(false)}>
@@ -484,7 +493,6 @@ export default function AdminBankApplicationsScreen() {
                 ['Mobile *', 'customer_mobile', '10-digit mobile'],
                 ['PAN *', 'pan_number', 'ABCDE1234F'],
                 ['Pincode', 'resident_pincode', '6-digit pincode'],
-                ['Process By', 'process_by', 'e.g. QD Operator name (optional)'],
               ] as const).map(([label, key, ph]) => (
                 <View key={key} style={{ marginBottom: 10 }}>
                   <Text style={{ fontSize: 11, fontWeight: '700', color: C.textLight, marginBottom: 4 }}>{label}</Text>
@@ -497,9 +505,20 @@ export default function AdminBankApplicationsScreen() {
                   />
                 </View>
               ))}
+              <Text style={{ fontSize: 11, fontWeight: '700', color: C.textLight, marginBottom: 4 }}>Process By</Text>
+              <TouchableOpacity onPress={() => setShowExecutivePicker(true)} style={{ borderWidth: 1, borderColor: C.border, borderRadius: 8, padding: 12, marginBottom: 10 }}>
+                <Text style={{ fontSize: 13, color: processByName ? C.text : C.textLight }}>{processByName || 'Choose staff member (optional)'}</Text>
+              </TouchableOpacity>
+              <SearchPickerModal
+                visible={showExecutivePicker}
+                title="Process by"
+                search={searchExecutives}
+                onSelect={item => { setAddForm(f => ({ ...f, process_by: item.id })); setProcessByName(item.label); setShowExecutivePicker(false); }}
+                onClose={() => setShowExecutivePicker(false)}
+              />
               <Text style={{ fontSize: 11, fontWeight: '700', color: C.textLight, marginBottom: 4 }}>Card Category</Text>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 14 }}>
-                {CATEGORIES.filter(Boolean).map(c => (
+                {categories.filter(Boolean).map(c => (
                   <TouchableOpacity key={c} onPress={() => setAddForm(f => ({ ...f, credit_card_category: c }))} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 14, backgroundColor: addForm.credit_card_category === c ? '#EA580C' : (isDark ? '#1E293B' : '#E2E8F0') }}>
                     <Text style={{ fontSize: 11, fontWeight: '600', color: addForm.credit_card_category === c ? '#fff' : C.text }}>{c}</Text>
                   </TouchableOpacity>

@@ -18,6 +18,8 @@ import { typography } from '../../theme/typography';
 import { spacing } from '../../theme/spacing';
 import { Card, StatusBadge, LoadingState, ErrorState } from '../../components';
 import { Icon } from '../../components/Icon';
+import { PickerItem, SearchPickerModal, searchPartners } from '../../components/admin/SearchPickerModal';
+import apiClient from '../../services/api';
 import { fetchLeads, LeadQueryParams } from '../../services/lead.service';
 import { LeadItem } from '../../types';
 import { buildCsvString, exportCsvFile, maskMobileLast4 } from '../../utils/csvExport';
@@ -89,6 +91,43 @@ export default function LeadsScreen() {
   const [selectedStatus, setSelectedStatus] = useState('all');
   const [selectedPeriod, setSelectedPeriod] = useState('all');
   const [isFilterModalVisible, setIsFilterModalVisible] = useState(false);
+
+  // Bulk assign (Admin / Super Admin, as enforced by the backend)
+  const canBulkAssign = ['ADMIN', 'SUPER_ADMIN'].includes(String(user?.role || '').toUpperCase())
+    && !/SALES[\s_]*EXECUTIVE/i.test(String((user as any)?.designation || ''));
+  const [selecting, setSelecting] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [showPartnerPicker, setShowPartnerPicker] = useState(false);
+  const [assigning, setAssigning] = useState(false);
+
+  const stopSelecting = () => { setSelecting(false); setSelectedIds([]); };
+  const toggleSelected = (id: string) =>
+    setSelectedIds(prev => (prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]));
+
+  const assignSelectedTo = (partner: PickerItem) => {
+    setShowPartnerPicker(false);
+    const count = selectedIds.length;
+    const noun = `${count} lead${count === 1 ? '' : 's'}`;
+    Alert.alert('Assign leads', `Assign ${noun} to ${partner.label}?`, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Assign',
+        onPress: async () => {
+          setAssigning(true);
+          try {
+            await apiClient.post('/leads/bulk-assign', { lead_ids: selectedIds, assigned_partner_id: partner.id });
+            stopSelecting();
+            handleRefresh();
+            Alert.alert('Done', `${noun} assigned to ${partner.label}`);
+          } catch (err: any) {
+            Alert.alert('Could not assign', err?.response?.data?.message || 'Please try again');
+          } finally {
+            setAssigning(false);
+          }
+        },
+      },
+    ]);
+  };
 
   const isFetchingRef = useRef(false);
   const searchTimeoutRef = useRef<any>(null);
@@ -166,11 +205,13 @@ export default function LeadsScreen() {
 
   useEffect(() => {
     setPage(1);
+    setSelectedIds([]); // never keep leads selected that are no longer listed
     loadLeadsData(1, false);
   }, [debouncedSearch, selectedStatus, selectedPeriod, loadLeadsData]);
 
   const handleRefresh = () => {
     setPage(1);
+    setSelectedIds([]);
     loadLeadsData(1, true);
   };
 
@@ -195,9 +236,10 @@ export default function LeadsScreen() {
   const renderLeadCard = ({ item }: { item: LeadItem }) => (
     <TouchableOpacity
       activeOpacity={0.7}
-      onPress={() => router.push({ pathname: '/(app)/lead-details', params: { id: item.id } })}
+      onPress={() => (selecting ? toggleSelected(item.id) : router.push({ pathname: '/(app)/lead-details', params: { id: item.id } }))}
+      accessibilityState={selecting ? { selected: selectedIds.includes(item.id) } : undefined}
     >
-      <Card style={styles.leadCard}>
+      <Card style={selecting && selectedIds.includes(item.id) ? [styles.leadCard, { borderWidth: 2, borderColor: colors.primary }] : styles.leadCard}>
         <View style={styles.cardHeader}>
           <View style={styles.cardHeaderLeft}>
             <Text style={styles.leadNum}>{item.lead_number || 'LEAD'}</Text>
@@ -255,6 +297,11 @@ export default function LeadsScreen() {
         </TouchableOpacity>
         <Text style={styles.headerTitle}>{i18n.t('leads.leads_pipeline','Leads Pipeline')} </Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          {canBulkAssign && (
+            <TouchableOpacity style={styles.filterToggleBtn} onPress={() => (selecting ? stopSelecting() : setSelecting(true))}>
+              <Text style={styles.filterToggleText}>{selecting ? 'Cancel' : 'Select'}</Text>
+            </TouchableOpacity>
+          )}
           <TouchableOpacity
             style={[styles.filterToggleBtn, { backgroundColor: colors.primary, flexDirection: 'row', alignItems: 'center', gap: 4, opacity: exporting ? 0.6 : 1 }]}
             onPress={handleExportLeadsCSV}
@@ -345,6 +392,33 @@ export default function LeadsScreen() {
         />
       )}
 
+      {selecting && (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: spacing.md, backgroundColor: colors.card, borderTopWidth: 1, borderTopColor: colors.border }}>
+          <Text style={{ flex: 1, fontWeight: '700', color: colors.text }}>{selectedIds.length} selected</Text>
+          <TouchableOpacity
+            style={styles.filterToggleBtn}
+            onPress={() => setSelectedIds(selectedIds.length === leads.length ? [] : leads.map(l => l.id))}
+          >
+            <Text style={styles.filterToggleText}>{leads.length > 0 && selectedIds.length === leads.length ? 'Clear' : 'Select all'}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.filterToggleBtn, { backgroundColor: colors.primary, opacity: !selectedIds.length || assigning ? 0.5 : 1 }]}
+            disabled={!selectedIds.length || assigning}
+            onPress={() => setShowPartnerPicker(true)}
+          >
+            <Text style={[styles.filterToggleText, { color: '#FFFFFF' }]}>{assigning ? 'Assigning...' : 'Assign'}</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
+      <SearchPickerModal
+        visible={showPartnerPicker}
+        title="Assign to partner"
+        search={searchPartners}
+        onSelect={assignSelectedTo}
+        onClose={() => setShowPartnerPicker(false)}
+      />
+
       {/* Filter Bottom Sheet Modal */}
       <Modal
         visible={isFilterModalVisible}
@@ -420,6 +494,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     fontWeight: typography.weights.bold,
   },
   headerTitle: {
+    flexShrink: 1,
     fontSize: typography.sizes.md,
     fontWeight: typography.weights.bold,
     color: colors.text,

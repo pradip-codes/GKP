@@ -137,6 +137,12 @@ const syncWalletBalance = async (partnerId, client) => {
   const pId = p ? p.id : partnerId;
   const uId = p ? p.user_id : partnerId;
 
+  // Lock first, in its own statement: the totals below are then read after any concurrent
+  // release or payout has committed, so neither one can overwrite the other's balance.
+  await client.query(
+    `SELECT id FROM partner_wallets WHERE partner_id = ANY(ARRAY[$1::uuid, $2::uuid]) ORDER BY id FOR UPDATE`, [pId, uId]
+  );
+
   // Single SQL CTE enforcing exact PostgreSQL NUMERIC(15,2) arithmetic
   const { rows: [updated] } = await client.query(`
     WITH credit_stats AS (
@@ -795,324 +801,312 @@ const releaseCommission = async (partnerId, walletId, txnId, amount) => {
 };
 
 // Process withdrawal request
-const processWithdrawal = async (withdrawalId, action, processedBy, utrNumber = null, rejectionReason = null, adminNote = null, payoutOptions = {}) => {
+const withdrawalError = (message, statusCode = 400) => Object.assign(new Error(message), { statusCode });
+
+const inTransaction = async (work) => {
   const client = await getClient();
   try {
     await client.query('BEGIN');
-
-    const { rows: [wr] } = await client.query(
-      `SELECT wr.*, w.id as wallet_id FROM wallet_withdrawals wr
-       JOIN partner_wallets w ON w.partner_id = wr.partner_id WHERE wr.id = $1 FOR UPDATE`,
-      [withdrawalId]
-    );
-    if (!wr) throw new Error('Withdrawal request not found');
-
-    if (action === 'approve') {
-      if (wr.status !== 'pending') throw new Error('Withdrawal request must be pending to approve');
-
-      await client.query(`
-        UPDATE wallet_withdrawals SET
-          status = 'approved',
-          approved_by = $1,
-          approved_at = NOW(),
-          processed_by = $1,
-          processed_at = NOW(),
-          admin_note = $2,
-          updated_at = NOW()
-        WHERE id = $3
-      `, [processedBy, adminNote, withdrawalId]);
-
-      // NOTE: Approval alone does NOT settle funds. The amount stays locked
-      // (see locked_stats in syncWalletBalance) until a WITHDRAWAL_SETTLED
-      // ledger entry is written by the transfer/payout step — inserting it
-      // here as well caused a double debit when the payout was later processed.
-
-      await client.query(`
-        INSERT INTO wallet_withdrawal_events (withdrawal_id, status, remarks, changed_by)
-        VALUES ($1, 'WITHDRAWAL_APPROVED', $2, $3)
-      `, [withdrawalId, adminNote || 'Approved by Super Admin', processedBy]);
-
-      await syncWalletBalance(wr.partner_id, client);
-
-    } else if (action === 'reject') {
-      if (!['pending', 'approved', 'processing', 'failed'].includes(wr.status)) {
-        throw new Error(`Cannot reject withdrawal in status: ${wr.status}`);
-      }
-
-      // Append-Only Financial Entry for Withdrawal Rejection.
-      // Refund ONLY if a settlement debit was actually booked — otherwise this
-      // would mint balance. Type is 'REVERSAL' (not 'WITHDRAWAL_CANCELLED')
-      // because syncWalletBalance deliberately excludes WITHDRAWAL_CANCELLED
-      // credits; REVERSAL is counted as a completed credit so the refund lands.
-      await client.query(`
-        INSERT INTO wallet_ledger (
-          wallet_id, partner_id, transaction_type, credit, debit, description, reference_number, status, created_by
-        )
-        SELECT $1::uuid, $2::uuid, 'REVERSAL'::varchar, $3::numeric, 0, $4::text, $5::text, 'Released'::varchar, $6::uuid
-        WHERE EXISTS (
-          SELECT 1 FROM wallet_ledger
-          WHERE transaction_type = 'WITHDRAWAL_SETTLED'
-            AND reference_number = $5::text
-            AND LOWER(status) IN ('released', 'approved', 'completed')
-        )
-      `, [
-        wr.wallet_id, wr.partner_id,
-        wr.amount,
-        `Withdrawal rejected - Reason: ${rejectionReason || 'Rejected by Admin'} - Amount restored to available balance`,
-        withdrawalId.toString(),
-        processedBy
-      ]);
-
-      await client.query(`
-        UPDATE wallet_withdrawals SET
-          status = 'rejected',
-          rejection_reason = $1,
-          processed_by = $2,
-          processed_at = NOW(),
-          admin_note = $3,
-          updated_at = NOW()
-        WHERE id = $4
-      `, [rejectionReason, processedBy, adminNote, withdrawalId]);
-
-      await client.query(`
-        INSERT INTO wallet_withdrawal_events (withdrawal_id, status, remarks, changed_by)
-        VALUES ($1, 'WITHDRAWAL_REJECTED', $2, $3)
-      `, [withdrawalId, `Rejection reason: ${rejectionReason || 'Rejected by Admin'}`, processedBy]);
-
-      // Sync wallet balance to restore the cancelled amount to available balance
-      await syncWalletBalance(wr.partner_id, client);
-
-    } else if (action === 'transfer' || utrNumber) {
-      if (!['pending', 'approved', 'processing'].includes(wr.status)) {
-        throw new Error(`Cannot transfer withdrawal in status: ${wr.status}`);
-      }
-
-      if (utrNumber) {
-        // Manual Transfer recording with provided UTR number
-        const finalUtr = utrNumber;
-        
-        // Append-Only Financial Entry for Settlement (Zero UPDATE on historical rows)
-        await client.query(`
-          INSERT INTO wallet_ledger (
-            wallet_id, partner_id, transaction_type, credit, debit, description, reference_number, status, created_by
-          )
-          SELECT $1::uuid, $2::uuid, 'WITHDRAWAL_SETTLED'::varchar, 0, $3::numeric, $4::text, $5::text, 'Released'::varchar, $6::uuid
-          WHERE NOT EXISTS (
-            SELECT 1 FROM wallet_ledger
-            WHERE transaction_type = 'WITHDRAWAL_SETTLED'
-              AND reference_number = $5::text
-              AND LOWER(status) IN ('released', 'approved', 'completed')
-          )
-        `, [
-          wr.wallet_id, wr.partner_id, wr.amount,
-          `Withdrawal payout settled - UTR: ${finalUtr}`,
-          withdrawalId.toString(),
-          processedBy
-        ]);
-
-        await client.query(`
-          UPDATE wallet_withdrawals SET
-            status = 'transferred',
-            utr = $1,
-            transferred_by = $2,
-            transferred_at = NOW(),
-            admin_note = $3,
-            updated_at = NOW()
-          WHERE id = $4
-        `, [finalUtr, processedBy, adminNote, withdrawalId]);
-
-        await client.query(`
-          INSERT INTO wallet_withdrawal_events (withdrawal_id, status, remarks, changed_by)
-          VALUES ($1, 'RAZORPAY_PAYOUT_SUCCESS', $2, $3)
-        `, [withdrawalId, `Settlement recorded with UTR: ${finalUtr}`, processedBy]);
-
-        // Record in partner settlements
-        await client.query(`
-          INSERT INTO partner_settlements (withdrawal_id, partner_id, payment_mode, utr_number, settled_at, status)
-          VALUES ($1, $2, 'Bank Transfer', $3, NOW(), 'completed')
-          ON CONFLICT (withdrawal_id) DO NOTHING
-        `, [withdrawalId, wr.partner_id, finalUtr]);
-
-      } else {
-        // Razorpay Transfer API call
-        const { rows: [partner] } = await client.query(
-          `SELECT ap.first_name, ap.last_name, COALESCE(u.mobile, '') as mobile, COALESCE(u.email, '') as email, ap.id, ap.user_id 
-           FROM partner_profiles ap 
-           LEFT JOIN users u ON u.id = ap.user_id 
-           WHERE ap.id = $1`,
-          [wr.partner_id]
-        );
-        const { rows: [bank] } = await client.query(
-          `SELECT id, bank_name, account_number, ifsc_code, account_holder_name FROM partner_bank_details WHERE partner_id = $1 AND (id = $2 OR $2 IS NULL) ORDER BY is_primary DESC LIMIT 1`,
-          [wr.partner_id, wr.bank_account_id || null]
-        );
-
-        if (!bank) throw new Error('Partner has not registered bank details');
-        
-        let accountNumber = bank.account_number;
-        if (accountNumber && accountNumber.includes(':')) {
-          const { decrypt } = require('../../utils/helpers/crypto');
-          try {
-            accountNumber = decrypt(accountNumber);
-          } catch (_) {}
-        }
-        
-        const decryptedBank = {
-          ...bank,
-          account_number: accountNumber
-        };
-
-        const { createRazorpayContact, createRazorpayFundAccount, createRazorpayPayout } = require('../../utils/helpers/razorpay');
-
-        let contactId = wr.razorpay_contact_id;
-        if (!contactId) {
-          const contact = await createRazorpayContact(partner, wr.id);
-          contactId = contact.id;
-          await client.query(`UPDATE partner_bank_details SET razorpay_contact_id = $1 WHERE partner_id = $2`, [contactId, wr.partner_id]);
-        }
-
-        let fundAccountId = wr.razorpay_fund_account_id;
-        if (!fundAccountId) {
-          const fundAcc = await createRazorpayFundAccount(contactId, decryptedBank, wr.id);
-          fundAccountId = fundAcc.id;
-          await client.query(`UPDATE partner_bank_details SET razorpay_fund_account_id = $1 WHERE partner_id = $2 AND (id = $3 OR $3 IS NULL)`, [fundAccountId, wr.partner_id, wr.bank_account_id || null]);
-        }
-
-        const payout = await createRazorpayPayout(fundAccountId, parseFloat(wr.amount), wr.id, payoutOptions);
-
-        const payoutId = payout.id;
-        const utr = payout.utr || null;
-        const bankRef = payout.bank_reference || null;
-        const internalRef = `INTERNAL-PAYOUT-${payoutId}`;
-        const payoutStatus = payout.status; 
-
-        let status = 'processing';
-        if (payoutStatus === 'processed') {
-          status = 'transferred';
-        } else if (['reversed', 'failed', 'rejected'].includes(payoutStatus)) {
-          status = 'failed';
-        }
-
-        await client.query(`
-          UPDATE wallet_withdrawals SET
-            status = $1,
-            razorpay_contact_id = $2,
-            razorpay_fund_account_id = $3,
-            razorpay_payout_id = $4,
-            utr = $5,
-            bank_reference = $6,
-            transferred_by = $7,
-            transferred_at = NOW(),
-            failure_reason = $8,
-            bank_account_id = $9,
-            updated_at = NOW()
-          WHERE id = $10
-        `, [status, contactId, fundAccountId, payoutId, utr, bankRef, processedBy, payoutStatus === 'failed' ? payout.failure_reason : null, bank.id, wr.id]);
-
-        if (status === 'transferred') {
-          // Append-Only Financial Entry for Settlement (Zero UPDATE on historical rows)
-          await client.query(`
-            INSERT INTO wallet_ledger (
-              wallet_id, partner_id, transaction_type, credit, debit, description, reference_number, status, created_by
-            )
-            SELECT $1::uuid, $2::uuid, 'WITHDRAWAL_SETTLED'::varchar, 0, $3::numeric, $4::text, $5::text, 'Released'::varchar, $6::uuid
-            WHERE NOT EXISTS (
-              SELECT 1 FROM wallet_ledger
-              WHERE transaction_type = 'WITHDRAWAL_SETTLED'
-                AND reference_number = $5::text
-                AND LOWER(status) IN ('released', 'approved', 'completed')
-            )
-          `, [
-            wr.wallet_id, wr.partner_id, wr.amount,
-            `Withdrawal payout transferred - UTR: ${utr || payoutId}`,
-            withdrawalId.toString(),
-            processedBy
-          ]);
-
-          const { rows: ledgerRows } = await client.query(
-            `SELECT id, wallet_id, credit, debit FROM wallet_ledger 
-             WHERE transaction_type = 'WITHDRAWAL' AND reference_number = $1 AND partner_id = $2`,
-            [wr.id.toString(), wr.partner_id]
-          );
-          for (const row of ledgerRows) {
-            await syncTransactionTable(client, row.id, row.wallet_id, wr.partner_id, null, null, parseFloat(row.debit), null, null, 'completed', `Withdrawal transferred - UTR: ${utr}`, null, null, processedBy);
-          }
-
-          await client.query(`
-            INSERT INTO wallet_withdrawal_events (withdrawal_id, status, remarks, changed_by)
-            VALUES ($1, 'RAZORPAY_PAYOUT_SUCCESS', $2, $3)
-          `, [withdrawalId, `Payout processed successfully (UTR: ${utr || payoutId})`, processedBy]);
-
-          // Record in partner settlements
-          await client.query(`
-            INSERT INTO partner_settlements (withdrawal_id, partner_id, payment_mode, utr_number, settled_at, status)
-            VALUES ($1, $2, 'Bank Transfer', $3, NOW(), 'completed')
-            ON CONFLICT (withdrawal_id) DO NOTHING
-          `, [withdrawalId, wr.partner_id, utr || payoutId]);
-
-        } else if (status === 'failed') {
-          await client.query(`
-            INSERT INTO wallet_withdrawal_events (withdrawal_id, status, remarks, changed_by)
-            VALUES ($1, 'RAZORPAY_PAYOUT_FAILED', $2, $3)
-          `, [withdrawalId, `Payout failed: ${payout.failure_reason || 'Processing failed'}`, processedBy]);
-        } else {
-          // Status processing
-          await client.query(`
-            INSERT INTO wallet_withdrawal_events (withdrawal_id, status, remarks, changed_by)
-            VALUES ($1, 'RAZORPAY_PAYOUT_PROCESSING', $2, $3)
-          `, [withdrawalId, `Razorpay Payout created (ID: ${payoutId}) and processing`, processedBy]);
-        }
-      }
-    }
-
-    await syncWalletBalance(wr.partner_id, client);
+    const result = await work(client);
     await client.query('COMMIT');
-
-    // Notify Partner & Send SMS
-    const { rows: [partnerData] } = await client.query(`
-      SELECT ap.first_name, ap.last_name, u.id as user_id, u.mobile 
-      FROM partner_profiles ap 
-      JOIN users u ON u.id = ap.user_id 
-      WHERE ap.id = $1
-    `, [wr.partner_id]);
-
-    if (partnerData) {
-      try {
-        if (action === 'approve') {
-          await notify.withdrawalApproved(partnerData.user_id, wr.amount);
-        } else if (action === 'reject') {
-          await notify.withdrawalRejected(partnerData.user_id, wr.amount, rejectionReason);
-          if (partnerData.mobile) {
-            const { sendWithdrawalFailedSms } = require('../../services/sms/sms.service');
-            sendWithdrawalFailedSms(partnerData.mobile, partnerData.first_name, wr.amount).catch(smsErr => {
-              logger.error('Failed to send withdrawal failed SMS to partner:', smsErr.message);
-            });
-          }
-        } else if (action === 'transfer' || utrNumber) {
-          const sentUtr = utrNumber || wr.utr || `INTERNAL-PAYOUT-${wr.id}`;
-          await notify.withdrawalApproved(partnerData.user_id, wr.amount);
-          
-          // Send SMS notification to Partner upon payment completion using DLT template
-          if (partnerData.mobile) {
-            const { sendPayoutReceiptSms } = require('../../services/sms/sms.service');
-            sendPayoutReceiptSms(partnerData.mobile, partnerData.first_name, wr.amount, sentUtr).catch(smsErr => {
-              logger.error('Failed to send payout SMS to partner:', smsErr.message);
-            });
-          }
-        }
-      } catch (notifyErr) {
-        logger.error('Withdrawal notify failed', { error: notifyErr.message });
-      }
-    }
-
-    logger.info(`Withdrawal ${withdrawalId} action: ${action}`);
-    return { success: true };
+    return result;
   } catch (err) {
-    await client.query('ROLLBACK');
-    logger.error('processWithdrawal failed', err.message);
+    await client.query('ROLLBACK').catch(() => {});
     throw err;
   } finally {
     client.release();
+  }
+};
+
+// Locks the wallet, then the request: the same order everywhere, so two actions cannot deadlock
+const lockWithdrawal = async (client, withdrawalId) => {
+  await client.query(
+    `SELECT id FROM partner_wallets
+     WHERE partner_id = (SELECT partner_id FROM wallet_withdrawals WHERE id::text = $1) FOR UPDATE`,
+    [String(withdrawalId)]
+  );
+  const { rows: [wr] } = await client.query(
+    `SELECT wr.*, w.id AS wallet_id,
+            COALESCE(wr.payout_started_at > NOW() - INTERVAL '2 minutes', false) AS payout_in_flight
+     FROM wallet_withdrawals wr
+     JOIN partner_wallets w ON w.partner_id = wr.partner_id
+     WHERE wr.id::text = $1 FOR UPDATE OF wr`,
+    [String(withdrawalId)]
+  );
+  if (!wr) throw withdrawalError('Withdrawal request not found', 404);
+  return wr;
+};
+
+const addWithdrawalEvent = (client, withdrawalId, status, remarks, changedBy = null) => client.query(
+  `INSERT INTO wallet_withdrawal_events (withdrawal_id, status, remarks, changed_by) VALUES ($1, $2, $3, $4)`,
+  [withdrawalId, status, remarks, changedBy]
+);
+
+// Books the one debit for a paid withdrawal. The caller holds the row lock and updates the request status.
+const bookSettlement = async (client, wr, { reference, paymentMode, description, processedBy = null }) => {
+  await client.query(`
+    INSERT INTO wallet_ledger (
+      wallet_id, partner_id, transaction_type, credit, debit, description, reference_number, status, created_by
+    )
+    SELECT $1::uuid, $2::uuid, 'WITHDRAWAL_SETTLED'::varchar, 0, $3::numeric, $4::text, $5::text, 'Released'::varchar, $6::uuid
+    WHERE NOT EXISTS (
+      SELECT 1 FROM wallet_ledger
+      WHERE transaction_type = 'WITHDRAWAL_SETTLED'
+        AND reference_number = $5::text
+        AND LOWER(status) IN ('released', 'approved', 'completed')
+    )
+  `, [wr.wallet_id, wr.partner_id, wr.amount, description, String(wr.id), processedBy]);
+
+  await client.query(`
+    INSERT INTO partner_settlements (withdrawal_id, partner_id, payment_mode, utr_number, settled_at, status)
+    VALUES ($1, $2, $3, $4, NOW(), 'completed')
+    ON CONFLICT (withdrawal_id) DO NOTHING
+  `, [wr.id, wr.partner_id, paymentMode, reference]);
+
+  await addWithdrawalEvent(client, wr.id, 'RAZORPAY_PAYOUT_SUCCESS', `Paid. Bank reference: ${reference}`, processedBy);
+};
+
+const approveWithdrawal = (withdrawalId, processedBy, adminNote) => inTransaction(async (client) => {
+  const wr = await lockWithdrawal(client, withdrawalId);
+  if (wr.status !== 'pending') throw withdrawalError('Withdrawal request must be pending to approve');
+  // Approval alone does not settle funds: the amount stays locked until the payout is booked
+  await client.query(`
+    UPDATE wallet_withdrawals SET
+      status = 'approved', approved_by = $1, approved_at = NOW(), processed_by = $1, processed_at = NOW(),
+      admin_note = $2, updated_at = NOW()
+    WHERE id = $3
+  `, [processedBy, adminNote, wr.id]);
+  await addWithdrawalEvent(client, wr.id, 'WITHDRAWAL_APPROVED', adminNote || 'Approved by Super Admin', processedBy);
+  await syncWalletBalance(wr.partner_id, client);
+  return { wr, status: 'approved' };
+});
+
+const rejectWithdrawal = (withdrawalId, processedBy, rejectionReason, adminNote) => inTransaction(async (client) => {
+  const wr = await lockWithdrawal(client, withdrawalId);
+  if (wr.status === 'processing') {
+    // Rejecting now would return the money to the wallet while the bank may still pay it out
+    throw withdrawalError('This payout was already sent to the bank, so it cannot be rejected. Wait for the bank result.');
+  }
+  if (!['pending', 'approved', 'failed'].includes(wr.status)) {
+    throw withdrawalError(`Cannot reject withdrawal in status: ${wr.status}`);
+  }
+  const reason = rejectionReason || 'Rejected by Admin';
+
+  // Refund only if a settlement debit was actually booked, otherwise this would mint balance
+  await client.query(`
+    INSERT INTO wallet_ledger (
+      wallet_id, partner_id, transaction_type, credit, debit, description, reference_number, status, created_by
+    )
+    SELECT $1::uuid, $2::uuid, 'REVERSAL'::varchar, $3::numeric, 0, $4::text, $5::text, 'Released'::varchar, $6::uuid
+    WHERE EXISTS (
+      SELECT 1 FROM wallet_ledger
+      WHERE transaction_type = 'WITHDRAWAL_SETTLED'
+        AND reference_number = $5::text
+        AND LOWER(status) IN ('released', 'approved', 'completed')
+    )
+  `, [
+    wr.wallet_id, wr.partner_id, wr.amount,
+    `Withdrawal rejected - Reason: ${reason} - Amount restored to available balance`,
+    String(wr.id), processedBy
+  ]);
+  await client.query(`
+    UPDATE wallet_withdrawals SET
+      status = 'rejected', rejection_reason = $1, processed_by = $2, processed_at = NOW(),
+      admin_note = $3, updated_at = NOW()
+    WHERE id = $4
+  `, [reason, processedBy, adminNote, wr.id]);
+  await addWithdrawalEvent(client, wr.id, 'WITHDRAWAL_REJECTED', `Rejection reason: ${reason}`, processedBy);
+  await syncWalletBalance(wr.partner_id, client);
+  return { wr, status: 'rejected' };
+});
+
+// The admin already paid outside the platform and records the bank reference
+const recordManualPayout = (withdrawalId, processedBy, utr, adminNote) => inTransaction(async (client) => {
+  const wr = await lockWithdrawal(client, withdrawalId);
+  if (!['pending', 'approved', 'processing'].includes(wr.status)) {
+    throw withdrawalError(`Cannot transfer withdrawal in status: ${wr.status}`);
+  }
+  if (wr.status === 'processing' && wr.payout_in_flight && !wr.razorpay_payout_id) {
+    throw withdrawalError('A payout for this request is being sent right now. Try again in 2 minutes.', 409);
+  }
+  await client.query(`
+    UPDATE wallet_withdrawals SET
+      status = 'transferred', utr = $1, transferred_by = $2, transferred_at = NOW(), admin_note = $3, updated_at = NOW()
+    WHERE id = $4
+  `, [utr, processedBy, adminNote, wr.id]);
+  await bookSettlement(client, wr, {
+    reference: utr, paymentMode: 'Bank Transfer', processedBy,
+    description: `Withdrawal payout settled - UTR: ${utr}`
+  });
+  await syncWalletBalance(wr.partner_id, client);
+  return { wr, status: 'transferred', utr };
+});
+
+/**
+ * Pays a withdrawal through RazorpayX.
+ * 1. Claim the request in a transaction, so a second click or a second admin is refused.
+ * 2. Call the bank with no transaction open. The request id is the idempotency key,
+ *    so repeating the call after a lost reply returns the same payout instead of paying again.
+ * 3. Store the result and book the debit in one transaction.
+ */
+const payWithdrawal = async (withdrawalId, processedBy, adminNote, payoutOptions) => {
+  const { wr, bank, owner, isRepeat } = await inTransaction(async (client) => {
+    const row = await lockWithdrawal(client, withdrawalId);
+    const repeat = row.status === 'processing';
+    if (repeat && row.razorpay_payout_id) {
+      throw withdrawalError('This payout was already sent. It will show as paid when the bank confirms it.', 409);
+    }
+    if (repeat && row.payout_in_flight) {
+      throw withdrawalError('A payout for this request is being sent right now. Try again in 2 minutes.', 409);
+    }
+    if (!repeat && !['pending', 'approved'].includes(row.status)) {
+      throw withdrawalError(`Cannot transfer withdrawal in status: ${row.status}`);
+    }
+
+    const { rows: [ownerRow] } = await client.query(
+      `SELECT ap.first_name, ap.last_name, COALESCE(u.mobile, '') AS mobile, COALESCE(u.email, '') AS email, ap.id, ap.user_id
+       FROM partner_profiles ap
+       LEFT JOIN users u ON u.id = ap.user_id
+       WHERE ap.id = $1`,
+      [row.partner_id]
+    );
+    const { rows: [bankRow] } = await client.query(
+      `SELECT id, bank_name, account_number, ifsc_code, account_holder_name FROM partner_bank_details
+       WHERE partner_id = $1 AND ($2::uuid IS NULL OR id = $2::uuid) ORDER BY is_primary DESC LIMIT 1`,
+      [row.partner_id, row.bank_account_id || null]
+    );
+    if (!bankRow) throw withdrawalError('This account has not registered bank details');
+
+    // Pay the account shown on the request, even if the owner edited their bank details afterwards
+    let accountNumber = row.account_number || bankRow.account_number;
+    if (accountNumber && accountNumber.includes(':')) {
+      const { decrypt } = require('../../utils/helpers/crypto');
+      accountNumber = decrypt(accountNumber);
+    }
+    const ifsc = row.ifsc_code || bankRow.ifsc_code;
+    if (!accountNumber || !ifsc) {
+      throw withdrawalError('A bank account number and IFSC are needed to pay this request. UPI-only accounts cannot be paid here.');
+    }
+
+    await client.query(`
+      UPDATE wallet_withdrawals SET
+        status = 'processing', payout_started_at = NOW(),
+        approved_by = COALESCE(approved_by, $1), approved_at = COALESCE(approved_at, NOW()),
+        processed_by = $1, processed_at = NOW(), admin_note = COALESCE($2, admin_note),
+        bank_account_id = $3, updated_at = NOW()
+      WHERE id = $4
+    `, [processedBy, adminNote, bankRow.id, row.id]);
+    await addWithdrawalEvent(client, row.id, 'RAZORPAY_PAYOUT_PROCESSING', repeat ? 'Checking the earlier payout with the bank' : 'Payout started', processedBy);
+    await syncWalletBalance(row.partner_id, client);
+    return { wr: row, owner: ownerRow, isRepeat: repeat, bank: { ...bankRow, account_number: accountNumber, ifsc_code: ifsc } };
+  });
+
+  const { createRazorpayContact, createRazorpayFundAccount, createRazorpayPayout } = require('../../utils/helpers/razorpay');
+  // TDS is withheld, so only the net amount goes to the bank. The wallet is debited the full amount.
+  const payable = Number(wr.net_amount) > 0 ? Number(wr.net_amount) : Number(wr.amount);
+
+  let payout;
+  try {
+    let contactId = wr.razorpay_contact_id;
+    let fundAccountId = wr.razorpay_fund_account_id;
+    if (!fundAccountId) {
+      if (!contactId) contactId = (await createRazorpayContact(owner, wr.id)).id;
+      fundAccountId = (await createRazorpayFundAccount(contactId, bank, wr.id)).id;
+      // Stored before paying: a repeat call must send exactly the same details
+      await query(
+        `UPDATE wallet_withdrawals SET razorpay_contact_id = $1, razorpay_fund_account_id = $2 WHERE id = $3`,
+        [contactId, fundAccountId, wr.id]
+      );
+    }
+    payout = await createRazorpayPayout(fundAccountId, payable, wr.id, payoutOptions);
+  } catch (err) {
+    // Give the request back only when the bank certainly did not pay
+    const notPaid = !isRepeat && !err.payoutUnknown;
+    await inTransaction(async (client) => {
+      const current = await lockWithdrawal(client, wr.id);
+      if (current.status !== 'processing') return; // the webhook already decided it
+      await client.query(
+        `UPDATE wallet_withdrawals SET status = $1, failure_reason = $2, updated_at = NOW() WHERE id = $3`,
+        [notPaid ? 'approved' : 'processing', err.message, wr.id]
+      );
+      await addWithdrawalEvent(client, wr.id, notPaid ? 'RAZORPAY_PAYOUT_FAILED' : 'RAZORPAY_PAYOUT_UNKNOWN', err.message, processedBy);
+      await syncWalletBalance(wr.partner_id, client);
+    });
+    throw withdrawalError(notPaid
+      ? `Payout not sent: ${err.message}`
+      : 'The bank did not confirm this payout. It stays in processing so it cannot be paid twice. Press Pay again in 2 minutes to check it.', 502);
+  }
+
+  const reference = payout.utr || payout.id;
+  const outcome = payout.status === 'processed' ? 'transferred'
+    : ['reversed', 'failed', 'rejected', 'cancelled'].includes(payout.status) ? 'failed'
+      : 'processing';
+
+  return inTransaction(async (client) => {
+    const current = await lockWithdrawal(client, wr.id);
+    const decided = current.status !== 'processing'; // the webhook can arrive before this reply is stored
+    const status = decided ? current.status : outcome;
+    await client.query(`
+      UPDATE wallet_withdrawals SET
+        status = $1::varchar, razorpay_payout_id = $2, utr = COALESCE($3, utr), bank_reference = COALESCE($4, bank_reference),
+        transferred_by = $5, transferred_at = CASE WHEN $1::varchar = 'transferred' THEN COALESCE(transferred_at, NOW()) ELSE transferred_at END,
+        failure_reason = CASE WHEN $1::varchar = 'failed' THEN COALESCE($6, failure_reason) ELSE NULL END, updated_at = NOW()
+      WHERE id = $7
+    `, [status, payout.id, payout.utr || null, payout.bank_reference || null, processedBy, payout.failure_reason || null, wr.id]);
+
+    if (!decided && status === 'transferred') {
+      await bookSettlement(client, current, {
+        reference, paymentMode: 'RazorpayX Payout', processedBy,
+        description: `Withdrawal payout transferred - UTR: ${reference}`
+      });
+    } else if (!decided && status === 'failed') {
+      await addWithdrawalEvent(client, wr.id, 'RAZORPAY_PAYOUT_FAILED', `Payout failed: ${payout.failure_reason || 'Processing failed'}`, processedBy);
+    }
+    await syncWalletBalance(wr.partner_id, client);
+    return { wr: current, status, utr: reference };
+  });
+};
+
+const notifyWithdrawalOutcome = async ({ wr, status, utr }, rejectionReason) => {
+  if (!['approved', 'rejected', 'transferred'].includes(status)) return;
+  try {
+    const { rows: [owner] } = await query(
+      `SELECT ap.first_name, u.id AS user_id, u.mobile
+       FROM partner_profiles ap JOIN users u ON u.id = ap.user_id WHERE ap.id = $1`,
+      [wr.partner_id]
+    );
+    if (!owner) return;
+    const sms = require('../../services/sms/sms.service');
+    const smsFailed = (e) => logger.error(`Withdrawal SMS failed: ${e.message}`);
+    if (status === 'rejected') {
+      await notify.withdrawalRejected(owner.user_id, wr.amount, rejectionReason);
+      if (owner.mobile) sms.sendWithdrawalFailedSms(owner.mobile, owner.first_name, wr.amount).catch(smsFailed);
+    } else {
+      await notify.withdrawalApproved(owner.user_id, wr.amount);
+      if (status === 'transferred' && owner.mobile) {
+        sms.sendPayoutReceiptSms(owner.mobile, owner.first_name, wr.net_amount || wr.amount, utr).catch(smsFailed);
+      }
+    }
+  } catch (e) {
+    logger.error('Withdrawal notify failed', { error: e.message });
+  }
+};
+
+const processWithdrawal = async (withdrawalId, action, processedBy, utrNumber = null, rejectionReason = null, adminNote = null, payoutOptions = {}) => {
+  try {
+    let result;
+    if (action === 'approve') result = await approveWithdrawal(withdrawalId, processedBy, adminNote);
+    else if (action === 'reject') result = await rejectWithdrawal(withdrawalId, processedBy, rejectionReason, adminNote);
+    else if (utrNumber) result = await recordManualPayout(withdrawalId, processedBy, utrNumber, adminNote);
+    else if (action === 'transfer') result = await payWithdrawal(withdrawalId, processedBy, adminNote, payoutOptions);
+    else throw withdrawalError(`Unknown withdrawal action: ${action}`);
+
+    await notifyWithdrawalOutcome(result, rejectionReason);
+    logger.info(`Withdrawal ${withdrawalId} action: ${action}, status: ${result.status}`);
+    return { success: true, status: result.status, utr: result.utr || null };
+  } catch (err) {
+    logger.error('processWithdrawal failed', err.message);
+    throw err;
   }
 };
 
@@ -1140,6 +1134,7 @@ const getWalletSummary = async (partnerId) => {
   }
 
   const actualPartnerId = partner.id;
+  const hasProfile = actualPartnerId !== partner.user_id;
   // Wallets/ledger rows may be keyed by either partner_profiles.id or users.id —
   // query both so balances aren't missed.
   const ownerIds = [...new Set([actualPartnerId, partner.user_id].filter(Boolean).map(String))];
@@ -1150,6 +1145,14 @@ const getWalletSummary = async (partnerId) => {
     ORDER BY (available_balance + COALESCE(hold_balance,0) + COALESCE(total_earned,0)) DESC NULLS LAST
     LIMIT 1
   `, [ownerIds]);
+
+  // An employee's wallet is opened by their first released incentive
+  if (!wallet && !hasProfile) {
+    return {
+      id: null, partner_id: null, total_earned: 0, total_withdrawn: 0, hold_balance: 0, available_balance: 0,
+      pending_balance: 0, withdrawn_balance: 0, override_balance: 0, locked_balance: 0, last_updated: null
+    };
+  }
 
   if (!wallet) {
     await query(`
@@ -1538,7 +1541,7 @@ const manualReleaseCommission = async (transactionId, processedBy, remarks = nul
     
     // 1. Get the ledger transaction (Use FOR UPDATE OF l to lock wallet_ledger only and avoid outer join lock error)
     const { rows: [ledgerTxn] } = await client.query(
-      `SELECT l.id, l.partner_id, l.credit, l.transaction_type, l.description, l.status, p.user_id
+      `SELECT l.id, l.partner_id, l.application_id, l.credit, l.transaction_type, l.description, l.status, p.user_id
        FROM wallet_ledger l
        LEFT JOIN partner_profiles p ON (p.id = l.partner_id OR p.user_id = l.partner_id)
        WHERE (l.id::text = $1::text OR l.reference_number = $1::text) FOR UPDATE OF l`,
@@ -1630,7 +1633,8 @@ const manualReleaseCommission = async (transactionId, processedBy, remarks = nul
     // count it AND the COMMISSION_RELEASE entry, doubling the partner's balance.
     // 'Hold Released' sits outside both the pending and released status sets.
     await client.query(`UPDATE wallet_ledger SET status = 'Hold Released' WHERE id = $1`, [ledgerTxn.id]);
-    if (ledgerTxn.application_id) {
+    // A team/override/referral share does not decide the application's own commission
+    if (ledgerTxn.application_id && ledgerTxn.transaction_type === 'PERSONAL_COMMISSION') {
       await client.query(`UPDATE applications SET commission_status = 'released' WHERE id = $1`, [ledgerTxn.application_id]);
     }
     await syncWalletBalance(ledgerTxn.partner_id, client);
@@ -1672,7 +1676,7 @@ const manualRejectCommission = async (transactionId, processedBy, remarks = null
     
     // 1. Get the ledger transaction (Use FOR UPDATE OF l to lock wallet_ledger only and avoid outer join lock error)
     const { rows: [ledgerTxn] } = await client.query(
-      `SELECT l.id, l.partner_id, l.credit, l.transaction_type, l.description, l.status, p.user_id
+      `SELECT l.id, l.partner_id, l.application_id, l.credit, l.transaction_type, l.description, l.status, p.user_id
        FROM wallet_ledger l
        LEFT JOIN partner_profiles p ON (p.id = l.partner_id OR p.user_id = l.partner_id)
        WHERE (l.id::text = $1::text OR l.reference_number = $1::text) FOR UPDATE OF l`,
@@ -1760,7 +1764,8 @@ const manualRejectCommission = async (transactionId, processedBy, remarks = null
 
     // 4. Sync Wallet Balance and update original ledger record status
     await client.query(`UPDATE wallet_ledger SET status = 'Rejected' WHERE id = $1`, [ledgerTxn.id]);
-    if (ledgerTxn.application_id) {
+    // A team/override/referral share does not decide the application's own commission
+    if (ledgerTxn.application_id && ledgerTxn.transaction_type === 'PERSONAL_COMMISSION') {
       await client.query(`UPDATE applications SET commission_status = 'rejected' WHERE id = $1`, [ledgerTxn.application_id]);
     }
     await syncWalletBalance(ledgerTxn.partner_id, client);
@@ -1896,6 +1901,9 @@ module.exports = {
   creditCommission,
   releaseCommission,
   processWithdrawal,
+  lockWithdrawal,
+  bookSettlement,
+  syncTransactionTable,
   getWalletSummary,
   adminAdjustWallet,
   syncWalletBalance,

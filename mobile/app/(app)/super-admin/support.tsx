@@ -10,6 +10,7 @@ import {
   TextInput,
   Modal,
   Alert,
+  Linking,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -101,6 +102,8 @@ export default function SuperAdminSupportScreen() {
       (t.subject || t.title || '').toLowerCase().includes(q) ||
       (t.message || t.description || '').toLowerCase().includes(q) ||
       fullName.includes(q) ||
+      String(t.mobile || '').includes(q) ||
+      String(t.partner_email || '').toLowerCase().includes(q) ||
       String(t.partner_code || '').toLowerCase().includes(q) ||
       tktId.includes(q) ||
       String(t.id || '').toLowerCase().includes(q)
@@ -120,12 +123,11 @@ export default function SuperAdminSupportScreen() {
     setUpdating(true);
     try {
       const id = selectedTicket.id || selectedTicket._id;
-      await updateTicketStatus(id, newStatus.toLowerCase(), responseNotes);
+      // Reply first: the backend sets a ticket to in_progress whenever support replies
       if (responseNotes.trim()) {
-        try {
-          await apiClient.post(`/support/tickets/${id}/reply`, { message: responseNotes.trim() });
-        } catch {}
+        await apiClient.post(`/support/tickets/${id}/reply`, { message: responseNotes.trim() });
       }
+      await updateTicketStatus(id, newStatus.toLowerCase());
       Alert.alert(
         i18n.t('app_app_super_admin_support.alert_success', 'Success'),
         i18n.t('app_app_super_admin_support.alertmsg_ticket_updated_successfully', 'Ticket updated successfully.')
@@ -134,7 +136,7 @@ export default function SuperAdminSupportScreen() {
       setSelectedTicket(null);
       loadTickets(true);
     } catch (err: any) {
-      Alert.alert('Error', err.message || 'Failed to update ticket');
+      Alert.alert('Error', err?.response?.data?.message || err.message || 'Failed to update ticket');
     } finally {
       setUpdating(false);
     }
@@ -167,7 +169,7 @@ export default function SuperAdminSupportScreen() {
       await apiClient.post(`/support/tickets/${id}/reply`, { message: replyText.trim() });
       setDetailReplies((prev) => [
         ...prev,
-        { message: replyText.trim(), sender: 'support', created_at: new Date().toISOString() },
+        { message: replyText.trim(), sender: 'admin', sent_at: new Date().toISOString() },
       ]);
       setReplyText('');
       loadTickets(true);
@@ -322,6 +324,9 @@ export default function SuperAdminSupportScreen() {
                       </View>
                     </View>
 
+                    {(item.mobile || item.partner_email) && (
+                      <Text style={styles.metaText}>{[item.mobile, item.partner_email].filter(Boolean).join(' • ')}</Text>
+                    )}
                     <View style={styles.cardFooter}>
                       <TouchableOpacity style={styles.replyBtn} onPress={() => openDetail(item)}>
                         <Icon name="message-square" size={14} color={themeC.primary} />
@@ -425,6 +430,19 @@ export default function SuperAdminSupportScreen() {
                 <Text style={styles.bold}>From: </Text>
                 {`${detailTicket?.first_name || ''} ${detailTicket?.last_name || ''}`.trim() || detailTicket?.user_name || detailTicket?.customer_name || 'User'}
               </Text>
+              {!!detailTicket?.mobile && (
+                <Text style={[styles.queryPreview, { color: themeC.primary }]} onPress={() => Linking.openURL(`tel:${detailTicket.mobile}`)}>
+                  Call {detailTicket.mobile}
+                </Text>
+              )}
+              {!!detailTicket?.partner_email && (
+                <Text style={[styles.queryPreview, { color: themeC.primary }]} onPress={() => Linking.openURL(`mailto:${detailTicket.partner_email}`)}>
+                  Email {detailTicket.partner_email}
+                </Text>
+              )}
+              {!!detailTicket && !detailTicket.partner_id && (
+                <Text style={styles.detailEmpty}>This person cannot see replies written here. Please call or email them.</Text>
+              )}
               <Text style={styles.detailMessage}>{detailTicket?.message || detailTicket?.description}</Text>
 
               <ScrollView style={{ maxHeight: 220, marginVertical: 10 }}>
@@ -432,7 +450,7 @@ export default function SuperAdminSupportScreen() {
                   <Text style={styles.detailEmpty}>No replies yet</Text>
                 ) : (
                   detailReplies.map((r: any, i: number) => {
-                    const isAdminReply = r.sender === 'support' || r.is_admin || r.sender_role === 'SUPER_ADMIN';
+                    const isAdminReply = r.sender === 'admin' || r.is_admin || r.sender_role === 'SUPER_ADMIN';
                     return (
                       <View
                         key={r.id || i}
@@ -445,7 +463,7 @@ export default function SuperAdminSupportScreen() {
                           {r.message || r.text || r.content}
                         </Text>
                         <Text style={[styles.replyBubbleTime, isAdminReply && { color: 'rgba(255,255,255,0.75)' }]}>
-                          {r.created_at ? new Date(r.created_at).toLocaleString('en-IN') : ''}
+                          {r.sent_at ? new Date(r.sent_at).toLocaleString('en-IN') : ''}
                         </Text>
                       </View>
                     );

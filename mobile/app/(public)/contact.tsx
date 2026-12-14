@@ -34,21 +34,20 @@ export default function ContactScreen() {
       Alert.alert(i18n.t('app_public_contact.alert_required','Required'), i18n.t('app_public_contact.alertmsg_please_fill_in_all_fields_befo','Please fill in all fields before sending.'));
       return;
     }
+    const contact = emailOrPhone.trim();
+    const isEmail = contact.includes('@');
+    const mobile = contact.replace(/[\s()-]/g, '').replace(/^(\+?91|0)(?=[6-9]\d{9}$)/, '');
+    if (isEmail ? !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact) : !/^[6-9]\d{9}$/.test(mobile)) {
+      Alert.alert('Check your contact details', 'Enter a valid email address or 10-digit mobile number.');
+      return;
+    }
     setSubmitting(true);
     try {
-      await apiClient.post('/support/tickets', {
-        subject: subject.trim() || 'General Inquiry from Mobile App',
-        message: `Name: ${name}\nContact: ${emailOrPhone}\n\n${message}`,
-        category: 'Inquiry',
-        priority: 'Medium',
-      }).catch(async () => {
-        // Fallback endpoint
-        return await apiClient.post('/support/tickets/public-contact', {
-          name,
-          emailOrPhone,
-          subject,
-          message,
-        });
+      await apiClient.post('/support/tickets/public-contact', {
+        fullName: name.trim(),
+        ...(isEmail ? { email: contact } : { mobile }),
+        subject: subject.trim() || undefined,
+        description: message.trim(),
       });
 
       Alert.alert(i18n.t('app_public_contact.alert_message_sent','Message Sent'), i18n.t('app_public_contact.alertmsg_thank_you_our_support_desk_ha','Thank you! Our support desk has received your message and will respond shortly.'));

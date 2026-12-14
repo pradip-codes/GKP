@@ -50,7 +50,7 @@ export default function MyIncentives() {
   const renderStatusBadge = (st) => {
     const s = String(st || 'PENDING').toUpperCase();
     if (['PAID', 'COMPLETED', 'RELEASE', 'RELEASED'].includes(s)) {
-      return <span style={{ padding: '4px 10px', borderRadius: '12px', fontSize: '11px', fontWeight: 800, background: '#10B98120', color: '#10B981', border: '1px solid #10B98140' }}>PAID / RELEASED</span>;
+      return <span style={{ padding: '4px 10px', borderRadius: '12px', fontSize: '11px', fontWeight: 800, background: '#10B98120', color: '#10B981', border: '1px solid #10B98140' }}>RELEASED</span>;
     } else if (['PENDING', 'HOLD', 'ON_HOLD', 'HELD', 'HELD_APPFILE_PENDING', 'HELD_TARGET_PENDING'].includes(s)) {
       return <span style={{ padding: '4px 10px', borderRadius: '12px', fontSize: '11px', fontWeight: 800, background: '#F59E0B20', color: '#F59E0B', border: '1px solid #F59E0B40' }}>PENDING</span>;
     } else if (s === 'IN_REVIEW') {
@@ -82,6 +82,13 @@ export default function MyIncentives() {
               <h1 style={{ fontSize: isMobile ? '20px' : '26px', fontWeight: 900, color: C.text, margin: 0 }}>My Incentives & Earnings</h1>
             </div>
           </div>
+
+          <button
+            onClick={() => navigate('/employee/wallet')}
+            style={{ marginLeft: 'auto', padding: '10px 16px', borderRadius: '12px', border: 'none', background: C.teal, color: '#FFF', fontSize: '13px', fontWeight: 800, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', width: isMobile ? '100%' : 'auto' }}
+          >
+            <FaMoneyBillWave /> My Wallet & Withdraw
+          </button>
 
           {/* View Switcher */}
           <div style={{ display: 'flex', gap: '6px', background: C.card, padding: '4px', borderRadius: '12px', border: `1px solid ${C.border}`, flexWrap: 'wrap', width: isMobile ? '100%' : 'auto' }}>
@@ -129,7 +136,7 @@ export default function MyIncentives() {
               <FaCoins />
             </div>
             <div>
-              <span style={{ fontSize: '12px', color: C.textMid, fontWeight: 700, display: 'block' }}>Total Paid Earnings</span>
+              <span style={{ fontSize: '12px', color: C.textMid, fontWeight: 700, display: 'block' }}>Total Released</span>
               <div style={{ fontSize: '22px', fontWeight: 900, color: '#10B981' }}>{formatINR(stats.total_paid)}</div>
             </div>
           </div>

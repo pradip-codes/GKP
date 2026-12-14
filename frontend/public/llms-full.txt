@@ -32,7 +32,7 @@ yohesa/
 │   │   │   ├── partner/         # Partner portal, referral tree, marketing kits, team hierarchy
 │   │   │   ├── payroll/         # Salary slips, incentives, TDS, bank export formats
 │   │   │   ├── super-admin/     # System configuration, role assignment, financial reconciliation
-│   │   │   └── travel-utilities/# BBPS utilities, recharges, bill payments, bus/flight booking
+│   │   │   └── travel-utilities/# Placeholder for recharge, BBPS and travel (not connected)
 │   │   ├── routes/              # Central route index (mounted at /api/v1)
 │   │   ├── services/            # Shared AWS, notification, SMS, cache services
 │   │   ├── utils/               # Sanitizers, token generators, formatters
@@ -41,15 +41,14 @@ yohesa/
 ├── frontend/
 │   ├── public/                  # Static assets, locales, favicon, robots.txt, sitemap.xml, llms.txt
 │   ├── src/
-│   │   ├── assets/              # Branding, icons, imagery
-│   │   ├── components/          # Reusable UI primitives, modals, tables, charts, navigation bars
-│   │   ├── context/             # React context providers (AuthContext, ThemeContext)
-│   │   ├── layouts/             # PublicLayout, PartnerLayout, AdminLayout, EmployeeLayout, SuperAdminLayout
-│   │   ├── pages/               # Route components grouped by portal and public features
-│   │   ├── services/            # Axios API client, interceptors, endpoints
-│   │   ├── store/               # Zustand global state slices
-│   │   ├── App.jsx              # Application router configuration
-│   │   └── main.jsx             # React 19 root bootstrap
+│   │   ├── app/                 # App.jsx, i18n setup, Zustand stores
+│   │   ├── components/          # Shared UI components
+│   │   ├── contexts/            # React context providers
+│   │   ├── layouts/             # Panel layouts
+│   │   ├── modules/             # Pages grouped by panel and feature
+│   │   ├── routes/              # AppRoutes.jsx, ProtectedRoute.jsx
+│   │   ├── services/            # API clients
+│   │   └── main.jsx             # React entry point
 │   └── package.json
 ├── mobile/
 │   ├── app/                     # Expo Router file-based navigation
@@ -71,20 +70,20 @@ yohesa/
 Authentication supports multiple identity types across one unified endpoint (`/api/v1/auth/login`):
 - **Identities**: Email address, 10-digit Indian mobile number, or internal Employee Code (e.g., `GKP-EMP-001`).
 - **Tokens**: Dual-token architecture using HTTP-only Secure SameSite Cookies or Bearer Authorization headers:
-  - Access Token: Short-lived JWT (15–60 minutes) containing `userId`, `role`, `designation`, and `email`.
-  - Refresh Token: Long-lived cryptographically signed token (7–30 days) stored in database with rotation.
+  - Access Token: JWT, lifetime set by `JWT_EXPIRES_IN` (code default 7 days), containing `userId`, `role`, `designation`, and `email`.
+  - Refresh Token: JWT in an HTTP-only cookie, lifetime set by `JWT_REFRESH_EXPIRES_IN` (code default 30 days).
 
 ### Progressive Security Lockout Algorithm
 To protect against brute-force attacks while preserving employee operational efficiency:
 1. **Initial Attempts (1 to 2 failures)**: User is notified of invalid credentials; failed counter increments in `users.failed_login_attempts`.
 2. **Third Failure (3 attempts)**: Trigger progressive cooldown:
-   - Sets `users.password_lockout_until = NOW() + INTERVAL '2 minutes'`.
+   - Sets `users.locked_until = NOW() + INTERVAL '2 minutes'`.
    - Returns HTTP 429: `"Maximum password attempts reached. Please log in using OTP or wait 2 minutes."`
 3. **OTP Emergency Bypass**:
-   - The user can instantly request a one-time password via MSG91 SMS (`/api/v1/auth/request-otp` and `/api/v1/auth/verify-otp`).
-   - Logging in via verified OTP immediately bypasses any active password lockout timer and resets `failed_login_attempts = 0` and `password_lockout_until = NULL` across all matched identity records.
+   - The user can instantly request a one-time password via MSG91 SMS (`/api/v1/auth/send-otp` and `/api/v1/auth/verify-otp`).
+   - Logging in via verified OTP immediately bypasses any active password lockout timer and resets `failed_login_attempts = 0` and `locked_until = NULL` across all matched identity records.
 4. **Successful Password Login**:
-   - Immediately clears `failed_login_attempts = 0` and `password_lockout_until = NULL`.
+   - Immediately clears `failed_login_attempts = 0` and `locked_until = NULL`.
 
 ---
 
@@ -120,7 +119,7 @@ Within `ADMIN` and `EMPLOYEE` roles, operators are restricted to dedicated funct
 The platform enforces strict location-verified attendance for physical office personnel:
 
 ### Key Constants & Rules
-- **Pune Main Office Geofence Polygon**: Defined by 4 precise GPS coordinates in `backend/src/modules/attendance/geofence.service.js`:
+- **Pune Main Office Geofence Polygon**: Defined by 4 precise GPS coordinates in `backend/src/services/geofence/buildingGeofence.service.js`:
   1. `(18.6195302, 73.8747686)`
   2. `(18.6196235, 73.8748301)`
   3. `(18.6194721, 73.8749892)`
@@ -152,7 +151,7 @@ Central entry point: `backend/src/routes/index.js`.
 | `/wallet` | `modules/wallet/route.js` | Partner wallet balance, ledger, withdrawal requests, Razorpay | Partner / Super Admin |
 | `/messenger` | `modules/messenger/messenger.routes.js` | Real-time internal team messaging, SSE streams, attachment upload | Authenticated Users |
 | `/customer-portal` | `modules/customer/customer_portal.routes.js` | Customer public tracking, OTP-authenticated loan tracking | Public / Customer OTP |
-| `/travel-utilities`| `modules/travel-utilities/routes.js` | BBPS utility bills, recharges, flight/bus bookings, commissions | Partner / Employee |
+| `/travel-utilities`| `modules/travel-utilities/routes.js` | Placeholder; records entries only, no provider connected | Partner / Employee |
 | `/super-admin` | `modules/super-admin/route.js` | Global configs, audit logs, bank creation, commission matrices | Super Admin only |
 
 ---
@@ -162,19 +161,13 @@ Central entry point: `backend/src/routes/index.js`.
 Primary database: PostgreSQL. Complete schema reference in `documentation/DATABASE_SCHEMA.md`.
 
 ### Core Tables
-1. `users`:
-   - Columns: `id (UUID PK)`, `email`, `mobile`, `password_hash`, `role (user_role enum)`, `designation`, `is_active`, `failed_login_attempts (INT)`, `password_lockout_until (TIMESTAMPTZ)`, `created_at`, `updated_at`.
-2. `applications`:
-   - Columns: `id (UUID PK)`, `application_number`, `user_id`, `partner_id`, `product_id`, `bank_id`, `customer_name`, `customer_mobile`, `customer_email`, `pan_number`, `status`, `stage`, `curing_designation`, `vkyc_stage`, `bio_stage`, `digilocker_stage`, `metadata (JSONB)`.
-3. `physical_application_details`:
-   - Linked 1-to-1 with `applications` via `application_id`.
-   - Columns: `pan_number` (Note: never query `pad.pan`), `full_name`, `mobile`, `bank_application_number`, `vkyc_url`, `user_remark`, `kyc_remarks`, `current_address_manual`, `office_address_manual`, `soft_approval_status`.
-4. `employee_profiles`:
-   - Columns: `id`, `user_id`, `employee_id (code)`, `full_name`, `department`, `designation`, `profile_photo_url`, `office_branch_id`, `geofence_id`.
-5. `attendance_logs`:
-   - Columns: `id`, `employee_id`, `punch_type (IN/OUT)`, `latitude`, `longitude`, `accuracy_meters`, `geofence_status (ACCEPTED/LOCATION_MISMATCH/LOW_ACCURACY)`, `face_match_confidence`, `created_at`.
-6. `wallet_transactions`:
-   - Columns: `id`, `wallet_id`, `user_id`, `amount`, `transaction_type (CREDIT/DEBIT)`, `status`, `reference_id`, `description`, `created_at`.
+Column lists are in the schema document; do not guess column names.
+1. `users`: login identity, role, designation, `failed_login_attempts`, `locked_until`.
+2. `applications`: main application record and status.
+3. `physical_application_details`: extended application data linked by `application_id`. Use `pan_number`, never `pan`.
+4. `employees`: staff records, including `offered_salary`.
+5. `employee_attendance` and `attendance_verification_sessions`: daily attendance and face/location checks.
+6. `partner_wallets`, `wallet_ledger`, `wallet_transactions`, `wallet_withdrawals`: balances, ledger entries and withdrawals.
 
 ### Developer Safety Rules for SQL
 - **No Non-Existent Columns**: Always verify columns against `documentation/DATABASE_SCHEMA.md`. For example, `physical_application_details` contains `pan_number` (NOT `pan`), and `applications` does not possess direct `assigned_to` (use JSONB or `application_employee_assignments`).
