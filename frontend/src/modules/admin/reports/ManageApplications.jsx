@@ -15,6 +15,7 @@ import AssignSalesExecutiveModal from './AssignSalesExecutiveModal';
 import ExportApplicationsModal from '../../../components/Admin/ExportApplicationsModal';
 import LoadingLogo from '../../../components/Loader/LoadingLogo';
 import { useAuthStore } from '../../../app/store/authStore';
+import { canExportData } from '../../../utils/subAdminUtils';
 import { useLocalStorageCache } from '../../../hooks/useLocalStorageCache';
 import {
   CURING_DESIGNATION_BADGES,
@@ -26,6 +27,7 @@ export default function ManageApplications() {
   const S = makeS(C);
 
   const user = useAuthStore((state) => state.user);
+  const canExport = canExportData(user);
   const userRole = (user?.role || '').toUpperCase();
   const userDesignation = (user?.designation || '').toUpperCase();
   const isSuperAdmin = userRole === 'SUPER_ADMIN' || userRole === 'SUPERADMIN';
@@ -54,7 +56,7 @@ export default function ManageApplications() {
     'PHYSICAL_CURABLE_OPERATOR', 'PHYSICAL CURABLE OPERATOR', 'DIGITAL_CURABLE_OPERATOR', 'DIGITAL CURABLE OPERATOR',
     'EMAIL_CURABLE_OPERATOR', 'EMAIL CURABLE OPERATOR'
   ].some(t => userRole === t || userRole.includes(t) || userDesignation.includes(t));
-  const isOpsHead = ['SUPER_ADMIN', 'ADMIN', 'OPERATIONS_HEAD', 'OPERATIONAL_HEAD'].includes(userRole) && !isOpsOperator;
+  const isOpsHead = ['SUPER_ADMIN', 'SUB_ADMIN', 'ADMIN', 'OPERATIONS_HEAD', 'OPERATIONAL_HEAD'].includes(userRole) && !isOpsOperator;
   const isOpsHeadOrSuperAdmin = isOpsHead || isOpsOperator;
 
   // Verification Modal State
@@ -130,7 +132,7 @@ export default function ManageApplications() {
           return;
         }
 
-        const isAdminUser = ['ADMIN', 'SUPER_ADMIN'].includes(userRole);
+        const isAdminUser = ['ADMIN', 'SUPER_ADMIN', 'SUB_ADMIN'].includes(userRole);
         const [pRes, eRes] = await Promise.all([
           isAdminUser ? api.get('/admin/partners', { params: { limit: 1000 } }).catch(() => null) : Promise.resolve(null),
           api.get('/employees', { params: { limit: 1000 } }).catch(() => null)
@@ -735,6 +737,7 @@ export default function ManageApplications() {
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          {canExport && (
           <button
             onClick={() => setIsExportModalOpen(true)}
             style={{
@@ -745,6 +748,7 @@ export default function ManageApplications() {
             <MdDownload size={18} />
             <span>Export CSV</span>
           </button>
+          )}
 
           {/* Filter button given to the right side of Export CSV */}
           <button

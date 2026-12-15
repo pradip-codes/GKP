@@ -53,7 +53,7 @@ export default function EmployeeReferralManagement() {
   const user = useAuthStore((state) => state.user);
   const role = String(user?.role || '').toUpperCase();
   const isEmployee = role === 'EMPLOYEE';
-  const isSuperAdmin = role === 'SUPER_ADMIN';
+  const isSuperAdmin = ['SUPER_ADMIN', 'SUB_ADMIN'].includes(role);
 
   const [referrals, setReferrals] = useState([]);
   const [summary, setSummary] = useState({

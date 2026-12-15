@@ -8,6 +8,7 @@ import {
   FaArrowRight
 } from 'react-icons/fa';
 import api from '../../services/api';
+import { canExportData } from '../../utils/subAdminUtils';
 import { ACTIVE_BRANCHES } from '../../constants/branches';
 
 const MONO_FONT = "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace";
@@ -15,7 +16,8 @@ const MONO_FONT = "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monosp
 export default function HRDashboard() {
   const { C } = useTheme();
   const user = useAuthStore((state) => state.user);
-  const isSuperAdmin = user?.role === 'SUPER_ADMIN';
+  const isSuperAdmin = ['SUPER_ADMIN', 'SUB_ADMIN'].includes(user?.role);
+  const canExport = canExportData(user);
   
   // Tab state: 'candidates' or 'hr_team'
   const [activeTab, setActiveTab] = useState('candidates');
@@ -1409,9 +1411,11 @@ export default function HRDashboard() {
                   <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', gap: '12px' }}>
                     <FaFileAlt style={{ fontSize: '40px', color: C.textMid }} />
                     <div style={{ fontSize: '13px', color: C.textMid }}>Preview not available for this file type.</div>
+                    {canExport && (
                     <a href={resumePreview.url} target="_blank" rel="noreferrer" style={{ fontSize: '13px', fontWeight: 700, color: '#fff', background: C.teal || '#047857', padding: '9px 20px', borderRadius: '8px', textDecoration: 'none' }}>
                       Download / Open Resume
                     </a>
+                    )}
                   </div>
                 )}
               </div>

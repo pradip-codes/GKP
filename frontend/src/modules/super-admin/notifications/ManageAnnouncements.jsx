@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import api from '../../../services/api';
+import { useAuthStore } from '../../../app/store/authStore';
+import { canExportData } from '../../../utils/subAdminUtils';
 import { useTheme, makeS } from '../../../contexts/ThemeContext';
 import { 
   MdAnnouncement, MdDrafts, MdSend, MdHistory, 
@@ -35,6 +37,8 @@ const EMPLOYEE_DESIGNATIONS = [
 export default function ManageAnnouncements() {
   const { C } = useTheme();
   const S = makeS(C);
+  const user = useAuthStore((s) => s.user);
+  const canExport = canExportData(user);
 
   const [isMobile, setIsMobile] = useState(typeof window !== 'undefined' && window.innerWidth < 768);
   useEffect(() => {
@@ -516,9 +520,11 @@ export default function ManageAnnouncements() {
                 />
               </div>
 
+              {canExport && (
               <button onClick={exportReport} style={{ ...S.btn('outline'), display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12.5px' }}>
                 <MdFileDownload size={16} /> Export CSV
               </button>
+              )}
             </div>
 
             {/* Announcements Dynamic Table */}
@@ -662,9 +668,11 @@ export default function ManageAnnouncements() {
                   <MdSend /> Direct Broadcast Alert
                 </button>
 
+                {canExport && (
                 <button onClick={exportReport} style={{ ...S.btn('outline'), width: '100%', justifyContent: 'flex-start', gap: '8px', fontSize: '13px' }}>
                   <MdFileDownload /> Export Full Report
                 </button>
+                )}
               </div>
             </div>
 

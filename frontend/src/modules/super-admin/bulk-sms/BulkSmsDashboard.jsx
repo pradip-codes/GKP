@@ -30,10 +30,12 @@ import {
 import api from '../../../services/api';
 import { useTheme } from '../../../contexts/ThemeContext';
 import { useAuthStore } from '../../../app/store/authStore';
+import { canExportData } from '../../../utils/subAdminUtils';
 
 export default function BulkSmsDashboard({ defaultTab }) {
   const { C, isDark } = useTheme();
   const user = useAuthStore((state) => state.user);
+  const canExport = canExportData(user);
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -3179,6 +3181,7 @@ export default function BulkSmsDashboard({ defaultTab }) {
                               <FaEye size={12} style={{ marginRight: '4px' }} />
                               View
                             </button>
+                            {canExport && (
                             <button
                               type="button"
                               onClick={() => handleExportCsv(c.id)}
@@ -3196,6 +3199,7 @@ export default function BulkSmsDashboard({ defaultTab }) {
                               <FaDownload size={11} style={{ marginRight: '4px' }} />
                               Report
                             </button>
+                            )}
                           </div>
                         </td>
                       </tr>
@@ -3494,6 +3498,7 @@ export default function BulkSmsDashboard({ defaultTab }) {
                 <h4 style={{ fontSize: '14px', fontWeight: '600', color: C.text, margin: 0 }}>
                   Recipient Delivery Log
                 </h4>
+                {canExport && (
                 <button
                   type="button"
                   onClick={() => handleExportCsv(selectedCampaignForModal.id)}
@@ -3514,6 +3519,7 @@ export default function BulkSmsDashboard({ defaultTab }) {
                   <FaDownload size={11} />
                   Export Report (CSV)
                 </button>
+                )}
               </div>
 
               <div style={{ maxHeight: '240px', overflowY: 'auto', border: `1px solid ${C.border}`, borderRadius: '8px' }}>

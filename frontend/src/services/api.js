@@ -88,8 +88,46 @@ export function clearAccessToken() {
   }
 }
 
+// ── SUB_ADMIN download/export guard (client-side UX block) ──────────────────
+// The backend enforces this authoritatively (403 SUB_ADMIN_EXPORT_RESTRICTED);
+// this interceptor just fails fast with a clear message before the request
+// leaves the browser. Role is read from the JWT payload (unverified decode —
+// the backend still verifies the token).
+const SUB_ADMIN_EXPORT_PATH_RE = /export|download|\.pdf|excel|csv|appointment-letter|\/media\/|\/attachments?\//i;
+// JSON data endpoints that happen to contain "export" in the path — they do
+// not produce files and must stay reachable (same allowlist as the backend).
+const SUB_ADMIN_EXPORT_ALLOWED_RE = /\/reports\/(export-partners|partners-export)\/?(\?|$)/i;
+const getTokenRole = () => {
+  try {
+    const t = getAccessToken();
+    if (!t) return null;
+    const payload = JSON.parse(atob(t.split('.')[1]));
+    return String(payload?.role || '').toUpperCase();
+  } catch (_) {
+    return null;
+  }
+};
+
 // ── Request: attach access token ──────────────────────────────────────────────
 api.interceptors.request.use((config) => {
+  if (
+    SUB_ADMIN_EXPORT_PATH_RE.test(config.url || '') &&
+    !SUB_ADMIN_EXPORT_ALLOWED_RE.test(config.url || '') &&
+    getTokenRole() === 'SUB_ADMIN'
+  ) {
+    return Promise.reject({
+      response: {
+        status: 403,
+        data: {
+          success: false,
+          code: 'SUB_ADMIN_EXPORT_RESTRICTED',
+          message: 'Download and export actions are restricted for Sub Admin',
+        },
+      },
+      message: 'Download and export actions are restricted for Sub Admin',
+    });
+  }
+
   const isBackground = Boolean(
     config.skipLoader || 
     config.url?.includes('/notifications') || 

@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useTheme } from '../../../contexts/ThemeContext';
 import api from '../../../services/api';
+import { useAuthStore } from '../../../app/store/authStore';
+import { canExportData } from '../../../utils/subAdminUtils';
 import {
   Shield, CheckCircle, AlertTriangle, AlertCircle, Search, Filter,
   Download, RefreshCw, Eye, Layers, GitCompare, Lock, Unlock,
@@ -10,6 +12,8 @@ import {
 
 export default function DesignationRulesAudit() {
   const { C, isDark } = useTheme();
+  const user = useAuthStore((state) => state.user);
+  const canExport = canExportData(user);
 
   // Primary API state
   const [loading, setLoading] = useState(true);
@@ -216,6 +220,7 @@ export default function DesignationRulesAudit() {
             <span>Re-Audit</span>
           </button>
 
+          {canExport && (
           <button
             onClick={handleExportCSV}
             style={{
@@ -227,6 +232,7 @@ export default function DesignationRulesAudit() {
             <Download size={15} />
             <span>Export CSV</span>
           </button>
+          )}
         </div>
       </div>
 

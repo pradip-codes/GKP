@@ -2,11 +2,15 @@ import React, { useState, useEffect } from 'react';
 import api from "../../../services/api";
 import { useTheme, makeS } from "../../../contexts/ThemeContext";
 import { Icons } from "../../../components/Icon/PartnerIcons";
+import { useAuthStore } from "../../../app/store/authStore";
+import { canExportData } from "../../../utils/subAdminUtils";
 import { MdDownload, MdPictureAsPdf, MdRefresh, MdCheckCircle, MdCancel, MdSearch, MdClose, MdContentCopy } from 'react-icons/md';
 
 export default function ManageWithdrawals() {
   const { C } = useTheme();
   const S = makeS(C);
+  const user = useAuthStore((state) => state.user);
+  const canExport = canExportData(user);
 
   // Listing State
   const [withdrawals, setWithdrawals] = useState([]);
@@ -137,9 +141,11 @@ export default function ManageWithdrawals() {
           <h2 style={{ fontSize: "24px", fontWeight: 800, color: C.text, margin: 0 }}>Payout & Settlement Management</h2>
           <p style={{ fontSize: "13px", color: C.textLight, margin: "4px 0 0 0" }}>Process pending payouts, calculate Sec 194H TDS deductions, verify bank accounts & retry failed disbursements.</p>
         </div>
+        {canExport && (
         <button onClick={handleExportSettlementCSV} style={{ ...S.btn('primary'), background: `linear-gradient(135deg, ${C.primary}, ${C.primaryDark})`, padding: '10px 18px', borderRadius: '10px', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '6px' }}>
           <MdDownload size={18} /> Export Settlement CSV
         </button>
+        )}
       </div>
 
       {/* Tabs / Filter Options */}

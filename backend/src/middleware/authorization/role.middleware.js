@@ -25,8 +25,10 @@ const roleCheck = (...allowedRoles) => {
     }
 
     const userRole = String(req.user.role || '').toUpperCase();
+    // SUB_ADMIN mirrors SUPER_ADMIN: it satisfies any check that allows SUPER_ADMIN.
+    const effectiveRole = userRole === 'SUB_ADMIN' ? 'SUPER_ADMIN' : userRole;
 
-    if (!allowedUpper.includes(userRole)) {
+    if (!allowedUpper.includes(userRole) && !allowedUpper.includes(effectiveRole)) {
       return res.status(403).json({
         success: false,
         message: `Access denied for role: ${req.user.role}. Required: ${allowedUpper.join(' | ')}`

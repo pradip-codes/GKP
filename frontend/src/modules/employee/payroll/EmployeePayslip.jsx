@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useTheme } from '../../../contexts/ThemeContext';
+import { useAuthStore } from '../../../app/store/authStore';
+import { canExportData } from '../../../utils/subAdminUtils';
 import api from '../../../services/api';
 import yohesaLogo from '../../../assets/yohesa-logo.png';
 import {
@@ -32,6 +34,8 @@ function formatReqDate(value) {
 
 export default function EmployeePayslip() {
   const { C } = useTheme();
+  const user = useAuthStore((s) => s.user);
+  const canExport = canExportData(user);
 
   const [payslips, setPayslips] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
@@ -296,7 +300,7 @@ export default function EmployeePayslip() {
                       <div style={{ color: '#B91C1C', fontSize: '11.5px', marginTop: '3px' }}>HR note: {request.review_note}</div>
                     )}
                   </div>
-                  {reqSt === 'APPROVED' && (
+                  {reqSt === 'APPROVED' && canExport && (
                     <button
                       type="button"
                       onClick={() => handleDownloadRequestPdf(request)}
@@ -350,12 +354,14 @@ export default function EmployeePayslip() {
             <FaPrint style={{ fontSize: '12px' }} /> Print
           </button>
 
+          {(!(selected?.requestStatus === 'APPROVED' || selected?.payrollStatus === 'PAID') || canExport) && (
           <button
             onClick={selected?.requestStatus === 'APPROVED' || selected?.payrollStatus === 'PAID' ? handleDownload : handleRequest}
             style={{ display: 'flex', alignItems: 'center', gap: '6px', background: '#008A60', border: 'none', borderRadius: '12px', padding: '9px 16px', color: '#FFFFFF', fontSize: '13px', fontWeight: 700, cursor: 'pointer' }}
           >
             {selected?.requestStatus === 'APPROVED' || selected?.payrollStatus === 'PAID' ? <><FaDownload style={{ fontSize: '12px' }} /> Download PDF</> : <><FaPaperPlane style={{ fontSize: '12px' }} /> Request Payslip</>}
           </button>
+          )}
         </div>
       </div>
 

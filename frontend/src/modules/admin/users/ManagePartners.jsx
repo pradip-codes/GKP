@@ -3,11 +3,13 @@ import api from "../../../services/api";
 import { useTheme, makeS } from "../../../contexts/ThemeContext";
 import { Icons } from "../../../components/Icon/PartnerIcons";
 import { useAuthStore } from "../../../app/store/authStore";
+import { canExportData } from "../../../utils/subAdminUtils";
 
 export default function ManagePartners() {
   const { C } = useTheme();
   const S = makeS(C);
   const user = useAuthStore((state) => state.user);
+  const canExport = canExportData(user);
 
   const [isMobile, setIsMobile] = useState(typeof window !== 'undefined' ? window.innerWidth < 768 : false);
 
@@ -124,7 +126,7 @@ export default function ManagePartners() {
   }, [pageProcessed, kycStatus, accountStatus]);
 
   useEffect(() => {
-    if (user?.role === "SUPER_ADMIN" || user?.role === "ADMIN") {
+    if (['SUPER_ADMIN', 'SUB_ADMIN', 'ADMIN'].includes(user?.role)) {
       api.get("/admin/partners", { params: { limit: 1000 } })
         .then((res) => {
           if (res.data?.success) setAllPartnersList(res.data.data);
@@ -782,6 +784,7 @@ export default function ManagePartners() {
                                 </div>
                               </div>
                               <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
+                                {canExport && (
                                 <button
                                   onClick={() => handleViewDocument(doc.id, doc.file_url)}
                                   disabled={(!doc.id || doc.id === 'undefined') && !doc.file_url}
@@ -789,6 +792,7 @@ export default function ManagePartners() {
                                 >
                                   <Icons.eye size={14} /> View File
                                 </button>
+                                )}
                                 
                                 <button 
                                   onClick={() => handleDocReviewChange(doc.doc_type, 'approved')}
@@ -965,7 +969,7 @@ export default function ManagePartners() {
                 </div>
 
                 {/* KYC Status Management (Super Admin / Admin Only) */}
-                {(user?.role === "SUPER_ADMIN" || user?.role === "ADMIN") && (
+                {(['SUPER_ADMIN', 'SUB_ADMIN', 'ADMIN'].includes(user?.role)) && (
                   <div style={{ borderTop: `1px solid ${C.border}`, paddingTop: "16px", marginTop: "12px" }}>
                     <h4 style={{ fontSize: "14px", fontWeight: 700, color: C.text, marginBottom: "8px" }}>KYC Status Management</h4>
                     <div style={{ display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap" }}>
@@ -1021,7 +1025,7 @@ export default function ManagePartners() {
                 )}
 
                 {/* Account Status management (Super Admin Only) */}
-                {user?.role === "SUPER_ADMIN" && (
+                {['SUPER_ADMIN', 'SUB_ADMIN'].includes(user?.role) && (
                   <div style={{ borderTop: `1px solid ${C.border}`, paddingTop: "16px", marginTop: "12px" }}>
                     <h4 style={{ fontSize: "14px", fontWeight: 700, color: C.text, marginBottom: "8px" }}>Account Status & Danger Zone</h4>
                     <div style={{ display: "flex", gap: "12px", alignItems: "center", flexWrap: "wrap" }}>

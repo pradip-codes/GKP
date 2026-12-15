@@ -73,10 +73,21 @@ const syncUser = async (req, res, next) => {
     }
 
     req.dbUser = { ...user };
-    
+
     // Strip sensitive fields from req.user
     const { password_hash, verification_token, ...safeUser } = user;
     req.user = { ...safeUser, client_type: authClientType };
+
+    // SUB_ADMIN mirrors SUPER_ADMIN for every authorization/business-logic
+    // check (roleCheck, authorize, inline role comparisons). The real DB role
+    // is preserved on req.user.actual_role / req.dbUser.role and flagged via
+    // req.user.is_sub_admin so download/export guards can still identify it.
+    const dbRoleUpper = String(user.role || '').toUpperCase();
+    req.user.actual_role = dbRoleUpper;
+    req.user.is_sub_admin = dbRoleUpper === 'SUB_ADMIN';
+    if (dbRoleUpper === 'SUB_ADMIN') {
+      req.user.role = 'SUPER_ADMIN';
+    }
 
     // Attach partner profile for Partner role
     // Attach partner profile for Partner and Team Member roles
@@ -120,8 +131,11 @@ const authorize = (...roles) => {
   return (req, res, next) => {
     if (!req.user) return unauthorized(res);
     const userRole = (req.user.role || '').toUpperCase();
+    // SUB_ADMIN satisfies every SUPER_ADMIN permission check (mirrors Super
+    // Admin). The real role remains available on req.user.actual_role.
+    const effectiveRole = userRole === 'SUB_ADMIN' ? 'SUPER_ADMIN' : userRole;
     const userDesignation = (req.user?.designation || '').toUpperCase();
-    const roleMatches = upperRoles.includes(userRole);
+    const roleMatches = upperRoles.includes(userRole) || upperRoles.includes(effectiveRole);
     const designationMatches = upperRoles.some(r => userDesignation.includes(r));
     if (!roleMatches && !designationMatches) {
       return forbidden(res, `Role '${req.user.role}' is not allowed to access this resource`);
@@ -135,7 +149,7 @@ const requirePartner = async (req, res, next) => {
     const role = (req.user?.role || '').toUpperCase();
     const designation = (req.user?.designation || '').toUpperCase();
     const adminRoles = [
-      'ADMIN', 'SUPER_ADMIN', 'EMPLOYEE', 'OPERATIONAL_HEAD', 'OPERATIONS_HEAD', 'OPERATIONAL HEAD', 'OPERATIONS HEAD',
+      'ADMIN', 'SUPER_ADMIN', 'SUB_ADMIN', 'EMPLOYEE', 'OPERATIONAL_HEAD', 'OPERATIONS_HEAD', 'OPERATIONAL HEAD', 'OPERATIONS HEAD',
       'ADMINISTRATIVE_OPERATOR', 'ADMINISTRATIVE OPERATOR', 'OPERATOR', 'BACKEND', 'BACKEND OPERATION', 'BACKEND_OPERATION', 'BACKEND OPERATOR',
       'ADMINISTRATIVE_SALES_EXECUTIVE', 'ADMINISTRATIVE SALES EXECUTIVE', 'ADMINISTRATIVE_SALES_OPERATOR', 'ADMINISTRATIVE SALES OPERATOR',
       'PAN_CHECKER', 'PAN CHECKER', 'QD_OPERATOR', 'QD OPERATOR', 'REMARK_OPERATOR', 'REMARK OPERATOR', 'FINAL_STATUS_OPERATOR', 'FINAL STATUS OPERATOR',
@@ -164,7 +178,7 @@ const requireApprovedPartner = async (req, res, next) => {
     const role = (req.user?.role || '').toUpperCase();
     const designation = (req.user?.designation || '').toUpperCase();
     const adminRoles = [
-      'ADMIN', 'SUPER_ADMIN', 'EMPLOYEE', 'OPERATIONAL_HEAD', 'OPERATIONS_HEAD', 'OPERATIONAL HEAD', 'OPERATIONS HEAD',
+      'ADMIN', 'SUPER_ADMIN', 'SUB_ADMIN', 'EMPLOYEE', 'OPERATIONAL_HEAD', 'OPERATIONS_HEAD', 'OPERATIONAL HEAD', 'OPERATIONS HEAD',
       'ADMINISTRATIVE_OPERATOR', 'ADMINISTRATIVE OPERATOR', 'OPERATOR', 'BACKEND', 'BACKEND OPERATION', 'BACKEND_OPERATION', 'BACKEND OPERATOR',
       'ADMINISTRATIVE_SALES_EXECUTIVE', 'ADMINISTRATIVE SALES EXECUTIVE', 'ADMINISTRATIVE_SALES_OPERATOR', 'ADMINISTRATIVE SALES OPERATOR',
       'PAN_CHECKER', 'PAN CHECKER', 'QD_OPERATOR', 'QD OPERATOR', 'REMARK_OPERATOR', 'REMARK OPERATOR', 'FINAL_STATUS_OPERATOR', 'FINAL STATUS OPERATOR',
@@ -195,7 +209,7 @@ const requireApprovedPartnerOrAdmin = (req, res, next) => {
   const role = (req.user?.role || '').toUpperCase();
   const designation = (req.user?.designation || '').toUpperCase();
   const adminRoles = [
-    'ADMIN', 'SUPER_ADMIN', 'EMPLOYEE', 'OPERATIONAL_HEAD', 'OPERATIONS_HEAD', 'OPERATIONAL HEAD', 'OPERATIONS HEAD',
+    'ADMIN', 'SUPER_ADMIN', 'SUB_ADMIN', 'EMPLOYEE', 'OPERATIONAL_HEAD', 'OPERATIONS_HEAD', 'OPERATIONAL HEAD', 'OPERATIONS HEAD',
     'ADMINISTRATIVE_OPERATOR', 'ADMINISTRATIVE OPERATOR', 'OPERATOR', 'BACKEND', 'BACKEND OPERATION', 'BACKEND_OPERATION', 'BACKEND OPERATOR',
     'ADMINISTRATIVE_SALES_EXECUTIVE', 'ADMINISTRATIVE SALES EXECUTIVE', 'ADMINISTRATIVE_SALES_OPERATOR', 'ADMINISTRATIVE SALES OPERATOR',
     'PAN_CHECKER', 'PAN CHECKER', 'QD_OPERATOR', 'QD OPERATOR', 'REMARK_OPERATOR', 'REMARK OPERATOR', 'FINAL_STATUS_OPERATOR', 'FINAL STATUS OPERATOR',
@@ -214,7 +228,7 @@ const selfOrAdmin = (paramName = 'id') => async (req, res, next) => {
     if (!rawTargetId || rawTargetId.toLowerCase() === 'me') return next();
 
     const userRole = (req.user?.role || '').toUpperCase();
-    if (userRole === 'ADMIN' || userRole === 'SUPER_ADMIN') return next();
+    if (userRole === 'ADMIN' || userRole === 'SUPER_ADMIN' || userRole === 'SUB_ADMIN') return next();
 
     const targetId = String(rawTargetId).toLowerCase();
     const userId = String(req.user?.id || '').toLowerCase();
@@ -307,6 +321,12 @@ const optionalAuth = async (req, res, next) => {
     if (user) {
       const { password_hash, verification_token, ...safeUser } = user;
       req.user = safeUser;
+      const optDbRole = String(user.role || '').toUpperCase();
+      req.user.actual_role = optDbRole;
+      req.user.is_sub_admin = optDbRole === 'SUB_ADMIN';
+      if (optDbRole === 'SUB_ADMIN') {
+        req.user.role = 'SUPER_ADMIN';
+      }
       if (['PARTNER', 'TEAM_MEMBER'].includes((user.role || '').toUpperCase())) {
         const { rows: [partner] } = await query(
           `SELECT id, kyc_status, first_name, last_name, partner_code

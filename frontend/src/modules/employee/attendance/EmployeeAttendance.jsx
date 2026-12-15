@@ -144,7 +144,7 @@ export default function EmployeeAttendance() {
 
   const getDashboardPath = useCallback(() => {
     if (user?.role === 'HR') return '/hr/dashboard';
-    if (user?.role === 'SUPER_ADMIN') return '/super-admin/overview';
+    if (user?.role === 'SUPER_ADMIN' || user?.role === 'SUB_ADMIN') return '/super-admin/overview';
     if (user?.role === 'ADMIN') {
       const des = user?.designation || '';
       if (['KYC Operator', 'QD Operator', 'Remark Operator', 'PAN Checker', 'Final Status Operator', 'Querable Operator', 'Physical Curable', 'Digital Curable', 'Email Curable'].some(d => des.toLowerCase().includes(d.toLowerCase()))) {
@@ -157,7 +157,7 @@ export default function EmployeeAttendance() {
 
   const handleStartVerification = useCallback(() => {
     if (isFaceEnrolled === false) {
-      if (user?.role === 'ADMIN' || user?.role === 'HR' || user?.role === 'SUPER_ADMIN') {
+      if (['ADMIN', 'HR', 'SUPER_ADMIN', 'SUB_ADMIN'].includes(user?.role)) {
         setFaceEnrollModalOpen(true);
       } else {
         navigate('/employee/kyc?step=4');
@@ -363,7 +363,7 @@ export default function EmployeeAttendance() {
                   Face Verification Required
                 </h3>
                 <p style={{ fontSize: '13px', color: '#78350F', margin: 0, lineHeight: 1.45 }}>
-                  {user?.role === 'ADMIN' || user?.role === 'HR' || user?.role === 'SUPER_ADMIN'
+                  {['ADMIN', 'HR', 'SUPER_ADMIN', 'SUB_ADMIN'].includes(user?.role)
                     ? 'Face verification is not enrolled for your account. Please complete face enrollment to mark attendance.'
                     : 'KYC Step 4 face verification is not completed for your account. Please complete face verification before marking attendance.'}
                 </p>
@@ -375,7 +375,7 @@ export default function EmployeeAttendance() {
                   type="button"
                   id="direct-verify-face-btn"
                   onClick={() => {
-                    if (user?.role === 'ADMIN' || user?.role === 'HR' || user?.role === 'SUPER_ADMIN') {
+                    if (['ADMIN', 'HR', 'SUPER_ADMIN', 'SUB_ADMIN'].includes(user?.role)) {
                       setFaceEnrollModalOpen(true);
                     } else {
                       navigate('/employee/kyc?step=4');

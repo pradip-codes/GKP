@@ -1,12 +1,16 @@
 import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import api from "../../../services/api";
+import { useAuthStore } from "../../../app/store/authStore";
+import { canExportData } from "../../../utils/subAdminUtils";
 import { useTheme, makeS } from "../../../contexts/ThemeContext";
 import Lead360Modal from './components/Lead360Modal';
 
 export default function ManageLeads() {
   const { C } = useTheme();
   const S = makeS(C);
+  const user = useAuthStore((state) => state.user);
+  const canExport = canExportData(user);
   const [searchParams] = useSearchParams();
   const urlStatus = searchParams.get('status');
 
@@ -214,12 +218,14 @@ export default function ManageLeads() {
             </button>
           )}
 
+          {canExport && (
           <button
             onClick={handleExportCSV}
             style={{ ...S.btn('outline'), padding: '8px 16px', borderRadius: '10px', fontSize: '13px' }}
           >
             Export CSV
           </button>
+          )}
         </div>
       </div>
 

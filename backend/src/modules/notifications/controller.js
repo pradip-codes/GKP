@@ -453,14 +453,14 @@ async function resolveAnnouncementTargetUsers(audienceType, targetRole, targetUs
       const { rows } = await query(`SELECT id FROM users WHERE UPPER(role::text) = 'EMPLOYEE' AND is_active = true`);
       return rows.map(r => r.id);
     } else if (type === 'ADMIN' || type === 'ADMINS') {
-      const { rows } = await query(`SELECT id FROM users WHERE UPPER(role::text) IN ('ADMIN','SUPER_ADMIN') AND is_active = true`);
+      const { rows } = await query(`SELECT id FROM users WHERE UPPER(role::text) IN ('ADMIN','SUPER_ADMIN','SUB_ADMIN') AND is_active = true`);
       return rows.map(r => r.id);
     } else if (type === 'MANAGERS' || type === 'MANAGER') {
       const { rows } = await query(`
         SELECT id FROM users 
         WHERE (
           UPPER(COALESCE(designation::text, '')) ~* '\\m(MANAGER|MANAGERS)\\M' 
-          OR UPPER(role::text) IN ('ADMIN', 'SUPER_ADMIN', 'MANAGER')
+          OR UPPER(role::text) IN ('ADMIN', 'SUPER_ADMIN', 'SUB_ADMIN', 'MANAGER')
         ) AND is_active = true
       `);
       return rows.map(r => r.id);

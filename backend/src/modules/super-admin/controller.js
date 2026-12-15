@@ -198,7 +198,7 @@ const createAdmin = async (req, res, next) => {
     logger.info("ROLE:", role);
 
     const normRole = String(role).trim().toUpperCase();
-    const isNoDesignationRole = ['HR', 'SUPER_ADMIN', 'SUPER ADMIN', 'PARTNER'].includes(normRole);
+    const isNoDesignationRole = ['HR', 'SUPER_ADMIN', 'SUPER ADMIN', 'SUB_ADMIN', 'PARTNER'].includes(normRole);
 
     if (!fullName || !email || !mobile || !password || !confirmPassword || (!isNoDesignationRole && !designation)) {
       logger.info("FAILED: Missing required fields");
@@ -209,8 +209,16 @@ const createAdmin = async (req, res, next) => {
       role = 'KYC_OPERATOR';
     }
 
-    if (!['ADMIN', 'EMPLOYEE', 'HR', 'KYC_OPERATOR', 'SUPER_ADMIN', 'PARTNER'].includes(normRole)) {
-      return error(res, 'Role must be either ADMIN, SUPER_ADMIN, HR, PARTNER, EMPLOYEE, or KYC_OPERATOR', 400);
+    if (!['ADMIN', 'EMPLOYEE', 'HR', 'KYC_OPERATOR', 'SUPER_ADMIN', 'SUB_ADMIN', 'PARTNER'].includes(normRole)) {
+      return error(res, 'Role must be either ADMIN, SUPER_ADMIN, SUB_ADMIN, HR, PARTNER, EMPLOYEE, or KYC_OPERATOR', 400);
+    }
+
+    // RBAC: Sub Admin may manage SUB_ADMIN accounts but can never create or
+    // assign the SUPER_ADMIN role (privilege-escalation guard).
+    const creatorIsSubAdmin = req.user?.is_sub_admin === true ||
+      String(req.user?.actual_role || '').toUpperCase() === 'SUB_ADMIN';
+    if (creatorIsSubAdmin && normRole === 'SUPER_ADMIN') {
+      return error(res, 'Sub Admin is not allowed to create or assign the Super Admin role', 403);
     }
 
     if (password !== confirmPassword) {
@@ -441,7 +449,7 @@ const createAdmin = async (req, res, next) => {
 const listAdmins = async (req, res, next) => {
   try {
     const roleFilter = req.query.role ? String(req.query.role).trim().toUpperCase() : null;
-    let whereClause = `WHERE role::text IN ('ADMIN', 'SUPER_ADMIN', 'KYC_OPERATOR', 'HR') OR designation IN ('Operational Head', 'Administrative Operator', 'Administrative Sales Executive', 'PAN Checker', 'Remark Operator', 'QD Operator', 'KYC Operator', 'Final Status Operator', 'Card Activation Operator', 'Querable Operator', 'Queryable Operator', 'Physical Curable Operator', 'Digital Curable Operator', 'Email Curable Operator', 'Physical Curable', 'Digital Curable', 'Email Curable', 'Backend', 'Super Admin')`;
+    let whereClause = `WHERE role::text IN ('ADMIN', 'SUPER_ADMIN', 'SUB_ADMIN', 'KYC_OPERATOR', 'HR') OR designation IN ('Operational Head', 'Administrative Operator', 'Administrative Sales Executive', 'PAN Checker', 'Remark Operator', 'QD Operator', 'KYC Operator', 'Final Status Operator', 'Card Activation Operator', 'Querable Operator', 'Queryable Operator', 'Physical Curable Operator', 'Digital Curable Operator', 'Email Curable Operator', 'Physical Curable', 'Digital Curable', 'Email Curable', 'Backend', 'Super Admin')`;
     const params = [];
     if (roleFilter && roleFilter !== 'ALL' && roleFilter !== 'ADMIN') {
       whereClause = `WHERE role::text = $1`;
@@ -576,6 +584,19 @@ const updateAdmin = async (req, res, next) => {
     const { rows: [existing] } = await query(`SELECT id, role, designation, full_name, email, mobile, employee_id FROM users WHERE id::text = $1`, [id]);
     if (!existing) {
       return notFound(res, 'Administrator user not found.');
+    }
+
+    // RBAC: Sub Admin mirrors Super Admin but can never modify any
+    // SUPER_ADMIN account nor assign the SUPER_ADMIN role.
+    const updaterIsSubAdmin = req.user?.is_sub_admin === true ||
+      String(req.user?.actual_role || '').toUpperCase() === 'SUB_ADMIN';
+    if (updaterIsSubAdmin) {
+      if (String(existing.role || '').toUpperCase() === 'SUPER_ADMIN') {
+        return error(res, 'Sub Admin is not allowed to modify Super Admin accounts', 403);
+      }
+      if (role !== undefined && String(role).trim().toUpperCase() === 'SUPER_ADMIN') {
+        return error(res, 'Sub Admin is not allowed to assign the Super Admin role', 403);
+      }
     }
 
     await ensureAdminSchemaOnce();
@@ -973,6 +994,13 @@ const blockUser = async (req, res, next) => {
       return error(res, 'User not found', 404);
     }
 
+    // RBAC: Sub Admin cannot suspend/block SUPER_ADMIN accounts.
+    const blockerIsSubAdmin = req.user?.is_sub_admin === true ||
+      String(req.user?.actual_role || '').toUpperCase() === 'SUB_ADMIN';
+    if (blockerIsSubAdmin && String(targetUser.role || '').toUpperCase() === 'SUPER_ADMIN') {
+      return error(res, 'Sub Admin is not allowed to modify Super Admin accounts', 403);
+    }
+
     const newStatus = block ? 'suspended' : 'active';
     const actionName = block ? 'BLOCK_USER' : 'UNBLOCK_USER';
 
@@ -1025,6 +1053,13 @@ const unlockUser = async (req, res, next) => {
 
     if (!targetUsers.length) {
       return error(res, 'User not found', 404);
+    }
+
+    // RBAC: Sub Admin cannot modify SUPER_ADMIN accounts (incl. unlock resets).
+    const unlockerIsSubAdmin = req.user?.is_sub_admin === true ||
+      String(req.user?.actual_role || '').toUpperCase() === 'SUB_ADMIN';
+    if (unlockerIsSubAdmin && targetUsers.some(u => String(u.role || '').toUpperCase() === 'SUPER_ADMIN')) {
+      return error(res, 'Sub Admin is not allowed to modify Super Admin accounts', 403);
     }
 
     const ids = targetUsers.map(u => u.id);

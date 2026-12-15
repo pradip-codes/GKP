@@ -200,7 +200,7 @@ export default function AttendanceGate({ children }) {
   };
 
   const isEmployee = (user?.role || '').toUpperCase() === 'EMPLOYEE' ||
-    (user?.designation && !['SUPER_ADMIN', 'ADMIN', 'HR', 'PARTNER', 'AGENT'].includes((user?.role || '').toUpperCase()));
+    (user?.designation && !['SUPER_ADMIN', 'SUB_ADMIN', 'ADMIN', 'HR', 'PARTNER', 'AGENT'].includes((user?.role || '').toUpperCase()));
 
   // Admin / HR panel users: attendance check-in is mandatory (first screen), but they skip the
   // "daily commitments" step and are not locked again after check-out.
@@ -221,7 +221,7 @@ export default function AttendanceGate({ children }) {
       setDayState('UNLOCKED');
       return;
     }
-    if (!user || (['SUPER_ADMIN', 'ADMIN', 'HR', 'PARTNER', 'AGENT'].includes(userRole) && !staffGated)) {
+    if (!user || (['SUPER_ADMIN', 'SUB_ADMIN', 'ADMIN', 'HR', 'PARTNER', 'AGENT'].includes(userRole) && !staffGated)) {
       setDayState('UNLOCKED');
       return;
     }

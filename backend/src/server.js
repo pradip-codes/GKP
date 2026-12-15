@@ -281,6 +281,13 @@ if (fs.existsSync(frontendBuildPath)) {
   app.use(express.static(frontendBuildPath, staticOptions));
 }
 
+// ── SUB_ADMIN Download/Export Guard ────────────────────────────
+// Blocks SUB_ADMIN from every file/report/document download & export
+// endpoint (SUPER_ADMIN and all other roles unaffected). Runs before the
+// API routers; resolves the caller role from the JWT directly.
+const subAdminExportGuard = require('./middleware/authorization/subAdminExportGuard.middleware.js');
+app.use(subAdminExportGuard);
+
 // ── API Routes ─────────────────────────────────────────────────
 const apiRouter = require('./routes/index');
 const messengerRoute = require('./modules/messenger/messenger.routes.js');
@@ -673,6 +680,14 @@ const startServer = async () => {
       await migrateJoiningTerms();
     } catch (joiningTermsErr) {
       logger.warn(`Joining terms boot migration note: ${joiningTermsErr.message}`);
+    }
+
+    // SUB_ADMIN role enum value — required before any Sub Admin account can be created
+    try {
+      const migrateSubAdminRole = require('./database/migrations/migrate_sub_admin_role.js');
+      await migrateSubAdminRole();
+    } catch (subAdminErr) {
+      logger.warn(`SUB_ADMIN role boot migration note: ${subAdminErr.message}`);
     }
 
     // Initialize scheduled CRON jobs

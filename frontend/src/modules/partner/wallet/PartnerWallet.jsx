@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useTheme, makeS } from '../../../contexts/ThemeContext';
 import { useAuthStore } from '../../../app/store/authStore';
+import { canExportData } from '../../../utils/subAdminUtils';
 import api from '../../../services/api';
 import {
   MdAccountBalanceWallet,
@@ -42,6 +43,7 @@ export default function PartnerWallet() {
   const { C, isDark } = useTheme();
   const S = makeS(C);
   const user = useAuthStore((state) => state.user);
+  const canExport = canExportData(user);
   // Employees use the same wallet for their released incentives
   const isPartnerAccount = ['PARTNER', 'TEAM_MEMBER'].includes(String(user?.role || '').toUpperCase());
 
@@ -364,9 +366,11 @@ export default function PartnerWallet() {
           <button onClick={fetchAllData} style={{ flex: isMobile ? 1 : 'none', background: C.card, border: `1px solid ${C.border}`, borderRadius: '8px', padding: '7px 12px', fontSize: '11.5px', fontWeight: 700, color: C.text, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px' }}>
             <MdRefresh size={14} /> Sync Data
           </button>
+          {canExport && (
           <button onClick={() => handleDownloadStatement('pdf')} style={{ flex: isMobile ? 1 : 'none', background: '#0052FF', color: '#FFF', border: 'none', borderRadius: '8px', padding: '7px 14px', fontSize: '11.5px', fontWeight: 800, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px' }}>
             <MdFileDownload size={14} /> Statement
           </button>
+          )}
         </div>
       </div>
 
@@ -759,7 +763,7 @@ export default function PartnerWallet() {
                 { label: 'View Ledger', icon: MdHistory, action: () => setActiveTab('ledger') },
                 { label: 'Withdrawal History', icon: MdPayments, action: () => setActiveTab('withdrawals') },
                 { label: 'Commission Breakup', icon: MdReceipt, action: () => setActiveTab('breakup') },
-                { label: 'Download Statement', icon: MdFileDownload, action: () => handleDownloadStatement('pdf') },
+                ...(canExport ? [{ label: 'Download Statement', icon: MdFileDownload, action: () => handleDownloadStatement('pdf') }] : []),
                 ...(isPartnerAccount ? [{ label: 'Help & Support', icon: MdHelpOutline, action: () => window.location.href = '/partner/support' }] : [])
               ].map((act, i) => (
                 <button

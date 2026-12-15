@@ -333,7 +333,7 @@ async function getCustomerReportData(filters = {}, maskSensitive = true) {
  * 4. ADMIN REPORT QUERY (NO SENSITIVE CREDENTIALS EXPORTED)
  */
 async function getAdminReportData(filters = {}) {
-  let whereClauses = ["u.role IN ('ADMIN', 'SUPER_ADMIN', 'KYC_OPERATOR')"];
+  let whereClauses = ["u.role IN ('ADMIN', 'SUPER_ADMIN', 'SUB_ADMIN', 'KYC_OPERATOR')"];
   let params = [];
   let paramIdx = 1;
 

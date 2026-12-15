@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { FaCalendarAlt, FaDownload, FaFileCsv, FaSyncAlt } from 'react-icons/fa';
 import { useTheme } from '../../contexts/ThemeContext';
+import { useAuthStore } from '../../app/store/authStore';
+import { canExportData } from '../../utils/subAdminUtils';
 import api from '../../services/api';
 
 const MONTHS = [
@@ -38,6 +40,8 @@ function exportToCSV(filename, rows) {
 
 export default function SeniorHRReports() {
   const { C } = useTheme();
+  const user = useAuthStore((s) => s.user);
+  const canExport = canExportData(user);
   const now = new Date();
 
   const [month, setMonth] = useState(now.getMonth() + 1);
@@ -353,9 +357,11 @@ export default function SeniorHRReports() {
               <h2 style={{ fontSize: 17, fontWeight: 800, margin: 0 }}>Employee Overview by Department</h2>
               {empError && <p style={{ color: '#B91C1C', fontSize: 12, margin: '4px 0 0' }}>{empError}</p>}
             </div>
+            {canExport && (
             <button type="button" onClick={handleExportEmployees} style={csvBtnStyle}>
               <FaFileCsv /> Export Employees CSV
             </button>
+            )}
           </div>
           {empLoading ? (
             <div style={{ color: C.textMid, fontSize: 13 }}>Loading employee summary...</div>
@@ -377,9 +383,11 @@ export default function SeniorHRReports() {
         <section style={cardStyle}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 14, flexWrap: 'wrap' }}>
             <h2 style={{ fontSize: 17, fontWeight: 800, margin: 0 }}>Recruitment Report</h2>
+            {canExport && (
             <button type="button" onClick={handleExportCandidates} style={csvBtnStyle}>
               <FaDownload /> Export Candidates CSV
             </button>
+            )}
           </div>
           {candLoading ? (
             <div style={{ color: C.textMid, fontSize: 13 }}>Loading recruitment stats...</div>
@@ -406,9 +414,11 @@ export default function SeniorHRReports() {
           <section style={cardStyle}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 12, flexWrap: 'wrap' }}>
               <h2 style={{ fontSize: 17, fontWeight: 800, margin: 0 }}>Attendance Report ({MONTHS[month - 1]} {year})</h2>
+              {canExport && (
               <button type="button" onClick={handleExportAttendance} style={csvBtnStyle}>
                 <FaFileCsv /> Export Attendance CSV
               </button>
+              )}
             </div>
             {attendanceError ? (
               <div style={{ color: '#B91C1C', fontSize: 13 }}>{attendanceError}</div>
@@ -424,9 +434,11 @@ export default function SeniorHRReports() {
           <section style={cardStyle}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 12, flexWrap: 'wrap' }}>
               <h2 style={{ fontSize: 17, fontWeight: 800, margin: 0 }}>Payroll Report ({MONTHS[month - 1]} {year})</h2>
+              {canExport && (
               <button type="button" onClick={handleExportPayroll} style={csvBtnStyle}>
                 <FaFileCsv /> Export Payroll CSV
               </button>
+              )}
             </div>
             {payrollLoading ? (
               <div style={{ color: C.textMid, fontSize: 13 }}>Loading payroll records...</div>

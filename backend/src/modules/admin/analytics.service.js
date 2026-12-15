@@ -3,9 +3,9 @@ const { query } = require('../../config/database');
 const getSuperAdminDashboard = async () => {
   const { rows: [stats] } = await query(`
     SELECT
-      (SELECT COUNT(*) FROM partner_profiles p JOIN users u ON u.id = p.user_id WHERE (u.role IS NULL OR u.role IN ('PARTNER', 'TEAM_MEMBER') OR u.role NOT IN ('EMPLOYEE', 'ADMIN', 'HR', 'SUPER_ADMIN'))) as total_partners,
-      (SELECT COUNT(*) FROM users u JOIN partner_profiles p ON p.user_id = u.id WHERE u.status = 'active' AND (u.role IS NULL OR u.role IN ('PARTNER', 'TEAM_MEMBER') OR u.role NOT IN ('EMPLOYEE', 'ADMIN', 'HR', 'SUPER_ADMIN'))) as active_partners,
-      (SELECT COUNT(*) FROM partner_profiles p JOIN users u ON u.id = p.user_id WHERE p.kyc_status = 'pending' AND (u.role IS NULL OR u.role IN ('PARTNER', 'TEAM_MEMBER') OR u.role NOT IN ('EMPLOYEE', 'ADMIN', 'HR', 'SUPER_ADMIN'))) as pending_kyc,
+      (SELECT COUNT(*) FROM partner_profiles p JOIN users u ON u.id = p.user_id WHERE (u.role IS NULL OR u.role IN ('PARTNER', 'TEAM_MEMBER') OR u.role NOT IN ('EMPLOYEE', 'ADMIN', 'HR', 'SUPER_ADMIN', 'SUB_ADMIN'))) as total_partners,
+      (SELECT COUNT(*) FROM users u JOIN partner_profiles p ON p.user_id = u.id WHERE u.status = 'active' AND (u.role IS NULL OR u.role IN ('PARTNER', 'TEAM_MEMBER') OR u.role NOT IN ('EMPLOYEE', 'ADMIN', 'HR', 'SUPER_ADMIN', 'SUB_ADMIN'))) as active_partners,
+      (SELECT COUNT(*) FROM partner_profiles p JOIN users u ON u.id = p.user_id WHERE p.kyc_status = 'pending' AND (u.role IS NULL OR u.role IN ('PARTNER', 'TEAM_MEMBER') OR u.role NOT IN ('EMPLOYEE', 'ADMIN', 'HR', 'SUPER_ADMIN', 'SUB_ADMIN'))) as pending_kyc,
       (SELECT COUNT(*) FROM leads) as total_leads,
       (SELECT COUNT(*) FROM leads WHERE status = 'approved') as approved_leads,
       (SELECT COUNT(*) FROM leads WHERE status = 'rejected') as rejected_leads,
@@ -22,7 +22,7 @@ const getAdminDashboard = async (adminId) => {
     SELECT
       (SELECT COUNT(*) FROM leads WHERE status = 'pending') as pending_leads,
       (SELECT COUNT(*) FROM leads WHERE created_at::date = CURRENT_DATE) as todays_leads,
-      (SELECT COUNT(*) FROM partner_profiles p JOIN users u ON u.id = p.user_id WHERE p.kyc_status = 'pending' AND (u.role IS NULL OR u.role IN ('PARTNER', 'TEAM_MEMBER') OR u.role NOT IN ('EMPLOYEE', 'ADMIN', 'HR', 'SUPER_ADMIN'))) as pending_kyc,
+      (SELECT COUNT(*) FROM partner_profiles p JOIN users u ON u.id = p.user_id WHERE p.kyc_status = 'pending' AND (u.role IS NULL OR u.role IN ('PARTNER', 'TEAM_MEMBER') OR u.role NOT IN ('EMPLOYEE', 'ADMIN', 'HR', 'SUPER_ADMIN', 'SUB_ADMIN'))) as pending_kyc,
       (SELECT COUNT(*) FROM wallet_withdrawals WHERE status = 'pending') as pending_withdrawals
   `);
 
@@ -30,7 +30,7 @@ const getAdminDashboard = async (adminId) => {
     SELECT p.id, p.first_name, p.last_name, p.partner_code, p.created_at, u.email, u.mobile, u.status
     FROM partner_profiles p
     JOIN users u ON u.id = p.user_id
-    WHERE (u.role IS NULL OR u.role IN ('PARTNER', 'TEAM_MEMBER') OR u.role NOT IN ('EMPLOYEE', 'ADMIN', 'HR', 'SUPER_ADMIN'))
+    WHERE (u.role IS NULL OR u.role IN ('PARTNER', 'TEAM_MEMBER') OR u.role NOT IN ('EMPLOYEE', 'ADMIN', 'HR', 'SUPER_ADMIN', 'SUB_ADMIN'))
     ORDER BY p.created_at DESC
     LIMIT 5
   `);

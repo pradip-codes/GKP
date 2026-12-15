@@ -23,6 +23,7 @@ import SendWhatsAppModal from '../../../components/whatsapp/SendWhatsAppModal';
 
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../../../app/store/authStore';
+import { canExportData } from '../../../utils/subAdminUtils';
 import LoadingLogo from '../../../components/Loader/LoadingLogo';
 
 // Get initials for Avatar badge
@@ -37,6 +38,7 @@ export default function ManageApplications() {
   const { C, isDark } = useTheme();
   const S = makeS(C);
   const user = useAuthStore((state) => state.user);
+  const canExport = canExportData(user);
   const userRole = (user?.role || '').toUpperCase();
   const userDesignation = (user?.designation || '').toUpperCase();
   const isSalesExecUser = ['ADMINISTRATIVE SALES EXECUTIVE', 'ADMINISTRATIVE_SALES_EXECUTIVE', 'ADMINISTRATIVE SALES OPERATOR', 'ADMINISTRATIVE_SALES_OPERATOR'].includes(userDesignation) || ['ADMINISTRATIVE SALES EXECUTIVE', 'ADMINISTRATIVE_SALES_EXECUTIVE', 'ADMINISTRATIVE SALES OPERATOR', 'ADMINISTRATIVE_SALES_OPERATOR'].includes(userRole);
@@ -613,6 +615,7 @@ export default function ManageApplications() {
             <span>Apply Lead</span>
           </button>
 
+          {canExport && (
           <button 
             onClick={() => setIsExportModalOpen(true)}
             style={{
@@ -623,6 +626,7 @@ export default function ManageApplications() {
             <MdDownload size={18} />
             <span>Export CSV</span>
           </button>
+          )}
 
           {/* Filter button given to the right side of Export CSV */}
           <button
@@ -980,9 +984,11 @@ export default function ManageApplications() {
         <div style={{ background: '#312E81', color: '#fff', padding: '10px 16px', borderRadius: '12px', marginBottom: '16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
           <span style={{ fontSize: '13px', fontWeight: 800 }}>{selectedAppIds.length} Application(s) Selected</span>
           <div style={{ display: 'flex', gap: '8px' }}>
+            {canExport && (
             <button onClick={() => setIsExportModalOpen(true)} style={{ padding: '6px 12px', borderRadius: '8px', background: 'rgba(255,255,255,0.15)', color: '#fff', fontSize: '12px', fontWeight: 700, border: 'none', cursor: 'pointer' }}>
               Export Selected
             </button>
+            )}
             <button onClick={() => setSelectedAppIds([])} style={{ padding: '6px 12px', borderRadius: '8px', background: 'transparent', color: '#fff', fontSize: '12px', fontWeight: 600, border: '1px solid rgba(255,255,255,0.3)', cursor: 'pointer' }}>
               Deselect All
             </button>

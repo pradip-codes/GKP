@@ -114,7 +114,7 @@ export default function EmployeeLayout() {
     desgUpper.includes('SENIOR MANAGER') || desgUpper.includes('SENIOR_MANAGER') || hLevelUpper === 'SENIOR_MANAGER' ||
     desgUpper.includes('MANAGER') || hLevelUpper === 'MANAGER' ||
     desgUpper.includes('TEAM LEADER') || desgUpper === 'TL' || hLevelUpper === 'TEAM_LEADER' || hLevelUpper === 'TL' ||
-    user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN';
+    user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN' || user?.role === 'SUB_ADMIN';
   const status = (user?.employee_status || user?.status || user?.activation_status || '').toUpperCase();
   const isApproved = status === 'APPROVED' || status === 'ACTIVE';
 

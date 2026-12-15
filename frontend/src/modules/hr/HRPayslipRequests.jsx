@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { FaSearch, FaFileInvoiceDollar } from 'react-icons/fa';
 import { useTheme } from '../../contexts/ThemeContext';
+import { useAuthStore } from '../../app/store/authStore';
+import { canExportData } from '../../utils/subAdminUtils';
 import api from '../../services/api';
 
 function formatMonth(value) {
@@ -21,6 +23,8 @@ function formatDate(value) {
 
 export default function HRPayslipRequests() {
   const { C } = useTheme();
+  const user = useAuthStore((s) => s.user);
+  const canExport = canExportData(user);
   const [requests, setRequests] = useState([]);
   const [status, setStatus] = useState('PENDING');
   const [month, setMonth] = useState('');
@@ -102,7 +106,7 @@ export default function HRPayslipRequests() {
     setPayrollVerified(false);
     setReviewNote('');
     setError('');
-    loadPdfPreview(requestId);
+    if (canExport) loadPdfPreview(requestId);
   };
 
   const handleReview = async (event, requestId) => {
@@ -219,9 +223,11 @@ export default function HRPayslipRequests() {
                     <div style={{ fontWeight: 900, color: request.status === 'APPROVED' ? '#047857' : request.status === 'REJECTED' ? '#B91C1C' : '#B45309' }}>{request.status}</div>
                     {request.reviewed_at && <div style={{ color: C.textMid, fontSize: 11 }}>Reviewed {formatDate(request.reviewed_at)}</div>}
                     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                      {canExport && (
                       <button type="button" onClick={() => loadPdfPreview(request.id)} style={{ ...inputStyle, cursor: 'pointer', fontWeight: 800 }}>
                         {previewLoading && previewRequestId === request.id ? 'Generating PDF...' : 'Preview Payslip PDF'}
                       </button>
+                      )}
                       {isPending && (
                         <button type="button" onClick={() => isReviewing ? setReviewingId('') : openReview(request.id)} style={{ ...inputStyle, cursor: 'pointer', fontWeight: 800 }}>
                           {isReviewing ? 'Close review' : 'Review request'}
@@ -294,8 +300,8 @@ export default function HRPayslipRequests() {
                     <div>
                       <button
                         type="submit"
-                        disabled={submitting || (action === 'APPROVE' && (previewRequestId !== request.id || !previewUrl || previewLoading))}
-                        style={{ border: 0, borderRadius: 9, padding: '10px 16px', background: action === 'APPROVE' ? '#047857' : '#B91C1C', color: '#fff', fontWeight: 800, cursor: submitting ? 'wait' : 'pointer', opacity: (submitting || (action === 'APPROVE' && (previewRequestId !== request.id || !previewUrl || previewLoading))) ? 0.6 : 1 }}
+                        disabled={submitting || (canExport && action === 'APPROVE' && (previewRequestId !== request.id || !previewUrl || previewLoading))}
+                        style={{ border: 0, borderRadius: 9, padding: '10px 16px', background: action === 'APPROVE' ? '#047857' : '#B91C1C', color: '#fff', fontWeight: 800, cursor: submitting ? 'wait' : 'pointer', opacity: (submitting || (canExport && action === 'APPROVE' && (previewRequestId !== request.id || !previewUrl || previewLoading))) ? 0.6 : 1 }}
                       >
                         {submitting ? 'Saving...' : action === 'APPROVE' ? 'Verify and Approve' : 'Reject Request'}
                       </button>

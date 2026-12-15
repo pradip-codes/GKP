@@ -234,7 +234,7 @@ const notify = {
   kycSubmitted: async (userId) => {
     await createNotification(userId, '📥 KYC Submitted', 'Your KYC documents have been submitted and are awaiting review.', 'info', `/partner/profile`, { category: 'kyc' });
     try {
-      const { rows: admins } = await query(`SELECT id FROM users WHERE role IN ('SUPER_ADMIN', 'ADMIN')`);
+      const { rows: admins } = await query(`SELECT id FROM users WHERE role IN ('SUPER_ADMIN', 'SUB_ADMIN', 'ADMIN')`);
       const { rows: [partnerName] } = await query(`
         SELECT first_name, last_name, partner_code 
         FROM partner_profiles 

@@ -51,12 +51,29 @@ function determineAccountStatus(user) {
 }
 
 /**
+ * RBAC helper: is the acting admin a SUB_ADMIN? Sub Admin mirrors Super
+ * Admin everywhere EXCEPT it can never modify SUPER_ADMIN accounts.
+ */
+function isSubAdminActor(reqContext) {
+  const u = reqContext?.user || {};
+  return u.is_sub_admin === true || String(u.actual_role || '').toUpperCase() === 'SUB_ADMIN';
+}
+
+function assertNotSuperAdminTargetForSubAdmin(reqContext, targetRole) {
+  if (isSubAdminActor(reqContext) && String(targetRole || '').toUpperCase() === 'SUPER_ADMIN') {
+    const err = new Error('Sub Admin is not allowed to modify Super Admin accounts.');
+    err.statusCode = 403;
+    throw err;
+  }
+}
+
+/**
  * Compute user working-hours configuration summary & live status
  */
 async function getWorkingHoursSummary(user) {
   try {
     const roleUpper = String(user.role || '').toUpperCase();
-    const isExempt = roleUpper === 'SUPER_ADMIN' || !['ADMIN'].includes(roleUpper);
+    const isExempt = ['SUPER_ADMIN', 'SUB_ADMIN'].includes(roleUpper) || !['ADMIN'].includes(roleUpper);
 
     const { dateStr, dayName, currentMinutes } = getKolkataTimeInfo();
     const policy = await resolvePolicyForUser(user, dayName);
@@ -113,7 +130,7 @@ async function getWorkingHoursSummary(user) {
       start_time: '09:30 AM',
       end_time: '08:00 PM',
       timezone: 'Asia/Kolkata',
-      is_exempt: String(user.role || '').toUpperCase() === 'SUPER_ADMIN',
+      is_exempt: ['SUPER_ADMIN', 'SUB_ADMIN'].includes(String(user.role || '').toUpperCase()),
       live_state: 'unknown',
       live_label: 'Shift Status Unavailable',
       isShiftActive: false,
@@ -258,6 +275,8 @@ async function activateAccount(targetUserId, actorAdminId, { isScheduled = false
     throw err;
   }
 
+  assertNotSuperAdminTargetForSubAdmin(reqContext, targetUser.role);
+
   const previousStatus = determineAccountStatus(targetUser);
 
   if (isScheduled && scheduledAt) {
@@ -380,6 +399,8 @@ async function deactivateAccount(targetUserId, actorAdminId, { isScheduled = fal
     err.statusCode = 404;
     throw err;
   }
+
+  assertNotSuperAdminTargetForSubAdmin(reqContext, targetUser.role);
 
   // 2. Prevent deactivation of the last active Super Admin
   if (String(targetUser.role || '').toUpperCase() === 'SUPER_ADMIN') {
@@ -519,6 +540,8 @@ async function cancelScheduledStatus(targetUserId, actorAdminId, reqContext = nu
     err.statusCode = 404;
     throw err;
   }
+
+  assertNotSuperAdminTargetForSubAdmin(reqContext, targetUser.role);
 
   await query(`
     UPDATE users SET
@@ -710,6 +733,11 @@ async function bulkUpdateAccountStatus({ action, scope = 'ALL', userIds = [], ro
       // ALL employees and admins
       whereClauses.push(`UPPER(role::text) IN ('EMPLOYEE', 'ADMIN', 'HR', 'VIEWER', 'MODERATOR')`);
     }
+  }
+
+  // Sub Admin can never bulk-modify SUPER_ADMIN accounts (activate or deactivate)
+  if (isSubAdminActor(reqContext)) {
+    whereClauses.push(`UPPER(role::text) != 'SUPER_ADMIN'`);
   }
 
   // If deactivating, protect the current actorAdminId and any SUPER_ADMINs

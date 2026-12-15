@@ -10,6 +10,8 @@ import {
   FaFileUpload, FaBell, FaCog, FaKey, FaUser, FaEllipsisH, FaChevronDown, FaShieldAlt, FaBolt
 } from 'react-icons/fa';
 import api from '../../../services/api';
+import { useAuthStore } from '../../../app/store/authStore';
+import { canExportData } from '../../../utils/subAdminUtils';
 import BiometricManagementModal from '../biometrics/BiometricManagementModal';
 import { 
   DOCUMENT_TYPES, 
@@ -21,6 +23,8 @@ import {
 
 export default function EmployeeManagement() {
   const { C } = useTheme();
+  const user = useAuthStore((s) => s.user);
+  const canExport = canExportData(user);
 
   const [windowWidth, setWindowWidth] = useState(typeof window !== 'undefined' ? window.innerWidth : 1200);
   useEffect(() => {
@@ -2451,7 +2455,7 @@ Generated On        : ${new Date().toLocaleString()}
                               e.stopPropagation();
                               handleGenerateAppointmentLetter(emp);
                             }}
-                            disabled={apptLetterLoading}
+                            disabled={!canExport || apptLetterLoading}
                             style={{
                               background: '#F0FDF4',
                               border: '1px solid #BBF7D0',
@@ -2627,7 +2631,7 @@ Generated On        : ${new Date().toLocaleString()}
                                 e.stopPropagation();
                                 handleGenerateAppointmentLetter(emp);
                               }}
-                              disabled={apptLetterLoading}
+                              disabled={!canExport || apptLetterLoading}
                               style={{
                                 background: 'transparent',
                                 border: '1px solid #BBF7D0',
@@ -2909,12 +2913,14 @@ Generated On        : ${new Date().toLocaleString()}
                   >
                     <FaRedo style={{ fontSize: '12px', color: C.teal }} /> Refresh
                   </button>
+                  {canExport && (
                   <button 
                     onClick={handleExportTree} 
                     style={{ flex: isMobile ? 1 : 'none', background: C.bgSecondary, border: `1px solid ${C.border}`, color: C.text, padding: '8px 16px', borderRadius: '10px', fontSize: '13px', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
                   >
                     <FaDownload style={{ fontSize: '12px', color: C.teal }} /> Export Tree
                   </button>
+                  )}
                 </div>
               </div>
 
@@ -5421,6 +5427,7 @@ Generated On        : ${new Date().toLocaleString()}
                         >
                           <FaKey style={{ color: '#F59E0B' }} /> Reset Login Credentials
                         </button>
+                        {canExport && (
                         <button
                           onClick={() => {
                             setDrawerActionsOpen(false);
@@ -5432,6 +5439,7 @@ Generated On        : ${new Date().toLocaleString()}
                         >
                           <FaFileAlt style={{ color: '#3b82f6' }} /> Download Profile Summary
                         </button>
+                        )}
                         <button
                           onClick={() => {
                             setDrawerActionsOpen(false);
@@ -6250,7 +6258,7 @@ Generated On        : ${new Date().toLocaleString()}
                       </p>
                       <button
                         onClick={() => handleGenerateAppointmentLetter(drawerEmp)}
-                        disabled={apptLetterLoading || !drawerEmp}
+                        disabled={!canExport || apptLetterLoading || !drawerEmp}
                         style={{
                           width: '100%', padding: '10px', border: 'none', borderRadius: '8px',
                           background: C.teal || '#0F766E', color: '#fff', fontWeight: 900, fontSize: '13px',
@@ -7141,6 +7149,7 @@ Generated On        : ${new Date().toLocaleString()}
                         </div>
                       </button>
 
+                      {canExport && (
                       <button
                         onClick={() => handleDownloadProfileSummary(drawerEmp)}
                         style={{ padding: '12px 14px', background: C.bgSecondary, border: `1px solid ${C.border}`, borderRadius: '12px', color: C.text, fontWeight: 800, fontSize: '13px', textAlign: 'left', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '10px' }}
@@ -7151,6 +7160,7 @@ Generated On        : ${new Date().toLocaleString()}
                           <div style={{ fontSize: '11px', color: C.textMid, fontWeight: 600 }}>Export comprehensive employee record text file</div>
                         </div>
                       </button>
+                      )}
 
                       <button
                         onClick={() => handleToggleEmpStatus(drawerEmp)}

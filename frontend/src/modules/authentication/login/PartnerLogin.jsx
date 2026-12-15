@@ -136,7 +136,7 @@ const getRoleDashboard = (user) => {
   if (['KYC OPERATOR', 'KYC_OPERATOR'].includes(designation) || ['KYC OPERATOR', 'KYC_OPERATOR'].includes(role)) {
     return '/admin/kyc-operator';
   }
-  if (role === "SUPER_ADMIN") return "/super-admin/overview";
+  if (role === "SUPER_ADMIN" || role === "SUB_ADMIN") return "/super-admin/overview";
   if (role === "ADMIN") return "/admin/dashboard";
   if (role === "HR") return "/hr/dashboard";
   if (role === "EMPLOYEE") return "/employee/dashboard";
@@ -176,7 +176,7 @@ const resolveDestination = (profile, rawFromPath) => {
     (rawFromPath.startsWith("/admin") || rawFromPath.startsWith("/hr"))
   )
     return rawFromPath;
-  if (role === "SUPER_ADMIN") return rawFromPath;
+  if (role === "SUPER_ADMIN" || role === "SUB_ADMIN") return rawFromPath;
   if (
     (role === "PARTNER" || role === "TEAM_MEMBER") &&
     rawFromPath.startsWith("/partner")
@@ -522,7 +522,7 @@ export default function PartnerLogin() {
           }
         } else {
           const role = profile.role?.toUpperCase();
-          if (role === "SUPER_ADMIN") navigate(from || "/super-admin/overview");
+          if (role === "SUPER_ADMIN" || role === "SUB_ADMIN") navigate(from || "/super-admin/overview");
           else if (role === "ADMIN") navigate(from || "/admin/dashboard");
           else if (role === "HR") navigate(from || "/hr/dashboard");
           else navigate(from || "/partner/dashboard");

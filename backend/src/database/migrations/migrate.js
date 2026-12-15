@@ -62,6 +62,9 @@ const migrate = async () => {
   await renameEnumValue('user_role', 'employee', 'EMPLOYEE');
   await renameEnumValue('user_role', 'Partner', 'PARTNER');
   await addEnumValue('user_role', 'TEAM_MEMBER');
+  await addEnumValue('user_role', 'SUB_ADMIN');
+  await addEnumValue('user_role', 'KYC_OPERATOR');
+  await addEnumValue('user_role', 'HR');
   try { await query(`ALTER TABLE users ALTER COLUMN role SET DEFAULT 'PARTNER'`); } catch (err) {}
   await query(`
     DO $$ BEGIN

@@ -2,6 +2,8 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import api from '../../../services/api';
 import { useTheme, makeS } from '../../../contexts/ThemeContext';
+import { useAuthStore } from '../../../app/store/authStore';
+import { canExportData } from '../../../utils/subAdminUtils';
 import { 
   MdSearch, MdAccountBalance, MdCheckCircle, MdBlock, 
   MdCompareArrows, MdHistory, MdFileDownload, MdClose, MdRefresh,
@@ -26,6 +28,8 @@ const latestRequest = { no: 0 };
 export default function ManageWallet() {
   const { C, isDark } = useTheme();
   const S = makeS(C);
+  const user = useAuthStore((s) => s.user);
+  const canExport = canExportData(user);
   const [searchParams] = useSearchParams();
   const [activeTab, setActiveTab] = useState(() => searchParams.get('tab') || 'commissions');
   const [commissionSubTab, setCommissionSubTab] = useState('pending'); // 'pending' | 'approved'
@@ -724,12 +728,14 @@ export default function ManageWallet() {
           </button>
 
           {/* Export Report */}
+          {canExport && (
           <button
             onClick={() => exportCSVReport(activeTab)}
             style={{ ...S.btn('primary'), background: C.teal, padding: '8px 16px', borderRadius: '10px', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '6px' }}
           >
             <MdFileDownload size={18} /> Export Report
           </button>
+          )}
         </div>
       </div>
 
@@ -1365,6 +1371,7 @@ export default function ManageWallet() {
                     <MdCheckCircle size={16} /> Release Selected ({selectedIncentives.length})
                   </button>
                 )}
+                {canExport && (
                 <button
                   onClick={() => exportCSVReport('incentives')}
                   style={{
@@ -1383,6 +1390,7 @@ export default function ManageWallet() {
                 >
                   <MdFileDownload size={16} /> Export CSV
                 </button>
+                )}
                 <a
                   href="/super-admin/incentives"
                   style={{
@@ -2657,7 +2665,7 @@ export default function ManageWallet() {
               >
                 <MdRefresh size={18} /> Refresh Data
               </button>
-              {activeFullViewModal !== 'reconciliation' && (
+              {canExport && activeFullViewModal !== 'reconciliation' && (
                 <button
                   onClick={() => exportCSVReport(activeFullViewModal)}
                   style={{ background: C.teal, color: '#FFF', border: 'none', borderRadius: '10px', padding: '8px 16px', fontSize: '13px', fontWeight: 800, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}

@@ -150,7 +150,7 @@ export default function PhysicalApplicationForm() {
 
   const user = useAuthStore(state => state.user);
   const userRole = (user?.role || '').toUpperCase();
-  const isOperationsOrAdmin = ['ADMIN', 'SUPER_ADMIN', 'OPERATIONS', 'OPERATIONS_HEAD', 'ADMINISTRATIVE_OPERATOR', 'ADMIN_OPERATOR', 'OPERATOR'].includes(userRole);
+  const isOperationsOrAdmin = ['ADMIN', 'SUPER_ADMIN', 'SUB_ADMIN', 'OPERATIONS', 'OPERATIONS_HEAD', 'ADMINISTRATIVE_OPERATOR', 'ADMIN_OPERATOR', 'OPERATOR'].includes(userRole);
 
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');

@@ -833,7 +833,7 @@ export default function SuperAdminDashboard() {
     }));
     setEditingAdmin(admin);
     setEditCategoryAssignments(catAssignments);
-    const validRoles = ['ADMIN', 'SUPER_ADMIN', 'EMPLOYEE', 'PARTNER', 'HR'];
+    const validRoles = ['ADMIN', 'SUPER_ADMIN', 'SUB_ADMIN', 'EMPLOYEE', 'PARTNER', 'HR'];
     let currentRole = String(admin.role || '').toUpperCase().trim();
     if (!validRoles.includes(currentRole)) {
       currentRole = 'ADMIN';
@@ -1079,7 +1079,7 @@ export default function SuperAdminDashboard() {
     setFormSuccess('');
 
     // Validations
-    const isNoDesignation = ['HR', 'SUPER_ADMIN', 'PARTNER'].includes(form.role);
+    const isNoDesignation = ['HR', 'SUPER_ADMIN', 'SUB_ADMIN', 'PARTNER'].includes(form.role);
     if (!form.fullName || !form.email || !form.mobile || !form.role || !form.password || !form.confirmPassword || (!isNoDesignation && !form.designation)) {
       return setFormErr('All fields marked with * are required');
     }
@@ -1485,7 +1485,7 @@ export default function SuperAdminDashboard() {
     const r = String(admin.role || '').toUpperCase();
     const desig = String(admin.designation || '').toLowerCase();
     
-    const isAdminRoleOrDesig = ['ADMIN', 'SUPER_ADMIN', 'KYC_OPERATOR', 'HR'].includes(r) ||
+    const isAdminRoleOrDesig = ['ADMIN', 'SUPER_ADMIN', 'SUB_ADMIN', 'KYC_OPERATOR', 'HR'].includes(r) ||
       ['operational head', 'backend', 'administrative operator', 'administrative sales executive', 'pan checker', 'remark operator', 'qd operator', 'kyc operator', 'final status operator', 'querable operator', 'physical curable', 'digital curable', 'email curable', 'curable operator'].some(d => desig.includes(d));
     
     if (!isAdminRoleOrDesig && r === 'EMPLOYEE') return false;
@@ -1732,7 +1732,7 @@ export default function SuperAdminDashboard() {
                       </td>
                       <td style={{ padding: "16px 24px" }}>
                         <span style={{ fontSize: "11px", fontWeight: 800, color: "#2563EB", background: "#DBEAFE", padding: "2px 8px", borderRadius: "4px", textTransform: "uppercase", display: "inline-block", marginBottom: "4px" }}>
-                          {String(admin.role || 'ADMIN').replace(/_/g, ' ')}
+                          {String(admin.role || 'ADMIN').toUpperCase() === 'SUB_ADMIN' ? 'Sub Admin' : String(admin.role || 'ADMIN').replace(/_/g, ' ')}
                         </span>
                         <div style={{ fontFamily: "monospace", fontSize: "13px", color: "#4B5563", fontWeight: 600 }}>
                           {admin.employeeId}
@@ -2152,6 +2152,7 @@ export default function SuperAdminDashboard() {
                 >
                   <option value="ADMIN">Admin</option>
                   <option value="SUPER_ADMIN">Super Admin</option>
+                  <option value="SUB_ADMIN">Sub Admin</option>
                   <option value="EMPLOYEE">Employee</option>
                   <option value="PARTNER">Partner</option>
                   <option value="HR">HR</option>
@@ -2212,7 +2213,7 @@ export default function SuperAdminDashboard() {
               )}
 
               {/* Designation */}
-              {!['HR', 'SUPER_ADMIN', 'PARTNER'].includes(form.role) && (
+              {!['HR', 'SUPER_ADMIN', 'SUB_ADMIN', 'PARTNER'].includes(form.role) && (
               <div>
                 <label style={{ display: "block", fontSize: "13px", fontWeight: 600, color: "#374151", marginBottom: "6px" }}>Designation *</label>
                 <select
@@ -2257,7 +2258,7 @@ export default function SuperAdminDashboard() {
               )}
 
               {/* Category-Wise Bank Assignment Section */}
-              {!['HR', 'SUPER_ADMIN', 'PARTNER'].includes(form.role) && (['Operational Head', 'OPERATIONAL_HEAD', 'Backend', 'BACKEND', 'Administrative Operator', 'ADMINISTRATIVE OPERATOR', 'ADMINISTRATIVE_OPERATOR', 'Administrative Sales Executive', 'ADMINISTRATIVE SALES EXECUTIVE', 'ADMINISTRATIVE_SALES_EXECUTIVE', 'PAN Checker', 'PAN CHECKER', 'PAN_CHECKER', 'Remark Operator', 'REMARK OPERATOR', 'REMARK_OPERATOR', 'QD Operator', 'QD OPERATOR', 'QD_OPERATOR', 'KYC Operator', 'KYC OPERATOR', 'KYC_OPERATOR', 'Final Status Operator', 'FINAL STATUS OPERATOR', 'FINAL_STATUS_OPERATOR', 'Card Activation Operator', 'Card Activation', 'CARD_ACTIVATION', 'CARD ACTIVATION', 'CARD_ACTIVATION_OPERATOR', 'CARD ACTIVATION OPERATOR', 'Querable Operator', 'QUERABLE OPERATOR', 'QUERABLE_OPERATOR', 'Queryable Operator', 'QUERYABLE OPERATOR', 'QUERYABLE_OPERATOR', 'Physical Curable Operator', 'PHYSICAL CURABLE OPERATOR', 'PHYSICAL_CURABLE_OPERATOR', 'Digital Curable Operator', 'DIGITAL CURABLE OPERATOR', 'DIGITAL_CURABLE_OPERATOR', 'Email Curable Operator', 'EMAIL CURABLE OPERATOR', 'EMAIL_CURABLE_OPERATOR', 'Physical Curable', 'Digital Curable', 'Email Curable'].includes(form.designation)) && (
+              {!['HR', 'SUPER_ADMIN', 'SUB_ADMIN', 'PARTNER'].includes(form.role) && (['Operational Head', 'OPERATIONAL_HEAD', 'Backend', 'BACKEND', 'Administrative Operator', 'ADMINISTRATIVE OPERATOR', 'ADMINISTRATIVE_OPERATOR', 'Administrative Sales Executive', 'ADMINISTRATIVE SALES EXECUTIVE', 'ADMINISTRATIVE_SALES_EXECUTIVE', 'PAN Checker', 'PAN CHECKER', 'PAN_CHECKER', 'Remark Operator', 'REMARK OPERATOR', 'REMARK_OPERATOR', 'QD Operator', 'QD OPERATOR', 'QD_OPERATOR', 'KYC Operator', 'KYC OPERATOR', 'KYC_OPERATOR', 'Final Status Operator', 'FINAL STATUS OPERATOR', 'FINAL_STATUS_OPERATOR', 'Card Activation Operator', 'Card Activation', 'CARD_ACTIVATION', 'CARD ACTIVATION', 'CARD_ACTIVATION_OPERATOR', 'CARD ACTIVATION OPERATOR', 'Querable Operator', 'QUERABLE OPERATOR', 'QUERABLE_OPERATOR', 'Queryable Operator', 'QUERYABLE OPERATOR', 'QUERYABLE_OPERATOR', 'Physical Curable Operator', 'PHYSICAL CURABLE OPERATOR', 'PHYSICAL_CURABLE_OPERATOR', 'Digital Curable Operator', 'DIGITAL CURABLE OPERATOR', 'DIGITAL_CURABLE_OPERATOR', 'Email Curable Operator', 'EMAIL CURABLE OPERATOR', 'EMAIL_CURABLE_OPERATOR', 'Physical Curable', 'Digital Curable', 'Email Curable'].includes(form.designation)) && (
                 <div style={{ gridColumn: "span 2" }}>
                   <CategoryWiseBankSelector
                     allBanks={allBanks}
@@ -2371,6 +2372,7 @@ export default function SuperAdminDashboard() {
                   >
                     <option value="ADMIN">Admin</option>
                     <option value="SUPER_ADMIN">Super Admin</option>
+                    <option value="SUB_ADMIN">Sub Admin</option>
                     <option value="EMPLOYEE">Employee</option>
                     <option value="PARTNER">Partner</option>
                     <option value="HR">HR</option>
@@ -2759,7 +2761,7 @@ export default function SuperAdminDashboard() {
                     <span style={{ opacity: 0.8 }}>Shift Status:</span> <strong>{admin.working_hours?.currentStatusTag || 'Unrestricted'}</strong>
                   </div>
                   <div>
-                    <span style={{ opacity: 0.8 }}>Access Enforcement:</span> <strong>{admin.role === 'SUPER_ADMIN' ? '24/7 Super Admin' : 'Working-Hours Bound'}</strong>
+                    <span style={{ opacity: 0.8 }}>Access Enforcement:</span> <strong>{admin.role === 'SUPER_ADMIN' ? '24/7 Super Admin' : admin.role === 'SUB_ADMIN' ? '24/7 Sub Admin (No Export)' : 'Working-Hours Bound'}</strong>
                   </div>
                 </div>
                 <div style={{ fontSize: "11px", color: "#4338CA", marginTop: "8px", borderTop: "1px dashed #C7D2FE", paddingTop: "6px" }}>

@@ -86,6 +86,7 @@ const getWorkingHoursConfig = async (req, res, next) => {
     const rolePrefixMap = {
       ADMIN: 'ADMIN',
       SUPER_ADMIN: 'ADMIN',
+      SUB_ADMIN: 'ADMIN',
       EMPLOYEE: 'EMP',
       PARTNER: 'PART',
       VIEWER: 'VIEW',
@@ -125,7 +126,7 @@ const getWorkingHoursConfig = async (req, res, next) => {
         }
       }
 
-      const isExempt = String(u.role).toUpperCase() === 'SUPER_ADMIN';
+      const isExempt = ['SUPER_ADMIN', 'SUB_ADMIN'].includes(String(u.role).toUpperCase());
       const isEnabled = u.user_is_enabled !== null && u.user_is_enabled !== undefined 
         ? u.user_is_enabled 
         : defaultConfig.is_enabled;

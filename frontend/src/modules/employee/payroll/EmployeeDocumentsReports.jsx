@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useTheme } from '../../../contexts/ThemeContext';
+import { useAuthStore } from '../../../app/store/authStore';
+import { canExportData } from '../../../utils/subAdminUtils';
 import api from '../../../services/api';
 import {
   FaFileAlt, FaFilePdf, FaFileWord, FaFileImage, FaDownload,
@@ -44,6 +46,8 @@ function fileIcon(mime) {
 
 export default function EmployeeDocumentsReports() {
   const { C } = useTheme();
+  const user = useAuthStore((s) => s.user);
+  const canExport = canExportData(user);
   const now = new Date();
 
   const [activeTab, setActiveTab] = useState('documents');
@@ -216,6 +220,7 @@ export default function EmployeeDocumentsReports() {
                         {doc.meta.label}{doc.period ? ` • ${doc.period}` : ''}{doc.issued_on ? ` • Issued ${fmtDate(doc.issued_on)}` : ''}
                       </p>
                     </div>
+                    {canExport && (
                     <button
                       onClick={() => handleDownload(doc)}
                       title="Download"
@@ -223,6 +228,7 @@ export default function EmployeeDocumentsReports() {
                     >
                       <FaDownload />
                     </button>
+                    )}
                   </div>
                 ))}
               </div>

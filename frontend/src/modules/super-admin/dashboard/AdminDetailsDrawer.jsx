@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import api from '../../../services/api';
+import { useAuthStore } from '../../../app/store/authStore';
+import { canExportData } from '../../../utils/subAdminUtils';
 import { 
   FaUserShield, 
   FaEllipsisH, 
@@ -72,6 +74,8 @@ export default function AdminDetailsDrawer({
   C,
   isDark = false
 }) {
+  const authUser = useAuthStore((s) => s.user);
+  const canExport = canExportData(authUser || currentUser);
   const [drawerTab, setDrawerTab] = useState('overview'); // 'overview', 'kyc', 'biometric', 'banks', 'permissions', 'attendance', 'actions'
   const [drawerActionsOpen, setDrawerActionsOpen] = useState(false);
   const drawerActionsRef = useRef(null);
@@ -347,6 +351,7 @@ Generated On        : ${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kol
                   </div>
 
                   {/* Download Profile Summary */}
+                  {canExport && (
                   <button
                     type="button"
                     onClick={() => {
@@ -359,6 +364,7 @@ Generated On        : ${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kol
                   >
                     <FaDownload style={{ color: '#3b82f6' }} /> Download Profile Summary
                   </button>
+                  )}
 
                   <button
                     type="button"

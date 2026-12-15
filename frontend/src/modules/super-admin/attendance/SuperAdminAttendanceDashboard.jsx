@@ -11,9 +11,13 @@ import {
   FaFileAlt, FaTasks, FaCheck, FaTimes, FaSun, FaBolt, FaHistory, FaChevronDown, FaChevronUp
 } from 'react-icons/fa';
 import api from '../../../services/api';
+import { useAuthStore } from '../../../app/store/authStore';
+import { canExportData } from '../../../utils/subAdminUtils';
 
 export default function SuperAdminAttendanceDashboard() {
   const { C, isDark } = useTheme();
+  const user = useAuthStore((s) => s.user);
+  const canExport = canExportData(user);
   const [searchParams] = useSearchParams();
   const urlTab = searchParams.get('tab');
   const urlStart = searchParams.get('startDate') || searchParams.get('start_date');
@@ -1682,6 +1686,7 @@ export default function SuperAdminAttendanceDashboard() {
               </button>
             </div>
 
+            {canExport && (
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <button
                 onClick={() => handleExport('csv')}
@@ -1725,6 +1730,7 @@ export default function SuperAdminAttendanceDashboard() {
                 <FaFileExcel size={13} /> {exporting ? 'Exporting...' : 'Export Excel'}
               </button>
             </div>
+            )}
           </div>
         )}
       </div>
@@ -1782,6 +1788,7 @@ export default function SuperAdminAttendanceDashboard() {
             </div>
           </div>
 
+          {canExport && (
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
             <button
               onClick={() => handleExport('xlsx')}
@@ -1824,6 +1831,7 @@ export default function SuperAdminAttendanceDashboard() {
               <FaFileCsv size={14} /> {exporting ? 'Generating...' : 'Download CSV (.csv)'}
             </button>
           </div>
+          )}
         </div>
       )}
 

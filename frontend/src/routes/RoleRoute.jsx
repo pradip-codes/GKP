@@ -35,7 +35,8 @@ const getRoleDashboard = (user) => {
   if (isOperatorUser(user)) {
     return '/admin/applications';
   }
-  if (role === 'SUPER_ADMIN') return '/super-admin/overview';
+  // SUB_ADMIN mirrors SUPER_ADMIN: same dashboards, minus downloads/exports.
+  if (role === 'SUPER_ADMIN' || role === 'SUB_ADMIN') return '/super-admin/overview';
   if (role === 'ADMIN') return '/admin/dashboard';
   if (role === 'HR') return '/hr/dashboard';
   if (role === 'EMPLOYEE') return '/employee/dashboard';
@@ -48,7 +49,8 @@ const RoleRoute = ({ children, allowedRoles }) => {
   const userDesignation = (user?.designation || '').toUpperCase();
   const upperAllowed = (allowedRoles || []).map(r => r.toUpperCase());
 
-  const isRoleAllowed = upperAllowed.includes(userRole);
+  const isRoleAllowed = upperAllowed.includes(userRole) ||
+    (userRole === 'SUB_ADMIN' && upperAllowed.includes('SUPER_ADMIN'));
   const isDesignationAllowed = upperAllowed.some(r => userDesignation.includes(r));
   const isOperatorAllowedForAdminRoute = upperAllowed.some(r => ['ADMIN', 'SUPER_ADMIN', 'OPERATOR', 'KYC_OPERATOR'].includes(r)) && isOperatorUser(user);
 

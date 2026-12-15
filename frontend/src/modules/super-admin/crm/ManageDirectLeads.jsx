@@ -5,12 +5,16 @@ import {
   FaCheck, FaMobileAlt, FaTimes, FaWhatsapp 
 } from 'react-icons/fa';
 import api from "../../../services/api";
+import { useAuthStore } from "../../../app/store/authStore";
+import { canExportData } from "../../../utils/subAdminUtils";
 import { useTheme, makeS } from "../../../contexts/ThemeContext";
 import SendWhatsAppModal from '../../../components/whatsapp/SendWhatsAppModal';
 
 export default function ManageDirectLeads() {
   const { C, isDark } = useTheme();
   const S = makeS(C);
+  const user = useAuthStore((s) => s.user);
+  const canExport = canExportData(user);
 
   const [isMobile, setIsMobile] = useState(typeof window !== 'undefined' && window.innerWidth < 768);
   useEffect(() => {
@@ -167,6 +171,7 @@ export default function ManageDirectLeads() {
         </div>
 
         <div style={{ display: "flex", gap: "10px" }}>
+          {canExport && (
           <button
             onClick={handleExportCSV}
             disabled={exporting}
@@ -180,6 +185,7 @@ export default function ManageDirectLeads() {
             <FaDownload size={14} />
             <span>{exporting ? "Exporting..." : "Export CSV"}</span>
           </button>
+          )}
           
           <button
             onClick={() => setShowApplyModal(true)}

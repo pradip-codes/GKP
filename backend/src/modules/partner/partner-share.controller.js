@@ -770,7 +770,7 @@ const updateApplyTokenDetails = async (req, res, next) => {
       partnerUserId = pUser?.user_id || null;
     }
     if (!partnerUserId) {
-      const { rows: [adminUser] } = await query(`SELECT id FROM users WHERE role IN ('SUPER_ADMIN', 'ADMIN') ORDER BY created_at ASC LIMIT 1`);
+      const { rows: [adminUser] } = await query(`SELECT id FROM users WHERE role IN ('SUPER_ADMIN', 'SUB_ADMIN', 'ADMIN') ORDER BY created_at ASC LIMIT 1`);
       partnerUserId = adminUser?.id || null;
     }
 

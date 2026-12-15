@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import api from '../../../../services/api';
+import { useAuthStore } from '../../../../app/store/authStore';
+import { canExportData } from '../../../../utils/subAdminUtils';
 import { useTheme, makeS } from '../../../../contexts/ThemeContext';
 import LoadingLogo from '../../../../components/Loader/LoadingLogo';
 import { 
@@ -13,6 +15,8 @@ import {
 export default function Lead360Modal({ leadId, onClose, onRefresh }) {
   const { C, isDark } = useTheme();
   const S = makeS(C);
+  const user = useAuthStore((state) => state.user);
+  const canExport = canExportData(user);
 
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState(null);
@@ -540,6 +544,7 @@ export default function Lead360Modal({ leadId, onClose, onRefresh }) {
                             <span style={{ fontSize: '11px', color: isDark ? '#94A3B8' : '#64748B' }}>
                               {d.uploaded_at ? new Date(d.uploaded_at).toLocaleDateString('en-IN') : ''}
                             </span>
+                            {canExport && (
                             <a 
                               href={d.file_url} 
                               target="_blank" 
@@ -556,6 +561,7 @@ export default function Lead360Modal({ leadId, onClose, onRefresh }) {
                             >
                               Preview <MdCloudDownload />
                             </a>
+                            )}
                           </div>
                         </div>
                       ))}

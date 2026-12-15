@@ -69,7 +69,7 @@ export default function PartnerApplications() {
   const user = useAuthStore((state) => state.user);
   const userRole = (user?.role || '').toUpperCase();
   const isTeamMember = userRole === 'TEAM_MEMBER';
-  const isAdminOrSuperAdmin = ['ADMIN', 'SUPER_ADMIN', 'OPERATIONS', 'OPERATIONS_HEAD', 'ADMINISTRATIVE_OPERATOR'].includes(userRole);
+  const isAdminOrSuperAdmin = ['ADMIN', 'SUPER_ADMIN', 'SUB_ADMIN', 'OPERATIONS', 'OPERATIONS_HEAD', 'ADMINISTRATIVE_OPERATOR'].includes(userRole);
   const isPartnerRole = ['PARTNER', 'TEAM_MEMBER'].includes(userRole) && !isAdminOrSuperAdmin;
   const isEmployeeRole = userRole === 'EMPLOYEE' || window.location.pathname.startsWith('/employee');
 

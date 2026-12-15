@@ -31,7 +31,7 @@ function getDefaultChips(userRole = 'PUBLIC') {
     ];
   }
 
-  if (role === 'ADMIN' || role === 'SUPER_ADMIN') {
+  if (role === 'ADMIN' || role === 'SUPER_ADMIN' || role === 'SUB_ADMIN') {
     return [
       { label: 'Manage Applications', action: 'go_admin_applications' },
       { label: 'Manage Leads', action: 'go_admin_leads' },

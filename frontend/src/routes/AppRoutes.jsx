@@ -155,7 +155,7 @@ const BulkSmsDashboard = lazy(() => import('../modules/super-admin/bulk-sms/Bulk
 const SmartMessengerRedirect = () => {
   const user = useAuthStore((state) => state.user);
   const role = (user?.role || '').toUpperCase();
-  if (role === 'SUPER_ADMIN') return <Navigate to="/super-admin/messenger" replace />;
+  if (role === 'SUPER_ADMIN' || role === 'SUB_ADMIN') return <Navigate to="/super-admin/messenger" replace />;
   if (['PARTNER', 'TEAM_MEMBER'].includes(role)) return <Navigate to="/partner/messenger" replace />;
   if (['EMPLOYEE', 'TELECALLER', 'TEAM_LEADER'].includes(role)) return <Navigate to="/employee/messenger" replace />;
   return <Navigate to="/admin/messenger" replace />;

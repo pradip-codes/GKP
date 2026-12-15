@@ -1,6 +1,7 @@
 /** PostgreSQL user_role enum values — source of truth for RBAC */
 const ROLES = {
   SUPER_ADMIN: 'SUPER_ADMIN',
+  SUB_ADMIN: 'SUB_ADMIN',
   ADMIN: 'ADMIN',
   EMPLOYEE: 'EMPLOYEE',
   PARTNER: 'PARTNER',

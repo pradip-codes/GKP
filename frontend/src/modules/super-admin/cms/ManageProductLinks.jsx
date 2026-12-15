@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import api from '../../../services/api';
+import { useAuthStore } from '../../../app/store/authStore';
+import { canExportData } from '../../../utils/subAdminUtils';
 import { useTheme, makeS } from '../../../contexts/ThemeContext';
 import { 
   MdFilterList, MdSearch, MdEdit, MdContentCopy, 
@@ -32,6 +34,8 @@ const CATEGORIES = [
 export default function ManageProductLinks() {
   const { C, isDark } = useTheme();
   const S = makeS(C);
+  const user = useAuthStore((s) => s.user);
+  const canExport = canExportData(user);
 
   const [isMobile, setIsMobile] = useState(typeof window !== 'undefined' && window.innerWidth < 768);
   useEffect(() => {
@@ -667,12 +671,16 @@ export default function ManageProductLinks() {
               <MdAddLink size={18} /> Assign Bank Link to Employee(s)
             </button>
           )}
+          {canExport && (
+          <>
           <button onClick={exportCSV} style={{ ...S.btn('outline'), display: 'flex', alignItems: 'center', gap: '6px' }}>
             <MdFileDownload /> Export CSV
           </button>
           <button onClick={exportExcel} style={{ ...S.btn('outline'), display: 'flex', alignItems: 'center', gap: '6px' }}>
             <MdFileDownload /> Export Excel
           </button>
+          </>
+          )}
         </div>
       </div>
 

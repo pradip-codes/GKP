@@ -10,6 +10,8 @@ import {
 } from 'react-icons/fa';
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts';
 import api from '../../../services/api';
+import { useAuthStore } from '../../../app/store/authStore';
+import { canExportData } from '../../../utils/subAdminUtils';
 import SuperAdminIncentiveHistory from '../../employee-management/SuperAdminIncentiveHistory';
 
 function generateReleaseRef(id) {
@@ -18,6 +20,8 @@ function generateReleaseRef(id) {
 
 export default function ManageEmployeeIncentives() {
   const { C } = useTheme();
+  const user = useAuthStore((s) => s.user);
+  const canExport = canExportData(user);
 
   // Responsive state
   const [isMobile, setIsMobile] = useState(typeof window !== 'undefined' ? window.innerWidth < 768 : false);
@@ -1452,12 +1456,14 @@ export default function ManageEmployeeIncentives() {
                   <p style={{ fontSize: '12px', color: C.textMid, margin: '2px 0 0' }}>Approved applications transaction audit</p>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                  {canExport && (
                   <button
                     onClick={handleExportAuditCSV}
                     style={{ padding: '8px 16px', borderRadius: '10px', border: 'none', background: C.teal, color: '#fff', fontSize: '12.5px', fontWeight: 800, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}
                   >
                     <FaFileDownload size={13} /> Export CSV
                   </button>
+                  )}
                   <span style={{ fontSize: '12px', color: C.textMid, fontWeight: 700 }}>
                     {data.table?.pagination?.total || 0} Total Records
                   </span>

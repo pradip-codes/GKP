@@ -10,6 +10,7 @@ import {
 import api from '../../services/api';
 import { getImageUrl } from '../../config/api';
 import { useAuthStore } from '../../app/store/authStore';
+import { canExportData } from '../../utils/subAdminUtils';
 import { getMessengerSocket } from '../../services/messengerSocket';
 import MessengerCallModal from './MessengerCallModal';
 import LoadingLogo from '../../components/Loader/LoadingLogo';
@@ -203,7 +204,8 @@ export default function MessengerView({ initialAppId = null, readOnly = false, t
   const user = useAuthStore((state) => state.user);
 
 
-  const isSuperAdmin = (user?.role || '').toUpperCase() === 'SUPER_ADMIN';
+  const isSuperAdmin = ['SUPER_ADMIN', 'SUB_ADMIN'].includes((user?.role || '').toUpperCase());
+  const canExport = canExportData(user);
 
   const isSuperAdminOrSharad = 
     isSuperAdmin ||
@@ -633,7 +635,7 @@ export default function MessengerView({ initialAppId = null, readOnly = false, t
   const [savingAssignment, setSavingAssignment] = useState(false);
 
   const fetchAccountsAndAssignments = async () => {
-    if ((user?.role || '').toUpperCase() !== 'SUPER_ADMIN') return;
+    if (!['SUPER_ADMIN', 'SUB_ADMIN'].includes((user?.role || '').toUpperCase())) return;
     setLoadingAssignments(true);
     try {
       const [accRes, assignRes] = await Promise.all([
@@ -651,7 +653,7 @@ export default function MessengerView({ initialAppId = null, readOnly = false, t
 
   const handleAssignMessengersSubmit = async (e) => {
     e?.preventDefault();
-    if ((user?.role || '').toUpperCase() !== 'SUPER_ADMIN') return alert('Access denied. Super Admin role required.');
+    if (!['SUPER_ADMIN', 'SUB_ADMIN'].includes((user?.role || '').toUpperCase())) return alert('Access denied. Super Admin role required.');
     if (!selectedAccountId) return alert('Please select an account.');
     if (!selectedMessengerIds.length) return alert('Please select at least one messenger contact to assign.');
     setSavingAssignment(true);
@@ -1919,7 +1921,7 @@ export default function MessengerView({ initialAppId = null, readOnly = false, t
               if (filter === 'EMPLOYEES') {
                 const targetUser = conv.other_participants?.find(p => (p.user_id || p.id) !== user?.id) || conv.other_participants?.[0];
                 const role = (targetUser?.role || targetUser?.participant_role || '').toUpperCase();
-                if (role !== 'EMPLOYEE' && role !== 'ADMIN' && role !== 'SUPER_ADMIN' && !targetUser?.employee_code && conv.conversation_type !== 'GROUP') return false;
+                if (role !== 'EMPLOYEE' && role !== 'ADMIN' && role !== 'SUPER_ADMIN' && role !== 'SUB_ADMIN' && !targetUser?.employee_code && conv.conversation_type !== 'GROUP') return false;
               } else if (filter === 'PARTNERS') {
                 const targetUser = conv.other_participants?.find(p => (p.user_id || p.id) !== user?.id) || conv.other_participants?.[0];
                 const role = (targetUser?.role || targetUser?.participant_role || '').toUpperCase();
@@ -1953,7 +1955,7 @@ export default function MessengerView({ initialAppId = null, readOnly = false, t
                 if (filter === 'EMPLOYEES') {
                   const targetUser = conv.other_participants?.find(p => (p.user_id || p.id) !== user?.id) || conv.other_participants?.[0];
                   const role = (targetUser?.role || targetUser?.participant_role || '').toUpperCase();
-                  if (role !== 'EMPLOYEE' && role !== 'ADMIN' && role !== 'SUPER_ADMIN' && !targetUser?.employee_code && conv.conversation_type !== 'GROUP') return false;
+                  if (role !== 'EMPLOYEE' && role !== 'ADMIN' && role !== 'SUPER_ADMIN' && role !== 'SUB_ADMIN' && !targetUser?.employee_code && conv.conversation_type !== 'GROUP') return false;
                 } else if (filter === 'PARTNERS') {
                   const targetUser = conv.other_participants?.find(p => (p.user_id || p.id) !== user?.id) || conv.other_participants?.[0];
                   const role = (targetUser?.role || targetUser?.participant_role || '').toUpperCase();
@@ -2614,6 +2616,7 @@ export default function MessengerView({ initialAppId = null, readOnly = false, t
                                               >
                                                 <FaCopy size={11} />
                                               </button>
+                                              {canExport && (
                                               <button
                                                 type="button"
                                                 onClick={(e) => { e.stopPropagation(); handleDownloadImage(displayUrl, norm.fileName); }}
@@ -2627,6 +2630,7 @@ export default function MessengerView({ initialAppId = null, readOnly = false, t
                                               >
                                                 <FaDownload size={11} />
                                               </button>
+                                              )}
                                             </div>
                                           )}
                                         </div>
@@ -2657,7 +2661,7 @@ export default function MessengerView({ initialAppId = null, readOnly = false, t
                                             {norm.fileSize || 'Document'}
                                           </div>
                                         </div>
-                                        {displayUrl && (
+                                        {displayUrl && canExport && (
                                           <button
                                             type="button"
                                             onClick={(e) => { e.stopPropagation(); handleDownloadImage(displayUrl, norm.fileName); }}
@@ -4121,6 +4125,7 @@ export default function MessengerView({ initialAppId = null, readOnly = false, t
                   <div style={{ width: '1px', height: '18px', background: 'rgba(255,255,255,0.2)' }} />
 
                   {/* Download Image Button */}
+                  {canExport && (
                   <button
                     type="button"
                     onClick={() => handleDownloadImage(previewImageUrl, 'chat_image.png')}
@@ -4134,6 +4139,7 @@ export default function MessengerView({ initialAppId = null, readOnly = false, t
                   >
                     <FaDownload size={13} /> Download
                   </button>
+                  )}
 
                   {/* Copy Image Button */}
                   <button

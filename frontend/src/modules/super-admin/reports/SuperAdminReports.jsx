@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from "react";
 import api from "../../../services/api";
 import { useTheme } from "../../../contexts/ThemeContext";
+import { useAuthStore } from "../../../app/store/authStore";
+import { canExportData } from "../../../utils/subAdminUtils";
 import { 
   FaUsers, FaFileAlt, FaCheckCircle, FaChartLine, FaCoins, FaFilter, 
   FaDownload, FaCalendarAlt, FaCreditCard, FaShieldAlt, FaUniversity,
@@ -10,6 +12,8 @@ import {
 
 export default function SuperAdminReports() {
   const { C } = useTheme();
+  const user = useAuthStore((s) => s.user);
+  const canExport = canExportData(user);
 
   // Mobile viewport state
   const [isMobile, setIsMobile] = useState(typeof window !== 'undefined' ? window.innerWidth < 768 : false);
@@ -282,6 +286,7 @@ export default function SuperAdminReports() {
             </select>
           </div>
 
+          {canExport && (
           <button
             onClick={() => setShowExportModal(true)}
             style={{
@@ -293,6 +298,7 @@ export default function SuperAdminReports() {
           >
             <FaFileExcel style={{ color: '#FFF' }} /> Export Center (Multi-Sheet Excel)
           </button>
+          )}
 
           <button
             onClick={() => setShowFilterDrawer(!showFilterDrawer)}
@@ -421,6 +427,7 @@ export default function SuperAdminReports() {
               {previewLoading ? <FaSpinner className="animate-spin" /> : <FaEye />} Preview Report Data
             </button>
 
+            {canExport && (
             <button
               onClick={handleDownloadExcel}
               disabled={exportingExcel}
@@ -433,6 +440,7 @@ export default function SuperAdminReports() {
             >
               {exportingExcel ? <FaSpinner className="animate-spin" /> : <FaDownload />} Download Excel (.xlsx)
             </button>
+            )}
           </div>
         </div>
 
