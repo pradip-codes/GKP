@@ -2276,7 +2276,7 @@ router.post('/joining-terms-acceptance', async (req, res, next) => {
     // Resolve the employee's registered branch from branch_office / branch_name /
     // work_location across the employee row, joining details and candidate record.
     const empRes = await query(
-      `SELECT e.branch_office, e.branch_name, e.work_location, e.candidate_id,
+      `SELECT e.branch_office, e.work_location, e.candidate_id,
               jd.work_location AS joining_work_location,
               c.branch_office AS candidate_branch_office
        FROM employees e
@@ -2505,7 +2505,7 @@ router.post('/submit-verification', async (req, res, next) => {
 
     // Ensure acceptance belongs to the employee's currently registered branch
     const empBranchRes = await query(
-      `SELECT e.branch_office, e.branch_name, e.work_location,
+      `SELECT e.branch_office, e.work_location,
               jd.work_location AS joining_work_location,
               c.branch_office AS candidate_branch_office
        FROM employees e

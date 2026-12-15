@@ -93,7 +93,7 @@ router.get('/candidates', async (req, res, next) => {
       tech_attempt.total_questions AS tech_total_questions,
       tech_attempt.score_percentage AS tech_score_percentage,
       tech_attempt.submitted_at AS tech_submitted_at,
-      tech_attempt.tech_assessment_status,
+      tech_attempt.tech_assessment_status
       FROM employee_candidates ec
       LEFT JOIN LATERAL (
         SELECT a.status AS tech_assessment_status, att.correct_answers, att.total_questions, att.score_percentage, att.submitted_at
