@@ -185,25 +185,31 @@ async function calculateEmployeeVerificationState(employeeId) {
     });
   }
 
-  // 4A. Fetch Joining Terms Acceptance
-  const joiningTermsRes = await query(`
-    SELECT joining_terms_accepted,
-           joining_terms_accepted_at,
-           joining_terms_version,
-           joining_terms_branch,
-           joining_terms_checked_items
-    FROM employee_onboarding_checklist
-    WHERE employee_id = $1
-    LIMIT 1
-  `, [employeeId]);
-
-  const joiningTerms = joiningTermsRes.rows[0] || {
+  // 4A. Fetch Joining Terms Acceptance (tolerate missing columns pre-migration)
+  let joiningTerms = {
     joining_terms_accepted: false,
     joining_terms_accepted_at: null,
     joining_terms_version: null,
     joining_terms_branch: null,
     joining_terms_checked_items: []
   };
+  try {
+    const joiningTermsRes = await query(`
+      SELECT joining_terms_accepted,
+             joining_terms_accepted_at,
+             joining_terms_version,
+             joining_terms_branch,
+             joining_terms_checked_items
+      FROM employee_onboarding_checklist
+      WHERE employee_id = $1
+      LIMIT 1
+    `, [employeeId]);
+    if (joiningTermsRes.rows[0]) {
+      joiningTerms = joiningTermsRes.rows[0];
+    }
+  } catch (jtErr) {
+    logger.warn('[Verification] joining_terms columns unavailable:', jtErr.message);
+  }
 
   // 5. Fetch Video Verification details
   const termsRes = await query(`

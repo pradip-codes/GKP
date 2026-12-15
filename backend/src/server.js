@@ -667,6 +667,14 @@ const startServer = async () => {
       logger.warn(`Admin/HR employee records boot migration note: ${staffBackfillErr.message}`);
     }
 
+    // Joining Terms & Conditions columns — required by /employee/verification-status
+    try {
+      const migrateJoiningTerms = require('./database/migrations/migrate_joining_terms.js');
+      await migrateJoiningTerms();
+    } catch (joiningTermsErr) {
+      logger.warn(`Joining terms boot migration note: ${joiningTermsErr.message}`);
+    }
+
     // Initialize scheduled CRON jobs
     const { initReportJobs } = require('./jobs/report.job.js');
     initReportJobs();
