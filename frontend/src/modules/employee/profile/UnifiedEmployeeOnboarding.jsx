@@ -74,65 +74,6 @@ const [activeTab, setActiveTab] = useState(() => {
   return initialStep;
 });
 
-  useEffect(() => {
-    if (!profileLoaded) return;
-
-    const params = new URLSearchParams(location.search);
-    const stepParam = params.get('step');
-
-    let requestedStep = initialStep;
-
-    if (stepParam) {
-      const parsed = parseInt(stepParam, 10);
-      if ([1, 2, 3, 4, 5].includes(parsed)) {
-        requestedStep = parsed;
-      }
-    } else if (
-      location.pathname.includes('face-verification') ||
-      location.pathname.includes('enrollment')
-    ) {
-      requestedStep = 5;
-    } else if (location.pathname.includes('terms')) {
-      requestedStep = 3;
-    } else if (location.pathname.includes('kyc')) {
-      requestedStep = 2;
-    } else if (location.pathname.includes('joining')) {
-      requestedStep = 2;
-    }
-
-    if (!joiningTermsAccepted) {
-      navigate('/employee/verification', { replace: true });
-      return;
-    }
-
-    if (requestedStep >= 3 && !joiningCompleted) {
-      setActiveTab(2);
-      return;
-    }
-
-    if (requestedStep >= 4 && !termsCompleted) {
-      setActiveTab(3);
-      return;
-    }
-
-    if (requestedStep >= 5 && kycStatus === 'NOT_SUBMITTED') {
-      setActiveTab(4);
-      return;
-    }
-
-    setActiveTab(requestedStep);
-  }, [
-    profileLoaded,
-    location.search,
-    location.pathname,
-    initialStep,
-    joiningTermsAccepted,
-    joiningCompleted,
-    termsCompleted,
-    kycStatus,
-    navigate
-  ]);
-
   const [loading, setLoading] = useState(false);
   const [fetchingProfile, setFetchingProfile] = useState(true);
   const [isMobile, setIsMobile] = useState(typeof window !== 'undefined' ? window.innerWidth < 768 : false);
@@ -205,6 +146,67 @@ const [activeTab, setActiveTab] = useState(() => {
   const [panFile, setPanFile] = useState(null);
   const [aadhaarFile, setAadhaarFile] = useState(null);
   const [bankFile, setBankFile] = useState(null);
+
+  // Step gating effect — MUST stay below all useState declarations above,
+  // otherwise the dependency array hits the temporal dead zone and crashes.
+  useEffect(() => {
+    if (!profileLoaded) return;
+
+    const params = new URLSearchParams(location.search);
+    const stepParam = params.get('step');
+
+    let requestedStep = initialStep;
+
+    if (stepParam) {
+      const parsed = parseInt(stepParam, 10);
+      if ([1, 2, 3, 4, 5].includes(parsed)) {
+        requestedStep = parsed;
+      }
+    } else if (
+      location.pathname.includes('face-verification') ||
+      location.pathname.includes('enrollment')
+    ) {
+      requestedStep = 5;
+    } else if (location.pathname.includes('terms')) {
+      requestedStep = 3;
+    } else if (location.pathname.includes('kyc')) {
+      requestedStep = 2;
+    } else if (location.pathname.includes('joining')) {
+      requestedStep = 2;
+    }
+
+    if (!joiningTermsAccepted) {
+      navigate('/employee/verification', { replace: true });
+      return;
+    }
+
+    if (requestedStep >= 3 && !joiningCompleted) {
+      setActiveTab(2);
+      return;
+    }
+
+    if (requestedStep >= 4 && !termsCompleted) {
+      setActiveTab(3);
+      return;
+    }
+
+    if (requestedStep >= 5 && kycStatus === 'NOT_SUBMITTED') {
+      setActiveTab(4);
+      return;
+    }
+
+    setActiveTab(requestedStep);
+  }, [
+    profileLoaded,
+    location.search,
+    location.pathname,
+    initialStep,
+    joiningTermsAccepted,
+    joiningCompleted,
+    termsCompleted,
+    kycStatus,
+    navigate
+  ]);
 
   useEffect(() => {
     const handleResize = () => setIsMobile(window.innerWidth < 768);
