@@ -16,6 +16,20 @@ import employeeCommitmentsService from '../../../../services/employeeCommitments
  *   C. Today's numbered draft tasks with delete (x) button
  *   D. Sticky "Submit Commitments" button with counter chip & confirm modal
  */
+
+const commitmentInputStyle = {
+  width: '100%',
+  height: '42px',
+  padding: '0 11px',
+  marginBottom: '9px',
+  border: '1px solid #CBD5E1',
+  borderRadius: '9px',
+  background: '#FFFFFF',
+  color: '#1E293B',
+  fontSize: '13px',
+  boxSizing: 'border-box'
+};
+
 export default function CommitmentsScreen({
   checkInTime,
   initialCarryOver = [],
@@ -31,6 +45,43 @@ export default function CommitmentsScreen({
   const [submitting, setSubmitting] = useState(false);
   const [submitSuccess, setSubmitSuccess] = useState(false);
   const inputRef = useRef(null);
+
+  const [banks, setBanks] = useState([]);
+  const [structuredTasks, setStructuredTasks] = useState([
+    {
+      designation: '',
+      task_category: '',
+      bank_name: '',
+      task_description: '',
+      committed_count: ''
+    }
+  ]);
+
+  useEffect(() => {
+    employeeCommitmentsService.getBanks()
+      .then(setBanks)
+      .catch(err => console.error('Bank loading failed:', err));
+  }, []);
+
+  const updateStructuredTask = (index, field, value) => {
+    setStructuredTasks(prev => prev.map((task, i) =>
+      i === index ? { ...task, [field]: value } : task
+    ));
+  };
+
+  const addStructuredTask = () => {
+    setStructuredTasks(prev => [...prev, {
+      designation: '',
+      task_category: '',
+      bank_name: '',
+      task_description: '',
+      committed_count: ''
+    }]);
+  };
+
+  const removeStructuredTask = (index) => {
+    setStructuredTasks(prev => prev.filter((_, i) => i !== index));
+  };
 
   // Sync initial tasks when passed
   useEffect(() => {
@@ -116,8 +167,32 @@ export default function CommitmentsScreen({
 
   // Submit Commitments Handler
   const handleConfirmSubmit = async () => {
+    const validTasks = structuredTasks.filter(task =>
+      task.task_category.trim() &&
+      Number(task.committed_count) > 0
+    );
+
+    if (validTasks.length !== structuredTasks.length) {
+      alert('Complete the category and committed quantity for every structured task row, or remove the empty row.');
+      return;
+    }
+
+    if (!todayTasks.length && !carryOverTasks.length && !validTasks.length) {
+      alert('Add at least one task commitment.');
+      return;
+    }
+
     setSubmitting(true);
     try {
+      if (validTasks.length) {
+        await employeeCommitmentsService.saveDailyTaskCommitments(
+          validTasks.map(task => ({
+            ...task,
+            committed_count: Number(task.committed_count)
+          }))
+        );
+      }
+
       const res = await employeeCommitmentsService.submitCommitments();
       setSubmitSuccess(true);
       setShowConfirmModal(false);
@@ -126,18 +201,21 @@ export default function CommitmentsScreen({
       }, 700);
     } catch (err) {
       console.error('[SUBMIT COMMITMENTS ERROR]:', err);
-      alert(err.response?.data?.message || 'Failed to submit commitments');
+      alert(err.response?.data?.message || err.message || 'Failed to submit commitments');
       setSubmitting(false);
     }
   };
 
-  const totalTasksCount = todayTasks.length + carryOverTasks.length;
+  const structuredTaskCount = structuredTasks.filter(task =>
+    task.task_category.trim() && Number(task.committed_count) > 0
+  ).length;
+
+  const totalTasksCount =
+    todayTasks.length + carryOverTasks.length + structuredTaskCount;
   const canSubmit = totalTasksCount >= 1;
 
   // Task counter chip label
-  const counterChipLabel = carryOverTasks.length > 0
-    ? `${todayTasks.length} task${todayTasks.length === 1 ? '' : 's'} today + ${carryOverTasks.length} pending`
-    : `${todayTasks.length} task${todayTasks.length === 1 ? '' : 's'} planned`;
+  const counterChipLabel = `${todayTasks.length} today + ${carryOverTasks.length} pending + ${structuredTaskCount} targets`;
 
   return (
     <div
@@ -238,6 +316,116 @@ export default function CommitmentsScreen({
             ))}
           </div>
         )}
+
+        {/* Structured Task Commitments — Daily Target Commitments */}
+        <div style={{
+          background: '#FFFFFF',
+          border: '1px solid #E2E8F0',
+          borderRadius: '16px',
+          padding: '16px',
+          marginBottom: '24px'
+        }}>
+          <div style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            marginBottom: '14px'
+          }}>
+            <div>
+              <h3 style={{ margin: 0, color: '#101828', fontSize: '16px', fontWeight: 800 }}>
+                Daily Target Commitments
+              </h3>
+              <p style={{ margin: '4px 0 0', fontSize: '12px', color: '#64748B' }}>
+                Add each target separately.
+              </p>
+            </div>
+            <button type="button" onClick={addStructuredTask} style={{
+              background: '#008A60', color: '#FFFFFF', border: 0,
+              borderRadius: '9px', padding: '9px 12px',
+              fontWeight: 700, cursor: 'pointer'
+            }}>
+              + Add
+            </button>
+          </div>
+
+          {structuredTasks.map((task, index) => (
+            <div key={index} style={{
+              padding: '12px',
+              marginBottom: '12px',
+              border: '1px solid #E2E8F0',
+              borderRadius: '12px',
+              background: '#F8FAFC'
+            }}>
+              <div style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                marginBottom: '10px'
+              }}>
+                <strong style={{ fontSize: '13px', color: '#334155' }}>
+                  Commitment {index + 1}
+                </strong>
+                {structuredTasks.length > 1 && (
+                  <button type="button" onClick={() => removeStructuredTask(index)}
+                    style={{ border: 0, background: 'transparent', color: '#DC2626', cursor: 'pointer' }}>
+                    Remove
+                  </button>
+                )}
+              </div>
+
+              <input
+                value={task.designation}
+                onChange={e => updateStructuredTask(index, 'designation', e.target.value)}
+                placeholder="Designation"
+                style={commitmentInputStyle}
+              />
+
+              <select
+                value={task.task_category}
+                onChange={e => updateStructuredTask(index, 'task_category', e.target.value)}
+                style={commitmentInputStyle}
+              >
+                <option value="">Select task category *</option>
+                <option value="Credit Card">Credit Card</option>
+                <option value="Personal Loan">Personal Loan</option>
+                <option value="Business Loan">Business Loan</option>
+                <option value="LOC/EOC">LOC / EOC</option>
+                <option value="Curing">Curing</option>
+                <option value="IT/Technical">IT / Technical</option>
+                <option value="Other">Other</option>
+              </select>
+
+              <select
+                value={task.bank_name}
+                onChange={e => updateStructuredTask(index, 'bank_name', e.target.value)}
+                style={commitmentInputStyle}
+              >
+                <option value="">Select bank (if applicable)</option>
+                {banks.map((bank, i) => (
+                  <option key={bank.id || i} value={bank.name || bank.bank_name}>
+                    {bank.name || bank.bank_name}
+                  </option>
+                ))}
+              </select>
+
+              <input
+                value={task.task_description}
+                onChange={e => updateStructuredTask(index, 'task_description', e.target.value)}
+                placeholder="Task description (optional)"
+                style={commitmentInputStyle}
+              />
+
+              <input
+                type="number"
+                min="1"
+                step="1"
+                value={task.committed_count}
+                onChange={e => updateStructuredTask(index, 'committed_count', e.target.value)}
+                placeholder="Committed quantity *"
+                style={{ ...commitmentInputStyle, marginBottom: 0 }}
+              />
+            </div>
+          ))}
+        </div>
 
         {/* Section B: Add Task Input */}
         <div style={{ marginBottom: '28px' }}>

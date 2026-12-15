@@ -56,6 +56,39 @@ async function ensureTasksTableExists() {
       CREATE INDEX IF NOT EXISTS idx_employee_tasks_type ON employee_tasks(employee_id, task_date, task_type);
     `);
 
+    // Structured daily task commitments (morning targets: bank/process/count)
+    await query(`
+      CREATE TABLE IF NOT EXISTS employee_task_commitments (
+        id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+        employee_id UUID NOT NULL REFERENCES employees(id) ON DELETE CASCADE,
+        task_date DATE NOT NULL,
+        designation VARCHAR(100),
+        bank_name VARCHAR(150),
+        task_category VARCHAR(100) NOT NULL,
+        task_description TEXT,
+        committed_count NUMERIC(12,2) NOT NULL DEFAULT 0,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+
+      -- Progress snapshots: cumulative completed count at each checkpoint
+      CREATE TABLE IF NOT EXISTS employee_task_progress (
+        id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+        commitment_id UUID NOT NULL REFERENCES employee_task_commitments(id) ON DELETE CASCADE,
+        employee_id UUID NOT NULL REFERENCES employees(id) ON DELETE CASCADE,
+        task_date DATE NOT NULL,
+        checkpoint VARCHAR(20) NOT NULL,
+        completed_count NUMERIC(12,2) NOT NULL DEFAULT 0,
+        submitted_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        UNIQUE (commitment_id, checkpoint)
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_task_commitments_employee_date
+      ON employee_task_commitments(employee_id, task_date);
+
+      CREATE INDEX IF NOT EXISTS idx_task_progress_employee_date
+      ON employee_task_progress(employee_id, task_date);
+    `);
+
     // One-time backfill: legacy attendance_tasks -> employee_tasks (idempotent)
     try {
       const { rows: [tbl] } = await query(
@@ -527,11 +560,57 @@ async function getTodayTasks({ reqUser }) {
   const today = allTasks.filter(t => t.carried_from_date === null && (!t.carry_count || t.carry_count === 0) && t.task_type !== 'EXTRA');
   const extra = allTasks.filter(t => t.task_type === 'EXTRA');
 
+  // Structured daily commitments (morning targets) with per-checkpoint progress
+  const { rows: commitmentRows } = await query(
+    `SELECT id, employee_id, designation, bank_name, task_category,
+            task_description, committed_count, created_at
+     FROM employee_task_commitments
+     WHERE employee_id = ANY($1::uuid[]) AND task_date = $2
+     ORDER BY created_at ASC`,
+    [employeeIds, todayDate]
+  );
+
+  const { rows: progressRows } = await query(
+    `SELECT commitment_id, checkpoint, completed_count, submitted_at
+     FROM employee_task_progress
+     WHERE employee_id = ANY($1::uuid[]) AND task_date = $2
+     ORDER BY submitted_at ASC`,
+    [employeeIds, todayDate]
+  );
+
+  const commitments = (commitmentRows || []).map(c => {
+    const progress = {};
+    (progressRows || [])
+      .filter(p => p.commitment_id === c.id)
+      .forEach(p => {
+        progress[p.checkpoint] = {
+          completed_count: Number(p.completed_count) || 0,
+          submitted_at: p.submitted_at
+        };
+      });
+
+    const checkpoints = Object.values(progress);
+    const latest = checkpoints.length ? checkpoints[checkpoints.length - 1] : null;
+
+    return {
+      id: c.id,
+      employee_id: c.employee_id,
+      designation: c.designation,
+      bank_name: c.bank_name,
+      task_category: c.task_category,
+      task_description: c.task_description,
+      committed_count: Number(c.committed_count) || 0,
+      progress,
+      latest_completed_count: latest ? latest.completed_count : 0
+    };
+  });
+
   return {
     carryOver,
     today,
     extra,
-    all: allTasks
+    all: allTasks,
+    commitments
   };
 }
 
@@ -680,9 +759,14 @@ async function submitCommitments({ reqUser }) {
     throw error;
   }
 
-  // Count total tasks for today (draft + carried) across linked profiles
+  // Count total tasks for today (draft + carried) across linked profiles,
+  // plus structured daily target commitments (bank/process rows).
   const { rows: countRes } = await query(
-    `SELECT COUNT(*)::int AS count FROM employee_tasks WHERE employee_id = ANY($1::uuid[]) AND task_date = $2`,
+    `SELECT (
+       (SELECT COUNT(*) FROM employee_tasks WHERE employee_id = ANY($1::uuid[]) AND task_date = $2)
+       +
+       (SELECT COUNT(*) FROM employee_task_commitments WHERE employee_id = ANY($1::uuid[]) AND task_date = $2)
+     )::int AS count`,
     [employeeIds, todayDate]
   );
 
@@ -1079,6 +1163,271 @@ async function cancelCheckOut({ reqUser }) {
   };
 }
 
+// ── Daily Task Commitments & Checkpoint Progress ────────────────────────────
+// Checkpoint windows are evaluated in Asia/Kolkata (IST). Each checkpoint
+// unlocks at its scheduled time and stays open until the next checkpoint:
+//   12PM → 12:00–15:59 IST, 4PM → 16:00–17:59 IST, 6PM → 18:00–23:59 IST.
+const CHECKPOINT_WINDOWS = {
+  '12PM': { start: 12 * 60, end: 16 * 60 },   // [720, 960)
+  '4PM':  { start: 16 * 60, end: 18 * 60 },   // [960, 1080)
+  '6PM':  { start: 18 * 60, end: 24 * 60 }    // [1080, 1440)
+};
+const ALLOWED_CHECKPOINTS = Object.keys(CHECKPOINT_WINDOWS);
+
+function getCurrentCheckpointWindow() {
+  const { totalMinutes } = getKolkataClockParts(new Date());
+  if (isNaN(totalMinutes)) return { checkpoint: null, totalMinutes: NaN };
+  for (const [name, win] of Object.entries(CHECKPOINT_WINDOWS)) {
+    if (totalMinutes >= win.start && totalMinutes < win.end) {
+      return { checkpoint: name, totalMinutes };
+    }
+  }
+  return { checkpoint: null, totalMinutes };
+}
+
+function assertCheckpointWindowOpen(checkpoint) {
+  const { checkpoint: openCheckpoint, totalMinutes } = getCurrentCheckpointWindow();
+  const hh = Math.floor(totalMinutes / 60);
+  const mm = totalMinutes % 60;
+  const istLabel = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')} IST`;
+
+  if (!openCheckpoint) {
+    const error = new Error(
+      `Task progress updates are closed right now (${istLabel}). Checkpoints open at 12:00 PM, 4:00 PM and 6:00 PM IST.`
+    );
+    error.statusCode = 403;
+    error.code = 'CHECKPOINT_WINDOW_CLOSED';
+    throw error;
+  }
+  if (checkpoint !== openCheckpoint) {
+    const error = new Error(
+      `The ${checkpoint} checkpoint is not open yet. The currently open checkpoint is ${openCheckpoint} (${istLabel}).`
+    );
+    error.statusCode = 403;
+    error.code = 'CHECKPOINT_WINDOW_CLOSED';
+    throw error;
+  }
+}
+
+/**
+ * Save the morning "Daily Target Commitments" (bank / process / committed
+ * count) entered during the post-check-in commitments step. These rows are
+ * the employee's total_tasks targets that checkpoint progress is measured
+ * against, so they can only be (re)written before the day is checked out.
+ */
+async function saveDailyTaskCommitments({ reqUser, tasks }) {
+  await ensureTasksTableExists();
+
+  const { employeeIds, canonicalId: employeeId } = await resolveLinkedEmployeeIds(reqUser);
+  if (!employeeId || employeeIds.length === 0) {
+    const error = new Error('Employee profile not found');
+    error.statusCode = 400;
+    throw error;
+  }
+
+  if (!Array.isArray(tasks) || tasks.length === 0) {
+    const error = new Error('Enter at least one task commitment');
+    error.statusCode = 400;
+    throw error;
+  }
+
+  const today = await getKolkataDateString();
+
+  // Attendance may live on any linked employee profile — check across all of
+  // them so a checked-in employee is never falsely blocked.
+  const { rows: [attendance] } = await query(
+    `SELECT id, check_in_time
+     FROM employee_attendance
+     WHERE employee_id = ANY($1::uuid[]) AND attendance_date = $2
+     ORDER BY (employee_id = $3::uuid) DESC, (check_in_time IS NOT NULL) DESC, created_at DESC
+     LIMIT 1`,
+    [employeeIds, today, employeeId]
+  );
+
+  const isLocalTest =
+    process.env.NODE_ENV !== 'production' &&
+    process.env.ALLOW_TASK_COMMITMENT_TEST === 'true';
+
+  if (!attendance?.check_in_time && !isLocalTest) {
+    const error = new Error('Mark attendance before submitting commitments');
+    error.statusCode = 400;
+    throw error;
+  }
+
+  const client = await getClient();
+
+  try {
+    await client.query('BEGIN');
+
+    await client.query(
+      `DELETE FROM employee_task_commitments
+       WHERE employee_id = $1 AND task_date = $2`,
+      [employeeId, today]
+    );
+
+    for (const task of tasks) {
+      const category = String(task.task_category || '').trim();
+      const description = String(task.task_description || '').trim();
+
+      if (!category) continue;
+
+      const committedCount = Number(task.committed_count);
+      if (!Number.isFinite(committedCount) || committedCount <= 0) {
+        throw new Error('Committed task count must be a positive number');
+      }
+
+      await client.query(
+        `INSERT INTO employee_task_commitments
+         (employee_id, task_date, designation, bank_name,
+          task_category, task_description, committed_count)
+         VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+        [
+          employeeId,
+          today,
+          task.designation || null,
+          task.bank_name || null,
+          category,
+          description || null,
+          committedCount
+        ]
+      );
+    }
+
+    await client.query('COMMIT');
+
+    return { success: true, message: 'Daily commitments saved' };
+  } catch (err) {
+    await client.query('ROLLBACK');
+    if (!err.statusCode) err.statusCode = 400;
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+/**
+ * Submit cumulative task progress at the 12 PM / 4 PM / 6 PM IST checkpoints.
+ * Only the currently-open checkpoint window may be submitted; every update is
+ * validated so completed_count never exceeds the morning committed target.
+ */
+async function saveTaskProgress({ reqUser, checkpoint, updates }) {
+  await ensureTasksTableExists();
+
+  const { employeeIds, canonicalId: employeeId } = await resolveLinkedEmployeeIds(reqUser);
+  if (!employeeId || employeeIds.length === 0) {
+    const error = new Error('Employee profile not found');
+    error.statusCode = 400;
+    throw error;
+  }
+
+  const normalizedCheckpoint = String(checkpoint || '').trim().toUpperCase();
+
+  if (!ALLOWED_CHECKPOINTS.includes(normalizedCheckpoint) || !Array.isArray(updates)) {
+    const error = new Error('Invalid checkpoint or progress data');
+    error.statusCode = 400;
+    throw error;
+  }
+
+  // Time-window enforcement: only the currently open IST checkpoint may be
+  // submitted; anything else is rejected so direct API calls outside the
+  // window fail with 403.
+  assertCheckpointWindowOpen(normalizedCheckpoint);
+
+  const today = await getKolkataDateString();
+
+  // Progress rows may exist under any linked employee profile — scope
+  // validation lookups to all of them but write against the canonical id.
+  const client = await getClient();
+
+  try {
+    await client.query('BEGIN');
+
+    for (const item of updates) {
+      const completed = Number(item.completed_count);
+
+      if (!Number.isFinite(completed) || completed < 0) {
+        const err = new Error('Invalid completed task count');
+        err.statusCode = 400;
+        throw err;
+      }
+
+      const { rows: [commitment] } = await client.query(
+        `SELECT id, employee_id, committed_count
+         FROM employee_task_commitments
+         WHERE id = $1 AND employee_id = ANY($2::uuid[]) AND task_date = $3`,
+        [item.commitment_id, employeeIds, today]
+      );
+
+      if (!commitment) {
+        const err = new Error('Commitment not found');
+        err.statusCode = 404;
+        throw err;
+      }
+
+      if (completed > Number(commitment.committed_count)) {
+        const err = new Error('Completed count cannot exceed committed count');
+        err.statusCode = 400;
+        throw err;
+      }
+
+      // Save additional fields: process details, bank and process type
+      const detailFields = [];
+      const detailValues = [];
+      let paramIdx = 1;
+
+      if (item.process_detail !== undefined) {
+        detailFields.push(`task_description = $${paramIdx++}`);
+        detailValues.push(item.process_detail || null);
+      }
+      if (item.bank_name !== undefined) {
+        const bankName = String(item.bank_name || '').trim();
+        if (bankName) {
+          detailFields.push(`bank_name = $${paramIdx++}`);
+          detailValues.push(bankName.slice(0, 150));
+        }
+      }
+      if (item.process_type !== undefined || item.task_category !== undefined) {
+        const processType = String(item.process_type ?? item.task_category ?? '').trim();
+        if (processType) {
+          detailFields.push(`task_category = $${paramIdx++}`);
+          detailValues.push(processType.slice(0, 100));
+        }
+      }
+
+      if (detailFields.length) {
+        detailValues.push(commitment.id);
+        await client.query(
+          `UPDATE employee_task_commitments
+           SET ${detailFields.join(', ')}
+           WHERE id = $${paramIdx}`,
+          detailValues
+        );
+      }
+
+      await client.query(
+        `INSERT INTO employee_task_progress
+         (commitment_id, employee_id, task_date, checkpoint, completed_count)
+         VALUES ($1,$2,$3,$4,$5)
+         ON CONFLICT (commitment_id, checkpoint)
+         DO UPDATE SET
+           completed_count = EXCLUDED.completed_count,
+           submitted_at = NOW()`,
+        [commitment.id, commitment.employee_id, today, normalizedCheckpoint, completed]
+      );
+    }
+
+    await client.query('COMMIT');
+
+    return { success: true, message: 'Progress submitted successfully' };
+  } catch (err) {
+    await client.query('ROLLBACK');
+    if (!err.statusCode) err.statusCode = 400;
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
 module.exports = {
   ensureTasksTableExists,
   resolveEmployeeId,
@@ -1098,5 +1447,9 @@ module.exports = {
   deleteDraftTask,
   submitCommitments,
   executeCheckOut,
-  cancelCheckOut
+  cancelCheckOut,
+  saveDailyTaskCommitments,
+  saveTaskProgress,
+  getCurrentCheckpointWindow,
+  CHECKPOINT_WINDOWS
 };

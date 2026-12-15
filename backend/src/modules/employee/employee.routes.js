@@ -518,11 +518,38 @@ const handleCheckIn = async (req, res, next) => {
 router.post('/attendance/check-in', handleCheckIn);
 router.post('/check-in', handleCheckIn);
 
+// Save structured daily task commitments (morning targets: bank/process/count)
+router.post('/tasks/commitments', async (req, res, next) => {
+  try {
+    const result = await commitmentsService.saveDailyTaskCommitments({
+      reqUser: req.user,
+      tasks: req.body?.tasks
+    });
+    return res.json(result);
+  } catch (err) {
+    return res.status(err.statusCode || 400).json({ success: false, message: err.message, code: err.code });
+  }
+});
+
+// Submit cumulative checkpoint progress (12 PM / 4 PM / 6 PM IST windows)
+router.post('/tasks/progress', async (req, res, next) => {
+  try {
+    const result = await commitmentsService.saveTaskProgress({
+      reqUser: req.user,
+      checkpoint: req.body?.checkpoint,
+      updates: req.body?.updates
+    });
+    return res.json(result);
+  } catch (err) {
+    return res.status(err.statusCode || 400).json({ success: false, message: err.message, code: err.code });
+  }
+});
+
 // GET /tasks/today & /tasks — Get today's tasks and carry-over tasks
 const handleGetTasks = async (req, res, next) => {
   try {
     const result = await commitmentsService.getTodayTasks({ reqUser: req.user });
-    return res.json({ success: true, data: result, carryOver: result.carryOver, today: result.today });
+    return res.json({ success: true, data: result, carryOver: result.carryOver, today: result.today, commitments: result.commitments });
   } catch (err) {
     next(err);
   }
@@ -1602,22 +1629,1421 @@ router.get('/applications', async (req, res, next) => {
 });
 
 // GET /api/v1/employee/team — Branch Head, Senior Manager, Manager & TL Team Members view
+
+// Supervisors: existing hierarchy view
+// TC: own Team Leader + active TCs in the same team with today's performance
 router.get('/team', async (req, res, next) => {
   try {
     const empId = req.employee.id;
-    const designation = req.employee.designation;
+    const designation = req.employee.designation || '';
+    const desgUpper = String(designation).toUpperCase();
 
-    const desgUpper = String(designation || '').toUpperCase();
-    const { rows: ownH } = await query(`SELECT hierarchy_level FROM employee_hierarchy WHERE employee_id = $1 AND is_active = true LIMIT 1`, [empId]);
-    const hLevel = (ownH[0]?.hierarchy_level || '').toUpperCase();
+    // --------------------------------------------------
+    // SELECTED REPORTING DATE (IST)
+    // --------------------------------------------------
+    const requestedDate = String(req.query.date || '').trim();
 
+    const selectedDate = requestedDate ||
+      new Date().toLocaleDateString('en-CA', {
+        timeZone: 'Asia/Kolkata'
+      });
+
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(selectedDate)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid date. Expected YYYY-MM-DD.'
+      });
+    }
+
+    const parsedDate = new Date(`${selectedDate}T00:00:00.000Z`);
+
+    if (
+      Number.isNaN(parsedDate.getTime()) ||
+      parsedDate.toISOString().slice(0, 10) !== selectedDate
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid calendar date.'
+      });
+    }
+
+    // --------------------------------------------------
+    // ATTACH UPDATED TASK PROGRESS TO EMPLOYEE ROWS
+    // --------------------------------------------------
+    const attachUpdatedTaskProgress = async (members) => {
+      if (!members || !members.length) return members || [];
+
+      const employeeIds = members
+        .map(member => member.id)
+        .filter(Boolean);
+
+      if (!employeeIds.length) return members;
+
+      const { rows: progressRows } = await query(
+        `SELECT
+           c.employee_id,
+           COALESCE(SUM(c.committed_count), 0)::int AS updated_total_tasks,
+           COALESCE(SUM(lp.completed_count), 0)::int AS updated_completed_tasks,
+           COALESCE(
+             jsonb_agg(
+               jsonb_build_object(
+                 'bank_name', c.bank_name,
+                 'process_type', c.task_category,
+                 'process_detail', c.task_description,
+                 'total_tasks', c.committed_count,
+                 'completed_tasks', COALESCE(lp.completed_count, 0),
+                 'checkpoint', lp.checkpoint
+               )
+               ORDER BY c.created_at
+             ),
+             '[]'::jsonb
+           ) AS updated_task_details
+         FROM employee_task_commitments c
+         LEFT JOIN LATERAL (
+           SELECT
+             p.completed_count,
+             p.checkpoint
+           FROM employee_task_progress p
+           WHERE p.commitment_id = c.id
+             AND p.task_date = $1::date
+           ORDER BY p.submitted_at DESC
+           LIMIT 1
+         ) lp ON true
+         WHERE c.task_date = $1::date
+           AND c.employee_id = ANY($2::uuid[])
+         GROUP BY c.employee_id`,
+        [selectedDate, employeeIds]
+      );
+
+      const progressMap = new Map(
+        progressRows.map(row => [String(row.employee_id), row])
+      );
+
+      return members.map(member => {
+        const progress = progressMap.get(String(member.id));
+
+        return {
+          ...member,
+          updated_total_tasks: Number(progress?.updated_total_tasks || 0),
+          updated_completed_tasks: Number(progress?.updated_completed_tasks || 0),
+          updated_task_details: progress?.updated_task_details || []
+        };
+      });
+    };
+
+    const { rows: ownHRows } = await query(
+      `SELECT
+        hierarchy_level,
+        team_leader_id,
+        manager_id,
+        senior_manager_id,
+        branch_head_id
+      FROM employee_hierarchy
+      WHERE employee_id = $1 AND is_active = true
+      LIMIT 1`,
+      [empId]
+    );
+
+    const ownH = ownHRows[0] || {};
+    const hLevel = String(ownH.hierarchy_level || '').toUpperCase();
+
+    const isTC =
+      hLevel === 'TC' ||
+      hLevel === 'TELECALLER' ||
+      desgUpper === 'TC' ||
+      desgUpper.includes('TELECALLER');
+
+    // TC-specific daily team view
+    if (isTC) {
+      const teamLeaderId = ownH.team_leader_id;
+
+      if (!teamLeaderId) {
+        return res.json({
+          success: true,
+          is_tc_view: true,
+          designation: designation || 'TC',
+          today: null,
+          team_leader: null,
+          team: [],
+          message: 'No Team Leader is assigned to your team yet.'
+        });
+      }
+
+      const { rows: leaderRows } = await query(
+        `SELECT id, full_name, employee_id, designation, mobile_number
+         FROM employees
+         WHERE id = $1
+         LIMIT 1`,
+        [teamLeaderId]
+      );
+
+      const { rows: teamRows } = await query(
+        `WITH today AS (
+            SELECT $3::date AS today_date
+         ),
+         team_members AS (
+           SELECT
+             e.id,
+             e.full_name,
+             e.employee_id,
+             e.designation,
+             e.mobile_number,
+             e.employee_status,
+             e.activation_status,
+             h.hierarchy_level
+           FROM employees e
+           INNER JOIN employee_hierarchy h
+             ON h.employee_id = e.id
+            AND h.is_active = true
+           WHERE h.team_leader_id = $1
+             AND UPPER(COALESCE(h.hierarchy_level, '')) IN ('TC', 'TELECALLER')
+             AND e.id <> $2
+         ),
+         attendance_today AS (
+          SELECT
+            a.employee_id,
+            CASE
+              WHEN COALESCE(a.status, 'ABSENT') IN ('LEAVE', 'ABSENT', 'PART_TIME')
+                THEN COALESCE(a.status, 'ABSENT')
+
+              WHEN a.status = 'HALF_DAY'
+                OR (
+                  a.check_in_time IS NOT NULL
+                  AND (a.check_in_time AT TIME ZONE 'Asia/Kolkata')::time
+                      BETWEEN TIME '11:00' AND TIME '17:00'
+                )
+                OR (
+                  a.check_out_time IS NOT NULL
+                  AND (a.check_out_time AT TIME ZONE 'Asia/Kolkata')::time
+                      BETWEEN TIME '11:00' AND TIME '17:00'
+                )
+                THEN 'HALF_DAY'
+
+              WHEN a.status = 'LATE'
+                OR (
+                  a.check_in_time IS NOT NULL
+                  AND (a.check_in_time AT TIME ZONE 'Asia/Kolkata')::time
+                      > TIME '09:35'
+                )
+                THEN 'LATE'
+
+              ELSE COALESCE(a.status, 'ABSENT')
+            END AS attendance_status,
+            a.check_in_time,
+            a.check_out_time
+          FROM employee_attendance a
+          CROSS JOIN today d
+          WHERE a.attendance_date = d.today_date
+        ),
+         tasks_today AS (
+           SELECT
+             t.employee_id,
+             COUNT(*)::int AS assigned_tasks,
+             COUNT(*) FILTER (
+               WHERE LOWER(t.status) = 'completed'
+             )::int AS completed_tasks,
+             COUNT(*) FILTER (
+               WHERE LOWER(t.status) <> 'completed'
+             )::int AS pending_tasks
+           FROM employee_tasks t
+           CROSS JOIN today d
+           WHERE t.task_date = d.today_date
+           GROUP BY t.employee_id
+         ),
+         sales_today AS (
+           SELECT
+             s.employee_id,
+             COALESCE(SUM(s.total_cards), 0)::int AS cards_sold,
+             COUNT(*)::int AS reports_submitted
+           FROM employee_sales_reports s
+           CROSS JOIN today d
+           WHERE s.report_date = d.today_date
+           GROUP BY s.employee_id
+         )
+         SELECT
+           tm.*,
+           COALESCE(a.attendance_status, 'NOT_MARKED') AS attendance_status,
+           a.check_in_time,
+           a.check_out_time,
+           COALESCE(t.assigned_tasks, 0) AS assigned_tasks,
+           COALESCE(t.completed_tasks, 0) AS completed_tasks,
+           COALESCE(t.pending_tasks, 0) AS pending_tasks,
+           COALESCE(s.cards_sold, 0) AS cards_sold,
+           COALESCE(s.reports_submitted, 0) AS reports_submitted
+         FROM team_members tm
+         LEFT JOIN attendance_today a ON a.employee_id = tm.id
+         LEFT JOIN tasks_today t ON t.employee_id = tm.id
+         LEFT JOIN sales_today s ON s.employee_id = tm.id
+         ORDER BY tm.full_name ASC`,
+        [teamLeaderId, empId, selectedDate]
+      );
+
+      const enrichedTeamRows = await attachUpdatedTaskProgress(teamRows);
+
+      const summary = enrichedTeamRows.reduce((acc, member) => {
+        const attendance = String(member.attendance_status).toUpperCase();
+
+        acc.total_members += 1;
+        if (attendance === 'PRESENT' || attendance === 'LATE') {
+          acc.present += 1;
+        }
+        if (attendance === 'LATE') acc.late += 1;
+        if (attendance === 'HALF_DAY') acc.half_day += 1;
+        if (attendance === 'ABSENT') acc.absent += 1;
+        if (attendance === 'NOT_MARKED') acc.not_marked += 1;
+
+        acc.assigned_tasks += Number(member.assigned_tasks || 0);
+        acc.completed_tasks += Number(member.completed_tasks || 0);
+        acc.pending_tasks += Number(member.pending_tasks || 0);
+        acc.cards_sold += Number(member.cards_sold || 0);
+
+        return acc;
+      }, {
+        total_members: 0,
+        present: 0,
+        late: 0,
+        half_day: 0,
+        absent: 0,
+        not_marked: 0,
+        assigned_tasks: 0,
+        completed_tasks: 0,
+        pending_tasks: 0,
+        cards_sold: 0
+      });
+
+      return res.json({
+        success: true,
+        is_tc_view: true,
+        designation: designation || 'TC',
+        hierarchy_level: hLevel,
+        today: selectedDate,
+        team_leader: leaderRows[0] || null,
+        team: enrichedTeamRows,
+        summary,
+        daily_target_configured: false
+      });
+    }
+
+    // --------------------------------------------------
+    // TEAM LEADER-SPECIFIC MY TEAM VIEW
+    // --------------------------------------------------
+    const isTeamLeader =
+      hLevel === 'TEAM_LEADER' ||
+      hLevel === 'TL' ||
+      desgUpper.includes('TEAM LEADER') ||
+      desgUpper === 'TL';
+
+    if (isTeamLeader) {
+      const managerId = ownH.manager_id || null;
+
+      // Reporting Manager
+      let reportingManager = null;
+
+      if (managerId) {
+        const { rows } = await query(
+          `SELECT id, full_name, employee_id, designation
+          FROM employees
+          WHERE id = $1
+          LIMIT 1`,
+          [managerId]
+        );
+
+        reportingManager = rows[0] || null;
+      }
+
+      // Other TLs under the same Manager + TCs directly under this TL
+      const { rows: memberRows } = await query(
+        `WITH today AS (
+          SELECT $3::date AS today_date
+        ),
+        team_members AS (
+          -- Other Team Leaders reporting to the same Manager
+          SELECT
+            e.id,
+            e.full_name,
+            e.employee_id,
+            e.designation,
+            e.mobile_number,
+            h.hierarchy_level,
+            'TEAM_LEADER' AS team_group
+          FROM employees e
+          INNER JOIN employee_hierarchy h
+            ON h.employee_id = e.id
+            AND h.is_active = true
+          WHERE $1::uuid IS NOT NULL
+            AND h.manager_id = $1
+            AND e.id <> $2
+            AND UPPER(COALESCE(h.hierarchy_level, ''))
+                IN ('TEAM_LEADER', 'TL')
+
+          UNION ALL
+
+          -- TCs directly reporting to the logged-in TL
+          SELECT
+            e.id,
+            e.full_name,
+            e.employee_id,
+            e.designation,
+            e.mobile_number,
+            h.hierarchy_level,
+            'TC' AS team_group
+          FROM employees e
+          INNER JOIN employee_hierarchy h
+            ON h.employee_id = e.id
+            AND h.is_active = true
+          WHERE h.team_leader_id = $2
+            AND UPPER(COALESCE(h.hierarchy_level, ''))
+                IN ('TC', 'TELECALLER')
+        ),
+        attendance_today AS (
+          SELECT
+            a.employee_id,
+            CASE
+              WHEN COALESCE(a.status, 'ABSENT')
+                    IN ('LEAVE', 'ABSENT', 'PART_TIME')
+                THEN COALESCE(a.status, 'ABSENT')
+
+              WHEN a.status = 'HALF_DAY'
+                OR (
+                  a.check_in_time IS NOT NULL
+                  AND (a.check_in_time AT TIME ZONE 'Asia/Kolkata')::time
+                      BETWEEN TIME '11:00' AND TIME '17:00'
+                )
+                OR (
+                  a.check_out_time IS NOT NULL
+                  AND (a.check_out_time AT TIME ZONE 'Asia/Kolkata')::time
+                      BETWEEN TIME '11:00' AND TIME '17:00'
+                )
+                THEN 'HALF_DAY'
+
+              WHEN a.status = 'LATE'
+                OR (
+                  a.check_in_time IS NOT NULL
+                  AND (a.check_in_time AT TIME ZONE 'Asia/Kolkata')::time
+                      > TIME '09:35'
+                )
+                THEN 'LATE'
+
+              ELSE COALESCE(a.status, 'ABSENT')
+            END AS attendance_status,
+            a.check_in_time,
+            a.check_out_time
+          FROM employee_attendance a
+          CROSS JOIN today d
+          WHERE a.attendance_date = d.today_date
+        ),
+        tasks_today AS (
+          SELECT
+            t.employee_id,
+            COUNT(*)::int AS assigned_tasks,
+            COUNT(*) FILTER (
+              WHERE LOWER(t.status) = 'completed'
+            )::int AS completed_tasks,
+            COUNT(*) FILTER (
+              WHERE LOWER(t.status) <> 'completed'
+            )::int AS pending_tasks
+          FROM employee_tasks t
+          CROSS JOIN today d
+          WHERE t.task_date = d.today_date
+          GROUP BY t.employee_id
+        )
+        SELECT
+          tm.id,
+          tm.full_name,
+          tm.employee_id,
+          tm.employee_id AS employee_code,
+          tm.designation,
+          tm.mobile_number,
+          tm.hierarchy_level,
+          tm.team_group,
+          COALESCE(a.attendance_status, 'NOT_MARKED') AS attendance_status,
+          a.check_in_time,
+          a.check_out_time,
+          COALESCE(t.assigned_tasks, 0)::int AS assigned_tasks,
+          COALESCE(t.completed_tasks, 0)::int AS completed_tasks
+        FROM team_members tm
+        LEFT JOIN attendance_today a
+          ON a.employee_id = tm.id
+        LEFT JOIN tasks_today t
+          ON t.employee_id = tm.id
+        ORDER BY
+          CASE WHEN tm.team_group = 'TEAM_LEADER' THEN 1 ELSE 2 END,
+          tm.full_name ASC`,
+        [managerId, empId, selectedDate]
+      );
+
+      const enrichedMemberRows = await attachUpdatedTaskProgress(memberRows);
+
+      const calculateSummary = (members) => {
+        return members.reduce((acc, member) => {
+          const attendance = String(
+            member.attendance_status || ''
+          ).toUpperCase();
+
+          acc.total_members += 1;
+
+          if (attendance === 'PRESENT' || attendance === 'LATE') {
+            acc.present += 1;
+          }
+
+          if (attendance === 'LATE') acc.late += 1;
+          if (attendance === 'HALF_DAY') acc.half_day += 1;
+          if (attendance === 'ABSENT') acc.absent += 1;
+          if (attendance === 'NOT_MARKED') acc.not_marked += 1;
+
+          acc.assigned_tasks += Number(member.assigned_tasks || 0);
+          acc.completed_tasks += Number(member.completed_tasks || 0);
+
+          return acc;
+        }, {
+          total_members: 0,
+          present: 0,
+          late: 0,
+          half_day: 0,
+          absent: 0,
+          not_marked: 0,
+          assigned_tasks: 0,
+          completed_tasks: 0
+        });
+      };
+
+      const teamLeaders = enrichedMemberRows.filter(
+        member => member.team_group === 'TEAM_LEADER'
+      );
+
+      const telecallers = enrichedMemberRows.filter(
+        member => member.team_group === 'TC'
+      );
+
+      return res.json({
+        success: true,
+        is_tc_view: false,
+        is_tl_view: true,
+        designation: designation || 'Team Leader',
+        hierarchy_level: hLevel,
+        today: selectedDate,
+        reporting_manager: reportingManager,
+        team_leaders: teamLeaders,
+        team_leader_summary: calculateSummary(teamLeaders),
+        telecallers,
+        tc_summary: calculateSummary(telecallers)
+      });
+    }
+
+    // --------------------------------------------------
+    // SUPER ADMIN — ORGANIZATION-WIDE TEAM DATA
+    // --------------------------------------------------
+    const isSuperAdmin = String(req.user?.role || '').toUpperCase() === 'SUPER_ADMIN';
+
+    if (isSuperAdmin) {
+      const { rows: organizationRows } = await query(
+        `WITH selected_day AS (
+          SELECT $1::date AS report_date
+        ),
+        active_hierarchy AS (
+          SELECT DISTINCT ON (h.employee_id)
+            h.employee_id,
+            h.hierarchy_level,
+            h.branch_head_id,
+            h.senior_manager_id,
+            h.manager_id,
+            h.team_leader_id
+          FROM employee_hierarchy h
+          WHERE h.is_active = true
+          ORDER BY h.employee_id, h.updated_at DESC NULLS LAST
+        ),
+        attendance_today AS (
+          SELECT DISTINCT ON (a.employee_id)
+            a.employee_id,
+            a.status,
+            a.check_in_time,
+            a.check_out_time
+          FROM employee_attendance a
+          CROSS JOIN selected_day d
+          WHERE a.attendance_date = d.report_date
+          ORDER BY a.employee_id, a.check_in_time DESC NULLS LAST
+        ),
+        tasks_today AS (
+  SELECT
+    t.employee_id,
+    COUNT(*)::int AS assigned_tasks,
+    COUNT(*) FILTER (
+      WHERE LOWER(t.status) = 'completed'
+    )::int AS completed_tasks
+  FROM employee_tasks t
+  CROSS JOIN selected_day d
+  WHERE t.task_date = d.report_date
+  GROUP BY t.employee_id
+)
+        SELECT
+          e.id,
+          e.full_name,
+          e.employee_id,
+          e.employee_id AS employee_code,
+          e.designation,
+          e.mobile_number,
+          e.branch_office AS branch_code,
+          h.hierarchy_level,
+          h.branch_head_id,
+          h.senior_manager_id,
+          h.manager_id,
+          h.team_leader_id,
+          COALESCE(a.status, 'NOT_MARKED') AS attendance_status,
+          a.check_in_time,
+          a.check_out_time,
+          COALESCE(t.assigned_tasks, 0)::int AS assigned_tasks,
+          COALESCE(t.completed_tasks, 0)::int AS completed_tasks
+        FROM employees e
+        INNER JOIN active_hierarchy h ON h.employee_id = e.id
+        LEFT JOIN attendance_today a ON a.employee_id = e.id
+        LEFT JOIN tasks_today t ON t.employee_id = e.id
+        WHERE COALESCE(e.employee_status, 'ACTIVE') = 'ACTIVE'
+        ORDER BY
+          CASE UPPER(h.hierarchy_level)
+            WHEN 'BRANCH_HEAD' THEN 1
+            WHEN 'SENIOR_MANAGER' THEN 2
+            WHEN 'MANAGER' THEN 3
+            WHEN 'TEAM_LEADER' THEN 4
+            WHEN 'TC' THEN 5
+            ELSE 6
+          END,
+          e.full_name ASC`,
+        [selectedDate]
+      );
+
+      const enrichedOrganizationRows =
+        await attachUpdatedTaskProgress(organizationRows);
+
+      return res.json({
+        success: true,
+        is_super_admin_view: true,
+        designation: 'Super Admin',
+        today: selectedDate,
+        organization_team: enrichedOrganizationRows
+      });
+    }
+
+
+    // --------------------------------------------------
+    // SENIOR MANAGER-SPECIFIC MY TEAM VIEW
+    // --------------------------------------------------
+    const isSeniorManager =
+      hLevel === 'SENIOR_MANAGER' ||
+      desgUpper.includes('SENIOR MANAGER') ||
+      desgUpper.includes('SENIOR_MANAGER');
+
+    if (isSeniorManager) {
+      const branchHeadId = ownH.branch_head_id || null;
+
+      // --------------------------------------------------
+      // REPORTING BRANCH HEAD
+      // --------------------------------------------------
+      let reportingBranchHead = null;
+
+      if (branchHeadId) {
+        const { rows: branchHeadRows } = await query(
+          `SELECT
+            id,
+            full_name,
+            employee_id,
+            designation,
+            mobile_number
+          FROM employees
+          WHERE id = $1
+          LIMIT 1`,
+          [branchHeadId]
+        );
+
+        reportingBranchHead = branchHeadRows[0] || null;
+      }
+      // --------------------------------------------------
+      // SENIOR MANAGER: SELECTED TEAM LEADER → TCs
+      // --------------------------------------------------
+      const selectedSeniorManagerManagerId = String(
+        req.query.senior_manager_manager_id || ''
+      ).trim();
+
+      const selectedSeniorManagerTlId = String(
+        req.query.senior_manager_team_leader_id || ''
+      ).trim();
+
+      if (selectedSeniorManagerTlId) {
+        const { rows: selectedTlRows } = await query(
+          `SELECT
+            e.id,
+            e.full_name,
+            e.employee_id,
+            e.designation,
+            h.manager_id
+          FROM employees e
+          INNER JOIN employee_hierarchy h
+            ON h.employee_id = e.id
+            AND h.is_active = true
+          WHERE e.id = $1
+            AND h.manager_id = $2
+            AND h.senior_manager_id = $3
+            AND UPPER(COALESCE(h.hierarchy_level, ''))
+                IN ('TEAM_LEADER', 'TL')
+          LIMIT 1`,
+          [
+            selectedSeniorManagerTlId,
+            selectedSeniorManagerManagerId,
+            empId
+          ]
+        );
+
+        if (!selectedTlRows.length) {
+          return res.status(404).json({
+            success: false,
+            message: 'Team Leader not found under this Manager.'
+          });
+        }
+
+        const selectedSeniorTl = selectedTlRows[0];
+
+        const { rows: tcRows } = await query(
+          `WITH selected_day AS (
+            SELECT $2::date AS report_date
+          ),
+          telecallers AS (
+            SELECT
+              e.id,
+              e.full_name,
+              e.employee_id,
+              e.designation,
+              e.mobile_number,
+              h.hierarchy_level
+            FROM employees e
+            INNER JOIN employee_hierarchy h
+              ON h.employee_id = e.id
+              AND h.is_active = true
+            WHERE h.team_leader_id = $1
+          ),
+          attendance_selected AS (
+            SELECT
+              a.employee_id,
+              COALESCE(a.status, 'ABSENT') AS attendance_status,
+              a.check_in_time,
+              a.check_out_time
+            FROM employee_attendance a
+            CROSS JOIN selected_day d
+            WHERE a.attendance_date = d.report_date
+          ),
+          tasks_selected AS (
+            SELECT
+              t.employee_id,
+              COUNT(*)::int AS assigned_tasks,
+              COUNT(*) FILTER (
+                WHERE LOWER(t.status) = 'completed'
+              )::int AS completed_tasks
+            FROM employee_tasks t
+            CROSS JOIN selected_day d
+            WHERE t.task_date = d.report_date
+            GROUP BY t.employee_id
+          )
+          SELECT
+            tc.id,
+            tc.full_name,
+            tc.employee_id,
+            tc.employee_id AS employee_code,
+            tc.designation,
+            tc.mobile_number,
+            tc.hierarchy_level,
+            COALESCE(a.attendance_status, 'NOT_MARKED') AS attendance_status,
+            a.check_in_time,
+            a.check_out_time,
+            COALESCE(t.assigned_tasks, 0)::int AS assigned_tasks,
+            COALESCE(t.completed_tasks, 0)::int AS completed_tasks
+          FROM telecallers tc
+          LEFT JOIN attendance_selected a
+            ON a.employee_id = tc.id
+          LEFT JOIN tasks_selected t
+            ON t.employee_id = tc.id
+          ORDER BY tc.full_name ASC`,
+          [selectedSeniorTl.id, selectedDate]
+        );
+        const enrichedTcRows = await attachUpdatedTaskProgress(tcRows);
+
+        return res.json({
+          success: true,
+          is_tc_view: false,
+          is_tl_view: false,
+          is_manager_view: false,
+          is_senior_manager_view: true,
+          is_senior_manager_tc_view: true,
+          selected_manager_id: selectedSeniorManagerManagerId,
+          team_leader: selectedSeniorTl,
+          telecallers: enrichedTcRows,
+          today: selectedDate
+        });
+      }
+
+      // --------------------------------------------------
+      // SENIOR MANAGER: SELECTED MANAGER → TEAM LEADERS
+      // --------------------------------------------------
+      if (selectedSeniorManagerManagerId) {
+        const { rows: selectedManagerRows } = await query(
+          `SELECT
+            e.id,
+            e.full_name,
+            e.employee_id,
+            e.designation
+          FROM employees e
+          INNER JOIN employee_hierarchy h
+            ON h.employee_id = e.id
+            AND h.is_active = true
+          WHERE e.id = $1
+            AND h.senior_manager_id = $2
+            AND UPPER(COALESCE(h.hierarchy_level, '')) = 'MANAGER'
+          LIMIT 1`,
+          [selectedSeniorManagerManagerId, empId]
+        );
+
+        if (!selectedManagerRows.length) {
+          return res.status(404).json({
+            success: false,
+            message: 'Manager not found under this Senior Manager.'
+          });
+        }
+
+        const { rows: seniorManagerTlRows } = await query(
+          `WITH selected_day AS (
+            SELECT $2::date AS report_date
+          ),
+          team_leaders AS (
+            SELECT
+              e.id,
+              e.full_name,
+              e.employee_id,
+              e.designation,
+              e.mobile_number,
+              h.hierarchy_level
+            FROM employees e
+            INNER JOIN employee_hierarchy h
+              ON h.employee_id = e.id
+              AND h.is_active = true
+            WHERE h.manager_id = $1
+              AND h.senior_manager_id = $3
+              AND UPPER(COALESCE(h.hierarchy_level, ''))
+                  IN ('TEAM_LEADER', 'TL')
+          ),
+          attendance_selected AS (
+            SELECT
+              a.employee_id,
+              COALESCE(a.status, 'ABSENT') AS attendance_status,
+              a.check_in_time,
+              a.check_out_time
+            FROM employee_attendance a
+            CROSS JOIN selected_day d
+            WHERE a.attendance_date = d.report_date
+          ),
+          tasks_selected AS (
+            SELECT
+              t.employee_id,
+              COUNT(*)::int AS assigned_tasks,
+              COUNT(*) FILTER (
+                WHERE LOWER(t.status) = 'completed'
+              )::int AS completed_tasks
+            FROM employee_tasks t
+            CROSS JOIN selected_day d
+            WHERE t.task_date = d.report_date
+            GROUP BY t.employee_id
+          )
+          SELECT
+            tl.id,
+            tl.full_name,
+            tl.employee_id,
+            tl.employee_id AS employee_code,
+            tl.designation,
+            tl.mobile_number,
+            tl.hierarchy_level,
+            COALESCE(a.attendance_status, 'NOT_MARKED') AS attendance_status,
+            a.check_in_time,
+            a.check_out_time,
+            COALESCE(t.assigned_tasks, 0)::int AS assigned_tasks,
+            COALESCE(t.completed_tasks, 0)::int AS completed_tasks
+          FROM team_leaders tl
+          LEFT JOIN attendance_selected a
+            ON a.employee_id = tl.id
+          LEFT JOIN tasks_selected t
+            ON t.employee_id = tl.id
+          ORDER BY tl.full_name ASC`,
+          [
+            selectedSeniorManagerManagerId,
+            selectedDate,
+            empId
+          ]
+        );
+        const enrichedSeniorManagerTlRows =
+          await attachUpdatedTaskProgress(seniorManagerTlRows);
+
+        return res.json({
+          success: true,
+          is_tc_view: false,
+          is_tl_view: false,
+          is_manager_view: false,
+          is_senior_manager_view: true,
+          is_senior_manager_manager_view: true,
+          selected_manager: selectedManagerRows[0],
+          team_leaders: enrichedSeniorManagerTlRows,
+          today: selectedDate
+        });
+      }
+
+
+      // --------------------------------------------------
+      // OTHER SENIOR MANAGERS UNDER THE SAME BRANCH HEAD
+      // --------------------------------------------------
+      const { rows: seniorManagerRows } = await query(
+        `WITH selected_day AS (
+          SELECT $3::date AS report_date
+        ),
+        members AS (
+          SELECT
+            e.id,
+            e.full_name,
+            e.employee_id,
+            e.designation,
+            e.mobile_number,
+            h.hierarchy_level
+          FROM employees e
+          INNER JOIN employee_hierarchy h
+            ON h.employee_id = e.id
+            AND h.is_active = true
+          WHERE $1::uuid IS NOT NULL
+            AND h.branch_head_id = $1
+            AND UPPER(COALESCE(h.hierarchy_level, '')) = 'SENIOR_MANAGER'
+            AND e.id <> $2
+        ),
+        attendance_selected AS (
+          SELECT
+            a.employee_id,
+            COALESCE(a.status, 'ABSENT') AS attendance_status,
+            a.check_in_time,
+            a.check_out_time
+          FROM employee_attendance a
+          CROSS JOIN selected_day d
+          WHERE a.attendance_date = d.report_date
+        ),
+        tasks_selected AS (
+          SELECT
+            t.employee_id,
+            COUNT(*)::int AS assigned_tasks,
+            COUNT(*) FILTER (
+              WHERE LOWER(t.status) = 'completed'
+            )::int AS completed_tasks
+          FROM employee_tasks t
+          CROSS JOIN selected_day d
+          WHERE t.task_date = d.report_date
+          GROUP BY t.employee_id
+        )
+        SELECT
+          m.id,
+          m.full_name,
+          m.employee_id,
+          m.employee_id AS employee_code,
+          m.designation,
+          m.mobile_number,
+          m.hierarchy_level,
+          COALESCE(a.attendance_status, 'NOT_MARKED') AS attendance_status,
+          a.check_in_time,
+          a.check_out_time,
+          COALESCE(t.assigned_tasks, 0)::int AS assigned_tasks,
+          COALESCE(t.completed_tasks, 0)::int AS completed_tasks
+        FROM members m
+        LEFT JOIN attendance_selected a
+          ON a.employee_id = m.id
+        LEFT JOIN tasks_selected t
+          ON t.employee_id = m.id
+        ORDER BY m.full_name ASC`,
+        [branchHeadId, empId, selectedDate]
+      );
+      const enrichedSeniorManagerRows =
+        await attachUpdatedTaskProgress(seniorManagerRows);
+      const seniorManagerSummary = {
+        total_members: enrichedSeniorManagerRows.length,
+        present: enrichedSeniorManagerRows.filter(
+          row => row.attendance_status === 'PRESENT'
+        ).length,
+        absent: enrichedSeniorManagerRows.filter(
+          row => row.attendance_status === 'ABSENT'
+        ).length,
+        not_marked: enrichedSeniorManagerRows.filter(
+          row => row.attendance_status === 'NOT_MARKED'
+        ).length,
+        total_tasks: enrichedSeniorManagerRows.reduce(
+          (sum, row) => sum + Number(row.assigned_tasks || 0),
+          0
+        ),
+        completed_tasks: enrichedSeniorManagerRows.reduce(
+          (sum, row) => sum + Number(row.completed_tasks || 0),
+          0
+        )
+      };
+
+      // --------------------------------------------------
+      // MANAGERS REPORTING TO THIS SENIOR MANAGER
+      // --------------------------------------------------
+      const { rows: managerRows } = await query(
+        `WITH selected_day AS (
+          SELECT $2::date AS report_date
+        ),
+        managers AS (
+          SELECT
+            e.id,
+            e.full_name,
+            e.employee_id,
+            e.designation,
+            e.mobile_number,
+            h.hierarchy_level
+          FROM employees e
+          INNER JOIN employee_hierarchy h
+            ON h.employee_id = e.id
+            AND h.is_active = true
+          WHERE h.senior_manager_id = $1
+            AND UPPER(COALESCE(h.hierarchy_level, '')) = 'MANAGER'
+        ),
+        attendance_selected AS (
+          SELECT
+            a.employee_id,
+            COALESCE(a.status, 'ABSENT') AS attendance_status,
+            a.check_in_time,
+            a.check_out_time
+          FROM employee_attendance a
+          CROSS JOIN selected_day d
+          WHERE a.attendance_date = d.report_date
+        ),
+        tasks_selected AS (
+          SELECT
+            t.employee_id,
+            COUNT(*)::int AS assigned_tasks,
+            COUNT(*) FILTER (
+              WHERE LOWER(t.status) = 'completed'
+            )::int AS completed_tasks
+          FROM employee_tasks t
+          CROSS JOIN selected_day d
+          WHERE t.task_date = d.report_date
+          GROUP BY t.employee_id
+        )
+        SELECT
+          m.id,
+          m.full_name,
+          m.employee_id,
+          m.employee_id AS employee_code,
+          m.designation,
+          m.mobile_number,
+          m.hierarchy_level,
+          COALESCE(a.attendance_status, 'NOT_MARKED') AS attendance_status,
+          a.check_in_time,
+          a.check_out_time,
+          COALESCE(t.assigned_tasks, 0)::int AS assigned_tasks,
+          COALESCE(t.completed_tasks, 0)::int AS completed_tasks
+        FROM managers m
+        LEFT JOIN attendance_selected a
+          ON a.employee_id = m.id
+        LEFT JOIN tasks_selected t
+          ON t.employee_id = m.id
+        ORDER BY m.full_name ASC`,
+        [empId, selectedDate]
+      );
+      const enrichedManagerRows =
+        await attachUpdatedTaskProgress(managerRows);
+
+      const managerSummary = enrichedManagerRows.reduce((acc, member) => {
+        const attendance = String(
+          member.attendance_status || ''
+        ).toUpperCase();
+
+        acc.total_members += 1;
+
+        if (attendance === 'PRESENT' || attendance === 'LATE') {
+          acc.present += 1;
+        }
+
+        if (attendance === 'LATE') acc.late += 1;
+        if (attendance === 'HALF_DAY') acc.half_day += 1;
+        if (attendance === 'ABSENT') acc.absent += 1;
+        if (attendance === 'NOT_MARKED') acc.not_marked += 1;
+
+        acc.assigned_tasks += Number(member.assigned_tasks || 0);
+        acc.completed_tasks += Number(member.completed_tasks || 0);
+
+        return acc;
+      }, {
+        total_members: 0,
+        present: 0,
+        late: 0,
+        half_day: 0,
+        absent: 0,
+        not_marked: 0,
+        assigned_tasks: 0,
+        completed_tasks: 0
+      });
+
+      return res.json({
+        success: true,
+        is_tc_view: false,
+        is_tl_view: false,
+        is_manager_view: false,
+        is_senior_manager_view: true,
+        designation: designation || 'Senior Manager',
+        hierarchy_level: hLevel,
+        today: selectedDate,
+        reporting_branch_head: reportingBranchHead,
+        senior_managers: enrichedSeniorManagerRows,
+        senior_manager_summary: seniorManagerSummary,
+        managers: enrichedManagerRows,
+        manager_summary: managerSummary
+      });
+    }
+
+    // --------------------------------------------------
+  // MANAGER-SPECIFIC MY TEAM VIEW
+  // --------------------------------------------------
+  const isManager =
+    hLevel === 'MANAGER' ||
+    (
+      desgUpper.includes('MANAGER') &&
+      !desgUpper.includes('SENIOR MANAGER') &&
+      !desgUpper.includes('SENIOR_MANAGER')
+    );
+
+  if (isManager) {
+    const seniorManagerId = ownH.senior_manager_id || null;
+
+    // Assigned Senior Manager
+    let reportingManager = null;
+
+    if (seniorManagerId) {
+      const { rows } = await query(
+        `SELECT id, full_name, employee_id, designation
+        FROM employees
+        WHERE id = $1
+        LIMIT 1`,
+        [seniorManagerId]
+      );
+
+      reportingManager = rows[0] || null;
+    }
+
+    // --------------------------------------------------
+    // MANAGER: VIEW TCs UNDER A SELECTED TEAM LEADER
+    // --------------------------------------------------
+    const selectedTeamLeaderId = String(
+      req.query.team_leader_id || ''
+    ).trim();
+
+    if (selectedTeamLeaderId) {
+      const { rows: selectedLeaderRows } = await query(
+        `SELECT e.id, e.full_name, e.employee_id, e.designation
+        FROM employees e
+        INNER JOIN employee_hierarchy h
+          ON h.employee_id = e.id
+          AND h.is_active = true
+        WHERE e.id = $1
+          AND h.manager_id = $2
+          AND UPPER(COALESCE(h.hierarchy_level, ''))
+              IN ('TEAM_LEADER', 'TL')
+        LIMIT 1`,
+        [selectedTeamLeaderId, empId]
+      );
+
+      const selectedLeader = selectedLeaderRows[0];
+
+      if (!selectedLeader) {
+        return res.status(404).json({
+          success: false,
+          message: 'Team Leader not found under your team.'
+        });
+      }
+
+      const { rows: tcRows } = await query(
+        `WITH selected_day AS (
+          SELECT $2::date AS report_date
+        ),
+        attendance_selected AS (
+          SELECT
+            a.employee_id,
+            CASE
+              WHEN COALESCE(a.status, 'ABSENT')
+                  IN ('LEAVE', 'ABSENT', 'PART_TIME')
+                THEN COALESCE(a.status, 'ABSENT')
+
+              WHEN a.status = 'HALF_DAY'
+                OR (
+                  a.check_in_time IS NOT NULL
+                  AND (a.check_in_time AT TIME ZONE 'Asia/Kolkata')::time
+                      BETWEEN TIME '11:00' AND TIME '17:00'
+                )
+                OR (
+                  a.check_out_time IS NOT NULL
+                  AND (a.check_out_time AT TIME ZONE 'Asia/Kolkata')::time
+                      BETWEEN TIME '11:00' AND TIME '17:00'
+                )
+                THEN 'HALF_DAY'
+
+              WHEN a.status = 'LATE'
+                OR (
+                  a.check_in_time IS NOT NULL
+                  AND (a.check_in_time AT TIME ZONE 'Asia/Kolkata')::time
+                      > TIME '09:35'
+                )
+                THEN 'LATE'
+
+              ELSE COALESCE(a.status, 'ABSENT')
+            END AS attendance_status,
+            a.check_in_time,
+            a.check_out_time
+          FROM employee_attendance a
+          CROSS JOIN selected_day d
+          WHERE a.attendance_date = d.report_date
+        ),
+        tasks_selected AS (
+          SELECT
+            t.employee_id,
+            COUNT(*)::int AS assigned_tasks,
+            COUNT(*) FILTER (
+              WHERE LOWER(t.status) = 'completed'
+            )::int AS completed_tasks
+          FROM employee_tasks t
+          CROSS JOIN selected_day d
+          WHERE t.task_date = d.report_date
+          GROUP BY t.employee_id
+        )
+        SELECT
+          e.id,
+          e.full_name,
+          e.employee_id,
+          e.employee_id AS employee_code,
+          e.designation,
+          e.mobile_number,
+          h.hierarchy_level,
+          COALESCE(a.attendance_status, 'NOT_MARKED') AS attendance_status,
+          a.check_in_time,
+          a.check_out_time,
+          COALESCE(t.assigned_tasks, 0)::int AS assigned_tasks,
+          COALESCE(t.completed_tasks, 0)::int AS completed_tasks
+        FROM employees e
+        INNER JOIN employee_hierarchy h
+          ON h.employee_id = e.id
+        AND h.is_active = true
+        LEFT JOIN attendance_selected a
+          ON a.employee_id = e.id
+        LEFT JOIN tasks_selected t
+          ON t.employee_id = e.id
+        WHERE h.team_leader_id = $1
+          AND UPPER(COALESCE(h.hierarchy_level, ''))
+              IN ('TC', 'TELECALLER')
+        ORDER BY e.full_name ASC`,
+        [selectedTeamLeaderId, selectedDate]
+      );
+      const enrichedTcRows = await attachUpdatedTaskProgress(tcRows);
+
+      return res.json({
+        success: true,
+        is_tc_view: false,
+        is_tl_view: false,
+        is_manager_view: true,
+        is_manager_tc_view: true,
+        designation: designation || 'Manager',
+        today: selectedDate,
+        team_leader: selectedLeader,
+        telecallers: enrichedTcRows
+      });
+    }
+
+  // --------------------------------------------------
+  // MANAGERS UNDER SAME SENIOR MANAGER + TLs UNDER THIS MANAGER
+  // --------------------------------------------------
+  const { rows: memberRows } = await query(
+    `WITH selected_day AS (
+      SELECT $3::date AS report_date
+    ),
+    team_members AS (
+      SELECT
+        e.id,
+        e.full_name,
+        e.employee_id,
+        e.designation,
+        e.mobile_number,
+        h.hierarchy_level,
+        'MANAGER' AS team_group
+      FROM employees e
+      INNER JOIN employee_hierarchy h
+        ON h.employee_id = e.id
+       AND h.is_active = true
+      WHERE $2::uuid IS NOT NULL
+        AND h.senior_manager_id = $2
+        AND UPPER(COALESCE(h.hierarchy_level, '')) = 'MANAGER'
+        AND e.id <> $1
+
+      UNION ALL
+
+      SELECT
+        e.id,
+        e.full_name,
+        e.employee_id,
+        e.designation,
+        e.mobile_number,
+        h.hierarchy_level,
+        'TEAM_LEADER' AS team_group
+      FROM employees e
+      INNER JOIN employee_hierarchy h
+        ON h.employee_id = e.id
+       AND h.is_active = true
+      WHERE h.manager_id = $1
+        AND UPPER(COALESCE(h.hierarchy_level, ''))
+            IN ('TEAM_LEADER', 'TL')
+    ),
+    attendance_selected AS (
+      SELECT
+        a.employee_id,
+        CASE
+          WHEN COALESCE(a.status, 'ABSENT')
+               IN ('LEAVE', 'ABSENT', 'PART_TIME')
+            THEN COALESCE(a.status, 'ABSENT')
+
+          WHEN a.status = 'HALF_DAY'
+            OR (
+              a.check_in_time IS NOT NULL
+              AND (a.check_in_time AT TIME ZONE 'Asia/Kolkata')::time
+                  BETWEEN TIME '11:00' AND TIME '17:00'
+            )
+            OR (
+              a.check_out_time IS NOT NULL
+              AND (a.check_out_time AT TIME ZONE 'Asia/Kolkata')::time
+                  BETWEEN TIME '11:00' AND TIME '17:00'
+            )
+            THEN 'HALF_DAY'
+
+          WHEN a.status = 'LATE'
+            OR (
+              a.check_in_time IS NOT NULL
+              AND (a.check_in_time AT TIME ZONE 'Asia/Kolkata')::time
+                  > TIME '09:35'
+            )
+            THEN 'LATE'
+
+          ELSE COALESCE(a.status, 'ABSENT')
+        END AS attendance_status,
+        a.check_in_time,
+        a.check_out_time
+      FROM employee_attendance a
+      CROSS JOIN selected_day d
+      WHERE a.attendance_date = d.report_date
+    ),
+    tasks_selected AS (
+      SELECT
+        t.employee_id,
+        COUNT(*)::int AS assigned_tasks,
+        COUNT(*) FILTER (
+          WHERE LOWER(t.status) = 'completed'
+        )::int AS completed_tasks
+      FROM employee_tasks t
+      CROSS JOIN selected_day d
+      WHERE t.task_date = d.report_date
+      GROUP BY t.employee_id
+    )
+    SELECT
+      tm.id,
+      tm.full_name,
+      tm.employee_id,
+      tm.employee_id AS employee_code,
+      tm.designation,
+      tm.mobile_number,
+      tm.hierarchy_level,
+      tm.team_group,
+      COALESCE(a.attendance_status, 'NOT_MARKED') AS attendance_status,
+      a.check_in_time,
+      a.check_out_time,
+      COALESCE(t.assigned_tasks, 0)::int AS assigned_tasks,
+      COALESCE(t.completed_tasks, 0)::int AS completed_tasks
+    FROM team_members tm
+    LEFT JOIN attendance_selected a
+      ON a.employee_id = tm.id
+    LEFT JOIN tasks_selected t
+      ON t.employee_id = tm.id
+    ORDER BY
+      CASE WHEN tm.team_group = 'MANAGER' THEN 1 ELSE 2 END,
+      tm.full_name ASC`,
+    [empId, seniorManagerId, selectedDate]
+  );
+  const enrichedMemberRows = await attachUpdatedTaskProgress(memberRows);
+
+  const managers = enrichedMemberRows.filter(
+    member => member.team_group === 'MANAGER'
+  );
+
+  const teamLeaders = enrichedMemberRows.filter(
+    member => member.team_group === 'TEAM_LEADER'
+  );
+
+  const calculateManagerSummary = (members) => {
+    return members.reduce((acc, member) => {
+      const attendance = String(
+        member.attendance_status || ''
+      ).toUpperCase();
+
+      acc.total_members += 1;
+
+      if (attendance === 'PRESENT' || attendance === 'LATE') {
+        acc.present += 1;
+      }
+
+      if (attendance === 'LATE') acc.late += 1;
+      if (attendance === 'HALF_DAY') acc.half_day += 1;
+      if (attendance === 'ABSENT') acc.absent += 1;
+      if (attendance === 'NOT_MARKED') acc.not_marked += 1;
+
+      acc.assigned_tasks += Number(member.assigned_tasks || 0);
+      acc.completed_tasks += Number(member.completed_tasks || 0);
+
+      return acc;
+    }, {
+      total_members: 0,
+      present: 0,
+      late: 0,
+      half_day: 0,
+      absent: 0,
+      not_marked: 0,
+      assigned_tasks: 0,
+      completed_tasks: 0
+    });
+  };
+
+  return res.json({
+    success: true,
+    is_tc_view: false,
+    is_tl_view: false,
+    is_manager_view: true,
+    designation: designation || 'Manager',
+    hierarchy_level: hLevel,
+    today: selectedDate,
+    reporting_manager: reportingManager,
+    managers,
+    manager_summary: calculateManagerSummary(managers),
+    team_leaders: teamLeaders,
+    team_leader_summary: calculateManagerSummary(teamLeaders)
+  });
+}
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                
+    // Existing supervisor access
     const isSupervisor =
-      desgUpper.includes('BRANCH HEAD') || desgUpper.includes('BRANCH_HEAD') || hLevel === 'BRANCH_HEAD' ||
-      desgUpper.includes('SENIOR MANAGER') || desgUpper.includes('SENIOR_MANAGER') || hLevel === 'SENIOR_MANAGER' ||
-      desgUpper.includes('MANAGER') || hLevel === 'MANAGER' ||
-      desgUpper.includes('TEAM LEADER') || desgUpper === 'TL' || hLevel === 'TEAM_LEADER' || hLevel === 'TL';
+      desgUpper.includes('BRANCH HEAD') ||
+      desgUpper.includes('BRANCH_HEAD') ||
+      hLevel === 'BRANCH_HEAD' ||
+      desgUpper.includes('SENIOR MANAGER') ||
+      desgUpper.includes('SENIOR_MANAGER') ||
+      hLevel === 'SENIOR_MANAGER' ||
+      desgUpper.includes('MANAGER') ||
+      hLevel === 'MANAGER' ||
+      desgUpper.includes('TEAM LEADER') ||
+      desgUpper === 'TL' ||
+      hLevel === 'TEAM_LEADER' ||
+      hLevel === 'TL';
 
     let teamMembers = [];
+
     if (isSupervisor) {
       const { rows } = await query(`
         SELECT e.*,
@@ -1632,8 +3058,10 @@ router.get('/team', async (req, res, next) => {
                mgr.full_name AS manager_name,
                tl.full_name AS team_leader_name
         FROM employees e
-        JOIN employee_hierarchy h ON h.employee_id = e.id AND h.is_active = true
-        LEFT JOIN employee_onboarding_checklist c ON c.employee_id = e.id
+        JOIN employee_hierarchy h
+          ON h.employee_id = e.id AND h.is_active = true
+        LEFT JOIN employee_onboarding_checklist c
+          ON c.employee_id = e.id
         LEFT JOIN employees bh ON bh.id = h.branch_head_id
         LEFT JOIN employees sm ON sm.id = h.senior_manager_id
         LEFT JOIN employees mgr ON mgr.id = h.manager_id
@@ -1656,14 +3084,16 @@ router.get('/team', async (req, res, next) => {
           END ASC,
           e.created_at DESC
       `, [empId]);
+
       teamMembers = rows;
     }
 
-    res.json({
+    return res.json({
       success: true,
+      is_tc_view: false,
       designation: designation || hLevel,
       hierarchy_level: hLevel || desgUpper,
-      team: teamMembers
+      team: await attachUpdatedTaskProgress(teamMembers),
     });
   } catch (err) {
     next(err);

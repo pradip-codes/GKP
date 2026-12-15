@@ -56,6 +56,34 @@ const employeeCommitmentsService = {
   },
 
   /**
+   * Load bank list for structured daily target commitments
+   */
+  async getBanks() {
+    const response = await api.get('/banks?limit=1000');
+    const data = response.data?.data;
+    return Array.isArray(data) ? data : (data?.rows || []);
+  },
+
+  /**
+   * Save structured daily commitments (morning targets)
+   */
+  async saveDailyTaskCommitments(tasks) {
+    const response = await api.post('/employee/tasks/commitments', { tasks });
+    return response.data;
+  },
+
+  /**
+   * Submit cumulative progress at a checkpoint ('12PM' | '4PM' | '6PM')
+   */
+  async saveTaskProgress(checkpoint, updates) {
+    const response = await api.post('/employee/tasks/progress', {
+      checkpoint,
+      updates
+    });
+    return response.data;
+  },
+
+  /**
    * Submit commitments (locks list and unlocks employee dashboard)
    */
   async submitCommitments() {

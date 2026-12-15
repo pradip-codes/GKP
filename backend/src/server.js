@@ -690,6 +690,14 @@ const startServer = async () => {
       logger.warn(`SUB_ADMIN role boot migration note: ${subAdminErr.message}`);
     }
 
+    // Team Hierarchy with Tasks — commitments/progress tables + hierarchy columns
+    try {
+      const migrateEmployeeTaskCommitments = require('./database/migrations/migrate_employee_task_commitments.js');
+      await migrateEmployeeTaskCommitments();
+    } catch (taskCommitmentsErr) {
+      logger.warn(`Task commitments boot migration note: ${taskCommitmentsErr.message}`);
+    }
+
     // Initialize scheduled CRON jobs
     const { initReportJobs } = require('./jobs/report.job.js');
     initReportJobs();

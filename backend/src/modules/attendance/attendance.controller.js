@@ -131,6 +131,33 @@ const updateTaskStatus = async (req, res) => {
   }
 };
 
+const saveDailyTaskCommitments = async (req, res) => {
+  try {
+    const result = await service.saveDailyTaskCommitments({
+      reqUser: req.user,
+      tasks: req.body.tasks,
+    });
+    return success(res, result, 'Daily commitments saved successfully');
+  } catch (err) {
+    logger.error('Error saving daily commitments:', err.message);
+    return error(res, err.message, err.statusCode || 500);
+  }
+};
+
+const saveTaskProgress = async (req, res) => {
+  try {
+    const result = await service.saveTaskProgress({
+      reqUser: req.user,
+      checkpoint: req.body.checkpoint,
+      updates: req.body.updates,
+    });
+    return success(res, result, 'Task progress submitted successfully');
+  } catch (err) {
+    logger.error('Error saving task progress:', err.message);
+    return error(res, err.message, err.statusCode || 500);
+  }
+};
+
 module.exports = {
   checkIn,
   checkOut,
@@ -140,4 +167,6 @@ module.exports = {
   saveTasks,
   getTodayTasks,
   updateTaskStatus,
+  saveDailyTaskCommitments,
+  saveTaskProgress,
 };

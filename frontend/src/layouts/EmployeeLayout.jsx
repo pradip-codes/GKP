@@ -7,7 +7,7 @@ import {
   FaGift, FaUserCircle, FaCheckCircle, FaFileContract, FaCog,
   FaSignOutAlt, FaMoon, FaSun, FaBars, FaTimes, FaChevronDown,
   FaUserPlus, FaHandshake, FaCopy, FaShareAlt, FaTrophy, FaBell, FaComments,
-  FaCalendarCheck, FaRupeeSign, FaFileInvoiceDollar, FaFolderOpen, FaBuilding
+  FaCalendarCheck, FaRupeeSign, FaFileInvoiceDollar, FaFolderOpen, FaBuilding, FaTasks
 } from 'react-icons/fa';
 import logo from '../assets/logos/logo.webp';
 import Chatbot from '../components/Chatbot/Chatbot';
@@ -115,6 +115,11 @@ export default function EmployeeLayout() {
     desgUpper.includes('MANAGER') || hLevelUpper === 'MANAGER' ||
     desgUpper.includes('TEAM LEADER') || desgUpper === 'TL' || hLevelUpper === 'TEAM_LEADER' || hLevelUpper === 'TL' ||
     user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN' || user?.role === 'SUB_ADMIN';
+  const isTC =
+    desgUpper.includes('TELECALLER') ||
+    desgUpper === 'TC' ||
+    hLevelUpper === 'TC' ||
+    hLevelUpper === 'TELECALLER';
   const status = (user?.employee_status || user?.status || user?.activation_status || '').toUpperCase();
   const isApproved = status === 'APPROVED' || status === 'ACTIVE';
 
@@ -159,6 +164,7 @@ export default function EmployeeLayout() {
   const navItems = isApproved ? [
     { path: '/employee/dashboard', label: 'Dashboard', icon: <FaChartPie /> },
     { path: '/employee/attendance', label: 'My Attendance', icon: <FaCalendarCheck /> },
+    { path: '/employee/update-tasks', label: 'Update Tasks', icon: <FaTasks /> },
     { path: '/employee/referrals', label: 'My Referrals', icon: <FaUserPlus /> },
     { type: 'products_dropdown', label: 'Products', icon: <FaCreditCard /> },
     { path: '/employee/insurance', label: 'Insurance', icon: <FaShieldAlt /> },
@@ -166,7 +172,7 @@ export default function EmployeeLayout() {
     { path: '/employee/hr-department', label: 'HR Department', icon: <FaBuilding /> },
     { path: '/employee/messenger', label: 'Messenger', icon: <FaFileAlt /> },
     { path: '/employee/contests', label: 'Contests', icon: <FaTrophy /> },
-    ...(isManagerOrTL ? [{ path: '/employee/team', label: 'My Team Architecture', icon: <FaUsers /> }] : []),
+    ...((isManagerOrTL || isTC) ? [{ path: '/employee/team', label: isTC ? 'My Team' : 'My Team Architecture', icon: <FaUsers /> }] : []),
     { path: '/employee/settings', label: 'Settings & Preferences', icon: <FaCog /> }
   ] : [
     { path: '/employee/dashboard', label: 'Dashboard', icon: <FaChartPie /> },

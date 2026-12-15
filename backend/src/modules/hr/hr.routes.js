@@ -866,9 +866,21 @@ router.post('/candidates/:id/reject', async (req, res, next) => {
 router.get('/employees', async (req, res, next) => {
   try {
     const { rows } = await query(`
-      SELECT e.*, c.overall_progress, c.current_stage 
+      SELECT
+        e.*,
+        c.overall_progress,
+        c.current_stage,
+        h.hierarchy_level,
+        h.branch_head_id,
+        h.senior_manager_id,
+        h.manager_id,
+        h.team_leader_id
       FROM employees e
-      LEFT JOIN employee_onboarding_checklist c ON c.employee_id = e.id
+      LEFT JOIN employee_onboarding_checklist c
+        ON c.employee_id = e.id
+      LEFT JOIN employee_hierarchy h
+        ON h.employee_id = e.id
+        AND h.is_active = true
       ORDER BY e.created_at DESC
     `);
     res.json({ success: true, data: rows });

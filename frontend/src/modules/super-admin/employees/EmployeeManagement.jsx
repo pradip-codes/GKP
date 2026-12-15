@@ -25,6 +25,8 @@ export default function EmployeeManagement() {
   const { C } = useTheme();
   const user = useAuthStore((s) => s.user);
   const canExport = canExportData(user);
+  const userRole = String(user?.role || '').toUpperCase();
+  const isSuperAdmin = ['SUPER_ADMIN', 'SUPERADMIN', 'SUB_ADMIN'].includes(userRole);
 
   const [windowWidth, setWindowWidth] = useState(typeof window !== 'undefined' ? window.innerWidth : 1200);
   useEffect(() => {
@@ -109,6 +111,17 @@ export default function EmployeeManagement() {
 
   const [drawer360Data, setDrawer360Data] = useState(null);
   const [loadingDrawer360, setLoadingDrawer360] = useState(false);
+
+  const [showDetailedTeamOverview, setShowDetailedTeamOverview] = useState(false);
+  const [organizationTeam, setOrganizationTeam] = useState([]);
+  const [loadingOrganizationTeam, setLoadingOrganizationTeam] = useState(false);
+
+  const [orgExpanded, setOrgExpanded] = useState({});
+  const [selectedOrgBranch, setSelectedOrgBranch] = useState(null);
+  const [selectedOrgSeniorManager, setSelectedOrgSeniorManager] = useState(null);
+  const [orgSelectedManager, setOrgSelectedManager] = useState(null);
+  const [orgSelectedTL, setOrgSelectedTL] = useState(null);
+  const [orgSearchTerm, setOrgSearchTerm] = useState('');
 
   const fetchDrawerEmp360 = async (empId) => {
     if (!empId) return;
@@ -1669,6 +1682,25 @@ Generated On        : ${new Date().toLocaleString()}
     }
   };
 
+  const fetchOrganizationTeam = async () => {
+    setLoadingOrganizationTeam(true);
+
+    try {
+      const res = await api.get('/employee/team');
+
+      if (res.data?.success && res.data?.is_super_admin_view) {
+        setOrganizationTeam(res.data.organization_team || []);
+      } else {
+        setOrganizationTeam([]);
+      }
+    } catch (err) {
+      console.error('Organization team fetch failed:', err);
+      setOrganizationTeam([]);
+    } finally {
+      setLoadingOrganizationTeam(false);
+    }
+  };
+
   const fetchData = async (refreshAll = false) => {
     fetchEmployeesList(currentPage, searchTerm, statusFilter, designationFilter, faceFilter);
     if (refreshAll || Object.keys(stats).length === 0) {
@@ -1677,6 +1709,10 @@ Generated On        : ${new Date().toLocaleString()}
     if (productsList.length === 0) {
       fetchProducts();
     }
+    if (isSuperAdmin && activeTab === 'hierarchy') {
+      fetchOrganizationTeam();
+    }
+
     if (allEmployees.length === 0 && (activeTab === 'hierarchy' || hierarchyModalEmp)) {
       fetchAllEmployeesLite();
     }
@@ -1692,8 +1728,13 @@ Generated On        : ${new Date().toLocaleString()}
   }, [currentPage, pageSize, searchTerm, statusFilter, designationFilter, faceFilter]);
 
   useEffect(() => {
-    if (activeTab === 'hierarchy' && allEmployees.length === 0) {
-      fetchAllEmployeesLite();
+    if (activeTab === 'hierarchy') {
+      if (isSuperAdmin) {
+        fetchOrganizationTeam();
+      }
+      if (allEmployees.length === 0) {
+        fetchAllEmployeesLite();
+      }
     }
   }, [activeTab]);
 
@@ -2895,8 +2936,581 @@ Generated On        : ${new Date().toLocaleString()}
             }
           });
 
+          const getOrgBranchEmployees = (branch) => {
+            return organizationTeam.filter(emp =>
+              String(emp.branch_code || '').trim().toUpperCase() === branch
+            );
+          };
+
+          const getOrgDirectReports = (employee, role) => {
+            if (!employee?.id) return [];
+
+            return getOrgMembers(role, employee.id);
+          };
+
+          const resetOrgDrilldown = () => {
+            setSelectedOrgSeniorManager(null);
+            setOrgSelectedManager(null);
+            setOrgSelectedTL(null);
+            setOrgSearchTerm('');
+          };
+
+          const getOrgMembers = (role, parentId = null) => {
+          return organizationTeam.filter(emp => {
+            const level = String(emp.hierarchy_level || '').toUpperCase();
+
+            if (level !== role) return false;
+
+            if (role === 'BRANCH_HEAD') return true;
+
+            if (role === 'SENIOR_MANAGER') {
+              return String(emp.branch_head_id) === String(parentId);
+            }
+
+            if (role === 'MANAGER') {
+              return String(emp.senior_manager_id) === String(parentId);
+            }
+
+            if (role === 'TEAM_LEADER') {
+              return String(emp.manager_id) === String(parentId);
+            }
+
+            if (role === 'TC') {
+              return String(emp.team_leader_id) === String(parentId);
+            }
+
+            return false;
+          });
+        };
+
+        const formatOrgTime = (value) => {
+          if (!value) return '—';
+
+          const date = new Date(value);
+          if (Number.isNaN(date.getTime())) return '—';
+
+          return date.toLocaleTimeString('en-IN', {
+            hour: '2-digit',
+            minute: '2-digit',
+            hour12: true
+          });
+        };
+
+        const getOrgAttendanceColor = (status) => {
+          const value = String(status || '').toUpperCase();
+
+          if (['PRESENT', 'HALF_DAY', 'LATE'].includes(value)) return '#059669';
+          if (['ABSENT', 'LEAVE'].includes(value)) return '#DC2626';
+
+          return C.textMid;
+        };
+
+        const getOrgBranchHead = (branch) => {
+          return getOrgBranchEmployees(branch).find(
+            emp => String(emp.hierarchy_level || '').toUpperCase() === 'BRANCH_HEAD'
+          ) || null;
+        };
+
+        const getOrgSeniorManagers = (branch) => {
+          const employees = getOrgBranchEmployees(branch);
+          const branchHead = getOrgBranchHead(branch);
+
+          if (branchHead) {
+            return getOrgMembers('SENIOR_MANAGER', branchHead.id);
+          }
+
+          return employees.filter(
+            emp => String(emp.hierarchy_level || '').toUpperCase() === 'SENIOR_MANAGER'
+          );
+        };
+
           return (
             <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '20px', minHeight: '500px', padding: isMobile ? '12px' : '24px' }}>
+              {isSuperAdmin && (
+                <div style={{
+                  background: C.card,
+                  border: `1px solid ${C.border}`,
+                  borderRadius: '14px',
+                  padding: '20px',
+                  marginBottom: '20px'
+                }}>
+                  {!showDetailedTeamOverview ? (
+                    <>
+                      <h3 style={{ color: C.text, margin: '0 0 8px' }}>
+                        Organization-Wide Team Overview
+                      </h3>
+
+                      <p style={{ color: C.textMid, fontSize: '13px', marginBottom: '16px' }}>
+                        View employees, attendance and task completion across both branches.
+                      </p>
+
+                      <button
+                        onClick={() => {
+                          resetOrgDrilldown();
+                          setSelectedOrgBranch(null);
+                          setShowDetailedTeamOverview(true);
+                        }}
+                        style={{
+                          background: C.teal,
+                          color: '#fff',
+                          border: 'none',
+                          borderRadius: '8px',
+                          padding: '11px 18px',
+                          fontWeight: 700,
+                          cursor: 'pointer'
+                        }}
+                      >
+                        View Detailed Team Hierarchy Overview
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <div style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        flexWrap: 'wrap',
+                        gap: '12px',
+                        marginBottom: '20px'
+                      }}>
+                        <div>
+                          <h3 style={{ color: C.text, margin: 0 }}>
+                            Organization Team Hierarchy
+                          </h3>
+                          <p style={{ color: C.textMid, fontSize: '12px', margin: '5px 0 0' }}>
+                            Branch-wise employee, attendance and task overview
+                          </p>
+                        </div>
+
+                        <button
+                          onClick={() => {
+                            setShowDetailedTeamOverview(false);
+                            resetOrgDrilldown();
+                            setSelectedOrgBranch(null);
+                          }}
+                          style={{
+                            background: C.bgSecondary,
+                            color: C.text,
+                            border: `1px solid ${C.border}`,
+                            borderRadius: '8px',
+                            padding: '9px 14px',
+                            cursor: 'pointer',
+                            fontWeight: 600
+                          }}
+                        >
+                          Back
+                        </button>
+                      </div>
+
+                      {loadingOrganizationTeam ? (
+                        <p style={{ color: C.textMid }}>Loading organization team...</p>
+                      ) : organizationTeam.length === 0 ? (
+                        <p style={{ color: C.textMid }}>No organization employees found.</p>
+                      ) : (
+                        <>
+                          {!selectedOrgBranch ? (
+                            <div style={{
+                              display: 'grid',
+                              gridTemplateColumns: isMobile ? '1fr' : 'repeat(2, minmax(0, 1fr))',
+                              gap: '16px'
+                            }}>
+                              {[
+                                { code: 'PUNE', name: 'Pune Branch', location: 'Maharashtra' },
+                                { code: 'PATNA', name: 'Patna Branch', location: 'Bihar' }
+                              ].map(branch => {
+                                const count = getOrgBranchEmployees(branch.code).length;
+
+                                return (
+                                  <div
+                                    key={branch.code}
+                                    onClick={() => {
+                                      resetOrgDrilldown();
+                                      setSelectedOrgBranch(branch.code);
+                                    }}
+                                    style={{
+                                      background: C.bgSecondary,
+                                      border: `1px solid ${C.border}`,
+                                      borderRadius: '12px',
+                                      padding: '22px',
+                                      cursor: 'pointer'
+                                    }}
+                                  >
+                                    <h3 style={{ color: C.text, margin: '0 0 6px' }}>
+                                      {branch.name}
+                                    </h3>
+                                    <p style={{ color: C.textMid, fontSize: '12px', margin: '0 0 14px' }}>
+                                      {branch.location}
+                                    </p>
+                                    <strong style={{ color: C.teal }}>
+                                      {count} Employees
+                                    </strong>
+                                    <div style={{ marginTop: '14px', color: C.teal, fontWeight: 700, fontSize: '13px' }}>
+                                      View Branch Team →
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          ) : (
+                            <div>
+                              {/* Branch navigation and employee tables will go here */}
+                              <button
+                                onClick={() => {
+                                  resetOrgDrilldown();
+                                  setSelectedOrgBranch(null);
+                                }}
+                                style={{
+                                  background: C.bgSecondary,
+                                  color: C.text,
+                                  border: `1px solid ${C.border}`,
+                                  borderRadius: '7px',
+                                  padding: '8px 12px',
+                                  marginBottom: '16px',
+                                  cursor: 'pointer'
+                                }}
+                              >
+                                ← All Branches
+                              </button>
+
+                              {(() => {
+                                const branchHead = getOrgBranchHead(selectedOrgBranch);
+                                const seniorManagers = getOrgSeniorManagers(selectedOrgBranch);
+
+                                return (
+                                  <>
+                                    <h3 style={{ color: C.text }}>
+                                      {selectedOrgBranch === 'PUNE' ? 'Pune Branch' : 'Patna Branch'}
+                                    </h3>
+
+                                    {branchHead && (
+                                      <div style={{
+                                        background: C.bgSecondary,
+                                        border: `1px solid ${C.border}`,
+                                        borderRadius: '10px',
+                                        padding: '15px',
+                                        marginBottom: '18px'
+                                      }}>
+                                        <div style={{ color: C.textMid, fontSize: '11px', fontWeight: 700 }}>
+                                          BRANCH HEAD
+                                        </div>
+                                        <strong style={{ color: C.text, display: 'block', marginTop: '6px' }}>
+                                          {branchHead.full_name}
+                                        </strong>
+                                        <span style={{ color: C.textMid, fontSize: '11px' }}>
+                                          {branchHead.employee_code || branchHead.employee_id || '—'}
+                                        </span>
+                                      </div>
+                                    )}
+                                      <div style={{ margin: '18px 0' }}>
+                                        <input
+                                          type="text"
+                                          value={orgSearchTerm}
+                                          onChange={e => setOrgSearchTerm(e.target.value)}
+                                          placeholder="Search any employee by name, employee ID or designation..."
+                                          style={{
+                                            width: '100%',
+                                            boxSizing: 'border-box',
+                                            padding: '12px',
+                                            borderRadius: '8px',
+                                            border: `1px solid ${C.border}`,
+                                            background: C.bgSecondary,
+                                            color: C.text,
+                                            fontSize: '13px',
+                                            outline: 'none'
+                                          }}
+                                        />
+                                      </div>
+
+                                      {orgSearchTerm.trim() && (
+                                        <div style={{ marginBottom: '20px' }}>
+                                          {(() => {
+                                            const matches = getOrgBranchEmployees(selectedOrgBranch).filter(emp => {
+                                              const search = orgSearchTerm.trim().toLowerCase();
+
+                                              return [
+                                                emp.full_name,
+                                                emp.employee_code,
+                                                emp.employee_id,
+                                                emp.designation,
+                                                emp.hierarchy_level
+                                              ].some(value => String(value || '').toLowerCase().includes(search));
+                                            });
+
+                                            return (
+                                              <>
+                                                <h4 style={{ color: C.text }}>
+                                                  Search Results ({matches.length})
+                                                </h4>
+
+                                                <OrgHierarchyTable
+                                                  members={matches}
+                                                  formatTime={formatOrgTime}
+                                                  attendanceColor={getOrgAttendanceColor}
+                                                  C={C}
+                                                />
+                                              </>
+                                            );
+                                          })()}
+                                        </div>
+                                      )}
+
+                                  {!orgSearchTerm.trim() && !selectedOrgSeniorManager && (
+                                  <>
+                                    <h4 style={{ color: C.text, margin: '18px 0 12px' }}>
+                                      Senior Managers ({seniorManagers.length})
+                                    </h4>
+
+                                    <div style={{ overflowX: 'auto' }}>
+                                      <table style={{
+                                        width: '100%',
+                                        minWidth: '900px',
+                                        borderCollapse: 'collapse',
+                                        textAlign: 'left',
+                                        fontSize: '12px'
+                                      }}>
+                                        <thead>
+                                          <tr style={{ background: C.bgSecondary, color: C.textMid }}>
+                                            {['Employee', 'Attendance', 'Check In', 'Check Out', 'Tasks', 'Completed', 'Managers', 'Action'].map(label => (
+                                              <th key={label} style={{ padding: '11px', whiteSpace: 'nowrap' }}>
+                                                {label}
+                                              </th>
+                                            ))}
+                                          </tr>
+                                        </thead>
+
+                                        <tbody>
+                                          {seniorManagers.length === 0 ? (
+                                            <tr>
+                                              <td colSpan={8} style={{
+                                                padding: '20px',
+                                                textAlign: 'center',
+                                                color: C.textMid
+                                              }}>
+                                                No Senior Managers found in this branch.
+                                              </td>
+                                            </tr>
+                                          ) : seniorManagers.map(manager => {
+                                            const managerCount = getOrgDirectReports(manager, 'MANAGER').length;
+
+                                            return (
+                                              <tr key={manager.id} style={{
+                                                borderTop: `1px solid ${C.border}`,
+                                                color: C.text
+                                              }}>
+                                                <td style={{ padding: '12px', minWidth: '150px' }}>
+                                                  <strong>{manager.full_name || '—'}</strong>
+                                                  <div style={{ color: C.textMid, fontSize: '10px', marginTop: '3px' }}>
+                                                    {manager.employee_code || manager.employee_id || '—'}
+                                                  </div>
+                                                </td>
+
+                                                <td style={{
+                                                  padding: '12px',
+                                                  color: getOrgAttendanceColor(manager.attendance_status),
+                                                  fontWeight: 700
+                                                }}>
+                                                  {String(manager.attendance_status || 'NOT MARKED').replace(/_/g, ' ')}
+                                                </td>
+
+                                                <td style={{ padding: '12px', whiteSpace: 'nowrap' }}>
+                                                  {formatOrgTime(manager.check_in_time)}
+                                                </td>
+
+                                                <td style={{ padding: '12px', whiteSpace: 'nowrap' }}>
+                                                  {formatOrgTime(manager.check_out_time)}
+                                                </td>
+
+                                                <td style={{ padding: '12px' }}>
+                                                  {manager.assigned_tasks ?? 0}
+                                                </td>
+
+                                                <td style={{ padding: '12px', color: '#059669', fontWeight: 700 }}>
+                                                  {manager.completed_tasks ?? 0}
+                                                </td>
+
+                                                <td style={{ padding: '12px', fontWeight: 700 }}>
+                                                  {managerCount}
+                                                </td>
+
+                                                <td style={{ padding: '12px' }}>
+                                                  <button
+                                                    disabled={managerCount === 0}
+                                                    onClick={() => {
+                                                      setSelectedOrgSeniorManager(manager);
+                                                      setOrgSelectedManager(null);
+                                                      setOrgSelectedTL(null);
+                                                    }}
+                                                    style={{
+                                                      background: managerCount ? C.teal : C.bgSecondary,
+                                                      color: managerCount ? '#fff' : C.textMid,
+                                                      border: 'none',
+                                                      borderRadius: '7px',
+                                                      padding: '8px 11px',
+                                                      fontSize: '11px',
+                                                      fontWeight: 700,
+                                                      cursor: managerCount ? 'pointer' : 'not-allowed',
+                                                      whiteSpace: 'nowrap'
+                                                    }}
+                                                  >
+                                                    View Managers
+                                                  </button>
+                                                </td>
+                                              </tr>
+                                            );
+                                          })}
+                                        </tbody>
+                                      </table>
+                                    </div>
+
+                                  </>
+                                  )}
+                                    {selectedOrgSeniorManager && (() => {
+                                      const managers = getOrgDirectReports(selectedOrgSeniorManager, 'MANAGER');
+                                      return (
+                                        <div style={{ marginTop: '25px' }}>
+                                          <button
+                                            onClick={() => {
+                                              setSelectedOrgSeniorManager(null);
+                                              setOrgSelectedManager(null);
+                                              setOrgSelectedTL(null);
+                                            }}
+                                            style={{
+                                              background: C.bgSecondary,
+                                              color: C.text,
+                                              border: `1px solid ${C.border}`,
+                                              borderRadius: '7px',
+                                              padding: '8px 12px',
+                                              marginBottom: '12px',
+                                              cursor: 'pointer'
+                                            }}
+                                          >
+                                            ← Senior Managers
+                                          </button>
+                                      {!orgSelectedManager && (
+                                        <>
+                                          <h4 style={{ color: C.text }}>
+                                            Managers under {selectedOrgSeniorManager.full_name} ({managers.length})
+                                          </h4>
+
+                                          <OrgHierarchyTable
+                                            members={managers}
+                                            childRole="TEAM_LEADER"
+                                            childLabel="TLs"
+                                            actionLabel="View TLs"
+                                            getChildCount={member => getOrgDirectReports(member, 'TEAM_LEADER').length}
+                                            onAction={member => {
+                                              setOrgSelectedManager(member);
+                                              setOrgSelectedTL(null);
+                                            }}
+                                            formatTime={formatOrgTime}
+                                            attendanceColor={getOrgAttendanceColor}
+                                            C={C}
+                                          />
+                                        </>
+                                        )}
+
+                                          {orgSelectedManager && (
+                                            <div style={{ marginTop: '22px' }}>
+                                              <button
+                                                onClick={() => {
+                                                  setOrgSelectedManager(null);
+                                                  setOrgSelectedTL(null);
+                                                }}
+                                                style={{
+                                                  background: C.bgSecondary,
+                                                  color: C.text,
+                                                  border: `1px solid ${C.border}`,
+                                                  borderRadius: '7px',
+                                                  padding: '8px 12px',
+                                                  marginBottom: '12px',
+                                                  cursor: 'pointer'
+                                                }}
+                                              >
+                                                ← Managers
+                                              </button>
+
+                                              {(() => {
+                                                const tls = getOrgDirectReports(orgSelectedManager, 'TEAM_LEADER');
+
+                                                return (
+                                                  <>
+                                                  {!orgSelectedTL && (
+                                                  <>
+                                                    <h4 style={{ color: C.text }}>
+                                                      Team Leaders under {orgSelectedManager.full_name} ({tls.length})
+                                                    </h4>
+
+                                                    <OrgHierarchyTable
+                                                      members={tls}
+                                                      childRole="TC"
+                                                      childLabel="TCs"
+                                                      actionLabel="View TCs"
+                                                      getChildCount={member => getOrgDirectReports(member, 'TC').length}
+                                                      onAction={member => setOrgSelectedTL(member)}
+                                                      formatTime={formatOrgTime}
+                                                      attendanceColor={getOrgAttendanceColor}
+                                                      C={C}
+                                                    />
+                                                    </>
+                                                    )}
+                                                  </>
+                                                );
+                                              })()}
+
+                                              {orgSelectedTL && (
+                                                <div style={{ marginTop: '22px' }}>
+                                                  <button
+                                                    onClick={() => setOrgSelectedTL(null)}
+                                                    style={{
+                                                      background: C.bgSecondary,
+                                                      color: C.text,
+                                                      border: `1px solid ${C.border}`,
+                                                      borderRadius: '7px',
+                                                      padding: '8px 12px',
+                                                      marginBottom: '12px',
+                                                      cursor: 'pointer'
+                                                    }}
+                                                  >
+                                                    ← Team Leaders
+                                                  </button>
+
+                                                  {(() => {
+                                                    const tcs = getOrgDirectReports(orgSelectedTL, 'TC');
+
+                                                    return (
+                                                      <>
+                                                        <h4 style={{ color: C.text }}>
+                                                          TCs under {orgSelectedTL.full_name} ({tcs.length})
+                                                        </h4>
+
+                                                        <OrgHierarchyTable
+                                                          members={tcs}
+                                                          formatTime={formatOrgTime}
+                                                          attendanceColor={getOrgAttendanceColor}
+                                                          C={C}
+                                                        />
+                                                      </>
+                                                    );
+                                                  })()}
+                                                </div>
+                                              )}
+                                            </div>
+                                          )}
+                                        </div>
+                                      );
+                                    })()}
+
+                                  </>
+                                );
+                              })()}
+                            </div>
+                          )}
+                        </>
+                      )}
+                    </>
+                  )}
+                </div>
+              )}
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: isMobile ? 'stretch' : 'center', flexDirection: isMobile ? 'column' : 'row', gap: '12px', marginBottom: '20px' }}>
                 <div>
                   <h2 style={{ fontSize: isMobile ? '18px' : '22px', fontWeight: 900, margin: 0, display: 'flex', alignItems: 'center', gap: '8px', color: C.text }}>
@@ -7613,3 +8227,127 @@ Generated On        : ${new Date().toLocaleString()}
     </div>
   );
 }
+
+const OrgHierarchyTable = ({
+  members,
+  childLabel,
+  actionLabel,
+  getChildCount,
+  onAction,
+  formatTime,
+  attendanceColor,
+  C
+}) => {
+  const hasChildren = Boolean(getChildCount && onAction);
+
+  return (
+    <div style={{ overflowX: 'auto' }}>
+      <table style={{
+        width: '100%',
+        minWidth: hasChildren ? '900px' : '720px',
+        borderCollapse: 'collapse',
+        textAlign: 'left',
+        fontSize: '12px'
+      }}>
+        <thead>
+          <tr style={{ background: C.bgSecondary, color: C.textMid }}>
+            {[
+              'Employee',
+              'Attendance',
+              'Check In',
+              'Check Out',
+              'Tasks',
+              'Completed',
+              ...(hasChildren ? [childLabel, 'Action'] : [])
+            ].map(label => (
+              <th key={label} style={{ padding: '11px', whiteSpace: 'nowrap' }}>
+                {label}
+              </th>
+            ))}
+          </tr>
+        </thead>
+
+        <tbody>
+          {!members?.length ? (
+            <tr>
+              <td
+                colSpan={hasChildren ? 8 : 6}
+                style={{ padding: '18px', textAlign: 'center', color: C.textMid }}
+              >
+                No employees found.
+              </td>
+            </tr>
+          ) : members.map(member => {
+            const count = hasChildren ? getChildCount(member) : 0;
+
+            return (
+              <tr key={member.id} style={{
+                borderTop: `1px solid ${C.border}`,
+                color: C.text
+              }}>
+                <td style={{ padding: '12px', minWidth: '150px' }}>
+                  <strong>{member.full_name || '—'}</strong>
+                  <div style={{ fontSize: '10px', color: C.textMid, marginTop: '3px' }}>
+                    {member.employee_code || member.employee_id || '—'}
+                  </div>
+                </td>
+
+                <td style={{
+                  padding: '12px',
+                  color: attendanceColor(member.attendance_status),
+                  fontWeight: 700
+                }}>
+                  {String(member.attendance_status || 'NOT MARKED').replace(/_/g, ' ')}
+                </td>
+
+                <td style={{ padding: '12px', whiteSpace: 'nowrap' }}>
+                  {formatTime(member.check_in_time)}
+                </td>
+
+                <td style={{ padding: '12px', whiteSpace: 'nowrap' }}>
+                  {formatTime(member.check_out_time)}
+                </td>
+
+                <td style={{ padding: '12px' }}>
+                  {member.assigned_tasks ?? 0}
+                </td>
+
+                <td style={{ padding: '12px', color: '#059669', fontWeight: 700 }}>
+                  {member.completed_tasks ?? 0}
+                </td>
+
+                {hasChildren && (
+                  <>
+                    <td style={{ padding: '12px', fontWeight: 700 }}>
+                      {count}
+                    </td>
+
+                    <td style={{ padding: '12px' }}>
+                      <button
+                        disabled={count === 0}
+                        onClick={() => onAction(member)}
+                        style={{
+                          background: count ? C.teal : C.bgSecondary,
+                          color: count ? '#fff' : C.textMid,
+                          border: 'none',
+                          borderRadius: '7px',
+                          padding: '8px 11px',
+                          fontSize: '11px',
+                          fontWeight: 700,
+                          cursor: count ? 'pointer' : 'not-allowed',
+                          whiteSpace: 'nowrap'
+                        }}
+                      >
+                        {actionLabel}
+                      </button>
+                    </td>
+                  </>
+                )}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+};

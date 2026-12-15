@@ -16,6 +16,8 @@ router.get('/my-summary', ctrl.getMySummary);
 router.post('/tasks', ctrl.saveTasks);
 router.get('/tasks/today', ctrl.getTodayTasks);
 router.patch('/tasks/:taskId', ctrl.updateTaskStatus);
+router.post('/tasks/commitments', ctrl.saveDailyTaskCommitments);
+router.post('/tasks/progress', ctrl.saveTaskProgress);
 
 // Biometric Face Enrollment routes & fallbacks
 const attendanceEnrollmentRoute = require('../attendance-enrollment/attendance-enrollment.routes.js');

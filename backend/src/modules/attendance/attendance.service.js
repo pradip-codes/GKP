@@ -8,7 +8,9 @@ const {
   isLateCheckIn,
   isHalfDayCheckOut,
   ensureTasksTableExists,
-  resolveLinkedEmployeeIds
+  resolveLinkedEmployeeIds,
+  saveDailyTaskCommitments: svcSaveDailyTaskCommitments,
+  saveTaskProgress: svcSaveTaskProgress
 } = require('../employee/employee-commitments.service');
 
 const isValidUuid = (str) => typeof str === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(str);
@@ -1274,11 +1276,12 @@ const getTodayTasks = async ({ reqUser }) => {
   );
 
   if (!attendance) {
-    return { tasks: [] };
+    return { tasks: [], commitments: [] };
   }
 
   const { rows } = await query(
-    `SELECT id, title, status, task_type, carried_from_date, carry_count, created_at, completed_at
+    `SELECT id, title, status, task_type, carried_from_date,
+            carry_count, created_at, completed_at
      FROM employee_tasks
      WHERE employee_id = $1 AND task_date = $2
      ORDER BY created_at ASC`,
@@ -1296,7 +1299,51 @@ const getTodayTasks = async ({ reqUser }) => {
     completed_at: t.completed_at,
   }));
 
-  return { tasks };
+  // Structured daily commitments with per-checkpoint progress
+  const { rows: commitmentRows } = await query(
+    `SELECT id, designation, bank_name, task_category,
+            task_description, committed_count, created_at
+     FROM employee_task_commitments
+     WHERE employee_id = $1 AND task_date = $2
+     ORDER BY created_at ASC`,
+    [employeeId, todayDate]
+  );
+
+  const { rows: progressRows } = await query(
+    `SELECT commitment_id, checkpoint, completed_count, submitted_at
+     FROM employee_task_progress
+     WHERE employee_id = $1 AND task_date = $2
+     ORDER BY submitted_at ASC`,
+    [employeeId, todayDate]
+  );
+
+  const commitments = (commitmentRows || []).map(c => {
+    const progress = {};
+    (progressRows || [])
+      .filter(p => p.commitment_id === c.id)
+      .forEach(p => {
+        progress[p.checkpoint] = {
+          completed_count: Number(p.completed_count) || 0,
+          submitted_at: p.submitted_at,
+        };
+      });
+
+    const checkpoints = Object.values(progress);
+    const latestProgress = checkpoints.length ? checkpoints[checkpoints.length - 1] : null;
+
+    return {
+      id: c.id,
+      designation: c.designation,
+      bank_name: c.bank_name,
+      task_category: c.task_category,
+      task_description: c.task_description,
+      committed_count: Number(c.committed_count) || 0,
+      progress,
+      latest_completed_count: latestProgress ? latestProgress.completed_count : 0,
+    };
+  });
+
+  return { tasks, commitments };
 };
 
 /**
@@ -1342,6 +1389,10 @@ const updateTaskStatus = async ({ reqUser, taskId, status }) => {
   return { success: true, task_id: taskId, status: normalizedStatus.toUpperCase() };
 };
 
+const saveDailyTaskCommitments = (args) => svcSaveDailyTaskCommitments(args);
+
+const saveTaskProgress = (args) => svcSaveTaskProgress(args);
+
 module.exports = {
   resolveEmployeeId,
   checkIn,
@@ -1355,5 +1406,7 @@ module.exports = {
   formatHumanDuration,
   resolveEmployeeWorkingHoursContext,
   evaluateAttendanceReminder,
+  saveDailyTaskCommitments,
+  saveTaskProgress,
 };
 

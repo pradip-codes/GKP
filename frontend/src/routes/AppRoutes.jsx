@@ -28,6 +28,7 @@ const EmployeeManagement = lazy(() => import('../modules/super-admin/employees/E
 const EmployeeLogin = lazy(() => import('../modules/employee/EmployeeLogin'));
 const EmployeeDashboard = lazy(() => import('../modules/employee/EmployeeDashboard'));
 const EmployeeAttendance = lazy(() => import('../modules/employee/attendance/EmployeeAttendance'));
+const EmployeeUpdateTasks = lazy(() => import('../modules/employee/tasks/EmployeeUpdateTasks'));
 const JoiningForm = lazy(() => import('../modules/employee/profile/JoiningForm'));
 const TermsAcceptance = lazy(() => import('../modules/employee/profile/TermsAcceptance'));
 const KYCSubmission = lazy(() => import('../modules/employee/profile/KYCSubmission'));
@@ -338,6 +339,7 @@ const AppRoutes = () => {
             <Route path="/employee" element={<Navigate to="/employee/dashboard" replace />} />
             <Route path="/employee/dashboard" element={<EmployeeDashboard />} />
             <Route path="/employee/attendance" element={<EmployeeAttendance />} />
+            <Route path="/employee/update-tasks" element={<EmployeeUpdateTasks />} />
             <Route path="/employee/joining-form" element={<JoiningForm />} />
             <Route path="/employee/terms" element={<TermsAcceptance />} />
             <Route path="/employee/kyc" element={<KYCSubmission />} />
