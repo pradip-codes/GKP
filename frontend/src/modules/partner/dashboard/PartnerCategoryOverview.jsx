@@ -131,7 +131,7 @@ const getSubModuleTabs = (t, activeCategory = 'credit_card') => [
   { id: 'support', label: t('partnerLayout.support', 'Support'), icon: MdSupportAgent },
 ];
 
-export default function PartnerCategoryOverview({ defaultCategory = 'credit_card' }) {
+export default function PartnerCategoryOverview({ defaultCategory = 'credit_card', isEmployeePortal = false }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();
@@ -360,6 +360,16 @@ export default function PartnerCategoryOverview({ defaultCategory = 'credit_card
       return pName.includes(q) || bName.includes(q) || cat.includes(q) || subCat.includes(q) || desc.includes(q) || features.includes(q);
     });
   }, [allProducts, searchQuery]);
+
+  // Employee Portal only: ICICI & Kotak Mahindra cards are inactive —
+  // show "Coming Soon" and make them non-clickable.
+  const isComingSoonBank = (bank) => {
+    if (!isEmployeePortal) return false;
+    const name = String(bank?.name || '');
+    const slug = String(bank?.slug || '');
+    const code = String(bank?.short_code || bank?.code || '');
+    return /icici|kotak/i.test(name) || /icici|kotak/i.test(slug) || /icici|kotak/i.test(code);
+  };
 
   const handleBankClick = (bank) => {
     try {
@@ -842,15 +852,16 @@ export default function PartnerCategoryOverview({ defaultCategory = 'credit_card
                   }}>
                     {filteredBanks.map((bank) => {
                       const accentColor = bank.accent || C.primary;
-                      const bgGradient = isDark 
+                      const bgGradient = isDark
                         ? `linear-gradient(145deg, ${accentColor}25 0%, ${accentColor}0D 100%)`
                         : `linear-gradient(145deg, ${accentColor}14 0%, ${accentColor}05 100%)`;
                       const cardBorderColor = isDark ? `${accentColor}45` : `${accentColor}35`;
+                      const comingSoon = isComingSoonBank(bank);
 
                       return (
                         <div
                           key={`bank-${bank.id || bank.slug}`}
-                          onClick={() => handleBankClick(bank)}
+                          onClick={() => { if (!comingSoon) handleBankClick(bank); }}
                           style={{
                             background: bgGradient,
                             borderRadius: '20px',
@@ -860,18 +871,21 @@ export default function PartnerCategoryOverview({ defaultCategory = 'credit_card
                             flexDirection: 'column',
                             justifyContent: 'space-between',
                             gap: '16px',
-                            cursor: 'pointer',
+                            cursor: comingSoon ? 'not-allowed' : 'pointer',
+                            opacity: comingSoon ? 0.7 : 1,
                             boxShadow: isDark ? `0 4px 20px ${accentColor}15` : `0 4px 18px ${accentColor}10`,
                             transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
                             position: 'relative',
                             overflow: 'hidden'
                           }}
                           onMouseEnter={(e) => {
+                            if (comingSoon) return;
                             e.currentTarget.style.transform = 'translateY(-5px)';
                             e.currentTarget.style.borderColor = accentColor;
                             e.currentTarget.style.boxShadow = `0 12px 30px ${accentColor}35`;
                           }}
                           onMouseLeave={(e) => {
+                            if (comingSoon) return;
                             e.currentTarget.style.transform = 'translateY(0)';
                             e.currentTarget.style.borderColor = cardBorderColor;
                             e.currentTarget.style.boxShadow = isDark ? `0 4px 20px ${accentColor}15` : `0 4px 18px ${accentColor}10`;
@@ -960,16 +974,31 @@ export default function PartnerCategoryOverview({ defaultCategory = 'credit_card
                             alignItems: 'center',
                             justifyContent: 'space-between'
                           }}>
-                            <span style={{
-                              fontSize: '13px',
-                              fontWeight: 900,
-                              color: accentColor,
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: '4px'
-                            }}>
-                              {t('categoryOverview.exploreCards', 'Explore Cards')} <MdArrowForward size={16} />
-                            </span>
+                            {comingSoon ? (
+                              <span style={{
+                                fontSize: '12px',
+                                fontWeight: 800,
+                                color: isDark ? 'rgba(255,255,255,0.55)' : '#64748B',
+                                background: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(100,116,139,0.12)',
+                                border: `1px solid ${isDark ? 'rgba(255,255,255,0.15)' : 'rgba(100,116,139,0.3)'}`,
+                                borderRadius: '8px',
+                                padding: '4px 10px',
+                                letterSpacing: '0.02em'
+                              }}>
+                                {t('categoryOverview.comingSoon', 'Coming Soon')}
+                              </span>
+                            ) : (
+                              <span style={{
+                                fontSize: '13px',
+                                fontWeight: 900,
+                                color: accentColor,
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '4px'
+                              }}>
+                                {t('categoryOverview.exploreCards', 'Explore Cards')} <MdArrowForward size={16} />
+                              </span>
+                            )}
                           </div>
 
                           {/* Bottom Color Accent Line */}
