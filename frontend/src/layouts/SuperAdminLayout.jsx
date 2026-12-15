@@ -14,6 +14,7 @@ import { MdNotifications } from 'react-icons/md';
 import { FaWhatsapp, FaComments, FaCommentDots, FaCoins, FaUserPlus } from 'react-icons/fa';
 import { getMessengerSocket } from '../services/messengerSocket';
 import SuperAdminMobileBottomNav from '../components/SuperAdminMobileBottomNav';
+import { isSubAdminUser, isSubAdminBlockedPath } from '../utils/subAdminUtils';
 
 // ── Chevron Component for Collapsible Items ──────────────────────────────────
 const Chevron = ({ open, color = "currentColor", size = 16 }) => (
@@ -290,10 +291,34 @@ const SuperAdminLayout = () => {
     }
   ];
 
+  // SUB_ADMIN: hide the 13 restricted sections (Admins, Working Hours,
+  // Partners, Payslip Requests, Wallet, Commissions, Incentives, View
+  // Messages, Bulk SMS, WhatsApp, Announcements, Audit Logs, Reports).
+  // SUPER_ADMIN and all other roles see the full menu unchanged.
+  const isSubAdmin = isSubAdminUser(user);
+  const visibleCategories = isSubAdmin
+    ? categories
+        .map((cat) => ({
+          ...cat,
+          items: (cat.items || [])
+            .map((item) =>
+              item.subItems
+                ? { ...item, subItems: item.subItems.filter((sub) => !isSubAdminBlockedPath(sub.path)) }
+                : item
+            )
+            .filter(
+              (item) =>
+                !isSubAdminBlockedPath(item.path) &&
+                (!item.subItems || item.subItems.length > 0)
+            )
+        }))
+        .filter((cat) => cat.isModifyGroup || (cat.items && cat.items.length > 0))
+    : categories;
+
   const renderNavigationList = (onLinkClick) => {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-        {categories.map((cat, idx) => {
+        {visibleCategories.map((cat, idx) => {
           if (cat.isModifyGroup) {
             const isChildActive = location.pathname.includes('/banners') || location.pathname.includes('/sections') || location.pathname.includes('/contests') || location.pathname.includes('/links');
             return (

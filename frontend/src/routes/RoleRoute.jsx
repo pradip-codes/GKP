@@ -1,6 +1,7 @@
 import React from 'react';
-import { Navigate, Outlet } from 'react-router-dom';
+import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuthStore } from '../app/store/authStore';
+import { isSubAdminBlockedPath } from '../utils/subAdminUtils';
 
 const OPERATOR_TITLES = [
   'ADMINISTRATIVE OPERATOR', 'ADMINISTRATIVE_OPERATOR', 'OPERATOR',
@@ -45,9 +46,18 @@ const getRoleDashboard = (user) => {
 
 const RoleRoute = ({ children, allowedRoles }) => {
   const user = useAuthStore((state) => state.user);
+  const location = useLocation();
   const userRole = (user?.role || '').toUpperCase();
   const userDesignation = (user?.designation || '').toUpperCase();
   const upperAllowed = (allowedRoles || []).map(r => r.toUpperCase());
+
+  // SUB_ADMIN: 13 restricted sections are hidden from the sidebar and
+  // blocked here so direct URL access redirects safely to the overview.
+  // (/super-admin/dashboard itself is restricted, so overview is the
+  // safe landing target.)
+  if (userRole === 'SUB_ADMIN' && isSubAdminBlockedPath(location.pathname)) {
+    return <Navigate to="/super-admin/overview" replace />;
+  }
 
   const isRoleAllowed = upperAllowed.includes(userRole) ||
     (userRole === 'SUB_ADMIN' && upperAllowed.includes('SUPER_ADMIN'));

@@ -261,11 +261,13 @@ const AdminLayout = () => {
               <span>Attendance History</span>
             </NavLink>
 
-            {/* Payslip Requests */}
-            <NavLink to="/hr/payslip-requests" style={navLinkStyle}>
-              <Icons.creditCard size={18} />
-              <span>Payslip Requests</span>
-            </NavLink>
+            {/* Payslip Requests (hidden for SUB_ADMIN) */}
+            {userRole !== 'SUB_ADMIN' && (
+              <NavLink to="/hr/payslip-requests" style={navLinkStyle}>
+                <Icons.creditCard size={18} />
+                <span>Payslip Requests</span>
+              </NavLink>
+            )}
 
             {/* Payroll */}
             <NavLink to="/hr/payroll" style={navLinkStyle}>
@@ -304,11 +306,13 @@ const AdminLayout = () => {
             {/* Full Admin Nav Items */}
             {isSuperAdmin && (
               <>
-                {/* Partners */}
-                <NavLink to="/admin/partners" style={navLinkStyle}>
-                  <Icons.profile size={18} />
-                  <span>Partners</span>
-                </NavLink>
+                {/* Partners (hidden for SUB_ADMIN) */}
+                {userRole !== 'SUB_ADMIN' && (
+                  <NavLink to="/admin/partners" style={navLinkStyle}>
+                    <Icons.profile size={18} />
+                    <span>Partners</span>
+                  </NavLink>
+                )}
 
                 {/* Employees */}
                 <NavLink to="/super-admin/employees" style={navLinkStyle}>
@@ -509,8 +513,8 @@ const AdminLayout = () => {
                   </NavLink>
                 )}
 
-                {/* Commissions */}
-                {(isSuperAdmin || (userRole === 'ADMIN' && !isOpHead)) && (
+                {/* Commissions (hidden for SUB_ADMIN) */}
+                {userRole !== 'SUB_ADMIN' && (isSuperAdmin || (userRole === 'ADMIN' && !isOpHead)) && (
                   <NavLink to="/admin/commissions" style={navLinkStyle}>
                     <Icons.trending size={18} />
                     <span>Commissions</span>

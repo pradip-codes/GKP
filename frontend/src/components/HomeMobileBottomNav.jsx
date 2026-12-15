@@ -42,6 +42,8 @@ export default function HomeMobileBottomNav() {
         return '/admin/dashboard';
       case 'SUPER_ADMIN':
         return '/super-admin/dashboard';
+      case 'SUB_ADMIN':
+        return '/super-admin/overview';
       case 'EMPLOYEE':
         return '/employee/dashboard';
       case 'PARTNER':

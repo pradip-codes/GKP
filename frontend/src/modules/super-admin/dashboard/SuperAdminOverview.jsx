@@ -21,10 +21,14 @@ import {
 } from 'lucide-react';
 import DailyAnalyticsSection from '../../../components/Admin/DailyAnalyticsSection';
 import LoadingLogo from '../../../components/Loader/LoadingLogo';
+import { useAuthStore } from '../../../app/store/authStore';
+import { isSubAdminUser } from '../../../utils/subAdminUtils';
 
 export default function SuperAdminOverview() {
   const { C, isDark } = useTheme();
   const navigate = useNavigate();
+  const user = useAuthStore((state) => state.user);
+  const isSubAdmin = isSubAdminUser(user);
 
   const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
   const [isTablet, setIsTablet] = useState(window.innerWidth < 1024);
@@ -540,16 +544,16 @@ export default function SuperAdminOverview() {
               { label: 'Total Admins', value: stats.admins, color: '#F59E0B', bg: 'rgba(245, 158, 11, 0.12)', border: 'rgba(245, 158, 11, 0.3)', icon: <ShieldCheck size={isMobile ? 18 : 22} color="#F59E0B" />, action: () => setActiveTab('admins') },
               { label: 'Active Admins', value: stats.activeAdmins, color: '#3b82f6', bg: 'rgba(59, 130, 246, 0.12)', border: 'rgba(59, 130, 246, 0.3)', icon: <Zap size={isMobile ? 18 : 22} color="#3b82f6" />, action: () => setActiveTab('admins') },
               { label: 'Total Employees', value: stats.employees, color: '#6366F1', bg: 'rgba(99, 102, 241, 0.12)', border: 'rgba(99, 102, 241, 0.3)', icon: <Users size={isMobile ? 18 : 22} color="#6366F1" />, action: () => navigate('/super-admin/employees') },
-              { label: 'Pending KYC', value: stats.pendingKycPartners, color: '#F97316', bg: 'rgba(249, 115, 22, 0.12)', border: 'rgba(249, 115, 22, 0.3)', icon: <Clock size={isMobile ? 18 : 22} color="#F97316" />, action: () => navigate('/super-admin/partners?kyc_status=pending') },
+              { label: 'Pending KYC', value: stats.pendingKycPartners, color: '#F97316', bg: 'rgba(249, 115, 22, 0.12)', border: 'rgba(249, 115, 22, 0.3)', icon: <Clock size={isMobile ? 18 : 22} color="#F97316" />, action: () => navigate('/super-admin/partners?kyc_status=pending'), hideForSubAdmin: true },
               { label: 'Total Leads', value: stats.totalApps, color: '#3B82F6', bg: 'rgba(59, 130, 246, 0.12)', border: 'rgba(59, 130, 246, 0.3)', icon: <FileText size={isMobile ? 18 : 22} color="#3B82F6" />, action: () => navigate('/super-admin/leads') },
               { label: 'Pending Leads', value: stats.pendingApps, color: '#EAB308', bg: 'rgba(234, 179, 8, 0.12)', border: 'rgba(234, 179, 8, 0.3)', icon: <Clock size={isMobile ? 18 : 22} color="#EAB308" />, action: () => navigate('/super-admin/leads?status=pending') },
               { label: 'Approved Leads', value: stats.approvedApps, color: '#2563eb', bg: 'rgba(37, 99, 235, 0.12)', border: 'rgba(37, 99, 235, 0.3)', icon: <CheckCircle size={isMobile ? 18 : 22} color="#2563eb" />, action: () => navigate('/super-admin/leads?status=approved') },
               { label: 'Rejected Leads', value: stats.rejectedApps, color: '#EF4444', bg: 'rgba(239, 68, 68, 0.12)', border: 'rgba(239, 68, 68, 0.3)', icon: <XCircle size={isMobile ? 18 : 22} color="#EF4444" />, action: () => navigate('/super-admin/leads?status=rejected') },
-              { label: 'Total Withdrawals', value: `₹${parseFloat(stats.totalWithdrawalAmount).toLocaleString('en-IN')}`, color: '#8B5CF6', bg: 'rgba(139, 92, 246, 0.12)', border: 'rgba(139, 92, 246, 0.3)', icon: <Coins size={isMobile ? 18 : 22} color="#8B5CF6" />, action: () => navigate('/super-admin/wallet?tab=withdrawals') },
-              { label: 'Pending Withdrawals', value: stats.pendingWithdrawals, color: '#EC4899', bg: 'rgba(236, 72, 153, 0.12)', border: 'rgba(236, 72, 153, 0.3)', icon: <CreditCard size={isMobile ? 18 : 22} color="#EC4899" />, action: () => navigate('/super-admin/wallet?tab=withdrawals') },
+              { label: 'Total Withdrawals', value: `₹${parseFloat(stats.totalWithdrawalAmount).toLocaleString('en-IN')}`, color: '#8B5CF6', bg: 'rgba(139, 92, 246, 0.12)', border: 'rgba(139, 92, 246, 0.3)', icon: <Coins size={isMobile ? 18 : 22} color="#8B5CF6" />, action: () => navigate('/super-admin/wallet?tab=withdrawals'), hideForSubAdmin: true },
+              { label: 'Pending Withdrawals', value: stats.pendingWithdrawals, color: '#EC4899', bg: 'rgba(236, 72, 153, 0.12)', border: 'rgba(236, 72, 153, 0.3)', icon: <CreditCard size={isMobile ? 18 : 22} color="#EC4899" />, action: () => navigate('/super-admin/wallet?tab=withdrawals'), hideForSubAdmin: true },
               { label: 'Total Banks', value: stats.banks, color: '#06B6D4', bg: 'rgba(6, 182, 212, 0.12)', border: 'rgba(6, 182, 212, 0.3)', icon: <Landmark size={isMobile ? 18 : 22} color="#06B6D4" />, action: () => navigate('/super-admin/banks') },
               { label: 'Total Products', value: stats.products, color: '#6366F1', bg: 'rgba(99, 102, 241, 0.12)', border: 'rgba(99, 102, 241, 0.3)', icon: <Package size={isMobile ? 18 : 22} color="#6366F1" />, action: () => navigate('/super-admin/products') },
-            ].map((kpi, idx) => (
+            ].filter((kpi) => !(isSubAdmin && kpi.hideForSubAdmin)).map((kpi, idx) => (
               <div
                 key={idx}
                 onClick={kpi.action}
@@ -1269,12 +1273,14 @@ export default function SuperAdminOverview() {
                   style={{ padding: '8px 14px', borderRadius: '8px', border: `1px solid ${C.border}`, background: C.bg, color: C.text, fontSize: '13px', width: '220px' }}
                 />
 
-                <button
-                  onClick={() => navigate('/super-admin/wallet')}
-                  style={{ background: '#8B5CF6', color: '#fff', border: 'none', borderRadius: '8px', padding: '8px 14px', fontSize: '13px', fontWeight: 800, cursor: 'pointer' }}
-                >
-                  ⚙️ Full Wallet Management →
-                </button>
+                {!isSubAdmin && (
+                  <button
+                    onClick={() => navigate('/super-admin/wallet')}
+                    style={{ background: '#8B5CF6', color: '#fff', border: 'none', borderRadius: '8px', padding: '8px 14px', fontSize: '13px', fontWeight: 800, cursor: 'pointer' }}
+                  >
+                    ⚙️ Full Wallet Management →
+                  </button>
+                )}
               </div>
 
             </div>
@@ -1452,12 +1458,14 @@ export default function SuperAdminOverview() {
                               )}
                             </td>
                             <td style={{ padding: '12px 16px', textAlign: 'right' }}>
-                              <button
-                                onClick={() => navigate('/super-admin/wallet?tab=withdrawals')}
-                                style={{ background: C.teal, color: '#fff', border: 'none', borderRadius: '6px', padding: '6px 12px', fontSize: '12px', fontWeight: 800, cursor: 'pointer' }}
-                              >
-                                Manage Payout →
-                              </button>
+                              {!isSubAdmin && (
+                                <button
+                                  onClick={() => navigate('/super-admin/wallet?tab=withdrawals')}
+                                  style={{ background: C.teal, color: '#fff', border: 'none', borderRadius: '6px', padding: '6px 12px', fontSize: '12px', fontWeight: 800, cursor: 'pointer' }}
+                                >
+                                  Manage Payout →
+                                </button>
+                              )}
                             </td>
                           </tr>
                         ))
