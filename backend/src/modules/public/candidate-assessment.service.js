@@ -16,18 +16,30 @@ const TOTAL_QUESTIONS = 20;
 const PASSING_SCORE = 20;
 const DURATION_MINUTES = 10;
 
-function getCandidateAssessmentCategory(targetRole) {
-  const role = String(targetRole || '')
+function normalizeRoleText(targetRole) {
+  return String(targetRole || '')
     .trim()
     .toUpperCase()
     .replace(/\s*\(.*?\)\s*/g, '')
     .replace(/[_-]+/g, ' ')
     .replace(/\s+/g, ' ');
+}
+
+function normalizeAssessmentCategory(value) {
+  const v = String(value || '').trim().toUpperCase();
+  return (v === 'BANKING' || v === 'HR') ? v : null;
+}
+
+function getCandidateAssessmentCategory(targetRole) {
+  const role = normalizeRoleText(targetRole);
 
   if (BANKING_ROLES.includes(role)) return 'BANKING';
   if (HR_ROLES.includes(role)) return 'HR';
+  // Roles like "HR Business Partner", "Technical Recruiter", "HRBP" etc.
+  if (/\bHR\b|\bRECRUITER\b|\bHRBP\b|\bHUMAN RESOURCE\b/.test(role)) return 'HR';
 
-  return null;
+  // Unknown roles still get the banking assessment rather than being blocked
+  return 'BANKING';
 }
 
 async function assignCandidateAssessments(candidateId, targetRole) {
@@ -38,11 +50,11 @@ async function assignCandidateAssessments(candidateId, targetRole) {
   if (category) {
     await query(
       `INSERT INTO candidate_assessment_assignments
-       (candidate_id, assessment_type, status, assigned_at, round_number)
-       VALUES ($1, 'TECHNICAL', 'ASSIGNED', NOW(), 1)
+       (candidate_id, assessment_type, status, assigned_at, round_number, category)
+       VALUES ($1, 'TECHNICAL', 'ASSIGNED', NOW(), 1, $2)
        ON CONFLICT (candidate_id, assessment_type, round_number)
-       DO NOTHING`,
-      [candidateId]
+       DO UPDATE SET category = COALESCE(candidate_assessment_assignments.category, EXCLUDED.category)`,
+      [candidateId, category]
     );
   }
 
@@ -110,7 +122,7 @@ async function startTechnicalAssessment(userId, assignmentId) {
     await client.query('BEGIN');
 
     const { rows } = await client.query(
-      `SELECT a.*, c.target_role
+      `SELECT a.*, c.target_role, c.current_designation, c.offered_designation
        FROM candidate_assessment_assignments a
        JOIN employee_candidates c ON c.id = a.candidate_id
        WHERE a.id = $1
@@ -180,11 +192,25 @@ async function startTechnicalAssessment(userId, assignmentId) {
       };
     }
 
-    const category = getCandidateAssessmentCategory(
-      assignment.target_role
-    );
-
-    if (!category) throw new Error('Invalid assessment category.');
+    // Resolve the question-bank category: prefer the stored assignment
+    // category, then the candidate's role/designation. Never block the
+    // candidate — unknown roles fall back to the BANKING bank.
+    let category = normalizeAssessmentCategory(assignment.category);
+    if (!category) {
+      category = getCandidateAssessmentCategory(
+        assignment.target_role ||
+        assignment.offered_designation ||
+        assignment.current_designation
+      );
+      await client.query(
+        `UPDATE candidate_assessment_assignments
+         SET category = $2, updated_at = NOW()
+         WHERE id = $1`,
+        [assignmentId, category]
+      ).catch((catErr) => {
+        logger.warn('[Assessment] Failed to persist assignment category:', catErr.message);
+      });
+    }
 
     // Exclude questions already shown in this candidate's previous attempts
     // so a re-assigned test always presents a fresh shuffled set.

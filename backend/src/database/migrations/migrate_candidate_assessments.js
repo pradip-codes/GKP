@@ -30,6 +30,57 @@ async function migrateCandidateAssessments() {
       ADD COLUMN IF NOT EXISTS round_number INTEGER NOT NULL DEFAULT 1
     `);
 
+    // Question-bank category for TECHNICAL assignments (BANKING / HR)
+    await query(`
+      ALTER TABLE candidate_assessment_assignments
+      ADD COLUMN IF NOT EXISTS category VARCHAR(20)
+    `);
+
+    // Repair existing TECHNICAL assignments whose category is missing/invalid:
+    // HR/Recruiter roles -> 'HR', everything else -> 'BANKING'.
+    const { rows: brokenAssignments } = await query(`
+      SELECT a.id, c.target_role, c.current_designation, c.offered_designation
+      FROM candidate_assessment_assignments a
+      JOIN employee_candidates c ON c.id = a.candidate_id
+      WHERE a.assessment_type = 'TECHNICAL'
+        AND (a.category IS NULL OR UPPER(a.category) NOT IN ('BANKING', 'HR'))
+    `);
+
+    const BANKING_ROLES = [
+      'TC', 'TELECALLER', 'TL', 'TEAM LEADER', 'MANAGER',
+      'SENIOR MANAGER', 'BRANCH HEAD', 'FINANCIAL SALES EXECUTIVE',
+      'SALES EXECUTIVE', 'ADMINISTRATIVE SALES EXECUTIVE'
+    ];
+    const HR_ROLES = [
+      'HR', 'HR EXECUTIVE', 'HR MANAGER', 'SENIOR HR MANAGER', 'RECRUITER'
+    ];
+    const normalizeRole = (v) => String(v || '')
+      .trim().toUpperCase()
+      .replace(/\s*\(.*?\)\s*/g, '')
+      .replace(/[_-]+/g, ' ')
+      .replace(/\s+/g, ' ');
+    const resolveCategory = (...roles) => {
+      for (const raw of roles) {
+        const role = normalizeRole(raw);
+        if (!role) continue;
+        if (BANKING_ROLES.includes(role)) return 'BANKING';
+        if (HR_ROLES.includes(role)) return 'HR';
+        if (/\bHR\b|\bRECRUITER\b|\bHRBP\b|\bHUMAN RESOURCE\b/.test(role)) return 'HR';
+      }
+      return 'BANKING';
+    };
+
+    for (const row of brokenAssignments) {
+      const cat = resolveCategory(row.target_role, row.offered_designation, row.current_designation);
+      await query(
+        `UPDATE candidate_assessment_assignments SET category = $2, updated_at = NOW() WHERE id = $1`,
+        [row.id, cat]
+      );
+    }
+    if (brokenAssignments.length) {
+      logger.info(`[MIGRATION] Repaired category on ${brokenAssignments.length} candidate assessment assignment(s).`);
+    }
+
     await query(`
       ALTER TABLE candidate_assessment_assignments
       DROP CONSTRAINT IF EXISTS candidate_assessment_assignments_candidate_id_assessment_type_key
