@@ -36,14 +36,13 @@ async function migrateCandidateAssessments() {
       ADD COLUMN IF NOT EXISTS category VARCHAR(20)
     `);
 
-    // Repair existing TECHNICAL assignments whose category is missing/invalid:
+    // Repair existing assignment rows whose category is missing/invalid:
     // HR/Recruiter roles -> 'HR', everything else -> 'BANKING'.
     const { rows: brokenAssignments } = await query(`
       SELECT a.id, c.target_role, c.current_designation, c.offered_designation
       FROM candidate_assessment_assignments a
       JOIN employee_candidates c ON c.id = a.candidate_id
-      WHERE a.assessment_type = 'TECHNICAL'
-        AND (a.category IS NULL OR UPPER(a.category) NOT IN ('BANKING', 'HR'))
+      WHERE a.category IS NULL OR UPPER(a.category) NOT IN ('BANKING', 'HR')
     `);
 
     const BANKING_ROLES = [
@@ -96,6 +95,37 @@ async function migrateCandidateAssessments() {
       ON candidate_assessment_assignments(candidate_id)
       WHERE assessment_type = 'AI_VOICE'
     `);
+
+    // Repair: pre-onboarding candidates that have NO TECHNICAL assignment at
+    // all (e.g. registration raced/failed before assignment ran) so they are
+    // never stuck without /my-assessment access. Runs after the unique
+    // indexes above so ON CONFLICT targets exist.
+    const { rows: missingAssignments } = await query(`
+      SELECT DISTINCT c.id AS candidate_id, c.target_role
+      FROM employee_candidates c
+      JOIN employees e ON e.candidate_id = c.id
+      WHERE c.interview_status = 'REGISTERED'
+        AND e.employee_status = 'ONBOARDING'
+        AND e.activation_status = 'PENDING'
+        AND NOT EXISTS (
+          SELECT 1 FROM candidate_assessment_assignments a
+          WHERE a.candidate_id = c.id AND a.assessment_type = 'TECHNICAL'
+        )
+    `);
+
+    if (missingAssignments.length) {
+      const { assignCandidateAssessments } = require('../../modules/public/candidate-assessment.service');
+      let repaired = 0;
+      for (const row of missingAssignments) {
+        try {
+          await assignCandidateAssessments(row.candidate_id, row.target_role);
+          repaired += 1;
+        } catch (assignErr) {
+          logger.error(`[MIGRATION] Failed to assign assessments for candidate ${row.candidate_id}:`, assignErr.message);
+        }
+      }
+      logger.info(`[MIGRATION] Assigned missing assessments to ${repaired}/${missingAssignments.length} pre-onboarding candidate(s).`);
+    }
 
     // Technical question bank
     await query(`

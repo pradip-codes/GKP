@@ -2,7 +2,7 @@ const { query } = require('../../config/database');
 
 const candidateOnboardingGuard = async (req, res, next) => {
   try {
-    if (String(req.user?.role || '').toUpperCase() !== 'EMPLOYEE') {
+    if (!['EMPLOYEE', 'CANDIDATE'].includes(String(req.user?.role || '').toUpperCase())) {
       return next();
     }
 

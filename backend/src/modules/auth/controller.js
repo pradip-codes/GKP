@@ -199,7 +199,7 @@ const getMe = async (req, res, next) => {
     let hasAssessmentAssignment = false;
     let candidateAlreadyOnboarded = false;
     if (
-      (user.role || '').toUpperCase() === 'EMPLOYEE' &&
+      ['EMPLOYEE', 'CANDIDATE'].includes((user.role || '').toUpperCase()) &&
       user.emp_candidate_id
     ) {
       const { rows: [ar] } = await query(
@@ -223,7 +223,7 @@ const getMe = async (req, res, next) => {
     }
 
     user.is_candidate_pending_onboarding =
-      (user.role || '').toUpperCase() === 'EMPLOYEE' &&
+      ['EMPLOYEE', 'CANDIDATE'].includes((user.role || '').toUpperCase()) &&
       Boolean(user.emp_candidate_id) &&
       String(user.emp_employee_status || '').toUpperCase() === 'ONBOARDING' &&
       String(user.emp_activation_status || '').toUpperCase() === 'PENDING' &&
@@ -646,7 +646,7 @@ const login = async (req, res, next) => {
 
     // Check whether this employee is a registered candidate awaiting HR onboarding.
     let candidateOnboarding = null;
-    if ((user.role || '').toUpperCase() === 'EMPLOYEE') {
+    if (['EMPLOYEE', 'CANDIDATE'].includes((user.role || '').toUpperCase())) {
       const { rows: [empRow] } = await query(
         `SELECT candidate_id, employee_status, activation_status
          FROM employees WHERE user_id = $1 ORDER BY created_at DESC LIMIT 1`,
@@ -700,6 +700,7 @@ const login = async (req, res, next) => {
       user.role === 'ADMIN' ? '/admin/dashboard' :
         user.role === 'HR' ? '/hr/dashboard' :
           user.role === 'EMPLOYEE' ? '/employee/dashboard' :
+            user.role === 'CANDIDATE' ? '/my-assessment' :
             '/partner/dashboard';
 
     const loginUserRole = (user.role || '').toUpperCase();

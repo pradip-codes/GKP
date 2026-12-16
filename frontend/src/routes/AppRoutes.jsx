@@ -336,7 +336,7 @@ const AppRoutes = () => {
 
       {/* Employee Protected Routes */}
       <Route element={<ProtectedRoute />}>
-        <Route element={<RoleRoute allowedRoles={['EMPLOYEE', 'HR', 'ADMIN', 'SUPER_ADMIN']} />}>
+        <Route element={<RoleRoute allowedRoles={['EMPLOYEE', 'CANDIDATE', 'HR', 'ADMIN', 'SUPER_ADMIN']} />}>
           <Route element={<AttendanceGate><EmployeeLayout /></AttendanceGate>}>
             <Route path="/employee" element={<Navigate to="/employee/dashboard" replace />} />
             <Route path="/employee/dashboard" element={<EmployeeDashboard />} />

@@ -237,7 +237,7 @@ export default function AttendanceGate({ children }) {
     // candidateOnboardingGuard anyway, so /day-status would 403. Older
     // pending candidates without an assessment follow the normal flow.
     const isPendingCandidate =
-      userRole === 'EMPLOYEE' &&
+      ['EMPLOYEE', 'CANDIDATE'].includes(userRole) &&
       user?.is_candidate_pending_onboarding === true;
     if (isPendingCandidate) {
       setDayState('UNLOCKED');

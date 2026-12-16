@@ -125,7 +125,7 @@ const getRoleDashboard = (user) => {
   const role = (user?.role || (typeof user === 'string' ? user : '')).toUpperCase();
   const designation = (user?.designation || '').toUpperCase();
     if (
-      role === "EMPLOYEE" &&
+      ['EMPLOYEE', 'CANDIDATE'].includes(role) &&
       user?.is_candidate_pending_onboarding === true
     ) {
       return "/my-assessment";
@@ -149,7 +149,7 @@ const resolveDestination = (profile, rawFromPath) => {
   const designation = (profile?.designation || "").toUpperCase();
 
     if (
-      role === "EMPLOYEE" &&
+      ['EMPLOYEE', 'CANDIDATE'].includes(role) &&
       profile?.is_candidate_pending_onboarding === true
     ) {
       return "/my-assessment";

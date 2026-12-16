@@ -12,7 +12,7 @@ const ProtectedRoute = ({ children }) => {
   }
 
   const isPendingCandidate =
-    user?.role?.toUpperCase() === 'EMPLOYEE' &&
+    ['EMPLOYEE', 'CANDIDATE'].includes(user?.role?.toUpperCase()) &&
     user?.is_candidate_pending_onboarding === true;
 
   if (

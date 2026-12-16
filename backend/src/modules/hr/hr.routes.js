@@ -9,6 +9,7 @@ const { sendSms, sendEmployeeInviteSms } = require('../../services/sms/sms.servi
 const logger = require('../../config/logger');
 const { getSignedDownloadUrl } = require('../../services/aws/s3.service');
 const { resolveActiveHr, isUuid } = require('../../services/hrDirectory.service');
+const { getCandidateAssessmentCategory } = require('../public/candidate-assessment.service');
 const { normalizeBranchOffice } = require('../../constants/branches');
 
 // HR Endpoints protected by auth and role (HR, ADMIN, SUPER_ADMIN)
@@ -549,10 +550,11 @@ router.post('/candidates/:id/re-assign-assessment', async (req, res, next) => {
     const nextRound = roundRows[0]?.next_round || 1;
     await query(
       `INSERT INTO candidate_assessment_assignments
-       (candidate_id, assessment_type, status, assigned_at, round_number)
-       VALUES ($1, 'TECHNICAL', 'ASSIGNED', NOW(), $2)
-       ON CONFLICT (candidate_id, assessment_type, round_number) DO NOTHING`,
-      [id, nextRound]
+       (candidate_id, assessment_type, status, assigned_at, round_number, category)
+       VALUES ($1, 'TECHNICAL', 'ASSIGNED', NOW(), $2, $3)
+       ON CONFLICT (candidate_id, assessment_type, round_number)
+       DO UPDATE SET category = COALESCE(candidate_assessment_assignments.category, EXCLUDED.category)`,
+      [id, nextRound, getCandidateAssessmentCategory(cand.target_role)]
     );
 
     logger.info(`[HR] Re-assigned technical assessment to candidate ${id} (round ${nextRound}) by ${req.user?.id}`);

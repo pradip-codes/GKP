@@ -46,8 +46,12 @@ async function assignCandidateAssessments(candidateId, targetRole) {
   if (!candidateId) throw new Error('Candidate ID is required.');
 
   const category = getCandidateAssessmentCategory(targetRole);
+  let technicalAssigned = false;
+  let voiceAssigned = false;
 
-  if (category) {
+  // TECHNICAL assessment — one active assignment per candidate; round_number
+  // supports re-assessment rounds.
+  try {
     await query(
       `INSERT INTO candidate_assessment_assignments
        (candidate_id, assessment_type, status, assigned_at, round_number, category)
@@ -56,22 +60,35 @@ async function assignCandidateAssessments(candidateId, targetRole) {
        DO UPDATE SET category = COALESCE(candidate_assessment_assignments.category, EXCLUDED.category)`,
       [candidateId, category]
     );
+    technicalAssigned = true;
+  } catch (err) {
+    logger.error(`[Assessment] TECHNICAL assignment failed for candidate ${candidateId}:`, err.message);
   }
 
-  await query(
-    `INSERT INTO candidate_assessment_assignments
-     (candidate_id, assessment_type, status, assigned_at, round_number)
-     VALUES ($1, 'AI_VOICE', 'ASSIGNED', NOW(), 1)
-     ON CONFLICT DO NOTHING`,
-    [candidateId]
-  );
+  // AI_VOICE assessment — one row per candidate regardless of round.
+  try {
+    await query(
+      `INSERT INTO candidate_assessment_assignments
+       (candidate_id, assessment_type, status, assigned_at, round_number, category)
+       VALUES ($1, 'AI_VOICE', 'ASSIGNED', NOW(), 1, $2)
+       ON CONFLICT DO NOTHING`,
+      [candidateId, category]
+    );
+    voiceAssigned = true;
+  } catch (err) {
+    logger.error(`[Assessment] AI_VOICE assignment failed for candidate ${candidateId}:`, err.message);
+  }
+
+  if (!technicalAssigned && !voiceAssigned) {
+    throw new Error('Failed to assign candidate assessments.');
+  }
 
   logger.info(`[Assessment] Assigned candidate ${candidateId}`);
 
   return {
     success: true,
-    technicalAssigned: Boolean(category),
-    voiceAssigned: true,
+    technicalAssigned,
+    voiceAssigned,
     category
   };
 }
