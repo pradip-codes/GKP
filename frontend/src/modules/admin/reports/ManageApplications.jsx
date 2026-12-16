@@ -58,6 +58,9 @@ export default function ManageApplications() {
     'EMAIL_CURABLE_OPERATOR', 'EMAIL CURABLE OPERATOR'
   ].some(t => userRole === t || userRole.includes(t) || userDesignation.includes(t));
   const isOpsHead = ['SUPER_ADMIN', 'SUB_ADMIN', 'ADMIN', 'OPERATIONS_HEAD', 'OPERATIONAL_HEAD'].includes(userRole) && !isOpsOperator;
+  // HDFC MIS bulk upload: SUPER_ADMIN role or Administrative Operator designation only
+  const canUploadHdfcMis = userRole === 'SUPER_ADMIN' ||
+    String(user?.designation || '').trim().toUpperCase().replace(/_/g, ' ').replace(/\s+/g, ' ') === 'ADMINISTRATIVE OPERATOR';
   const isOpsHeadOrSuperAdmin = isOpsHead || isOpsOperator;
 
   // Verification Modal State
@@ -739,7 +742,7 @@ export default function ManageApplications() {
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          {(isSuperAdmin || userRole === 'SUB_ADMIN' || userRole === 'ADMIN' || isAdministrativeOperatorUser) && (
+          {canUploadHdfcMis && (
           <button
             onClick={() => setIsHdfcUploadOpen(true)}
             style={{
@@ -2141,11 +2144,13 @@ export default function ManageApplications() {
       )}
 
       {/* HDFC MIS Bulk Upload Modal */}
+      {canUploadHdfcMis && (
       <HdfcMisUploadModal
         isOpen={isHdfcUploadOpen}
         onClose={() => setIsHdfcUploadOpen(false)}
         onUploaded={() => fetchApplications()}
       />
+      )}
 
       {/* Export Applications Modal */}
       <ExportApplicationsModal

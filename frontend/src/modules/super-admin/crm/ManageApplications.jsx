@@ -47,6 +47,9 @@ export default function ManageApplications() {
   const isRemarkOperatorUser = ['REMARK OPERATOR', 'REMARK_OPERATOR'].includes(userDesignation) || ['REMARK OPERATOR', 'REMARK_OPERATOR'].includes(userRole);
   const isFinalStatusOperatorUser = ['FINAL STATUS OPERATOR', 'FINAL_STATUS_OPERATOR'].includes(userDesignation) || ['FINAL STATUS OPERATOR', 'FINAL_STATUS_OPERATOR'].includes(userRole);
   const isQuerableOperatorUser = ['QUERABLE OPERATOR', 'QUERABLE_OPERATOR', 'QUERYABLE OPERATOR', 'QUERYABLE_OPERATOR'].includes(userDesignation) || ['QUERABLE OPERATOR', 'QUERABLE_OPERATOR', 'QUERYABLE OPERATOR', 'QUERYABLE_OPERATOR'].includes(userRole);
+  // HDFC MIS bulk upload: SUPER_ADMIN role or Administrative Operator designation only
+  const canUploadHdfcMis = userRole === 'SUPER_ADMIN' ||
+    String(user?.designation || '').trim().toUpperCase().replace(/_/g, ' ').replace(/\s+/g, ' ') === 'ADMINISTRATIVE OPERATOR';
   const navigate = useNavigate();
 
   const [searchParams] = useSearchParams();
@@ -617,6 +620,7 @@ export default function ManageApplications() {
             <span>Apply Lead</span>
           </button>
 
+          {canUploadHdfcMis && (
           <button
             onClick={() => setIsHdfcUploadOpen(true)}
             style={{
@@ -627,6 +631,7 @@ export default function ManageApplications() {
             <MdUploadFile size={18} />
             <span>Upload Bulk Application</span>
           </button>
+          )}
 
           {canExport && (
           <button 
@@ -1616,11 +1621,13 @@ export default function ManageApplications() {
       )}
 
       {/* HDFC MIS BULK UPLOAD MODAL */}
+      {canUploadHdfcMis && (
       <HdfcMisUploadModal
         isOpen={isHdfcUploadOpen}
         onClose={() => setIsHdfcUploadOpen(false)}
         onUploaded={() => fetchApplications()}
       />
+      )}
 
       {/* EXPORT APPLICATIONS MODAL */}
       {isExportModalOpen && (
