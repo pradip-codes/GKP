@@ -1,4 +1,9 @@
 const { query } = require('../../config/database');
+const {
+  ASSESSMENT_PENDING_CUTOFF,
+  PENDING_ASSESSMENT_EXISTS_SQL,
+  CANDIDATE_ALREADY_ONBOARDED_SQL
+} = require('../../modules/public/candidate-assessment.service');
 
 const candidateOnboardingGuard = async (req, res, next) => {
   try {
@@ -17,24 +22,15 @@ const candidateOnboardingGuard = async (req, res, next) => {
       return next();
     }
 
-    // Only lock candidates who actually have an assessment assignment AND
-    // have not already been onboarded by HR. Older pending candidates and
-    // HR-converted employees keep access to their normal employee APIs.
+    // Only NEW candidates (post-cutoff registration or HR re-assign) with an
+    // uncompleted assessment AND not yet onboarded are locked to
+    // /my-assessment. Old candidates and ACTIVE employees keep access to
+    // their normal employee APIs.
     const { rows: [ar] } = await query(
       `SELECT
-         EXISTS(
-           SELECT 1 FROM candidate_assessment_assignments
-           WHERE candidate_id = $1
-         ) AS has_assignment,
-         EXISTS(
-           SELECT 1 FROM employee_candidates
-           WHERE id = $1
-             AND (
-               interview_status = 'EMPLOYEE_CREATED'
-               OR converted_to_employee_id IS NOT NULL
-             )
-         ) AS already_onboarded`,
-      [employee.candidate_id]
+         ${PENDING_ASSESSMENT_EXISTS_SQL} AS has_assignment,
+         ${CANDIDATE_ALREADY_ONBOARDED_SQL} AS already_onboarded`,
+      [employee.candidate_id, ASSESSMENT_PENDING_CUTOFF]
     ).catch(() => ({ rows: [{ has_assignment: false, already_onboarded: false }] }));
 
     if (!ar?.has_assignment || ar?.already_onboarded) {

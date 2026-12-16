@@ -96,10 +96,35 @@ async function migrateCandidateAssessments() {
       WHERE assessment_type = 'AI_VOICE'
     `);
 
-    // Repair: pre-onboarding candidates that have NO TECHNICAL assignment at
-    // all (e.g. registration raced/failed before assignment ran) so they are
-    // never stuck without /my-assessment access. Runs after the unique
-    // indexes above so ON CONFLICT targets exist.
+    // Purge stale UNATTEMPTED (status = 'ASSIGNED') assignment rows for old
+    // ("purane") candidates and anyone already selected/onboarded — they must
+    // never be routed to /my-assessment. Rows with any attempt
+    // (IN_PROGRESS/COMPLETED/PASSED/FAILED) are preserved.
+    const { rowCount: purgedCount } = await query(`
+      DELETE FROM candidate_assessment_assignments a
+      USING employee_candidates c
+      WHERE a.candidate_id = c.id
+        AND a.status = 'ASSIGNED'
+        AND (
+          c.created_at < '2026-12-16'::date
+          OR c.interview_status IN ('EMPLOYEE_CREATED', 'SELECTED', 'ONBOARDED')
+          OR c.converted_to_employee_id IS NOT NULL
+          OR EXISTS (
+            SELECT 1 FROM employees e
+            WHERE e.candidate_id = c.id
+              AND e.employee_status = 'ACTIVE'
+          )
+        )
+    `);
+    if (purgedCount) {
+      logger.info(`[MIGRATION] Purged ${purgedCount} stale candidate assessment assignment(s) for old/onboarded candidates.`);
+    }
+
+    // Repair: pre-onboarding candidates registered ON/AFTER the assessment
+    // cutoff that have NO TECHNICAL assignment at all (e.g. registration
+    // raced/failed before assignment ran). Old candidates are never
+    // auto-assigned on boot. Runs after the unique indexes above so
+    // ON CONFLICT targets exist.
     const { rows: missingAssignments } = await query(`
       SELECT DISTINCT c.id AS candidate_id, c.target_role
       FROM employee_candidates c
@@ -107,6 +132,7 @@ async function migrateCandidateAssessments() {
       WHERE c.interview_status = 'REGISTERED'
         AND e.employee_status = 'ONBOARDING'
         AND e.activation_status = 'PENDING'
+        AND c.created_at >= '2026-12-16'::date
         AND NOT EXISTS (
           SELECT 1 FROM candidate_assessment_assignments a
           WHERE a.candidate_id = c.id AND a.assessment_type = 'TECHNICAL'

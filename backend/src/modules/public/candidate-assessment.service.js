@@ -16,6 +16,38 @@ const TOTAL_QUESTIONS = 20;
 const PASSING_SCORE = 20;
 const DURATION_MINUTES = 10;
 
+// Cutoff: only candidates registered on/after this date are eligible for the
+// /my-assessment pending-onboarding flow. Older ("purane") candidates and
+// already-onboarded employees must never be routed there.
+const ASSESSMENT_PENDING_CUTOFF = '2026-12-16';
+
+// True when the candidate has an UNCOMPLETED assessment assignment that
+// counts for pending-onboarding: created on/after the cutoff (i.e. a new
+// registration) OR explicitly re-assigned by HR/Super Admin — every HR
+// re-assign bumps round_number, so round_number > 1 marks those rows.
+// Expects $1 = candidate_id, $2 = cutoff date.
+const PENDING_ASSESSMENT_EXISTS_SQL = `
+  EXISTS (
+    SELECT 1
+    FROM candidate_assessment_assignments a
+    WHERE a.candidate_id = $1
+      AND a.status NOT IN ('COMPLETED', 'PASSED', 'FAILED')
+      AND (a.created_at >= $2::date OR a.round_number > 1)
+  )`;
+
+// True when the candidate has already been selected/onboarded by HR.
+// Expects $1 = candidate_id.
+const CANDIDATE_ALREADY_ONBOARDED_SQL = `
+  EXISTS (
+    SELECT 1
+    FROM employee_candidates c
+    WHERE c.id = $1
+      AND (
+        c.interview_status IN ('EMPLOYEE_CREATED', 'SELECTED', 'ONBOARDED')
+        OR c.converted_to_employee_id IS NOT NULL
+      )
+  )`;
+
 function normalizeRoleText(targetRole) {
   return String(targetRole || '')
     .trim()
@@ -602,6 +634,9 @@ async function submitTechnicalAssessment(userId, attemptId, answers) {
 module.exports = {
   assignCandidateAssessments,
   getCandidateAssessmentCategory,
+  ASSESSMENT_PENDING_CUTOFF,
+  PENDING_ASSESSMENT_EXISTS_SQL,
+  CANDIDATE_ALREADY_ONBOARDED_SQL,
   startTechnicalAssessment,
   submitTechnicalAssessment,
   saveTechnicalAssessmentAnswer

@@ -11,6 +11,11 @@ const { encrypt, decrypt } = require('../../utils/helpers/crypto');
 const { JWT_SECRET, OTP_PEPPER } = require('../../config/jwt.js');
 const { normalizeIndianMobile, verifyAccessToken, sendSmsOtp } = require('../../services/otp/msg91.service.js');
 const security = require('./security.service.js');
+const {
+  ASSESSMENT_PENDING_CUTOFF,
+  PENDING_ASSESSMENT_EXISTS_SQL,
+  CANDIDATE_ALREADY_ONBOARDED_SQL
+} = require('../public/candidate-assessment.service.js');
 
 const maskEmail = (email) => {
   const at = email.indexOf('@');
@@ -193,9 +198,10 @@ const getMe = async (req, res, next) => {
       user.has_loc_eoc = hasLocEoc;
     }
 
-    // Pending-onboarding redirect applies ONLY to candidates who actually have
-    // an assessment assignment (new registrations / HR re-assigns). Older
-    // candidates without one follow the normal onboarding flow.
+    // Pending-onboarding redirect applies ONLY to NEW candidates (registered
+    // on/after the assessment cutoff) with an uncompleted assignment, or
+    // candidates explicitly re-assigned by HR. Old candidates and onboarded
+    // employees follow the normal onboarding/attendance flow.
     let hasAssessmentAssignment = false;
     let candidateAlreadyOnboarded = false;
     if (
@@ -204,19 +210,9 @@ const getMe = async (req, res, next) => {
     ) {
       const { rows: [ar] } = await query(
         `SELECT
-           EXISTS(
-             SELECT 1 FROM candidate_assessment_assignments
-             WHERE candidate_id = $1
-           ) AS has_assignment,
-           EXISTS(
-             SELECT 1 FROM employee_candidates
-             WHERE id = $1
-               AND (
-                 interview_status = 'EMPLOYEE_CREATED'
-                 OR converted_to_employee_id IS NOT NULL
-               )
-           ) AS already_onboarded`,
-        [user.emp_candidate_id]
+           ${PENDING_ASSESSMENT_EXISTS_SQL} AS has_assignment,
+           ${CANDIDATE_ALREADY_ONBOARDED_SQL} AS already_onboarded`,
+        [user.emp_candidate_id, ASSESSMENT_PENDING_CUTOFF]
       ).catch(() => ({ rows: [{ has_assignment: false, already_onboarded: false }] }));
       hasAssessmentAssignment = Boolean(ar?.has_assignment);
       candidateAlreadyOnboarded = Boolean(ar?.already_onboarded);
@@ -658,28 +654,17 @@ const login = async (req, res, next) => {
           String(empRow.employee_status || '').toUpperCase() === 'ONBOARDING' &&
           String(empRow.activation_status || '').toUpperCase() === 'PENDING';
 
-        // Only candidates with an actual assessment assignment are sent to
-        // /my-assessment; older pending candidates keep the normal flow.
-        // Candidates already converted by HR (EMPLOYEE_CREATED) are treated
-        // as onboarded even if their employee row is stale.
+        // Only NEW candidates (post-cutoff registration or HR re-assign) with
+        // an uncompleted assessment are sent to /my-assessment; old candidates
+        // and HR-converted/ACTIVE employees keep the normal flow.
         let hasAssessment = false;
         let alreadyOnboarded = false;
         if (isPending && empRow.candidate_id) {
           const { rows: [ar] } = await query(
             `SELECT
-               EXISTS(
-                 SELECT 1 FROM candidate_assessment_assignments
-                 WHERE candidate_id = $1
-               ) AS has_assignment,
-               EXISTS(
-                 SELECT 1 FROM employee_candidates
-                 WHERE id = $1
-                   AND (
-                     interview_status = 'EMPLOYEE_CREATED'
-                     OR converted_to_employee_id IS NOT NULL
-                   )
-               ) AS already_onboarded`,
-            [empRow.candidate_id]
+               ${PENDING_ASSESSMENT_EXISTS_SQL} AS has_assignment,
+               ${CANDIDATE_ALREADY_ONBOARDED_SQL} AS already_onboarded`,
+            [empRow.candidate_id, ASSESSMENT_PENDING_CUTOFF]
           ).catch(() => ({ rows: [{ has_assignment: false, already_onboarded: false }] }));
           hasAssessment = Boolean(ar?.has_assignment);
           alreadyOnboarded = Boolean(ar?.already_onboarded);
