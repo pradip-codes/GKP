@@ -892,10 +892,34 @@ Generated On        : ${new Date().toLocaleString()}
     tl_tc_mapping: {}             // For MANAGER (TL → TC mapping)
   });
 
-  const openHierarchyModal = (emp) => {
+  // Live search for the hierarchy candidate selector — matches full name,
+  // employee ID / candidate code, designation, email and mobile number
+  // (digit-normalized so "+91 98xxx" style queries still match).
+  const subordinateSearchMatches = (e) => {
+    const q = String(subordinateSearchText || '').toLowerCase().trim();
+    if (!q) return true;
+    const name = String(e?.full_name || '').toLowerCase();
+    const empId = String(e?.employee_id || '').toLowerCase();
+    const email = String(e?.email_id || e?.email || '').toLowerCase();
+    const mobile = String(e?.mobile_number || e?.mobile || '').toLowerCase();
+    const designation = String(e?.designation || '').toLowerCase();
+    if (name.includes(q) || empId.includes(q) || email.includes(q) || mobile.includes(q) || designation.includes(q)) return true;
+    const qDigits = q.replace(/[^0-9]/g, '');
+    if (qDigits.length >= 3 && mobile.replace(/[^0-9]/g, '').includes(qDigits)) return true;
+    return false;
+  };
+
+  const openHierarchyModal = async (emp) => {
     setSubordinateSearchText('');
     setHierarchyModalEmp(emp);
-    const sourceEmployees = allEmployees.length ? allEmployees : employees;
+    // Ensure the FULL employee list is loaded before computing current
+    // subordinates — otherwise the selector falls back to the paginated
+    // employees page and most candidates appear missing.
+    let sourceEmployees = allEmployees.length ? allEmployees : employees;
+    if (!allEmployees.length) {
+      const liteList = await fetchAllEmployeesLite();
+      if (Array.isArray(liteList) && liteList.length) sourceEmployees = liteList;
+    }
     const desgUpper = String(emp.designation || '').toUpperCase();
     const currentRole = (emp.hierarchy_level || (desgUpper.includes('BRANCH') ? 'BRANCH_HEAD' : desgUpper.includes('SENIOR') ? 'SENIOR_MANAGER' : desgUpper.includes('MANAGER') ? 'MANAGER' : desgUpper.includes('TEAM') || desgUpper === 'TL' ? 'TEAM_LEADER' : 'TC')).toUpperCase();
     
@@ -1632,11 +1656,16 @@ Generated On        : ${new Date().toLocaleString()}
 
   const fetchAllEmployeesLite = async () => {
     try {
-      const allEmpRes = await api.get('/employees', { params: { limit: 1000, lite: true } });
-      if (allEmpRes.data?.success) setAllEmployees(allEmpRes.data.data || []);
+      const allEmpRes = await api.get('/employees', { params: { limit: 10000, lite: true } });
+      if (allEmpRes.data?.success) {
+        const list = allEmpRes.data.data || [];
+        setAllEmployees(list);
+        return list;
+      }
     } catch (err) {
       console.error('All employees lite fetch error:', err);
     }
+    return [];
   };
 
   const fetchEmployeesList = async (page = currentPage, query = searchTerm, status = statusFilter, desg = designationFilter, face = faceFilter) => {
@@ -2068,7 +2097,7 @@ Generated On        : ${new Date().toLocaleString()}
               <FaUserShield style={{ color: C.teal, fontSize: '15px' }} /> Biometric & Office Desk
             </button>
             <button
-              onClick={() => setCreateEmpModalOpen(true)}
+              onClick={() => { setCreateEmpModalOpen(true); if (!allEmployees.length) fetchAllEmployeesLite(); }}
               style={{
                 background: `linear-gradient(135deg, ${C.teal} 0%, #0284c7 100%)`, color: '#fff', border: 'none', padding: '10px 18px', borderRadius: '0px',
                 fontWeight: 800, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', fontSize: '12.5px',
@@ -5196,7 +5225,7 @@ Generated On        : ${new Date().toLocaleString()}
                   <div style={{ marginBottom: '10px' }}>
                     <input 
                       type="text"
-                      placeholder="🔍 Search candidates by name, employee ID, or role..."
+                      placeholder="🔍 Search by name, employee ID, mobile or email..."
                       value={subordinateSearchText}
                       onChange={(e) => setSubordinateSearchText(e.target.value)}
                       style={{ width: '100%', padding: '8px 12px', background: C.card, border: `1px solid ${C.border}`, borderRadius: '8px', fontSize: '12.5px', color: C.text }}
@@ -5208,9 +5237,7 @@ Generated On        : ${new Date().toLocaleString()}
                   const candidateSMs = (Array.isArray(targetEmployeeList) ? targetEmployeeList : [])
                     .filter(e => e && e.id !== hierarchyModalEmp.id)
                     .filter(e => {
-                      if (!subordinateSearchText.trim()) return true;
-                      const q = subordinateSearchText.toLowerCase().trim();
-                      return (e.full_name || '').toLowerCase().includes(q) || (e.employee_id || '').toLowerCase().includes(q) || (e.designation || '').toLowerCase().includes(q);
+                      return subordinateSearchMatches(e);
                     })
                     .sort((a, b) => {
                       const matchA = (a.designation || '').toLowerCase().includes('senior manager') || a.hierarchy_level === 'SENIOR_MANAGER';
@@ -5273,9 +5300,7 @@ Generated On        : ${new Date().toLocaleString()}
                   const candidateMgrs = (Array.isArray(targetEmployeeList) ? targetEmployeeList : [])
                     .filter(e => e && e.id !== hierarchyModalEmp.id)
                     .filter(e => {
-                      if (!subordinateSearchText.trim()) return true;
-                      const q = subordinateSearchText.toLowerCase().trim();
-                      return (e.full_name || '').toLowerCase().includes(q) || (e.employee_id || '').toLowerCase().includes(q) || (e.designation || '').toLowerCase().includes(q);
+                      return subordinateSearchMatches(e);
                     })
                     .sort((a, b) => {
                       const matchA = (a.designation || '').toLowerCase().includes('manager') || a.hierarchy_level === 'MANAGER';
@@ -5338,9 +5363,7 @@ Generated On        : ${new Date().toLocaleString()}
                   const candidateTLs = (Array.isArray(targetEmployeeList) ? targetEmployeeList : [])
                     .filter(e => e && e.id !== hierarchyModalEmp.id)
                     .filter(e => {
-                      if (!subordinateSearchText.trim()) return true;
-                      const q = subordinateSearchText.toLowerCase().trim();
-                      return (e.full_name || '').toLowerCase().includes(q) || (e.employee_id || '').toLowerCase().includes(q) || (e.designation || '').toLowerCase().includes(q);
+                      return subordinateSearchMatches(e);
                     })
                     .sort((a, b) => {
                       const matchA = (a.designation || '').toLowerCase().includes('team leader') || String(a.designation || '').toUpperCase() === 'TL' || a.hierarchy_level === 'TEAM_LEADER';
@@ -5412,9 +5435,7 @@ Generated On        : ${new Date().toLocaleString()}
                       const candidateTCs = (Array.isArray(targetEmployeeList) ? targetEmployeeList : [])
                         .filter(e => e && e.id !== hierarchyModalEmp.id && e.id !== tlId)
                         .filter(e => {
-                          if (!subordinateSearchText.trim()) return true;
-                          const q = subordinateSearchText.toLowerCase().trim();
-                          return (e.full_name || '').toLowerCase().includes(q) || (e.employee_id || '').toLowerCase().includes(q) || (e.designation || '').toLowerCase().includes(q);
+                          return subordinateSearchMatches(e);
                         })
                         .sort((a, b) => {
                           const matchA = (a.designation || '').toLowerCase().includes('tc') || (a.designation || '').toLowerCase().includes('telecaller') || a.hierarchy_level === 'TC';
@@ -5486,9 +5507,7 @@ Generated On        : ${new Date().toLocaleString()}
                   const candidateTCs = (Array.isArray(targetEmployeeList) ? targetEmployeeList : [])
                     .filter(e => e && e.id !== hierarchyModalEmp.id)
                     .filter(e => {
-                      if (!subordinateSearchText.trim()) return true;
-                      const q = subordinateSearchText.toLowerCase().trim();
-                      return (e.full_name || '').toLowerCase().includes(q) || (e.employee_id || '').toLowerCase().includes(q) || (e.designation || '').toLowerCase().includes(q);
+                      return subordinateSearchMatches(e);
                     })
                     .sort((a, b) => {
                       const matchA = (a.designation || '').toLowerCase().includes('tc') || (a.designation || '').toLowerCase().includes('telecaller') || a.hierarchy_level === 'TC';
