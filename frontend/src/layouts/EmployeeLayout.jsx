@@ -152,6 +152,7 @@ export default function EmployeeLayout() {
 
   const productSubItems = [
     { path: '/employee/credit-cards', label: 'Credit Cards', icon: <FaCreditCard /> },
+    { path: '/employee/credit-cards?tab=cobrand', label: 'Co-Brand Cards', icon: <FaGift /> },
     { path: '/employee/loan-on-credit-card', label: 'Loan on Credit Card', icon: <FaCoins /> },
     { path: '/employee/smart-emi', label: 'Smart EMI on Credit Card', icon: <FaCreditCard /> },
     { path: '/employee/loans', label: 'Loans', icon: <FaCoins /> }

@@ -7,7 +7,7 @@ import {
   MdSearch, MdArrowForward, MdDashboard, MdStorefront, MdPeople, 
   MdLeaderboard, MdFolder, MdBarChart, MdAccountBalanceWallet, MdSupportAgent,
   MdAccountBalance, MdHome, MdBusinessCenter, MdDirectionsCar, MdShield,
-  MdAssignment, MdReceiptLong, MdLocalHospital, MdCreditCard
+  MdAssignment, MdReceiptLong, MdLocalHospital, MdCreditCard, MdCardGiftcard
 } from 'react-icons/md';
 import api from '../../../services/api';
 
@@ -97,6 +97,20 @@ const defaultCreditCardBanks = [
   { name: "RBL Bank", slug: "rbl", activeCardsCount: "16", rawCount: 16, logo: rblLogo, accent: "#059669", category: "private" },
 ];
 
+// Employee Portal only: Co-Brand Cards section. Each entry deep-links into
+// the same PartnerProducts catalog (Apply / Share / lead submission flow)
+// used by regular bank cards — `slug` pre-filters the bank, `query` narrows
+// to the specific card variant when needed.
+const EMPLOYEE_CO_BRAND_CARDS = [
+  { name: 'Tata Neu HDFC', slug: 'tata-neu-hdfc', query: '', accent: '#0F4C81', matchTerms: ['neu hdfc', 'co-brand hdfc', 'tata neu'] },
+  { name: 'Tata Neu SBI', slug: 'tata-neu-sbi', query: '', accent: '#1B5E9E', matchTerms: ['neu sbi', 'co-brand sbi', 'tata card'] },
+  { name: 'Scapia', slug: 'scapia', query: '', accent: '#6366F1', matchTerms: ['scapia'] },
+  { name: 'City Union Bank', slug: 'city-union', query: '', accent: '#059669', matchTerms: ['city union'] },
+  { name: 'YES POP', slug: 'yes', query: 'yes pop', accent: '#16A34A', matchTerms: ['yes pop'] },
+  { name: 'YES Zagg', slug: 'yes', query: 'yes zag', accent: '#15803D', matchTerms: ['yes zag', 'yes zagg'] },
+  { name: 'Roar Bank', slug: 'roar', query: '', accent: '#DC2626', matchTerms: ['roar'] },
+];
+
 const loanRoleCards = [
   { title: "Personal Loan", sub: "Loan Type", count: "45,210", availableCards: "12 Personal Loan Offers", slug: "personal-loan" },
   { title: "Home Loan", sub: "Loan Type", count: "12,450", availableCards: "8 Home Loan Offers", slug: "home-loan" },
@@ -112,7 +126,7 @@ const insuranceRoleCards = [
   { title: "General Insurance", sub: "Insurance Type", count: "8,900", availableCards: "15 Motor & Asset Plans", slug: "general-insurance" }
 ];
 
-const getSubModuleTabs = (t, activeCategory = 'credit_card') => [
+const getSubModuleTabs = (t, activeCategory = 'credit_card', isEmployeePortal = false) => [
   { id: 'dashboard', label: t('partnerLayout.dashboard', 'Dashboard'), icon: MdDashboard },
   { 
     id: 'cards', 
@@ -123,6 +137,10 @@ const getSubModuleTabs = (t, activeCategory = 'credit_card') => [
           : t('sections.popularCards', 'Credit Cards')), 
     icon: MdStorefront 
   },
+  // Employee Portal only: dedicated Co-Brand Cards view on the Credit Cards screen
+  ...(isEmployeePortal && activeCategory === 'credit_card'
+    ? [{ id: 'cobrand', label: t('sections.coBrandCards', 'Co-Brand Cards'), icon: MdCardGiftcard }]
+    : []),
   { id: 'customers', label: t('partnerLayout.customers', 'Customers'), icon: MdPeople },
   { id: 'applications', label: t('partnerLayout.applications', 'Applications'), icon: MdLeaderboard },
   { id: 'documents', label: t('partnerLayout.vault', 'Documents'), icon: MdFolder },
@@ -342,8 +360,25 @@ export default function PartnerCategoryOverview({ defaultCategory = 'credit_card
       list = [...list].sort((a, b) => b.name.localeCompare(a.name));
     }
 
+    // Employee Portal Credit Cards view only: hide every bank positioned
+    // AFTER RBL Bank in the canonical grid order (YES Bank, Federal Bank,
+    // SMB Bank, TATA CO-BRAND HDFC/SBI, DCB, ...). View-only filter — all
+    // records remain intact in the database and partner portal is unaffected.
+    if (isEmployeePortal && activeCategory === 'credit_card') {
+      const canonical = Array.isArray(bankList) ? bankList : [];
+      const rblIndex = canonical.findIndex(b =>
+        /rbl/i.test(`${b.slug || ''} ${b.short_code || ''} ${b.name || ''}`)
+      );
+      if (rblIndex >= 0) {
+        const hiddenKeys = new Set(
+          canonical.slice(rblIndex + 1).map(b => String(b.id || b.slug || b.name || '').toLowerCase())
+        );
+        list = list.filter(b => !hiddenKeys.has(String(b.id || b.slug || b.name || '').toLowerCase()));
+      }
+    }
+
     return list;
-  }, [bankList, searchQuery, bankCategoryFilter, sortBy]);
+  }, [bankList, searchQuery, bankCategoryFilter, sortBy, isEmployeePortal, activeCategory]);
 
   // Compute products matching search query
   const matchingProducts = useMemo(() => {
@@ -361,14 +396,14 @@ export default function PartnerCategoryOverview({ defaultCategory = 'credit_card
     });
   }, [allProducts, searchQuery]);
 
-  // Employee Portal only: ICICI & Kotak Mahindra cards are inactive —
+  // Employee Portal only: ICICI, Kotak Mahindra & RBL cards are inactive —
   // show "Coming Soon" and make them non-clickable.
   const isComingSoonBank = (bank) => {
     if (!isEmployeePortal) return false;
     const name = String(bank?.name || '');
     const slug = String(bank?.slug || '');
     const code = String(bank?.short_code || bank?.code || '');
-    return /icici|kotak/i.test(name) || /icici|kotak/i.test(slug) || /icici|kotak/i.test(code);
+    return /icici|kotak|rbl/i.test(name) || /icici|kotak|rbl/i.test(slug) || /icici|kotak|rbl/i.test(code);
   };
 
   const handleBankClick = (bank) => {
@@ -382,6 +417,14 @@ export default function PartnerCategoryOverview({ defaultCategory = 'credit_card
     } catch (e) {}
     const basePath = location.pathname.startsWith('/employee') ? '/employee/credit-cards' : '/partner/credit-cards';
     navigate(`${basePath}/${bank.slug}`);
+  };
+
+  // Co-Brand Cards (Employee Portal): open the same products catalog used by
+  // bank cards, pre-filtered to the card's bank slug (+ optional name query).
+  const handleCoBrandClick = (card) => {
+    const basePath = '/employee/credit-cards';
+    const query = card.query ? `?q=${encodeURIComponent(card.query)}` : '';
+    navigate(`${basePath}/${card.slug}${query}`);
   };
 
   const loanCategoriesList = useMemo(() => {
@@ -454,6 +497,7 @@ export default function PartnerCategoryOverview({ defaultCategory = 'credit_card
 
   // Compute dynamic header title based on active sub-module tab
   const headerTitle = useMemo(() => {
+    if (activeTab === 'cobrand') return t('categoryOverview.coBrandCards', 'Co-Brand Cards');
     if (activeTab === 'cards' || activeTab === 'products') {
       if (activeCategory === 'loans') return t('categoryOverview.loansCatalog', 'Loans Catalog');
       if (activeCategory === 'insurance') return t('categoryOverview.insuranceCatalog', 'Insurance Catalog');
@@ -472,6 +516,19 @@ export default function PartnerCategoryOverview({ defaultCategory = 'credit_card
     return t('categoryOverview.creditCardDashboard', 'Credit Card Dashboard');
   }, [activeTab, activeCategory, t]);
 
+  // Co-Brand Cards (Employee Portal): live product counts per card
+  const coBrandCardsWithCounts = useMemo(() => {
+    return EMPLOYEE_CO_BRAND_CARDS.map(card => {
+      const terms = card.matchTerms.map(term => term.toLowerCase());
+      const count = (Array.isArray(allProducts) ? allProducts : []).filter(p => {
+        const pName = (p.name || '').toLowerCase();
+        const pBank = `${p.bank_name || ''} ${p.bank_code || ''}`.toLowerCase();
+        return terms.some(term => pName.includes(term) || pBank.includes(term));
+      }).length;
+      return { ...card, productCount: count };
+    });
+  }, [allProducts]);
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', paddingBottom: '40px' }}>
       
@@ -488,7 +545,7 @@ export default function PartnerCategoryOverview({ defaultCategory = 'credit_card
         WebkitOverflowScrolling: 'touch',
         boxShadow: isDark ? 'none' : '0 2px 10px rgba(0,0,0,0.02)'
       }}>
-        {getSubModuleTabs(t, activeCategory).map((tItem) => {
+        {getSubModuleTabs(t, activeCategory, isEmployeePortal).map((tItem) => {
           const Icon = tItem.icon;
           const isActive = activeTab === tItem.id;
 
@@ -1157,6 +1214,129 @@ export default function PartnerCategoryOverview({ defaultCategory = 'credit_card
               </div>
             )}
           </>
+        )}
+
+        {/* TAB: CO-BRAND CARDS (Employee Portal / Credit Cards only) */}
+        {activeTab === 'cobrand' && activeCategory === 'credit_card' && isEmployeePortal && (
+          <div style={{
+            display: 'grid',
+            gridTemplateColumns: isMobile ? 'repeat(2, 1fr)' : 'repeat(auto-fill, minmax(210px, 1fr))',
+            gap: '16px'
+          }}>
+            {coBrandCardsWithCounts.map((card) => {
+              const accentColor = card.accent || C.primary;
+              const bgGradient = isDark
+                ? `linear-gradient(145deg, ${accentColor}25 0%, ${accentColor}0D 100%)`
+                : `linear-gradient(145deg, ${accentColor}14 0%, ${accentColor}05 100%)`;
+              const cardBorderColor = isDark ? `${accentColor}45` : `${accentColor}35`;
+
+              return (
+                <div
+                  key={`cobrand-${card.slug}-${card.name}`}
+                  onClick={() => handleCoBrandClick(card)}
+                  style={{
+                    background: bgGradient,
+                    borderRadius: '20px',
+                    padding: '20px',
+                    border: `1.5px solid ${cardBorderColor}`,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    justifyContent: 'space-between',
+                    gap: '16px',
+                    cursor: 'pointer',
+                    boxShadow: isDark ? `0 4px 20px ${accentColor}15` : `0 4px 18px ${accentColor}10`,
+                    transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
+                    position: 'relative',
+                    overflow: 'hidden'
+                  }}
+                  onMouseEnter={(e) => {
+                    e.currentTarget.style.transform = 'translateY(-5px)';
+                    e.currentTarget.style.borderColor = accentColor;
+                    e.currentTarget.style.boxShadow = `0 12px 30px ${accentColor}35`;
+                  }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.style.transform = 'translateY(0)';
+                    e.currentTarget.style.borderColor = cardBorderColor;
+                    e.currentTarget.style.boxShadow = isDark ? `0 4px 20px ${accentColor}15` : `0 4px 18px ${accentColor}10`;
+                  }}
+                >
+                  {/* Top Part: Logo & Name */}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                    <div style={{
+                      width: '44px',
+                      height: '44px',
+                      borderRadius: '14px',
+                      background: isDark ? '#0F172A' : '#FFFFFF',
+                      border: `1.5px solid ${accentColor}40`,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      fontSize: '15px',
+                      fontWeight: 900,
+                      color: accentColor,
+                      flexShrink: 0,
+                      boxShadow: `0 2px 8px ${accentColor}20`
+                    }}>
+                      {card.name.replace(/[^A-Za-z0-9]/g, '').substring(0, 2).toUpperCase()}
+                    </div>
+
+                    <h3 style={{
+                      fontSize: '15.5px',
+                      fontWeight: 900,
+                      color: isDark ? '#FFFFFF' : accentColor,
+                      margin: 0,
+                      lineHeight: 1.25
+                    }}>
+                      {card.name}
+                    </h3>
+                  </div>
+
+                  {/* Middle Part: Variants Count */}
+                  <div>
+                    <div style={{
+                      fontSize: '28px',
+                      fontWeight: 900,
+                      color: accentColor,
+                      letterSpacing: '-0.5px',
+                      lineHeight: 1
+                    }}>
+                      {card.productCount > 0 ? card.productCount.toLocaleString('en-IN') : '—'}
+                    </div>
+                    <span style={{
+                      fontSize: '12px',
+                      fontWeight: 700,
+                      color: isDark ? 'rgba(255,255,255,0.75)' : `${accentColor}DD`,
+                      marginTop: '4px',
+                      display: 'block'
+                    }}>
+                      {t('categoryOverview.cardVariants', 'Card Variants')}
+                    </span>
+                  </div>
+
+                  {/* Bottom Part: Explore Link */}
+                  <div style={{
+                    paddingTop: '10px',
+                    borderTop: `1px solid ${accentColor}30`,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between'
+                  }}>
+                    <span style={{
+                      fontSize: '13px',
+                      fontWeight: 900,
+                      color: accentColor,
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '4px'
+                    }}>
+                      {t('categoryOverview.exploreCards', 'Explore Cards')} <MdArrowForward size={16} />
+                    </span>
+                    <MdCardGiftcard size={18} color={accentColor} />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         )}
 
         {/* TAB 2: CREDIT CARDS / PRODUCTS */}
