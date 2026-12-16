@@ -335,6 +335,7 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
   const isOpsOrAdmin = isOpsHead || isOpsOperator || isSuperAdminRole;
   const isPartner = ['PARTNER', 'TEAM_MEMBER'].includes(role) && !isOpsOrAdmin;
   const isSuperAdminOrAdmin = ['SUPER_ADMIN', 'SUB_ADMIN', 'ADMIN', 'OPERATIONS_HEAD', 'OPERATIONAL_HEAD', 'OPERATIONS HEAD', 'OPERATIONAL HEAD'].includes(role) && !isSalesExecUser;
+  const isEmployeeOnly = role === 'EMPLOYEE' && !isOpsOrAdmin && !isSuperAdminOrAdmin;
   const canEditBackendRemark = isSuperAdminOrAdmin || isSalesExecUser || isOpsOrAdmin;
 
   // Normalize initialTab ('qd' | 'remark' | 'final' | 'timeline' | legacy aliases)
@@ -1001,8 +1002,10 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
           kyc_stage: kycStage || vkycStage || 'None',
           income_details: incomeDetails || 'None',
           mail_status: mailStatus || 'None',
-          card_approval_stage: cardApprovalStage || 'None',
-          digital_card_issued: digitalCardIssued || 'None',
+          ...(isEmployeeOnly ? {} : {
+            card_approval_stage: cardApprovalStage || 'None',
+            digital_card_issued: digitalCardIssued || 'None',
+          }),
           card_activation_stage: cardActivationStage || 'None',
           ...(isCardActivationOperator ? { calling_stage_remark: callingStageRemark || '' } : {}),
           decline_code: declineCode || (isHdfcCcApp ? 'None' : undefined),
@@ -3268,12 +3271,26 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
 
                       {/* 5. CARD APPROVAL */}
                       <div>
-                        <label style={{ fontSize: '12px', fontWeight: 800, color: '#334155', display: 'block', marginBottom: '6px', textTransform: 'uppercase' }}>5. CARD APPROVAL</label>
+                        <label style={{ fontSize: '12px', fontWeight: 800, color: '#334155', display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '6px', textTransform: 'uppercase' }}>
+                          <span>5. CARD APPROVAL</span>
+                          {isEmployeeOnly && (
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '10px', fontWeight: 700, color: '#64748b', background: '#f1f5f9', border: '1px solid #cbd5e1', padding: '1px 6px', borderRadius: '6px', textTransform: 'none' }}>
+                              <Lock size={10} /> Locked
+                            </span>
+                          )}
+                        </label>
                         <select
-                          disabled={!canEditRemark || isCardActivationOperator}
+                          disabled={!canEditRemark || isCardActivationOperator || isEmployeeOnly}
                           value={cardApprovalStage || 'None'}
                           onChange={(e) => setCardApprovalStage(e.target.value)}
-                          style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px', background: (!canEditRemark || isCardActivationOperator) ? '#f8fafc' : '#fff', fontWeight: 600 }}
+                          style={{
+                            width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px',
+                            background: (!canEditRemark || isCardActivationOperator || isEmployeeOnly) ? '#f1f5f9' : '#fff',
+                            color: isEmployeeOnly ? '#64748b' : undefined,
+                            cursor: isEmployeeOnly ? 'not-allowed' : undefined,
+                            opacity: isEmployeeOnly ? 0.78 : 1,
+                            fontWeight: 600
+                          }}
                         >
                           <option value="None">None</option>
                           <option value="Approved">Approved</option>
@@ -3288,12 +3305,26 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
 
                       {/* 6. DIGITAL CARD ISSUED */}
                       <div>
-                        <label style={{ fontSize: '12px', fontWeight: 800, color: '#334155', display: 'block', marginBottom: '6px', textTransform: 'uppercase' }}>6. DIGITAL CARD ISSUED</label>
+                        <label style={{ fontSize: '12px', fontWeight: 800, color: '#334155', display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '6px', textTransform: 'uppercase' }}>
+                          <span>6. DIGITAL CARD ISSUED</span>
+                          {isEmployeeOnly && (
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '10px', fontWeight: 700, color: '#64748b', background: '#f1f5f9', border: '1px solid #cbd5e1', padding: '1px 6px', borderRadius: '6px', textTransform: 'none' }}>
+                              <Lock size={10} /> Locked
+                            </span>
+                          )}
+                        </label>
                         <select
-                          disabled={!canEditRemark}
+                          disabled={!canEditRemark || isEmployeeOnly}
                           value={digitalCardIssued || 'None'}
                           onChange={(e) => setDigitalCardIssued(e.target.value)}
-                          style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px', background: !canEditRemark ? '#f8fafc' : '#fff', fontWeight: 600 }}
+                          style={{
+                            width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px',
+                            background: (!canEditRemark || isEmployeeOnly) ? '#f1f5f9' : '#fff',
+                            color: isEmployeeOnly ? '#64748b' : undefined,
+                            cursor: isEmployeeOnly ? 'not-allowed' : undefined,
+                            opacity: isEmployeeOnly ? 0.78 : 1,
+                            fontWeight: 600
+                          }}
                         >
                           <option value="None">None</option>
                           <option value="Yes">Yes</option>
@@ -3354,12 +3385,26 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
                         </select>
                       </div>
                       <div>
-                        <label style={{ fontSize: '12px', fontWeight: 800, color: '#334155', display: 'block', marginBottom: '6px', textTransform: 'uppercase' }}>CARD APPROVAL STAGE</label>
+                        <label style={{ fontSize: '12px', fontWeight: 800, color: '#334155', display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '6px', textTransform: 'uppercase' }}>
+                          <span>CARD APPROVAL STAGE</span>
+                          {isEmployeeOnly && (
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '10px', fontWeight: 700, color: '#64748b', background: '#f1f5f9', border: '1px solid #cbd5e1', padding: '1px 6px', borderRadius: '6px', textTransform: 'none' }}>
+                              <Lock size={10} /> Locked
+                            </span>
+                          )}
+                        </label>
                         <select
-                          disabled={!canEditRemark || isCardActivationOperator}
+                          disabled={!canEditRemark || isCardActivationOperator || isEmployeeOnly}
                           value={cardApprovalStage || 'None'}
                           onChange={(e) => setCardApprovalStage(e.target.value)}
-                          style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px', background: (!canEditRemark || isCardActivationOperator) ? '#f8fafc' : '#fff', fontWeight: 600 }}
+                          style={{
+                            width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px',
+                            background: (!canEditRemark || isCardActivationOperator || isEmployeeOnly) ? '#f1f5f9' : '#fff',
+                            color: isEmployeeOnly ? '#64748b' : undefined,
+                            cursor: isEmployeeOnly ? 'not-allowed' : undefined,
+                            opacity: isEmployeeOnly ? 0.78 : 1,
+                            fontWeight: 600
+                          }}
                         >
                           <option value="None">None</option>
                           <option value="instant approved">instant approved</option>

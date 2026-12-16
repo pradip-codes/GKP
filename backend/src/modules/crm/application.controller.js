@@ -3539,6 +3539,18 @@ const updateBankProcessingStatus = async (req, res, next) => {
     const appFileGenVal = app_file_generated || appfile_generated || null;
     const bankAppNoVal = (bank_application_number || bank_ref_number || '').trim() || null;
 
+    const reqRoleUpper = String(req.user?.role || '').toUpperCase();
+    const normStageInput = (v) => {
+      const s = String(v ?? '').trim().toLowerCase();
+      return s === 'none' ? '' : s;
+    };
+    if (reqRoleUpper === 'EMPLOYEE' && (
+      normStageInput(card_approval_stage) !== '' ||
+      normStageInput(digital_card_issued) !== ''
+    )) {
+      return forbidden(res, 'Card Approval and Digital Card Issued stages are locked for employees');
+    }
+
     const isAppFileYes = appFileGenVal && String(appFileGenVal).trim().toLowerCase() === 'yes';
 
     const validEnumStatuses = [
@@ -5169,6 +5181,13 @@ const updateApplicationDetails = async (req, res, next) => {
     )) {
       await client.query('ROLLBACK');
       return forbidden(res, 'Card Activation Operator cannot change the application status, Card Approval, or Final Card Approve.');
+    }
+    if (userRole === 'EMPLOYEE' && (
+      (card_approval_stage !== undefined && normStageVal(card_approval_stage) !== normStageVal(app.card_approval_stage)) ||
+      (digital_card_issued !== undefined && normStageVal(digital_card_issued) !== normStageVal(app.digital_card_issued))
+    )) {
+      await client.query('ROLLBACK');
+      return forbidden(res, 'Card Approval and Digital Card Issued stages are locked for employees');
     }
     const isPanCheckerUser = ['PAN CHECKER', 'PAN_CHECKER'].includes(userDesignation) || ['PAN CHECKER', 'PAN_CHECKER'].includes(userRole);
     const isOpsOrAdmin = ['SUPER_ADMIN', 'ADMIN', 'ADMINISTRATIVE_OPERATOR', 'ADMINISTRATIVE OPERATOR', 'OPERATIONS_HEAD', 'OPERATIONAL_HEAD', 'EMPLOYEE', 'TELECALLER', 'SALES_EXECUTIVE', 'MANAGER', 'TEAM_LEADER', 'FIELD_OPERATOR', 'PARTNER'].includes(userRole) || ['ADMINISTRATIVE OPERATOR', 'ADMINISTRATIVE_OPERATOR'].includes(userDesignation) || !!req.user;
