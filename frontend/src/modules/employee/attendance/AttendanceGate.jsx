@@ -7,6 +7,7 @@ import CheckInScreen from './components/CheckInScreen';
 import CommitmentsScreen from './components/CommitmentsScreen';
 import EndOfDayReviewModal from './components/EndOfDayReviewModal';
 import AttendanceVerificationModal from './AttendanceVerificationModal';
+import EmployeeForcePasswordModal from '../components/EmployeeForcePasswordModal';
 import GkpLoader from '../../../components/Loader/GkpLoader';
 import logo from '../../../assets/logos/logo.webp';
 import { ShieldAlert, RefreshCw, Award, LogOut, RotateCcw, Clock } from 'lucide-react';
@@ -21,6 +22,21 @@ const AttendanceGateContext = createContext({
 });
 
 export const useAttendanceGate = () => useContext(AttendanceGateContext);
+
+/**
+ * Onboarding routes must stay reachable BEFORE the first attendance check-in.
+ * These mirror the backend requireDayUnlocked EXEMPT_PATHS — a newly onboarded
+ * employee completes Joining Form -> Terms -> KYC -> Face Enrollment first,
+ * then marks attendance. The gate still locks every work route until then.
+ */
+const ONBOARDING_BYPASS_PATHS = [
+  '/employee/joining-form',
+  '/employee/terms',
+  '/employee/kyc',
+  '/employee/face-verification',
+  '/employee/verification',
+  '/employee/verification-status'
+];
 
 /**
  * LockedHeader Component
@@ -206,6 +222,12 @@ export default function AttendanceGate({ children }) {
   // "daily commitments" step and are not locked again after check-out.
   const isStaffGated = isStaffAttendanceGateRequired(user);
 
+  // Onboarding pages (Joining Form / Terms / KYC / Face Enrollment) are always
+  // reachable even while the daily attendance gate is locked.
+  const isOnboardingPath = ONBOARDING_BYPASS_PATHS.some(
+    (p) => location.pathname === p || location.pathname.startsWith(`${p}/`)
+  );
+
   const fetchStatus = useCallback(async () => {
     // Not logged in, or roles that are never gated (Super Admin, Partner, Agent, KYC operator...)
     const userRole = (user?.role || '').toUpperCase();
@@ -315,14 +337,15 @@ export default function AttendanceGate({ children }) {
   }, [fetchStatus]);
 
   // Block browser back / URL typing: if user tries to manually navigate away while locked,
-  // ensure we intercept and keep them on attendance route
+  // ensure we intercept and keep them on attendance route.
+  // Onboarding routes are exempt so new employees can finish onboarding first.
   useEffect(() => {
-    if (dayState !== 'LOADING' && dayState !== 'UNLOCKED' && isEmployee) {
+    if (dayState !== 'LOADING' && dayState !== 'UNLOCKED' && isEmployee && !isOnboardingPath) {
       if (location.pathname !== '/employee/attendance') {
         navigate('/employee/attendance', { replace: true });
       }
     }
-  }, [dayState, location.pathname, navigate, isEmployee]);
+  }, [dayState, location.pathname, navigate, isEmployee, isOnboardingPath]);
 
   const handleCheckInDone = async () => {
     await fetchStatus();
@@ -420,6 +443,8 @@ export default function AttendanceGate({ children }) {
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
         {content}
       </div>
+      {/* First-login password setup must not be blocked by the attendance gate */}
+      <EmployeeForcePasswordModal isOpen={!!user?.must_change_password} onClose={() => {}} />
     </div>
   );
 
@@ -466,6 +491,21 @@ export default function AttendanceGate({ children }) {
           </button>
         </div>
       </div>
+    );
+  }
+
+  // 2b. Onboarding bypass: Joining Form / Terms / KYC / Face Enrollment must be
+  // completable BEFORE the first attendance check-in. While the daily gate is
+  // locked, these routes render the normal panel; every other route still
+  // redirects to /employee/attendance via the effect above.
+  if (
+    isOnboardingPath &&
+    ['NOT_CHECKED_IN', 'NEEDS_COMMITMENTS', 'CHECKED_OUT'].includes(dayState)
+  ) {
+    return (
+      <AttendanceGateContext.Provider value={contextValue}>
+        {children}
+      </AttendanceGateContext.Provider>
     );
   }
 

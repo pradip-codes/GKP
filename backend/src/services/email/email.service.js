@@ -41,6 +41,35 @@ const getFromEmail = () => {
 };
 
 /**
+ * Resolve the public frontend base URL for links inside emails/SMS.
+ * FRONTEND_URL is often set to a local dev address (http://localhost:5173) —
+ * emailed links must NEVER point there. Anything local/non-https in
+ * production falls back to https://gharkapaisa.in.
+ */
+const getFrontendBaseUrl = () => {
+  const fallback = 'https://gharkapaisa.in';
+  // FRONTEND_URL may hold a comma-separated allowlist — only the first origin is used for links.
+  const raw = String(process.env.FRONTEND_URL || process.env.APP_PUBLIC_URL || '').split(',')[0].trim();
+  try {
+    const u = new URL(String(raw).trim());
+    const host = u.hostname.toLowerCase();
+    const isLocalHost =
+      host === 'localhost' ||
+      host === '127.0.0.1' ||
+      host === '::1' ||
+      host.endsWith('.local') ||
+      /^\d+\.\d+\.\d+\.\d+$/.test(host);
+    if (isLocalHost) return fallback;
+    if (u.protocol === 'https:') return `${u.protocol}//${u.host}`;
+    // Plain http is only acceptable outside production (staging/dev tunnels).
+    if (process.env.NODE_ENV !== 'production') return `${u.protocol}//${u.host}`;
+  } catch (e) {
+    // FRONTEND_URL unset or malformed — use production default.
+  }
+  return fallback;
+};
+
+/**
  * Send a generic email via SES (with Nodemailer SMTP & safe fallback)
  */
 const sendEmail = async ({ to, subject, html, text }) => {
@@ -489,7 +518,7 @@ const sendTeamInvitationEmail = async ({ email, firstName, inviterCode, tempPass
 
 const sendEmployeeInvitationEmail = async ({ email, fullName, employeeId, tempPassword, mobileNumber }) => {
   const cleanEmail = String(email || '').trim();
-  const loginUrl = `${process.env.FRONTEND_URL || 'https://gharkapaisa.in'}/login`;
+  const loginUrl = `${getFrontendBaseUrl()}/login`;
   const html = `
     <!DOCTYPE html>
     <html>
@@ -568,7 +597,7 @@ const sendCandidateAssignedToHrEmail = async ({ hrEmail, hrName, candidateName, 
     return;
   }
 
-  const hrPortalUrl = `${process.env.FRONTEND_URL || 'https://gharkapaisa.in'}/hr/candidates`;
+  const hrPortalUrl = `${getFrontendBaseUrl()}/hr/candidates`;
   const html = `
     <!DOCTYPE html>
     <html>
@@ -649,7 +678,7 @@ const sendCandidateRejectionEmail = async ({ candidateEmail, candidateName, refe
     return;
   }
 
-  const careersUrl = `${process.env.FRONTEND_URL || 'https://gharkapaisa.in'}/careers`;
+  const careersUrl = `${getFrontendBaseUrl()}/careers`;
   const firstName = (candidateName || '').trim().split(/\s+/)[0] || 'Candidate';
   const reasonText = rejectionReason && String(rejectionReason).trim() !== 'Not meeting selection criteria'
     ? String(rejectionReason).trim()
@@ -740,7 +769,7 @@ const sendCandidateRegistrationSuccessEmail = async ({ candidateEmail, candidate
     return;
   }
 
-  const careersUrl = `${process.env.FRONTEND_URL || 'https://gharkapaisa.in'}/careers`;
+  const careersUrl = `${getFrontendBaseUrl()}/careers`;
   const firstName = (candidateName || '').trim().split(/\s+/)[0] || 'Candidate';
 
   const html = `
@@ -1032,6 +1061,7 @@ const sendCandidateSelectedEmail = async ({ candidateEmail, candidateName, refer
 
 module.exports = {
   sendEmail,
+  getFrontendBaseUrl,
   sendOtpEmail,
   sendVerificationEmail,
   sendKycSubmittedEmail,

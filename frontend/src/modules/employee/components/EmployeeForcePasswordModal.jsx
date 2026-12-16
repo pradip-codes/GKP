@@ -31,8 +31,13 @@ export default function EmployeeForcePasswordModal({ isOpen, onClose }) {
       setError('Passwords do not match');
       return;
     }
-    if (newPassword.length < 6) {
-      setError('Password must be at least 6 characters long');
+    // Must match backend assertPasswordPolicy: 8+ chars with upper, lower, digit & special char
+    if (newPassword.length < 8) {
+      setError('Password must be at least 8 characters long');
+      return;
+    }
+    if (!/[a-z]/.test(newPassword) || !/[A-Z]/.test(newPassword) || !/\d/.test(newPassword) || !/[^A-Za-z0-9]/.test(newPassword)) {
+      setError('Password must include uppercase, lowercase, a number, and a special character');
       return;
     }
 
@@ -116,7 +121,7 @@ export default function EmployeeForcePasswordModal({ isOpen, onClose }) {
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   style={{ ...S.input, borderRadius: '12px', padding: '12px 16px' }}
-                  placeholder="Enter new password (min 6 characters)"
+                  placeholder="Enter new password (min 8 chars, upper, lower, number & symbol)"
                   required
                 />
               </div>

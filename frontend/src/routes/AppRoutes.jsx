@@ -208,6 +208,8 @@ const AppRoutes = () => {
         <Route path="/admin-login" element={<AdminLogin />} />
         <Route path="/verify-email" element={<VerifyEmail />} />
         <Route path="/reset-password" element={<ResetPassword />} />
+        <Route path="/set-password" element={<Navigate to="/login" replace />} />
+        <Route path="/set-password/:token" element={<Navigate to="/login" replace />} />
         <Route path="/terms-and-conditions" element={<TermsAndConditions />} />
         <Route path="/terms" element={<TermsAndConditions />} />
         <Route path="/terms-of-service" element={<TermsAndConditions />} />

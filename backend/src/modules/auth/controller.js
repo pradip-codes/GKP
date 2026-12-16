@@ -6,7 +6,7 @@ const { query, getClient } = require('../../config/database');
 const { generatePartnerCode, generateRandomReferralCode, generateTeamCode, normalizeAssignmentCategory } = require('../../utils/helpers/helpers');
 const { success, created, error } = require('../../utils/response/response');
 const logger = require('../../config/logger');
-const { sendOtpEmail, sendVerificationEmail, sendEmail } = require('../../services/email/email.service.js');
+const { sendOtpEmail, sendVerificationEmail, sendEmail, getFrontendBaseUrl } = require('../../services/email/email.service.js');
 const { encrypt, decrypt } = require('../../utils/helpers/crypto');
 const { JWT_SECRET, OTP_PEPPER } = require('../../config/jwt.js');
 const { normalizeIndianMobile, verifyAccessToken, sendSmsOtp } = require('../../services/otp/msg91.service.js');
@@ -80,10 +80,8 @@ const findUsersByIdentity = async (rawIdentity, reqRole = '', portal = '') => {
 };
 
 const buildVerificationLink = (token) => {
-  const frontendUrl = (process.env.FRONTEND_URL || 'https://gharkapaisa.in')
-    .split(',')[0]
-    .trim()
-    .replace(/\/+$/, '');
+  // getFrontendBaseUrl sanitizes FRONTEND_URL — emailed links must never point to localhost.
+  const frontendUrl = getFrontendBaseUrl().replace(/\/+$/, '');
   return `${frontendUrl}/verify-email?token=${encodeURIComponent(token)}`;
 };
 
@@ -1583,7 +1581,7 @@ const forgotPassword = async (req, res, next) => {
 
     // Send reset email
     try {
-      const frontendUrl = process.env.FRONTEND_URL || 'https://gharkapaisa.in';
+      const frontendUrl = getFrontendBaseUrl();
       const resetLink = `${frontendUrl}/reset-password?token=${token}`;
       const html = `<p>Please click the link to reset your password:</p><p><a href="${resetLink}">${resetLink}</a></p>`;
       await sendEmail({ to: user.email, subject: 'Reset your GharKaPaisa password', html, text: `Reset link: ${resetLink}` });

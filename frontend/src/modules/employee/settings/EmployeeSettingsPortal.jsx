@@ -74,9 +74,17 @@ export default function EmployeeSettingsPortal() {
       setPasswordMsg('❌ New password and confirmation do not match');
       return;
     }
+    const np = passwordForm.new_password || '';
+    if (np.length < 8 || !/[a-z]/.test(np) || !/[A-Z]/.test(np) || !/\d/.test(np) || !/[^A-Za-z0-9]/.test(np)) {
+      setPasswordMsg('❌ Password must be at least 8 characters and include uppercase, lowercase, a number, and a special character');
+      return;
+    }
     try {
       setPasswordMsg('Updating password...');
-      const res = await api.post('/auth/change-password', passwordForm);
+      const res = await api.post('/auth/change-password', {
+        oldPassword: passwordForm.current_password,
+        newPassword: passwordForm.new_password
+      });
       if (res.data?.success) {
         setPasswordMsg('✓ Password updated successfully!');
         setPasswordForm({ current_password: '', new_password: '', confirm_password: '' });
