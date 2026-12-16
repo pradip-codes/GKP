@@ -336,6 +336,11 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
   const isPartner = ['PARTNER', 'TEAM_MEMBER'].includes(role) && !isOpsOrAdmin;
   const isSuperAdminOrAdmin = ['SUPER_ADMIN', 'SUB_ADMIN', 'ADMIN', 'OPERATIONS_HEAD', 'OPERATIONAL_HEAD', 'OPERATIONS HEAD', 'OPERATIONAL HEAD'].includes(role) && !isSalesExecUser;
   const isEmployeeOnly = role === 'EMPLOYEE' && !isOpsOrAdmin && !isSuperAdminOrAdmin;
+  const isLockedEmployeeStage = (stageLabel = '') => {
+    if (!isEmployeeOnly) return false;
+    const norm = String(stageLabel || '').toLowerCase();
+    return norm.includes('card approval') || norm.includes('digital card issued');
+  };
   const canEditBackendRemark = isSuperAdminOrAdmin || isSalesExecUser || isOpsOrAdmin;
 
   // Normalize initialTab ('qd' | 'remark' | 'final' | 'timeline' | legacy aliases)
@@ -3114,24 +3119,43 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
                       </div>
 
                       {/* 7. CARD APPROVAL */}
-                      <div>
-                        <label style={{ fontSize: '12px', fontWeight: 800, color: '#334155', display: 'block', marginBottom: '6px', textTransform: 'uppercase' }}>7. CARD APPROVAL</label>
-                        <select
-                          disabled={!canEditRemark || isCardActivationOperator}
-                          value={cardApprovalStage || 'None'}
-                          onChange={(e) => setCardApprovalStage(e.target.value)}
-                          style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px', background: (!canEditRemark || isCardActivationOperator) ? '#f8fafc' : '#fff', fontWeight: 600 }}
-                        >
-                          <option value="None">None</option>
-                          <option value="Approved">Approved</option>
-                          <option value="Decline">Decline</option>
-                          <option value="In Process">In Process</option>
-                          <option value="Awaiting">Awaiting</option>
-                          {cardApprovalStage && !['None', 'Approved', 'Decline', 'In Process', 'Awaiting', ''].includes(cardApprovalStage) && (
-                            <option value={cardApprovalStage}>{cardApprovalStage}</option>
-                          )}
-                        </select>
-                      </div>
+                      {(() => {
+                        const stageLocked = isLockedEmployeeStage('7. CARD APPROVAL');
+                        return (
+                          <div>
+                            <label style={{ fontSize: '12px', fontWeight: 800, color: '#334155', display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '6px', textTransform: 'uppercase' }}>
+                              <span>7. CARD APPROVAL</span>
+                              {stageLocked && (
+                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '10px', fontWeight: 700, color: '#64748b', background: '#f1f5f9', border: '1px solid #cbd5e1', padding: '1px 6px', borderRadius: '6px', textTransform: 'none' }}>
+                                  <Lock size={10} /> Locked
+                                </span>
+                              )}
+                            </label>
+                            <select
+                              disabled={!canEditRemark || isCardActivationOperator || stageLocked}
+                              value={cardApprovalStage || 'None'}
+                              onChange={(e) => setCardApprovalStage(e.target.value)}
+                              style={{
+                                width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px',
+                                background: (!canEditRemark || isCardActivationOperator || stageLocked) ? '#f1f5f9' : '#fff',
+                                color: stageLocked ? '#64748b' : undefined,
+                                cursor: stageLocked ? 'not-allowed' : undefined,
+                                opacity: stageLocked ? 0.78 : 1,
+                                fontWeight: 600
+                              }}
+                            >
+                              <option value="None">None</option>
+                              <option value="Approved">Approved</option>
+                              <option value="Decline">Decline</option>
+                              <option value="In Process">In Process</option>
+                              <option value="Awaiting">Awaiting</option>
+                              {cardApprovalStage && !['None', 'Approved', 'Decline', 'In Process', 'Awaiting', ''].includes(cardApprovalStage) && (
+                                <option value={cardApprovalStage}>{cardApprovalStage}</option>
+                              )}
+                            </select>
+                          </div>
+                        );
+                      })()}
 
                       {/* 8. CALLING STAGE REMARK (Card Activation Operator ONLY) */}
                       {isCardActivationOperator && (
@@ -3270,70 +3294,80 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
                       )}
 
                       {/* 5. CARD APPROVAL */}
-                      <div>
-                        <label style={{ fontSize: '12px', fontWeight: 800, color: '#334155', display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '6px', textTransform: 'uppercase' }}>
-                          <span>5. CARD APPROVAL</span>
-                          {isEmployeeOnly && (
-                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '10px', fontWeight: 700, color: '#64748b', background: '#f1f5f9', border: '1px solid #cbd5e1', padding: '1px 6px', borderRadius: '6px', textTransform: 'none' }}>
-                              <Lock size={10} /> Locked
-                            </span>
-                          )}
-                        </label>
-                        <select
-                          disabled={!canEditRemark || isCardActivationOperator || isEmployeeOnly}
-                          value={cardApprovalStage || 'None'}
-                          onChange={(e) => setCardApprovalStage(e.target.value)}
-                          style={{
-                            width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px',
-                            background: (!canEditRemark || isCardActivationOperator || isEmployeeOnly) ? '#f1f5f9' : '#fff',
-                            color: isEmployeeOnly ? '#64748b' : undefined,
-                            cursor: isEmployeeOnly ? 'not-allowed' : undefined,
-                            opacity: isEmployeeOnly ? 0.78 : 1,
-                            fontWeight: 600
-                          }}
-                        >
-                          <option value="None">None</option>
-                          <option value="Approved">Approved</option>
-                          <option value="Decline">Decline</option>
-                          <option value="In Process">In Process</option>
-                          <option value="Awaiting">Awaiting</option>
-                          {cardApprovalStage && !['None', 'Approved', 'Decline', 'In Process', 'Awaiting', ''].includes(cardApprovalStage) && (
-                            <option value={cardApprovalStage}>{cardApprovalStage}</option>
-                          )}
-                        </select>
-                      </div>
+                      {(() => {
+                        const stageLocked = isLockedEmployeeStage('5. CARD APPROVAL');
+                        return (
+                          <div>
+                            <label style={{ fontSize: '12px', fontWeight: 800, color: '#334155', display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '6px', textTransform: 'uppercase' }}>
+                              <span>5. CARD APPROVAL</span>
+                              {stageLocked && (
+                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '10px', fontWeight: 700, color: '#64748b', background: '#f1f5f9', border: '1px solid #cbd5e1', padding: '1px 6px', borderRadius: '6px', textTransform: 'none' }}>
+                                  <Lock size={10} /> Locked
+                                </span>
+                              )}
+                            </label>
+                            <select
+                              disabled={!canEditRemark || isCardActivationOperator || stageLocked}
+                              value={cardApprovalStage || 'None'}
+                              onChange={(e) => setCardApprovalStage(e.target.value)}
+                              style={{
+                                width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px',
+                                background: (!canEditRemark || isCardActivationOperator || stageLocked) ? '#f1f5f9' : '#fff',
+                                color: stageLocked ? '#64748b' : undefined,
+                                cursor: stageLocked ? 'not-allowed' : undefined,
+                                opacity: stageLocked ? 0.78 : 1,
+                                fontWeight: 600
+                              }}
+                            >
+                              <option value="None">None</option>
+                              <option value="Approved">Approved</option>
+                              <option value="Decline">Decline</option>
+                              <option value="In Process">In Process</option>
+                              <option value="Awaiting">Awaiting</option>
+                              {cardApprovalStage && !['None', 'Approved', 'Decline', 'In Process', 'Awaiting', ''].includes(cardApprovalStage) && (
+                                <option value={cardApprovalStage}>{cardApprovalStage}</option>
+                              )}
+                            </select>
+                          </div>
+                        );
+                      })()}
 
                       {/* 6. DIGITAL CARD ISSUED */}
-                      <div>
-                        <label style={{ fontSize: '12px', fontWeight: 800, color: '#334155', display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '6px', textTransform: 'uppercase' }}>
-                          <span>6. DIGITAL CARD ISSUED</span>
-                          {isEmployeeOnly && (
-                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '10px', fontWeight: 700, color: '#64748b', background: '#f1f5f9', border: '1px solid #cbd5e1', padding: '1px 6px', borderRadius: '6px', textTransform: 'none' }}>
-                              <Lock size={10} /> Locked
-                            </span>
-                          )}
-                        </label>
-                        <select
-                          disabled={!canEditRemark || isEmployeeOnly}
-                          value={digitalCardIssued || 'None'}
-                          onChange={(e) => setDigitalCardIssued(e.target.value)}
-                          style={{
-                            width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px',
-                            background: (!canEditRemark || isEmployeeOnly) ? '#f1f5f9' : '#fff',
-                            color: isEmployeeOnly ? '#64748b' : undefined,
-                            cursor: isEmployeeOnly ? 'not-allowed' : undefined,
-                            opacity: isEmployeeOnly ? 0.78 : 1,
-                            fontWeight: 600
-                          }}
-                        >
-                          <option value="None">None</option>
-                          <option value="Yes">Yes</option>
-                          <option value="No">No</option>
-                          {digitalCardIssued && !['None', 'Yes', 'No', 'yes', 'no', ''].includes(digitalCardIssued) && (
-                            <option value={digitalCardIssued}>{digitalCardIssued}</option>
-                          )}
-                        </select>
-                      </div>
+                      {(() => {
+                        const stageLocked = isLockedEmployeeStage('6. DIGITAL CARD ISSUED');
+                        return (
+                          <div>
+                            <label style={{ fontSize: '12px', fontWeight: 800, color: '#334155', display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '6px', textTransform: 'uppercase' }}>
+                              <span>6. DIGITAL CARD ISSUED</span>
+                              {stageLocked && (
+                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '10px', fontWeight: 700, color: '#64748b', background: '#f1f5f9', border: '1px solid #cbd5e1', padding: '1px 6px', borderRadius: '6px', textTransform: 'none' }}>
+                                  <Lock size={10} /> Locked
+                                </span>
+                              )}
+                            </label>
+                            <select
+                              disabled={!canEditRemark || stageLocked}
+                              value={digitalCardIssued || 'None'}
+                              onChange={(e) => setDigitalCardIssued(e.target.value)}
+                              style={{
+                                width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px',
+                                background: (!canEditRemark || stageLocked) ? '#f1f5f9' : '#fff',
+                                color: stageLocked ? '#64748b' : undefined,
+                                cursor: stageLocked ? 'not-allowed' : undefined,
+                                opacity: stageLocked ? 0.78 : 1,
+                                fontWeight: 600
+                              }}
+                            >
+                              <option value="None">None</option>
+                              <option value="Yes">Yes</option>
+                              <option value="No">No</option>
+                              {digitalCardIssued && !['None', 'Yes', 'No', 'yes', 'no', ''].includes(digitalCardIssued) && (
+                                <option value={digitalCardIssued}>{digitalCardIssued}</option>
+                              )}
+                            </select>
+                          </div>
+                        );
+                      })()}
                     </>
                   ) : (
                     /* 🌐 GENERAL / FALLBACK BANK WORKFLOW */
@@ -3384,28 +3418,31 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
                           <option value="Vkyc Failed">Vkyc Failed</option>
                         </select>
                       </div>
-                      <div>
-                        <label style={{ fontSize: '12px', fontWeight: 800, color: '#334155', display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '6px', textTransform: 'uppercase' }}>
-                          <span>CARD APPROVAL STAGE</span>
-                          {isEmployeeOnly && (
-                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '10px', fontWeight: 700, color: '#64748b', background: '#f1f5f9', border: '1px solid #cbd5e1', padding: '1px 6px', borderRadius: '6px', textTransform: 'none' }}>
-                              <Lock size={10} /> Locked
-                            </span>
-                          )}
-                        </label>
-                        <select
-                          disabled={!canEditRemark || isCardActivationOperator || isEmployeeOnly}
-                          value={cardApprovalStage || 'None'}
-                          onChange={(e) => setCardApprovalStage(e.target.value)}
-                          style={{
-                            width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px',
-                            background: (!canEditRemark || isCardActivationOperator || isEmployeeOnly) ? '#f1f5f9' : '#fff',
-                            color: isEmployeeOnly ? '#64748b' : undefined,
-                            cursor: isEmployeeOnly ? 'not-allowed' : undefined,
-                            opacity: isEmployeeOnly ? 0.78 : 1,
-                            fontWeight: 600
-                          }}
-                        >
+                      {(() => {
+                        const stageLocked = isLockedEmployeeStage('CARD APPROVAL STAGE');
+                        return (
+                          <div>
+                            <label style={{ fontSize: '12px', fontWeight: 800, color: '#334155', display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '6px', textTransform: 'uppercase' }}>
+                              <span>CARD APPROVAL STAGE</span>
+                              {stageLocked && (
+                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '10px', fontWeight: 700, color: '#64748b', background: '#f1f5f9', border: '1px solid #cbd5e1', padding: '1px 6px', borderRadius: '6px', textTransform: 'none' }}>
+                                  <Lock size={10} /> Locked
+                                </span>
+                              )}
+                            </label>
+                            <select
+                              disabled={!canEditRemark || isCardActivationOperator || stageLocked}
+                              value={cardApprovalStage || 'None'}
+                              onChange={(e) => setCardApprovalStage(e.target.value)}
+                              style={{
+                                width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px',
+                                background: (!canEditRemark || isCardActivationOperator || stageLocked) ? '#f1f5f9' : '#fff',
+                                color: stageLocked ? '#64748b' : undefined,
+                                cursor: stageLocked ? 'not-allowed' : undefined,
+                                opacity: stageLocked ? 0.78 : 1,
+                                fontWeight: 600
+                              }}
+                            >
                           <option value="None">None</option>
                           <option value="instant approved">instant approved</option>
                           <option value="Approved">Approved</option>
@@ -3413,7 +3450,9 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
                           <option value="decline">decline</option>
                           <option value="Awaiting">Awaiting</option>
                         </select>
-                      </div>
+                          </div>
+                        );
+                      })()}
                     </>
                   )}
 

@@ -3544,9 +3544,14 @@ const updateBankProcessingStatus = async (req, res, next) => {
       const s = String(v ?? '').trim().toLowerCase();
       return s === 'none' ? '' : s;
     };
+    const isLockedStageLabel = (v) => {
+      const s = normStageInput(v);
+      return s.includes('card approval') || s.includes('digital card issued');
+    };
     if (reqRoleUpper === 'EMPLOYEE' && (
       normStageInput(card_approval_stage) !== '' ||
-      normStageInput(digital_card_issued) !== ''
+      normStageInput(digital_card_issued) !== '' ||
+      [status, final_status, ipa_stage, kyc_stage, vkyc_stage, iqa_stage, dispatch_status, req.body?.stage, req.body?.current_lead_stage, req.body?.in_process_stage, req.body?.bank_current_lead_status, req.body?.bank_lead_status].some(isLockedStageLabel)
     )) {
       return forbidden(res, 'Card Approval and Digital Card Issued stages are locked for employees');
     }
@@ -5182,9 +5187,14 @@ const updateApplicationDetails = async (req, res, next) => {
       await client.query('ROLLBACK');
       return forbidden(res, 'Card Activation Operator cannot change the application status, Card Approval, or Final Card Approve.');
     }
+    const isLockedStageLabel = (v) => {
+      const s = normStageVal(v);
+      return s.includes('card approval') || s.includes('digital card issued');
+    };
     if (userRole === 'EMPLOYEE' && (
       (card_approval_stage !== undefined && normStageVal(card_approval_stage) !== normStageVal(app.card_approval_stage)) ||
-      (digital_card_issued !== undefined && normStageVal(digital_card_issued) !== normStageVal(app.digital_card_issued))
+      (digital_card_issued !== undefined && normStageVal(digital_card_issued) !== normStageVal(app.digital_card_issued)) ||
+      [status, final_status, ipa_stage, kyc_stage, vkyc_stage, iqa_stage, dispatch_status, req.body?.stage, req.body?.current_lead_stage, req.body?.in_process_stage, req.body?.bank_current_lead_status, req.body?.bank_lead_status].some(isLockedStageLabel)
     )) {
       await client.query('ROLLBACK');
       return forbidden(res, 'Card Approval and Digital Card Issued stages are locked for employees');
