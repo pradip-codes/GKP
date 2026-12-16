@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import employeeCommitmentsService from '../../../services/employeeCommitments.service';
+import { useAttendanceGate } from '../attendance/AttendanceGate';
 
 // Checkpoint windows (Asia/Kolkata / IST). Each checkpoint unlocks at its
 // scheduled time and stays open until the next one:
@@ -43,6 +44,7 @@ function istTimeLabel() {
 }
 
 export default function EmployeeUpdateTasks() {
+  const { refreshDayStatus } = useAttendanceGate() || {};
   const [tasks, setTasks] = useState([]);
   const [banks, setBanks] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -161,6 +163,11 @@ export default function EmployeeUpdateTasks() {
       setSaving(true);
       const res = await employeeCommitmentsService.saveTaskProgress(checkpoint, updates);
       setMessage(res?.message || 'Progress submitted successfully.');
+      // Immediately re-check day status so the checkpoint screen lock releases
+      // as soon as the pending checkpoint progress is saved.
+      if (typeof refreshDayStatus === 'function') {
+        refreshDayStatus().catch(() => {});
+      }
       await loadData();
     } catch (err) {
       setError(err.response?.data?.message || 'Unable to submit progress.');

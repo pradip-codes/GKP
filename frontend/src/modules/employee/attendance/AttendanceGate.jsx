@@ -15,6 +15,7 @@ import { ShieldAlert, RefreshCw, Award, LogOut, RotateCcw, Clock } from 'lucide-
 const AttendanceGateContext = createContext({
   dayState: 'LOADING',
   dayData: null,
+  checkpointLock: null,
   refreshDayStatus: () => { },
   openCheckOutReview: () => { },
   isReviewModalOpen: false,
@@ -169,6 +170,7 @@ export default function AttendanceGate({ children }) {
 
   const [dayState, setDayState] = useState('LOADING'); // 'LOADING' | 'NOT_CHECKED_IN' | 'NEEDS_COMMITMENTS' | 'UNLOCKED' | 'CHECKED_OUT' | 'ERROR'
   const [dayData, setDayData] = useState(null);
+  const [checkpointLock, setCheckpointLock] = useState(null);
   const [errorMessage, setErrorMessage] = useState('');
   const [isReviewModalOpen, setIsReviewModalOpen] = useState(false);
   const [isCheckOutVerifying, setIsCheckOutVerifying] = useState(false);
@@ -241,10 +243,12 @@ export default function AttendanceGate({ children }) {
       user?.is_candidate_pending_onboarding === true;
     if (isPendingCandidate) {
       setDayState('UNLOCKED');
+      setCheckpointLock(null);
       return;
     }
     if (!user || (['SUPER_ADMIN', 'SUB_ADMIN', 'ADMIN', 'HR', 'PARTNER', 'AGENT'].includes(userRole) && !staffGated)) {
       setDayState('UNLOCKED');
+      setCheckpointLock(null);
       return;
     }
 
@@ -273,6 +277,13 @@ export default function AttendanceGate({ children }) {
       setErrorMessage('');
       const data = await employeeCommitmentsService.getDayStatus();
       setDayData(data);
+      // Checkpoint screen lock applies ONLY to regular EMPLOYEE-role users
+      // (not staff-gated Admin/HR, not pre-onboarding candidates).
+      const cpLock =
+        userRole === 'EMPLOYEE' && !staffGated && data?.checkpointLock?.locked
+          ? data.checkpointLock
+          : null;
+      setCheckpointLock(cpLock);
       let nextState = data.state || 'NOT_CHECKED_IN';
       if (staffGated) {
         // Staff only need Step 1 (check-in). No commitments screen, no lock after check-out.
@@ -335,6 +346,23 @@ export default function AttendanceGate({ children }) {
   useEffect(() => {
     fetchStatus();
   }, [fetchStatus]);
+
+  // Checkpoint lock: while an overdue checkpoint is unsubmitted, keep the
+  // employee on /employee/update-tasks — the only route that stays open.
+  useEffect(() => {
+    if (checkpointLock?.locked && location.pathname !== '/employee/update-tasks') {
+      navigate('/employee/update-tasks', { replace: true });
+    }
+  }, [checkpointLock, location.pathname, navigate]);
+
+  // Poll day-status every 60s while the panel is unlocked so the checkpoint
+  // lock engages/unlocks automatically as IST time crosses 12:10 / 16:10 /
+  // 18:10 — no manual refresh needed.
+  useEffect(() => {
+    if (dayState !== 'UNLOCKED') return undefined;
+    const timer = setInterval(() => { fetchStatus(); }, 60000);
+    return () => clearInterval(timer);
+  }, [dayState, fetchStatus]);
 
   // Block browser back / URL typing: if user tries to manually navigate away while locked,
   // ensure we intercept and keep them on attendance route.
@@ -425,6 +453,7 @@ export default function AttendanceGate({ children }) {
   const contextValue = {
     dayState,
     dayData,
+    checkpointLock,
     refreshDayStatus: fetchStatus,
     // Staff (Admin/HR) have no task review step: leaving this undefined makes the
     // Attendance page fall back to the plain face + office CHECK_OUT verification.

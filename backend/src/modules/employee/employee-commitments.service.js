@@ -433,12 +433,56 @@ async function getDayStatus({ reqUser }) {
   const cancelWindowSecondsRemaining = elapsedSeconds !== null ? Math.max(0, 600 - elapsedSeconds) : 0;
   const canCancelCheckOut = hasCheckOut && cancelWindowSecondsRemaining > 0;
 
-  const resolvedAttendanceType = attendance?.attendance_type || 
+  const resolvedAttendanceType = attendance?.attendance_type ||
     (attendance?.status === 'PART_TIME' ? 'PART_TIME' : 'FULL_TIME');
+
+  // Checkpoint task lock: once the currently open checkpoint's 10-minute
+  // grace period has passed (12:10 / 16:10 / 18:10 IST), an unlocked employee
+  // who has morning task commitments must submit progress for that
+  // checkpoint — otherwise the panel stays locked on /employee/update-tasks.
+  // Reuses CHECKPOINT_WINDOWS / getCurrentCheckpointWindow (single source of
+  // truth for IST checkpoint times); only the OPEN checkpoint can ever be
+  // submitted, so only it can hold the lock.
+  let checkpointLock = null;
+  if (state === 'UNLOCKED') {
+    const { checkpoint: openCheckpoint, totalMinutes } = getCurrentCheckpointWindow();
+    const window = openCheckpoint ? CHECKPOINT_WINDOWS[openCheckpoint] : null;
+    if (window && !isNaN(totalMinutes) && totalMinutes >= window.start + 10) {
+      const { rows: [hasCommitment] } = await query(
+        `SELECT 1 FROM employee_task_commitments
+         WHERE employee_id = ANY($1::uuid[]) AND task_date = $2
+         LIMIT 1`,
+        [employeeIds, todayDate]
+      );
+      if (hasCommitment) {
+        const { rows: [hasProgress] } = await query(
+          `SELECT 1 FROM employee_task_progress
+           WHERE employee_id = ANY($1::uuid[]) AND task_date = $2 AND checkpoint = $3
+           LIMIT 1`,
+          [employeeIds, todayDate, openCheckpoint]
+        );
+        if (!hasProgress) {
+          const fmtIst = (mins) => {
+            const h24 = Math.floor(mins / 60);
+            const m = mins % 60;
+            const h12 = h24 % 12 || 12;
+            return `${h12}:${String(m).padStart(2, '0')} ${h24 >= 12 ? 'PM' : 'AM'}`;
+          };
+          checkpointLock = {
+            locked: true,
+            checkpoint: openCheckpoint,
+            checkpointLabel: fmtIst(window.start),
+            lockTimeLabel: fmtIst(window.start + 10)
+          };
+        }
+      }
+    }
+  }
 
   return {
     success: true,
     state,
+    checkpointLock,
     todayDate,
     checkInTime: attendance?.check_in_time || null,
     checkOutTime: attendance?.check_out_time || null,

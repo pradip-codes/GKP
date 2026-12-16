@@ -24,7 +24,11 @@ import { useAttendanceGate } from '../modules/employee/attendance/AttendanceGate
 export default function EmployeeLayout() {
   const user = useAuthStore((state) => state.user);
   const logout = useAuthStore((state) => state.logout);
-  const { dayState, openCheckOutReview } = useAttendanceGate() || {};
+  const { dayState, openCheckOutReview, checkpointLock } = useAttendanceGate() || {};
+  // Checkpoint screen lock (12:10 / 16:10 / 18:10 IST grace expiry): only the
+  // Update Tasks route stays reachable; every other panel section is locked.
+  const isCheckpointLocked = !!checkpointLock?.locked;
+  const CHECKPOINT_LOCK_ALLOWED_PATH = '/employee/update-tasks';
 
   const { C, isDark, toggle } = useTheme();
   const navigate = useNavigate();
@@ -236,13 +240,16 @@ export default function EmployeeLayout() {
         {/* Navigation Menu */}
         <nav style={{ flex: 1, padding: '12px 18px', display: 'flex', flexDirection: 'column', gap: '8px', overflowY: 'auto' }}>
           {navItems.map((item) => {
+            const itemLocked = isCheckpointLocked && item.path !== CHECKPOINT_LOCK_ALLOWED_PATH;
             if (item.type === 'products_dropdown') {
+              const dropdownLocked = isCheckpointLocked;
               return (
                 <div key="products-dropdown" style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                   <button
                     type="button"
-                    onClick={() => setProductsMenuOpen((open) => !open)}
+                    onClick={() => !dropdownLocked && setProductsMenuOpen((open) => !open)}
                     aria-expanded={productsMenuOpen}
+                    disabled={dropdownLocked}
                     style={{
                       width: '100%',
                       display: 'flex',
@@ -255,7 +262,8 @@ export default function EmployeeLayout() {
                       color: isProductRouteActive ? '#FFFFFF' : C.sidebarInactive,
                       fontSize: '14px',
                       fontWeight: isProductRouteActive ? 600 : 500,
-                      cursor: 'pointer',
+                      cursor: dropdownLocked ? 'not-allowed' : 'pointer',
+                      opacity: dropdownLocked ? 0.55 : 1,
                       textAlign: 'left',
                       transition: 'background-color 0.18s ease'
                     }}
@@ -274,7 +282,7 @@ export default function EmployeeLayout() {
                     <span style={{ flex: 1 }}>{item.label}</span>
                     <FaChevronDown style={{ fontSize: '12px', transform: productsMenuOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }} />
                   </button>
-                  {productsMenuOpen && (
+                  {productsMenuOpen && !dropdownLocked && (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', paddingLeft: '14px', marginTop: '2px' }}>
                       {productSubItems.map((sub) => {
                         const subActive = location.pathname === sub.path;
@@ -310,36 +318,24 @@ export default function EmployeeLayout() {
             }
             const active = location.pathname === item.path;
             const isMessenger = item.path === '/employee/messenger';
-            return (
-              <Link
-                key={item.path}
-                to={item.path}
-                onClick={() => isMobile && setMobileMenuOpen(false)}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '12px',
-                  padding: '11px 14px',
-                  borderRadius: '12px',
-                  fontSize: '14px',
-                  fontWeight: active ? 600 : 500,
-                  color: active ? '#FFFFFF' : C.sidebarInactive,
-                  background: active ? C.navyMid : 'transparent',
-                  textDecoration: 'none',
-                  transition: 'background-color 0.18s ease',
-                  border: active ? '1px solid rgba(255,255,255,0.15)' : '1px solid transparent'
-                }}
-                onMouseEnter={(e) => {
-                  if (!active) {
-                    e.currentTarget.style.background = 'rgba(255,255,255,0.08)';
-                  }
-                }}
-                onMouseLeave={(e) => {
-                  if (!active) {
-                    e.currentTarget.style.background = 'transparent';
-                  }
-                }}
-              >
+            const linkStyle = {
+              display: 'flex',
+              alignItems: 'center',
+              gap: '12px',
+              padding: '11px 14px',
+              borderRadius: '12px',
+              fontSize: '14px',
+              fontWeight: active ? 600 : 500,
+              color: active ? '#FFFFFF' : C.sidebarInactive,
+              background: active ? C.navyMid : 'transparent',
+              textDecoration: 'none',
+              transition: 'background-color 0.18s ease',
+              border: active ? '1px solid rgba(255,255,255,0.15)' : '1px solid transparent',
+              cursor: itemLocked ? 'not-allowed' : 'pointer',
+              opacity: itemLocked ? 0.55 : 1
+            };
+            const linkContent = (
+              <>
                 <span style={{ fontSize: '18px', color: active ? '#FFFFFF' : C.sidebarIconInactive }}>{item.icon}</span>
                 <span style={{ flex: 1 }}>{item.label}</span>
                 {isMessenger && messengerUnread > 0 && (
@@ -355,6 +351,39 @@ export default function EmployeeLayout() {
                     {messengerUnread}
                   </span>
                 )}
+              </>
+            );
+            if (itemLocked) {
+              return (
+                <div
+                  key={item.path}
+                  role="link"
+                  aria-disabled="true"
+                  title="Locked — submit your checkpoint task update first"
+                  style={linkStyle}
+                >
+                  {linkContent}
+                </div>
+              );
+            }
+            return (
+              <Link
+                key={item.path}
+                to={item.path}
+                onClick={() => isMobile && setMobileMenuOpen(false)}
+                style={linkStyle}
+                onMouseEnter={(e) => {
+                  if (!active) {
+                    e.currentTarget.style.background = 'rgba(255,255,255,0.08)';
+                  }
+                }}
+                onMouseLeave={(e) => {
+                  if (!active) {
+                    e.currentTarget.style.background = 'transparent';
+                  }
+                }}
+              >
+                {linkContent}
               </Link>
             );
           })}
@@ -949,6 +978,29 @@ export default function EmployeeLayout() {
               display: isMessenger ? 'flex' : 'block',
               flexDirection: 'column'
             }}>
+              {isCheckpointLocked && (
+                <div style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '10px',
+                  padding: '12px 16px',
+                  marginBottom: '16px',
+                  borderRadius: '12px',
+                  background: '#FFF7ED',
+                  border: '1.5px solid #FDBA74',
+                  color: '#9A3412',
+                  fontSize: '14px',
+                  fontWeight: 700,
+                  lineHeight: 1.4
+                }}>
+                  <FaTasks style={{ flexShrink: 0, fontSize: '18px' }} />
+                  <span>
+                    Please update your task — the {checkpointLock.checkpointLabel} checkpoint
+                    {checkpointLock.lockTimeLabel ? ` (locked since ${checkpointLock.lockTimeLabel} IST)` : ''} is
+                    pending. All sections are locked until you submit your progress on Update Tasks.
+                  </span>
+                </div>
+              )}
               {!isMessenger && <AnnouncementBanner />}
               <Outlet />
             </main>
