@@ -1874,6 +1874,70 @@ export default function PartnerApplications() {
         const displayBankAppNum = (!rawNum || rawNum === sysNum || rawNum.toUpperCase() === 'NA' || rawNum.toUpperCase() === 'N/A' || rawNum === 'Pending') ? 'NA' : rawNum;
         const hasValidBankNum = displayBankAppNum !== 'NA';
 
+        // HDFC Bank MIS details (populated by bulk MIS upload) — shown below Bank Remark
+        const hdfcMis = (isHdfcBank && d.hdfc_mis_details && typeof d.hdfc_mis_details === 'object') ? d.hdfc_mis_details : null;
+        const MIS_LABELS = [
+          ['arn_number', 'ARN No'],
+          ['final_decision_status', 'Final Decision'],
+          ['current_lead_status_update_at', 'Last Status Update'],
+          ['current_lead_stage', 'Current Lead Stage'],
+          ['ipa_status', 'IPA Status'],
+          ['vkyc_status', 'VKYC Status'],
+          ['bkyc_status', 'BKYC Status'],
+          ['ekyc_status', 'EKYC Status'],
+          ['idcom_status', 'IDCOM Status'],
+          ['final_dap_status', 'Final DAP Status'],
+          ['auth_type', 'Auth Type'],
+          ['customer_type', 'Customer Type'],
+          ['customer_name', 'Customer Name (MIS)'],
+          ['card_name', 'Card Name'],
+          ['promo_code', 'Promo Code'],
+          ['journey_type', 'Journey Type'],
+          ['lead_type', 'Lead Type'],
+          ['decline_category', 'Decline Category'],
+          ['communication_text', 'Communication / Bank Text'],
+          ['dsa_name', 'DSA Name'],
+          ['dsa_code', 'DSA Code'],
+          ['office_name', 'Office Name'],
+          ['office_code', 'Office Code'],
+          ['sales_manager_name', 'Sales Manager'],
+          ['cluster_head_name', 'Cluster Head'],
+          ['channel_source', 'Channel Source'],
+          ['source_code', 'Source Code'],
+          ['co_brand_name', 'Co-Brand Name'],
+          ['is_offer_available', 'Offer Available'],
+          ['add_on_card', 'Add-on Card'],
+          ['ltf_selected', 'LTF Selected']
+        ];
+        const misRows = hdfcMis
+          ? MIS_LABELS.map(([key, label]) => {
+              const raw = hdfcMis[key];
+              const val = (raw === null || raw === undefined) ? '' : String(raw).trim();
+              return val ? { label, value: val } : null;
+            }).filter(Boolean)
+          : [];
+        const hdfcMisSection = misRows.length ? (
+          <div style={{ gridColumn: 'span 2' }}>
+            <div style={{ color: textMuted, fontSize: 10, fontWeight: 700, marginBottom: 6 }}>HDFC BANK STATUS &amp; MIS DETAILS</div>
+            <div style={{
+              background: isDark ? '#172554' : '#eff6ff',
+              border: `1px solid ${isDark ? '#1e3a8a' : '#bfdbfe'}`,
+              borderRadius: '10px',
+              padding: '10px 12px',
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
+              gap: '8px 14px'
+            }}>
+              {misRows.map(row => (
+                <div key={row.label}>
+                  <div style={{ color: textMuted, fontSize: 9.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.03em' }}>{row.label}</div>
+                  <div style={{ fontWeight: 700, color: textPrimary, fontSize: 12, marginTop: 2, wordBreak: 'break-word' }}>{row.value}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : null;
+
         const finalStatusVal = d.final_status || pd.final_status || d.status || viewApp.status || 'In Process';
         const lowerFinalSt = String(finalStatusVal).toLowerCase();
         let finalStatusColor = '#10b981';
@@ -2174,6 +2238,8 @@ export default function PartnerApplications() {
                             </div>
                           </div>
 
+                          {hdfcMisSection}
+
                           {(d.offer_decline_reason || pd.offer_decline_reason || declineReasonVal) && (
                             <div style={{ gridColumn: 'span 2' }}>
                               <div style={{ color: textMuted, fontSize: 10, fontWeight: 700 }}>OFFER / DECLINE REASON</div>
@@ -2262,6 +2328,8 @@ export default function PartnerApplications() {
                             </div>
                           </div>
 
+                          {hdfcMisSection}
+
                           {declineReasonVal && (
                             <div style={{ gridColumn: 'span 2' }}>
                               <div style={{ color: textMuted, fontSize: 10, fontWeight: 700 }}>DECLINE REASON</div>
@@ -2344,6 +2412,8 @@ export default function PartnerApplications() {
                               {bankRemarkVal}
                             </div>
                           </div>
+
+                          {hdfcMisSection}
 
                           {declineReasonVal && (
                             <div style={{ gridColumn: 'span 2' }}>

@@ -698,6 +698,14 @@ const startServer = async () => {
       logger.warn(`Task commitments boot migration note: ${taskCommitmentsErr.message}`);
     }
 
+    // HDFC Bank MIS bulk-upload — hdfc_mis_details JSONB + decline columns
+    try {
+      const migrateHdfcMisDetails = require('./database/migrations/migrate_hdfc_mis_details.js');
+      await migrateHdfcMisDetails();
+    } catch (hdfcMisErr) {
+      logger.warn(`HDFC MIS details boot migration note: ${hdfcMisErr.message}`);
+    }
+
     // Initialize scheduled CRON jobs
     const { initReportJobs } = require('./jobs/report.job.js');
     initReportJobs();

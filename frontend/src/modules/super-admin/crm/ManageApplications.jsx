@@ -5,6 +5,7 @@ import { Icons } from '../../../components/Icon/PartnerIcons';
 import AdminDocumentVerificationModal from '../../admin/reports/AdminDocumentVerificationModal';
 import AssignSalesExecutiveModal from '../../admin/reports/AssignSalesExecutiveModal';
 import ExportApplicationsModal from '../../../components/Admin/ExportApplicationsModal';
+import HdfcMisUploadModal from '../../../components/Admin/HdfcMisUploadModal';
 import { ShieldCheck, Zap, Loader2, UserCheck, CheckCircle2, UserPlus } from 'lucide-react';
 import { 
   MdSearch, MdFilterList, MdCheckCircle, MdBlock, 
@@ -12,7 +13,7 @@ import {
   MdModeEdit, MdSwapHoriz, MdAssignment, MdVisibility,
   MdShare, MdTrackChanges, MdDelete, MdMoreVert,
   MdHourglassEmpty, MdVerified, MdMonetizationOn, MdAttachMoney, MdCancel,
-  MdPerson, MdPhone, MdLocationOn, MdRefresh, MdAdd, MdDownload, MdChevronLeft, MdChevronRight
+  MdPerson, MdPhone, MdLocationOn, MdRefresh, MdAdd, MdDownload, MdChevronLeft, MdChevronRight, MdUploadFile
 } from 'react-icons/md';
 import { 
   FaUniversity, FaCreditCard, 
@@ -72,6 +73,7 @@ export default function ManageApplications() {
   const [applications, setApplications] = useState([]);
   const [loading, setLoading] = useState(true);
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
+  const [isHdfcUploadOpen, setIsHdfcUploadOpen] = useState(false);
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
   const [totalPages, setTotalPages] = useState(1);
@@ -613,6 +615,17 @@ export default function ManageApplications() {
           >
             <MdAdd size={18} />
             <span>Apply Lead</span>
+          </button>
+
+          <button
+            onClick={() => setIsHdfcUploadOpen(true)}
+            style={{
+              padding: '9px 16px', borderRadius: '10px', background: C.card, color: C.text,
+              border: `1px solid ${C.border}`, fontSize: '13px', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px'
+            }}
+          >
+            <MdUploadFile size={18} />
+            <span>Upload Bulk Application</span>
           </button>
 
           {canExport && (
@@ -1601,6 +1614,13 @@ export default function ManageApplications() {
           }}
         />
       )}
+
+      {/* HDFC MIS BULK UPLOAD MODAL */}
+      <HdfcMisUploadModal
+        isOpen={isHdfcUploadOpen}
+        onClose={() => setIsHdfcUploadOpen(false)}
+        onUploaded={() => fetchApplications()}
+      />
 
       {/* EXPORT APPLICATIONS MODAL */}
       {isExportModalOpen && (

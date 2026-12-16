@@ -11,6 +11,12 @@ const productCtrl = require('../products/controller.js');
 const walletCtrl = require('../wallet/controller.js');
 const superAdminCtrl = require('../super-admin/controller.js');
 const designationAuditCtrl = require('./designationAudit.controller.js');
+const { bulkUploadHdfcMis } = require('../crm/hdfc-mis-upload.controller.js');
+const multer = require('multer');
+const hdfcMisUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 15 * 1024 * 1024 }
+});
 
 const { validate, commissionRules } = require('../../middleware/validation/validation.middleware.js');
 
@@ -40,6 +46,13 @@ router.put('/applications/:id/claim-request', roleCheck('ADMIN', 'SUPER_ADMIN', 
 router.patch('/applications/:id/claim-request', roleCheck('ADMIN', 'SUPER_ADMIN', 'EMPLOYEE', 'ADMINISTRATIVE_OPERATOR', 'ADMINISTRATIVE OPERATOR', 'ADMINISTRATIVE_SALES_EXECUTIVE', 'ADMINISTRATIVE SALES EXECUTIVE', 'ADMINISTRATIVE_SALES_OPERATOR', 'ADMINISTRATIVE SALES OPERATOR'), appCtrl.claimApplicationRequest);
 router.post('/applications/:id/assign-sales-executive', roleCheck('ADMIN', 'SUPER_ADMIN', 'EMPLOYEE', 'ADMINISTRATIVE_OPERATOR', 'ADMINISTRATIVE OPERATOR', 'ADMINISTRATIVE_SALES_EXECUTIVE', 'ADMINISTRATIVE SALES EXECUTIVE', 'ADMINISTRATIVE_SALES_OPERATOR', 'ADMINISTRATIVE SALES OPERATOR'), appCtrl.assignApplicationToSalesExecutive);
 router.get('/assignable-employees', roleCheck('ADMIN', 'SUPER_ADMIN', 'EMPLOYEE', 'ADMINISTRATIVE_OPERATOR', 'ADMINISTRATIVE OPERATOR', 'ADMINISTRATIVE_SALES_EXECUTIVE', 'ADMINISTRATIVE SALES EXECUTIVE', 'ADMINISTRATIVE_SALES_OPERATOR', 'ADMINISTRATIVE SALES OPERATOR'), appCtrl.getAssignableEmployees);
+
+// ── POST /admin/applications/bulk-upload-hdfc (HDFC Bank MIS Excel/CSV upload) ──
+router.post('/applications/bulk-upload-hdfc',
+  roleCheck('ADMIN', 'SUPER_ADMIN', 'ADMINISTRATIVE_OPERATOR', 'ADMINISTRATIVE OPERATOR', 'ADMINISTRATIVE_SALES_EXECUTIVE', 'ADMINISTRATIVE SALES EXECUTIVE', 'ADMINISTRATIVE_SALES_OPERATOR', 'ADMINISTRATIVE SALES OPERATOR'),
+  hdfcMisUpload.single('file'),
+  bulkUploadHdfcMis
+);
 
 // ── POST /admin/commission-rule ──────────────────────────────────────────────
 router.post('/commission-rule', roleCheck('SUPER_ADMIN'), commissionRules, validate, productCtrl.setCommission);

@@ -5,7 +5,7 @@ import { useTheme, makeS } from "../../../contexts/ThemeContext";
 import { Icons } from "../../../components/Icon/PartnerIcons";
 import { FileText, FileEdit, Building2, Clock, Search, CheckCircle2, Sparkles, XCircle, Layers, Eye, Download, ShieldCheck, Zap, Loader2, UserCheck, UserPlus } from 'lucide-react';
 import {
-  MdSearch, MdFilterList, MdDownload, MdAdd, MdHourglassEmpty, MdTrackChanges,
+  MdSearch, MdFilterList, MdDownload, MdAdd, MdHourglassEmpty, MdTrackChanges, MdUploadFile,
   MdCheckCircle, MdCancel, MdChevronLeft, MdChevronRight, MdClose, MdMoreVert,
   MdVisibility, MdHistory, MdDelete, MdExpandMore, MdChevronRight as MdChevronRightIcon
 } from 'react-icons/md';
@@ -13,6 +13,7 @@ import { FaFileAlt, FaSlidersH } from 'react-icons/fa';
 import AdminDocumentVerificationModal from './AdminDocumentVerificationModal';
 import AssignSalesExecutiveModal from './AssignSalesExecutiveModal';
 import ExportApplicationsModal from '../../../components/Admin/ExportApplicationsModal';
+import HdfcMisUploadModal from '../../../components/Admin/HdfcMisUploadModal';
 import LoadingLogo from '../../../components/Loader/LoadingLogo';
 import { useAuthStore } from '../../../app/store/authStore';
 import { canExportData } from '../../../utils/subAdminUtils';
@@ -102,6 +103,7 @@ export default function ManageApplications() {
   const [appDetail, setAppDetail] = useState(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
+  const [isHdfcUploadOpen, setIsHdfcUploadOpen] = useState(false);
   const [timelines, setTimelines] = useState([]);
   const [superAdminRemark, setSuperAdminRemark] = useState("");
   const [submittingApprove, setSubmittingApprove] = useState(false);
@@ -737,6 +739,19 @@ export default function ManageApplications() {
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          {(isSuperAdmin || userRole === 'SUB_ADMIN' || userRole === 'ADMIN' || isAdministrativeOperatorUser) && (
+          <button
+            onClick={() => setIsHdfcUploadOpen(true)}
+            style={{
+              padding: '9px 16px', borderRadius: '10px', background: C.card, color: C.text,
+              border: `1px solid ${C.border}`, fontSize: '13px', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px'
+            }}
+          >
+            <MdUploadFile size={18} />
+            <span>Upload Bulk Application</span>
+          </button>
+          )}
+
           {canExport && (
           <button
             onClick={() => setIsExportModalOpen(true)}
@@ -2124,6 +2139,13 @@ export default function ManageApplications() {
           }}
         />
       )}
+
+      {/* HDFC MIS Bulk Upload Modal */}
+      <HdfcMisUploadModal
+        isOpen={isHdfcUploadOpen}
+        onClose={() => setIsHdfcUploadOpen(false)}
+        onUploaded={() => fetchApplications()}
+      />
 
       {/* Export Applications Modal */}
       <ExportApplicationsModal
