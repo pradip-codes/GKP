@@ -47,8 +47,8 @@ const ensureKycAppAccess = async (req, res, idOrNumber) => {
   const { rows } = await query(`
     SELECT 1
     FROM applications a
-    LEFT JOIN physical_application_details pad ON (pad.application_id = a.id OR pad.application_id::text = a.id::text)
-    LEFT JOIN banks b ON (b.id = a.bank_id OR b.id::text = a.bank_id::text)
+    LEFT JOIN physical_application_details pad ON pad.application_id = a.id
+    LEFT JOIN banks b ON b.id = a.bank_id
     WHERE (a.id::text = $1 OR a.application_number = $1)
       AND ${KYC_HDFC_BANK_SQL}
       AND ${KYC_HAS_LINK_SQL}
@@ -56,7 +56,7 @@ const ensureKycAppAccess = async (req, res, idOrNumber) => {
         EXISTS (
           SELECT 1 FROM admin_bank_assignments aba
           WHERE aba.admin_id = $2::uuid
-            AND (aba.bank_id = a.bank_id OR aba.bank_id::text = a.bank_id::text OR aba.bank_id = b.id)
+            AND (aba.bank_id = a.bank_id OR aba.bank_id = b.id)
         ) OR NOT EXISTS (
           SELECT 1 FROM admin_bank_assignments WHERE admin_id = $2::uuid
         )
@@ -151,7 +151,7 @@ const getKycApplications = async (req, res) => {
         EXISTS (
           SELECT 1 FROM admin_bank_assignments aba 
           WHERE aba.admin_id = $${paramIdx}::uuid 
-          AND (aba.bank_id = a.bank_id OR aba.bank_id::text = a.bank_id::text OR aba.bank_id = b.id)
+          AND (aba.bank_id = a.bank_id OR aba.bank_id = b.id)
         ) OR NOT EXISTS (
           SELECT 1 FROM admin_bank_assignments WHERE admin_id = $${paramIdx}::uuid
         )
@@ -241,8 +241,8 @@ const getKycApplications = async (req, res) => {
         COUNT(CASE WHEN LOWER(COALESCE(a.kyc_status, a.vkyc_status, 'pending')) IN ('verified', 'approved') THEN 1 END)::int as verified_kyc,
         COUNT(CASE WHEN LOWER(COALESCE(a.kyc_status, a.vkyc_status, 'pending')) = 'rejected' THEN 1 END)::int as rejected_kyc
       FROM applications a
-      LEFT JOIN physical_application_details pad ON (pad.application_id = a.id OR pad.application_id::text = a.id::text)
-      LEFT JOIN banks b ON (b.id = a.bank_id OR b.id::text = a.bank_id::text)
+      LEFT JOIN physical_application_details pad ON pad.application_id = a.id
+      LEFT JOIN banks b ON b.id = a.bank_id
       WHERE ${whereClause}
     `;
     const statsRes = await query(statsQuery, queryParams).catch(() => ({ rows: [{ total_kyc: 0, pending_kyc: 0, verified_kyc: 0, rejected_kyc: 0 }] }));
@@ -252,8 +252,8 @@ const getKycApplications = async (req, res) => {
     const countQuery = `
       SELECT COUNT(*)::int as total
       FROM applications a
-      LEFT JOIN physical_application_details pad ON (pad.application_id = a.id OR pad.application_id::text = a.id::text)
-      LEFT JOIN banks b ON (b.id = a.bank_id OR b.id::text = a.bank_id::text)
+      LEFT JOIN physical_application_details pad ON pad.application_id = a.id
+      LEFT JOIN banks b ON b.id = a.bank_id
       WHERE ${whereClause}
     `;
     const countRes = await query(countQuery, queryParams);
@@ -291,9 +291,9 @@ const getKycApplications = async (req, res) => {
         a.created_at,
         a.updated_at
       FROM applications a
-      LEFT JOIN physical_application_details pad ON (pad.application_id = a.id OR pad.application_id::text = a.id::text)
-      LEFT JOIN products p ON (p.id = a.product_id OR p.id::text = a.product_id::text)
-      LEFT JOIN banks b ON (b.id = a.bank_id OR b.id::text = a.bank_id::text)
+      LEFT JOIN physical_application_details pad ON pad.application_id = a.id
+      LEFT JOIN products p ON p.id = a.product_id
+      LEFT JOIN banks b ON b.id = a.bank_id
       LEFT JOIN users u ON u.id = a.partner_id
       LEFT JOIN employees e ON e.user_id = u.id
       WHERE ${whereClause}
@@ -355,9 +355,9 @@ const getKycApplicationById = async (req, res) => {
         b.name as bank_name,
         COALESCE(e.employee_id, u.employee_id, e.full_name, 'Direct') as referred_by
       FROM applications a
-      LEFT JOIN physical_application_details pad ON (pad.application_id = a.id OR pad.application_id::text = a.id::text)
-      LEFT JOIN products p ON (p.id = a.product_id OR p.id::text = a.product_id::text)
-      LEFT JOIN banks b ON (b.id = a.bank_id OR b.id::text = a.bank_id::text)
+      LEFT JOIN physical_application_details pad ON pad.application_id = a.id
+      LEFT JOIN products p ON p.id = a.product_id
+      LEFT JOIN banks b ON b.id = a.bank_id
       LEFT JOIN users u ON u.id = a.partner_id
       LEFT JOIN employees e ON e.user_id = u.id
       WHERE a.id::text = $1 OR a.application_number = $1
@@ -418,7 +418,7 @@ const getKycApplicationDocuments = async (req, res) => {
     const appRes = await query(`
       SELECT a.id, COALESCE(NULLIF(a.soft_approval_status, ''), NULLIF(pad.soft_approval_status, ''), 'PENDING') as soft_approval_status
       FROM applications a
-      LEFT JOIN physical_application_details pad ON (pad.application_id = a.id OR pad.application_id::text = a.id::text)
+      LEFT JOIN physical_application_details pad ON pad.application_id = a.id
       WHERE a.id::text = $1 OR a.application_number = $1
     `, [id]);
 
@@ -465,7 +465,7 @@ const verifyKycApplication = async (req, res) => {
     const appRes = await query(`
       SELECT a.id, a.kyc_status, COALESCE(NULLIF(a.soft_approval_status, ''), NULLIF(pad.soft_approval_status, ''), 'PENDING') as soft_approval_status
       FROM applications a
-      LEFT JOIN physical_application_details pad ON (pad.application_id = a.id OR pad.application_id::text = a.id::text)
+      LEFT JOIN physical_application_details pad ON pad.application_id = a.id
       WHERE a.id::text = $1 OR a.application_number = $1
     `, [id]);
 
@@ -532,7 +532,7 @@ const rejectKycApplication = async (req, res) => {
     const appRes = await query(`
       SELECT a.id, a.kyc_status, COALESCE(NULLIF(a.soft_approval_status, ''), NULLIF(pad.soft_approval_status, ''), 'PENDING') as soft_approval_status
       FROM applications a
-      LEFT JOIN physical_application_details pad ON (pad.application_id = a.id OR pad.application_id::text = a.id::text)
+      LEFT JOIN physical_application_details pad ON pad.application_id = a.id
       WHERE a.id::text = $1 OR a.application_number = $1
     `, [id]);
 
@@ -591,7 +591,7 @@ const requestInfoKycApplication = async (req, res) => {
     const appRes = await query(`
       SELECT a.id, a.kyc_status, COALESCE(NULLIF(a.soft_approval_status, ''), NULLIF(pad.soft_approval_status, ''), 'PENDING') as soft_approval_status
       FROM applications a
-      LEFT JOIN physical_application_details pad ON (pad.application_id = a.id OR pad.application_id::text = a.id::text)
+      LEFT JOIN physical_application_details pad ON pad.application_id = a.id
       WHERE a.id::text = $1 OR a.application_number = $1
     `, [id]);
 
@@ -665,7 +665,7 @@ const updateKycStageAndDetails = async (req, res) => {
         a.user_remark,
         COALESCE(NULLIF(a.soft_approval_status, ''), NULLIF(pad.soft_approval_status, ''), 'PENDING') as soft_approval_status
       FROM applications a
-      LEFT JOIN physical_application_details pad ON (pad.application_id = a.id OR pad.application_id::text = a.id::text)
+      LEFT JOIN physical_application_details pad ON pad.application_id = a.id
       WHERE a.id::text = $1 OR a.application_number = $1
     `, [id]);
 
