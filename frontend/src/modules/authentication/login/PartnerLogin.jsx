@@ -227,6 +227,17 @@ export default function PartnerLogin() {
   const [requireOtp, setRequireOtp] = useState(false);
   const [verifyChanceGiven, setVerifyChanceGiven] = useState(false);
 
+  // Show why the admin panel logged the user out (office location check)
+  useEffect(() => {
+    try {
+      const reason = sessionStorage.getItem('adminPresenceLogoutReason');
+      if (reason) {
+        setErr(reason);
+        sessionStorage.removeItem('adminPresenceLogoutReason');
+      }
+    } catch (e) { /* storage unavailable */ }
+  }, []);
+
   const clearLoginAttemptState = () => {
     setFailedAttempts(0);
     setLockoutTimer(0);

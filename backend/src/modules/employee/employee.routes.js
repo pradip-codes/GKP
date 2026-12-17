@@ -359,7 +359,7 @@ async function resolveEmployee(req, res, next) {
 
     if (rows.length === 0) {
       const userRole = String(req.user?.role || '').toUpperCase();
-      const isStaffUser = ['ADMIN', 'HR', 'SUPER_ADMIN', 'KYC_OPERATOR'].includes(userRole) || userRole.startsWith('HR_');
+      const isStaffUser = ['ADMIN', 'HR', 'SUPER_ADMIN', 'SUPERADMIN', 'SUB_ADMIN', 'KYC_OPERATOR'].includes(userRole) || userRole.startsWith('HR_');
       let attemptedEmpCode = null;
 
       // Staff accounts (ADMIN/HR/SUPER_ADMIN/operators) must NEVER go through
@@ -487,6 +487,11 @@ async function resolveEmployee(req, res, next) {
         ).catch(() => {});
         req.user.employee_id = req.employee.employee_id;
       }
+      return next();
+    }
+
+    if (['SUPER_ADMIN', 'SUPERADMIN', 'SUB_ADMIN'].includes(String(req.user?.role || '').toUpperCase())) {
+      req.employee = { id: null, user_id: req.user?.id || null, designation: req.user?.role || 'SUPER_ADMIN' };
       return next();
     }
 
@@ -1634,9 +1639,10 @@ router.get('/applications', async (req, res, next) => {
 // TC: own Team Leader + active TCs in the same team with today's performance
 router.get('/team', async (req, res, next) => {
   try {
-    const empId = req.employee.id;
-    const designation = req.employee.designation || '';
+    const empId = req.employee?.id || null;
+    const designation = req.employee?.designation || '';
     const desgUpper = String(designation).toUpperCase();
+    const isSuperAdmin = ['SUPER_ADMIN', 'SUPERADMIN', 'SUB_ADMIN'].includes(String(req.user?.role || '').toUpperCase());
 
     // --------------------------------------------------
     // SELECTED REPORTING DATE (IST)
@@ -1679,43 +1685,50 @@ router.get('/team', async (req, res, next) => {
 
       if (!employeeIds.length) return members;
 
-      const { rows: progressRows } = await query(
-        `SELECT
-           c.employee_id,
-           COALESCE(SUM(c.committed_count), 0)::int AS updated_total_tasks,
-           COALESCE(SUM(lp.completed_count), 0)::int AS updated_completed_tasks,
-           COALESCE(SUM(GREATEST(COALESCE(lp.completed_count, 0) - c.committed_count, 0)), 0)::int AS updated_extra_tasks,
-           COALESCE(
-             jsonb_agg(
-               jsonb_build_object(
-                 'bank_name', c.bank_name,
-                 'process_type', c.task_category,
-                 'process_detail', c.task_description,
-                 'total_tasks', c.committed_count,
-                 'completed_tasks', COALESCE(lp.completed_count, 0),
-                 'extra_tasks', GREATEST(COALESCE(lp.completed_count, 0) - c.committed_count, 0),
-                 'checkpoint', lp.checkpoint
-               )
-               ORDER BY c.created_at
-             ),
-             '[]'::jsonb
-           ) AS updated_task_details
-         FROM employee_task_commitments c
-         LEFT JOIN LATERAL (
-           SELECT
-             p.completed_count,
-             p.checkpoint
-           FROM employee_task_progress p
-           WHERE p.commitment_id = c.id
-             AND p.task_date = $1::date
-           ORDER BY p.submitted_at DESC
-           LIMIT 1
-         ) lp ON true
-         WHERE c.task_date = $1::date
-           AND c.employee_id = ANY($2::uuid[])
-         GROUP BY c.employee_id`,
-        [selectedDate, employeeIds]
-      );
+      let progressRows = [];
+      try {
+        const result = await query(
+          `SELECT
+             c.employee_id,
+             COALESCE(SUM(c.committed_count), 0)::int AS updated_total_tasks,
+             COALESCE(SUM(lp.completed_count), 0)::int AS updated_completed_tasks,
+             COALESCE(SUM(GREATEST(COALESCE(lp.completed_count, 0) - c.committed_count, 0)), 0)::int AS updated_extra_tasks,
+             COALESCE(
+               jsonb_agg(
+                 jsonb_build_object(
+                   'bank_name', c.bank_name,
+                   'process_type', c.task_category,
+                   'process_detail', c.task_description,
+                   'total_tasks', c.committed_count,
+                   'completed_tasks', COALESCE(lp.completed_count, 0),
+                   'extra_tasks', GREATEST(COALESCE(lp.completed_count, 0) - c.committed_count, 0),
+                   'checkpoint', lp.checkpoint
+                 )
+                 ORDER BY c.created_at
+               ),
+               '[]'::jsonb
+             ) AS updated_task_details
+           FROM employee_task_commitments c
+           LEFT JOIN LATERAL (
+             SELECT
+               p.completed_count,
+               p.checkpoint
+             FROM employee_task_progress p
+             WHERE p.commitment_id = c.id
+               AND p.task_date = $1::date
+             ORDER BY p.submitted_at DESC
+             LIMIT 1
+           ) lp ON true
+           WHERE c.task_date = $1::date
+             AND c.employee_id = ANY($2::uuid[])
+           GROUP BY c.employee_id`,
+          [selectedDate, employeeIds]
+        );
+        progressRows = result.rows || [];
+      } catch (progressErr) {
+        logger.warn('attachUpdatedTaskProgress query failed:', progressErr.message);
+        return members;
+      }
 
       const progressMap = new Map(
         progressRows.map(row => [String(row.employee_id), row])
@@ -1733,6 +1746,150 @@ router.get('/team', async (req, res, next) => {
         };
       });
     };
+
+    // --------------------------------------------------
+    // SUPER ADMIN — ORGANIZATION-WIDE TEAM DATA
+    // Handled before employee hierarchy/designation lookups so Super Admins
+    // and Sub Admins always receive the organization-wide overview.
+    // --------------------------------------------------
+    if (isSuperAdmin) {
+      const { rows: organizationRows } = await query(
+        `WITH selected_day AS (
+          SELECT $1::date AS report_date
+        ),
+        active_hierarchy AS (
+          SELECT DISTINCT ON (h.employee_id)
+            h.employee_id,
+            h.hierarchy_level,
+            h.branch_head_id,
+            h.senior_manager_id,
+            h.manager_id,
+            h.team_leader_id
+          FROM employee_hierarchy h
+          WHERE h.is_active = true
+          ORDER BY h.employee_id, h.updated_at DESC NULLS LAST
+        ),
+        attendance_today AS (
+          SELECT DISTINCT ON (a.employee_id)
+            a.employee_id,
+            a.status,
+            a.check_in_time,
+            a.check_out_time
+          FROM employee_attendance a
+          CROSS JOIN selected_day d
+          WHERE a.attendance_date = d.report_date
+          ORDER BY a.employee_id, a.check_in_time DESC NULLS LAST
+        ),
+        tasks_today AS (
+          SELECT
+            t.employee_id,
+            COUNT(*)::int AS assigned_tasks,
+            COUNT(*) FILTER (
+              WHERE LOWER(t.status) = 'completed'
+            )::int AS completed_tasks
+          FROM employee_tasks t
+          CROSS JOIN selected_day d
+          WHERE t.task_date = d.report_date
+          GROUP BY t.employee_id
+        ),
+        org_members AS (
+          SELECT
+            e.id,
+            e.full_name,
+            e.employee_id,
+            e.designation,
+            e.mobile_number,
+            COALESCE(
+              NULLIF(TRIM(e.branch_office), ''),
+              NULLIF(TRIM(c.branch_office), '')
+            ) AS branch_code,
+            CASE REPLACE(COALESCE(
+              NULLIF(UPPER(TRIM(h.hierarchy_level)), ''),
+              CASE
+                WHEN e.designation ILIKE '%branch head%' THEN 'BRANCH_HEAD'
+                WHEN e.designation ILIKE '%senior manager%' THEN 'SENIOR_MANAGER'
+                WHEN e.designation ILIKE '%team leader%' OR UPPER(TRIM(e.designation)) = 'TL' THEN 'TEAM_LEADER'
+                WHEN e.designation ILIKE '%telecaller%' OR UPPER(TRIM(e.designation)) = 'TC' THEN 'TC'
+                WHEN UPPER(TRIM(e.designation)) = 'MANAGER' OR (e.designation ILIKE '%manager%' AND e.designation NOT ILIKE '%hr%' AND e.designation NOT ILIKE '%human resource%') THEN 'MANAGER'
+              END,
+              ''
+            ), ' ', '_')
+              WHEN 'TL' THEN 'TEAM_LEADER'
+              WHEN 'TELECALLER' THEN 'TC'
+              ELSE NULLIF(REPLACE(COALESCE(
+                NULLIF(UPPER(TRIM(h.hierarchy_level)), ''),
+                CASE
+                  WHEN e.designation ILIKE '%branch head%' THEN 'BRANCH_HEAD'
+                  WHEN e.designation ILIKE '%senior manager%' THEN 'SENIOR_MANAGER'
+                  WHEN e.designation ILIKE '%team leader%' OR UPPER(TRIM(e.designation)) = 'TL' THEN 'TEAM_LEADER'
+                  WHEN e.designation ILIKE '%telecaller%' OR UPPER(TRIM(e.designation)) = 'TC' THEN 'TC'
+                  WHEN UPPER(TRIM(e.designation)) = 'MANAGER' OR (e.designation ILIKE '%manager%' AND e.designation NOT ILIKE '%hr%' AND e.designation NOT ILIKE '%human resource%') THEN 'MANAGER'
+                END,
+                ''
+              ), ' ', '_'), '')
+            END AS hierarchy_level,
+            h.branch_head_id,
+            h.senior_manager_id,
+            h.manager_id,
+            h.team_leader_id
+          FROM employees e
+          LEFT JOIN users u ON u.id = e.user_id
+          LEFT JOIN active_hierarchy h ON h.employee_id = e.id
+          LEFT JOIN employee_candidates c ON c.id = e.candidate_id
+          WHERE (
+            UPPER(COALESCE(e.employee_status, 'ACTIVE')) = 'ACTIVE'
+            OR UPPER(COALESCE(e.activation_status, '')) IN ('APPROVED', 'ACTIVE')
+          )
+            AND UPPER(COALESCE(e.employee_status, '')) NOT IN ('TERMINATED', 'INACTIVE', 'SUSPENDED', 'RESIGNED', 'REJECTED')
+            AND (u.role IS NULL OR UPPER(u.role) = 'EMPLOYEE' OR h.employee_id IS NOT NULL)
+            AND COALESCE(e.designation, '') NOT ILIKE '%HR%'
+            AND COALESCE(e.designation, '') NOT ILIKE '%Human Resource%'
+        )
+        SELECT
+          e.id,
+          e.full_name,
+          e.employee_id,
+          e.employee_id AS employee_code,
+          e.designation,
+          e.mobile_number,
+          e.branch_code,
+          e.hierarchy_level,
+          e.branch_head_id,
+          e.senior_manager_id,
+          e.manager_id,
+          e.team_leader_id,
+          COALESCE(a.status, 'NOT_MARKED') AS attendance_status,
+          a.check_in_time,
+          a.check_out_time,
+          COALESCE(t.assigned_tasks, 0)::int AS assigned_tasks,
+          COALESCE(t.completed_tasks, 0)::int AS completed_tasks
+        FROM org_members e
+        LEFT JOIN attendance_today a ON a.employee_id = e.id
+        LEFT JOIN tasks_today t ON t.employee_id = e.id
+        ORDER BY
+          CASE e.hierarchy_level
+            WHEN 'BRANCH_HEAD' THEN 1
+            WHEN 'SENIOR_MANAGER' THEN 2
+            WHEN 'MANAGER' THEN 3
+            WHEN 'TEAM_LEADER' THEN 4
+            WHEN 'TC' THEN 5
+            ELSE 6
+          END,
+          e.full_name ASC`,
+        [selectedDate]
+      );
+
+      const enrichedOrganizationRows =
+        await attachUpdatedTaskProgress(organizationRows);
+
+      return res.json({
+        success: true,
+        is_super_admin_view: true,
+        designation: req.user?.role || 'Super Admin',
+        today: selectedDate,
+        organization_team: enrichedOrganizationRows
+      });
+    }
 
 
     // --------------------------------------------------
@@ -1847,6 +2004,11 @@ router.get('/team', async (req, res, next) => {
       }
     };
 
+    // Remaining hierarchy levels require an employee row
+    if (!empId) {
+      return res.status(404).json({ success: false, message: 'Employee profile record not found' });
+    }
+
     const { rows: ownHRows } = await query(
       `SELECT
         hierarchy_level,
@@ -1862,10 +2024,6 @@ router.get('/team', async (req, res, next) => {
 
     const ownH = ownHRows[0] || {};
     const hLevel = String(ownH.hierarchy_level || '').toUpperCase();
-
-    // Super Admins always get the organization-wide view, even when their linked
-    // employees profile carries a TC / Team Leader designation.
-    const isSuperAdmin = String(req.user?.role || '').toUpperCase() === 'SUPER_ADMIN';
 
     const isTC = !isSuperAdmin && (
       hLevel === 'TC' ||
@@ -2252,132 +2410,6 @@ router.get('/team', async (req, res, next) => {
         downline: await fetchFullDownline()
       });
     }
-
-    // --------------------------------------------------
-    // SUPER ADMIN — ORGANIZATION-WIDE TEAM DATA
-    // --------------------------------------------------
-    if (isSuperAdmin) {
-      // Employees without an active employee_hierarchy row are still listed; their
-      // level is derived from the designation, like the Team Hierarchy Tree does.
-      const { rows: organizationRows } = await query(
-        `WITH selected_day AS (
-          SELECT $1::date AS report_date
-        ),
-        active_hierarchy AS (
-          SELECT DISTINCT ON (h.employee_id)
-            h.employee_id,
-            h.hierarchy_level,
-            h.branch_head_id,
-            h.senior_manager_id,
-            h.manager_id,
-            h.team_leader_id
-          FROM employee_hierarchy h
-          WHERE h.is_active = true
-          ORDER BY h.employee_id, h.updated_at DESC NULLS LAST
-        ),
-        attendance_today AS (
-          SELECT DISTINCT ON (a.employee_id)
-            a.employee_id,
-            a.status,
-            a.check_in_time,
-            a.check_out_time
-          FROM employee_attendance a
-          CROSS JOIN selected_day d
-          WHERE a.attendance_date = d.report_date
-          ORDER BY a.employee_id, a.check_in_time DESC NULLS LAST
-        ),
-        tasks_today AS (
-  SELECT
-    t.employee_id,
-    COUNT(*)::int AS assigned_tasks,
-    COUNT(*) FILTER (
-      WHERE LOWER(t.status) = 'completed'
-    )::int AS completed_tasks
-  FROM employee_tasks t
-  CROSS JOIN selected_day d
-  WHERE t.task_date = d.report_date
-  GROUP BY t.employee_id
-),
-        org_members AS (
-          SELECT
-            e.id,
-            e.full_name,
-            e.employee_id,
-            e.designation,
-            e.mobile_number,
-            COALESCE(
-              NULLIF(TRIM(e.branch_office), ''),
-              NULLIF(TRIM(c.branch_office), '')
-            ) AS branch_code,
-            COALESCE(
-              NULLIF(UPPER(TRIM(h.hierarchy_level)), ''),
-              CASE
-                WHEN e.designation ILIKE '%branch head%' THEN 'BRANCH_HEAD'
-                WHEN e.designation ILIKE '%senior manager%' THEN 'SENIOR_MANAGER'
-                WHEN UPPER(TRIM(e.designation)) = 'MANAGER' THEN 'MANAGER'
-                WHEN e.designation ILIKE '%team leader%'
-                  OR UPPER(TRIM(e.designation)) = 'TL' THEN 'TEAM_LEADER'
-                WHEN e.designation ILIKE '%telecaller%'
-                  OR UPPER(TRIM(e.designation)) = 'TC' THEN 'TC'
-              END
-            ) AS hierarchy_level,
-            h.branch_head_id,
-            h.senior_manager_id,
-            h.manager_id,
-            h.team_leader_id
-          FROM employees e
-          LEFT JOIN active_hierarchy h ON h.employee_id = e.id
-          LEFT JOIN employee_candidates c ON c.id = e.candidate_id
-          WHERE UPPER(COALESCE(e.employee_status, 'ACTIVE')) = 'ACTIVE'
-        )
-        SELECT
-          e.id,
-          e.full_name,
-          e.employee_id,
-          e.employee_id AS employee_code,
-          e.designation,
-          e.mobile_number,
-          e.branch_code,
-          e.hierarchy_level,
-          e.branch_head_id,
-          e.senior_manager_id,
-          e.manager_id,
-          e.team_leader_id,
-          COALESCE(a.status, 'NOT_MARKED') AS attendance_status,
-          a.check_in_time,
-          a.check_out_time,
-          COALESCE(t.assigned_tasks, 0)::int AS assigned_tasks,
-          COALESCE(t.completed_tasks, 0)::int AS completed_tasks
-        FROM org_members e
-        LEFT JOIN attendance_today a ON a.employee_id = e.id
-        LEFT JOIN tasks_today t ON t.employee_id = e.id
-        ORDER BY
-          CASE e.hierarchy_level
-            WHEN 'BRANCH_HEAD' THEN 1
-            WHEN 'SENIOR_MANAGER' THEN 2
-            WHEN 'MANAGER' THEN 3
-            WHEN 'TEAM_LEADER' THEN 4
-            WHEN 'TL' THEN 4
-            WHEN 'TC' THEN 5
-            WHEN 'TELECALLER' THEN 5
-            ELSE 6
-          END,
-          e.full_name ASC`,
-        [selectedDate]
-      );
-
-      const enrichedOrganizationRows =
-        await attachUpdatedTaskProgress(organizationRows);
-
-      return res.json({
-        success: true,
-        is_super_admin_view: true,
-        designation: 'Super Admin',
-        today: selectedDate,
-        organization_team: enrichedOrganizationRows
-      });
-    }
-
 
     // --------------------------------------------------
     // SENIOR MANAGER-SPECIFIC MY TEAM VIEW

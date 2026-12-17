@@ -68,7 +68,7 @@ async function requireDayUnlocked(req, res, next) {
 
     const role = (user.role || '').toUpperCase();
     // Allow super admins and admins to bypass attendance lock if reviewing panels
-    if (role === 'SUPER_ADMIN' || role === 'ADMIN') {
+    if (['SUPER_ADMIN', 'SUPERADMIN', 'SUB_ADMIN', 'ADMIN'].includes(role)) {
       return next();
     }
 

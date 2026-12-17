@@ -119,6 +119,7 @@ export default function EmployeeManagement() {
   const [organizationTeam, setOrganizationTeam] = useState([]);
   const [loadingOrganizationTeam, setLoadingOrganizationTeam] = useState(false);
   const [organizationTeamError, setOrganizationTeamError] = useState('');
+  const [orgDate, setOrgDate] = useState(() => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }));
 
   const [orgExpanded, setOrgExpanded] = useState({});
   const [selectedOrgBranch, setSelectedOrgBranch] = useState(null);
@@ -1715,12 +1716,14 @@ Generated On        : ${new Date().toLocaleString()}
     }
   };
 
-  const fetchOrganizationTeam = async () => {
+  const fetchOrganizationTeam = async (dateOverride = orgDate) => {
     setLoadingOrganizationTeam(true);
     setOrganizationTeamError('');
 
     try {
-      const res = await api.get('/employee/team');
+      const res = await api.get('/employee/team', {
+        params: dateOverride ? { date: dateOverride } : undefined
+      });
 
       if (res.data?.success && res.data?.is_super_admin_view) {
         setOrganizationTeam(res.data.organization_team || []);
@@ -1783,13 +1786,13 @@ Generated On        : ${new Date().toLocaleString()}
   useEffect(() => {
     if (activeTab === 'hierarchy') {
       if (isSuperAdmin) {
-        fetchOrganizationTeam();
+        fetchOrganizationTeam(orgDate);
       }
       if (allEmployees.length === 0) {
         fetchAllEmployeesLite();
       }
     }
-  }, [activeTab]);
+  }, [activeTab, isSuperAdmin, orgDate]);
 
   const handleActivateEmployee = async (empId, currentActivation) => {
     const isActivating = String(currentActivation || '').toUpperCase() !== 'APPROVED';
@@ -3037,10 +3040,23 @@ Generated On        : ${new Date().toLocaleString()}
             setOrgSearchTerm('');
           };
 
+          const normalizeOrgLevel = (emp) => {
+            const raw = String(emp?.hierarchy_level || '').trim().toUpperCase().replace(/\s+/g, '_');
+            if (raw === 'TL') return 'TEAM_LEADER';
+            if (raw === 'TELECALLER') return 'TC';
+            if (raw) return raw;
+            const desg = String(emp?.designation || '').trim().toUpperCase();
+            if (desg.includes('BRANCH HEAD')) return 'BRANCH_HEAD';
+            if (desg.includes('SENIOR MANAGER')) return 'SENIOR_MANAGER';
+            if (desg.includes('TEAM LEADER') || desg === 'TL') return 'TEAM_LEADER';
+            if (desg.includes('TELECALLER') || desg === 'TC') return 'TC';
+            if (desg.includes('MANAGER') && !desg.includes('HR')) return 'MANAGER';
+            return '';
+          };
+
           const getOrgMembers = (role, parentId = null) => {
           return organizationTeam.filter(emp => {
-            const rawLevel = String(emp.hierarchy_level || '').toUpperCase();
-            const level = rawLevel === 'TL' ? 'TEAM_LEADER' : rawLevel === 'TELECALLER' ? 'TC' : rawLevel;
+            const level = normalizeOrgLevel(emp);
 
             if (level !== role) return false;
 
@@ -3090,7 +3106,7 @@ Generated On        : ${new Date().toLocaleString()}
 
         const getOrgBranchHead = (branch) => {
           return getOrgBranchEmployees(branch).find(
-            emp => String(emp.hierarchy_level || '').toUpperCase() === 'BRANCH_HEAD'
+            emp => normalizeOrgLevel(emp) === 'BRANCH_HEAD'
           ) || null;
         };
 
@@ -3099,7 +3115,7 @@ Generated On        : ${new Date().toLocaleString()}
           const branchHead = getOrgBranchHead(branch);
 
           const branchSeniorManagers = employees.filter(
-            emp => String(emp.hierarchy_level || '').toUpperCase() === 'SENIOR_MANAGER'
+            emp => normalizeOrgLevel(emp) === 'SENIOR_MANAGER'
           );
           if (!branchHead) return branchSeniorManagers;
 
@@ -3136,7 +3152,7 @@ Generated On        : ${new Date().toLocaleString()}
           <div style={{ color: '#DC2626', fontSize: '13px', marginBottom: '16px' }}>
             Could not load organization team: {organizationTeamError}{' '}
             <button
-              onClick={fetchOrganizationTeam}
+              onClick={() => fetchOrganizationTeam(orgDate)}
               style={{ background: 'none', border: 'none', color: C.teal, fontWeight: 700, cursor: 'pointer' }}
             >
               Retry
@@ -3198,6 +3214,9 @@ Generated On        : ${new Date().toLocaleString()}
                           resetOrgDrilldown();
                           setSelectedOrgBranch(null);
                           setShowDetailedTeamOverview(true);
+                          if (organizationTeam.length === 0 && !loadingOrganizationTeam) {
+                            fetchOrganizationTeam(orgDate);
+                          }
                         }}
                         style={{
                           background: C.teal,
@@ -3231,24 +3250,56 @@ Generated On        : ${new Date().toLocaleString()}
                           </p>
                         </div>
 
-                        <button
-                          onClick={() => {
-                            setShowDetailedTeamOverview(false);
-                            resetOrgDrilldown();
-                            setSelectedOrgBranch(null);
-                          }}
-                          style={{
-                            background: C.bgSecondary,
-                            color: C.text,
-                            border: `1px solid ${C.border}`,
-                            borderRadius: '8px',
-                            padding: '9px 14px',
-                            cursor: 'pointer',
-                            fontWeight: 600
-                          }}
-                        >
-                          Back
-                        </button>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                          <input
+                            type="date"
+                            value={orgDate}
+                            onChange={e => setOrgDate(e.target.value)}
+                            style={{
+                              background: C.bgSecondary,
+                              color: C.text,
+                              border: `1px solid ${C.border}`,
+                              borderRadius: '8px',
+                              padding: '7px 10px',
+                              fontSize: '12px',
+                              fontWeight: 600
+                            }}
+                          />
+                          <button
+                            onClick={() => fetchOrganizationTeam(orgDate)}
+                            disabled={loadingOrganizationTeam}
+                            style={{
+                              background: C.bgSecondary,
+                              color: C.teal,
+                              border: `1px solid ${C.border}`,
+                              borderRadius: '8px',
+                              padding: '8px 12px',
+                              cursor: loadingOrganizationTeam ? 'wait' : 'pointer',
+                              fontWeight: 700,
+                              fontSize: '12px'
+                            }}
+                          >
+                            {loadingOrganizationTeam ? 'Loading...' : 'Refresh'}
+                          </button>
+                          <button
+                            onClick={() => {
+                              setShowDetailedTeamOverview(false);
+                              resetOrgDrilldown();
+                              setSelectedOrgBranch(null);
+                            }}
+                            style={{
+                              background: C.bgSecondary,
+                              color: C.text,
+                              border: `1px solid ${C.border}`,
+                              borderRadius: '8px',
+                              padding: '9px 14px',
+                              cursor: 'pointer',
+                              fontWeight: 600
+                            }}
+                          >
+                            Back
+                          </button>
+                        </div>
                       </div>
 
                       {orgTeamStatus || (
@@ -3468,11 +3519,15 @@ Generated On        : ${new Date().toLocaleString()}
                                                 </td>
 
                                                 <td style={{ padding: '12px' }}>
-                                                  {manager.updated_total_tasks ?? manager.assigned_tasks ?? 0}
+                                                  {(manager.updated_total_tasks || 0) > 0
+                                                    ? manager.updated_total_tasks
+                                                    : (manager.assigned_tasks ?? 0)}
                                                 </td>
 
                                                 <td style={{ padding: '12px', color: '#059669', fontWeight: 700 }}>
-                                                  {manager.updated_completed_tasks ?? manager.completed_tasks ?? 0}
+                                                  {(manager.updated_total_tasks || 0) > 0 || (manager.updated_completed_tasks || 0) > 0
+                                                    ? (manager.updated_completed_tasks ?? 0)
+                                                    : (manager.completed_tasks ?? 0)}
                                                   <ExtraTasksBadge extra={manager.updated_extra_tasks ?? manager.extra_tasks} />
                                                 </td>
 
@@ -8479,6 +8534,7 @@ const OrgHierarchyTable = ({
                   <strong>{member.full_name || '—'}</strong>
                   <div style={{ fontSize: '10px', color: C.textMid, marginTop: '3px' }}>
                     {member.employee_code || member.employee_id || '—'}
+                    {(member.designation || member.hierarchy_level) ? ` · ${member.designation || String(member.hierarchy_level).replace(/_/g, ' ')}` : ''}
                   </div>
                 </td>
 
@@ -8499,11 +8555,15 @@ const OrgHierarchyTable = ({
                 </td>
 
                 <td style={{ padding: '12px' }}>
-                  {member.updated_total_tasks ?? member.assigned_tasks ?? 0}
+                  {(member.updated_total_tasks || 0) > 0
+                    ? member.updated_total_tasks
+                    : (member.assigned_tasks ?? 0)}
                 </td>
 
                 <td style={{ padding: '12px', color: '#059669', fontWeight: 700 }}>
-                  {member.updated_completed_tasks ?? member.completed_tasks ?? 0}
+                  {(member.updated_total_tasks || 0) > 0 || (member.updated_completed_tasks || 0) > 0
+                    ? (member.updated_completed_tasks ?? 0)
+                    : (member.completed_tasks ?? 0)}
                   <ExtraTasksBadge extra={member.updated_extra_tasks ?? member.extra_tasks} />
                 </td>
 
