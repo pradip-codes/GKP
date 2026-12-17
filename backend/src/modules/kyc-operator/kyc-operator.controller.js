@@ -26,16 +26,29 @@ const KYC_LINK_VALUE_SQL = `(CASE
 END)`;
 const KYC_HAS_LINK_SQL = `(${KYC_LINK_VALUE_SQL} <> '')`;
 
-// ── KYC queue eligibility (Final form) ──────────────────────────────────────────────────────────────
-// FINAL CARD APPROVE (final_status) = 'in process' AND CURRENT STAGE (in_process_stage) is
-// 'Pending for Bio KYC' or 'Pending for VKYC/SVKYC'.
-// Same precedence as the CRM queue's final_card_approve_status (physical details first, then application)
-const KYC_FINAL_STATUS_SQL = `LOWER(TRIM(CASE WHEN pad.application_id IS NOT NULL THEN COALESCE(NULLIF(to_jsonb(pad)->>'final_status', ''), '') ELSE COALESCE(NULLIF(to_jsonb(a)->>'final_status', ''), '') END))`;
+// ── KYC queue eligibility (Final form + VKYC link) ──────────────────────────────────────────────────
+// Non-finalized HDFC applications where:
+//   1. A valid VKYC link exists, OR
+//   2. FINAL CARD APPROVE (final_status) = 'in process' with CURRENT STAGE pending Bio/VKYC or KYC STAGE pending/link-sent, OR
+//   3. CURRENT STAGE (in_process_stage) is Pending for Bio KYC / VKYC/SVKYC.
+const KYC_FINAL_STATUS_SQL = `LOWER(TRIM(CASE WHEN LOWER(TRIM(COALESCE(to_jsonb(pad)->>'final_status', ''))) NOT IN ('', 'none', 'na', 'n/a', 'null') THEN to_jsonb(pad)->>'final_status' WHEN LOWER(TRIM(COALESCE(to_jsonb(a)->>'final_status', ''))) NOT IN ('', 'none', 'na', 'n/a', 'null') THEN to_jsonb(a)->>'final_status' ELSE '' END))`;
 const KYC_CURRENT_STAGE_SQL = `LOWER(TRIM(COALESCE(NULLIF(to_jsonb(a)->>'in_process_stage', ''), NULLIF(to_jsonb(pad)->>'in_process_stage', ''), '')))`;
+// Remark & Stage Tracking form → KYC STAGE (HDFC options include "VKYC Pending" / "BIO Pending")
+const KYC_REMARK_STAGE_SQL = `LOWER(TRIM(COALESCE(NULLIF(a.kyc_stage, ''), NULLIF(pad.kyc_stage, ''), NULLIF(a.vkyc_stage, ''), NULLIF(a.vkyc_status, ''), NULLIF(pad.vkyc_stage, ''), '')))`;
+const KYC_NOT_FINALIZED_SQL = `(
+  ${KYC_FINAL_STATUS_SQL} NOT IN ('approve', 'approved', 'final card approve', 'final card approved', 'decline', 'declined', 'rejected')
+  AND ${KYC_FINAL_STATUS_SQL} NOT LIKE '%approve%'
+  AND ${KYC_FINAL_STATUS_SQL} NOT LIKE '%decline%'
+  AND ${KYC_FINAL_STATUS_SQL} NOT LIKE '%reject%'
+  AND LOWER(COALESCE(a.status::text, '')) NOT IN ('approved', 'rejected', 'declined', 'cancelled', 'canceled', 'disbursed', 'sanctioned')
+)`;
 const KYC_ELIGIBLE_STAGE_SQL = `(
-  ${KYC_FINAL_STATUS_SQL} IN ('in process', 'in_process', 'inprocess')
-  AND ${KYC_CURRENT_STAGE_SQL} LIKE '%pending%'
-  AND (${KYC_CURRENT_STAGE_SQL} LIKE '%bio%' OR ${KYC_CURRENT_STAGE_SQL} LIKE '%vkyc%')
+  ${KYC_NOT_FINALIZED_SQL}
+  AND (
+    ${KYC_HAS_LINK_SQL}
+    OR (${KYC_CURRENT_STAGE_SQL} LIKE '%pending%' AND (${KYC_CURRENT_STAGE_SQL} LIKE '%bio%' OR ${KYC_CURRENT_STAGE_SQL} LIKE '%vkyc%'))
+    OR (${KYC_FINAL_STATUS_SQL} IN ('in process', 'in_process', 'inprocess') AND ${KYC_REMARK_STAGE_SQL} IN ('vkyc pending', 'bio pending', 'svkyc pending', 'vkyc link send', 'bio link send', 'id-com pending'))
+  )
 )`;
 // JS twin of the SQL rule (used to validate operator input before saving)
 const isValidKycLink = (v) => /^https?:\/\/\S+$/i.test(String(v || '').trim());

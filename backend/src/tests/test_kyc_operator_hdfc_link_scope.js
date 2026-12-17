@@ -22,12 +22,26 @@ const linkValue = (a = {}, pad = {}) => {
   return '';
 };
 const isHdfc = (a = {}, b = {}) => [b.short_code, b.name].some(v => String(v || '').toLowerCase().includes('hdfc'));
-// Mirrors KYC_ELIGIBLE_STAGE_SQL: FINAL CARD APPROVE = in process AND CURRENT STAGE pending Bio KYC / VKYC/SVKYC
-// (final_status: physical details first when a pad row exists, then application)
+// Mirrors KYC_ELIGIBLE_STAGE_SQL: non-finalized HDFC app with valid VKYC link OR pending Bio/VKYC stage
+const normEmpty = (v) => {
+  const s = String(v || '').trim().toLowerCase();
+  return ['none', 'na', 'n/a', 'null'].includes(s) ? '' : s;
+};
 const isKycStage = (a = {}, pad = null) => {
-  const fs = String((pad ? pad.final_status : a.final_status) || '').trim().toLowerCase();
+  const fs = normEmpty(pad?.final_status) || normEmpty(a.final_status);
+  const appStatus = String(a.status || '').trim().toLowerCase();
+  const isNotFinalized = !['approve', 'approved', 'final card approve', 'final card approved', 'decline', 'declined', 'rejected'].includes(fs)
+    && !fs.includes('approve') && !fs.includes('decline') && !fs.includes('reject')
+    && !['approved', 'rejected', 'declined', 'cancelled', 'canceled', 'disbursed', 'sanctioned'].includes(appStatus);
+  const hasValidVkycLink = [a.vkyc_link, a.vkyc_url, pad?.vkyc_url, a.metadata?.vkyc_url, a.metadata?.vkyc_link]
+    .some(v => /^https?:\/\/\S+$/i.test(String(v || '').trim()));
   const st = String(a.in_process_stage || (pad && pad.in_process_stage) || '').trim().toLowerCase();
-  return ['in process', 'in_process', 'inprocess'].includes(fs) && st.includes('pending') && (st.includes('bio') || st.includes('vkyc'));
+  const ks = String(a.kyc_stage || (pad && pad.kyc_stage) || a.vkyc_stage || a.vkyc_status || '').trim().toLowerCase();
+  return isNotFinalized && (
+    hasValidVkycLink
+    || (st.includes('pending') && (st.includes('bio') || st.includes('vkyc')))
+    || (['in process', 'in_process', 'inprocess'].includes(fs) && ['vkyc pending', 'bio pending', 'svkyc pending', 'vkyc link send', 'bio link send', 'id-com pending'].includes(ks))
+  );
 };
 const inQueue = (a, b, pad) => isHdfc(a, b) && isKycStage(a, pad);
 
@@ -42,10 +56,18 @@ const cases = [
   ['HDFC, in process but no stage', { final_status: 'in process' }, null, hdfc, false],
   ['HDFC, approve + Pending for Bio KYC (goes to Card Activation)', { final_status: 'approve', in_process_stage: 'Pending for Bio KYC' }, null, hdfc, false],
   ['HDFC, decline + Pending for VKYC/SVKYC', { final_status: 'decline', in_process_stage: 'Pending for VKYC/SVKYC' }, null, hdfc, false],
-  ['HDFC, VKYC link but Final Card Approve None', { final_status: 'None', vkyc_url: 'https://capture.vkyc.hdfc.bank.in/v2/x' }, null, hdfc, false],
+  ['HDFC, VKYC link with Final Card Approve None -> shown', { final_status: 'None', vkyc_url: 'https://capture.vkyc.hdfc.bank.in/v2/x' }, null, hdfc, true],
+  ['HDFC, VKYC link with empty pad.final_status and a.final_status in process -> shown', { final_status: 'in process', vkyc_url: 'https://capture.vkyc.hdfc.bank.in/v2/x' }, { final_status: '' }, hdfc, true],
+  ['HDFC, empty pad.final_status falls back to a.final_status in process + Pending for Bio KYC -> shown', { final_status: 'in process', in_process_stage: 'Pending for Bio KYC' }, { final_status: 'None' }, hdfc, true],
+  ['HDFC, in process + Remark KYC Stage "VKYC Link Send" -> shown', { final_status: 'in process', kyc_stage: 'VKYC Link Send' }, null, hdfc, true],
+  ['HDFC, VKYC link but Final Card Approve approve -> hidden', { final_status: 'approve', vkyc_url: 'https://capture.vkyc.hdfc.bank.in/v2/x' }, null, hdfc, false],
   ['HDFC APP2026121542502 in process + Pending for VKYC/SVKYC', { app_number: 'APP2026121542502', final_status: 'in process', in_process_stage: 'Pending for VKYC/SVKYC' }, null, hdfc, true],
   ['HDFC APP2026121542441 in process + Pending for Bio KYC', { app_number: 'APP2026121542441', final_status: 'in process', in_process_stage: 'Pending for Bio KYC' }, null, hdfc, true],
   ['HDFC APP2026121542441 approve', { app_number: 'APP2026121542441', final_status: 'approve' }, null, hdfc, false],
+  ['HDFC, in process + Remark KYC Stage "VKYC Pending" (no Current Stage)', { final_status: 'in process', kyc_stage: 'VKYC Pending' }, null, hdfc, true],
+  ['HDFC, in process + Remark KYC Stage "BIO Pending"', { final_status: 'in process', kyc_stage: 'BIO Pending' }, null, hdfc, true],
+  ['HDFC, in process + Remark KYC Stage "VKYC Complete"', { final_status: 'in process', kyc_stage: 'VKYC Complete' }, null, hdfc, false],
+  ['HDFC, approve + Remark KYC Stage "VKYC Pending"', { final_status: 'approve', kyc_stage: 'VKYC Pending' }, null, hdfc, false],
   ['SBI, in process + Pending for Bio KYC (must NOT show)', { final_status: 'in process', in_process_stage: 'Pending for Bio KYC' }, null, sbi, false],
 ];
 for (const [name, a, pad, b, expected] of cases) {
@@ -66,6 +88,7 @@ assert(!/approval income 25k|approval nsdp cibil base|ipa approval cibil/i.test(
 assert(!/LIKE '%sbi%'/i.test(listFn), 'no SBI branch in list');
 assert(src.includes('KYC_URL_REGEX_SQL'), 'regex for valid URL must be defined');
 assert(src.includes("to_jsonb(a)->>'vkyc_executive_code'"), 'vkyc_executive_code must be queried with to_jsonb');
+assert(src.includes('KYC_NOT_FINALIZED_SQL') && src.includes('KYC_HAS_LINK_SQL'), 'kyc-operator must use non-finalized + link/pending-stage rule');
 // Regression: applications.bank_name does not exist in the production DB (caused 'column a.bank_name does not exist')
 const hdfcSqlStart = src.indexOf('const KYC_HDFC_BANK_SQL');
 const hdfcSql = src.slice(hdfcSqlStart, src.indexOf('`;', hdfcSqlStart));
