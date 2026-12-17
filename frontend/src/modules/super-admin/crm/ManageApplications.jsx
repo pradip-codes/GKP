@@ -6,6 +6,7 @@ import AdminDocumentVerificationModal from '../../admin/reports/AdminDocumentVer
 import AssignSalesExecutiveModal from '../../admin/reports/AssignSalesExecutiveModal';
 import ExportApplicationsModal from '../../../components/Admin/ExportApplicationsModal';
 import HdfcMisUploadModal from '../../../components/Admin/HdfcMisUploadModal';
+import BulkApplicationUploadModal from '../../../components/Admin/BulkApplicationUploadModal';
 import { ShieldCheck, Zap, Loader2, UserCheck, CheckCircle2, UserPlus } from 'lucide-react';
 import { 
   MdSearch, MdFilterList, MdCheckCircle, MdBlock, 
@@ -77,6 +78,7 @@ export default function ManageApplications() {
   const [loading, setLoading] = useState(true);
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
   const [isHdfcUploadOpen, setIsHdfcUploadOpen] = useState(false);
+  const [isBulkUploadOpen, setIsBulkUploadOpen] = useState(false);
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
   const [totalPages, setTotalPages] = useState(1);
@@ -622,7 +624,7 @@ export default function ManageApplications() {
 
           {canUploadHdfcMis && (
           <button
-            onClick={() => setIsHdfcUploadOpen(true)}
+            onClick={() => setIsBulkUploadOpen(true)}
             style={{
               padding: '9px 16px', borderRadius: '10px', background: C.card, color: C.text,
               border: `1px solid ${C.border}`, fontSize: '13px', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px'
@@ -1618,6 +1620,16 @@ export default function ManageApplications() {
             fetchApplications();
           }}
         />
+      )}
+
+      {/* BULK APPLICATION UPDATE (match by Application ID) */}
+      {canUploadHdfcMis && (
+      <BulkApplicationUploadModal
+        isOpen={isBulkUploadOpen}
+        onClose={() => setIsBulkUploadOpen(false)}
+        onUploaded={() => fetchApplications()}
+        onOpenHdfcMis={() => { setIsBulkUploadOpen(false); setIsHdfcUploadOpen(true); }}
+      />
       )}
 
       {/* HDFC MIS BULK UPLOAD MODAL */}

@@ -132,7 +132,10 @@ async function parseWorkbook(buffer) {
     const vals = [];
     for (let c = 1; c <= row.cellCount; c++) {
       const v = row.getCell(c).value;
-      if (v && typeof v === 'object') {
+      if (v instanceof Date) {
+        // Excel date cells: keep the calendar date instead of dropping the value
+        vals.push(Number.isNaN(v.getTime()) ? '' : v.toISOString().slice(0, 10));
+      } else if (v && typeof v === 'object') {
         vals.push(v.text ?? v.result ?? v.richText?.map(t => t.text).join('') ?? '');
       } else {
         vals.push(v === null || v === undefined ? '' : v);
@@ -344,4 +347,4 @@ const bulkUploadHdfcMis = async (req, res, next) => {
   }
 };
 
-module.exports = { bulkUploadHdfcMis };
+module.exports = { bulkUploadHdfcMis, parseCsv, parseWorkbook };

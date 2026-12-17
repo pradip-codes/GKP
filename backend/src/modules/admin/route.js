@@ -12,6 +12,7 @@ const walletCtrl = require('../wallet/controller.js');
 const superAdminCtrl = require('../super-admin/controller.js');
 const designationAuditCtrl = require('./designationAudit.controller.js');
 const { bulkUploadHdfcMis } = require('../crm/hdfc-mis-upload.controller.js');
+const { bulkUploadApplications } = require('../crm/bulk-application-upload.controller.js');
 const multer = require('multer');
 const hdfcMisUpload = multer({
   storage: multer.memoryStorage(),
@@ -73,6 +74,14 @@ router.post('/applications/bulk-upload-hdfc',
   hdfcMisUploadGuard,
   hdfcMisUpload.single('file'),
   bulkUploadHdfcMis
+);
+
+// ── POST /admin/applications/bulk-upload (update applications by Application ID) ──
+// mode=preview (default) returns old → new per field without saving; mode=apply saves.
+router.post('/applications/bulk-upload',
+  hdfcMisUploadGuard,
+  hdfcMisUpload.single('file'),
+  bulkUploadApplications
 );
 
 // ── POST /admin/commission-rule ──────────────────────────────────────────────

@@ -1745,8 +1745,25 @@ Generated On        : ${new Date().toLocaleString()}
       fetchOrganizationTeam();
     }
 
-    if (allEmployees.length === 0 && (activeTab === 'hierarchy' || hierarchyModalEmp)) {
+    // The hierarchy tree is built from the full employee list — reload it whenever the tree is in use,
+    // otherwise Refresh / assign / unassign never update the tree.
+    if (activeTab === 'hierarchy' || hierarchyModalEmp || allEmployees.length === 0) {
       fetchAllEmployeesLite();
+    }
+  };
+
+  const [refreshingHierarchy, setRefreshingHierarchy] = useState(false);
+  const handleRefreshHierarchy = async () => {
+    if (refreshingHierarchy) return;
+    setRefreshingHierarchy(true);
+    try {
+      await Promise.all([
+        fetchAllEmployeesLite(),
+        isSuperAdmin ? fetchOrganizationTeam() : Promise.resolve(),
+        fetchStats(),
+      ]);
+    } finally {
+      setRefreshingHierarchy(false);
     }
   };
 
@@ -2971,10 +2988,36 @@ Generated On        : ${new Date().toLocaleString()}
             }
           });
 
+          // Branch is stored as "PUNE - MAHARASHTRA" / "PATNA - BIHAR" (constants/branches),
+          // so match on the city. Employees without a branch inherit it from their
+          // reporting chain (TL → Manager → Senior Manager → Branch Head).
+          const orgBranchCodeOf = (value) => {
+            const text = String(value || '').trim().toUpperCase();
+            if (!text) return null;
+            if (text.includes('PATNA')) return 'PATNA';
+            if (text.includes('PUNE')) return 'PUNE';
+            return 'OTHER';
+          };
+          const orgById = new Map(organizationTeam.map(emp => [String(emp.id), emp]));
+          const orgBranchCache = new Map();
+          const resolveOrgBranch = (emp, depth = 0) => {
+            if (!emp) return null;
+            const key = String(emp.id);
+            if (orgBranchCache.has(key)) return orgBranchCache.get(key);
+            let code = orgBranchCodeOf(emp.branch_code);
+            if (!code && depth < 6) {
+              for (const parentId of [emp.team_leader_id, emp.manager_id, emp.senior_manager_id, emp.branch_head_id]) {
+                if (!parentId) continue;
+                code = resolveOrgBranch(orgById.get(String(parentId)), depth + 1);
+                if (code) break;
+              }
+            }
+            if (depth === 0) orgBranchCache.set(key, code || null);
+            return code;
+          };
+
           const getOrgBranchEmployees = (branch) => {
-            return organizationTeam.filter(emp =>
-              String(emp.branch_code || '').trim().toUpperCase() === branch
-            );
+            return organizationTeam.filter(emp => (resolveOrgBranch(emp) || 'OTHER') === branch);
           };
 
           const getOrgDirectReports = (employee, role) => {
@@ -2992,7 +3035,8 @@ Generated On        : ${new Date().toLocaleString()}
 
           const getOrgMembers = (role, parentId = null) => {
           return organizationTeam.filter(emp => {
-            const level = String(emp.hierarchy_level || '').toUpperCase();
+            const rawLevel = String(emp.hierarchy_level || '').toUpperCase();
+            const level = rawLevel === 'TL' ? 'TEAM_LEADER' : rawLevel === 'TELECALLER' ? 'TC' : rawLevel;
 
             if (level !== role) return false;
 
@@ -3151,8 +3195,9 @@ Generated On        : ${new Date().toLocaleString()}
                             }}>
                               {[
                                 { code: 'PUNE', name: 'Pune Branch', location: 'Maharashtra' },
-                                { code: 'PATNA', name: 'Patna Branch', location: 'Bihar' }
-                              ].map(branch => {
+                                { code: 'PATNA', name: 'Patna Branch', location: 'Bihar' },
+                                { code: 'OTHER', name: 'Other / No Branch', location: 'Branch not set on the employee or their reporting chain', hideWhenEmpty: true }
+                              ].filter(branch => !branch.hideWhenEmpty || getOrgBranchEmployees(branch.code).length > 0).map(branch => {
                                 const count = getOrgBranchEmployees(branch.code).length;
 
                                 return (
@@ -3214,7 +3259,7 @@ Generated On        : ${new Date().toLocaleString()}
                                 return (
                                   <>
                                     <h3 style={{ color: C.text }}>
-                                      {selectedOrgBranch === 'PUNE' ? 'Pune Branch' : 'Patna Branch'}
+                                      {selectedOrgBranch === 'PUNE' ? 'Pune Branch' : selectedOrgBranch === 'PATNA' ? 'Patna Branch' : 'Other / No Branch'}
                                     </h3>
 
                                     {branchHead && (
@@ -3558,10 +3603,11 @@ Generated On        : ${new Date().toLocaleString()}
                 </div>
                 <div style={{ display: 'flex', gap: '10px', width: isMobile ? '100%' : 'auto' }}>
                   <button 
-                    onClick={fetchData} 
-                    style={{ flex: isMobile ? 1 : 'none', background: C.bgSecondary, border: `1px solid ${C.border}`, color: C.text, padding: '8px 16px', borderRadius: '10px', fontSize: '13px', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
+                    onClick={handleRefreshHierarchy} 
+                    disabled={refreshingHierarchy}
+                    style={{ flex: isMobile ? 1 : 'none', background: C.bgSecondary, border: `1px solid ${C.border}`, color: C.text, padding: '8px 16px', borderRadius: '10px', fontSize: '13px', fontWeight: 700, cursor: refreshingHierarchy ? 'wait' : 'pointer', opacity: refreshingHierarchy ? 0.7 : 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
                   >
-                    <FaRedo style={{ fontSize: '12px', color: C.teal }} /> Refresh
+                    <FaRedo style={{ fontSize: '12px', color: C.teal, animation: refreshingHierarchy ? 'spin 0.8s linear infinite' : 'none' }} /> {refreshingHierarchy ? 'Refreshing…' : 'Refresh'}
                   </button>
                   {canExport && (
                   <button 
