@@ -233,15 +233,15 @@ const AUDITED_DESIGNATIONS = [
       'Applications CRM (Card Activation Queue)', 'Messenger'
     ],
     permissions: {
-      view: 'Conditional (Assigned HDFC bank only, applications whose Card Approval is Approved)',
+      view: 'Conditional (Assigned HDFC bank only, applications whose Final Card Approve is approve)',
       create: 'Forbidden',
       update: 'Conditional (can update Card Activation Stage; cannot change application status, Card Approval, or Final Card Approve)',
       delete: 'Forbidden',
       approve: 'Forbidden',
       export: 'Forbidden'
     },
-    dataScope: 'HDFC Bank + card_approval_stage = Approved',
-    restrictions: 'Sees only HDFC applications whose Card Approval is Approved; hides dashboard, loans and insurance menus.',
+    dataScope: 'HDFC Bank + final_status (Final Card Approve) = approve / approved',
+    restrictions: 'Sees only HDFC applications whose Final Card Approve is approve; hides dashboard, loans and insurance menus.',
     rulesCount: 2,
     auditStatus: 'Verified',
     unrestricted: false
@@ -760,12 +760,12 @@ const AUDITED_RULES = [
     module: 'CRM / Applications',
     action: 'View Applications Queue',
     accessResult: 'Conditional',
-    conditions: 'HDFC Bank only, card_approval_stage = Approved (in Application Remark & Stage Tracking)',
+    conditions: 'HDFC Bank only, Final Card Approve (final_status, Final form) = approve / approved',
     backendEnforcement: 'cardActivationFilterSQL applied in application.controller.js (list, count and stats queries)',
     frontendEnforcement: 'AdminLayout shows the Applications queue only; modal Final tab and Card Approval dropdown are read-only',
     sourceFile: 'backend/src/modules/crm/application.controller.js',
     functionOrMiddleware: 'listApplications (cardActivationFilterSQL)',
-    evidence: 'cardActivationFilterSQL = HDFC scope AND card_approval_stage = Approved.',
+    evidence: 'cardActivationFilterSQL = HDFC scope AND FINAL_CARD_APPROVED_SQL.',
     auditStatus: 'Verified'
   },
   {

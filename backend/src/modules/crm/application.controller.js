@@ -35,6 +35,13 @@ const kycLinkValueSQL = `(CASE
   ELSE ''
 END)`;
 
+// Card Activation queue: "1. FINAL CARD APPROVE" (Final form, final_status) is approve / approved.
+// Read like the form does: application value first, physical details only when that is empty.
+const FINAL_CARD_APPROVED_SQL = `(CASE
+  WHEN LOWER(TRIM(COALESCE(combined.final_status, ''))) NOT IN ('', 'none', 'na', 'n/a', 'null') THEN LOWER(TRIM(combined.final_status))
+  ELSE LOWER(TRIM(COALESCE(combined.final_card_approve_status, '')))
+END IN ('approve', 'approved'))`;
+
 // Helper to determine strictly if an application belongs to HDFC Bank Credit Card (and not LOC/EOC)
 const isHdfcCreditCardApp = (app, pRow) => {
   if (!app) return false;
@@ -2173,15 +2180,12 @@ const listApplications = async (req, res, next) => {
       finalStatusOperatorFilterSQL = ` ${baseBankAccessFilterSQL} AND ${eligibleDispatchFilter} AND ${inProcessFinalStatusFilter}`;
     }
 
-    // ── Card Activation: ONLY HDFC Bank (f0b5742d-f04d-4a91-b162-6009ddf6e345) applications whose Card Approval is Approved ──
+    // ── Card Activation: ONLY HDFC Bank (f0b5742d-f04d-4a91-b162-6009ddf6e345) applications whose Final Card Approve is approve / approved ──
     let cardActivationFilterSQL = '';
     if (isCardActivationUser && req.user?.id) {
       const cardActivationHdfcScopeSQL = `(combined.bank_id = 'f0b5742d-f04d-4a91-b162-6009ddf6e345'::uuid)`;
-      // Only "CARD APPROVAL" (card_approval_stage, exported as "Final card approval") decides the queue.
-      // final_status ("Final status form bank") must NOT be used: it is also set to approved
-      // automatically, e.g. on commission release and curable operator saves.
-      const cardActivationApprovedSQL = `(LOWER(TRIM(COALESCE(combined.card_approval_stage, ''))) IN ('approve', 'approved'))`;
-      cardActivationFilterSQL = ` AND ${cardActivationHdfcScopeSQL} AND ${cardActivationApprovedSQL}`;
+      // Only "1. FINAL CARD APPROVE" of the Final form decides the queue
+      cardActivationFilterSQL = ` AND ${cardActivationHdfcScopeSQL} AND ${FINAL_CARD_APPROVED_SQL}`;
     }
 
     let querableOperatorFilterSQL = '';
@@ -3206,16 +3210,16 @@ const getApplication = async (req, res, next) => {
         }
         // Same precedence as the queue: application first, then physical details
         const { rows: [padApprovalRow] } = await query(
-          `SELECT to_jsonb(pad)->>'card_approval_stage' AS card_approval_stage FROM physical_application_details pad WHERE pad.application_id = $1 LIMIT 1`,
+          `SELECT to_jsonb(pad)->>'final_status' AS final_status FROM physical_application_details pad WHERE pad.application_id = $1 LIMIT 1`,
           [app.id]
         ).catch(() => ({ rows: [] }));
         const normApproval = (v) => {
           const s = String(v || '').trim().toLowerCase();
           return ['none', 'na', 'n/a', 'null'].includes(s) ? '' : s;
         };
-        const cardApproval = normApproval(app.card_approval_stage) || normApproval(padApprovalRow?.card_approval_stage);
-        if (!['approve', 'approved'].includes(cardApproval)) {
-          return forbidden(res, 'Access denied: Card Activation Operators can only access applications whose Card Approval is Approved.');
+        const finalCardApprove = normApproval(app.final_status) || normApproval(padApprovalRow?.final_status);
+        if (!['approve', 'approved'].includes(finalCardApprove)) {
+          return forbidden(res, 'Access denied: Card Activation Operators can only access applications whose Final Card Approve is approve.');
         }
       }
 
@@ -4693,7 +4697,7 @@ const exportApplicationsCSV = async (req, res, next) => {
 
     const isCardActivationExportUser = ['CARD ACTIVATION', 'CARD_ACTIVATION', 'CARD ACTIVATION OPERATOR', 'CARD_ACTIVATION_OPERATOR'].includes(userRole) || ['CARD ACTIVATION', 'CARD_ACTIVATION', 'CARD ACTIVATION OPERATOR', 'CARD_ACTIVATION_OPERATOR'].includes(userDesignation);
     if (isCardActivationExportUser && userId) {
-      const hdfcBankIdFilter = `combined.bank_id = 'f0b5742d-f04d-4a91-b162-6009ddf6e345'::uuid AND LOWER(TRIM(COALESCE(combined.card_approval_stage, ''))) IN ('approve', 'approved')`;
+      const hdfcBankIdFilter = `combined.bank_id = 'f0b5742d-f04d-4a91-b162-6009ddf6e345'::uuid AND ${FINAL_CARD_APPROVED_SQL}`;
       whereClause = whereClause ? `${whereClause} AND ${hdfcBankIdFilter}` : `WHERE ${hdfcBankIdFilter}`;
     }
 

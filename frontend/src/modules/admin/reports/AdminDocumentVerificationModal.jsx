@@ -48,6 +48,24 @@ export const PAN_CHECK_REMARK_OPTIONS = [
   { code: 'V4', label: 'V4 - OFFICE ADD UNTRACEABLE' }
 ];
 
+// "Final Card Approve" allows only these five values. Other spellings (e.g. "approved", saved
+// automatically on commission release) map to the matching one, so no duplicate option appears.
+export const FINAL_CARD_APPROVE_OPTIONS = [
+  { value: 'None', label: 'None' },
+  { value: 'approve', label: 'approve' },
+  { value: 'in process', label: 'in process' },
+  { value: 'details_submitted', label: 'details submitted' },
+  { value: 'decline', label: 'decline' }
+];
+export const normalizeFinalCardApprove = (val) => {
+  const v = String(val || '').trim().toLowerCase().replace(/[_-]+/g, ' ');
+  if (v.includes('decline') || v.includes('reject')) return 'decline';
+  if (v.includes('approve')) return 'approve';
+  if (v === 'in process' || v === 'inprocess') return 'in process';
+  if (['details submitted', 'submitted', 'bank form submitted'].includes(v)) return 'details_submitted';
+  return 'None';
+};
+
 export const isLocOrEocApplication = (app) => {
   if (!app) return false;
   const getClean = (val) => String(val || '').trim().toLowerCase();
@@ -623,7 +641,10 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
     setUserRemark(cleanVal === 'NA' || cleanVal === 'N/A' ? '' : val);
   };
   const [backendRemark, setBackendRemark] = useState(sanitizeVal(application?.backend_remark) || sanitizeVal(application?.physical_details?.backend_remark) || '');
-  const [finalStatus, setFinalStatus] = useState(sanitizeVal(application?.final_status) || sanitizeVal(application?.physical_details?.final_status) || sanitizeVal(application?.status) || 'None');
+  // SBI and LOC/EOC keep their own final stage values
+  const toFinalStatusOption = (val) => ((isSbi || isLocOrEoc) ? val : normalizeFinalCardApprove(val));
+  const [finalStatus, setFinalStatusRaw] = useState(toFinalStatusOption(sanitizeVal(application?.final_status) || sanitizeVal(application?.physical_details?.final_status) || sanitizeVal(application?.status) || 'None'));
+  const setFinalStatus = (val) => setFinalStatusRaw(toFinalStatusOption(val));
   const [appFileGenerated, setAppFileGenerated] = useState(sanitizeVal(application?.app_file_generated) || sanitizeVal(application?.appfile_generated) || sanitizeVal(application?.physical_details?.app_file_generated) || 'None');
   const [declineReason, setDeclineReason] = useState(sanitizeVal(application?.decline_reason) || sanitizeVal(application?.physical_details?.decline_reason));
   const [eligibleReQd, setEligibleReQd] = useState(sanitizeVal(application?.eligible_reqd) || sanitizeVal(application?.physical_details?.eligible_reqd) || 'No');
@@ -4542,13 +4563,10 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
                         </>
                       ) : (
                         <>
-                          <option value="None">None</option>
-                          <option value="approve">approve</option>
-                          <option value="decline">decline</option>
-                          <option value="in process">in process</option>
+                          {FINAL_CARD_APPROVE_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
                         </>
                       )}
-                      {finalStatus && !['None', 'Approved', 'In Process', 'Decline', 'Technical Error', 'approve', 'decline', 'in process', ''].includes(finalStatus) && (
+                      {isSbi && finalStatus && !['None', 'Approved', 'In Process', 'Decline', 'Technical Error', ''].includes(finalStatus) && (
                         <option value={finalStatus}>{finalStatus}</option>
                       )}
                     </select>

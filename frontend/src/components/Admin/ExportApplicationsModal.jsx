@@ -656,8 +656,8 @@ export default function ExportApplicationsModal({ isOpen, onClose, defaultApplic
           }
         },
         { header: 'Dispatch status', getVal: a => a.dispatch_status || a.physical_details?.dispatch_status || 'NA' },
-        { header: 'Final status form bank', getVal: a => cleanStage(a.final_card_approve_status) || cleanStage(a.physical_details?.final_status) || cleanStage(a.final_status) || 'NA' }, // Final form → FINAL CARD APPROVE (same value the KYC panel filters on)
-        { header: 'Final card approval', getVal: a => cleanStage(a.card_approval_stage) || cleanStage(a.physical_details?.card_approval_stage) || 'None' }, // Application Remark & Stage Tracking → Card Approval stage only (the Card Activation panel filters on this)
+        { header: 'Final status form bank', getVal: a => cleanStage(a.final_card_approve_status) || cleanStage(a.physical_details?.final_status) || cleanStage(a.final_status) || 'NA' }, // Final form → FINAL CARD APPROVE (the KYC and Card Activation panels filter on this)
+        { header: 'Final card approval', getVal: a => cleanStage(a.card_approval_stage) || cleanStage(a.physical_details?.card_approval_stage) || 'None' }, // Application Remark & Stage Tracking → Card Approval stage only
         { header: 'User remark', getVal: a => {
             const raw = a.user_remark || a.notes || a.user_notes || a.operational_remarks || a.physical_details?.user_remark || '';
             const clean = String(raw).trim();
