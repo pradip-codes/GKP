@@ -2162,9 +2162,20 @@ const listApplications = async (req, res, next) => {
     // ── Card Activation: ONLY HDFC credit-card applications whose Final Card Approve (Bank Remark & Final Status) is approved ──
     let cardActivationFilterSQL = '';
     if (isCardActivationUser && req.user?.id) {
+      const cardActivationHdfcBankIdsSQL = `(
+        SELECT hdfc_bank.id
+        FROM banks hdfc_bank
+        WHERE (
+          LOWER(COALESCE(hdfc_bank.short_code, '')) LIKE '%hdfc%'
+          OR LOWER(COALESCE(hdfc_bank.name, '')) LIKE '%hdfc%'
+        )
+        AND LOWER(COALESCE(hdfc_bank.name, '')) NOT LIKE '%tata%'
+        AND LOWER(COALESCE(hdfc_bank.short_code, '')) NOT LIKE '%tata%'
+      )`;
       const cardActivationHdfcScopeSQL = `(
         (
-          combined.bank_id = 'f0b5742d-f04d-4a91-b162-6009ddf6e345'::uuid
+          combined.bank_id IN ${cardActivationHdfcBankIdsSQL}
+          OR combined.bank_id = 'f0b5742d-f04d-4a91-b162-6009ddf6e345'::uuid
           OR LOWER(COALESCE(combined.bank_name, '')) LIKE '%hdfc%'
           OR LOWER(COALESCE(combined.bank_code, '')) LIKE '%hdfc%'
         )
@@ -2172,7 +2183,7 @@ const listApplications = async (req, res, next) => {
         AND LOWER(COALESCE(combined.bank_code, '')) NOT LIKE '%tata%'
       )`;
       const cardActivationApprovedSQL = `(
-        LOWER(TRIM(COALESCE(combined.final_status, ''))) LIKE '%approve%'
+        LOWER(TRIM(COALESCE(combined.final_card_approve_status, ''))) IN ('approve', 'approved', 'final card approve', 'final card approved')
         AND LOWER(TRIM(COALESCE(combined.card_activation_stage, ''))) NOT IN ('transaction active', 'v+ active')
         AND LOWER(COALESCE(combined.status::text, '')) NOT IN ('rejected', 'cancelled', 'canceled', 'cancel')
       )`;
@@ -2435,6 +2446,7 @@ const listApplications = async (req, res, next) => {
           COALESCE(NULLIF(a.user_remark, ''), NULLIF(pad.user_remark, ''), a.notes, a.operational_remarks) as user_remark,
           COALESCE(a.user_remark, a.notes) as notes,
           COALESCE(NULLIF(a.final_status, ''), NULLIF(pad.final_status, '')) as final_status,
+          CASE WHEN pad.application_id IS NOT NULL THEN COALESCE(NULLIF(pad.final_status, ''), '') ELSE COALESCE(NULLIF(a.final_status, ''), '') END as final_card_approve_status,
           COALESCE(NULLIF(a.app_file_generated, ''), NULLIF(pad.app_file_generated, '')) as app_file_generated,
           COALESCE(NULLIF(a.decline_reason, ''), NULLIF(pad.decline_reason, '')) as decline_reason,
           COALESCE(NULLIF(a.eligible_reqd, ''), NULLIF(pad.eligible_reqd, '')) as eligible_reqd,
@@ -2670,6 +2682,7 @@ const listApplications = async (req, res, next) => {
         ${validSearch ? "COALESCE(NULLIF(l.mobile, ''), NULLIF(l.customer_mobile, ''), c.mobile)" : "a.customer_mobile"} as customer_mobile,
         COALESCE(a.process_type, a.source, 'lead_punching') as process_by, COALESCE(p.operation_head_id, b.operation_head_id) as operation_head_id, p.name as product_name, p.category::text as category, COALESCE(p.sub_category, (a.metadata->>'product_type')) as sub_category, a.created_at, COALESCE(NULLIF(b.short_code, ''), NULLIF(a.metadata->>'bank_code', ''), NULLIF(a.metadata->>'bankCode', '')) as bank_code, COALESCE(NULLIF(b.name, ''), NULLIF(a.metadata->>'bank_name', ''), NULLIF(a.metadata->>'bankName', '')) as bank_name, a.bank_remark, COALESCE(NULLIF(a.pan_check, ''), NULLIF(pad.pan_check, ''), 'no') as pan_check, COALESCE(NULLIF(a.bank_current_lead_status, ''), NULLIF(pad.bank_current_lead_status, ''), 'None') as bank_current_lead_status, COALESCE(NULLIF(a.requery_date::text, ''), NULLIF(pad.requery_date::text, '')) as requery_date,
         COALESCE(NULLIF(a.final_status, ''), NULLIF(pad.final_status, '')) as final_status,
+        CASE WHEN pad.application_id IS NOT NULL THEN COALESCE(NULLIF(pad.final_status, ''), '') ELSE COALESCE(NULLIF(a.final_status, ''), '') END as final_card_approve_status,
         COALESCE(NULLIF(a.card_approval_stage, ''), NULLIF(pad.card_approval_stage, '')) as card_approval_stage,
         COALESCE(NULLIF(to_jsonb(a)->>'card_activation_stage', ''), NULLIF(to_jsonb(pad)->>'card_activation_stage', '')) as card_activation_stage,
         COALESCE(NULLIF(a.decline_reason, ''), NULLIF(pad.decline_reason, '')) as decline_reason,
@@ -2759,6 +2772,7 @@ const listApplications = async (req, res, next) => {
         ${validSearch ? "COALESCE(NULLIF(l.mobile, ''), NULLIF(l.customer_mobile, ''), c.mobile)" : "a.customer_mobile"} as customer_mobile,
         COALESCE(a.process_type, a.source, 'lead_punching') as process_by, COALESCE(p.operation_head_id, b.operation_head_id) as operation_head_id, p.name as product_name, p.category::text as category, COALESCE(p.sub_category, (a.metadata->>'product_type')) as sub_category, a.created_at, COALESCE(NULLIF(b.short_code, ''), NULLIF(a.metadata->>'bank_code', ''), NULLIF(a.metadata->>'bankCode', '')) as bank_code, COALESCE(NULLIF(b.name, ''), NULLIF(a.metadata->>'bank_name', ''), NULLIF(a.metadata->>'bankName', '')) as bank_name, a.bank_remark, COALESCE(NULLIF(a.pan_check, ''), NULLIF(pad.pan_check, ''), 'no') as pan_check, COALESCE(NULLIF(a.bank_current_lead_status, ''), NULLIF(pad.bank_current_lead_status, ''), 'None') as bank_current_lead_status, COALESCE(NULLIF(a.requery_date::text, ''), NULLIF(pad.requery_date::text, '')) as requery_date,
         COALESCE(NULLIF(a.final_status, ''), NULLIF(pad.final_status, '')) as final_status,
+        CASE WHEN pad.application_id IS NOT NULL THEN COALESCE(NULLIF(pad.final_status, ''), '') ELSE COALESCE(NULLIF(a.final_status, ''), '') END as final_card_approve_status,
         COALESCE(NULLIF(a.card_approval_stage, ''), NULLIF(pad.card_approval_stage, '')) as card_approval_stage,
         COALESCE(NULLIF(to_jsonb(a)->>'card_activation_stage', ''), NULLIF(to_jsonb(pad)->>'card_activation_stage', '')) as card_activation_stage,
         COALESCE(NULLIF(a.decline_reason, ''), NULLIF(pad.decline_reason, '')) as decline_reason,
