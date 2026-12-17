@@ -155,7 +155,9 @@ async function assignCandidateAssessments(candidateId, targetRole) {
 }
 
 // Manual re-assignment of a single assessment round (Technical or HR Round).
-// Creates the next round_number so previous attempts remain in history.
+// Resets the latest assignment back to ASSIGNED without deleting history —
+// previous attempts stay intact and the next start creates a new attempt row
+// with an incremented attempt_number.
 async function reassignCandidateAssessmentRound(candidateId, targetRole, assessmentType) {
   const type = String(assessmentType || '').toUpperCase();
   if (!['TECHNICAL', 'HR_ROUND'].includes(type)) {
@@ -164,47 +166,92 @@ async function reassignCandidateAssessmentRound(candidateId, targetRole, assessm
 
   if (type === 'HR_ROUND') {
     const { rows: techRows } = await query(
-      `SELECT status
-       FROM candidate_assessment_assignments
-       WHERE candidate_id = $1 AND assessment_type = 'TECHNICAL'
-       ORDER BY round_number DESC
+      `SELECT att.score_percentage
+       FROM candidate_assessment_attempts att
+       JOIN candidate_assessment_assignments a
+         ON a.id = att.assignment_id
+       WHERE a.candidate_id = $1
+         AND a.assessment_type = 'TECHNICAL'
+         AND att.submitted_at IS NOT NULL
+       ORDER BY a.round_number DESC, att.attempt_number DESC
        LIMIT 1`,
       [candidateId]
     );
-    if (String(techRows[0]?.status || '').toUpperCase() !== 'PASSED') {
-      throw new Error('HR Round can only be reassigned after the Technical Round is passed.');
+    if (Number(techRows[0]?.score_percentage || 0) < TECHNICAL_PASSING_SCORE) {
+      const err = new Error('HR Round can only be reassigned after the Technical Round is passed (50%).');
+      err.statusCode = 403;
+      throw err;
     }
   }
 
   const category = getCandidateAssessmentCategory(targetRole);
 
-  const { rows: roundRows } = await query(
-    `SELECT COALESCE(MAX(round_number), 0) + 1 AS next_round
+  const { rows: latestRows } = await query(
+    `SELECT id, round_number
      FROM candidate_assessment_assignments
-     WHERE candidate_id = $1 AND assessment_type = $2`,
+     WHERE candidate_id = $1 AND assessment_type = $2
+     ORDER BY round_number DESC
+     LIMIT 1`,
     [candidateId, type]
   );
-  const nextRound = roundRows[0]?.next_round || 1;
 
-  await query(
-    `INSERT INTO candidate_assessment_assignments
-     (candidate_id, assessment_type, status, assigned_at, round_number, category)
-     VALUES ($1, $2, 'ASSIGNED', NOW(), $3, $4)
-     ON CONFLICT (candidate_id, assessment_type, round_number)
-     DO UPDATE SET status = 'ASSIGNED',
-                   assigned_at = NOW(),
-                   completed_at = NULL,
-                   updated_at = NOW(),
-                   category = COALESCE(candidate_assessment_assignments.category, EXCLUDED.category)`,
-    [candidateId, type, nextRound, type === 'TECHNICAL' ? category : null]
+  const latest = latestRows[0] || null;
+  let assignmentId = latest?.id || null;
+  let roundNumber = latest?.round_number || 1;
+
+  if (assignmentId) {
+    // Expire any open attempt so the next start builds a fresh question set
+    // instead of resuming the previous in-progress attempt.
+    await query(
+      `UPDATE candidate_assessment_attempts
+       SET status = 'EXPIRED'
+       WHERE assignment_id = $1 AND status = 'IN_PROGRESS'`,
+      [assignmentId]
+    );
+
+    await query(
+      `UPDATE candidate_assessment_assignments
+       SET status = 'ASSIGNED',
+           assigned_at = NOW(),
+           completed_at = NULL,
+           updated_at = NOW(),
+           category = COALESCE(category, $2)
+       WHERE id = $1`,
+      [assignmentId, type === 'TECHNICAL' ? category : null]
+    );
+  } else {
+    const { rows: inserted } = await query(
+      `INSERT INTO candidate_assessment_assignments
+       (candidate_id, assessment_type, status, assigned_at, round_number, category)
+       VALUES ($1, $2, 'ASSIGNED', NOW(), 1, $3)
+       ON CONFLICT (candidate_id, assessment_type, round_number)
+       DO UPDATE SET status = 'ASSIGNED',
+                     assigned_at = NOW(),
+                     completed_at = NULL,
+                     updated_at = NOW()
+       RETURNING id, round_number`,
+      [candidateId, type, type === 'TECHNICAL' ? category : null]
+    );
+    assignmentId = inserted[0]?.id || null;
+    roundNumber = inserted[0]?.round_number || 1;
+  }
+
+  const { rows: attemptRows } = await query(
+    `SELECT COALESCE(MAX(attempt_number), 0) + 1 AS next_attempt
+     FROM candidate_assessment_attempts
+     WHERE assignment_id = $1`,
+    [assignmentId]
   );
+  const nextAttemptNumber = attemptRows[0]?.next_attempt || 1;
 
-  logger.info(`[Assessment] Reassigned ${type} round ${nextRound} for candidate ${candidateId}`);
+  logger.info(`[Assessment] Reassigned ${type} for candidate ${candidateId} (assignment ${assignmentId}, next attempt ${nextAttemptNumber})`);
 
   return {
     success: true,
     assignmentType: type,
-    roundNumber: nextRound,
+    assignmentId,
+    roundNumber,
+    attemptNumber: nextAttemptNumber,
     category: type === 'TECHNICAL' ? category : null
   };
 }
@@ -279,15 +326,22 @@ async function startTechnicalAssessment(userId, assignmentId) {
 
     if (assessmentType === 'HR_ROUND') {
       const { rows: techRows } = await client.query(
-        `SELECT status
-         FROM candidate_assessment_assignments
-         WHERE candidate_id = $1 AND assessment_type = 'TECHNICAL'
-         ORDER BY round_number DESC
+        `SELECT att.score_percentage
+         FROM candidate_assessment_attempts att
+         JOIN candidate_assessment_assignments a
+           ON a.id = att.assignment_id
+         WHERE a.candidate_id = $1
+           AND a.assessment_type = 'TECHNICAL'
+           AND att.submitted_at IS NOT NULL
+         ORDER BY a.round_number DESC, att.attempt_number DESC
          LIMIT 1`,
         [assignment.candidate_id]
       );
-      if (String(techRows[0]?.status || '').toUpperCase() !== 'PASSED') {
-        throw new Error('HR Round is locked until you pass the Technical Round.');
+      const technicalPassed = Number(techRows[0]?.score_percentage || 0) >= TECHNICAL_PASSING_SCORE;
+      if (!technicalPassed) {
+        const err = new Error('HR Round is locked. Clear Technical Round first.');
+        err.statusCode = 403;
+        throw err;
       }
     }
 

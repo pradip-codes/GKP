@@ -46,6 +46,7 @@ export default function HRDashboard() {
   const [resumePreview, setResumePreview] = useState(null);
   const [assessmentReview, setAssessmentReview] = useState(null);
   const [assessmentReviewLoading, setAssessmentReviewLoading] = useState(false);
+  const [selectedReviewAttemptKey, setSelectedReviewAttemptKey] = useState(null);
   const [reAssigningId, setReAssigningId] = useState(null);
   const [reAssignModal, setReAssignModal] = useState(null);
   const [reAssignType, setReAssignType] = useState('TECHNICAL');
@@ -347,6 +348,7 @@ export default function HRDashboard() {
     try {
       const res = await api.get(`/hr/candidates/${cand.id}/assessment-review`);
       if (res.data?.success) {
+        setSelectedReviewAttemptKey(null);
         setAssessmentReview({ ...res.data.data, candidate: cand });
       } else {
         setAssessmentReview({ error: res.data?.message || 'Unable to load assessment.', candidate: cand });
@@ -1840,69 +1842,84 @@ export default function HRDashboard() {
                   <div style={{ padding: '30px', textAlign: 'center', color: C.textMid, fontSize: '13px' }}>Loading test paper...</div>
                 ) : assessmentReview.error ? (
                   <div style={{ padding: '20px', color: '#B91C1C', fontSize: '13px' }}>{assessmentReview.error}</div>
-                ) : !(assessmentReview.rounds || []).some((r) => (r.questions || []).length > 0) ? (
-                  <div style={{ padding: '30px', textAlign: 'center', color: C.textMid, fontSize: '13px' }}>No assessment attempts found for this candidate.</div>
-                ) : (
-                  <div style={{ display: 'grid', gap: '18px' }}>
-                    {(assessmentReview.rounds || []).map((round) => (
-                      <div key={round.assessment_type}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '6px', marginBottom: '10px', borderBottom: `1px solid ${C.border}`, paddingBottom: '8px' }}>
-                          <h4 style={{ margin: 0, fontSize: '14px', fontWeight: 700, color: C.text }}>
-                            {round.assessment_type === 'HR_ROUND' ? 'HR Round' : 'Technical Test'}
-                          </h4>
-                          {round.attempt && (
-                            <span style={{ fontSize: '11px', color: C.textMid, fontFamily: MONO_FONT }}>
-                              Attempt #{round.attempt.attempt_number} · {round.attempt.correct_answers}/{round.attempt.total_questions} ({Number(round.attempt.score_percentage || 0).toFixed(0)}%) · {round.attempt.assignment_status}
-                            </span>
-                          )}
-                        </div>
-                        {!round.attempt ? (
-                          <div style={{ padding: '14px', textAlign: 'center', color: C.textMid, fontSize: '12px', background: C.bgSecondary, borderRadius: '8px', border: `1px solid ${C.border}` }}>No attempts recorded.</div>
-                        ) : (round.questions || []).length === 0 ? (
-                          <div style={{ padding: '14px', textAlign: 'center', color: C.textMid, fontSize: '12px', background: C.bgSecondary, borderRadius: '8px', border: `1px solid ${C.border}` }}>No answers recorded for this attempt.</div>
-                        ) : (
-                          <div style={{ display: 'grid', gap: '14px' }}>
-                            {round.questions.map((q) => (
-                              <div key={`${round.assessment_type}-${q.id || q.index}`} style={{ border: `1px solid ${C.border}`, borderRadius: '8px', padding: '12px 14px', background: C.bgSecondary }}>
-                                <div style={{ display: 'flex', gap: '8px', alignItems: 'flex-start' }}>
-                                  <span style={{ fontSize: '11px', fontWeight: 700, color: C.textMid, fontFamily: MONO_FONT, marginTop: '2px' }}>Q{q.index}</span>
-                                  <div style={{ flex: 1 }}>
-                                    {q.topic && <div style={{ fontSize: '11px', color: C.textMid, marginBottom: '3px' }}>{q.topic}</div>}
-                                    <div style={{ fontSize: '13px', fontWeight: 600, color: C.text, marginBottom: '8px' }}>{q.question}</div>
-                                    <div style={{ display: 'grid', gap: '5px' }}>
-                                      {(q.options || []).map((opt) => {
-                                        const isSel = opt.isSelected;
-                                        const isCorr = opt.isCorrect;
-                                        let bg = C.card;
-                                        let border = C.border;
-                                        let color = C.text;
-                                        if (isCorr) { bg = '#F0FDF4'; border = '#86EFAC'; color = '#14532D'; }
-                                        if (isSel && !isCorr) { bg = '#FEF2F2'; border = '#FCA5A5'; color = '#7F1D1D'; }
-                                        if (isSel && isCorr) { bg = '#DCFCE7'; border = '#22C55E'; color = '#14532D'; }
-                                        return (
-                                          <div key={opt.key} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '6px 10px', borderRadius: '6px', background: bg, border: `1px solid ${border}`, fontSize: '12.5px', color }}>
-                                            <span style={{ fontWeight: 700, fontFamily: MONO_FONT, minWidth: '18px' }}>{opt.key}.</span>
-                                            <span style={{ flex: 1 }}>{opt.text}</span>
-                                            {isCorr && <span style={{ fontSize: '10px', fontWeight: 800, color: '#15803D' }}>CORRECT</span>}
-                                            {isSel && !isCorr && <span style={{ fontSize: '10px', fontWeight: 800, color: '#B91C1C' }}>SELECTED (WRONG)</span>}
-                                            {isSel && isCorr && <span style={{ fontSize: '10px', fontWeight: 800, color: '#15803D' }}>SELECTED ✓</span>}
-                                          </div>
-                                        );
-                                      })}
-                                    </div>
-                                    {q.selected_option === null && (
-                                      <div style={{ fontSize: '11px', color: '#B45309', marginTop: '6px', fontWeight: 600 }}>Not answered</div>
-                                    )}
-                                  </div>
-                                </div>
-                              </div>
-                            ))}
-                          </div>
+                ) : (() => {
+                  const reviewAttempts = (assessmentReview.rounds || []).flatMap((round) =>
+                    (round.attempts || []).map((entry) => ({
+                      key: `${round.assessment_type}-${entry.attempt?.attempt_id}`,
+                      type: round.assessment_type,
+                      ...entry
+                    }))
+                  );
+                  const active = reviewAttempts.find((a) => a.key === selectedReviewAttemptKey) || reviewAttempts[0] || null;
+                  if (!active) {
+                    return (
+                      <div style={{ padding: '30px', textAlign: 'center', color: C.textMid, fontSize: '13px' }}>No assessment attempts found for this candidate.</div>
+                    );
+                  }
+                  return (
+                    <div>
+                      <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap', marginBottom: '14px' }}>
+                        <select
+                          value={active.key}
+                          onChange={(e) => setSelectedReviewAttemptKey(e.target.value)}
+                          style={{ padding: '7px 10px', background: C.bgSecondary, border: `1px solid ${C.border}`, borderRadius: '6px', fontSize: '12px', color: C.text, fontWeight: 600 }}
+                        >
+                          {reviewAttempts.map((a) => (
+                            <option key={a.key} value={a.key}>
+                              {a.type === 'HR_ROUND' ? 'HR Round' : 'Technical'} - Attempt {a.attempt?.attempt_number ?? '?'}{a.attempt?.round_number ? ` (Round ${a.attempt.round_number})` : ''}
+                            </option>
+                          ))}
+                        </select>
+                        {active.attempt && (
+                          <span style={{ fontSize: '11px', color: C.textMid, fontFamily: MONO_FONT }}>
+                            {active.attempt.correct_answers}/{active.attempt.total_questions} ({Number(active.attempt.score_percentage || 0).toFixed(0)}%) · {active.attempt.assignment_status}
+                          </span>
                         )}
                       </div>
-                    ))}
-                  </div>
-                )}
+                      {(active.questions || []).length === 0 ? (
+                        <div style={{ padding: '14px', textAlign: 'center', color: C.textMid, fontSize: '12px', background: C.bgSecondary, borderRadius: '8px', border: `1px solid ${C.border}` }}>No answers recorded for this attempt.</div>
+                      ) : (
+                        <div style={{ display: 'grid', gap: '14px' }}>
+                          {active.questions.map((q) => (
+                            <div key={q.id || q.index} style={{ border: `1px solid ${C.border}`, borderRadius: '8px', padding: '12px 14px', background: C.bgSecondary }}>
+                              <div style={{ display: 'flex', gap: '8px', alignItems: 'flex-start' }}>
+                                <span style={{ fontSize: '11px', fontWeight: 700, color: C.textMid, fontFamily: MONO_FONT, marginTop: '2px' }}>Q{q.index}</span>
+                                <div style={{ flex: 1 }}>
+                                  {q.topic && <div style={{ fontSize: '11px', color: C.textMid, marginBottom: '3px' }}>{q.topic}</div>}
+                                  <div style={{ fontSize: '13px', fontWeight: 600, color: C.text, marginBottom: '8px' }}>{q.question}</div>
+                                  <div style={{ display: 'grid', gap: '5px' }}>
+                                    {(q.options || []).map((opt) => {
+                                      const isSel = opt.isSelected;
+                                      const isCorr = opt.isCorrect;
+                                      let bg = C.card;
+                                      let border = C.border;
+                                      let color = C.text;
+                                      if (isCorr) { bg = '#F0FDF4'; border = '#86EFAC'; color = '#14532D'; }
+                                      if (isSel && !isCorr) { bg = '#FEF2F2'; border = '#FCA5A5'; color = '#7F1D1D'; }
+                                      if (isSel && isCorr) { bg = '#DCFCE7'; border = '#22C55E'; color = '#14532D'; }
+                                      return (
+                                        <div key={opt.key} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '6px 10px', borderRadius: '6px', background: bg, border: `1px solid ${border}`, fontSize: '12.5px', color }}>
+                                          <span style={{ fontWeight: 700, fontFamily: MONO_FONT, minWidth: '18px' }}>{opt.key}.</span>
+                                          <span style={{ flex: 1 }}>{opt.text}</span>
+                                          {isCorr && <span style={{ fontSize: '10px', fontWeight: 800, color: '#15803D' }}>CORRECT</span>}
+                                          {isSel && !isCorr && <span style={{ fontSize: '10px', fontWeight: 800, color: '#B91C1C' }}>SELECTED (WRONG)</span>}
+                                          {isSel && isCorr && <span style={{ fontSize: '10px', fontWeight: 800, color: '#15803D' }}>SELECTED ✓</span>}
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
+                                  {q.selected_option === null && (
+                                    <div style={{ fontSize: '11px', color: '#B45309', marginTop: '6px', fontWeight: 600 }}>Not answered</div>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
               </div>
             </div>
           </div>

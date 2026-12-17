@@ -519,24 +519,20 @@ router.get('/candidates/:id/assessment-review', async (req, res, next) => {
       [id]
     );
 
-    const latestByType = {};
+    const byType = {};
     for (const row of attempts) {
       const type = String(row.assessment_type || '').toUpperCase();
-      if (!latestByType[type]) latestByType[type] = row;
+      if (!byType[type]) byType[type] = [];
+      byType[type].push(row);
     }
 
-    const buildRound = async (type) => {
-      const latest = latestByType[type];
-      if (!latest) {
-        return { assessment_type: type, attempt: null, questions: [] };
-      }
-
-      const snapshot = latest.questions_snapshot;
+    const buildAttemptEntry = async (row) => {
+      const snapshot = row.questions_snapshot;
       const qIds = (Array.isArray(snapshot) ? snapshot : []).map((q) => q.id).filter(Boolean);
       const { rows: respRows } = qIds.length
         ? await query(
             `SELECT question_id, selected_option, is_correct FROM candidate_assessment_responses WHERE attempt_id = $1`,
-            [latest.attempt_id]
+            [row.attempt_id]
           )
         : { rows: [] };
       const respMap = new Map(respRows.map((r) => [String(r.question_id), r]));
@@ -564,26 +560,33 @@ router.get('/candidates/:id/assessment-review', async (req, res, next) => {
       });
 
       return {
-        assessment_type: type,
         attempt: {
-          attempt_id: latest.attempt_id,
-          attempt_number: latest.attempt_number,
-          round_number: latest.assignment_round,
-          total_questions: latest.total_questions,
-          correct_answers: latest.correct_answers,
-          score_percentage: latest.score_percentage,
-          passing_score: latest.passing_score,
-          status: latest.status,
-          assignment_status: latest.assignment_status,
-          started_at: latest.started_at,
-          submitted_at: latest.submitted_at
+          attempt_id: row.attempt_id,
+          attempt_number: row.attempt_number,
+          round_number: row.assignment_round,
+          total_questions: row.total_questions,
+          correct_answers: row.correct_answers,
+          score_percentage: row.score_percentage,
+          passing_score: row.passing_score,
+          status: row.status,
+          assignment_status: row.assignment_status,
+          started_at: row.started_at,
+          submitted_at: row.submitted_at
         },
         questions
       };
     };
 
-    const technicalRound = await buildRound('TECHNICAL');
-    const hrRound = await buildRound('HR_ROUND');
+    // Return EVERY attempt for both rounds (all attempt numbers / rounds) so
+    // HR and Super Admin can review any historical Q&A.
+    const rounds = [];
+    for (const type of ['TECHNICAL', 'HR_ROUND']) {
+      const entries = [];
+      for (const row of byType[type] || []) {
+        entries.push(await buildAttemptEntry(row));
+      }
+      rounds.push({ assessment_type: type, attempts: entries });
+    }
 
     // Latest submitted attempt per round for the combined score.
     const latestSubmitted = {};
@@ -631,13 +634,15 @@ router.get('/candidates/:id/assessment-review', async (req, res, next) => {
       };
     }
 
+    const technicalAttempts = rounds.find((r) => r.assessment_type === 'TECHNICAL')?.attempts || [];
+
     res.json({
       success: true,
       data: {
         candidate: cand,
-        rounds: [technicalRound, hrRound],
-        attempt: technicalRound.attempt,
-        questions: technicalRound.questions,
+        rounds,
+        attempt: technicalAttempts[0]?.attempt || null,
+        questions: technicalAttempts[0]?.questions || [],
         combinedResult
       }
     });

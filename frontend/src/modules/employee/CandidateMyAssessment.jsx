@@ -200,6 +200,11 @@ useEffect(() => {
     return labels[status] || status;
   };
 
+  const technicalItem = assessments.find(a => a.assessment_type === 'TECHNICAL');
+  const technicalPassed = Boolean(technicalItem) &&
+    (String(technicalItem.status || '').toUpperCase() === 'PASSED' ||
+      Number(technicalItem.score_percentage) >= 50);
+
   if (loading) {
     return (
       <div className="candidate-assessment-page">
@@ -424,13 +429,25 @@ useEffect(() => {
 
               {['TECHNICAL', 'HR_ROUND'].includes(item.assessment_type) &&
                 ['ASSIGNED', 'IN_PROGRESS'].includes(item.status) && (
-                  <button
-                    type="button"
-                    className="candidate-assessment-start"
-                    onClick={() => startAssessment(item.id)}
-                  >
-                    {item.status === 'IN_PROGRESS' ? 'Resume Assessment' : 'Start Assessment'}
-                  </button>
+                  item.assessment_type === 'HR_ROUND' && !technicalPassed ? (
+                    <button
+                      type="button"
+                      className="candidate-assessment-start"
+                      disabled
+                      title="HR Round is locked. Clear Technical Round first."
+                      style={{ opacity: 0.55, cursor: 'not-allowed' }}
+                    >
+                      Locked
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="candidate-assessment-start"
+                      onClick={() => startAssessment(item.id)}
+                    >
+                      {item.status === 'IN_PROGRESS' ? 'Resume Assessment' : 'Start Assessment'}
+                    </button>
+                  )
                 )}
 
               <div className="candidate-assessment-card-footer">
