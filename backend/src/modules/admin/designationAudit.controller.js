@@ -233,15 +233,15 @@ const AUDITED_DESIGNATIONS = [
       'Applications CRM (Card Activation Queue)', 'Messenger'
     ],
     permissions: {
-      view: 'Conditional (Assigned HDFC bank only, Credit Card applications whose Final Status is Approved)',
+      view: 'Conditional (Assigned HDFC bank only, applications whose Card Approval is Approved)',
       create: 'Forbidden',
       update: 'Conditional (can update Card Activation Stage; cannot change application status, Card Approval, or Final Card Approve)',
       delete: 'Forbidden',
       approve: 'Forbidden',
       export: 'Forbidden'
     },
-    dataScope: 'Assigned HDFC bank + Credit Card category + card_approval_stage = Approved and not rejected / cancelled',
-    restrictions: 'Sees only HDFC credit-card applications whose Final Status is Approved; hides dashboard, loans and insurance menus.',
+    dataScope: 'HDFC Bank + card_approval_stage = Approved',
+    restrictions: 'Sees only HDFC applications whose Card Approval is Approved; hides dashboard, loans and insurance menus.',
     rulesCount: 2,
     auditStatus: 'Verified',
     unrestricted: false
@@ -744,8 +744,8 @@ const AUDITED_RULES = [
     module: 'CRM / Applications',
     action: 'Execute Final Status Approval / Decline & Disbursement',
     accessResult: 'Allowed',
-    conditions: 'Requires bank_ref_number; updates final_status, digital_card_issued, disbursement_amount, disbursement_date',
-    backendEnforcement: 'PUT /applications/:id/verification commits final_status and status fields',
+    conditions: 'Requires bank_ref_number; updates status, digital_card_issued, disbursement_amount, disbursement_date. Card Approval and Final Card Approve are read-only (Super Admin / Administrative Operator only); final_status is editable only for SBI and LOC/EOC',
+    backendEnforcement: 'PUT /applications/:id/verification commits status fields; cardApprovalAccess.js drops restricted approval fields',
     frontendEnforcement: 'Approve Application button active in modal header; Final Tab fully enabled',
     sourceFile: 'frontend/src/modules/admin/reports/AdminDocumentVerificationModal.jsx',
     functionOrMiddleware: 'handleSubmitVerification / Header Approve',
@@ -760,12 +760,12 @@ const AUDITED_RULES = [
     module: 'CRM / Applications',
     action: 'View Applications Queue',
     accessResult: 'Conditional',
-    conditions: 'HDFC bank only (assigned), Credit Card category, card_approval_stage = Approved (in Application Remark & Stage Tracking), status not rejected / cancelled',
+    conditions: 'HDFC Bank only, card_approval_stage = Approved (in Application Remark & Stage Tracking)',
     backendEnforcement: 'cardActivationFilterSQL applied in application.controller.js (list, count and stats queries)',
     frontendEnforcement: 'AdminLayout shows the Applications queue only; modal Final tab and Card Approval dropdown are read-only',
     sourceFile: 'backend/src/modules/crm/application.controller.js',
     functionOrMiddleware: 'listApplications (cardActivationFilterSQL)',
-    evidence: 'cardActivationFilterSQL = baseBankAccessFilterSQL AND creditCardAppSQL AND HDFC scope AND card_approval_stage = Approved.',
+    evidence: 'cardActivationFilterSQL = HDFC scope AND card_approval_stage = Approved.',
     auditStatus: 'Verified'
   },
   {

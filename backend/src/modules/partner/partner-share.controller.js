@@ -3,6 +3,7 @@ const { success, created, error, notFound } = require('../../utils/response/resp
 const crypto = require('crypto');
 const { getBankApplyLinkBackend } = require('../crm/lead.controller');
 const logger = require('../../config/logger');
+const { loadUsesFinalCardApprove } = require('../../utils/helpers/cardApprovalAccess');
 
 /**
  * Partner Share Link Tracking Controller
@@ -1145,7 +1146,7 @@ const updatePostApplyDetails = async (req, res, next) => {
       decline_reason,
       eligible_reqd,
       operational_remarks, remarks, notes,
-      ipa_stage, kyc_stage, card_approval_stage, card_approval_status
+      ipa_stage, kyc_stage
     } = req.body;
 
     if (!token) return error(res, 'Token is required', 400);
@@ -1203,13 +1204,16 @@ const updatePostApplyDetails = async (req, res, next) => {
     const cleanVkycStage = (vkyc_stage || '').toString().trim();
     const cleanIqaStage = (iqa_stage || '').toString().trim();
     const cleanDispatch = (dispatch_status || '').toString().trim();
-    const cleanFinalStatus = (final_status || status || '').toString().trim();
+    // Public link (no login): it can never change Card Approval or Final Card Approve — only Super Admin
+    // and Administrative Operator can, from the Remark / Final form. SBI / LOC / EOC final status is unaffected.
+    const isFinalCardApproveApp = await loadUsesFinalCardApprove(query, { product_id: shareData.product_id });
+    const cleanFinalStatus = ((isFinalCardApproveApp ? '' : final_status) || status || '').toString().trim();
+    const finalStatusToSave = isFinalCardApproveApp ? '' : cleanFinalStatus;
     const cleanDeclineReason = (decline_reason || '').toString().trim();
     const cleanEligibleReqd = (eligible_reqd || '').toString().trim();
     const cleanOperationalRemarks = (operational_remarks || remarks || notes || '').toString().trim();
     const cleanIpaStage = (ipa_stage || '').toString().trim();
     const cleanKycStage = (kyc_stage || '').toString().trim();
-    const cleanCardApprovalStage = (card_approval_stage || card_approval_status || '').toString().trim();
 
     // Safely map cleanFinalStatus to Postgres application_status enum
     let mappedAppEnumStatus = null;
@@ -1329,7 +1333,6 @@ const updatePostApplyDetails = async (req, res, next) => {
             notes = COALESCE(NULLIF($29, ''), notes),
             ipa_stage = COALESCE(NULLIF($30, ''), ipa_stage),
             kyc_stage = COALESCE(NULLIF($31, ''), kyc_stage),
-            card_approval_stage = COALESCE(NULLIF($32, ''), card_approval_stage),
             status = COALESCE($20::application_status, status),
             updated_at = NOW()
         WHERE id = $24 OR (lead_id IS NOT NULL AND lead_id = $25)
@@ -1338,11 +1341,11 @@ const updatePostApplyDetails = async (req, res, next) => {
         cleanMobile, cleanName, cleanDob, cleanEmail, cleanPan,
         cleanCompany, cleanDesignation, cleanAddress, cleanMother,
         cleanSoftApproval, cleanVkycStage, cleanIqaStage, cleanDispatch,
-        cleanAppNum, cleanVkyc, cleanFinalStatus, cleanDeclineReason, cleanEligibleReqd,
+        cleanAppNum, cleanVkyc, finalStatusToSave, cleanDeclineReason, cleanEligibleReqd,
         mappedAppEnumStatus, cleanCity, cleanState, cleanPincode,
         shareData.application_id || null, shareData.lead_id || null,
         cleanAddress1, cleanAddress2, cleanLandmark, cleanOperationalRemarks,
-        cleanIpaStage, cleanKycStage, cleanCardApprovalStage
+        cleanIpaStage, cleanKycStage
       ]);
     }
 
@@ -1385,7 +1388,7 @@ const updatePostApplyDetails = async (req, res, next) => {
         `, [
           shareData.application_id,
           cleanSoftApproval ? 'Appcode Send' : null, cleanSoftApproval || null, cleanVkycStage || null, cleanIqaStage || null, cleanDispatch || null,
-          cleanAppNum || null, cleanVkyc || null, cleanFinalStatus || null, cleanDeclineReason || null, cleanEligibleReqd || null,
+          cleanAppNum || null, cleanVkyc || null, finalStatusToSave || null, cleanDeclineReason || null, cleanEligibleReqd || null,
           cleanName || null, cleanMobile || null, cleanEmail || null, cleanPan || null, cleanDob || null, cleanCompany || null, cleanDesignation || null, cleanAddress || null, cleanMother || null,
           cleanCity || null, cleanState || null, cleanPincode || null, cleanAddress1 || null, cleanAddress2 || null, cleanLandmark || null
         ]);

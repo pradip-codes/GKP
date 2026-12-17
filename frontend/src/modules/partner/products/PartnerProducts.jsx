@@ -634,7 +634,10 @@ export default function PartnerProducts({
                             pBankName.includes('tata') || pName.includes('tata');
 
       if (filterLower.includes('hdfc')) {
-        return isTataProduct && (pBankId === '1eacfa67-1187-48c7-adde-8a6edcfe9969' || pBankName.includes('hdfc') || pName.includes('hdfc'));
+        // Match by owning bank only: HDFC Bank has its own Tata Neu products, which
+        // must not be listed under TATA CO-BRAND HDFC BANK.
+        return pBankId === '1eacfa67-1187-48c7-adde-8a6edcfe9969' ||
+               (pBankName.includes('tata') && pBankName.includes('hdfc'));
       } else if (filterLower.includes('sbi')) {
         return isTataProduct && (pBankId === 'ad9a965f-63c9-4a67-92be-058b45eea1f5' || pBankName.includes('sbi') || pName.includes('sbi'));
       }

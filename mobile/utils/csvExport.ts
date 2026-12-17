@@ -335,7 +335,7 @@ export function buildApplicationsExportCsv(
     { header: 'KYC link', getVal: (a) => pickCleanDumpVal(a.vkyc_url, a.physical_details?.vkyc_url, a.kyc_link) },
     { header: 'Dispatch status', getVal: (a) => a.dispatch_status || a.physical_details?.dispatch_status || 'NA' },
     { header: 'Final status form bank', getVal: (a) => a.final_status || a.physical_details?.final_status || a.bank_current_lead_status || 'NA' },
-    { header: 'Final card approval', getVal: (a) => a.final_card_approval || a.card_approval_stage || a.card_approval_status || a.digital_card_issued || 'NA' },
+    { header: 'Final card approval', getVal: (a) => { const s = String(a.card_approval_stage ?? '').trim(); return !s || ['none', 'na', 'n/a', 'null'].includes(s.toLowerCase()) ? 'None' : s; } },
     { header: 'User remark', getVal: (a) => pickCleanDumpVal(a.user_remark, a.notes, a.user_notes, a.operational_remarks, a.physical_details?.user_remark) },
     { header: 'Bank remark', getVal: (a) => pickCleanDumpVal(a.user_remark, a.notes, a.bank_remark, a.physical_details?.bank_remark) },
     { header: 'Curable Remark', getVal: (a) => pickCleanDumpVal(a.queryable_remark, a.curable_remark, a.physical_details?.queryable_remark, a.curable_stage) },

@@ -1071,7 +1071,8 @@ export default function PhysicalApplicationForm() {
                 <div>
                   <label style={labelStyle}>1. FINAL STATUS FROM BANK</label>
                   <select
-                    disabled={!isOperationsOrAdmin}
+                    disabled={!isOperationsOrAdmin || !isSbi}
+                    title={isSbi ? undefined : 'Change Final Card Approve from the application Final form (Super Admin / Administrative Operator only)'}
                     value={form.final_status || 'None'}
                     onChange={e => handleChange('final_status', e.target.value)}
                     style={{

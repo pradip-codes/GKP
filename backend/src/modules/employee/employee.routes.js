@@ -1863,11 +1863,16 @@ router.get('/team', async (req, res, next) => {
     const ownH = ownHRows[0] || {};
     const hLevel = String(ownH.hierarchy_level || '').toUpperCase();
 
-    const isTC =
+    // Super Admins always get the organization-wide view, even when their linked
+    // employees profile carries a TC / Team Leader designation.
+    const isSuperAdmin = String(req.user?.role || '').toUpperCase() === 'SUPER_ADMIN';
+
+    const isTC = !isSuperAdmin && (
       hLevel === 'TC' ||
       hLevel === 'TELECALLER' ||
       desgUpper === 'TC' ||
-      desgUpper.includes('TELECALLER');
+      desgUpper.includes('TELECALLER')
+    );
 
     // TC-specific daily team view
     if (isTC) {
@@ -2043,11 +2048,12 @@ router.get('/team', async (req, res, next) => {
     // --------------------------------------------------
     // TEAM LEADER-SPECIFIC MY TEAM VIEW
     // --------------------------------------------------
-    const isTeamLeader =
+    const isTeamLeader = !isSuperAdmin && (
       hLevel === 'TEAM_LEADER' ||
       hLevel === 'TL' ||
       desgUpper.includes('TEAM LEADER') ||
-      desgUpper === 'TL';
+      desgUpper === 'TL'
+    );
 
     if (isTeamLeader) {
       const managerId = ownH.manager_id || null;
@@ -2250,9 +2256,9 @@ router.get('/team', async (req, res, next) => {
     // --------------------------------------------------
     // SUPER ADMIN — ORGANIZATION-WIDE TEAM DATA
     // --------------------------------------------------
-    const isSuperAdmin = String(req.user?.role || '').toUpperCase() === 'SUPER_ADMIN';
-
     if (isSuperAdmin) {
+      // Employees without an active employee_hierarchy row are still listed; their
+      // level is derived from the designation, like the Team Hierarchy Tree does.
       const { rows: organizationRows } = await query(
         `WITH selected_day AS (
           SELECT $1::date AS report_date
@@ -2291,7 +2297,39 @@ router.get('/team', async (req, res, next) => {
   CROSS JOIN selected_day d
   WHERE t.task_date = d.report_date
   GROUP BY t.employee_id
-)
+),
+        org_members AS (
+          SELECT
+            e.id,
+            e.full_name,
+            e.employee_id,
+            e.designation,
+            e.mobile_number,
+            COALESCE(
+              NULLIF(TRIM(e.branch_office), ''),
+              NULLIF(TRIM(c.branch_office), '')
+            ) AS branch_code,
+            COALESCE(
+              NULLIF(UPPER(TRIM(h.hierarchy_level)), ''),
+              CASE
+                WHEN e.designation ILIKE '%branch head%' THEN 'BRANCH_HEAD'
+                WHEN e.designation ILIKE '%senior manager%' THEN 'SENIOR_MANAGER'
+                WHEN UPPER(TRIM(e.designation)) = 'MANAGER' THEN 'MANAGER'
+                WHEN e.designation ILIKE '%team leader%'
+                  OR UPPER(TRIM(e.designation)) = 'TL' THEN 'TEAM_LEADER'
+                WHEN e.designation ILIKE '%telecaller%'
+                  OR UPPER(TRIM(e.designation)) = 'TC' THEN 'TC'
+              END
+            ) AS hierarchy_level,
+            h.branch_head_id,
+            h.senior_manager_id,
+            h.manager_id,
+            h.team_leader_id
+          FROM employees e
+          LEFT JOIN active_hierarchy h ON h.employee_id = e.id
+          LEFT JOIN employee_candidates c ON c.id = e.candidate_id
+          WHERE UPPER(COALESCE(e.employee_status, 'ACTIVE')) = 'ACTIVE'
+        )
         SELECT
           e.id,
           e.full_name,
@@ -2299,29 +2337,29 @@ router.get('/team', async (req, res, next) => {
           e.employee_id AS employee_code,
           e.designation,
           e.mobile_number,
-          e.branch_office AS branch_code,
-          h.hierarchy_level,
-          h.branch_head_id,
-          h.senior_manager_id,
-          h.manager_id,
-          h.team_leader_id,
+          e.branch_code,
+          e.hierarchy_level,
+          e.branch_head_id,
+          e.senior_manager_id,
+          e.manager_id,
+          e.team_leader_id,
           COALESCE(a.status, 'NOT_MARKED') AS attendance_status,
           a.check_in_time,
           a.check_out_time,
           COALESCE(t.assigned_tasks, 0)::int AS assigned_tasks,
           COALESCE(t.completed_tasks, 0)::int AS completed_tasks
-        FROM employees e
-        INNER JOIN active_hierarchy h ON h.employee_id = e.id
+        FROM org_members e
         LEFT JOIN attendance_today a ON a.employee_id = e.id
         LEFT JOIN tasks_today t ON t.employee_id = e.id
-        WHERE COALESCE(e.employee_status, 'ACTIVE') = 'ACTIVE'
         ORDER BY
-          CASE UPPER(h.hierarchy_level)
+          CASE e.hierarchy_level
             WHEN 'BRANCH_HEAD' THEN 1
             WHEN 'SENIOR_MANAGER' THEN 2
             WHEN 'MANAGER' THEN 3
             WHEN 'TEAM_LEADER' THEN 4
+            WHEN 'TL' THEN 4
             WHEN 'TC' THEN 5
+            WHEN 'TELECALLER' THEN 5
             ELSE 6
           END,
           e.full_name ASC`,

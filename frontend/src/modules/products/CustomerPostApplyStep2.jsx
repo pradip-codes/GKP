@@ -228,7 +228,6 @@ export default function CustomerPostApplyStep2() {
         notes: operationalRemarks.trim(),
         ipa_stage: ipaStage,
         kyc_stage: kycStage,
-        card_approval_stage: cardApprovalStage,
         bank_application_number: appNumber.trim(),
         vkyc_url: vkycUrl.trim()
       };
@@ -690,14 +689,18 @@ export default function CustomerPostApplyStep2() {
                 <div>
                   <label style={labelStyle}>5. Card Approval Stage</label>
                   <select
+                    disabled
+                    title="Only Super Admin and Administrative Operator can change Card Approval"
                     value={cardApprovalStage}
-                    onChange={(e) => setCardApprovalStage(e.target.value)}
-                    style={inputStyle}
+                    style={{ ...inputStyle, opacity: 0.75, cursor: 'not-allowed' }}
                   >
                     <option value="None">None</option>
                     <option value="instant approved">instant approved</option>
                     <option value="in process">in process</option>
                     <option value="decline">decline</option>
+                    {!['None', 'instant approved', 'in process', 'decline'].includes(cardApprovalStage) && (
+                      <option value={cardApprovalStage}>{cardApprovalStage}</option>
+                    )}
                   </select>
                 </div>
 

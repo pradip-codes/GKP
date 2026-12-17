@@ -341,6 +341,10 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
     const norm = String(stageLabel || '').toLowerCase();
     return norm.includes('card approval') || norm.includes('digital card issued');
   };
+  // Card Approval (Remark form) and Final Card Approve (Final form): only Super Admin and Administrative Operator.
+  // Keep in step with backend/src/utils/helpers/cardApprovalAccess.js
+  const canEditCardApproval = ['SUPER_ADMIN', 'SUB_ADMIN', 'ADMINISTRATIVE_OPERATOR'].includes(role.trim().replace(/\s+/g, '_'))
+    || userDesignation.trim().replace(/[_\s]+/g, ' ') === 'ADMINISTRATIVE OPERATOR';
   const canEditBackendRemark = isSuperAdminOrAdmin || isSalesExecUser || isOpsOrAdmin;
 
   // Normalize initialTab ('qd' | 'remark' | 'final' | 'timeline' | legacy aliases)
@@ -478,6 +482,9 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
   const isLocOrEoc = isLocOrEocApplication(application);
   const isEoc = isEocApplication(application);
   const isLoc = isLocApplication(application);
+  // SBI "Final Bank Stage" and LOC/EOC share the final_status column but are not "Final Card Approve".
+  const canEditFinalCardApprove = canEditCardApproval || isSbi || isLocOrEoc;
+  const finalStatusPayload = (value) => (canEditFinalCardApprove ? { final_status: value } : {});
   const isHdfcCcApp = (isHdfcBank || isTataCobrandHdfc) && isCreditCard && !isLocOrEoc;
 
   const resolveBankRefNo = (rawRef, sysNo) => {
@@ -504,6 +511,7 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
   const [cardApprovalStage, setCardApprovalStage] = useState(sanitizeVal(application?.card_approval_stage) || sanitizeVal(application?.physical_details?.card_approval_stage) || 'None');
   const [digitalCardIssued, setDigitalCardIssued] = useState(sanitizeVal(application?.digital_card_issued) || sanitizeVal(application?.physical_details?.digital_card_issued) || 'None');
   const [cardActivationStage, setCardActivationStage] = useState(sanitizeVal(application?.card_activation_stage) || sanitizeVal(application?.physical_details?.card_activation_stage) || 'None');
+  const [vkycCallingRemark, setVkycCallingRemark] = useState(sanitizeVal(application?.vkyc_calling_remark) || sanitizeVal(application?.physical_details?.vkyc_calling_remark) || '');
   const [callingStageRemark, setCallingStageRemark] = useState(sanitizeVal(application?.calling_stage_remark) || sanitizeVal(application?.physical_details?.calling_stage_remark) || '');
   const initialPrimaryDecline = sanitizeVal(application?.primary_decline_code) || sanitizeVal(application?.physical_details?.primary_decline_code) || sanitizeVal(application?.decline_code) || sanitizeVal(application?.physical_details?.decline_code) || (isHdfcCcApp ? 'None' : '');
   const initialSecondaryDecline = sanitizeVal(application?.secondary_decline_code) || sanitizeVal(application?.physical_details?.secondary_decline_code) || 'None';
@@ -843,6 +851,7 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
         setCardApprovalStage(sanitizeVal(app.card_approval_stage) || sanitizeVal(pd.card_approval_stage) || 'None');
         setDigitalCardIssued(sanitizeVal(app.digital_card_issued) || sanitizeVal(pd.digital_card_issued) || 'None');
         setCardActivationStage(sanitizeVal(app.card_activation_stage) || sanitizeVal(pd.card_activation_stage) || 'None');
+        setVkycCallingRemark(sanitizeVal(app.vkyc_calling_remark) || sanitizeVal(pd.vkyc_calling_remark) || '');
         setCallingStageRemark(sanitizeVal(app.calling_stage_remark) || sanitizeVal(pd.calling_stage_remark) || '');
         const fetchedPrimaryDecline = sanitizeVal(app.primary_decline_code) || sanitizeVal(pd.primary_decline_code) || sanitizeVal(app.decline_code) || sanitizeVal(pd.decline_code) || (isHdfcCcApp ? 'None' : '');
         const fetchedSecondaryDecline = sanitizeVal(app.secondary_decline_code) || sanitizeVal(pd.secondary_decline_code) || 'None';
@@ -1008,10 +1017,11 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
           income_details: incomeDetails || 'None',
           mail_status: mailStatus || 'None',
           ...(isEmployeeOnly ? {} : {
-            card_approval_stage: cardApprovalStage || 'None',
+            ...(canEditCardApproval ? { card_approval_stage: cardApprovalStage || 'None' } : {}),
             digital_card_issued: digitalCardIssued || 'None',
           }),
           card_activation_stage: cardActivationStage || 'None',
+          ...(isKycOperator ? { vkyc_calling_remark: vkycCallingRemark || '' } : {}),
           ...(isCardActivationOperator ? { calling_stage_remark: callingStageRemark || '' } : {}),
           decline_code: declineCode || (isHdfcCcApp ? 'None' : undefined),
           decline_description: getHdfcDeclineCodeInfo(declineCode)?.type || (declineCode === 'None' ? 'None' : (declineRemark || undefined)),
@@ -1073,7 +1083,7 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
         };
         if (isCurableOperator) {
           payload.status = 'approved';
-          payload.final_status = 'Approved';
+          Object.assign(payload, finalStatusPayload('Approved'));
         } else if (isOpsOrAdmin && !['approved', 'rejected', 'sanctioned'].includes(String(currentStatus).toLowerCase())) {
           payload.status = 'operational_verified';
         }
@@ -1147,7 +1157,7 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
           ...payload,
           ipa_stage: ipaStage,
           kyc_stage: kycStage,
-          card_approval_stage: cardApprovalStage,
+          ...(canEditCardApproval ? { card_approval_stage: cardApprovalStage } : {}),
           digital_card_issued: digitalCardIssued,
           card_activation_stage: cardActivationStage,
           ...(isCardActivationOperator ? { calling_stage_remark: callingStageRemark || '' } : {}),
@@ -1176,9 +1186,9 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
           backend_remark: backendRemark,
           notes: userRemarkToSave,
           operational_remarks: userRemarkToSave,
-          final_status: isLocOrEoc 
+          ...finalStatusPayload(isLocOrEoc
             ? (String(finalBankStage || '').toUpperCase() === 'DISBURSEMENT' ? 'Approved' : String(finalBankStage || '').toUpperCase() === 'DECLINE' ? 'Declined' : String(finalBankStage || '').toUpperCase() === 'DISBURSEMENT PENDING' ? 'Disbursement Pending' : String(finalBankStage || '').toUpperCase() === 'IN PROCESS' ? 'In Process' : (finalBankStage || finalStatus)) 
-            : finalStatus,
+            : finalStatus),
           final_bank_stage: finalBankStage,
           disbursement_completed: disbursementCompleted,
           disbursement_date: formatDateToYyyyMmDd(disbursementDateDisplay) || null,
@@ -1220,7 +1230,7 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
       if (res?.data?.success) {
         if (isCurableOperator && formType === 'remark') {
           setCurrentStatus('approved');
-          setFinalStatus('Approved');
+          if (canEditFinalCardApprove) setFinalStatus('Approved');
         }
         alert(`Application details saved successfully!`);
         try {
@@ -1423,7 +1433,7 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
                     const targetId = application.app_number || application.id || application.application_id || application.lead_id;
                     const res = await api.put(`/applications/${targetId}/verification`, {
                       status: 'approved',
-                      final_status: 'Approved',
+                      ...finalStatusPayload('Approved'),
                       super_admin_remark: 'Approved by Final Status Operator / Admin',
                       bank_remark: bankRemark || 'Approved by Final Status Operator'
                     });
@@ -1467,7 +1477,7 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
                     const targetId = application.app_number || application.id || application.application_id || application.lead_id;
                     const res = await api.put(`/applications/${targetId}/verification`, {
                       status: 'operational_verified',
-                      final_status: 'Operational Verified',
+                      ...finalStatusPayload('Operational Verified'),
                       ops_remark: 'Operational Verified by Administrative Operator',
                       super_admin_remark: 'Operational Verified by Administrative Operator'
                     });
@@ -1511,7 +1521,7 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
                       const targetId = application.app_number || application.id || application.application_id;
                       const res = await api.put(`/applications/${targetId}/verification`, {
                         status: 'operational_verified',
-                        final_status: 'Operational Verified',
+                        ...finalStatusPayload('Operational Verified'),
                         pan_check: 'yes',
                         requery_date: requeryDate || undefined,
                         bank_remark: bankRemark || 'PAN Verified OK',
@@ -1543,7 +1553,7 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
                       const targetId = application.app_number || application.id || application.application_id;
                       const res = await api.put(`/applications/${targetId}/verification`, {
                         status: 'rejected',
-                        final_status: 'Rejected',
+                        ...finalStatusPayload('Rejected'),
                         requery_date: requeryDate || undefined,
                         bank_remark: remark,
                         decline_reason: remark,
@@ -1669,7 +1679,7 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
                       const targetId = application.app_number || application.id || application.application_id;
                       const res = await api.put(`/applications/${targetId}/verification`, {
                         status: 'operational_verified',
-                        final_status: 'Operational Verified',
+                        ...finalStatusPayload('Operational Verified'),
                         pan_check: 'yes',
                         requery_date: requeryDate || undefined,
                         bank_application_number: (bankRefNumber || losNo || '').trim() || undefined,
@@ -1704,7 +1714,7 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
                       const targetId = application.app_number || application.id || application.application_id;
                       const res = await api.put(`/applications/${targetId}/verification`, {
                         status: 'rejected',
-                        final_status: 'Rejected',
+                        ...finalStatusPayload('Rejected'),
                         requery_date: requeryDate || undefined,
                         bank_remark: remark,
                         decline_reason: remark,
@@ -3132,12 +3142,12 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
                               )}
                             </label>
                             <select
-                              disabled={!canEditRemark || isCardActivationOperator || stageLocked}
+                              disabled={!canEditCardApproval || !canEditRemark || stageLocked}
                               value={cardApprovalStage || 'None'}
                               onChange={(e) => setCardApprovalStage(e.target.value)}
                               style={{
                                 width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px',
-                                background: (!canEditRemark || isCardActivationOperator || stageLocked) ? '#f1f5f9' : '#fff',
+                                background: (!canEditCardApproval || !canEditRemark || stageLocked) ? '#f1f5f9' : '#fff',
                                 color: stageLocked ? '#64748b' : undefined,
                                 cursor: stageLocked ? 'not-allowed' : undefined,
                                 opacity: stageLocked ? 0.78 : 1,
@@ -3307,12 +3317,12 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
                               )}
                             </label>
                             <select
-                              disabled={!canEditRemark || isCardActivationOperator || stageLocked}
+                              disabled={!canEditCardApproval || !canEditRemark || stageLocked}
                               value={cardApprovalStage || 'None'}
                               onChange={(e) => setCardApprovalStage(e.target.value)}
                               style={{
                                 width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px',
-                                background: (!canEditRemark || isCardActivationOperator || stageLocked) ? '#f1f5f9' : '#fff',
+                                background: (!canEditCardApproval || !canEditRemark || stageLocked) ? '#f1f5f9' : '#fff',
                                 color: stageLocked ? '#64748b' : undefined,
                                 cursor: stageLocked ? 'not-allowed' : undefined,
                                 opacity: stageLocked ? 0.78 : 1,
@@ -3431,12 +3441,12 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
                               )}
                             </label>
                             <select
-                              disabled={!canEditRemark || isCardActivationOperator || stageLocked}
+                              disabled={!canEditCardApproval || !canEditRemark || stageLocked}
                               value={cardApprovalStage || 'None'}
                               onChange={(e) => setCardApprovalStage(e.target.value)}
                               style={{
                                 width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px',
-                                background: (!canEditRemark || isCardActivationOperator || stageLocked) ? '#f1f5f9' : '#fff',
+                                background: (!canEditCardApproval || !canEditRemark || stageLocked) ? '#f1f5f9' : '#fff',
                                 color: stageLocked ? '#64748b' : undefined,
                                 cursor: stageLocked ? 'not-allowed' : undefined,
                                 opacity: stageLocked ? 0.78 : 1,
@@ -3454,6 +3464,21 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
                         );
                       })()}
                     </>
+                  )}
+
+                  {/* VKYC CALLING REMARK (KYC Operator only, every application / bank) */}
+                  {isKycOperator && (
+                    <div>
+                      <label style={{ fontSize: '12px', fontWeight: 800, color: '#334155', display: 'block', marginBottom: '6px', textTransform: 'uppercase' }}>VKYC CALLING REMARK</label>
+                      <input
+                        type="text"
+                        disabled={!canEditRemark}
+                        value={vkycCallingRemark}
+                        onChange={(e) => setVkycCallingRemark(e.target.value)}
+                        placeholder="Enter VKYC calling remark..."
+                        style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px', fontWeight: 600, background: !canEditRemark ? '#f8fafc' : '#fff' }}
+                      />
+                    </div>
                   )}
 
                   {/* 🏦 HDFC CARD APPROVAL CONDITIONAL FIELDS (FOR ALL HDFC CARDS) */}
@@ -4501,10 +4526,11 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
                           {isSbi ? '1. FINAL BANK STAGE' : '1. FINAL CARD APPROVE'}
                         </label>
                     <select
-                      disabled={!canEditFinal}
+                      disabled={!canEditFinal || !canEditFinalCardApprove}
+                      title={canEditFinalCardApprove ? undefined : 'Only Super Admin and Administrative Operator can change Final Card Approve'}
                       value={finalStatus || 'None'}
                       onChange={(e) => setFinalStatus(e.target.value)}
-                      style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px', background: !canEditFinal ? '#f8fafc' : '#fff', fontWeight: 700 }}
+                      style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px', background: (!canEditFinal || !canEditFinalCardApprove) ? '#f8fafc' : '#fff', fontWeight: 700 }}
                     >
                       {isSbi ? (
                         <>
@@ -4631,7 +4657,7 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
                   )}
 
                   {/* 🏦 HDFC DECLINE CODE (ONLY FOR HDFC BANK CREDIT CARD IN FINAL FORM WHEN STATUS IS DECLINE) */}
-                  {isHdfcCcApp && (String(finalStatus || '').toLowerCase().includes('decline') || String(finalStatus || '').toLowerCase().includes('reject')) && (
+                  {isHdfcCcApp && (String(finalStatus || '').toLowerCase().includes('decline') || String(finalStatus || '').toLowerCase().includes('reject') || (!canEditFinalCardApprove && currentStatus === 'rejected')) && (
                     <div style={{ gridColumn: '1 / -1', display: 'flex', flexDirection: 'column', gap: '14px', background: '#fef2f2', border: '1.5px solid #fecaca', borderRadius: '12px', padding: '16px' }}>
                       
                       {/* DUAL DECLINE CODE SELECTORS: 1. PRIMARY DECLINE CODE & 2. SECONDARY DECLINE CODE */}
@@ -5064,14 +5090,14 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
                                 const targetId = application.app_number || application.id || application.application_id || application.lead_id;
                                 const res = await api.put(`/applications/${targetId}/verification`, {
                                   status: 'approved',
-                                  final_status: 'Approved',
+                                  ...finalStatusPayload('Approved'),
                                   super_admin_remark: 'Approved by Final Status Operator / Admin',
                                   bank_remark: bankRemark || 'Approved by Final Status Operator'
                                 });
                                 if (res.data?.success) {
                                   alert('Application status updated to APPROVED successfully!');
                                   setCurrentStatus('approved');
-                                  setFinalStatus('Approved');
+                                  if (canEditFinalCardApprove) setFinalStatus('Approved');
                                   await fetchData();
                                   if (onRefresh) onRefresh();
                                 }
@@ -5096,14 +5122,14 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
                                 const targetId = application.app_number || application.id || application.application_id || application.lead_id;
                                 const res = await api.put(`/applications/${targetId}/verification`, {
                                   status: 'rejected',
-                                  final_status: 'Declined',
+                                  ...finalStatusPayload('Declined'),
                                   decline_reason: declineReason || bankRemark || 'Declined by Final Status Operator',
                                   bank_remark: bankRemark || 'Declined by Final Status Operator'
                                 });
                                 if (res.data?.success) {
                                   alert('Application status updated to DECLINED successfully!');
                                   setCurrentStatus('rejected');
-                                  setFinalStatus('Declined');
+                                  if (canEditFinalCardApprove) setFinalStatus('Declined');
                                   await fetchData();
                                   if (onRefresh) onRefresh();
                                 }

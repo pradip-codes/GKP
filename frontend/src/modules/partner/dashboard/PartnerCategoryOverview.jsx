@@ -102,7 +102,7 @@ const defaultCreditCardBanks = [
 // used by regular bank cards — `slug` pre-filters the bank, `query` narrows
 // to the specific card variant when needed.
 const EMPLOYEE_CO_BRAND_CARDS = [
-  { name: 'Tata Neu HDFC', slug: 'tata-neu-hdfc', query: '', accent: '#0F4C81', matchTerms: ['neu hdfc', 'co-brand hdfc', 'tata neu'] },
+  { name: 'Tata Neu HDFC', slug: 'tata-neu-hdfc', query: '', accent: '#0F4C81', bankId: '1eacfa67-1187-48c7-adde-8a6edcfe9969', matchTerms: ['co-brand hdfc'] },
   { name: 'Tata Neu SBI', slug: 'tata-neu-sbi', query: '', accent: '#1B5E9E', matchTerms: ['neu sbi', 'co-brand sbi', 'tata card'] },
   { name: 'Scapia', slug: 'scapia', query: '', accent: '#6366F1', matchTerms: ['scapia'] },
   { name: 'City Union Bank', slug: 'city-union', query: '', accent: '#059669', matchTerms: ['city union'] },
@@ -523,6 +523,7 @@ export default function PartnerCategoryOverview({ defaultCategory = 'credit_card
       const count = (Array.isArray(allProducts) ? allProducts : []).filter(p => {
         const pName = (p.name || '').toLowerCase();
         const pBank = `${p.bank_name || ''} ${p.bank_code || ''}`.toLowerCase();
+        if (card.bankId) return p.bank_id === card.bankId || terms.some(term => pBank.includes(term));
         return terms.some(term => pName.includes(term) || pBank.includes(term));
       }).length;
       return { ...card, productCount: count };

@@ -118,6 +118,7 @@ export default function EmployeeManagement() {
   const [showDetailedTeamOverview, setShowDetailedTeamOverview] = useState(false);
   const [organizationTeam, setOrganizationTeam] = useState([]);
   const [loadingOrganizationTeam, setLoadingOrganizationTeam] = useState(false);
+  const [organizationTeamError, setOrganizationTeamError] = useState('');
 
   const [orgExpanded, setOrgExpanded] = useState({});
   const [selectedOrgBranch, setSelectedOrgBranch] = useState(null);
@@ -1716,6 +1717,7 @@ Generated On        : ${new Date().toLocaleString()}
 
   const fetchOrganizationTeam = async () => {
     setLoadingOrganizationTeam(true);
+    setOrganizationTeamError('');
 
     try {
       const res = await api.get('/employee/team');
@@ -1724,10 +1726,12 @@ Generated On        : ${new Date().toLocaleString()}
         setOrganizationTeam(res.data.organization_team || []);
       } else {
         setOrganizationTeam([]);
+        setOrganizationTeamError(res.data?.message || 'The server did not return organization-wide team data for this account.');
       }
     } catch (err) {
       console.error('Organization team fetch failed:', err);
       setOrganizationTeam([]);
+      setOrganizationTeamError(err.response?.data?.message || err.message || 'Unable to load organization team.');
     } finally {
       setLoadingOrganizationTeam(false);
     }
@@ -3094,14 +3098,53 @@ Generated On        : ${new Date().toLocaleString()}
           const employees = getOrgBranchEmployees(branch);
           const branchHead = getOrgBranchHead(branch);
 
-          if (branchHead) {
-            return getOrgMembers('SENIOR_MANAGER', branchHead.id);
-          }
-
-          return employees.filter(
+          const branchSeniorManagers = employees.filter(
             emp => String(emp.hierarchy_level || '').toUpperCase() === 'SENIOR_MANAGER'
           );
+          if (!branchHead) return branchSeniorManagers;
+
+          // Include the branch's Senior Managers that are not linked to its head yet
+          const linked = getOrgMembers('SENIOR_MANAGER', branchHead.id);
+          const linkedIds = new Set(linked.map(emp => String(emp.id)));
+          return [...linked, ...branchSeniorManagers.filter(emp => !linkedIds.has(String(emp.id)))];
         };
+
+        // Branch employees the Senior Manager → Manager → TL → TC drill-down cannot
+        // reach because a reporting link is missing (or they are outside that chain).
+        const getOrgUnlinkedEmployees = (branch) => {
+          const reachable = new Set();
+          const branchHead = getOrgBranchHead(branch);
+          if (branchHead) reachable.add(String(branchHead.id));
+
+          getOrgSeniorManagers(branch).forEach(sm => {
+            reachable.add(String(sm.id));
+            getOrgMembers('MANAGER', sm.id).forEach(mgr => {
+              reachable.add(String(mgr.id));
+              getOrgMembers('TEAM_LEADER', mgr.id).forEach(tl => {
+                reachable.add(String(tl.id));
+                getOrgMembers('TC', tl.id).forEach(tc => reachable.add(String(tc.id)));
+              });
+            });
+          });
+
+          return getOrgBranchEmployees(branch).filter(emp => !reachable.has(String(emp.id)));
+        };
+
+        const orgTeamStatus = loadingOrganizationTeam ? (
+          <p style={{ color: C.textMid }}>Loading organization team...</p>
+        ) : organizationTeamError ? (
+          <div style={{ color: '#DC2626', fontSize: '13px', marginBottom: '16px' }}>
+            Could not load organization team: {organizationTeamError}{' '}
+            <button
+              onClick={fetchOrganizationTeam}
+              style={{ background: 'none', border: 'none', color: C.teal, fontWeight: 700, cursor: 'pointer' }}
+            >
+              Retry
+            </button>
+          </div>
+        ) : organizationTeam.length === 0 ? (
+          <p style={{ color: C.textMid }}>No organization employees found.</p>
+        ) : null;
 
           return (
             <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '20px', minHeight: '500px', padding: isMobile ? '12px' : '24px' }}>
@@ -3122,6 +3165,33 @@ Generated On        : ${new Date().toLocaleString()}
                       <p style={{ color: C.textMid, fontSize: '13px', marginBottom: '16px' }}>
                         View employees, attendance and task completion across both branches.
                       </p>
+
+                      {orgTeamStatus || (
+                        <div style={{
+                          display: 'grid',
+                          gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))',
+                          gap: '12px',
+                          marginBottom: '16px'
+                        }}>
+                          {[
+                            ['Total Employees', organizationTeam.length],
+                            ['Pune Branch', getOrgBranchEmployees('PUNE').length],
+                            ['Patna Branch', getOrgBranchEmployees('PATNA').length],
+                            ['Other / No Branch', getOrgBranchEmployees('OTHER').length],
+                            ['Checked In Today', organizationTeam.filter(emp => emp.check_in_time).length]
+                          ].map(([label, value]) => (
+                            <div key={label} style={{
+                              background: C.bgSecondary,
+                              border: `1px solid ${C.border}`,
+                              borderRadius: '10px',
+                              padding: '12px 14px'
+                            }}>
+                              <div style={{ color: C.textMid, fontSize: '11px', fontWeight: 700 }}>{label}</div>
+                              <strong style={{ color: C.text, fontSize: '20px' }}>{value}</strong>
+                            </div>
+                          ))}
+                        </div>
+                      )}
 
                       <button
                         onClick={() => {
@@ -3181,11 +3251,7 @@ Generated On        : ${new Date().toLocaleString()}
                         </button>
                       </div>
 
-                      {loadingOrganizationTeam ? (
-                        <p style={{ color: C.textMid }}>Loading organization team...</p>
-                      ) : organizationTeam.length === 0 ? (
-                        <p style={{ color: C.textMid }}>No organization employees found.</p>
-                      ) : (
+                      {orgTeamStatus || (
                         <>
                           {!selectedOrgBranch ? (
                             <div style={{
@@ -3255,6 +3321,7 @@ Generated On        : ${new Date().toLocaleString()}
                               {(() => {
                                 const branchHead = getOrgBranchHead(selectedOrgBranch);
                                 const seniorManagers = getOrgSeniorManagers(selectedOrgBranch);
+                                const unlinkedEmployees = getOrgUnlinkedEmployees(selectedOrgBranch);
 
                                 return (
                                   <>
@@ -3443,6 +3510,22 @@ Generated On        : ${new Date().toLocaleString()}
                                       </table>
                                     </div>
 
+                                    {unlinkedEmployees.length > 0 && (
+                                      <>
+                                        <h4 style={{ color: C.text, margin: '24px 0 4px' }}>
+                                          Other Employees ({unlinkedEmployees.length})
+                                        </h4>
+                                        <p style={{ color: C.textMid, fontSize: '12px', margin: '0 0 12px' }}>
+                                          Not connected to a Senior Manager through the reporting chain. Assign their hierarchy to place them in the team.
+                                        </p>
+                                        <OrgHierarchyTable
+                                          members={unlinkedEmployees}
+                                          formatTime={formatOrgTime}
+                                          attendanceColor={getOrgAttendanceColor}
+                                          C={C}
+                                        />
+                                      </>
+                                    )}
                                   </>
                                   )}
                                     {selectedOrgSeniorManager && (() => {

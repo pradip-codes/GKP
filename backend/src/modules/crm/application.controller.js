@@ -14,6 +14,7 @@ const { getBankApplyLinkBackend } = require('./lead.controller');
 const { ensureBankDirectProcessLinksTable } = require('../../database/migrations/migrate_bank_direct_process_links');
 const { resolveDirectProcessLinkForProductRow } = require('../super-admin/bankDirectLinks.controller');
 const { sendEmail, sendLeadApplicationCreatedEmail } = require('../../services/email/email.service');
+const { canEditCardApproval, loadUsesFinalCardApprove } = require('../../utils/helpers/cardApprovalAccess');
 const { getHdfcCuringDesignation, getHdfcDeclineCodeInfo, HDFC_DECLINE_CODES, CURING_DESIGNATIONS } = require('../../constants/hdfcDeclineCodes');
 const cache = require('../../services/cache.service');
 const {
@@ -2172,12 +2173,14 @@ const listApplications = async (req, res, next) => {
       finalStatusOperatorFilterSQL = ` ${baseBankAccessFilterSQL} AND ${eligibleDispatchFilter} AND ${inProcessFinalStatusFilter}`;
     }
 
-    // ── Card Activation: ONLY HDFC Bank (f0b5742d-f04d-4a91-b162-6009ddf6e345) credit-card applications whose Final Card Approve is approved ──
+    // ── Card Activation: ONLY HDFC Bank (f0b5742d-f04d-4a91-b162-6009ddf6e345) applications whose Card Approval is Approved ──
     let cardActivationFilterSQL = '';
     if (isCardActivationUser && req.user?.id) {
       const cardActivationHdfcScopeSQL = `(combined.bank_id = 'f0b5742d-f04d-4a91-b162-6009ddf6e345'::uuid)`;
-      // Bank Remark & Final Status → "1. FINAL CARD APPROVE" must be approve (nothing else decides the queue)
-      const cardActivationApprovedSQL = `(LOWER(TRIM(COALESCE(combined.final_card_approve_status, ''))) IN ('approve', 'approved'))`;
+      // Only "CARD APPROVAL" (card_approval_stage, exported as "Final card approval") decides the queue.
+      // final_status ("Final status form bank") must NOT be used: it is also set to approved
+      // automatically, e.g. on commission release and curable operator saves.
+      const cardActivationApprovedSQL = `(LOWER(TRIM(COALESCE(combined.card_approval_stage, ''))) IN ('approve', 'approved'))`;
       cardActivationFilterSQL = ` AND ${cardActivationHdfcScopeSQL} AND ${cardActivationApprovedSQL}`;
     }
 
@@ -2444,9 +2447,10 @@ const listApplications = async (req, res, next) => {
           COALESCE(NULLIF(a.bank_ref_number, ''), NULLIF(pad.bank_ref_number, ''), NULLIF(a.bank_application_number, ''), NULLIF(pad.bank_application_number, '')) as bank_ref_number,
           COALESCE(NULLIF(a.ipa_stage, ''), NULLIF(pad.ipa_stage, ''), NULLIF(a.iqa_stage, ''), NULLIF(pad.iqa_stage, '')) as ipa_stage,
           COALESCE(NULLIF(a.kyc_stage, ''), NULLIF(pad.kyc_stage, ''), NULLIF(a.vkyc_stage, ''), NULLIF(a.vkyc_status, ''), NULLIF(pad.vkyc_stage, '')) as kyc_stage,
-          COALESCE(NULLIF(a.card_approval_stage, ''), NULLIF(pad.card_approval_stage, '')) as card_approval_stage,
+          CASE WHEN LOWER(TRIM(COALESCE(a.card_approval_stage, ''))) NOT IN ('', 'none', 'na', 'n/a', 'null') THEN a.card_approval_stage ELSE COALESCE(NULLIF(pad.card_approval_stage, ''), NULLIF(a.card_approval_stage, '')) END as card_approval_stage,
           COALESCE(NULLIF(to_jsonb(a)->>'card_activation_stage', ''), NULLIF(to_jsonb(pad)->>'card_activation_stage', '')) as card_activation_stage,
           COALESCE(NULLIF(to_jsonb(a)->>'calling_stage_remark', ''), NULLIF(to_jsonb(pad)->>'calling_stage_remark', '')) as calling_stage_remark,
+          COALESCE(NULLIF(to_jsonb(a)->>'vkyc_calling_remark', ''), NULLIF(to_jsonb(pad)->>'vkyc_calling_remark', '')) as vkyc_calling_remark,
           COALESCE(NULLIF(to_jsonb(a)->>'in_process_stage', ''), NULLIF(to_jsonb(pad)->>'in_process_stage', '')) as in_process_stage,
           a.digital_card_issued,
           COALESCE(NULLIF(a.appcode_status, ''), NULLIF(pad.appcode_status, '')) as appcode_status,
@@ -2565,7 +2569,7 @@ const listApplications = async (req, res, next) => {
           COALESCE(NULLIF(a.secondary_decline_code, ''), NULLIF(pad.secondary_decline_code, '')) as secondary_code,
           COALESCE(NULLIF(a.curing_designation, ''), NULLIF(pad.curing_designation, '')) as cureble_type,
           COALESCE(NULLIF(a.last_operator_code, ''), NULLIF(pad.last_operator_code, '')) as cureble_operator_code,
-          COALESCE(NULLIF(a.card_approval_stage, ''), NULLIF(pad.card_approval_stage, ''), NULLIF(a.digital_card_issued, ''), NULLIF(pad.digital_card_issued, '')) as final_card_approval,
+          CASE WHEN LOWER(TRIM(COALESCE(a.card_approval_stage, ''))) NOT IN ('', 'none', 'na', 'n/a', 'null') THEN a.card_approval_stage WHEN LOWER(TRIM(COALESCE(pad.card_approval_stage, ''))) NOT IN ('', 'none', 'na', 'n/a', 'null') THEN pad.card_approval_stage ELSE 'None' END as final_card_approval,
           COALESCE(a.commission_amount, 0) as incentive_amount,
           COALESCE(a.remark_updated, false) as remark_updated,
           a.remark_updated_by::text as remark_updated_by,
@@ -2709,7 +2713,7 @@ const listApplications = async (req, res, next) => {
         CASE WHEN LOWER(TRIM(COALESCE(to_jsonb(pad)->>'final_status', ''))) NOT IN ('', 'none', 'na', 'n/a', 'null') THEN pad.final_status WHEN LOWER(TRIM(COALESCE(to_jsonb(a)->>'final_status', ''))) NOT IN ('', 'none', 'na', 'n/a', 'null') THEN a.final_status ELSE '' END as final_card_approve_status,
         COALESCE(NULLIF(to_jsonb(a)->>'in_process_stage', ''), NULLIF(to_jsonb(pad)->>'in_process_stage', '')) as in_process_stage,
         COALESCE(NULLIF(a.kyc_stage, ''), NULLIF(pad.kyc_stage, ''), NULLIF(a.vkyc_stage, ''), NULLIF(a.vkyc_status, ''), NULLIF(pad.vkyc_stage, '')) as kyc_stage,
-        COALESCE(NULLIF(a.card_approval_stage, ''), NULLIF(pad.card_approval_stage, '')) as card_approval_stage,
+        CASE WHEN LOWER(TRIM(COALESCE(a.card_approval_stage, ''))) NOT IN ('', 'none', 'na', 'n/a', 'null') THEN a.card_approval_stage ELSE COALESCE(NULLIF(pad.card_approval_stage, ''), NULLIF(a.card_approval_stage, '')) END as card_approval_stage,
         COALESCE(NULLIF(to_jsonb(a)->>'card_activation_stage', ''), NULLIF(to_jsonb(pad)->>'card_activation_stage', '')) as card_activation_stage,
         COALESCE(NULLIF(a.decline_reason, ''), NULLIF(pad.decline_reason, '')) as decline_reason,
         COALESCE(NULLIF(a.decline_code, ''), NULLIF(pad.decline_code, '')) as decline_code,
@@ -2803,7 +2807,7 @@ const listApplications = async (req, res, next) => {
         CASE WHEN LOWER(TRIM(COALESCE(to_jsonb(pad)->>'final_status', ''))) NOT IN ('', 'none', 'na', 'n/a', 'null') THEN pad.final_status WHEN LOWER(TRIM(COALESCE(to_jsonb(a)->>'final_status', ''))) NOT IN ('', 'none', 'na', 'n/a', 'null') THEN a.final_status ELSE '' END as final_card_approve_status,
         COALESCE(NULLIF(to_jsonb(a)->>'in_process_stage', ''), NULLIF(to_jsonb(pad)->>'in_process_stage', '')) as in_process_stage,
         COALESCE(NULLIF(a.kyc_stage, ''), NULLIF(pad.kyc_stage, ''), NULLIF(a.vkyc_stage, ''), NULLIF(a.vkyc_status, ''), NULLIF(pad.vkyc_stage, '')) as kyc_stage,
-        COALESCE(NULLIF(a.card_approval_stage, ''), NULLIF(pad.card_approval_stage, '')) as card_approval_stage,
+        CASE WHEN LOWER(TRIM(COALESCE(a.card_approval_stage, ''))) NOT IN ('', 'none', 'na', 'n/a', 'null') THEN a.card_approval_stage ELSE COALESCE(NULLIF(pad.card_approval_stage, ''), NULLIF(a.card_approval_stage, '')) END as card_approval_stage,
         COALESCE(NULLIF(to_jsonb(a)->>'card_activation_stage', ''), NULLIF(to_jsonb(pad)->>'card_activation_stage', '')) as card_activation_stage,
         COALESCE(NULLIF(a.decline_reason, ''), NULLIF(pad.decline_reason, '')) as decline_reason,
         COALESCE(NULLIF(a.decline_code, ''), NULLIF(pad.decline_code, '')) as decline_code,
@@ -3200,14 +3204,18 @@ const getApplication = async (req, res, next) => {
         if (effBankId !== 'f0b5742d-f04d-4a91-b162-6009ddf6e345') {
           return forbidden(res, 'Access denied: Card Activation Operators can only access HDFC Bank applications (f0b5742d-f04d-4a91-b162-6009ddf6e345).');
         }
-        // Same precedence as the queue: physical details first (if a row exists), then application
-        const { rows: [padFinalRow] } = await query(
-          `SELECT to_jsonb(pad)->>'final_status' AS final_status FROM physical_application_details pad WHERE pad.application_id = $1 LIMIT 1`,
+        // Same precedence as the queue: application first, then physical details
+        const { rows: [padApprovalRow] } = await query(
+          `SELECT to_jsonb(pad)->>'card_approval_stage' AS card_approval_stage FROM physical_application_details pad WHERE pad.application_id = $1 LIMIT 1`,
           [app.id]
         ).catch(() => ({ rows: [] }));
-        const finalCardApprove = String((padFinalRow ? padFinalRow.final_status : app.final_status) || '').trim().toLowerCase();
-        if (!['approve', 'approved'].includes(finalCardApprove)) {
-          return forbidden(res, 'Access denied: Card Activation Operators can only access applications whose Final Card Approve is approve.');
+        const normApproval = (v) => {
+          const s = String(v || '').trim().toLowerCase();
+          return ['none', 'na', 'n/a', 'null'].includes(s) ? '' : s;
+        };
+        const cardApproval = normApproval(app.card_approval_stage) || normApproval(padApprovalRow?.card_approval_stage);
+        if (!['approve', 'approved'].includes(cardApproval)) {
+          return forbidden(res, 'Access denied: Card Activation Operators can only access applications whose Card Approval is Approved.');
         }
       }
 
@@ -3373,6 +3381,7 @@ const getApplication = async (req, res, next) => {
       if (!isClean(app.curing_address) && pd.curing_address) app.curing_address = pd.curing_address;
       if (!isClean(app.card_activation_stage) && pd.card_activation_stage) app.card_activation_stage = pd.card_activation_stage;
       if (!isClean(app.calling_stage_remark) && pd.calling_stage_remark) app.calling_stage_remark = pd.calling_stage_remark;
+      if (!isClean(app.vkyc_calling_remark) && pd.vkyc_calling_remark) app.vkyc_calling_remark = pd.vkyc_calling_remark;
       if (!isClean(app.in_process_stage) && pd.in_process_stage) app.in_process_stage = pd.in_process_stage;
     }
 
@@ -3635,13 +3644,15 @@ const updateBankProcessingStatus = async (req, res, next) => {
     const {
       status, bank_ref_number, bank_application_number, rejection_reason, approved_amount,
       appcode_status, soft_approval_status, vkyc_stage, iqa_stage, dispatch_status,
-      bank_remark, user_remark, user_notes, notes, final_status, decline_reason, eligible_reqd,
-      app_file_generated, appfile_generated, ipa_stage, kyc_stage, card_approval_stage, digital_card_issued,
+      bank_remark, user_remark, user_notes, notes, decline_reason, eligible_reqd,
+      app_file_generated, appfile_generated, ipa_stage, kyc_stage, digital_card_issued,
       income_details, mail_status,
       // Form 1 Customer Application Details
       customer_mobile, customer_name, dob, customer_email, pan_number,
       company_name, designation, address, company_address, mother_name, vkyc_url
     } = req.body;
+    let { final_status, card_approval_stage } = req.body;
+    const mayEditCardApproval = canEditCardApproval(req.user);
 
     const userRemarkVal = user_remark || user_notes || notes || null;
     const appFileGenVal = app_file_generated || appfile_generated || null;
@@ -3656,7 +3667,7 @@ const updateBankProcessingStatus = async (req, res, next) => {
       const s = normStageInput(v);
       return s.includes('card approval') || s.includes('digital card issued');
     };
-    if (reqRoleUpper === 'EMPLOYEE' && (
+    if (reqRoleUpper === 'EMPLOYEE' && !mayEditCardApproval && (
       normStageInput(card_approval_stage) !== '' ||
       normStageInput(digital_card_issued) !== '' ||
       [status, final_status, ipa_stage, kyc_stage, vkyc_stage, iqa_stage, dispatch_status, req.body?.stage, req.body?.current_lead_stage, req.body?.in_process_stage, req.body?.bank_current_lead_status, req.body?.bank_lead_status].some(isLockedStageLabel)
@@ -3702,7 +3713,7 @@ const updateBankProcessingStatus = async (req, res, next) => {
     const isFinalStatusOperatorUser = ['FINAL STATUS OPERATOR', 'FINAL_STATUS_OPERATOR'].includes(userRole) || ['FINAL STATUS OPERATOR', 'FINAL_STATUS_OPERATOR'].includes(userDesignation);
 
     // Backend RBAC enforcement: Final Status & Approval updates restricted to OPERATIONS_HEAD, ADMIN, SUPER_ADMIN, ADMINISTRATIVE_OPERATOR, FINAL_STATUS_OPERATOR
-    if (final_status && !['OPERATIONS_HEAD', 'ADMIN', 'SUPER_ADMIN', 'ADMINISTRATIVE_OPERATOR', 'FINAL STATUS OPERATOR', 'FINAL_STATUS_OPERATOR'].includes(userRole) && !isFinalStatusOperatorUser) {
+    if (final_status && !['OPERATIONS_HEAD', 'ADMIN', 'SUPER_ADMIN', 'ADMINISTRATIVE_OPERATOR', 'FINAL STATUS OPERATOR', 'FINAL_STATUS_OPERATOR'].includes(userRole) && !isFinalStatusOperatorUser && !mayEditCardApproval) {
       return forbidden(res, 'Access denied. Only Operation Head, Admin, Super Admin, Administrative Operator, or Final Status Operator can update Final Status.');
     }
 
@@ -3714,8 +3725,17 @@ const updateBankProcessingStatus = async (req, res, next) => {
       FOR UPDATE
     `, [id]);
 
+    // Card Approval / Final Card Approve: only Super Admin and Administrative Operator may change them.
+    const dropRestrictedApprovals = async (record) => {
+      if (mayEditCardApproval) return;
+      card_approval_stage = undefined;
+      if (final_status && await loadUsesFinalCardApprove(query, record)) final_status = undefined;
+    };
+    if (appRes.rows.length > 0) await dropRestrictedApprovals(appRes.rows[0]);
+
     if (appRes.rows.length === 0) {
       const bankCardRes = await query(`SELECT * FROM bank_card_applications WHERE id = $1`, [id]);
+      if (bankCardRes.rows.length > 0) await dropRestrictedApprovals(bankCardRes.rows[0]);
       if (bankCardRes.rows.length > 0) {
         await query(`
           UPDATE bank_card_applications 
@@ -4673,7 +4693,7 @@ const exportApplicationsCSV = async (req, res, next) => {
 
     const isCardActivationExportUser = ['CARD ACTIVATION', 'CARD_ACTIVATION', 'CARD ACTIVATION OPERATOR', 'CARD_ACTIVATION_OPERATOR'].includes(userRole) || ['CARD ACTIVATION', 'CARD_ACTIVATION', 'CARD ACTIVATION OPERATOR', 'CARD_ACTIVATION_OPERATOR'].includes(userDesignation);
     if (isCardActivationExportUser && userId) {
-      const hdfcBankIdFilter = `combined.bank_id = 'f0b5742d-f04d-4a91-b162-6009ddf6e345'::uuid AND LOWER(TRIM(COALESCE(combined.final_card_approve_status, ''))) IN ('approve', 'approved')`;
+      const hdfcBankIdFilter = `combined.bank_id = 'f0b5742d-f04d-4a91-b162-6009ddf6e345'::uuid AND LOWER(TRIM(COALESCE(combined.card_approval_stage, ''))) IN ('approve', 'approved')`;
       whereClause = whereClause ? `${whereClause} AND ${hdfcBankIdFilter}` : `WHERE ${hdfcBankIdFilter}`;
     }
 
@@ -4710,7 +4730,7 @@ const exportApplicationsCSV = async (req, res, next) => {
           COALESCE(NULLIF(a.bank_current_lead_status, ''), NULLIF(pad.bank_current_lead_status, ''), 'None') as bank_current_lead_status,
           COALESCE(NULLIF(a.final_status, ''), NULLIF(pad.final_status, '')) as final_status,
           CASE WHEN pad.application_id IS NOT NULL THEN COALESCE(NULLIF(pad.final_status, ''), '') ELSE COALESCE(NULLIF(a.final_status, ''), '') END as final_card_approve_status,
-        COALESCE(NULLIF(a.card_approval_stage, ''), NULLIF(pad.card_approval_stage, '')) as card_approval_stage,
+        CASE WHEN LOWER(TRIM(COALESCE(a.card_approval_stage, ''))) NOT IN ('', 'none', 'na', 'n/a', 'null') THEN a.card_approval_stage ELSE COALESCE(NULLIF(pad.card_approval_stage, ''), NULLIF(a.card_approval_stage, '')) END as card_approval_stage,
           COALESCE(NULLIF(a.app_file_generated, ''), NULLIF(pad.app_file_generated, '')) as app_file_generated,
           COALESCE(
             NULLIF(a.user_remark, ''),
@@ -4730,7 +4750,7 @@ const exportApplicationsCSV = async (req, res, next) => {
           COALESCE(NULLIF(a.ipa_stage, ''), NULLIF(pad.ipa_stage, ''), NULLIF(a.iqa_stage, ''), NULLIF(pad.iqa_stage, '')) as ipa_stage,
           COALESCE(NULLIF(a.soft_approval_status, ''), NULLIF(pad.soft_approval_status, '')) as soft_approval_stage,
           COALESCE(NULLIF(a.kyc_stage, ''), NULLIF(pad.kyc_stage, ''), NULLIF(a.vkyc_stage, ''), NULLIF(a.vkyc_status, ''), NULLIF(pad.vkyc_stage, '')) as kyc_stage,
-          COALESCE(NULLIF(a.card_approval_stage, ''), NULLIF(pad.card_approval_stage, ''), NULLIF(a.digital_card_issued, ''), NULLIF(pad.digital_card_issued, '')) as final_card_approval,
+          CASE WHEN LOWER(TRIM(COALESCE(a.card_approval_stage, ''))) NOT IN ('', 'none', 'na', 'n/a', 'null') THEN a.card_approval_stage WHEN LOWER(TRIM(COALESCE(pad.card_approval_stage, ''))) NOT IN ('', 'none', 'na', 'n/a', 'null') THEN pad.card_approval_stage ELSE 'None' END as final_card_approval,
           COALESCE(NULLIF(a.user_remark, ''), NULLIF(pad.user_remark, ''), a.notes, a.operational_remarks) as user_remark,
           COALESCE(NULLIF(a.queryable_remark, ''), NULLIF(pad.queryable_remark, ''), NULLIF(a.cureble_stage, ''), NULLIF(pad.cureble_stage, '')) as queryable_remark,
           COALESCE(NULLIF(a.queryable_sales_remark, ''), NULLIF(pad.queryable_sales_remark, '')) as queryable_sales_remark,
@@ -4786,6 +4806,7 @@ const exportApplicationsCSV = async (req, res, next) => {
           NULL as bank_current_lead_status,
           NULL as final_status,
           NULL as final_card_approve_status,
+          NULL as card_approval_stage,
           NULL as app_file_generated,
           NULL as bank_remark,
           NULL as decline_reason,
@@ -5007,7 +5028,7 @@ const exportApplicationsCSV = async (req, res, next) => {
           formatCsvField(vkycLink),
           formatCsvField(row.dispatch_status || 'NA'),
           formatCsvField(finalStatus),
-          formatCsvField(row.final_card_approval || 'NA'),
+          formatCsvField(row.final_card_approval || 'None'),
           formatCsvField(userRemark),
           formatCsvField(bankRemark),
           formatCsvField(curableRemarkVal),
@@ -5176,7 +5197,6 @@ const updateApplicationDetails = async (req, res, next) => {
       user_remark,
       notes,
       user_notes,
-      final_status,
       app_file_generated,
       appfile_generated,
       decline_reason,
@@ -5186,7 +5206,6 @@ const updateApplicationDetails = async (req, res, next) => {
       kyc_stage,
       income_details,
       mail_status,
-      card_approval_stage,
       digital_card_issued,
       pan_check,
       bank_current_lead_status,
@@ -5220,6 +5239,7 @@ const updateApplicationDetails = async (req, res, next) => {
       decline_code,
       decline_description
     } = req.body;
+    let { final_status, card_approval_stage } = req.body;
 
     const effectiveInstaJumboOffer = insta_jumbo_offer !== undefined ? insta_jumbo_offer : undefined;
     const effectiveCustomerLoanType = customer_loan_type !== undefined ? customer_loan_type : customer_loan_offer;
@@ -5311,13 +5331,24 @@ const updateApplicationDetails = async (req, res, next) => {
       const s = normStageVal(v);
       return s.includes('card approval') || s.includes('digital card issued');
     };
-    if (userRole === 'EMPLOYEE' && (
+    const mayEditCardApproval = canEditCardApproval(req.user);
+    if (userRole === 'EMPLOYEE' && !mayEditCardApproval && (
       (card_approval_stage !== undefined && normStageVal(card_approval_stage) !== normStageVal(app.card_approval_stage)) ||
       (digital_card_issued !== undefined && normStageVal(digital_card_issued) !== normStageVal(app.digital_card_issued)) ||
       [status, final_status, ipa_stage, kyc_stage, vkyc_stage, iqa_stage, dispatch_status, req.body?.stage, req.body?.current_lead_stage, req.body?.in_process_stage, req.body?.bank_current_lead_status, req.body?.bank_lead_status].some(isLockedStageLabel)
     )) {
       await client.query('ROLLBACK');
       return forbidden(res, 'Card Approval and Digital Card Issued stages are locked for employees');
+    }
+    // Card Approval / Final Card Approve: only Super Admin and Administrative Operator may change them.
+    // For everyone else the saved value is kept and the rest of the form still saves.
+    if (!mayEditCardApproval) {
+      card_approval_stage = undefined;
+      delete req.body.card_approval_stage;
+      if (final_status !== undefined && await loadUsesFinalCardApprove((q, p) => client.query(q, p), app)) {
+        final_status = undefined;
+        delete req.body.final_status;
+      }
     }
     const isPanCheckerUser = ['PAN CHECKER', 'PAN_CHECKER'].includes(userDesignation) || ['PAN CHECKER', 'PAN_CHECKER'].includes(userRole);
     const isOpsOrAdmin = ['SUPER_ADMIN', 'ADMIN', 'ADMINISTRATIVE_OPERATOR', 'ADMINISTRATIVE OPERATOR', 'OPERATIONS_HEAD', 'OPERATIONAL_HEAD', 'EMPLOYEE', 'TELECALLER', 'SALES_EXECUTIVE', 'MANAGER', 'TEAM_LEADER', 'FIELD_OPERATOR', 'PARTNER'].includes(userRole) || ['ADMINISTRATIVE OPERATOR', 'ADMINISTRATIVE_OPERATOR'].includes(userDesignation) || !!req.user;
@@ -5372,7 +5403,7 @@ const updateApplicationDetails = async (req, res, next) => {
       return error(res, 'Marking application status as Approved or Rejected is reserved for Super Admin and Operations Head.', 403);
     }
     const isRestrictedApprovalStatus = ['approved', 'disbursed', 'commission_released', 'super_admin_approved'].includes((status || '').toLowerCase());
-    if (status && status !== app.status && isRestrictedApprovalStatus && !['SUPER_ADMIN', 'ADMIN', 'OPERATIONS_HEAD', 'OPERATIONAL_HEAD'].includes(userRole) && !isCurableOperatorLocal) {
+    if (status && status !== app.status && isRestrictedApprovalStatus && !['SUPER_ADMIN', 'ADMIN', 'OPERATIONS_HEAD', 'OPERATIONAL_HEAD'].includes(userRole) && !isCurableOperatorLocal && !mayEditCardApproval) {
       await client.query('ROLLBACK');
       return error(res, 'Marking application status as Approved is reserved for Super Admin and Operations Head.', 403);
     }
@@ -6130,23 +6161,26 @@ const updateApplicationDetails = async (req, res, next) => {
     const effectiveCardActivationStage = pickBodyStr(['card_activation_stage']);
     const effectiveCallingStageRemark = pickBodyStr(['calling_stage_remark']);
     const effectiveInProcessStage = pickBodyStr(['in_process_stage']);
+    const effectiveVkycCallingRemark = pickBodyStr(['vkyc_calling_remark']);
 
-    if (effectiveCardActivationStage !== undefined || effectiveCallingStageRemark !== undefined || effectiveInProcessStage !== undefined) {
+    if (effectiveCardActivationStage !== undefined || effectiveCallingStageRemark !== undefined || effectiveInProcessStage !== undefined || effectiveVkycCallingRemark !== undefined) {
       const saveExtraStages = async () => {
         await client.query(`
           UPDATE applications SET
             card_activation_stage = COALESCE($1, card_activation_stage),
             calling_stage_remark = COALESCE($2, calling_stage_remark),
-            in_process_stage = COALESCE($3, in_process_stage)
-          WHERE id = $4
-        `, [orNull(effectiveCardActivationStage), orNull(effectiveCallingStageRemark), orNull(effectiveInProcessStage), app.id]);
+            in_process_stage = COALESCE($3, in_process_stage),
+            vkyc_calling_remark = COALESCE($4, vkyc_calling_remark)
+          WHERE id = $5
+        `, [orNull(effectiveCardActivationStage), orNull(effectiveCallingStageRemark), orNull(effectiveInProcessStage), orNull(effectiveVkycCallingRemark), app.id]);
         await client.query(`
           UPDATE physical_application_details SET
             card_activation_stage = COALESCE($1, card_activation_stage),
             calling_stage_remark = COALESCE($2, calling_stage_remark),
-            in_process_stage = COALESCE($3, in_process_stage)
-          WHERE application_id = $4
-        `, [orNull(effectiveCardActivationStage), orNull(effectiveCallingStageRemark), orNull(effectiveInProcessStage), app.id]);
+            in_process_stage = COALESCE($3, in_process_stage),
+            vkyc_calling_remark = COALESCE($4, vkyc_calling_remark)
+          WHERE application_id = $5
+        `, [orNull(effectiveCardActivationStage), orNull(effectiveCallingStageRemark), orNull(effectiveInProcessStage), orNull(effectiveVkycCallingRemark), app.id]);
       };
       try {
         await client.query('SAVEPOINT extra_stages_sp');
@@ -6157,16 +6191,16 @@ const updateApplicationDetails = async (req, res, next) => {
         if (extraStageErr.code === '42703') {
           try {
             await client.query('SAVEPOINT extra_stages_ddl_sp');
-            await client.query(`ALTER TABLE applications ADD COLUMN IF NOT EXISTS card_activation_stage VARCHAR(100), ADD COLUMN IF NOT EXISTS calling_stage_remark TEXT, ADD COLUMN IF NOT EXISTS in_process_stage VARCHAR(100)`);
-            await client.query(`ALTER TABLE physical_application_details ADD COLUMN IF NOT EXISTS card_activation_stage VARCHAR(100), ADD COLUMN IF NOT EXISTS calling_stage_remark TEXT, ADD COLUMN IF NOT EXISTS in_process_stage VARCHAR(100)`);
+            await client.query(`ALTER TABLE applications ADD COLUMN IF NOT EXISTS card_activation_stage VARCHAR(100), ADD COLUMN IF NOT EXISTS calling_stage_remark TEXT, ADD COLUMN IF NOT EXISTS in_process_stage VARCHAR(100), ADD COLUMN IF NOT EXISTS vkyc_calling_remark TEXT`);
+            await client.query(`ALTER TABLE physical_application_details ADD COLUMN IF NOT EXISTS card_activation_stage VARCHAR(100), ADD COLUMN IF NOT EXISTS calling_stage_remark TEXT, ADD COLUMN IF NOT EXISTS in_process_stage VARCHAR(100), ADD COLUMN IF NOT EXISTS vkyc_calling_remark TEXT`);
             await saveExtraStages();
             await client.query('RELEASE SAVEPOINT extra_stages_ddl_sp');
           } catch (ddlRetryErr) {
             await client.query('ROLLBACK TO SAVEPOINT extra_stages_ddl_sp').catch(() => {});
-            logger.warn('Failed to persist card_activation_stage / calling_stage_remark / in_process_stage:', ddlRetryErr.message);
+            logger.warn('Failed to persist card_activation_stage / calling_stage_remark / in_process_stage / vkyc_calling_remark:', ddlRetryErr.message);
           }
         } else {
-          logger.warn('Failed to persist card_activation_stage / calling_stage_remark / in_process_stage:', extraStageErr.message);
+          logger.warn('Failed to persist card_activation_stage / calling_stage_remark / in_process_stage / vkyc_calling_remark:', extraStageErr.message);
         }
       }
     }
@@ -6958,6 +6992,12 @@ const submitPhysicalApplicationByToken = async (req, res, next) => {
       else mainStatus = 'operational_verified';
     } else {
       mainStatus = null;
+    }
+
+    // Public link (no login): it can never change Final Card Approve. SBI / LOC / EOC are unaffected.
+    if (finalStatusVal) {
+      const { rows: [linkApp] } = await client.query(`SELECT * FROM applications WHERE id = $1`, [appId]);
+      if (await loadUsesFinalCardApprove((q, p) => client.query(q, p), linkApp)) finalStatusVal = null;
     }
 
     // Sync to applications table
