@@ -3502,21 +3502,6 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
                     </>
                   )}
 
-                  {/* VKYC CALLING REMARK (KYC Operator only, every application / bank) */}
-                  {isKycOperator && (
-                    <div>
-                      <label style={{ fontSize: '12px', fontWeight: 800, color: '#334155', display: 'block', marginBottom: '6px', textTransform: 'uppercase' }}>VKYC CALLING REMARK</label>
-                      <input
-                        type="text"
-                        disabled={!canEditRemark}
-                        value={vkycCallingRemark}
-                        onChange={(e) => setVkycCallingRemark(e.target.value)}
-                        placeholder="Enter VKYC calling remark..."
-                        style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px', fontWeight: 600, background: !canEditRemark ? '#f8fafc' : '#fff' }}
-                      />
-                    </div>
-                  )}
-
                   {/* 🏦 HDFC CARD APPROVAL CONDITIONAL FIELDS (FOR ALL HDFC CARDS) */}
                   {(isHdfcBank || isTataCobrandHdfc) && !isLocOrEoc && (
                     <>
