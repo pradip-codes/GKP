@@ -177,14 +177,27 @@ export default function ManageApplications() {
 
   // Global Stats from backend /applications/dashboard
   const [globalStats, setGlobalStats] = useState(null);
+  const [statusCounts, setStatusCounts] = useState(null);
+
+  // Clicking a KPI card shows exactly the records it counts
+  const kpiCardProps = (id) => {
+    const select = () => { setStatusFilter(id); setPage(1); };
+    return {
+      role: 'button',
+      tabIndex: 0,
+      'aria-pressed': statusFilter === id,
+      onClick: select,
+      onKeyDown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(); } }
+    };
+  };
 
   // KPI Metrics Calculation from backend DB stats or fallback
   const kpis = {
-    total: globalStats?.total ?? totalCount ?? applications.length,
-    pending: globalStats?.pending ?? (Array.isArray(applications) ? applications : []).filter(a => ['submitted', 'pending', 'lead_created', 'created', 'initiated', 'new', 'draft'].includes((a.status || '').toLowerCase())).length,
-    operationalVerified: globalStats?.operational_verified ?? (Array.isArray(applications) ? applications : []).filter(a => ['operational_verified', 'under_review', 'under review', 'verification', 'in_progress', 'bank_verification'].includes((a.status || '').toLowerCase())).length,
-    approved: globalStats?.approved ?? (Array.isArray(applications) ? applications : []).filter(a => ['approved', 'super_admin_approved', 'sanctioned', 'disbursed'].includes((a.status || '').toLowerCase())).length,
-    rejected: globalStats?.rejected ?? (Array.isArray(applications) ? applications : []).filter(a => ['rejected', 'declined', 'cancelled'].includes((a.status || '').toLowerCase())).length
+    total: statusCounts?.all ?? globalStats?.total ?? totalCount ?? applications.length,
+    pending: statusCounts?.pending ?? globalStats?.pending ?? (Array.isArray(applications) ? applications : []).filter(a => ['submitted', 'pending', 'lead_created', 'created', 'initiated', 'new', 'draft'].includes((a.status || '').toLowerCase())).length,
+    operationalVerified: statusCounts?.operational_verified ?? globalStats?.operational_verified ?? (Array.isArray(applications) ? applications : []).filter(a => ['operational_verified', 'under_review', 'under review', 'verification', 'in_progress', 'bank_verification'].includes((a.status || '').toLowerCase())).length,
+    approved: statusCounts?.approved ?? globalStats?.approved ?? (Array.isArray(applications) ? applications : []).filter(a => ['approved', 'super_admin_approved', 'sanctioned', 'disbursed'].includes((a.status || '').toLowerCase())).length,
+    rejected: statusCounts?.rejected ?? globalStats?.rejected ?? (Array.isArray(applications) ? applications : []).filter(a => ['rejected', 'declined', 'cancelled'].includes((a.status || '').toLowerCase())).length
   };
 
   // Today's Activity Stats
@@ -224,6 +237,7 @@ export default function ManageApplications() {
         setGlobalStats(dashRes.data.data.stats);
       }
       if (res.data?.success) {
+        if (res.data.status_counts) setStatusCounts(res.data.status_counts);
         let list = res.data.data || [];
         if (partnerFilter === 'ALL_PARTNERS' || sourceTypeFilter === 'partner') {
           list = (Array.isArray(list) ? list : []).filter(a => a.partner_code || a.partner_id || (a.process_by && String(a.process_by).toLowerCase().includes('partner')));
@@ -673,7 +687,7 @@ export default function ManageApplications() {
       <div style={{ display: 'grid', gridTemplateColumns: isMobile ? 'repeat(2, 1fr)' : 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px', marginBottom: '20px' }}>
         
         {/* Total Applications */}
-        <div style={{ background: C.card, borderRadius: '14px', padding: '14px 16px', border: `1px solid ${C.border}`, display: 'flex', flexDirection: 'column', justifyBetween: 'space-between' }}>
+        <div {...kpiCardProps('all')} style={{ background: C.card, borderRadius: '14px', padding: '14px 16px', border: `1px solid ${statusFilter === 'all' ? C.primary : C.border}`, cursor: 'pointer', display: 'flex', flexDirection: 'column', justifyBetween: 'space-between' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <span style={{ fontSize: '12px', fontWeight: 700, color: C.textLight }}>Total Applications</span>
             <div style={{ width: '32px', height: '32px', borderRadius: '8px', background: 'rgba(99, 102, 241, 0.1)', color: '#6366F1', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -687,7 +701,7 @@ export default function ManageApplications() {
         </div>
 
         {/* Pending Review */}
-        <div style={{ background: C.card, borderRadius: '14px', padding: '14px 16px', border: `1px solid ${C.border}`, display: 'flex', flexDirection: 'column', justifyBetween: 'space-between' }}>
+        <div {...kpiCardProps('pending')} style={{ background: C.card, borderRadius: '14px', padding: '14px 16px', border: `1px solid ${statusFilter === 'pending' ? C.primary : C.border}`, cursor: 'pointer', display: 'flex', flexDirection: 'column', justifyBetween: 'space-between' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <span style={{ fontSize: '12px', fontWeight: 700, color: C.textLight }}>Pending Review</span>
             <div style={{ width: '32px', height: '32px', borderRadius: '8px', background: 'rgba(239, 68, 68, 0.1)', color: '#EF4444', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -701,7 +715,7 @@ export default function ManageApplications() {
         </div>
 
         {/* Operational Verified */}
-        <div style={{ background: C.card, borderRadius: '14px', padding: '14px 16px', border: `1px solid ${C.border}`, display: 'flex', flexDirection: 'column', justifyBetween: 'space-between' }}>
+        <div {...kpiCardProps('operational_verified')} style={{ background: C.card, borderRadius: '14px', padding: '14px 16px', border: `1px solid ${statusFilter === 'operational_verified' ? C.primary : C.border}`, cursor: 'pointer', display: 'flex', flexDirection: 'column', justifyBetween: 'space-between' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <span style={{ fontSize: '12px', fontWeight: 700, color: C.textLight }}>Operational Verified</span>
             <div style={{ width: '32px', height: '32px', borderRadius: '8px', background: 'rgba(139, 92, 246, 0.1)', color: '#8B5CF6', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -715,7 +729,7 @@ export default function ManageApplications() {
         </div>
 
         {/* Approved */}
-        <div style={{ background: C.card, borderRadius: '14px', padding: '14px 16px', border: `1px solid ${C.border}`, display: 'flex', flexDirection: 'column', justifyBetween: 'space-between' }}>
+        <div {...kpiCardProps('approved')} style={{ background: C.card, borderRadius: '14px', padding: '14px 16px', border: `1px solid ${statusFilter === 'approved' ? C.primary : C.border}`, cursor: 'pointer', display: 'flex', flexDirection: 'column', justifyBetween: 'space-between' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <span style={{ fontSize: '12px', fontWeight: 700, color: C.textLight }}>Approved</span>
             <div style={{ width: '32px', height: '32px', borderRadius: '8px', background: 'rgba(59, 130, 246, 0.1)', color: '#3b82f6', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -729,7 +743,7 @@ export default function ManageApplications() {
         </div>
 
         {/* Rejected */}
-        <div style={{ background: C.card, borderRadius: '14px', padding: '14px 16px', border: `1px solid ${C.border}`, display: 'flex', flexDirection: 'column', justifyBetween: 'space-between' }}>
+        <div {...kpiCardProps('rejected')} style={{ background: C.card, borderRadius: '14px', padding: '14px 16px', border: `1px solid ${statusFilter === 'rejected' ? C.primary : C.border}`, cursor: 'pointer', display: 'flex', flexDirection: 'column', justifyBetween: 'space-between' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <span style={{ fontSize: '12px', fontWeight: 700, color: C.textLight }}>Rejected</span>
             <div style={{ width: '32px', height: '32px', borderRadius: '8px', background: 'rgba(239, 68, 68, 0.1)', color: '#EF4444', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -966,6 +980,7 @@ export default function ManageApplications() {
                 <label style={{ fontSize: '11px', fontWeight: 800, color: C.textLight, display: 'block', marginBottom: '4px' }}>Application Status</label>
                 <select style={{ ...S.input, height: '36px', fontSize: '12.5px' }} value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
                   <option value="all">All Statuses</option>
+                  <option value="pending">Pending</option>
                   <option value="submitted">Details Submitted</option>
                   <option value="under_review">Under Review</option>
                   <option value="operational_verified">Operational Verified</option>

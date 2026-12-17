@@ -80,8 +80,6 @@ router.use('/analytics', analyticsRoute);
 
 // ── Auth Endpoints ─────────────────────────────────────────────
 router.use('/auth',             authRoute);
-// Admin panel office-presence check (website pings every minute; outside office => sessions revoked)
-router.use('/admin-presence',   require('../modules/admin-presence/admin-presence.routes.js'));
 
 // ── Location & Payment ─────────────────────────────────────────
 router.use('/payment', paymentRoute);

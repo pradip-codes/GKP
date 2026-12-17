@@ -525,6 +525,9 @@ export default function ManageApplications() {
 
   const STATUS_TABS = isQuerableOperatorUser ? [
     { id: 'rejected', label: 'Assigned Bank Rejected Cases', color: '#ef4444', bg: '#ef444415' }
+  ] : isCardActivationUser ? [
+    { id: '', label: 'All Applications', color: C.primary, bg: `${C.primary}15` },
+    { id: 'approved', label: 'Approved', color: '#10b981', bg: '#10b98115' },
   ] : isCurableOperatorUser ? [
     { id: '', label: 'All Curable Applications', color: C.primary, bg: `${C.primary}15` },
     { id: 'operational_verified', label: 'Operational Verified', color: '#8b5cf6', bg: '#8b5cf615' },
@@ -664,8 +667,20 @@ export default function ManageApplications() {
     );
   };
 
+  // Clicking a KPI card shows exactly the records it counts
+  const kpiCardProps = (id) => {
+    const select = () => { setStatus(id); setPage(1); };
+    return {
+      role: 'button',
+      tabIndex: 0,
+      'aria-pressed': status === id,
+      onClick: select,
+      onKeyDown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(); } }
+    };
+  };
+
   const kpis = {
-    total: total || apps.length,
+    total: backendStatusCounts?.all || total || apps.length,
     pending: backendStatusCounts?.pending ?? (Array.isArray(apps) ? apps : []).filter(a => ['submitted', 'pending', 'lead_created', 'created'].includes((a.status || '').toLowerCase())).length,
     operationalVerified: backendStatusCounts?.operational_verified ?? backendStatusCounts?.under_review ?? (Array.isArray(apps) ? apps : []).filter(a => ['operational_verified', 'under_review', 'verification', 'in_progress', 'details_submitted'].includes((a.status || '').toLowerCase())).length,
     approved: backendStatusCounts?.approved ?? (Array.isArray(apps) ? apps : []).filter(a => ['approved', 'super_admin_approved'].includes((a.status || '').toLowerCase())).length,
@@ -817,7 +832,7 @@ export default function ManageApplications() {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px', marginBottom: '20px' }}>
 
           {/* Total Applications */}
-          <div style={{ background: C.card, borderRadius: '14px', padding: '14px 16px', border: `1px solid ${C.border}`, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+          <div {...kpiCardProps('')} style={{ background: C.card, borderRadius: '14px', padding: '14px 16px', border: `1px solid ${status === '' ? C.primary : C.border}`, cursor: 'pointer', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <span style={{ fontSize: '12px', fontWeight: 700, color: C.textLight }}>Total Applications</span>
               <div style={{ width: '32px', height: '32px', borderRadius: '8px', background: 'rgba(99, 102, 241, 0.1)', color: '#6366F1', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -830,7 +845,8 @@ export default function ManageApplications() {
           </div>
 
           {/* Pending Review */}
-          <div style={{ background: C.card, borderRadius: '14px', padding: '14px 16px', border: `1px solid ${C.border}`, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+          {!isCardActivationUser && (
+          <div {...kpiCardProps('pending')} style={{ background: C.card, borderRadius: '14px', padding: '14px 16px', border: `1px solid ${status === 'pending' ? C.primary : C.border}`, cursor: 'pointer', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <span style={{ fontSize: '12px', fontWeight: 700, color: C.textLight }}>Pending Review</span>
               <div style={{ width: '32px', height: '32px', borderRadius: '8px', background: 'rgba(245, 158, 11, 0.1)', color: '#F59E0B', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -841,9 +857,11 @@ export default function ManageApplications() {
               <span style={{ fontSize: '24px', fontWeight: 900, color: C.text }}>{kpis.pending}</span>
             </div>
           </div>
+          )}
 
           {/* Operational Verified */}
-          <div style={{ background: C.card, borderRadius: '14px', padding: '14px 16px', border: `1px solid ${C.border}`, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+          {!isCardActivationUser && (
+          <div {...kpiCardProps('operational_verified')} style={{ background: C.card, borderRadius: '14px', padding: '14px 16px', border: `1px solid ${status === 'operational_verified' ? C.primary : C.border}`, cursor: 'pointer', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <span style={{ fontSize: '12px', fontWeight: 700, color: C.textLight }}>Operational Verified</span>
               <div style={{ width: '32px', height: '32px', borderRadius: '8px', background: 'rgba(139, 92, 246, 0.1)', color: '#8B5CF6', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -854,9 +872,10 @@ export default function ManageApplications() {
               <span style={{ fontSize: '24px', fontWeight: 900, color: C.text }}>{kpis.operationalVerified}</span>
             </div>
           </div>
+          )}
 
           {/* Approved */}
-          <div style={{ background: C.card, borderRadius: '14px', padding: '14px 16px', border: `1px solid ${C.border}`, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+          <div {...kpiCardProps('approved')} style={{ background: C.card, borderRadius: '14px', padding: '14px 16px', border: `1px solid ${status === 'approved' ? C.primary : C.border}`, cursor: 'pointer', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <span style={{ fontSize: '12px', fontWeight: 700, color: C.textLight }}>Approved</span>
               <div style={{ width: '32px', height: '32px', borderRadius: '8px', background: 'rgba(16, 185, 129, 0.1)', color: '#10B981', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -869,7 +888,8 @@ export default function ManageApplications() {
           </div>
 
           {/* Rejected */}
-          <div style={{ background: C.card, borderRadius: '14px', padding: '14px 16px', border: `1px solid ${C.border}`, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+          {!isCardActivationUser && (
+          <div {...kpiCardProps('rejected')} style={{ background: C.card, borderRadius: '14px', padding: '14px 16px', border: `1px solid ${status === 'rejected' ? C.primary : C.border}`, cursor: 'pointer', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <span style={{ fontSize: '12px', fontWeight: 700, color: C.textLight }}>Rejected</span>
               <div style={{ width: '32px', height: '32px', borderRadius: '8px', background: 'rgba(239, 68, 68, 0.1)', color: '#EF4444', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -880,6 +900,7 @@ export default function ManageApplications() {
               <span style={{ fontSize: '24px', fontWeight: 900, color: C.text }}>{kpis.rejected}</span>
             </div>
           </div>
+          )}
 
         </div>
       )}
@@ -1293,7 +1314,7 @@ export default function ManageApplications() {
               </thead>
               <tbody style={{ fontSize: '13px', color: C.text }}>
                 {apps.map((app) => {
-                  const badge = getStatusBadgeStyle(app.status);
+                  const badge = getStatusBadgeStyle(isCardActivationUser ? 'approved' : app.status);
                   const formattedDate = app.created_at ? new Date(app.created_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : 'N/A';
                   const custName = app.customer_name || app.full_name || 'Customer';
                   const isClaimedByCurrentUser = Boolean(app.sales_claimed_by && String(app.sales_claimed_by) === String(user?.id));

@@ -11,7 +11,6 @@ import AnnouncementBanner from '../components/AnnouncementBanner';
 import SEO from '../components/SEO';
 import api from '../services/api';
 import useNotificationPolling from '../hooks/useNotificationPolling';
-import useAdminOfficePresence from '../hooks/useAdminOfficePresence';
 import { MdExpandMore, MdChevronRight, MdAccountBalance, MdShoppingBag, MdSettings, MdMenu, MdClose, MdNotifications, MdSmartToy } from 'react-icons/md';
 import { FaComments } from 'react-icons/fa';
 import AdminMobileBottomNav from '../components/AdminMobileBottomNav';
@@ -224,10 +223,6 @@ const AdminLayout = () => {
     logout();
     navigate('/admin-login');
   };
-
-  // Admin panel works only inside the office: location checked now and every minute
-  // (desktop: within 100 m; mobile: attendance geofence). Outside => forced logout.
-  useAdminOfficePresence(user, handleLogout);
 
   // Sidebar Navigation Content (shared between desktop and mobile)
   const SidebarContent = () => (

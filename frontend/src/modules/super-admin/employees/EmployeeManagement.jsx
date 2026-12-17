@@ -1023,7 +1023,7 @@ Generated On        : ${new Date().toLocaleString()}
         }
       }
       
-      // Validate Manager assignment (should have only one Branch Head OR one Senior Manager)
+      // Validate Manager assignment (Branch Head directly, or Senior Manager under that Branch Head)
       if (role === 'MANAGER') {
         if (hierarchyForm.branch_head_id && !validateSingleSupervisor(hierarchyModalEmp.id, hierarchyForm.branch_head_id, 'branch_head', 'Branch Head')) {
           return;
@@ -1031,9 +1031,11 @@ Generated On        : ${new Date().toLocaleString()}
         if (hierarchyForm.senior_manager_id && !validateSingleSupervisor(hierarchyModalEmp.id, hierarchyForm.senior_manager_id, 'senior_manager', 'Senior Manager')) {
           return;
         }
-        // Prevent having both Branch Head and Senior Manager (choose one)
-        if (hierarchyForm.branch_head_id && hierarchyForm.senior_manager_id) {
-          alert('⚠️ Validation Error: A Manager can report to either a Branch Head OR a Senior Manager, not both. Please select only one reporting supervisor.');
+        // Both may be set (Manager → Senior Manager → Branch Head), but they must be in the same chain
+        const sm = sourceEmployees.find(e => e.id === hierarchyForm.senior_manager_id);
+        if (hierarchyForm.branch_head_id && sm?.branch_head_id && sm.branch_head_id !== hierarchyForm.branch_head_id) {
+          const smBranchHead = sourceEmployees.find(e => e.id === sm.branch_head_id);
+          alert(`⚠️ Validation Error: Senior Manager ${sm.full_name} reports to Branch Head ${smBranchHead?.full_name || 'Unknown'}, not to the selected Branch Head. Please select the matching Branch Head or another Senior Manager.`);
           return;
         }
       }
@@ -1089,8 +1091,11 @@ Generated On        : ${new Date().toLocaleString()}
           break;
           
         case 'MANAGER':
-          // Manager: Reports to Branch Head OR Senior Manager
-          payload.branch_head_id = hierarchyForm.branch_head_id || null;
+          // Manager: Reports to Branch Head directly, or through a Senior Manager (then the
+          // Senior Manager's Branch Head is used when none is selected)
+          payload.branch_head_id = hierarchyForm.branch_head_id
+            || sourceEmployees.find(e => e.id === hierarchyForm.senior_manager_id)?.branch_head_id
+            || null;
           payload.senior_manager_id = hierarchyForm.senior_manager_id || null;
           break;
           

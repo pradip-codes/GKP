@@ -42,6 +42,42 @@ const FINAL_CARD_APPROVED_SQL = `(CASE
   ELSE LOWER(TRIM(COALESCE(combined.final_card_approve_status, '')))
 END IN ('approve', 'approved'))`;
 
+// ── Status buckets shared by the KPI counts and the status filter ──────────────
+// Every application falls in exactly one bucket, so a KPI number always equals the records
+// shown when it is clicked. An approved application stays "approved" even if it still carries
+// an old decline code from before it was approved.
+const APP_DECLINED_SQL = `(
+  combined.status IN ('declined', 'decline')
+  OR LOWER(COALESCE(combined.status, '')) LIKE '%decline%'
+  OR LOWER(COALESCE(combined.final_status, '')) LIKE '%decline%'
+  OR LOWER(COALESCE(combined.bank_current_lead_status, '')) LIKE '%decline%'
+)`;
+const APP_STATUS_BUCKET_SQL = `(CASE
+  WHEN LOWER(COALESCE(combined.status, '')) IN ('cancelled', 'cancel', 'canceled')
+    OR LOWER(COALESCE(combined.final_status, '')) LIKE '%cancel%'
+    OR LOWER(COALESCE(combined.bank_current_lead_status, '')) LIKE '%cancel%' THEN 'cancelled'
+  WHEN combined.status IN ('commission_received', 'commission_released', 'released', 'credited', 'paid') THEN 'commission_received'
+  WHEN combined.status IN ('approved', 'sanctioned', 'super_admin_approved', 'disbursed')
+    OR LOWER(TRIM(COALESCE(combined.final_status, ''))) IN ('approve', 'approved') THEN 'approved'
+  WHEN ${APP_DECLINED_SQL}
+    OR combined.status IN ('rejected', 'technical_error')
+    OR LOWER(COALESCE(combined.status, '')) LIKE '%reject%'
+    OR LOWER(COALESCE(combined.final_status, '')) LIKE '%reject%'
+    OR LOWER(TRIM(COALESCE(combined.final_status, ''))) = 'technical_error'
+    OR LOWER(COALESCE(combined.bank_current_lead_status, '')) LIKE '%reject%'
+    OR UPPER(TRIM(COALESCE(combined.decline_code, ''))) NOT IN ('', 'NONE') THEN 'rejected'
+  WHEN combined.status IN ('pending', 'lead_created', 'new', 'draft', 'initiated', 'link_sent', 'confirmed', 'link_pending') THEN 'pending'
+  WHEN combined.status IN ('details_submitted', 'submitted', 'bank_form_submitted') THEN 'details_submitted'
+  WHEN combined.status IN ('operational_verified', 'under_review', 'under review', 'verification', 'in_process', 'in_progress', 'vkyc_pending', 'vkyc_completed') THEN 'operational_verified'
+  ELSE 'other'
+END)`;
+// Curable operators: buckets follow cure progress (queryable_remark), not application status
+const CURABLE_STATUS_BUCKET_SQL = `(CASE
+  WHEN UPPER(TRIM(COALESCE(combined.queryable_remark, ''))) IN ('PHYSICAL SOLVED', 'DIGITAL SOLVED', 'COMPLETE', 'COMPLETED', 'COMPLETE DIGITAL JOURNEY') THEN 'approved'
+  WHEN UPPER(TRIM(COALESCE(combined.queryable_remark, ''))) IN ('PHYSICAL PENDING', 'DIGITAL PENDING', 'PHYSICAL', 'DIGITAL') THEN 'operational_verified'
+  ELSE 'rejected'
+END)`;
+
 // Helper to determine strictly if an application belongs to HDFC Bank Credit Card (and not LOC/EOC)
 const isHdfcCreditCardApp = (app, pRow) => {
   if (!app) return false;
@@ -2374,65 +2410,18 @@ const listApplications = async (req, res, next) => {
 
     const effectivePartnerTeamScopeSQL = partnerTeamScopeSQL;
 
+    // Card Activation's queue only holds approved cards, so everything in it counts as approved.
+    const statusBucketSQL = isCardActivationUser ? `'approved'::text`
+      : isCurableOperatorUser ? CURABLE_STATUS_BUCKET_SQL
+      : APP_STATUS_BUCKET_SQL;
     const statusFilterBlockSQL = `(
       $2::text IS NULL
       OR $2::text = ''
       OR $2::text = 'all'
-      OR combined.status = $2::text
-      OR ($2::text = 'pending' AND combined.status IN ('pending', 'lead_created', 'new', 'draft', 'initiated', 'link_sent', 'confirmed', 'link_pending'))
-      OR ($2::text = 'details_submitted' AND combined.status IN ('details_submitted', 'submitted', 'bank_form_submitted'))
-      OR ($2::text = 'operational_verified' AND combined.status IN ('operational_verified', 'under_review', 'under review', 'verification', 'in_process', 'in_progress', 'vkyc_pending', 'vkyc_completed'))
-      OR ($2::text = 'approved' AND (combined.status IN ('approved', 'sanctioned', 'super_admin_approved', 'disbursed') OR LOWER(COALESCE(combined.final_status, '')) = 'approved'))
-      OR ($2::text = 'commission_received' AND combined.status IN ('commission_received', 'commission_released', 'released', 'credited', 'paid'))
-      OR ($2::text = 'rejected' AND (
-        (
-          combined.status IN ('rejected', 'declined', 'decline', 'technical_error')
-          OR LOWER(COALESCE(combined.status, '')) LIKE '%reject%'
-          OR LOWER(COALESCE(combined.status, '')) LIKE '%decline%'
-          OR LOWER(COALESCE(combined.final_status, '')) IN ('rejected', 'declined', 'decline', 'technical_error')
-          OR LOWER(COALESCE(combined.final_status, '')) LIKE '%reject%'
-          OR LOWER(COALESCE(combined.final_status, '')) LIKE '%decline%'
-          OR LOWER(COALESCE(combined.bank_current_lead_status, '')) LIKE '%reject%'
-          OR LOWER(COALESCE(combined.bank_current_lead_status, '')) LIKE '%decline%'
-          OR (combined.decline_code IS NOT NULL AND TRIM(combined.decline_code) != '' AND UPPER(TRIM(combined.decline_code)) != 'NONE')
-        )
-        AND NOT (
-          combined.status IN ('approved', 'sanctioned', 'super_admin_approved', 'disbursed')
-          OR LOWER(COALESCE(combined.final_status, '')) = 'approved'
-          OR combined.status IN ('cancelled', 'cancel', 'canceled')
-          OR LOWER(COALESCE(combined.status, '')) LIKE '%cancel%'
-          OR LOWER(COALESCE(combined.final_status, '')) IN ('cancelled', 'cancel', 'canceled')
-          OR LOWER(COALESCE(combined.final_status, '')) LIKE '%cancel%'
-          OR LOWER(COALESCE(combined.bank_current_lead_status, '')) LIKE '%cancel%'
-        )
-      ))
-      OR ($2::text = 'declined' AND (
-        (
-          combined.status IN ('declined', 'decline')
-          OR LOWER(COALESCE(combined.final_status, '')) LIKE '%decline%'
-          OR (combined.decline_code IS NOT NULL AND TRIM(combined.decline_code) != '' AND UPPER(TRIM(combined.decline_code)) != 'NONE')
-        )
-        AND NOT (
-          combined.status IN ('approved', 'sanctioned', 'super_admin_approved', 'disbursed')
-          OR LOWER(COALESCE(combined.final_status, '')) = 'approved'
-        )
-      ))
-      OR ($2::text = 'cancelled' AND (combined.status IN ('cancelled', 'cancel', 'canceled') OR LOWER(COALESCE(combined.final_status, '')) LIKE '%cancel%'))
+      OR ($2::text IN ('pending', 'details_submitted', 'operational_verified', 'approved', 'commission_received', 'rejected', 'cancelled') AND ${statusBucketSQL} = $2::text)
+      OR ($2::text = 'declined' AND ${statusBucketSQL} = 'rejected' AND ${APP_DECLINED_SQL})
+      OR ($2::text NOT IN ('pending', 'details_submitted', 'operational_verified', 'approved', 'commission_received', 'rejected', 'cancelled', 'declined') AND combined.status = $2::text)
     )`;
-
-    // Curable operators bucket applications by cure progress (queryable_remark),
-    // not by application status: pending -> Operational Verified, solved -> Cured &
-    // Approved, not required -> Declined/Rejected.
-    const curableRemarkNorm = `UPPER(TRIM(COALESCE(combined.queryable_remark, '')))`;
-    const curablePendingRemarks = `('PHYSICAL PENDING', 'DIGITAL PENDING', 'PHYSICAL', 'DIGITAL')`;
-    const curableSolvedRemarks = `('PHYSICAL SOLVED', 'DIGITAL SOLVED', 'COMPLETE', 'COMPLETED', 'COMPLETE DIGITAL JOURNEY')`;
-    const curableNotRequiredRemarks = `('NOT REQUIRED', 'NONE', 'NA', 'N/A', '')`;
-    const effectiveStatusFilterSQL = isCurableOperatorUser ? `(
-      (${statusFilterBlockSQL} AND ($2::text IS NULL OR $2::text = '' OR $2::text = 'all' OR $2::text NOT IN ('operational_verified', 'approved', 'rejected')))
-      OR ($2::text = 'operational_verified' AND ${curableRemarkNorm} IN ${curablePendingRemarks})
-      OR ($2::text = 'approved' AND ${curableRemarkNorm} IN ${curableSolvedRemarks})
-      OR ($2::text = 'rejected' AND ${curableRemarkNorm} IN ${curableNotRequiredRemarks})
-    )` : statusFilterBlockSQL;
 
     const listQuerySQL = `
       SELECT * FROM (
@@ -2604,7 +2593,7 @@ const listApplications = async (req, res, next) => {
         LEFT JOIN employees appemp_id ON appemp_id.id = appu.id
       ) combined
       ${effectivePartnerTeamScopeSQL}
-        AND ${effectiveStatusFilterSQL}
+        AND ${statusFilterBlockSQL}
         AND ($3::uuid IS NULL OR combined.product_id = $3)
         AND ${selectedBankFilterSQL}
         AND ($5::text IS NULL OR (combined.app_number ILIKE $5 OR combined.customer_name ILIKE $5 OR combined.customer_mobile ILIKE $5 OR combined.bank_application_number ILIKE $5 OR combined.bank_ref_number ILIKE $5 OR combined.pan_number ILIKE $5))
@@ -2744,7 +2733,7 @@ const listApplications = async (req, res, next) => {
         LEFT JOIN physical_application_details pad ON pad.application_id = a.id
       ) combined
       ${effectiveCountScopeSQL}
-        AND ${effectiveStatusFilterSQL}
+        AND ${statusFilterBlockSQL}
         AND ($3::uuid IS NULL OR combined.product_id = $3)
         AND ${selectedBankFilterSQL}
         AND ($5::text IS NULL OR (combined.app_number ILIKE $5 OR combined.customer_name ILIKE $5 OR combined.customer_mobile ILIKE $5 OR combined.bank_application_number ILIKE $5 OR combined.bank_ref_number ILIKE $5 OR combined.pan_number ILIKE $5))
@@ -2796,7 +2785,7 @@ const listApplications = async (req, res, next) => {
 
     // Compute canonical status counts scoped to user role & bank filters
     const statusCountsSQL = `
-      SELECT combined.status, COALESCE(combined.final_status, '') as final_status, COALESCE(combined.bank_current_lead_status, '') as bank_current_lead_status, COALESCE(combined.decline_code, '') as decline_code, COALESCE(combined.queryable_remark, '') as queryable_remark, COUNT(*)::int as count FROM (
+      SELECT ${statusBucketSQL} as bucket, COUNT(*)::int as count, COUNT(*) FILTER (WHERE ${APP_DECLINED_SQL})::int as declined_count FROM (
         SELECT a.id, a.partner_id, a.submitted_by, a.employee_id, COALESCE(
           NULLIF(to_jsonb(a)->>'assigned_to', ''),
           NULLIF(to_jsonb(pad)->>'assigned_to', ''),
@@ -2838,7 +2827,7 @@ const listApplications = async (req, res, next) => {
         LEFT JOIN physical_application_details pad ON pad.application_id = a.id
       ) combined
       ${effectiveCountScopeSQL}
-        AND ${effectiveStatusFilterSQL}
+        AND ($2::text IS NULL OR TRUE) -- the selected status must not change the KPI numbers
         AND ($3::uuid IS NULL OR combined.product_id = $3)
         AND ${selectedBankFilterSQL}
         AND ($5::text IS NULL OR (combined.app_number ILIKE $5 OR combined.customer_name ILIKE $5 OR combined.customer_mobile ILIKE $5 OR combined.bank_application_number ILIKE $5 OR combined.bank_ref_number ILIKE $5 OR combined.pan_number ILIKE $5))
@@ -2886,7 +2875,7 @@ const listApplications = async (req, res, next) => {
         ${querableOperatorFilterSQL}
         ${curableOperatorFilterSQL}
         ${kycOperatorFilterSQL}
-      GROUP BY combined.status, COALESCE(combined.final_status, ''), COALESCE(combined.bank_current_lead_status, ''), COALESCE(combined.decline_code, ''), COALESCE(combined.queryable_remark, '')
+      GROUP BY 1
     `;
 
     const isStatusFiltered = !!validStatus && validStatus !== 'all';
@@ -2925,66 +2914,14 @@ const listApplications = async (req, res, next) => {
       cancelled: 0
     };
 
-    if (isCurableOperatorUser) {
-      // Curable tabs bucket by cure progress remark, not application status
-      const pendingRemarks = new Set(['PHYSICAL PENDING', 'DIGITAL PENDING', 'PHYSICAL', 'DIGITAL']);
-      const solvedRemarks = new Set(['PHYSICAL SOLVED', 'DIGITAL SOLVED', 'COMPLETE', 'COMPLETED', 'COMPLETE DIGITAL JOURNEY']);
-      let curableTotal = 0;
-      for (const r of statusCountsRows) {
-        const remark = String(r.queryable_remark || 'NOT REQUIRED').trim().toUpperCase();
-        const cnt = parseInt(r.count, 10) || 0;
-        curableTotal += cnt;
-        if (solvedRemarks.has(remark)) {
-          statusCountsObj.approved += cnt;
-        } else if (pendingRemarks.has(remark)) {
-          statusCountsObj.operational_verified += cnt;
-        } else {
-          statusCountsObj.rejected += cnt;
-        }
-      }
-      statusCountsObj.all = curableTotal;
-    } else {
-      for (const r of statusCountsRows) {
-        const s = String(r.status || '').toLowerCase();
-        const fs = String(r.final_status || '').toLowerCase();
-        const bs = String(r.bank_current_lead_status || '').toLowerCase();
-        const dc = String(r.decline_code || '').trim().toUpperCase();
-        const cnt = parseInt(r.count, 10) || 0;
-
-        const isCancelled = ['cancelled', 'cancel', 'canceled'].includes(s) || fs.includes('cancel') || bs.includes('cancel');
-        const isDeclined = ['declined', 'decline'].includes(s) || s.includes('decline') || fs.includes('decline') || bs.includes('decline');
-        const isRejected = isDeclined || ['rejected', 'technical_error'].includes(s) || s.includes('reject') || fs.includes('reject') || bs.includes('reject') || (dc && dc !== 'NONE');
-
-        if (isCancelled) {
-          statusCountsObj.cancelled += cnt;
-        } else if (isDeclined) {
-          statusCountsObj.declined = (statusCountsObj.declined || 0) + cnt;
-          statusCountsObj.rejected += cnt;
-        } else if (isRejected) {
-          statusCountsObj.rejected += cnt;
-        } else if (['pending', 'lead_created', 'new', 'draft', 'initiated', 'link_sent', 'confirmed', 'link_pending'].includes(s)) {
-          statusCountsObj.pending += cnt;
-        } else if (['details_submitted', 'submitted', 'bank_form_submitted'].includes(s)) {
-          statusCountsObj.details_submitted += cnt;
-        } else if (['operational_verified', 'under_review', 'under review', 'verification', 'in_process', 'in_progress', 'vkyc_pending', 'vkyc_completed'].includes(s)) {
-          statusCountsObj.operational_verified += cnt;
-        } else if (['approved', 'sanctioned', 'super_admin_approved', 'disbursed'].includes(s)) {
-          statusCountsObj.approved += cnt;
-        } else if (['commission_received', 'commission_released', 'released', 'credited', 'paid'].includes(s)) {
-          statusCountsObj.commission_received += cnt;
-        } else {
-          statusCountsObj[s] = (statusCountsObj[s] || 0) + cnt;
-        }
-      }
-
-      statusCountsObj.all = (statusCountsObj.pending || 0) +
-        (statusCountsObj.details_submitted || 0) +
-        (statusCountsObj.operational_verified || 0) +
-        (statusCountsObj.approved || 0) +
-        (statusCountsObj.commission_received || 0) +
-        (statusCountsObj.rejected || 0) +
-        (statusCountsObj.cancelled || 0);
+    let allStatusesCount = 0;
+    for (const r of statusCountsRows) {
+      const cnt = parseInt(r.count, 10) || 0;
+      allStatusesCount += cnt;
+      statusCountsObj[r.bucket] = (statusCountsObj[r.bucket] || 0) + cnt;
+      if (r.bucket === 'rejected') statusCountsObj.declined += parseInt(r.declined_count, 10) || 0;
     }
+    statusCountsObj.all = allStatusesCount;
 
     const responsePayload = {
       success: true,

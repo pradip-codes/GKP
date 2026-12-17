@@ -50,7 +50,7 @@ const controllerContent = fs.readFileSync(controllerPath, 'utf8');
 
 // Status filter excludes approved from rejected tab
 assert.ok(controllerContent.includes("combined.status IN ('approved', 'sanctioned', 'super_admin_approved', 'disbursed')"), 'statusFilterBlockSQL must exclude approved from rejected tab');
-assert.ok(controllerContent.includes("LOWER(COALESCE(combined.final_status, '')) = 'approved'"), 'statusFilterBlockSQL must handle final_status approved');
+assert.ok(controllerContent.includes("LOWER(TRIM(COALESCE(combined.final_status, ''))) IN ('approve', 'approved')"), 'statusFilterBlockSQL must handle final_status approved');
 
 // Selects address_type and curing_address_type
 assert.ok(controllerContent.includes('as address_type'), 'listApplications must select address_type');
