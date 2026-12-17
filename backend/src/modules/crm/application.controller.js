@@ -2159,7 +2159,7 @@ const listApplications = async (req, res, next) => {
       finalStatusOperatorFilterSQL = ` ${baseBankAccessFilterSQL} AND ${eligibleDispatchFilter} AND ${inProcessFinalStatusFilter}`;
     }
 
-    // ── Card Activation: ONLY HDFC credit-card applications whose Card Approval (in Application Remark & Stage Tracking) is 'Approved' ──
+    // ── Card Activation: ONLY HDFC credit-card applications whose Final Card Approve (Bank Remark & Final Status) is approved ──
     let cardActivationFilterSQL = '';
     if (isCardActivationUser && req.user?.id) {
       const cardActivationHdfcScopeSQL = `(
@@ -2172,7 +2172,7 @@ const listApplications = async (req, res, next) => {
         AND LOWER(COALESCE(combined.bank_code, '')) NOT LIKE '%tata%'
       )`;
       const cardActivationApprovedSQL = `(
-        LOWER(TRIM(COALESCE(combined.card_approval_stage, ''))) = 'approved'
+        LOWER(TRIM(COALESCE(combined.final_status, ''))) LIKE '%approve%'
         AND LOWER(TRIM(COALESCE(combined.card_activation_stage, ''))) NOT IN ('transaction active', 'v+ active')
         AND LOWER(COALESCE(combined.status::text, '')) NOT IN ('rejected', 'cancelled', 'canceled', 'cancel')
       )`;
