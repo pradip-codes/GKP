@@ -89,9 +89,9 @@ export default function AdminDashboard() {
   const withdrawalStats = stats?.withdrawal || { pending_withdrawals: 0, total_commission_paid: 0 };
 
   const allStatCards = [
-    { label: isAdministrativeOperator ? "Total Leads" : "Pending Leads", val: isAdministrativeOperator ? leadStats.total_leads || 0 : leadStats.pending_leads || 0, icon: isAdministrativeOperator ? <Users size={22} /> : <Clock size={22} />, color: "#f59e0b", bg: "#f59e0b15", path: "/admin/leads" },
+    { label: isAdministrativeOperator ? "Total Leads" : "Pending Leads", val: isAdministrativeOperator ? leadStats.total_leads || 0 : leadStats.pending_leads || 0, icon: isAdministrativeOperator ? <Users size={22} /> : <Clock size={22} />, color: "#f59e0b", bg: "#f59e0b15", path: isAdministrativeOperator ? "/admin/leads" : "/admin/leads?status=pending" },
     { label: "Today's Leads", val: leadStats.todays_leads || 0, icon: <TrendingUp size={22} />, color: "#3b82f6", bg: "#3b82f615", path: "/admin/leads" },
-    { label: "Pending KYC", val: partnerStats.pending_kyc || 0, icon: <Shield size={22} />, color: "#8b5cf6", bg: "#8b5cf615", path: "/admin/partners", superAdminOnly: true },
+    { label: "Pending KYC", val: partnerStats.pending_kyc || 0, icon: <Shield size={22} />, color: "#8b5cf6", bg: "#8b5cf615", path: "/admin/partners?kyc_status=pending", superAdminOnly: true },
     { label: "Pending Withdrawals", val: withdrawalStats.pending_withdrawals || 0, icon: <Wallet size={22} />, color: "#ef4444", bg: "#ef444415", path: "/admin/withdrawals", superAdminOnly: true },
     { label: "Total Partners", val: partnerStats.total || 0, icon: <Users size={22} />, color: "#10b981", bg: "#10b98115", path: "/admin/partners", superAdminOnly: true },
     { label: "Total Applications", val: appStats.total || 0, icon: <FileText size={22} />, color: "#06b6d4", bg: "#06b6d415", path: "/admin/applications", superAdminOnly: true }

@@ -107,6 +107,8 @@ function buildAttendanceReportCte({ validStartDate, validEndDate, kolkataToday, 
       recordFilter += ` AND b.attendance_type = $${paramIdx}`;
       params.push(normalizedStatus);
       paramIdx++;
+    } else if (normalizedStatus === 'PRESENT') {
+      recordFilter += ` AND b.status IN ('PRESENT', 'PART_TIME', 'FULL_TIME')`;
     } else {
       recordFilter += ` AND b.status = $${paramIdx}`;
       params.push(normalizedStatus);
@@ -394,11 +396,15 @@ const getAttendanceReports = async ({
   });
 
   // Summary aggregated stats + daily active/present/absent breakdown
+  // (the status filter is left out so clicking one card does not zero the others)
+  const { cte: summaryCte, params: summaryParams } = buildAttendanceReportCte({
+    validStartDate, validEndDate, kolkataToday, search, department, source, employeeId
+  });
   const summaryQuery = `
-    ${cte}
+    ${summaryCte}
     SELECT
       COUNT(*)::INT AS total_records,
-      COUNT(*) FILTER (WHERE fr.status = 'PRESENT')::INT AS present_count,
+      COUNT(*) FILTER (WHERE fr.status IN ('PRESENT', 'PART_TIME', 'FULL_TIME'))::INT AS present_count,
       COUNT(*) FILTER (WHERE fr.status = 'LATE')::INT AS late_count,
       COUNT(*) FILTER (WHERE fr.status = 'HALF_DAY')::INT AS half_day_count,
       COUNT(*) FILTER (WHERE fr.status = 'LEAVE')::INT AS leave_count,
@@ -411,7 +417,7 @@ const getAttendanceReports = async ({
     SELECT * FROM daily_counts ORDER BY attendance_date DESC
   `;
   const [{ rows: [summaryRow] }, { rows: dailySummaryRows }] = await Promise.all([
-    query(summaryQuery, params),
+    query(summaryQuery, summaryParams),
     query(dailySummaryQuery, params)
   ]);
 

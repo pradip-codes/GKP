@@ -1,4 +1,5 @@
 import React, { useCallback, useState, useEffect } from 'react';
+import { kpiCardProps, kpiCardStyle } from '../../utils/kpiCard';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useAuthStore } from '../../app/store/authStore';
 import { 
@@ -117,7 +118,7 @@ export default function HRDashboard() {
       }
 
       const candRes = await api.get('/hr/candidates', {
-        params: { status: statusFilter, search: searchTerm }
+        params: { status: statusFilter, search: searchTerm, limit: 5000 }
       });
       if (candRes.data.success) {
         setCandidates(candRes.data.data);
@@ -588,17 +589,28 @@ export default function HRDashboard() {
           }}
         >
           {[
-            { label: 'Applications', count: stats.total_candidates, hint: 'Total registered' },
-            { label: 'New Registered', count: stats.registered, hint: 'Initial review' },
-            { label: 'Interviewing', count: stats.interview_pending, hint: 'Awaiting review' },
-            { label: 'Selected', count: stats.selected, hint: 'Approved offer' },
-            { label: 'Rejected', count: stats.rejected, hint: 'Declined' },
-            { label: 'Onboarded', count: stats.converted, hint: 'Assigned EMP ID' },
-            ...(isSuperAdmin ? [{ label: 'HR Managers', count: hrAccounts.length, hint: 'Active accounts' }] : [])
-          ].map((st, i) => (
-            <div 
-              key={i} 
-              style={{ 
+            { key: '', label: 'Applications', count: stats.total_candidates, hint: 'Total registered' },
+            { key: 'REGISTERED', label: 'New Registered', count: stats.registered, hint: 'Initial review' },
+            { key: 'INTERVIEW_PENDING', label: 'Interviewing', count: stats.interview_pending, hint: 'Awaiting review' },
+            { key: 'SELECTED', label: 'Selected', count: stats.selected, hint: 'Approved offer' },
+            { key: 'REJECTED', label: 'Rejected', count: stats.rejected, hint: 'Declined' },
+            { key: 'EMPLOYEE_CREATED', label: 'Onboarded', count: stats.converted, hint: 'Assigned EMP ID' },
+            ...(isSuperAdmin ? [{ tab: 'hr_team', label: 'HR Managers', count: hrAccounts.length, hint: 'Active accounts' }] : [])
+          ].map((st, i) => {
+            const isSelected = st.tab ? activeTab === st.tab : (activeTab === 'candidates' && statusFilter === st.key);
+            const selectKpi = () => {
+              setActiveTab(st.tab || 'candidates');
+              if (!st.tab) {
+                setStatusFilter(st.key);
+                setSearchTerm('');
+              }
+            };
+            return (
+            <div
+              key={i}
+              {...kpiCardProps(isSelected, selectKpi)}
+              style={{
+                ...kpiCardStyle(isSelected, C.teal || '#0F766E'),
                 background: C.card, 
                 border: `1px solid ${C.border}`, 
                 borderRadius: '8px', 
@@ -627,7 +639,8 @@ export default function HRDashboard() {
                 {st.hint}
               </span>
             </div>
-          ))}
+            );
+          })}
         </div>
 
         {/* ── Navigation Tabs (Quiet Unterlined Bar) ── */}

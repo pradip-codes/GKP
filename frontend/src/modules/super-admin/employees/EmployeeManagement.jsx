@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
+import { kpiCardProps, kpiCardStyle } from '../../../utils/kpiCard';
 import { useTheme } from '../../../contexts/ThemeContext';
 import LoadingLogo from '../../../components/Loader/LoadingLogo';
 import { 
@@ -791,6 +792,7 @@ Generated On        : ${new Date().toLocaleString()}
   const [statusFilter, setStatusFilter] = useState('');
   const [designationFilter, setDesignationFilter] = useState('');
   const [faceFilter, setFaceFilter] = useState('');
+  const [kpiFilter, setKpiFilter] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(100);
   const [totalEmployees, setTotalEmployees] = useState(0);
@@ -1696,7 +1698,8 @@ Generated On        : ${new Date().toLocaleString()}
           search: query,
           status,
           designation: desg,
-          face_status: face
+          face_status: face,
+          kpi: kpiFilter || undefined
         },
         signal: controller.signal
       });
@@ -1786,7 +1789,7 @@ Generated On        : ${new Date().toLocaleString()}
 
   useEffect(() => {
     fetchEmployeesList(currentPage, searchTerm, statusFilter, designationFilter, faceFilter);
-  }, [currentPage, pageSize, searchTerm, statusFilter, designationFilter, faceFilter]);
+  }, [currentPage, pageSize, searchTerm, statusFilter, designationFilter, faceFilter, kpiFilter]);
 
   useEffect(() => {
     if (activeTab === 'hierarchy') {
@@ -2094,6 +2097,19 @@ Generated On        : ${new Date().toLocaleString()}
   const selectManagersOptions = getSortedSupervisorOptions('manager', 'MANAGER');
   const selectTlsOptions = getSortedSupervisorOptions('team leader', 'TEAM_LEADER');
 
+  // Clicking a KPI card clears the other filters and shows exactly the records it counts
+  const selectKpi = (key) => {
+    setKpiFilter(key);
+    setDesignationFilter('');
+    setStatusFilter('');
+    setFaceFilter('');
+    setSearchInput('');
+    setSearchTerm('');
+    setRecordsViewTab('recent');
+    setCurrentPage(1);
+    setActiveTab('employees');
+  };
+
   // Operational Stats Counts
   const faceMissingCount = (Array.isArray(targetEmployeeList) ? targetEmployeeList : []).filter(e => !e.biometric_enrolled && !e.face_enrolled && e.face_verification_status !== 'VERIFIED').length;
   const kycPendingCount = newRequestsList.length;
@@ -2144,13 +2160,13 @@ Generated On        : ${new Date().toLocaleString()}
         {/* Operational Top Summary Cards */}
         <div style={{ display: 'grid', gridTemplateColumns: isMobile ? 'repeat(2, 1fr)' : isTablet ? 'repeat(3, 1fr)' : 'repeat(5, 1fr)', gap: isMobile ? '8px' : '12px', marginBottom: '20px' }}>
           {[
-            { label: 'Total Employees', count: stats.total_employees || targetEmployeeList.length, icon: <FaUsers />, color: C.teal, bg: `${C.teal}10` },
-            { label: 'KYC Pending', count: kycPendingCount, icon: <FaClock />, color: '#D97706', bg: '#FEF3C7' },
-            { label: 'Face Verification Missing', count: faceMissingCount, icon: <FaCamera />, color: '#DC2626', bg: '#FEE2E2' },
-            { label: 'Attendance Active', count: (Array.isArray(targetEmployeeList) ? targetEmployeeList : []).filter(e => e.attendance_enabled !== false).length, icon: <FaCheckCircle />, color: '#3b82f6', bg: '#dbeafe' },
-            { label: 'Active Employees', count: (Array.isArray(targetEmployeeList) ? targetEmployeeList : []).filter(e => getEmployeeAccountStatus(e).key === 'active').length, icon: <FaUserCheck />, color: '#6366F1', bg: '#EEF2FF' }
+            { key: '', label: 'Total Employees', count: stats.total_employees || targetEmployeeList.length, icon: <FaUsers />, color: C.teal, bg: `${C.teal}10` },
+            { key: 'kyc_pending', label: 'KYC Pending', count: stats.kpi_kyc_pending ?? kycPendingCount, icon: <FaClock />, color: '#D97706', bg: '#FEF3C7' },
+            { key: 'face_missing', label: 'Face Verification Missing', count: stats.kpi_face_missing ?? faceMissingCount, icon: <FaCamera />, color: '#DC2626', bg: '#FEE2E2' },
+            { key: 'attendance_active', label: 'Attendance Active', count: stats.kpi_attendance_active ?? (Array.isArray(targetEmployeeList) ? targetEmployeeList : []).filter(e => e.attendance_enabled !== false).length, icon: <FaCheckCircle />, color: '#3b82f6', bg: '#dbeafe' },
+            { key: 'active', label: 'Active Employees', count: stats.kpi_active ?? (Array.isArray(targetEmployeeList) ? targetEmployeeList : []).filter(e => getEmployeeAccountStatus(e).key === 'active').length, icon: <FaUserCheck />, color: '#6366F1', bg: '#EEF2FF' }
           ].map((st, i) => (
-            <div key={i} style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '0px', padding: isMobile ? '10px 12px' : '14px 16px', display: 'flex', alignItems: 'center', gap: isMobile ? '8px' : '12px', boxShadow: '0 2px 8px rgba(0,0,0,0.02)' }}>
+            <div key={i} {...kpiCardProps(kpiFilter === st.key, () => selectKpi(st.key))} style={{ ...kpiCardStyle(kpiFilter === st.key, st.color), background: C.card, border: `1px solid ${C.border}`, borderRadius: '0px', padding: isMobile ? '10px 12px' : '14px 16px', display: 'flex', alignItems: 'center', gap: isMobile ? '8px' : '12px', boxShadow: '0 2px 8px rgba(0,0,0,0.02)' }}>
               <div style={{ width: isMobile ? '32px' : '40px', height: isMobile ? '32px' : '40px', borderRadius: '0px', background: st.bg, color: st.color, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: isMobile ? '15px' : '18px', flexShrink: 0 }}>
                 {st.icon}
               </div>
@@ -2403,12 +2419,13 @@ Generated On        : ${new Date().toLocaleString()}
                       <option value="REVOKED">🔒 Revoked</option>
                     </select>
 
-                    {(designationFilter || statusFilter || faceFilter || searchTerm || searchInput) && (
+                    {(designationFilter || statusFilter || faceFilter || kpiFilter || searchTerm || searchInput) && (
                       <button
                         onClick={() => {
                           setDesignationFilter('');
                           setStatusFilter('');
                           setFaceFilter('');
+                          setKpiFilter('');
                           setSearchInput('');
                           setSearchTerm('');
                           setCurrentPage(1);

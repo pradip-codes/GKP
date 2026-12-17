@@ -65,37 +65,6 @@ const getTodayAdminAttendance = async ({
     )
   `;
 
-  // 1. Overview summary metrics across active employee population for targetDate
-  const summaryQuery = `
-    ${dedupCte}
-    SELECT
-      COUNT(e.id)::INT AS total_employees,
-      COUNT(att.id) FILTER (WHERE att.status = 'PRESENT' OR att.status = 'PART_TIME' OR att.status = 'FULL_TIME')::INT AS total_present,
-      COUNT(att.id) FILTER (WHERE att.status = 'LATE')::INT AS total_late,
-      COUNT(att.id) FILTER (WHERE att.status = 'HALF_DAY')::INT AS total_half_day,
-      COUNT(att.id) FILTER (WHERE att.status = 'LEAVE')::INT AS total_leave,
-      COUNT(att.id) FILTER (WHERE att.status = 'ABSENT')::INT AS total_absent,
-      COUNT(att.id) FILTER (WHERE att.attendance_type = 'PART_TIME' OR att.status = 'PART_TIME')::INT AS total_part_time,
-      COUNT(att.id) FILTER (WHERE att.attendance_type = 'FULL_TIME' OR (att.status = 'PRESENT' AND (att.attendance_type IS NULL OR att.attendance_type = 'FULL_TIME')))::INT AS total_full_time,
-      COUNT(att.id) FILTER (WHERE att.is_re_attendance = TRUE)::INT AS total_re_attendance
-    FROM deduped_employees e
-    LEFT JOIN employee_attendance att ON att.employee_id = e.id AND att.attendance_date = $1
-  `;
-  const { rows: [summaryRow] } = await query(summaryQuery, [targetDate]);
-
-  const totalEmployees = summaryRow ? summaryRow.total_employees : 0;
-  const totalPresent = summaryRow ? summaryRow.total_present : 0;
-  const totalLate = summaryRow ? summaryRow.total_late : 0;
-  const totalHalfDay = summaryRow ? summaryRow.total_half_day : 0;
-  const totalLeave = summaryRow ? summaryRow.total_leave : 0;
-  const totalAbsent = summaryRow ? summaryRow.total_absent : 0;
-  const totalPartTime = summaryRow ? summaryRow.total_part_time : 0;
-  const totalFullTime = summaryRow ? summaryRow.total_full_time : 0;
-  const totalReAttendance = summaryRow ? summaryRow.total_re_attendance : 0;
-
-  const totalMarked = totalPresent + totalLate + totalHalfDay + totalLeave + totalAbsent;
-  const totalNotMarked = Math.max(0, totalEmployees - totalMarked);
-
   // 2. Build filtered employee attendance list for targetDate
   const params = [targetDate];
   let paramIdx = 2;
@@ -117,6 +86,39 @@ const getTodayAdminAttendance = async ({
     paramIdx++;
   }
 
+  // Summary cards use the same search/department as the list but not the status filter,
+  // so each card always equals the records shown when it is clicked
+  const summaryQuery = `
+    ${dedupCte}
+    SELECT
+      COUNT(e.id)::INT AS total_employees,
+      COUNT(e.id) FILTER (WHERE att.id IS NULL)::INT AS total_not_marked,
+      COUNT(att.id) FILTER (WHERE att.status = 'PRESENT' OR att.status = 'PART_TIME' OR att.status = 'FULL_TIME')::INT AS total_present,
+      COUNT(att.id) FILTER (WHERE att.status = 'LATE')::INT AS total_late,
+      COUNT(att.id) FILTER (WHERE att.status = 'HALF_DAY')::INT AS total_half_day,
+      COUNT(att.id) FILTER (WHERE att.status = 'LEAVE')::INT AS total_leave,
+      COUNT(att.id) FILTER (WHERE att.status = 'ABSENT')::INT AS total_absent,
+      COUNT(att.id) FILTER (WHERE att.attendance_type = 'PART_TIME' OR att.status = 'PART_TIME')::INT AS total_part_time,
+      COUNT(att.id) FILTER (WHERE att.attendance_type = 'FULL_TIME' OR (att.status = 'PRESENT' AND (att.attendance_type IS NULL OR att.attendance_type = 'FULL_TIME')))::INT AS total_full_time,
+      COUNT(att.id) FILTER (WHERE att.is_re_attendance = TRUE)::INT AS total_re_attendance
+    FROM deduped_employees e
+    LEFT JOIN employee_attendance att ON att.employee_id = e.id AND att.attendance_date = $1
+    ${baseWhere}
+  `;
+  const { rows: [summaryRow] } = await query(summaryQuery, params);
+
+  const totalEmployees = summaryRow ? summaryRow.total_employees : 0;
+  const totalPresent = summaryRow ? summaryRow.total_present : 0;
+  const totalLate = summaryRow ? summaryRow.total_late : 0;
+  const totalHalfDay = summaryRow ? summaryRow.total_half_day : 0;
+  const totalLeave = summaryRow ? summaryRow.total_leave : 0;
+  const totalAbsent = summaryRow ? summaryRow.total_absent : 0;
+  const totalPartTime = summaryRow ? summaryRow.total_part_time : 0;
+  const totalFullTime = summaryRow ? summaryRow.total_full_time : 0;
+  const totalReAttendance = summaryRow ? summaryRow.total_re_attendance : 0;
+
+  const totalNotMarked = summaryRow ? summaryRow.total_not_marked : 0;
+
   if (status && status.trim() && status.toUpperCase() !== 'ALL') {
     const normalizedStatus = status.trim().toUpperCase();
     if (normalizedStatus === 'NOT_MARKED') {
@@ -125,6 +127,8 @@ const getTodayAdminAttendance = async ({
       baseWhere += ` AND (att.attendance_type = 'PART_TIME' OR att.status = 'PART_TIME')`;
     } else if (normalizedStatus === 'FULL_TIME') {
       baseWhere += ` AND (att.attendance_type = 'FULL_TIME' OR (att.status = 'PRESENT' AND (att.attendance_type IS NULL OR att.attendance_type = 'FULL_TIME')))`;
+    } else if (normalizedStatus === 'PRESENT') {
+      baseWhere += ` AND att.status IN ('PRESENT', 'PART_TIME', 'FULL_TIME')`;
     } else {
       baseWhere += ` AND att.status = $${paramIdx}`;
       params.push(normalizedStatus);
@@ -271,19 +275,6 @@ const getAdminAttendanceHistory = async ({
     paramIdx++;
   }
 
-  if (status && status.trim() && status.toUpperCase() !== 'ALL') {
-    const normalizedStatus = status.trim().toUpperCase();
-    if (normalizedStatus === 'FULL_TIME' || normalizedStatus === 'PART_TIME') {
-      baseWhere += ` AND att.attendance_type = $${paramIdx}`;
-      params.push(normalizedStatus);
-      paramIdx++;
-    } else {
-      baseWhere += ` AND att.status = $${paramIdx}`;
-      params.push(normalizedStatus);
-      paramIdx++;
-    }
-  }
-
   if (employeeId && employeeId.trim()) {
     const isEmpUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(employeeId.trim());
     if (isEmpUuid) {
@@ -293,6 +284,25 @@ const getAdminAttendanceHistory = async ({
     }
     params.push(employeeId.trim());
     paramIdx++;
+  }
+
+  // The summary cards ignore the status filter so clicking one does not zero the others
+  const summaryWhere = baseWhere;
+  const summaryParams = [...params];
+
+  if (status && status.trim() && status.toUpperCase() !== 'ALL') {
+    const normalizedStatus = status.trim().toUpperCase();
+    if (normalizedStatus === 'FULL_TIME' || normalizedStatus === 'PART_TIME') {
+      baseWhere += ` AND att.attendance_type = $${paramIdx}`;
+      params.push(normalizedStatus);
+      paramIdx++;
+    } else if (normalizedStatus === 'PRESENT') {
+      baseWhere += ` AND att.status IN ('PRESENT', 'PART_TIME', 'FULL_TIME')`;
+    } else {
+      baseWhere += ` AND att.status = $${paramIdx}`;
+      params.push(normalizedStatus);
+      paramIdx++;
+    }
   }
 
   // Count query
@@ -350,7 +360,7 @@ const getAdminAttendanceHistory = async ({
   const summaryQuery = `
     SELECT
       COUNT(att.id)::INT AS total_records,
-      COUNT(att.id) FILTER (WHERE att.status = 'PRESENT')::INT AS total_present,
+      COUNT(att.id) FILTER (WHERE att.status IN ('PRESENT', 'PART_TIME', 'FULL_TIME'))::INT AS total_present,
       COUNT(att.id) FILTER (WHERE att.status = 'LATE')::INT AS total_late,
       COUNT(att.id) FILTER (WHERE att.status = 'HALF_DAY')::INT AS total_half_day,
       COUNT(att.id) FILTER (WHERE att.status = 'LEAVE')::INT AS total_leave,
@@ -359,9 +369,9 @@ const getAdminAttendanceHistory = async ({
     FROM employee_attendance att
     JOIN employees e ON e.id = att.employee_id
     LEFT JOIN users u ON u.id = e.user_id
-    ${baseWhere}
+    ${summaryWhere}
   `;
-  const { rows: [rangeSummaryRow] } = await query(summaryQuery, params);
+  const { rows: [rangeSummaryRow] } = await query(summaryQuery, summaryParams);
 
   const rangeSummary = rangeSummaryRow || {};
   const totalSeconds = Number(rangeSummary.total_working_seconds || 0);

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { kpiCardProps, kpiCardStyle } from '../../utils/kpiCard';
 import { useTheme } from '../../contexts/ThemeContext';
 import { 
   FaCalendarAlt, FaUsers, FaCreditCard, FaCoins, FaBullseye, 
@@ -25,6 +26,7 @@ export default function SuperAdminIncentiveHistory() {
   const [departmentFilter, setDepartmentFilter] = useState('all');
 
   const [loading, setLoading] = useState(true);
+  const [kpiFilter, setKpiFilter] = useState('');
   const [historyData, setHistoryData] = useState(null);
 
   // Dropdown lists
@@ -75,7 +77,14 @@ export default function SuperAdminIncentiveHistory() {
 
   const period = historyData?.period || {};
   const summary = historyData?.summary || {};
-  const records = historyData?.records || [];
+  // Clicking a KPI card keeps only the rows that card counts
+  const records = (historyData?.records || []).filter(r => {
+    if (kpiFilter === 'approved') return Number(r.approved_cards) > 0;
+    if (kpiFilter === 'incentive') return Number(r.earned_incentive) > 0;
+    if (kpiFilter === 'target') return r.department_assigned && r.target_achieved;
+    if (kpiFilter === 'department') return r.department_assigned;
+    return true;
+  });
   const monthlyComparison = historyData?.monthly_comparison || [];
 
   const monthNames = [
@@ -216,7 +225,7 @@ export default function SuperAdminIncentiveHistory() {
         <>
           {/* ── KPI Summary Cards ── */}
           <div style={{ display: 'grid', gridTemplateColumns: isMobile ? 'repeat(2, 1fr)' : 'repeat(auto-fit, minmax(190px, 1fr))', gap: '16px' }}>
-            <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '16px', padding: '18px', display: 'flex', alignItems: 'center', gap: '14px' }}>
+            <div {...kpiCardProps(kpiFilter === '', () => setKpiFilter(''))} style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '16px', padding: '18px', display: 'flex', alignItems: 'center', gap: '14px', ...kpiCardStyle(kpiFilter === '', C.teal) }}>
               <div style={{ width: '46px', height: '46px', borderRadius: '14px', background: `${C.teal}15`, color: C.teal, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '20px' }}>
                 <FaUsers />
               </div>
@@ -226,7 +235,7 @@ export default function SuperAdminIncentiveHistory() {
               </div>
             </div>
 
-            <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '16px', padding: '18px', display: 'flex', alignItems: 'center', gap: '14px' }}>
+            <div {...kpiCardProps(kpiFilter === 'approved', () => setKpiFilter('approved'))} style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '16px', padding: '18px', display: 'flex', alignItems: 'center', gap: '14px', ...kpiCardStyle(kpiFilter === 'approved', '#3B82F6') }}>
               <div style={{ width: '46px', height: '46px', borderRadius: '14px', background: '#3B82F615', color: '#3B82F6', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '20px' }}>
                 <FaCreditCard />
               </div>
@@ -236,7 +245,7 @@ export default function SuperAdminIncentiveHistory() {
               </div>
             </div>
 
-            <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '16px', padding: '18px', display: 'flex', alignItems: 'center', gap: '14px' }}>
+            <div {...kpiCardProps(kpiFilter === 'incentive', () => setKpiFilter('incentive'))} style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '16px', padding: '18px', display: 'flex', alignItems: 'center', gap: '14px', ...kpiCardStyle(kpiFilter === 'incentive', '#10B981') }}>
               <div style={{ width: '46px', height: '46px', borderRadius: '14px', background: '#10B98115', color: '#10B981', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '20px' }}>
                 <FaCoins />
               </div>
@@ -246,7 +255,7 @@ export default function SuperAdminIncentiveHistory() {
               </div>
             </div>
 
-            <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '16px', padding: '18px', display: 'flex', alignItems: 'center', gap: '14px' }}>
+            <div {...kpiCardProps(kpiFilter === 'target', () => setKpiFilter('target'))} style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '16px', padding: '18px', display: 'flex', alignItems: 'center', gap: '14px', ...kpiCardStyle(kpiFilter === 'target', '#8B5CF6') }}>
               <div style={{ width: '46px', height: '46px', borderRadius: '14px', background: '#8B5CF615', color: '#8B5CF6', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '20px' }}>
                 <FaBullseye />
               </div>
@@ -256,7 +265,7 @@ export default function SuperAdminIncentiveHistory() {
               </div>
             </div>
 
-            <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '16px', padding: '18px', display: 'flex', alignItems: 'center', gap: '14px' }}>
+            <div {...kpiCardProps(kpiFilter === 'department', () => setKpiFilter('department'))} style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '16px', padding: '18px', display: 'flex', alignItems: 'center', gap: '14px', ...kpiCardStyle(kpiFilter === 'department', '#F59E0B') }}>
               <div style={{ width: '46px', height: '46px', borderRadius: '14px', background: '#F59E0B15', color: '#F59E0B', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '20px' }}>
                 <FaUniversity />
               </div>

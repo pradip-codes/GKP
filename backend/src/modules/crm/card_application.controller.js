@@ -299,6 +299,10 @@ const listApplications = async (req, res, next) => {
       idx++;
     }
 
+    if (req.query.today === 'true') {
+      whereClause += ` AND created_at::date = CURRENT_DATE`;
+    }
+
     const baseTableSql = `(
       SELECT 
         id::text as id,

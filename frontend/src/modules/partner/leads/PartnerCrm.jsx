@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
+import { kpiCardProps, kpiCardStyle } from '../../../utils/kpiCard';
 import { useTranslation } from 'react-i18next';
-import { useLocation, useSearchParams } from 'react-router-dom';
+import { useLocation, useSearchParams, useNavigate } from 'react-router-dom';
 import { usePartnerStore } from '../../../app/store/partnerStore';
 import { useTheme, makeS } from '../../../contexts/ThemeContext';
 import { useAuthStore } from '../../../app/store/authStore';
@@ -26,7 +27,8 @@ export default function PartnerCrm() {
   const { C } = useTheme();
   const S = makeS(C);
   const location = useLocation();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
   const isTeamMember = useAuthStore((state) => state.user?.role === 'TEAM_MEMBER');
   const userRole = (useAuthStore((state) => state.user?.role) || '').toUpperCase();
 
@@ -58,6 +60,7 @@ export default function PartnerCrm() {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedTag, setSelectedTag] = useState('All');
   const [statusFilter, setStatusFilter] = useState('');
+  const [kpiFilter, setKpiFilter] = useState('');
   const [viewMode, setViewMode] = useState('cards'); // 'cards' | 'table'
 
   // Modals
@@ -237,8 +240,21 @@ export default function PartnerCrm() {
     }
   };
 
+  // KPI cards count and filter the same loaded list, so the number always equals the records shown
+  const kpiCustomers = (key) => (Array.isArray(customers) ? customers : []).filter(c => {
+    if (key === 'new') return c.pipeline_status === 'new' || (c.created_at && Date.now() - new Date(c.created_at).getTime() <= 7 * 24 * 60 * 60 * 1000);
+    if (key === 'interested') return c.pipeline_status === 'interested' || (Array.isArray(c.product_interests) && c.product_interests.length > 0);
+    return true;
+  });
+  const selectKpi = (key) => {
+    setKpiFilter(key);
+    setStatusFilter('');
+    setSelectedTag('All');
+    setSearchTerm('');
+  };
+
   // Filter Logic
-  const filteredCustomers = (Array.isArray(customers) ? customers : []).filter(c => {
+  const filteredCustomers = kpiCustomers(kpiFilter).filter(c => {
     const matchesSearch = !searchTerm || (
       c.full_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
       c.mobile?.includes(searchTerm) ||
@@ -356,31 +372,31 @@ export default function PartnerCrm() {
 
       {/* ── CUSTOMER DASHBOARD KPI SUMMARY MATRIX ── */}
       <div style={{ display: 'grid', gridTemplateColumns: isMobile ? 'repeat(3, 1fr)' : 'repeat(auto-fit, minmax(180px, 1fr))', gap: isMobile ? '8px' : '14px', marginBottom: '28px' }}>
-        <div style={{ ...S.card, padding: isMobile ? '10px 6px' : '16px', borderRadius: '14px', textAlign: isMobile ? 'center' : 'left' }}>
+        <div {...kpiCardProps(kpiFilter === '', () => selectKpi(''))} style={{ ...S.card, padding: isMobile ? '10px 6px' : '16px', borderRadius: '14px', textAlign: isMobile ? 'center' : 'left', ...kpiCardStyle(kpiFilter === '', C.primary) }}>
           <div style={{ fontSize: isMobile ? '9.5px' : '11px', fontWeight: 700, color: C.textLight, textTransform: 'uppercase', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t("crm.totalCustomers", "Total Customers")}</div>
-          <div style={{ fontSize: isMobile ? '17px' : '24px', fontWeight: 800, color: C.text, marginTop: '4px' }}>{(metrics.total_customers || customers.length || 0).toLocaleString()}</div>
+          <div style={{ fontSize: isMobile ? '17px' : '24px', fontWeight: 800, color: C.text, marginTop: '4px' }}>{kpiCustomers('').length.toLocaleString()}</div>
           <div style={{ fontSize: isMobile ? '9px' : '11px', color: C.primary, marginTop: '2px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t("crm.registeredInCrm", "Registered in CRM")}</div>
         </div>
 
-        <div style={{ ...S.card, padding: isMobile ? '10px 6px' : '16px', borderRadius: '14px', textAlign: isMobile ? 'center' : 'left' }}>
+        <div {...kpiCardProps(kpiFilter === 'new', () => selectKpi('new'))} style={{ ...S.card, padding: isMobile ? '10px 6px' : '16px', borderRadius: '14px', textAlign: isMobile ? 'center' : 'left', ...kpiCardStyle(kpiFilter === 'new', C.blue) }}>
           <div style={{ fontSize: isMobile ? '9.5px' : '11px', fontWeight: 700, color: C.textLight, textTransform: 'uppercase', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t("crm.newLeads", "New Leads")}</div>
-          <div style={{ fontSize: isMobile ? '17px' : '24px', fontWeight: 800, color: C.blue, marginTop: '4px' }}>{metrics.new_customers || 0}</div>
+          <div style={{ fontSize: isMobile ? '17px' : '24px', fontWeight: 800, color: C.blue, marginTop: '4px' }}>{kpiCustomers('new').length}</div>
           <div style={{ fontSize: isMobile ? '9px' : '11px', color: C.textLight, marginTop: '2px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t("crm.addedRecently", "Added recently")}</div>
         </div>
 
-        <div style={{ ...S.card, padding: isMobile ? '10px 6px' : '16px', borderRadius: '14px', textAlign: isMobile ? 'center' : 'left' }}>
+        <div {...kpiCardProps(kpiFilter === 'interested', () => selectKpi('interested'))} style={{ ...S.card, padding: isMobile ? '10px 6px' : '16px', borderRadius: '14px', textAlign: isMobile ? 'center' : 'left', ...kpiCardStyle(kpiFilter === 'interested', C.purple) }}>
           <div style={{ fontSize: isMobile ? '9.5px' : '11px', fontWeight: 700, color: C.textLight, textTransform: 'uppercase', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t("crm.interested", "Interested")}</div>
-          <div style={{ fontSize: isMobile ? '17px' : '24px', fontWeight: 800, color: C.purple, marginTop: '4px' }}>{metrics.interested_customers || 0}</div>
+          <div style={{ fontSize: isMobile ? '17px' : '24px', fontWeight: 800, color: C.purple, marginTop: '4px' }}>{kpiCustomers('interested').length}</div>
           <div style={{ fontSize: isMobile ? '9px' : '11px', color: C.textLight, marginTop: '2px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t("crm.productShortlisted", "Shortlisted")}</div>
         </div>
 
-        <div style={{ ...S.card, padding: isMobile ? '10px 6px' : '16px', borderRadius: '14px', textAlign: isMobile ? 'center' : 'left' }}>
+        <div {...kpiCardProps(false, () => navigate('/partner/applications'))} style={{ ...S.card, padding: isMobile ? '10px 6px' : '16px', borderRadius: '14px', textAlign: isMobile ? 'center' : 'left', ...kpiCardStyle(false, C.teal) }}>
           <div style={{ fontSize: isMobile ? '9.5px' : '11px', fontWeight: 700, color: C.textLight, textTransform: 'uppercase', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t("crm.applications", "Applications")}</div>
           <div style={{ fontSize: isMobile ? '17px' : '24px', fontWeight: 800, color: C.teal, marginTop: '4px' }}>{metrics.total_applications || 0}</div>
           <div style={{ fontSize: isMobile ? '9px' : '11px', color: C.textLight, marginTop: '2px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t("crm.inBankVerification", "In verification")}</div>
         </div>
 
-        <div style={{ ...S.card, padding: isMobile ? '10px 6px' : '16px', borderRadius: '14px', textAlign: isMobile ? 'center' : 'left' }}>
+        <div {...kpiCardProps(false, () => navigate('/partner/applications?status=approved'))} style={{ ...S.card, padding: isMobile ? '10px 6px' : '16px', borderRadius: '14px', textAlign: isMobile ? 'center' : 'left', ...kpiCardStyle(false, C.green) }}>
           <div style={{ fontSize: isMobile ? '9.5px' : '11px', fontWeight: 700, color: C.textLight, textTransform: 'uppercase', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t("crm.approved", "Approved")}</div>
           <div style={{ fontSize: isMobile ? '17px' : '24px', fontWeight: 800, color: C.green, marginTop: '4px' }}>{metrics.approved_applications || 0}</div>
           <div style={{ fontSize: isMobile ? '9px' : '11px', color: C.green, marginTop: '2px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{metrics.conversion_rate || 0}% rate</div>

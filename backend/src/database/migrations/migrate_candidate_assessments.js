@@ -168,6 +168,7 @@ async function migrateCandidateAssessments() {
 
     // Backfill the HR Round assignment for candidates that already have a
     // TECHNICAL assignment but no HR_ROUND row. Locked until Technical passes.
+    // New candidates only — old candidates never get assessments added on boot.
     const { rowCount: hrBackfilled } = await query(`
       INSERT INTO candidate_assessment_assignments
         (candidate_id, assessment_type, status, assigned_at, round_number)
@@ -184,7 +185,8 @@ async function migrateCandidateAssessments() {
         ORDER BY round_number DESC
         LIMIT 1
       ) latest ON TRUE
-      WHERE NOT EXISTS (
+      WHERE c.created_at >= '2026-12-16'::date
+        AND NOT EXISTS (
         SELECT 1 FROM candidate_assessment_assignments h
         WHERE h.candidate_id = c.id AND h.assessment_type = 'HR_ROUND'
       )

@@ -66,7 +66,8 @@ export default function ManageWallet() {
       const timer = setTimeout(() => setActiveTab(tabFromUrl), 0);
       return () => clearTimeout(timer);
     }
-  }, [searchParams, activeTab]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams]);
 
   // Filters State
   const [filters, setFilters] = useState({

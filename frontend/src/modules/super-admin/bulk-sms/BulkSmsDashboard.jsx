@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { kpiCardProps, kpiCardStyle } from '../../../utils/kpiCard';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
   FaCommentDots,
@@ -657,7 +658,9 @@ export default function BulkSmsDashboard({ defaultTab }) {
       >
         {/* Total Campaigns */}
         <div
+          {...kpiCardProps(false, () => { setCampaignStatusFilter('ALL'); setCampaignSearch(''); setActiveTab('campaigns'); })}
           style={{
+            cursor: 'pointer',
             backgroundColor: C.card,
             border: `1px solid ${C.border}`,
             borderRadius: '14px',

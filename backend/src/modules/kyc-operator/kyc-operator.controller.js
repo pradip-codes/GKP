@@ -242,12 +242,6 @@ const getKycApplications = async (req, res) => {
       paramIdx++;
     }
 
-    if (kyc_status) {
-      whereConditions.push(`LOWER(COALESCE(a.kyc_status, a.vkyc_status, 'pending')) = $${paramIdx}`);
-      queryParams.push(kyc_status.toLowerCase());
-      paramIdx++;
-    }
-
     if (vkyc_stage) {
       whereConditions.push(`LOWER(COALESCE(a.vkyc_stage, pad.vkyc_stage, 'vkyc pending')) ILIKE $${paramIdx}`);
       queryParams.push(`%${vkyc_stage.toLowerCase()}%`);
@@ -278,6 +272,17 @@ const getKycApplications = async (req, res) => {
       paramIdx++;
     }
 
+    // KPI cards ignore the KYC status filter, and each card uses the same rule as its filter
+    const statsWhereClause = whereConditions.join(' AND ');
+    const statsParams = [...queryParams];
+    if (kyc_status) {
+      const statusGroups = { pending: ['pending', 'new', 'under_review'], verified: ['verified', 'approved'] };
+      const wanted = String(kyc_status).toLowerCase();
+      whereConditions.push(`LOWER(COALESCE(a.kyc_status, a.vkyc_status, 'pending')) = ANY($${paramIdx}::text[])`);
+      queryParams.push(statusGroups[wanted] || [wanted]);
+      paramIdx++;
+    }
+
     const whereClause = whereConditions.join(' AND ');
 
     // 1. Get Summary Stats
@@ -291,9 +296,9 @@ const getKycApplications = async (req, res) => {
       LEFT JOIN physical_application_details pad ON pad.application_id = a.id
       LEFT JOIN products p ON p.id = a.product_id
       LEFT JOIN banks b ON b.id = COALESCE(a.bank_id, p.bank_id)
-      WHERE ${whereClause}
+      WHERE ${statsWhereClause}
     `;
-    const statsRes = await query(statsQuery, queryParams).catch(() => ({ rows: [{ total_kyc: 0, pending_kyc: 0, verified_kyc: 0, rejected_kyc: 0 }] }));
+    const statsRes = await query(statsQuery, statsParams).catch(() => ({ rows: [{ total_kyc: 0, pending_kyc: 0, verified_kyc: 0, rejected_kyc: 0 }] }));
     const stats = statsRes.rows[0] || { total_kyc: 0, pending_kyc: 0, verified_kyc: 0, rejected_kyc: 0 };
 
     // 2. Count Total Filtered Applications

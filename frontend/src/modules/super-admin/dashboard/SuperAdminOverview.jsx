@@ -51,6 +51,7 @@ export default function SuperAdminOverview() {
   const [partnersList, setPartnersList] = useState([]);
   const [teamList, setTeamList] = useState([]);
   const [applicationsList, setApplicationsList] = useState([]);
+  const [appStatusCounts, setAppStatusCounts] = useState(null);
   const [adminsList, setAdminsList] = useState([]);
   const [employeesList, setEmployeesList] = useState([]);
   const [razorpayBalance, setRazorpayBalance] = useState(null);
@@ -118,6 +119,7 @@ export default function SuperAdminOverview() {
 
       if (appsRes.status === 'fulfilled' && appsRes.value.data?.success) {
         setApplicationsList(appsRes.value.data.data?.applications || appsRes.value.data.data || []);
+        setAppStatusCounts(appsRes.value.data.status_counts || null);
       } else { hasErrors = true; }
 
       if (adminsRes.status === 'fulfilled' && adminsRes.value.data?.success) {
@@ -278,7 +280,7 @@ export default function SuperAdminOverview() {
     pendingKycPartners: parseInt(overviewData?.Partners?.pending_kyc ?? overviewData?.partners?.pending_kyc ?? (Array.isArray(partnersList) ? partnersList : []).filter(p => (p.kyc_status || 'pending') === 'pending').length ?? 0, 10),
     teamMembers: parseInt(overviewData?.team?.total_team ?? teamList.length ?? 0, 10),
 
-    totalApps: parseInt(overviewData?.applications?.total ?? applicationsList.length ?? 0, 10),
+    totalApps: parseInt(appStatusCounts?.all ?? overviewData?.applications?.total ?? applicationsList.length ?? 0, 10),
     leadPunchingApps: parseInt(overviewData?.applications?.lead_punching_count ?? (Array.isArray(applicationsList) ? applicationsList : []).filter(a => (a.process_type || 'lead_punching') === 'lead_punching').length ?? 0, 10),
     linkedShareApps: parseInt(overviewData?.applications?.linked_share_count ?? (Array.isArray(applicationsList) ? applicationsList : []).filter(a => a.process_type === 'linked_share').length ?? 0, 10),
     directBankApps: parseInt(overviewData?.applications?.direct_bank_count ?? (Array.isArray(applicationsList) ? applicationsList : []).filter(a => a.process_type === 'direct_bank').length ?? 0, 10),
@@ -286,9 +288,9 @@ export default function SuperAdminOverview() {
     coBrowsingApps: parseInt(overviewData?.applications?.co_browsing_count ?? (Array.isArray(applicationsList) ? applicationsList : []).filter(a => ['co_browsing', 'co-browsing', 'card_assist'].includes(a.process_type) || !a.process_type).length ?? 0, 10),
     invalidProcessApps: parseInt(overviewData?.applications?.invalid_process_count ?? 0, 10),
 
-    approvedApps: parseInt(overviewData?.applications?.approved ?? 0, 10),
-    pendingApps: parseInt(overviewData?.applications?.pending ?? 0, 10),
-    rejectedApps: parseInt(overviewData?.applications?.rejected ?? 0, 10),
+    approvedApps: parseInt(appStatusCounts?.approved ?? overviewData?.applications?.approved ?? 0, 10),
+    pendingApps: parseInt(appStatusCounts?.pending ?? overviewData?.applications?.pending ?? 0, 10),
+    rejectedApps: parseInt(appStatusCounts?.rejected ?? overviewData?.applications?.rejected ?? 0, 10),
 
     admins: parseInt(overviewData?.admins?.total_admins ?? adminsList.length ?? 0, 10),
     activeAdmins: parseInt(overviewData?.admins?.active_admins ?? (Array.isArray(adminsList) ? adminsList : []).filter(a => a.status === 'active' || a.isActive).length ?? 0, 10),
@@ -545,10 +547,10 @@ export default function SuperAdminOverview() {
               { label: 'Active Admins', value: stats.activeAdmins, color: '#3b82f6', bg: 'rgba(59, 130, 246, 0.12)', border: 'rgba(59, 130, 246, 0.3)', icon: <Zap size={isMobile ? 18 : 22} color="#3b82f6" />, action: () => setActiveTab('admins') },
               { label: 'Total Employees', value: stats.employees, color: '#6366F1', bg: 'rgba(99, 102, 241, 0.12)', border: 'rgba(99, 102, 241, 0.3)', icon: <Users size={isMobile ? 18 : 22} color="#6366F1" />, action: () => navigate('/super-admin/employees') },
               { label: 'Pending KYC', value: stats.pendingKycPartners, color: '#F97316', bg: 'rgba(249, 115, 22, 0.12)', border: 'rgba(249, 115, 22, 0.3)', icon: <Clock size={isMobile ? 18 : 22} color="#F97316" />, action: () => navigate('/super-admin/partners?kyc_status=pending'), hideForSubAdmin: true },
-              { label: 'Total Leads', value: stats.totalApps, color: '#3B82F6', bg: 'rgba(59, 130, 246, 0.12)', border: 'rgba(59, 130, 246, 0.3)', icon: <FileText size={isMobile ? 18 : 22} color="#3B82F6" />, action: () => navigate('/super-admin/leads') },
-              { label: 'Pending Leads', value: stats.pendingApps, color: '#EAB308', bg: 'rgba(234, 179, 8, 0.12)', border: 'rgba(234, 179, 8, 0.3)', icon: <Clock size={isMobile ? 18 : 22} color="#EAB308" />, action: () => navigate('/super-admin/leads?status=pending') },
-              { label: 'Approved Leads', value: stats.approvedApps, color: '#2563eb', bg: 'rgba(37, 99, 235, 0.12)', border: 'rgba(37, 99, 235, 0.3)', icon: <CheckCircle size={isMobile ? 18 : 22} color="#2563eb" />, action: () => navigate('/super-admin/leads?status=approved') },
-              { label: 'Rejected Leads', value: stats.rejectedApps, color: '#EF4444', bg: 'rgba(239, 68, 68, 0.12)', border: 'rgba(239, 68, 68, 0.3)', icon: <XCircle size={isMobile ? 18 : 22} color="#EF4444" />, action: () => navigate('/super-admin/leads?status=rejected') },
+              { label: 'Total Leads', value: stats.totalApps, color: '#3B82F6', bg: 'rgba(59, 130, 246, 0.12)', border: 'rgba(59, 130, 246, 0.3)', icon: <FileText size={isMobile ? 18 : 22} color="#3B82F6" />, action: () => navigate('/super-admin/crm') },
+              { label: 'Pending Leads', value: stats.pendingApps, color: '#EAB308', bg: 'rgba(234, 179, 8, 0.12)', border: 'rgba(234, 179, 8, 0.3)', icon: <Clock size={isMobile ? 18 : 22} color="#EAB308" />, action: () => navigate('/super-admin/crm?status=pending') },
+              { label: 'Approved Leads', value: stats.approvedApps, color: '#2563eb', bg: 'rgba(37, 99, 235, 0.12)', border: 'rgba(37, 99, 235, 0.3)', icon: <CheckCircle size={isMobile ? 18 : 22} color="#2563eb" />, action: () => navigate('/super-admin/crm?status=approved') },
+              { label: 'Rejected Leads', value: stats.rejectedApps, color: '#EF4444', bg: 'rgba(239, 68, 68, 0.12)', border: 'rgba(239, 68, 68, 0.3)', icon: <XCircle size={isMobile ? 18 : 22} color="#EF4444" />, action: () => navigate('/super-admin/crm?status=rejected') },
               { label: 'Total Withdrawals', value: `₹${parseFloat(stats.totalWithdrawalAmount).toLocaleString('en-IN')}`, color: '#8B5CF6', bg: 'rgba(139, 92, 246, 0.12)', border: 'rgba(139, 92, 246, 0.3)', icon: <Coins size={isMobile ? 18 : 22} color="#8B5CF6" />, action: () => navigate('/super-admin/wallet?tab=withdrawals'), hideForSubAdmin: true },
               { label: 'Pending Withdrawals', value: stats.pendingWithdrawals, color: '#EC4899', bg: 'rgba(236, 72, 153, 0.12)', border: 'rgba(236, 72, 153, 0.3)', icon: <CreditCard size={isMobile ? 18 : 22} color="#EC4899" />, action: () => navigate('/super-admin/wallet?tab=withdrawals'), hideForSubAdmin: true },
               { label: 'Total Banks', value: stats.banks, color: '#06B6D4', bg: 'rgba(6, 182, 212, 0.12)', border: 'rgba(6, 182, 212, 0.3)', icon: <Landmark size={isMobile ? 18 : 22} color="#06B6D4" />, action: () => navigate('/super-admin/banks') },

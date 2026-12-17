@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { kpiCardProps, kpiCardStyle } from '../../../utils/kpiCard';
 import { useNavigate } from 'react-router-dom';
 import { useTheme } from '../../../contexts/ThemeContext';
 import { 
@@ -357,6 +358,13 @@ export default function ManageEmployeeIncentives() {
     document.body.removeChild(link);
   };
 
+  // Open a tab with the matching status, so a KPI card shows the records behind it
+  const openKpi = (tab, status) => {
+    setStatusFilter(status);
+    setPage(1);
+    setActiveTab(tab);
+  };
+
   const navTabs = [
     { id: 'OVERVIEW', label: 'Financial Overview', icon: FaChartLine },
     { id: 'TARGETS', label: 'Targets & Progress', icon: FaTrophy },
@@ -435,7 +443,7 @@ export default function ManageEmployeeIncentives() {
           return (
             <button
               key={t.id}
-              onClick={() => setActiveTab(t.id)}
+              onClick={() => openKpi(t.id, '')}
               style={{
                 padding: '9px 16px', borderRadius: '10px', border: 'none',
                 background: isActive ? C.teal : 'transparent',
@@ -592,56 +600,56 @@ export default function ManageEmployeeIncentives() {
               {/* 8 Financial Control KPI Cards */}
               <div style={{ display: 'grid', gridTemplateColumns: isMobile ? 'repeat(2, 1fr)' : 'repeat(4, 1fr)', gap: '14px' }}>
                 {/* 1. Total Incentive Earned */}
-                <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '16px', padding: '16px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <div {...kpiCardProps(false, () => openKpi('EMPLOYEES', ''))} style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '16px', padding: '16px', display: 'flex', flexDirection: 'column', gap: '4px', ...kpiCardStyle(false, C.teal) }}>
                   <span style={{ fontSize: '11px', fontWeight: 800, color: C.textMid, textTransform: 'uppercase' }}>Total Incentive Earned</span>
                   <div style={{ fontSize: '20px', fontWeight: 900, color: C.text }}>{formatINR(totalEarned)}</div>
                   <span style={{ fontSize: '11px', color: '#3b82f6', fontWeight: 800 }}>Selected period</span>
                 </div>
 
                 {/* 2. Pending Incentive */}
-                <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '16px', padding: '16px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <div {...kpiCardProps(false, () => openKpi('PAYOUTS', 'PENDING'))} style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '16px', padding: '16px', display: 'flex', flexDirection: 'column', gap: '4px', ...kpiCardStyle(false, C.teal) }}>
                   <span style={{ fontSize: '11px', fontWeight: 800, color: C.textMid, textTransform: 'uppercase' }}>Pending Incentive</span>
                   <div style={{ fontSize: '20px', fontWeight: 900, color: '#F59E0B' }}>{formatINR(pendingPayouts)}</div>
                   <span style={{ fontSize: '11px', color: '#F59E0B', fontWeight: 700 }}>Awaiting release</span>
                 </div>
 
                 {/* 3. Approved / Payable */}
-                <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '16px', padding: '16px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <div {...kpiCardProps(false, () => openKpi('PAYOUTS', 'HOLD'))} style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '16px', padding: '16px', display: 'flex', flexDirection: 'column', gap: '4px', ...kpiCardStyle(false, C.teal) }}>
                   <span style={{ fontSize: '11px', fontWeight: 800, color: C.textMid, textTransform: 'uppercase' }}>On Hold</span>
                   <div style={{ fontSize: '20px', fontWeight: 900, color: C.teal }}>{formatINR(kpi.on_hold)}</div>
                   <span style={{ fontSize: '11px', color: C.teal, fontWeight: 700 }}>Held until cleared</span>
                 </div>
 
                 {/* 4. Paid This Month */}
-                <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '16px', padding: '16px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <div {...kpiCardProps(false, () => openKpi('RELEASED', ''))} style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '16px', padding: '16px', display: 'flex', flexDirection: 'column', gap: '4px', ...kpiCardStyle(false, C.teal) }}>
                   <span style={{ fontSize: '11px', fontWeight: 800, color: C.textMid, textTransform: 'uppercase' }}>Released</span>
                   <div style={{ fontSize: '20px', fontWeight: 900, color: '#3b82f6' }}>{formatINR(totalPaid)}</div>
                   <span style={{ fontSize: '11px', color: '#3b82f6', fontWeight: 800 }}>✓ Released payouts</span>
                 </div>
 
                 {/* 5. Employees Earning */}
-                <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '16px', padding: '16px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <div {...kpiCardProps(false, () => openKpi('EMPLOYEES', ''))} style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '16px', padding: '16px', display: 'flex', flexDirection: 'column', gap: '4px', ...kpiCardStyle(false, C.teal) }}>
                   <span style={{ fontSize: '11px', fontWeight: 800, color: C.textMid, textTransform: 'uppercase' }}>Employees Earning</span>
                   <div style={{ fontSize: '20px', fontWeight: 900, color: C.text }}>{activeEarners} Staff</div>
                   <span style={{ fontSize: '11px', color: C.textMid, fontWeight: 700 }}>Qualified team members</span>
                 </div>
 
                 {/* 6. Employees At Target */}
-                <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '16px', padding: '16px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <div {...kpiCardProps(false, () => openKpi('TARGETS', ''))} style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '16px', padding: '16px', display: 'flex', flexDirection: 'column', gap: '4px', ...kpiCardStyle(false, C.teal) }}>
                   <span style={{ fontSize: '11px', fontWeight: 800, color: C.textMid, textTransform: 'uppercase' }}>Employees At Target</span>
                   <div style={{ fontSize: '20px', fontWeight: 900, color: '#8B5CF6' }}>{new Set(bonusRules.filter(r => r.target_achieved).map(r => r.employee_id)).size} Staff</div>
                   <span style={{ fontSize: '11px', color: '#8B5CF6', fontWeight: 800 }}>🎯 Bonus target achieved</span>
                 </div>
 
                 {/* 7. Pending Payouts */}
-                <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '16px', padding: '16px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <div {...kpiCardProps(false, () => openKpi('PAYOUTS', 'PENDING'))} style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '16px', padding: '16px', display: 'flex', flexDirection: 'column', gap: '4px', ...kpiCardStyle(false, C.teal) }}>
                   <span style={{ fontSize: '11px', fontWeight: 800, color: C.textMid, textTransform: 'uppercase' }}>Pending Payout Requests</span>
                   <div style={{ fontSize: '20px', fontWeight: 900, color: '#EF4444' }}>{(data.by_status || []).filter(s => s.status === 'PENDING').reduce((n, s) => n + parseInt(s.count || 0), 0)} Requests</div>
                   <span style={{ fontSize: '11px', color: '#EF4444', fontWeight: 700 }}>Action required</span>
                 </div>
 
                 {/* 8. Active Rules */}
-                <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '16px', padding: '16px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <div {...kpiCardProps(false, () => openKpi('RULES', ''))} style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '16px', padding: '16px', display: 'flex', flexDirection: 'column', gap: '4px', ...kpiCardStyle(false, C.teal) }}>
                   <span style={{ fontSize: '11px', fontWeight: 800, color: C.textMid, textTransform: 'uppercase' }}>Active Rules & Overrides</span>
                   <div style={{ fontSize: '20px', fontWeight: 900, color: C.teal }}>{bonusRules.filter(r => String(r.status).toUpperCase() === 'ACTIVE').length} Active</div>
                   <span style={{ fontSize: '11px', color: C.teal, fontWeight: 700 }}>Employee bonus rules</span>

@@ -491,10 +491,48 @@ async function syncAndSeedEmployees() {
   return isEmployeeSyncInProgress;
 }
 
+// Rules behind the Employee Management KPI cards. /stats counts with them and the list filters
+// with them (?kpi=...), so a card always equals the records shown when it is clicked.
+const EMP_ACTIVATED_SQL = `(UPPER(COALESCE(e.activation_status::text, '')) = 'APPROVED' OR UPPER(COALESCE(e.employee_status::text, '')) = 'ACTIVE')`;
+const EMP_FACE_ENROLLED_SQL = `(
+  EXISTS (SELECT 1 FROM employee_biometric_templates bt WHERE bt.employee_id = e.id AND bt.status = 'ACTIVE')
+  OR (
+    NOT EXISTS (SELECT 1 FROM employee_biometric_templates bt WHERE bt.employee_id = e.id)
+    AND EXISTS (
+      SELECT 1 FROM employee_documents fd
+      WHERE fd.employee_id = e.id
+        AND (LOWER(fd.document_type) LIKE '%face%' OR LOWER(TRIM(fd.document_type)) IN ('biometric', 'selfie'))
+        AND UPPER(COALESCE(fd.verification_status::text, '')) <> 'REJECTED'
+        AND COALESCE(fd.document_url, '') <> ''
+    )
+  )
+)`;
+const EMP_FACE_REVIEW_SQL = `(
+  SELECT UPPER(COALESCE(to_jsonb(bt)->>'admin_review_status', 'PENDING'))
+  FROM employee_biometric_templates bt
+  WHERE bt.employee_id = e.id AND bt.status = 'ACTIVE'
+  ORDER BY bt.created_at DESC LIMIT 1
+)`;
+const EMPLOYEE_KPI_SQL = {
+  kyc_pending: `NOT ${EMP_ACTIVATED_SQL}`,
+  face_missing: `NOT ${EMP_FACE_ENROLLED_SQL}`,
+  attendance_active: `COALESCE(to_jsonb(e)->>'attendance_enabled', 'true') <> 'false'`,
+  active: `(${EMP_ACTIVATED_SQL}
+    AND UPPER(COALESCE(e.employee_status::text, '')) NOT IN ('INACTIVE', 'SUSPENDED')
+    AND UPPER(COALESCE(e.activation_status::text, '')) NOT IN ('INACTIVE', 'SUSPENDED')
+    AND COALESCE(to_jsonb(e)->>'is_active', 'true') <> 'false')`
+};
+const EMPLOYEE_FACE_FILTER_SQL = {
+  MISSING: EMPLOYEE_KPI_SQL.face_missing,
+  VERIFIED: `${EMP_FACE_REVIEW_SQL} = 'APPROVED'`,
+  PENDING: `(${EMP_FACE_ENROLLED_SQL} AND COALESCE(${EMP_FACE_REVIEW_SQL}, 'PENDING') NOT IN ('APPROVED', 'REJECTED', 'FLAGGED'))`,
+  REVOKED: `(NOT ${EMP_FACE_ENROLLED_SQL} AND EXISTS (SELECT 1 FROM employee_biometric_templates bt WHERE bt.employee_id = e.id AND bt.status = 'REVOKED'))`
+};
+
 // GET /api/v1/employees — List all employees with optimized search, multi-field ranking, and performance caching
 router.get('/', async (req, res, next) => {
   try {
-    const { status, activation_status, designation, search, page = 1, limit = 20, offset, lite } = req.query;
+    const { status, activation_status, designation, search, page = 1, limit = 20, offset, lite, kpi, face_status } = req.query;
 
     const pageNum = Math.max(1, parseInt(page) || 1);
     const limitNum = Math.max(1, parseInt(limit) || 20);
@@ -523,6 +561,14 @@ router.get('/', async (req, res, next) => {
     if (status) {
       params.push(status);
       whereStr += ` AND e.employee_status = $${params.length}`;
+    }
+
+    if (Object.prototype.hasOwnProperty.call(EMPLOYEE_KPI_SQL, kpi)) {
+      whereStr += ` AND ${EMPLOYEE_KPI_SQL[kpi]}`;
+    }
+
+    if (Object.prototype.hasOwnProperty.call(EMPLOYEE_FACE_FILTER_SQL, face_status)) {
+      whereStr += ` AND ${EMPLOYEE_FACE_FILTER_SQL[face_status]}`;
     }
 
     if (activation_status) {
@@ -734,7 +780,11 @@ router.get('/stats', async (req, res, next) => {
 
     const { rows } = await query(`
       SELECT 
-        COUNT(*) as total_employees,
+        COUNT(DISTINCT e.id) as total_employees,
+        COUNT(DISTINCT e.id) FILTER (WHERE ${EMPLOYEE_KPI_SQL.kyc_pending}) as kpi_kyc_pending,
+        COUNT(DISTINCT e.id) FILTER (WHERE ${EMPLOYEE_KPI_SQL.face_missing}) as kpi_face_missing,
+        COUNT(DISTINCT e.id) FILTER (WHERE ${EMPLOYEE_KPI_SQL.attendance_active}) as kpi_attendance_active,
+        COUNT(DISTINCT e.id) FILTER (WHERE ${EMPLOYEE_KPI_SQL.active}) as kpi_active,
         COUNT(*) FILTER (WHERE LOWER(COALESCE(e.employee_status::text, '')) = 'active' OR LOWER(COALESCE(e.activation_status::text, '')) IN ('approved', 'active')) as active_employees,
         COUNT(*) FILTER (WHERE LOWER(COALESCE(e.employee_status::text, '')) = 'onboarding') as onboarding_employees,
         COUNT(*) FILTER (WHERE LOWER(COALESCE(e.activation_status::text, '')) = 'pending') as pending_activation,

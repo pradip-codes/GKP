@@ -27,7 +27,7 @@ export default function ManagePartners() {
   const [pageNew, setPageNew] = useState(1);
   const [pageProcessed, setPageProcessed] = useState(1);
   const [search, setSearch] = useState("");
-  const [kycStatus, setKycStatus] = useState("");
+  const [kycStatus, setKycStatus] = useState(() => new URLSearchParams(window.location.search).get('kyc_status') || "");
   const [accountStatus, setAccountStatus] = useState("");
   const [loadingNew, setLoadingNew] = useState(true);
   const [loadingProcessed, setLoadingProcessed] = useState(true);

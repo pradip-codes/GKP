@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { kpiCardProps, kpiCardStyle } from '../../../utils/kpiCard';
 import { useSearchParams } from 'react-router-dom';
 import { useTheme } from '../../../contexts/ThemeContext';
 import LoadingLogo from '../../../components/Loader/LoadingLogo';
@@ -634,6 +635,12 @@ export default function SuperAdminAttendanceDashboard() {
     }
   };
 
+  // Clicking a KPI card shows exactly the records it counts
+  const selectKpi = (key) => {
+    setStatusFilter(key);
+    setPage(1);
+  };
+
   // Reset Filters
   const handleResetFilters = () => {
     setSearchTerm('');
@@ -903,7 +910,7 @@ export default function SuperAdminAttendanceDashboard() {
           </button>
 
           <button
-            onClick={() => { setActiveTab('history'); setPage(1); }}
+            onClick={() => { setActiveTab('history'); if (statusFilter === 'NOT_MARKED') setStatusFilter('ALL'); setPage(1); }}
             style={{
               padding: '9px 16px',
               borderRadius: '10px',
@@ -1216,10 +1223,9 @@ export default function SuperAdminAttendanceDashboard() {
         gap: '14px'
       }}>
         {/* Total Employees / Total Records */}
-        <div style={{
+        <div {...kpiCardProps(statusFilter === 'ALL', () => selectKpi('ALL'))} style={{
           background: C.card, border: `1px solid ${C.border}`, borderRadius: '14px',
-          padding: '16px', display: 'flex', flexDirection: 'column', gap: '6px'
-        }}>
+          padding: '16px', display: 'flex', flexDirection: 'column', gap: '6px', ...kpiCardStyle(statusFilter === 'ALL', C.teal) }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <span style={{ fontSize: '11.5px', fontWeight: 800, color: C.textLight, letterSpacing: '0.5px' }}>
               {activeTab === 'today' ? 'TOTAL EMPLOYEES' : 'TOTAL RECORDS'}
@@ -1241,10 +1247,9 @@ export default function SuperAdminAttendanceDashboard() {
         </div>
 
         {/* Present */}
-        <div style={{
+        <div {...kpiCardProps(statusFilter === 'PRESENT', () => selectKpi('PRESENT'))} style={{
           background: C.card, border: `1px solid ${C.border}`, borderRadius: '14px',
-          padding: '16px', display: 'flex', flexDirection: 'column', gap: '6px'
-        }}>
+          padding: '16px', display: 'flex', flexDirection: 'column', gap: '6px', ...kpiCardStyle(statusFilter === 'PRESENT', '#10B981') }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <span style={{ fontSize: '11.5px', fontWeight: 800, color: '#10B981', letterSpacing: '0.5px' }}>
               PRESENT
@@ -1264,10 +1269,9 @@ export default function SuperAdminAttendanceDashboard() {
         </div>
 
         {/* Late */}
-        <div style={{
+        <div {...kpiCardProps(statusFilter === 'LATE', () => selectKpi('LATE'))} style={{
           background: C.card, border: `1px solid ${C.border}`, borderRadius: '14px',
-          padding: '16px', display: 'flex', flexDirection: 'column', gap: '6px'
-        }}>
+          padding: '16px', display: 'flex', flexDirection: 'column', gap: '6px', ...kpiCardStyle(statusFilter === 'LATE', '#F59E0B') }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <span style={{ fontSize: '11.5px', fontWeight: 800, color: '#F59E0B', letterSpacing: '0.5px' }}>
               LATE
@@ -1287,10 +1291,9 @@ export default function SuperAdminAttendanceDashboard() {
         </div>
 
         {/* Half Day */}
-        <div style={{
+        <div {...kpiCardProps(statusFilter === 'HALF_DAY', () => selectKpi('HALF_DAY'))} style={{
           background: C.card, border: `1px solid ${C.border}`, borderRadius: '14px',
-          padding: '16px', display: 'flex', flexDirection: 'column', gap: '6px'
-        }}>
+          padding: '16px', display: 'flex', flexDirection: 'column', gap: '6px', ...kpiCardStyle(statusFilter === 'HALF_DAY', '#F97316') }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <span style={{ fontSize: '11.5px', fontWeight: 800, color: '#F97316', letterSpacing: '0.5px' }}>
               HALF DAY
@@ -1310,10 +1313,9 @@ export default function SuperAdminAttendanceDashboard() {
         </div>
 
         {/* Leave */}
-        <div style={{
+        <div {...kpiCardProps(statusFilter === 'LEAVE', () => selectKpi('LEAVE'))} style={{
           background: C.card, border: `1px solid ${C.border}`, borderRadius: '14px',
-          padding: '16px', display: 'flex', flexDirection: 'column', gap: '6px'
-        }}>
+          padding: '16px', display: 'flex', flexDirection: 'column', gap: '6px', ...kpiCardStyle(statusFilter === 'LEAVE', '#8B5CF6') }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <span style={{ fontSize: '11.5px', fontWeight: 800, color: '#8B5CF6', letterSpacing: '0.5px' }}>
               LEAVE
@@ -1333,9 +1335,10 @@ export default function SuperAdminAttendanceDashboard() {
         </div>
 
         {/* Not Marked / Working Hours */}
-        <div style={{
+        <div {...(activeTab === 'today' ? kpiCardProps(statusFilter === 'NOT_MARKED', () => selectKpi('NOT_MARKED')) : {})} style={{
           background: C.card, border: `1px solid ${C.border}`, borderRadius: '14px',
-          padding: '16px', display: 'flex', flexDirection: 'column', gap: '6px'
+          padding: '16px', display: 'flex', flexDirection: 'column', gap: '6px',
+          ...(activeTab === 'today' ? kpiCardStyle(statusFilter === 'NOT_MARKED', C.textMid) : {})
         }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <span style={{ fontSize: '11.5px', fontWeight: 800, color: C.textLight, letterSpacing: '0.5px' }}>

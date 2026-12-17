@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { kpiCardProps, kpiCardStyle } from '../../../utils/kpiCard';
 import { useNavigate } from 'react-router-dom';
 import { useTheme } from '../../../contexts/ThemeContext';
 import { FaArrowLeft, FaCoins, FaClock, FaCheckCircle, FaMoneyBillWave, FaShieldAlt } from 'react-icons/fa';
@@ -14,6 +15,7 @@ export default function MyIncentives() {
   const [transactions, setTransactions] = useState([]);
   const [stats, setStats] = useState({ total_paid: 0, pending_incentive: 0, total_leads_converted: 0 });
   const [loading, setLoading] = useState(true);
+  const [kpiFilter, setKpiFilter] = useState('');
 
   const [isMobile, setIsMobile] = useState(typeof window !== 'undefined' ? window.innerWidth < 768 : false);
 
@@ -22,6 +24,14 @@ export default function MyIncentives() {
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
   }, []);
+
+  // Same status groups the totals are calculated with
+  const visibleTransactions = transactions.filter(tx => {
+    const st = String(tx.status || '').toUpperCase();
+    if (kpiFilter === 'released') return ['RELEASE', 'RELEASED', 'PAID', 'COMPLETED'].includes(st);
+    if (kpiFilter === 'pending') return ['PENDING', 'HOLD', 'ON_HOLD', 'HELD', 'HELD_APPFILE_PENDING', 'HELD_TARGET_PENDING', 'IN_REVIEW'].includes(st);
+    return true;
+  });
 
   const fetchIncentives = async () => {
     setLoading(true);
@@ -131,7 +141,7 @@ export default function MyIncentives() {
         {/* Stats Grid */}
         <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'repeat(auto-fit, minmax(220px, 1fr))', gap: '14px', marginBottom: '32px' }}>
           
-          <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '20px', padding: '20px', display: 'flex', alignItems: 'center', gap: '16px' }}>
+          <div {...kpiCardProps(kpiFilter === 'released', () => setKpiFilter('released'))} style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '20px', padding: '20px', display: 'flex', alignItems: 'center', gap: '16px', ...kpiCardStyle(kpiFilter === 'released', '#10B981') }}>
             <div style={{ width: '48px', height: '48px', borderRadius: '14px', background: `${C.teal}15`, color: C.teal, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '20px' }}>
               <FaCoins />
             </div>
@@ -141,7 +151,7 @@ export default function MyIncentives() {
             </div>
           </div>
 
-          <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '20px', padding: '20px', display: 'flex', alignItems: 'center', gap: '16px' }}>
+          <div {...kpiCardProps(kpiFilter === 'pending', () => setKpiFilter('pending'))} style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '20px', padding: '20px', display: 'flex', alignItems: 'center', gap: '16px', ...kpiCardStyle(kpiFilter === 'pending', '#F59E0B') }}>
             <div style={{ width: '48px', height: '48px', borderRadius: '14px', background: '#F59E0B15', color: '#F59E0B', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '20px' }}>
               <FaClock />
             </div>
@@ -151,7 +161,7 @@ export default function MyIncentives() {
             </div>
           </div>
 
-          <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '20px', padding: '20px', display: 'flex', alignItems: 'center', gap: '16px' }}>
+          <div {...kpiCardProps(kpiFilter === '', () => setKpiFilter(''))} style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '20px', padding: '20px', display: 'flex', alignItems: 'center', gap: '16px', ...kpiCardStyle(kpiFilter === '', C.teal) }}>
             <div style={{ width: '48px', height: '48px', borderRadius: '14px', background: '#10b98115', color: '#10b981', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '20px' }}>
               <FaCheckCircle />
             </div>
@@ -167,12 +177,12 @@ export default function MyIncentives() {
         <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '20px', overflow: 'hidden', boxShadow: '0 4px 16px rgba(0,0,0,0.02)' }}>
           <div style={{ padding: '20px', borderBottom: `1px solid ${C.border}`, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <h3 style={{ fontSize: '16px', fontWeight: 800, margin: 0, color: C.text }}>Incentive Transactions Ledger</h3>
-            <span style={{ fontSize: '12px', color: C.textMid, fontWeight: 600 }}>{transactions.length} Total Entries</span>
+            <span style={{ fontSize: '12px', color: C.textMid, fontWeight: 600 }}>{visibleTransactions.length} Total Entries</span>
           </div>
 
           {loading ? (
             <div style={{ padding: '60px', textAlign: 'center', color: C.textMid }}>Loading transactions...</div>
-          ) : transactions.length === 0 ? (
+          ) : visibleTransactions.length === 0 ? (
             <div style={{ padding: '60px', textAlign: 'center', color: C.textMid }}>
               <p style={{ margin: 0, fontSize: '14px', fontWeight: 700 }}>No incentive transactions recorded yet.</p>
               <p style={{ margin: '4px 0 0 0', fontSize: '12px', color: C.textLight }}>Your earned incentives will automatically appear here once approved.</p>
@@ -190,7 +200,7 @@ export default function MyIncentives() {
                   </tr>
                 </thead>
                 <tbody>
-                  {transactions.map((tx, idx) => (
+                  {visibleTransactions.map((tx, idx) => (
                     <tr key={tx.id || idx} style={{ borderBottom: `1px solid ${C.border}` }}>
                       <td style={{ padding: '14px 20px' }}>
                         <span style={{ fontWeight: 800, color: C.text, display: 'block' }}>{tx.customer_name || 'Customer Lead'}</span>

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { kpiCardProps, kpiCardStyle } from '../../../utils/kpiCard';
 import {
   Clock,
   ShieldAlert,
@@ -303,6 +304,16 @@ export default function AdminWorkingHours() {
     return () => document.removeEventListener('click', handleOutsideClick);
   }, []);
 
+  // Clicking a KPI card clears the other filters and shows exactly the records it counts
+  const selectKpi = (key) => {
+    setSearchTerm('');
+    setSelectedRole('ALL');
+    setSelectedDaysFilter('ALL');
+    setSelectedStatus(key);
+    setCurrentPage(1);
+    setActiveTab('records');
+  };
+
   // Filter & Search Logic
   const filteredUsers = users.filter(u => {
     const query = searchTerm.toLowerCase().trim();
@@ -317,7 +328,8 @@ export default function AdminWorkingHours() {
     const matchesStatus = selectedStatus === 'ALL' ||
       (selectedStatus === 'ACTIVE' && (u.accountStatus === 'active' || u.status === 'Active')) ||
       (selectedStatus === 'INACTIVE' && (u.accountStatus === 'inactive' || u.status === 'Inactive')) ||
-      (selectedStatus === 'SCHEDULED' && (u.accountStatus === 'scheduled' || u.status === 'Scheduled'));
+      (selectedStatus === 'SCHEDULED' && (u.accountStatus === 'scheduled' || u.status === 'Scheduled')) ||
+      (selectedStatus === 'EXTENDED' && Boolean(u.activeExtension));
 
     let matchesDays = true;
     if (selectedDaysFilter === '5_DAYS') {
@@ -930,13 +942,13 @@ export default function AdminWorkingHours() {
         gap: isMobile ? '10px' : '14px',
         marginBottom: '20px'
       }}>
-        <div style={{ background: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: '12px', padding: '16px', boxShadow: '0 1px 3px rgba(0,0,0,0.02)' }}>
+        <div {...kpiCardProps(activeTab === 'records' && selectedStatus === 'ALL', () => selectKpi('ALL'))} style={{ background: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: '12px', padding: '16px', boxShadow: '0 1px 3px rgba(0,0,0,0.02)', ...kpiCardStyle(activeTab === 'records' && selectedStatus === 'ALL', '#4F46E5') }}>
           <div style={{ fontSize: '11px', color: '#64748B', fontWeight: 800, textTransform: 'uppercase' }}>Total Staff Records</div>
           <div style={{ fontSize: isMobile ? '20px' : '24px', fontWeight: 900, color: '#4F46E5', marginTop: '4px' }}>{users.length}</div>
           <div style={{ fontSize: '11.5px', color: '#94A3B8', marginTop: '2px' }}>Operational accounts</div>
         </div>
 
-        <div style={{ background: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: '12px', padding: '16px', boxShadow: '0 1px 3px rgba(0,0,0,0.02)' }}>
+        <div {...kpiCardProps(activeTab === 'records' && selectedStatus === 'ACTIVE', () => selectKpi('ACTIVE'))} style={{ background: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: '12px', padding: '16px', boxShadow: '0 1px 3px rgba(0,0,0,0.02)', ...kpiCardStyle(activeTab === 'records' && selectedStatus === 'ACTIVE', '#2563eb') }}>
           <div style={{ fontSize: '11px', color: '#64748B', fontWeight: 800, textTransform: 'uppercase' }}>Active Accounts</div>
           <div style={{ fontSize: isMobile ? '20px' : '24px', fontWeight: 900, color: '#2563eb', marginTop: '4px' }}>
             {users.filter(u => u.accountStatus === 'active' || u.status === 'Active').length}
@@ -944,7 +956,7 @@ export default function AdminWorkingHours() {
           <div style={{ fontSize: '11.5px', color: '#94A3B8', marginTop: '2px' }}>Authorized & working</div>
         </div>
 
-        <div style={{ background: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: '12px', padding: '16px', boxShadow: '0 1px 3px rgba(0,0,0,0.02)' }}>
+        <div {...kpiCardProps(activeTab === 'records' && selectedStatus === 'INACTIVE', () => selectKpi('INACTIVE'))} style={{ background: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: '12px', padding: '16px', boxShadow: '0 1px 3px rgba(0,0,0,0.02)', ...kpiCardStyle(activeTab === 'records' && selectedStatus === 'INACTIVE', '#DC2626') }}>
           <div style={{ fontSize: '11px', color: '#64748B', fontWeight: 800, textTransform: 'uppercase' }}>Inactive Accounts</div>
           <div style={{ fontSize: isMobile ? '20px' : '24px', fontWeight: 900, color: '#DC2626', marginTop: '4px' }}>
             {users.filter(u => u.accountStatus === 'inactive' || u.status === 'Inactive').length}
@@ -952,10 +964,10 @@ export default function AdminWorkingHours() {
           <div style={{ fontSize: '11.5px', color: '#94A3B8', marginTop: '2px' }}>Deactivated access</div>
         </div>
 
-        <div style={{ background: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: '12px', padding: '16px', boxShadow: '0 1px 3px rgba(0,0,0,0.02)' }}>
+        <div {...kpiCardProps(activeTab === 'records' && selectedStatus === 'EXTENDED', () => selectKpi('EXTENDED'))} style={{ background: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: '12px', padding: '16px', boxShadow: '0 1px 3px rgba(0,0,0,0.02)', ...kpiCardStyle(activeTab === 'records' && selectedStatus === 'EXTENDED', '#D97706') }}>
           <div style={{ fontSize: '11px', color: '#64748B', fontWeight: 800, textTransform: 'uppercase' }}>Extensions Today</div>
-          <div style={{ fontSize: isMobile ? '20px' : '24px', fontWeight: 900, color: '#D97706', marginTop: '4px' }}>{extensionsToday.length}</div>
-          <div style={{ fontSize: '11.5px', color: '#94A3B8', marginTop: '2px' }}>Active overtime shifts</div>
+          <div style={{ fontSize: isMobile ? '20px' : '24px', fontWeight: 900, color: '#D97706', marginTop: '4px' }}>{users.filter(u => u.activeExtension).length}</div>
+          <div style={{ fontSize: '11.5px', color: '#94A3B8', marginTop: '2px' }}>Staff with an extended shift</div>
         </div>
       </div>
 
@@ -1084,6 +1096,7 @@ export default function AdminWorkingHours() {
               <option value="ACTIVE">Active</option>
               <option value="INACTIVE">Inactive</option>
               <option value="SCHEDULED">Scheduled</option>
+              <option value="EXTENDED">Extended Today</option>
             </select>
 
             {/* Working Days Filter */}

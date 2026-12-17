@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { kpiCardProps, kpiCardStyle } from '../../../utils/kpiCard';
 import { useTheme } from '../../../contexts/ThemeContext';
 import { 
   FaSearch, FaCheckCircle, FaTimesCircle, 
@@ -86,6 +87,12 @@ export default function KycOperatorDashboard() {
     };
     fetchAssignments();
   }, []);
+
+  // Clicking a KPI card shows exactly the records it counts
+  const selectKpi = (key) => {
+    setKycStatusFilter(key);
+    setPagination(p => ({ ...p, page: 1 }));
+  };
 
   const fetchApplications = useCallback(async () => {
     try {
@@ -266,25 +273,25 @@ export default function KycOperatorDashboard() {
 
       {/* Stats Cards */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px', marginBottom: '24px' }}>
-        <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '16px', padding: '20px', boxShadow: '0 2px 10px rgba(0,0,0,0.02)' }}>
+        <div {...kpiCardProps(kycStatusFilter === '', () => selectKpi(''))} style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '16px', padding: '20px', boxShadow: '0 2px 10px rgba(0,0,0,0.02)', ...kpiCardStyle(kycStatusFilter === '', C.teal) }}>
           <span style={{ fontSize: '12px', fontWeight: 800, color: C.textMid, textTransform: 'uppercase' }}>Eligible KYC Applications</span>
           <div style={{ fontSize: '28px', fontWeight: 900, color: C.text, marginTop: '6px' }}>{stats.total_kyc}</div>
           <span style={{ fontSize: '11.5px', color: C.teal, fontWeight: 700 }}>HDFC applications with KYC link</span>
         </div>
 
-        <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '16px', padding: '20px', boxShadow: '0 2px 10px rgba(0,0,0,0.02)' }}>
+        <div {...kpiCardProps(kycStatusFilter === 'pending', () => selectKpi('pending'))} style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '16px', padding: '20px', boxShadow: '0 2px 10px rgba(0,0,0,0.02)', ...kpiCardStyle(kycStatusFilter === 'pending', '#D97706') }}>
           <span style={{ fontSize: '12px', fontWeight: 800, color: '#D97706', textTransform: 'uppercase' }}>Pending KYC</span>
           <div style={{ fontSize: '28px', fontWeight: 900, color: '#D97706', marginTop: '6px' }}>{stats.pending_kyc}</div>
           <span style={{ fontSize: '11.5px', color: C.textMid }}>Awaiting document/stage check</span>
         </div>
 
-        <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '16px', padding: '20px', boxShadow: '0 2px 10px rgba(0,0,0,0.02)' }}>
+        <div {...kpiCardProps(kycStatusFilter === 'verified', () => selectKpi('verified'))} style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '16px', padding: '20px', boxShadow: '0 2px 10px rgba(0,0,0,0.02)', ...kpiCardStyle(kycStatusFilter === 'verified', '#059669') }}>
           <span style={{ fontSize: '12px', fontWeight: 800, color: '#059669', textTransform: 'uppercase' }}>Verified KYC</span>
           <div style={{ fontSize: '28px', fontWeight: 900, color: '#059669', marginTop: '6px' }}>{stats.verified_kyc}</div>
           <span style={{ fontSize: '11.5px', color: '#059669', fontWeight: 700 }}>✓ Stage & Docs Approved</span>
         </div>
 
-        <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '16px', padding: '20px', boxShadow: '0 2px 10px rgba(0,0,0,0.02)' }}>
+        <div {...kpiCardProps(kycStatusFilter === 'rejected', () => selectKpi('rejected'))} style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '16px', padding: '20px', boxShadow: '0 2px 10px rgba(0,0,0,0.02)', ...kpiCardStyle(kycStatusFilter === 'rejected', '#DC2626') }}>
           <span style={{ fontSize: '12px', fontWeight: 800, color: '#DC2626', textTransform: 'uppercase' }}>Rejected KYC</span>
           <div style={{ fontSize: '28px', fontWeight: 900, color: '#DC2626', marginTop: '6px' }}>{stats.rejected_kyc}</div>
           <span style={{ fontSize: '11.5px', color: C.textMid }}>Validation failed</span>

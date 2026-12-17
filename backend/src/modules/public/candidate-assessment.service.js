@@ -23,18 +23,25 @@ const DURATION_MINUTES = 10;
 // already-onboarded employees must never be routed there.
 const ASSESSMENT_PENDING_CUTOFF = '2026-12-16';
 
-// True when the candidate has an UNCOMPLETED assessment assignment that
-// counts for pending-onboarding: created on/after the cutoff (i.e. a new
-// registration) OR explicitly re-assigned by HR/Super Admin — every HR
-// re-assign bumps round_number, so round_number > 1 marks those rows.
+// True when a NEW candidate has an UNCOMPLETED assessment assignment.
+// "New" is decided by when the person registered, never by the assignment
+// row's own date: assignment rows are also backfilled on boot (HR_ROUND), so
+// their created_at can be recent for people who joined long before the cutoff.
+// Anyone whose employee record predates the cutoff is an old user as well.
 // Expects $1 = candidate_id, $2 = cutoff date.
 const PENDING_ASSESSMENT_EXISTS_SQL = `
   EXISTS (
     SELECT 1
     FROM candidate_assessment_assignments a
+    JOIN employee_candidates nc ON nc.id = a.candidate_id
     WHERE a.candidate_id = $1
       AND a.status NOT IN ('COMPLETED', 'PASSED', 'FAILED')
-      AND (a.created_at >= $2::date OR a.round_number > 1)
+      AND nc.created_at >= $2::date
+      AND NOT EXISTS (
+        SELECT 1 FROM employees oe
+        WHERE oe.candidate_id = nc.id
+          AND oe.created_at < $2::date
+      )
   )`;
 
 // True when the candidate has already been selected/onboarded by HR.

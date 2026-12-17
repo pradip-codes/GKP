@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { kpiCardProps, kpiCardStyle } from '../../../utils/kpiCard';
 import { 
   FaDownload, FaPlus, FaCreditCard, FaFire, 
   FaShieldAlt, FaClipboardList, FaSyncAlt, FaExclamationTriangle, 
@@ -25,6 +26,8 @@ export default function ManageDirectLeads() {
 
   // Listing & Filter State
   const [activeCategory, setActiveCategory] = useState("all");
+  const [todayOnly, setTodayOnly] = useState(false);
+  const [kpiCounts, setKpiCounts] = useState({ all: 0, today: 0, credit_card: 0, insurance: 0 });
   const [leads, setLeads] = useState([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -65,6 +68,28 @@ export default function ManageDirectLeads() {
     }
   };
 
+  // Card totals come from the same list endpoint, so each one equals the records it opens
+  const fetchKpiCounts = async () => {
+    const countFor = async (params) => {
+      const res = await api.get("/card-applications", { params: { page: 1, limit: 1, search: search || undefined, ...params } });
+      return Number(res.data?.pagination?.total) || 0;
+    };
+    try {
+      const [all, today, credit_card, insurance] = await Promise.all([
+        countFor({}), countFor({ today: "true" }), countFor({ category: "credit_card" }), countFor({ category: "insurance" })
+      ]);
+      setKpiCounts({ all, today, credit_card, insurance });
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  const selectKpi = (category, onlyToday = false) => {
+    setActiveCategory(category);
+    setTodayOnly(onlyToday);
+    setPage(1);
+  };
+
   const fetchLeads = async () => {
     setLoading(true);
     setErr("");
@@ -75,8 +100,10 @@ export default function ManageDirectLeads() {
           limit: 10,
           category: activeCategory !== "all" ? activeCategory : undefined,
           search: search || undefined,
+          today: todayOnly ? "true" : undefined,
         },
       });
+      fetchKpiCounts();
       if (res.data?.success) {
         setLeads(res.data.data || []);
         setTotal(res.data.pagination?.total || (res.data.data || []).length);
@@ -93,7 +120,7 @@ export default function ManageDirectLeads() {
 
   useEffect(() => {
     fetchLeads();
-  }, [page, activeCategory]);
+  }, [page, activeCategory, todayOnly]);
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
@@ -139,18 +166,6 @@ export default function ManageDirectLeads() {
     } catch (e) {
       console.error("Failed to update status", e);
     }
-  };
-
-  // Helper stats
-  const todayLeadsCount = (Array.isArray(leads) ? leads : []).filter(l => {
-    const today = new Date().toDateString();
-    const leadDate = new Date(l.created_at).toDateString();
-    return today === leadDate;
-  }).length;
-
-  const categoryCounts = {
-    credit_card: (Array.isArray(leads) ? leads : []).filter(l => !l.category || l.category === 'credit_card').length,
-    insurance: (Array.isArray(leads) ? leads : []).filter(l => l.category === 'insurance').length,
   };
 
   const categories = [
@@ -205,42 +220,42 @@ export default function ManageDirectLeads() {
 
       {/* Stats Cards Section */}
       <div style={{ display: "grid", gridTemplateColumns: isMobile ? "repeat(2, 1fr)" : "repeat(auto-fit, minmax(200px, 1fr))", gap: isMobile ? "10px" : "16px", marginBottom: "24px" }}>
-        <div style={{ ...S.card, borderRadius: "8px", display: "flex", alignItems: "center", gap: "12px", padding: isMobile ? "12px" : "18px" }}>
+        <div {...kpiCardProps(activeCategory === 'all' && !todayOnly, () => selectKpi('all'))} style={{ ...S.card, borderRadius: "8px", display: "flex", alignItems: "center", gap: "12px", padding: isMobile ? "12px" : "18px", ...kpiCardStyle(activeCategory === 'all' && !todayOnly, C.primary) }}>
           <div style={{ width: "38px", height: "38px", background: `${C.primary}15`, borderRadius: "8px", display: "flex", alignItems: "center", justifyContent: "center", color: C.primary, fontSize: "18px", flexShrink: 0 }}>
             <FaCreditCard size={18} />
           </div>
           <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: isMobile ? "18px" : "22px", fontWeight: 800, color: C.text }}>{total}</div>
+            <div style={{ fontSize: isMobile ? "18px" : "22px", fontWeight: 800, color: C.text }}>{kpiCounts.all}</div>
             <div style={{ fontSize: "10.5px", fontWeight: 700, color: C.textLight, textTransform: "uppercase", marginTop: "2px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>Total Direct Leads</div>
           </div>
         </div>
 
-        <div style={{ ...S.card, borderRadius: "8px", display: "flex", alignItems: "center", gap: "12px", padding: isMobile ? "12px" : "18px" }}>
+        <div {...kpiCardProps(todayOnly, () => selectKpi('all', true))} style={{ ...S.card, borderRadius: "8px", display: "flex", alignItems: "center", gap: "12px", padding: isMobile ? "12px" : "18px", ...kpiCardStyle(todayOnly, C.green) }}>
           <div style={{ width: "38px", height: "38px", background: `${C.green}15`, borderRadius: "8px", display: "flex", alignItems: "center", justifyContent: "center", color: C.green, fontSize: "18px", flexShrink: 0 }}>
             <FaFire size={18} />
           </div>
           <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: isMobile ? "18px" : "22px", fontWeight: 800, color: C.text }}>{todayLeadsCount}</div>
+            <div style={{ fontSize: isMobile ? "18px" : "22px", fontWeight: 800, color: C.text }}>{kpiCounts.today}</div>
             <div style={{ fontSize: "10.5px", fontWeight: 700, color: C.textLight, textTransform: "uppercase", marginTop: "2px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>Active Batch (Today)</div>
           </div>
         </div>
 
-        <div style={{ ...S.card, borderRadius: "8px", display: "flex", alignItems: "center", gap: "12px", padding: isMobile ? "12px" : "18px" }}>
+        <div {...kpiCardProps(activeCategory === 'credit_card', () => selectKpi('credit_card'))} style={{ ...S.card, borderRadius: "8px", display: "flex", alignItems: "center", gap: "12px", padding: isMobile ? "12px" : "18px", ...kpiCardStyle(activeCategory === 'credit_card', C.teal) }}>
           <div style={{ width: "38px", height: "38px", background: `${C.teal}15`, borderRadius: "8px", display: "flex", alignItems: "center", justifyContent: "center", color: C.teal, fontSize: "18px", flexShrink: 0 }}>
             <FaCreditCard size={18} />
           </div>
           <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: isMobile ? "18px" : "22px", fontWeight: 800, color: C.text }}>{categoryCounts.credit_card}</div>
+            <div style={{ fontSize: isMobile ? "18px" : "22px", fontWeight: 800, color: C.text }}>{kpiCounts.credit_card}</div>
             <div style={{ fontSize: "10.5px", fontWeight: 700, color: C.textLight, textTransform: "uppercase", marginTop: "2px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>Credit Card Leads</div>
           </div>
         </div>
 
-        <div style={{ ...S.card, borderRadius: "8px", display: "flex", alignItems: "center", gap: "12px", padding: isMobile ? "12px" : "18px" }}>
+        <div {...kpiCardProps(activeCategory === 'insurance', () => selectKpi('insurance'))} style={{ ...S.card, borderRadius: "8px", display: "flex", alignItems: "center", gap: "12px", padding: isMobile ? "12px" : "18px", ...kpiCardStyle(activeCategory === 'insurance', C.gold) }}>
           <div style={{ width: "38px", height: "38px", background: `${C.gold}15`, borderRadius: "8px", display: "flex", alignItems: "center", justifyContent: "center", color: C.gold, fontSize: "18px", flexShrink: 0 }}>
             <FaShieldAlt size={18} />
           </div>
           <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: isMobile ? "18px" : "22px", fontWeight: 800, color: C.text }}>{categoryCounts.insurance}</div>
+            <div style={{ fontSize: isMobile ? "18px" : "22px", fontWeight: 800, color: C.text }}>{kpiCounts.insurance}</div>
             <div style={{ fontSize: "10.5px", fontWeight: 700, color: C.textLight, textTransform: "uppercase", marginTop: "2px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>Insurance Leads</div>
           </div>
         </div>
@@ -253,7 +268,7 @@ export default function ManageDirectLeads() {
           return (
             <button
               key={cat.id}
-              onClick={() => { setActiveCategory(cat.id); setPage(1); }}
+              onClick={() => selectKpi(cat.id)}
               style={{
                 padding: "10px 18px", borderRadius: "8px",
                 border: `1.5px solid ${isActive ? C.primary : C.border}`,

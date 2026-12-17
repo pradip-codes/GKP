@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { kpiCardProps, kpiCardStyle } from '../../../utils/kpiCard';
 import api from '../../../services/api';
 import { useAuthStore } from '../../../app/store/authStore';
 import { canExportData } from '../../../utils/subAdminUtils';
@@ -253,7 +254,7 @@ export default function ManageProductLinks() {
     } else if (bankFilterStatus === 'missing') {
       list = list.filter(b => !b.direct_process_url || String(b.direct_process_url).trim().length === 0);
     } else if (bankFilterStatus === 'enabled') {
-      list = list.filter(b => b.direct_process_enabled !== false);
+      list = list.filter(b => b.direct_process_enabled !== false && b.direct_process_url);
     } else if (bankFilterStatus === 'disabled') {
       list = list.filter(b => b.direct_process_enabled === false);
     }
@@ -742,7 +743,7 @@ export default function ManageProductLinks() {
         <div>
           {/* Quick Metrics KPI Bar */}
           <div style={{ display: 'grid', gridTemplateColumns: isMobile ? 'repeat(2, 1fr)' : 'repeat(4, 1fr)', gap: '14px', marginBottom: '20px' }}>
-            <div style={{ ...S.card, padding: '16px', display: 'flex', alignItems: 'center', gap: '14px', borderLeft: `4px solid ${C.primary}` }}>
+            <div {...kpiCardProps(bankFilterStatus === 'all', () => { setBankFilterStatus('all'); setBankSearchQuery(''); })} style={{ ...S.card, padding: '16px', display: 'flex', alignItems: 'center', gap: '14px', borderLeft: `4px solid ${C.primary}`, ...kpiCardStyle(bankFilterStatus === 'all', C.primary) }}>
               <div style={{ width: '42px', height: '42px', borderRadius: '10px', background: `${C.primary}15`, display: 'flex', alignItems: 'center', justifyContent: 'center', color: C.primary }}>
                 <MdAccountBalance size={22} />
               </div>
@@ -752,7 +753,7 @@ export default function ManageProductLinks() {
               </div>
             </div>
 
-            <div style={{ ...S.card, padding: '16px', display: 'flex', alignItems: 'center', gap: '14px', borderLeft: `4px solid ${C.green}` }}>
+            <div {...kpiCardProps(bankFilterStatus === 'configured', () => { setBankFilterStatus('configured'); setBankSearchQuery(''); })} style={{ ...S.card, padding: '16px', display: 'flex', alignItems: 'center', gap: '14px', borderLeft: `4px solid ${C.green}`, ...kpiCardStyle(bankFilterStatus === 'configured', C.green) }}>
               <div style={{ width: '42px', height: '42px', borderRadius: '10px', background: `${C.green}15`, display: 'flex', alignItems: 'center', justifyContent: 'center', color: C.green }}>
                 <MdCheckCircle size={22} />
               </div>
@@ -762,7 +763,7 @@ export default function ManageProductLinks() {
               </div>
             </div>
 
-            <div style={{ ...S.card, padding: '16px', display: 'flex', alignItems: 'center', gap: '14px', borderLeft: `4px solid #F59E0B` }}>
+            <div {...kpiCardProps(bankFilterStatus === 'missing', () => { setBankFilterStatus('missing'); setBankSearchQuery(''); })} style={{ ...S.card, padding: '16px', display: 'flex', alignItems: 'center', gap: '14px', borderLeft: `4px solid #F59E0B`, ...kpiCardStyle(bankFilterStatus === 'missing', '#F59E0B') }}>
               <div style={{ width: '42px', height: '42px', borderRadius: '10px', background: '#FEF3C7', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#D97706' }}>
                 <MdLinkOff size={22} />
               </div>
@@ -772,7 +773,7 @@ export default function ManageProductLinks() {
               </div>
             </div>
 
-            <div style={{ ...S.card, padding: '16px', display: 'flex', alignItems: 'center', gap: '14px', borderLeft: `4px solid #06B6D4` }}>
+            <div {...kpiCardProps(bankFilterStatus === 'enabled', () => { setBankFilterStatus('enabled'); setBankSearchQuery(''); })} style={{ ...S.card, padding: '16px', display: 'flex', alignItems: 'center', gap: '14px', borderLeft: `4px solid #06B6D4`, ...kpiCardStyle(bankFilterStatus === 'enabled', '#06B6D4') }}>
               <div style={{ width: '42px', height: '42px', borderRadius: '10px', background: '#CFFAFE', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#0891B2' }}>
                 <MdLink size={22} />
               </div>

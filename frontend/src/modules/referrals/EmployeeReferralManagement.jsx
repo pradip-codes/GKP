@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { kpiCardProps, kpiCardStyle } from '../../utils/kpiCard';
 import { FaCopy, FaPlus, FaSearch, FaShareAlt, FaUserPlus } from 'react-icons/fa';
 import { useAuthStore } from '../../app/store/authStore';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -65,6 +66,7 @@ export default function EmployeeReferralManagement() {
   });
   const [metadata, setMetadata] = useState({ referralCode: '', hrOptions: [] });
   const [loading, setLoading] = useState(true);
+  const [kpiFilter, setKpiFilter] = useState('');
   const [loadError, setLoadError] = useState('');
   const [metaError, setMetaError] = useState('');
   const [searchText, setSearchText] = useState('');
@@ -83,6 +85,15 @@ export default function EmployeeReferralManagement() {
   const [actionError, setActionError] = useState('');
   const [copied, setCopied] = useState(false);
   const activityRef = useRef(null);
+
+  // Clicking a KPI card keeps only the referrals that card counts
+  const visibleReferrals = referrals.filter((item) => {
+    if (kpiFilter === 'verified') return item.link_status === 'Verified';
+    if (kpiFilter === 'pipeline') return ['Registered', 'Interview in progress'].includes(item.recruitment_status);
+    if (kpiFilter === 'eligible') return item.bonus_status === 'eligible';
+    if (kpiFilter === 'credited') return item.bonus_status === 'credited';
+    return true;
+  });
 
   useEffect(() => {
     const timer = setTimeout(() => setSearch(searchText.trim()), 250);
@@ -276,13 +287,13 @@ export default function EmployeeReferralManagement() {
           marginBottom: 18
         }}>
           {[
-            ['Total referrals', summary.total || 0],
-            ['Link verified', summary.verified || 0],
-            ['Interview in progress', summary.inPipeline || 0],
-            ['Bonus eligible', summary.bonusEligible || 0],
-            ['Manually credited', summary.bonusCredited || 0]
-          ].map(([label, value]) => (
-            <div key={label} style={cardStyle}>
+            ['Total referrals', summary.total || 0, ''],
+            ['Link verified', summary.verified || 0, 'verified'],
+            ['Interview in progress', summary.inPipeline || 0, 'pipeline'],
+            ['Bonus eligible', summary.bonusEligible || 0, 'eligible'],
+            ['Manually credited', summary.bonusCredited || 0, 'credited']
+          ].map(([label, value, key]) => (
+            <div key={label} {...kpiCardProps(kpiFilter === key, () => setKpiFilter(key))} style={{ ...cardStyle, ...kpiCardStyle(kpiFilter === key, C.teal) }}>
               <div style={{ color: C.textMid, fontSize: 12, fontWeight: 700 }}>{label}</div>
               <div style={{ fontSize: 25, fontWeight: 900, marginTop: 8 }}>{value}</div>
             </div>
@@ -456,7 +467,7 @@ export default function EmployeeReferralManagement() {
           {actionError && <p role="alert" style={{ color: '#b91c1c' }}>{actionError}</p>}
           {loading ? (
             <p style={{ color: C.textMid }}>Loading referrals...</p>
-          ) : referrals.length === 0 ? (
+          ) : visibleReferrals.length === 0 ? (
             <p style={{ color: C.textMid }}>No referrals found.</p>
           ) : (
             <div style={{ overflowX: 'auto' }}>
@@ -479,7 +490,7 @@ export default function EmployeeReferralManagement() {
                   </tr>
                 </thead>
                 <tbody>
-                  {referrals.map((referral) => (
+                  {visibleReferrals.map((referral) => (
                     <tr key={referral.id} style={{ borderBottom: `1px solid ${C.border}`, fontSize: 12 }}>
                       <td style={{ padding: '12px 9px' }}>
                         <strong>{referral.candidate_name}</strong>

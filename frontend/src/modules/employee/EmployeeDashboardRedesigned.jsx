@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { kpiCardProps, kpiCardStyle } from '../../utils/kpiCard';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useTheme } from '../../contexts/ThemeContext';
 import { 
@@ -193,6 +194,7 @@ export default function EmployeeDashboardRedesigned() {
   const [monthlyPerformanceApplications, setMonthlyPerformanceApplications] = useState([]);
   const [monthlyPerformanceLoading, setMonthlyPerformanceLoading] = useState(true);
   const [monthlyPerformanceError, setMonthlyPerformanceError] = useState(false);
+  const [performanceKpi, setPerformanceKpi] = useState(null); // null | 'all' | 'approved' | 'pending' | 'rejected'
   const [performanceRetry, setPerformanceRetry] = useState(0);
   const [verState, setVerState] = useState(null);
   const [apiBanners, setApiBanners] = useState([]);
@@ -1157,15 +1159,16 @@ export default function EmployeeDashboardRedesigned() {
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(150px, 1fr))', gap: '10px', overflowX: 'auto', paddingBottom: '4px', marginBottom: '16px' }}>
             {[
-              { title: 'Total Applications', value: monthlyPerformanceTotal, description: 'For selected month', color: '#059669', background: '#ECFDF5', icon: FaFileAlt },
-              { title: 'Approved', value: monthlyStatusCounts.approved, description: 'Applications approved', color: '#059669', background: '#ECFDF5', icon: FaCheckCircle },
-              { title: 'Pending', value: monthlyStatusCounts.pending, description: 'Applications in progress', color: '#D97706', background: '#FFFBEB', icon: FaClock },
-              { title: 'Rejected', value: monthlyStatusCounts.rejected, description: 'Applications rejected', color: '#DC2626', background: '#FEF2F2', icon: FaExclamationCircle }
+              { key: 'all', title: 'Total Applications', value: monthlyPerformanceTotal, description: 'For selected month', color: '#059669', background: '#ECFDF5', icon: FaFileAlt },
+              { key: 'approved', title: 'Approved', value: monthlyStatusCounts.approved, description: 'Applications approved', color: '#059669', background: '#ECFDF5', icon: FaCheckCircle },
+              { key: 'pending', title: 'Pending', value: monthlyStatusCounts.pending, description: 'Applications in progress', color: '#D97706', background: '#FFFBEB', icon: FaClock },
+              { key: 'rejected', title: 'Rejected', value: monthlyStatusCounts.rejected, description: 'Applications rejected', color: '#DC2626', background: '#FEF2F2', icon: FaExclamationCircle }
             ].map((item) => {
               const Icon = item.icon;
               const value = monthlyPerformanceLoading ? '...' : monthlyPerformanceError ? '?' : item.value;
               return (
-                <div key={item.title} style={{
+                <div key={item.title} {...kpiCardProps(performanceKpi === item.key, () => setPerformanceKpi(performanceKpi === item.key ? null : item.key))} style={{
+                  ...kpiCardStyle(performanceKpi === item.key, item.color), outlineOffset: '-2px',
                   display: 'flex', alignItems: 'center', gap: '10px',
                   background: C.card, border: `1px solid ${C.border}`,
                   borderRadius: '14px', padding: isMobile ? '12px' : '15px',
@@ -1187,6 +1190,36 @@ export default function EmployeeDashboardRedesigned() {
               );
             })}
           </div>
+
+          {performanceKpi && !monthlyPerformanceLoading && !monthlyPerformanceError && (() => {
+            const rows = monthlyPerformanceApplications.filter((a) => performanceKpi === 'all' || getApplicationPerformanceStatus(a) === performanceKpi);
+            return (
+              <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '14px', marginBottom: '16px', maxHeight: '360px', overflow: 'auto' }}>
+                {rows.length === 0 ? (
+                  <div style={{ padding: '18px', textAlign: 'center', color: C.textMid, fontSize: '13px' }}>No applications in this group for the selected month.</div>
+                ) : (
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px', textAlign: 'left' }}>
+                    <thead>
+                      <tr style={{ color: C.textMid, borderBottom: `1px solid ${C.border}` }}>
+                        {['App No', 'Customer', 'Product', 'Status', 'Date'].map((h) => <th key={h} scope="col" style={{ padding: '10px 12px' }}>{h}</th>)}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {rows.map((a) => (
+                        <tr key={a.id} style={{ borderBottom: `1px solid ${C.border}`, color: C.text }}>
+                          <td style={{ padding: '9px 12px', fontWeight: 700 }}>{a.app_number || '—'}</td>
+                          <td style={{ padding: '9px 12px' }}>{a.customer_name || '—'}</td>
+                          <td style={{ padding: '9px 12px' }}>{a.product_name || a.bank_name || '—'}</td>
+                          <td style={{ padding: '9px 12px' }}>{String(a.status || '—').replace(/_/g, ' ')}</td>
+                          <td style={{ padding: '9px 12px' }}>{a.created_at ? new Date(a.created_at).toLocaleDateString('en-IN') : '—'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </div>
+            );
+          })()}
 
           {monthlyPerformanceError && (
             <div role="alert" style={{
