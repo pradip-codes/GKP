@@ -1351,8 +1351,9 @@ async function saveDailyTaskCommitments({ reqUser, tasks }) {
 
 /**
  * Submit cumulative task progress at the 12 PM / 4 PM / 6 PM IST checkpoints.
- * Only the currently-open checkpoint window may be submitted; every update is
- * validated so completed_count never exceeds the morning committed target.
+ * Only the currently-open checkpoint window may be submitted; completed_count
+ * must be non-negative and may exceed the morning committed target, with the
+ * excess tracked as extra tasks.
  */
 async function saveTaskProgress({ reqUser, checkpoint, updates }) {
   await ensureTasksTableExists();
@@ -1405,12 +1406,6 @@ async function saveTaskProgress({ reqUser, checkpoint, updates }) {
       if (!commitment) {
         const err = new Error('Commitment not found');
         err.statusCode = 404;
-        throw err;
-      }
-
-      if (completed > Number(commitment.committed_count)) {
-        const err = new Error('Completed count cannot exceed committed count');
-        err.statusCode = 400;
         throw err;
       }
 

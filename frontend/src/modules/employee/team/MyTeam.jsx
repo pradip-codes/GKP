@@ -94,6 +94,27 @@ function SummaryCard({ title, value, subtitle, C }) {
 
 const CHECKPOINT_TAGS = { '12PM': '12 PM', '4PM': '4 PM', '6PM': '6 PM' };
 
+function taskExtra(member) {
+  return Number(member?.updated_extra_tasks ?? member?.extra_tasks ?? 0) || 0;
+}
+
+function ExtraTasksBadge({ extra }) {
+  const count = Number(extra) || 0;
+  if (count <= 0) return null;
+
+  return (
+    <span style={{
+      display: 'block',
+      marginTop: '3px',
+      fontSize: '10px',
+      fontWeight: 800,
+      color: '#059669'
+    }}>
+      +{count} Extra
+    </span>
+  );
+}
+
 // Renders the employee's structured daily task commitments for the selected
 // reporting date: bank, process type, process details and completed/total.
 function CommitmentDetails({ member, C }) {
@@ -105,7 +126,12 @@ function CommitmentDetails({ member, C }) {
 
   return (
     <div style={{ marginTop: '6px', display: 'flex', flexDirection: 'column', gap: '3px' }}>
-      {details.slice(0, 4).map((d, i) => (
+      {details.slice(0, 4).map((d, i) => {
+        const completed = Number(d.completed_tasks || 0);
+        const total = Number(d.total_tasks || 0);
+        const extra = Math.max(0, completed - total);
+
+        return (
         <div key={i} style={{
           fontSize: '10.5px',
           lineHeight: 1.35,
@@ -121,14 +147,15 @@ function CommitmentDetails({ member, C }) {
           {' · '}{d.process_type || '—'}
           {' · '}
           <span style={{ fontWeight: 800, color: '#059669' }}>
-            {Number(d.completed_tasks || 0)}/{Number(d.total_tasks || 0)}
+            {completed}/{total}{extra > 0 ? ` (+${extra} Extra)` : ''}
           </span>
           {d.checkpoint ? ` · ${CHECKPOINT_TAGS[d.checkpoint] || d.checkpoint}` : ''}
           {d.process_detail ? (
             <div style={{ color: C.textMid, marginTop: '2px' }}>{d.process_detail}</div>
           ) : null}
         </div>
-      ))}
+        );
+      })}
       {details.length > 4 && (
         <div style={{ fontSize: '10px', color: C.textMid }}>+{details.length - 4} more</div>
       )}
@@ -731,6 +758,7 @@ export default function MyTeam() {
                                   fontWeight: 800
                                 }}>
                                   {member.updated_completed_tasks ?? member.completed_tasks ?? 0}
+                                  <ExtraTasksBadge extra={taskExtra(member)} />
                                 </td>
 
                                 {seniorManagerSection === 'MANAGERS' && (
@@ -1154,6 +1182,7 @@ export default function MyTeam() {
                                   fontWeight: 800
                                 }}>
                                   {member.updated_completed_tasks ?? member.completed_tasks ?? 0}
+                                  <ExtraTasksBadge extra={taskExtra(member)} />
                                 </td>
                                 {managerSection === 'TLS' && (
                                   <td style={{ padding: '14px 15px' }}>
@@ -1308,6 +1337,7 @@ export default function MyTeam() {
                     fontWeight: 800
                   }}>
                     {member.updated_completed_tasks ?? member.completed_tasks ?? 0}
+                    <ExtraTasksBadge extra={taskExtra(member)} />
                   </td>
                 </tr>
               ))}
@@ -1798,6 +1828,7 @@ export default function MyTeam() {
                             </td>
                             <td style={{ padding: '15px', color: '#059669', fontWeight: 800 }}>
                               {member.updated_completed_tasks ?? member.completed_tasks ?? 0}
+                              <ExtraTasksBadge extra={taskExtra(member)} />
                             </td>
                           </tr>
                         ))}

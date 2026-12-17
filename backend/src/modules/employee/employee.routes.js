@@ -1684,6 +1684,7 @@ router.get('/team', async (req, res, next) => {
            c.employee_id,
            COALESCE(SUM(c.committed_count), 0)::int AS updated_total_tasks,
            COALESCE(SUM(lp.completed_count), 0)::int AS updated_completed_tasks,
+           COALESCE(SUM(GREATEST(COALESCE(lp.completed_count, 0) - c.committed_count, 0)), 0)::int AS updated_extra_tasks,
            COALESCE(
              jsonb_agg(
                jsonb_build_object(
@@ -1692,6 +1693,7 @@ router.get('/team', async (req, res, next) => {
                  'process_detail', c.task_description,
                  'total_tasks', c.committed_count,
                  'completed_tasks', COALESCE(lp.completed_count, 0),
+                 'extra_tasks', GREATEST(COALESCE(lp.completed_count, 0) - c.committed_count, 0),
                  'checkpoint', lp.checkpoint
                )
                ORDER BY c.created_at
@@ -1726,6 +1728,7 @@ router.get('/team', async (req, res, next) => {
           ...member,
           updated_total_tasks: Number(progress?.updated_total_tasks || 0),
           updated_completed_tasks: Number(progress?.updated_completed_tasks || 0),
+          updated_extra_tasks: Number(progress?.updated_extra_tasks || 0),
           updated_task_details: progress?.updated_task_details || []
         };
       });

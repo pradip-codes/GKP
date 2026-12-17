@@ -13,6 +13,22 @@ const PROCESS_TYPES = [
   'LOC/EOC', 'Curing', 'Curable', 'KYC', 'Activation', 'IT', 'Other'
 ];
 
+function ExtraTaskBadge({ targetInput, completedInput }) {
+  const target = Number(targetInput);
+  const completed = Number(completedInput);
+  const extra = Number.isFinite(target) && Number.isFinite(completed) && completed > target
+    ? completed - target
+    : 0;
+
+  if (extra <= 0) return null;
+
+  return (
+    <div className="mt-1 text-sm font-semibold text-green-700">
+      +{extra} Extra Tasks
+    </div>
+  );
+}
+
 function istMinutesNow() {
   const parts = new Intl.DateTimeFormat('en-US', {
     timeZone: 'Asia/Kolkata',
@@ -127,7 +143,6 @@ export default function EmployeeUpdateTasks() {
     const updates = [];
 
     for (const task of tasks) {
-      const target = Number(task.targetInput);
       const completed = Number(task.completedInput);
 
       if (!task.bankInput || !task.processInput) {
@@ -138,10 +153,9 @@ export default function EmployeeUpdateTasks() {
       if (
         task.completedInput === '' ||
         !Number.isInteger(completed) ||
-        completed < 0 ||
-        completed > target
+        completed < 0
       ) {
-        setError(`Completed Tasks must be between 0 and ${target} (morning target) for ${task.bankInput}.`);
+        setError(`Completed Tasks must be 0 or greater for ${task.bankInput}.`);
         return;
       }
 
@@ -290,11 +304,14 @@ export default function EmployeeUpdateTasks() {
                   <input
                     type="number"
                     min="0"
-                    max={task.targetInput}
                     step="1"
                     value={task.completedInput}
                     onChange={e => updateTask(task.id, 'completedInput', e.target.value)}
                     className="w-full rounded-lg border p-2"
+                  />
+                  <ExtraTaskBadge
+                    targetInput={task.targetInput}
+                    completedInput={task.completedInput}
                   />
                 </div>
               </div>

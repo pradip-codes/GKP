@@ -3356,11 +3356,12 @@ Generated On        : ${new Date().toLocaleString()}
                                                 </td>
 
                                                 <td style={{ padding: '12px' }}>
-                                                  {manager.assigned_tasks ?? 0}
+                                                  {manager.updated_total_tasks ?? manager.assigned_tasks ?? 0}
                                                 </td>
 
                                                 <td style={{ padding: '12px', color: '#059669', fontWeight: 700 }}>
-                                                  {manager.completed_tasks ?? 0}
+                                                  {manager.updated_completed_tasks ?? manager.completed_tasks ?? 0}
+                                                  <ExtraTasksBadge extra={manager.updated_extra_tasks ?? manager.extra_tasks} />
                                                 </td>
 
                                                 <td style={{ padding: '12px', fontWeight: 700 }}>
@@ -8271,6 +8272,23 @@ Generated On        : ${new Date().toLocaleString()}
   );
 }
 
+function ExtraTasksBadge({ extra }) {
+  const count = Number(extra) || 0;
+  if (count <= 0) return null;
+
+  return (
+    <span style={{
+      display: 'block',
+      marginTop: '3px',
+      fontSize: '10px',
+      fontWeight: 800,
+      color: '#059669'
+    }}>
+      +{count} Extra
+    </span>
+  );
+}
+
 const OrgHierarchyTable = ({
   members,
   childLabel,
@@ -8352,11 +8370,12 @@ const OrgHierarchyTable = ({
                 </td>
 
                 <td style={{ padding: '12px' }}>
-                  {member.assigned_tasks ?? 0}
+                  {member.updated_total_tasks ?? member.assigned_tasks ?? 0}
                 </td>
 
                 <td style={{ padding: '12px', color: '#059669', fontWeight: 700 }}>
-                  {member.completed_tasks ?? 0}
+                  {member.updated_completed_tasks ?? member.completed_tasks ?? 0}
+                  <ExtraTasksBadge extra={member.updated_extra_tasks ?? member.extra_tasks} />
                 </td>
 
                 {hasChildren && (
