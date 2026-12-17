@@ -275,6 +275,26 @@
   color: #b91c1c;
 }
 
+.candidate-assessment-combined-result {
+  margin-top: 14px;
+  padding: 14px 16px;
+  border-radius: 8px;
+  background: #ffffff;
+  border: 1px solid #d1fae5;
+}
+
+.candidate-assessment-combined-result h3 {
+  margin: 0 0 10px;
+  font-size: 14px;
+  color: #065f46;
+}
+
+.candidate-assessment-combined-result p {
+  margin: 4px 0;
+  font-size: 13px;
+  color: #334155;
+}
+
 @media (max-width: 600px) {
   .candidate-assessment-header {
     flex-wrap: wrap;

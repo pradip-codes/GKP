@@ -13,7 +13,9 @@ const HR_ROLES = [
 ];
 
 const TOTAL_QUESTIONS = 20;
-const PASSING_SCORE = 20;
+const TECHNICAL_PASSING_SCORE = 50;
+const HR_ROUND_PASSING_SCORE = 50;
+const FINAL_PASSING_SCORE = 50;
 const DURATION_MINUTES = 10;
 
 // Cutoff: only candidates registered on/after this date are eligible for the
@@ -79,6 +81,7 @@ async function assignCandidateAssessments(candidateId, targetRole) {
 
   const category = getCandidateAssessmentCategory(targetRole);
   let technicalAssigned = false;
+  let hrRoundAssigned = false;
   let voiceAssigned = false;
 
   // TECHNICAL assessment — one active assignment per candidate; round_number
@@ -97,6 +100,31 @@ async function assignCandidateAssessments(candidateId, targetRole) {
     logger.error(`[Assessment] TECHNICAL assignment failed for candidate ${candidateId}:`, err.message);
   }
 
+  // HR_ROUND assessment — created LOCKED for new candidates and unlocked only
+  // after the Technical Round is passed.
+  try {
+    const { rows: techStatusRows } = await query(
+      `SELECT status
+       FROM candidate_assessment_assignments
+       WHERE candidate_id = $1 AND assessment_type = 'TECHNICAL'
+       ORDER BY round_number DESC
+       LIMIT 1`,
+      [candidateId]
+    );
+    const technicalPassed = String(techStatusRows[0]?.status || '').toUpperCase() === 'PASSED';
+
+    await query(
+      `INSERT INTO candidate_assessment_assignments
+       (candidate_id, assessment_type, status, assigned_at, round_number)
+       VALUES ($1, 'HR_ROUND', $2, NOW(), 1)
+       ON CONFLICT (candidate_id, assessment_type, round_number) DO NOTHING`,
+      [candidateId, technicalPassed ? 'ASSIGNED' : 'LOCKED']
+    );
+    hrRoundAssigned = true;
+  } catch (err) {
+    logger.error(`[Assessment] HR_ROUND assignment failed for candidate ${candidateId}:`, err.message);
+  }
+
   // AI_VOICE assessment — one row per candidate regardless of round.
   try {
     await query(
@@ -111,7 +139,7 @@ async function assignCandidateAssessments(candidateId, targetRole) {
     logger.error(`[Assessment] AI_VOICE assignment failed for candidate ${candidateId}:`, err.message);
   }
 
-  if (!technicalAssigned && !voiceAssigned) {
+  if (!technicalAssigned && !hrRoundAssigned && !voiceAssigned) {
     throw new Error('Failed to assign candidate assessments.');
   }
 
@@ -120,8 +148,64 @@ async function assignCandidateAssessments(candidateId, targetRole) {
   return {
     success: true,
     technicalAssigned,
+    hrRoundAssigned,
     voiceAssigned,
     category
+  };
+}
+
+// Manual re-assignment of a single assessment round (Technical or HR Round).
+// Creates the next round_number so previous attempts remain in history.
+async function reassignCandidateAssessmentRound(candidateId, targetRole, assessmentType) {
+  const type = String(assessmentType || '').toUpperCase();
+  if (!['TECHNICAL', 'HR_ROUND'].includes(type)) {
+    throw new Error('Select either Technical Round or HR Round.');
+  }
+
+  if (type === 'HR_ROUND') {
+    const { rows: techRows } = await query(
+      `SELECT status
+       FROM candidate_assessment_assignments
+       WHERE candidate_id = $1 AND assessment_type = 'TECHNICAL'
+       ORDER BY round_number DESC
+       LIMIT 1`,
+      [candidateId]
+    );
+    if (String(techRows[0]?.status || '').toUpperCase() !== 'PASSED') {
+      throw new Error('HR Round can only be reassigned after the Technical Round is passed.');
+    }
+  }
+
+  const category = getCandidateAssessmentCategory(targetRole);
+
+  const { rows: roundRows } = await query(
+    `SELECT COALESCE(MAX(round_number), 0) + 1 AS next_round
+     FROM candidate_assessment_assignments
+     WHERE candidate_id = $1 AND assessment_type = $2`,
+    [candidateId, type]
+  );
+  const nextRound = roundRows[0]?.next_round || 1;
+
+  await query(
+    `INSERT INTO candidate_assessment_assignments
+     (candidate_id, assessment_type, status, assigned_at, round_number, category)
+     VALUES ($1, $2, 'ASSIGNED', NOW(), $3, $4)
+     ON CONFLICT (candidate_id, assessment_type, round_number)
+     DO UPDATE SET status = 'ASSIGNED',
+                   assigned_at = NOW(),
+                   completed_at = NULL,
+                   updated_at = NOW(),
+                   category = COALESCE(candidate_assessment_assignments.category, EXCLUDED.category)`,
+    [candidateId, type, nextRound, type === 'TECHNICAL' ? category : null]
+  );
+
+  logger.info(`[Assessment] Reassigned ${type} round ${nextRound} for candidate ${candidateId}`);
+
+  return {
+    success: true,
+    assignmentType: type,
+    roundNumber: nextRound,
+    category: type === 'TECHNICAL' ? category : null
   };
 }
 
@@ -175,7 +259,7 @@ async function startTechnicalAssessment(userId, assignmentId) {
        FROM candidate_assessment_assignments a
        JOIN employee_candidates c ON c.id = a.candidate_id
        WHERE a.id = $1
-         AND a.assessment_type = 'TECHNICAL'
+         AND a.assessment_type IN ('TECHNICAL', 'HR_ROUND')
          AND EXISTS (
            SELECT 1 FROM employees e
            WHERE e.candidate_id = c.id
@@ -190,6 +274,22 @@ async function startTechnicalAssessment(userId, assignmentId) {
     const assignment = rows[0];
 
     if (!assignment) throw new Error('Assessment not available.');
+
+    const assessmentType = String(assignment.assessment_type || 'TECHNICAL').toUpperCase();
+
+    if (assessmentType === 'HR_ROUND') {
+      const { rows: techRows } = await client.query(
+        `SELECT status
+         FROM candidate_assessment_assignments
+         WHERE candidate_id = $1 AND assessment_type = 'TECHNICAL'
+         ORDER BY round_number DESC
+         LIMIT 1`,
+        [assignment.candidate_id]
+      );
+      if (String(techRows[0]?.status || '').toUpperCase() !== 'PASSED') {
+        throw new Error('HR Round is locked until you pass the Technical Round.');
+      }
+    }
 
     if (assignment.status === 'LOCKED') {
       throw new Error('This assessment is not yet available.');
@@ -230,6 +330,7 @@ async function startTechnicalAssessment(userId, assignmentId) {
 
       return {
         attemptId: attempt.id,
+        assessmentType,
         totalQuestions: (attempt.questions_snapshot || []).length,
         questions: (attempt.questions_snapshot || []).map(q => ({
           id: q.id,
@@ -241,74 +342,157 @@ async function startTechnicalAssessment(userId, assignmentId) {
       };
     }
 
-    // Resolve the question-bank category: prefer the stored assignment
-    // category, then the candidate's role/designation. Never block the
-    // candidate — unknown roles fall back to the BANKING bank.
-    let category = normalizeAssessmentCategory(assignment.category);
-    if (!category) {
-      category = getCandidateAssessmentCategory(
-        assignment.target_role ||
-        assignment.offered_designation ||
-        assignment.current_designation
-      );
-      await client.query(
-        `UPDATE candidate_assessment_assignments
-         SET category = $2, updated_at = NOW()
-         WHERE id = $1`,
-        [assignmentId, category]
-      ).catch((catErr) => {
-        logger.warn('[Assessment] Failed to persist assignment category:', catErr.message);
-      });
-    }
+    const attemptPassingScore = assessmentType === 'HR_ROUND'
+      ? HR_ROUND_PASSING_SCORE
+      : TECHNICAL_PASSING_SCORE;
 
-    // Exclude questions already shown in this candidate's previous attempts
-    // so a re-assigned test always presents a fresh shuffled set.
-    const { rows: prevAttempts } = await client.query(
-      `SELECT questions_snapshot
-       FROM candidate_assessment_attempts a
-       JOIN candidate_assessment_assignments pa ON pa.id = a.assignment_id
-       WHERE pa.candidate_id = $1 AND pa.assessment_type = 'TECHNICAL'`,
-      [assignment.candidate_id]
-    );
-    const seenIds = new Set();
-    for (const att of prevAttempts) {
-      for (const q of (att.questions_snapshot || [])) {
-        if (q && q.id) seenIds.add(String(q.id));
+    let selected = [];
+
+    if (assessmentType === 'HR_ROUND') {
+      // Find the five-candidate cohort using registration order so each
+      // cohort member receives a distinct HR Round question set.
+      const { rows: cohort } = await client.query(
+        `WITH ranked_candidates AS (
+           SELECT
+             id,
+             FLOOR(
+               (ROW_NUMBER() OVER (ORDER BY created_at, id) - 1) / 5
+             ) AS group_number
+           FROM employee_candidates
+         )
+         SELECT id
+         FROM ranked_candidates
+         WHERE group_number = (
+           SELECT group_number
+           FROM ranked_candidates
+           WHERE id = $1
+         )`,
+        [assignment.candidate_id]
+      );
+
+      const cohortIds = cohort.map(row => row.id);
+
+      // Read question sets already used by other candidates in this cohort.
+      const { rows: previousAttempts } = await client.query(
+        `SELECT att.questions_snapshot
+         FROM candidate_assessment_attempts att
+         JOIN candidate_assessment_assignments aa
+           ON aa.id = att.assignment_id
+         WHERE aa.candidate_id = ANY($1::uuid[])
+           AND aa.assessment_type = 'HR_ROUND'
+           AND att.questions_snapshot IS NOT NULL`,
+        [cohortIds]
+      );
+
+      const usedSets = new Set(
+        previousAttempts.map(row => {
+          const ids = (row.questions_snapshot || [])
+            .map(q => String(q.id))
+            .sort();
+          return ids.join(',');
+        })
+      );
+
+      // Load the complete shared HR Round question bank.
+      const result = await client.query(
+        `SELECT id, topic, question_text, options, correct_option
+         FROM candidate_assessment_questions
+         WHERE role_category = 'HR_ROUND'
+           AND is_active = TRUE`
+      );
+
+      const questions = result.rows;
+
+      if (questions.length < TOTAL_QUESTIONS) {
+        throw new Error('Not enough active HR Round questions are available.');
       }
-    }
-    const seenArr = [...seenIds];
 
-    let questions = [];
-    if (seenArr.length) {
-      const { rows } = await client.query(
-        `SELECT id, topic, question_text, options, correct_option
-         FROM candidate_assessment_questions
-         WHERE role_category = $1 AND is_active = TRUE
-           AND id::text <> ALL($3::text[])
-         ORDER BY RANDOM()
-         LIMIT $2`,
-        [category, TOTAL_QUESTIONS, seenArr]
+      // Generate a question set not already used by another cohort member.
+      for (let i = 0; i < 100; i++) {
+        const candidateSet = shuffleArray(questions).slice(0, TOTAL_QUESTIONS);
+        const signature = candidateSet
+          .map(q => String(q.id))
+          .sort()
+          .join(',');
+        if (!usedSets.has(signature)) {
+          selected = candidateSet;
+          break;
+        }
+      }
+
+      if (!selected) {
+        throw new Error('Unable to generate a unique HR Round question set for this group.');
+      }
+    } else {
+      // Resolve the question-bank category: prefer the stored assignment
+      // category, then the candidate's role/designation. Never block the
+      // candidate — unknown roles fall back to the BANKING bank.
+      let category = normalizeAssessmentCategory(assignment.category);
+      if (!category) {
+        category = getCandidateAssessmentCategory(
+          assignment.target_role ||
+          assignment.offered_designation ||
+          assignment.current_designation
+        );
+        await client.query(
+          `UPDATE candidate_assessment_assignments
+           SET category = $2, updated_at = NOW()
+           WHERE id = $1`,
+          [assignmentId, category]
+        ).catch((catErr) => {
+          logger.warn('[Assessment] Failed to persist assignment category:', catErr.message);
+        });
+      }
+
+      // Exclude questions already shown in this candidate's previous attempts
+      // so a re-assigned test always presents a fresh shuffled set.
+      const { rows: prevAttempts } = await client.query(
+        `SELECT questions_snapshot
+         FROM candidate_assessment_attempts a
+         JOIN candidate_assessment_assignments pa ON pa.id = a.assignment_id
+         WHERE pa.candidate_id = $1 AND pa.assessment_type = 'TECHNICAL'`,
+        [assignment.candidate_id]
       );
-      questions = rows;
-    }
-    if (questions.length < TOTAL_QUESTIONS) {
-      // Pool exhausted — fall back to the full bank rather than block the test.
-      const { rows } = await client.query(
-        `SELECT id, topic, question_text, options, correct_option
-         FROM candidate_assessment_questions
-         WHERE role_category = $1 AND is_active = TRUE
-         ORDER BY RANDOM()
-         LIMIT $2`,
-        [category, TOTAL_QUESTIONS]
-      );
-      questions = rows;
-    }
+      const seenIds = new Set();
+      for (const att of prevAttempts) {
+        for (const q of (att.questions_snapshot || [])) {
+          if (q && q.id) seenIds.add(String(q.id));
+        }
+      }
+      const seenArr = [...seenIds];
 
-    if (questions.length < TOTAL_QUESTIONS) {
-      throw new Error('Not enough active questions are available.');
-    }
+      let questions = [];
+      if (seenArr.length) {
+        const { rows } = await client.query(
+          `SELECT id, topic, question_text, options, correct_option
+           FROM candidate_assessment_questions
+           WHERE role_category = $1 AND is_active = TRUE
+             AND id::text <> ALL($3::text[])
+           ORDER BY RANDOM()
+           LIMIT $2`,
+          [category, TOTAL_QUESTIONS, seenArr]
+        );
+        questions = rows;
+      }
+      if (questions.length < TOTAL_QUESTIONS) {
+        // Pool exhausted — fall back to the full bank rather than block the test.
+        const { rows } = await client.query(
+          `SELECT id, topic, question_text, options, correct_option
+           FROM candidate_assessment_questions
+           WHERE role_category = $1 AND is_active = TRUE
+           ORDER BY RANDOM()
+           LIMIT $2`,
+          [category, TOTAL_QUESTIONS]
+        );
+        questions = rows;
+      }
 
-    const selected = shuffleArray(questions).slice(0, TOTAL_QUESTIONS);
+      if (questions.length < TOTAL_QUESTIONS) {
+        throw new Error('Not enough active questions are available.');
+      }
+
+      selected = shuffleArray(questions).slice(0, TOTAL_QUESTIONS);
+    }
 
     const snapshot = selected.map(q => {
       const shuffledOptions = shuffleArray(normalizeOptions(q.options));
@@ -347,7 +531,7 @@ async function startTechnicalAssessment(userId, assignmentId) {
         attempts[0].next_attempt,
         JSON.stringify(snapshot),
         TOTAL_QUESTIONS,
-        PASSING_SCORE
+        attemptPassingScore
       ]
     );
 
@@ -364,6 +548,7 @@ async function startTechnicalAssessment(userId, assignmentId) {
 
     return {
       attemptId: attempt.id,
+      assessmentType,
       totalQuestions: snapshot.length,
       questions: snapshot.map(q => ({
         id: q.id,
@@ -402,7 +587,7 @@ async function saveTechnicalAssessmentAnswer(
      JOIN employees e ON e.candidate_id = ca.candidate_id
      WHERE a.id = $1
        AND e.user_id = $2
-       AND ca.assessment_type = 'TECHNICAL'
+       AND ca.assessment_type IN ('TECHNICAL', 'HR_ROUND')
        AND e.employee_status = 'ONBOARDING'
        AND e.activation_status = 'PENDING'
      LIMIT 1`,
@@ -471,12 +656,12 @@ async function submitTechnicalAssessment(userId, attemptId, answers) {
     await client.query('BEGIN');
 
     const { rows } = await client.query(
-      `SELECT a.*, ca.candidate_id, ca.id AS assignment_id
+      `SELECT a.*, ca.candidate_id, ca.id AS assignment_id, ca.assessment_type
        FROM candidate_assessment_attempts a
        JOIN candidate_assessment_assignments ca
          ON ca.id = a.assignment_id
        WHERE a.id = $1
-         AND ca.assessment_type = 'TECHNICAL'
+         AND ca.assessment_type IN ('TECHNICAL', 'HR_ROUND')
          AND EXISTS (
            SELECT 1
            FROM employees e
@@ -571,7 +756,11 @@ async function submitTechnicalAssessment(userId, attemptId, answers) {
       ? Number(((correct / snapshot.length) * 100).toFixed(2))
       : 0;
 
-    const passed = score >= PASSING_SCORE;
+    const assessmentType = String(attempt.assessment_type || 'TECHNICAL').toUpperCase();
+    const passingScore = assessmentType === 'HR_ROUND'
+      ? HR_ROUND_PASSING_SCORE
+      : TECHNICAL_PASSING_SCORE;
+    const passed = score >= passingScore;
 
     await client.query(
       `UPDATE candidate_assessment_attempts
@@ -595,16 +784,91 @@ async function submitTechnicalAssessment(userId, attemptId, answers) {
       ]
     );
 
+    let combinedResult = null;
+
+    if (passed && assessmentType === 'TECHNICAL') {
+      // Unlock the HR Round once the Technical Round is passed.
+      await client.query(
+        `UPDATE candidate_assessment_assignments
+         SET status = 'ASSIGNED',
+             assigned_at = NOW(),
+             updated_at = NOW()
+         WHERE candidate_id = $1
+           AND assessment_type = 'HR_ROUND'
+           AND status = 'LOCKED'`,
+        [attempt.candidate_id]
+      );
+    } else if (passed && assessmentType === 'HR_ROUND') {
+      const { rows: combinedRows } = await client.query(
+        `SELECT
+           a.assessment_type,
+           a.round_number,
+           att.correct_answers,
+           att.total_questions,
+           att.score_percentage,
+           att.submitted_at
+         FROM candidate_assessment_assignments a
+         JOIN candidate_assessment_attempts att
+           ON att.assignment_id = a.id
+         WHERE a.candidate_id = $1
+           AND a.assessment_type IN ('TECHNICAL', 'HR_ROUND')
+           AND att.submitted_at IS NOT NULL`,
+        [attempt.candidate_id]
+      );
+
+      const technical = combinedRows
+        .filter(row => row.assessment_type === 'TECHNICAL')
+        .sort((a, b) => Number(b.round_number) - Number(a.round_number))[0];
+      const hrRound = combinedRows
+        .filter(row => row.assessment_type === 'HR_ROUND')
+        .sort((a, b) => Number(b.round_number) - Number(a.round_number))[0];
+
+      if (technical && hrRound) {
+        const technicalCorrect = Number(technical.correct_answers || 0);
+        const technicalTotal = Number(technical.total_questions || TOTAL_QUESTIONS);
+        const hrCorrect = Number(hrRound.correct_answers || 0);
+        const hrTotal = Number(hrRound.total_questions || TOTAL_QUESTIONS);
+        const totalCorrect = technicalCorrect + hrCorrect;
+        const totalQuestions = technicalTotal + hrTotal;
+        const technicalPercentage = technicalTotal
+          ? Number(((technicalCorrect / technicalTotal) * 100).toFixed(2))
+          : 0;
+        const hrPercentage = hrTotal
+          ? Number(((hrCorrect / hrTotal) * 100).toFixed(2))
+          : 0;
+        const percentage = totalQuestions
+          ? Number(((totalCorrect / totalQuestions) * 100).toFixed(2))
+          : 0;
+
+        combinedResult = {
+          technicalCorrect,
+          technicalTotal,
+          technicalPercentage,
+          hrCorrect,
+          hrTotal,
+          hrPercentage,
+          totalCorrect,
+          totalQuestions,
+          percentage,
+          passingScore: FINAL_PASSING_SCORE,
+          passed:
+            technicalPercentage >= TECHNICAL_PASSING_SCORE &&
+            hrPercentage >= HR_ROUND_PASSING_SCORE &&
+            percentage >= FINAL_PASSING_SCORE
+        };
+      }
+    }
+
     // Auto-reject candidates who fail the technical test so they appear
     // under the Rejected tab in HR / Super Admin candidate pipelines.
     // The candidate record is preserved (never deleted).
-    if (!passed) {
+    if (!passed && assessmentType === 'TECHNICAL') {
       await client.query(
         `UPDATE employee_candidates
          SET interview_status = 'REJECTED',
              interview_feedback = COALESCE(interview_feedback, '') ||
                CASE WHEN COALESCE(interview_feedback, '') = '' THEN '' ELSE E'\n' END ||
-               'Auto-rejected: Technical assessment score ' || $2::text || '% (below 20% passing mark).',
+               'Auto-rejected: Technical assessment score ' || $2::text || '% (below 50% passing mark).',
              updated_at = NOW()
          WHERE id = $1`,
         [attempt.candidate_id, score]
@@ -617,9 +881,10 @@ async function submitTechnicalAssessment(userId, attemptId, answers) {
       totalQuestions: snapshot.length,
       correctAnswers: correct,
       scorePercentage: score,
-      passingScore: PASSING_SCORE,
+      passingScore,
       passed,
-      expired
+      expired,
+      combinedResult
     };
 
   } catch (error) {
@@ -633,6 +898,7 @@ async function submitTechnicalAssessment(userId, attemptId, answers) {
 
 module.exports = {
   assignCandidateAssessments,
+  reassignCandidateAssessmentRound,
   getCandidateAssessmentCategory,
   ASSESSMENT_PENDING_CUTOFF,
   PENDING_ASSESSMENT_EXISTS_SQL,

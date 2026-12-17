@@ -9,7 +9,7 @@ const { sendSms, sendEmployeeInviteSms } = require('../../services/sms/sms.servi
 const logger = require('../../config/logger');
 const { getSignedDownloadUrl } = require('../../services/aws/s3.service');
 const { resolveActiveHr, isUuid } = require('../../services/hrDirectory.service');
-const { getCandidateAssessmentCategory } = require('../public/candidate-assessment.service');
+const { reassignCandidateAssessmentRound } = require('../public/candidate-assessment.service');
 const { normalizeBranchOffice } = require('../../constants/branches');
 
 // HR Endpoints protected by auth and role (HR, ADMIN, SUPER_ADMIN)
@@ -79,6 +79,39 @@ async function ensureHRColumnsExist() {
   return;
 }
 
+// Fetch a candidate only when the requesting HR is allowed to see them.
+// HR users are scoped to their assigned/branch candidates; ADMIN and
+// SUPER_ADMIN can access any candidate.
+async function getHrScopedCandidate(req, candidateId) {
+  const { rows } = await query(
+    `SELECT id, full_name, reference_code, target_role, interview_status,
+            assigned_hr_id, assigned_hr_name, hr_name, branch_office
+     FROM employee_candidates
+     WHERE id = $1`,
+    [candidateId]
+  );
+  const cand = rows[0];
+  if (!cand) return null;
+
+  const userRole = String(req.user?.role || '').toUpperCase();
+  if (userRole !== 'HR') return cand;
+
+  const userId = req.user?.id;
+  const userName = String(req.user?.full_name || req.user?.fullName || '').trim().toLowerCase();
+  const assignedToHr =
+    (cand.assigned_hr_id && String(cand.assigned_hr_id) === String(userId)) ||
+    (!cand.assigned_hr_id && userName &&
+      [cand.assigned_hr_name, cand.hr_name].some(name => String(name || '').trim().toLowerCase() === userName));
+  if (!assignedToHr) return null;
+
+  const hrBranch = normalizeBranchOffice(req.user?.branch_office);
+  if (hrBranch && cand.branch_office && String(cand.branch_office).trim().toUpperCase() !== hrBranch) {
+    return null;
+  }
+
+  return cand;
+}
+
 // GET /api/v1/hr/candidates — List candidate applications with search and filters
 router.get('/candidates', async (req, res, next) => {
   try {
@@ -95,17 +128,34 @@ router.get('/candidates', async (req, res, next) => {
       tech_attempt.correct_answers AS tech_correct_answers,
       tech_attempt.total_questions AS tech_total_questions,
       tech_attempt.score_percentage AS tech_score_percentage,
+      tech_attempt.passing_score AS tech_passing_score,
       tech_attempt.submitted_at AS tech_submitted_at,
-      tech_attempt.tech_assessment_status
+      tech_attempt.round_number AS tech_round_number,
+      tech_attempt.tech_assessment_status,
+      hr_attempt.correct_answers AS hr_correct_answers,
+      hr_attempt.total_questions AS hr_total_questions,
+      hr_attempt.score_percentage AS hr_score_percentage,
+      hr_attempt.passing_score AS hr_passing_score,
+      hr_attempt.submitted_at AS hr_submitted_at,
+      hr_attempt.round_number AS hr_round_number,
+      hr_attempt.hr_assessment_status
       FROM employee_candidates ec
       LEFT JOIN LATERAL (
-        SELECT a.status AS tech_assessment_status, att.correct_answers, att.total_questions, att.score_percentage, att.submitted_at
+        SELECT a.status AS tech_assessment_status, a.round_number, att.correct_answers, att.total_questions, att.score_percentage, att.passing_score, att.submitted_at
         FROM candidate_assessment_assignments a
         JOIN candidate_assessment_attempts att ON att.assignment_id = a.id
         WHERE a.candidate_id = ec.id AND a.assessment_type = 'TECHNICAL'
-        ORDER BY att.attempt_number DESC
+        ORDER BY a.round_number DESC, att.attempt_number DESC
         LIMIT 1
       ) tech_attempt ON TRUE
+      LEFT JOIN LATERAL (
+        SELECT a.status AS hr_assessment_status, a.round_number, att.correct_answers, att.total_questions, att.score_percentage, att.passing_score, att.submitted_at
+        FROM candidate_assessment_assignments a
+        JOIN candidate_assessment_attempts att ON att.assignment_id = a.id
+        WHERE a.candidate_id = ec.id AND a.assessment_type = 'HR_ROUND'
+        ORDER BY a.round_number DESC, att.attempt_number DESC
+        LIMIT 1
+      ) hr_attempt ON TRUE
       WHERE 1=1`;
     const params = [];
 
@@ -448,32 +498,39 @@ router.get('/candidates/:id', async (req, res, next) => {
   }
 });
 
-// GET /api/v1/hr/candidates/:id/assessment-review — Full technical test Q&A for HR / Super Admin
+// GET /api/v1/hr/candidates/:id/assessment-review — Technical + HR Round Q&A for HR / Super Admin
 router.get('/candidates/:id/assessment-review', async (req, res, next) => {
   try {
     const { id } = req.params;
-    const { rows: candRows } = await query(
-      `SELECT id, full_name, reference_code, target_role FROM employee_candidates WHERE id = $1`,
-      [id]
-    );
-    if (candRows.length === 0) {
+    const cand = await getHrScopedCandidate(req, id);
+    if (!cand) {
       return res.status(404).json({ success: false, message: 'Candidate not found' });
     }
 
     const { rows: attempts } = await query(
-      `SELECT att.id AS attempt_id, att.attempt_number, att.questions_snapshot,
+      `SELECT a.assessment_type, a.round_number AS assignment_round, a.status AS assignment_status,
+              att.id AS attempt_id, att.attempt_number, att.questions_snapshot,
               att.total_questions, att.correct_answers, att.score_percentage,
-              att.status, att.started_at, att.submitted_at, a.status AS assignment_status
+              att.passing_score, att.status, att.started_at, att.submitted_at
        FROM candidate_assessment_attempts att
        JOIN candidate_assessment_assignments a ON a.id = att.assignment_id
-       WHERE a.candidate_id = $1 AND a.assessment_type = 'TECHNICAL'
-       ORDER BY att.attempt_number DESC`,
+       WHERE a.candidate_id = $1 AND a.assessment_type IN ('TECHNICAL', 'HR_ROUND')
+       ORDER BY a.assessment_type, a.round_number DESC, att.attempt_number DESC`,
       [id]
     );
 
-    const latest = attempts[0] || null;
-    let questions = [];
-    if (latest?.questions_snapshot) {
+    const latestByType = {};
+    for (const row of attempts) {
+      const type = String(row.assessment_type || '').toUpperCase();
+      if (!latestByType[type]) latestByType[type] = row;
+    }
+
+    const buildRound = async (type) => {
+      const latest = latestByType[type];
+      if (!latest) {
+        return { assessment_type: type, attempt: null, questions: [] };
+      }
+
       const snapshot = latest.questions_snapshot;
       const qIds = (Array.isArray(snapshot) ? snapshot : []).map((q) => q.id).filter(Boolean);
       const { rows: respRows } = qIds.length
@@ -483,7 +540,8 @@ router.get('/candidates/:id/assessment-review', async (req, res, next) => {
           )
         : { rows: [] };
       const respMap = new Map(respRows.map((r) => [String(r.question_id), r]));
-      questions = (Array.isArray(snapshot) ? snapshot : []).map((q, idx) => {
+
+      const questions = (Array.isArray(snapshot) ? snapshot : []).map((q, idx) => {
         const resp = respMap.get(String(q.id));
         const options = Array.isArray(q.options) ? q.options : [];
         const correctKey = String(q.correct_option || '');
@@ -504,26 +562,83 @@ router.get('/candidates/:id/assessment-review', async (req, res, next) => {
           is_correct: Boolean(resp?.is_correct)
         };
       });
+
+      return {
+        assessment_type: type,
+        attempt: {
+          attempt_id: latest.attempt_id,
+          attempt_number: latest.attempt_number,
+          round_number: latest.assignment_round,
+          total_questions: latest.total_questions,
+          correct_answers: latest.correct_answers,
+          score_percentage: latest.score_percentage,
+          passing_score: latest.passing_score,
+          status: latest.status,
+          assignment_status: latest.assignment_status,
+          started_at: latest.started_at,
+          submitted_at: latest.submitted_at
+        },
+        questions
+      };
+    };
+
+    const technicalRound = await buildRound('TECHNICAL');
+    const hrRound = await buildRound('HR_ROUND');
+
+    // Latest submitted attempt per round for the combined score.
+    const latestSubmitted = {};
+    for (const row of attempts) {
+      if (!row.submitted_at) continue;
+      const type = String(row.assessment_type || '').toUpperCase();
+      if (!latestSubmitted[type]) latestSubmitted[type] = row;
+    }
+
+    let combinedResult = null;
+    const techSub = latestSubmitted.TECHNICAL;
+    const hrSub = latestSubmitted.HR_ROUND;
+    if (techSub && hrSub) {
+      const technicalCorrect = Number(techSub.correct_answers || 0);
+      const technicalTotal = Number(techSub.total_questions || 20);
+      const hrCorrect = Number(hrSub.correct_answers || 0);
+      const hrTotal = Number(hrSub.total_questions || 20);
+      const totalCorrect = technicalCorrect + hrCorrect;
+      const totalQuestions = technicalTotal + hrTotal;
+      const technicalPercentage = technicalTotal
+        ? Number(((technicalCorrect / technicalTotal) * 100).toFixed(2))
+        : 0;
+      const hrPercentage = hrTotal
+        ? Number(((hrCorrect / hrTotal) * 100).toFixed(2))
+        : 0;
+      const percentage = totalQuestions
+        ? Number(((totalCorrect / totalQuestions) * 100).toFixed(2))
+        : 0;
+
+      combinedResult = {
+        technicalCorrect,
+        technicalTotal,
+        technicalPercentage,
+        hrCorrect,
+        hrTotal,
+        hrPercentage,
+        totalCorrect,
+        totalQuestions,
+        percentage,
+        passingScore: 50,
+        passed:
+          technicalPercentage >= 50 &&
+          hrPercentage >= 50 &&
+          percentage >= 50
+      };
     }
 
     res.json({
       success: true,
       data: {
-        candidate: candRows[0],
-        attempt: latest
-          ? {
-              attempt_id: latest.attempt_id,
-              attempt_number: latest.attempt_number,
-              total_questions: latest.total_questions,
-              correct_answers: latest.correct_answers,
-              score_percentage: latest.score_percentage,
-              status: latest.status,
-              assignment_status: latest.assignment_status,
-              started_at: latest.started_at,
-              submitted_at: latest.submitted_at
-            }
-          : null,
-        questions
+        candidate: cand,
+        rounds: [technicalRound, hrRound],
+        attempt: technicalRound.attempt,
+        questions: technicalRound.questions,
+        combinedResult
       }
     });
   } catch (err) {
@@ -531,61 +646,51 @@ router.get('/candidates/:id/assessment-review', async (req, res, next) => {
   }
 });
 
-// POST /api/v1/hr/candidates/:id/re-assign-assessment — Fresh shuffled technical test
+// POST /api/v1/hr/candidates/:id/re-assign-assessment — Fresh shuffled Technical or HR Round test
 router.post('/candidates/:id/re-assign-assessment', async (req, res, next) => {
   try {
     const { id } = req.params;
-    const { rows: candRows } = await query(
-      `SELECT id, full_name, target_role, interview_status FROM employee_candidates WHERE id = $1`,
-      [id]
-    );
-    if (candRows.length === 0) {
+    const assessmentType = String(req.body?.assessment_type || 'TECHNICAL').toUpperCase();
+    if (!['TECHNICAL', 'HR_ROUND'].includes(assessmentType)) {
+      return res.status(400).json({ success: false, message: 'Select either Technical Round or HR Round.' });
+    }
+
+    const cand = await getHrScopedCandidate(req, id);
+    if (!cand) {
       return res.status(404).json({ success: false, message: 'Candidate not found' });
     }
-    const cand = candRows[0];
 
-    // Reset the linked employee record to active pre-onboarding so the
-    // candidate login redirects to /my-assessment again.
-    await query(
-      `UPDATE employees
-       SET employee_status = 'ONBOARDING',
-           activation_status = 'PENDING',
-           updated_at = NOW()
-       WHERE candidate_id = $1`,
-      [id]
-    );
+    // For a Technical re-assign, reset the linked employee record to active
+    // pre-onboarding so the candidate login redirects to /my-assessment again,
+    // and move the candidate back to an active pre-onboarding pipeline status.
+    if (assessmentType === 'TECHNICAL') {
+      await query(
+        `UPDATE employees
+         SET employee_status = 'ONBOARDING',
+             activation_status = 'PENDING',
+             updated_at = NOW()
+         WHERE candidate_id = $1`,
+        [id]
+      );
 
-    // Move the candidate back to an active pre-onboarding pipeline status and
-    // clear any prior HR conversion so the pending-onboarding lock re-engages.
-    await query(
-      `UPDATE employee_candidates
-       SET interview_status = 'INTERVIEW_PENDING',
-           converted_to_employee_id = NULL,
-           updated_at = NOW()
-       WHERE id = $1`,
-      [id]
-    );
+      await query(
+        `UPDATE employee_candidates
+         SET interview_status = 'INTERVIEW_PENDING',
+             converted_to_employee_id = NULL,
+             updated_at = NOW()
+         WHERE id = $1`,
+        [id]
+      );
+    }
 
-    // New TECHNICAL assignment round — startTechnicalAssessment excludes
-    // questions already shown in previous attempts automatically.
-    const { rows: roundRows } = await query(
-      `SELECT COALESCE(MAX(round_number), 0) + 1 AS next_round
-       FROM candidate_assessment_assignments
-       WHERE candidate_id = $1 AND assessment_type = 'TECHNICAL'`,
-      [id]
-    );
-    const nextRound = roundRows[0]?.next_round || 1;
-    await query(
-      `INSERT INTO candidate_assessment_assignments
-       (candidate_id, assessment_type, status, assigned_at, round_number, category)
-       VALUES ($1, 'TECHNICAL', 'ASSIGNED', NOW(), $2, $3)
-       ON CONFLICT (candidate_id, assessment_type, round_number)
-       DO UPDATE SET category = COALESCE(candidate_assessment_assignments.category, EXCLUDED.category)`,
-      [id, nextRound, getCandidateAssessmentCategory(cand.target_role)]
-    );
+    const result = await reassignCandidateAssessmentRound(id, cand.target_role, assessmentType);
 
-    logger.info(`[HR] Re-assigned technical assessment to candidate ${id} (round ${nextRound}) by ${req.user?.id}`);
-    res.json({ success: true, message: 'Assessment re-assigned with fresh questions.', data: { round_number: nextRound } });
+    logger.info(`[HR] Re-assigned ${assessmentType} assessment to candidate ${id} (round ${result.roundNumber}) by ${req.user?.id}`);
+    res.json({
+      success: true,
+      message: `${assessmentType === 'TECHNICAL' ? 'Technical' : 'HR'} Round reassigned successfully.`,
+      data: result
+    });
   } catch (err) {
     next(err);
   }

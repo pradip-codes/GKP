@@ -182,6 +182,7 @@ useEffect(() => {
 
   const getTitle = (type) => {
     if (type === 'TECHNICAL') return 'Technical Assessment';
+    if (type === 'HR_ROUND') return 'HR Round Assessment';
     if (type === 'AI_VOICE') return 'AI Voice Assessment';
     return type?.replaceAll('_', ' ') || 'Assessment';
   };
@@ -229,7 +230,7 @@ useEffect(() => {
       <div className="candidate-assessment-page">
         <div className="candidate-assessment-header">
             <div>
-                <h1>Technical Assessment</h1>
+                <h1>{attempt.assessmentType === 'HR_ROUND' ? 'HR Round Assessment' : 'Technical Assessment'}</h1>
                 <p>Answer all 20 questions and submit when you are ready.</p>
             </div>
             <div
@@ -349,6 +350,35 @@ useEffect(() => {
             {' '}({result.correctAnswers}/{result.totalQuestions})
           </p>
           <p>Required passing score: {result.passingScore}%</p>
+
+          {result.combinedResult && (
+            <div className="candidate-assessment-combined-result">
+              <h3>Final Assessment Score</h3>
+              <p>
+                Technical Test:{' '}
+                <strong>
+                  {result.combinedResult.technicalCorrect}/
+                  {result.combinedResult.technicalTotal}
+                </strong>
+              </p>
+              <p>
+                HR Round:{' '}
+                <strong>
+                  {result.combinedResult.hrCorrect}/
+                  {result.combinedResult.hrTotal}
+                </strong>
+              </p>
+              <h3>
+                Total Score: {result.combinedResult.totalCorrect}/
+                {result.combinedResult.totalQuestions}
+              </h3>
+              <p>
+                Overall Percentage:{' '}
+                <strong>{result.combinedResult.percentage}%</strong>
+              </p>
+            </div>
+          )}
+
           <p>Your result has been recorded. HR will review your recruitment progress.</p>
         </div>
       )}
@@ -392,7 +422,7 @@ useEffect(() => {
                 </p>
               )}
 
-              {item.assessment_type === 'TECHNICAL' &&
+              {['TECHNICAL', 'HR_ROUND'].includes(item.assessment_type) &&
                 ['ASSIGNED', 'IN_PROGRESS'].includes(item.status) && (
                   <button
                     type="button"

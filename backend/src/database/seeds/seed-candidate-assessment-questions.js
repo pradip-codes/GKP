@@ -3,7 +3,7 @@ const path = require('path');
 require('dotenv').config({
   path: path.resolve(__dirname, '../../../.env')
 });
-
+const candidateHrQuestions = require('./candidate-hr-questions');
 const { getClient } = require('../../config/database');
 
 const QUESTIONS = [
@@ -9349,6 +9349,28 @@ const QUESTIONS = [
   }
 ];
 
+// --------------------------------------------------
+// HR ROUND QUESTION BANK
+// --------------------------------------------------
+
+const hrQuestions = candidateHrQuestions.map((q, index) => ({
+  role_category: 'HR_ROUND',
+  topic: q.topic,
+  question_text: q.question_text,
+  options: q.options,
+  correct_option: q.correct_option,
+  marks: 1,
+  is_active: true
+}));
+
+if (hrQuestions.length !== 100) {
+  throw new Error(
+    `Expected 100 HR questions, found ${hrQuestions.length}`
+  );
+}
+
+QUESTIONS.push(...hrQuestions);
+
 async function seedCandidateAssessmentQuestions() {
   const bankingCount = QUESTIONS.filter(q => q.role_category === 'BANKING').length;
   const hrCount = QUESTIONS.filter(q => q.role_category === 'HR').length;
@@ -9413,7 +9435,7 @@ async function seedCandidateAssessmentQuestions() {
       `SELECT role_category, COUNT(*)::int AS total
        FROM candidate_assessment_questions
        WHERE is_active = TRUE
-         AND role_category IN ('BANKING', 'HR')
+         AND role_category IN ('BANKING', 'HR', 'HR_ROUND')
        GROUP BY role_category`
     );
 

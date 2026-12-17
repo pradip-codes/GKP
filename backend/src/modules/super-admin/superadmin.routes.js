@@ -12,6 +12,7 @@ const reportCtrl = require('../reports/controller.js');
 const workingHoursCtrl = require('./workingHours.controller.js');
 const accountCtrl = require('./accountStatus.controller.js');
 const { upload } = require('../../services/aws/s3.service.js');
+const candidateAssessmentCtrl = require('./candidateAssessment.controller.js');
 
 // Require authentication and super_admin authorization globally for this router
 router.use(jwtAuth);
@@ -157,6 +158,12 @@ router.post('/upgrade-requests/:id/reject', async (req, res, next) => {
 
 // Reports
 router.get('/reports/payouts/export', reportCtrl.exportPayoutsReport);
+
+// Candidate Assessment review & reassignment (Technical + HR Round)
+router.post('/candidate-assessments/:candidateId/re-exam', candidateAssessmentCtrl.approveReExam);
+router.get('/candidate-assessments', candidateAssessmentCtrl.listAssessments);
+router.get('/candidate-assessments/:candidateId/results', candidateAssessmentCtrl.getCandidateResults);
+router.post('/candidate-assessments/:candidateId/reassign', candidateAssessmentCtrl.reassignTests);
 
 // ── Bulk SMS Sub-Router Compatibility ────────────────────────────────────────
 const bulkSmsRoute = require('../bulk-sms/bulk-sms.routes.js');

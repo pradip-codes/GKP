@@ -98,7 +98,7 @@ router.get('/my-assessments', jwtAuth, async (req, res) => {
          WHERE assignment_id = a.id ORDER BY attempt_number DESC LIMIT 1
        ) latest_attempt ON TRUE
        WHERE a.candidate_id = $1
-       ORDER BY CASE a.assessment_type WHEN 'TECHNICAL' THEN 1 WHEN 'AI_VOICE' THEN 2 ELSE 3 END, a.created_at ASC`,
+       ORDER BY CASE a.assessment_type WHEN 'TECHNICAL' THEN 1 WHEN 'HR_ROUND' THEN 2 WHEN 'AI_VOICE' THEN 3 ELSE 4 END, a.created_at ASC`,
       [employee.candidate_id]
     );
     return res.json({

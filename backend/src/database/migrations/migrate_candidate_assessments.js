@@ -10,7 +10,7 @@ async function migrateCandidateAssessments() {
         id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
         candidate_id UUID NOT NULL REFERENCES employee_candidates(id) ON DELETE CASCADE,
         assessment_type VARCHAR(30) NOT NULL
-          CHECK (assessment_type IN ('TECHNICAL', 'AI_VOICE')),
+          CHECK (assessment_type IN ('TECHNICAL', 'HR_ROUND', 'AI_VOICE')),
         status VARCHAR(20) NOT NULL DEFAULT 'LOCKED'
           CHECK (status IN ('LOCKED', 'ASSIGNED', 'IN_PROGRESS', 'COMPLETED', 'PASSED', 'FAILED')),
         google_form_url TEXT,
@@ -36,13 +36,26 @@ async function migrateCandidateAssessments() {
       ADD COLUMN IF NOT EXISTS category VARCHAR(20)
     `);
 
-    // Repair existing assignment rows whose category is missing/invalid:
+    // Allow the new HR_ROUND assessment type on existing deployments.
+    await query(`
+      ALTER TABLE candidate_assessment_assignments
+      DROP CONSTRAINT IF EXISTS candidate_assessment_assignments_assessment_type_check
+    `);
+
+    await query(`
+      ALTER TABLE candidate_assessment_assignments
+      ADD CONSTRAINT candidate_assessment_assignments_assessment_type_check
+      CHECK (assessment_type IN ('TECHNICAL', 'HR_ROUND', 'AI_VOICE'))
+    `);
+
+    // Repair existing TECHNICAL assignment rows whose category is missing/invalid:
     // HR/Recruiter roles -> 'HR', everything else -> 'BANKING'.
     const { rows: brokenAssignments } = await query(`
       SELECT a.id, c.target_role, c.current_designation, c.offered_designation
       FROM candidate_assessment_assignments a
       JOIN employee_candidates c ON c.id = a.candidate_id
-      WHERE a.category IS NULL OR UPPER(a.category) NOT IN ('BANKING', 'HR')
+      WHERE a.assessment_type = 'TECHNICAL'
+        AND (a.category IS NULL OR UPPER(a.category) NOT IN ('BANKING', 'HR'))
     `);
 
     const BANKING_ROLES = [
@@ -153,6 +166,34 @@ async function migrateCandidateAssessments() {
       logger.info(`[MIGRATION] Assigned missing assessments to ${repaired}/${missingAssignments.length} pre-onboarding candidate(s).`);
     }
 
+    // Backfill the HR Round assignment for candidates that already have a
+    // TECHNICAL assignment but no HR_ROUND row. Locked until Technical passes.
+    const { rowCount: hrBackfilled } = await query(`
+      INSERT INTO candidate_assessment_assignments
+        (candidate_id, assessment_type, status, assigned_at, round_number)
+      SELECT c.id,
+             'HR_ROUND',
+             CASE WHEN latest.status = 'PASSED' THEN 'ASSIGNED' ELSE 'LOCKED' END,
+             NOW(),
+             1
+      FROM employee_candidates c
+      JOIN LATERAL (
+        SELECT status
+        FROM candidate_assessment_assignments
+        WHERE candidate_id = c.id AND assessment_type = 'TECHNICAL'
+        ORDER BY round_number DESC
+        LIMIT 1
+      ) latest ON TRUE
+      WHERE NOT EXISTS (
+        SELECT 1 FROM candidate_assessment_assignments h
+        WHERE h.candidate_id = c.id AND h.assessment_type = 'HR_ROUND'
+      )
+      ON CONFLICT (candidate_id, assessment_type, round_number) DO NOTHING
+    `);
+    if (hrBackfilled) {
+      logger.info(`[MIGRATION] Backfilled HR_ROUND assignment for ${hrBackfilled} candidate(s).`);
+    }
+
     // Technical question bank
     await query(`
       CREATE TABLE IF NOT EXISTS candidate_assessment_questions (
@@ -195,7 +236,7 @@ async function migrateCandidateAssessments() {
         total_questions INTEGER DEFAULT 50,
         correct_answers INTEGER DEFAULT 0,
         score_percentage DECIMAL(5,2),
-        passing_score DECIMAL(5,2) DEFAULT 20,
+        passing_score DECIMAL(5,2) DEFAULT 50,
         status VARCHAR(20) DEFAULT 'IN_PROGRESS',
         started_at TIMESTAMPTZ DEFAULT NOW(),
         submitted_at TIMESTAMPTZ,
@@ -262,6 +303,37 @@ async function migrateCandidateAssessments() {
     await query(` 
       CREATE INDEX IF NOT EXISTS idx_candidate_attempt_assignment
       ON candidate_assessment_attempts(assignment_id)
+    `);
+
+    // Super Admin re-exam approval audit history
+    await query(`
+      ALTER TABLE candidate_assessment_attempts
+      ADD COLUMN IF NOT EXISTS submission_reason VARCHAR(30)
+    `);
+
+    await query(`
+      CREATE TABLE IF NOT EXISTS candidate_assessment_reexam_authorizations (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        candidate_id UUID NOT NULL
+          REFERENCES employee_candidates(id) ON DELETE CASCADE,
+        previous_assignment_id UUID
+          REFERENCES candidate_assessment_assignments(id) ON DELETE SET NULL,
+        new_assignment_id UUID
+          REFERENCES candidate_assessment_assignments(id) ON DELETE SET NULL,
+        assessment_type VARCHAR(30) NOT NULL DEFAULT 'TECHNICAL',
+        round_number INTEGER NOT NULL,
+        approved_by UUID NOT NULL
+          REFERENCES users(id) ON DELETE RESTRICT,
+        reason TEXT NOT NULL,
+        approved_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `);
+
+    await query(`
+      CREATE INDEX IF NOT EXISTS
+      idx_candidate_reexam_candidate
+      ON candidate_assessment_reexam_authorizations(candidate_id, approved_at DESC)
     `);
 
     logger.info('[Migration] Candidate assessment schema ready.');
