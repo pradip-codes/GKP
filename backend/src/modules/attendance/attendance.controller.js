@@ -93,6 +93,7 @@ const saveTasks = async (req, res) => {
     const result = await service.saveTasks({
       reqUser: req.user,
       tasks,
+      ipAddress: req.ip || null,
     });
     return success(res, result, 'Tasks saved successfully');
   } catch (err) {
@@ -123,6 +124,7 @@ const updateTaskStatus = async (req, res) => {
       reqUser: req.user,
       taskId,
       status,
+      ipAddress: req.ip || null,
     });
     return success(res, result, 'Task status updated successfully');
   } catch (err) {

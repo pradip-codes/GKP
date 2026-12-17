@@ -411,7 +411,8 @@ export default function MobileAttendanceVerificationModal({
             #loading { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; color: #94A3B8; font-size: 14px; font-weight: 600; z-index: 10; background: #0F172A; }
             .spin { width: 34px; height: 34px; border: 3px solid rgba(56,189,248,0.25); border-top-color: #38BDF8; border-radius: 50%; animation: r 0.8s linear infinite; }
             @keyframes r { to { transform: rotate(360deg); } }
-            #root { min-height: 100vh; }
+            html, body { height: 100%; width: 100%; }
+            #root { width: 100%; height: 100%; min-height: 100vh; }
           </style>
         </head>
         <body>
@@ -479,8 +480,35 @@ export default function MobileAttendanceVerificationModal({
                 onUserCancel: () => post({ type: 'LIVENESS_CANCEL' }),
               });
 
-              createRoot(document.getElementById('root')).render(el);
+              // Error boundary: a render crash inside the liveness UI is reported instead of leaving a blank screen
+              class LivenessBoundary extends React.Component {
+                constructor(p) { super(p); this.state = { err: null }; }
+                static getDerivedStateFromError(err) { return { err }; }
+                componentDidCatch(err, info) {
+                  log('render crash: ' + (err && err.message) + ' | ' + String((info && info.componentStack) || '').slice(0, 300));
+                  fail('Face verification screen crashed: ' + ((err && err.message) || err));
+                }
+                render() { return this.state.err ? null : this.props.children; }
+              }
+
+              createRoot(document.getElementById('root')).render(React.createElement(LivenessBoundary, null, el));
               setTimeout(() => { const l = document.getElementById('loading'); if (l) l.style.display = 'none'; }, 800);
+
+              // Diagnostics for ~20s: what the liveness UI is actually showing (text, video state, size)
+              let ticks = 0;
+              const diag = setInterval(() => {
+                ticks++;
+                try {
+                  const root = document.getElementById('root');
+                  const v = document.querySelector('video');
+                  const txt = ((root && root.innerText) || '').replace(/\\s+/g, ' ').trim().slice(0, 160);
+                  log('ui t=' + (ticks * 2) + 's nodes=' + (root ? root.getElementsByTagName('*').length : 0)
+                    + ' root=' + (root ? root.offsetWidth + 'x' + root.offsetHeight : '-')
+                    + ' video=' + (v ? (v.videoWidth + 'x' + v.videoHeight + ' rs=' + v.readyState + ' paused=' + v.paused + ' box=' + v.offsetWidth + 'x' + v.offsetHeight) : 'none')
+                    + ' text="' + txt + '"');
+                } catch (e) { log('diag error ' + e.message); }
+                if (ticks >= 10) clearInterval(diag);
+              }, 2000);
             } catch (err) {
               fail('Failed to load face verification module: ' + (err && err.message ? err.message : err));
             }
@@ -490,6 +518,48 @@ export default function MobileAttendanceVerificationModal({
       </html>
     `;
   };
+
+  // Face liveness needs the whole screen on phones: inside the small 420px box the camera/oval
+  // was not visible, so the user could never fit the face and AWS timed out ("face to match oval").
+  if (visible && step === 'LIVENESS_STREAM' && providerSessionId) {
+    return (
+      <Modal visible={visible} animationType="fade" transparent={false} onRequestClose={onClose}>
+        <SafeAreaView style={{ flex: 1, backgroundColor: '#0F172A' }}>
+          <View style={styles.livenessHeader}>
+            <Text style={styles.livenessTitle}>
+              {actionType === 'CHECK_IN' ? 'Face Verification to Start Work' : 'Face Verification to End Work'}
+            </Text>
+            <TouchableOpacity onPress={onClose} style={styles.livenessCloseBtn}>
+              <Text style={styles.livenessCloseText}>Cancel</Text>
+            </TouchableOpacity>
+          </View>
+          <Text style={styles.livenessHint}>Hold the phone at eye level and move closer until your face fills the oval.</Text>
+          <View style={{ flex: 1 }}>
+              <WebView
+                originWhitelist={['*']}
+                source={{ html: generateLivenessHtml(), baseUrl: 'https://gharkapaisa.in' }}
+                onMessage={handleWebViewMessage}
+                style={{ flex: 1, alignSelf: 'stretch', width: '100%', backgroundColor: '#0F172A' }}
+                javaScriptEnabled={true}
+                domStorageEnabled={true}
+                mediaPlaybackRequiresUserAction={false}
+                allowsInlineMediaPlayback={true}
+                mediaCapturePermissionGrantType="grant"
+                androidLayerType="hardware"
+                startInLoadingState={true}
+                renderLoading={() => (
+                  <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#0F172A' }}>
+                    <ActivityIndicator size="large" color="#38BDF8" />
+                    <Text style={{ color: '#94A3B8', marginTop: 10, fontWeight: '600' }}>Loading secure face verification…</Text>
+                  </View>
+                )}
+                onError={(e) => handleVerificationFailure('Camera challenge failed to load. Please check your connection and try again.', 'WEBVIEW_ERROR')}
+              />
+          </View>
+        </SafeAreaView>
+      </Modal>
+    );
+  }
 
   return (
     <Modal visible={visible} animationType="slide" transparent={true} onRequestClose={onClose}>
@@ -518,28 +588,7 @@ export default function MobileAttendanceVerificationModal({
 
           {/* Camera / WebView Area */}
           <View style={styles.previewBox}>
-            {step === 'LIVENESS_STREAM' && providerSessionId ? (
-              <WebView
-                originWhitelist={['*']}
-                source={{ html: generateLivenessHtml(), baseUrl: 'https://gharkapaisa.in' }}
-                onMessage={handleWebViewMessage}
-                style={{ flex: 1, width: '100%' }}
-                javaScriptEnabled={true}
-                domStorageEnabled={true}
-                mediaPlaybackRequiresUserAction={false}
-                allowsInlineMediaPlayback={true}
-                mediaCapturePermissionGrantType="grant"
-                androidLayerType="hardware"
-                startInLoadingState={true}
-                renderLoading={() => (
-                  <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#0F172A' }}>
-                    <ActivityIndicator size="large" color="#38BDF8" />
-                    <Text style={{ color: '#94A3B8', marginTop: 10, fontWeight: '600' }}>Loading secure face verification…</Text>
-                  </View>
-                )}
-                onError={(e) => handleVerificationFailure('Camera challenge failed to load. Please check your connection and try again.', 'WEBVIEW_ERROR')}
-              />
-            ) : (
+            {(
               <View style={styles.placeholderBox}>
                 {(loading || step === 'VERIFYING') ? (
                   <ActivityIndicator size="large" color="#38BDF8" style={{ marginBottom: 12 }} />
@@ -665,6 +714,36 @@ export default function MobileAttendanceVerificationModal({
 }
 
 const styles = StyleSheet.create({
+  livenessHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 12
+  },
+  livenessTitle: {
+    color: '#F8FAFC',
+    fontSize: 16,
+    fontWeight: '800',
+    flex: 1,
+    marginRight: 12
+  },
+  livenessCloseBtn: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 10,
+    backgroundColor: '#1E293B'
+  },
+  livenessCloseText: {
+    color: '#F8FAFC',
+    fontWeight: '700'
+  },
+  livenessHint: {
+    color: '#94A3B8',
+    fontSize: 12.5,
+    paddingHorizontal: 16,
+    paddingBottom: 8
+  },
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(15, 23, 42, 0.75)',

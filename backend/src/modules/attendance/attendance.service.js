@@ -1204,7 +1204,7 @@ const getMySummary = async ({ reqUser, month, year }) => {
 /**
  * Save today's tasks for an employee
  */
-const saveTasks = async ({ reqUser, tasks }) => {
+const saveTasks = async ({ reqUser, tasks, ipAddress = null }) => {
   const employeeId = await resolveEmployeeId(reqUser);
   if (!employeeId) {
     throw new Error('Employee not found');
@@ -1252,7 +1252,7 @@ const saveTasks = async ({ reqUser, tasks }) => {
     user_id: reqUser.id,
     action: 'ATTENDANCE_TASKS_SAVED',
     details: `Saved ${tasks.length} tasks for attendance ${attendance.id}`,
-    ip_address: req.ip,
+    ip_address: ipAddress,
   });
 
   return { success: true, attendance_id: attendance.id, task_count: tasks.length };
@@ -1349,7 +1349,7 @@ const getTodayTasks = async ({ reqUser }) => {
 /**
  * Update task status
  */
-const updateTaskStatus = async ({ reqUser, taskId, status }) => {
+const updateTaskStatus = async ({ reqUser, taskId, status, ipAddress = null }) => {
   const employeeId = await resolveEmployeeId(reqUser);
   if (!employeeId) {
     throw new Error('Employee not found');
@@ -1383,7 +1383,7 @@ const updateTaskStatus = async ({ reqUser, taskId, status }) => {
     user_id: reqUser.id,
     action: 'ATTENDANCE_TASK_STATUS_UPDATED',
     details: `Updated task ${taskId} status to ${normalizedStatus}`,
-    ip_address: req.ip,
+    ip_address: ipAddress,
   });
 
   return { success: true, task_id: taskId, status: normalizedStatus.toUpperCase() };
