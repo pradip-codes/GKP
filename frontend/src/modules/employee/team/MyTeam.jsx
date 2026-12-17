@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useTheme } from '../../../contexts/ThemeContext';
 import { FaArrowLeft, FaSyncAlt } from 'react-icons/fa';
 import api from '../../../services/api';
+import FullTeamSection from './FullTeamSection';
 
 const LEVEL_LABELS = {
   ALL: 'All Members',
@@ -212,6 +213,8 @@ export default function MyTeam() {
   const [seniorManagerTeamLeaders, setSeniorManagerTeamLeaders] = useState([]);
   const [seniorManagerTcs, setSeniorManagerTcs] = useState([]);
   const [selectedSeniorManagerTl, setSelectedSeniorManagerTl] = useState(null);
+  // Everyone below the logged-in supervisor at every level (from /employee/team → downline)
+  const [downline, setDownline] = useState([]);
 
   const [isMobile, setIsMobile] = useState(
     typeof window !== 'undefined' ? window.innerWidth < 768 : false
@@ -271,6 +274,8 @@ export default function MyTeam() {
       setTargetConfigured(Boolean(data.daily_target_configured));
 
       setIsManagerView(Boolean(data.is_manager_view));
+      // Drill-down responses don't carry the downline — keep the last full list.
+      if (Array.isArray(data.downline)) setDownline(data.downline);
       setIsSeniorManagerView(Boolean(data.is_senior_manager_view));
 
       if (
@@ -820,6 +825,7 @@ export default function MyTeam() {
               )}
             </>
           )}
+          <FullTeamSection members={downline} C={C} isMobile={isMobile} />
         </div>
       </div>
     );
@@ -1218,6 +1224,7 @@ export default function MyTeam() {
               )}
             </>
           )}
+          <FullTeamSection members={downline} C={C} isMobile={isMobile} />
         </div>
       </div>
     );
@@ -1590,6 +1597,7 @@ export default function MyTeam() {
               </div>
             </>
           )}
+          <FullTeamSection members={downline} C={C} isMobile={isMobile} />
         </div>
       </div>
     );
@@ -2043,6 +2051,7 @@ export default function MyTeam() {
             </div>
           )}
         </div>
+        <FullTeamSection members={downline} C={C} isMobile={isMobile} />
       </div>
     </div>
   );

@@ -1734,6 +1734,119 @@ router.get('/team', async (req, res, next) => {
       });
     };
 
+
+    // --------------------------------------------------
+    // FULL DOWNLINE: every employee below the logged-in employee at any level
+    // (e.g. Senior Manager -> Managers, Team Leaders, Telecallers). Walks the
+    // reporting chain recursively, so a TC linked only to a TL that reports to
+    // a Manager under this Senior Manager is still included.
+    // --------------------------------------------------
+    const fetchFullDownline = async () => {
+      try {
+        const { rows } = await query(
+          `WITH RECURSIVE ah AS (
+             SELECT DISTINCT ON (h.employee_id)
+               h.employee_id, h.hierarchy_level, h.branch_head_id,
+               h.senior_manager_id, h.manager_id, h.team_leader_id
+             FROM employee_hierarchy h
+             WHERE h.is_active = true
+             ORDER BY h.employee_id, h.updated_at DESC NULLS LAST
+           ),
+           down AS (
+             SELECT ah.employee_id, ah.hierarchy_level, ah.branch_head_id, ah.senior_manager_id,
+                    ah.manager_id, ah.team_leader_id, 1 AS depth
+             FROM ah
+             WHERE ah.employee_id <> $1::uuid
+               AND $1::uuid IN (ah.branch_head_id, ah.senior_manager_id, ah.manager_id, ah.team_leader_id)
+             UNION
+             SELECT c.employee_id, c.hierarchy_level, c.branch_head_id, c.senior_manager_id,
+                    c.manager_id, c.team_leader_id, d.depth + 1
+             FROM ah c
+             JOIN down d ON d.employee_id IN (c.branch_head_id, c.senior_manager_id, c.manager_id, c.team_leader_id)
+             WHERE c.employee_id <> $1::uuid AND d.depth < 6
+           ),
+           members AS (
+             SELECT DISTINCT ON (employee_id) *
+             FROM down
+             ORDER BY employee_id, depth
+           ),
+           attendance_day AS (
+             SELECT DISTINCT ON (a.employee_id)
+               a.employee_id, a.status, a.check_in_time, a.check_out_time
+             FROM employee_attendance a
+             WHERE a.attendance_date = $2::date
+             ORDER BY a.employee_id, a.check_in_time DESC NULLS LAST
+           ),
+           tasks_day AS (
+             SELECT t.employee_id,
+                    COUNT(*)::int AS assigned_tasks,
+                    COUNT(*) FILTER (WHERE LOWER(t.status) = 'completed')::int AS completed_tasks
+             FROM employee_tasks t
+             WHERE t.task_date = $2::date
+             GROUP BY t.employee_id
+           ),
+           -- Cumulative completed count submitted at each checkpoint (12 PM / 4 PM / 6 PM)
+           checkpoint_day AS (
+             SELECT p.employee_id,
+                    SUM(p.completed_count) FILTER (WHERE UPPER(p.checkpoint) = '12PM') AS cp_12pm,
+                    SUM(p.completed_count) FILTER (WHERE UPPER(p.checkpoint) = '4PM') AS cp_4pm,
+                    SUM(p.completed_count) FILTER (WHERE UPPER(p.checkpoint) = '6PM') AS cp_6pm
+             FROM employee_task_progress p
+             WHERE p.task_date = $2::date
+             GROUP BY p.employee_id
+           )
+           SELECT
+             e.id,
+             e.full_name,
+             e.employee_id,
+             e.employee_id AS employee_code,
+             e.designation,
+             e.mobile_number,
+             m.hierarchy_level,
+             m.depth,
+             m.branch_head_id,
+             m.senior_manager_id,
+             m.manager_id,
+             m.team_leader_id,
+             cp.cp_12pm,
+             cp.cp_4pm,
+             cp.cp_6pm,
+             sm.full_name AS senior_manager_name,
+             mgr.full_name AS manager_name,
+             tl.full_name AS team_leader_name,
+             COALESCE(a.status, 'NOT_MARKED') AS attendance_status,
+             a.check_in_time,
+             a.check_out_time,
+             COALESCE(t.assigned_tasks, 0)::int AS assigned_tasks,
+             COALESCE(t.completed_tasks, 0)::int AS completed_tasks
+           FROM members m
+           JOIN employees e ON e.id = m.employee_id
+           LEFT JOIN employees sm ON sm.id = m.senior_manager_id
+           LEFT JOIN employees mgr ON mgr.id = m.manager_id
+           LEFT JOIN employees tl ON tl.id = m.team_leader_id
+           LEFT JOIN attendance_day a ON a.employee_id = e.id
+           LEFT JOIN tasks_day t ON t.employee_id = e.id
+           LEFT JOIN checkpoint_day cp ON cp.employee_id = e.id
+           WHERE UPPER(COALESCE(e.employee_status, 'ACTIVE')) = 'ACTIVE'
+           ORDER BY
+             CASE UPPER(COALESCE(m.hierarchy_level, ''))
+               WHEN 'BRANCH_HEAD' THEN 1
+               WHEN 'SENIOR_MANAGER' THEN 2
+               WHEN 'MANAGER' THEN 3
+               WHEN 'TEAM_LEADER' THEN 4
+               WHEN 'TL' THEN 4
+               ELSE 5
+             END,
+             e.full_name ASC`,
+          [empId, selectedDate]
+        );
+        return await attachUpdatedTaskProgress(rows);
+      } catch (downlineErr) {
+        logger.warn('My Team full downline query failed:', downlineErr.message);
+        return [];
+      }
+    };
+
     const { rows: ownHRows } = await query(
       `SELECT
         hierarchy_level,
@@ -2129,7 +2242,8 @@ router.get('/team', async (req, res, next) => {
         team_leaders: teamLeaders,
         team_leader_summary: calculateSummary(teamLeaders),
         telecallers,
-        tc_summary: calculateSummary(telecallers)
+        tc_summary: calculateSummary(telecallers),
+        downline: await fetchFullDownline()
       });
     }
 
@@ -2696,7 +2810,8 @@ router.get('/team', async (req, res, next) => {
         senior_managers: enrichedSeniorManagerRows,
         senior_manager_summary: seniorManagerSummary,
         managers: enrichedManagerRows,
-        manager_summary: managerSummary
+        manager_summary: managerSummary,
+        downline: await fetchFullDownline()
       });
     }
 
@@ -3026,7 +3141,8 @@ router.get('/team', async (req, res, next) => {
     managers,
     manager_summary: calculateManagerSummary(managers),
     team_leaders: teamLeaders,
-    team_leader_summary: calculateManagerSummary(teamLeaders)
+    team_leader_summary: calculateManagerSummary(teamLeaders),
+    downline: await fetchFullDownline()
   });
 }
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 
@@ -3097,6 +3213,7 @@ router.get('/team', async (req, res, next) => {
       designation: designation || hLevel,
       hierarchy_level: hLevel || desgUpper,
       team: await attachUpdatedTaskProgress(teamMembers),
+      downline: isSupervisor ? await fetchFullDownline() : [],
     });
   } catch (err) {
     next(err);
