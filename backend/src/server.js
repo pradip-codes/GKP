@@ -413,6 +413,14 @@ const startServer = async () => {
       logger.warn('admin_bank_assignments category auto migration note:', abaErr.message);
     }
 
+    // Always ensure VKYC Calling Remark column exists on applications & physical_application_details on boot
+    try {
+      await db.query(`ALTER TABLE applications ADD COLUMN IF NOT EXISTS vkyc_calling_remark TEXT`);
+      await db.query(`ALTER TABLE physical_application_details ADD COLUMN IF NOT EXISTS vkyc_calling_remark TEXT`);
+    } catch (vkycRemarkErr) {
+      logger.warn('vkyc_calling_remark auto migration note:', vkycRemarkErr.message);
+    }
+
     // Always ensure LOC/EOC category and remark columns exist on boot
     try {
       const { migrateLocEocCategory } = require('./database/migrations/migrate_loc_eoc_category.js');

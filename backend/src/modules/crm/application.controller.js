@@ -4702,6 +4702,7 @@ const exportApplicationsCSV = async (req, res, next) => {
           COALESCE(NULLIF(a.last_operator_code, ''), NULLIF(pad.last_operator_code, '')) as cureble_operator_code,
           COALESCE(NULLIF(a.sales_operator_code, ''), NULLIF(pad.sales_operator_code, '')) as salas_operator_code,
           COALESCE(NULLIF(a.remark_operator_code, ''), NULLIF(pad.remark_operator_code, '')) as remark_opretor_code,
+          COALESCE(NULLIF(to_jsonb(a)->>'vkyc_calling_remark', ''), NULLIF(to_jsonb(pad)->>'vkyc_calling_remark', '')) as vkyc_calling_remark,
           a.created_at,
           a.partner_id,
           a.submitted_by
@@ -4771,6 +4772,7 @@ const exportApplicationsCSV = async (req, res, next) => {
           NULL as cureble_operator_code,
           NULL as salas_operator_code,
           NULL as remark_opretor_code,
+          NULL as vkyc_calling_remark,
           l.created_at,
           l.partner_id,
           COALESCE(l.created_by, c.created_by) as submitted_by
@@ -4912,7 +4914,8 @@ const exportApplicationsCSV = async (req, res, next) => {
         'Curable Sales Remark',
         'Remark opretor code',
         'Decline reason',
-        'Created date'
+        'Created date',
+        'VKYC Calling Remark'
       ];
 
       const formatCsvField = (val) => {
@@ -4980,7 +4983,8 @@ const exportApplicationsCSV = async (req, res, next) => {
           formatCsvField(curableSalesRemarkVal),
           formatCsvField(row.remark_opretor_code || row.remark_operator_code || 'NA'),
           formatCsvField(declineReason),
-          formatCsvField(row.created_at ? new Date(row.created_at).toLocaleDateString('en-IN') : 'N/A')
+          formatCsvField(row.created_at ? new Date(row.created_at).toLocaleDateString('en-IN') : 'N/A'),
+          formatCsvField(cleanDumpVal(row.vkyc_calling_remark))
         ];
         hdfcLines.push(rowValues.join(','));
       }

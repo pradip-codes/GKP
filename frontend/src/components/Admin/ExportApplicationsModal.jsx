@@ -683,7 +683,8 @@ export default function ExportApplicationsModal({ isOpen, onClose, defaultApplic
         { header: 'Curable Sales Remark', getVal: a => pickCleanDumpVal(a.queryable_sales_remark, a.curable_sales_remark, a.physical_details?.queryable_sales_remark, a.physical_details?.curable_sales_remark) },
         { header: 'Remark opretor code', getVal: a => a.remark_opretor_code || a.remark_operator_code || a.last_operator_code || a.physical_details?.remark_operator_code || a.physical_details?.remark_opretor_code || 'NA' },
         { header: 'Decline reason', getVal: a => a.decline_reason || a.decline_remark || a.offer_decline_reason || a.physical_details?.decline_reason || a.physical_details?.decline_remark || 'NA' },
-        { header: 'Created date', getVal: a => (a.created_at || a.createdAt || a.application_date) ? new Date(a.created_at || a.createdAt || a.application_date).toLocaleDateString('en-IN') : 'N/A' }
+        { header: 'Created date', getVal: a => (a.created_at || a.createdAt || a.application_date) ? new Date(a.created_at || a.createdAt || a.application_date).toLocaleDateString('en-IN') : 'N/A' },
+        { header: 'VKYC Calling Remark', getVal: a => pickCleanDumpVal(a.vkyc_calling_remark, a.physical_details?.vkyc_calling_remark) }
       ];
 
       // ── Bank-wise columns: each selected bank gets the fields of its own
@@ -741,6 +742,7 @@ export default function ExportApplicationsModal({ isOpen, onClose, defaultApplic
             ['Card Approval', a => pickField(a, 'card_approval_stage')],
             ['Card Activation Stage', a => pickField(a, 'card_activation_stage')],
             ['VKYC Executive Code', a => pickField(a, 'vkyc_executive_code')],
+            ['VKYC Calling Remark', a => pickField(a, 'vkyc_calling_remark')],
           ],
           final: [
             ['Final Card Approve', finalStatusOf],

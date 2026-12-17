@@ -38,12 +38,13 @@ const REQUIRED_33_HEADERS = [
   'Curable Sales Remark',
   'Remark opretor code',
   'Decline reason',
-  'Created date'
+  'Created date',
+  'VKYC Calling Remark'
 ];
 
 console.log('--- TEST 1: Specification Header Count and Order ---');
-assert.strictEqual(REQUIRED_33_HEADERS.length, 33, 'Specification must contain exactly 33 headers');
-console.log('✔ Specification has exactly 33 headers');
+assert.strictEqual(REQUIRED_33_HEADERS.length, 34, 'Specification must contain exactly 34 headers');
+console.log('✔ Specification has exactly 34 headers');
 
 // 2. Validate frontend/src/components/Admin/ExportApplicationsModal.jsx
 console.log('\n--- TEST 2: Validate ExportApplicationsModal.jsx Headers ---');
@@ -62,7 +63,7 @@ while ((match = headerRegex.exec(hdfcColDefsMatch[1])) !== null) {
   frontendHeaders.push(match[1]);
 }
 
-assert.strictEqual(frontendHeaders.length, 33, `Frontend HDFC_COL_DEFS must have 33 headers (found ${frontendHeaders.length})`);
+assert.strictEqual(frontendHeaders.length, 34, `Frontend HDFC_COL_DEFS must have 34 headers (found ${frontendHeaders.length})`);
 for (let i = 0; i < REQUIRED_33_HEADERS.length; i++) {
   assert.strictEqual(
     frontendHeaders[i],
@@ -70,7 +71,7 @@ for (let i = 0; i < REQUIRED_33_HEADERS.length; i++) {
     `Frontend header at index ${i} mismatch: expected "${REQUIRED_33_HEADERS[i]}", got "${frontendHeaders[i]}"`
   );
 }
-console.log('✔ Frontend ExportApplicationsModal.jsx defines all 33 headers in exact order, including "IPA STAGE"');
+console.log('✔ Frontend ExportApplicationsModal.jsx defines all 34 headers in exact order, including "IPA STAGE"');
 
 // 3. Validate backend/src/modules/crm/application.controller.js
 console.log('\n--- TEST 3: Validate application.controller.js Backend Headers ---');
@@ -86,7 +87,7 @@ const backendHeaders = backendHdfcMatch[1]
   .map(l => l.trim().replace(/^'|',?$|'$/g, ''))
   .filter(l => l.length > 0);
 
-assert.strictEqual(backendHeaders.length, 33, `Backend hdfcHeaders must have 33 headers (found ${backendHeaders.length})`);
+assert.strictEqual(backendHeaders.length, 34, `Backend hdfcHeaders must have 34 headers (found ${backendHeaders.length})`);
 for (let i = 0; i < REQUIRED_33_HEADERS.length; i++) {
   assert.strictEqual(
     backendHeaders[i],
@@ -94,7 +95,7 @@ for (let i = 0; i < REQUIRED_33_HEADERS.length; i++) {
     `Backend header at index ${i} mismatch: expected "${REQUIRED_33_HEADERS[i]}", got "${backendHeaders[i]}"`
   );
 }
-console.log('✔ Backend application.controller.js defines all 33 headers in exact order, including "IPA STAGE"');
+console.log('✔ Backend application.controller.js defines all 34 headers in exact order, including "IPA STAGE"');
 
 // 4. RFC 4180 Standard CSV Parser for test validation
 function parseCSV(csvString) {
@@ -271,7 +272,17 @@ const getFrontendColDefs = (hideCustomerMobile, isAdminOperator) => [
   },
   { header: 'Remark opretor code', getVal: a => a.remark_opretor_code || a.remark_operator_code || a.last_operator_code || a.physical_details?.remark_operator_code || a.physical_details?.remark_opretor_code || 'NA' },
   { header: 'Decline reason', getVal: a => a.decline_reason || a.decline_remark || a.offer_decline_reason || a.physical_details?.decline_reason || a.physical_details?.decline_remark || 'NA' },
-  { header: 'Created date', getVal: a => (a.created_at || a.createdAt || a.application_date) ? new Date(a.created_at || a.createdAt || a.application_date).toLocaleDateString('en-IN') : 'N/A' }
+  { header: 'Created date', getVal: a => (a.created_at || a.createdAt || a.application_date) ? new Date(a.created_at || a.createdAt || a.application_date).toLocaleDateString('en-IN') : 'N/A' },
+  { header: 'VKYC Calling Remark', getVal: a => {
+      for (const val of [a.vkyc_calling_remark, a.physical_details?.vkyc_calling_remark]) {
+        if (val !== undefined && val !== null) {
+          const clean = String(val).trim();
+          if (clean !== '' && clean.toUpperCase() !== 'NA' && clean.toUpperCase() !== 'N/A') return clean;
+        }
+      }
+      return 'NA';
+    }
+  }
 ];
 
 // Mock test applications covering edge cases
@@ -369,22 +380,22 @@ assert.strictEqual(parsedFrontend.length, mockApplications.length + 1, `CSV must
 
 // Validate header row
 const parsedHeader = parsedFrontend[0];
-assert.strictEqual(parsedHeader.length, 33, `Header row must have exactly 33 columns (got ${parsedHeader.length})`);
-for (let i = 0; i < 33; i++) {
+assert.strictEqual(parsedHeader.length, 34, `Header row must have exactly 34 columns (got ${parsedHeader.length})`);
+for (let i = 0; i < 34; i++) {
   assert.strictEqual(parsedHeader[i], REQUIRED_33_HEADERS[i], `Header column ${i} mismatch`);
 }
-console.log('✔ Header row parsed successfully with exactly 33 matching columns');
+console.log('✔ Header row parsed successfully with exactly 34 matching columns');
 
 // Validate data rows
 for (let r = 1; r < parsedFrontend.length; r++) {
   const row = parsedFrontend[r];
   assert.strictEqual(
     row.length,
-    33,
-    `Data row ${r} must have exactly 33 fields (got ${row.length}). Values: ${JSON.stringify(row)}`
+    34,
+    `Data row ${r} must have exactly 34 fields (got ${row.length}). Values: ${JSON.stringify(row)}`
   );
 }
-console.log(`✔ All ${mockApplications.length} data rows have exactly 33 fields, even with commas, quotes, nulls, and newlines!`);
+console.log(`✔ All ${mockApplications.length} data rows have exactly 34 fields, even with commas, quotes, nulls, and newlines!`);
 
 // Assert row 1 Curable Remark and Curable Sales Remark values are mapped accurately (not shadowed by user_remark/sales_operator_code)
 assert.strictEqual(parsedFrontend[1][24], 'DIGITAL SOLVED', 'Curable Remark column (idx 24) must output saved queryable_remark');
@@ -402,7 +413,7 @@ const maskedColDefs = getFrontendColDefs(true, true); // hideMobile = true, isOp
 const maskedVals = maskedColDefs.map(c => formatCsvCell(c.getVal(mockApplications[0])));
 const maskedRow = parseCSV(maskedVals.join(','))[0];
 
-assert.strictEqual(maskedRow.length, 33);
+assert.strictEqual(maskedRow.length, 34);
 assert.strictEqual(maskedRow[2], 'XXXXXX3210', `Mobile number must be masked with last 4 digits (got ${maskedRow[2]})`);
 assert.strictEqual(maskedRow[4], 'XXXXX1234X', `PAN number must be masked as XXXXX1234X (got ${maskedRow[4]})`);
 console.log('✔ Masking verified for Mobile (XXXXXX3210) and PAN (XXXXX1234X)');

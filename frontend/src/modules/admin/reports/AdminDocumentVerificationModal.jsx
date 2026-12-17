@@ -3234,6 +3234,21 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
                           </div>
                         </div>
                       )}
+
+                      {/* 9. VKYC CALLING REMARK (KYC Operator ONLY) */}
+                      {isKycOperator && (
+                        <div>
+                          <label style={{ fontSize: '12px', fontWeight: 800, color: '#334155', display: 'block', marginBottom: '6px', textTransform: 'uppercase' }}>9. VKYC CALLING REMARK</label>
+                          <textarea
+                            rows={3}
+                            disabled={!canEditRemark}
+                            value={vkycCallingRemark}
+                            onChange={(e) => setVkycCallingRemark(e.target.value)}
+                            placeholder="Enter VKYC calling remark..."
+                            style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px', fontWeight: 600, background: !canEditRemark ? '#f8fafc' : '#fff', resize: 'vertical', fontFamily: 'inherit' }}
+                          />
+                        </div>
+                      )}
                     </>
                   ) : isTataCobrandHdfc ? (
                     /* 🆃 TATA CO-BRAND HDFC WORKFLOW */
