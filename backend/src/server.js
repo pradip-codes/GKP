@@ -846,6 +846,18 @@ const startServer = async () => {
       };
       runAccountScheduler();
       setInterval(runAccountScheduler, 60 * 1000);
+
+      // Overtime: wallet credit for every full hour worked after shift end (every 5 minutes and on startup)
+      const runOvertimeCredits = async () => {
+        try {
+          const { processOvertimeWalletCredits } = require('./modules/attendance/overtime-wallet.service.js');
+          await processOvertimeWalletCredits();
+        } catch (err) {
+          logger.error('Overtime wallet credit job error:', err.message);
+        }
+      };
+      runOvertimeCredits();
+      setInterval(runOvertimeCredits, 5 * 60 * 1000);
     });
   } catch (err) {
     logger.error('Failed to start server due to database connectivity issue:', err);

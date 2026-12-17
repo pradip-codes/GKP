@@ -113,6 +113,7 @@ const getTransactions = async (req, res, next) => {
       query(`
         SELECT wl.*, 
                COALESCE(
+                 CASE WHEN wl.transaction_type::text = 'OVERTIME_BONUS' THEN wl.reference_number END,
                  a.app_number, 
                  CASE 
                    WHEN wl.reference_number ILIKE 'APP-%' OR wl.reference_number ILIKE 'GKP-%' OR wl.reference_number ILIKE 'LEAD-%' 
@@ -123,12 +124,14 @@ const getTransactions = async (req, res, next) => {
                  END
                ) as app_number, 
                COALESCE(
+                 CASE WHEN wl.transaction_type::text = 'OVERTIME_BONUS' THEN wl.description END,
                  c.full_name, 
                  ld.customer_name, 
                  SUBSTRING(wl.description FROM 'for (?:customer )?([A-Za-z ]+)'),
                  'Customer Applicant'
                ) as customer_name, 
                 COALESCE(
+                   CASE WHEN wl.transaction_type::text = 'OVERTIME_BONUS' THEN 'Overtime Pay' END,
                    p.name, 
                    p2.name,
                    SUBSTRING(wl.description FROM 'Product: ([A-Za-z0-9 ]+)'), 
