@@ -20,7 +20,8 @@ export default function TaskRow({
   onDelete,
   disabled = false
 }) {
-  const isCarried = !!task.carried_from_date || (task.carry_count && task.carry_count > 0);
+  // Must be a real boolean: `carry_count && …` yields 0 for carry_count = 0, and React renders that 0 on screen
+  const isCarried = Boolean(task.carried_from_date) || Number(task.carry_count || 0) > 0;
 
   const formatCarriedDate = (dateStr) => {
     if (!dateStr) return 'earlier';

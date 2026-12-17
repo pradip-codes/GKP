@@ -430,7 +430,7 @@ export default function OperationalQueueScreen() {
               <Text style={styles.emptyTitle}>{i18n.t('op_queue.operational_queue_empty','Operational Queue Empty')} </Text>
               <Text style={styles.emptyText}>
                 {(activeQueueTab === 'KYC' || opIdentity.includes('KYC'))
-                  ? 'No HDFC Bank applications with a valid VKYC link match your active filters.'
+                  ? 'No HDFC applications with Final Card Approve In Process and Current Stage Pending for Bio KYC or VKYC/SVKYC match your active filters.'
                   : `${i18n.t('op_queue.no_applications_currently_match_your_assigned_wo','No applications currently match your assigned workspace filters.')} `}
               </Text>
             </View>
