@@ -2496,7 +2496,6 @@ const listApplications = async (req, res, next) => {
           NULLIF(a.last_operated_at::text, '') as last_operated_at,
           COALESCE(NULLIF(a.last_operator_name, ''), NULLIF(a.last_operator_code, ''), 'Not Assigned') as currently_working_by,
           COALESCE(a.sales_claimed_by, pad.sales_claimed_by, '') as sales_claimed_by,
-        ${kycLinkValueSQL} as vkyc_link,
           COALESCE(a.sales_claimed_by_name, pad.sales_claimed_by_name, '') as sales_claimed_by_name,
           COALESCE(a.sales_claimed_by_code, pad.sales_claimed_by_code, '') as sales_claimed_by_code,
           NULLIF(COALESCE(a.sales_claimed_at::text, pad.sales_claimed_at::text, ''), '') as sales_claimed_at,
