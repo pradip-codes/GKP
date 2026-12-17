@@ -1,4 +1,6 @@
 const fs = require('fs');
+// Treat blank / None / NA as empty so the export never mixes in an unrelated fallback field
+const cleanStage = (v) => { const s = String(v ?? '').trim(); return (!s || ['none', 'na', 'n/a', 'null'].includes(s.toLowerCase())) ? '' : s; };
 const path = require('path');
 const assert = require('assert');
 
@@ -224,8 +226,8 @@ const getFrontendColDefs = (hideCustomerMobile, isAdminOperator) => [
     }
   },
   { header: 'Dispatch status', getVal: a => a.dispatch_status || a.physical_details?.dispatch_status || 'NA' },
-  { header: 'Final status form bank', getVal: a => a.final_status || a.physical_details?.final_status || a.bank_current_lead_status || a.physical_details?.bank_current_lead_status || 'NA' },
-  { header: 'Final card approval', getVal: a => a.final_card_approval || a.card_approval_stage || a.card_approval_status || a.digital_card_issued || a.card_activation_stage || a.physical_details?.final_card_approval || a.physical_details?.card_approval_stage || 'NA' },
+  { header: 'Final status form bank', getVal: a => cleanStage(a.final_card_approve_status) || cleanStage(a.physical_details?.final_status) || cleanStage(a.final_status) || 'NA' }, // Final form → FINAL CARD APPROVE (same value the KYC / Card Activation panels filter on)
+  { header: 'Final card approval', getVal: a => cleanStage(a.card_approval_stage) || cleanStage(a.physical_details?.card_approval_stage) || 'NA' }, // Application Remark & Stage Tracking → Card Approval stage only
   { header: 'User remark', getVal: a => {
       const raw = a.user_remark || a.notes || a.user_notes || a.operational_remarks || a.physical_details?.user_remark || '';
       const clean = String(raw).trim();

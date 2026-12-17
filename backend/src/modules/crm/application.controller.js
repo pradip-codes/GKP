@@ -24,6 +24,16 @@ const {
   invalidateApplicationsCache
 } = require('../../services/applicationCache.service');
 
+const KYC_URL_REGEX_SQL = `'^https?://[^[:space:]]+$'`;
+const kycLinkValueSQL = `(CASE
+  WHEN TRIM(COALESCE(to_jsonb(a)->>'vkyc_link', '')) ~* ${KYC_URL_REGEX_SQL} THEN TRIM(to_jsonb(a)->>'vkyc_link')
+  WHEN TRIM(COALESCE(a.vkyc_url, '')) ~* ${KYC_URL_REGEX_SQL} THEN TRIM(a.vkyc_url)
+  WHEN TRIM(COALESCE(pad.vkyc_url, '')) ~* ${KYC_URL_REGEX_SQL} THEN TRIM(pad.vkyc_url)
+  WHEN TRIM(COALESCE(a.metadata->>'vkyc_url', '')) ~* ${KYC_URL_REGEX_SQL} THEN TRIM(a.metadata->>'vkyc_url')
+  WHEN TRIM(COALESCE(a.metadata->>'vkyc_link', '')) ~* ${KYC_URL_REGEX_SQL} THEN TRIM(a.metadata->>'vkyc_link')
+  ELSE ''
+END)`;
+
 // Helper to determine strictly if an application belongs to HDFC Bank Credit Card (and not LOC/EOC)
 const isHdfcCreditCardApp = (app, pRow) => {
   if (!app) return false;
@@ -2160,29 +2170,10 @@ const listApplications = async (req, res, next) => {
       finalStatusOperatorFilterSQL = ` ${baseBankAccessFilterSQL} AND ${eligibleDispatchFilter} AND ${inProcessFinalStatusFilter}`;
     }
 
-    // ── Card Activation: ONLY HDFC credit-card applications whose Final Card Approve (Bank Remark & Final Status) is approved ──
+    // ── Card Activation: ONLY HDFC Bank (f0b5742d-f04d-4a91-b162-6009ddf6e345) credit-card applications whose Final Card Approve is approved ──
     let cardActivationFilterSQL = '';
     if (isCardActivationUser && req.user?.id) {
-      const cardActivationHdfcBankIdsSQL = `(
-        SELECT hdfc_bank.id
-        FROM banks hdfc_bank
-        WHERE (
-          LOWER(COALESCE(hdfc_bank.short_code, '')) LIKE '%hdfc%'
-          OR LOWER(COALESCE(hdfc_bank.name, '')) LIKE '%hdfc%'
-        )
-        AND LOWER(COALESCE(hdfc_bank.name, '')) NOT LIKE '%tata%'
-        AND LOWER(COALESCE(hdfc_bank.short_code, '')) NOT LIKE '%tata%'
-      )`;
-      const cardActivationHdfcScopeSQL = `(
-        (
-          combined.bank_id IN ${cardActivationHdfcBankIdsSQL}
-          OR combined.bank_id = 'f0b5742d-f04d-4a91-b162-6009ddf6e345'::uuid
-          OR LOWER(COALESCE(combined.bank_name, '')) LIKE '%hdfc%'
-          OR LOWER(COALESCE(combined.bank_code, '')) LIKE '%hdfc%'
-        )
-        AND LOWER(COALESCE(combined.bank_name, '')) NOT LIKE '%tata%'
-        AND LOWER(COALESCE(combined.bank_code, '')) NOT LIKE '%tata%'
-      )`;
+      const cardActivationHdfcScopeSQL = `(combined.bank_id = 'f0b5742d-f04d-4a91-b162-6009ddf6e345'::uuid)`;
       const cardActivationApprovedSQL = `(
         LOWER(TRIM(COALESCE(combined.final_card_approve_status, ''))) IN ('approve', 'approved', 'final card approve', 'final card approved')
         AND LOWER(TRIM(COALESCE(combined.card_activation_stage, ''))) NOT IN ('transaction active', 'v+ active')
@@ -2300,16 +2291,7 @@ const listApplications = async (req, res, next) => {
       curableOperatorFilterSQL = ` AND ${isDeclineCaseSQL} AND ${creditCardAppSQL} AND ${hdfcBankScopeSQL} AND ${curableCondition}`;
     }
 
-    // ── KYC Operator: ONLY HDFC Bank applications that have a valid VKYC link ──
-    const kycUrlRegexSQL = `'^https?://[^[:space:]]+$'`;
-    const kycLinkValueSQL = `(CASE
-      WHEN TRIM(COALESCE(to_jsonb(a)->>'vkyc_link', '')) ~* ${kycUrlRegexSQL} THEN TRIM(to_jsonb(a)->>'vkyc_link')
-      WHEN TRIM(COALESCE(a.vkyc_url, '')) ~* ${kycUrlRegexSQL} THEN TRIM(a.vkyc_url)
-      WHEN TRIM(COALESCE(pad.vkyc_url, '')) ~* ${kycUrlRegexSQL} THEN TRIM(pad.vkyc_url)
-      WHEN TRIM(COALESCE(a.metadata->>'vkyc_url', '')) ~* ${kycUrlRegexSQL} THEN TRIM(a.metadata->>'vkyc_url')
-      WHEN TRIM(COALESCE(a.metadata->>'vkyc_link', '')) ~* ${kycUrlRegexSQL} THEN TRIM(a.metadata->>'vkyc_link')
-      ELSE ''
-    END)`;
+    // ── KYC Operator: ONLY HDFC Bank applications with eligible KYC stage ──
     let kycOperatorFilterSQL = '';
     if (isKycOperatorUser && req.user?.id) {
       const kycHdfcBankScopeSQL = `(
@@ -2317,7 +2299,13 @@ const listApplications = async (req, res, next) => {
         OR LOWER(COALESCE(combined.bank_name, '')) LIKE '%hdfc%'
         OR LOWER(COALESCE(combined.bank_code, '')) LIKE '%hdfc%'
       )`;
-      kycOperatorFilterSQL = ` ${baseBankAccessFilterSQL} AND ${kycHdfcBankScopeSQL} AND (COALESCE(combined.vkyc_link, '') <> '')`;
+      // KYC queue: FINAL CARD APPROVE = in process AND CURRENT STAGE = Pending for Bio KYC / Pending for VKYC/SVKYC
+      const kycEligibleStageSQL = `(
+        LOWER(TRIM(COALESCE(combined.final_card_approve_status, ''))) IN ('in process', 'in_process', 'inprocess')
+        AND LOWER(TRIM(COALESCE(combined.in_process_stage, ''))) LIKE '%pending%'
+        AND (LOWER(TRIM(COALESCE(combined.in_process_stage, ''))) LIKE '%bio%' OR LOWER(TRIM(COALESCE(combined.in_process_stage, ''))) LIKE '%vkyc%')
+      )`;
+      kycOperatorFilterSQL = ` ${baseBankAccessFilterSQL} AND ${kycHdfcBankScopeSQL} AND ${kycEligibleStageSQL}`;
     }
 
     if (!isPartnerOrTeam && !isSuperAdmin && req.user?.id) {
@@ -2707,6 +2695,7 @@ const listApplications = async (req, res, next) => {
         COALESCE(a.process_type, a.source, 'lead_punching') as process_by, COALESCE(p.operation_head_id, b.operation_head_id) as operation_head_id, p.name as product_name, p.category::text as category, COALESCE(p.sub_category, (a.metadata->>'product_type')) as sub_category, a.created_at, COALESCE(NULLIF(b.short_code, ''), NULLIF(a.metadata->>'bank_code', ''), NULLIF(a.metadata->>'bankCode', '')) as bank_code, COALESCE(NULLIF(b.name, ''), NULLIF(a.metadata->>'bank_name', ''), NULLIF(a.metadata->>'bankName', '')) as bank_name, a.bank_remark, COALESCE(NULLIF(a.pan_check, ''), NULLIF(pad.pan_check, ''), 'no') as pan_check, COALESCE(NULLIF(a.bank_current_lead_status, ''), NULLIF(pad.bank_current_lead_status, ''), 'None') as bank_current_lead_status, COALESCE(NULLIF(a.requery_date::text, ''), NULLIF(pad.requery_date::text, '')) as requery_date,
         COALESCE(NULLIF(a.final_status, ''), NULLIF(pad.final_status, '')) as final_status,
         CASE WHEN pad.application_id IS NOT NULL THEN COALESCE(NULLIF(pad.final_status, ''), '') ELSE COALESCE(NULLIF(a.final_status, ''), '') END as final_card_approve_status,
+        COALESCE(NULLIF(to_jsonb(a)->>'in_process_stage', ''), NULLIF(to_jsonb(pad)->>'in_process_stage', '')) as in_process_stage,
         COALESCE(NULLIF(a.card_approval_stage, ''), NULLIF(pad.card_approval_stage, '')) as card_approval_stage,
         COALESCE(NULLIF(to_jsonb(a)->>'card_activation_stage', ''), NULLIF(to_jsonb(pad)->>'card_activation_stage', '')) as card_activation_stage,
         COALESCE(NULLIF(a.decline_reason, ''), NULLIF(pad.decline_reason, '')) as decline_reason,
@@ -2799,6 +2788,7 @@ const listApplications = async (req, res, next) => {
         COALESCE(a.process_type, a.source, 'lead_punching') as process_by, COALESCE(p.operation_head_id, b.operation_head_id) as operation_head_id, p.name as product_name, p.category::text as category, COALESCE(p.sub_category, (a.metadata->>'product_type')) as sub_category, a.created_at, COALESCE(NULLIF(b.short_code, ''), NULLIF(a.metadata->>'bank_code', ''), NULLIF(a.metadata->>'bankCode', '')) as bank_code, COALESCE(NULLIF(b.name, ''), NULLIF(a.metadata->>'bank_name', ''), NULLIF(a.metadata->>'bankName', '')) as bank_name, a.bank_remark, COALESCE(NULLIF(a.pan_check, ''), NULLIF(pad.pan_check, ''), 'no') as pan_check, COALESCE(NULLIF(a.bank_current_lead_status, ''), NULLIF(pad.bank_current_lead_status, ''), 'None') as bank_current_lead_status, COALESCE(NULLIF(a.requery_date::text, ''), NULLIF(pad.requery_date::text, '')) as requery_date,
         COALESCE(NULLIF(a.final_status, ''), NULLIF(pad.final_status, '')) as final_status,
         CASE WHEN pad.application_id IS NOT NULL THEN COALESCE(NULLIF(pad.final_status, ''), '') ELSE COALESCE(NULLIF(a.final_status, ''), '') END as final_card_approve_status,
+        COALESCE(NULLIF(to_jsonb(a)->>'in_process_stage', ''), NULLIF(to_jsonb(pad)->>'in_process_stage', '')) as in_process_stage,
         COALESCE(NULLIF(a.card_approval_stage, ''), NULLIF(pad.card_approval_stage, '')) as card_approval_stage,
         COALESCE(NULLIF(to_jsonb(a)->>'card_activation_stage', ''), NULLIF(to_jsonb(pad)->>'card_activation_stage', '')) as card_activation_stage,
         COALESCE(NULLIF(a.decline_reason, ''), NULLIF(pad.decline_reason, '')) as decline_reason,
@@ -3045,6 +3035,7 @@ const getApplication = async (req, res, next) => {
         COALESCE(a.user_remark, a.notes) as user_remark,
         COALESCE(a.user_remark, a.notes) as notes,
         p.name as product_name, p.category, p.features, p.commission_type, p.commission_value,
+        COALESCE(a.bank_id, p.bank_id) as bank_id, p.bank_id as product_bank_id, b.id as joined_bank_id,
         b.name as bank_name, b.short_code as bank_code,
         ap.partner_code, ap.first_name as Partner_first_name, ap.last_name as Partner_last_name,
         COALESCE(
@@ -3187,26 +3178,34 @@ const getApplication = async (req, res, next) => {
       const userRoleUpper = (req.user.role || '').toUpperCase();
       const userDesig = (req.user.designation || '').toUpperCase();
       const isKycOperatorViewer = ['KYC OPERATOR', 'KYC_OPERATOR'].includes(userDesig) || ['KYC OPERATOR', 'KYC_OPERATOR'].includes(userRoleUpper);
-      const isRestrictedOperator = isKycOperatorViewer || ['OPERATIONAL HEAD', 'OPERATIONAL_HEAD', 'ADMINISTRATIVE OPERATOR', 'ADMINISTRATIVE_OPERATOR', 'PAN CHECKER', 'PAN_CHECKER', 'REMARK OPERATOR', 'REMARK_OPERATOR', 'QD OPERATOR', 'QD_OPERATOR', 'FINAL STATUS OPERATOR', 'FINAL_STATUS_OPERATOR', 'CARD_ACTIVATION', 'CARD ACTIVATION', 'CARD_ACTIVATION_OPERATOR', 'CARD ACTIVATION OPERATOR', 'QUERABLE OPERATOR', 'QUERABLE_OPERATOR', 'QUERYABLE OPERATOR', 'QUERYABLE_OPERATOR'].some(d => userDesig.includes(d));
+      const isCardActivationViewer = ['CARD ACTIVATION', 'CARD_ACTIVATION', 'CARD ACTIVATION OPERATOR', 'CARD_ACTIVATION_OPERATOR'].includes(userDesig) || ['CARD ACTIVATION', 'CARD_ACTIVATION', 'CARD ACTIVATION OPERATOR', 'CARD_ACTIVATION_OPERATOR'].includes(userRoleUpper);
+      const isRestrictedOperator = isKycOperatorViewer || isCardActivationViewer || ['OPERATIONAL HEAD', 'OPERATIONAL_HEAD', 'ADMINISTRATIVE OPERATOR', 'ADMINISTRATIVE_OPERATOR', 'PAN CHECKER', 'PAN_CHECKER', 'REMARK OPERATOR', 'REMARK_OPERATOR', 'QD OPERATOR', 'QD_OPERATOR', 'FINAL STATUS OPERATOR', 'FINAL_STATUS_OPERATOR', 'QUERABLE OPERATOR', 'QUERABLE_OPERATOR', 'QUERYABLE OPERATOR', 'QUERYABLE_OPERATOR'].some(d => userDesig.includes(d));
+
+      if (isCardActivationViewer) {
+        const effBankId = String(app.bank_id || app.joined_bank_id || app.product_bank_id || '').toLowerCase();
+        if (effBankId !== 'f0b5742d-f04d-4a91-b162-6009ddf6e345') {
+          return forbidden(res, 'Access denied: Card Activation Operators can only access HDFC Bank applications (f0b5742d-f04d-4a91-b162-6009ddf6e345).');
+        }
+      }
 
       if (isKycOperatorViewer) {
         const effBankId = app.bank_id;
         const bName = String(app.bank_name || '').toLowerCase();
         const bCode = String(app.bank_code || '').toLowerCase();
         const isHdfc = effBankId === 'f0b5742d-f04d-4a91-b162-6009ddf6e345' || bName.includes('hdfc') || bCode.includes('hdfc');
-        const { rows: [padLinkRow] } = await query(
-          `SELECT vkyc_url FROM physical_application_details WHERE application_id = $1 OR application_id::text = $2 LIMIT 1`,
+        const { rows: [padStageRow] } = await query(
+          `SELECT to_jsonb(pad)->>'final_status' AS final_status, to_jsonb(pad)->>'in_process_stage' AS in_process_stage
+           FROM physical_application_details pad WHERE pad.application_id = $1 OR pad.application_id::text = $2 LIMIT 1`,
           [app.id, id]
         ).catch(() => ({ rows: [] }));
-        const hasVkycLink = [
-          app.vkyc_link,
-          app.vkyc_url,
-          padLinkRow?.vkyc_url,
-          app.metadata?.vkyc_url,
-          app.metadata?.vkyc_link,
-        ].some((val) => /^https?:\/\/\S+$/i.test(String(val || '').trim()));
-        if (!isHdfc || !hasVkycLink) {
-          return forbidden(res, 'Access denied: KYC Operators can only access HDFC Bank applications that have a valid VKYC link.');
+        // Same precedence as the queue: physical details first (if a row exists), then application
+        const finalCardApprove = String((padStageRow ? padStageRow.final_status : app.final_status) || '').trim().toLowerCase();
+        const currentStage = String(app.in_process_stage || padStageRow?.in_process_stage || '').trim().toLowerCase();
+        const isKycEligibleStage = ['in process', 'in_process', 'inprocess'].includes(finalCardApprove)
+          && currentStage.includes('pending')
+          && (currentStage.includes('bio') || currentStage.includes('vkyc'));
+        if (!isHdfc || !isKycEligibleStage) {
+          return forbidden(res, 'Access denied: KYC Operators can only access HDFC Bank applications whose Final Card Approve is In Process with Current Stage Pending for Bio KYC or VKYC/SVKYC.');
         }
       }
 
@@ -4628,6 +4627,12 @@ const exportApplicationsCSV = async (req, res, next) => {
       }
     }
 
+    const isCardActivationExportUser = ['CARD ACTIVATION', 'CARD_ACTIVATION', 'CARD ACTIVATION OPERATOR', 'CARD_ACTIVATION_OPERATOR'].includes(userRole) || ['CARD ACTIVATION', 'CARD_ACTIVATION', 'CARD ACTIVATION OPERATOR', 'CARD_ACTIVATION_OPERATOR'].includes(userDesignation);
+    if (isCardActivationExportUser && userId) {
+      const hdfcBankIdFilter = `combined.bank_id = 'f0b5742d-f04d-4a91-b162-6009ddf6e345'::uuid`;
+      whereClause = whereClause ? `${whereClause} AND ${hdfcBankIdFilter}` : `WHERE ${hdfcBankIdFilter}`;
+    }
+
     const { rows } = await query(`
       SELECT * FROM (
         SELECT 
@@ -4644,6 +4649,7 @@ const exportApplicationsCSV = async (req, res, next) => {
           COALESCE(NULLIF(su.full_name, ''), NULLIF(TRIM(CONCAT(ap.first_name, ' ', COALESCE(ap.last_name, ''))), ''), su.email, 'Team Member') as submitted_by_name,
           p.name as product_name,
           p.category,
+          COALESCE(a.bank_id, p.bank_id) as bank_id,
           b.name as bank_name,
           a.status::text,
           a.commission_status::text,
@@ -4697,7 +4703,7 @@ const exportApplicationsCSV = async (req, res, next) => {
         LEFT JOIN leads l ON l.id = a.lead_id
         LEFT JOIN customers c ON c.id = a.customer_id
         LEFT JOIN products p ON p.id = a.product_id
-        LEFT JOIN banks b ON b.id = p.bank_id
+        LEFT JOIN banks b ON b.id = COALESCE(a.bank_id, p.bank_id)
         LEFT JOIN physical_application_details pad ON pad.application_id = a.id
         LEFT JOIN partner_profiles ap ON ap.id = a.partner_id
         LEFT JOIN users su ON su.id = a.submitted_by
@@ -4718,6 +4724,7 @@ const exportApplicationsCSV = async (req, res, next) => {
           COALESCE(NULLIF(su.full_name, ''), NULLIF(TRIM(CONCAT(ap.first_name, ' ', COALESCE(ap.last_name, ''))), ''), su.email, 'Team Member') as submitted_by_name,
           p.name as product_name,
           p.category,
+          p.bank_id as bank_id,
           COALESCE(b.name, 'Bank Partner') as bank_name,
           l.status::text,
           'pending'::text as commission_status,
@@ -4729,6 +4736,7 @@ const exportApplicationsCSV = async (req, res, next) => {
           NULL as iqa_stage,
           NULL as vkyc_stage,
           NULL as vkyc_url,
+          NULL as vkyc_link,
           NULL as dispatch_status,
           NULL as bank_current_lead_status,
           NULL as final_status,

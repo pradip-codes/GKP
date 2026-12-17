@@ -285,7 +285,7 @@ export default function ManageApplications() {
           status: status || undefined,
           process_by: processTypeFilter !== 'all' ? processTypeFilter : undefined,
           category: categoryFilter !== 'all' ? categoryFilter : undefined,
-          bank_id: bankFilter !== 'all' ? bankFilter : undefined,
+          bank_id: isCardActivationUser ? 'f0b5742d-f04d-4a91-b162-6009ddf6e345' : (bankFilter !== 'all' ? bankFilter : undefined),
           curing_designation: curingDesignation,
         },
       });
@@ -2171,7 +2171,7 @@ export default function ManageApplications() {
         isOpen={isExportModalOpen}
         onClose={() => setIsExportModalOpen(false)}
         defaultApplications={apps}
-        initialBank={bankFilter}
+        initialBank={isCardActivationUser ? 'f0b5742d-f04d-4a91-b162-6009ddf6e345' : bankFilter}
         banksList={banksList.length > 0 ? banksList : assignedList}
       />
     </div>

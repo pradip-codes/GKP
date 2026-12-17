@@ -21,33 +21,32 @@ const linkValue = (a = {}, pad = {}) => {
   if (isUrl(pad.vkyc_url)) return String(pad.vkyc_url).trim();
   return '';
 };
-const hasLink = (a = {}, pad = {}) => linkValue(a, pad) !== '';
 const isHdfc = (a = {}, b = {}) => [b.short_code, b.name].some(v => String(v || '').toLowerCase().includes('hdfc'));
-const inQueue = (a, b, pad) => isHdfc(a, b) && hasLink(a, pad);
+// Mirrors KYC_ELIGIBLE_STAGE_SQL: FINAL CARD APPROVE = in process AND CURRENT STAGE pending Bio KYC / VKYC/SVKYC
+// (final_status: physical details first when a pad row exists, then application)
+const isKycStage = (a = {}, pad = null) => {
+  const fs = String((pad ? pad.final_status : a.final_status) || '').trim().toLowerCase();
+  const st = String(a.in_process_stage || (pad && pad.in_process_stage) || '').trim().toLowerCase();
+  return ['in process', 'in_process', 'inprocess'].includes(fs) && st.includes('pending') && (st.includes('bio') || st.includes('vkyc'));
+};
+const inQueue = (a, b, pad) => isHdfc(a, b) && isKycStage(a, pad);
 
 console.log('Test 1: Queue membership');
 const hdfc = { name: 'HDFC Bank', short_code: 'HDFC' };
 const sbi = { name: 'State Bank of India', short_code: 'SBI' };
 const cases = [
-  ['HDFC + https URL in applications.vkyc_link', { vkyc_link: 'https://capture.vkyc.hdfc.bank.in/v2/captures?t=HadEfaUdNaLy' }, {}, hdfc, true],
-  ['HDFC + http URL in applications.vkyc_url', { vkyc_url: 'http://x.in/a' }, {}, hdfc, true],
-  ['HDFC + only physical_application_details.vkyc_url', {}, { vkyc_url: 'https://vkyc.hdfc/pad' }, hdfc, true],
-  ['HDFC, no link anywhere', {}, {}, hdfc, false],
-  ['HDFC, link is blank spaces', { vkyc_link: '   ' }, { vkyc_url: '' }, hdfc, false],
-  ["HDFC, link is 'N/A'", { vkyc_link: 'N/A' }, {}, hdfc, false],
-  ["HDFC, link is 'NA'", { vkyc_link: 'NA' }, {}, hdfc, false],
-  ["HDFC, link is '-'", { vkyc_url: '-' }, {}, hdfc, false],
-  ["HDFC, link is 'None'", { vkyc_link: 'None' }, {}, hdfc, false],
-  ["HDFC, link is 'PROCESS DONE'", { vkyc_link: 'PROCESS DONE' }, {}, hdfc, false],
-  ['HDFC, link is bank app no D26K24054720H0N4', { vkyc_link: 'D26K24054720H0N4' }, {}, hdfc, false],
-  ['HDFC, link without http/https prefix', { vkyc_link: 'capture.vkyc.hdfc.bank.in/v2' }, {}, hdfc, false],
-  ['HDFC, text containing URL plus other words', { vkyc_link: 'vkyc link sent https://x.in' }, {}, hdfc, false],
-  ['HDFC, vkyc_link is PROCESS DONE but pad.vkyc_url is valid URL', { vkyc_link: 'PROCESS DONE' }, { vkyc_url: 'https://capture.vkyc.hdfc.bank.in/session' }, hdfc, true],
-  ['HDFC APP2026121542502 with valid VKYC link -> shown', { app_number: 'APP2026121542502', vkyc_url: 'https://capture.vkyc.hdfc.bank.in/v2/APP2026121542502' }, {}, hdfc, true],
-  ['HDFC APP2026121542441 without VKYC link -> hidden', { app_number: 'APP2026121542441', vkyc_url: '' }, {}, hdfc, false],
-  ['HDFC APP2026121542441 with valid VKYC link -> shown', { app_number: 'APP2026121542441', vkyc_url: 'https://capture.vkyc.hdfc.bank.in/v2/APP2026121542441' }, {}, hdfc, true],
-  ['SBI with a link (must NOT show)', { vkyc_link: 'https://vkyc.sbi/1' }, {}, sbi, false],
-  ['SBI, no link', {}, {}, sbi, false],
+  ['HDFC, in process + Pending for Bio KYC', { final_status: 'in process', in_process_stage: 'Pending for Bio KYC' }, null, hdfc, true],
+  ['HDFC, in process + Pending for VKYC/SVKYC', { final_status: 'in process', in_process_stage: 'Pending for VKYC/SVKYC' }, null, hdfc, true],
+  ['HDFC, stage only on physical details', { }, { final_status: 'in process', in_process_stage: 'Pending for VKYC/SVKYC' }, hdfc, true],
+  ['HDFC, in process but stage None', { final_status: 'in process', in_process_stage: 'None' }, null, hdfc, false],
+  ['HDFC, in process but no stage', { final_status: 'in process' }, null, hdfc, false],
+  ['HDFC, approve + Pending for Bio KYC (goes to Card Activation)', { final_status: 'approve', in_process_stage: 'Pending for Bio KYC' }, null, hdfc, false],
+  ['HDFC, decline + Pending for VKYC/SVKYC', { final_status: 'decline', in_process_stage: 'Pending for VKYC/SVKYC' }, null, hdfc, false],
+  ['HDFC, VKYC link but Final Card Approve None', { final_status: 'None', vkyc_url: 'https://capture.vkyc.hdfc.bank.in/v2/x' }, null, hdfc, false],
+  ['HDFC APP2026121542502 in process + Pending for VKYC/SVKYC', { app_number: 'APP2026121542502', final_status: 'in process', in_process_stage: 'Pending for VKYC/SVKYC' }, null, hdfc, true],
+  ['HDFC APP2026121542441 in process + Pending for Bio KYC', { app_number: 'APP2026121542441', final_status: 'in process', in_process_stage: 'Pending for Bio KYC' }, null, hdfc, true],
+  ['HDFC APP2026121542441 approve', { app_number: 'APP2026121542441', final_status: 'approve' }, null, hdfc, false],
+  ['SBI, in process + Pending for Bio KYC (must NOT show)', { final_status: 'in process', in_process_stage: 'Pending for Bio KYC' }, null, sbi, false],
 ];
 for (const [name, a, pad, b, expected] of cases) {
   assert.strictEqual(inQueue(a, b, pad), expected, name);
@@ -60,7 +59,7 @@ const listStart = src.indexOf('const getKycApplications = async');
 const listEnd = src.indexOf('const getKycApplicationById = async');
 const listFn = src.slice(listStart, listEnd);
 assert(listFn.includes('whereConditions.push(KYC_HDFC_BANK_SQL)'), 'list must apply HDFC-only');
-assert(listFn.includes('whereConditions.push(KYC_HAS_LINK_SQL)'), 'list must require a KYC link');
+assert(listFn.includes('whereConditions.push(KYC_ELIGIBLE_STAGE_SQL)'), 'list must require Final Card Approve in process + pending Bio/VKYC stage');
 assert(listFn.includes('a.app_number'), 'list must query/search a.app_number as well as application_number');
 assert(listFn.includes('COALESCE(a.bank_id, p.bank_id)'), 'list must resolve bank via COALESCE(a.bank_id, p.bank_id)');
 assert(!/approval income 25k|approval nsdp cibil base|ipa approval cibil/i.test(listFn), 'old SBI/IPA eligibility must be gone from list');
@@ -72,13 +71,14 @@ const hdfcSqlStart = src.indexOf('const KYC_HDFC_BANK_SQL');
 const hdfcSql = src.slice(hdfcSqlStart, src.indexOf('`;', hdfcSqlStart));
 assert(!/a\.bank_name/.test(hdfcSql), 'KYC_HDFC_BANK_SQL must not reference a.bank_name');
 assert(!/a\.bank_name/.test(listFn), 'list query must not reference a.bank_name');
-console.log('✓ list: HDFC-only + link required, SBI/IPA rule removed');
+console.log('✓ list: HDFC-only + Final Card Approve in process + pending Bio/VKYC stage, SBI/IPA rule removed');
 
 console.log('\nTest 3: Main CRM /applications & /applications/:id also scope ADMIN + KYC_OPERATOR to HDFC + VKYC link');
 const appCtrlSrc = fs.readFileSync(path.join(__dirname, '../modules/crm/application.controller.js'), 'utf8');
 assert(appCtrlSrc.includes('isKycOperatorUser'), 'getAllApplications must detect KYC_OPERATOR role/designation');
 assert(appCtrlSrc.includes('kycOperatorFilterSQL'), 'getAllApplications must apply kycOperatorFilterSQL');
 assert(appCtrlSrc.includes('kycHdfcBankScopeSQL'), 'getAllApplications must restrict KYC_OPERATOR to HDFC Bank');
+assert(appCtrlSrc.includes('kycEligibleStageSQL') && appCtrlSrc.includes('isKycEligibleStage'), 'CRM list + detail must use the Final Card Approve / Current Stage rule for KYC_OPERATOR');
 assert(appCtrlSrc.includes('isKycOperatorViewer'), 'getApplication must enforce HDFC + VKYC link scope for KYC_OPERATOR');
 console.log('✓ GET /applications and GET /applications/:id enforce HDFC + VKYC link scope for ADMIN KYC_OPERATOR');
 
@@ -92,7 +92,7 @@ for (const fn of guarded) {
 console.log(`✓ ${guarded.length} direct-by-id endpoints are guarded by ensureKycAppAccess`);
 
 const guardFn = src.slice(src.indexOf('const ensureKycAppAccess'), src.indexOf('const recordOperatorAudit'));
-assert(guardFn.includes('KYC_HDFC_BANK_SQL') && guardFn.includes('admin_bank_assignments'), 'guard must enforce HDFC + assigned banks');
+assert(guardFn.includes('KYC_HDFC_BANK_SQL') && guardFn.includes('KYC_ELIGIBLE_STAGE_SQL') && guardFn.includes('admin_bank_assignments'), 'guard must enforce HDFC + KYC stage + assigned banks');
 assert(/SUPER_ADMIN/.test(guardFn), 'guard must exempt super admin');
 console.log('✓ guard enforces HDFC + assigned banks, super admin exempt');
 

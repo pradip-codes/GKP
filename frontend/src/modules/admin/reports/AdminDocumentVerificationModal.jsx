@@ -4572,6 +4572,29 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
                     )}
                   </div>
 
+                  {/* 🏦 HDFC CURRENT STAGE — shown when FINAL CARD APPROVE is "in process".
+                      "Pending for Bio KYC" / "Pending for VKYC/SVKYC" routes the application to the KYC Operator queue. */}
+                  {isHdfcBank && String(finalStatus || '').trim().toLowerCase() === 'in process' && (
+                    <div>
+                      <label style={{ fontSize: '12px', fontWeight: 800, color: '#334155', display: 'block', marginBottom: '6px', textTransform: 'uppercase' }}>
+                        3. CURRENT STAGE
+                      </label>
+                      <select
+                        disabled={!canEditFinal}
+                        value={inProcessStage || 'None'}
+                        onChange={(e) => setInProcessStage(e.target.value)}
+                        style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px', background: !canEditFinal ? '#f8fafc' : '#fff', fontWeight: 700 }}
+                      >
+                        <option value="None">None</option>
+                        <option value="Pending for Bio KYC">Pending for Bio KYC</option>
+                        <option value="Pending for VKYC/SVKYC">Pending for VKYC/SVKYC</option>
+                        {inProcessStage && !['None', 'Pending for Bio KYC', 'Pending for VKYC/SVKYC', ''].includes(inProcessStage) && (
+                          <option value={inProcessStage}>{inProcessStage}</option>
+                        )}
+                      </select>
+                    </div>
+                  )}
+
                   {/* 🏦 BANK CURRENT LEAD STATUS (ONLY FOR HDFC BANK & TATA CO-BRAND HDFC IN FINAL FORM) */}
                   {(isHdfcBank || isTataCobrandHdfc) && (
                     <div>

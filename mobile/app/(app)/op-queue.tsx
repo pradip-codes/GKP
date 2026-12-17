@@ -142,7 +142,8 @@ export default function OperationalQueueScreen() {
       } else if (activeQueueTab === 'CARD_ACTIVATION' || opIdentity.includes('CARD ACTIVATION') || opIdentity.includes('CARD_ACTIVATION')) {
         result = await fetchGeneralApplicationsQueue({
           ...params,
-          // Server scopes Card Activation to HDFC credit-card apps with Final Status = Approved
+          // Server scopes Card Activation to HDFC Bank (f0b5742d-f04d-4a91-b162-6009ddf6e345) credit-card apps
+          bank_id: 'f0b5742d-f04d-4a91-b162-6009ddf6e345',
           category: 'credit_card',
         });
       } else if (activeQueueTab === 'PHYSICAL' || opIdentity.includes('PHYSICAL_CURABLE') || opIdentity.includes('PHYSICAL CURABLE')) {

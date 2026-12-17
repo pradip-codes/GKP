@@ -95,6 +95,9 @@ export default function ExportApplicationsModal({ isOpen, onClose, defaultApplic
   const isHdfcCurableOperator = ['PHYSICAL CURABLE', 'PHYSICAL_CURABLE', 'DIGITAL CURABLE', 'DIGITAL_CURABLE', 'EMAIL CURABLE', 'EMAIL_CURABLE'].some(r =>
     userRole.includes(r) || userDesignation.includes(r)
   );
+  const isCardActivationOperator = ['CARD ACTIVATION', 'CARD_ACTIVATION', 'CARD ACTIVATION OPERATOR', 'CARD_ACTIVATION_OPERATOR'].some(r =>
+    userRole.includes(r) || userDesignation.includes(r)
+  );
 
   const resolveIsHdfc = (bVal) => {
     if (!bVal || bVal === 'all') return false;
@@ -168,8 +171,10 @@ export default function ExportApplicationsModal({ isOpen, onClose, defaultApplic
 
       const isHdfc = resolveIsHdfc(rawId) || resolveIsHdfc(rawCode) || resolveIsHdfc(rawName);
 
+      // Tata Co-brand HDFC keeps its own id so it can be selected separately from HDFC Bank
+      const isTataCobrand = isHdfc && `${rawName} ${rawCode}`.toLowerCase().includes('tata');
       list.push({
-        id: isHdfc ? 'hdfc' : String(rawId),
+        id: isHdfc && !isTataCobrand ? 'hdfc' : String(rawId),
         code: rawCode ? rawCode.toUpperCase() : (isHdfc ? 'HDFC' : ''),
         name: rawName || rawCode || 'Bank',
         isHdfc,
@@ -214,26 +219,28 @@ export default function ExportApplicationsModal({ isOpen, onClose, defaultApplic
     });
   }, [banksList, dbBanks, defaultApplications]);
 
-  const [bankFilter, setBankFilter] = useState(() => {
-    if (initialBank && initialBank !== 'all') {
-      return resolveIsHdfc(initialBank) ? 'hdfc' : initialBank;
-    }
-    const isInitHdfc = checkIsAllHdfcApplications(defaultApplications) || isHdfcCurableOperator;
-    return isInitHdfc ? 'hdfc' : 'all';
-  });
+  // Multi-bank selection: [] = all banks, one id = that bank's format, several ids = combined per-bank columns
+  const getInitialBankIds = () => {
+    if (initialBank && initialBank !== 'all') return [resolveIsHdfc(initialBank) ? 'hdfc' : initialBank];
+    if (isHdfcCurableOperator || isCardActivationOperator || checkIsAllHdfcApplications(defaultApplications)) return ['hdfc'];
+    return [];
+  };
+  const [selectedBankIds, setSelectedBankIds] = useState(getInitialBankIds);
+  const [bankSearch, setBankSearch] = useState('');
   const [exporting, setExporting] = useState(false);
+  // Card Activation / curable operators work on HDFC only — their bank choice stays locked
+  const isBankLocked = isCardActivationOperator || isHdfcCurableOperator;
 
   React.useEffect(() => {
     if (isOpen) {
-      if (initialBank && initialBank !== 'all') {
-        setBankFilter(resolveIsHdfc(initialBank) ? 'hdfc' : initialBank);
-      } else if (isHdfcCurableOperator || checkIsAllHdfcApplications(defaultApplications)) {
-        setBankFilter('hdfc');
-      } else {
-        setBankFilter('all');
-      }
+      setSelectedBankIds(getInitialBankIds());
+      setBankSearch('');
     }
   }, [isOpen, initialBank, defaultApplications]);
+
+  const isMultiBank = selectedBankIds.length > 1;
+  const bankFilter = selectedBankIds.length === 1 ? selectedBankIds[0] : 'all';
+  const toggleBank = (id) => setSelectedBankIds(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
 
   const isHdfcSelected = bankFilter === 'hdfc' || resolveIsHdfc(bankFilter);
 
@@ -250,6 +257,9 @@ export default function ExportApplicationsModal({ isOpen, onClose, defaultApplic
       (Array.isArray(b.matchKeys) && b.matchKeys.some(k => k.toLowerCase() === filterLower))
     ) || { id: bankFilter, code: bankFilter.toUpperCase(), name: bankFilter };
   }, [bankFilter, isHdfcSelected, availableBanks]);
+
+  const selectedBankObjs = selectedBankIds
+    .map(id => availableBanks.find(b => String(b.id) === String(id)) || (id === 'hdfc' ? { id: 'hdfc', code: 'HDFC', name: 'HDFC Bank', isHdfc: true } : { id, code: String(id).toUpperCase(), name: String(id) }));
 
   const matchesBank = (app, bVal, bObj) => {
     if (!app || !bVal || bVal === 'all') return true;
@@ -344,11 +354,15 @@ export default function ExportApplicationsModal({ isOpen, onClose, defaultApplic
           queryParams.status = statusFilter;
         }
 
-        if (isHdfcSelected) {
+        if (isCardActivationOperator) {
+          queryParams.bank_id = 'f0b5742d-f04d-4a91-b162-6009ddf6e345';
+          queryParams.bank = 'hdfc';
+        } else if (isHdfcSelected) {
           queryParams.bank = 'hdfc';
         } else if (bankFilter !== 'all') {
           queryParams.bank = selectedBankObj?.code || selectedBankObj?.id || bankFilter;
         }
+        // (multi-bank: no bank param — rows are narrowed to the selected banks below)
 
         const res = await api.get('/applications', { params: queryParams });
         if (res.data?.success && Array.isArray(res.data?.data)) {
@@ -389,7 +403,13 @@ export default function ExportApplicationsModal({ isOpen, onClose, defaultApplic
         });
       }
 
-      if (bankFilter !== 'all' && filtered.length > 0) {
+      if (isCardActivationOperator && filtered.length > 0) {
+        filtered = (Array.isArray(filtered) ? filtered : []).filter(app =>
+          String(app.bank_id || '').toLowerCase() === 'f0b5742d-f04d-4a91-b162-6009ddf6e345'
+        );
+      } else if (isMultiBank && filtered.length > 0) {
+        filtered = filtered.filter(app => selectedBankObjs.some(b => matchesBank(app, b.id, b)));
+      } else if (bankFilter !== 'all' && filtered.length > 0) {
         if (isHdfcSelected) {
           filtered = (Array.isArray(filtered) ? filtered : []).filter(isHdfcApp);
         } else {
@@ -398,7 +418,7 @@ export default function ExportApplicationsModal({ isOpen, onClose, defaultApplic
       }
 
       if (filtered.length === 0) {
-        const bankNameNotice = selectedBankObj?.name || (bankFilter !== 'all' ? bankFilter.toUpperCase() : '');
+        const bankNameNotice = isMultiBank ? selectedBankObjs.map(b => b.name).join(', ') : (selectedBankObj?.name || (bankFilter !== 'all' ? bankFilter.toUpperCase() : ''));
         alert(`No applications found${bankNameNotice ? ` for ${bankNameNotice}` : ''} for the selected period (${period === 'custom' ? `${fromDate} to ${toDate}` : period}).`);
         setExporting(false);
         return;
@@ -602,6 +622,8 @@ export default function ExportApplicationsModal({ isOpen, onClose, defaultApplic
       };
 
       // 33-column HDFC GharKaPaisa dump format
+      // Treat blank / None / NA as empty so the export never mixes in an unrelated fallback field
+      const cleanStage = (v) => { const s = String(v ?? '').trim(); return (!s || ['none', 'na', 'n/a', 'null'].includes(s.toLowerCase())) ? '' : s; };
       const HDFC_COL_DEFS = [
         { header: 'Application no', getVal: a => a.app_number || a.application_no || a.id || '' },
         { header: 'Customer name', getVal: a => a.customer_name || a.full_name || a.pan_name || 'N/A' },
@@ -634,8 +656,8 @@ export default function ExportApplicationsModal({ isOpen, onClose, defaultApplic
           }
         },
         { header: 'Dispatch status', getVal: a => a.dispatch_status || a.physical_details?.dispatch_status || 'NA' },
-        { header: 'Final status form bank', getVal: a => a.final_status || a.physical_details?.final_status || a.bank_current_lead_status || a.physical_details?.bank_current_lead_status || 'NA' },
-        { header: 'Final card approval', getVal: a => a.final_card_approval || a.card_approval_stage || a.card_approval_status || a.digital_card_issued || a.card_activation_stage || a.physical_details?.final_card_approval || a.physical_details?.card_approval_stage || 'NA' },
+        { header: 'Final status form bank', getVal: a => cleanStage(a.final_card_approve_status) || cleanStage(a.physical_details?.final_status) || cleanStage(a.final_status) || 'NA' }, // Final form → FINAL CARD APPROVE (same value the KYC / Card Activation panels filter on)
+        { header: 'Final card approval', getVal: a => cleanStage(a.card_approval_stage) || cleanStage(a.physical_details?.card_approval_stage) || 'NA' }, // Application Remark & Stage Tracking → Card Approval stage only
         { header: 'User remark', getVal: a => {
             const raw = a.user_remark || a.notes || a.user_notes || a.operational_remarks || a.physical_details?.user_remark || '';
             const clean = String(raw).trim();
@@ -664,15 +686,142 @@ export default function ExportApplicationsModal({ isOpen, onClose, defaultApplic
         { header: 'Created date', getVal: a => (a.created_at || a.createdAt || a.application_date) ? new Date(a.created_at || a.createdAt || a.application_date).toLocaleDateString('en-IN') : 'N/A' }
       ];
 
-      const isFinalHdfcDump = isHdfcSelected ||
-        resolveIsHdfc(bankFilter) ||
-        (filtered.length > 0 && checkIsAllHdfcApplications(filtered));
+      // ── Bank-wise columns: each selected bank gets the fields of its own
+      //    "Application Remark & Stage Tracking" form and "Final" form (same fields as AdminDocumentVerificationModal) ──
+      const pickField = (a, ...keys) => {
+        for (const k of keys) {
+          const val = cleanStage(a?.[k]) || cleanStage(a?.physical_details?.[k]);
+          if (val) return val;
+        }
+        return '';
+      };
+      const bankFamilyOf = (b) => {
+        const t = `${b?.name || ''} ${b?.code || ''} ${b?.id || ''}`.toLowerCase();
+        if (t.includes('ergo')) return 'other';
+        if (t.includes('sbi') || t.includes('state bank') || t.includes('e7c2c604-139d-4fcf-a87c-695633535a02')) return 'sbi';
+        if ((t.includes('tata') && t.includes('hdfc')) || t.includes('1eacfa67-1187-48c7-adde-8a6edcfe9969')) return 'tata_hdfc';
+        if (b?.isHdfc || t.includes('hdfc')) return 'hdfc';
+        return 'other';
+      };
+      const appFamilyOf = (a) => {
+        const bId = String(a?.bank_id || '').toLowerCase();
+        const t = `${a?.bank_name || ''} ${a?.bank || ''} ${a?.bank_code || ''}`.toLowerCase();
+        if (bId === 'e7c2c604-139d-4fcf-a87c-695633535a02' || t.includes('sbi') || t.includes('state bank')) return 'sbi';
+        if (bId === '1eacfa67-1187-48c7-adde-8a6edcfe9969' || (t.includes('tata') && t.includes('hdfc'))) return 'tata_hdfc';
+        if (bId === 'f0b5742d-f04d-4a91-b162-6009ddf6e345' || (t.includes('hdfc') && !t.includes('ergo'))) return 'hdfc';
+        return 'other';
+      };
+      const finalStatusOf = (a) => pickField(a, 'final_card_approve_status', 'final_status');
+      const BANK_FORM_FIELDS = {
+        sbi: {
+          remark: [
+            ['Appcode Status', a => pickField(a, 'appcode_status')],
+            ['Soft Approval Status', a => pickField(a, 'soft_approval_status')],
+            ['Bank Application Number', a => pickField(a, 'bank_application_number', 'bank_ref_number')],
+            ['VKYC Link', a => pickField(a, 'vkyc_url', 'vkyc_link')],
+            ['VKYC Status', a => pickField(a, 'vkyc_status', 'kyc_stage', 'vkyc_stage')],
+            ['IQA Stage', a => pickField(a, 'iqa_stage')],
+            ['Dispatch Status', a => pickField(a, 'dispatch_status')],
+          ],
+          final: [
+            ['Final Bank Stage', finalStatusOf],
+            ['App File Generated', a => pickField(a, 'app_file_generated', 'appfile_generated')],
+            ['In Process Stage', a => pickField(a, 'in_process_stage')],
+            ['Rejection Reason', a => pickField(a, 'decline_reason', 'decline_remark')],
+          ],
+        },
+        hdfc: {
+          remark: [
+            ['IPA Stage', a => pickField(a, 'ipa_stage')],
+            ['VKYC Link', a => pickField(a, 'vkyc_url', 'vkyc_link')],
+            ['KYC Stage', a => pickField(a, 'kyc_stage', 'vkyc_stage')],
+            ['Income Details / Mail Status', a => pickField(a, 'income_details', 'mail_status')],
+            ['Dispatch Stage', a => pickField(a, 'dispatch_status')],
+            ['Bank Application Number', a => pickField(a, 'bank_application_number', 'bank_ref_number')],
+            ['Card Approval', a => pickField(a, 'card_approval_stage')],
+            ['Card Activation Stage', a => pickField(a, 'card_activation_stage')],
+            ['VKYC Executive Code', a => pickField(a, 'vkyc_executive_code')],
+          ],
+          final: [
+            ['Final Card Approve', finalStatusOf],
+            ['Digital Card Issued', a => pickField(a, 'digital_card_issued')],
+            ['Current Stage', a => pickField(a, 'in_process_stage')],
+            ['Bank Current Lead Status', a => pickField(a, 'bank_current_lead_status', 'bank_lead_status')],
+            ['Primary Decline Code', a => pickField(a, 'primary_decline_code', 'decline_code')],
+            ['Secondary Decline Code', a => pickField(a, 'secondary_decline_code')],
+            ['Decline Reason', a => pickField(a, 'decline_reason', 'decline_remark')],
+          ],
+        },
+        tata_hdfc: {
+          remark: [
+            ['IPA Stage', a => pickField(a, 'ipa_stage')],
+            ['KYC Stage', a => pickField(a, 'kyc_stage', 'vkyc_stage')],
+            ['Bank Application Number', a => pickField(a, 'bank_application_number', 'bank_ref_number')],
+            ['VKYC Link', a => pickField(a, 'vkyc_url', 'vkyc_link')],
+            ['Card Approval', a => pickField(a, 'card_approval_stage')],
+            ['Digital Card Issued', a => pickField(a, 'digital_card_issued')],
+          ],
+          final: [
+            ['Final Card Approve', finalStatusOf],
+            ['Digital Card Issued (Final)', a => pickField(a, 'digital_card_issued')],
+            ['Bank Current Lead Status', a => pickField(a, 'bank_current_lead_status', 'bank_lead_status')],
+          ],
+        },
+        other: {
+          remark: [
+            ['Bank Application Number', a => pickField(a, 'bank_application_number', 'bank_ref_number')],
+            ['VKYC Link', a => pickField(a, 'vkyc_url', 'vkyc_link')],
+            ['KYC Stage', a => pickField(a, 'kyc_stage', 'vkyc_stage')],
+            ['Card Approval Stage', a => pickField(a, 'card_approval_stage')],
+            ['Card Activation Stage', a => pickField(a, 'card_activation_stage')],
+          ],
+          final: [
+            ['Final Status', finalStatusOf],
+            ['Digital Card Issued', a => pickField(a, 'digital_card_issued')],
+          ],
+        },
+      };
 
-      const activeColDefs = isFinalHdfcDump ? HDFC_COL_DEFS : colDefs;
+      const buildBankWiseColDefs = (banks) => {
+        const base = colDefs.slice(0, 13); // Application No … Status (common identity columns)
+        const bankCols = [];
+        const seenGroups = new Set();
+        banks.forEach(b => {
+          const fam = bankFamilyOf(b);
+          // SBI / HDFC / Tata HDFC have one shared form each; other banks get a group per bank
+          const groupKey = fam === 'other' ? `other:${b.id}` : fam;
+          if (seenGroups.has(groupKey)) return;
+          seenGroups.add(groupKey);
+          const label = fam === 'sbi' ? 'SBI' : fam === 'hdfc' ? 'HDFC' : fam === 'tata_hdfc' ? 'TATA HDFC' : (b.code || b.name);
+          const belongs = (a) => (fam === 'other' ? (appFamilyOf(a) === 'other' && matchesBank(a, b.id, b)) : appFamilyOf(a) === fam);
+          const fields = BANK_FORM_FIELDS[fam];
+          [['Remark', fields.remark], ['Final', fields.final]].forEach(([formName, list]) => {
+            list.forEach(([header, getter]) => {
+              bankCols.push({ header: `${label} ${formName} - ${header}`, getVal: a => (belongs(a) ? (getter(a) || 'NA') : '') });
+            });
+          });
+        });
+        const tail = [
+          colDefs.find(c => c.header === 'Bank Remark'),
+          ...colDefs.filter(c => ['Re-QD Date', 'Sales Operator Code', 'PAN Checker Code', 'Remark Operator Code', 'Approved Amount', 'Created Date'].includes(c.header)),
+        ].filter(Boolean);
+        return [...base, ...bankCols, ...tail];
+      };
+
+      // A single HDFC bank keeps the agreed 33-column HDFC dump; any other explicit bank selection uses bank-wise columns
+      const isFinalHdfcDump = !isMultiBank && (isHdfcSelected ||
+        resolveIsHdfc(bankFilter) ||
+        (selectedBankIds.length === 0 && filtered.length > 0 && checkIsAllHdfcApplications(filtered)));
+
+      const activeColDefs = isFinalHdfcDump
+        ? HDFC_COL_DEFS
+        : (selectedBankIds.length > 0 ? buildBankWiseColDefs(selectedBankObjs) : colDefs);
       const datePart = period === 'all' ? 'all_time' : (period === 'custom' ? `${fromDate}_to_${toDate}` : period);
       const bankSlug = isFinalHdfcDump
         ? 'hdfc_gharkapaisa_dump'
-        : (bankFilter !== 'all' ? `${String(selectedBankObj?.code || selectedBankObj?.id || bankFilter).toLowerCase().replace(/[^a-z0-9]/g, '_')}_applications_report` : 'applications_report');
+        : isMultiBank
+          ? `${selectedBankObjs.map(b => String(b.code || b.id).toLowerCase().replace(/[^a-z0-9]/g, '_')).join('_')}_applications_report`
+          : (bankFilter !== 'all' ? `${String(selectedBankObj?.code || selectedBankObj?.id || bankFilter).toLowerCase().replace(/[^a-z0-9]/g, '_')}_applications_report` : 'applications_report');
       const downloadFileName = `${bankSlug}_${datePart}.csv`;
 
       const formatCsvVal = (val) => {
@@ -814,17 +963,17 @@ export default function ExportApplicationsModal({ isOpen, onClose, defaultApplic
             </div>
           )}
 
-          {/* Bank Filter */}
+          {/* Bank Filter — select one or many banks; the file gets each bank's Remark & Final form columns */}
           <div>
             <label style={{ fontSize: '12px', fontWeight: 800, color: C.textMid, textTransform: 'uppercase', display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-              <span>Bank Filter / Dump Format</span>
-              {isHdfcSelected ? (
+              <span>Select Bank(s)</span>
+              {isHdfcSelected && !isMultiBank ? (
                 <span style={{ color: '#2563eb', fontSize: '11px', fontWeight: 900, textTransform: 'none', background: '#dbeafe', padding: '2px 8px', borderRadius: '6px' }}>
                   HDFC 33-Column Dump
                 </span>
-              ) : bankFilter !== 'all' ? (
+              ) : selectedBankIds.length > 0 ? (
                 <span style={{ color: C.primary, fontSize: '11px', fontWeight: 900, textTransform: 'none', background: `${C.primary}15`, padding: '2px 8px', borderRadius: '6px' }}>
-                  {selectedBankObj?.name || bankFilter.toUpperCase()} Format
+                  {selectedBankIds.length} bank{selectedBankIds.length > 1 ? 's' : ''} · Remark & Final form columns
                 </span>
               ) : (
                 <span style={{ color: C.textLight, fontSize: '11px', fontWeight: 700, textTransform: 'none' }}>
@@ -832,23 +981,43 @@ export default function ExportApplicationsModal({ isOpen, onClose, defaultApplic
                 </span>
               )}
             </label>
-            <select
-              value={bankFilter}
-              onChange={(e) => setBankFilter(e.target.value)}
-              style={{
-                width: '100%', padding: '10px 14px', borderRadius: '10px',
-                border: `1px solid ${isHdfcSelected ? '#3b82f6' : (bankFilter !== 'all' ? C.primary : C.border)}`,
-                background: isHdfcSelected ? (isDark ? '#1e293b' : '#f0f9ff') : C.bg,
-                color: C.text, fontSize: '13px', fontWeight: 700
-              }}
-            >
-              <option value="all">All Banks (Standard Dump)</option>
-              {availableBanks.map(b => (
-                <option key={b.id || b.code} value={b.id}>
-                  {b.name} {b.isHdfc ? '(HDFC 33-Column Dump Format)' : (b.code ? `(${b.code})` : '')}
-                </option>
-              ))}
-            </select>
+            {isBankLocked ? (
+              <div style={{ padding: '10px 14px', borderRadius: '10px', border: '1px solid #3b82f6', background: isDark ? '#1e293b' : '#f0f9ff', color: C.text, fontSize: '13px', fontWeight: 700 }}>
+                HDFC Bank (fixed for your role)
+              </div>
+            ) : (
+              <div style={{ border: `1px solid ${selectedBankIds.length ? C.primary : C.border}`, borderRadius: '10px', background: C.bg, overflow: 'hidden' }}>
+                <div style={{ display: 'flex', gap: '8px', padding: '8px', borderBottom: `1px solid ${C.border}` }}>
+                  <input
+                    type="text"
+                    value={bankSearch}
+                    onChange={(e) => setBankSearch(e.target.value)}
+                    placeholder="Search banks…"
+                    style={{ flex: 1, minWidth: 0, padding: '7px 10px', borderRadius: '8px', border: `1px solid ${C.border}`, background: C.card, color: C.text, fontSize: '12.5px' }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setSelectedBankIds([])}
+                    style={{ padding: '7px 10px', borderRadius: '8px', border: `1px solid ${C.border}`, background: selectedBankIds.length === 0 ? `${C.primary}15` : C.card, color: selectedBankIds.length === 0 ? C.primary : C.text, fontSize: '12px', fontWeight: 800, cursor: 'pointer', whiteSpace: 'nowrap' }}
+                  >
+                    All Banks
+                  </button>
+                </div>
+                <div style={{ maxHeight: '170px', overflowY: 'auto', padding: '4px 0' }}>
+                  {availableBanks
+                    .filter(b => !bankSearch.trim() || `${b.name} ${b.code}`.toLowerCase().includes(bankSearch.trim().toLowerCase()))
+                    .map(b => {
+                      const checked = selectedBankIds.includes(b.id);
+                      return (
+                        <label key={`${b.id}-${b.code || b.name}`} style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '7px 12px', cursor: 'pointer', fontSize: '13px', fontWeight: checked ? 800 : 600, color: C.text, background: checked ? `${C.primary}10` : 'transparent' }}>
+                          <input type="checkbox" checked={checked} onChange={() => toggleBank(b.id)} />
+                          <span>{b.name}{b.code ? ` (${b.code})` : ''}</span>
+                        </label>
+                      );
+                    })}
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Status Filter */}
@@ -889,6 +1058,8 @@ export default function ExportApplicationsModal({ isOpen, onClose, defaultApplic
               <Download size={16} /> {
                 exporting
                   ? 'Generating CSV...'
+                  : isMultiBank
+                    ? `Download ${selectedBankIds.length} Banks CSV`
                   : isHdfcSelected
                     ? 'Download HDFC Dump CSV (33 Cols)'
                     : bankFilter !== 'all'

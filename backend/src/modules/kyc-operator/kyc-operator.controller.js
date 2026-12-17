@@ -25,6 +25,18 @@ const KYC_LINK_VALUE_SQL = `(CASE
   ELSE ''
 END)`;
 const KYC_HAS_LINK_SQL = `(${KYC_LINK_VALUE_SQL} <> '')`;
+
+// ── KYC queue eligibility (Final form) ──────────────────────────────────────────────────────────────
+// FINAL CARD APPROVE (final_status) = 'in process' AND CURRENT STAGE (in_process_stage) is
+// 'Pending for Bio KYC' or 'Pending for VKYC/SVKYC'.
+// Same precedence as the CRM queue's final_card_approve_status (physical details first, then application)
+const KYC_FINAL_STATUS_SQL = `LOWER(TRIM(CASE WHEN pad.application_id IS NOT NULL THEN COALESCE(NULLIF(to_jsonb(pad)->>'final_status', ''), '') ELSE COALESCE(NULLIF(to_jsonb(a)->>'final_status', ''), '') END))`;
+const KYC_CURRENT_STAGE_SQL = `LOWER(TRIM(COALESCE(NULLIF(to_jsonb(a)->>'in_process_stage', ''), NULLIF(to_jsonb(pad)->>'in_process_stage', ''), '')))`;
+const KYC_ELIGIBLE_STAGE_SQL = `(
+  ${KYC_FINAL_STATUS_SQL} IN ('in process', 'in_process', 'inprocess')
+  AND ${KYC_CURRENT_STAGE_SQL} LIKE '%pending%'
+  AND (${KYC_CURRENT_STAGE_SQL} LIKE '%bio%' OR ${KYC_CURRENT_STAGE_SQL} LIKE '%vkyc%')
+)`;
 // JS twin of the SQL rule (used to validate operator input before saving)
 const isValidKycLink = (v) => /^https?:\/\/\S+$/i.test(String(v || '').trim());
 // Manual VKYC Executive Code: letters, digits, '-', '_' only, max 30 chars
@@ -55,7 +67,7 @@ const ensureKycAppAccess = async (req, res, idOrNumber) => {
     LEFT JOIN banks b ON b.id = COALESCE(a.bank_id, p.bank_id)
     WHERE (a.id::text = $1 OR a.app_number = $1 OR a.application_number = $1)
       AND ${KYC_HDFC_BANK_SQL}
-      AND ${KYC_HAS_LINK_SQL}
+      AND ${KYC_ELIGIBLE_STAGE_SQL}
       AND (
         EXISTS (
           SELECT 1 FROM admin_bank_assignments aba
@@ -81,7 +93,7 @@ const ensureKycAppAccess = async (req, res, idOrNumber) => {
   if (rows.length === 0) {
     res.status(403).json({
       success: false,
-      message: 'Access Denied: KYC Operators can only access HDFC applications that have a valid VKYC link and are assigned to them.'
+      message: 'Access Denied: KYC Operators can only access HDFC applications whose Final Card Approve is In Process with Current Stage Pending for Bio KYC or VKYC/SVKYC, and that are assigned to them.'
     });
     return false;
   }
@@ -149,11 +161,7 @@ const getKycApplications = async (req, res) => {
 
     let whereConditions = [
       `LOWER(TRIM(COALESCE(NULLIF(a.soft_approval_status, ''), NULLIF(pad.soft_approval_status, ''), ''))) NOT IN ('declined', 'rejected')`,
-      `LOWER(TRIM(COALESCE(a.kyc_stage, a.vkyc_stage, pad.kyc_stage, pad.vkyc_stage, 'vkyc pending'))) NOT IN (
-        'vkyc complete', 'vkyc success', 'vkyc approved', 'vkyc failed', 'vkyc_approved', 'vkyc_failed', 'vkyc expired',
-        'bio complete', 'bio success', 'bio done', 'bio failed', 'bio_done', 'bio_failed',
-        'id-com success', 'id-com failed', 'completed', 'success', 'approved', 'failed'
-      )`,
+      // (old kyc_stage exclusion removed: the Final form CURRENT STAGE now decides KYC queue membership)
       `LOWER(TRIM(COALESCE(a.kyc_status, a.vkyc_status, 'pending'))) NOT IN ('verified', 'rejected', 'approved')`
     ];
     let queryParams = [];
@@ -184,9 +192,10 @@ const getKycApplications = async (req, res) => {
       paramIdx++;
     }
 
-    // 2. KYC queue rule: HDFC applications only, and only those that have a KYC (VKYC) link.
+    // 2. KYC queue rule: HDFC applications only, FINAL CARD APPROVE = in process and
+    //    CURRENT STAGE = Pending for Bio KYC / Pending for VKYC/SVKYC.
     whereConditions.push(KYC_HDFC_BANK_SQL);
-    whereConditions.push(KYC_HAS_LINK_SQL);
+    whereConditions.push(KYC_ELIGIBLE_STAGE_SQL);
 
     // 3. Optional Search Filter across App #, Bank App #, Customer Name, Mobile, PAN
     if (search && search.trim()) {
