@@ -15,6 +15,7 @@ export default function DashboardScreen() {
 
   switch ((userRole || '').toUpperCase()) {
     case 'SUPER_ADMIN':
+    case 'SUB_ADMIN':
       return <SuperAdminOverviewScreen />;
     case 'ADMIN':
       return <AdminDashboardScreen />;

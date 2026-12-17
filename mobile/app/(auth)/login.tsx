@@ -95,6 +95,13 @@ export default function LoginScreen() {
 
   // Shared handler for progressive-lockout responses from /auth/login-password
   const handlePasswordLoginError = (data: any) => {
+    if (data?.code === 'PASSWORD_NOT_SET') {
+      setErrorMsg(
+        data?.message ||
+          'No password set for this account yet. Please sign in with OTP or use Forgot Password to set one.'
+      );
+      return;
+    }
     if (data?.require_otp || data?.code === 'OTP_REQUIRED' || data?.code === 'LOGIN_COOLDOWN') {
       setOtpRequired(true);
       setLoginMode('otp');
@@ -112,7 +119,7 @@ export default function LoginScreen() {
   const resolveRoleRedirect = (user: any) => {
     const role = (user?.role || '').toUpperCase();
     const designation = user?.designation || '';
-    if (role === 'SUPER_ADMIN') {
+    if (role === 'SUPER_ADMIN' || role === 'SUB_ADMIN') {
       router.replace('/(app)/super-admin/overview');
     } else if (role === 'ADMIN') {
       router.replace('/(app)/admin-dashboard');
@@ -129,7 +136,7 @@ export default function LoginScreen() {
 
   const handlePasswordLogin = async () => {
     if (!identity.trim()) {
-      setErrorMsg('Please enter your email or mobile number');
+      setErrorMsg('Please enter your email, mobile number, or Employee ID');
       return;
     }
     if (!password.trim()) {
@@ -379,7 +386,7 @@ export default function LoginScreen() {
               {/* Email / Mobile Input */}
               {!(loginMode === 'otp' && otpSent) && (
                 <FloatingInput
-                  label={t('auth.emailOrMobile')}
+                  label={`${t('auth.emailOrMobile')} / Employee ID`}
                   icon="person"
                   value={identity}
                   onChangeText={(t) => {

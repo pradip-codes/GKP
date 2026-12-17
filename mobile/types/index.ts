@@ -1,4 +1,4 @@
-export type UserRole = 'SUPER_ADMIN' | 'ADMIN' | 'EMPLOYEE' | 'PARTNER' | 'TEAM_MEMBER' | 'HR' | 'KYC_OPERATOR';
+export type UserRole = 'SUPER_ADMIN' | 'SUB_ADMIN' | 'ADMIN' | 'EMPLOYEE' | 'PARTNER' | 'TEAM_MEMBER' | 'HR' | 'KYC_OPERATOR';
 
 export type Designation =
   | 'OPERATIONAL_HEAD'
@@ -58,6 +58,9 @@ export interface UserProfile {
   email: string;
   mobile: string;
   role: UserRole;
+  actual_role?: UserRole | string;
+  is_sub_admin?: boolean;
+  must_change_password?: boolean;
   department?: string;
   designation?: string;
   status: string;

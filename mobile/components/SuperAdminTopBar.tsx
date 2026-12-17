@@ -6,6 +6,7 @@ import { useTheme } from '../contexts/ThemeContext';
 import { useAuth } from '../contexts/AuthContext';
 import { spacing } from '../theme/spacing';
 import { Icon } from './Icon';
+import { isSubAdminUser, isSubAdminBlockedRoute } from '../utils/subAdminUtils';
 
 interface SuperAdminTopBarProps {
   onMenuPress: () => void;
@@ -157,7 +158,17 @@ export function SuperAdminNavDrawer({ visible, onClose }: SuperAdminNavDrawerPro
   const pathname = usePathname();
   const { t } = useTranslation();
   const { colors: themeColors, isDark } = useTheme();
+  const { user } = useAuth();
+  const isSubAdmin = isSubAdminUser(user);
   const [activeSection, setActiveSection] = useState<string | null>(null);
+
+  const visibleSections = React.useMemo(() => {
+    if (!isSubAdmin) return SUPER_ADMIN_NAV_SECTIONS;
+    return SUPER_ADMIN_NAV_SECTIONS.map((sec) => ({
+      ...sec,
+      items: sec.items.filter((it) => !isSubAdminBlockedRoute(it.route)),
+    })).filter((sec) => sec.items.length > 0);
+  }, [isSubAdmin]);
 
   useEffect(() => {
     if (!visible) return;
@@ -200,7 +211,7 @@ export function SuperAdminNavDrawer({ visible, onClose }: SuperAdminNavDrawerPro
               >
                 <Text style={[styles.catChipText, { color: themeColors.primary }]}>{t('common.all')}</Text>
               </TouchableOpacity>
-              {SUPER_ADMIN_NAV_SECTIONS.map((s) => (
+              {visibleSections.map((s) => (
                 <TouchableOpacity
                   key={s.title}
                   style={[
@@ -219,7 +230,7 @@ export function SuperAdminNavDrawer({ visible, onClose }: SuperAdminNavDrawerPro
               ))}
             </ScrollView>
 
-            {SUPER_ADMIN_NAV_SECTIONS.filter((s) => !activeSection || s.title === activeSection).map((section) => (
+            {visibleSections.filter((s) => !activeSection || s.title === activeSection).map((section) => (
               <View key={section.title} style={styles.navSection}>
                 <Text style={[styles.navSectionTitle, { color: themeColors.textLight }]}>{t(section.titleKey)}</Text>
                 {section.items.map((item) => {

@@ -74,9 +74,40 @@ export interface EmployeeTeamMember {
   team_leader_name?: string;
 }
 
+export interface EmployeeTeamParams {
+  date?: string;
+  team_leader_id?: string;
+  senior_manager_manager_id?: string;
+  senior_manager_team_leader_id?: string;
+}
+
 export interface EmployeeTeamResponse {
   success: boolean;
   designation?: string;
+  hierarchy_level?: string;
+  is_tc_view?: boolean;
+  is_tl_view?: boolean;
+  is_manager_view?: boolean;
+  is_manager_tc_view?: boolean;
+  is_senior_manager_view?: boolean;
+  is_senior_manager_manager_view?: boolean;
+  is_senior_manager_tc_view?: boolean;
+  is_super_admin_view?: boolean;
+  daily_target_configured?: boolean;
+  today?: any;
+  summary?: any;
+  team_leader?: any;
+  team_leader_summary?: any;
+  tc_summary?: any;
+  reporting_manager?: any;
+  reporting_branch_head?: any;
+  senior_managers?: any[];
+  senior_manager_summary?: any;
+  managers?: any[];
+  manager_summary?: any;
+  team_leaders?: any[];
+  telecallers?: any[];
+  organization_team?: any[];
   team: EmployeeTeamMember[];
 }
 
@@ -136,9 +167,9 @@ export const fetchEmployeeApplications = async (): Promise<EmployeeApplicationIt
   }
 };
 
-export const fetchEmployeeTeam = async (): Promise<EmployeeTeamResponse | null> => {
+export const fetchEmployeeTeam = async (params?: EmployeeTeamParams): Promise<EmployeeTeamResponse | null> => {
   try {
-    const res = await apiClient.get('/employee/team');
+    const res = await apiClient.get('/employee/team', { params: params || {} });
     if (res.data?.success) {
       return res.data;
     }
@@ -147,6 +178,93 @@ export const fetchEmployeeTeam = async (): Promise<EmployeeTeamResponse | null> 
     console.error('Failed to fetch employee team data:', err);
     return null;
   }
+};
+
+// ── Checkpoint Tasks & Daily Target Commitments (fbb4315f, ad151767) ──────
+const dayStatusRefreshListeners = new Set<() => void>();
+export const subscribeDayStatusRefresh = (cb: () => void) => {
+  dayStatusRefreshListeners.add(cb);
+  return () => {
+    dayStatusRefreshListeners.delete(cb);
+  };
+};
+export const triggerDayStatusRefresh = () => {
+  dayStatusRefreshListeners.forEach((cb) => {
+    try { cb(); } catch (_) {}
+  });
+};
+
+export interface CheckpointLockPayload {
+  locked: boolean;
+  checkpoint?: '12PM' | '4PM' | '6PM' | string;
+  label?: string;
+  graceEndsAt?: string;
+  message?: string;
+}
+
+export interface EmployeeDayStatusResponse {
+  success?: boolean;
+  state: 'NOT_CHECKED_IN' | 'NEEDS_COMMITMENTS' | 'UNLOCKED' | 'CHECKED_OUT' | string;
+  checkpointLock?: CheckpointLockPayload | null;
+  checkInTime?: string;
+  [key: string]: any;
+}
+
+export const getEmployeeDayStatus = async (): Promise<EmployeeDayStatusResponse> => {
+  try {
+    const res = await apiClient.get('/employee/day-status');
+    return res.data?.data ? { ...res.data, ...res.data.data } : res.data;
+  } catch (err: any) {
+    if (err.response?.status === 403 && err.response?.data?.code === 'DAY_LOCKED') {
+      return {
+        state: err.response.data.state || 'NOT_CHECKED_IN',
+        checkpointLock: err.response.data.checkpointLock || null,
+        ...err.response.data,
+      };
+    }
+    throw err.response?.data || err;
+  }
+};
+
+export const getEmployeeBanks = async (): Promise<any[]> => {
+  const res = await apiClient.get('/banks?limit=1000');
+  const d = res.data?.data;
+  return Array.isArray(d) ? d : (d?.rows || []);
+};
+
+export const getEmployeeTodayTasks = async () => {
+  const res = await apiClient.get('/employee/tasks/today');
+  return res.data;
+};
+
+export const saveDailyTaskCommitments = async (tasks: Array<{
+  designation?: string;
+  task_category: string;
+  bank_name?: string;
+  task_description?: string;
+  committed_count: number;
+}>) => {
+  const res = await apiClient.post('/employee/tasks/commitments', { tasks });
+  return res.data;
+};
+
+export const saveTaskProgress = async (
+  checkpoint: string,
+  updates: Array<{
+    commitment_id: string;
+    completed_count: number;
+    bank_name: string;
+    process_type: string;
+    process_detail?: string;
+  }>
+) => {
+  const res = await apiClient.post('/employee/tasks/progress', { checkpoint, updates });
+  return res.data;
+};
+
+export const submitEmployeeCommitments = async () => {
+  const res = await apiClient.post('/employee/tasks/submit');
+  return res.data;
 };
 
 export const fetchEmployeeCreditCards = async (): Promise<EmployeeProductLink[]> => {
@@ -173,6 +291,10 @@ export interface VerificationStatus {
     description?: string;
   }>;
   video_status?: string;
+  branch_code?: string;
+  joining_terms_accepted?: boolean;
+  joining_terms_branch?: string;
+  joining_terms_checked_items?: string[];
 }
 
 export const fetchEmployeeVerificationStatus = async (): Promise<VerificationStatus | null> => {
@@ -293,6 +415,12 @@ export const submitOnboardingStep = async (stepData: {
         return res.data;
       }
       case 'TERMS': {
+        const checkedItems = stepData.data?.joiningTermsCheckedItems;
+        if (Array.isArray(checkedItems) && checkedItems.length > 0) {
+          await apiClient.post('/employee/joining-terms-acceptance', {
+            checked_items: checkedItems,
+          });
+        }
         const res = await apiClient.post('/employee/terms-acceptance', {
           terms_version: '1.0',
           accepted: true,
@@ -337,6 +465,17 @@ export const submitOnboardingStep = async (stepData: {
     }
   } catch (err: any) {
     throw err.response?.data || { success: false, message: err.message || 'Failed to submit onboarding step' };
+  }
+};
+
+export const submitJoiningTermsAcceptance = async (checkedItems: string[]) => {
+  try {
+    const res = await apiClient.post('/employee/joining-terms-acceptance', {
+      checked_items: checkedItems,
+    });
+    return res.data;
+  } catch (err: any) {
+    throw err.response?.data || { success: false, message: 'Failed to submit joining terms' };
   }
 };
 

@@ -14,6 +14,8 @@ import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '../../contexts/ThemeContext';
+import { useAuth } from '../../contexts/AuthContext';
+import { canExportData } from '../../utils/subAdminUtils';
 import apiClient from '../../services/api';
 import { spacing } from '../../theme/spacing';
 import { Icon } from '../../components/Icon';
@@ -38,6 +40,8 @@ const toCSV = (rows: Record<string, any>[]) => {
 };
 
 export default function HRReportsScreen() {
+  const { user } = useAuth();
+  const canExport = canExportData(user);
   const { t } = useTranslation();
   const { colors, isDark } = useTheme();
   const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
@@ -246,11 +250,11 @@ export default function HRReportsScreen() {
         {/* Employee & department */}
         <Section
           title={t('hr.employeeOverview', 'Employee Overview by Department')}
-          action={<ExportBtn label={t('hr.exportEmployees', 'Export CSV')} colors={colors} onPress={() => exportCSV(`hr-employees-${year}-${String(month).padStart(2, '0')}.csv`, employees.map((e) => ({
+          action={canExport ? <ExportBtn label={t('hr.exportEmployees', 'Export CSV')} colors={colors} onPress={() => exportCSV(`hr-employees-${year}-${String(month).padStart(2, '0')}.csv`, employees.map((e) => ({
             'Employee Code': e.employee_id || '', 'Full Name': e.full_name || '', Email: e.email_id || '', Mobile: e.mobile || e.mobile_number || '',
             Department: e.department || 'Unassigned', Designation: e.designation || '',
             'Joining Date': e.joining_date ? String(e.joining_date).slice(0, 10) : '', Status: e.employee_status || '',
-          })))} />}
+          })))} /> : undefined}
           colors={colors}
           cardBg={cardBg}
         >
@@ -273,12 +277,12 @@ export default function HRReportsScreen() {
         {/* Recruitment */}
         <Section
           title={t('hr.recruitmentReport', 'Recruitment Report')}
-          action={<ExportBtn label={t('hr.exportCandidates', 'Export CSV')} colors={colors} onPress={() => exportCSV(`hr-candidates-${year}-${String(month).padStart(2, '0')}.csv`, candidates.map((c) => ({
+          action={canExport ? <ExportBtn label={t('hr.exportCandidates', 'Export CSV')} colors={colors} onPress={() => exportCSV(`hr-candidates-${year}-${String(month).padStart(2, '0')}.csv`, candidates.map((c) => ({
             'Candidate ID': c.reference_code || c.id || '', 'Full Name': c.full_name || '', Mobile: c.mobile_number || c.mobile || '',
             Email: c.email_id || c.email || '', 'Applied Role': c.target_role || c.applied_designation || '',
             Status: c.interview_status || c.status || '', 'Assigned HR': c.assigned_hr_name || '',
             'Created At': c.created_at ? String(c.created_at).slice(0, 10) : '',
-          })))} />}
+          })))} /> : undefined}
           colors={colors}
           cardBg={cardBg}
         >
@@ -306,11 +310,11 @@ export default function HRReportsScreen() {
         {/* Attendance */}
         <Section
           title={`${t('hr.attendanceReport', 'Attendance Report')} (${MONTHS[month - 1]} ${year})`}
-          action={<ExportBtn label={t('hr.exportAttendance', 'Export CSV')} colors={colors} onPress={() => exportCSV(`hr-attendance-${year}-${String(month).padStart(2, '0')}.csv`, attendanceRecords.map((r) => ({
+          action={canExport ? <ExportBtn label={t('hr.exportAttendance', 'Export CSV')} colors={colors} onPress={() => exportCSV(`hr-attendance-${year}-${String(month).padStart(2, '0')}.csv`, attendanceRecords.map((r) => ({
             'Attendance ID': r.attendance_id || '', 'Employee Code': r.employee_code || '', 'Employee Name': r.employee_name || '',
             Department: r.department || '', Date: r.date ? String(r.date).slice(0, 10) : '', 'Check-in': r.check_in_time || '',
             'Check-out': r.check_out_time || '', 'Working Hours': r.duration_display || '', Status: r.status || '',
-          })))} />}
+          })))} /> : undefined}
           colors={colors}
           cardBg={cardBg}
         >
@@ -328,12 +332,12 @@ export default function HRReportsScreen() {
         {/* Payroll */}
         <Section
           title={`${t('hr.payrollReport', 'Payroll Report')} (${MONTHS[month - 1]} ${year})`}
-          action={<ExportBtn label={t('hr.exportPayroll', 'Export CSV')} colors={colors} onPress={() => exportCSV(`hr-payroll-${year}-${String(month).padStart(2, '0')}.csv`, payrollRecords.map((r) => ({
+          action={canExport ? <ExportBtn label={t('hr.exportPayroll', 'Export CSV')} colors={colors} onPress={() => exportCSV(`hr-payroll-${year}-${String(month).padStart(2, '0')}.csv`, payrollRecords.map((r) => ({
             'Employee Code': r.emp_code || '', 'Employee Name': r.full_name || '', Designation: r.designation || '',
             Department: r.department || '', 'Working Days': r.working_days ?? '', 'Present Days': r.present_days ?? '',
             'LOP Days': r.lop_days ?? '', 'Gross Earnings': r.gross_earnings ?? 0, 'Total Deductions': r.total_deductions ?? 0,
             'Net Pay': r.net_pay ?? 0, Status: r.status || '',
-          })))} />}
+          })))} /> : undefined}
           colors={colors}
           cardBg={cardBg}
         >

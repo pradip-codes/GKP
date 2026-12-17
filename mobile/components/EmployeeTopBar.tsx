@@ -43,6 +43,7 @@ export function EmployeeTopBar({ onMenuPress, unreadCount = 0, isManager = false
   const menuItems = [
     { icon: 'person-circle', label: 'Employee Profile', route: '/(app)/employee-profile' },
     { icon: 'calendar', label: 'My Attendance', route: '/(app)/attendance' },
+    { icon: 'check-circle', label: 'Update Tasks', route: '/(app)/employee-tasks' },
     { icon: 'wallet', label: 'My Salary & Payslips', route: '/(app)/employee-payroll' },
     { icon: 'folder', label: 'Documents & Reports', route: '/(app)/employee-payroll?tab=documents' },
     { icon: 'gift', label: 'My Incentives', route: '/(app)/employee-incentives' },

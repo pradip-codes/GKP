@@ -33,6 +33,7 @@ import {
 } from '../../services/application.service';
 import { maskMobile, maskPAN } from '../../services/operations.service';
 import { buildApplicationsExportCsv, exportCsvFile, ExportPeriodId } from '../../utils/csvExport';
+import { canExportData } from '../../utils/subAdminUtils';
 import { ApplicationDetailModal, DetailModalTab } from '../../components/ApplicationDetailModal';
 import { lightColors as colors, darkColors } from '../../theme/colors';
 
@@ -933,7 +934,7 @@ export default function ApplicationsScreen() {
           <Icon name="options" size={13} color={activeFilterCount > 0 ? themeColor : C.text} />
           <Text style={{ fontSize: 11, fontWeight: '700', color: activeFilterCount > 0 ? themeColor : C.text }}>Filter{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}</Text>
         </TouchableOpacity>
-        {user?.role !== 'TEAM_MEMBER' && (
+        {user?.role !== 'TEAM_MEMBER' && canExportData(user) && (
           <TouchableOpacity onPress={() => setShowExportModal(true)} disabled={exporting} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: themeColor, paddingHorizontal: 10, paddingVertical: 7, borderRadius: 8, opacity: exporting ? 0.6 : 1 }}>
             <Icon name="download" size={13} color="#fff" />
             <Text style={{ fontSize: 11, fontWeight: '700', color: '#fff' }}>{exporting ? '...' : 'Export CSV'}</Text>

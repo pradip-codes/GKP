@@ -14,6 +14,7 @@ import { BankCardReportsModal } from '../../components/admin/BankCardReportsModa
 import { SearchPickerModal, searchExecutives } from '../../components/admin/SearchPickerModal';
 import { DISPATCH_STAGES, FINAL_STAGES, QD_STATUSES, bankCardBase, isSbiBank } from '../../components/admin/bankCards';
 import { buildApplicationsExportCsv, exportCsvFile } from '../../utils/csvExport';
+import { canExportData } from '../../utils/subAdminUtils';
 
 const inr = (n: any) => `₹${Number(n || 0).toLocaleString('en-IN')}`;
 
@@ -186,7 +187,7 @@ export default function AdminBankApplicationsScreen() {
         <Text style={{ flex: 1, fontSize: 17, fontWeight: '800', color: C.text }} numberOfLines={1}>
           {selectedBank ? `${selectedBank.name || selectedBank.bank_name} Applications` : 'Bank Applications'}
         </Text>
-        {selectedBank && (
+        {selectedBank && canExportData(user) && (
           <TouchableOpacity
             onPress={async () => {
               if (exporting) return;
@@ -223,7 +224,7 @@ export default function AdminBankApplicationsScreen() {
             <Text style={{ fontSize: 11, fontWeight: '800', color: '#fff' }}>{exporting ? '...' : 'CSV'}</Text>
           </TouchableOpacity>
         )}
-        {selectedBank && (
+        {selectedBank && canExportData(user) && (
           <TouchableOpacity onPress={() => { setProcessByName(''); setAddForm(f => ({ ...f, process_by: '', credit_card_category: categories[1] })); setShowAddModal(true); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#EA580C', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, marginRight: 6 }}>
             <Icon name="add" size={13} color="#fff" />
             <Text style={{ fontSize: 11, fontWeight: '800', color: '#fff' }}>Add</Text>

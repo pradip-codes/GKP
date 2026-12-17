@@ -83,11 +83,13 @@ async function ensureHRColumnsExist() {
 router.get('/candidates', async (req, res, next) => {
   try {
     await ensureHRColumnsExist();
-    const { status, search, limit = 50, offset = 0 } = req.query;
+    const { status, search, hr_id, include_closed, limit = 50, offset = 0 } = req.query;
 
     const userRole = (req.user?.role || '').toUpperCase();
     const userId = req.user?.id;
     const userName = req.user?.full_name || req.user?.fullName || '';
+    const filterHrId = userRole !== 'HR' && isUuid(hr_id) ? String(hr_id).trim() : null;
+    const hideClosed = String(include_closed || '').toLowerCase() === 'false';
 
     let queryStr = `SELECT ec.*,
       tech_attempt.correct_answers AS tech_correct_answers,
@@ -116,6 +118,15 @@ router.get('/candidates', async (req, res, next) => {
         params.push(hrBranch);
         queryStr += ` AND (branch_office IS NULL OR UPPER(TRIM(branch_office)) = $${params.length})`;
       }
+    }
+
+    if (filterHrId) {
+      params.push(filterHrId);
+      queryStr += ` AND assigned_hr_id = $${params.length}`;
+    }
+
+    if (hideClosed) {
+      queryStr += ` AND interview_status::text NOT IN ('REJECTED', 'SUSPENDED', 'EMPLOYEE_CREATED')`;
     }
 
     if (status) {
@@ -152,6 +163,8 @@ router.get('/candidates', async (req, res, next) => {
           fb += ` AND (branch_office IS NULL OR UPPER(TRIM(branch_office)) = $${fbParams.length})`;
         }
       }
+      if (filterHrId) { fbParams.push(filterHrId); fb += ` AND assigned_hr_id = $${fbParams.length}`; }
+      if (hideClosed) { fb += ` AND interview_status::text NOT IN ('REJECTED', 'SUSPENDED', 'EMPLOYEE_CREATED')`; }
       if (status) { fbParams.push(status); fb += ` AND interview_status = $${fbParams.length}`; }
       if (search) { fbParams.push(`%${search}%`); fb += ` AND (full_name ILIKE $${fbParams.length} OR mobile_number ILIKE $${fbParams.length} OR email_id ILIKE $${fbParams.length} OR reference_code ILIKE $${fbParams.length})`; }
       fb += ` ORDER BY created_at DESC LIMIT $${fbParams.length + 1} OFFSET $${fbParams.length + 2}`;
@@ -171,6 +184,13 @@ router.get('/candidates', async (req, res, next) => {
         countParams.push(hrBranch);
         countStr += ` AND (branch_office IS NULL OR UPPER(TRIM(branch_office)) = $${countParams.length})`;
       }
+    }
+    if (filterHrId) {
+      countParams.push(filterHrId);
+      countStr += ` AND assigned_hr_id = $${countParams.length}`;
+    }
+    if (hideClosed) {
+      countStr += ` AND interview_status::text NOT IN ('REJECTED', 'SUSPENDED', 'EMPLOYEE_CREATED')`;
     }
     if (status) {
       countParams.push(status);
@@ -230,8 +250,15 @@ router.post('/candidates/transfer', async (req, res, next) => {
       if (candidate_ids.length > 500 || !candidate_ids.every(isUuid)) {
         return res.status(400).json({ success: false, message: 'candidate_ids must be up to 500 valid ids' });
       }
+      if (isUuid(from_hr_id) && from_hr_id.trim().toLowerCase() === String(toHr.id).toLowerCase()) {
+        return res.status(400).json({ success: false, message: 'from_hr_id and to_hr_id are the same' });
+      }
       params.push(candidate_ids.map((id) => id.trim()));
       scope = `ec.id = ANY($${params.length}::uuid[])`;
+      if (isUuid(from_hr_id)) {
+        params.push(from_hr_id.trim());
+        scope += ` AND ec.assigned_hr_id = $${params.length}`;
+      }
     } else if (isUuid(from_hr_id)) {
       const cleanFromHrId = from_hr_id.trim();
       if (cleanFromHrId.toLowerCase() === String(toHr.id).toLowerCase()) {

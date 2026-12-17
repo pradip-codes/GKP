@@ -13,7 +13,7 @@ import {
   Image,
   useWindowDimensions,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useTheme } from '../contexts/ThemeContext';
 import { Icon, IconName } from './Icon';
 import { spacing } from '../theme/spacing';
@@ -313,6 +313,25 @@ const CATEGORY_META: Record<CategoryKind, {
   },
 };
 
+// Employee Portal only: Co-Brand Cards section (49daf429 parity)
+interface CoBrandCardDef {
+  name: string;
+  slug: string;
+  query: string;
+  accent: string;
+  matchTerms: string[];
+}
+
+const EMPLOYEE_CO_BRAND_CARDS: CoBrandCardDef[] = [
+  { name: 'Tata Neu HDFC', slug: 'tata-neu-hdfc', query: '', accent: '#0F4C81', matchTerms: ['neu hdfc', 'co-brand hdfc', 'tata neu'] },
+  { name: 'Tata Neu SBI', slug: 'tata-neu-sbi', query: '', accent: '#1B5E9E', matchTerms: ['neu sbi', 'co-brand sbi', 'tata card'] },
+  { name: 'Scapia', slug: 'scapia', query: '', accent: '#6366F1', matchTerms: ['scapia'] },
+  { name: 'City Union Bank', slug: 'city-union', query: '', accent: '#059669', matchTerms: ['city union'] },
+  { name: 'YES POP', slug: 'yes', query: 'yes pop', accent: '#16A34A', matchTerms: ['yes pop'] },
+  { name: 'YES Zagg', slug: 'yes', query: 'yes zag', accent: '#15803D', matchTerms: ['yes zag', 'yes zagg'] },
+  { name: 'Roar Bank', slug: 'roar', query: '', accent: '#DC2626', matchTerms: ['roar'] },
+];
+
 export default function EmployeeCategoryOverview({ category = 'credit_card' as CategoryKind }: { category?: CategoryKind }) {
   useTranslation(); // subscribe to language changes
   const { colors, isDark } = useTheme();
@@ -321,6 +340,7 @@ export default function EmployeeCategoryOverview({ category = 'credit_card' as C
   const isLargeTablet = width >= 1024;
   const cardWidthPct = isLargeTablet ? '23.8%' : isTablet ? '31.8%' : '48.5%';
   const router = useRouter();
+  const { tab: routeTab } = useLocalSearchParams<{ tab?: string }>();
   const meta = CATEGORY_META[category];
   const isCreditCard = category === 'credit_card';
 
@@ -331,8 +351,24 @@ export default function EmployeeCategoryOverview({ category = 'credit_card' as C
   const [searchQuery, setSearchQuery] = useState('');
   const [bankCategoryFilter, setBankCategoryFilter] = useState<string>('all');
   const [sortBy, setSortBy] = useState<'default' | 'most' | 'name-asc' | 'name-desc'>('default');
+  const [creditViewTab, setCreditViewTab] = useState<'banks' | 'cobrand'>(
+    routeTab === 'cobrand' ? 'cobrand' : 'banks'
+  );
 
-  const [selectedEntity, setSelectedEntity] = useState<{ type: 'bank' | 'category'; bank?: BankCard; card?: CategoryCard } | null>(null);
+  useEffect(() => {
+    if (isCreditCard && routeTab === 'cobrand') {
+      setCreditViewTab('cobrand');
+    } else if (isCreditCard && routeTab === 'banks') {
+      setCreditViewTab('banks');
+    }
+  }, [isCreditCard, routeTab]);
+
+  const [selectedEntity, setSelectedEntity] = useState<{
+    type: 'bank' | 'category' | 'cobrand';
+    bank?: BankCard;
+    card?: CategoryCard;
+    cobrand?: CoBrandCardDef;
+  } | null>(null);
   const [sharingId, setSharingId] = useState<string | null>(null);
 
   const loadData = useCallback(async (isRefresh = false) => {
@@ -442,8 +478,43 @@ export default function EmployeeCategoryOverview({ category = 'credit_card' as C
     else if (sortBy === 'name-asc') list = [...list].sort((a, b) => a.name.localeCompare(b.name));
     else if (sortBy === 'name-desc') list = [...list].sort((a, b) => b.name.localeCompare(a.name));
 
+    // Employee Portal Credit Cards view only: hide every bank positioned AFTER RBL Bank
+    // in the canonical order (YES Bank, Federal, SMB, TATA CO-BRAND, DCB, etc.).
+    if (isCreditCard) {
+      const rblIdx = banks.findIndex((b) =>
+        /rbl/i.test(`${b.slug || ''} ${b.short_code || ''} ${b.name || ''}`)
+      );
+      if (rblIdx >= 0) {
+        const hiddenKeys = new Set(
+          banks.slice(rblIdx + 1).map((b) => String(b.id || b.slug || b.name || '').toLowerCase())
+        );
+        list = list.filter((b) => !hiddenKeys.has(String(b.id || b.slug || b.name || '').toLowerCase()));
+      }
+    }
+
     return list;
-  }, [banks, searchQuery, bankCategoryFilter, sortBy]);
+  }, [banks, searchQuery, bankCategoryFilter, sortBy, isCreditCard]);
+
+  // Employee Portal only: ICICI, Kotak Mahindra & RBL cards show "Coming Soon" and are disabled
+  const isComingSoonBank = (bank: BankCard) => {
+    if (!isCreditCard) return false;
+    const text = `${bank.name || ''} ${bank.slug || ''} ${bank.short_code || ''}`;
+    return /icici|kotak|rbl/i.test(text);
+  };
+
+  // Co-Brand Cards with live counts
+  const coBrandCardsWithCounts = useMemo(() => {
+    const q = searchQuery.toLowerCase().trim();
+    return EMPLOYEE_CO_BRAND_CARDS.map((card) => {
+      const terms = card.matchTerms.map((term) => term.toLowerCase());
+      const matched = allProducts.filter((p) => {
+        const pName = (p.name || '').toLowerCase();
+        const pBank = `${p.bank_name || ''} ${p.bank_code || ''}`.toLowerCase();
+        return terms.some((term) => pName.includes(term) || pBank.includes(term));
+      });
+      return { ...card, productCount: matched.length, matchedProducts: matched };
+    }).filter((card) => !q || card.name.toLowerCase().includes(q) || card.slug.toLowerCase().includes(q));
+  }, [allProducts, searchQuery]);
 
   // ── Loan / Insurance category cards (website loanCategoriesList / insuranceCategoriesList) ──
   const baseCards = category === 'loans' ? LOAN_CATEGORY_CARDS : category === 'insurance' ? INSURANCE_CATEGORY_CARDS : [];
@@ -510,6 +581,14 @@ export default function EmployeeCategoryOverview({ category = 'credit_card' as C
     if (selectedEntity.type === 'category' && selectedEntity.card) {
       return allProducts.filter((p) => isProductOfSubCategory(p, selectedEntity.card!.slug));
     }
+    if (selectedEntity.type === 'cobrand' && selectedEntity.cobrand) {
+      const terms = selectedEntity.cobrand.matchTerms.map((t) => t.toLowerCase());
+      return allProducts.filter((p) => {
+        const pName = (p.name || '').toLowerCase();
+        const pBank = `${p.bank_name || ''} ${p.bank_code || ''}`.toLowerCase();
+        return terms.some((term) => pName.includes(term) || pBank.includes(term));
+      });
+    }
     return [];
   }, [allProducts, selectedEntity]);
 
@@ -550,10 +629,18 @@ export default function EmployeeCategoryOverview({ category = 'credit_card' as C
   const productImage = (p: Product) =>
     resolveMediaUrl(p.image_url || p.logo || p.image || p.bank_logo || p.card_image);
 
-  const entityTitle = selectedEntity?.type === 'bank' ? selectedEntity.bank?.name : selectedEntity?.card?.title;
-  const entityAccent = selectedEntity?.type === 'bank' ? selectedEntity.bank?.accent : selectedEntity?.card?.accent;
+  const entityTitle = selectedEntity?.type === 'bank'
+    ? selectedEntity.bank?.name
+    : selectedEntity?.type === 'cobrand'
+    ? selectedEntity.cobrand?.name
+    : selectedEntity?.card?.title;
+  const entityAccent = selectedEntity?.type === 'bank'
+    ? selectedEntity.bank?.accent
+    : selectedEntity?.type === 'cobrand'
+    ? selectedEntity.cobrand?.accent
+    : selectedEntity?.card?.accent;
   const entityLogo = selectedEntity?.type === 'bank' ? selectedEntity.bank?.logo : null;
-  const entityInitial = entityTitle ? entityTitle.substring(0, 2).toUpperCase() : '';
+  const entityInitial = entityTitle ? entityTitle.replace(/[^A-Za-z0-9]/g, '').substring(0, 2).toUpperCase() : '';
 
   // ── Renderers ──
   const renderProductCard = (product: Product) => {
@@ -598,6 +685,7 @@ export default function EmployeeCategoryOverview({ category = 'credit_card' as C
 
   const renderBankCard = (bank: BankCard) => {
     const accent = bank.accent;
+    const comingSoon = isComingSoonBank(bank);
     return (
       <TouchableOpacity
         key={`bank-${bank.id}`}
@@ -607,10 +695,12 @@ export default function EmployeeCategoryOverview({ category = 'credit_card' as C
             width: cardWidthPct,
             borderColor: isDark ? accent + '55' : accent + '40',
             backgroundColor: isDark ? accent + '18' : accent + '0F',
+            opacity: comingSoon ? 0.68 : 1,
           },
         ]}
-        onPress={() => setSelectedEntity({ type: 'bank', bank })}
-        activeOpacity={0.85}
+        onPress={() => { if (!comingSoon) setSelectedEntity({ type: 'bank', bank }); }}
+        disabled={comingSoon}
+        activeOpacity={comingSoon ? 1 : 0.85}
       >
         <View style={styles.bankTop}>
           {bank.logo ? (
@@ -631,6 +721,68 @@ export default function EmployeeCategoryOverview({ category = 'credit_card' as C
 
         <View>
           <Text style={[styles.bigCount, { color: accent }]}>{bank.activeCardsCount}</Text>
+          <Text style={[styles.countLabel, { color: isDark ? 'rgba(255,255,255,0.75)' : accent + 'DD' }]}>
+            {meta.countNoun}
+          </Text>
+        </View>
+
+        <View style={[styles.cardFooter, { borderTopColor: accent + '30' }]}>
+          {comingSoon ? (
+            <View style={{
+              backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(100,116,139,0.12)',
+              borderColor: isDark ? 'rgba(255,255,255,0.15)' : 'rgba(100,116,139,0.3)',
+              borderWidth: 1,
+              borderRadius: 8,
+              paddingHorizontal: 10,
+              paddingVertical: 4,
+            }}>
+              <Text style={{ fontSize: 11.5, fontWeight: '800', color: isDark ? 'rgba(255,255,255,0.6)' : '#64748B' }}>
+                {i18n.t('categoryOverview.comingSoon', 'Coming Soon')}
+              </Text>
+            </View>
+          ) : (
+            <Text style={[styles.exploreText, { color: accent }]}>
+              {meta.exploreLabel} <Icon name="arrow-forward" size={13} color={accent} />
+            </Text>
+          )}
+        </View>
+
+        <View style={[styles.accentBar, { backgroundColor: accent }]} />
+      </TouchableOpacity>
+    );
+  };
+
+  const renderCoBrandCard = (card: CoBrandCardDef & { productCount: number }) => {
+    const accent = card.accent;
+    return (
+      <TouchableOpacity
+        key={`cobrand-${card.slug}-${card.name}`}
+        style={[
+          styles.bankCard,
+          {
+            width: cardWidthPct,
+            borderColor: isDark ? accent + '55' : accent + '40',
+            backgroundColor: isDark ? accent + '18' : accent + '0F',
+          },
+        ]}
+        onPress={() => setSelectedEntity({ type: 'cobrand', cobrand: card })}
+        activeOpacity={0.85}
+      >
+        <View style={styles.bankTop}>
+          <View style={[styles.logoBox, styles.logoInitials, { borderColor: accent + '55', backgroundColor: accent + '22' }]}>
+            <Text style={[styles.initialsText, { color: accent }]}>
+              {card.name.replace(/[^A-Za-z0-9]/g, '').substring(0, 2).toUpperCase()}
+            </Text>
+          </View>
+          <Text style={[styles.bankName, { color: isDark ? '#FFFFFF' : accent }]} numberOfLines={2}>
+            {card.name}
+          </Text>
+        </View>
+
+        <View>
+          <Text style={[styles.bigCount, { color: accent }]}>
+            {card.productCount > 0 ? card.productCount.toLocaleString('en-IN') : '—'}
+          </Text>
           <Text style={[styles.countLabel, { color: isDark ? 'rgba(255,255,255,0.75)' : accent + 'DD' }]}>
             {meta.countNoun}
           </Text>
@@ -693,8 +845,12 @@ export default function EmployeeCategoryOverview({ category = 'credit_card' as C
     );
   };
 
-  const gridItems = isCreditCard ? filteredBanks.map(renderBankCard) : filteredCategoryCards.map(renderCategoryCard);
-  const gridEmpty = isCreditCard ? filteredBanks.length === 0 : filteredCategoryCards.length === 0;
+  const gridItems = isCreditCard
+    ? (creditViewTab === 'cobrand' ? coBrandCardsWithCounts.map(renderCoBrandCard) : filteredBanks.map(renderBankCard))
+    : filteredCategoryCards.map(renderCategoryCard);
+  const gridEmpty = isCreditCard
+    ? (creditViewTab === 'cobrand' ? coBrandCardsWithCounts.length === 0 : filteredBanks.length === 0)
+    : filteredCategoryCards.length === 0;
 
   // Category filter chips for loans/insurance
   const categoryFilterOptions = baseCards.map((c) => ({ value: c.slug, label: c.title }));
@@ -706,8 +862,37 @@ export default function EmployeeCategoryOverview({ category = 'credit_card' as C
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadData(true)} tintColor={colors.primary} />}
       >
         {/* Header */}
-        <Text style={[styles.pageTitle, { color: colors.text }]}>{meta.title}</Text>
+        <Text style={[styles.pageTitle, { color: colors.text }]}>
+          {isCreditCard && creditViewTab === 'cobrand' ? 'Co-Brand Cards' : meta.title}
+        </Text>
         <Text style={[styles.pageSub, { color: colors.textMid }]}>{meta.subtitle}</Text>
+
+        {/* Employee Credit Card / Co-Brand Cards Tabs */}
+        {isCreditCard && (
+          <View style={[styles.filterRow, { marginTop: spacing.sm, marginBottom: 4 }]}>
+            {([
+              ['banks', 'Credit Cards'],
+              ['cobrand', 'Co-Brand Cards'],
+            ] as const).map(([tabKey, label]) => {
+              const active = creditViewTab === tabKey;
+              return (
+                <TouchableOpacity
+                  key={tabKey}
+                  style={[
+                    styles.filterChip,
+                    { borderColor: colors.border, backgroundColor: isDark ? '#1E293B' : '#FFFFFF' },
+                    active && { backgroundColor: colors.primary, borderColor: colors.primary },
+                  ]}
+                  onPress={() => setCreditViewTab(tabKey)}
+                >
+                  <Text style={[styles.filterChipText, { color: active ? '#fff' : colors.text }]}>
+                    {label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        )}
 
         {/* Search */}
         <View style={[styles.searchBar, { backgroundColor: isDark ? '#1E293B' : '#FFFFFF', borderColor: colors.border }]}>

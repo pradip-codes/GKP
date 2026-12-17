@@ -14,7 +14,9 @@ import {
 import { useRouter } from 'expo-router';
 import { LogoLoader } from '../../../components/LogoLoader';
 import { useTheme } from '../../../contexts/ThemeContext';
+import { useAuth } from '../../../contexts/AuthContext';
 import { Icon } from '../../../components/Icon';
+import { isSubAdminUser } from '../../../utils/subAdminUtils';
 import apiClient from '../../../services/api';
 import { colors, darkColors, type ThemeColors } from '../../../theme/colors';
 import { typography } from '../../../theme/typography';
@@ -40,6 +42,8 @@ const arr = (x: any): any[] => (Array.isArray(x) ? x : x?.data || x?.rows || x?.
 export default function SuperAdminOverviewScreen() {
   useTranslation(); // subscribe to language changes
   const router = useRouter();
+  const { user } = useAuth();
+  const isSubAdmin = isSubAdminUser(user);
   const { colors: tc, isDark } = useTheme() as any;
   const cardBg = isDark ? '#12121a' : '#ffffff';
   const bgSecondary = isDark ? '#181824' : '#f8faff';
@@ -218,45 +222,46 @@ export default function SuperAdminOverviewScreen() {
 
   const topMetrics = [
     { tab: 'customers' as TabId, label: 'Total Customers', value: stats.customers.toLocaleString('en-IN'), sub: 'Registered Customer Network', color: TEAL },
-    { tab: 'partners' as TabId, label: 'Partners Network', value: stats.partners.toLocaleString('en-IN'), sub: `${stats.activePartners} Active Partners`, color: TEAL_DARK },
+    { tab: 'partners' as TabId, label: 'Partners Network', value: stats.partners.toLocaleString('en-IN'), sub: `${stats.activePartners} Active Partners`, color: TEAL_DARK, hideForSubAdmin: true },
     { tab: 'employees' as TabId, label: 'Employees Network', value: stats.employees.toLocaleString('en-IN'), sub: `${stats.activeEmployees} Active Employees`, color: TEAL_MID },
     { tab: 'team' as TabId, label: 'Team Members', value: stats.teamMembers.toLocaleString('en-IN'), sub: 'Sub-agents & Field Network', color: TEAL_LIGHT },
     { tab: 'applications' as TabId, label: 'Total Applications', value: stats.totalApps.toLocaleString('en-IN'), sub: `${stats.approvedApps} Approved Applications`, color: TEAL_DEEP },
-    { tab: 'admins' as TabId, label: 'System Admins', value: stats.admins.toLocaleString('en-IN'), sub: 'Operations Administrators', color: '#0B8F68' },
-    { tab: 'financials' as TabId, label: 'Payouts & Ledger', value: inr(stats.totalCommissionPaid), sub: `Pending: ${stats.pendingWithdrawals}`, color: '#12A77F' },
-  ];
+    { tab: 'admins' as TabId, label: 'System Admins', value: stats.admins.toLocaleString('en-IN'), sub: 'Operations Administrators', color: '#0B8F68', hideForSubAdmin: true },
+    { tab: 'financials' as TabId, label: 'Payouts & Ledger', value: inr(stats.totalCommissionPaid), sub: `Pending: ${stats.pendingWithdrawals}`, color: '#12A77F', hideForSubAdmin: true },
+  ].filter((m) => !(isSubAdmin && m.hideForSubAdmin));
 
   const kpis = [
-    { label: 'Total Admins', value: stats.admins, color: TEAL_DARK, tab: 'admins' as TabId },
-    { label: 'Active Admins', value: stats.activeAdmins, color: colors.success, tab: 'admins' as TabId },
+    { label: 'Total Admins', value: stats.admins, color: TEAL_DARK, tab: 'admins' as TabId, hideForSubAdmin: true },
+    { label: 'Active Admins', value: stats.activeAdmins, color: colors.success, tab: 'admins' as TabId, hideForSubAdmin: true },
     { label: 'Total Employees', value: stats.employees, color: TEAL_MID, tab: 'employees' as TabId },
-    { label: 'Pending KYC', value: stats.pendingKycPartners, color: '#F97316', tab: 'partners' as TabId },
+    { label: 'Pending KYC', value: stats.pendingKycPartners, color: '#F97316', tab: 'partners' as TabId, hideForSubAdmin: true },
     { label: 'Total Leads', value: stats.totalApps, color: TEAL, tab: 'applications' as TabId },
     { label: 'Pending Leads', value: stats.pendingApps, color: '#EAB308', tab: 'applications' as TabId },
     { label: 'Approved Leads', value: stats.approvedApps, color: tc.primary, tab: 'applications' as TabId },
     { label: 'Rejected Leads', value: stats.rejectedApps, color: '#EF4444', tab: 'applications' as TabId },
-    { label: 'Total Withdrawals', value: inr(stats.totalWithdrawalAmount), color: TEAL_DEEP, tab: 'financials' as TabId },
-    { label: 'Pending Withdrawals', value: stats.pendingWithdrawals, color: '#EC4899', tab: 'financials' as TabId },
+    { label: 'Total Withdrawals', value: inr(stats.totalWithdrawalAmount), color: TEAL_DEEP, tab: 'financials' as TabId, hideForSubAdmin: true },
+    { label: 'Pending Withdrawals', value: stats.pendingWithdrawals, color: '#EC4899', tab: 'financials' as TabId, hideForSubAdmin: true },
     { label: 'Total Banks', value: stats.banks, color: TEAL_LIGHT, tab: null },
     { label: 'Total Products', value: stats.products, color: '#0B8F68', tab: null },
-    { label: 'Total Partners', value: stats.partners, color: TEAL, tab: 'partners' as TabId },
-    { label: 'Total Commission', value: inr(stats.totalCommission), color: '#7C3AED', tab: 'financials' as TabId },
-    { label: 'Commission Pending', value: inr(stats.commissionPending), color: '#F59E0B', tab: 'financials' as TabId },
-    { label: 'Approved Withdrawal Value', value: inr(stats.totalWithdrawalAmount), color: tc.primary, tab: 'financials' as TabId },
-    { label: 'Pending Withdrawal Value', value: inr(stats.pendingWithdrawalAmount), color: '#EC4899', tab: 'financials' as TabId },
+    { label: 'Total Partners', value: stats.partners, color: TEAL, tab: 'partners' as TabId, hideForSubAdmin: true },
+    { label: 'Total Commission', value: inr(stats.totalCommission), color: '#7C3AED', tab: 'financials' as TabId, hideForSubAdmin: true },
+    { label: 'Commission Pending', value: inr(stats.commissionPending), color: '#F59E0B', tab: 'financials' as TabId, hideForSubAdmin: true },
+    { label: 'Approved Withdrawal Value', value: inr(stats.totalWithdrawalAmount), color: tc.primary, tab: 'financials' as TabId, hideForSubAdmin: true },
+    { label: 'Pending Withdrawal Value', value: inr(stats.pendingWithdrawalAmount), color: '#EC4899', tab: 'financials' as TabId, hideForSubAdmin: true },
     { label: 'Total Customers', value: stats.customers, color: TEAL_LIGHT, tab: 'customers' as TabId },
-  ];
+  ].filter((k) => !(isSubAdmin && k.hideForSubAdmin));
 
-  const tabs: { id: TabId; label: string }[] = [
+  const allTabs: { id: TabId; label: string; hideForSubAdmin?: boolean }[] = [
     { id: 'overview', label: 'System Overview' },
     { id: 'customers', label: `Customers (${stats.customers})` },
-    { id: 'partners', label: `Partners (${stats.partners})` },
+    { id: 'partners', label: `Partners (${stats.partners})`, hideForSubAdmin: true },
     { id: 'employees', label: `Employees (${stats.employees})` },
     { id: 'team', label: `Team Members (${stats.teamMembers})` },
     { id: 'applications', label: `Applications (${stats.totalApps})` },
-    { id: 'admins', label: `Admins (${stats.admins})` },
-    { id: 'financials', label: 'Financials & Payouts' },
+    { id: 'admins', label: `Admins (${stats.admins})`, hideForSubAdmin: true },
+    { id: 'financials', label: 'Financials & Payouts', hideForSubAdmin: true },
   ];
+  const tabs = allTabs.filter((t) => !(isSubAdmin && t.hideForSubAdmin));
 
   const processBadge = (pt?: string) => {
     const map: Record<string, { label: string; color: string; bg: string }> = {

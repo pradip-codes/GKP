@@ -36,6 +36,12 @@ import { isAttendanceEnabledForEmployee } from '../../../config/attendanceRollou
 import i18n from '../../../i18n';
 import { useTranslation } from 'react-i18next';
 import { buildCsvString, exportCsvFile } from '../../../utils/csvExport';
+import {
+  getEmployeeBanks,
+  saveDailyTaskCommitments,
+  submitEmployeeCommitments,
+  triggerDayStatusRefresh,
+} from '../../../services/employee.service';
 
 interface AttendanceRecord {
   id: string;
@@ -107,6 +113,55 @@ export default function AttendanceScreen() {
   const [tasks, setTasks] = useState<AttendanceTask[]>([]);
   const [reportingTasks, setReportingTasks] = useState<AttendanceTask[]>([]);
   const [taskLoading, setTaskLoading] = useState(false);
+  const [commitBanks, setCommitBanks] = useState<string[]>([]);
+  const [structuredTargets, setStructuredTargets] = useState<
+    Array<{
+      designation: string;
+      task_category: string;
+      bank_name: string;
+      task_description: string;
+      committed_count: string;
+    }>
+  >([
+    {
+      designation: '',
+      task_category: '',
+      bank_name: '',
+      task_description: '',
+      committed_count: '',
+    },
+  ]);
+
+  useEffect(() => {
+    if (!showTaskModal || commitBanks.length > 0) return;
+    getEmployeeBanks()
+      .then((list) => {
+        const names = Array.from(
+          new Set(
+            (Array.isArray(list) ? list : [])
+              .map((b: any) => String(b.name || b.bank_name || '').trim())
+              .filter(Boolean)
+          )
+        );
+        setCommitBanks(names);
+      })
+      .catch(() => {});
+  }, [showTaskModal, commitBanks.length]);
+
+  const updateStructuredTarget = (idx: number, field: string, val: string) => {
+    setStructuredTargets((prev) => prev.map((t, i) => (i === idx ? { ...t, [field]: val } : t)));
+  };
+
+  const addStructuredTarget = () => {
+    setStructuredTargets((prev) => [
+      ...prev,
+      { designation: '', task_category: '', bank_name: '', task_description: '', committed_count: '' },
+    ]);
+  };
+
+  const removeStructuredTarget = (idx: number) => {
+    setStructuredTargets((prev) => prev.filter((_, i) => i !== idx));
+  };
 
   const checkAttendanceAccess = () => {
     return user ? isAttendanceEnabledForEmployee(user) : false;
@@ -245,18 +300,46 @@ export default function AttendanceScreen() {
   };
 
   const handleSaveTasks = async () => {
-    if (tasks.length === 0) {
-      Alert.alert(i18n.t('app_app_attendance_index.alert_error','Error'), i18n.t('app_app_attendance_index.alertmsg_please_add_at_least_one_task','Please add at least one task'));
+    const validTargets = structuredTargets.filter(
+      (t) => t.task_category.trim() && Number(t.committed_count) > 0
+    );
+    const hasPartialTarget = structuredTargets.some(
+      (t) =>
+        (t.task_category.trim() || t.bank_name.trim() || t.committed_count.trim()) &&
+        (!t.task_category.trim() || Number(t.committed_count) <= 0)
+    );
+    if (hasPartialTarget) {
+      Alert.alert(
+        'Incomplete Target',
+        'Complete the category and committed quantity for every structured target row, or remove empty rows.'
+      );
+      return;
+    }
+    if (tasks.length === 0 && validTargets.length === 0) {
+      Alert.alert(i18n.t('app_app_attendance_index.alert_error','Error'), i18n.t('app_app_attendance_index.alertmsg_please_add_at_least_one_task','Please add at least one task or daily target'));
       return;
     }
     setTaskLoading(true);
     try {
-      await apiClient.post('/attendance/tasks', { tasks });
+      if (validTargets.length > 0) {
+        await saveDailyTaskCommitments(
+          validTargets.map((t) => ({
+            ...t,
+            committed_count: Number(t.committed_count),
+          }))
+        );
+      }
+      if (tasks.length > 0) {
+        await apiClient.post('/attendance/tasks', { tasks });
+      }
+      await submitEmployeeCommitments().catch(() => {});
+      triggerDayStatusRefresh();
       setShowTaskModal(false);
       setTasks([]);
-      Alert.alert(i18n.t('app_app_attendance_index.alert_success','Success'), i18n.t('app_app_attendance_index.alertmsg_tasks_saved_successfully','Tasks saved successfully'));
+      setStructuredTargets([{ designation: '', task_category: '', bank_name: '', task_description: '', committed_count: '' }]);
+      Alert.alert(i18n.t('app_app_attendance_index.alert_success','Success'), i18n.t('app_app_attendance_index.alertmsg_tasks_saved_successfully','Daily commitments submitted successfully'));
     } catch (err: any) {
-      Alert.alert('Error', err.response?.data?.message || 'Failed to save tasks');
+      Alert.alert('Error', err.response?.data?.message || err?.message || 'Failed to save tasks');
     } finally {
       setTaskLoading(false);
     }
@@ -876,9 +959,97 @@ export default function AttendanceScreen() {
               </TouchableOpacity>
             </View>
 
-            <ScrollView style={styles.taskList}>
+            <ScrollView style={{ maxHeight: 380 }} showsVerticalScrollIndicator={false}>
+              {/* Daily Target Commitments (Structured morning targets) */}
+              <View style={{ borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 12, marginBottom: 12, backgroundColor: isDark ? '#0F172A' : '#F8FAFC' }}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                  <Text style={{ fontSize: 13.5, fontWeight: '800', color: colors.text }}>Daily Target Commitments</Text>
+                  <TouchableOpacity onPress={addStructuredTarget} style={{ backgroundColor: colors.primary, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8 }}>
+                    <Text style={{ color: '#fff', fontSize: 11.5, fontWeight: '700' }}>+ Add Target</Text>
+                  </TouchableOpacity>
+                </View>
+
+                {structuredTargets.map((st, idx) => (
+                  <View key={idx} style={{ borderWidth: 1, borderColor: colors.border, borderRadius: 10, padding: 10, marginBottom: 8, backgroundColor: colors.card }}>
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                      <Text style={{ fontSize: 12, fontWeight: '800', color: colors.textMid }}>Commitment {idx + 1}</Text>
+                      {structuredTargets.length > 1 && (
+                        <TouchableOpacity onPress={() => removeStructuredTarget(idx)}>
+                          <Text style={{ fontSize: 11.5, fontWeight: '700', color: '#DC2626' }}>Remove</Text>
+                        </TouchableOpacity>
+                      )}
+                    </View>
+
+                    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 6 }}>
+                      {['Credit Card', 'Personal Loan', 'Business Loan', 'LOC/EOC', 'Curing', 'IT/Technical', 'Other'].map((cat) => (
+                        <TouchableOpacity
+                          key={cat}
+                          onPress={() => updateStructuredTarget(idx, 'task_category', cat)}
+                          style={{
+                            paddingHorizontal: 9,
+                            paddingVertical: 5,
+                            borderRadius: 12,
+                            marginRight: 6,
+                            borderWidth: 1,
+                            borderColor: st.task_category === cat ? colors.primary : colors.border,
+                            backgroundColor: st.task_category === cat ? colors.primary : 'transparent',
+                          }}
+                        >
+                          <Text style={{ fontSize: 11, fontWeight: '700', color: st.task_category === cat ? '#fff' : colors.text }}>
+                            {cat}
+                          </Text>
+                        </TouchableOpacity>
+                      ))}
+                    </ScrollView>
+
+                    {commitBanks.length > 0 && (
+                      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 6 }}>
+                        {commitBanks.slice(0, 20).map((bName) => (
+                          <TouchableOpacity
+                            key={bName}
+                            onPress={() => updateStructuredTarget(idx, 'bank_name', st.bank_name === bName ? '' : bName)}
+                            style={{
+                              paddingHorizontal: 9,
+                              paddingVertical: 5,
+                              borderRadius: 12,
+                              marginRight: 6,
+                              borderWidth: 1,
+                              borderColor: st.bank_name === bName ? colors.primary : colors.border,
+                              backgroundColor: st.bank_name === bName ? `${colors.primary}20` : 'transparent',
+                            }}
+                          >
+                            <Text style={{ fontSize: 10.5, fontWeight: '700', color: st.bank_name === bName ? colors.primary : colors.textMid }}>
+                              {bName}
+                            </Text>
+                          </TouchableOpacity>
+                        ))}
+                      </ScrollView>
+                    )}
+
+                    <View style={{ flexDirection: 'row', gap: 8 }}>
+                      <TextInput
+                        value={st.task_description}
+                        onChangeText={(v) => updateStructuredTarget(idx, 'task_description', v)}
+                        placeholder="Details / Bank (optional)"
+                        placeholderTextColor={colors.textLight}
+                        style={[styles.taskInput, { flex: 2, height: 38, marginBottom: 0 }]}
+                      />
+                      <TextInput
+                        keyboardType="number-pad"
+                        value={st.committed_count}
+                        onChangeText={(v) => updateStructuredTarget(idx, 'committed_count', v.replace(/[^0-9]/g, ''))}
+                        placeholder="Qty *"
+                        placeholderTextColor={colors.textLight}
+                        style={[styles.taskInput, { flex: 1, height: 38, marginBottom: 0 }]}
+                      />
+                    </View>
+                  </View>
+                ))}
+              </View>
+
+              {/* General Draft Tasks List */}
               {tasks.length === 0 ? (
-                <Text style={styles.emptyTaskText}>{i18n.t('attendance.no_tasks_added_yet','No tasks added yet')} </Text>
+                <Text style={styles.emptyTaskText}>{i18n.t('attendance.no_tasks_added_yet','Add general tasks above or structured daily targets')} </Text>
               ) : (
                 tasks.map((task, index) => (
                   <View key={task.id} style={styles.taskItem}>
@@ -893,9 +1064,9 @@ export default function AttendanceScreen() {
             </ScrollView>
 
             <Button
-              title={taskLoading ? 'Saving...' : 'Save Tasks'}
+              title={taskLoading ? 'Saving...' : 'Save & Submit Commitments'}
               onPress={handleSaveTasks}
-              disabled={taskLoading || tasks.length === 0}
+              disabled={taskLoading}
               style={styles.saveButton}
             />
           </View>

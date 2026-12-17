@@ -233,7 +233,7 @@ const AUDITED_DESIGNATIONS = [
       'Applications CRM (Card Activation Queue)', 'Messenger'
     ],
     permissions: {
-      view: 'Conditional (Assigned HDFC bank only, Credit Card applications whose Card Approval in Application Remark & Stage Tracking is Approved)',
+      view: 'Conditional (Assigned HDFC bank only, Credit Card applications whose Final Status is Approved)',
       create: 'Forbidden',
       update: 'Conditional (can update Card Activation Stage; cannot change application status, Card Approval, or Final Card Approve)',
       delete: 'Forbidden',
@@ -241,7 +241,7 @@ const AUDITED_DESIGNATIONS = [
       export: 'Forbidden'
     },
     dataScope: 'Assigned HDFC bank + Credit Card category + card_approval_stage = Approved and not rejected / cancelled',
-    restrictions: 'Sees only applications whose Card Approval is marked Approved in Application Remark & Stage Tracking; hides dashboard, loans and insurance menus.',
+    restrictions: 'Sees only HDFC credit-card applications whose Final Status is Approved; hides dashboard, loans and insurance menus.',
     rulesCount: 2,
     auditStatus: 'Verified',
     unrestricted: false

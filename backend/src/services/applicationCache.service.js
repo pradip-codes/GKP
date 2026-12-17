@@ -47,6 +47,7 @@ function buildApplicationListCacheKey(req, queryParams = {}) {
     b: queryParams.bank_id || '',
     c: (queryParams.category || '').toLowerCase().trim(),
     cs: (queryParams.commission_status || '').toLowerCase().trim(),
+    d: designation,
     fd: queryParams.from_date || '',
     l: parseInt(queryParams.limit) || 25,
     m: queryParams.member_id || '',

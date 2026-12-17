@@ -1,6 +1,8 @@
 import { Alert } from 'react-native';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
+import { getSecureItem } from '../services/storage.service';
+import { isSubAdminUser } from './subAdminUtils';
 
 export const escapeCsvVal = (val: any): string => {
   if (val === null || val === undefined) return '""';
@@ -22,6 +24,10 @@ export async function exportCsvFile(
   csvContent: string,
   dialogTitle = 'Export CSV'
 ): Promise<string> {
+  const activeUser = await getSecureItem<any>('auth_user').catch(() => null);
+  if (isSubAdminUser(activeUser)) {
+    throw new Error('Download and export actions are restricted for Sub Admin');
+  }
   const dir =
     (FileSystem as any).cacheDirectory ||
     (FileSystem as any).documentDirectory ||

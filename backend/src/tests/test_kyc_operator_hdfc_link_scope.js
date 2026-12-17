@@ -43,6 +43,9 @@ const cases = [
   ['HDFC, link without http/https prefix', { vkyc_link: 'capture.vkyc.hdfc.bank.in/v2' }, {}, hdfc, false],
   ['HDFC, text containing URL plus other words', { vkyc_link: 'vkyc link sent https://x.in' }, {}, hdfc, false],
   ['HDFC, vkyc_link is PROCESS DONE but pad.vkyc_url is valid URL', { vkyc_link: 'PROCESS DONE' }, { vkyc_url: 'https://capture.vkyc.hdfc.bank.in/session' }, hdfc, true],
+  ['HDFC APP2026121542502 with valid VKYC link -> shown', { app_number: 'APP2026121542502', vkyc_url: 'https://capture.vkyc.hdfc.bank.in/v2/APP2026121542502' }, {}, hdfc, true],
+  ['HDFC APP2026121542441 without VKYC link -> hidden', { app_number: 'APP2026121542441', vkyc_url: '' }, {}, hdfc, false],
+  ['HDFC APP2026121542441 with valid VKYC link -> shown', { app_number: 'APP2026121542441', vkyc_url: 'https://capture.vkyc.hdfc.bank.in/v2/APP2026121542441' }, {}, hdfc, true],
   ['SBI with a link (must NOT show)', { vkyc_link: 'https://vkyc.sbi/1' }, {}, sbi, false],
   ['SBI, no link', {}, {}, sbi, false],
 ];
@@ -58,6 +61,8 @@ const listEnd = src.indexOf('const getKycApplicationById = async');
 const listFn = src.slice(listStart, listEnd);
 assert(listFn.includes('whereConditions.push(KYC_HDFC_BANK_SQL)'), 'list must apply HDFC-only');
 assert(listFn.includes('whereConditions.push(KYC_HAS_LINK_SQL)'), 'list must require a KYC link');
+assert(listFn.includes('a.app_number'), 'list must query/search a.app_number as well as application_number');
+assert(listFn.includes('COALESCE(a.bank_id, p.bank_id)'), 'list must resolve bank via COALESCE(a.bank_id, p.bank_id)');
 assert(!/approval income 25k|approval nsdp cibil base|ipa approval cibil/i.test(listFn), 'old SBI/IPA eligibility must be gone from list');
 assert(!/LIKE '%sbi%'/i.test(listFn), 'no SBI branch in list');
 assert(src.includes('KYC_URL_REGEX_SQL'), 'regex for valid URL must be defined');
@@ -68,6 +73,14 @@ const hdfcSql = src.slice(hdfcSqlStart, src.indexOf('`;', hdfcSqlStart));
 assert(!/a\.bank_name/.test(hdfcSql), 'KYC_HDFC_BANK_SQL must not reference a.bank_name');
 assert(!/a\.bank_name/.test(listFn), 'list query must not reference a.bank_name');
 console.log('✓ list: HDFC-only + link required, SBI/IPA rule removed');
+
+console.log('\nTest 3: Main CRM /applications & /applications/:id also scope ADMIN + KYC_OPERATOR to HDFC + VKYC link');
+const appCtrlSrc = fs.readFileSync(path.join(__dirname, '../modules/crm/application.controller.js'), 'utf8');
+assert(appCtrlSrc.includes('isKycOperatorUser'), 'getAllApplications must detect KYC_OPERATOR role/designation');
+assert(appCtrlSrc.includes('kycOperatorFilterSQL'), 'getAllApplications must apply kycOperatorFilterSQL');
+assert(appCtrlSrc.includes('kycHdfcBankScopeSQL'), 'getAllApplications must restrict KYC_OPERATOR to HDFC Bank');
+assert(appCtrlSrc.includes('isKycOperatorViewer'), 'getApplication must enforce HDFC + VKYC link scope for KYC_OPERATOR');
+console.log('✓ GET /applications and GET /applications/:id enforce HDFC + VKYC link scope for ADMIN KYC_OPERATOR');
 
 const guarded = ['getKycApplicationById', 'getKycApplicationDocuments', 'verifyKycApplication', 'rejectKycApplication', 'requestInfoKycApplication', 'updateKycStageAndDetails'];
 for (const fn of guarded) {

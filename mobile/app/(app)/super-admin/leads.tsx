@@ -16,6 +16,8 @@ import {
 import { useRouter } from 'expo-router';
 import { colors, darkColors, type ThemeColors } from '../../../theme/colors';
 import { useTheme } from '../../../contexts/ThemeContext';
+import { useAuth } from '../../../contexts/AuthContext';
+import { canExportData } from '../../../utils/subAdminUtils';
 import { spacing } from '../../../theme/spacing';
 import { Card } from '../../../components/Card';
 import { Icon } from '../../../components/Icon';
@@ -37,6 +39,8 @@ const categoryLabel = (cat?: string) =>
   !cat || cat === 'credit_card' ? 'Credit Card' : cat === 'insurance' ? 'Insurance' : String(cat).replace(/_/g, ' ');
 
 export default function SuperAdminLeadsScreen() {
+  const { user } = useAuth();
+  const canExport = canExportData(user);
   const { colors, isDark } = useTheme();
   const styles = createThemedStyles(colors);
   useTranslation();
@@ -261,10 +265,12 @@ export default function SuperAdminLeadsScreen() {
     <View style={{ marginBottom: spacing.sm }}>
       {/* Top Action Buttons (Website Parity) */}
       <View style={styles.actionRowBtns}>
-        <TouchableOpacity style={styles.secondaryBtn} onPress={handleExportCsv} disabled={exporting}>
-          {exporting ? <ActivityIndicator size="small" color={colors.primary} /> : <Icon name="download" size={14} color={colors.primary} />}
-          <Text style={styles.secondaryBtnText}>Export CSV</Text>
-        </TouchableOpacity>
+        {canExport && (
+          <TouchableOpacity style={styles.secondaryBtn} onPress={handleExportCsv} disabled={exporting}>
+            {exporting ? <ActivityIndicator size="small" color={colors.primary} /> : <Icon name="download" size={14} color={colors.primary} />}
+            <Text style={styles.secondaryBtnText}>Export CSV</Text>
+          </TouchableOpacity>
+        )}
         <TouchableOpacity style={styles.exportBtn} onPress={() => setCreateModalVisible(true)}>
           <Icon name="plus" size={14} color="#fff" />
           <Text style={styles.exportBtnText}>Apply Direct Lead</Text>

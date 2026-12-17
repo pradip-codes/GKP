@@ -72,6 +72,10 @@ export default function HRDashboard() {
   const [transferModalOpen, setTransferModalOpen] = useState(false);
   const [activeHrList, setActiveHrList] = useState([]);
   const [transferForm, setTransferForm] = useState({ from_hr_id: '', to_hr_id: '', include_closed: false });
+  const [sourceHrCandidates, setSourceHrCandidates] = useState([]);
+  const [sourceCandLoading, setSourceCandLoading] = useState(false);
+  const [sourceCandSearch, setSourceCandSearch] = useState('');
+  const [selectedCandidateIds, setSelectedCandidateIds] = useState([]);
   const [transferPreview, setTransferPreview] = useState(null);
   const [transferLoading, setTransferLoading] = useState(false);
   const [hrForm, setHrForm] = useState({
@@ -144,15 +148,55 @@ export default function HRDashboard() {
     }
   }, []);
 
+  // Fetch candidates assigned strictly to selected source HR for multi-select transfer
+  const fetchSourceHrCandidates = useCallback(async (fromHrId, includeClosed) => {
+    if (!fromHrId) {
+      setSourceHrCandidates([]);
+      setSelectedCandidateIds([]);
+      return;
+    }
+    setSourceCandLoading(true);
+    try {
+      const res = await api.get('/hr/candidates', {
+        params: {
+          hr_id: fromHrId,
+          include_closed: includeClosed ? 'true' : 'false',
+          limit: 500
+        }
+      });
+      if (res.data && res.data.success) {
+        const list = Array.isArray(res.data.data) ? res.data.data : [];
+        setSourceHrCandidates(list);
+        const validIds = new Set(list.map((c) => c.id));
+        setSelectedCandidateIds((prev) => prev.filter((id) => validIds.has(id)));
+      } else {
+        setSourceHrCandidates([]);
+      }
+    } catch (err) {
+      console.error('Fetch source HR candidates error:', err);
+      setSourceHrCandidates([]);
+    } finally {
+      setSourceCandLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!transferModalOpen) return;
+    fetchSourceHrCandidates(transferForm.from_hr_id, transferForm.include_closed);
+  }, [transferModalOpen, transferForm.from_hr_id, transferForm.include_closed, fetchSourceHrCandidates]);
+
   // Open Candidate Transfer modal
   const openTransferModal = () => {
     setTransferForm({ from_hr_id: '', to_hr_id: '', include_closed: false });
+    setSourceHrCandidates([]);
+    setSelectedCandidateIds([]);
+    setSourceCandSearch('');
     setTransferPreview(null);
     setTransferModalOpen(true);
     fetchActiveHrList();
   };
 
-  // Preview or execute candidate transfer (by from_hr_id or orphaned_only)
+  // Preview or execute candidate transfer (by candidate_ids, from_hr_id, or orphaned_only)
   const runCandidateTransfer = async ({ dryRun = false, orphanedOnly = false } = {}) => {
     if (!transferForm.to_hr_id) {
       alert('Please select a target active HR account.');
@@ -166,7 +210,13 @@ export default function HRDashboard() {
     try {
       const payload = orphanedOnly
         ? { orphaned_only: true, to_hr_id: transferForm.to_hr_id, include_closed: transferForm.include_closed, dry_run: dryRun }
-        : { from_hr_id: transferForm.from_hr_id, to_hr_id: transferForm.to_hr_id, include_closed: transferForm.include_closed, dry_run: dryRun };
+        : {
+            from_hr_id: transferForm.from_hr_id,
+            to_hr_id: transferForm.to_hr_id,
+            ...(selectedCandidateIds.length > 0 ? { candidate_ids: selectedCandidateIds } : {}),
+            include_closed: transferForm.include_closed,
+            dry_run: dryRun
+          };
       const res = await api.post('/hr/candidates/transfer', payload);
       if (res.data && res.data.success) {
         if (dryRun) {
@@ -175,6 +225,7 @@ export default function HRDashboard() {
           alert(res.data.message || 'Candidates transferred successfully.');
           setTransferModalOpen(false);
           setTransferPreview(null);
+          setSelectedCandidateIds([]);
           fetchHRData();
         }
       }
@@ -1784,8 +1835,8 @@ export default function HRDashboard() {
         {/* Modal: Transfer Candidates Between HR Accounts (Super Admin) */}
         {transferModalOpen && (
           <div style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.55)', backdropFilter: 'blur(2px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '16px' }}>
-            <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '10px', width: '100%', maxWidth: '500px', overflow: 'hidden', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.25)' }}>
-              <div style={{ padding: '16px 20px', borderBottom: `1px solid ${C.border}`, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '10px', width: '100%', maxWidth: '560px', maxHeight: '90vh', display: 'flex', flexDirection: 'column', overflow: 'hidden', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.25)' }}>
+              <div style={{ padding: '16px 20px', borderBottom: `1px solid ${C.border}`, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexShrink: 0 }}>
                 <div>
                   <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 600, color: C.text }}>Transfer Candidates Between HRs</h3>
                   <p style={{ margin: '2px 0 0', fontSize: '12px', color: C.textMid }}>Reassign candidates when an HR leaves, is suspended, or is replaced</p>
@@ -1794,12 +1845,17 @@ export default function HRDashboard() {
                   <FaTimes />
                 </button>
               </div>
-              <div style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+              <div style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '14px', overflowY: 'auto' }}>
                 <div>
                   <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: C.text, marginBottom: '4px' }}>From HR (any HR, including inactive)</label>
                   <select
                     value={transferForm.from_hr_id}
-                    onChange={(e) => { setTransferForm({ ...transferForm, from_hr_id: e.target.value }); setTransferPreview(null); }}
+                    onChange={(e) => {
+                      setTransferForm({ ...transferForm, from_hr_id: e.target.value });
+                      setSelectedCandidateIds([]);
+                      setSourceCandSearch('');
+                      setTransferPreview(null);
+                    }}
                     style={{ width: '100%', padding: '8px 12px', background: C.bgSecondary, border: `1px solid ${C.border}`, borderRadius: '6px', fontSize: '13px', color: C.text, boxSizing: 'border-box' }}
                   >
                     <option value="">-- Select Source HR --</option>
@@ -1835,6 +1891,125 @@ export default function HRDashboard() {
                   Include closed candidates (Rejected / Suspended / Onboarded)
                 </label>
 
+                {/* Select Specific Candidate Applications (Multi-select for selected From HR) */}
+                {transferForm.from_hr_id && (() => {
+                  const q = sourceCandSearch.trim().toLowerCase();
+                  const visibleCandidates = sourceHrCandidates.filter((c) => {
+                    if (!q) return true;
+                    return [c.full_name, c.reference_code, c.mobile_number, c.email_id, c.target_role, c.interview_status]
+                      .filter(Boolean)
+                      .some((v) => String(v).toLowerCase().includes(q));
+                  });
+                  const allVisibleSelected = visibleCandidates.length > 0 && visibleCandidates.every((c) => selectedCandidateIds.includes(c.id));
+                  return (
+                    <div style={{ border: `1px solid ${C.border}`, borderRadius: '8px', background: C.bgSecondary, padding: '10px 12px' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '6px', flexWrap: 'wrap' }}>
+                        <div>
+                          <div style={{ fontSize: '12px', fontWeight: 700, color: C.text }}>
+                            Select Candidate Applications ({selectedCandidateIds.length} selected of {sourceHrCandidates.length})
+                          </div>
+                          <div style={{ fontSize: '11px', color: C.textMid }}>
+                            Only showing this HR's applications. Leave none selected to transfer all.
+                          </div>
+                        </div>
+                        {visibleCandidates.length > 0 && (
+                          <div style={{ display: 'flex', gap: '6px' }}>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (allVisibleSelected) {
+                                  const visibleSet = new Set(visibleCandidates.map((c) => c.id));
+                                  setSelectedCandidateIds((prev) => prev.filter((id) => !visibleSet.has(id)));
+                                } else {
+                                  setSelectedCandidateIds((prev) => Array.from(new Set([...prev, ...visibleCandidates.map((c) => c.id)])));
+                                }
+                                setTransferPreview(null);
+                              }}
+                              style={{ background: C.card, border: `1px solid ${C.border}`, color: C.text, padding: '4px 8px', borderRadius: '5px', fontSize: '11px', fontWeight: 600, cursor: 'pointer' }}
+                            >
+                              {allVisibleSelected ? 'Unselect All' : 'Select All'}
+                            </button>
+                            {selectedCandidateIds.length > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => { setSelectedCandidateIds([]); setTransferPreview(null); }}
+                                style={{ background: C.card, border: `1px solid ${C.border}`, color: C.textMid, padding: '4px 8px', borderRadius: '5px', fontSize: '11px', fontWeight: 600, cursor: 'pointer' }}
+                              >
+                                Clear
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </div>
+
+                      {sourceHrCandidates.length > 0 && (
+                        <input
+                          type="text"
+                          value={sourceCandSearch}
+                          onChange={(e) => setSourceCandSearch(e.target.value)}
+                          placeholder="Search application by name, mobile, code, role..."
+                          style={{ width: '100%', padding: '6px 10px', marginBottom: '8px', background: C.card, border: `1px solid ${C.border}`, borderRadius: '6px', fontSize: '12px', color: C.text, boxSizing: 'border-box' }}
+                        />
+                      )}
+
+                      {sourceCandLoading ? (
+                        <div style={{ padding: '14px', textAlign: 'center', fontSize: '12px', color: C.textMid }}>
+                          Loading applications for selected HR...
+                        </div>
+                      ) : visibleCandidates.length === 0 ? (
+                        <div style={{ padding: '12px', textAlign: 'center', fontSize: '12px', color: C.textMid }}>
+                          {sourceHrCandidates.length === 0
+                            ? 'No matching candidate applications found for this HR.'
+                            : 'No applications match your search.'}
+                        </div>
+                      ) : (
+                        <div style={{ maxHeight: '190px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                          {visibleCandidates.map((cand) => {
+                            const checked = selectedCandidateIds.includes(cand.id);
+                            return (
+                              <label
+                                key={cand.id}
+                                style={{
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  gap: '10px',
+                                  padding: '7px 10px',
+                                  borderRadius: '6px',
+                                  border: `1px solid ${checked ? (C.teal || '#0F766E') : C.border}`,
+                                  background: checked ? `${C.teal || '#0F766E'}14` : C.card,
+                                  cursor: 'pointer'
+                                }}
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={() => {
+                                    setSelectedCandidateIds((prev) =>
+                                      prev.includes(cand.id) ? prev.filter((id) => id !== cand.id) : [...prev, cand.id]
+                                    );
+                                    setTransferPreview(null);
+                                  }}
+                                />
+                                <div style={{ flex: 1, minWidth: 0 }}>
+                                  <div style={{ fontSize: '12.5px', fontWeight: 700, color: C.text, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                    {cand.full_name || 'Candidate'} {cand.reference_code ? `(${cand.reference_code})` : ''}
+                                  </div>
+                                  <div style={{ fontSize: '11px', color: C.textMid }}>
+                                    {[cand.mobile_number, cand.target_role].filter(Boolean).join(' • ') || 'Candidate Application'}
+                                  </div>
+                                </div>
+                                <span style={{ fontSize: '10px', fontWeight: 700, padding: '2px 7px', borderRadius: '10px', background: C.bgSecondary, color: C.textMid, border: `1px solid ${C.border}`, whiteSpace: 'nowrap' }}>
+                                  {cand.interview_status || 'PENDING'}
+                                </span>
+                              </label>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
+
                 {transferPreview && (
                   <div style={{ padding: '10px 12px', borderRadius: '6px', background: C.bgSecondary, border: `1px solid ${C.border}`, fontSize: '13px', color: C.text }}>
                     <strong>{transferPreview.would_transfer}</strong> candidate(s) would move to <strong>{transferPreview.to_hr?.name}</strong>.
@@ -1857,7 +2032,7 @@ export default function HRDashboard() {
                       onClick={() => runCandidateTransfer({ dryRun: true })}
                       style={{ background: C.bgSecondary, border: `1px solid ${C.border}`, color: C.text, padding: '7px 12px', borderRadius: '6px', fontSize: '13px', fontWeight: 500, cursor: 'pointer' }}
                     >
-                      Preview
+                      {selectedCandidateIds.length > 0 ? `Preview (${selectedCandidateIds.length})` : 'Preview'}
                     </button>
                     <button
                       type="button"
@@ -1865,7 +2040,11 @@ export default function HRDashboard() {
                       onClick={() => runCandidateTransfer({ dryRun: false })}
                       style={{ background: C.teal || '#0F766E', color: '#fff', border: 'none', padding: '7px 14px', borderRadius: '6px', fontSize: '13px', fontWeight: 600, cursor: 'pointer' }}
                     >
-                      {transferLoading ? 'Transferring...' : 'Transfer'}
+                      {transferLoading
+                        ? 'Transferring...'
+                        : selectedCandidateIds.length > 0
+                          ? `Transfer (${selectedCandidateIds.length})`
+                          : 'Transfer All'}
                     </button>
                   </div>
                 </div>

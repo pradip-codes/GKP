@@ -21,6 +21,7 @@ import { Icon } from '../../components/Icon';
 import { fetchCustomers, CustomerQueryParams } from '../../services/customer.service';
 import { CustomerItem } from '../../types';
 import { buildCsvString, exportCsvFile, maskMobileLast4, maskPanLast4 } from '../../utils/csvExport';
+import { canExportData } from '../../utils/subAdminUtils';
 import i18n from '../../i18n';
 import { useTranslation } from 'react-i18next';
 
@@ -248,14 +249,16 @@ export default function CustomersScreen() {
         </TouchableOpacity>
         <Text style={styles.headerTitle}>{i18n.t('customers.customers_database','Customers Database')} </Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          <TouchableOpacity
-            style={[styles.filterToggleBtn, { backgroundColor: colors.primary, flexDirection: 'row', alignItems: 'center', gap: 4, opacity: exporting ? 0.6 : 1 }]}
-            onPress={handleExportCustomersCSV}
-            disabled={exporting}
-          >
-            <Icon name="download" size={13} color="#FFFFFF" />
-            <Text style={[styles.filterToggleText, { color: '#FFFFFF' }]}>{exporting ? '...' : 'CSV'}</Text>
-          </TouchableOpacity>
+          {canExportData(user) && (
+            <TouchableOpacity
+              style={[styles.filterToggleBtn, { backgroundColor: colors.primary, flexDirection: 'row', alignItems: 'center', gap: 4, opacity: exporting ? 0.6 : 1 }]}
+              onPress={handleExportCustomersCSV}
+              disabled={exporting}
+            >
+              <Icon name="download" size={13} color="#FFFFFF" />
+              <Text style={[styles.filterToggleText, { color: '#FFFFFF' }]}>{exporting ? '...' : 'CSV'}</Text>
+            </TouchableOpacity>
+          )}
           <TouchableOpacity
             style={styles.filterToggleBtn}
             onPress={() => setIsFilterModalVisible(true)}

@@ -248,7 +248,7 @@ export default function KycOperatorDashboard() {
             KYC Document & Stage Verification Desk
           </h1>
           <p style={{ margin: 0, fontSize: '13px', color: C.textMid }}>
-            Only applications matching assigned bank soft-approval & IPA eligibility rules are visible in your queue.
+            Only HDFC Bank applications that have a valid VKYC link are visible in your queue.
           </p>
         </div>
 
@@ -405,7 +405,7 @@ export default function KycOperatorDashboard() {
                     <FaShieldAlt style={{ fontSize: '32px', color: C.teal, marginBottom: '8px' }} />
                     <div style={{ fontWeight: 800, fontSize: '15px', color: C.text }}>No Eligible KYC Applications Found</div>
                     <p style={{ margin: '4px 0 0 0', fontSize: '12.5px' }}>
-                      All non-declined soft approval / IPA eligible applications match your active search filters.
+                      Only HDFC Bank applications with a valid VKYC link appear in this queue. Try adjusting your active search filters.
                     </p>
                   </td>
                 </tr>
@@ -416,7 +416,7 @@ export default function KycOperatorDashboard() {
                     {/* Application ID & Date */}
                     <td style={{ padding: '14px 18px' }}>
                       <div style={{ fontWeight: 900, color: C.text, fontFamily: 'monospace', fontSize: '13px' }}>
-                        {app.application_number || app.id}
+                        {app.app_number || app.application_number || app.id}
                       </div>
                       <div style={{ fontSize: '11px', color: C.teal, fontWeight: 800, marginTop: '2px' }}>
                         {app.bank_name} • {app.product_name}

@@ -9,6 +9,8 @@ import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import apiClient from '../../services/api';
 import { useTheme } from '../../contexts/ThemeContext';
+import { useAuth } from '../../contexts/AuthContext';
+import { canExportData } from '../../utils/subAdminUtils';
 import { typography } from '../../theme/typography';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -129,6 +131,8 @@ type TabKey = 'global' | 'bank_direct_links' | 'employee_links';
 
 export default function ProductLinksScreen() {
   const router = useRouter();
+  const { user } = useAuth();
+  const canExport = canExportData(user);
   const { isDark } = useTheme();
   const C = useMemo(() => getSAColors(isDark), [isDark]);
   const styles = useMemo(() => createStyles(C), [C]);
@@ -805,10 +809,12 @@ export default function ProductLinksScreen() {
                 <Text style={styles.primaryBtnText}>Assign Bank Link to Employee(s)</Text>
               </TouchableOpacity>
             )}
-            <TouchableOpacity style={styles.outlineBtn} onPress={exportCSV}>
-              <Ionicons name="download-outline" size={15} color={C.primary} />
-              <Text style={styles.outlineBtnText}>Export CSV</Text>
-            </TouchableOpacity>
+            {canExport && (
+              <TouchableOpacity style={styles.outlineBtn} onPress={exportCSV}>
+                <Ionicons name="download-outline" size={15} color={C.primary} />
+                <Text style={styles.outlineBtnText}>Export CSV</Text>
+              </TouchableOpacity>
+            )}
           </View>
         </View>
 

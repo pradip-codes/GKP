@@ -3,7 +3,8 @@ import { router } from 'expo-router';
 import { UserProfile, UserRole } from '../types';
 import { getSecureItem, setSecureItem } from '../services/storage.service';
 import { fetchCurrentUser, logoutSession } from '../services/auth.service';
-import { registerUnauthorizedListener } from '../services/api';
+import { registerUnauthorizedListener, setApiUser } from '../services/api';
+import { isSubAdminUser } from '../utils/subAdminUtils';
 import { disconnectMessengerSocket } from '../services/messengerSocket';
 import {
   getAndClearPendingDestination,
@@ -19,6 +20,7 @@ interface AuthContextType {
   userRole: UserRole | '';
   userDesignation: string;
   isSuperAdmin: boolean;
+  isSubAdmin: boolean;
   isAdmin: boolean;
   isEmployee: boolean;
   isPartner: boolean;
@@ -40,6 +42,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     // When token refresh fails, api.ts clears storage and fires this — drop local session so UI redirects to login
     registerUnauthorizedListener(() => {
       disconnectMessengerSocket();
+      setApiUser(null);
       setToken(null);
       setUser(null);
       setIsAuthenticated(false);
@@ -52,6 +55,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const storedUser = await getSecureItem<UserProfile>('auth_user');
 
       if (storedToken && storedUser) {
+        setApiUser(storedUser);
         setToken(storedToken);
         setUser(storedUser);
         setIsAuthenticated(true);
@@ -60,6 +64,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         fetchCurrentUser()
           .then((res) => {
             if (res?.user) {
+              setApiUser(res.user);
               setUser(res.user);
             }
           })
@@ -91,6 +96,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
     await setSecureItem('auth_user', userData);
 
+    setApiUser(userData);
     setToken(authToken);
     setUser(userData);
     setIsAuthenticated(true);
@@ -112,6 +118,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     disconnectMessengerSocket();
     await clearPendingDestination();
     await logoutSession();
+    setApiUser(null);
     setToken(null);
     setUser(null);
     setIsAuthenticated(false);
@@ -121,6 +128,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       const res = await fetchCurrentUser();
       if (res?.user) {
+        setApiUser(res.user);
         setUser(res.user);
       }
     } catch (err) {
@@ -131,8 +139,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const userRole = (user?.role || '') as UserRole | '';
   const userDesignation = user?.designation || '';
 
-  const isSuperAdmin = userRole === 'SUPER_ADMIN';
-  const isAdmin = ['ADMIN', 'SUPER_ADMIN'].includes(userRole);
+  const isSubAdmin = isSubAdminUser(user);
+  const isSuperAdmin = userRole === 'SUPER_ADMIN' || userRole === 'SUB_ADMIN';
+  const isAdmin = ['ADMIN', 'SUPER_ADMIN', 'SUB_ADMIN'].includes(userRole);
   const isEmployee = userRole === 'EMPLOYEE';
   const isPartner = ['PARTNER', 'TEAM_MEMBER'].includes(userRole);
 
@@ -146,6 +155,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         userRole,
         userDesignation,
         isSuperAdmin,
+        isSubAdmin,
         isAdmin,
         isEmployee,
         isPartner,

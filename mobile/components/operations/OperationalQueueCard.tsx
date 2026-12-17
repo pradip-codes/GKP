@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, StyleProp, ViewStyle } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, StyleProp, ViewStyle, Linking } from 'react-native';
 import { useTheme } from '../../contexts/ThemeContext';
 import type { ThemeColors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
@@ -139,6 +139,17 @@ export const OperationalQueueCard: React.FC<OperationalQueueCardProps> = ({
               Op: {appItem.currently_working_by || appItem.admin_code}
             </Text>
           </View>
+        ) : null}
+
+        {/^https?:\/\/\S+$/i.test(String(appItem.vkyc_link || appItem.vkyc_url || '').trim()) ? (
+          <TouchableOpacity
+            onPress={() => Linking.openURL(String(appItem.vkyc_link || appItem.vkyc_url).trim())}
+            style={[styles.miniBadge, { backgroundColor: '#0284C7' }]}
+          >
+            <Text style={[styles.miniBadgeText, { color: '#FFFFFF' }]}>
+              Open VKYC Link ↗
+            </Text>
+          </TouchableOpacity>
         ) : null}
       </View>
 

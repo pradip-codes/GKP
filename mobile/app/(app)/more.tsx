@@ -8,6 +8,7 @@ import { typography } from '../../theme/typography';
 import { spacing } from '../../theme/spacing';
 import { Icon } from '../../components/Icon';
 import { isOperatorDesignation } from '../../components/PanelChrome';
+import { isSubAdminUser, isSubAdminBlockedRoute, isSuperAdminPanelRole } from '../../utils/subAdminUtils';
 import i18n from '../../i18n';
 import { useTranslation } from 'react-i18next';
 
@@ -86,7 +87,8 @@ interface MenuItem {
 
 export default function MoreScreen() {
   useTranslation(); // subscribe to language changes
-  const { userRole, userDesignation, logout } = useAuth();
+  const { user, userRole, userDesignation, logout } = useAuth();
+  const isSubAdmin = isSubAdminUser(user);
   const { colors, isDark } = useTheme();
   const styles = React.useMemo(() => createStyles(colors, isDark), [colors, isDark]);
 
@@ -102,8 +104,9 @@ export default function MoreScreen() {
     ...(isSalesExec ? ['admin-dashboard', 'leads', 'products'] : []),
     ...(isBackend ? ['admin-dashboard', 'admin-bank-applications', 'admin-loans', 'admin-insurance', 'leads', 'products'] : []),
   ]);
-  const canSee = (id: string) => {
-    if (role === 'SUPER_ADMIN') return true;
+  const canSee = (id: string, route?: string) => {
+    if (isSubAdmin && route && isSubAdminBlockedRoute(route)) return false;
+    if (isSuperAdminPanelRole(role)) return true;
     if (isOp) return OPERATOR_ALLOWED_IDS.has(id);
     if (isOpHead && ['admin-withdrawals', 'admin-designation-rules'].includes(id)) return false;
     const allowed = ITEM_ROLES[id];
@@ -472,7 +475,7 @@ export default function MoreScreen() {
   ];
 
   const renderSection = (title: string, items: MenuItem[]) => {
-    const visible = items.filter((item) => canSee(item.id));
+    const visible = items.filter((item) => canSee(item.id, item.route));
     if (visible.length === 0) return null;
     return (
     <View style={styles.sectionContainer} key={title}>

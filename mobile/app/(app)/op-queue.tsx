@@ -37,6 +37,7 @@ import { QueueFilterSheet } from '../../components/operations/QueueFilterSheet';
 import { LoadingState } from '../../components/LoadingState';
 import { Button } from '../../components/Button';
 import { isOperatorDesignation } from '../../components/PanelChrome';
+import HdfcMisUploadModal, { canUserUploadHdfcMis } from '../../components/HdfcMisUploadModal';
 import i18n from '../../i18n';
 import { useTranslation } from 'react-i18next';
 
@@ -52,6 +53,8 @@ export default function OperationalQueueScreen() {
   const roleUpper = (userRole || '').toUpperCase();
   const opIdentity = `${desigUpper} ${roleUpper}`;
   const isSuperAdmin = roleUpper === 'SUPER_ADMIN';
+  const canUploadHdfcMis = canUserUploadHdfcMis(user);
+  const [hdfcUploadOpen, setHdfcUploadOpen] = useState(false);
   const isRestrictedOperator = isOperatorDesignation(userDesignation, userRole);
 
   // State for active queue tab (for Admins / Super Admins)
@@ -139,7 +142,7 @@ export default function OperationalQueueScreen() {
       } else if (activeQueueTab === 'CARD_ACTIVATION' || opIdentity.includes('CARD ACTIVATION') || opIdentity.includes('CARD_ACTIVATION')) {
         result = await fetchGeneralApplicationsQueue({
           ...params,
-          card_approval_stage: 'Approved',
+          // Server scopes Card Activation to HDFC credit-card apps with Final Status = Approved
           category: 'credit_card',
         });
       } else if (activeQueueTab === 'PHYSICAL' || opIdentity.includes('PHYSICAL_CURABLE') || opIdentity.includes('PHYSICAL CURABLE')) {
@@ -350,7 +353,11 @@ export default function OperationalQueueScreen() {
       {/* Queue Header */}
       <QueueHeader
         title={getWorkspaceTitle()}
-        subtitle={`Role: ${userRole}${userDesignation ? ' • ' + userDesignation : ''}`}
+        subtitle={
+          (activeQueueTab === 'KYC' || opIdentity.includes('KYC'))
+            ? `HDFC Bank • VKYC Link Applications Only`
+            : `Role: ${userRole}${userDesignation ? ' • ' + userDesignation : ''}`
+        }
         totalCount={totalCount}
         pendingCount={kycStats?.pending_kyc}
         verifiedCount={kycStats?.verified_kyc}
@@ -359,6 +366,16 @@ export default function OperationalQueueScreen() {
         onFilterPress={() => setIsFilterVisible(true)}
         hasActiveFilters={Object.keys(activeFilters).length > 0}
       />
+
+      {canUploadHdfcMis && (
+        <View style={{ paddingHorizontal: spacing.md, paddingTop: spacing.xs }}>
+          <Button
+            title="Upload Bulk Application — HDFC MIS"
+            onPress={() => setHdfcUploadOpen(true)}
+            size="sm"
+          />
+        </View>
+      )}
 
       {/* Admin Queue Selector Bar — hidden for designation-locked operators */}
       {isFullAdmin && (
@@ -410,7 +427,11 @@ export default function OperationalQueueScreen() {
           ListEmptyComponent={
             <View style={styles.emptyContainer}>
               <Text style={styles.emptyTitle}>{i18n.t('op_queue.operational_queue_empty','Operational Queue Empty')} </Text>
-              <Text style={styles.emptyText}>{i18n.t('op_queue.no_applications_currently_match_your_assigned_wo','No applications currently match your assigned workspace filters.')} </Text>
+              <Text style={styles.emptyText}>
+                {(activeQueueTab === 'KYC' || opIdentity.includes('KYC'))
+                  ? 'No HDFC Bank applications with a valid VKYC link match your active filters.'
+                  : `${i18n.t('op_queue.no_applications_currently_match_your_assigned_wo','No applications currently match your assigned workspace filters.')} `}
+              </Text>
             </View>
           }
         />
@@ -490,6 +511,14 @@ export default function OperationalQueueScreen() {
           </View>
         </View>
       </Modal>
+
+      {canUploadHdfcMis && (
+        <HdfcMisUploadModal
+          visible={hdfcUploadOpen}
+          onClose={() => setHdfcUploadOpen(false)}
+          onUploaded={() => loadQueueData(1, true)}
+        />
+      )}
     </View>
   );
 }

@@ -23,6 +23,7 @@ import apiClient from '../../services/api';
 import { fetchLeads, LeadQueryParams } from '../../services/lead.service';
 import { LeadItem } from '../../types';
 import { buildCsvString, exportCsvFile, maskMobileLast4 } from '../../utils/csvExport';
+import { canExportData } from '../../utils/subAdminUtils';
 import i18n from '../../i18n';
 import { useTranslation } from 'react-i18next';
 
@@ -302,14 +303,16 @@ export default function LeadsScreen() {
               <Text style={styles.filterToggleText}>{selecting ? 'Cancel' : 'Select'}</Text>
             </TouchableOpacity>
           )}
-          <TouchableOpacity
-            style={[styles.filterToggleBtn, { backgroundColor: colors.primary, flexDirection: 'row', alignItems: 'center', gap: 4, opacity: exporting ? 0.6 : 1 }]}
-            onPress={handleExportLeadsCSV}
-            disabled={exporting}
-          >
-            <Icon name="download" size={13} color="#FFFFFF" />
-            <Text style={[styles.filterToggleText, { color: '#FFFFFF' }]}>{exporting ? '...' : 'CSV'}</Text>
-          </TouchableOpacity>
+          {canExportData(user) && (
+            <TouchableOpacity
+              style={[styles.filterToggleBtn, { backgroundColor: colors.primary, flexDirection: 'row', alignItems: 'center', gap: 4, opacity: exporting ? 0.6 : 1 }]}
+              onPress={handleExportLeadsCSV}
+              disabled={exporting}
+            >
+              <Icon name="download" size={13} color="#FFFFFF" />
+              <Text style={[styles.filterToggleText, { color: '#FFFFFF' }]}>{exporting ? '...' : 'CSV'}</Text>
+            </TouchableOpacity>
+          )}
           <TouchableOpacity
             style={styles.filterToggleBtn}
             onPress={() => setIsFilterModalVisible(true)}

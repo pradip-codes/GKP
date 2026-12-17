@@ -22,6 +22,7 @@ import { spacing } from '../../theme/spacing';
 import { Icon } from '../../components/Icon';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTheme } from '../../contexts/ThemeContext';
+import { isSubAdminUser, canExportData } from '../../utils/subAdminUtils';
 import i18n from '../../i18n';
 import { useTranslation } from 'react-i18next';
 
@@ -66,7 +67,9 @@ export default function HRPayrollScreen() {
   useTranslation(); // subscribe to language changes
   const { user } = useAuth();
   const role = String((user as any)?.role || '').toUpperCase();
-  const canReviewPayslips = role === 'HR' || role === 'SUPER_ADMIN';
+  const isSubAdmin = isSubAdminUser(user);
+  const canExport = canExportData(user);
+  const canReviewPayslips = (role === 'HR' || role === 'SUPER_ADMIN') && !isSubAdmin;
   const { colors: tc, isDark } = useTheme() as any;
   const styles = React.useMemo(() => createStyles(tc, isDark), [tc, isDark]);
   const cardBg = tc.card;
@@ -624,9 +627,11 @@ export default function HRPayrollScreen() {
                 )}
 
                 <View style={{ flexDirection: 'row', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
-                  <TouchableOpacity style={[styles.miniBtn, { backgroundColor: '#EEF2FF', borderColor: '#C7D2FE' }]} onPress={() => handleDownloadPayslipPdf(r.id)} disabled={!!actionLoading}>
-                    {actionLoading === 'pdf' + r.id ? <ActivityIndicator size="small" color="#1E40AF" /> : <Text style={{ fontSize: 10, fontWeight: '700', color: '#1E40AF' }}>Preview / Download PDF</Text>}
-                  </TouchableOpacity>
+                  {canExport && (
+                    <TouchableOpacity style={[styles.miniBtn, { backgroundColor: '#EEF2FF', borderColor: '#C7D2FE' }]} onPress={() => handleDownloadPayslipPdf(r.id)} disabled={!!actionLoading}>
+                      {actionLoading === 'pdf' + r.id ? <ActivityIndicator size="small" color="#1E40AF" /> : <Text style={{ fontSize: 10, fontWeight: '700', color: '#1E40AF' }}>Preview / Download PDF</Text>}
+                    </TouchableOpacity>
+                  )}
                   {r.status === 'PENDING' && (
                     <>
                       <TouchableOpacity style={[styles.miniBtn, { backgroundColor: '#ECFDF5', borderColor: '#A7F3D0' }]} onPress={() => openReviewModal({ kind: 'request', action: 'approve', id: r.id, name: r.full_name })} disabled={!!actionLoading}>
@@ -681,7 +686,7 @@ export default function HRPayrollScreen() {
                 </Text>
               </View>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                {!!d.file_url && (
+                {!!d.file_url && canExport && (
                   <TouchableOpacity onPress={() => handleOpenDoc(d)} style={{ padding: 8 }}>
                     <Icon name="download" size={16} color={accent} />
                   </TouchableOpacity>

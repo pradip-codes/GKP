@@ -65,6 +65,10 @@ export default function HRDashboardScreen() {
   const [transferModalOpen, setTransferModalOpen] = useState(false);
   const [activeHrList, setActiveHrList] = useState<any[]>([]);
   const [transferForm, setTransferForm] = useState({ from_hr_id: '', to_hr_id: '', include_closed: false, orphaned_only: false });
+  const [sourceHrCandidates, setSourceHrCandidates] = useState<any[]>([]);
+  const [sourceCandLoading, setSourceCandLoading] = useState(false);
+  const [sourceCandSearch, setSourceCandSearch] = useState('');
+  const [selectedCandidateIds, setSelectedCandidateIds] = useState<string[]>([]);
   const [transferPreview, setTransferPreview] = useState<any>(null);
   const [transferLoading, setTransferLoading] = useState(false);
   const [viewCandModal, setViewCandModal] = useState<any>(null);
@@ -153,8 +157,46 @@ export default function HRDashboardScreen() {
     if (isSuperAdmin) loadHRAccounts();
   }, [isSuperAdmin, loadHRAccounts]);
 
+  const fetchSourceHrCandidates = useCallback(async (fromHrId: string, includeClosed: boolean) => {
+    if (!fromHrId) {
+      setSourceHrCandidates([]);
+      setSelectedCandidateIds([]);
+      return;
+    }
+    setSourceCandLoading(true);
+    try {
+      const res = await apiClient.get('/hr/candidates', {
+        params: {
+          hr_id: fromHrId,
+          include_closed: includeClosed ? 'true' : 'false',
+          limit: 500,
+        },
+      });
+      if (res.data?.success) {
+        const list = Array.isArray(res.data.data) ? res.data.data : [];
+        setSourceHrCandidates(list);
+        const validSet = new Set(list.map((c: any) => String(c.id)));
+        setSelectedCandidateIds((prev) => prev.filter((id) => validSet.has(id)));
+      } else {
+        setSourceHrCandidates([]);
+      }
+    } catch {
+      setSourceHrCandidates([]);
+    } finally {
+      setSourceCandLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!transferModalOpen || transferForm.orphaned_only) return;
+    fetchSourceHrCandidates(transferForm.from_hr_id, transferForm.include_closed);
+  }, [transferModalOpen, transferForm.orphaned_only, transferForm.from_hr_id, transferForm.include_closed, fetchSourceHrCandidates]);
+
   const openTransferModal = async () => {
     setTransferForm({ from_hr_id: '', to_hr_id: '', include_closed: false, orphaned_only: false });
+    setSourceHrCandidates([]);
+    setSelectedCandidateIds([]);
+    setSourceCandSearch('');
     setTransferPreview(null);
     setTransferModalOpen(true);
     try {
@@ -178,7 +220,13 @@ export default function HRDashboardScreen() {
     try {
       const payload = transferForm.orphaned_only
         ? { orphaned_only: true, to_hr_id: transferForm.to_hr_id, include_closed: transferForm.include_closed, dry_run: dryRun }
-        : { from_hr_id: transferForm.from_hr_id, to_hr_id: transferForm.to_hr_id, include_closed: transferForm.include_closed, dry_run: dryRun };
+        : {
+            from_hr_id: transferForm.from_hr_id,
+            to_hr_id: transferForm.to_hr_id,
+            ...(selectedCandidateIds.length > 0 ? { candidate_ids: selectedCandidateIds } : {}),
+            include_closed: transferForm.include_closed,
+            dry_run: dryRun,
+          };
       const res = await apiClient.post('/hr/candidates/transfer', payload);
       if (res.data?.success) {
         if (dryRun) {
@@ -187,6 +235,7 @@ export default function HRDashboardScreen() {
           Alert.alert('Success', res.data.message || 'Candidates transferred successfully.');
           setTransferModalOpen(false);
           setTransferPreview(null);
+          setSelectedCandidateIds([]);
           loadCandidates();
         }
       }
@@ -1195,16 +1244,33 @@ export default function HRDashboardScreen() {
       {/* Transfer Candidates Modal (Super Admin) */}
       <Modal visible={transferModalOpen} transparent animationType="slide" onRequestClose={() => setTransferModalOpen(false)}>
         <View style={styles.modalBackdrop}>
-          <View style={[styles.modalCard, { maxHeight: '88%' }]}>
-            <Text style={styles.modalTitle}>Transfer Candidates</Text>
-            <Text style={styles.modalSub}>Reassign candidates from one HR (or orphaned queue) to an active HR.</Text>
+          <View style={[styles.modalCard, { maxHeight: '90%' }]}>
+            <Text style={styles.modalTitle}>Transfer Candidates Between HRs</Text>
+            <Text style={styles.modalSub}>Reassign all or selected candidate applications to an active HR.</Text>
             <ScrollView showsVerticalScrollIndicator={false}>
               <TouchableOpacity
                 style={[styles.hrSelectRow, { borderColor: transferForm.orphaned_only ? colors.primary : colors.border, backgroundColor: transferForm.orphaned_only ? '#EA580C15' : colors.bg }]}
-                onPress={() => setTransferForm((p) => ({ ...p, orphaned_only: !p.orphaned_only }))}
+                onPress={() => {
+                  setTransferForm((p) => ({ ...p, orphaned_only: !p.orphaned_only }));
+                  setSelectedCandidateIds([]);
+                  setTransferPreview(null);
+                }}
               >
                 <Icon name={transferForm.orphaned_only ? 'check-square' : 'square'} size={16} color={colors.primary} />
                 <Text style={{ fontSize: 13, fontWeight: '700', color: colors.text }}>Fix Orphaned Candidates Only</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.hrSelectRow, { borderColor: transferForm.include_closed ? colors.primary : colors.border, backgroundColor: transferForm.include_closed ? '#EA580C15' : colors.bg, marginTop: 6 }]}
+                onPress={() => {
+                  setTransferForm((p) => ({ ...p, include_closed: !p.include_closed }));
+                  setTransferPreview(null);
+                }}
+              >
+                <Icon name={transferForm.include_closed ? 'check-square' : 'square'} size={16} color={colors.primary} />
+                <Text style={{ fontSize: 12.5, fontWeight: '700', color: colors.text }}>
+                  Include closed candidates (Rejected / Suspended / Onboarded)
+                </Text>
               </TouchableOpacity>
 
               {!transferForm.orphaned_only && (
@@ -1218,9 +1284,16 @@ export default function HRDashboardScreen() {
                         <TouchableOpacity
                           key={id}
                           style={[styles.stageBtn, { flex: 0 }, sel && styles.activeStageBtn]}
-                          onPress={() => setTransferForm((p) => ({ ...p, from_hr_id: id }))}
+                          onPress={() => {
+                            setTransferForm((p) => ({ ...p, from_hr_id: id }));
+                            setSelectedCandidateIds([]);
+                            setSourceCandSearch('');
+                            setTransferPreview(null);
+                          }}
                         >
-                          <Text style={[styles.stageBtnText, sel && styles.activeStageBtnText]}>{hr.fullName || hr.email}</Text>
+                          <Text style={[styles.stageBtnText, sel && styles.activeStageBtnText]}>
+                            {hr.fullName || hr.full_name || hr.email}
+                          </Text>
                         </TouchableOpacity>
                       );
                     })}
@@ -1237,18 +1310,155 @@ export default function HRDashboardScreen() {
                     <TouchableOpacity
                       key={id}
                       style={[styles.stageBtn, { flex: 0 }, sel && styles.activeStageBtn]}
-                      onPress={() => setTransferForm((p) => ({ ...p, to_hr_id: id }))}
+                      onPress={() => {
+                        setTransferForm((p) => ({ ...p, to_hr_id: id }));
+                        setTransferPreview(null);
+                      }}
                     >
-                      <Text style={[styles.stageBtnText, sel && styles.activeStageBtnText]}>{hr.full_name || hr.fullName || hr.email}</Text>
+                      <Text style={[styles.stageBtnText, sel && styles.activeStageBtnText]}>
+                        {hr.full_name || hr.fullName || hr.email}
+                      </Text>
                     </TouchableOpacity>
                   );
                 })}
               </View>
 
+              {/* Multi-select candidate applications for chosen Source HR */}
+              {!transferForm.orphaned_only && !!transferForm.from_hr_id && (() => {
+                const q = sourceCandSearch.trim().toLowerCase();
+                const visibleCandidates = sourceHrCandidates.filter((c: any) => {
+                  if (!q) return true;
+                  return [c.full_name, c.reference_code, c.mobile_number, c.email_id, c.target_role, c.interview_status]
+                    .filter(Boolean)
+                    .some((v) => String(v).toLowerCase().includes(q));
+                });
+                const allVisibleSelected =
+                  visibleCandidates.length > 0 &&
+                  visibleCandidates.every((c: any) => selectedCandidateIds.includes(String(c.id)));
+
+                return (
+                  <View style={{ borderWidth: 1, borderColor: colors.border, borderRadius: 10, padding: 10, backgroundColor: colors.bg, marginBottom: 10 }}>
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6, flexWrap: 'wrap', gap: 6 }}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={{ fontSize: 12.5, fontWeight: '800', color: colors.text }}>
+                          Select Applications ({selectedCandidateIds.length}/{sourceHrCandidates.length})
+                        </Text>
+                        <Text style={{ fontSize: 11, color: colors.textLight }}>
+                          Only this HR's applications. Leave none selected to move all.
+                        </Text>
+                      </View>
+                      {visibleCandidates.length > 0 && (
+                        <View style={{ flexDirection: 'row', gap: 6 }}>
+                          <TouchableOpacity
+                            onPress={() => {
+                              if (allVisibleSelected) {
+                                const visSet = new Set(visibleCandidates.map((c: any) => String(c.id)));
+                                setSelectedCandidateIds((prev) => prev.filter((id) => !visSet.has(id)));
+                              } else {
+                                setSelectedCandidateIds((prev) =>
+                                  Array.from(new Set([...prev, ...visibleCandidates.map((c: any) => String(c.id))]))
+                                );
+                              }
+                              setTransferPreview(null);
+                            }}
+                            style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card }}
+                          >
+                            <Text style={{ fontSize: 11, fontWeight: '700', color: colors.text }}>
+                              {allVisibleSelected ? 'Unselect All' : 'Select All'}
+                            </Text>
+                          </TouchableOpacity>
+                          {selectedCandidateIds.length > 0 && (
+                            <TouchableOpacity
+                              onPress={() => { setSelectedCandidateIds([]); setTransferPreview(null); }}
+                              style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card }}
+                            >
+                              <Text style={{ fontSize: 11, fontWeight: '700', color: colors.textLight }}>Clear</Text>
+                            </TouchableOpacity>
+                          )}
+                        </View>
+                      )}
+                    </View>
+
+                    {sourceHrCandidates.length > 0 && (
+                      <TextInput
+                        value={sourceCandSearch}
+                        onChangeText={setSourceCandSearch}
+                        placeholder="Search candidate name, code, mobile..."
+                        placeholderTextColor={colors.textLight}
+                        style={{
+                          borderWidth: 1,
+                          borderColor: colors.border,
+                          borderRadius: 8,
+                          paddingHorizontal: 10,
+                          paddingVertical: 6,
+                          fontSize: 12,
+                          color: colors.text,
+                          backgroundColor: colors.card,
+                          marginBottom: 8,
+                        }}
+                      />
+                    )}
+
+                    {sourceCandLoading ? (
+                      <ActivityIndicator size="small" color={colors.primary} style={{ marginVertical: 14 }} />
+                    ) : visibleCandidates.length === 0 ? (
+                      <Text style={{ fontSize: 12, color: colors.textLight, textAlign: 'center', paddingVertical: 10 }}>
+                        {sourceHrCandidates.length === 0
+                          ? 'No matching candidate applications found for this HR.'
+                          : 'No applications match your search.'}
+                      </Text>
+                    ) : (
+                      <ScrollView nestedScrollEnabled style={{ maxHeight: 190 }}>
+                        {visibleCandidates.map((cand: any) => {
+                          const cid = String(cand.id);
+                          const checked = selectedCandidateIds.includes(cid);
+                          return (
+                            <TouchableOpacity
+                              key={cid}
+                              onPress={() => {
+                                setSelectedCandidateIds((prev) =>
+                                  prev.includes(cid) ? prev.filter((x) => x !== cid) : [...prev, cid]
+                                );
+                                setTransferPreview(null);
+                              }}
+                              style={{
+                                flexDirection: 'row',
+                                alignItems: 'center',
+                                gap: 8,
+                                paddingVertical: 7,
+                                paddingHorizontal: 8,
+                                borderRadius: 8,
+                                marginBottom: 5,
+                                borderWidth: 1,
+                                borderColor: checked ? colors.primary : colors.border,
+                                backgroundColor: checked ? `${colors.primary}15` : colors.card,
+                              }}
+                            >
+                              <Icon name={checked ? 'check-square' : 'square'} size={16} color={checked ? colors.primary : colors.textLight} />
+                              <View style={{ flex: 1 }}>
+                                <Text style={{ fontSize: 12.5, fontWeight: '700', color: colors.text }} numberOfLines={1}>
+                                  {cand.full_name || 'Candidate'} {cand.reference_code ? `(${cand.reference_code})` : ''}
+                                </Text>
+                                <Text style={{ fontSize: 11, color: colors.textLight }} numberOfLines={1}>
+                                  {[cand.mobile_number, cand.target_role].filter(Boolean).join(' • ') || 'Candidate Application'}
+                                </Text>
+                              </View>
+                              <Text style={{ fontSize: 10, fontWeight: '800', color: colors.primary }}>
+                                {cand.interview_status || 'PENDING'}
+                              </Text>
+                            </TouchableOpacity>
+                          );
+                        })}
+                      </ScrollView>
+                    )}
+                  </View>
+                );
+              })()}
+
               {transferPreview && (
                 <View style={{ padding: 10, borderRadius: 8, backgroundColor: '#EA580C15', marginBottom: 10 }}>
                   <Text style={{ fontSize: 12, fontWeight: '700', color: colors.primary }}>
-                    Preview: {transferPreview.matched_count ?? transferPreview.count ?? 0} candidates will be transferred.
+                    Preview: {transferPreview.would_transfer ?? transferPreview.matched_count ?? transferPreview.count ?? 0} candidate(s) would move to {transferPreview.to_hr?.name || 'target HR'}.
                   </Text>
                 </View>
               )}
@@ -1258,10 +1468,18 @@ export default function HRDashboardScreen() {
                 <Text style={styles.modalCancelText}>Cancel</Text>
               </TouchableOpacity>
               <TouchableOpacity style={[styles.modalCancelBtn, { borderWidth: 1, borderColor: colors.primary }]} onPress={() => runCandidateTransfer(true)} disabled={transferLoading}>
-                <Text style={[styles.modalCancelText, { color: colors.primary }]}>Preview</Text>
+                <Text style={[styles.modalCancelText, { color: colors.primary }]}>
+                  {selectedCandidateIds.length > 0 ? `Preview (${selectedCandidateIds.length})` : 'Preview'}
+                </Text>
               </TouchableOpacity>
               <TouchableOpacity style={styles.modalConfirmBtn} onPress={() => runCandidateTransfer(false)} disabled={transferLoading}>
-                {transferLoading ? <ActivityIndicator size="small" color="#fff" /> : <Text style={styles.modalConfirmText}>Transfer</Text>}
+                {transferLoading ? (
+                  <ActivityIndicator size="small" color="#fff" />
+                ) : (
+                  <Text style={styles.modalConfirmText}>
+                    {selectedCandidateIds.length > 0 ? `Transfer (${selectedCandidateIds.length})` : 'Transfer All'}
+                  </Text>
+                )}
               </TouchableOpacity>
             </View>
           </View>

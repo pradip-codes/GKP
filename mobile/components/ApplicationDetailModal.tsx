@@ -18,6 +18,9 @@ import { Icon } from './Icon';
 import { spacing } from '../theme/spacing';
 import apiClient from '../services/api';
 import { maskMobile, maskPAN } from '../services/operations.service';
+import { useAuth } from '../contexts/AuthContext';
+import { isLockedEmployeeStageLabel } from '../utils/subAdminUtils';
+import { HDFC_DECLINE_CODES, HDFC_SPECIAL_DECLINE_OPTIONS, getHdfcCuringDesignation } from '../utils/hdfcDeclineCodes';
 import { lightColors as colors, darkColors } from '../theme/colors';
 
 export type DetailModalTab = 'overview' | 'timeline' | 'documents' | 'remark' | 'notes';
@@ -126,6 +129,7 @@ export function ApplicationDetailModal({
   onShare,
   onRefresh,
 }: Props) {
+  const { user } = useAuth();
   const C = isDark ? darkColors : colors;
   const { width, height } = useWindowDimensions();
   const isTablet = width >= 768;
@@ -134,6 +138,8 @@ export function ApplicationDetailModal({
   const [noteText, setNoteText] = useState('');
   const [savingNote, setSavingNote] = useState(false);
   const [savingRemark, setSavingRemark] = useState(false);
+  const [declineCodePickerOpen, setDeclineCodePickerOpen] = useState(false);
+  const [declineCodeSearch, setDeclineCodeSearch] = useState('');
   const [remarkForm, setRemarkForm] = useState({
     bank_ref_number: '',
     appcode_status: '',
@@ -145,9 +151,11 @@ export function ApplicationDetailModal({
     vkyc_url: '',
     dispatch_status: '',
     card_approval_stage: '',
+    digital_card_issued: '',
     final_status: '',
     user_remark: '',
     bank_remark: '',
+    decline_code: '',
     decline_reason: '',
   });
 
@@ -169,9 +177,11 @@ export function ApplicationDetailModal({
       vkyc_url: String(d.vkyc_url || pd.vkyc_url || ''),
       dispatch_status: String(d.dispatch_status || pd.dispatch_status || ''),
       card_approval_stage: String(d.card_approval_stage || pd.card_approval_stage || ''),
+      digital_card_issued: String(d.digital_card_issued || pd.digital_card_issued || ''),
       final_status: String(d.final_status || pd.final_status || ''),
       user_remark: String(d.user_remark || d.notes || d.operational_remarks || ''),
       bank_remark: String(d.bank_remark || pd.bank_remark || ''),
+      decline_code: String(d.decline_code || pd.decline_code || ''),
       decline_reason: String(d.decline_reason || d.rejection_reason || pd.decline_reason || ''),
     });
   }, [detail, app]);
@@ -336,7 +346,9 @@ export function ApplicationDetailModal({
       const u = remarkForm.user_remark.trim();
       const b = remarkForm.bank_remark.trim();
       const refNo = remarkForm.bank_ref_number.trim();
-      const res = await apiClient.put(`/applications/${id}/verification`, {
+      const lockApproval = isLockedEmployeeStageLabel(user, 'CARD APPROVAL');
+      const lockDigital = isLockedEmployeeStageLabel(user, 'DIGITAL CARD ISSUED');
+      const payload: Record<string, any> = {
         user_remark: u,
         bank_remark: u || b || 'NA',
         notes: u,
@@ -353,10 +365,16 @@ export function ApplicationDetailModal({
         vkyc_status: remarkForm.vkyc_stage || 'None',
         vkyc_url: remarkForm.vkyc_url.trim(),
         dispatch_status: remarkForm.dispatch_status || 'None',
-        card_approval_stage: remarkForm.card_approval_stage || 'None',
+        ...(!lockApproval ? { card_approval_stage: remarkForm.card_approval_stage || 'None' } : {}),
+        ...(!lockDigital ? { digital_card_issued: remarkForm.digital_card_issued || 'None' } : {}),
         final_status: remarkForm.final_status || undefined,
+        decline_code: remarkForm.decline_code.trim() || undefined,
+        curing_designation: remarkForm.decline_code.trim()
+          ? getHdfcCuringDesignation(remarkForm.decline_code.trim()) || undefined
+          : undefined,
         decline_reason: remarkForm.decline_reason.trim() || undefined,
-      });
+      };
+      const res = await apiClient.put(`/applications/${id}/verification`, payload);
       if (res.data?.success) {
         Alert.alert('Saved', 'Application remarks & operational stages updated!');
         onRefresh?.();
@@ -629,6 +647,82 @@ export function ApplicationDetailModal({
                           <Text style={{ fontSize: 9.5, fontWeight: '800', color: C.textLight }}>BANK REMARK</Text>
                           <Text style={{ fontSize: 12, fontWeight: '700', color: C.text, marginTop: 2 }}>{bankRemarkVal}</Text>
                         </View>
+                        {(() => {
+                          const hdfcMis =
+                            isHdfcBank && d.hdfc_mis_details && typeof d.hdfc_mis_details === 'object'
+                              ? d.hdfc_mis_details
+                              : null;
+                          if (!hdfcMis) return null;
+                          const MIS_LABELS: [string, string][] = [
+                            ['arn_number', 'ARN No'],
+                            ['final_decision_status', 'Final Decision'],
+                            ['current_lead_status_update_at', 'Last Status Update'],
+                            ['current_lead_stage', 'Current Lead Stage'],
+                            ['ipa_status', 'IPA Status'],
+                            ['vkyc_status', 'VKYC Status'],
+                            ['bkyc_status', 'BKYC Status'],
+                            ['ekyc_status', 'EKYC Status'],
+                            ['idcom_status', 'IDCOM Status'],
+                            ['final_dap_status', 'Final DAP Status'],
+                            ['auth_type', 'Auth Type'],
+                            ['customer_type', 'Customer Type'],
+                            ['customer_name', 'Customer Name (MIS)'],
+                            ['card_name', 'Card Name'],
+                            ['promo_code', 'Promo Code'],
+                            ['journey_type', 'Journey Type'],
+                            ['lead_type', 'Lead Type'],
+                            ['decline_category', 'Decline Category'],
+                            ['communication_text', 'Communication / Bank Text'],
+                            ['dsa_name', 'DSA Name'],
+                            ['dsa_code', 'DSA Code'],
+                            ['office_name', 'Office Name'],
+                            ['office_code', 'Office Code'],
+                            ['sales_manager_name', 'Sales Manager'],
+                            ['cluster_head_name', 'Cluster Head'],
+                            ['channel_source', 'Channel Source'],
+                            ['source_code', 'Source Code'],
+                            ['co_brand_name', 'Co-Brand Name'],
+                            ['is_offer_available', 'Offer Available'],
+                            ['add_on_card', 'Add-on Card'],
+                            ['ltf_selected', 'LTF Selected'],
+                          ];
+                          const misRows = MIS_LABELS.map(([k, label]) => {
+                            const raw = hdfcMis[k];
+                            const val = raw === null || raw === undefined ? '' : String(raw).trim();
+                            return val ? { label, value: val } : null;
+                          }).filter(Boolean) as { label: string; value: string }[];
+                          if (!misRows.length) return null;
+                          return (
+                            <View>
+                              <Text style={{ fontSize: 10, fontWeight: '800', color: C.textLight, marginBottom: 6 }}>
+                                HDFC BANK STATUS & MIS DETAILS
+                              </Text>
+                              <View
+                                style={{
+                                  backgroundColor: isDark ? '#172554' : '#EFF6FF',
+                                  borderWidth: 1,
+                                  borderColor: isDark ? '#1E3A8A' : '#BFDBFE',
+                                  borderRadius: 10,
+                                  padding: 10,
+                                  flexDirection: 'row',
+                                  flexWrap: 'wrap',
+                                  justifyContent: 'space-between',
+                                }}
+                              >
+                                {misRows.map((row) => (
+                                  <View key={row.label} style={{ width: '48%', marginBottom: 8 }}>
+                                    <Text style={{ fontSize: 9.5, fontWeight: '700', color: C.textLight, textTransform: 'uppercase' }}>
+                                      {row.label}
+                                    </Text>
+                                    <Text style={{ fontSize: 12, fontWeight: '700', color: C.text, marginTop: 2 }}>
+                                      {row.value}
+                                    </Text>
+                                  </View>
+                                ))}
+                              </View>
+                            </View>
+                          );
+                        })()}
                         {!!(d.offer_decline_reason || pd.offer_decline_reason || declineReasonVal) && (
                           <View style={{ backgroundColor: isDark ? '#3F1218' : '#FEF2F2', padding: 8, borderRadius: 8 }}>
                             <Text style={{ fontSize: 9.5, fontWeight: '800', color: '#EF4444' }}>
@@ -811,33 +905,75 @@ export function ApplicationDetailModal({
                       { label: 'VKYC Link', key: 'vkyc_url', placeholder: 'https://...' },
                       { label: 'Dispatch Status', key: 'dispatch_status', placeholder: 'e.g. Dispatched / Delivered' },
                       { label: 'Card Approval Stage', key: 'card_approval_stage', placeholder: 'e.g. Approved / Declined' },
+                      { label: 'Digital Card Issued', key: 'digital_card_issued', placeholder: 'e.g. Yes / No / None' },
                       { label: 'Final Status', key: 'final_status', placeholder: 'e.g. Approved / Declined / In Process' },
                       { label: 'User Remark (Employee / Partner)', key: 'user_remark', placeholder: 'Enter operational or user remark...', multi: true },
                       { label: 'Bank Remark', key: 'bank_remark', placeholder: 'Enter bank feedback / remark...', multi: true },
                       { label: 'Decline Reason (if declined)', key: 'decline_reason', placeholder: 'Optional decline reason...' },
-                    ].map((f: any) => (
-                      <View key={f.key}>
-                        <Text style={{ fontSize: 11, fontWeight: '700', color: C.textLight, marginBottom: 4 }}>{f.label}</Text>
-                        <TextInput
-                          value={(remarkForm as any)[f.key]}
-                          onChangeText={(val) => setRemarkForm((prev) => ({ ...prev, [f.key]: val }))}
-                          placeholder={f.placeholder}
-                          placeholderTextColor={C.textLight}
-                          multiline={!!f.multi}
+                    ].map((f: any) => {
+                      const stageLocked = isLockedEmployeeStageLabel(user, f.label);
+                      return (
+                        <View key={f.key}>
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+                            <Text style={{ fontSize: 11, fontWeight: '700', color: C.textLight }}>{f.label}</Text>
+                            {stageLocked && (
+                              <View style={{ backgroundColor: isDark ? '#334155' : '#F1F5F9', borderColor: C.border, borderWidth: 1, paddingHorizontal: 6, paddingVertical: 1, borderRadius: 6 }}>
+                                <Text style={{ fontSize: 9.5, fontWeight: '700', color: C.textLight }}>🔒 Locked</Text>
+                              </View>
+                            )}
+                          </View>
+                          <TextInput
+                            editable={!stageLocked}
+                            value={(remarkForm as any)[f.key]}
+                            onChangeText={(val) => !stageLocked && setRemarkForm((prev) => ({ ...prev, [f.key]: val }))}
+                            placeholder={f.placeholder}
+                            placeholderTextColor={C.textLight}
+                            multiline={!!f.multi}
+                            style={{
+                              backgroundColor: stageLocked ? (isDark ? '#1E293B' : '#E2E8F0') : (isDark ? '#0F172A' : '#F8FAFC'),
+                              borderWidth: 1,
+                              borderColor: C.border,
+                              borderRadius: 8,
+                              paddingHorizontal: 10,
+                              paddingVertical: 8,
+                              fontSize: 12.5,
+                              color: stageLocked ? C.textLight : C.text,
+                              opacity: stageLocked ? 0.78 : 1,
+                              minHeight: f.multi ? 56 : 40,
+                            }}
+                          />
+                        </View>
+                      );
+                    })}
+
+                    {/* HDFC Decline Code Selector (includes 35A - DOB MM WITH EXISTING CARD) */}
+                    {isHdfcBank && (
+                      <View>
+                        <Text style={{ fontSize: 11, fontWeight: '700', color: C.textLight, marginBottom: 4 }}>
+                          HDFC Decline Code (Curable Routing)
+                        </Text>
+                        <TouchableOpacity
+                          onPress={() => { setDeclineCodeSearch(''); setDeclineCodePickerOpen(true); }}
                           style={{
+                            flexDirection: 'row',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
                             backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
                             borderWidth: 1,
                             borderColor: C.border,
                             borderRadius: 8,
                             paddingHorizontal: 10,
-                            paddingVertical: 8,
-                            fontSize: 12.5,
-                            color: C.text,
-                            minHeight: f.multi ? 56 : 40,
+                            height: 40,
                           }}
-                        />
+                        >
+                          <Text style={{ fontSize: 12.5, color: remarkForm.decline_code ? C.text : C.textLight, fontWeight: '600' }} numberOfLines={1}>
+                            {remarkForm.decline_code || 'Select HDFC Decline Code (optional)'}
+                          </Text>
+                          <Icon name="chevron-down" size={15} color={C.textLight} />
+                        </TouchableOpacity>
                       </View>
-                    ))}
+                    )}
+
                     <TouchableOpacity
                       onPress={handleSaveRemark}
                       disabled={savingRemark}
@@ -845,6 +981,58 @@ export function ApplicationDetailModal({
                     >
                       <Text style={{ color: '#fff', fontWeight: '800', fontSize: 13 }}>{savingRemark ? 'Saving...' : 'Save Remark & Verification'}</Text>
                     </TouchableOpacity>
+
+                    {/* Decline Code Picker Modal */}
+                    <Modal visible={declineCodePickerOpen} transparent animationType="slide" onRequestClose={() => setDeclineCodePickerOpen(false)}>
+                      <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'flex-end' }}>
+                        <View style={{ backgroundColor: C.card, borderTopLeftRadius: 18, borderTopRightRadius: 18, padding: 16, maxHeight: height * 0.72 }}>
+                          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                            <Text style={{ fontSize: 15, fontWeight: '800', color: C.text }}>Select HDFC Decline Code</Text>
+                            <TouchableOpacity onPress={() => setDeclineCodePickerOpen(false)}>
+                              <Icon name="close" size={20} color={C.text} />
+                            </TouchableOpacity>
+                          </View>
+                          <TextInput
+                            value={declineCodeSearch}
+                            onChangeText={setDeclineCodeSearch}
+                            placeholder="Search code (e.g. 35A) or description..."
+                            placeholderTextColor={C.textLight}
+                            style={{ backgroundColor: isDark ? '#0F172A' : '#F8FAFC', borderWidth: 1, borderColor: C.border, borderRadius: 8, paddingHorizontal: 10, height: 38, marginBottom: 10, color: C.text, fontSize: 12.5 }}
+                          />
+                          <ScrollView>
+                            {[...HDFC_SPECIAL_DECLINE_OPTIONS, ...HDFC_DECLINE_CODES]
+                              .filter((item) => {
+                                const q = declineCodeSearch.trim().toLowerCase();
+                                if (!q) return true;
+                                return item.code.toLowerCase().includes(q) || item.type.toLowerCase().includes(q);
+                              })
+                              .map((item) => (
+                                <TouchableOpacity
+                                  key={item.code}
+                                  style={{ paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: C.border }}
+                                  onPress={() => {
+                                    setRemarkForm((prev) => ({
+                                      ...prev,
+                                      decline_code: item.code === 'None' ? '' : item.code,
+                                      decline_reason: item.code !== 'None' && !prev.decline_reason ? item.type : prev.decline_reason,
+                                    }));
+                                    setDeclineCodePickerOpen(false);
+                                  }}
+                                >
+                                  <Text style={{ fontSize: 13, fontWeight: '700', color: C.text }}>
+                                    {item.code} {item.type !== item.code ? `— ${item.type}` : ''}
+                                  </Text>
+                                  {!!item.designation && (
+                                    <Text style={{ fontSize: 10.5, color: themeColor, fontWeight: '700', marginTop: 2 }}>
+                                      {item.designation.replace(/_/g, ' ')}
+                                    </Text>
+                                  )}
+                                </TouchableOpacity>
+                              ))}
+                          </ScrollView>
+                        </View>
+                      </View>
+                    </Modal>
                   </View>
                 )}
 

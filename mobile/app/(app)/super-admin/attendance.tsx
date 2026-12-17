@@ -17,6 +17,8 @@ import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import { router } from 'expo-router';
 import { useTheme } from '../../../contexts/ThemeContext';
+import { useAuth } from '../../../contexts/AuthContext';
+import { canExportData } from '../../../utils/subAdminUtils';
 import { colors, darkColors, type ThemeColors } from '../../../theme/colors';
 import { typography } from '../../../theme/typography';
 import { spacing } from '../../../theme/spacing';
@@ -51,6 +53,8 @@ interface AttendanceRecord {
 
 export default function SuperAdminAttendanceScreen() {
   useTranslation(); // subscribe to language changes
+  const { user } = useAuth();
+  const canExport = canExportData(user);
   const { colors, isDark } = useTheme();
   const styles = createThemedStyles(colors, isDark);
   const [activeTab, setActiveTab] = useState<'today' | 'history' | 'reports' | 'buildings' | 'enrollment'>('today');
@@ -794,16 +798,18 @@ export default function SuperAdminAttendanceScreen() {
           ))}
         </ScrollView>
 
-        <View style={styles.exportRow}>
-          <TouchableOpacity style={[styles.exportBtn, { backgroundColor: colors.primary }]} onPress={() => handleExport('csv')} disabled={exporting}>
-            {exporting ? <ActivityIndicator size="small" color="#fff" /> : <Icon name="download" size={13} color="#fff" />}
-            <Text style={styles.exportBtnText}>CSV</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={[styles.exportBtn, { backgroundColor: colors.primary }]} onPress={() => handleExport('xlsx')} disabled={exporting}>
-            {exporting ? <ActivityIndicator size="small" color="#fff" /> : <Icon name="download" size={13} color="#fff" />}
-            <Text style={styles.exportBtnText}>Excel</Text>
-          </TouchableOpacity>
-        </View>
+        {canExport && (
+          <View style={styles.exportRow}>
+            <TouchableOpacity style={[styles.exportBtn, { backgroundColor: colors.primary }]} onPress={() => handleExport('csv')} disabled={exporting}>
+              {exporting ? <ActivityIndicator size="small" color="#fff" /> : <Icon name="download" size={13} color="#fff" />}
+              <Text style={styles.exportBtnText}>CSV</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={[styles.exportBtn, { backgroundColor: colors.primary }]} onPress={() => handleExport('xlsx')} disabled={exporting}>
+              {exporting ? <ActivityIndicator size="small" color="#fff" /> : <Icon name="download" size={13} color="#fff" />}
+              <Text style={styles.exportBtnText}>Excel</Text>
+            </TouchableOpacity>
+          </View>
+        )}
 
         {reportRecords.length === 0 ? (
           <Card style={styles.emptyCard}>
@@ -912,7 +918,7 @@ export default function SuperAdminAttendanceScreen() {
                 <Text style={styles.exportBtnText}>Manual Mark</Text>
               </TouchableOpacity>
             )}
-            {activeTab === 'history' && (
+            {activeTab === 'history' && canExport && (
               <>
                 <TouchableOpacity
                   style={[styles.exportBtn, { backgroundColor: colors.primary }]}

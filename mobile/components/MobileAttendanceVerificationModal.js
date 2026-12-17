@@ -374,6 +374,8 @@ export default function MobileAttendanceVerificationModal({
         handleLivenessStreamComplete(data.providerSessionId);
       } else if (data.type === 'LIVENESS_ERROR') {
         handleVerificationFailure(data.message || 'Liveness verification error occurred');
+      } else if (data.type === 'LIVENESS_LOG') {
+        console.log('[LIVENESS WEBVIEW]', data.message);
       } else if (data.type === 'LIVENESS_CANCEL') {
         onClose();
       }
@@ -392,10 +394,21 @@ export default function MobileAttendanceVerificationModal({
       <html>
         <head>
           <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+          <link rel="stylesheet" href="https://esm.sh/@aws-amplify/ui-react-liveness@3.6.9/styles.css" />
+          <script type="importmap">
+            {
+              "imports": {
+                "react": "https://esm.sh/react@18.3.1",
+                "react/": "https://esm.sh/react@18.3.1/",
+                "react-dom": "https://esm.sh/react-dom@18.3.1",
+                "react-dom/": "https://esm.sh/react-dom@18.3.1/"
+              }
+            }
+          </script>
           <style>
             * { box-sizing: border-box; margin: 0; padding: 0; }
             body { background-color: #0F172A; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
-            #loading { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; color: #94A3B8; font-size: 14px; font-weight: 600; }
+            #loading { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; color: #94A3B8; font-size: 14px; font-weight: 600; z-index: 10; background: #0F172A; }
             .spin { width: 34px; height: 34px; border: 3px solid rgba(56,189,248,0.25); border-top-color: #38BDF8; border-radius: 50%; animation: r 0.8s linear infinite; }
             @keyframes r { to { transform: rotate(360deg); } }
             #root { min-height: 100vh; }
@@ -410,13 +423,42 @@ export default function MobileAttendanceVerificationModal({
               try { if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(JSON.stringify(obj)); } catch (e) {}
             };
             const fail = (msg) => post({ type: 'LIVENESS_ERROR', message: String(msg || 'Liveness error') });
-            window.addEventListener('error', (e) => fail(e.message));
+            window.addEventListener('error', (e) => {
+              if (e && e.message && e.message.includes('ResizeObserver')) return;
+              fail((e && e.error && e.error.message) || (e && e.message) || 'Unknown error');
+            });
             window.addEventListener('unhandledrejection', (e) => fail(e.reason && e.reason.message ? e.reason.message : e.reason));
 
+            const log = (m) => post({ type: 'LIVENESS_LOG', message: String(m) });
+            ['log', 'warn', 'error'].forEach((k) => {
+              const orig = console[k];
+              console[k] = (...a) => { try { log(k + ': ' + a.map((x) => (x && x.message) || (typeof x === 'object' ? JSON.stringify(x) : String(x))).join(' ')); } catch (e) {} orig.apply(console, a); };
+            });
+
             try {
-              const React = (await import('https://esm.sh/react@18.3.1')).default;
-              const { createRoot } = await import('https://esm.sh/react-dom@18.3.1/client');
-              const { FaceLivenessDetector } = await import('https://esm.sh/@aws-amplify/ui-react-liveness@3.6.9');
+              // Pre-check camera access inside the WebView so a permission / secure-context
+              // problem is reported immediately instead of silently waiting for the session to expire.
+              log('isSecureContext=' + window.isSecureContext + ' mediaDevices=' + !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia));
+              if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                fail('Camera is not available in this view. Please update Android System WebView / Chrome and try again.');
+                return;
+              }
+              try {
+                const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
+                s.getTracks().forEach((t) => t.stop());
+                log('camera pre-check OK');
+              } catch (camErr) {
+                fail('Camera access failed: ' + ((camErr && (camErr.name + ' ' + camErr.message)) || camErr) + '. Allow camera permission for the app and retry.');
+                return;
+              }
+
+              // Use bare specifiers resolved by the importmap, and mark react/react-dom
+              // as external so every Amplify sub-package shares ONE React instance.
+              // (Mixed React copies cause "Minified React error #31".)
+              const React = (await import('react')).default;
+              const { createRoot } = await import('react-dom/client');
+              const { FaceLivenessDetector } = await import('https://esm.sh/@aws-amplify/ui-react-liveness@3.6.9?external=react,react-dom');
+              log('liveness module loaded');
 
               const credentials = ${credsJson};
               const credentialProvider = async () => ({
@@ -430,9 +472,10 @@ export default function MobileAttendanceVerificationModal({
                 sessionId: "${pSessionId}",
                 region: "${regionStr}",
                 config: { credentialProvider },
-                disableStartScreen: false,
+                // Our own "Start Work" button is the start screen — open the camera immediately.
+                disableStartScreen: true,
                 onAnalysisComplete: () => post({ type: 'LIVENESS_COMPLETE', providerSessionId: "${pSessionId}" }),
-                onError: (e) => fail((e && e.error && e.error.message) || (e && e.message) || 'Face liveness error'),
+                onError: (e) => { log('onError ' + JSON.stringify({ state: e && e.state, msg: e && e.error && e.error.message })); fail((e && e.error && e.error.message) || (e && e.message) || 'Face liveness error'); },
                 onUserCancel: () => post({ type: 'LIVENESS_CANCEL' }),
               });
 
@@ -478,7 +521,7 @@ export default function MobileAttendanceVerificationModal({
             {step === 'LIVENESS_STREAM' && providerSessionId ? (
               <WebView
                 originWhitelist={['*']}
-                source={{ html: generateLivenessHtml() }}
+                source={{ html: generateLivenessHtml(), baseUrl: 'https://gharkapaisa.in' }}
                 onMessage={handleWebViewMessage}
                 style={{ flex: 1, width: '100%' }}
                 javaScriptEnabled={true}
@@ -486,6 +529,7 @@ export default function MobileAttendanceVerificationModal({
                 mediaPlaybackRequiresUserAction={false}
                 allowsInlineMediaPlayback={true}
                 mediaCapturePermissionGrantType="grant"
+                androidLayerType="hardware"
                 startInLoadingState={true}
                 renderLoading={() => (
                   <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#0F172A' }}>

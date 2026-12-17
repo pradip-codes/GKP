@@ -8,12 +8,34 @@ import { spacing } from '../../theme/spacing';
 import { Card } from '../../components/Card';
 import { Icon } from '../../components/Icon';
 import { Button } from '../../components/Button';
-import { fetchEmployeeOnboardingStatus, submitOnboardingStep } from '../../services/employee.service';
+import { fetchEmployeeOnboardingStatus, fetchEmployeeVerificationStatus, submitOnboardingStep } from '../../services/employee.service';
 import { getEnrollmentStatus } from '../../services/attendance.service';
 import i18n from '../../i18n';
 import { useTranslation } from 'react-i18next';
 
 type OnboardingStep = 'JOINING_FORM' | 'TERMS' | 'KYC' | 'VERIFICATION' | 'COMPLETED';
+
+const BRANCH_JOINING_TERMS: Record<'PUNE' | 'PATNA', { id: string; title: string; text: string }[]> = {
+  PUNE: [
+    { id: 'login_time', title: 'Login Time', text: 'Login time is 9:30 AM sharp. Login after 9:30 AM will be marked late. ₹50 deduction per late mark, subject to applicable law.' },
+    { id: 'notice_period', title: 'Notice Period', text: 'A 30-day notice period is mandatory before resignation.' },
+    { id: 'sandwich_leave', title: 'Sandwich Leave', text: 'Leave taken before and after a weekly off may result in deduction for both days, as per company policy and applicable law.' },
+    { id: 'salary_date', title: 'Salary Date', text: 'Monthly salary for the 1st to 30th/31st will be credited on the 15th of the following month.' },
+    { id: 'unplanned_leave', title: 'Unplanned Leave', text: 'Unplanned leave without prior approval may attract a ₹500 penalty, subject to applicable law.' },
+    { id: 'policy_acceptance', title: 'Policy Acceptance', text: 'All employees must follow company rules and HR policies. Acceptance of these terms is mandatory at the time of joining.' },
+  ],
+  PATNA: [
+    { id: 'working_hours', title: 'Working Hours', text: 'Office working hours are from 10:00 AM to 7:00 PM. All employees are required to follow the designated login and logout timings.' },
+    { id: 'training_period', title: 'Training Period', text: 'Initial 7 days of training are unpaid. If an employee generates a card during training, a bonus of ₹400 per card is applicable, subject to company verification and approval.' },
+    { id: 'late_login_policy', title: 'Late Login Policy', text: 'Login after 10:00 AM: TC ₹50 per late login; TL/Manager ₹100 per late login.' },
+    { id: 'salary_cycle', title: 'Salary Cycle', text: 'Salary for the period 1st to 30th/31st will be credited on the 15th of the following month.' },
+    { id: 'notice_period', title: 'Notice Period', text: 'A mandatory 30-day notice period applies before resignation, as per policy and applicable terms.' },
+    { id: 'leave_policy', title: 'Leave Policy', text: 'Sandwich leave applies when leave is taken on both Saturday and Sunday, subject to policy and law. Unplanned leave without prior approval may attract a ₹500 penalty, subject to applicable law and policy.' },
+    { id: 'fraud_misconduct', title: 'Fraud & Misconduct', text: 'If fraud detected and verified by Internal Back Office is attributable to an employee, disciplinary action and recovery of losses where legally justified may apply. A ₹5,000 penalty may apply subject to applicable law. The company may initiate FIR/legal proceedings where warranted.' },
+    { id: 'performance_termination', title: 'Performance & Termination', text: 'Employees must meet assigned targets and maintain satisfactory performance. Consistent underperformance may lead to review, corrective action, or termination in accordance with law and company policy.' },
+    { id: 'policy_acceptance', title: 'Policy Acceptance', text: 'Employees must read, understand and comply with company rules, regulations and HR policies. Acceptance is mandatory at joining.' },
+  ],
+};
 
 export default function EmployeeOnboardingScreen() {
   useTranslation(); // subscribe to language changes
@@ -22,6 +44,8 @@ export default function EmployeeOnboardingScreen() {
   const [currentStep, setCurrentStep] = useState<OnboardingStep>('JOINING_FORM');
   const [loading, setLoading] = useState(false);
   const [onboardingStatus, setOnboardingStatus] = useState<any>(null);
+  const [branchCode, setBranchCode] = useState<'PUNE' | 'PATNA'>('PUNE');
+  const [checkedTermIds, setCheckedTermIds] = useState<string[]>([]);
 
   // Form state
   const [formData, setFormData] = useState({
@@ -69,15 +93,27 @@ export default function EmployeeOnboardingScreen() {
   const loadOnboardingStatus = async () => {
     try {
       setLoading(true);
-      const status = await fetchEmployeeOnboardingStatus();
+      const [status, verStatus] = await Promise.all([
+        fetchEmployeeOnboardingStatus(),
+        fetchEmployeeVerificationStatus().catch(() => null),
+      ]);
       setOnboardingStatus(status);
+
+      const rawBranch = String(
+        verStatus?.branch_code || (status as any)?.branch_code || ''
+      ).toUpperCase();
+      const resolvedBranch: 'PUNE' | 'PATNA' = rawBranch.includes('PATNA') ? 'PATNA' : 'PUNE';
+      setBranchCode(resolvedBranch);
+      if (Array.isArray(verStatus?.joining_terms_checked_items)) {
+        setCheckedTermIds(verStatus.joining_terms_checked_items);
+      }
       
       // Resume at the first incomplete step based on the onboarding checklist
       if (status?.kyc_verified) {
         setCurrentStep('COMPLETED');
       } else if (status?.kyc_submitted) {
         setCurrentStep('VERIFICATION');
-      } else if (status?.terms_completed) {
+      } else if (status?.terms_completed && verStatus?.joining_terms_accepted !== false) {
         setCurrentStep('KYC');
       } else if (status?.joining_form_completed) {
         setCurrentStep('TERMS');
@@ -91,11 +127,22 @@ export default function EmployeeOnboardingScreen() {
 
   const handleStepSubmit = async () => {
     try {
+      if (currentStep === 'TERMS') {
+        const expected = BRANCH_JOINING_TERMS[branchCode] || BRANCH_JOINING_TERMS.PUNE;
+        const missing = expected.some((item) => !checkedTermIds.includes(item.id));
+        if (missing || !formData.termsAccepted) {
+          Alert.alert('Joining Terms Required', `Please acknowledge every ${branchCode} branch joining term before continuing.`);
+          return;
+        }
+      }
       setLoading(true);
       
       const stepData = {
         step: currentStep,
-        data: formData,
+        data: {
+          ...formData,
+          joiningTermsCheckedItems: (BRANCH_JOINING_TERMS[branchCode] || []).map((t) => t.id),
+        },
       };
 
       await submitOnboardingStep(stepData);
@@ -323,54 +370,77 @@ export default function EmployeeOnboardingScreen() {
     </Card>
   );
 
-  const renderTerms = () => (
-    <Card style={styles.card}>
-      <Text style={styles.cardTitle}>{i18n.t('employee_onboarding.terms_conditions','Terms & Conditions')} </Text>
-      <Text style={styles.cardSubtitle}>{i18n.t('employee_onboarding.please_read_and_accept_the_terms','Please read and accept the terms')} </Text>
+  const renderTerms = () => {
+    const branchTerms = BRANCH_JOINING_TERMS[branchCode] || BRANCH_JOINING_TERMS.PUNE;
+    const allBranchChecked = branchTerms.every((item) => checkedTermIds.includes(item.id));
+    const toggleTermClause = (id: string) => {
+      setCheckedTermIds((prev) =>
+        prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+      );
+    };
 
-      <ScrollView style={styles.termsContent}>
-        <Text style={styles.termsText}>
-          1. EMPLOYMENT TERMS: This employment is subject to the terms and conditions of GharKaPaisa...
-          
-          2. WORKING HOURS: Standard working hours are 9:00 AM to 6:00 PM, Monday to Saturday...
-          
-          3. CONFIDENTIALITY: You agree to maintain confidentiality of all company information...
-          
-          4. CODE OF CONDUCT: You agree to follow the company's code of conduct...
-          
-          5. COMPENSATION: Your compensation will be as per the offer letter...
-          
-          6. TERMINATION: Either party may terminate this agreement with 30 days notice...
-          
-          7. DATA PROTECTION: You agree to protect all customer and company data...
-          
-          8. ATTENDANCE: Regular attendance is mandatory and subject to biometric verification...
-          
-          9. TRAINING: You agree to complete all required training programs...
-          
-          10. COMPLIANCE: You agree to comply with all applicable laws and regulations...
+    return (
+      <Card style={styles.card}>
+        <Text style={styles.cardTitle}>Joining Terms & Conditions ({branchCode} Branch)</Text>
+        <Text style={styles.cardSubtitle}>
+          Please acknowledge every {branchCode} branch clause ({checkedTermIds.filter((id) => branchTerms.some((t) => t.id === id)).length}/{branchTerms.length} accepted)
         </Text>
-      </ScrollView>
 
-      <TouchableOpacity
-        style={styles.checkboxRow}
-        onPress={() => setFormData({ ...formData, termsAccepted: !formData.termsAccepted })}
-      >
-        <View style={[styles.checkbox, formData.termsAccepted && styles.checkboxChecked]}>
-          {formData.termsAccepted && <Icon name="check" size={14} color="#fff" />}
+        <View style={{ gap: 10, marginVertical: spacing.sm }}>
+          {branchTerms.map((term, idx) => {
+            const isChecked = checkedTermIds.includes(term.id);
+            return (
+              <TouchableOpacity
+                key={term.id}
+                onPress={() => toggleTermClause(term.id)}
+                activeOpacity={0.8}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'flex-start',
+                  gap: 10,
+                  padding: 12,
+                  borderRadius: 10,
+                  borderWidth: 1,
+                  borderColor: isChecked ? colors.primary : colors.border,
+                  backgroundColor: isChecked ? `${colors.primary}12` : (isDark ? '#1E293B' : '#F8FAFC'),
+                }}
+              >
+                <View style={[styles.checkbox, isChecked && styles.checkboxChecked, { marginTop: 2 }]}>
+                  {isChecked && <Icon name="check" size={14} color="#fff" />}
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontSize: 13, fontWeight: '700', color: colors.text }}>
+                    {idx + 1}. {term.title}
+                  </Text>
+                  <Text style={{ fontSize: 12, color: colors.textLight, marginTop: 3, lineHeight: 17 }}>
+                    {term.text}
+                  </Text>
+                </View>
+              </TouchableOpacity>
+            );
+          })}
         </View>
-        <Text style={styles.checkboxLabel}>{i18n.t('employee_onboarding.i_accept_the_terms_conditions','I accept the Terms & Conditions')} </Text>
-      </TouchableOpacity>
 
-      <Button
-        title={i18n.t('employee_onboarding.next_kyc_verification','Next: KYC Verification')}
-        onPress={handleStepSubmit}
-        loading={loading}
-        disabled={!formData.termsAccepted}
-        style={{ marginTop: spacing.md }}
-      />
-    </Card>
-  );
+        <TouchableOpacity
+          style={styles.checkboxRow}
+          onPress={() => setFormData({ ...formData, termsAccepted: !formData.termsAccepted })}
+        >
+          <View style={[styles.checkbox, formData.termsAccepted && styles.checkboxChecked]}>
+            {formData.termsAccepted && <Icon name="check" size={14} color="#fff" />}
+          </View>
+          <Text style={styles.checkboxLabel}>{i18n.t('employee_onboarding.i_accept_the_terms_conditions','I accept all Joining Terms & Conditions above')} </Text>
+        </TouchableOpacity>
+
+        <Button
+          title={i18n.t('employee_onboarding.next_kyc_verification','Next: KYC Verification')}
+          onPress={handleStepSubmit}
+          loading={loading}
+          disabled={!formData.termsAccepted || !allBranchChecked}
+          style={{ marginTop: spacing.md }}
+        />
+      </Card>
+    );
+  };
 
   const renderKYC = () => (
     <Card style={styles.card}>

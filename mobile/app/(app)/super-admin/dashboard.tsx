@@ -719,6 +719,33 @@ export default function SuperAdminDashboardScreen() {
                 onChangeText={(text) => setForm({ ...form, designation: text })}
               />
 
+              <Text style={styles.label}>Role *</Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingBottom: 6 }}>
+                {[
+                  { value: 'ADMIN', label: 'Admin' },
+                  { value: 'SUPER_ADMIN', label: 'Super Admin' },
+                  { value: 'SUB_ADMIN', label: 'Sub Admin' },
+                  { value: 'HR', label: 'HR' },
+                ].map((rOpt) => (
+                  <TouchableOpacity
+                    key={rOpt.value}
+                    onPress={() => setForm({ ...form, role: rOpt.value })}
+                    style={{
+                      paddingHorizontal: 12,
+                      paddingVertical: 6,
+                      borderRadius: 14,
+                      backgroundColor: form.role === rOpt.value ? colors.primary : (isDark ? '#1E293B' : '#E2E8F0'),
+                      borderWidth: 1,
+                      borderColor: form.role === rOpt.value ? colors.primary : colors.border,
+                    }}
+                  >
+                    <Text style={{ fontSize: 11, fontWeight: '700', color: form.role === rOpt.value ? '#fff' : colors.text }}>
+                      {rOpt.label}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
+
               <Text style={styles.label}>{i18n.t('dashboard.password','Password *')} </Text>
               <TextInput
                 style={styles.input}
@@ -791,6 +818,33 @@ export default function SuperAdminDashboardScreen() {
                 {ADMIN_DESIGNATIONS.map((d) => (
                   <TouchableOpacity key={d} onPress={() => setForm({ ...form, designation: d })} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 14, backgroundColor: form.designation === d ? colors.primary : (isDark ? '#1E293B' : '#E2E8F0'), borderWidth: 1, borderColor: form.designation === d ? colors.primary : colors.border }}>
                     <Text style={{ fontSize: 11, fontWeight: '600', color: form.designation === d ? '#fff' : colors.text }}>{d}</Text>
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
+
+              <Text style={styles.label}>Role</Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingBottom: 6 }}>
+                {[
+                  { value: 'ADMIN', label: 'Admin' },
+                  { value: 'SUPER_ADMIN', label: 'Super Admin' },
+                  { value: 'SUB_ADMIN', label: 'Sub Admin' },
+                  { value: 'HR', label: 'HR' },
+                ].map((rOpt) => (
+                  <TouchableOpacity
+                    key={rOpt.value}
+                    onPress={() => setForm({ ...form, role: rOpt.value })}
+                    style={{
+                      paddingHorizontal: 12,
+                      paddingVertical: 6,
+                      borderRadius: 14,
+                      backgroundColor: form.role === rOpt.value ? colors.primary : (isDark ? '#1E293B' : '#E2E8F0'),
+                      borderWidth: 1,
+                      borderColor: form.role === rOpt.value ? colors.primary : colors.border,
+                    }}
+                  >
+                    <Text style={{ fontSize: 11, fontWeight: '700', color: form.role === rOpt.value ? '#fff' : colors.text }}>
+                      {rOpt.label}
+                    </Text>
                   </TouchableOpacity>
                 ))}
               </ScrollView>

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { useTheme } from '../../../contexts/ThemeContext';
 import LoadingLogo from '../../../components/Loader/LoadingLogo';
 import { 
@@ -7,11 +7,11 @@ import {
   FaFileAlt, FaVideo, FaUniversity, FaBuilding, FaBriefcase, FaIdCard, FaPhone, FaEnvelope, FaClock, FaUserCircle,
   FaUserTimes, FaUnlink, FaChartLine, FaTrophy, FaEllipsisV, FaDownload, FaRedo, FaInfoCircle, FaChevronRight,
   FaCoins, FaBullseye, FaTrash, FaCalendarAlt, FaExclamationCircle, FaCamera, FaUserShield,
-  FaFileUpload, FaBell, FaCog, FaKey, FaUser, FaEllipsisH, FaChevronDown, FaShieldAlt, FaBolt
+  FaFileUpload, FaBell, FaCog, FaKey, FaUser, FaEllipsisH, FaChevronDown, FaShieldAlt, FaBolt, FaUserPlus
 } from 'react-icons/fa';
 import api from '../../../services/api';
 import { useAuthStore } from '../../../app/store/authStore';
-import { canExportData } from '../../../utils/subAdminUtils';
+import { canExportData, isSubAdminUser } from '../../../utils/subAdminUtils';
 import BiometricManagementModal from '../biometrics/BiometricManagementModal';
 import { 
   DOCUMENT_TYPES, 
@@ -20,6 +20,9 @@ import {
   isBankDocument, 
   isFaceBiometricDocument 
 } from '../../../constants/documentTypes';
+
+const EmployeeReferralManagement = lazy(() => import('../../referrals/EmployeeReferralManagement'));
+const HRPayslipRequests = lazy(() => import('../../hr/HRPayslipRequests'));
 
 export default function EmployeeManagement() {
   const { C } = useTheme();
@@ -37,7 +40,7 @@ export default function EmployeeManagement() {
   const isMobile = windowWidth < 768;
   const isTablet = windowWidth >= 768 && windowWidth < 1024;
 
-  const [activeTab, setActiveTab] = useState('employees'); // 'employees', 'hierarchy', 'bonus'
+  const [activeTab, setActiveTab] = useState('employees'); // 'employees', 'hierarchy', 'bonus', 'referrals', 'payslips'
   const [drawerEmp, setDrawerEmp] = useState(null); // Right-side drawer / mobile modal selected employee
   const [drawerTab, setDrawerTab] = useState('overview'); // 'overview', 'kyc', 'face', 'access', 'attendance', 'activity'
   const [recordsViewTab, setRecordsViewTab] = useState('recent'); // 'recent', 'processed'
@@ -2135,7 +2138,10 @@ Generated On        : ${new Date().toLocaleString()}
           {[
             { id: 'employees', label: 'Employees Workspace', icon: <FaUsers />, badge: targetEmployeeList.length },
             { id: 'hierarchy', label: 'Team Hierarchy Tree', icon: <FaSitemap />, badge: null },
-            { id: 'bonus', label: 'Manage Bonus & Targets', icon: <FaCoins />, badge: null }
+            { id: 'bonus', label: 'Manage Bonus & Targets', icon: <FaCoins />, badge: null },
+            { id: 'referrals', label: 'Employee Referrals', icon: <FaUserPlus />, badge: null },
+            // Payslip Requests is restricted for SUB_ADMIN (same rule as the old sidebar link)
+            ...(isSubAdminUser(user) ? [] : [{ id: 'payslips', label: 'Payslip Requests', icon: <FaFileAlt />, badge: null }])
           ].map(tab => (
             <button 
               key={tab.id}
@@ -4020,6 +4026,24 @@ Generated On        : ${new Date().toLocaleString()}
             </div>
           );
         })()}
+
+        {/* Employee Referrals Tab View */}
+        {activeTab === 'referrals' && (
+          <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '0px', overflow: 'hidden' }}>
+            <Suspense fallback={<div style={{ padding: '40px', display: 'flex', justifyContent: 'center' }}><LoadingLogo /></div>}>
+              <EmployeeReferralManagement />
+            </Suspense>
+          </div>
+        )}
+
+        {/* Payslip Requests Tab View */}
+        {activeTab === 'payslips' && !isSubAdminUser(user) && (
+          <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '0px', overflow: 'hidden' }}>
+            <Suspense fallback={<div style={{ padding: '40px', display: 'flex', justifyContent: 'center' }}><LoadingLogo /></div>}>
+              <HRPayslipRequests />
+            </Suspense>
+          </div>
+        )}
 
         {/* Manage Bonus & Targets Tab View */}
         {activeTab === 'bonus' && (() => {

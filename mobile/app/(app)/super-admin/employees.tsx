@@ -18,6 +18,8 @@ import {
 import { router } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { useTheme } from '../../../contexts/ThemeContext';
+import { useAuth } from '../../../contexts/AuthContext';
+import { canExportData } from '../../../utils/subAdminUtils';
 import { colors, darkColors, type ThemeColors } from '../../../theme/colors';
 import { exportCsvFile } from '../../../utils/csvExport';
 import { typography } from '../../../theme/typography';
@@ -77,6 +79,29 @@ const TEAL_DARK = '#1D4ED8';
 const TEAL_MID = '#1D4ED8';
 const TEAL_LIGHT = '#1D4ED8';
 
+const subordinateSearchMatches = (emp: any, rawQuery: string) => {
+  const q = String(rawQuery || '').trim().toLowerCase();
+  if (!q) return true;
+  const digitsQ = q.replace(/\D/g, '');
+  const fields = [
+    emp?.full_name,
+    emp?.employee_id,
+    emp?.employee_code,
+    emp?.candidate_code,
+    emp?.designation,
+    emp?.email_id,
+    emp?.email,
+  ]
+    .filter(Boolean)
+    .map((v) => String(v).toLowerCase());
+  if (fields.some((f) => f.includes(q))) return true;
+  if (digitsQ) {
+    const mobileDigits = String(emp?.mobile_number || emp?.mobile || '').replace(/\D/g, '');
+    if (mobileDigits.includes(digitsQ)) return true;
+  }
+  return false;
+};
+
 const HIERARCHY_LEVELS = [
   { key: 'BRANCH_HEAD', label: 'Branch Head', short: 'BH', color: '#1D4ED8', bg: '#E8F5F0' },
   { key: 'SENIOR_MANAGER', label: 'Senior Manager', short: 'SM', color: TEAL_DARK, bg: '#F5F3FF' },
@@ -93,6 +118,8 @@ const dashboardTabs = [
 
 export default function SuperAdminEmployeesScreen() {
   useTranslation(); // subscribe to language changes
+  const { user } = useAuth();
+  const canExport = canExportData(user);
   const { colors, isDark } = useTheme();
   const styles = createThemedStyles(colors, isDark);
   const [activeTab, setActiveTab] = useState<'employees' | 'hierarchy' | 'bonus' | 'candidates'>('employees');
@@ -111,6 +138,8 @@ export default function SuperAdminEmployeesScreen() {
 
   const [stats, setStats] = useState<any>(null);
   const [employees, setEmployees] = useState<any[]>([]);
+  const [allEmployeesLite, setAllEmployeesLite] = useState<any[]>([]);
+  const [hierarchySearch, setHierarchySearch] = useState('');
   const [candidates, setCandidates] = useState<any[]>([]);
 
   // Employee 360 Drawer State
@@ -288,6 +317,17 @@ export default function SuperAdminEmployeesScreen() {
   const [credentialsTempPassword, setCredentialsTempPassword] = useState('Pass#1234');
   const [credentialsCopied, setCredentialsCopied] = useState(false);
 
+  const fetchAllEmployeesLite = useCallback(async () => {
+    try {
+      const res = await fetchEmployeesList({ limit: 10000 });
+      const list = Array.isArray(res?.data) ? res.data : [];
+      if (list.length > 0) setAllEmployeesLite(list);
+      return list;
+    } catch (_) {
+      return [];
+    }
+  }, []);
+
   const loadData = useCallback(async () => {
     try {
       setLoading(true);
@@ -298,6 +338,7 @@ export default function SuperAdminEmployeesScreen() {
           designation: selectedDesignation !== 'ALL' ? selectedDesignation : undefined,
           action_required: actionRequiredFilter || undefined,
           department: departmentFilter || undefined,
+          limit: 1000,
         }).catch(() => ({ data: [] })),
         fetchCandidatesList({
           search: searchQuery || undefined,
@@ -488,8 +529,9 @@ export default function SuperAdminEmployeesScreen() {
     );
   };
 
-  const openHierarchyModal = (emp: any) => {
+  const openHierarchyModal = async (emp: any) => {
     setSelectedHierarchyEmp(emp);
+    setHierarchySearch('');
     const desg = (emp.hierarchy_level || emp.designation || '').toUpperCase();
     let currentRole = 'TC';
     if (desg.includes('BRANCH') || desg === 'BRANCH_HEAD') currentRole = 'BRANCH_HEAD';
@@ -504,6 +546,9 @@ export default function SuperAdminEmployeesScreen() {
     setSelectedManagerId(emp.manager_id || '');
     setSelectedTeamLeaderId(emp.team_leader_id || '');
     setHierarchyModalVisible(true);
+    if (allEmployeesLite.length === 0) {
+      await fetchAllEmployeesLite();
+    }
   };
 
   const handleSaveHierarchy = async () => {
@@ -667,10 +712,14 @@ export default function SuperAdminEmployeesScreen() {
     }
   };
 
-  const openBulkModal = () => {
+  const openBulkModal = async () => {
     setBulkSelectedIds([]);
     setBulkManagerId('');
+    setHierarchySearch('');
     setBulkModalVisible(true);
+    if (allEmployeesLite.length === 0) {
+      await fetchAllEmployeesLite();
+    }
   };
 
   const toggleBulkEmp = (id: string) => {
@@ -999,30 +1048,35 @@ export default function SuperAdminEmployeesScreen() {
     (e.employee_status || '').toLowerCase() === 'active' || (e.activation_status || '').toUpperCase() === 'APPROVED'
   ).length, [employees]);
 
-  const branchHeads = useMemo(() => employees.filter((e) => {
+  const hierarchyPool = useMemo(
+    () => (allEmployeesLite.length > 0 ? allEmployeesLite : employees),
+    [allEmployeesLite, employees]
+  );
+
+  const branchHeads = useMemo(() => hierarchyPool.filter((e) => {
     const role = (e.hierarchy_level || e.designation || '').toUpperCase();
     return role.includes('BRANCH') || role === 'BRANCH_HEAD';
-  }), [employees]);
+  }), [hierarchyPool]);
 
-  const seniorManagers = useMemo(() => employees.filter((e) => {
+  const seniorManagers = useMemo(() => hierarchyPool.filter((e) => {
     const role = (e.hierarchy_level || e.designation || '').toUpperCase();
     return role.includes('SENIOR') || role === 'SENIOR_MANAGER';
-  }), [employees]);
+  }), [hierarchyPool]);
 
-  const managers = useMemo(() => employees.filter((e) => {
+  const managers = useMemo(() => hierarchyPool.filter((e) => {
     const role = (e.hierarchy_level || e.designation || '').toUpperCase();
     return (role.includes('MANAGER') && !role.includes('SENIOR')) || role === 'MANAGER';
-  }), [employees]);
+  }), [hierarchyPool]);
 
-  const teamLeaders = useMemo(() => employees.filter((e) => {
+  const teamLeaders = useMemo(() => hierarchyPool.filter((e) => {
     const role = (e.hierarchy_level || e.designation || '').toUpperCase();
     return role.includes('TEAM') || role === 'TEAM_LEADER' || role === 'TL';
-  }), [employees]);
+  }), [hierarchyPool]);
 
-  const telecallers = useMemo(() => employees.filter((e) => {
+  const telecallers = useMemo(() => hierarchyPool.filter((e) => {
     const role = (e.hierarchy_level || e.designation || '').toUpperCase();
     return role === 'TC' || role.includes('TELECALLER') || role.includes('STAFF');
-  }), [employees]);
+  }), [hierarchyPool]);
 
   const designations = ['ALL', 'Branch Head', 'Senior Manager', 'Manager', 'Team Leader', 'TC'];
 
@@ -2196,23 +2250,25 @@ export default function SuperAdminEmployeesScreen() {
                 </View>
               </TouchableOpacity>
 
-              <TouchableOpacity 
-                style={styles.actionRowBtn}
-                onPress={async () => {
-                  try {
-                    await downloadProfileSummary(emp.id);
-                    Alert.alert(i18n.t('app_app_super_admin_employees.alert_success','Success'), i18n.t('app_app_super_admin_employees.alertmsg_profile_summary_downloaded','Profile summary downloaded'));
-                  } catch (err: any) {
-                    Alert.alert('Error', err.message || 'Failed to download profile summary');
-                  }
-                }}
-              >
-                <Icon name="file-text" size={20} color="#10B981" />
-                <View style={styles.actionRowContent}>
-                  <Text style={styles.actionRowTitle}>{i18n.t('employees.download_official_profile_summary','Download Official Profile Summary')} </Text>
-                  <Text style={styles.actionRowSub}>{i18n.t('employees.export_comprehensive_employee_record_text_file','Export comprehensive employee record text file')} </Text>
-                </View>
-              </TouchableOpacity>
+              {canExport && (
+                <TouchableOpacity 
+                  style={styles.actionRowBtn}
+                  onPress={async () => {
+                    try {
+                      await downloadProfileSummary(emp.id);
+                      Alert.alert(i18n.t('app_app_super_admin_employees.alert_success','Success'), i18n.t('app_app_super_admin_employees.alertmsg_profile_summary_downloaded','Profile summary downloaded'));
+                    } catch (err: any) {
+                      Alert.alert('Error', err.message || 'Failed to download profile summary');
+                    }
+                  }}
+                >
+                  <Icon name="file-text" size={20} color="#10B981" />
+                  <View style={styles.actionRowContent}>
+                    <Text style={styles.actionRowTitle}>{i18n.t('employees.download_official_profile_summary','Download Official Profile Summary')} </Text>
+                    <Text style={styles.actionRowSub}>{i18n.t('employees.export_comprehensive_employee_record_text_file','Export comprehensive employee record text file')} </Text>
+                  </View>
+                </TouchableOpacity>
+              )}
 
               <TouchableOpacity 
                 style={[styles.actionRowBtn, { 
@@ -2713,10 +2769,12 @@ export default function SuperAdminEmployeesScreen() {
                     <Icon name="users" size={14} color={TEAL} />
                     <Text style={styles.treeActionText}>Bulk Assign</Text>
                   </TouchableOpacity>
-                  <TouchableOpacity style={styles.treeActionBtn} onPress={handleExportTree}>
-                    <Icon name="download" size={14} color={TEAL} />
-                    <Text style={styles.treeActionText}>Export CSV</Text>
-                  </TouchableOpacity>
+                  {canExport && (
+                    <TouchableOpacity style={styles.treeActionBtn} onPress={handleExportTree}>
+                      <Icon name="download" size={14} color={TEAL} />
+                      <Text style={styles.treeActionText}>Export CSV</Text>
+                    </TouchableOpacity>
+                  )}
                 </View>
               </View>
 
@@ -3355,7 +3413,14 @@ export default function SuperAdminEmployeesScreen() {
             </View>
             <ScrollView showsVerticalScrollIndicator={false}>
               <Text style={styles.drawerSectionTitle}>1. Select Employees ({bulkSelectedIds.length})</Text>
-              {employees.map((emp) => {
+              <TextInput
+                style={[styles.editInput, { marginBottom: 8 }]}
+                placeholder="Search by name, employee ID, mobile, email..."
+                placeholderTextColor={colors.textLight}
+                value={hierarchySearch}
+                onChangeText={setHierarchySearch}
+              />
+              {hierarchyPool.filter((emp) => subordinateSearchMatches(emp, hierarchySearch)).map((emp) => {
                 const selected = bulkSelectedIds.includes(emp.id);
                 return (
                   <TouchableOpacity
@@ -3376,7 +3441,7 @@ export default function SuperAdminEmployeesScreen() {
 
               <Text style={[styles.drawerSectionTitle, { marginTop: 12 }]}>2. Reporting Manager</Text>
               <EmployeePicker
-                employees={employees.filter((e) => !bulkSelectedIds.includes(e.id))}
+                employees={hierarchyPool.filter((e) => !bulkSelectedIds.includes(e.id))}
                 value={bulkManagerId}
                 onChange={setBulkManagerId}
               />

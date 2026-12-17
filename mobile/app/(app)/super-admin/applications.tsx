@@ -15,6 +15,9 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../../contexts/ThemeContext';
+import { useAuth } from '../../../contexts/AuthContext';
+import { canExportData } from '../../../utils/subAdminUtils';
+import HdfcMisUploadModal, { canUserUploadHdfcMis } from '../../../components/HdfcMisUploadModal';
 import { colors, darkColors, type ThemeColors } from '../../../theme/colors';
 import { typography } from '../../../theme/typography';
 import { spacing } from '../../../theme/spacing';
@@ -33,6 +36,10 @@ import * as Sharing from 'expo-sharing';
 
 
 export default function SuperAdminApplicationsScreen() {
+  const { user } = useAuth();
+  const canExport = canExportData(user);
+  const canUploadHdfcMis = canUserUploadHdfcMis(user);
+  const [hdfcUploadOpen, setHdfcUploadOpen] = useState(false);
   const { colors, isDark } = useTheme();
   const styles = createThemedStyles(colors, isDark);
   useTranslation(); // subscribe to language changes
@@ -570,14 +577,25 @@ export default function SuperAdminApplicationsScreen() {
             <Icon name="plus" size={14} color="#fff" />
             <Text style={styles.exportBtnText}>Apply Lead</Text>
           </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.exportBtn, { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, flex: 1, justifyContent: 'center', marginLeft: 0 }]}
-            onPress={handleExportCsv}
-            disabled={exporting}
-          >
-            {exporting ? <ActivityIndicator size="small" color={colors.primary} /> : <Icon name="download" size={14} color={colors.primary} />}
-            <Text style={[styles.exportBtnText, { color: colors.text }]}>Export CSV</Text>
-          </TouchableOpacity>
+          {canUploadHdfcMis && (
+            <TouchableOpacity
+              style={[styles.exportBtn, { backgroundColor: '#0D9488', flex: 1, justifyContent: 'center', marginLeft: 0 }]}
+              onPress={() => setHdfcUploadOpen(true)}
+            >
+              <Icon name="upload-cloud" size={14} color="#fff" />
+              <Text style={styles.exportBtnText}>HDFC MIS</Text>
+            </TouchableOpacity>
+          )}
+          {canExport && (
+            <TouchableOpacity
+              style={[styles.exportBtn, { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, flex: 1, justifyContent: 'center', marginLeft: 0 }]}
+              onPress={handleExportCsv}
+              disabled={exporting}
+            >
+              {exporting ? <ActivityIndicator size="small" color={colors.primary} /> : <Icon name="download" size={14} color={colors.primary} />}
+              <Text style={[styles.exportBtnText, { color: colors.text }]}>Export CSV</Text>
+            </TouchableOpacity>
+          )}
           <TouchableOpacity
             style={[styles.exportBtn, { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 14, marginLeft: 0 }]}
             onPress={() => setShowFilter(true)}
@@ -1063,6 +1081,13 @@ export default function SuperAdminApplicationsScreen() {
           </View>
         </View>
       </Modal>
+      {canUploadHdfcMis && (
+        <HdfcMisUploadModal
+          visible={hdfcUploadOpen}
+          onClose={() => setHdfcUploadOpen(false)}
+          onUploaded={() => loadApplications(true)}
+        />
+      )}
     </View>
   );
 }

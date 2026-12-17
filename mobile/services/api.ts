@@ -1,7 +1,19 @@
 import axios from 'axios';
 import { getSecureItem, setSecureItem, removeSecureItem } from './storage.service';
+import { isSubAdminUser } from '../utils/subAdminUtils';
 
 export const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'https://api.gharkapaisa.in/api/v1';
+
+// ── SUB_ADMIN download/export guard (client-side UX block) ──────────────────
+// Matches frontend/src/services/api.js. Backend enforces authoritatively via
+// 403 SUB_ADMIN_EXPORT_RESTRICTED; this fails fast before hitting the network.
+const SUB_ADMIN_EXPORT_PATH_RE = /export|download|\.pdf|excel|csv|appointment-letter|\/media\/|\/attachments?\//i;
+const SUB_ADMIN_EXPORT_ALLOWED_RE = /\/reports\/(export-partners|partners-export)\/?(\?|$)/i;
+
+let currentApiUser: any = null;
+export const setApiUser = (user: any) => {
+  currentApiUser = user || null;
+};
 
 const apiClient = axios.create({
   baseURL: API_BASE_URL,
@@ -16,6 +28,24 @@ const apiClient = axios.create({
 // Attach bearer token dynamically on outgoing requests
 apiClient.interceptors.request.use(
   async (config) => {
+    const activeUser = currentApiUser ?? (await getSecureItem<any>('auth_user').catch(() => null));
+    if (
+      SUB_ADMIN_EXPORT_PATH_RE.test(config.url || '') &&
+      !SUB_ADMIN_EXPORT_ALLOWED_RE.test(config.url || '') &&
+      isSubAdminUser(activeUser)
+    ) {
+      return Promise.reject({
+        response: {
+          status: 403,
+          data: {
+            success: false,
+            code: 'SUB_ADMIN_EXPORT_RESTRICTED',
+            message: 'Download and export actions are restricted for Sub Admin',
+          },
+        },
+        message: 'Download and export actions are restricted for Sub Admin',
+      });
+    }
     const token = await getSecureItem('auth_token');
     if (token) {
       config.headers['Authorization'] = `Bearer ${token}`;
@@ -53,8 +83,17 @@ apiClient.interceptors.response.use(
       }
     }
 
-    // 2. Token Refresh on 401 Unauthorized
-    if (error.response?.status === 401 && !originalRequest._retry) {
+    // 2. Token Refresh on 401 Unauthorized (skip login/logout/refresh requests)
+    if (error.response?.status === 401 && !originalRequest?._retry) {
+      const requestUrl = String(originalRequest?.url || '');
+      if (
+        requestUrl.includes('/auth/login') ||
+        requestUrl.includes('/auth/logout') ||
+        requestUrl.includes('/auth/refresh') ||
+        requestUrl.includes('auth/refresh')
+      ) {
+        return Promise.reject(error);
+      }
       originalRequest._retry = true;
       try {
         const refreshToken = await getSecureItem('refresh_token');

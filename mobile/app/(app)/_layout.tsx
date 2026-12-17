@@ -19,6 +19,8 @@ import { typography } from '../../theme/typography';
 import { getUnreadCount } from '../../services/messenger.service';
 import { getMessengerSocket } from '../../services/messengerSocket';
 import { registerDayLockedListener } from '../../services/api';
+import { getEmployeeDayStatus, subscribeDayStatusRefresh, CheckpointLockPayload } from '../../services/employee.service';
+import { isSubAdminUser, isSubAdminBlockedRoute, isSuperAdminPanelRole } from '../../utils/subAdminUtils';
 
 const TabIcon = ({ label, focused, badgeCount }: { label: string; focused: boolean; badgeCount?: number }) => {
   const { colors } = useTheme();
@@ -60,6 +62,7 @@ export default function AppLayout() {
   const [employeeMenuOpen, setEmployeeMenuOpen] = useState(false);
   const [superAdminMenuOpen, setSuperAdminMenuOpen] = useState(false);
   const [panelMenuOpen, setPanelMenuOpen] = useState(false);
+  const [checkpointLock, setCheckpointLock] = useState<CheckpointLockPayload | null>(null);
 
   useEffect(() => {
     if (!partnerMenuOpen) return;
@@ -214,9 +217,43 @@ export default function AppLayout() {
   const themeValue = useMemo(() => ({ ...theme, colors: panelColors }), [theme, panelColors]);
 
   const isOperatorUser = isOperatorDesignation(userDesignation, role);
+  const isSubAdmin = isSubAdminUser(user);
+  const isSaPanel = isSuperAdminPanelRole(role);
+
+  // Checkpoint task screen lock (12:10 / 4:10 / 6:10 PM IST grace expiry, ad151767)
+  // Applies only to regular EMPLOYEE-role users (not operators, admins, or pending candidates).
+  useEffect(() => {
+    const isPendingCand = Boolean((user as any)?.is_candidate_pending_onboarding);
+    if (!isAuthenticated || role !== 'EMPLOYEE' || isOperatorUser || isPendingCand) {
+      setCheckpointLock(null);
+      return;
+    }
+    let mounted = true;
+    const checkStatus = async () => {
+      try {
+        const data = await getEmployeeDayStatus();
+        if (!mounted) return;
+        if (data?.checkpointLock?.locked) {
+          setCheckpointLock(data.checkpointLock);
+        } else {
+          setCheckpointLock(null);
+        }
+      } catch (_) {}
+    };
+    checkStatus();
+    const unsub = subscribeDayStatusRefresh(checkStatus);
+    const timer = setInterval(checkStatus, 60000);
+    return () => {
+      mounted = false;
+      unsub();
+      clearInterval(timer);
+    };
+  }, [isAuthenticated, role, isOperatorUser, user]);
+
+  const isCheckpointLocked = Boolean(checkpointLock?.locked && role === 'EMPLOYEE' && !isOperatorUser);
 
   const roleHome = (() => {
-    if (role === 'SUPER_ADMIN') return '/super-admin/overview';
+    if (isSaPanel) return '/super-admin/overview';
     if (isOperatorUser) {
       const d = String(userDesignation || '').toUpperCase();
       return /BACKEND|ADMINISTRATIVE[\s_]*OPERATOR|SALES[\s_]*EXECUTIVE/i.test(d) ? '/admin-dashboard' : '/op-queue';
@@ -231,7 +268,7 @@ export default function AppLayout() {
   })();
 
   // Super admin has no "Workspace Features" page — More opens the nav drawer instead
-  const superAdminOnMore = role === 'SUPER_ADMIN' && pathname === '/more';
+  const superAdminOnMore = isSaPanel && pathname === '/more';
 
   // Role guard redirect target — resolved via effect below (render-time <Redirect>
   // here unmounts the Tabs navigator and loops forever)
@@ -250,11 +287,21 @@ export default function AppLayout() {
   }, [isAuthenticated, isLoading, isPartnerBlocked, logout, router]);
 
   const redirectTarget = (() => {
-    if (pathname === '/dashboard' && ['SUPER_ADMIN', 'ADMIN', 'HR'].includes(role)) return roleHome;
+    if (pathname === '/dashboard' && ['SUPER_ADMIN', 'SUB_ADMIN', 'ADMIN', 'HR'].includes(role)) return roleHome;
     if (superAdminOnMore) return roleHome;
 
+    // SUB_ADMIN: block direct navigation to the 13 restricted sections
+    if (isSubAdmin && isSubAdminBlockedRoute(pathname)) {
+      return '/super-admin/overview';
+    }
+
+    // Employee checkpoint overdue lock (12:10 / 4:10 / 6:10 PM IST): keep on /employee-tasks
+    if (isCheckpointLocked && pathname !== '/employee-tasks') {
+      return '/employee-tasks';
+    }
+
     // Website RoleRoute & AdminLayout parity: enforce role/designation route guards
-    if (role && role !== 'SUPER_ADMIN') {
+    if (role && !isSaPanel) {
       const isOpHead = /OPERATIONAL[\s_]*HEAD|OPERATIONS[\s_]*HEAD/i.test(userDesignation || '');
       const isBackend = /BACKEND|ADMINISTRATIVE[\s_]*OPERATOR/i.test(userDesignation || '');
       const isSalesExec = /ADMINISTRATIVE[\s_]*SALES[\s_]*EXECUTIVE/i.test(userDesignation || '');
@@ -378,6 +425,7 @@ export default function AppLayout() {
   // Each role gets its own panel shortcuts — not one shared feature set
   const dockItems = (() => {
     switch (role) {
+      case 'SUB_ADMIN':
       case 'SUPER_ADMIN': {
         // Exact-path matching so only the open page's icon is highlighted
         const saItem = (id: string, label: string, icon: string, route: string, paths: string[], badgeCount?: number) => ({
@@ -404,7 +452,9 @@ export default function AppLayout() {
             active: pathname.startsWith('/super-admin/applications'),
             onPress: () => router.navigate('/(app)/super-admin/applications' as any),
           },
-          saItem('wallet', 'Wallet', 'wallet', '/(app)/super-admin/wallet', ['/super-admin/wallet'], unreadCount),
+          isSubAdmin
+            ? saItem('employees', 'Employees', 'people', '/(app)/super-admin/employees', ['/super-admin/employees'], unreadCount)
+            : saItem('wallet', 'Wallet', 'wallet', '/(app)/super-admin/wallet', ['/super-admin/wallet'], unreadCount),
           {
             id: 'menu',
             label: 'More',
@@ -433,17 +483,21 @@ export default function AppLayout() {
       case 'EMPLOYEE':
         // Same floating dock style as the partner panel — Dashboard · Applications · [+ Attendance] · Chat · More
         return [
-          dockItem('panel', 'Dashboard', 'home', roleHome, hasDesignation ? '/dashboard' : '/employee-dashboard'),
-          dockItem('apps', 'Applications', 'document-text', '/(app)/applications', '/applications'),
+          {
+            ...dockItem('panel', 'Dashboard', 'home', isCheckpointLocked ? '/(app)/employee-tasks' : roleHome, hasDesignation ? '/dashboard' : '/employee-dashboard'),
+          },
+          {
+            ...dockItem('apps', 'Applications', 'document-text', isCheckpointLocked ? '/(app)/employee-tasks' : '/(app)/applications', '/applications'),
+          },
           {
             id: 'attendance',
-            label: 'Attendance',
-            icon: 'flash',
-            active: pathname.includes('/attendance'),
+            label: isCheckpointLocked ? 'Update Tasks' : 'Attendance',
+            icon: isCheckpointLocked ? 'checkmark-done' : 'flash',
+            active: isCheckpointLocked ? pathname.includes('/employee-tasks') : pathname.includes('/attendance'),
             isCenter: true,
-            onPress: () => router.push('/(app)/attendance' as any),
+            onPress: () => router.push((isCheckpointLocked ? '/(app)/employee-tasks' : '/(app)/attendance') as any),
           },
-          chatItem,
+          dockItem('chat', 'Chat', 'chatbubble', isCheckpointLocked ? '/(app)/employee-tasks' : '/messenger', '/messenger', unreadCount),
           {
             id: 'menu',
             label: 'More',
@@ -485,14 +539,16 @@ export default function AppLayout() {
   const empUser = user as any;
   const empStatus = (empUser?.employee_status || empUser?.activation_status || user?.status || '').toUpperCase();
   const empApproved = !empStatus || empStatus === 'APPROVED' || empStatus === 'ACTIVE';
-  const isManagerOrTL = /BRANCH[\s_]*HEAD|SENIOR[\s_]*MANAGER|MANAGER|TEAM[\s_]*LEADER/i.test(userDesignation || '') || ['ADMIN', 'SUPER_ADMIN'].includes(role);
+  const isManagerOrTL = /BRANCH[\s_]*HEAD|SENIOR[\s_]*MANAGER|MANAGER|TEAM[\s_]*LEADER/i.test(userDesignation || '') || ['ADMIN', 'SUPER_ADMIN', 'SUB_ADMIN'].includes(role);
 
   // Employee sidebar — mirrors the website EmployeeLayout navItems exactly
   const employeeSidebarItems: { id: string; label: string; icon: keyof typeof Ionicons.glyphMap; route: string; match: string; section?: boolean }[] = empApproved ? [
     { id: 'dashboard', label: 'Dashboard', icon: 'grid', route: roleHome, match: hasDesignation ? '/dashboard' : '/employee-dashboard' },
     { id: 'attendance', label: 'My Attendance', icon: 'calendar', route: '/(app)/attendance', match: '/attendance' },
+    { id: 'update-tasks', label: 'Update Tasks', icon: 'checkbox', route: '/(app)/employee-tasks', match: '/employee-tasks' },
     { id: 'referrals', label: 'My Referrals', icon: 'person-add', route: '/(app)/employee-referrals', match: '/employee-referrals' },
     { id: 'credit-cards', label: 'Credit Cards', icon: 'card', route: '/(app)/employee-credit-cards', match: '/employee-credit-cards' },
+    { id: 'cobrand-cards', label: 'Co-Brand Cards', icon: 'gift', route: '/(app)/employee-credit-cards?tab=cobrand', match: '/employee-credit-cards' },
     { id: 'loan-on-card', label: 'Loan on Credit Card', icon: 'cash', route: '/(app)/employee-loan-on-card', match: '/employee-loan-on-card' },
     { id: 'smart-emi', label: 'Smart EMI on Credit Card', icon: 'phone-portrait', route: '/(app)/employee-smart-emi', match: '/employee-smart-emi' },
     { id: 'loans', label: 'Loans', icon: 'business', route: '/(app)/employee-loans', match: '/employee-loans' },
@@ -532,10 +588,33 @@ export default function AppLayout() {
       {showEmployeeNav && (
         <View style={{ paddingHorizontal: 16, paddingTop: 8, backgroundColor: colors.bg }}>
           <EmployeeTopBar onMenuPress={() => setEmployeeMenuOpen(true)} unreadCount={unreadCount} isManager={isManagerOrTL} />
+          {isCheckpointLocked && (
+            <TouchableOpacity
+              onPress={() => router.navigate('/(app)/employee-tasks' as any)}
+              activeOpacity={0.85}
+              style={{
+                marginTop: 8,
+                backgroundColor: '#FFFBEB',
+                borderColor: '#F59E0B',
+                borderWidth: 1,
+                borderRadius: 10,
+                paddingHorizontal: 12,
+                paddingVertical: 9,
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 8,
+              }}
+            >
+              <Ionicons name="warning" size={16} color="#D97706" />
+              <Text style={{ flex: 1, fontSize: 12.5, fontWeight: '700', color: '#92400E' }}>
+                {checkpointLock?.message || 'Please update your task'}
+              </Text>
+            </TouchableOpacity>
+          )}
         </View>
       )}
-      {/* Super Admin navbar — mirrors the website SuperAdminLayout mobile header on every panel page */}
-      {role === 'SUPER_ADMIN' && (
+      {/* Super Admin navigation drawer + topbar (shared with SUB_ADMIN, filtered internally) */}
+      {isSaPanel && (
         <View style={{ paddingHorizontal: 16, paddingTop: 8, backgroundColor: colors.bg }}>
           <SuperAdminTopBar
             onMenuPress={() => setSuperAdminMenuOpen(true)}
@@ -685,6 +764,7 @@ export default function AppLayout() {
       <Tabs.Screen name="eligibility-checker" />
       <Tabs.Screen name="employee-contests" />
       <Tabs.Screen name="employee-dashboard" />
+      <Tabs.Screen name="employee-tasks" />
       <Tabs.Screen name="employee-settings" />
       <Tabs.Screen name="employee-profile" />
       <Tabs.Screen name="employee-payroll" />
@@ -754,7 +834,7 @@ export default function AppLayout() {
       )}
 
       {/* Super Admin navigation drawer — mirrors website sidebar categories */}
-      {role === 'SUPER_ADMIN' && (
+      {isSaPanel && (
         <SuperAdminNavDrawer visible={superAdminMenuOpen} onClose={() => setSuperAdminMenuOpen(false)} />
       )}
       {/* Admin / HR navigation drawers — mirror website AdminLayout sidebar */}
@@ -803,11 +883,18 @@ export default function AppLayout() {
                     );
                   }
                   const isActive = pathname === item.match || pathname.startsWith(item.match + '/');
+                  const itemLocked = isCheckpointLocked && item.route !== '/(app)/employee-tasks';
                   return (
                     <TouchableOpacity
                       key={item.id}
-                      style={[sidebarStyles.item, isActive && { backgroundColor: panelColors.primarySoft }]}
+                      disabled={itemLocked}
+                      style={[
+                        sidebarStyles.item,
+                        isActive && { backgroundColor: panelColors.primarySoft },
+                        itemLocked && { opacity: 0.45 },
+                      ]}
                       onPress={() => {
+                        if (itemLocked) return;
                         setEmployeeMenuOpen(false);
                         router.push(item.route as any);
                       }}
@@ -817,7 +904,7 @@ export default function AppLayout() {
                       <Text style={[sidebarStyles.itemLabel, { color: isActive ? panelColors.primary : panelColors.text }]}>
                         {item.label}
                       </Text>
-                      <Ionicons name="chevron-forward" size={16} color={panelColors.textLight} />
+                      <Ionicons name={itemLocked ? 'lock-closed' : 'chevron-forward'} size={16} color={panelColors.textLight} />
                     </TouchableOpacity>
                   );
                 })}
