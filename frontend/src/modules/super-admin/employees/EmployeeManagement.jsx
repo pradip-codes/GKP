@@ -6,7 +6,7 @@ import {
   FaUsers, FaUserCheck, FaSitemap, FaLink, FaSearch, 
   FaPlus, FaCheckCircle, FaTimesCircle, FaEye, FaEdit, FaCheck, FaLock,
   FaFileAlt, FaVideo, FaUniversity, FaBuilding, FaBriefcase, FaIdCard, FaPhone, FaEnvelope, FaClock, FaUserCircle,
-  FaUserTimes, FaUnlink, FaChartLine, FaTrophy, FaEllipsisV, FaDownload, FaRedo, FaInfoCircle, FaChevronRight,
+  FaUserTimes, FaUnlink, FaChartLine, FaTrophy, FaEllipsisV, FaDownload, FaRedo, FaInfoCircle, FaChevronRight, FaChevronLeft,
   FaCoins, FaBullseye, FaTrash, FaCalendarAlt, FaExclamationCircle, FaCamera, FaUserShield,
   FaFileUpload, FaBell, FaCog, FaKey, FaUser, FaEllipsisH, FaChevronDown, FaShieldAlt, FaBolt, FaUserPlus
 } from 'react-icons/fa';
@@ -94,6 +94,9 @@ export default function EmployeeManagement() {
     permanent_address: '',
     company_name: 'Yohesa Marketing And Consultation Pvt Ltd'
   });
+
+  const [departmentMenuOpen, setDepartmentMenuOpen] = useState(false);
+  const [bankSubmenuOpen, setBankSubmenuOpen] = useState(false);
 
   const COMPANY_OPTIONS = [
     'Yohesa Marketing And Consultation Pvt Ltd',
@@ -709,6 +712,11 @@ Generated On        : ${new Date().toLocaleString()}
     if (!drawerEmp) return;
     setSavingEmpDetails(true);
     try {
+      const currentBranch = String(drawerEmp.branch_office || '').trim().toUpperCase();
+      const selectedBranch = String(editEmpForm.branch_office || '').trim().toUpperCase();
+      if (selectedBranch && selectedBranch !== currentBranch) {
+        await api.patch(`/employees/${drawerEmp.id}/branch`, { branch_office: editEmpForm.branch_office });
+      }
       await api.put(`/employees/${drawerEmp.id}`, editEmpForm);
       const updatedEmp = {
         ...drawerEmp,
@@ -6803,14 +6811,116 @@ Generated On        : ${new Date().toLocaleString()}
                             </select>
                           </div>
 
-                          <div>
+                          <div style={{ position: 'relative' }}>
                             <label style={{ fontSize: '11px', fontWeight: 800, color: C.textMid, display: 'block', marginBottom: '4px' }}>Department</label>
-                            <input 
-                              type="text" 
-                              value={editEmpForm.department || ''} 
-                              onChange={(e) => setEditEmpForm({ ...editEmpForm, department: e.target.value })}
-                              style={{ width: '100%', padding: '7px 10px', background: C.bgSecondary, border: `1px solid ${C.border}`, borderRadius: '6px', color: C.text, fontSize: '12.5px', fontWeight: 700 }} 
-                            />
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const nextOpen = !departmentMenuOpen;
+                                setDepartmentMenuOpen(nextOpen);
+                                setBankSubmenuOpen(false);
+                                if (nextOpen && deptBanksList.length === 0 && drawerEmp?.id) {
+                                  try {
+                                    const res = await api.get(`/employees/${drawerEmp.id}/departments`);
+                                    if (res.data?.success && Array.isArray(res.data.all_banks)) {
+                                      setDeptBanksList(res.data.all_banks);
+                                    }
+                                  } catch {}
+                                }
+                              }}
+                              style={{
+                                width: '100%', padding: '7px 10px', background: C.bgSecondary, border: `1px solid ${C.border}`,
+                                borderRadius: '6px', color: C.text, fontSize: '12.5px', fontWeight: 700, cursor: 'pointer',
+                                display: 'flex', justifyContent: 'space-between', alignItems: 'center'
+                              }}
+                            >
+                              <span>{editEmpForm.department || 'Select Department'}</span>
+                              <FaChevronDown size={13} />
+                            </button>
+
+                            {departmentMenuOpen && (
+                              <div style={{
+                                position: 'absolute', top: '100%', right: 0, marginTop: '5px', width: '190px',
+                                background: C.card, border: `1px solid ${C.border}`, borderRadius: '8px',
+                                boxShadow: '0 8px 20px rgba(0,0,0,0.15)', zIndex: 10000, padding: '5px'
+                              }}>
+                                <div style={{ position: 'relative' }}>
+                                  <button
+                                    type="button"
+                                    onClick={() => setBankSubmenuOpen(!bankSubmenuOpen)}
+                                    style={{
+                                      width: '100%', padding: '9px 10px', border: 'none',
+                                      background: bankSubmenuOpen ? `${C.teal}15` : C.card, color: C.text,
+                                      borderRadius: '5px', fontSize: '12px', fontWeight: 700, cursor: 'pointer',
+                                      display: 'flex', justifyContent: 'space-between', alignItems: 'center'
+                                    }}
+                                  >
+                                    Banks
+                                    <FaChevronLeft size={13} />
+                                  </button>
+
+                                  {bankSubmenuOpen && (
+                                    <div style={{
+                                      position: 'absolute', right: '100%', top: 0, marginRight: '5px', width: '210px',
+                                      maxHeight: '250px', overflowY: 'auto', background: C.card, border: `1px solid ${C.border}`,
+                                      borderRadius: '8px', boxShadow: '0 8px 20px rgba(0,0,0,0.15)', padding: '5px'
+                                    }}>
+                                      {deptBanksList.length > 0 ? (
+                                        deptBanksList.map((bank) => {
+                                          const bankName = bank.bank_name || bank.name || bank.bankName || bank.title;
+                                          if (!bankName) return null;
+                                          return (
+                                            <button
+                                              key={bank.id || bank._id || bankName}
+                                              type="button"
+                                              onClick={() => {
+                                                setEditEmpForm({ ...editEmpForm, department: bankName, department_bank_id: bank.id || null });
+                                                setDepartmentMenuOpen(false);
+                                                setBankSubmenuOpen(false);
+                                              }}
+                                              style={{
+                                                width: '100%', padding: '9px 10px', border: 'none',
+                                                background: editEmpForm.department === bankName ? `${C.teal}15` : C.card,
+                                                color: C.text, textAlign: 'left', borderRadius: '5px',
+                                                fontSize: '12px', fontWeight: 600, cursor: 'pointer'
+                                              }}
+                                            >
+                                              {bankName}
+                                            </button>
+                                          );
+                                        })
+                                      ) : (
+                                        <div style={{ padding: '12px', fontSize: '12px', color: C.textMid, textAlign: 'center' }}>
+                                          No banks available
+                                        </div>
+                                      )}
+                                    </div>
+                                  )}
+                                </div>
+
+                                <div style={{ height: '1px', background: C.border, margin: '4px 0' }} />
+
+                                {['Sales & Support', 'IT / Technical', 'HR', 'Accounts', 'Other'].map((department) => (
+                                  <button
+                                    key={department}
+                                    type="button"
+                                    onClick={() => {
+                                      setEditEmpForm({ ...editEmpForm, department, department_bank_id: null });
+                                      setDepartmentMenuOpen(false);
+                                      setBankSubmenuOpen(false);
+                                    }}
+                                    style={{
+                                      width: '100%', padding: '9px 10px', border: 'none',
+                                      background: editEmpForm.department === department ? `${C.teal}15` : C.card,
+                                      color: C.text, textAlign: 'left', borderRadius: '5px',
+                                      fontSize: '12px', fontWeight: 600, cursor: 'pointer'
+                                    }}
+                                  >
+                                    {department}
+                                  </button>
+                                ))}
+                              </div>
+                            )}
                           </div>
 
                           <div>
