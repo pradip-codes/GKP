@@ -14,7 +14,7 @@ import AdminDocumentVerificationModal from './AdminDocumentVerificationModal';
 import AssignSalesExecutiveModal from './AssignSalesExecutiveModal';
 import ExportApplicationsModal from '../../../components/Admin/ExportApplicationsModal';
 import HdfcMisUploadModal from '../../../components/Admin/HdfcMisUploadModal';
-import { HDFC_DUMP_FIELDS, resolveDumpValues, formatDateTime as formatDumpDateTime } from '../../../components/Admin/HdfcBankDumpDetails';
+import { HDFC_BANK_ID, HDFC_DUMP_FIELDS, resolveDumpValues, formatDateTime as formatDumpDateTime } from '../../../components/Admin/HdfcBankDumpDetails';
 import LoadingLogo from '../../../components/Loader/LoadingLogo';
 import { useAuthStore } from '../../../app/store/authStore';
 import { canExportData } from '../../../utils/subAdminUtils';
@@ -223,6 +223,15 @@ export default function ManageApplications() {
       return `${partnerName || 'Partner'}${code}`;
     }
     return 'Direct / Customer Online';
+  };
+
+  // HDFC Bank application (any product) — same rule as the partner/employee view modal
+  const isHdfcBankApplication = (app) => {
+    if (!app) return false;
+    if ((app.bank_id || app.bank?.id) === HDFC_BANK_ID) return true;
+    const bank = String(app.bank_name || app.bank?.name || app.bank_code || '').toLowerCase();
+    const prod = String(app.product_name || app.product?.name || '').toLowerCase();
+    return bank.includes('hdfc') && !prod.includes('tata');
   };
 
   // Helper to detect HDFC Bank EMI on Credit Card / Check Loan Application
@@ -2016,43 +2025,148 @@ export default function ManageApplications() {
                       </div>
                     </div>
 
-                    {/* Remark: bank dump fields */}
+                  </>
+                )}
+
+                {/* Form 2: Remark — HDFC bank dump fields for HDFC applications, Part 2 / Part 3 for other banks */}
+                {isHdfcBankApplication(appDetail) ? (
+                <div style={{ background: C.bgSecondary, border: `1px solid ${C.border}`, borderRadius: '12px', padding: '16px' }}>
+                  <h4 style={{ fontSize: '13.5px', fontWeight: 800, color: '#0d9488', margin: '0 0 12px', borderBottom: `1px solid ${C.border}`, paddingBottom: '6px' }}>
+                    Form 2: Remark
+                  </h4>
+                  {(() => {
+                    const dump = resolveDumpValues(appDetail);
+                    const cleanRemark = (v) => {
+                      const t = v == null ? '' : String(v).trim();
+                      return t !== '' && t.toUpperCase() !== 'NA' && t.toUpperCase() !== 'N/A' ? t : '';
+                    };
+                    const opsRemark = cleanRemark(appDetail.ops_remark || appDetail.processing_remark || appDetail.remarks) || 'NA';
+                    const bankRemark = cleanRemark(appDetail.user_remark || appDetail.notes || appDetail.physical_details?.user_remark)
+                      || cleanRemark(appDetail.bank_remark || appDetail.physical_details?.bank_remark) || 'NA';
+                    return (
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px', fontSize: '12.5px' }}>
+                        {HDFC_DUMP_FIELDS.map(([key, label, type]) => {
+                          const raw = dump[key];
+                          const empty = raw == null || String(raw).trim() === '';
+                          const value = empty ? 'NA' : (type === 'datetime' ? formatDumpDateTime(raw) : String(raw));
+                          const isLink = !empty && type === 'url' && /^https?:\/\//i.test(value);
+                          return (
+                            <div key={key} style={{ minWidth: 0, wordBreak: 'break-word' }}>
+                              <span style={{ color: C.textLight }}>{label}:</span>{' '}
+                              {isLink ? (
+                                <a href={value} target="_blank" rel="noopener noreferrer" style={{ color: C.primary, fontWeight: 700 }}>Open Link ↗</a>
+                              ) : (
+                                <strong style={{ color: empty ? C.textLight : C.text, fontFamily: key === 'application_reference_number' ? 'monospace' : undefined }}>{value}</strong>
+                              )}
+                            </div>
+                          );
+                        })}
+                        <div style={{ gridColumn: '1 / -1' }}><span style={{ color: C.textLight }}>Operational Remarks:</span> <strong style={{ color: C.text }}>{opsRemark}</strong></div>
+                        <div style={{ gridColumn: '1 / -1' }}><span style={{ color: C.textLight }}>Bank Remark:</span> <strong style={{ color: C.text }}>{bankRemark}</strong></div>
+                      </div>
+                    );
+                  })()}
+                </div>
+                ) : (
+                  <>
+                    {/* Part 2: Operational Processing & Remark Form */}
                     <div style={{ background: C.bgSecondary, border: `1px solid ${C.border}`, borderRadius: '12px', padding: '16px' }}>
                       <h4 style={{ fontSize: '13.5px', fontWeight: 800, color: '#0d9488', margin: '0 0 12px', borderBottom: `1px solid ${C.border}`, paddingBottom: '6px' }}>
-                        Remark
+                        Part 2: Operational Processing &amp; Remark Form
                       </h4>
-                      {(() => {
-                        const dump = resolveDumpValues(appDetail);
-                        const cleanRemark = (v) => {
-                          const t = v == null ? '' : String(v).trim();
-                          return t !== '' && t.toUpperCase() !== 'NA' && t.toUpperCase() !== 'N/A' ? t : '';
-                        };
-                        const opsRemark = cleanRemark(appDetail.ops_remark || appDetail.processing_remark || appDetail.remarks) || 'NA';
-                        const bankRemark = cleanRemark(appDetail.user_remark || appDetail.notes || appDetail.physical_details?.user_remark)
-                          || cleanRemark(appDetail.bank_remark || appDetail.physical_details?.bank_remark) || 'NA';
-                        return (
-                          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px', fontSize: '12.5px' }}>
-                            {HDFC_DUMP_FIELDS.map(([key, label, type]) => {
-                              const raw = dump[key];
-                              const empty = raw == null || String(raw).trim() === '';
-                              const value = empty ? 'NA' : (type === 'datetime' ? formatDumpDateTime(raw) : String(raw));
-                              const isLink = !empty && type === 'url' && /^https?:\/\//i.test(value);
-                              return (
-                                <div key={key} style={{ minWidth: 0, wordBreak: 'break-word' }}>
-                                  <span style={{ color: C.textLight }}>{label}:</span>{' '}
-                                  {isLink ? (
-                                    <a href={value} target="_blank" rel="noopener noreferrer" style={{ color: C.primary, fontWeight: 700 }}>Open Link ↗</a>
-                                  ) : (
-                                    <strong style={{ color: empty ? C.textLight : C.text, fontFamily: key === 'application_reference_number' ? 'monospace' : undefined }}>{value}</strong>
-                                  )}
-                                </div>
-                              );
-                            })}
-                            <div style={{ gridColumn: '1 / -1' }}><span style={{ color: C.textLight }}>Operational Remarks:</span> <strong style={{ color: C.text }}>{opsRemark}</strong></div>
-                            <div style={{ gridColumn: '1 / -1' }}><span style={{ color: C.textLight }}>Bank Remark:</span> <strong style={{ color: C.text }}>{bankRemark}</strong></div>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px', fontSize: '12.5px' }}>
+                        <div><span style={{ color: C.textLight }}>Appcode Status:</span> <strong style={{ color: C.text }}>{appDetail.appcode_status || 'Appcode Pending'}</strong></div>
+                        <div><span style={{ color: C.textLight }}>Soft Approval Status:</span> <strong style={{ color: C.text }}>{appDetail.soft_approval_status || '—'}</strong></div>
+                        <div><span style={{ color: C.textLight }}>VKYC Stage:</span> <strong style={{ color: C.text }}>{appDetail.vkyc_stage || '—'}</strong></div>
+                        <div><span style={{ color: C.textLight }}>IQA Stage:</span> <strong style={{ color: C.text }}>{appDetail.iqa_stage || '—'}</strong></div>
+                        <div><span style={{ color: C.textLight }}>Dispatch Status:</span> <strong style={{ color: C.text }}>{appDetail.dispatch_status || '—'}</strong></div>
+                        <div><span style={{ color: C.textLight }}>Operational Remarks:</span> <strong style={{ color: C.text }}>{appDetail.ops_remark || appDetail.processing_remark || appDetail.remarks || '—'}</strong></div>
+                      </div>
+                    </div>
+
+                    {/* Part 3: Bank Remark & Final Form */}
+                    <div style={{ background: C.bgSecondary, border: `1px solid ${C.border}`, borderRadius: '12px', padding: '16px' }}>
+                      <h4 style={{ fontSize: '13.5px', fontWeight: 800, color: '#9333ea', margin: '0 0 12px', borderBottom: `1px solid ${C.border}`, paddingBottom: '6px' }}>
+                        Part 3: Bank Remark &amp; Final Form
+                      </h4>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px', fontSize: '12.5px' }}>
+                        <div><span style={{ color: C.textLight }}>App / Bank Reference #:</span> <strong style={{ color: C.text, fontFamily: 'monospace' }}>{appDetail.bank_ref_number || appDetail.bank_application_number || appDetail.app_number || '—'}</strong></div>
+                        <div><span style={{ color: C.textLight }}>Applied Loan Amount:</span> <strong style={{ color: C.text }}>{(appDetail.loan_amount && Number(appDetail.loan_amount) > 0) ? `₹${parseFloat(appDetail.loan_amount).toLocaleString('en-IN')}` : '—'}</strong></div>
+                        <div><span style={{ color: C.textLight }}>Commission Amount / Status:</span> <strong style={{ color: C.text }}>{appDetail.commission_amount ? `₹${parseFloat(appDetail.commission_amount).toLocaleString('en-IN')}` : '₹500.00'} ({appDetail.commission_status || 'pending'})</strong></div>
+                        <div><span style={{ color: C.textLight }}>VKYC / Direct Web Link:</span> <strong style={{ color: C.text }}>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const link = appDetail.vkyc_url || appDetail.vkyc_link || appDetail.physical_details?.vkyc_url;
+                              if (link && String(link).trim() !== '' && String(link).toUpperCase() !== 'N/A' && String(link).toUpperCase() !== 'NA') {
+                                let targetUrl = String(link).trim();
+                                if (!targetUrl.startsWith('http://') && !targetUrl.startsWith('https://')) {
+                                  targetUrl = 'https://' + targetUrl;
+                                }
+                                window.open(targetUrl, '_blank', 'noopener,noreferrer');
+                              } else {
+                                alert("Link not assigned");
+                              }
+                            }}
+                            style={{ background: 'none', border: 'none', color: C.primary, fontWeight: 700, cursor: 'pointer', padding: 0, textDecoration: 'underline' }}
+                          >
+                            Open Link ↗
+                          </button>
+                        </strong></div>
+                        <div><span style={{ color: C.textLight }}>Final Status from Bank:</span> <strong style={{ color: C.text }}>{appDetail.final_status || 'pending'}</strong></div>
+                        {appDetail.decline_code && appDetail.decline_code !== 'None' && (
+                          <div>
+                            <span style={{ color: C.textLight }}>Decline Code:</span>{' '}
+                            <strong style={{ color: '#dc2626', fontFamily: 'monospace' }}>
+                              {appDetail.decline_code}
+                            </strong>
+                            {appDetail.decline_description && (
+                              <span style={{ fontSize: '11px', color: '#64748b', marginLeft: '6px' }}>
+                                ({appDetail.decline_description})
+                              </span>
+                            )}
                           </div>
-                        );
-                      })()}
+                        )}
+                        {(appDetail.curing_designation || appDetail.decline_code) && (() => {
+                          const rawDesig = getHdfcCuringDesignation(appDetail.decline_code) || appDetail.curing_designation;
+                          const desig = rawDesig === 'EMAIL_CURABLE' ? 'DIGITAL_CURABLE' : rawDesig;
+                          const bInfo = CURING_DESIGNATION_BADGES[desig];
+                          if (!bInfo) return null;
+                          return (
+                            <div>
+                              <span style={{ color: C.textLight }}>Curing Team:</span>{' '}
+                              <span style={{
+                                padding: '2px 8px',
+                                borderRadius: '4px',
+                                fontSize: '11px',
+                                fontWeight: 800,
+                                background: bInfo.bg,
+                                color: bInfo.text,
+                                border: `1px solid ${bInfo.border}`
+                              }}>
+                                🛡️ {bInfo.label}
+                              </span>
+                            </div>
+                          );
+                        })()}
+                        <div><span style={{ color: C.textLight }}>Eligible for Re-QD:</span> <strong style={{ color: C.text }}>{appDetail.eligible_reqd || 'No'}</strong></div>
+                        <div>
+                          <span style={{ color: C.textLight }}>Bank Remark:</span>{' '}
+                          <strong style={{ color: C.text }}>
+                            {(() => {
+                              const u = appDetail.user_remark || appDetail.notes || appDetail.physical_details?.user_remark;
+                              if (u && String(u).trim() !== '' && String(u).trim().toUpperCase() !== 'NA' && String(u).trim().toUpperCase() !== 'N/A') {
+                                return String(u).trim();
+                              }
+                              const b = appDetail.bank_remark || appDetail.physical_details?.bank_remark;
+                              if (b && String(b).trim() !== '' && String(b).trim().toUpperCase() !== 'NA' && String(b).trim().toUpperCase() !== 'N/A') {
+                                return String(b).trim();
+                              }
+                              return 'NA';
+                            })()}
+                          </strong>
+                        </div>
+                      </div>
                     </div>
                   </>
                 )}
