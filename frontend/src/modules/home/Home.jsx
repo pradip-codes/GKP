@@ -1395,84 +1395,6 @@ function CategoryPage({ category, onBack, C, onItemClick, breadcrumbs, dynamicBa
 
 
 
-function FastagPage({ onBack, C, isMobile, breadcrumbs }) {
-  const { t } = useTranslation();
-  const [vehicleNo, setVehicleNo] = useState("");
-  const [amount, setAmount] = useState("");
-  const [bank, setBank] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [success, setSuccess] = useState(false);
-
-  const handleRecharge = (e) => {
-    e.preventDefault();
-    if (!vehicleNo || !amount || !bank) return;
-    setLoading(true);
-    setTimeout(() => {
-      setLoading(false);
-      setSuccess(true);
-    }, 1500);
-  };
-
-  return (
-    <div style={{ background: C.bg, minHeight: "100vh", fontFamily: "'Inter', sans-serif", paddingBottom: isMobile ? "110px" : "40px" }}>
-      <div style={{ maxWidth: "800px", margin: "0 auto", padding: "24px 16px" }}>
-        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px", fontSize: "14px", color: "#64748b", marginBottom: "20px" }}>
-          {breadcrumbs.map((crumb, idx) => {
-            const isLast = idx === breadcrumbs.length - 1;
-            return (
-              <React.Fragment key={idx}>
-                {idx > 0 && <span>/</span>}
-                {isLast ? (
-                  <span style={{ color: "#059669", fontWeight: 500 }}>
-                    {crumb.label}
-                  </span>
-                ) : crumb.action ? (
-                  <span 
-                    onClick={crumb.action} 
-                    style={{ cursor: "pointer" }}
-                    onMouseEnter={(e) => e.target.style.textDecoration = "underline"}
-                    onMouseLeave={(e) => e.target.style.textDecoration = "none"}
-                  >
-                    {crumb.label}
-                  </span>
-                ) : (
-                  <span>{crumb.label}</span>
-                )}
-              </React.Fragment>
-            );
-          })}
-        </div>
-
-        <div style={{ display: "flex", alignItems: "center", gap: "12px", marginBottom: "24px" }}>
-          <button onClick={onBack} style={{ background: "none", border: "none", color: C.text, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: "8px", borderRadius: "50%", transition: "background 0.2s" }} onMouseEnter={e => e.target.style.background = C.bgSecondary} onMouseLeave={e => e.target.style.background = "none"}>
-            <FaArrowLeft size={18} />
-          </button>
-          <h2 style={{ margin: 0, fontSize: isMobile ? "20px" : "26px", fontWeight: 800, color: C.text }}>
-            {t('moneyTransfer.fastag', 'FASTag Recharge')}
-          </h2>
-        </div>
-
-        <div style={{ background: C.card, padding: "48px 24px", borderRadius: "20px", border: `1px solid ${C.border}`, textAlign: "center", boxShadow: "0 8px 24px rgba(0,0,0,0.02)", display: "flex", flexDirection: "column", alignItems: "center", gap: "16px" }}>
-          <div style={{ width: "64px", height: "64px", borderRadius: "50%", background: `${C.teal}20`, color: C.teal, display: "flex", alignItems: "center", justifyContent: "center", fontSize: "32px" }}>
-            🚗
-          </div>
-          <div>
-            <h3 style={{ fontSize: "22px", fontWeight: 800, color: C.text, margin: "0 0 8px" }}>
-              FASTag Recharge Coming Soon
-            </h3>
-            <p style={{ fontSize: "14px", color: C.textLight, maxWidth: "460px", margin: "0 auto", lineHeight: 1.6 }}>
-              We're integrating FASTag payment gateway and NPCI NETC APIs to bring you instant automated recharges. This feature will be live soon!
-            </p>
-          </div>
-          <button onClick={onBack} style={{ background: C.teal, color: "#fff", border: "none", padding: "10px 24px", borderRadius: "10px", fontWeight: 700, cursor: "pointer", marginTop: "12px" }}>
-            Go Back
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 function TravelBookingPage({ onBack, C, isMobile, breadcrumbs }) {
   const { t } = useTranslation();
   const [activeTab, setActiveTab] = useState("flight");
@@ -2011,8 +1933,6 @@ export default function Home({ onNavigate }) {
       setActiveCategory({ id: "travel-transit", title: "Travel & Transit", titleKey: "sections.travelTransit", items: getSectionItems("travel", travelTransitData) });
     } else if (path === "/attractive-cards-loans") {
       setActiveCategory({ id: "attractive-sections", title: "Attractive Cards & Loans", titleKey: "sections.attractiveCards", items: getSectionItems("attractive_cards", attractiveCategories) });
-    } else if (path === "/money-transfer/fastag") {
-      setActiveCategory({ id: "fastag", title: "FASTag Recharge", titleKey: "moneyTransfer.fastag", items: [] });
     } else if (path === "/travel-transit/flight-booking") {
       setActiveCategory({ id: "flight-booking", title: "Travel & Transit Booking", titleKey: "sections.travelTransit", items: [] });
     }
@@ -2144,11 +2064,7 @@ export default function Home({ onNavigate }) {
           navigate("/partner/profile");
         }
       } else if (searchItem.type === "payment") {
-        if (searchItem.target.id === "fastag") {
-          navigate("/money-transfer/fastag");
-        } else {
-          navigate("/");
-        }
+        navigate("/");
       } else if (searchItem.type === "travel") {
         if (searchItem.target.id === "flight-booking") {
           navigate("/travel-transit/flight-booking");
@@ -2417,12 +2333,6 @@ export default function Home({ onNavigate }) {
       navigate("/");
     }
   };
-
-  if (activeCategory?.id === "fastag") {
-    return (
-      <FastagPage onBack={handleBack} C={C} isMobile={isMobile} breadcrumbs={getBreadcrumbs(activeCategory)} />
-    );
-  }
 
   if (activeCategory?.id === "flight-booking") {
     return (

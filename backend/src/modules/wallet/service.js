@@ -1802,7 +1802,8 @@ const manualRejectCommission = async (transactionId, processedBy, remarks = null
  * Atomic & Idempotent Payment Credit from Razorpay Verification / Webhook
  * Prevents double-crediting if duplicate calls occur (handles 500+ concurrent requests non-blockingly).
  */
-const creditWalletFromPayment = async (partnerId, amountInInr, paymentId, orderId, processedBy = null) => {
+// `gateway` is the payment gateway name shown in the ledger description (e.g. 'PayU').
+const creditWalletFromPayment = async (partnerId, amountInInr, paymentId, orderId, processedBy = null, gateway = 'PayU') => {
   const client = await getClient();
   try {
     await client.query('BEGIN');
@@ -1858,7 +1859,7 @@ const creditWalletFromPayment = async (partnerId, amountInInr, paymentId, orderI
     const numAmount = parseFloat(amountInInr);
     const balanceBefore = parseFloat(wallet.available_balance || 0);
     const balanceAfter = balanceBefore + numAmount;
-    const description = `Wallet top-up via Razorpay: ${paymentId}`;
+    const description = `Wallet top-up via ${gateway}: ${paymentId}`;
 
     // 5. Insert into wallet_ledger
     const { rows: [txn] } = await client.query(`
@@ -1873,7 +1874,7 @@ const creditWalletFromPayment = async (partnerId, amountInInr, paymentId, orderI
     // 6. Sync to wallet_transactions
     await syncTransactionTable(
       client, txn.id, wallet.id, resolvedPartnerId, null, 'TOPUP', numAmount,
-      balanceBefore, balanceAfter, 'success', description, 'razorpay_payout', paymentId, processedBy
+      balanceBefore, balanceAfter, 'success', description, `${String(gateway).toLowerCase()}_payment`, paymentId, processedBy
     );
 
     // 7. Re-calculate & update wallet balance atomically

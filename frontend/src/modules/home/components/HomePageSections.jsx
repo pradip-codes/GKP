@@ -619,7 +619,6 @@ export function TravelServicesSection({ C, navigate }) {
         C={C} 
         onItemClick={(item) => {
           if (item.id === 'flight') navigate('/travel-transit/flight-booking');
-          else if (item.id === 'fastag') navigate('/money-transfer/fastag');
         }}
       />
     </Section>
@@ -641,9 +640,6 @@ export function UtilityServicesSection({ C, navigate }) {
       <ResponsiveGrid 
         items={servicesData} 
         C={C} 
-        onItemClick={(item) => {
-          if (item.id === 'fastag') navigate('/money-transfer/fastag');
-        }}
       />
     </Section>
   );

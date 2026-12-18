@@ -58,7 +58,7 @@ export default function RefundPolicy() {
       number: '3',
       title: 'Payment Transactions & Refund Eligibility Criteria',
       icon: FaCreditCard,
-      tags: ['payment', 'refund', 'duplicate', 'eligibility', 'razorpay', 'gateway'],
+      tags: ['payment', 'refund', 'duplicate', 'eligibility', 'payu', 'gateway'],
       content: (
         <>
           <p style={{ color: C.textMid, fontSize: '14px', lineHeight: 1.7, margin: '0 0 12px 0' }}>

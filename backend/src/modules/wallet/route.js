@@ -27,8 +27,6 @@ router.get('/admin/adjustments', authorize('ADMIN', 'SUPER_ADMIN'), walletCtrl.g
 router.get('/admin/reconciliation-records', authorize('ADMIN', 'SUPER_ADMIN'), walletCtrl.getReconciliationRecords);
 router.get('/admin/partners-overview', authorize('ADMIN', 'SUPER_ADMIN'), walletCtrl.getPartnersOverview);
 router.get('/admin/razorpay/balance', authorize('ADMIN', 'SUPER_ADMIN'), walletCtrl.getRazorpayAccountSummary);
-router.get('/admin/cashfree/balance', authorize('ADMIN', 'SUPER_ADMIN'), walletCtrl.getCashfreeAccountSummary);
-router.post('/admin/withdrawals/:id/cashfree-payout', authorize('ADMIN', 'SUPER_ADMIN'), walletCtrl.processCashfreeWithdrawalPayout);
 
 // Razorpay Add Funds Requests (Super Admin)
 router.post('/admin/fund-requests', authorize('SUPER_ADMIN', 'ADMIN'), walletCtrl.createAddFundsRequest);

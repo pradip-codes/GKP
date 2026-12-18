@@ -146,7 +146,7 @@ export default function TermsAndConditions() {
       number: '7',
       title: 'Payments, Gateway Processing & Platform Charges',
       icon: FaCreditCard,
-      tags: ['payment', 'charges', 'fees', 'gateway', 'razorpay', 'upi', 'cards', 'rbi tokenization'],
+      tags: ['payment', 'charges', 'fees', 'gateway', 'payu', 'upi', 'cards', 'rbi tokenization'],
       content: (
         <>
           <p style={{ color: C.textMid, fontSize: '14px', lineHeight: 1.7, margin: '0 0 12px 0' }}>
@@ -155,7 +155,7 @@ export default function TermsAndConditions() {
           <ul style={{ paddingLeft: '20px', color: C.textMid, fontSize: '14px', lineHeight: 1.8, margin: '0 0 12px 0' }}>
             <li><strong>Free Customer Applications:</strong> GharKaPaisa does not charge retail customers any upfront fee or processing charge merely for browsing, comparing, or submitting standard credit card and loan applications. Any processing fee, documentation charge, or stamp duty levied by the lending Bank/NBFC is directly deducted by the respective institution during loan disbursement or billed in the initial credit card statement.</li>
             <li><strong>Ancillary & Partner Platform Services:</strong> If any paid service (such as detailed credit advisory reports, physical document doorstep pickup, or premium partner onboarding tools) is rendered, the exact non-negotiable fee and applicable GST (18%) will be displayed before checkout.</li>
-            <li><strong>Payment Gateway Integration:</strong> All payments are processed through PCI-DSS certified Indian payment aggregators (e.g. Razorpay, Cashfree, UPI, Netbanking). GharKaPaisa complies with RBI Card-on-File Tokenization (CoFT) directives and never stores your CVV or debit/credit card PINs.</li>
+            <li><strong>Payment Gateway Integration:</strong> All payments are processed through the PCI-DSS certified, RBI-authorized payment aggregator PayU (cards, UPI, Netbanking and wallets). GharKaPaisa complies with RBI Card-on-File Tokenization (CoFT) directives and never stores your CVV or debit/credit card PINs.</li>
             <li><strong>Failed Transactions:</strong> In the event of an erroneous debit or gateway network timeout where funds are deducted without service activation, the amount will be automatically reversed to the originating bank account within 3 to 7 banking days.</li>
           </ul>
         </>
