@@ -2345,7 +2345,7 @@ export default function PartnerApplications() {
                         </>
                       ) : (
                         <>
-                          {HDFC_DUMP_FIELDS.map(([key, label, type]) => {
+                          {isHdfcBank ? HDFC_DUMP_FIELDS.map(([key, label, type]) => {
                             const raw = dumpValues[key];
                             const empty = raw == null || String(raw).trim() === '';
                             const value = empty ? 'NA' : (type === 'datetime' ? formatDumpDateTime(raw) : String(raw));
@@ -2361,7 +2361,66 @@ export default function PartnerApplications() {
                                 )}
                               </div>
                             );
-                          })}
+                          }) : (
+                            <>
+                              <div>
+                                <div style={{ color: textMuted, fontSize: 10, fontWeight: 700 }}>BANK APPLICATION NUMBER</div>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 2 }}>
+                                  <div style={{ fontWeight: 800, color: textPrimary, fontFamily: 'monospace' }}>{displayBankAppNum}</div>
+                                  {hasValidBankNum && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        navigator.clipboard.writeText(displayBankAppNum);
+                                        alert(`📋 Copied Bank Application Number: ${displayBankAppNum}`);
+                                      }}
+                                      title="Copy Bank Application Number"
+                                      style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: '#059669', padding: '2px 4px', display: 'inline-flex', alignItems: 'center' }}
+                                    >
+                                      <Copy size={13} />
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+
+                              <div>
+                                <div style={{ color: textMuted, fontSize: 10, fontWeight: 700 }}>FINAL STATUS FROM BANK</div>
+                                <div style={{ fontWeight: 800, color: finalStatusColor, textTransform: 'capitalize' }}>
+                                  {String(finalStatusVal).replace(/_/g, ' ')}
+                                </div>
+                              </div>
+
+                              <div>
+                                <div style={{ color: textMuted, fontSize: 10, fontWeight: 700 }}>IPA STAGE</div>
+                                <div style={{ fontWeight: 800, color: textPrimary }}>{d.ipa_stage || pd.ipa_stage || 'None'}</div>
+                              </div>
+
+                              <div>
+                                <div style={{ color: textMuted, fontSize: 10, fontWeight: 700 }}>KYC STAGE</div>
+                                <div style={{ fontWeight: 800, color: textPrimary }}>{d.kyc_stage || pd.kyc_stage || 'None'}</div>
+                              </div>
+
+                              <div>
+                                <div style={{ color: textMuted, fontSize: 10, fontWeight: 700 }}>SOFT APPROVAL STAGE</div>
+                                <div style={{ fontWeight: 800, color: textPrimary }}>{d.soft_approval_status || pd.soft_approval_status || 'N/A'}</div>
+                              </div>
+
+                              <div>
+                                <div style={{ color: textMuted, fontSize: 10, fontWeight: 700 }}>VKYC STAGE</div>
+                                <div style={{ fontWeight: 800, color: textPrimary }}>{d.vkyc_stage || d.vkyc_status || pd.vkyc_stage || 'Pending'}</div>
+                              </div>
+
+                              <div>
+                                <div style={{ color: textMuted, fontSize: 10, fontWeight: 700 }}>IQA STAGE</div>
+                                <div style={{ fontWeight: 800, color: textPrimary }}>{d.iqa_stage || pd.iqa_stage || 'N/A'}</div>
+                              </div>
+
+                              <div>
+                                <div style={{ color: textMuted, fontSize: 10, fontWeight: 700 }}>DISPATCH STATUS</div>
+                                <div style={{ fontWeight: 800, color: textPrimary }}>{d.dispatch_status || pd.dispatch_status || 'N/A'}</div>
+                              </div>
+                            </>
+                          )}
 
                           {/* Remarks */}
                           <div style={{ gridColumn: 'span 2' }}>
@@ -2379,6 +2438,15 @@ export default function PartnerApplications() {
                           </div>
 
                           {hdfcMisSection}
+
+                          {!isHdfcBank && declineReasonVal && (
+                            <div style={{ gridColumn: 'span 2' }}>
+                              <div style={{ color: textMuted, fontSize: 10, fontWeight: 700 }}>DECLINE REASON</div>
+                              <div style={{ fontWeight: 700, color: '#ef4444', background: isDark ? '#2a1215' : '#fef2f2', padding: '6px 10px', borderRadius: '6px', marginTop: 4 }}>
+                                {declineReasonVal}
+                              </div>
+                            </div>
+                          )}
                         </>
                       )}
 

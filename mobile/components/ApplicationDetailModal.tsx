@@ -21,6 +21,7 @@ import { maskMobile, maskPAN } from '../services/operations.service';
 import { useAuth } from '../contexts/AuthContext';
 import { isLockedEmployeeStageLabel } from '../utils/subAdminUtils';
 import { HDFC_DECLINE_CODES, HDFC_SPECIAL_DECLINE_OPTIONS, getHdfcCuringDesignation } from '../utils/hdfcDeclineCodes';
+import { HDFC_DUMP_FIELDS, resolveDumpValues, formatDumpDateTime } from '../utils/hdfcDump';
 import { lightColors as colors, darkColors } from '../theme/colors';
 
 export type DetailModalTab = 'overview' | 'timeline' | 'documents' | 'remark' | 'notes';
@@ -591,6 +592,8 @@ export function ApplicationDetailModal({
                       </Text>
 
                       <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }}>
+                        {(isSmartEmi || isLoanOnCreditCard || !isHdfcBank) && (
+                        <>
                         <TouchableOpacity
                           style={{ width: '48%', marginBottom: 10 }}
                           disabled={!hasValidBankNum}
@@ -604,6 +607,8 @@ export function ApplicationDetailModal({
                           </Text>
                         </TouchableOpacity>
                         <FieldCell label="Final Status From Bank" value={String(finalStatusVal).replace(/_/g, ' ')} valueColor={finalStatusColor} />
+                        </>
+                        )}
 
                         {isSmartEmi ? (
                           <>
@@ -626,7 +631,7 @@ export function ApplicationDetailModal({
                             <FieldCell label="Final Loan Disbursed" value={inrOrNA(d.final_loan_disbursed || pd.final_loan_disbursed)} valueColor="#10B981" />
                             <FieldCell full label="Final Loan Tenure" value={d.final_loan_tenure || pd.final_loan_tenure || 'N/A'} />
                           </>
-                        ) : (
+                        ) : !isHdfcBank ? (
                           <>
                             <FieldCell label="IPA Stage" value={d.ipa_stage || pd.ipa_stage || 'None'} />
                             <FieldCell label="KYC Stage" value={d.kyc_stage || pd.kyc_stage || 'None'} />
@@ -634,6 +639,37 @@ export function ApplicationDetailModal({
                             <FieldCell label="VKYC Stage" value={d.vkyc_stage || d.vkyc_status || pd.vkyc_stage || 'Pending'} />
                             <FieldCell label="IQA Stage" value={d.iqa_stage || pd.iqa_stage || 'N/A'} />
                             <FieldCell label="Dispatch Status" value={d.dispatch_status || pd.dispatch_status || 'N/A'} />
+                          </>
+                        ) : (
+                          <>
+                            {/* HDFC bank dump fields, same order and names as the dump file */}
+                            {(() => {
+                              const dump = resolveDumpValues({ ...pd, ...d });
+                              return HDFC_DUMP_FIELDS.map(([key, label, type]) => {
+                                const raw = dump[key];
+                                const empty = raw == null || String(raw).trim() === '';
+                                const value = empty ? 'NA' : type === 'datetime' ? formatDumpDateTime(raw) : String(raw);
+                                const isLong = key === 'decline_description' || key === 'merged_defect_codes' || key === 'reason' || key === 'capture_link';
+                                if (!empty && type === 'url' && /^https?:\/\//i.test(value)) {
+                                  return (
+                                    <TouchableOpacity key={key} style={{ width: '100%', marginBottom: 10 }} onPress={() => Linking.openURL(value)}>
+                                      <Text style={{ fontSize: 9.5, fontWeight: '800', color: C.textLight, letterSpacing: 0.4 }}>{label}</Text>
+                                      <Text style={{ fontSize: 12.5, fontWeight: '800', color: '#2563EB', marginTop: 2 }}>Open link ↗</Text>
+                                    </TouchableOpacity>
+                                  );
+                                }
+                                return (
+                                  <FieldCell
+                                    key={key}
+                                    label={label}
+                                    value={value}
+                                    full={isLong}
+                                    mono={key === 'application_reference_number'}
+                                    valueColor={empty ? C.textLight : undefined}
+                                  />
+                                );
+                              });
+                            })()}
                           </>
                         )}
                       </View>
