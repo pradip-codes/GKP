@@ -91,7 +91,9 @@ const deactivateAccount = async (req, res, next) => {
 const scheduleAccountStatus = async (req, res, next) => {
   try {
     const targetUserId = req.params.id || req.body.userId || req.body.id;
-    const { action, scheduledAt, reason } = req.body;
+    const { action, reason } = req.body;
+    // The dashboard sends snake_case `scheduled_at`; accept both spellings.
+    const scheduledAt = req.body.scheduledAt || req.body.scheduled_at;
 
     if (!targetUserId) return error(res, 'Target user ID is required.', 400);
     if (!scheduledAt) return error(res, 'Scheduled timestamp is required.', 400);
