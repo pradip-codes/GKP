@@ -9,10 +9,25 @@ const { optionalAuth } = require('../../middleware/authentication/auth.middlewar
 const {
   listContests,
   getContestById,
+  listPendingContestAnnouncements,
+  acknowledgeContest,
   createContest,
   updateContest,
   deleteContest
 } = require('./controller.js');
+
+// Employee contest announcement and acknowledgement
+router.get(
+  '/announcements/pending',
+  jwtAuth,
+  listPendingContestAnnouncements
+);
+
+router.post(
+  '/:id/acknowledgement',
+  jwtAuth,
+  acknowledgeContest
+);
 
 // Public & Employee contest routes (optional token authentication)
 router.get('/', optionalAuth, listContests);

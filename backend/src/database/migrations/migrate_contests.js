@@ -53,7 +53,33 @@ async function migrateContests() {
   await query(`CREATE INDEX IF NOT EXISTS idx_contest_participants_employee ON contest_participants(employee_id)`);
   await query(`CREATE INDEX IF NOT EXISTS idx_contest_participants_contest ON contest_participants(contest_id)`);
 
-  // 3. Insert default sample contest if empty
+  // 3. contest_acknowledgements table
+  await query(`
+    CREATE TABLE IF NOT EXISTS contest_acknowledgements (
+      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+      contest_id UUID NOT NULL REFERENCES contests(id) ON DELETE CASCADE,
+      employee_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      viewed_confirmed BOOLEAN NOT NULL DEFAULT FALSE,
+      terms_accepted BOOLEAN NOT NULL DEFAULT FALSE,
+      acknowledged_at TIMESTAMPTZ,
+      contest_updated_at TIMESTAMPTZ,
+      created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+      updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE(contest_id, employee_id)
+    )
+  `);
+
+  await query(`
+    CREATE INDEX IF NOT EXISTS idx_contest_acknowledgements_employee
+    ON contest_acknowledgements(employee_id)
+  `);
+
+  await query(`
+    CREATE INDEX IF NOT EXISTS idx_contest_acknowledgements_contest
+    ON contest_acknowledgements(contest_id)
+  `);
+
+  // 4. Insert default sample contest if empty
   const { rows } = await query(`SELECT COUNT(*) FROM contests`);
   if (parseInt(rows[0].count, 10) === 0) {
     await query(`

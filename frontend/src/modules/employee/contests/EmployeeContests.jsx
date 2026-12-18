@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { formatContestEnd } from '../../../utils/contestTime';
 import { useTheme } from '../../../contexts/ThemeContext';
 import { 
   HiOutlineTrophy, 
@@ -551,7 +552,7 @@ export default function EmployeeContests() {
               >
                 <HiOutlineCalendar size={18} />
                 <span>
-                  Valid From: {new Date(selectedContest.start_date).toLocaleDateString('en-IN')} to {new Date(selectedContest.end_date).toLocaleDateString('en-IN')}
+                  Valid From: {new Date(selectedContest.start_date).toLocaleDateString('en-IN')} to {formatContestEnd(selectedContest.end_date)}
                 </span>
               </div>
 

@@ -105,6 +105,132 @@ const getContestById = async (req, res, next) => {
   }
 };
 
+// GET /contests/announcements/pending
+// Fetch contests not yet acknowledged by the logged-in employee
+const listPendingContestAnnouncements = async (req, res, next) => {
+  try {
+    const employeeId = req.user?.id;
+
+    if (!employeeId) {
+      return res.status(401).json({
+        success: false,
+        message: 'Authentication required'
+      });
+    }
+
+    const { rows } = await query(
+      `SELECT
+          c.*,
+          ca.acknowledged_at,
+          ca.contest_updated_at AS acknowledged_contest_updated_at
+       FROM contests c
+       LEFT JOIN contest_acknowledgements ca
+         ON ca.contest_id = c.id
+         AND ca.employee_id = $1
+       WHERE c.status IN ('ACTIVE', 'UPCOMING')
+         AND c.end_date >= NOW()
+         AND (
+           ca.id IS NULL
+           OR ca.viewed_confirmed = FALSE
+           OR ca.terms_accepted = FALSE
+           OR ca.contest_updated_at IS DISTINCT FROM c.updated_at
+         )
+       ORDER BY c.start_date ASC`,
+      [employeeId]
+    );
+
+    const announcements = await Promise.all(
+      rows.map(async (contest) => ({
+        ...contest,
+        image_url: getCloudFrontUrl(contest.image_url),
+        progress: await getEmployeeProgress(employeeId, contest)
+      }))
+    );
+
+    return success(res, announcements);
+  } catch (err) {
+    next(err);
+  }
+};
+
+
+// POST /contests/:id/acknowledgement
+// Save mandatory employee acknowledgement
+const acknowledgeContest = async (req, res, next) => {
+  try {
+    const employeeId = req.user?.id;
+    const { id } = req.params;
+    const { viewed_confirmed, terms_accepted } = req.body;
+
+    if (!employeeId) {
+      return res.status(401).json({
+        success: false,
+        message: 'Authentication required'
+      });
+    }
+
+    if (viewed_confirmed !== true || terms_accepted !== true) {
+      return res.status(400).json({
+        success: false,
+        message: 'Both contest confirmations are mandatory.'
+      });
+    }
+
+    const { rows: [contest] } = await query(
+      `SELECT id, status, end_date
+       FROM contests
+       WHERE id = $1`,
+      [id]
+    );
+
+    if (!contest) {
+      return notFound(res, 'Contest not found');
+    }
+
+    if (
+      !['ACTIVE', 'UPCOMING'].includes(contest.status) ||
+      new Date(contest.end_date) < new Date()
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: 'This contest is no longer accepting acknowledgements.'
+      });
+    }
+
+    // updated_at is copied inside the database: a JavaScript date loses its microseconds, the
+    // saved value would then never match and the announcement would come back on every refresh.
+    await query(
+      `INSERT INTO contest_acknowledgements (
+        contest_id,
+        employee_id,
+        viewed_confirmed,
+        terms_accepted,
+        acknowledged_at,
+        contest_updated_at,
+        updated_at
+      )
+      SELECT c.id, $2, TRUE, TRUE, NOW(), c.updated_at, NOW()
+      FROM contests c
+      WHERE c.id = $1
+      ON CONFLICT (contest_id, employee_id)
+      DO UPDATE SET
+        viewed_confirmed = TRUE,
+        terms_accepted = TRUE,
+        acknowledged_at = NOW(),
+        contest_updated_at = EXCLUDED.contest_updated_at,
+        updated_at = NOW()`,
+      [id, employeeId]
+    );
+
+    return success(res, {
+      contest_id: id,
+      acknowledged: true
+    }, 'Contest acknowledgement saved successfully.');
+  } catch (err) {
+    next(err);
+  }
+};
+
 // POST /contests - Create Contest (Admin/SuperAdmin)
 const createContest = async (req, res, next) => {
   try {
@@ -272,6 +398,8 @@ const deleteContest = async (req, res, next) => {
 module.exports = {
   listContests,
   getContestById,
+  listPendingContestAnnouncements,
+  acknowledgeContest,
   createContest,
   updateContest,
   deleteContest

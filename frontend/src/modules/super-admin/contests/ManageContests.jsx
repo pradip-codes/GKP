@@ -11,6 +11,7 @@ import {
   HiOutlinePhoto
 } from 'react-icons/hi2';
 import api from '../../../services/api';
+import { formatContestEnd, istToIso, toIstParts } from '../../../utils/contestTime';
 
 export default function ManageContests() {
   const { C, isDark } = useTheme();
@@ -31,8 +32,9 @@ export default function ManageContests() {
     target_unit: 'Approved Applications',
     reward_type: 'Fixed Cash Reward',
     reward_value: 5000,
-    start_date: new Date().toISOString().split('T')[0],
-    end_date: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+    start_date: toIstParts(new Date()).date,
+    end_date: toIstParts(new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)).date,
+    end_time: '23:59',
     department_id: 'Credit Cards',
     eligible_employees: 'All eligible employees',
     status: 'ACTIVE'
@@ -71,8 +73,9 @@ export default function ManageContests() {
       target_unit: 'Approved Applications',
       reward_type: 'Fixed Cash Reward',
       reward_value: 5000,
-      start_date: new Date().toISOString().split('T')[0],
-      end_date: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+      start_date: toIstParts(new Date()).date,
+      end_date: toIstParts(new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)).date,
+      end_time: '23:59',
       department_id: 'Credit Cards',
       eligible_employees: 'All eligible employees',
       status: 'ACTIVE'
@@ -94,8 +97,9 @@ export default function ManageContests() {
       target_unit: contest.target_unit || 'Approved Applications',
       reward_type: contest.reward_type || 'Fixed Cash Reward',
       reward_value: contest.reward_value || 5000,
-      start_date: contest.start_date ? new Date(contest.start_date).toISOString().split('T')[0] : '',
-      end_date: contest.end_date ? new Date(contest.end_date).toISOString().split('T')[0] : '',
+      start_date: toIstParts(contest.start_date).date,
+      end_date: toIstParts(contest.end_date).date,
+      end_time: toIstParts(contest.end_date).time || '23:59',
       department_id: contest.department_id || 'Credit Cards',
       eligible_employees: contest.eligible_employees || 'All eligible employees',
       status: contest.status || 'ACTIVE'
@@ -115,11 +119,18 @@ export default function ManageContests() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    const { end_time, ...fields } = formData;
+    fields.start_date = istToIso(formData.start_date, '00:00');
+    fields.end_date = istToIso(formData.end_date, end_time);
+    if (new Date(fields.end_date) <= new Date(fields.start_date)) {
+      alert('Contest end date and time must be after the start date.');
+      return;
+    }
     setSubmitting(true);
     try {
       const data = new FormData();
-      Object.keys(formData).forEach((key) => {
-        data.append(key, formData[key]);
+      Object.keys(fields).forEach((key) => {
+        data.append(key, fields[key]);
       });
       if (bannerFile) {
         data.append('banner', bannerFile);
@@ -325,7 +336,7 @@ export default function ManageContests() {
                       <strong>Reward: </strong>₹{parseFloat(contest.reward_value).toLocaleString('en-IN')}
                     </div>
                     <div>
-                      <strong>Dates: </strong>{new Date(contest.start_date).toLocaleDateString('en-IN')} - {new Date(contest.end_date).toLocaleDateString('en-IN')}
+                      <strong>Dates: </strong>{new Date(contest.start_date).toLocaleDateString('en-IN')} - {formatContestEnd(contest.end_date)}
                     </div>
                   </div>
                 </div>
@@ -620,7 +631,7 @@ export default function ManageContests() {
               </div>
 
               {/* Dates */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '12px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '12px' }}>
                 <div>
                   <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '4px', color: C.text }}>
                     Start Date *
@@ -651,6 +662,27 @@ export default function ManageContests() {
                     required
                     value={formData.end_date}
                     onChange={(e) => setFormData({ ...formData, end_date: e.target.value })}
+                    style={{
+                      width: '100%',
+                      padding: '10px 12px',
+                      borderRadius: '10px',
+                      border: `1px solid ${C.border}`,
+                      background: C.bgSecondary,
+                      color: C.text,
+                      fontSize: '13px'
+                    }}
+                  />
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '4px', color: C.text }}>
+                    End Time (IST) *
+                  </label>
+                  <input
+                    type="time"
+                    required
+                    value={formData.end_time}
+                    onChange={(e) => setFormData({ ...formData, end_time: e.target.value })}
                     style={{
                       width: '100%',
                       padding: '10px 12px',

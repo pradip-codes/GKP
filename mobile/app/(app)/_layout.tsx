@@ -63,6 +63,7 @@ export default function AppLayout() {
   const [superAdminMenuOpen, setSuperAdminMenuOpen] = useState(false);
   const [panelMenuOpen, setPanelMenuOpen] = useState(false);
   const [checkpointLock, setCheckpointLock] = useState<CheckpointLockPayload | null>(null);
+  const [attendanceMarked, setAttendanceMarked] = useState(false);
 
   useEffect(() => {
     if (!partnerMenuOpen) return;
@@ -220,12 +221,15 @@ export default function AppLayout() {
   const isSubAdmin = isSubAdminUser(user);
   const isSaPanel = isSuperAdminPanelRole(role);
 
-  // Checkpoint task screen lock (12:10 / 4:10 / 6:10 PM IST grace expiry, ad151767)
-  // Applies only to regular EMPLOYEE-role users (not operators, admins, or pending candidates).
+  // Day status drives two things for EMPLOYEE-role users:
+  // 1. The center dock button: Attendance until today's attendance is marked, then Add Lead.
+  // 2. Checkpoint task screen lock (12:10 / 4:10 / 6:10 PM IST grace expiry, ad151767) — regular
+  //    employees only, not operators. Pending candidates have no day status yet.
   useEffect(() => {
     const isPendingCand = Boolean((user as any)?.is_candidate_pending_onboarding);
-    if (!isAuthenticated || role !== 'EMPLOYEE' || isOperatorUser || isPendingCand) {
+    if (!isAuthenticated || role !== 'EMPLOYEE' || isPendingCand) {
       setCheckpointLock(null);
+      setAttendanceMarked(false);
       return;
     }
     let mounted = true;
@@ -233,7 +237,8 @@ export default function AppLayout() {
       try {
         const data = await getEmployeeDayStatus();
         if (!mounted) return;
-        if (data?.checkpointLock?.locked) {
+        setAttendanceMarked(['NEEDS_COMMITMENTS', 'UNLOCKED', 'CHECKED_OUT'].includes(data?.state));
+        if (!isOperatorUser && data?.checkpointLock?.locked) {
           setCheckpointLock(data.checkpointLock);
         } else {
           setCheckpointLock(null);
@@ -243,8 +248,13 @@ export default function AppLayout() {
     checkStatus();
     const unsub = subscribeDayStatusRefresh(checkStatus);
     const timer = setInterval(checkStatus, 60000);
+    // Timers pause in the background, so check again when the app is reopened (e.g. the next morning)
+    const appStateSub = AppState.addEventListener('change', (next) => {
+      if (next === 'active') checkStatus();
+    });
     return () => {
       mounted = false;
+      appStateSub.remove();
       unsub();
       clearInterval(timer);
     };
@@ -481,7 +491,7 @@ export default function AppLayout() {
           moreItem,
         ];
       case 'EMPLOYEE':
-        // Same floating dock style as the partner panel — Dashboard · Applications · [+ Attendance] · Chat · More
+        // Same floating dock style as the partner panel — Dashboard · Applications · [Attendance, or + Add Lead once marked] · Chat · More
         return [
           {
             ...dockItem('panel', 'Dashboard', 'home', isCheckpointLocked ? '/(app)/employee-tasks' : roleHome, hasDesignation ? '/dashboard' : '/employee-dashboard'),
@@ -489,14 +499,32 @@ export default function AppLayout() {
           {
             ...dockItem('apps', 'Applications', 'document-text', isCheckpointLocked ? '/(app)/employee-tasks' : '/(app)/applications', '/applications'),
           },
-          {
-            id: 'attendance',
-            label: isCheckpointLocked ? 'Update Tasks' : 'Attendance',
-            icon: isCheckpointLocked ? 'checkmark-done' : 'flash',
-            active: isCheckpointLocked ? pathname.includes('/employee-tasks') : pathname.includes('/attendance'),
-            isCenter: true,
-            onPress: () => router.push((isCheckpointLocked ? '/(app)/employee-tasks' : '/(app)/attendance') as any),
-          },
+          isCheckpointLocked
+            ? {
+                id: 'update-tasks',
+                label: 'Update Tasks',
+                icon: 'checkmark-done',
+                active: pathname.includes('/employee-tasks'),
+                isCenter: true,
+                onPress: () => router.push('/(app)/employee-tasks' as any),
+              }
+            : attendanceMarked
+            ? {
+                id: 'add',
+                label: 'Add Lead',
+                icon: 'add',
+                active: pathname.includes('/add-lead'),
+                isCenter: true,
+                onPress: () => router.push('/(app)/add-lead' as any),
+              }
+            : {
+                id: 'attendance',
+                label: 'Attendance',
+                icon: 'flash',
+                active: pathname.includes('/attendance'),
+                isCenter: true,
+                onPress: () => router.push('/(app)/attendance' as any),
+              },
           dockItem('chat', 'Chat', 'chatbubble', isCheckpointLocked ? '/(app)/employee-tasks' : '/messenger', '/messenger', unreadCount),
           {
             id: 'menu',

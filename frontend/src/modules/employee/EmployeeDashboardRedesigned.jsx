@@ -13,6 +13,7 @@ import {
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import api from '../../services/api';
 import { getApiV1Url } from '../../config/api';
+import { formatContestEnd } from '../../utils/contestTime';
 import LoadingLogo from '../../components/Loader/LoadingLogo';
 import { useLocalStorageCache } from '../../hooks/useLocalStorageCache';
 import { useAttendanceGate } from './attendance/AttendanceGate';
@@ -204,6 +205,91 @@ export default function EmployeeDashboardRedesigned() {
   const [isPaused, setIsPaused] = useState(false);
   const [bannerLoading, setBannerLoading] = useState({});
   const [bannerErrors, setBannerErrors] = useState({});
+
+  // Mandatory contest announcement state
+  const [pendingContestAnnouncements, setPendingContestAnnouncements] = useState([]);
+  const [contestAckChecks, setContestAckChecks] = useState({});
+  const [contestAckSubmitting, setContestAckSubmitting] = useState({});
+
+  // Fetch real, unacknowledged contest announcements
+  useEffect(() => {
+    let isMounted = true;
+
+    const fetchPendingContestAnnouncements = async () => {
+      try {
+        const response = await api.get('/contests/announcements/pending', {
+          skipLoader: true
+        });
+
+        if (isMounted && response.data?.success) {
+          const announcements = response.data.data;
+          setPendingContestAnnouncements(
+            Array.isArray(announcements) ? announcements : []
+          );
+        }
+      } catch (err) {
+        console.error('Failed to fetch contest announcements:', err);
+      }
+    };
+
+    fetchPendingContestAnnouncements();
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  // Submit both mandatory confirmations
+  const submitContestAcknowledgement = async (contestId) => {
+    const checks = contestAckChecks[contestId];
+
+    if (!checks?.viewed || !checks?.terms) return;
+
+    setContestAckSubmitting(prev => ({
+      ...prev,
+      [contestId]: true
+    }));
+
+    try {
+      const response = await api.post(
+        `/contests/${contestId}/acknowledgement`,
+        {
+          viewed_confirmed: true,
+          terms_accepted: true
+        },
+        { skipLoader: true }
+      );
+
+      if (response.data?.success) {
+        setPendingContestAnnouncements(prev =>
+          prev.filter(contest => contest.id !== contestId)
+        );
+
+        setContestAckChecks(prev => {
+          const updated = { ...prev };
+          delete updated[contestId];
+          return updated;
+        });
+      } else {
+        alert(response.data?.message || 'Unable to save acknowledgement.');
+      }
+    } catch (err) {
+      // The contest ended or was removed while the announcement was open: there is nothing left
+      // to confirm, so do not keep the employee locked behind it.
+      if ([400, 404].includes(err.response?.status)) {
+        setPendingContestAnnouncements(prev => prev.filter(contest => contest.id !== contestId));
+      }
+      alert(
+        err.response?.data?.message ||
+        'Unable to save acknowledgement. Please try again.'
+      );
+    } finally {
+      setContestAckSubmitting(prev => ({
+        ...prev,
+        [contestId]: false
+      }));
+    }
+  };
 
   useEffect(() => {
     const handleResize = () => setWindowWidth(window.innerWidth);
@@ -860,6 +946,352 @@ export default function EmployeeDashboardRedesigned() {
             </button>
           </div>
         </div>
+
+        {/* Mandatory Contest Announcements */}
+        {pendingContestAnnouncements.slice(0, 1).map(contest => {
+          const checks = contestAckChecks[contest.id] || {};
+          const submitting = contestAckSubmitting[contest.id];
+
+          return (
+            <div
+              key={contest.id}
+              style={{
+                position: 'fixed',
+                inset: 0,
+                zIndex: 99999,
+                background: 'rgba(8, 18, 13, 0.01)',
+                backdropFilter: 'blur(2px)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                padding: '18px',
+                overflowY: 'auto'
+              }}
+            >
+              <div style={{
+                width: '100%',
+                maxWidth: '760px',
+                maxHeight: '94vh',
+                overflowY: 'auto',
+                overflowX: 'hidden',
+                background: isDark ? '#111C17' : '#FFFFFF',
+                borderRadius: '22px',
+                boxShadow: '0 30px 100px rgba(0,0,0,0.45)',
+                border: `1px solid ${isDark ? '#28543A' : '#D1FAE5'}`
+              }}>
+
+
+              {/* PROMOTIONAL HERO BANNER */}
+              <div style={{
+                position: 'relative',
+                overflow: 'hidden',
+                height: '280px',
+                minHeight: '280px',
+                borderRadius: '21px 21px 0 0',
+                background: '#064E3B',
+                color: '#FFFFFF'
+              }}>
+                {contest.image_url && (
+                  <img
+                    src={contest.image_url}
+                    alt={contest.title}
+                    onError={e => {
+                      e.currentTarget.style.display = 'none';
+                    }}
+                    style={{
+                      position: 'absolute',
+                      inset: 0,
+                      width: '100%',
+                      height: '100%',
+                      objectFit: 'cover'
+                    }}
+                  />
+                )}
+
+                <div style={{
+                  position: 'absolute',
+                  inset: 0,
+                  background: 'linear-gradient(90deg, rgba(2,35,23,0.92), rgba(2,35,23,0.48))'
+                }} />
+
+                <div style={{
+                  position: 'relative',
+                  zIndex: 1,
+                  padding: '24px 30px',
+                  height: '280px',
+                  minHeight: '280px',
+                  boxSizing: 'border-box',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'center'
+                }}>
+                  <div style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '7px',
+                    padding: '7px 13px',
+                    borderRadius: '30px',
+                    background: 'rgba(255,255,255,0.18)',
+                    width: 'fit-content',
+                    fontSize: '10px',
+                    fontWeight: 900,
+                    letterSpacing: '1.5px',
+                    marginBottom: '20px'
+                  }}>
+                    <FaExclamationCircle />
+                    MANDATORY CONTEST ANNOUNCEMENT
+                  </div>
+
+                  <div style={{
+                    fontSize: '12px',
+                    fontWeight: 800,
+                    letterSpacing: '3px',
+                    color: '#BBF7D0',
+                    marginBottom: '8px'
+                  }}>
+                    THE MONTHLY CHALLENGE
+                  </div>
+
+                  <h1 style={{
+                    margin: 0,
+                    fontSize: 'clamp(30px, 6vw, 45px)',
+                    lineHeight: 1.12,
+                    fontWeight: 1000,
+                    letterSpacing: '-1px',
+                    textTransform: 'uppercase'
+                  }}>
+                    {contest.title}
+                  </h1>
+
+                  <div style={{
+                    width: '65px',
+                    height: '4px',
+                    background: '#FDE68A',
+                    borderRadius: '10px',
+                    margin: '19px 0'
+                  }} />
+
+                  {contest.short_description && (
+                    <p style={{
+                      fontSize: '16px',
+                      lineHeight: 1.6,
+                      fontWeight: 600,
+                      color: '#ECFDF5',
+                      margin: 0,
+                      maxWidth: '540px'
+                    }}>
+                      {contest.short_description}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+
+                {/* CONTEST CONTENT */}
+                <div style={{ padding: '26px 30px 30px' }}>
+
+                  <div style={{
+                    fontSize: '11px',
+                    fontWeight: 900,
+                    color: '#16A34A',
+                    letterSpacing: '1.5px',
+                    marginBottom: '9px'
+                  }}>
+                    CONTEST OVERVIEW
+                  </div>
+
+                  {contest.description && (
+                    <div style={{
+                      fontSize: '14px',
+                      lineHeight: 1.8,
+                      color: isDark ? '#D1D5DB' : '#475569',
+                      whiteSpace: 'pre-wrap',
+                      marginBottom: '22px'
+                    }}>
+                      {contest.description}
+                    </div>
+                  )}
+
+                  {/* CONTEST PERIOD */}
+                  <div style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '14px',
+                    padding: '17px',
+                    borderRadius: '13px',
+                    background: isDark ? '#192B21' : '#F0FDF4',
+                    border: `1px solid ${isDark ? '#28543A' : '#BBF7D0'}`,
+                    marginBottom: '23px'
+                  }}>
+                    <div style={{
+                      width: '43px',
+                      height: '43px',
+                      flexShrink: 0,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      borderRadius: '11px',
+                      background: '#DCFCE7',
+                      color: '#15803D',
+                      fontSize: '21px'
+                    }}>
+                      📅
+                    </div>
+
+                    <div>
+                      <div style={{
+                        fontSize: '10px',
+                        color: isDark ? '#86EFAC' : '#15803D',
+                        fontWeight: 900,
+                        letterSpacing: '1px',
+                        marginBottom: '5px'
+                      }}>
+                        CONTEST PERIOD
+                      </div>
+
+                      <div style={{
+                        fontSize: '14px',
+                        fontWeight: 800,
+                        color: isDark ? '#F1F5F9' : '#14532D'
+                      }}>
+                        {contest.start_date
+                          ? new Date(contest.start_date).toLocaleDateString('en-IN')
+                          : '—'}
+                        {' – '}
+                        {contest.end_date
+                          ? formatContestEnd(contest.end_date)
+                          : '—'}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* PARTICIPATION CONFIRMATION */}
+                  <div style={{
+                    borderTop: `1px solid ${isDark ? '#334155' : '#E2E8F0'}`,
+                    paddingTop: '21px'
+                  }}>
+                    <h3 style={{
+                      margin: '0 0 6px',
+                      fontSize: '16px',
+                      fontWeight: 900,
+                      color: isDark ? '#F8FAFC' : '#0F172A'
+                    }}>
+                      Your Participation Confirmation
+                    </h3>
+
+                    <p style={{
+                      margin: '0 0 17px',
+                      fontSize: '12px',
+                      color: isDark ? '#94A3B8' : '#64748B'
+                    }}>
+                      Please review the announcement and confirm both statements to continue.
+                    </p>
+
+                    {[
+                      {
+                        key: 'viewed',
+                        text: 'I confirm that I have read and reviewed the contest details and rules.'
+                      },
+                      {
+                        key: 'terms',
+                        text: 'I agree to the contest terms and confirm my willingness to participate.'
+                      }
+                    ].map(option => (
+                      <label
+                        key={option.key}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'flex-start',
+                          gap: '12px',
+                          padding: '14px',
+                          marginBottom: '10px',
+                          borderRadius: '11px',
+                          border: `1px solid ${
+                            checks[option.key]
+                              ? '#16A34A'
+                              : isDark ? '#334155' : '#E2E8F0'
+                          }`,
+                          background: checks[option.key]
+                            ? isDark ? '#173322' : '#F0FDF4'
+                            : isDark ? '#17221C' : '#FFFFFF',
+                          cursor: 'pointer'
+                        }}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={!!checks[option.key]}
+                          onChange={e => setContestAckChecks(prev => ({
+                            ...prev,
+                            [contest.id]: {
+                              ...prev[contest.id],
+                              [option.key]: e.target.checked
+                            }
+                          }))}
+                          style={{
+                            width: '18px',
+                            height: '18px',
+                            margin: '1px 0 0',
+                            accentColor: '#16A34A',
+                            flexShrink: 0
+                          }}
+                        />
+
+                        <span style={{
+                          fontSize: '13px',
+                          lineHeight: 1.6,
+                          fontWeight: 600,
+                          color: isDark ? '#E2E8F0' : '#334155'
+                        }}>
+                          {option.text}
+                        </span>
+                      </label>
+                    ))}
+
+                    {/* PARTICIPATE BUTTON */}
+                    <button
+                      type="button"
+                      disabled={!checks.viewed || !checks.terms || submitting}
+                      onClick={() => submitContestAcknowledgement(contest.id)}
+                      style={{
+                        width: '100%',
+                        padding: '16px',
+                        marginTop: '10px',
+                        border: 'none',
+                        borderRadius: '11px',
+                        background: (!checks.viewed || !checks.terms || submitting)
+                          ? '#94A3B8'
+                          : 'linear-gradient(100deg, #15803D, #16A34A)',
+                        color: '#FFFFFF',
+                        fontSize: '14px',
+                        fontWeight: 900,
+                        letterSpacing: '0.5px',
+                        cursor: (!checks.viewed || !checks.terms || submitting)
+                          ? 'not-allowed'
+                          : 'pointer',
+                        boxShadow: (!checks.viewed || !checks.terms || submitting)
+                          ? 'none'
+                          : '0 7px 18px rgba(22,163,74,0.25)'
+                      }}
+                    >
+                      {submitting
+                        ? 'Submitting Confirmation...'
+                        : '✓  CONFIRM & PARTICIPATE'}
+                    </button>
+
+                    <div style={{
+                      textAlign: 'center',
+                      fontSize: '10px',
+                      color: isDark ? '#94A3B8' : '#94A3B8',
+                      marginTop: '13px'
+                    }}>
+                      Both confirmations are mandatory to access your dashboard.
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          );
+        })}
 
         {/* Working Hours End Attendance Reminder Alert */}
         {shouldRemindCheckout && (

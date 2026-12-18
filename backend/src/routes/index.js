@@ -54,6 +54,7 @@ router.use('/service-catalog',  catalogCacheMiddleware(300, 600), serviceCatalog
 router.use('/settings',         catalogCacheMiddleware(300, 600), settingsRouter);
 router.use('/customer-portal',  customerPortalRoute);
 router.use('/public/careers',   publicCareersRoute);
+router.use('/public/attendance', require('../modules/external-attendance/external-attendance.routes.js'));
 router.use('/hr',               hrRoute);
 router.use('/employees',        employeeManagementRoute);
 router.use('/employee',         employeeRoute);
