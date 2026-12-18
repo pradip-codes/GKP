@@ -407,11 +407,30 @@ async function calculateEmployeeVerificationState(employeeId) {
 
   // Update employee record if changed (never downgrade an already-activated employee back to PENDING/REJECTED for single-doc updates)
   if (overallStatus === 'VERIFIED') {
-    await query(`
-      UPDATE employees 
-      SET activation_status = 'APPROVED', employee_status = 'ACTIVE'
+    // Onboarding-documents activation: this is the point where a newly
+    // selected employee (ONBOARDING / PENDING) becomes ACTIVE — only once
+    // PAN, Aadhaar, Bank proof are APPROVED and Video KYC is VERIFIED.
+    const { rowCount: newlyActivated } = await query(`
+      UPDATE employees
+      SET activation_status = 'APPROVED',
+          employee_status = 'ACTIVE',
+          activated_at = COALESCE(activated_at, NOW()),
+          updated_at = NOW()
       WHERE id = $1
-    `, [employeeId]).catch(() => {});
+        AND NOT (UPPER(COALESCE(activation_status, '')) = 'APPROVED'
+                 AND UPPER(COALESCE(employee_status, '')) = 'ACTIVE')
+    `, [employeeId]).catch(() => ({ rowCount: 0 }));
+
+    if (newlyActivated) {
+      await query(`
+        UPDATE employee_onboarding_checklist
+        SET kyc_verified = true, kyc_verified_at = COALESCE(kyc_verified_at, NOW()),
+            activated = true, activated_at = COALESCE(activated_at, NOW()),
+            overall_progress = 100, current_stage = 'ACTIVE'
+        WHERE employee_id = $1
+      `, [employeeId]).catch(() => {});
+      logger.info(`[Verification] Employee ${employeeId} activated: all onboarding documents approved`);
+    }
   } else if (overallStatus === 'REJECTED' && !isAlreadyActivated) {
     await query(`
       UPDATE employees 

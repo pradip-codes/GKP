@@ -397,7 +397,7 @@ export default function HRDashboard() {
       if (res.data.success) {
         const empId = res.data.data?.employee_id;
         const tempPass = res.data.data?.temp_password;
-        alert(`Candidate Selection Confirmed!\n\nEmployee ID: ${empId}\nTemporary Password: ${tempPass}\n\nCredentials dispatched to ${selectedCandModal.full_name}.`);
+        alert(`Candidate Selection Confirmed!\n\nEmployee ID: ${empId}\nTemporary Password: ${tempPass}\n\nCredentials dispatched to ${selectedCandModal.full_name}.\n\nThe account is now in ONBOARDING. It will become ACTIVE automatically once the employee submits all onboarding documents (PAN, Aadhaar, Bank proof, Video KYC) and they are approved.`);
         setSelectedCandModal(null);
         fetchHRData();
       }

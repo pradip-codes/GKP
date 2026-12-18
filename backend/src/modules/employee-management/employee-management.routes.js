@@ -1754,6 +1754,38 @@ router.post('/:id/kyc-verify', async (req, res, next) => {
     const isBulkApprove = !hasSingleDocAction && (kyc_status === 'VERIFIED' || kyc_status === 'APPROVED');
     const isBulkReject = !hasSingleDocAction && kyc_status === 'REJECTED';
 
+    // Bulk "Approve all" activates the account, so for an employee who is
+    // still onboarding it is only allowed once every onboarding document has
+    // actually been submitted (PAN, Aadhaar, Bank proof, Video KYC).
+    if (isBulkApprove) {
+      const { rows: [empRow] } = await query(
+        `SELECT employee_status, activation_status FROM employees WHERE id = $1`,
+        [id]
+      );
+      const alreadyActive =
+        String(empRow?.activation_status || '').toUpperCase() === 'APPROVED' &&
+        String(empRow?.employee_status || '').toUpperCase() === 'ACTIVE';
+      if (!alreadyActive) {
+        const vState = await calculateEmployeeVerificationState(id).catch(() => null);
+        const notSubmitted = [
+          ...(vState?.documents || [])
+            .filter((d) => d.status === 'NOT_STARTED')
+            .map((d) => d.label),
+          ...(vState && vState.video_status === 'NOT_COMPLETED' ? ['Video Verification'] : []),
+        ];
+        if (!vState || notSubmitted.length) {
+          return res.status(400).json({
+            success: false,
+            code: 'ONBOARDING_DOCUMENTS_MISSING',
+            message: vState
+              ? `Cannot approve KYC yet. The employee has not submitted: ${notSubmitted.join(', ')}.`
+              : 'Unable to check onboarding documents. Please try again.',
+            missing: notSubmitted,
+          });
+        }
+      }
+    }
+
     if (isBulkApprove) {
       pan_status = 'VERIFIED'; pan_verified = true; pan_rejection_reason = null;
       aadhaar_status = 'VERIFIED'; aadhaar_verified = true; aadhaar_rejection_reason = null;
@@ -3668,6 +3700,38 @@ router.post('/:id/verify-document', async (req, res, next) => {
           `SELECT * FROM employee_documents WHERE employee_id = $1 AND LOWER(document_type) = LOWER($2) ORDER BY created_at DESC LIMIT 1`,
           [empId, normDocType]
         );
+
+    // A document can only be APPROVED once the employee has actually submitted
+    // it (approved documents are what activate an onboarding account).
+    if (existingDoc.rows.length === 0 && finalStatus === 'APPROVED') {
+      let legacySubmitted = false;
+      if (isVideoDoc) {
+        const { rows: [t] } = await query(
+          `SELECT video_url FROM employee_terms_acceptance WHERE employee_id = $1 ORDER BY accepted_at DESC LIMIT 1`,
+          [empId]
+        ).catch(() => ({ rows: [] }));
+        legacySubmitted = Boolean(t?.video_url);
+      } else if (isPanDoc || isAadhaarDoc || isBankDoc) {
+        const { rows: [k] } = await query(
+          `SELECT pan_document_url, aadhaar_document_url, bank_document_url FROM employee_kyc WHERE employee_id = $1 LIMIT 1`,
+          [empId]
+        ).catch(() => ({ rows: [] }));
+        legacySubmitted = Boolean(
+          (isPanDoc && k?.pan_document_url) ||
+          (isAadhaarDoc && k?.aadhaar_document_url) ||
+          (isBankDoc && k?.bank_document_url)
+        );
+      } else {
+        legacySubmitted = true; // optional documents keep existing behaviour
+      }
+      if (!legacySubmitted) {
+        return res.status(400).json({
+          success: false,
+          code: 'DOCUMENT_NOT_SUBMITTED',
+          message: `Cannot approve ${normDocType.replace(/_/g, ' ')}: the employee has not uploaded it yet.`,
+        });
+      }
+    }
 
     if (existingDoc.rows.length > 0) {
       if (isVideoDoc) {
