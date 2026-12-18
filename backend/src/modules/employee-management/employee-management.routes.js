@@ -1563,6 +1563,52 @@ router.put('/:id', async (req, res, next) => {
          WHERE id = $2 OR ($2 IS NULL AND reference_code = $3)`,
         [parsedOffered, rows[0].candidate_id || null, rows[0].employee_id, effectiveAnnualCtc]
       ).catch(err => logger.warn('Candidate offered_salary sync note:', err.message));
+
+      // Synchronize official salary structure when Super Admin changes salary
+      try {
+        const { rows: structureRows } = await query(
+          `SELECT * FROM employee_salary_structures WHERE employee_id = $1 AND is_active = true ORDER BY effective_from DESC LIMIT 1`,
+          [id]
+        );
+        const existingStruct = structureRows[0];
+        if (existingStruct) {
+          const fields = ['basic', 'da', 'hra', 'conveyance', 'medical_allowance', 'special_allowance', 'other_fixed_allowance'];
+          const oldTotal = fields.reduce((sum, field) => sum + Number(existingStruct[field] || 0), 0);
+          let amounts;
+          if (oldTotal > 0) {
+            amounts = fields.map(field => Math.round((Number(existingStruct[field] || 0) / oldTotal) * parsedOffered * 100) / 100);
+            const difference = Math.round((parsedOffered - amounts.reduce((sum, value) => sum + value, 0)) * 100) / 100;
+            amounts[6] += difference;
+          } else {
+            amounts = [parsedOffered, 0, 0, 0, 0, 0, 0];
+          }
+          await query(
+            `UPDATE employee_salary_structures
+             SET basic = $1, da = $2, hra = $3, conveyance = $4, medical_allowance = $5, special_allowance = $6, other_fixed_allowance = $7, updated_at = NOW()
+             WHERE id = $8`,
+            [...amounts, existingStruct.id]
+          );
+        } else {
+          await query(
+            `INSERT INTO employee_salary_structures (employee_id, basic, da, hra, conveyance, medical_allowance, special_allowance, other_fixed_allowance, effective_from, created_by)
+             VALUES ($1, $2, 0, 0, 0, 0, 0, 0, CURRENT_DATE, $3)`,
+            [id, parsedOffered, req.user?.id || null]
+          );
+        }
+      } catch (structErr) {
+        logger.warn('Salary structure sync note:', structErr.message);
+      }
+    }
+
+    // Sync selected bank from Department -> Banks submenu into employee_bank_assignments
+    const deptBankId = req.body?.department_bank_id;
+    if (deptBankId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(deptBankId).trim())) {
+      await query(
+        `INSERT INTO employee_bank_assignments (employee_id, bank_id, assigned_by)
+         VALUES ($1, $2::uuid, $3)
+         ON CONFLICT (employee_id, bank_id) DO NOTHING`,
+        [id, String(deptBankId).trim(), req.user?.id || null]
+      ).catch(err => logger.warn('Department bank assignment sync note:', err.message));
     }
 
     // Update employee_kyc table if identity fields provided (UPSERT)
@@ -1586,6 +1632,46 @@ router.put('/:id', async (req, res, next) => {
     res.json({ success: true, message: 'Employee details updated successfully', data: rows[0] });
   } catch (err) {
     next(err);
+  }
+});
+
+// PATCH /api/v1/employees/:id/branch — Update employee branch_office across employees & users
+router.patch('/:id/branch', async (req, res, next) => {
+  const client = await getClient();
+  try {
+    const { id } = req.params;
+    const requestedBranch = req.body?.branch_office ?? req.body?.branch_code;
+    const rawTrimmed = String(requestedBranch || '').trim();
+    if (!rawTrimmed) {
+      return res.status(400).json({ success: false, message: 'Please provide a branch office.' });
+    }
+    const upperBranch = rawTrimmed.toUpperCase();
+    const canonicalBranch = upperBranch === 'PUNE' ? 'PUNE - MAHARASHTRA'
+      : upperBranch === 'PATNA' ? 'PATNA - BIHAR'
+      : upperBranch;
+
+    await client.query('BEGIN');
+    const { rows } = await client.query(
+      `SELECT id, user_id, branch_office FROM employees WHERE id = $1 LIMIT 1 FOR UPDATE`,
+      [id]
+    );
+    const employee = rows[0];
+    if (!employee) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ success: false, message: 'Employee not found.' });
+    }
+
+    await client.query(`UPDATE employees SET branch_office = $1, updated_at = NOW() WHERE id = $2`, [canonicalBranch, id]);
+    if (employee.user_id) {
+      await client.query(`UPDATE users SET branch_office = $1, updated_at = NOW() WHERE id = $2`, [canonicalBranch, employee.user_id]);
+    }
+    await client.query('COMMIT');
+    return res.json({ success: true, message: 'Employee office branch updated successfully.', data: { id, branch_office: canonicalBranch } });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    next(err);
+  } finally {
+    client.release();
   }
 });
 
@@ -2289,6 +2375,35 @@ router.post('/:id/product-links', async (req, res, next) => {
 
   } catch (err) {
     next(err);
+  }
+});
+
+// GET employee-wise incentive transaction breakdown
+router.get('/incentives/employee/:employeeId/breakdown', async (req, res, next) => {
+  try {
+    const { employeeId } = req.params;
+    if (!employeeId) {
+      return res.status(400).json({ success: false, message: 'Employee ID is required' });
+    }
+    const result = await query(`
+      SELECT
+        it.id AS incentive_id,
+        it.employee_id,
+        it.application_id,
+        a.app_number AS application_number,
+        it.amount,
+        it.status,
+        it.created_at,
+        a.status AS application_status,
+        a.app_file_generated
+      FROM employee_incentive_transactions it
+      LEFT JOIN applications a ON a.id = it.application_id
+      WHERE it.employee_id = $1
+      ORDER BY it.created_at DESC
+    `, [employeeId]);
+    return res.json({ success: true, data: result.rows });
+  } catch (error) {
+    next(error);
   }
 });
 
@@ -3169,6 +3284,25 @@ async function ensureIncentiveSchema() {
         AND T1.application_id IS NOT NULL;
     `).catch(err => logger.warn('Silent catch warning:', err.message));
 
+    await query(`
+      CREATE TABLE IF NOT EXISTS bank_incentive_rules (
+        id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+        bank_id UUID NOT NULL REFERENCES banks(id) ON DELETE CASCADE,
+        target_type VARCHAR(20) NOT NULL DEFAULT 'FIXED' CHECK (target_type IN ('FIXED', 'SALARY_BASED')),
+        fixed_target INTEGER NOT NULL DEFAULT 0,
+        salary_divisor DECIMAL(12,2) NOT NULL DEFAULT 1000,
+        bonus_per_card DECIMAL(12,2) NOT NULL DEFAULT 0,
+        effective_from DATE NOT NULL,
+        effective_to DATE NOT NULL,
+        status VARCHAR(20) NOT NULL DEFAULT 'ACTIVE',
+        created_by UUID REFERENCES users(id),
+        created_at TIMESTAMPTZ DEFAULT NOW(),
+        updated_at TIMESTAMPTZ DEFAULT NOW(),
+        UNIQUE(bank_id, effective_from)
+      )
+    `).catch(err => logger.warn('Silent catch warning:', err.message));
+    await query(`CREATE INDEX IF NOT EXISTS idx_bank_incentive_rules_active ON bank_incentive_rules(bank_id, status, effective_from, effective_to)`).catch(err => logger.warn('Silent catch warning:', err.message));
+
     await query(`CREATE UNIQUE INDEX IF NOT EXISTS idx_emp_incentive_tx_bonus_rule ON employee_incentive_transactions(employee_id, bonus_rule_id) WHERE transaction_type = 'BONUS' AND bonus_rule_id IS NOT NULL;`).catch(err => logger.warn('Silent catch warning:', err.message));
     await query(`CREATE UNIQUE INDEX IF NOT EXISTS idx_emp_incentive_tx_app_id ON employee_incentive_transactions(application_id) WHERE application_id IS NOT NULL;`).catch(err => logger.warn('Silent catch warning:', err.message));
     await query(`CREATE UNIQUE INDEX IF NOT EXISTS idx_emp_bonus_tx_rule_emp ON employee_bonus_transactions(employee_id, bonus_rule_id);`).catch(err => logger.warn('Silent catch warning:', err.message));
@@ -3177,6 +3311,88 @@ async function ensureIncentiveSchema() {
     logger.warn(`Schema check warning: ${err.message}`);
   }
 }
+
+// ── BANK-WISE INCENTIVE RULES ──
+router.get('/bank-incentive-rules', async (req, res, next) => {
+  try {
+    await ensureIncentiveSchema();
+    const { bank_id, status } = req.query;
+    const params = [];
+    const conditions = [];
+    if (bank_id) {
+      params.push(bank_id);
+      conditions.push(`bir.bank_id = $${params.length}`);
+    }
+    if (status) {
+      params.push(status);
+      conditions.push(`bir.status = $${params.length}`);
+    }
+    const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
+    const { rows } = await query(`
+      SELECT bir.*, b.name AS bank_name, b.logo_url AS bank_logo, u.full_name AS created_by_name
+      FROM bank_incentive_rules bir
+      JOIN banks b ON b.id = bir.bank_id
+      LEFT JOIN users u ON u.id = bir.created_by
+      ${where}
+      ORDER BY bir.effective_from DESC, b.name ASC
+    `, params);
+    res.json({ success: true, count: rows.length, data: rows });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/bank-incentive-rules', async (req, res, next) => {
+  try {
+    await ensureIncentiveSchema();
+    if (!['SUPER_ADMIN', 'SUB_ADMIN'].includes(String(req.user?.role || '').toUpperCase())) {
+      return res.status(403).json({ success: false, message: 'Only Super Admin can configure bank incentive rules' });
+    }
+    const {
+      bank_id,
+      target_type = 'FIXED',
+      fixed_target = 0,
+      salary_divisor = 1000,
+      bonus_per_card,
+      effective_from,
+      effective_to
+    } = req.body;
+    const normalizedType = String(target_type).toUpperCase();
+    const target = Number(fixed_target);
+    const divisor = Number(salary_divisor);
+    const rate = Number(bonus_per_card);
+    if (!bank_id || !effective_from || !effective_to || !['FIXED', 'SALARY_BASED'].includes(normalizedType) || !Number.isFinite(rate) || rate < 0 || !Number.isFinite(target) || !Number.isInteger(target) || !Number.isFinite(divisor) || divisor <= 0) {
+      return res.status(400).json({ success: false, message: 'Please provide valid bank, target type, target settings, incentive rate and effective dates' });
+    }
+    if (effective_to < effective_from) {
+      return res.status(400).json({ success: false, message: 'Effective To date cannot be before Effective From date' });
+    }
+    if (normalizedType === 'FIXED' && target <= 0) {
+      return res.status(400).json({ success: false, message: 'Fixed monthly target must be greater than zero' });
+    }
+    const bankRes = await query(`SELECT id, name FROM banks WHERE id = $1 AND is_active = true`, [bank_id]);
+    if (!bankRes.rows.length) {
+      return res.status(404).json({ success: false, message: 'Active bank not found' });
+    }
+    const { rows } = await query(`
+      INSERT INTO bank_incentive_rules (bank_id, target_type, fixed_target, salary_divisor, bonus_per_card, effective_from, effective_to, status, created_by)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, 'ACTIVE', $8)
+      ON CONFLICT (bank_id, effective_from)
+      DO UPDATE SET
+        target_type = EXCLUDED.target_type,
+        fixed_target = EXCLUDED.fixed_target,
+        salary_divisor = EXCLUDED.salary_divisor,
+        bonus_per_card = EXCLUDED.bonus_per_card,
+        effective_to = EXCLUDED.effective_to,
+        status = 'ACTIVE',
+        updated_at = NOW()
+      RETURNING *
+    `, [bank_id, normalizedType, target, divisor, rate, effective_from, effective_to, req.user.id]);
+    res.json({ success: true, message: `${bankRes.rows[0].name} incentive rule saved successfully`, data: rows[0] });
+  } catch (err) {
+    next(err);
+  }
+});
 
 // ── 3. GET /api/v1/employees/bonus-rules — List & Filter Employee Bonus Rules ──
 router.get(['/bonus-rules', '/bonus-rules/all'], async (req, res, next) => {
