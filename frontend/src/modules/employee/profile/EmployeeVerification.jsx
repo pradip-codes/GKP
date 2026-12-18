@@ -228,9 +228,10 @@ export default function EmployeeVerification() {
         if (accepted) {
           setVerState(verifyRes.data.data);
           setActiveSection('documents');
-          alert('Joining terms accepted successfully.');
+          alert('✓ Step 1 completed: Joining terms accepted.');
 
-          navigate('/employee/kyc?step=2', { replace: true });
+          // No ?step= so the wizard resumes at the first incomplete step.
+          navigate('/employee/kyc', { replace: true });
         } else {
           alert('Acceptance was submitted, but verification status is not updated. Your checked terms have been retained. Please try again or contact HR.');
         }

@@ -669,9 +669,11 @@ router.get('/profile', async (req, res, next) => {
     const empCode = req.employee.employee_id || req.employee.emp_code;
     const empMobile = req.employee.mobile_number || req.employee.mobile;
 
-    // Try cache first (5 minute TTL)
+    // Try cache first (5 minute TTL). `?fresh=1` skips the cache read so the
+    // onboarding/KYC page always shows live statuses (admin approve/reject
+    // actions do not invalidate this cache).
     const cacheKey = `employee:profile:${empId}`;
-    const cached = await cache.get(cacheKey);
+    const cached = req.query.fresh ? null : await cache.get(cacheKey);
     if (cached) {
       logger.debug(`[Cache] Employee profile cache hit for empId: ${empId}`);
       return res.json({
@@ -972,9 +974,15 @@ router.post('/joining-form', async (req, res, next) => {
       )
       ON CONFLICT (employee_id) DO UPDATE SET
         full_name = EXCLUDED.full_name,
+        mobile_number = EXCLUDED.mobile_number,
+        whatsapp_number = EXCLUDED.whatsapp_number,
+        email_id = EXCLUDED.email_id,
         current_address = EXCLUDED.current_address,
+        bank_account_holder_name = EXCLUDED.bank_account_holder_name,
         bank_account_number = EXCLUDED.bank_account_number,
         ifsc_code = EXCLUDED.ifsc_code,
+        pan_number = COALESCE(EXCLUDED.pan_number, employee_joining_details.pan_number),
+        aadhaar_number = COALESCE(EXCLUDED.aadhaar_number, employee_joining_details.aadhaar_number),
         form_status = 'SUBMITTED',
         updated_at = NOW()
       RETURNING *`,
@@ -3823,9 +3831,9 @@ router.get('/verification-status', async (req, res, next) => {
   try {
     const empId = req.employee.id;
 
-    // Try cache first (5 minute TTL)
+    // Try cache first (5 minute TTL). `?fresh=1` skips the cache read (see /profile).
     const cacheKey = `employee:verification:${empId}`;
-    const cached = await cache.get(cacheKey);
+    const cached = req.query.fresh ? null : await cache.get(cacheKey);
     if (cached) {
       logger.debug(`[Cache] Verification status cache hit for empId: ${empId}`);
       return res.json({

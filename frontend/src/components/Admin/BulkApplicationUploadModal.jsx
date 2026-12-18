@@ -18,6 +18,7 @@ const STATUS_META = {
   not_found: { label: 'Not found', bg: '#FEF3C7', color: '#92400E' },
   missing_id: { label: 'No Application ID', bg: '#FEF3C7', color: '#92400E' },
   duplicate: { label: 'Duplicate row', bg: '#FEF3C7', color: '#92400E' },
+  ambiguous: { label: 'Bank no. on many apps', bg: '#FEE2E2', color: '#991B1B' },
   failed: { label: 'Failed', bg: '#FEE2E2', color: '#991B1B' }
 };
 
@@ -123,8 +124,9 @@ export default function BulkApplicationUploadModal({ isOpen, onClose, onUploaded
           <div>
             <h3 style={{ margin: 0, fontSize: 17, fontWeight: 800, color: '#101828' }}>Upload Bulk Application</h3>
             <p style={{ margin: '6px 0 0', fontSize: 12.5, color: '#667085', lineHeight: 1.5 }}>
-              Upload an Excel (.xlsx, .xls) or CSV file with an <strong>Application ID</strong> column. Each row is matched to the
-              application with that ID, and only the cells that have a value are updated — <strong>empty / NA cells never change anything</strong>.
+              Upload an Excel (.xlsx, .xls) or CSV file with an <strong>Application ID</strong> column, or the bank
+              <strong> application dump</strong> with its <strong>APPLICATION_REFERENCE_NUMBER</strong> column (matched to the
+              Bank Application Number / Bank Ref Number). Only the cells that have a value are updated — <strong>empty / NA cells never change anything</strong>.
             </p>
           </div>
           <button onClick={handleClose} disabled={busy} style={{ background: 'none', border: 'none', cursor: busy ? 'not-allowed' : 'pointer', color: '#667085', padding: 4 }} aria-label="Close">
@@ -161,8 +163,9 @@ export default function BulkApplicationUploadModal({ isOpen, onClose, onUploaded
               )}
             </div>
             <div style={{ fontSize: 11.5, color: '#667085', marginTop: 8, lineHeight: 1.5 }}>
-              Tip: export the applications, edit the stage / remark columns and upload the same file. Customer details,
-              product/bank, Status and amounts are never changed by this upload.
+              Tip: export the applications, edit the stage / remark columns and upload the same file. With the Application ID
+              file, customer details, product/bank, Status and amounts are never changed. With the bank dump, only the dump
+              columns (customer name, state, pin code, IPA / VKYC / KYC status, final decision, decline code, ...) are updated.
             </div>
           </>
         )}
@@ -198,11 +201,12 @@ export default function BulkApplicationUploadModal({ isOpen, onClose, onUploaded
               {result ? stat('Updated', report.updated, '#067647') : stat('Will update', report.to_update, '#175CD3')}
               {stat('No change', report.no_change)}
               {stat('Not found', report.not_found, report.not_found ? '#B54708' : undefined)}
+              {report.ambiguous ? stat('Ambiguous', report.ambiguous, '#B42318') : null}
               {result && report.failed ? stat('Failed', report.failed, '#B42318') : null}
             </div>
 
             <div style={{ fontSize: 12, color: '#475467', marginTop: 10, lineHeight: 1.6 }}>
-              <div><strong>Matched on:</strong> {report.id_column}</div>
+              <div><strong>Matched on:</strong> {report.id_column}{report.match_mode === 'bank_reference' ? ' → Bank Application Number / Bank Ref Number' : ''}</div>
               <div><strong>Columns that update the application:</strong> {(report.recognised_columns || []).map(c => c.header).join(', ') || '—'}</div>
               {(report.ignored_columns || []).length > 0 && (
                 <div><strong>Ignored columns</strong> (read-only or not recognised): {report.ignored_columns.join(', ')}</div>
@@ -221,7 +225,7 @@ export default function BulkApplicationUploadModal({ isOpen, onClose, onUploaded
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
                 <thead>
                   <tr style={{ background: '#F9FAFB', position: 'sticky', top: 0 }}>
-                    {['Row', 'Application ID', 'Result', 'Changes (old → new)'].map(h => (
+                    {['Row', report.match_mode === 'bank_reference' ? 'Bank Ref → Application' : 'Application ID', 'Result', 'Changes (old → new)'].map(h => (
                       <th key={h} style={{ textAlign: 'left', padding: '8px 10px', color: '#475467', fontWeight: 700, borderBottom: '1px solid #EAECF0' }}>{h}</th>
                     ))}
                   </tr>
@@ -234,7 +238,12 @@ export default function BulkApplicationUploadModal({ isOpen, onClose, onUploaded
                     return (
                       <tr key={r.row} style={{ borderBottom: '1px solid #F2F4F7', verticalAlign: 'top' }}>
                         <td style={{ padding: '8px 10px', color: '#667085' }}>{r.row}</td>
-                        <td style={{ padding: '8px 10px', fontWeight: 700, color: '#101828', whiteSpace: 'nowrap' }}>{r.application_id || '—'}</td>
+                        <td style={{ padding: '8px 10px', fontWeight: 700, color: '#101828', whiteSpace: 'nowrap' }}>
+                          {r.reference_number && r.reference_number !== r.application_id && (
+                            <div style={{ fontWeight: 500, color: '#667085', fontSize: 11 }}>{r.reference_number}</div>
+                          )}
+                          {r.application_id || '—'}
+                        </td>
                         <td style={{ padding: '8px 10px' }}>
                           <span style={{ padding: '3px 8px', borderRadius: 999, fontSize: 11, fontWeight: 700, background: meta.bg, color: meta.color, whiteSpace: 'nowrap' }}>{meta.label}</span>
                         </td>

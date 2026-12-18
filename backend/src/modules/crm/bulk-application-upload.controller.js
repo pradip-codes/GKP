@@ -85,6 +85,138 @@ const FIELDS = [
 const HEADER_TO_FIELD = new Map();
 FIELDS.forEach(f => f.headers.forEach(h => HEADER_TO_FIELD.set(h, f)));
 
+// ── Bank application DUMP (detected by an APPLICATION_REFERENCE_NUMBER column) ──
+// Each dump row is matched on bank_application_number OR bank_ref_number. Only
+// the columns below are read; every other dump column is ignored. Empty cells
+// never change the stored value. `tables` limits where a value is written
+// (default: applications + physical_application_details where the column exists).
+const DUMP_ID_HEADERS = ['applicationreferencenumber', 'applicationrefnumber', 'applicationrefno'];
+const APP_ONLY = ['applications'];
+const DUMP_FIELDS = [
+  { label: 'Creation Date Time', columns: ['created_at'], headers: ['creationdatetime', 'creationdate'], type: 'datetime', tables: APP_ONLY },
+  { label: 'Customer Type', columns: ['customer_type'], headers: ['customertype'], tables: APP_ONLY },
+  { label: 'Customer Name', columns: ['customer_name'], headers: ['customername'] },
+  { label: 'State', columns: ['state'], headers: ['state'] },
+  { label: 'Pin Code', columns: ['pincode'], headers: ['pincode'] },
+  { label: 'SM Code', columns: ['sm_code'], headers: ['smcode'], tables: APP_ONLY },
+  { label: 'LC1 Code', columns: ['lc1_code'], headers: ['lc1code'], tables: APP_ONLY },
+  { label: 'LC2 Code', columns: ['lc2_code'], headers: ['lc2code'], tables: APP_ONLY },
+  { label: 'LG Code', columns: ['lg_code'], headers: ['lgcode'], tables: APP_ONLY },
+  { label: 'Variable Value', columns: ['variable_value'], headers: ['variablevalue'], tables: APP_ONLY },
+  { label: 'IPA Status → IPA Stage', columns: ['ipa_stage'], headers: ['ipastatus'] },
+  { label: 'DAP Final Flag', columns: ['dap_final_flag'], headers: ['dapfinalflag'], tables: APP_ONLY },
+  { label: 'IDCOM Status', columns: ['idcom_status'], headers: ['idcomstatus'], tables: APP_ONLY },
+  { label: 'VKYC Status → VKYC Stage', columns: ['vkyc_stage'], headers: ['vkycstatus'] },
+  { label: 'VKYC Consent Date', columns: ['vkyc_consent_date'], headers: ['vkycconsentdate'], type: 'datetime', tables: APP_ONLY },
+  { label: 'VKYC Expiry Date', columns: ['vkyc_expiry_date'], headers: ['vkycexpirydate'], type: 'datetime', tables: APP_ONLY },
+  // vkyc_url is kept in step: the application panels read the VKYC link from it.
+  { label: 'Capture Link → VKYC Link', columns: ['vkyc_link', 'vkyc_url'], headers: ['capturelink'], type: 'url' },
+  { label: 'Promo Code', columns: ['promo_code'], headers: ['promocode'], tables: APP_ONLY },
+  { label: 'Product Code', columns: ['product_code'], headers: ['productcode'], tables: APP_ONLY },
+  { label: 'Final Decision → Final Status', columns: ['final_status'], headers: ['finaldecision'] },
+  { label: 'Final Decision Date', columns: ['final_decision_date'], headers: ['finaldecisiondate'], type: 'datetime', tables: APP_ONLY },
+  { label: 'Current Stage', columns: ['current_stage'], headers: ['currentstage'], tables: APP_ONLY },
+  { label: 'Decline Code', columns: ['decline_code'], headers: ['declinecode'] },
+  { label: 'Decline Description → Decline Reason', columns: ['decline_reason'], headers: ['declinedescription'] },
+  { label: 'Company Name', columns: ['company_name'], headers: ['companyname'] },
+  { label: 'BKYC Status Reason', columns: ['bkyc_status_reason'], headers: ['bkycstatusreason'], tables: APP_ONLY },
+  { label: 'KYC Status', columns: ['kyc_status'], headers: ['kycstatus'], tables: APP_ONLY },
+  { label: 'Decision Month', columns: ['decision_month'], headers: ['decisionmonth'], tables: APP_ONLY },
+  { label: 'Product Description', columns: ['product_description'], headers: ['productdes', 'productdesc', 'productdescription'], tables: APP_ONLY },
+  { label: 'Card Type', columns: ['card_type'], headers: ['cardtype'], tables: APP_ONLY },
+  // Existing stage column whose options include "V+ active", "Transaction active", ...
+  { label: 'Card Activation Status → Card Activation Stage', columns: ['card_activation_stage'], headers: ['cardactivationstatus', 'cardactivationstaus'] },
+  { label: 'Application No', columns: ['application_no'], headers: ['applicationno'], tables: APP_ONLY },
+  { label: 'Source Channel', columns: ['source_channel'], headers: ['sourcechannel'], tables: APP_ONLY },
+  { label: 'Merged Defect Codes', columns: ['merged_defect_codes'], headers: ['mergeddefectcodes'], tables: APP_ONLY },
+  { label: 'Final DAP', columns: ['final_dap'], headers: ['finaldap'], tables: APP_ONLY },
+  { label: 'Submission Date', columns: ['submission_date'], headers: ['submissiondate'], type: 'datetime', tables: APP_ONLY },
+  { label: 'Decision Filler 3', columns: ['decision_filler_3'], headers: ['decisionfiller3'], tables: APP_ONLY },
+];
+const DUMP_HEADER_TO_FIELD = new Map();
+DUMP_FIELDS.forEach(f => f.headers.forEach(h => DUMP_HEADER_TO_FIELD.set(h, f)));
+
+// Make sure the dump-only columns exist (same as the boot migration), once per process.
+let dumpColumnsReady = null;
+const ensureDumpColumns = () => {
+  if (!dumpColumnsReady) {
+    const migrate = require('../../database/migrations/migrate_application_dump_columns.js');
+    dumpColumnsReady = migrate().catch((err) => {
+      dumpColumnsReady = null;
+      logger.warn('[BULK APP UPLOAD] Could not ensure dump columns:', err.message);
+    });
+  }
+  return dumpColumnsReady;
+};
+
+const MONTHS = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, sept: 9, oct: 10, nov: 11, dec: 12 };
+
+/**
+ * Parse a bank date / date-time into an ISO string in IST (+05:30).
+ * Accepts YYYY-MM-DD[ HH:mm[:ss]], DD/MM/YYYY[ HH:mm[:ss]], DD-MMM-YYYY[ HH:mm[:ss]]
+ * (2- or 4-digit year), optional AM/PM, and Excel serial numbers.
+ */
+function parseDateTimeValue(raw) {
+  const s = String(raw).trim().replace(/\s+/g, ' ');
+  // Full ISO timestamp with its own timezone (Z / +hh:mm): keep that instant.
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})$/i.test(s)) {
+    const t = new Date(s);
+    return Number.isNaN(t.getTime()) ? null : t.toISOString();
+  }
+  let y; let mo; let d; let rest = '';
+  let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](.*))?$/);
+  if (m) {
+    [, y, mo, d, rest = ''] = m;
+  } else if ((m = s.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})(?: (.*))?$/))) {
+    [, d, mo, y, rest = ''] = m; // DD/MM/YYYY (Indian format)
+  } else if ((m = s.match(/^(\d{1,2})[ /.-]([A-Za-z]{3,9})[ /.-](\d{2,4})(?: (.*))?$/))) {
+    [, d, mo, y, rest = ''] = m;
+    mo = MONTHS[mo.toLowerCase()] || MONTHS[mo.toLowerCase().slice(0, 3)];
+    if (!mo) return null;
+  } else if (/^\d{5}(\.\d+)?$/.test(s)) {
+    const ms = Math.round((Number(s) - 25569) * 86400 * 1000); // Excel serial → wall clock
+    const dt = new Date(ms);
+    if (Number.isNaN(dt.getTime())) return null;
+    const iso = dt.toISOString();
+    return `${iso.slice(0, 10)}T${iso.slice(11, 19)}+05:30`;
+  } else {
+    return null;
+  }
+  y = Number(y); mo = Number(mo); d = Number(d);
+  if (y < 100) y += 2000;
+
+  let hh = 0; let mi = 0; let ss = 0;
+  rest = String(rest).trim();
+  if (rest) {
+    const t = rest.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?(?:\.\d+)?(?:\s*(AM|PM))?(?:\s*(?:Z|[+-]\d{2}:?\d{2}|IST))?$/i);
+    if (!t) return null;
+    hh = Number(t[1]); mi = Number(t[2]); ss = Number(t[3] || 0);
+    if (t[4]) {
+      if (hh < 1 || hh > 12) return null;
+      if (t[4].toUpperCase() === 'PM' && hh !== 12) hh += 12;
+      if (t[4].toUpperCase() === 'AM' && hh === 12) hh = 0;
+    }
+    if (hh > 23 || mi > 59 || ss > 59) return null;
+  }
+  const pad = (n) => String(n).padStart(2, '0');
+  const date = `${y}-${pad(mo)}-${pad(d)}`;
+  const check = new Date(`${date}T00:00:00Z`);
+  if (Number.isNaN(check.getTime()) || check.toISOString().slice(0, 10) !== date) return null;
+  return `${date}T${pad(hh)}:${pad(mi)}:${pad(ss)}+05:30`;
+}
+
+// Show a stored/parsed timestamp as IST "YYYY-MM-DD HH:mm:ss".
+const formatIst = (v) => {
+  if (v === null || v === undefined || v === '') return '';
+  const t = new Date(v).getTime();
+  if (Number.isNaN(t)) return String(v);
+  return new Date(t + 330 * 60000).toISOString().slice(0, 19).replace('T', ' ');
+};
+const sameInstant = (a, b) => {
+  if (a === null || a === undefined || a === '') return false;
+  return Math.floor(new Date(a).getTime() / 1000) === Math.floor(new Date(b).getTime() / 1000);
+};
+
 function parseDateValue(raw) {
   const s = String(raw).trim();
   let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
@@ -127,13 +259,27 @@ const bulkUploadApplications = async (req, res) => {
     // ── Header analysis ────────────────────────────────────────────────────
     const headers = matrix[0].map(h => String(h ?? '').trim());
     let idIndex = -1;
-    for (const key of ID_HEADERS) {
+
+    // A bank dump carries APPLICATION_REFERENCE_NUMBER: match rows on the bank
+    // application / reference number and read only the dump columns.
+    for (const key of DUMP_ID_HEADERS) {
       idIndex = headers.findIndex(h => normalizeHeader(h) === key);
       if (idIndex !== -1) break;
     }
-    if (idIndex === -1) {
-      return error(res, 'No "Application ID" column found. Add a column named "Application ID" (or "Application No") with values like APP2026121542502.', 400);
+    const isDump = idIndex !== -1;
+    const headerToField = isDump ? DUMP_HEADER_TO_FIELD : HEADER_TO_FIELD;
+
+    if (!isDump) {
+      for (const key of ID_HEADERS) {
+        idIndex = headers.findIndex(h => normalizeHeader(h) === key);
+        if (idIndex !== -1) break;
+      }
     }
+    if (idIndex === -1) {
+      return error(res, 'No "Application ID" or "APPLICATION_REFERENCE_NUMBER" column found. Add a column named "Application ID" (our ID, e.g. APP2026121542502) or upload the bank dump with its APPLICATION_REFERENCE_NUMBER column.', 400);
+    }
+
+    if (isDump) await ensureDumpColumns();
 
     const { rows: colRows } = await query(
       `SELECT table_name, column_name, data_type, character_maximum_length
@@ -149,8 +295,9 @@ const bulkUploadApplications = async (req, res) => {
     const usedFields = new Set();
     headers.forEach((h, idx) => {
       if (idx === idIndex || !h) return;
-      const field = HEADER_TO_FIELD.get(normalizeHeader(stripBankPrefix(h)));
-      const storable = field && field.columns.some(c => tableCols.applications.has(c) || tableCols.physical_application_details.has(c));
+      const field = headerToField.get(normalizeHeader(isDump ? h : stripBankPrefix(h)));
+      const fieldTables = field?.tables || ['applications', 'physical_application_details'];
+      const storable = field && field.columns.some(c => fieldTables.some(t => tableCols[t].has(c)));
       if (field && storable && !usedFields.has(field.label)) {
         usedFields.add(field.label);
         recognised.push({ index: idx, header: h, field });
@@ -159,7 +306,9 @@ const bulkUploadApplications = async (req, res) => {
       }
     });
     if (!recognised.length) {
-      return error(res, 'No updatable columns found in the file. Use the column names from the Export file (e.g. "KYC Stage", "Final Status", "Bank Remark").', 400);
+      return error(res, isDump
+        ? 'No updatable dump columns found in the file (e.g. CUSTOMER_NAME, IPA_STATUS, VKYC_STATUS, FINAL_DECISION).'
+        : 'No updatable columns found in the file. Use the column names from the Export file (e.g. "KYC Stage", "Final Status", "Bank Remark").', 400);
     }
 
     // ── Rows → application ids ──────────────────────────────────────────────
@@ -177,8 +326,39 @@ const bulkUploadApplications = async (req, res) => {
 
     const keys = [...new Set(parsed.map(r => r.appId).filter(Boolean).map(s => s.toLowerCase()))];
     const appByKey = new Map();
+    const ambiguousKeys = new Map(); // key -> number of applications sharing it
     const current = new Map();
-    if (keys.length) {
+    if (keys.length && isDump) {
+      const { rows } = await query(
+        `SELECT a.id,
+                COALESCE(NULLIF(a.app_number, ''), NULLIF(a.application_number, ''), a.id::text) AS display_id,
+                LOWER(TRIM(COALESCE(a.bank_application_number, ''))) AS k_bankapp,
+                LOWER(TRIM(COALESCE(a.bank_ref_number, ''))) AS k_bankref,
+                to_jsonb(a) AS a_row,
+                to_jsonb(pad) AS pad_row
+         FROM applications a
+         LEFT JOIN physical_application_details pad ON pad.application_id = a.id
+         WHERE LOWER(TRIM(COALESCE(a.bank_application_number, ''))) = ANY($1::text[])
+            OR LOWER(TRIM(COALESCE(a.bank_ref_number, ''))) = ANY($1::text[])`,
+        [keys]
+      );
+      // bank_application_number wins over bank_ref_number; a number shared by
+      // several applications is never guessed.
+      const byBankApp = new Map();
+      const byBankRef = new Map();
+      const add = (map, k, r) => { if (!k) return; if (!map.has(k)) map.set(k, new Map()); map.get(k).set(r.id, r); };
+      rows.forEach(r => {
+        add(byBankApp, r.k_bankapp, r);
+        add(byBankRef, r.k_bankref, r);
+        current.set(r.id, r);
+      });
+      keys.forEach(k => {
+        const hits = byBankApp.get(k) || byBankRef.get(k);
+        if (!hits) return;
+        if (hits.size === 1) appByKey.set(k, [...hits.values()][0]);
+        else ambiguousKeys.set(k, hits.size);
+      });
+    } else if (keys.length) {
       const { rows } = await query(
         `SELECT a.id,
                 COALESCE(NULLIF(a.app_number, ''), NULLIF(a.application_number, ''), a.id::text) AS display_id,
@@ -203,13 +383,21 @@ const bulkUploadApplications = async (req, res) => {
     // ── Build the plan per row ──────────────────────────────────────────────
     const seen = new Map();
     const report = [];
-    const counts = { total_rows: parsed.length, matched: 0, not_found: 0, missing_id: 0, duplicate: 0, to_update: 0, no_change: 0, updated: 0, failed: 0 };
+    const counts = { total_rows: parsed.length, matched: 0, not_found: 0, missing_id: 0, duplicate: 0, ambiguous: 0, to_update: 0, no_change: 0, updated: 0, failed: 0 };
 
     for (const r of parsed) {
       const entry = { row: r.rowNumber, application_id: r.appId || '', status: '', changes: [], errors: [] };
+      if (isDump) entry.reference_number = r.appId || '';
       report.push(entry);
 
       if (!r.appId) { entry.status = 'missing_id'; counts.missing_id++; continue; }
+      const sharedBy = ambiguousKeys.get(r.appId.toLowerCase());
+      if (sharedBy) {
+        entry.status = 'ambiguous';
+        entry.errors.push(`${sharedBy} applications have this bank reference number — not updated. Fix the duplicate bank number first.`);
+        counts.ambiguous++;
+        continue;
+      }
       const app = appByKey.get(r.appId.toLowerCase());
       if (!app) { entry.status = 'not_found'; counts.not_found++; continue; }
       counts.matched++;
@@ -240,11 +428,16 @@ const bulkUploadApplications = async (req, res) => {
           if (!iso) { entry.errors.push(`${field.label}: "${value}" is not a valid date (use DD/MM/YYYY or YYYY-MM-DD) — skipped.`); continue; }
           value = iso;
         }
+        if (field.type === 'datetime') {
+          const iso = parseDateTimeValue(value);
+          if (!iso) { entry.errors.push(`${field.label}: "${value}" is not a valid date/time (use DD/MM/YYYY HH:mm or YYYY-MM-DD HH:mm) — skipped.`); continue; }
+          value = iso;
+        }
 
         let tooLong = false;
         const targets = [];
         for (const col of field.columns) {
-          for (const table of ['applications', 'physical_application_details']) {
+          for (const table of (field.tables || ['applications', 'physical_application_details'])) {
             if (table === 'physical_application_details' && !padRow) continue;
             const meta = tableCols[table].get(col);
             if (!meta) continue;
@@ -255,21 +448,29 @@ const bulkUploadApplications = async (req, res) => {
         if (tooLong) { entry.errors.push(`${field.label}: value is longer than ${tooLong} characters — skipped.`); continue; }
         if (!targets.length) continue;
 
-        const oldPrimary = padRow && cellValue(padRow[field.columns[0]]) !== null
+        const usesPad = !field.tables || field.tables.includes('physical_application_details');
+        const oldPrimary = usesPad && padRow && cellValue(padRow[field.columns[0]]) !== null
           ? padRow[field.columns[0]]
           : aRow[field.columns[0]];
         const differs = targets.some(({ table, col }) => {
           const src = table === 'applications' ? aRow : padRow;
+          if (field.type === 'datetime') return !sameInstant(src[col], value);
           const oldVal = field.type === 'date' && src[col] ? String(src[col]).slice(0, 10) : src[col];
           return !sameValue(oldVal, value);
         });
         if (!differs) continue;
 
         targets.forEach(({ table, col }) => { sets[table][col] = value; });
+        const show = (v) => {
+          if (v === null || v === undefined) return '';
+          if (field.type === 'datetime') return formatIst(v);
+          if (field.type === 'date') return String(v).slice(0, 10);
+          return String(v);
+        };
         entry.changes.push({
           field: field.label,
-          old: oldPrimary === null || oldPrimary === undefined ? '' : String(field.type === 'date' ? String(oldPrimary).slice(0, 10) : oldPrimary),
-          new: value
+          old: show(oldPrimary),
+          new: show(value)
         });
       }
 
@@ -321,12 +522,13 @@ const bulkUploadApplications = async (req, res) => {
     report.forEach(e => { delete e._sets; delete e._appId; });
 
     const message = mode === 'apply'
-      ? `${counts.updated} application(s) updated, ${counts.no_change} unchanged, ${counts.not_found} not found${counts.failed ? `, ${counts.failed} failed` : ''}.`
-      : `Preview: ${counts.to_update} application(s) will be updated, ${counts.no_change} unchanged, ${counts.not_found} not found.`;
+      ? `${counts.updated} application(s) updated, ${counts.no_change} unchanged, ${counts.not_found} not found${counts.ambiguous ? `, ${counts.ambiguous} ambiguous` : ''}${counts.failed ? `, ${counts.failed} failed` : ''}.`
+      : `Preview: ${counts.to_update} application(s) will be updated, ${counts.no_change} unchanged, ${counts.not_found} not found${counts.ambiguous ? `, ${counts.ambiguous} ambiguous` : ''}.`;
 
     return success(res, {
       mode,
       ...counts,
+      match_mode: isDump ? 'bank_reference' : 'application_id',
       id_column: headers[idIndex],
       recognised_columns: recognised.map(r => ({ header: r.header, field: r.field.label })),
       ignored_columns: ignored,
@@ -339,4 +541,4 @@ const bulkUploadApplications = async (req, res) => {
   }
 };
 
-module.exports = { bulkUploadApplications, FIELDS, parseDateValue, stripBankPrefix, cellValue };
+module.exports = { bulkUploadApplications, FIELDS, DUMP_FIELDS, parseDateValue, parseDateTimeValue, stripBankPrefix, cellValue };

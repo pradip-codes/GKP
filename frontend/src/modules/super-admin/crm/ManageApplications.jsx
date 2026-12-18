@@ -77,6 +77,8 @@ export default function ManageApplications() {
   const [applications, setApplications] = useState([]);
   const [loading, setLoading] = useState(true);
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
+  // null = export by filters (top button); array = export only these ticked rows
+  const [exportSelectedIds, setExportSelectedIds] = useState(null);
   const [isHdfcUploadOpen, setIsHdfcUploadOpen] = useState(false);
   const [isBulkUploadOpen, setIsBulkUploadOpen] = useState(false);
   const [page, setPage] = useState(1);
@@ -485,11 +487,18 @@ export default function ManageApplications() {
   };
 
   // Select all checkboxes
+  // Header checkbox selects / clears every application currently shown in the
+  // table, keeping any rows already ticked on other pages or searches.
+  const visibleAppIds = (Array.isArray(applications) ? applications : []).map(a => a.id);
+  const allVisibleSelected = visibleAppIds.length > 0 && visibleAppIds.every(id => selectedAppIds.includes(id));
+  const someVisibleSelected = !allVisibleSelected && visibleAppIds.some(id => selectedAppIds.includes(id));
+
   const toggleSelectAll = (e) => {
     if (e.target.checked) {
-      setSelectedAppIds(applications.map(a => a.id));
+      setSelectedAppIds(prev => Array.from(new Set([...(Array.isArray(prev) ? prev : []), ...visibleAppIds])));
     } else {
-      setSelectedAppIds([]);
+      const visible = new Set(visibleAppIds);
+      setSelectedAppIds(prev => (Array.isArray(prev) ? prev : []).filter(id => !visible.has(id)));
     }
   };
 
@@ -651,7 +660,7 @@ export default function ManageApplications() {
 
           {canExport && (
           <button 
-            onClick={() => setIsExportModalOpen(true)}
+            onClick={() => { setExportSelectedIds(null); setIsExportModalOpen(true); }}
             style={{
               padding: '9px 16px', borderRadius: '10px', background: C.card, color: C.text,
               border: `1px solid ${C.border}`, fontSize: '13px', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px'
@@ -1020,7 +1029,7 @@ export default function ManageApplications() {
           <span style={{ fontSize: '13px', fontWeight: 800 }}>{selectedAppIds.length} Application(s) Selected</span>
           <div style={{ display: 'flex', gap: '8px' }}>
             {canExport && (
-            <button onClick={() => setIsExportModalOpen(true)} style={{ padding: '6px 12px', borderRadius: '8px', background: 'rgba(255,255,255,0.15)', color: '#fff', fontSize: '12px', fontWeight: 700, border: 'none', cursor: 'pointer' }}>
+            <button onClick={() => { setExportSelectedIds([...selectedAppIds]); setIsExportModalOpen(true); }} style={{ padding: '6px 12px', borderRadius: '8px', background: 'rgba(255,255,255,0.15)', color: '#fff', fontSize: '12px', fontWeight: 700, border: 'none', cursor: 'pointer' }}>
               Export Selected
             </button>
             )}
@@ -1048,7 +1057,13 @@ export default function ManageApplications() {
               <thead>
                 <tr style={{ background: C.bgSecondary, borderBottom: `1px solid ${C.border}`, textAlign: 'left', color: C.textLight, fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
                   <th style={{ padding: '14px 16px', width: '40px' }}>
-                    <input type="checkbox" onChange={toggleSelectAll} checked={selectedAppIds.length === applications.length && applications.length > 0} />
+                    <input
+                      type="checkbox"
+                      aria-label="Select all applications on this page"
+                      onChange={toggleSelectAll}
+                      checked={allVisibleSelected}
+                      ref={(el) => { if (el) el.indeterminate = someVisibleSelected; }}
+                    />
                   </th>
                   <th style={{ padding: '14px 16px' }}>App ID &amp; Date</th>
                   {isRemarkOperatorUser ? (
@@ -1660,8 +1675,9 @@ export default function ManageApplications() {
       {isExportModalOpen && (
         <ExportApplicationsModal
           isOpen={isExportModalOpen}
-          onClose={() => setIsExportModalOpen(false)}
+          onClose={() => { setIsExportModalOpen(false); setExportSelectedIds(null); }}
           defaultApplications={applications}
+          selectedIds={exportSelectedIds}
           initialBank={bankFilter}
           banksList={banksList}
         />

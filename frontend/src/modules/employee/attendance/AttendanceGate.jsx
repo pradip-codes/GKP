@@ -367,13 +367,21 @@ export default function AttendanceGate({ children }) {
   // Block browser back / URL typing: if user tries to manually navigate away while locked,
   // ensure we intercept and keep them on attendance route.
   // Onboarding routes are exempt so new employees can finish onboarding first.
+  // Employees still in ONBOARDING (selected by HR, KYC not yet approved) see
+  // only the KYC process, so they are sent there instead of the check-in.
+  const isOnboardingAccount =
+    ['EMPLOYEE', 'CANDIDATE'].includes((user?.role || '').toUpperCase()) &&
+    String(user?.employee_status || '').toUpperCase() === 'ONBOARDING' &&
+    !user?.is_candidate_pending_onboarding;
+
   useEffect(() => {
     if (dayState !== 'LOADING' && dayState !== 'UNLOCKED' && isEmployee && !isOnboardingPath) {
-      if (location.pathname !== '/employee/attendance') {
-        navigate('/employee/attendance', { replace: true });
+      const target = isOnboardingAccount ? '/employee/kyc' : '/employee/attendance';
+      if (location.pathname !== target) {
+        navigate(target, { replace: true });
       }
     }
-  }, [dayState, location.pathname, navigate, isEmployee, isOnboardingPath]);
+  }, [dayState, location.pathname, navigate, isEmployee, isOnboardingPath, isOnboardingAccount]);
 
   const handleCheckInDone = async () => {
     await fetchStatus();

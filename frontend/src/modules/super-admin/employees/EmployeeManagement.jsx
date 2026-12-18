@@ -19,8 +19,23 @@ import {
   normalizeDocumentType, 
   isVideoDocument, 
   isBankDocument, 
-  isFaceBiometricDocument 
+  isFaceBiometricDocument,
+  isAadhaarDocument,
+  isPanDocument
 } from '../../../constants/documentTypes';
+
+// Documents collected in the employee onboarding KYC process. The employee
+// details drawer shows only these (the face reference has its own tab).
+const KYC_TRACKED_DOCS = [
+  { key: 'pan', name: 'PAN Card' },
+  { key: 'aadhaar', name: 'Aadhaar Card' },
+  { key: 'bank', name: 'Bank Account Proof' },
+  { key: 'terms_video', name: 'Terms Agreement Video (Video KYC)' }
+];
+
+const isKycDocumentType = (type) =>
+  isPanDocument(type) || isAadhaarDocument(type) || isBankDocument(type) ||
+  isVideoDocument(type) || isFaceBiometricDocument(type);
 
 const EmployeeReferralManagement = lazy(() => import('../../referrals/EmployeeReferralManagement'));
 const HRPayslipRequests = lazy(() => import('../../hr/HRPayslipRequests'));
@@ -5139,6 +5154,8 @@ Generated On        : ${new Date().toLocaleString()}
                       const seenTypes = new Set();
                       (emp360Data.documents || []).forEach(doc => {
                         const typeKey = (doc.document_type || '').toLowerCase().trim();
+                        // Only documents collected in the employee KYC process.
+                        if (!isKycDocumentType(typeKey)) return;
                         if (typeKey && !seenTypes.has(typeKey)) {
                           seenTypes.add(typeKey);
                           uniqueDocs.push(doc);
@@ -7284,22 +7301,12 @@ Generated On        : ${new Date().toLocaleString()}
                           <FaFileAlt style={{ color: C.teal }} /> Required Documents Inspection
                         </span>
                         <span style={{ fontSize: '11.5px', color: C.teal, fontWeight: 900, background: `${C.teal}15`, padding: '3px 10px', borderRadius: '12px' }}>
-                          9 Tracked Documents
+                          {KYC_TRACKED_DOCS.length} KYC Documents
                         </span>
                       </div>
 
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                        {[
-                          { key: 'aadhaar', name: 'Aadhaar Card (Front & Back)' },
-                          { key: 'pan', name: 'PAN Card' },
-                          { key: 'bank', name: 'Bank Passbook / Cheque' },
-                          { key: 'photo', name: 'Profile Photograph' },
-                          { key: 'offer_letter', name: 'Signed Offer Letter' },
-                          { key: 'resume', name: 'Resume / Curriculum Vitae' },
-                          { key: 'education_certificate', name: 'Highest Education Certificate' },
-                          { key: 'experience_letter', name: 'Experience / Relieving Letter' },
-                          { key: 'terms_video', name: 'Terms Agreement Video Declaration' }
-                        ].map((docItem) => {
+                        {KYC_TRACKED_DOCS.map((docItem) => {
                           const docInfo = docStatuses[docItem.key] || { status: 'Not Uploaded', reason: '', url: null };
                           const isRejectingThis = rejectingDocKey === docItem.key;
                           const statusUpper = (docInfo.status || 'Not Uploaded').toUpperCase();
