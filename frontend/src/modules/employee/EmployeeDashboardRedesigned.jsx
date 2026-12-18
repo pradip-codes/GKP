@@ -210,6 +210,7 @@ export default function EmployeeDashboardRedesigned() {
   const [pendingContestAnnouncements, setPendingContestAnnouncements] = useState([]);
   const [contestAckChecks, setContestAckChecks] = useState({});
   const [contestAckSubmitting, setContestAckSubmitting] = useState({});
+  const [expandedContestRules, setExpandedContestRules] = useState({});
 
   // Fetch real, unacknowledged contest announcements
   useEffect(() => {
@@ -951,6 +952,16 @@ export default function EmployeeDashboardRedesigned() {
         {pendingContestAnnouncements.slice(0, 1).map(contest => {
           const checks = contestAckChecks[contest.id] || {};
           const submitting = contestAckSubmitting[contest.id];
+          const showAllRules = !!expandedContestRules[contest.id];
+          const apiOrigin = getApiV1Url().replace(/\/api\/v1\/?$/, '');
+          const posterUrl = contest.poster_url
+            ? (contest.poster_url.startsWith('/uploads/') ? `${apiOrigin}${contest.poster_url}` : contest.poster_url)
+            : null;
+          const contestRules = String(contest.description || '')
+            .split(/\r?\n/)
+            .map(r => r.trim())
+            .filter(Boolean);
+          const visibleRules = showAllRules ? contestRules : contestRules.slice(0, 2);
 
           return (
             <div
@@ -1106,9 +1117,68 @@ export default function EmployeeDashboardRedesigned() {
                       lineHeight: 1.8,
                       color: isDark ? '#D1D5DB' : '#475569',
                       whiteSpace: 'pre-wrap',
-                      marginBottom: '22px'
+                      marginBottom: '18px'
                     }}>
-                      {contest.description}
+                      {visibleRules.join('\n')}
+                      {contestRules.length > 2 && (
+                        <div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setExpandedContestRules(prev => ({
+                                ...prev,
+                                [contest.id]: !prev[contest.id]
+                              }))
+                            }
+                            style={{
+                              border: 'none',
+                              background: 'transparent',
+                              color: '#16A34A',
+                              fontSize: '13px',
+                              fontWeight: 800,
+                              cursor: 'pointer',
+                              padding: '4px 0 0'
+                            }}
+                          >
+                            {showAllRules ? 'View Less...' : 'View More...'}
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* FULL CONTEST POSTER */}
+                  {posterUrl && (
+                    <div style={{ marginBottom: '20px' }}>
+                      <a
+                        href={posterUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title="Click to view full-size poster"
+                        style={{
+                          display: 'block',
+                          cursor: 'zoom-in',
+                          borderRadius: '14px',
+                          overflow: 'hidden',
+                          border: `1px solid ${isDark ? '#28543A' : '#E2E8F0'}`,
+                          background: isDark ? '#17251D' : '#F8FAFC'
+                        }}
+                      >
+                        <img
+                          src={posterUrl}
+                          alt={`${contest.title} Poster`}
+                          style={{
+                            display: 'block',
+                            width: '100%',
+                            height: 'auto',
+                            maxWidth: '100%',
+                            objectFit: 'contain'
+                          }}
+                        />
+                      </a>
+                      <div style={{ textAlign: 'center', fontSize: '11px', color: '#94A3B8', marginTop: '6px' }}>
+                        Click on the poster to view it in full size.
+                      </div>
                     </div>
                   )}
 

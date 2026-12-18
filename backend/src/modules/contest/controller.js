@@ -236,6 +236,7 @@ const listContests = async (req, res, next) => {
           target_banks: Array.isArray(c.target_banks) ? c.target_banks : [],
           target_bank_names: targetBankNames,
           image_url: getCloudFrontUrl(c.image_url),
+          poster_url: getCloudFrontUrl(c.poster_url),
           progress
         };
       })
@@ -275,6 +276,7 @@ const getContestById = async (req, res, next) => {
       target_banks: Array.isArray(contest.target_banks) ? contest.target_banks : [],
       target_bank_names: targetBankNames,
       image_url: getCloudFrontUrl(contest.image_url),
+      poster_url: getCloudFrontUrl(contest.poster_url),
       progress
     });
   } catch (err) {
@@ -332,6 +334,7 @@ const listPendingContestAnnouncements = async (req, res, next) => {
           .map((bid) => bankNameMap.get(String(bid).toLowerCase()))
           .filter(Boolean),
         image_url: getCloudFrontUrl(contest.image_url),
+        poster_url: getCloudFrontUrl(contest.poster_url),
         progress: await getEmployeeProgress(employeeId, contest)
       }))
     );
@@ -420,6 +423,20 @@ const acknowledgeContest = async (req, res, next) => {
   }
 };
 
+async function uploadContestMedia(file, folder) {
+  if (!file) return null;
+  if (process.env.AWS_S3_BUCKET && file.buffer) {
+    return uploadToS3(file.buffer, file.originalname, folder);
+  }
+  if (file.filename) {
+    return { url: `/uploads/contests/${file.filename}`, key: null };
+  }
+  if (process.env.NODE_ENV === 'production' && !process.env.AWS_S3_BUCKET) {
+    throw new Error('AWS S3 is not configured for contest media upload in production');
+  }
+  return null;
+}
+
 // POST /contests - Create Contest (Admin/SuperAdmin)
 const createContest = async (req, res, next) => {
   try {
@@ -446,14 +463,22 @@ const createContest = async (req, res, next) => {
 
     let image_url = req.body.image_url;
     let image_key = null;
+    let poster_url = req.body.poster_url || null;
+    let poster_key = null;
 
-    if (req.file) {
-      const isS3Configured = !!process.env.AWS_S3_BUCKET;
-      if (isS3Configured) {
-        const { url, key } = await uploadToS3(req.file.buffer, req.file.originalname, 'contests');
-        image_url = url;
-        image_key = key;
-      }
+    const bannerFile = req.files?.banner?.[0] || req.file;
+    const posterFile = req.files?.poster?.[0];
+
+    const uploadedBanner = await uploadContestMedia(bannerFile, 'contests');
+    if (uploadedBanner) {
+      image_url = uploadedBanner.url;
+      image_key = uploadedBanner.key;
+    }
+
+    const uploadedPoster = await uploadContestMedia(posterFile, 'contests/posters');
+    if (uploadedPoster) {
+      poster_url = uploadedPoster.url;
+      poster_key = uploadedPoster.key;
     }
 
     if (!image_url) {
@@ -462,11 +487,11 @@ const createContest = async (req, res, next) => {
 
     const { rows: [createdRow] } = await query(
       `INSERT INTO contests (
-        title, short_description, description, image_url, image_key,
+        title, short_description, description, image_url, image_key, poster_url, poster_key,
         contest_type, target_value, target_unit, reward_type, reward_value,
         start_date, end_date, department_id, eligible_employees, status, created_by,
         target_departments, target_banks
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17::text[], $18::uuid[])
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19::text[], $20::uuid[])
       RETURNING *`,
       [
         title,
@@ -474,6 +499,8 @@ const createContest = async (req, res, next) => {
         description || short_description || title,
         image_url,
         image_key,
+        poster_url,
+        poster_key,
         contest_type || 'credit_card',
         target_value ? parseFloat(target_value) : 50,
         target_unit || 'Approved Applications',
@@ -490,7 +517,11 @@ const createContest = async (req, res, next) => {
       ]
     );
 
-    return created(res, createdRow, 'Contest created successfully');
+    return created(res, {
+      ...createdRow,
+      image_url: getCloudFrontUrl(createdRow.image_url),
+      poster_url: getCloudFrontUrl(createdRow.poster_url)
+    }, 'Contest created successfully');
   } catch (err) {
     next(err);
   }
@@ -530,14 +561,22 @@ const updateContest = async (req, res, next) => {
 
     let image_url = req.body.image_url || existing.image_url;
     let image_key = existing.image_key;
+    let poster_url = req.body.poster_url || existing.poster_url;
+    let poster_key = existing.poster_key;
 
-    if (req.file) {
-      const isS3Configured = !!process.env.AWS_S3_BUCKET;
-      if (isS3Configured) {
-        const { url, key } = await uploadToS3(req.file.buffer, req.file.originalname, 'contests');
-        image_url = url;
-        image_key = key;
-      }
+    const bannerFile = req.files?.banner?.[0] || req.file;
+    const posterFile = req.files?.poster?.[0];
+
+    const uploadedBanner = await uploadContestMedia(bannerFile, 'contests');
+    if (uploadedBanner) {
+      image_url = uploadedBanner.url;
+      image_key = uploadedBanner.key;
+    }
+
+    const uploadedPoster = await uploadContestMedia(posterFile, 'contests/posters');
+    if (uploadedPoster) {
+      poster_url = uploadedPoster.url;
+      poster_key = uploadedPoster.key;
     }
 
     const { rows: [updatedRow] } = await query(
@@ -547,27 +586,31 @@ const updateContest = async (req, res, next) => {
         description = COALESCE($3, description),
         image_url = COALESCE($4, image_url),
         image_key = COALESCE($5, image_key),
-        contest_type = COALESCE($6, contest_type),
-        target_value = COALESCE($7, target_value),
-        target_unit = COALESCE($8, target_unit),
-        reward_type = COALESCE($9, reward_type),
-        reward_value = COALESCE($10, reward_value),
-        start_date = COALESCE($11, start_date),
-        end_date = COALESCE($12, end_date),
-        department_id = COALESCE($13, department_id),
-        eligible_employees = COALESCE($14, eligible_employees),
-        status = COALESCE($15, status),
-        updated_by = $16,
-        target_departments = $17::text[],
-        target_banks = $18::uuid[],
+        poster_url = COALESCE($6, poster_url),
+        poster_key = COALESCE($7, poster_key),
+        contest_type = COALESCE($8, contest_type),
+        target_value = COALESCE($9, target_value),
+        target_unit = COALESCE($10, target_unit),
+        reward_type = COALESCE($11, reward_type),
+        reward_value = COALESCE($12, reward_value),
+        start_date = COALESCE($13, start_date),
+        end_date = COALESCE($14, end_date),
+        department_id = COALESCE($15, department_id),
+        eligible_employees = COALESCE($16, eligible_employees),
+        status = COALESCE($17, status),
+        updated_by = $18,
+        target_departments = $19::text[],
+        target_banks = $20::uuid[],
         updated_at = NOW()
-      WHERE id = $19 RETURNING *`,
+      WHERE id = $21 RETURNING *`,
       [
         title,
         short_description,
         description,
         image_url,
         image_key,
+        poster_url,
+        poster_key,
         contest_type,
         target_value ? parseFloat(target_value) : existing.target_value,
         target_unit,
@@ -585,7 +628,11 @@ const updateContest = async (req, res, next) => {
       ]
     );
 
-    return success(res, updatedRow, 'Contest updated successfully');
+    return success(res, {
+      ...updatedRow,
+      image_url: getCloudFrontUrl(updatedRow.image_url),
+      poster_url: getCloudFrontUrl(updatedRow.poster_url)
+    }, 'Contest updated successfully');
   } catch (err) {
     next(err);
   }
