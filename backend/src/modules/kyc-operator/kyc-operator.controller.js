@@ -1,5 +1,6 @@
 const { query } = require('../../config/database');
 const logger = require('../../config/logger');
+const { hdfcDumpSelectSql } = require('../../utils/helpers/hdfcDump');
 
 /**
  * Controller: KYC Operator
@@ -412,7 +413,8 @@ const getKycApplicationById = async (req, res) => {
         (to_jsonb(a)->>'last_operator_code') as admin_code,
         p.name as product_name,
         b.name as bank_name,
-        COALESCE(e.employee_id, u.employee_id, e.full_name, 'Direct') as referred_by
+        COALESCE(e.employee_id, u.employee_id, e.full_name, 'Direct') as referred_by,
+        ${hdfcDumpSelectSql('a', 'COALESCE(a.bank_id, p.bank_id)')}
       FROM applications a
       LEFT JOIN physical_application_details pad ON pad.application_id = a.id
       LEFT JOIN products p ON p.id = a.product_id
