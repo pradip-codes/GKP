@@ -30,6 +30,12 @@ async function migrateContests() {
     )
   `);
 
+  await query(`
+    ALTER TABLE contests
+    ADD COLUMN IF NOT EXISTS target_departments TEXT[] DEFAULT '{}',
+    ADD COLUMN IF NOT EXISTS target_banks UUID[] DEFAULT '{}'
+  `);
+
   await query(`CREATE INDEX IF NOT EXISTS idx_contests_status ON contests(status)`);
   await query(`CREATE INDEX IF NOT EXISTS idx_contests_dates ON contests(start_date, end_date)`);
 

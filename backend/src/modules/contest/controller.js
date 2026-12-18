@@ -3,6 +3,140 @@ const { uploadToS3, getCloudFrontUrl } = require('../../services/aws/s3.service.
 const { success, created, error, notFound } = require('../../utils/response/response');
 const logger = require('../../config/logger');
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function parseStringArray(val) {
+  if (val === undefined || val === null) return [];
+  let arr = [];
+  if (Array.isArray(val)) {
+    arr = val;
+  } else if (typeof val === 'string') {
+    const trimmed = val.trim();
+    if (!trimmed) return [];
+    if (trimmed.startsWith('[')) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        if (Array.isArray(parsed)) arr = parsed;
+      } catch {
+        arr = trimmed.split(',');
+      }
+    } else {
+      arr = trimmed.split(',');
+    }
+  }
+  const seen = new Set();
+  const out = [];
+  for (const item of arr) {
+    const clean = String(item || '').trim();
+    if (!clean || clean.toLowerCase() === 'all') continue;
+    const key = clean.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      out.push(clean);
+    }
+  }
+  return out;
+}
+
+function parseUuidArray(val) {
+  return parseStringArray(val).filter((id) => UUID_RE.test(id));
+}
+
+function isAdminUser(user) {
+  const role = String(user?.role || '').toUpperCase();
+  return ['ADMIN', 'SUPER_ADMIN', 'SUB_ADMIN'].includes(role);
+}
+
+/**
+ * Resolve an employee's department and assigned bank IDs from:
+ * - employees.department (fallback users.department)
+ * - employee_bank_assignments
+ * - employee_bonus_rules (status = 'ACTIVE')
+ * - employee_task_commitments (bank_name matched against banks)
+ */
+async function getEmployeeTargetingProfile(userId) {
+  if (!userId) return { employeeId: null, department: '', bankIds: [] };
+  try {
+    const { rows: [emp] } = await query(
+      `SELECT e.id, COALESCE(NULLIF(TRIM(e.department), ''), NULLIF(TRIM(u.department), ''), '') AS department
+       FROM employees e
+       LEFT JOIN users u ON u.id = e.user_id
+       WHERE e.user_id = $1
+         AND COALESCE(e.employee_status, 'ACTIVE') <> 'TERMINATED'
+       ORDER BY e.created_at DESC
+       LIMIT 1`,
+      [userId]
+    );
+
+    let department = emp?.department || '';
+    if (!emp) {
+      const { rows: [uRow] } = await query(`SELECT department FROM users WHERE id = $1 LIMIT 1`, [userId]).catch(() => ({ rows: [] }));
+      department = String(uRow?.department || '').trim();
+      return { employeeId: null, department, bankIds: [] };
+    }
+
+    const [assignedRes, bonusRes, commitRes] = await Promise.all([
+      query(`SELECT bank_id FROM employee_bank_assignments WHERE employee_id = $1`, [emp.id]).catch(() => ({ rows: [] })),
+      query(`SELECT bank_id FROM employee_bonus_rules WHERE employee_id = $1 AND status = 'ACTIVE'`, [emp.id]).catch(() => ({ rows: [] })),
+      query(
+        `SELECT DISTINCT b.id AS bank_id
+         FROM employee_task_commitments c
+         JOIN banks b
+           ON LOWER(TRIM(b.name)) = LOWER(TRIM(c.bank_name))
+           OR LOWER(TRIM(COALESCE(b.short_code, ''))) = LOWER(TRIM(c.bank_name))
+         WHERE c.employee_id = $1
+           AND c.bank_name IS NOT NULL
+           AND TRIM(c.bank_name) <> ''`,
+        [emp.id]
+      ).catch(() => ({ rows: [] }))
+    ]);
+
+    const bankSet = new Set();
+    for (const r of [...assignedRes.rows, ...bonusRes.rows, ...commitRes.rows]) {
+      if (r.bank_id) bankSet.add(String(r.bank_id).toLowerCase());
+    }
+
+    return {
+      employeeId: emp.id,
+      department: String(department).trim(),
+      bankIds: Array.from(bankSet)
+    };
+  } catch (err) {
+    logger.warn('Failed to resolve employee targeting profile:', err.message);
+    return { employeeId: null, department: '', bankIds: [] };
+  }
+}
+
+function isContestTargetedForEmployee(contest, profile) {
+  const targetDepts = Array.isArray(contest?.target_departments)
+    ? contest.target_departments.map((d) => String(d || '').trim().toLowerCase()).filter(Boolean)
+    : [];
+  const targetBanks = Array.isArray(contest?.target_banks)
+    ? contest.target_banks.map((b) => String(b || '').trim().toLowerCase()).filter(Boolean)
+    : [];
+
+  const deptMatch = targetDepts.length === 0 || (
+    Boolean(profile?.department) &&
+    targetDepts.includes(profile.department.trim().toLowerCase())
+  );
+
+  const bankMatch = targetBanks.length === 0 || (
+    Array.isArray(profile?.bankIds) &&
+    profile.bankIds.some((bid) => targetBanks.includes(String(bid).toLowerCase()))
+  );
+
+  return deptMatch && bankMatch;
+}
+
+async function getBankNameMap() {
+  const { rows } = await query(`SELECT id, name FROM banks`).catch(() => ({ rows: [] }));
+  const map = new Map();
+  for (const b of rows) {
+    if (b.id) map.set(String(b.id).toLowerCase(), b.name);
+  }
+  return map;
+}
+
 /**
  * Calculate dynamic employee progress for a contest between start_date and end_date
  */
@@ -10,6 +144,11 @@ async function getEmployeeProgress(employeeId, contest) {
   if (!employeeId) return { current_value: 0, percentage: 0, qualified: false, remaining: contest.target_value };
   
   try {
+    const targetBanks = Array.isArray(contest?.target_banks)
+      ? contest.target_banks.filter((id) => UUID_RE.test(String(id)))
+      : [];
+    const hasBankScope = targetBanks.length > 0;
+
     // Count approved applications created by / submitted by employee during contest duration
     const countSql = `
       SELECT COUNT(*) as count FROM (
@@ -17,14 +156,26 @@ async function getEmployeeProgress(employeeId, contest) {
         WHERE (submitted_by = $1 OR partner_id IN (SELECT id FROM partner_profiles WHERE user_id = $1))
           AND status IN ('approved', 'disbursed', 'operational_verified', 'commission_received', 'sanctioned', 'super_admin_approved')
           AND created_at >= $2 AND created_at <= $3
+          ${hasBankScope ? 'AND bank_id = ANY($4::uuid[])' : ''}
         UNION ALL
         SELECT id FROM bank_card_applications 
         WHERE created_by = $1
           AND qd_status IN ('approved', 'disbursed', 'operational_verified', 'commission_received', 'sanctioned', 'super_admin_approved')
           AND created_at >= $2 AND created_at <= $3
+          ${hasBankScope ? `AND EXISTS (
+            SELECT 1 FROM banks b
+            WHERE b.id = ANY($4::uuid[])
+              AND (
+                LOWER(TRIM(COALESCE(bank_card_applications.bank_name, ''))) = LOWER(TRIM(b.name))
+                OR LOWER(TRIM(COALESCE(bank_card_applications.bank_name, ''))) = LOWER(TRIM(COALESCE(b.short_code, '')))
+              )
+          )` : ''}
       ) combined_apps
     `;
-    const { rows } = await query(countSql, [employeeId, contest.start_date, contest.end_date]);
+    const params = hasBankScope
+      ? [employeeId, contest.start_date, contest.end_date, targetBanks]
+      : [employeeId, contest.start_date, contest.end_date];
+    const { rows } = await query(countSql, params);
     const currentValue = parseInt(rows[0]?.count || 0);
     const targetValue = parseFloat(contest.target_value || 50);
     const percentage = targetValue > 0 ? Math.min(100, Math.round((currentValue / targetValue) * 100)) : 0;
@@ -66,11 +217,24 @@ const listContests = async (req, res, next) => {
     sql += ` ORDER BY start_date DESC, created_at DESC`;
     const { rows } = await query(sql, params);
 
+    let filteredRows = rows;
+    if (req.user && !isAdminUser(req.user)) {
+      const profile = await getEmployeeTargetingProfile(req.user.id);
+      filteredRows = rows.filter((c) => isContestTargetedForEmployee(c, profile));
+    }
+
+    const bankNameMap = await getBankNameMap();
     const contestsWithProgress = await Promise.all(
-      rows.map(async (c) => {
+      filteredRows.map(async (c) => {
         const progress = await getEmployeeProgress(employeeId, c);
+        const targetBankNames = (Array.isArray(c.target_banks) ? c.target_banks : [])
+          .map((bid) => bankNameMap.get(String(bid).toLowerCase()))
+          .filter(Boolean);
         return {
           ...c,
+          target_departments: Array.isArray(c.target_departments) ? c.target_departments : [],
+          target_banks: Array.isArray(c.target_banks) ? c.target_banks : [],
+          target_bank_names: targetBankNames,
           image_url: getCloudFrontUrl(c.image_url),
           progress
         };
@@ -93,10 +257,23 @@ const getContestById = async (req, res, next) => {
     if (rows.length === 0) return notFound(res, 'Contest not found');
 
     const contest = rows[0];
+    if (req.user && !isAdminUser(req.user)) {
+      const profile = await getEmployeeTargetingProfile(req.user.id);
+      if (!isContestTargetedForEmployee(contest, profile)) {
+        return error(res, 'You are not eligible for this contest', 403);
+      }
+    }
     const progress = await getEmployeeProgress(employeeId, contest);
+    const bankNameMap = await getBankNameMap();
+    const targetBankNames = (Array.isArray(contest.target_banks) ? contest.target_banks : [])
+      .map((bid) => bankNameMap.get(String(bid).toLowerCase()))
+      .filter(Boolean);
 
     return success(res, {
       ...contest,
+      target_departments: Array.isArray(contest.target_departments) ? contest.target_departments : [],
+      target_banks: Array.isArray(contest.target_banks) ? contest.target_banks : [],
+      target_bank_names: targetBankNames,
       image_url: getCloudFrontUrl(contest.image_url),
       progress
     });
@@ -139,9 +316,21 @@ const listPendingContestAnnouncements = async (req, res, next) => {
       [employeeId]
     );
 
+    let filteredRows = rows;
+    if (!isAdminUser(req.user)) {
+      const profile = await getEmployeeTargetingProfile(employeeId);
+      filteredRows = rows.filter((c) => isContestTargetedForEmployee(c, profile));
+    }
+
+    const bankNameMap = await getBankNameMap();
     const announcements = await Promise.all(
-      rows.map(async (contest) => ({
+      filteredRows.map(async (contest) => ({
         ...contest,
+        target_departments: Array.isArray(contest.target_departments) ? contest.target_departments : [],
+        target_banks: Array.isArray(contest.target_banks) ? contest.target_banks : [],
+        target_bank_names: (Array.isArray(contest.target_banks) ? contest.target_banks : [])
+          .map((bid) => bankNameMap.get(String(bid).toLowerCase()))
+          .filter(Boolean),
         image_url: getCloudFrontUrl(contest.image_url),
         progress: await getEmployeeProgress(employeeId, contest)
       }))
@@ -247,8 +436,13 @@ const createContest = async (req, res, next) => {
       end_date,
       department_id,
       eligible_employees,
-      status
+      status,
+      target_departments,
+      target_banks
     } = req.body;
+
+    const parsedDepts = parseStringArray(target_departments);
+    const parsedBanks = parseUuidArray(target_banks);
 
     let image_url = req.body.image_url;
     let image_key = null;
@@ -270,8 +464,9 @@ const createContest = async (req, res, next) => {
       `INSERT INTO contests (
         title, short_description, description, image_url, image_key,
         contest_type, target_value, target_unit, reward_type, reward_value,
-        start_date, end_date, department_id, eligible_employees, status, created_by
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+        start_date, end_date, department_id, eligible_employees, status, created_by,
+        target_departments, target_banks
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17::text[], $18::uuid[])
       RETURNING *`,
       [
         title,
@@ -286,10 +481,12 @@ const createContest = async (req, res, next) => {
         reward_value ? parseFloat(reward_value) : 5000,
         start_date || new Date(),
         end_date || new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
-        department_id || 'Credit Card',
+        department_id || (parsedDepts.length ? parsedDepts.join(', ') : 'All'),
         eligible_employees || 'All eligible employees',
         (status || 'ACTIVE').toUpperCase(),
-        req.user?.id || null
+        req.user?.id || null,
+        parsedDepts,
+        parsedBanks
       ]
     );
 
@@ -316,11 +513,20 @@ const updateContest = async (req, res, next) => {
       end_date,
       department_id,
       eligible_employees,
-      status
+      status,
+      target_departments,
+      target_banks
     } = req.body;
 
     const { rows: [existing] } = await query(`SELECT * FROM contests WHERE id = $1`, [id]);
     if (!existing) return notFound(res, 'Contest not found');
+
+    const nextTargetDepts = target_departments !== undefined
+      ? parseStringArray(target_departments)
+      : (Array.isArray(existing.target_departments) ? existing.target_departments : []);
+    const nextTargetBanks = target_banks !== undefined
+      ? parseUuidArray(target_banks)
+      : (Array.isArray(existing.target_banks) ? existing.target_banks : []);
 
     let image_url = req.body.image_url || existing.image_url;
     let image_key = existing.image_key;
@@ -352,8 +558,10 @@ const updateContest = async (req, res, next) => {
         eligible_employees = COALESCE($14, eligible_employees),
         status = COALESCE($15, status),
         updated_by = $16,
+        target_departments = $17::text[],
+        target_banks = $18::uuid[],
         updated_at = NOW()
-      WHERE id = $17 RETURNING *`,
+      WHERE id = $19 RETURNING *`,
       [
         title,
         short_description,
@@ -371,6 +579,8 @@ const updateContest = async (req, res, next) => {
         eligible_employees,
         status ? status.toUpperCase() : existing.status,
         req.user?.id || null,
+        nextTargetDepts,
+        nextTargetBanks,
         id
       ]
     );
