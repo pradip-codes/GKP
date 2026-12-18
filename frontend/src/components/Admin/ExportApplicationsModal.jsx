@@ -368,7 +368,23 @@ export default function ExportApplicationsModal({ isOpen, onClose, defaultApplic
         if (res.data?.success && Array.isArray(res.data?.data)) {
           filtered = res.data.data;
           totalAvailable = res.data?.pagination?.total_matching || res.data?.pagination?.total || 0;
-          isTruncated = Boolean(res.data?.pagination?.is_truncated || (totalAvailable > filtered.length));
+
+          // The server returns at most one page per request: keep fetching
+          // further pages until every matching record is in the file.
+          const pageSize = res.data?.pagination?.limit || queryParams.limit;
+          const seenIds = new Set(filtered.map((a) => String(a.id)));
+          let nextPage = 2;
+          while (filtered.length < totalAvailable && pageSize > 0 && nextPage <= Math.ceil(totalAvailable / pageSize) + 1) {
+            const more = await api.get('/applications', { params: { ...queryParams, page: nextPage } });
+            const batch = Array.isArray(more.data?.data) ? more.data.data : [];
+            if (batch.length === 0) break;
+            batch.forEach((a) => {
+              const key = String(a.id);
+              if (!seenIds.has(key)) { seenIds.add(key); filtered.push(a); }
+            });
+            nextPage += 1;
+          }
+          isTruncated = totalAvailable > filtered.length;
         } else if (Array.isArray(res.data)) {
           filtered = res.data;
         } else {

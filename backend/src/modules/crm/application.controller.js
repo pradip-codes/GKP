@@ -2217,12 +2217,14 @@ const listApplications = async (req, res, next) => {
       finalStatusOperatorFilterSQL = ` ${baseBankAccessFilterSQL} AND ${eligibleDispatchFilter} AND ${inProcessFinalStatusFilter}`;
     }
 
-    // ── Card Activation: ONLY HDFC Bank (f0b5742d-f04d-4a91-b162-6009ddf6e345) applications whose Final Card Approve is approve / approved ──
+    // ── Card Activation: ONLY HDFC Bank (f0b5742d-f04d-4a91-b162-6009ddf6e345) applications whose
+    //    Final Card Approve is approve / approved AND whose Card Activation Status is V+ Active, Inactive or #N/A ──
     let cardActivationFilterSQL = '';
     if (isCardActivationUser && req.user?.id) {
       const cardActivationHdfcScopeSQL = `(combined.bank_id = 'f0b5742d-f04d-4a91-b162-6009ddf6e345'::uuid)`;
-      // Only "1. FINAL CARD APPROVE" of the Final form decides the queue
-      cardActivationFilterSQL = ` AND ${cardActivationHdfcScopeSQL} AND ${FINAL_CARD_APPROVED_SQL}`;
+      // Spaces and case are ignored, so "V+ Active", "v+active" and "V + ACTIVE" all match.
+      const cardActivationStatusSQL = `(LOWER(REGEXP_REPLACE(COALESCE(combined.card_activation_stage, ''), '\\s+', '', 'g')) IN ('v+active', 'inactive', '#n/a'))`;
+      cardActivationFilterSQL = ` AND ${cardActivationHdfcScopeSQL} AND ${FINAL_CARD_APPROVED_SQL} AND ${cardActivationStatusSQL}`;
     }
 
     let querableOperatorFilterSQL = '';
@@ -4636,7 +4638,14 @@ const exportApplicationsCSV = async (req, res, next) => {
 
     const isCardActivationExportUser = ['CARD ACTIVATION', 'CARD_ACTIVATION', 'CARD ACTIVATION OPERATOR', 'CARD_ACTIVATION_OPERATOR'].includes(userRole) || ['CARD ACTIVATION', 'CARD_ACTIVATION', 'CARD ACTIVATION OPERATOR', 'CARD_ACTIVATION_OPERATOR'].includes(userDesignation);
     if (isCardActivationExportUser && userId) {
-      const hdfcBankIdFilter = `combined.bank_id = 'f0b5742d-f04d-4a91-b162-6009ddf6e345'::uuid AND ${FINAL_CARD_APPROVED_SQL}`;
+      // Same queue as the Card Activation panel: HDFC, Final Card Approve approved, Card Activation Status V+ Active / Inactive / #N/A
+      const cardActivationStatusExistsSQL = `EXISTS (
+        SELECT 1 FROM applications ca
+        LEFT JOIN physical_application_details cpad ON cpad.application_id = ca.id
+        WHERE ca.id::text = combined.id::text
+          AND LOWER(REGEXP_REPLACE(COALESCE(NULLIF(to_jsonb(ca)->>'card_activation_stage', ''), NULLIF(to_jsonb(cpad)->>'card_activation_stage', ''), ''), '\\s+', '', 'g')) IN ('v+active', 'inactive', '#n/a')
+      )`;
+      const hdfcBankIdFilter = `combined.bank_id = 'f0b5742d-f04d-4a91-b162-6009ddf6e345'::uuid AND ${FINAL_CARD_APPROVED_SQL} AND ${cardActivationStatusExistsSQL}`;
       whereClause = whereClause ? `${whereClause} AND ${hdfcBankIdFilter}` : `WHERE ${hdfcBankIdFilter}`;
     }
 
