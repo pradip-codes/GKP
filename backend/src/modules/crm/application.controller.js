@@ -17,6 +17,7 @@ const { sendEmail, sendLeadApplicationCreatedEmail } = require('../../services/e
 const { canEditCardApproval, loadUsesFinalCardApprove } = require('../../utils/helpers/cardApprovalAccess');
 const { getHdfcCuringDesignation, getHdfcDeclineCodeInfo, HDFC_DECLINE_CODES, CURING_DESIGNATIONS } = require('../../constants/hdfcDeclineCodes');
 const cache = require('../../services/cache.service');
+const { hdfcDumpSelectSql } = require('../../utils/helpers/hdfcDump');
 const {
   DEFAULT_APPLICATIONS_CACHE_TTL,
   buildApplicationListCacheKey,
@@ -3001,7 +3002,8 @@ const getApplication = async (req, res, next) => {
           NULLIF(su.employee_id, ''),
           NULLIF(emp.employee_id, '')
         ) as emp_code,
-        emp.full_name as employee_name, emp.designation as employee_designation
+        emp.full_name as employee_name, emp.designation as employee_designation,
+        ${hdfcDumpSelectSql('a', 'COALESCE(a.bank_id, p.bank_id)')}
       FROM applications a
       LEFT JOIN leads l ON l.id = a.lead_id
       LEFT JOIN customers c ON c.id = a.customer_id
