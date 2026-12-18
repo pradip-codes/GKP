@@ -36,7 +36,8 @@ const HDFC_DUMP_COLUMNS = {
   decline_code: ['decline_code'],
   decline_description: ['decline_reason'],
   company_name: ['company_name'],
-  bkyc_status_reason: ['bkyc_status_reason'],
+  bkyc_status: ['bkyc_status', 'bkyc_status_reason'],
+  reason: ['bkyc_reason'],
   kyc_status: ['kyc_status'],
   decision_month: ['decision_month'],
   product_des: ['product_description'],
@@ -46,7 +47,7 @@ const HDFC_DUMP_COLUMNS = {
   source_channel: ['source_channel'],
   merged_defect_codes: ['merged_defect_codes'],
   final_dap: ['final_dap'],
-  submission_date: ['submission_date'],
+  final_dap_submission_date: ['submission_date'],
   decision_filler_3: ['decision_filler_3']
 };
 

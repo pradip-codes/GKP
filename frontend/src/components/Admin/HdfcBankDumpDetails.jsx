@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 export const HDFC_BANK_ID = 'f0b5742d-f04d-4a91-b162-6009ddf6e345';
 
 // Same order and names as the HDFC bank dump file.
-const HDFC_DUMP_FIELDS = [
+export const HDFC_DUMP_FIELDS = [
   ['application_reference_number', 'APPLICATION_REFERENCE_NUMBER'],
   ['creation_date_time', 'CREATION_DATE_TIME', 'datetime'],
   ['customer_type', 'CUSTOMER_TYPE'],
@@ -30,21 +30,79 @@ const HDFC_DUMP_FIELDS = [
   ['decline_code', 'DECLINE_CODE'],
   ['decline_description', 'DECLINE_DESCRIPTION'],
   ['company_name', 'COMPANY_NAME'],
-  ['bkyc_status_reason', 'BKYC Status Reason'],
+  ['bkyc_status', 'BKYC Status'],
+  ['reason', 'Reason'],
   ['kyc_status', 'KYC Status'],
   ['decision_month', 'Decision Month'],
   ['product_des', 'Product Des'],
   ['card_type', 'Card Type'],
-  ['card_activation_status', 'Card Activation Status'],
+  ['card_activation_status', 'Card Activation Staus'],
   ['application_no', 'Application No'],
   ['source_channel', 'Source Channel'],
   ['merged_defect_codes', 'Merged Defect Codes'],
-  ['final_dap', 'Final DAP'],
-  ['submission_date', 'Submission Date', 'datetime'],
+  ['final_dap_submission_date', 'Final DAP Submission Date', 'datetime'],
   ['decision_filler_3', 'Decision Filler 3']
 ];
 
-const formatDateTime = (v) => {
+// Dump key → application column(s), first non-empty wins.
+// Mirrors backend/src/utils/helpers/hdfcDump.js; used when the server did not send `hdfc_dump`.
+const DUMP_SOURCE_COLUMNS = {
+  application_reference_number: ['bank_application_number', 'bank_ref_number'],
+  creation_date_time: ['created_at'],
+  customer_type: ['customer_type'],
+  customer_name: ['customer_name'],
+  state: ['state'],
+  pin_code: ['pincode'],
+  sm_code: ['sm_code'],
+  lc1_code: ['lc1_code'],
+  lc2_code: ['lc2_code'],
+  lg_code: ['lg_code'],
+  variable_value: ['variable_value'],
+  ipa_status: ['ipa_stage'],
+  dap_final_flag: ['dap_final_flag'],
+  idcom_status: ['idcom_status'],
+  vkyc_status: ['vkyc_stage'],
+  vkyc_consent_date: ['vkyc_consent_date'],
+  vkyc_expiry_date: ['vkyc_expiry_date'],
+  capture_link: ['vkyc_link', 'vkyc_url'],
+  promo_code: ['promo_code'],
+  product_code: ['product_code'],
+  final_decision: ['final_status'],
+  final_decision_date: ['final_decision_date'],
+  current_stage: ['current_stage'],
+  decline_code: ['decline_code'],
+  decline_description: ['decline_reason'],
+  company_name: ['company_name'],
+  bkyc_status: ['bkyc_status', 'bkyc_status_reason'],
+  reason: ['bkyc_reason'],
+  kyc_status: ['kyc_status'],
+  decision_month: ['decision_month'],
+  product_des: ['product_description'],
+  card_type: ['card_type'],
+  card_activation_status: ['card_activation_stage'],
+  application_no: ['application_no'],
+  source_channel: ['source_channel'],
+  merged_defect_codes: ['merged_defect_codes'],
+  final_dap_submission_date: ['submission_date'],
+  decision_filler_3: ['decision_filler_3']
+};
+
+const isBlank = (v) => v == null || (typeof v !== 'object' && String(v).trim() === '');
+
+/** Dump values for an application: the server's `hdfc_dump` when sent, else read from the application row. */
+export const resolveDumpValues = (app) => {
+  if (!app || typeof app !== 'object') return {};
+  const sent = app.hdfc_dump && typeof app.hdfc_dump === 'object' ? app.hdfc_dump : {};
+  const out = {};
+  Object.entries(DUMP_SOURCE_COLUMNS).forEach(([key, cols]) => {
+    if (!isBlank(sent[key])) { out[key] = sent[key]; return; }
+    const col = cols.find((c) => !isBlank(app[c]));
+    out[key] = col ? app[col] : null;
+  });
+  return out;
+};
+
+export const formatDateTime = (v) => {
   const d = new Date(v);
   if (Number.isNaN(d.getTime())) return String(v);
   const hasTime = !/^\d{4}-\d{2}-\d{2}$/.test(String(v).trim());

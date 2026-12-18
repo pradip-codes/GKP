@@ -33,6 +33,8 @@ async function migrateApplicationDumpColumns() {
       ADD COLUMN IF NOT EXISTS final_decision_date  TIMESTAMPTZ,
       ADD COLUMN IF NOT EXISTS current_stage        TEXT,
       ADD COLUMN IF NOT EXISTS bkyc_status_reason   TEXT,
+      ADD COLUMN IF NOT EXISTS bkyc_status          TEXT,
+      ADD COLUMN IF NOT EXISTS bkyc_reason          TEXT,
       ADD COLUMN IF NOT EXISTS decision_month       TEXT,
       ADD COLUMN IF NOT EXISTS product_description  TEXT,
       ADD COLUMN IF NOT EXISTS card_type            TEXT,

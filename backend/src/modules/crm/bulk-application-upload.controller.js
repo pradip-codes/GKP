@@ -119,6 +119,9 @@ const DUMP_FIELDS = [
   { label: 'Decline Code', columns: ['decline_code'], headers: ['declinecode'] },
   { label: 'Decline Description → Decline Reason', columns: ['decline_reason'], headers: ['declinedescription'] },
   { label: 'Company Name', columns: ['company_name'], headers: ['companyname'] },
+  { label: 'BKYC Status', columns: ['bkyc_status'], headers: ['bkycstatus'], tables: APP_ONLY },
+  { label: 'Reason', columns: ['bkyc_reason'], headers: ['reason'], tables: APP_ONLY },
+  // Older dumps carried a single combined column.
   { label: 'BKYC Status Reason', columns: ['bkyc_status_reason'], headers: ['bkycstatusreason'], tables: APP_ONLY },
   { label: 'KYC Status', columns: ['kyc_status'], headers: ['kycstatus'], tables: APP_ONLY },
   { label: 'Decision Month', columns: ['decision_month'], headers: ['decisionmonth'], tables: APP_ONLY },
@@ -130,7 +133,7 @@ const DUMP_FIELDS = [
   { label: 'Source Channel', columns: ['source_channel'], headers: ['sourcechannel'], tables: APP_ONLY },
   { label: 'Merged Defect Codes', columns: ['merged_defect_codes'], headers: ['mergeddefectcodes'], tables: APP_ONLY },
   { label: 'Final DAP', columns: ['final_dap'], headers: ['finaldap'], tables: APP_ONLY },
-  { label: 'Submission Date', columns: ['submission_date'], headers: ['submissiondate'], type: 'datetime', tables: APP_ONLY },
+  { label: 'Submission Date', columns: ['submission_date'], headers: ['submissiondate', 'finaldapsubmissiondate'], type: 'datetime', tables: APP_ONLY },
   { label: 'Decision Filler 3', columns: ['decision_filler_3'], headers: ['decisionfiller3'], tables: APP_ONLY },
 ];
 const DUMP_HEADER_TO_FIELD = new Map();

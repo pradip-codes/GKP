@@ -143,6 +143,9 @@ async function parseWorkbook(buffer) {
           const hasTime = v.getUTCHours() || v.getUTCMinutes() || v.getUTCSeconds();
           vals.push(hasTime ? `${iso.slice(0, 10)} ${iso.slice(11, 19)}` : iso.slice(0, 10));
         }
+      } else if (v && typeof v === 'object' && (v.error || v.result?.error)) {
+        // Error cells such as #N/A (typed in or a formula result): keep the text the sheet shows.
+        vals.push(String(v.error || v.result.error));
       } else if (v && typeof v === 'object') {
         vals.push(v.text ?? v.result ?? v.richText?.map(t => t.text).join('') ?? '');
       } else {
