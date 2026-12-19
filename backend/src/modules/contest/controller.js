@@ -50,9 +50,32 @@ async function resolveContestImageUrl(rawUrl, imageKey) {
   return cfUrl;
 }
 
+function normalizeArrayField(val) {
+  if (Array.isArray(val)) return val;
+  if (typeof val === 'string') {
+    const trimmed = val.trim();
+    if (!trimmed || trimmed === '{}') return [];
+    if (trimmed.startsWith('{') && trimmed.endsWith('}')) {
+      return trimmed
+        .slice(1, -1)
+        .split(',')
+        .map((s) => s.trim().replace(/^"(.*)"$/, '$1'))
+        .filter(Boolean);
+    }
+    if (trimmed.startsWith('[')) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        if (Array.isArray(parsed)) return parsed;
+      } catch {}
+    }
+    return trimmed.split(',').map((s) => s.trim()).filter(Boolean);
+  }
+  return [];
+}
+
 async function formatContestRow(contest, bankNameMap, progress = undefined) {
-  const targetDepts = Array.isArray(contest.target_departments) ? contest.target_departments : [];
-  const targetBanks = Array.isArray(contest.target_banks) ? contest.target_banks : [];
+  const targetDepts = normalizeArrayField(contest.target_departments);
+  const targetBanks = normalizeArrayField(contest.target_banks);
   const targetBankNames = targetBanks
     .map((bid) => bankNameMap?.get(String(bid).toLowerCase()))
     .filter(Boolean);
@@ -197,12 +220,12 @@ async function getEmployeeTargetingProfile(userId, fallbackDepartment = '') {
 }
 
 function isContestTargetedForEmployee(contest, profile) {
-  const targetDepts = Array.isArray(contest?.target_departments)
-    ? contest.target_departments.map((d) => String(d || '').trim().toLowerCase()).filter(Boolean)
-    : [];
-  const targetBanks = Array.isArray(contest?.target_banks)
-    ? contest.target_banks.map((b) => String(b || '').trim().toLowerCase()).filter(Boolean)
-    : [];
+  const targetDepts = normalizeArrayField(contest?.target_departments)
+    .map((d) => String(d || '').trim().toLowerCase())
+    .filter(Boolean);
+  const targetBanks = normalizeArrayField(contest?.target_banks)
+    .map((b) => String(b || '').trim().toLowerCase())
+    .filter(Boolean);
 
   const deptMatch = targetDepts.length === 0 || (
     Boolean(profile?.department) &&
@@ -307,8 +330,11 @@ const listContests = async (req, res, next) => {
     const { rows } = await query(sql, params);
 
     let filteredRows = rows;
-    if (req.user && !isAdminUser(req.user)) {
-      const profile = await getEmployeeTargetingProfile(req.user.id, req.user.department);
+    if (!req.user) {
+      filteredRows = rows.filter((c) => isContestTargetedForEmployee(c, { department: '', bankIds: [] }));
+    } else if (!isAdminUser(req.user)) {
+      const uid = req.user.id || req.user.userId;
+      const profile = await getEmployeeTargetingProfile(uid, req.user.department);
       filteredRows = rows.filter((c) => isContestTargetedForEmployee(c, profile));
     }
 
@@ -336,8 +362,13 @@ const getContestById = async (req, res, next) => {
     if (rows.length === 0) return notFound(res, 'Contest not found');
 
     const contest = rows[0];
-    if (req.user && !isAdminUser(req.user)) {
-      const profile = await getEmployeeTargetingProfile(req.user.id, req.user.department);
+    if (!req.user) {
+      if (!isContestTargetedForEmployee(contest, { department: '', bankIds: [] })) {
+        return error(res, 'You are not eligible for this contest', 403);
+      }
+    } else if (!isAdminUser(req.user)) {
+      const uid = req.user.id || req.user.userId;
+      const profile = await getEmployeeTargetingProfile(uid, req.user.department);
       if (!isContestTargetedForEmployee(contest, profile)) {
         return error(res, 'You are not eligible for this contest', 403);
       }
@@ -355,7 +386,7 @@ const getContestById = async (req, res, next) => {
 // Fetch contests not yet acknowledged by the logged-in employee
 const listPendingContestAnnouncements = async (req, res, next) => {
   try {
-    const employeeId = req.user?.id;
+    const employeeId = req.user?.id || req.user?.userId;
 
     if (!employeeId) {
       return res.status(401).json({
@@ -410,7 +441,7 @@ const listPendingContestAnnouncements = async (req, res, next) => {
 // Save mandatory employee acknowledgement
 const acknowledgeContest = async (req, res, next) => {
   try {
-    const employeeId = req.user?.id;
+    const employeeId = req.user?.id || req.user?.userId;
     const { id } = req.params;
     const { viewed_confirmed, terms_accepted } = req.body;
 
