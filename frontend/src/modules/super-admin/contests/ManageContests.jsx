@@ -18,16 +18,6 @@ export default function ManageContests() {
   const [contests, setContests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('ALL');
-  const [banksList, setBanksList] = useState([]);
-  const [departmentsList, setDepartmentsList] = useState([
-    'Sales & Support',
-    'Credit Cards',
-    'Personal Loans',
-    'Business Loans',
-    'Insurance',
-    'Operations',
-    'HR'
-  ]);
 
   // Modal State
   const [modalOpen, setModalOpen] = useState(false);
@@ -47,50 +37,15 @@ export default function ManageContests() {
     end_time: '23:59',
     department_id: 'Credit Cards',
     eligible_employees: 'All eligible employees',
-    target_departments: [],
-    target_banks: [],
     status: 'ACTIVE'
   });
   const [bannerFile, setBannerFile] = useState(null);
   const [bannerPreview, setBannerPreview] = useState(null);
-  const [posterFile, setPosterFile] = useState(null);
-  const [posterPreview, setPosterPreview] = useState(null);
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     fetchContests();
-    fetchTargetingOptions();
   }, []);
-
-  const fetchTargetingOptions = async () => {
-    try {
-      const [banksRes, empRes] = await Promise.all([
-        api.get('/banks', { params: { limit: 1000 } }).catch(() => ({ data: {} })),
-        api.get('/employees', { params: { limit: 500, lite: true } }).catch(() => ({ data: {} }))
-      ]);
-      const rawBanks = banksRes.data?.data || banksRes.data?.banks || [];
-      if (Array.isArray(rawBanks)) {
-        setBanksList(rawBanks.filter((b) => b && b.id && b.name));
-      }
-      const rawEmps = empRes.data?.data || [];
-      if (Array.isArray(rawEmps)) {
-        const deptSet = new Set([
-          'Sales & Support',
-          'Credit Cards',
-          'Personal Loans',
-          'Business Loans',
-          'Insurance',
-          'Operations',
-          'HR'
-        ]);
-        rawEmps.forEach((e) => {
-          const d = String(e?.department || '').trim();
-          if (d) deptSet.add(d);
-        });
-        setDepartmentsList(Array.from(deptSet));
-      }
-    } catch {}
-  };
 
   const fetchContests = async () => {
     setLoading(true);
@@ -123,14 +78,10 @@ export default function ManageContests() {
       end_time: '23:59',
       department_id: 'Credit Cards',
       eligible_employees: 'All eligible employees',
-      target_departments: [],
-      target_banks: [],
       status: 'ACTIVE'
     });
     setBannerFile(null);
     setBannerPreview(null);
-    setPosterFile(null);
-    setPosterPreview(null);
     setModalOpen(true);
   };
 
@@ -151,14 +102,10 @@ export default function ManageContests() {
       end_time: toIstParts(contest.end_date).time || '23:59',
       department_id: contest.department_id || 'Credit Cards',
       eligible_employees: contest.eligible_employees || 'All eligible employees',
-      target_departments: Array.isArray(contest.target_departments) ? contest.target_departments : [],
-      target_banks: Array.isArray(contest.target_banks) ? contest.target_banks : [],
       status: contest.status || 'ACTIVE'
     });
     setBannerFile(null);
     setBannerPreview(contest.image_url || null);
-    setPosterFile(null);
-    setPosterPreview(contest.poster_url || null);
     setModalOpen(true);
   };
 
@@ -167,14 +114,6 @@ export default function ManageContests() {
     if (file) {
       setBannerFile(file);
       setBannerPreview(URL.createObjectURL(file));
-    }
-  };
-
-  const handlePosterFileChange = (e) => {
-    const file = e.target.files[0];
-    if (file) {
-      setPosterFile(file);
-      setPosterPreview(URL.createObjectURL(file));
     }
   };
 
@@ -191,14 +130,10 @@ export default function ManageContests() {
     try {
       const data = new FormData();
       Object.keys(fields).forEach((key) => {
-        const val = fields[key];
-        data.append(key, Array.isArray(val) ? JSON.stringify(val) : val);
+        data.append(key, fields[key]);
       });
       if (bannerFile) {
         data.append('banner', bannerFile);
-      }
-      if (posterFile) {
-        data.append('poster', posterFile);
       }
 
       if (editingId) {
@@ -404,74 +339,6 @@ export default function ManageContests() {
                       <strong>Dates: </strong>{new Date(contest.start_date).toLocaleDateString('en-IN')} - {formatContestEnd(contest.end_date)}
                     </div>
                   </div>
-
-                  {/* Target Department & Bank Badges */}
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '14px' }}>
-                    {(Array.isArray(contest.target_departments) && contest.target_departments.length > 0) ? (
-                      contest.target_departments.map((dept) => (
-                        <span
-                          key={dept}
-                          style={{
-                            fontSize: '10.5px',
-                            fontWeight: 700,
-                            padding: '2px 8px',
-                            borderRadius: '999px',
-                            background: isDark ? '#1E3A8A' : '#DBEAFE',
-                            color: isDark ? '#BFDBFE' : '#1D4ED8'
-                          }}
-                        >
-                          Dept: {dept}
-                        </span>
-                      ))
-                    ) : (
-                      <span
-                        style={{
-                          fontSize: '10.5px',
-                          fontWeight: 700,
-                          padding: '2px 8px',
-                          borderRadius: '999px',
-                          background: isDark ? '#334155' : '#F1F5F9',
-                          color: isDark ? '#CBD5E1' : '#475569'
-                        }}
-                      >
-                        All Departments
-                      </span>
-                    )}
-
-                    {(Array.isArray(contest.target_banks) && contest.target_banks.length > 0) ? (
-                      (Array.isArray(contest.target_bank_names) && contest.target_bank_names.length > 0
-                        ? contest.target_bank_names
-                        : [`${contest.target_banks.length} Bank(s)`]
-                      ).map((bName) => (
-                        <span
-                          key={bName}
-                          style={{
-                            fontSize: '10.5px',
-                            fontWeight: 700,
-                            padding: '2px 8px',
-                            borderRadius: '999px',
-                            background: isDark ? '#064E3B' : '#D1FAE5',
-                            color: isDark ? '#A7F3D0' : '#047857'
-                          }}
-                        >
-                          Bank: {bName}
-                        </span>
-                      ))
-                    ) : (
-                      <span
-                        style={{
-                          fontSize: '10.5px',
-                          fontWeight: 700,
-                          padding: '2px 8px',
-                          borderRadius: '999px',
-                          background: isDark ? '#334155' : '#F1F5F9',
-                          color: isDark ? '#CBD5E1' : '#475569'
-                        }}
-                      >
-                        All Banks
-                      </span>
-                    )}
-                  </div>
                 </div>
 
                 {/* Card Action Buttons (Edit & Trash Delete Icon) */}
@@ -673,24 +540,6 @@ export default function ManageContests() {
                 )}
               </div>
 
-              {/* Full-Size Contest Poster (Optional) */}
-              <div>
-                <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '4px', color: C.text }}>
-                  Full-Size Contest Poster (Optional — shown inside Mandatory Announcement)
-                </label>
-                <input
-                  type="file"
-                  accept="image/*"
-                  onChange={handlePosterFileChange}
-                  style={{ marginBottom: '8px', fontSize: '12px' }}
-                />
-                {posterPreview && (
-                  <div style={{ marginTop: '8px', width: '100%', maxHeight: '160px', borderRadius: '10px', overflow: 'hidden', border: `1px solid ${C.border}`, background: C.bgSecondary }}>
-                    <img src={posterPreview} alt="Poster Preview" style={{ width: '100%', maxHeight: '160px', objectFit: 'contain' }} />
-                  </div>
-                )}
-              </div>
-
               {/* Grid: Target & Reward */}
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '12px' }}>
                 <div>
@@ -844,132 +693,6 @@ export default function ManageContests() {
                       fontSize: '13px'
                     }}
                   />
-                </div>
-              </div>
-
-              {/* Target Departments Multi-Select */}
-              <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                  <label style={{ fontSize: '12px', fontWeight: 700, color: C.text }}>
-                    Target Departments ({formData.target_departments.length === 0 ? 'All Departments' : `${formData.target_departments.length} selected`})
-                  </label>
-                  {formData.target_departments.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => setFormData({ ...formData, target_departments: [] })}
-                      style={{ background: 'none', border: 'none', color: '#2563EB', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer', padding: 0 }}
-                    >
-                      Reset to All
-                    </button>
-                  )}
-                </div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', padding: '10px', borderRadius: '10px', border: `1px solid ${C.border}`, background: C.bgSecondary, maxHeight: '110px', overflowY: 'auto' }}>
-                  <button
-                    type="button"
-                    onClick={() => setFormData({ ...formData, target_departments: [] })}
-                    style={{
-                      padding: '4px 10px',
-                      borderRadius: '999px',
-                      fontSize: '11.5px',
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                      border: `1px solid ${formData.target_departments.length === 0 ? '#2563EB' : C.border}`,
-                      background: formData.target_departments.length === 0 ? '#2563EB' : C.card,
-                      color: formData.target_departments.length === 0 ? '#FFFFFF' : C.text
-                    }}
-                  >
-                    All Departments
-                  </button>
-                  {departmentsList.map((dept) => {
-                    const selected = formData.target_departments.includes(dept);
-                    return (
-                      <button
-                        key={dept}
-                        type="button"
-                        onClick={() => {
-                          const next = selected
-                            ? formData.target_departments.filter((d) => d !== dept)
-                            : [...formData.target_departments, dept];
-                          setFormData({ ...formData, target_departments: next });
-                        }}
-                        style={{
-                          padding: '4px 10px',
-                          borderRadius: '999px',
-                          fontSize: '11.5px',
-                          fontWeight: 700,
-                          cursor: 'pointer',
-                          border: `1px solid ${selected ? '#2563EB' : C.border}`,
-                          background: selected ? '#2563EB' : C.card,
-                          color: selected ? '#FFFFFF' : C.text
-                        }}
-                      >
-                        {dept}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Target Banks Multi-Select */}
-              <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                  <label style={{ fontSize: '12px', fontWeight: 700, color: C.text }}>
-                    Target Banks ({formData.target_banks.length === 0 ? 'All Banks' : `${formData.target_banks.length} selected`})
-                  </label>
-                  {formData.target_banks.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => setFormData({ ...formData, target_banks: [] })}
-                      style={{ background: 'none', border: 'none', color: '#059669', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer', padding: 0 }}
-                    >
-                      Reset to All
-                    </button>
-                  )}
-                </div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', padding: '10px', borderRadius: '10px', border: `1px solid ${C.border}`, background: C.bgSecondary, maxHeight: '130px', overflowY: 'auto' }}>
-                  <button
-                    type="button"
-                    onClick={() => setFormData({ ...formData, target_banks: [] })}
-                    style={{
-                      padding: '4px 10px',
-                      borderRadius: '999px',
-                      fontSize: '11.5px',
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                      border: `1px solid ${formData.target_banks.length === 0 ? '#059669' : C.border}`,
-                      background: formData.target_banks.length === 0 ? '#059669' : C.card,
-                      color: formData.target_banks.length === 0 ? '#FFFFFF' : C.text
-                    }}
-                  >
-                    All Banks
-                  </button>
-                  {banksList.map((bank) => {
-                    const selected = formData.target_banks.includes(bank.id);
-                    return (
-                      <button
-                        key={bank.id}
-                        type="button"
-                        onClick={() => {
-                          const next = selected
-                            ? formData.target_banks.filter((id) => id !== bank.id)
-                            : [...formData.target_banks, bank.id];
-                          setFormData({ ...formData, target_banks: next });
-                        }}
-                        style={{
-                          padding: '4px 10px',
-                          borderRadius: '999px',
-                          fontSize: '11.5px',
-                          fontWeight: 700,
-                          cursor: 'pointer',
-                          border: `1px solid ${selected ? '#059669' : C.border}`,
-                          background: selected ? '#059669' : C.card,
-                          color: selected ? '#FFFFFF' : C.text
-                        }}
-                      >
-                        {bank.name}
-                      </button>
-                    );
-                  })}
                 </div>
               </div>
 

@@ -237,17 +237,10 @@ const softDeleteUserAccount = async (inputId, extraIdentifiers = {}) => {
         userParams
       );
       for (const u of crossUsers) {
-        if (u.role === 'SUPER_ADMIN') {
-          // The target itself was already checked above. A Super Admin reached only through a
-          // shared email / mobile / code is a different account: leave it alone instead of
-          // failing the whole suspension.
-          if (String(u.id) === String(inputId).trim()) {
-            throw new Error('Super Administrator accounts cannot be deleted or suspended.');
-          }
-          allUserIds.delete(u.id);
-          continue;
-        }
         allUserIds.add(u.id);
+        if (u.role === 'SUPER_ADMIN') {
+          throw new Error('Super Administrator accounts cannot be deleted or suspended.');
+        }
         if (u.employee_id) addCode(u.employee_id);
         if (u.email) addEmail(u.email);
         if (u.mobile) addMobile(u.mobile);
@@ -398,15 +391,13 @@ const softDeleteUserAccount = async (inputId, extraIdentifiers = {}) => {
       userUpdConds.push(`mobile = ANY($${userUpdParams.length}::text[])`);
     }
     if (userUpdConds.length > 0) {
-      // Not safeExec: this is the suspension itself, so a failure must roll back and be reported
-      // instead of returning success with the account still active.
-      await client.query(
-        `UPDATE users
-         SET status = 'suspended',
+      await safeExec(
+        `UPDATE users 
+         SET status = 'suspended', 
              is_active = FALSE, 
-             deactivated_at = NOW(),
-             updated_at = NOW()
-         WHERE (${userUpdConds.join(' OR ')}) AND role <> 'SUPER_ADMIN'`,
+             deactivated_at = NOW(), 
+             updated_at = NOW() 
+         WHERE ${userUpdConds.join(' OR ')}`,
         userUpdParams
       );
     }

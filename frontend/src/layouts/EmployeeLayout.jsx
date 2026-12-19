@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Outlet, Link, Navigate, useNavigate, useLocation } from 'react-router-dom';
+import { Outlet, Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuthStore } from '../app/store/authStore';
 import { useTheme, ThemeScope, EMPLOYEE_GREEN_LIGHT, EMPLOYEE_GREEN_DARK } from '../contexts/ThemeContext';
 import { 
@@ -20,16 +20,6 @@ import AnnouncementBanner from '../components/AnnouncementBanner';
 import LanguageSwitcher from '../components/LanguageSwitcher/LanguageSwitcher';
 import SEO from '../components/SEO';
 import { useAttendanceGate } from '../modules/employee/attendance/AttendanceGate';
-
-const ONBOARDING_ALLOWED_PATHS = [
-  '/employee/kyc',
-  '/employee/joining-form',
-  '/employee/terms',
-  '/employee/face-verification',
-  '/employee/verification',
-  '/employee/verification-status',
-  '/my-assessment'
-];
 
 export default function EmployeeLayout() {
   const user = useAuthStore((state) => state.user);
@@ -137,18 +127,6 @@ export default function EmployeeLayout() {
   const status = (user?.employee_status || user?.status || user?.activation_status || '').toUpperCase();
   const isApproved = status === 'APPROVED' || status === 'ACTIVE';
 
-  // A newly selected employee stays in ONBOARDING until every KYC item is
-  // approved. While onboarding, the portal shows ONLY the KYC process: every
-  // other employee route redirects to /employee/kyc. (Candidates still on
-  // their recruitment assessment are routed to /my-assessment instead.)
-  const isOnboarding =
-    ['EMPLOYEE', 'CANDIDATE'].includes(String(user?.role || '').toUpperCase()) &&
-    String(user?.employee_status || '').toUpperCase() === 'ONBOARDING' &&
-    !user?.is_candidate_pending_onboarding;
-  const isOnboardingAllowedPath = ONBOARDING_ALLOWED_PATHS.some(
-    (p) => location.pathname === p || location.pathname.startsWith(`${p}/`)
-  );
-
   const empCode = user?.employee_id || user?.emp_code || user?.id || '';
   const baseUrl = typeof window !== 'undefined' ? window.location.origin : 'https://gharkapaisa.in';
   const careerInviteLink = `${baseUrl}/careers/register?ref=${encodeURIComponent(empCode)}`;
@@ -188,9 +166,7 @@ export default function EmployeeLayout() {
     }
   }, [isProductRouteActive]);
 
-  const navItems = isOnboarding ? [
-    { path: '/employee/kyc', label: 'Employee Onboarding & KYC', icon: <FaCheckCircle /> }
-  ] : isApproved ? [
+  const navItems = isApproved ? [
     { path: '/employee/dashboard', label: 'Dashboard', icon: <FaChartPie /> },
     { path: '/employee/attendance', label: 'My Attendance', icon: <FaCalendarCheck /> },
     { path: '/employee/update-tasks', label: 'Update Tasks', icon: <FaTasks /> },
@@ -248,7 +224,7 @@ export default function EmployeeLayout() {
         
         {/* Brand Header */}
         <div style={{ padding: '24px', borderBottom: `1px solid rgba(255,255,255,0.1)`, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Link to={isOnboarding ? '/employee/kyc' : '/employee/dashboard'} style={{ display: 'flex', alignItems: 'center', gap: '12px', textDecoration: 'none' }}>
+          <Link to="/employee/dashboard" style={{ display: 'flex', alignItems: 'center', gap: '12px', textDecoration: 'none' }}>
             <img src={logo} alt="GharKaPaisa" style={{ height: '36px' }} />
             <div>
               <span style={{ fontSize: '16px', fontWeight: 900, color: '#FFFFFF', display: 'block', lineHeight: 1.1 }}>GharKaPaisa</span>
@@ -551,7 +527,6 @@ export default function EmployeeLayout() {
             <LanguageSwitcher />
 
             {/* Messenger Button */}
-            {!isOnboarding && (
             <button
               onClick={() => navigate('/employee/messenger')}
               title="Messenger"
@@ -595,7 +570,6 @@ export default function EmployeeLayout() {
                 </span>
               )}
             </button>
-            )}
 
             {/* Notification Bell Button & Popover Dropdown */}
             <div style={{ position: 'relative' }} ref={notifDropdownRef}>
@@ -854,7 +828,6 @@ export default function EmployeeLayout() {
                   </div>
                 </div>
 
-                {!isOnboarding && (<>
                 <Link
                   to="/employee/profile"
                   onClick={() => setProfileMenuOpen(false)}
@@ -944,7 +917,6 @@ export default function EmployeeLayout() {
                 >
                   <FaHandshake style={{ color: '#F59E0B', fontSize: '15px' }} /> Invite Partner / DSA
                 </button>
-                </>)}
 
                 <Link
                   to="/employee/kyc"
@@ -1030,10 +1002,8 @@ export default function EmployeeLayout() {
                   </span>
                 </div>
               )}
-              {!isMessenger && !isOnboarding && <AnnouncementBanner />}
-              {isOnboarding && !isOnboardingAllowedPath
-                ? <Navigate to="/employee/kyc" replace />
-                : <Outlet />}
+              {!isMessenger && <AnnouncementBanner />}
+              <Outlet />
             </main>
           );
         })()}
@@ -1163,7 +1133,7 @@ export default function EmployeeLayout() {
       )}
 
       <EmployeeForcePasswordModal isOpen={!!user?.must_change_password} onClose={() => {}} />
-      {!isOnboarding && <EmployeeMobileBottomNav />}
+      <EmployeeMobileBottomNav />
       <Chatbot />
       </div>
     </ThemeScope>

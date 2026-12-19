@@ -133,19 +133,8 @@ async function parseWorkbook(buffer) {
     for (let c = 1; c <= row.cellCount; c++) {
       const v = row.getCell(c).value;
       if (v instanceof Date) {
-        // Excel date cells: keep the calendar date instead of dropping the value.
-        // Date-time cells (e.g. CREATION_DATE_TIME) also keep their clock time;
-        // ExcelJS returns the sheet's wall-clock time in the UTC fields.
-        if (Number.isNaN(v.getTime())) {
-          vals.push('');
-        } else {
-          const iso = v.toISOString();
-          const hasTime = v.getUTCHours() || v.getUTCMinutes() || v.getUTCSeconds();
-          vals.push(hasTime ? `${iso.slice(0, 10)} ${iso.slice(11, 19)}` : iso.slice(0, 10));
-        }
-      } else if (v && typeof v === 'object' && (v.error || v.result?.error)) {
-        // Error cells such as #N/A (typed in or a formula result): keep the text the sheet shows.
-        vals.push(String(v.error || v.result.error));
+        // Excel date cells: keep the calendar date instead of dropping the value
+        vals.push(Number.isNaN(v.getTime()) ? '' : v.toISOString().slice(0, 10));
       } else if (v && typeof v === 'object') {
         vals.push(v.text ?? v.result ?? v.richText?.map(t => t.text).join('') ?? '');
       } else {

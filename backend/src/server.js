@@ -714,22 +714,6 @@ const startServer = async () => {
       logger.warn(`HDFC MIS details boot migration note: ${hdfcMisErr.message}`);
     }
 
-    // PayU payment gateway — payu_transactions
-    try {
-      const migratePayuTransactions = require('./database/migrations/migrate_payu_transactions.js');
-      await migratePayuTransactions();
-    } catch (payuErr) {
-      logger.warn(`PayU transactions boot migration note: ${payuErr.message}`);
-    }
-
-    // Bank application dump upload — dump-only columns on applications
-    try {
-      const migrateApplicationDumpColumns = require('./database/migrations/migrate_application_dump_columns.js');
-      await migrateApplicationDumpColumns();
-    } catch (dumpColsErr) {
-      logger.warn(`Application dump columns boot migration note: ${dumpColsErr.message}`);
-    }
-
     // Initialize scheduled CRON jobs
     const { initReportJobs } = require('./jobs/report.job.js');
     initReportJobs();

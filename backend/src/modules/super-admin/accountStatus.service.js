@@ -353,7 +353,7 @@ async function activateAccount(targetUserId, actorAdminId, { isScheduled = false
     UPDATE employee_onboarding_checklist 
     SET current_stage = 'ACTIVE', activated = true, activated_at = NOW(), overall_progress = 100 
     WHERE employee_id IN (SELECT id FROM employees WHERE user_id = $1)
-  `, [targetUserId]).catch(() => {});
+  `).catch(() => {});
   await query(`UPDATE partner_profiles SET status = 'approved', updated_at = NOW() WHERE user_id = $1 AND status = 'suspended'`, [targetUserId]).catch(() => {});
   await query(`UPDATE partner_wallets SET status = 'active', updated_at = NOW() WHERE user_id = $1`, [targetUserId]).catch(() => {});
 
@@ -494,7 +494,7 @@ async function deactivateAccount(targetUserId, actorAdminId, { isScheduled = fal
     UPDATE employee_onboarding_checklist 
     SET current_stage = 'SUSPENDED', updated_at = NOW() 
     WHERE employee_id IN (SELECT id FROM employees WHERE user_id = $1)
-  `, [targetUserId]).catch(() => {});
+  `).catch(() => {});
   await query(`UPDATE partner_profiles SET status = 'suspended', updated_at = NOW() WHERE user_id = $1`, [targetUserId]).catch(() => {});
   await query(`UPDATE partner_wallets SET status = 'inactive', updated_at = NOW() WHERE user_id = $1`, [targetUserId]).catch(() => {});
 

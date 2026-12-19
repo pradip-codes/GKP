@@ -177,7 +177,7 @@ export default function PrivacyPolicy() {
       number: '7',
       title: 'Payment Data Privacy & RBI Tokenization Compliance',
       icon: FaCreditCard,
-      tags: ['payment', 'tokenization', 'card', 'rbi', 'pci-dss', 'payu'],
+      tags: ['payment', 'tokenization', 'card', 'rbi', 'pci-dss', 'razorpay'],
       content: (
         <>
           <p style={{ color: C.textMid, fontSize: '14px', lineHeight: 1.7, margin: '0 0 12px 0' }}>
@@ -185,7 +185,7 @@ export default function PrivacyPolicy() {
           </p>
           <ul style={{ paddingLeft: '20px', color: C.textMid, fontSize: '14px', lineHeight: 1.8, margin: 0 }}>
             <li><strong>Zero Storage of Raw Card Data:</strong> GharKaPaisa does NOT store, log, or have access to your debit or credit card CVV codes, ATM PINs, or Netbanking passwords.</li>
-            <li><strong>RBI Card-on-File Tokenization (CoFT):</strong> Where card transactions occur, we partner with RBI-authorized payment aggregators (PayU) that tokenize card details into randomized tokens, ensuring your actual card number is never exposed across the web.</li>
+            <li><strong>RBI Card-on-File Tokenization (CoFT):</strong> Where card transactions occur, we partner with RBI-authorized payment aggregators (e.g. Razorpay, Cashfree) that tokenize card details into randomized tokens, ensuring your actual card number is never exposed across the web.</li>
             <li><strong>PCI-DSS Certified Rails:</strong> All monetary transactions are processed across end-to-end TLS 1.3 encrypted sockets directly handled by PCI-DSS Level 1 certified gateway processors.</li>
           </ul>
         </>

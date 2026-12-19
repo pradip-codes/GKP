@@ -1235,8 +1235,6 @@ const deleteAdmin = async (req, res, next) => {
       req.body?.convert_team_members === true ||
       req.body?.convertTeamMembers === true;
     const { softDeleteUserAccount, deleteUserAccount } = require('../auth/user-deletion.service.js');
-    // Soft delete writes users.deactivated_at / is_active, added by this migration.
-    await require('./accountStatus.service').ensureAccountStatusSchema();
     let result;
     try {
       if (mode === 'temporary') {

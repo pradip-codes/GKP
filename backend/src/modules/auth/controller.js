@@ -681,10 +681,6 @@ const login = async (req, res, next) => {
 
     const redirectUrl = candidateOnboarding?.is_candidate_pending_onboarding
       ? '/my-assessment'
-      // Selected employees in ONBOARDING only have the KYC process available.
-      : (['EMPLOYEE', 'CANDIDATE'].includes(String(user.role || '').toUpperCase()) &&
-         String(candidateOnboarding?.employee_status || '').toUpperCase() === 'ONBOARDING')
-        ? '/employee/kyc'
       : (user.role === 'SUPER_ADMIN' || user.role === 'SUB_ADMIN') ? '/super-admin/overview' :
       user.role === 'ADMIN' ? '/admin/dashboard' :
         user.role === 'HR' ? '/hr/dashboard' :

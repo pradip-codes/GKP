@@ -16,7 +16,6 @@ import {
   getHdfcCuringDesignation,
   getHdfcDeclineCodeInfo
 } from '../../../constants/hdfcDeclineCodes';
-import HdfcBankDumpDetails from '../../../components/Admin/HdfcBankDumpDetails';
 
 export const PAN_CHECK_REMARK_OPTIONS = [
   { code: 'PAN OK', label: 'PAN OK - OK (Immediate)' },
@@ -782,8 +781,6 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
   };
 
   const [operatorHistory, setOperatorHistory] = useState([]);
-  // HDFC bank dump fields (sent by the server only for HDFC Bank applications)
-  const [hdfcDump, setHdfcDump] = useState(null);
 
   const fetchData = useCallback(async () => {
     if (!application?.id) return;
@@ -801,7 +798,6 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
 
       if (appRes?.data?.success && appRes.data.data) {
         const app = appRes.data.data;
-        setHdfcDump(app.hdfc_dump || null);
         const cust = app.customer || {};
         const pd = app.physical_details || {};
 
@@ -2047,9 +2043,6 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
               </div>
             </div>
           )}
-
-          {/* HDFC Bank dump fields — HDFC Bank applications only */}
-          <HdfcBankDumpDetails dump={hdfcDump} />
 
           {/* Navigation Tabs (Hidden for PAN Checker & Remark Operator roles) */}
           {!isPanChecker && !isRemarkOperator && (

@@ -844,24 +844,14 @@ router.post('/candidates/:id/select', async (req, res, next) => {
         $1, $2, $3, $4, $5, $6,
         $7, $8, $9, $10, $11,
         $12, $13, $20, $14, $15,
-        $16, 'SELECTED', 'ONBOARDING', 'PENDING', NULL, $17, $18, $19
+        $16, 'SELECTED', 'ACTIVE', 'APPROVED', NOW(), $17, $18, $19
       ) ON CONFLICT (user_id) DO UPDATE SET
           designation = EXCLUDED.designation,
           offered_salary = EXCLUDED.offered_salary,
           annual_ctc = EXCLUDED.annual_ctc,
-          -- Selection does NOT activate the account. The new employee stays in
-          -- ONBOARDING / PENDING until every onboarding document (PAN, Aadhaar,
-          -- bank proof, video KYC) is approved — see
-          -- verification.service.calculateEmployeeVerificationState.
-          -- An employee who is already active (re-selection) is left active.
-          employee_status = CASE
-            WHEN UPPER(COALESCE(employees.employee_status, '')) = 'ACTIVE'
-             AND UPPER(COALESCE(employees.activation_status, '')) = 'APPROVED'
-            THEN employees.employee_status ELSE 'ONBOARDING' END,
-          activation_status = CASE
-            WHEN UPPER(COALESCE(employees.employee_status, '')) = 'ACTIVE'
-             AND UPPER(COALESCE(employees.activation_status, '')) = 'APPROVED'
-            THEN employees.activation_status ELSE 'PENDING' END,
+          employee_status = 'ACTIVE',
+          activation_status = 'APPROVED',
+          activated_at = COALESCE(employees.activated_at, NOW()),
           branch_office = COALESCE(EXCLUDED.branch_office, employees.branch_office),
           updated_at = NOW()
         RETURNING *`,
@@ -928,7 +918,7 @@ router.post('/candidates/:id/select', async (req, res, next) => {
 
     res.json({
       success: true,
-      message: `Candidate selected! Employee ID generated: ${employee_id}. Temporary Password sent via Mobile SMS & Email. The account is in onboarding and will be activated automatically once all onboarding documents (PAN, Aadhaar, Bank proof, Video KYC) are approved.`,
+      message: `Candidate selected! Employee ID generated: ${employee_id}. Temporary Password sent via Mobile SMS & Email.`,
       data: {
         employee_id,
         temp_password: tempPassword,

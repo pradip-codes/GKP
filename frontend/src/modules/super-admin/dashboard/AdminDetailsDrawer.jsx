@@ -144,11 +144,7 @@ export default function AdminDetailsDrawer({
   const isSuperAdmin = roleName === 'SUPER_ADMIN';
 
   const statusKey = getAccountLifecycleStatus ? getAccountLifecycleStatus(admin) : (admin.is_active !== false ? 'ACTIVE' : 'INACTIVE');
-  // Whether the account is live right now. A SCHEDULED account is still live (or still off)
-  // until the transition fires, so read the real flags instead of the lifecycle badge.
-  const isAct = statusKey === 'SCHEDULED'
-    ? (admin.is_active !== false && !['suspended', 'inactive', 'blocked'].includes(String(admin.status || '').toLowerCase()))
-    : statusKey === 'ACTIVE';
+  const isAct = statusKey === 'ACTIVE';
   const isSched = statusKey === 'SCHEDULED';
   const isPendingAct = admin.scheduled_status_action === 'ACTIVATE' || admin.activation_scheduled_at;
   const scheduledTime = isPendingAct ? admin.activation_scheduled_at : (admin.deactivation_scheduled_at || admin.scheduled_at);

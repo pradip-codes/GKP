@@ -7,7 +7,6 @@ import {
   FaExternalLinkAlt, FaShieldAlt, FaHistory
 } from 'react-icons/fa';
 import api from '../../../services/api';
-import HdfcBankDumpDetails from '../../../components/Admin/HdfcBankDumpDetails';
 
 export default function KycOperatorDashboard() {
   const { C } = useTheme();
@@ -598,9 +597,6 @@ export default function KycOperatorDashboard() {
             ) : appDetails ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
                 
-                {/* HDFC Bank dump fields — HDFC Bank applications only */}
-                {appDetails.hdfc_dump && <HdfcBankDumpDetails dump={appDetails.hdfc_dump} />}
-
                 {/* Status & Eligibility Banner */}
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                   <div style={{ background: C.bgSecondary, padding: '14px', borderRadius: '12px', border: `1px solid ${C.border}` }}>

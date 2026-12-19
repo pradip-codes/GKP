@@ -25,7 +25,6 @@ const ApplicationStatus = lazy(() => import('../modules/home/ApplicationStatus')
 const HRDashboard = lazy(() => import('../modules/hr/HRDashboard'));
 const HRHelp = lazy(() => import('../modules/hr/HRHelp'));
 const EmployeeManagement = lazy(() => import('../modules/super-admin/employees/EmployeeManagement'));
-const PaymentStatus = lazy(() => import('../modules/payment/PaymentStatus'));
 const EmployeeLogin = lazy(() => import('../modules/employee/EmployeeLogin'));
 const EmployeeDashboard = lazy(() => import('../modules/employee/EmployeeDashboard'));
 const EmployeeAttendance = lazy(() => import('../modules/employee/attendance/EmployeeAttendance'));
@@ -194,6 +193,7 @@ const AppRoutes = () => {
         <Route path="/credit-cards/lifetime-free-credit-cards-ltf" element={<Home />} />
         <Route path="/credit-cards/:bankSlug" element={<DynamicCreditCardsPage />} />
         <Route path="/credit-cards/:bankIdParam/:typeParam" element={<Home />} />
+        <Route path="/money-transfer/fastag" element={<Home />} />
         <Route path="/travel-transit/flight-booking" element={<Home />} />
         <Route path="/attractive-cards-loans" element={<Home />} />
         <Route path="/attractive-cards-loans/:catParam" element={<Home />} />
@@ -277,11 +277,6 @@ const AppRoutes = () => {
       {/* Smart Messenger Fallback Route */}
       <Route element={<ProtectedRoute />}>
         <Route path="/messenger" element={<SmartMessengerRedirect />} />
-      </Route>
-
-      {/* PayU payment result (customer is returned here after paying) */}
-      <Route element={<ProtectedRoute />}>
-        <Route path="/payment/status" element={<PaymentStatus />} />
       </Route>
 
       {/* Partner Protected Routes */}

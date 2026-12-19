@@ -17,7 +17,6 @@ const { sendEmail, sendLeadApplicationCreatedEmail } = require('../../services/e
 const { canEditCardApproval, loadUsesFinalCardApprove } = require('../../utils/helpers/cardApprovalAccess');
 const { getHdfcCuringDesignation, getHdfcDeclineCodeInfo, HDFC_DECLINE_CODES, CURING_DESIGNATIONS } = require('../../constants/hdfcDeclineCodes');
 const cache = require('../../services/cache.service');
-const { hdfcDumpSelectSql } = require('../../utils/helpers/hdfcDump');
 const {
   DEFAULT_APPLICATIONS_CACHE_TTL,
   buildApplicationListCacheKey,
@@ -2217,14 +2216,12 @@ const listApplications = async (req, res, next) => {
       finalStatusOperatorFilterSQL = ` ${baseBankAccessFilterSQL} AND ${eligibleDispatchFilter} AND ${inProcessFinalStatusFilter}`;
     }
 
-    // ── Card Activation: ONLY HDFC Bank (f0b5742d-f04d-4a91-b162-6009ddf6e345) applications whose
-    //    Final Card Approve is approve / approved AND whose Card Activation Status is V+ Active, Inactive or #N/A ──
+    // ── Card Activation: ONLY HDFC Bank (f0b5742d-f04d-4a91-b162-6009ddf6e345) applications whose Final Card Approve is approve / approved ──
     let cardActivationFilterSQL = '';
     if (isCardActivationUser && req.user?.id) {
       const cardActivationHdfcScopeSQL = `(combined.bank_id = 'f0b5742d-f04d-4a91-b162-6009ddf6e345'::uuid)`;
-      // Spaces and case are ignored, so "V+ Active", "v+active" and "V + ACTIVE" all match.
-      const cardActivationStatusSQL = `(LOWER(REGEXP_REPLACE(COALESCE(combined.card_activation_stage, ''), '\\s+', '', 'g')) IN ('v+active', 'inactive', '#n/a'))`;
-      cardActivationFilterSQL = ` AND ${cardActivationHdfcScopeSQL} AND ${FINAL_CARD_APPROVED_SQL} AND ${cardActivationStatusSQL}`;
+      // Only "1. FINAL CARD APPROVE" of the Final form decides the queue
+      cardActivationFilterSQL = ` AND ${cardActivationHdfcScopeSQL} AND ${FINAL_CARD_APPROVED_SQL}`;
     }
 
     let querableOperatorFilterSQL = '';
@@ -3004,8 +3001,7 @@ const getApplication = async (req, res, next) => {
           NULLIF(su.employee_id, ''),
           NULLIF(emp.employee_id, '')
         ) as emp_code,
-        emp.full_name as employee_name, emp.designation as employee_designation,
-        ${hdfcDumpSelectSql('a', 'COALESCE(a.bank_id, p.bank_id)')}
+        emp.full_name as employee_name, emp.designation as employee_designation
       FROM applications a
       LEFT JOIN leads l ON l.id = a.lead_id
       LEFT JOIN customers c ON c.id = a.customer_id
@@ -4638,14 +4634,7 @@ const exportApplicationsCSV = async (req, res, next) => {
 
     const isCardActivationExportUser = ['CARD ACTIVATION', 'CARD_ACTIVATION', 'CARD ACTIVATION OPERATOR', 'CARD_ACTIVATION_OPERATOR'].includes(userRole) || ['CARD ACTIVATION', 'CARD_ACTIVATION', 'CARD ACTIVATION OPERATOR', 'CARD_ACTIVATION_OPERATOR'].includes(userDesignation);
     if (isCardActivationExportUser && userId) {
-      // Same queue as the Card Activation panel: HDFC, Final Card Approve approved, Card Activation Status V+ Active / Inactive / #N/A
-      const cardActivationStatusExistsSQL = `EXISTS (
-        SELECT 1 FROM applications ca
-        LEFT JOIN physical_application_details cpad ON cpad.application_id = ca.id
-        WHERE ca.id::text = combined.id::text
-          AND LOWER(REGEXP_REPLACE(COALESCE(NULLIF(to_jsonb(ca)->>'card_activation_stage', ''), NULLIF(to_jsonb(cpad)->>'card_activation_stage', ''), ''), '\\s+', '', 'g')) IN ('v+active', 'inactive', '#n/a')
-      )`;
-      const hdfcBankIdFilter = `combined.bank_id = 'f0b5742d-f04d-4a91-b162-6009ddf6e345'::uuid AND ${FINAL_CARD_APPROVED_SQL} AND ${cardActivationStatusExistsSQL}`;
+      const hdfcBankIdFilter = `combined.bank_id = 'f0b5742d-f04d-4a91-b162-6009ddf6e345'::uuid AND ${FINAL_CARD_APPROVED_SQL}`;
       whereClause = whereClause ? `${whereClause} AND ${hdfcBankIdFilter}` : `WHERE ${hdfcBankIdFilter}`;
     }
 

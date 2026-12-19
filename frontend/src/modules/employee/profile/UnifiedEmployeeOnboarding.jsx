@@ -11,25 +11,6 @@ import {
 import axios from 'axios';
 import { getApiV1Url } from '../../../config/api';
 import { getAccessToken } from '../../../services/api';
-import { useAuthStore } from '../../../app/store/authStore';
-
-// KYC documents collected in Step 4. `type` matches the canonical document
-// types returned by GET /employee/verification-status (documents[].type).
-const KYC_DOCS = [
-  { type: 'pan', label: 'PAN Card', field: 'pan_document' },
-  { type: 'aadhaar', label: 'Aadhaar Card', field: 'aadhaar_document' },
-  { type: 'bank_proof', label: 'Bank Account Proof', field: 'bank_document' }
-];
-
-// Map a server document status to the badge shown to the employee.
-const DOC_BADGE = {
-  NOT_STARTED: { text: 'Not Uploaded', bg: '#F3F4F6', fg: '#6B7280' },
-  UNDER_REVIEW: { text: 'Uploaded · Under Review', bg: '#FEF3C7', fg: '#92400E' },
-  APPROVED: { text: 'Verified', bg: '#D1FAE5', fg: '#065F46' },
-  REJECTED: { text: 'Rejected · Re-upload', bg: '#FEE2E2', fg: '#991B1B' }
-};
-
-const isDocSubmitted = (status) => status === 'UNDER_REVIEW' || status === 'APPROVED';
 
 const SCRIPTS = {
   en: {
@@ -162,49 +143,9 @@ const [activeTab, setActiveTab] = useState(() => {
   const [reviewNotes, setReviewNotes] = useState('');
   const [profileLoaded, setProfileLoaded] = useState(false);
 
-  // Per-document state from the server (source of truth for upload status)
-  // and the file the employee has picked for each document.
-  const [docStates, setDocStates] = useState({});
-  const [docFiles, setDocFiles] = useState({});
-  const [uploadingDoc, setUploadingDoc] = useState('');
-  const [videoStatus, setVideoStatus] = useState('NOT_COMPLETED');
-  const [videoNotes, setVideoNotes] = useState('');
-  const [faceStatus, setFaceStatus] = useState('NOT_COMPLETED');
-  const [accountStatus, setAccountStatus] = useState('');
-  const updateAuthUser = useAuthStore((state) => state.updateUser);
-
-  const docStatusOf = (type) => docStates[type]?.status || 'NOT_STARTED';
-  const docsSubmittedCount = KYC_DOCS.filter((d) => isDocSubmitted(docStatusOf(d.type))).length;
-  const allDocsSubmitted = docsSubmittedCount === KYC_DOCS.length;
-
-  // First step the employee still has to complete — used when the page is
-  // opened/reloaded without an explicit ?step=, so submitted steps are never
-  // asked for again.
-  const firstIncompleteStep = !joiningCompleted ? 2
-    : (!termsCompleted || videoStatus === 'REJECTED') ? 3
-    : !allDocsSubmitted ? 4
-    : !faceEnrollCompleted ? 5
-    : 4;
-
-  // The next step after `step` that is still incomplete (skips steps that
-  // were already submitted earlier).
-  const nextStepAfter = (step) => {
-    const done = {
-      3: termsCompleted && videoStatus !== 'REJECTED',
-      4: allDocsSubmitted,
-      5: faceEnrollCompleted
-    };
-    for (let s = step + 1; s <= 5; s += 1) {
-      if (!done[s]) return s;
-    }
-    return 5;
-  };
-
-  // Move to a step and keep it in the URL so a reload stays on that step.
-  const goToStep = (step) => {
-    setActiveTab(step);
-    navigate(`/employee/kyc?step=${step}`, { replace: true });
-  };
+  const [panFile, setPanFile] = useState(null);
+  const [aadhaarFile, setAadhaarFile] = useState(null);
+  const [bankFile, setBankFile] = useState(null);
 
   // Step gating effect — MUST stay below all useState declarations above,
   // otherwise the dependency array hits the temporal dead zone and crashes.
@@ -214,9 +155,7 @@ const [activeTab, setActiveTab] = useState(() => {
     const params = new URLSearchParams(location.search);
     const stepParam = params.get('step');
 
-    // Default: resume at the first step that is not completed yet, so a reload
-    // never asks again for a step that was already submitted.
-    let requestedStep = firstIncompleteStep;
+    let requestedStep = initialStep;
 
     if (stepParam) {
       const parsed = parseInt(stepParam, 10);
@@ -230,6 +169,8 @@ const [activeTab, setActiveTab] = useState(() => {
       requestedStep = 5;
     } else if (location.pathname.includes('terms')) {
       requestedStep = 3;
+    } else if (location.pathname.includes('kyc')) {
+      requestedStep = 2;
     } else if (location.pathname.includes('joining')) {
       requestedStep = 2;
     }
@@ -238,9 +179,6 @@ const [activeTab, setActiveTab] = useState(() => {
       navigate('/employee/verification', { replace: true });
       return;
     }
-
-    // Step 1 (Joining Terms) lives on /employee/verification.
-    if (requestedStep < 2) requestedStep = 2;
 
     if (requestedStep >= 3 && !joiningCompleted) {
       setActiveTab(2);
@@ -252,7 +190,7 @@ const [activeTab, setActiveTab] = useState(() => {
       return;
     }
 
-    if (requestedStep >= 5 && !allDocsSubmitted) {
+    if (requestedStep >= 5 && kycStatus === 'NOT_SUBMITTED') {
       setActiveTab(4);
       return;
     }
@@ -266,8 +204,7 @@ const [activeTab, setActiveTab] = useState(() => {
     joiningTermsAccepted,
     joiningCompleted,
     termsCompleted,
-    allDocsSubmitted,
-    firstIncompleteStep,
+    kycStatus,
     navigate
   ]);
 
@@ -278,60 +215,26 @@ const [activeTab, setActiveTab] = useState(() => {
   }, []);
 
   // Fetch Master Profile
-  // `silent` refreshes statuses after a submission without the full-page loader.
-  const loadMasterProfile = async ({ silent = false } = {}) => {
-    if (!silent) setFetchingProfile(true);
+  const loadMasterProfile = async () => {
+    setFetchingProfile(true);
     try {
       const token = localStorage.getItem('token');
       if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
 
-      // fresh=1 bypasses the server cache so statuses are always live.
-      const res = await axios.get(`${getApiV1Url()}/employee/profile`, { params: { fresh: 1 } });
+      const res = await axios.get(`${getApiV1Url()}/employee/profile`);
       if (res.data?.success && res.data?.data) {
         const emp = res.data.data.employee || {};
         const jDetails = res.data.data.joining_details || {};
         const terms = res.data.data.terms || {};
         const kyc = res.data.data.kyc || {};
 
-        // Keep the logged-in user's account status in sync: once every KYC
-        // item is approved the backend activates the account, and the portal
-        // unlocks without needing a fresh login.
-        const liveEmpStatus = String(emp.employee_status || '').toUpperCase();
-        setAccountStatus(liveEmpStatus);
-        if (liveEmpStatus) {
-          const current = useAuthStore.getState().user;
-          if (current && String(current.employee_status || '').toUpperCase() !== liveEmpStatus) {
-            updateAuthUser({
-              employee_status: emp.employee_status,
-              activation_status: emp.activation_status
-            });
-          }
-        }
-
         // Check Joining Terms acceptance from the verification API
         try {
           const verifyRes = await axios.get(
-            `${getApiV1Url()}/employee/verification-status`,
-            { params: { fresh: 1 } }
+            `${getApiV1Url()}/employee/verification-status`
           );
 
           const verification = verifyRes.data?.data || {};
-
-          // Per-document upload status (source of truth for Step 4)
-          const nextDocStates = {};
-          (verification.documents || []).forEach((d) => {
-            nextDocStates[d.type] = {
-              status: d.status || 'NOT_STARTED',
-              file_url: d.file_url || null,
-              file_name: d.file_name || null,
-              rejection_reason: d.rejection_reason || null
-            };
-          });
-          setDocStates(nextDocStates);
-          setVideoStatus(verification.video_status || 'NOT_COMPLETED');
-          setVideoNotes(verification.video_notes || '');
-          setFaceStatus(verification.face_status || 'NOT_COMPLETED');
-          if (verification.video_url) setExistingVideoUrl(verification.video_url);
 
           // Derive the employee's branch (PATNA vs PUNE) from whichever
           // branch/work-location fields the profile exposes.
@@ -359,18 +262,6 @@ const [activeTab, setActiveTab] = useState(() => {
         } catch (verifyErr) {
           console.warn('Joining terms status fetch error:', verifyErr.message);
           setJoiningTermsAccepted(false);
-          // Fall back to the KYC record so uploaded documents are not asked again.
-          const fromKyc = (url, st, verified) => ({
-            status: !url ? 'NOT_STARTED'
-              : (verified || st === 'VERIFIED' || st === 'APPROVED') ? 'APPROVED'
-              : st === 'REJECTED' ? 'REJECTED' : 'UNDER_REVIEW',
-            file_url: url || null
-          });
-          setDocStates({
-            pan: fromKyc(kyc.pan_document_url, kyc.pan_status, kyc.pan_verified),
-            aadhaar: fromKyc(kyc.aadhaar_document_url, kyc.aadhaar_status, kyc.aadhaar_verified),
-            bank_proof: fromKyc(kyc.bank_document_url, kyc.bank_status, kyc.bank_verified)
-          });
         }
 
         // 1. Fill Joining Form
@@ -412,14 +303,12 @@ const [activeTab, setActiveTab] = useState(() => {
         }
 
         // 2. Fill Terms & Video
-        // employee_terms_acceptance stores the flag in `accepted`. Step 3 is
-        // complete once the terms are accepted AND the video is uploaded.
-        if (terms.accepted || terms.terms_accepted) {
+        if (terms.terms_accepted) {
           setAcceptedTerms(true);
-          setTermsCompleted(Boolean(terms.video_url));
+          setTermsCompleted(true);
         }
         if (terms.video_url) {
-          setExistingVideoUrl((prev) => prev || terms.video_url);
+          setExistingVideoUrl(terms.video_url);
         }
 
         // 3. Fill KYC
@@ -473,7 +362,7 @@ const [activeTab, setActiveTab] = useState(() => {
     } catch (err) {
       console.warn('Master profile fetch error:', err.message);
     } finally {
-        if (!silent) setFetchingProfile(false);
+        setFetchingProfile(false);
         setProfileLoaded(true);
       }
   };
@@ -566,13 +455,8 @@ const [activeTab, setActiveTab] = useState(() => {
       const res = await axios.post(`${getApiV1Url()}/employee/joining-form`, joiningForm);
       if (res.data.success) {
         setJoiningCompleted(true);
-        // Carry the numbers entered here into Step 4 if it is still empty.
-        setPanNum((v) => v || joiningForm.pan_number || '');
-        setAadhaarNum((v) => v || joiningForm.aadhaar_number || '');
-        setBankAccNum((v) => v || joiningForm.bank_account_number || '');
-        setIfsc((v) => v || joiningForm.ifsc_code || '');
-        alert('✓ Step 2 completed: Joining registration saved.');
-        goToStep(nextStepAfter(2));
+        alert('✓ Step 2: Employee Joining Registration Submitted! Proceeding to Workplace Terms & Video.');
+        setActiveTab(3);
       }
     } catch (err) {
       alert(err.response?.data?.message || 'Failed to submit Joining Form');
@@ -660,7 +544,7 @@ const [activeTab, setActiveTab] = useState(() => {
       alert('Please check and accept the Workplace Terms & Conditions.');
       return;
     }
-    if (!videoFile && (!existingVideoUrl || videoStatus === 'REJECTED')) {
+    if (!videoFile && !existingVideoUrl) {
       alert('Please record or upload a video verification file.');
       return;
     }
@@ -679,12 +563,8 @@ const [activeTab, setActiveTab] = useState(() => {
 
       if (res.data?.success) {
         setTermsCompleted(true);
-        if (videoFile) setVideoStatus('UNDER_REVIEW');
-        setVideoFile(null);
-        setVideoPreviewUrl('');
-        alert('✓ Step 3 completed: Terms accepted and video uploaded.');
-        goToStep(allDocsSubmitted ? nextStepAfter(4) : 4);
-        loadMasterProfile({ silent: true });
+        alert('✓ Step 3: Workplace Terms & Video Verification Saved! Proceeding to Document Upload.');
+        setActiveTab(4);
       }
     } catch (err) {
       alert(err.response?.data?.message || 'Failed to submit terms acceptance');
@@ -693,73 +573,40 @@ const [activeTab, setActiveTab] = useState(() => {
     }
   };
 
-  // --- Step 4 Handler: upload ONE KYC document at a time ---
-  // The backend keeps every other document's file and status untouched, so
-  // each document is uploaded (and stays uploaded) independently.
-  const handleUploadKycDoc = async (docType) => {
-    const def = KYC_DOCS.find((d) => d.type === docType);
-    const file = docFiles[docType];
-    if (!def) return;
-
-    const PAN_RE = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
-    const IFSC_RE = /^[A-Z]{4}0[A-Z0-9]{6}$/;
-    const payload = new FormData();
-
-    if (docType === 'pan') {
-      const pan = panNum.trim().toUpperCase();
-      if (!PAN_RE.test(pan)) { alert('Please enter a valid PAN number (e.g. ABCDE1234F).'); return; }
-      payload.append('pan_number', pan);
-    } else if (docType === 'aadhaar') {
-      if (!/^\d{12}$/.test(aadhaarNum.trim())) { alert('Please enter a valid 12-digit Aadhaar number.'); return; }
-      payload.append('aadhaar_number', aadhaarNum.trim());
-    } else if (docType === 'bank_proof') {
-      const acc = bankAccNum.trim();
-      const code = ifsc.trim().toUpperCase();
-      if (!/^[0-9A-Za-z]{6,20}$/.test(acc)) { alert('Please enter a valid bank account number.'); return; }
-      if (!IFSC_RE.test(code)) { alert('Please enter a valid IFSC code (e.g. SBIN0001234).'); return; }
-      payload.append('bank_account_number', acc);
-      payload.append('ifsc_code', code);
-    }
-
-    if (!file) {
-      alert(`Please choose the ${def.label} file to upload.`);
+  // --- Step 3 Handlers ---
+  const handleKycSubmit = async (e) => {
+    if (e && e.preventDefault) e.preventDefault();
+    if (!panNum || !aadhaarNum || !bankAccNum) {
+      alert('Please fill in PAN, Aadhaar, and Bank details in Step 3.');
+      setActiveTab(3);
       return;
     }
-    if (file.size > 10 * 1024 * 1024) {
-      alert('File is too large. Maximum size is 10 MB.');
-      return;
-    }
-    payload.append(def.field, file);
 
-    setUploadingDoc(docType);
+    setLoading(true);
     try {
+      const payload = new FormData();
+      payload.append('pan_number', panNum.toUpperCase());
+      payload.append('aadhaar_number', aadhaarNum);
+      payload.append('bank_account_number', bankAccNum);
+      payload.append('ifsc_code', ifsc.toUpperCase());
+
+      if (panFile) payload.append('pan_document', panFile);
+      if (aadhaarFile) payload.append('aadhaar_document', aadhaarFile);
+      if (bankFile) payload.append('bank_document', bankFile);
+
       const res = await axios.post(`${getApiV1Url()}/employee/kyc`, payload, {
         headers: { 'Content-Type': 'multipart/form-data' }
       });
 
-      if (res.data?.success) {
-        // Mark it uploaded right away; the silent reload confirms from the server.
-        const nextStates = {
-          ...docStates,
-          [docType]: { ...(docStates[docType] || {}), status: 'UNDER_REVIEW', rejection_reason: null }
-        };
-        setDocStates(nextStates);
-        setDocFiles((prev) => ({ ...prev, [docType]: null }));
-        setKycStatus((s) => (s === 'NOT_SUBMITTED' ? 'UNDER_REVIEW' : s));
-
-        const allNowSubmitted = KYC_DOCS.every((d) => isDocSubmitted(nextStates[d.type]?.status));
-        if (allNowSubmitted) {
-          alert(`✓ ${def.label} uploaded.\n✓ Step 4 completed: All documents uploaded.`);
-          if (!faceEnrollCompleted) goToStep(5);
-        } else {
-          alert(`✓ ${def.label} uploaded successfully.`);
-        }
-        loadMasterProfile({ silent: true });
+      if (res.data.success) {
+        setKycCompleted(true);
+        alert('✓ Step 4: KYC Documents Submitted Successfully!');
+        loadMasterProfile();
       }
     } catch (err) {
-      alert(err.response?.data?.message || `Failed to upload ${def.label}`);
+      alert(err.response?.data?.message || 'Failed to submit KYC documents');
     } finally {
-      setUploadingDoc('');
+      setLoading(false);
     }
   };
 
@@ -884,11 +731,9 @@ const [activeTab, setActiveTab] = useState(() => {
       }
 
       if (commitRes?.data?.success) {
+        alert('✓ Step 5: Biometric Face Reference Enrolled & Locked Successfully!');
         setFaceEnrollCompleted(true);
-        setFaceCapturedBlob(null);
-        setFaceCapturedPreview('');
-        alert('✓ Step 5 completed: Face enrolled. Your onboarding is submitted for HR verification.');
-        loadMasterProfile({ silent: true });
+        loadMasterProfile();
       } else {
         throw commitErr || new Error('Failed to commit biometric face reference');
       }
@@ -920,80 +765,9 @@ const [activeTab, setActiveTab] = useState(() => {
             EMPLOYEE KYC & ONBOARDING WIZARD
           </h1>
           <p style={{ fontSize: '13px', color: C.textMid, margin: 0 }}>
-            Complete all five steps below. Your account is activated automatically once HR verifies your documents.
+            Complete all three required steps on this single page to activate your official GharKaPaisa Employee Portal.
           </p>
         </div>
-
-        {/* Live Onboarding Status (all values come from the server) */}
-        {(() => {
-          const isActive = accountStatus === 'ACTIVE';
-          const pill = (text, tone) => {
-            const tones = {
-              done: { bg: '#D1FAE5', fg: '#065F46' },
-              review: { bg: '#FEF3C7', fg: '#92400E' },
-              bad: { bg: '#FEE2E2', fg: '#991B1B' },
-              todo: { bg: '#F3F4F6', fg: '#6B7280' }
-            };
-            const t = tones[tone] || tones.todo;
-            return (
-              <span style={{ fontSize: '11px', fontWeight: 800, padding: '3px 9px', borderRadius: '999px', background: t.bg, color: t.fg, whiteSpace: 'nowrap' }}>
-                {text}
-              </span>
-            );
-          };
-          const videoPill = videoStatus === 'VERIFIED' ? pill('Verified', 'done')
-            : videoStatus === 'REJECTED' ? pill('Rejected · Re-record', 'bad')
-            : (termsCompleted || videoStatus === 'UNDER_REVIEW') ? pill('Under Review', 'review')
-            : pill('Pending', 'todo');
-          const anyDocRejected = KYC_DOCS.some((d) => docStatusOf(d.type) === 'REJECTED');
-          const docsApproved = KYC_DOCS.filter((d) => docStatusOf(d.type) === 'APPROVED').length;
-          const docsPill = docsApproved === KYC_DOCS.length ? pill('All Verified', 'done')
-            : anyDocRejected ? pill('Re-upload Needed', 'bad')
-            : allDocsSubmitted ? pill(`${docsSubmittedCount}/${KYC_DOCS.length} Uploaded · Under Review`, 'review')
-            : pill(`${docsSubmittedCount}/${KYC_DOCS.length} Uploaded`, 'todo');
-          const facePill = faceStatus === 'VERIFIED' ? pill('Verified', 'done')
-            : faceStatus === 'REJECTED' ? pill('Re-capture Needed', 'bad')
-            : faceEnrollCompleted ? pill('Enrolled', 'review')
-            : pill('Pending', 'todo');
-          const rows = [
-            { label: '1. Joining Terms', node: joiningTermsAccepted ? pill('Accepted', 'done') : pill('Pending', 'todo') },
-            { label: '2. Joining Registration', node: joiningCompleted ? pill('Submitted', 'done') : pill('Pending', 'todo') },
-            { label: '3. Terms & Video', node: videoPill },
-            { label: '4. KYC Documents', node: docsPill },
-            { label: '5. Face Enrollment', node: facePill }
-          ];
-          return (
-            <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '20px', padding: '16px 20px', marginBottom: '20px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '12px' }}>
-                <strong style={{ fontSize: '14px', color: C.text }}>Onboarding Status</strong>
-                <span style={{ fontSize: '12px', fontWeight: 800, color: C.textMid }}>
-                  Account: {isActive ? pill('ACTIVE', 'done') : pill(accountStatus || 'ONBOARDING', 'review')}
-                </span>
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'repeat(auto-fit, minmax(170px, 1fr))', gap: '10px' }}>
-                {rows.map((r) => (
-                  <div key={r.label} style={{ display: 'flex', flexDirection: isMobile ? 'row' : 'column', justifyContent: 'space-between', alignItems: isMobile ? 'center' : 'flex-start', gap: '6px', background: C.bgSecondary, border: `1px solid ${C.border}`, borderRadius: '12px', padding: '10px 12px' }}>
-                    <span style={{ fontSize: '12px', fontWeight: 700, color: C.text }}>{r.label}</span>
-                    {r.node}
-                  </div>
-                ))}
-              </div>
-              {!isActive && faceEnrollCompleted && allDocsSubmitted && termsCompleted && (
-                <div style={{ marginTop: '12px', fontSize: '12.5px', fontWeight: 700, color: '#92400E' }}>
-                  ⏳ All steps submitted. HR is verifying your documents — your account will be activated once they are approved.
-                </div>
-              )}
-              {isActive && (
-                <div style={{ marginTop: '12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px', fontSize: '12.5px', fontWeight: 700, color: '#065F46' }}>
-                  <span>✓ Your account is active.</span>
-                  <button type="button" onClick={() => navigate('/employee/dashboard')} style={{ background: C.teal || '#0F766E', color: '#fff', border: 'none', padding: '8px 16px', borderRadius: '10px', fontWeight: 800, cursor: 'pointer' }}>
-                    Go to Dashboard →
-                  </button>
-                </div>
-              )}
-            </div>
-          );
-        })()}
 
         {/* 5-Step Navigation Wizard Tabs */}
         <div style={{ 
@@ -1055,7 +829,7 @@ const [activeTab, setActiveTab] = useState(() => {
                 navigate('/employee/verification');
                 return;
               }
-              goToStep(2);
+              setActiveTab(2);
             }}
             style={{
               padding: isMobile ? '10px 4px' : '14px 16px', borderRadius: '14px', border: 'none', cursor: 'pointer',
@@ -1078,10 +852,10 @@ const [activeTab, setActiveTab] = useState(() => {
             onClick={() => {
               if (!joiningCompleted) {
                 alert('Please complete Joining Registration first.');
-                goToStep(2);
+                setActiveTab(2);
                 return;
               }
-              goToStep(3);
+              setActiveTab(3);
             }}
             style={{
               padding: isMobile ? '10px 4px' : '14px 16px', borderRadius: '14px', border: 'none', cursor: 'pointer',
@@ -1104,20 +878,20 @@ const [activeTab, setActiveTab] = useState(() => {
             onClick={() => {
               if (!termsCompleted) {
                 alert('Please complete Workplace Terms & Video first.');
-                goToStep(3);
+                setActiveTab(3);
                 return;
               }
-              goToStep(4);
+              setActiveTab(4);
             }}
             style={{
               padding: isMobile ? '10px 4px' : '14px 16px', borderRadius: '14px', border: 'none', cursor: 'pointer',
-              background: activeTab === 4 ? (C.teal || '#0F766E') : (allDocsSubmitted ? `${C.teal}15` : C.bgSecondary),
-              color: activeTab === 4 ? '#ffffff' : (allDocsSubmitted ? (C.teal || '#0F766E') : C.textMid),
+              background: activeTab === 4 ? (C.teal || '#0F766E') : (kycCompleted ? `${C.teal}15` : C.bgSecondary),
+              color: activeTab === 4 ? '#ffffff' : (kycCompleted ? (C.teal || '#0F766E') : C.textMid),
               textAlign: 'center', transition: 'all 0.2s', display: 'flex', flexDirection: isMobile ? 'column' : 'row',
               alignItems: 'center', justifyContent: 'center', gap: '8px'
             }}
           >
-            <span style={{ fontSize: '16px' }}>{allDocsSubmitted ? <FaCheckCircle color={activeTab === 4 ? '#fff' : '#10B981'} /> : <FaIdCard />}</span>
+            <span style={{ fontSize: '16px' }}>{kycCompleted ? <FaCheckCircle color={activeTab === 4 ? '#fff' : '#10B981'} /> : <FaIdCard />}</span>
             <div style={{ textAlign: isMobile ? 'center' : 'left' }}>
               <span style={{ fontSize: '10px', fontWeight: 800, textTransform: 'uppercase', display: 'block', opacity: 0.8 }}>Step 4</span>
               <strong style={{ fontSize: isMobile ? '11px' : '13px', display: 'block' }}>KYC & Documents</strong>
@@ -1128,17 +902,12 @@ const [activeTab, setActiveTab] = useState(() => {
           <button
             type="button"
             onClick={() => {
-              if (!termsCompleted) {
-                alert('Please complete Workplace Terms & Video first.');
-                goToStep(3);
+              if (!kycStatus || kycStatus === 'NOT_SUBMITTED') {
+                alert('Please submit KYC Documents first.');
+                setActiveTab(4);
                 return;
               }
-              if (!allDocsSubmitted) {
-                alert('Please upload all KYC documents first.');
-                goToStep(4);
-                return;
-              }
-              goToStep(5);
+              setActiveTab(5);
             }}
             style={{
               padding: isMobile ? '10px 4px' : '14px 16px', borderRadius: '14px', border: 'none', cursor: 'pointer',
@@ -1171,10 +940,7 @@ const [activeTab, setActiveTab] = useState(() => {
 
             {joiningCompleted && (
               <div style={{ background: '#F0FDF4', border: '1px solid #BBF7D0', color: '#166534', padding: '12px 16px', borderRadius: '12px', marginBottom: '20px', fontSize: '13px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <FaCheckCircle style={{ color: '#16A34A' }} /> ✓ Joining registration already saved. You can update fields below, or
-                <button type="button" onClick={() => goToStep(nextStepAfter(2))} style={{ background: 'none', border: 'none', padding: 0, color: '#166534', textDecoration: 'underline', fontWeight: 800, cursor: 'pointer', fontSize: '13px' }}>
-                  continue to the next step →
-                </button>
+                <FaCheckCircle style={{ color: '#16A34A' }} /> ✓ Employee Joining Details form has been saved. You can update any fields below or proceed to Step 2.
               </div>
             )}
 
@@ -1282,7 +1048,7 @@ const [activeTab, setActiveTab] = useState(() => {
                 cursor: 'pointer', boxShadow: '0 4px 14px rgba(15, 118, 110, 0.3)'
               }}
             >
-              {loading ? 'Saving Step 2...' : 'Save Step 2 & Continue to Terms & Video Verification →'}
+              {loading ? 'Submitting Step 1 Details...' : 'Save Step 2 & Continue to Terms & Video Verification →'}
             </button>
 
           </form>
@@ -1300,25 +1066,10 @@ const [activeTab, setActiveTab] = useState(() => {
               </div>
             </div>
 
-            {videoStatus === 'REJECTED' ? (
-              <div style={{ background: '#FEF2F2', border: '1px solid #FCA5A5', color: '#991B1B', padding: '12px 16px', borderRadius: '12px', marginBottom: '20px', fontSize: '13px', fontWeight: 700 }}>
-                ❌ Your video was rejected. Please record or upload a new video.
-                {videoNotes && <div style={{ fontWeight: 600, marginTop: '4px' }}>Reason: {videoNotes}</div>}
+            {termsCompleted && (
+              <div style={{ background: '#F0FDF4', border: '1px solid #BBF7D0', color: '#166534', padding: '12px 16px', borderRadius: '12px', marginBottom: '20px', fontSize: '13px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <FaCheckCircle style={{ color: '#16A34A' }} /> ✓ Workplace Terms & Video Verification already accepted & uploaded.
               </div>
-            ) : termsCompleted && (
-              <div style={{ background: '#F0FDF4', border: '1px solid #BBF7D0', color: '#166534', padding: '12px 16px', borderRadius: '12px', marginBottom: '20px', fontSize: '13px', fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
-                <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <FaCheckCircle style={{ color: '#16A34A' }} /> Terms accepted & video uploaded{videoStatus === 'VERIFIED' ? ' — verified by HR.' : ' — under HR review.'} No need to upload again.
-                </span>
-                {existingVideoUrl && (
-                  <a href={existingVideoUrl} target="_blank" rel="noopener noreferrer" style={{ color: C.teal || '#0F766E', fontWeight: 800, fontSize: '12px' }}>View uploaded video ↗</a>
-                )}
-              </div>
-            )}
-            {termsCompleted && videoStatus !== 'REJECTED' && (
-              <button type="button" onClick={() => goToStep(nextStepAfter(3))} style={{ width: '100%', marginBottom: '20px', background: C.teal || '#0F766E', color: '#fff', border: 'none', padding: '12px', borderRadius: '12px', fontSize: '14px', fontWeight: 800, cursor: 'pointer' }}>
-                Continue to Next Step →
-              </button>
             )}
 
             {/* Agreement Box */}
@@ -1400,142 +1151,116 @@ const [activeTab, setActiveTab] = useState(() => {
             )}
 
             <button type="submit" disabled={loading || !acceptedTerms || (!videoFile && !existingVideoUrl)} style={{ width: '100%', background: (acceptedTerms && (videoFile || existingVideoUrl)) ? (C.teal || '#0F766E') : C.border, color: '#fff', border: 'none', padding: '16px', borderRadius: '14px', fontSize: '15px', fontWeight: 900, cursor: 'pointer' }}>
-              {loading ? 'Saving Step 3...' : (termsCompleted && videoFile ? 'Replace Video & Save Step 3 →' : 'Save Step 3 & Proceed to Document Upload →')}
+              {loading ? 'Saving Step 2 Details...' : 'Save Step 3 & Proceed to Document Upload →'}
             </button>
 
           </form>
         )}
 
-        {/* STEP 4: KYC DOCUMENTS — each document uploaded on its own */}
+        {/* STEP 4 FORM: KYC & DOCUMENT UPLOAD */}
         {activeTab === 4 && (
-          <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '24px', padding: isMobile ? '20px 16px' : '36px', boxShadow: '0 4px 24px rgba(0,0,0,0.03)' }}>
-
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px', marginBottom: '20px', borderBottom: `2px solid ${C.teal || '#0F766E'}20`, paddingBottom: '12px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <FaIdCard style={{ color: C.teal || '#0F766E', fontSize: '20px' }} />
-                <div>
-                  <h3 style={{ fontSize: '18px', fontWeight: 900, color: C.teal || '#0F766E', margin: 0 }}>Step 4: KYC Documents</h3>
-                  <p style={{ fontSize: '12px', color: C.textMid, margin: 0 }}>Upload each document separately. Uploaded documents are saved — you won't be asked for them again.</p>
-                </div>
+          <form onSubmit={handleKycSubmit} style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '24px', padding: isMobile ? '20px 16px' : '36px', boxShadow: '0 4px 24px rgba(0,0,0,0.03)' }}>
+            
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '20px', borderBottom: `2px solid ${C.teal || '#0F766E'}20`, paddingBottom: '12px' }}>
+              <FaIdCard style={{ color: C.teal || '#0F766E', fontSize: '20px' }} />
+              <div>
+                <h3 style={{ fontSize: '18px', fontWeight: 900, color: C.teal || '#0F766E', margin: 0 }}>Step 4: Document Upload & KYC Verification</h3>
+                <p style={{ fontSize: '12px', color: C.textMid, margin: 0 }}>Upload valid PAN, Aadhaar, and Bank proof files for HR/Super Admin approval.</p>
               </div>
-              <span style={{ fontSize: '12px', fontWeight: 900, color: allDocsSubmitted ? '#065F46' : '#92400E', background: allDocsSubmitted ? '#D1FAE5' : '#FEF3C7', padding: '4px 12px', borderRadius: '999px' }}>
-                {docsSubmittedCount}/{KYC_DOCS.length} Uploaded
-              </span>
             </div>
 
-            {reviewNotes && (
-              <div style={{ background: '#FEF2F2', border: '1px solid #FCA5A5', color: '#991B1B', borderRadius: '12px', padding: '10px 14px', marginBottom: '16px', fontSize: '12.5px', fontWeight: 700 }}>
-                Admin Note: "{reviewNotes}"
+            {/* Overall KYC Banner */}
+            {kycStatus !== 'NOT_SUBMITTED' && (
+              <div style={{
+                background: kycStatus === 'VERIFIED' ? '#F0FDF4' : (kycStatus === 'REJECTED' ? '#FEF2F2' : '#FFFBEB'),
+                border: `1px solid ${kycStatus === 'VERIFIED' ? '#BBF7D0' : (kycStatus === 'REJECTED' ? '#FCA5A5' : '#FDE68A')}`,
+                borderRadius: '16px', padding: '16px 20px', marginBottom: '24px'
+              }}>
+                <h4 style={{ fontSize: '15px', fontWeight: 900, margin: '0 0 4px 0', color: kycStatus === 'VERIFIED' ? '#15803D' : (kycStatus === 'REJECTED' ? '#991B1B' : '#B45309') }}>
+                  {kycStatus === 'VERIFIED' ? '✓ Employee KYC Approved & Activated' : (kycStatus === 'REJECTED' ? '❌ KYC Action Required — Upload Corrections Below' : '⏳ KYC Submitted — Under HR Verification')}
+                </h4>
+                <p style={{ fontSize: '12.5px', margin: 0, color: C.textMid }}>
+                  {kycStatus === 'VERIFIED' ? 'All documents verified.' : 'Upload required documents below.'}
+                </p>
+                {reviewNotes && <div style={{ fontSize: '12px', fontWeight: 800, color: '#991B1B', marginTop: '8px' }}>Admin Note: "{reviewNotes}"</div>}
               </div>
             )}
 
-            {KYC_DOCS.map((def, idx) => {
-              const st = docStatusOf(def.type);
-              const info = docStates[def.type] || {};
-              const badge = DOC_BADGE[st] || DOC_BADGE.NOT_STARTED;
-              const submitted = isDocSubmitted(st);
-              const isUploading = uploadingDoc === def.type;
-              const inputStyle = { padding: '9px 12px', borderRadius: '8px', border: `1px solid ${C.border}`, background: submitted ? C.bgSecondary : C.card, color: C.text, fontWeight: 700 };
-              const numberValue = def.type === 'pan' ? panNum : def.type === 'aadhaar' ? aadhaarNum : bankAccNum;
+            {/* PAN Upload */}
+            <div style={{ background: C.bgSecondary, border: `1px solid ${C.border}`, borderRadius: '16px', padding: '16px 20px', marginBottom: '20px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
+                <strong style={{ fontSize: '14px', color: C.text }}>1. PAN Card Upload</strong>
+                <span style={{ fontSize: '11px', fontWeight: 800, padding: '2px 8px', borderRadius: '6px', background: panStatus === 'VERIFIED' ? '#D1FAE5' : (panStatus === 'REJECTED' ? '#FEE2E2' : '#FEF3C7'), color: panStatus === 'VERIFIED' ? '#065F46' : (panStatus === 'REJECTED' ? '#991B1B' : '#92400E') }}>
+                  {panStatus}
+                </span>
+              </div>
+              {panReason && <div style={{ fontSize: '11.5px', color: '#EF4444', marginBottom: '8px' }}>⚠️ Rejection Reason: {panReason}</div>}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
+                <input type="text" value={panNum} onChange={(e) => setPanNum(e.target.value.toUpperCase())} placeholder="PAN Number (ABCDE1234F)" style={{ padding: '8px 12px', borderRadius: '8px', border: `1px solid ${C.border}`, background: C.card, color: C.text, fontWeight: 700 }} />
+                <input type="file" accept="image/*,.pdf" onChange={(e) => setPanFile(e.target.files[0])} style={{ fontSize: '12px' }} />
+              </div>
+              {existingPanUrl && <div style={{ marginTop: '8px' }}><a href={existingPanUrl} target="_blank" rel="noopener noreferrer" style={{ fontSize: '11.5px', color: C.teal, fontWeight: 800 }}>View Current PAN File ↗</a></div>}
+            </div>
 
-              return (
-                <div key={def.type} style={{ background: C.bgSecondary, border: `1px solid ${st === 'REJECTED' ? '#FCA5A5' : C.border}`, borderRadius: '16px', padding: '16px 20px', marginBottom: '16px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '10px' }}>
-                    <strong style={{ fontSize: '14px', color: C.text }}>{idx + 1}. {def.label}</strong>
-                    <span style={{ fontSize: '11px', fontWeight: 800, padding: '3px 10px', borderRadius: '999px', background: badge.bg, color: badge.fg }}>
-                      {st === 'APPROVED' || st === 'UNDER_REVIEW' ? '✓ ' : ''}{badge.text}
-                    </span>
-                  </div>
+            {/* Aadhaar Upload */}
+            <div style={{ background: C.bgSecondary, border: `1px solid ${C.border}`, borderRadius: '16px', padding: '16px 20px', marginBottom: '20px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
+                <strong style={{ fontSize: '14px', color: C.text }}>2. Aadhaar Card Upload</strong>
+                <span style={{ fontSize: '11px', fontWeight: 800, padding: '2px 8px', borderRadius: '6px', background: aadhaarStatus === 'VERIFIED' ? '#D1FAE5' : (aadhaarStatus === 'REJECTED' ? '#FEE2E2' : '#FEF3C7'), color: aadhaarStatus === 'VERIFIED' ? '#065F46' : (aadhaarStatus === 'REJECTED' ? '#991B1B' : '#92400E') }}>
+                  {aadhaarStatus}
+                </span>
+              </div>
+              {aadhaarReason && <div style={{ fontSize: '11.5px', color: '#EF4444', marginBottom: '8px' }}>⚠️ Rejection Reason: {aadhaarReason}</div>}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
+                <input type="text" value={aadhaarNum} onChange={(e) => setAadhaarNum(e.target.value.replace(/\D/g, ''))} placeholder="12 Digit Aadhaar Number" style={{ padding: '8px 12px', borderRadius: '8px', border: `1px solid ${C.border}`, background: C.card, color: C.text, fontWeight: 700 }} />
+                <input type="file" accept="image/*,.pdf" onChange={(e) => setAadhaarFile(e.target.files[0])} style={{ fontSize: '12px' }} />
+              </div>
+              {existingAadhaarUrl && <div style={{ marginTop: '8px' }}><a href={existingAadhaarUrl} target="_blank" rel="noopener noreferrer" style={{ fontSize: '11.5px', color: C.teal, fontWeight: 800 }}>View Current Aadhaar File ↗</a></div>}
+            </div>
 
-                  {st === 'REJECTED' && (
-                    <div style={{ fontSize: '12px', color: '#B91C1C', fontWeight: 700, marginBottom: '10px' }}>
-                      ⚠️ Rejected{info.rejection_reason ? `: ${info.rejection_reason}` : ''}. Please upload a correct file.
-                    </div>
-                  )}
-
-                  {submitted ? (
-                    // Already uploaded: show details only, never ask for the file again.
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px', fontSize: '12.5px', color: C.textMid }}>
-                      <span>
-                        {numberValue ? <><strong style={{ color: C.text }}>{def.type === 'bank_proof' ? `A/C ${numberValue}${ifsc ? ` · ${ifsc}` : ''}` : numberValue}</strong> · </> : null}
-                        {st === 'APPROVED' ? 'Verified by HR.' : 'Uploaded — waiting for HR verification.'}
-                      </span>
-                      {info.file_url && (
-                        <a href={info.file_url} target="_blank" rel="noopener noreferrer" style={{ fontSize: '12px', color: C.teal, fontWeight: 800 }}>View uploaded file ↗</a>
-                      )}
-                    </div>
-                  ) : (
-                    <>
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px', marginBottom: '12px' }}>
-                        {def.type === 'pan' && (
-                          <input type="text" value={panNum} maxLength={10} onChange={(e) => setPanNum(e.target.value.toUpperCase())} placeholder="PAN Number (ABCDE1234F)" style={{ ...inputStyle, textTransform: 'uppercase' }} />
-                        )}
-                        {def.type === 'aadhaar' && (
-                          <input type="text" inputMode="numeric" value={aadhaarNum} maxLength={12} onChange={(e) => setAadhaarNum(e.target.value.replace(/\D/g, ''))} placeholder="12 Digit Aadhaar Number" style={inputStyle} />
-                        )}
-                        {def.type === 'bank_proof' && (
-                          <>
-                            <input type="text" value={bankAccNum} maxLength={20} onChange={(e) => setBankAccNum(e.target.value.replace(/\s/g, ''))} placeholder="Bank Account Number" style={inputStyle} />
-                            <input type="text" value={ifsc} maxLength={11} onChange={(e) => setIfsc(e.target.value.toUpperCase())} placeholder="IFSC Code" style={{ ...inputStyle, textTransform: 'uppercase' }} />
-                          </>
-                        )}
-                      </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-                        <input
-                          type="file"
-                          accept="image/*,.pdf"
-                          disabled={isUploading}
-                          onChange={(e) => setDocFiles((prev) => ({ ...prev, [def.type]: e.target.files?.[0] || null }))}
-                          style={{ fontSize: '12px', flex: '1 1 200px' }}
-                        />
-                        <button
-                          type="button"
-                          onClick={() => handleUploadKycDoc(def.type)}
-                          disabled={!!uploadingDoc || !docFiles[def.type]}
-                          style={{
-                            display: 'inline-flex', alignItems: 'center', gap: '8px',
-                            background: docFiles[def.type] ? (C.teal || '#0F766E') : C.border,
-                            color: '#fff', border: 'none', padding: '10px 18px', borderRadius: '10px',
-                            fontSize: '13px', fontWeight: 800,
-                            cursor: (!uploadingDoc && docFiles[def.type]) ? 'pointer' : 'not-allowed'
-                          }}
-                        >
-                          <FaUpload /> {isUploading ? 'Uploading...' : `Upload ${def.label}`}
-                        </button>
-                      </div>
-                    </>
-                  )}
-                </div>
-              );
-            })}
+            {/* Bank Proof Upload */}
+            <div style={{ background: C.bgSecondary, border: `1px solid ${C.border}`, borderRadius: '16px', padding: '16px 20px', marginBottom: '24px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
+                <strong style={{ fontSize: '14px', color: C.text }}>3. Bank Account Proof Upload</strong>
+                <span style={{ fontSize: '11px', fontWeight: 800, padding: '2px 8px', borderRadius: '6px', background: bankStatus === 'VERIFIED' ? '#D1FAE5' : (bankStatus === 'REJECTED' ? '#FEE2E2' : '#FEF3C7'), color: bankStatus === 'VERIFIED' ? '#065F46' : (bankStatus === 'REJECTED' ? '#991B1B' : '#92400E') }}>
+                  {bankStatus}
+                </span>
+              </div>
+              {bankReason && <div style={{ fontSize: '11.5px', color: '#EF4444', marginBottom: '8px' }}>⚠️ Rejection Reason: {bankReason}</div>}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px', marginBottom: '10px' }}>
+                <input type="text" value={bankAccNum} onChange={(e) => setBankAccNum(e.target.value)} placeholder="Bank Account Number" style={{ padding: '8px 12px', borderRadius: '8px', border: `1px solid ${C.border}`, background: C.card, color: C.text, fontWeight: 700 }} />
+                <input type="text" value={ifsc} onChange={(e) => setIfsc(e.target.value.toUpperCase())} placeholder="IFSC Code" style={{ padding: '8px 12px', borderRadius: '8px', border: `1px solid ${C.border}`, background: C.card, color: C.text, fontWeight: 700, textTransform: 'uppercase' }} />
+              </div>
+              <input type="file" accept="image/*,.pdf" onChange={(e) => setBankFile(e.target.files[0])} style={{ fontSize: '12px' }} />
+              {existingBankUrl && <div style={{ marginTop: '8px' }}><a href={existingBankUrl} target="_blank" rel="noopener noreferrer" style={{ fontSize: '11.5px', color: C.teal, fontWeight: 800 }}>View Current Bank Proof File ↗</a></div>}
+            </div>
 
             <button
               type="button"
               onClick={() => {
-                if (!allDocsSubmitted) {
-                  alert('Please upload all KYC documents first.');
+                if (!kycStatus || kycStatus === 'NOT_SUBMITTED') {
+                  alert('Please submit KYC Documents first.');
                   return;
                 }
-                goToStep(5);
+                setActiveTab(5);
               }}
-              disabled={!allDocsSubmitted}
               style={{
                 width: '100%',
-                background: allDocsSubmitted ? (C.teal || '#0F766E') : C.border,
+                background: C.teal || '#0F766E',
                 color: '#fff',
                 border: 'none',
                 padding: '16px',
                 borderRadius: '14px',
                 fontSize: '15px',
                 fontWeight: 900,
-                cursor: allDocsSubmitted ? 'pointer' : 'not-allowed',
-                boxShadow: allDocsSubmitted ? '0 4px 16px rgba(15,118,110,0.3)' : 'none'
+                cursor: 'pointer',
+                boxShadow: '0 4px 16px rgba(15,118,110,0.3)'
               }}
             >
-              {allDocsSubmitted ? 'Continue to Step 5: Face Enrollment →' : `Upload all documents to continue (${docsSubmittedCount}/${KYC_DOCS.length})`}
+              Proceed to Step 5: Face Enrollment →
             </button>
 
-          </div>
+          </form>
         )}
 
         {/* STEP 5 FORM: BIOMETRIC FACE VERIFICATION ENROLLMENT */}
@@ -1547,10 +1272,42 @@ const [activeTab, setActiveTab] = useState(() => {
                 <FaCamera style={{ fontSize: '20px' }} />
               </div>
               <div>
-                <h3 style={{ fontSize: '18px', fontWeight: 700, color: '#0F172A', margin: 0 }}>Step 5: Face Enrollment</h3>
-                <p style={{ fontSize: '12px', color: '#64748B', margin: 0 }}>Capture your face once to enroll your attendance biometric reference.</p>
+                <h3 style={{ fontSize: '18px', fontWeight: 700, color: '#0F172A', margin: 0 }}>Step 5: Face Verification Enrollment & Final KYC Submission</h3>
+                <p style={{ fontSize: '12px', color: '#64748B', margin: 0 }}>Submit & save your KYC documents and enroll your official face biometric reference.</p>
               </div>
             </div>
+
+            {/* KYC Submission Action Section in Step 4 */}
+            <div style={{ background: `${C.teal || '#0F766E'}0D`, border: `1px solid ${C.teal || '#0F766E'}30`, borderRadius: '18px', padding: '20px', marginBottom: '24px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '14px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                  <FaIdCard style={{ color: C.teal || '#0F766E', fontSize: '20px' }} />
+                  <div>
+                    <h4 style={{ fontSize: '15px', fontWeight: 900, color: C.text || '#0F172A', margin: 0 }}>KYC Document Submission</h4>
+                    <p style={{ fontSize: '12px', color: C.textMid || '#64748B', margin: '2px 0 0 0' }}>Save and submit all your uploaded PAN, Aadhaar, and Bank proof details.</p>
+                  </div>
+                </div>
+                {kycCompleted && (
+                  <span style={{ background: '#D1FAE5', color: '#065F46', padding: '4px 12px', borderRadius: '8px', fontSize: '12px', fontWeight: 800 }}>
+                    ✓ KYC Submitted & Saved
+                  </span>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={handleKycSubmit}
+                disabled={loading}
+                style={{
+                  width: '100%', background: C.teal || '#0F766E', color: '#fff', border: 'none',
+                  padding: '14px', borderRadius: '12px', fontSize: '14.5px', fontWeight: 900,
+                  cursor: 'pointer', boxShadow: '0 4px 14px rgba(15,118,110,0.25)'
+                }}
+              >
+                {loading ? 'Submitting & Updating KYC...' : 'Submit & Save KYC Documents'}
+              </button>
+            </div>
+
+
 
             {/* Enrolled & Locked State Banner */}
             {(faceEnrollCompleted || faceEnrollStatus?.is_enrolled) ? (
