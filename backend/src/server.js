@@ -777,6 +777,16 @@ const startServer = async () => {
       `);
 
 
+      // Bank application dump upload — ensure dump-only columns on applications without delaying /health binding
+      (async () => {
+        try {
+          const migrateApplicationDumpColumns = require('./database/migrations/migrate_application_dump_columns.js');
+          await migrateApplicationDumpColumns();
+        } catch (dumpColsErr) {
+          logger.warn(`Application dump columns boot migration note: ${dumpColsErr.message}`);
+        }
+      })();
+
       // Initialize Daily Reminder Engine timer (runs once every 24 hours)
       setInterval(async () => {
         try {

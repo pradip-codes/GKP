@@ -4,7 +4,20 @@ import { useAuthStore } from '../../app/store/authStore';
 import { Download, Calendar, Filter, X, Check, FileText, Clock, History, CalendarDays, BarChart2, Edit3, Globe } from 'lucide-react';
 import api from '../../services/api';
 
-export default function ExportApplicationsModal({ isOpen, onClose, defaultApplications = [], initialBank = 'all', banksList = [] }) {
+export default function ExportApplicationsModal({ isOpen, onClose, defaultApplications = [], initialBank = 'all', banksList = [], selectedIds = null }) {
+  // "Export Selected": when the parent passes the ids ticked in the table, the
+  // file contains exactly those applications (period / status filters skipped).
+  const selectionIdSet = React.useMemo(
+    () => (Array.isArray(selectedIds) && selectedIds.length ? new Set(selectedIds.map(String)) : null),
+    [selectedIds]
+  );
+  const isSelectionMode = Boolean(selectionIdSet);
+  const selectionBasis = React.useMemo(
+    () => (isSelectionMode
+      ? (Array.isArray(defaultApplications) ? defaultApplications : []).filter(a => selectionIdSet.has(String(a.id)))
+      : defaultApplications),
+    [isSelectionMode, selectionIdSet, defaultApplications]
+  );
   const { C, isDark } = useTheme();
   const user = useAuthStore((state) => state.user);
   const userRole = (user?.role || user?.user_role || '').toUpperCase();
@@ -222,7 +235,7 @@ export default function ExportApplicationsModal({ isOpen, onClose, defaultApplic
   // Multi-bank selection: [] = all banks, one id = that bank's format, several ids = combined per-bank columns
   const getInitialBankIds = () => {
     if (initialBank && initialBank !== 'all') return [resolveIsHdfc(initialBank) ? 'hdfc' : initialBank];
-    if (isHdfcCurableOperator || isCardActivationOperator || checkIsAllHdfcApplications(defaultApplications)) return ['hdfc'];
+    if (isHdfcCurableOperator || isCardActivationOperator || checkIsAllHdfcApplications(selectionBasis)) return ['hdfc'];
     return [];
   };
   const [selectedBankIds, setSelectedBankIds] = useState(getInitialBankIds);
@@ -236,7 +249,7 @@ export default function ExportApplicationsModal({ isOpen, onClose, defaultApplic
       setSelectedBankIds(getInitialBankIds());
       setBankSearch('');
     }
-  }, [isOpen, initialBank, defaultApplications]);
+  }, [isOpen, initialBank, selectionBasis]);
 
   const isMultiBank = selectedBankIds.length > 1;
   const bankFilter = selectedBankIds.length === 1 ? selectedBankIds[0] : 'all';
@@ -344,13 +357,13 @@ export default function ExportApplicationsModal({ isOpen, onClose, defaultApplic
           export: 'true'
         };
 
-        if (period !== 'all') {
+        if (period !== 'all' && !isSelectionMode) {
           queryParams.from_date = fromDate;
           queryParams.to_date = toDate;
           queryParams.period = period;
         }
 
-        if (statusFilter !== 'all') {
+        if (statusFilter !== 'all' && !isSelectionMode) {
           queryParams.status = statusFilter;
         }
 
@@ -395,7 +408,18 @@ export default function ExportApplicationsModal({ isOpen, onClose, defaultApplic
         filtered = [...defaultApplications];
       }
 
-      if (period !== 'all' && filtered.length > 0 && !filtered[0]._fromBackendFiltered) {
+      if (isSelectionMode) {
+        // Keep only the ticked applications. Any selected row the export query
+        // did not return (e.g. beyond the cap) falls back to the loaded table row.
+        const picked = (Array.isArray(filtered) ? filtered : []).filter(app => selectionIdSet.has(String(app.id)));
+        const pickedIds = new Set(picked.map(app => String(app.id)));
+        const fromTable = (Array.isArray(defaultApplications) ? defaultApplications : [])
+          .filter(app => selectionIdSet.has(String(app.id)) && !pickedIds.has(String(app.id)));
+        filtered = [...picked, ...fromTable];
+        isTruncated = false;
+      }
+
+      if (!isSelectionMode && period !== 'all' && filtered.length > 0 && !filtered[0]._fromBackendFiltered) {
         const from = new Date(fromDate + 'T00:00:00');
         const to = new Date(toDate + 'T23:59:59');
 
@@ -405,7 +429,7 @@ export default function ExportApplicationsModal({ isOpen, onClose, defaultApplic
         });
       }
 
-      if (statusFilter !== 'all' && filtered.length > 0) {
+      if (!isSelectionMode && statusFilter !== 'all' && filtered.length > 0) {
         filtered = (Array.isArray(filtered) ? filtered : []).filter(app => {
           const stat = (app.status || '').toLowerCase();
           if (statusFilter === 'approved') {
@@ -918,12 +942,21 @@ export default function ExportApplicationsModal({ isOpen, onClose, defaultApplic
             <Download size={22} color={C.primary} /> Export Applications Report
           </h3>
           <p style={{ fontSize: '13px', color: C.textLight, margin: '4px 0 0 0' }}>
-            Download application records filtered by date period and status.
+            {isSelectionMode
+              ? `Download the ${selectionIdSet.size} application(s) you selected in the table.`
+              : 'Download application records filtered by date period and status.'}
           </p>
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
+          {isSelectionMode && (
+            <div style={{ padding: '10px 14px', borderRadius: '10px', border: `1px solid ${C.primary}`, background: `${C.primary}10`, color: C.text, fontSize: '13px', fontWeight: 700 }}>
+              Exporting {selectionIdSet.size} selected application(s). Date and status filters are not applied.
+            </div>
+          )}
+
           {/* Quick Period Buttons */}
+          {!isSelectionMode && (
           <div>
             <label style={{ fontSize: '12px', fontWeight: 800, color: C.textMid, textTransform: 'uppercase', display: 'block', marginBottom: '8px' }}>
               Select Application Period
@@ -956,8 +989,10 @@ export default function ExportApplicationsModal({ isOpen, onClose, defaultApplic
             </div>
           </div>
 
+          )}
+
           {/* Date Pickers for Custom / Active Period */}
-          {(period === 'custom' || period === 'today' || period === 'yesterday' || period === '7days' || period === '30days' || period === 'this_month') && (
+          {!isSelectionMode && (period === 'custom' || period === 'today' || period === 'yesterday' || period === '7days' || period === '30days' || period === 'this_month') && (
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', background: C.bg, padding: '12px', borderRadius: '12px', border: `1px solid ${C.border}` }}>
               <div>
                 <label style={{ fontSize: '11px', fontWeight: 800, color: C.textLight, display: 'block', marginBottom: '4px' }}>From Date</label>
@@ -1039,6 +1074,7 @@ export default function ExportApplicationsModal({ isOpen, onClose, defaultApplic
           </div>
 
           {/* Status Filter */}
+          {!isSelectionMode && (
           <div>
             <label style={{ fontSize: '12px', fontWeight: 800, color: C.textMid, textTransform: 'uppercase', display: 'block', marginBottom: '8px' }}>
               Application Status Filter
@@ -1054,6 +1090,7 @@ export default function ExportApplicationsModal({ isOpen, onClose, defaultApplic
               <option value="rejected">Rejected & Cancelled Only</option>
             </select>
           </div>
+          )}
 
           {/* Action Buttons */}
           <div style={{ display: 'flex', gap: '12px', marginTop: '10px' }}>
@@ -1082,7 +1119,9 @@ export default function ExportApplicationsModal({ isOpen, onClose, defaultApplic
                     ? 'Download HDFC Dump CSV (33 Cols)'
                     : bankFilter !== 'all'
                       ? `Download ${selectedBankObj?.name || bankFilter.toUpperCase()} CSV`
-                      : 'Download CSV Report'
+                      : isSelectionMode
+                        ? `Download ${selectionIdSet.size} Selected CSV`
+                        : 'Download CSV Report'
               }
             </button>
           </div>
