@@ -1,7 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const { query } = require('../../config/database');
-const { uploadToS3, getCloudFrontUrl } = require('../../services/aws/s3.service.js');
+const { uploadToS3, getCloudFrontUrl, getSignedDownloadUrl } = require('../../services/aws/s3.service.js');
 const { success, created, error, notFound } = require('../../utils/response/response');
 const logger = require('../../config/logger');
 
@@ -10,7 +10,8 @@ const CONTEST_UPLOAD_DIR = path.join(__dirname, '../../../public/uploads/contest
 async function saveContestBannerFile(file) {
   if (!file) return { url: null, key: null };
   if (process.env.AWS_S3_BUCKET) {
-    const { url, key } = await uploadToS3(file.buffer, file.originalname, 'contests');
+    // Use public 'banners' S3 prefix (same as banner & bank banner modules) so CloudFront serves HTTP 200
+    const { url, key } = await uploadToS3(file.buffer, file.originalname, 'banners');
     return { url, key };
   }
   await fs.promises.mkdir(CONTEST_UPLOAD_DIR, { recursive: true });
@@ -18,6 +19,55 @@ async function saveContestBannerFile(file) {
   const filename = `${Date.now()}-${Math.round(Math.random() * 1e9)}${ext}`;
   await fs.promises.writeFile(path.join(CONTEST_UPLOAD_DIR, filename), file.buffer);
   return { url: `/uploads/contests/${filename}`, key: null };
+}
+
+function extractContestsS3Key(rawUrl, imageKey) {
+  const cleanKey = typeof imageKey === 'string' ? imageKey.replace(/^\/+/, '').split('?')[0] : '';
+  if (cleanKey.startsWith('contests/')) return cleanKey;
+  if (!rawUrl || typeof rawUrl !== 'string') return null;
+  if (rawUrl.includes('.cloudfront.net/')) {
+    const k = rawUrl.split('.cloudfront.net/')[1].split('?')[0].replace(/^\/+/, '');
+    if (k.startsWith('contests/')) return k;
+  }
+  if (rawUrl.includes('.amazonaws.com/')) {
+    const k = rawUrl.split('.amazonaws.com/')[1].split('?')[0].replace(/^\/+/, '');
+    if (k.startsWith('contests/')) return k;
+  }
+  return null;
+}
+
+async function resolveContestImageUrl(rawUrl, imageKey) {
+  const cfUrl = getCloudFrontUrl(rawUrl || imageKey);
+  if (!cfUrl) return null;
+  const privateContestKey = extractContestsS3Key(cfUrl, imageKey);
+  if (privateContestKey && process.env.AWS_S3_BUCKET) {
+    try {
+      return await getSignedDownloadUrl(privateContestKey, 3600);
+    } catch (err) {
+      logger.warn(`Failed to sign contest image key ${privateContestKey}: ${err.message}`);
+    }
+  }
+  return cfUrl;
+}
+
+async function formatContestRow(contest, bankNameMap, progress = undefined) {
+  const targetDepts = Array.isArray(contest.target_departments) ? contest.target_departments : [];
+  const targetBanks = Array.isArray(contest.target_banks) ? contest.target_banks : [];
+  const targetBankNames = targetBanks
+    .map((bid) => bankNameMap?.get(String(bid).toLowerCase()))
+    .filter(Boolean);
+  const resolvedImageUrl = await resolveContestImageUrl(contest.image_url, contest.image_key);
+  const out = {
+    ...contest,
+    target_departments: targetDepts,
+    target_banks: targetBanks,
+    target_bank_names: targetBankNames,
+    image_url: resolvedImageUrl
+  };
+  if (progress !== undefined) {
+    out.progress = progress;
+  }
+  return out;
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -244,17 +294,7 @@ const listContests = async (req, res, next) => {
     const contestsWithProgress = await Promise.all(
       filteredRows.map(async (c) => {
         const progress = await getEmployeeProgress(employeeId, c);
-        const targetBankNames = (Array.isArray(c.target_banks) ? c.target_banks : [])
-          .map((bid) => bankNameMap.get(String(bid).toLowerCase()))
-          .filter(Boolean);
-        return {
-          ...c,
-          target_departments: Array.isArray(c.target_departments) ? c.target_departments : [],
-          target_banks: Array.isArray(c.target_banks) ? c.target_banks : [],
-          target_bank_names: targetBankNames,
-          image_url: getCloudFrontUrl(c.image_url),
-          progress
-        };
+        return formatContestRow(c, bankNameMap, progress);
       })
     );
 
@@ -282,18 +322,8 @@ const getContestById = async (req, res, next) => {
     }
     const progress = await getEmployeeProgress(employeeId, contest);
     const bankNameMap = await getBankNameMap();
-    const targetBankNames = (Array.isArray(contest.target_banks) ? contest.target_banks : [])
-      .map((bid) => bankNameMap.get(String(bid).toLowerCase()))
-      .filter(Boolean);
 
-    return success(res, {
-      ...contest,
-      target_departments: Array.isArray(contest.target_departments) ? contest.target_departments : [],
-      target_banks: Array.isArray(contest.target_banks) ? contest.target_banks : [],
-      target_bank_names: targetBankNames,
-      image_url: getCloudFrontUrl(contest.image_url),
-      progress
-    });
+    return success(res, await formatContestRow(contest, bankNameMap, progress));
   } catch (err) {
     next(err);
   }
@@ -341,16 +371,10 @@ const listPendingContestAnnouncements = async (req, res, next) => {
 
     const bankNameMap = await getBankNameMap();
     const announcements = await Promise.all(
-      filteredRows.map(async (contest) => ({
-        ...contest,
-        target_departments: Array.isArray(contest.target_departments) ? contest.target_departments : [],
-        target_banks: Array.isArray(contest.target_banks) ? contest.target_banks : [],
-        target_bank_names: (Array.isArray(contest.target_banks) ? contest.target_banks : [])
-          .map((bid) => bankNameMap.get(String(bid).toLowerCase()))
-          .filter(Boolean),
-        image_url: getCloudFrontUrl(contest.image_url),
-        progress: await getEmployeeProgress(employeeId, contest)
-      }))
+      filteredRows.map(async (contest) => {
+        const progress = await getEmployeeProgress(employeeId, contest);
+        return formatContestRow(contest, bankNameMap, progress);
+      })
     );
 
     return success(res, announcements);
@@ -506,7 +530,8 @@ const createContest = async (req, res, next) => {
       ]
     );
 
-    return created(res, createdRow, 'Contest created successfully');
+    const bankNameMap = await getBankNameMap();
+    return created(res, await formatContestRow(createdRow, bankNameMap), 'Contest created successfully');
   } catch (err) {
     next(err);
   }
@@ -600,7 +625,8 @@ const updateContest = async (req, res, next) => {
       ]
     );
 
-    return success(res, updatedRow, 'Contest updated successfully');
+    const bankNameMap = await getBankNameMap();
+    return success(res, await formatContestRow(updatedRow, bankNameMap), 'Contest updated successfully');
   } catch (err) {
     next(err);
   }
