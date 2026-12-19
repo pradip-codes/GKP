@@ -11,7 +11,10 @@ import {
   HiOutlinePhoto
 } from 'react-icons/hi2';
 import api from '../../../services/api';
+import { getImageUrl } from '../../../config/api';
 import { formatContestEnd, istToIso, toIstParts } from '../../../utils/contestTime';
+
+const DEFAULT_CONTEST_BANNER = 'https://images.unsplash.com/photo-1559526324-4b87b5e36e44?auto=format&fit=crop&w=1200&q=80';
 
 export default function ManageContests() {
   const { C, isDark } = useTheme();
@@ -152,7 +155,7 @@ export default function ManageContests() {
       status: contest.status || 'ACTIVE'
     });
     setBannerFile(null);
-    setBannerPreview(contest.image_url || null);
+    setBannerPreview(contest.image_url ? getImageUrl(contest.image_url) : null);
     setModalOpen(true);
   };
 
@@ -341,11 +344,12 @@ export default function ManageContests() {
               {/* Banner Header Image */}
               <div style={{ position: 'relative', width: '100%', height: '140px', background: '#0F172A' }}>
                 <img
-                  src={contest.image_url}
+                  src={getImageUrl(contest.image_url) || DEFAULT_CONTEST_BANNER}
                   alt={contest.title}
                   style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                   onError={(e) => {
-                    e.target.src = 'https://images.unsplash.com/photo-1559526324-4b87b5e36e44?auto=format&fit=crop&w=1200&q=80';
+                    e.currentTarget.onerror = null;
+                    e.currentTarget.src = DEFAULT_CONTEST_BANNER;
                   }}
                 />
                 <span
@@ -651,7 +655,15 @@ export default function ManageContests() {
                 />
                 {bannerPreview && (
                   <div style={{ marginTop: '8px', width: '100%', height: '120px', borderRadius: '10px', overflow: 'hidden', border: `1px solid ${C.border}` }}>
-                    <img src={bannerPreview} alt="Preview" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                    <img
+                      src={getImageUrl(bannerPreview) || DEFAULT_CONTEST_BANNER}
+                      alt="Preview"
+                      style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                      onError={(e) => {
+                        e.currentTarget.onerror = null;
+                        e.currentTarget.src = DEFAULT_CONTEST_BANNER;
+                      }}
+                    />
                   </div>
                 )}
               </div>

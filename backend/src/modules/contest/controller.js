@@ -1,7 +1,24 @@
+const fs = require('fs');
+const path = require('path');
 const { query } = require('../../config/database');
 const { uploadToS3, getCloudFrontUrl } = require('../../services/aws/s3.service.js');
 const { success, created, error, notFound } = require('../../utils/response/response');
 const logger = require('../../config/logger');
+
+const CONTEST_UPLOAD_DIR = path.join(__dirname, '../../../public/uploads/contests');
+
+async function saveContestBannerFile(file) {
+  if (!file) return { url: null, key: null };
+  if (process.env.AWS_S3_BUCKET) {
+    const { url, key } = await uploadToS3(file.buffer, file.originalname, 'contests');
+    return { url, key };
+  }
+  await fs.promises.mkdir(CONTEST_UPLOAD_DIR, { recursive: true });
+  const ext = path.extname(file.originalname || '').toLowerCase() || '.png';
+  const filename = `${Date.now()}-${Math.round(Math.random() * 1e9)}${ext}`;
+  await fs.promises.writeFile(path.join(CONTEST_UPLOAD_DIR, filename), file.buffer);
+  return { url: `/uploads/contests/${filename}`, key: null };
+}
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -448,11 +465,10 @@ const createContest = async (req, res, next) => {
     let image_key = null;
 
     if (req.file) {
-      const isS3Configured = !!process.env.AWS_S3_BUCKET;
-      if (isS3Configured) {
-        const { url, key } = await uploadToS3(req.file.buffer, req.file.originalname, 'contests');
-        image_url = url;
-        image_key = key;
+      const saved = await saveContestBannerFile(req.file);
+      if (saved.url) {
+        image_url = saved.url;
+        image_key = saved.key;
       }
     }
 
@@ -532,11 +548,10 @@ const updateContest = async (req, res, next) => {
     let image_key = existing.image_key;
 
     if (req.file) {
-      const isS3Configured = !!process.env.AWS_S3_BUCKET;
-      if (isS3Configured) {
-        const { url, key } = await uploadToS3(req.file.buffer, req.file.originalname, 'contests');
-        image_url = url;
-        image_key = key;
+      const saved = await saveContestBannerFile(req.file);
+      if (saved.url) {
+        image_url = saved.url;
+        image_key = saved.key;
       }
     }
 

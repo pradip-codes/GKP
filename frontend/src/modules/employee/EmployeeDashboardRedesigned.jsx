@@ -12,7 +12,7 @@ import {
 } from 'react-icons/fa';
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import api from '../../services/api';
-import { getApiV1Url } from '../../config/api';
+import { getApiV1Url, getImageUrl } from '../../config/api';
 import { formatContestEnd } from '../../utils/contestTime';
 import LoadingLogo from '../../components/Loader/LoadingLogo';
 import { useLocalStorageCache } from '../../hooks/useLocalStorageCache';
@@ -993,7 +993,7 @@ export default function EmployeeDashboardRedesigned() {
               }}>
                 {contest.image_url && (
                   <img
-                    src={contest.image_url}
+                    src={getImageUrl(contest.image_url)}
                     alt={contest.title}
                     onError={e => {
                       e.currentTarget.style.display = 'none';

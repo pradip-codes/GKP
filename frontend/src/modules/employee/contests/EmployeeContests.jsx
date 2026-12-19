@@ -15,6 +15,9 @@ import {
 } from 'react-icons/hi2';
 import PartnerBannerCarousel from '../../../components/PartnerBannerCarousel';
 import api from '../../../services/api';
+import { getImageUrl } from '../../../config/api';
+
+const DEFAULT_CONTEST_BANNER = 'https://images.unsplash.com/photo-1559526324-4b87b5e36e44?auto=format&fit=crop&w=1200&q=80';
 
 export default function EmployeeContests() {
   const { C, isDark } = useTheme();
@@ -252,7 +255,7 @@ export default function EmployeeContests() {
                 {/* Contest Image Banner (1200x500 px ratio ~ 12:5 ratio) */}
                 <div style={{ position: 'relative', width: '100%', paddingTop: '41.67%', background: '#0F172A', overflow: 'hidden' }}>
                   <img
-                    src={contest.image_url}
+                    src={getImageUrl(contest.image_url) || DEFAULT_CONTEST_BANNER}
                     alt={contest.title}
                     style={{
                       position: 'absolute',
@@ -263,7 +266,8 @@ export default function EmployeeContests() {
                       objectFit: 'cover'
                     }}
                     onError={(e) => {
-                      e.target.src = 'https://images.unsplash.com/photo-1559526324-4b87b5e36e44?auto=format&fit=crop&w=1200&q=80';
+                      e.currentTarget.onerror = null;
+                      e.currentTarget.src = DEFAULT_CONTEST_BANNER;
                     }}
                   />
                   {/* Status Overlay Badge */}
@@ -458,9 +462,13 @@ export default function EmployeeContests() {
             {/* Modal Contest Header Banner */}
             <div style={{ borderRadius: '16px', overflow: 'hidden', marginBottom: '20px', position: 'relative', height: '180px' }}>
               <img
-                src={selectedContest.image_url}
+                src={getImageUrl(selectedContest.image_url) || DEFAULT_CONTEST_BANNER}
                 alt={selectedContest.title}
                 style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                onError={(e) => {
+                  e.currentTarget.onerror = null;
+                  e.currentTarget.src = DEFAULT_CONTEST_BANNER;
+                }}
               />
               <div
                 style={{
