@@ -66,7 +66,6 @@ const ShippingPolicy = lazy(() => import('../modules/home/ShippingPolicy'));
 const RefundPolicy = lazy(() => import('../modules/home/RefundPolicy'));
 const CustomerUploadPortal = lazy(() => import('../modules/customer/CustomerUploadPortal'));
 const PublicCustomerUploadPage = lazy(() => import('../modules/public/PublicCustomerUploadPage'));
-const ExternalAttendancePage = lazy(() => import('../modules/public/ExternalAttendancePage'));
 const PhysicalApplicationForm = lazy(() => import('../modules/customer/PhysicalApplicationForm'));
 const CustomerShareApplyForm = lazy(() => import('../modules/customer/CustomerShareApplyForm'));
 const CustomerTrackApplication = lazy(() => import('../modules/customer/CustomerTrackApplication'));
@@ -274,9 +273,6 @@ const AppRoutes = () => {
       <Route path="/customer-upload/:token" element={<PublicCustomerUploadPage />} />
       <Route path="/customer/upload-details/:token" element={<PublicCustomerUploadPage />} />
       <Route path="/customer/application/:token" element={<CustomerUploadPortal />} />
-
-      {/* Link-only external attendance page (not linked anywhere in the app) */}
-      <Route path="/mark-attendance" element={<ExternalAttendancePage />} />
 
       {/* Smart Messenger Fallback Route */}
       <Route element={<ProtectedRoute />}>

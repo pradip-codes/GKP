@@ -18,17 +18,8 @@ export default function AttendanceVerificationModal({
   onClose,
   onSuccess,
   actionType = 'CHECK_IN', // 'CHECK_IN' | 'CHECK_OUT'
-  user,
-  // Optional API adapter (same method names/shapes as attendance.service).
-  // Used by the public external attendance page to route calls through its
-  // token-bound endpoints. Defaults to the logged-in portal service.
-  service = null
+  user
 }) {
-  const serviceRef = useRef(service || attendanceService);
-  useEffect(() => {
-    serviceRef.current = service || attendanceService;
-  }, [service]);
-
   // State Machine:
   // 'STEPPER_OVERVIEW' (Panel 2)
   // 'GPS_ACQUISITION' (Step 1: Bounded Precise GPS Acquisition)
@@ -326,7 +317,7 @@ export default function AttendanceVerificationModal({
       setCurrentState('PREPARING');
 
       // 1. Create Backend Verification Session (5 min expiry)
-      const sessionRes = await serviceRef.current.createVerificationSession();
+      const sessionRes = await attendanceService.createVerificationSession();
       const newSessionId = sessionRes?.data?.sessionId || sessionRes?.sessionId || sessionRes?.data?.session_id || sessionRes?.session_id;
 
       if (!newSessionId || typeof newSessionId !== 'string') {
@@ -337,7 +328,7 @@ export default function AttendanceVerificationModal({
       setSessionId(newSessionId);
 
       // 2. Initiate AWS Rekognition Face Liveness Session + fetch temporary AWS credentials
-      const livenessRes = await serviceRef.current.initiateLivenessSession(newSessionId);
+      const livenessRes = await attendanceService.initiateLivenessSession(newSessionId);
       const livenessData = livenessRes?.data || livenessRes;
       const rawProviderSessionId = livenessData?.providerSessionId || livenessData?.provider_session_id;
       const region = livenessData?.region || import.meta.env.VITE_AWS_REGION || 'ap-south-1';
@@ -462,7 +453,7 @@ export default function AttendanceVerificationModal({
       throw new Error('Verification session lost. Please restart verification.');
     }
 
-    const credsRes = await serviceRef.current.getLivenessCredentials(currentSessionId);
+    const credsRes = await attendanceService.getLivenessCredentials(currentSessionId);
     const credsData = credsRes?.data?.credentials || credsRes?.credentials;
 
     if (!credsData || !credsData.accessKeyId) {
@@ -517,7 +508,7 @@ export default function AttendanceVerificationModal({
       console.log('[ATTENDANCE GEOFENCE] Submitting verified GPS to backend validation:', locationData);
 
       // Validate AWS Rekognition Liveness & Building Geofence on Backend
-      const validateRes = await serviceRef.current.validateLivenessResult(
+      const validateRes = await attendanceService.validateLivenessResult(
         activeSessionId,
         activeProviderSessionId,
         locationData
@@ -610,9 +601,9 @@ export default function AttendanceVerificationModal({
       // Submit attendance check-in / check-out
       let attendanceRes;
       if (actionType === 'CHECK_OUT') {
-        attendanceRes = await serviceRef.current.checkOut(activeSessionId);
+        attendanceRes = await attendanceService.checkOut(activeSessionId);
       } else {
-        attendanceRes = await serviceRef.current.checkIn(activeSessionId);
+        attendanceRes = await attendanceService.checkIn(activeSessionId);
       }
 
       const attendanceData = attendanceRes?.data || attendanceRes;
