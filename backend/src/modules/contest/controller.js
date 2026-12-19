@@ -116,12 +116,32 @@ function isAdminUser(user) {
 
 /**
  * Resolve an employee's department and assigned bank IDs from:
- * - employees.department (fallback users.department)
+ * - employees.department (fallback users.department / req.user.department)
+ * - banks matched by department name / short_code (e.g. department = 'HDFC Bank')
  * - employee_bank_assignments
  * - employee_bonus_rules (status = 'ACTIVE')
  * - employee_task_commitments (bank_name matched against banks)
  */
-async function getEmployeeTargetingProfile(userId) {
+async function matchBankIdsByDepartment(department) {
+  const deptNorm = String(department || '').trim().toLowerCase();
+  if (!deptNorm) return [];
+  const { rows } = await query(
+    `SELECT id, name, short_code, to_jsonb(b)->>'code' AS code FROM banks b`
+  ).catch(() => ({ rows: [] }));
+  const matched = [];
+  for (const b of rows) {
+    if (!b.id) continue;
+    const candidates = [b.name, b.short_code, b.code]
+      .map((v) => String(v || '').trim().toLowerCase())
+      .filter(Boolean);
+    if (candidates.includes(deptNorm)) {
+      matched.push(String(b.id).toLowerCase());
+    }
+  }
+  return matched;
+}
+
+async function getEmployeeTargetingProfile(userId, fallbackDepartment = '') {
   if (!userId) return { employeeId: null, department: '', bankIds: [] };
   try {
     const { rows: [emp] } = await query(
@@ -135,14 +155,15 @@ async function getEmployeeTargetingProfile(userId) {
       [userId]
     );
 
-    let department = emp?.department || '';
+    let department = String(emp?.department || fallbackDepartment || '').trim();
     if (!emp) {
       const { rows: [uRow] } = await query(`SELECT department FROM users WHERE id = $1 LIMIT 1`, [userId]).catch(() => ({ rows: [] }));
-      department = String(uRow?.department || '').trim();
-      return { employeeId: null, department, bankIds: [] };
+      department = String(uRow?.department || fallbackDepartment || '').trim();
+      const deptBankIds = await matchBankIdsByDepartment(department);
+      return { employeeId: null, department, bankIds: deptBankIds };
     }
 
-    const [assignedRes, bonusRes, commitRes] = await Promise.all([
+    const [assignedRes, bonusRes, commitRes, deptBankIds] = await Promise.all([
       query(`SELECT bank_id FROM employee_bank_assignments WHERE employee_id = $1`, [emp.id]).catch(() => ({ rows: [] })),
       query(`SELECT bank_id FROM employee_bonus_rules WHERE employee_id = $1 AND status = 'ACTIVE'`, [emp.id]).catch(() => ({ rows: [] })),
       query(
@@ -155,17 +176,18 @@ async function getEmployeeTargetingProfile(userId) {
            AND c.bank_name IS NOT NULL
            AND TRIM(c.bank_name) <> ''`,
         [emp.id]
-      ).catch(() => ({ rows: [] }))
+      ).catch(() => ({ rows: [] })),
+      matchBankIdsByDepartment(department)
     ]);
 
-    const bankSet = new Set();
+    const bankSet = new Set(deptBankIds);
     for (const r of [...assignedRes.rows, ...bonusRes.rows, ...commitRes.rows]) {
       if (r.bank_id) bankSet.add(String(r.bank_id).toLowerCase());
     }
 
     return {
       employeeId: emp.id,
-      department: String(department).trim(),
+      department,
       bankIds: Array.from(bankSet)
     };
   } catch (err) {
@@ -286,7 +308,7 @@ const listContests = async (req, res, next) => {
 
     let filteredRows = rows;
     if (req.user && !isAdminUser(req.user)) {
-      const profile = await getEmployeeTargetingProfile(req.user.id);
+      const profile = await getEmployeeTargetingProfile(req.user.id, req.user.department);
       filteredRows = rows.filter((c) => isContestTargetedForEmployee(c, profile));
     }
 
@@ -315,7 +337,7 @@ const getContestById = async (req, res, next) => {
 
     const contest = rows[0];
     if (req.user && !isAdminUser(req.user)) {
-      const profile = await getEmployeeTargetingProfile(req.user.id);
+      const profile = await getEmployeeTargetingProfile(req.user.id, req.user.department);
       if (!isContestTargetedForEmployee(contest, profile)) {
         return error(res, 'You are not eligible for this contest', 403);
       }
@@ -365,7 +387,7 @@ const listPendingContestAnnouncements = async (req, res, next) => {
 
     let filteredRows = rows;
     if (!isAdminUser(req.user)) {
-      const profile = await getEmployeeTargetingProfile(employeeId);
+      const profile = await getEmployeeTargetingProfile(employeeId, req.user?.department);
       filteredRows = rows.filter((c) => isContestTargetedForEmployee(c, profile));
     }
 
