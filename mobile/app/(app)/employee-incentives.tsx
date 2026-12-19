@@ -190,13 +190,13 @@ function MonthlyReport({ isDark, cardBg, bgSecondary, borderCol, colors, isTable
                   )}
                   <Text style={{ fontSize: 13.5, fontWeight: '800', color: colors.text, flex: 1 }}>{bm.bank_name}</Text>
                   <View style={{ backgroundColor: bm.is_department ? '#8B5CF615' : bgSecondary, borderWidth: 1, borderColor: bm.is_department ? '#8B5CF630' : borderCol, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3 }}>
-                    <Text style={{ fontSize: 10.5, fontWeight: '800', color: bm.is_department ? '#8B5CF6' : colors.textMid }}>{bm.is_department ? '🏢 Department Bank' : '💳 General Bank'}</Text>
+                    <Text style={{ fontSize: 10.5, fontWeight: '800', color: bm.is_department ? '#8B5CF6' : colors.textMid }}>{bm.is_department ? 'Fixed Bank Assignment' : 'Other Bank'}</Text>
                   </View>
                 </View>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14 }}>
                   <View><Text style={[styles.miniLabel, { color: colors.textMid }]}>{i18n.t('employee_incentives.monthly_target','MONTHLY TARGET')} </Text><Text style={{ fontSize: 13, fontWeight: '800', color: colors.text }}>{bm.is_department && bm.target_count > 0 ? `${bm.target_count} Cards` : 'No Target'}</Text></View>
                   <View><Text style={[styles.miniLabel, { color: colors.textMid }]}>{i18n.t('employee_incentives.approved_cards','APPROVED CARDS')} </Text><Text style={{ fontSize: 13, fontWeight: '900', color: bm.app_file_yes_cards_count > 0 ? '#10B981' : colors.textMid }}>{bm.app_file_yes_cards_count} Approved{bm.approved_cards_count > bm.app_file_yes_cards_count ? ` (+${bm.approved_cards_count - bm.app_file_yes_cards_count} pending)` : ''}</Text></View>
-                  <View><Text style={[styles.miniLabel, { color: colors.textMid }]}>{i18n.t('employee_incentives.incentive_rate','INCENTIVE RATE')} </Text><Text style={{ fontSize: 13, fontWeight: '800', color: ACCENT }}>{bm.bonus_per_card > 0 ? `${inr(bm.bonus_per_card)} / Card` : 'Standard Product Rate'}</Text></View>
+                  <View><Text style={[styles.miniLabel, { color: colors.textMid }]}>{i18n.t('employee_incentives.incentive_rate','INCENTIVE RATE')} </Text><Text style={{ fontSize: 13, fontWeight: '800', color: ACCENT }}>{bm.is_department ? (bm.bonus_per_card > 0 ? `${inr(bm.bonus_per_card)} / Card` : 'Rate Not Configured') : 'Standard Product Rate'}</Text></View>
                   <View><Text style={[styles.miniLabel, { color: colors.textMid }]}>{i18n.t('employee_incentives.earned','EARNED')} </Text><Text style={{ fontSize: 14, fontWeight: '900', color: '#10B981' }}>{inr(bm.earned_incentive)}{bm.held_incentive > 0 ? `  (Held: ${inr(bm.held_incentive)})` : ''}</Text></View>
                 </View>
               </View>

@@ -121,9 +121,6 @@ export default function SuperAdminIncentiveHistory() {
                 Super Admin Historical Incentive Audit
               </h2>
             </div>
-            <p style={{ fontSize: '13px', color: C.textMid, margin: '4px 0 0 0' }}>
-              Inspect frozen monthly incentive structures, targets, and card approval performance for <strong style={{ color: C.teal }}>{period.month_name} {period.year}</strong>.
-            </p>
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
