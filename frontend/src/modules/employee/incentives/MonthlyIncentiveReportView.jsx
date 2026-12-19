@@ -253,11 +253,11 @@ export default function MonthlyIncentiveReportView({ employeeId = null }) {
                         <td style={{ padding: '14px 18px' }}>
                           {bm.is_department ? (
                             <span style={{ padding: '3px 9px', borderRadius: '10px', fontSize: '11px', fontWeight: 800, background: '#05966915', color: '#059669', border: '1px solid #05966930' }}>
-                              🏢 Department Bank
+                              Fixed Bank Assignment
                             </span>
                           ) : (
                             <span style={{ padding: '3px 9px', borderRadius: '10px', fontSize: '11px', fontWeight: 800, background: C.bgSecondary, color: C.textMid, border: `1px solid ${C.border}` }}>
-                              💳 General Bank
+                              Other Bank
                             </span>
                           )}
                         </td>
@@ -285,7 +285,11 @@ export default function MonthlyIncentiveReportView({ employeeId = null }) {
 
                         {/* Incentive Rate */}
                         <td style={{ padding: '14px 18px', textAlign: 'right', fontWeight: 800, color: C.teal }}>
-                          {bm.bonus_per_card > 0 ? `${formatINR(bm.bonus_per_card)} / Card` : 'Standard Product Rate'}
+                          {bm.is_department
+                            ? (bm.bonus_per_card > 0
+                                ? `${formatINR(bm.bonus_per_card)} / Card`
+                                : 'Rate Not Configured')
+                            : 'Standard Product Rate'}
                         </td>
 
                         {/* Target Status Badge */}

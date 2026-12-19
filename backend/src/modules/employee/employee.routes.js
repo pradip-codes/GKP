@@ -3637,7 +3637,50 @@ async function getMonthlyIncentiveReportData(employeeId, targetYear, targetMonth
   `, [employeeId]).catch(() => ({ rows: [] }));
   const deptBankIds = new Set(deptAssignRes.rows.map(r => r.bank_id));
 
-  const rulesRes = await query(`
+  // Active salary structure: same gross components as payroll (read-only, payroll is not modified).
+  const salaryRes = await query(`
+    SELECT
+      COALESCE(basic, 0) +
+      COALESCE(da, 0) +
+      COALESCE(hra, 0) +
+      COALESCE(conveyance, 0) +
+      COALESCE(medical_allowance, 0) +
+      COALESCE(special_allowance, 0) +
+      COALESCE(other_fixed_allowance, 0) AS monthly_gross
+    FROM employee_salary_structures
+    WHERE employee_id = $1
+      AND is_active = true
+    ORDER BY effective_from DESC
+    LIMIT 1
+  `, [employeeId]).catch(() => ({ rows: [] }));
+
+  const monthlyGross = Number(salaryRes.rows[0]?.monthly_gross || 0);
+
+  // Shared bank-wise incentive rules (configured by Super Admin), applied to every bank
+  // the employee has applications for. SALARY_BASED target = floor(monthly gross / divisor).
+  const bankRulesRes = await query(`
+    SELECT *
+    FROM bank_incentive_rules
+    WHERE status = 'ACTIVE'
+      AND effective_from <= $1::date
+      AND effective_to >= $2::date
+  `, [endDateStr, startDateStr]).catch(() => ({ rows: [] }));
+
+  const bankRuleMap = {};
+  bankRulesRes.rows.forEach(rule => {
+    const target = String(rule.target_type).toUpperCase() === 'SALARY_BASED'
+      ? Math.floor(monthlyGross / Number(rule.salary_divisor || 1000))
+      : Number(rule.fixed_target || 0);
+
+    bankRuleMap[rule.bank_id] = {
+      ...rule,
+      target_count: target,
+      bonus_per_card: Number(rule.bonus_per_card || 0)
+    };
+  });
+
+  // Legacy employee-specific rules remain a fallback for banks without a shared bank-wise rule.
+  const legacyRulesRes = await query(`
     SELECT * FROM employee_bonus_rules
     WHERE employee_id = $1
       AND start_date <= $2::date
@@ -3645,9 +3688,14 @@ async function getMonthlyIncentiveReportData(employeeId, targetYear, targetMonth
       AND status = 'ACTIVE'
   `, [employeeId, endDateStr, startDateStr]).catch(() => ({ rows: [] }));
 
-  const bankRuleMap = {};
-  rulesRes.rows.forEach(r => {
-    bankRuleMap[r.bank_id] = r;
+  legacyRulesRes.rows.forEach(rule => {
+    if (!bankRuleMap[rule.bank_id]) {
+      bankRuleMap[rule.bank_id] = {
+        ...rule,
+        target_count: Number(rule.target_count || 0),
+        bonus_per_card: Number(rule.bonus_per_card || 0)
+      };
+    }
   });
 
   const appsRes = await query(`
@@ -3734,7 +3782,7 @@ async function getMonthlyIncentiveReportData(employeeId, targetYear, targetMonth
         // Target Quota Rule: First target_count cards receive 0 incentive (required for quota).
         // Only cards exceeding target_count earn bonus_per_card!
         if (cardSeq > bm.target_count) {
-          calculatedIncentive = app.tx_amount ? parseFloat(app.tx_amount) : (bm.bonus_per_card || parseFloat(app.default_incentive || 0));
+          calculatedIncentive = Number(bm.bonus_per_card || 0);
           isDeptBonus = true;
         } else {
           calculatedIncentive = 0; // Target Quota Card

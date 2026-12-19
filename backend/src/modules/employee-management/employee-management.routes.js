@@ -2430,8 +2430,15 @@ router.get('/incentives/overview', async (req, res, next) => {
     let whereConditions = [];
     let params = [];
 
-    // Allow approved applications or standalone incentives (where application_id IS NULL)
-    whereConditions.push(`(a.id IS NULL OR LOWER(a.status::text) IN ('approved', 'super_admin_approved', 'disbursed', 'sanctioned', 'commission_released', 'commission_received', 'released', 'operational_verified', 'completed', 'paid'))`);
+    // Only APPROVED applications with a generated app file qualify.
+    // Standalone incentives (application_id IS NULL) remain eligible.
+    whereConditions.push(`(
+      a.id IS NULL
+      OR (
+        UPPER(a.status::text) = 'APPROVED'
+        AND LOWER(COALESCE(a.app_file_generated::text, '')) = 'yes'
+      )
+    )`);
 
     if (startDate) {
       params.push(startDate);
@@ -2494,6 +2501,11 @@ router.get('/incentives/overview', async (req, res, next) => {
 
     const whereClause = whereConditions.length > 0 ? `WHERE ${whereConditions.join(' AND ')}` : '';
 
+    // Employee-wise incentive summary pagination
+    const employeePage = Math.max(1, parseInt(req.query.employee_page, 10) || 1);
+    const employeeLimit = Math.min(100, Math.max(1, parseInt(req.query.employee_limit, 10) || 20));
+    const employeeOffset = (employeePage - 1) * employeeLimit;
+
     // 1. KPI Cards Summary Query
     const kpiQuery = `
       SELECT 
@@ -2506,7 +2518,8 @@ router.get('/incentives/overview', async (req, res, next) => {
         COUNT(DISTINCT it.employee_id) as employees_earned,
         COUNT(it.id) as total_transactions,
         COUNT(DISTINCT CASE 
-          WHEN a.id IS NOT NULL AND LOWER(a.status::text) IN ('approved', 'super_admin_approved', 'sanctioned', 'disbursed', 'commission_released', 'commission_received', 'released') THEN a.id 
+          WHEN a.id IS NOT NULL AND UPPER(a.status::text) = 'APPROVED'
+            AND LOWER(COALESCE(a.app_file_generated::text, '')) = 'yes' THEN a.id
         END) as approved_cards_count,
         COUNT(CASE WHEN UPPER(it.status::text) IN ('RELEASE', 'RELEASED', 'PAID', 'COMPLETED') THEN 1 END) as approved_transactions,
         COUNT(CASE WHEN UPPER(it.status::text) = 'REJECTED' THEN 1 END) as rejected_transactions
@@ -2523,6 +2536,40 @@ router.get('/incentives/overview', async (req, res, next) => {
     const totalEarned = parseFloat(kpi.total_earned || 0);
     const employeesEarned = parseInt(kpi.employees_earned || 0);
     kpi.avg_incentive_per_employee = employeesEarned > 0 ? Math.round(totalEarned / employeesEarned) : 0;
+
+    // Employees At Target: distinct employees who achieved at least one department-bank target
+    // for the selected month. Only employees with bank assignments or bonus rules can be
+    // department-bank eligible, so restrict the scan to them.
+    try {
+      const { getMonthlyIncentiveReportData } = require('../employee/employee.routes');
+      const targetDate = String(endDate || startDate || new Date().toISOString().slice(0, 10));
+      const targetYear = parseInt(targetDate.slice(0, 4), 10);
+      const targetMonth = parseInt(targetDate.slice(5, 7), 10);
+
+      const { rows: targetEmployees } = await query(`
+        SELECT DISTINCT e.id
+        FROM employees e
+        WHERE e.id IN (SELECT employee_id FROM employee_bank_assignments)
+           OR e.id IN (SELECT employee_id FROM employee_bonus_rules)
+           OR (
+             EXISTS (SELECT 1 FROM bank_incentive_rules WHERE status = 'ACTIVE')
+             AND e.id IN (SELECT employee_id FROM employee_incentive_transactions)
+           )
+      `).catch(() => ({ rows: [] }));
+
+      let employeesAtTarget = 0;
+      for (const emp of targetEmployees) {
+        const report = await getMonthlyIncentiveReportData(emp.id, targetYear, targetMonth).catch(() => null);
+        const achieved = (report?.bank_breakdown || []).some(
+          bank => bank.is_department && bank.target_count > 0 && bank.target_achieved
+        );
+        if (achieved) employeesAtTarget++;
+      }
+      kpi.employees_at_target = employeesAtTarget;
+    } catch (targetErr) {
+      logger.warn('[INCENTIVE OVERVIEW] employees_at_target calculation failed:', targetErr.message);
+      kpi.employees_at_target = 0;
+    }
 
     // 2. Incentive Trend Overview (Grouped by Daily / Weekly / Monthly)
     const freq = (trend_freq || trendFreq || 'daily').toLowerCase();
@@ -2567,7 +2614,8 @@ router.get('/incentives/overview', async (req, res, next) => {
         COALESCE(SUM(CASE WHEN UPPER(it.status::text) = 'PENDING' THEN it.amount ELSE 0 END), 0) as pending,
         COALESCE(SUM(CASE WHEN UPPER(it.status::text) IN ('HOLD', 'ON_HOLD', 'HELD') THEN it.amount ELSE 0 END), 0) as hold,
         COUNT(DISTINCT CASE 
-          WHEN a.id IS NOT NULL AND LOWER(a.status::text) IN ('approved', 'super_admin_approved', 'sanctioned', 'disbursed', 'commission_released', 'commission_received', 'released') THEN a.id 
+          WHEN a.id IS NOT NULL AND UPPER(a.status::text) = 'APPROVED'
+            AND LOWER(COALESCE(a.app_file_generated::text, '')) = 'yes' THEN a.id
         END) as approved_apps,
         COUNT(DISTINCT it.employee_id) as count
       FROM employee_incentive_transactions it
@@ -2606,7 +2654,8 @@ router.get('/incentives/overview', async (req, res, next) => {
         e.full_name,
         COALESCE(e.designation, h.hierarchy_level, 'TC') as role,
         COUNT(DISTINCT CASE 
-          WHEN a.id IS NOT NULL AND LOWER(a.status::text) IN ('approved', 'super_admin_approved', 'sanctioned', 'disbursed', 'commission_released', 'commission_received', 'released') THEN a.id 
+          WHEN a.id IS NOT NULL AND UPPER(a.status::text) = 'APPROVED'
+            AND LOWER(COALESCE(a.app_file_generated::text, '')) = 'yes' THEN a.id
         END) as approved,
         COUNT(DISTINCT CASE WHEN UPPER(it.status::text) IN ('RELEASE', 'RELEASED', 'PAID', 'COMPLETED') THEN COALESCE(a.id, it.id) END) as released_count,
         COUNT(DISTINCT a.id) as applications,
@@ -2626,6 +2675,64 @@ router.get('/incentives/overview', async (req, res, next) => {
     `;
     const topEmployeesRes = await query(topEmployeesQuery, params);
 
+    // 5b. Complete employee-wise incentive summary (independent of the top-10 leaderboard)
+    const employeeCountQuery = `
+      SELECT COUNT(DISTINCT it.employee_id)::int AS total
+      FROM employee_incentive_transactions it
+      JOIN employees e ON e.id = it.employee_id
+      LEFT JOIN employee_hierarchy h ON h.employee_id = e.id AND h.is_active = true
+      LEFT JOIN products p ON p.id = it.product_id
+      LEFT JOIN applications a ON a.id = it.application_id
+      ${whereClause}
+    `;
+    const employeeCountRes = await query(employeeCountQuery, params);
+    const employeeTotal = Number(employeeCountRes.rows[0]?.total || 0);
+
+    const employeeSummaryQuery = `
+      SELECT
+        e.id AS employee_uuid,
+        e.employee_id AS emp_code,
+        e.full_name,
+        COALESCE(e.designation, MAX(h.hierarchy_level), 'TC') AS role,
+        COUNT(DISTINCT a.id) AS applications,
+        COUNT(DISTINCT CASE
+          WHEN a.id IS NOT NULL
+            AND UPPER(a.status::text) = 'APPROVED'
+            AND LOWER(COALESCE(a.app_file_generated::text, '')) = 'yes'
+          THEN a.id
+        END) AS approved,
+        COUNT(DISTINCT CASE
+          WHEN UPPER(it.status::text) IN ('RELEASE', 'RELEASED', 'PAID', 'COMPLETED')
+          THEN COALESCE(a.id, it.id)
+        END) AS released_count,
+        COALESCE(SUM(it.amount), 0) AS earned,
+        COALESCE(SUM(CASE
+          WHEN UPPER(it.status::text) IN ('RELEASE', 'RELEASED', 'PAID', 'COMPLETED')
+          THEN it.amount ELSE 0
+        END), 0) AS paid,
+        COALESCE(SUM(CASE
+          WHEN UPPER(it.status::text) = 'PENDING'
+          THEN it.amount ELSE 0
+        END), 0) AS pending,
+        COALESCE(SUM(CASE
+          WHEN UPPER(it.status::text) IN ('HOLD', 'ON_HOLD', 'HELD', 'HELD_APPFILE_PENDING', 'HELD_TARGET_PENDING')
+          THEN it.amount ELSE 0
+        END), 0) AS hold
+      FROM employee_incentive_transactions it
+      JOIN employees e ON e.id = it.employee_id
+      LEFT JOIN employee_hierarchy h ON h.employee_id = e.id AND h.is_active = true
+      LEFT JOIN products p ON p.id = it.product_id
+      LEFT JOIN applications a ON a.id = it.application_id
+      ${whereClause}
+      GROUP BY e.id, e.employee_id, e.full_name, e.designation
+      ORDER BY earned DESC, e.full_name ASC
+      LIMIT $${params.length + 1} OFFSET $${params.length + 2}
+    `;
+    const employeeSummaryRes = await query(
+      employeeSummaryQuery,
+      [...params, employeeLimit, employeeOffset]
+    );
+
     // 6. Incentives by Product
     const productQuery = `
       SELECT 
@@ -2635,7 +2742,8 @@ router.get('/incentives/overview', async (req, res, next) => {
         COALESCE(p.category::text, p.slug, 'credit_card') as category_slug,
         COUNT(DISTINCT a.id) as applications,
         COUNT(DISTINCT CASE 
-          WHEN a.id IS NOT NULL AND LOWER(a.status::text) IN ('approved', 'super_admin_approved', 'sanctioned', 'disbursed', 'commission_released', 'commission_received', 'released') THEN a.id 
+          WHEN a.id IS NOT NULL AND UPPER(a.status::text) = 'APPROVED'
+            AND LOWER(COALESCE(a.app_file_generated::text, '')) = 'yes' THEN a.id
         END) as approved,
         COALESCE(SUM(it.amount), 0) as earned,
         COALESCE(SUM(CASE WHEN UPPER(it.status::text) IN ('RELEASE', 'RELEASED', 'PAID', 'COMPLETED') THEN it.amount ELSE 0 END), 0) as paid,
@@ -2862,6 +2970,7 @@ router.get('/incentives/overview', async (req, res, next) => {
         a.id as application_id,
         a.app_number,
         a.status as application_status,
+        a.app_file_generated,
         a.created_at as approval_date,
         COALESCE(a.customer_name, it.customer_name, 'Customer') as customer_name,
         COALESCE(c.mobile, a.customer_mobile) as customer_mobile,
@@ -2905,6 +3014,13 @@ router.get('/incentives/overview', async (req, res, next) => {
       by_role: roleRes.rows,
       by_status: statusRes.rows,
       top_employees: topEmployeesRes.rows,
+      employee_summary: employeeSummaryRes.rows,
+      employee_summary_pagination: {
+        total: employeeTotal,
+        page: employeePage,
+        limit: employeeLimit,
+        totalPages: Math.ceil(employeeTotal / employeeLimit)
+      },
       by_product: productRes.rows,
       recent_payouts: payoutsRes.rows,
       hierarchy: hierarchyTree,
@@ -3047,7 +3163,8 @@ router.get('/incentive-history', async (req, res, next) => {
           COALESCE(SUM(it.amount), 0) as total_incentive
         FROM applications app
         LEFT JOIN employee_incentive_transactions it ON it.application_id = app.id
-        WHERE UPPER(app.status::text) IN ('APPROVED', 'DISBURSED', 'SANCTIONED', 'SUPER_ADMIN_APPROVED', 'COMMISSION_RELEASED')
+        WHERE UPPER(app.status::text) = 'APPROVED'
+          AND LOWER(COALESCE(app.app_file_generated::text, '')) = 'yes'
           AND DATE(COALESCE(app.approved_at, app.updated_at, app.created_at)) >= $1::date
           AND DATE(COALESCE(app.approved_at, app.updated_at, app.created_at)) <= $2::date
       `, [cStart, cEnd]);
@@ -3097,6 +3214,28 @@ const changeIncentiveStatus = async (incentiveIds, body, userId) => {
   }
 
   if (status === 'RELEASE') {
+    // Eligibility gate: an incentive tied to an application can only be released once the
+    // application is APPROVED and its app file has been generated.
+    const { rows: txns } = await query(
+      `SELECT eit.id, eit.application_id, a.status AS app_status, a.app_file_generated
+       FROM employee_incentive_transactions eit
+       LEFT JOIN applications a ON a.id = eit.application_id
+       WHERE eit.id = ANY($1::uuid[])`,
+      [incentiveIds]
+    );
+    const ineligible = txns.find(t =>
+      t.application_id && !(
+        String(t.app_status || '').trim().toUpperCase() === 'APPROVED' &&
+        String(t.app_file_generated || '').trim().toLowerCase() === 'yes'
+      )
+    );
+    if (ineligible) {
+      throw Object.assign(
+        new Error('Cannot release incentive: application must be APPROVED and its app file must be generated.'),
+        { statusCode: 400 }
+      );
+    }
+
     const { releaseIncentivesToWallet } = require('../wallet/incentive-release.service.js');
     const { released, skipped } = await releaseIncentivesToWallet({
       incentiveIds, processedBy: userId, paymentReference: body.payment_reference || null

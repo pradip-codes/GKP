@@ -82,6 +82,37 @@ export default function ManageEmployeeIncentives() {
   const [showWhyModal, setShowWhyModal] = useState(false);
   const [whyData, setWhyData] = useState(null);
 
+  // Per-employee incentive transaction breakdown (loaded from the backend)
+  const [employeeBreakdown, setEmployeeBreakdown] = useState([]);
+  const [breakdownLoading, setBreakdownLoading] = useState(false);
+  const [breakdownError, setBreakdownError] = useState('');
+
+  const loadEmployeeBreakdown = async (emp) => {
+    setWhyData({
+      employee_uuid: emp.employee_uuid,
+      employee_name: emp.full_name,
+      emp_code: emp.emp_code
+    });
+    setEmployeeBreakdown([]);
+    setBreakdownError('');
+    setBreakdownLoading(true);
+    setShowWhyModal(true);
+
+    try {
+      const res = await api.get(`/employees/incentives/employee/${emp.employee_uuid}/breakdown`);
+      if (res.data?.success) {
+        setEmployeeBreakdown(res.data.data || []);
+      } else {
+        setBreakdownError('Unable to load incentive transactions.');
+      }
+    } catch (err) {
+      console.error('Failed to load employee incentive breakdown:', err);
+      setBreakdownError(err.response?.data?.message || 'Failed to load incentive transactions.');
+    } finally {
+      setBreakdownLoading(false);
+    }
+  };
+
   // Real bonus rules with live target progress (created on the Employees page)
   const [bonusRules, setBonusRules] = useState([]);
   const [bonusRulesState, setBonusRulesState] = useState('loading'); // loading | ready | error
@@ -292,20 +323,14 @@ export default function ManageEmployeeIncentives() {
     return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(val);
   };
 
-  const APPROVED_APP_STATUSES = new Set([
-    'approved',
-    'super_admin_approved',
-    'sanctioned',
-    'disbursed',
-    'commission_released',
-    'commission_received',
-    'released'
-  ]);
+  // An application-linked incentive is eligible only when the application is APPROVED
+  // and its app file has been generated. Standalone incentives are always eligible.
+  const isApprovedApplication = (row) =>
+    String(row?.application_status || '').trim().toUpperCase() === 'APPROVED' &&
+    String(row?.app_file_generated || '').trim().toLowerCase() === 'yes';
 
-  const isApprovedApplicationStatus = (appStatus) => {
-    const s = String(appStatus || '').toLowerCase().trim();
-    return APPROVED_APP_STATUSES.has(s);
-  };
+  const isIncentiveEligible = (row) =>
+    !row.application_id || isApprovedApplication(row);
 
   const renderStatusBadge = (statusStr) => {
     const s = (statusStr || '').toUpperCase().trim();
@@ -325,9 +350,7 @@ export default function ManageEmployeeIncentives() {
 
   const handleExportAuditCSV = () => {
     const tableRows = data?.table?.data;
-    const auditList = (Array.isArray(tableRows) ? tableRows : []).filter(row =>
-      !row.application_status || ['approved', 'super_admin_approved', 'disbursed', 'sanctioned', 'commission_released', 'commission_received'].includes(String(row.application_status).toLowerCase())
-    );
+    const auditList = (Array.isArray(tableRows) ? tableRows : []).filter(isIncentiveEligible);
     if (!auditList.length) {
       alert('No records available to export.');
       return;
@@ -409,9 +432,6 @@ export default function ManageEmployeeIncentives() {
           <h1 style={{ fontSize: '22px', fontWeight: 900, color: C.text, margin: 0, display: 'flex', alignItems: 'center', gap: '10px' }}>
             <FaCoins color={C.teal} size={24} /> Employee Incentive Management
           </h1>
-          <p style={{ fontSize: '12.5px', color: C.textMid, margin: '4px 0 0 0' }}>
-            Track employee performance incentives, card bonus targets, and payout releases
-          </p>
         </div>
 
         {/* Dynamic Action Buttons */}
@@ -449,7 +469,7 @@ export default function ManageEmployeeIncentives() {
                 background: isActive ? C.teal : 'transparent',
                 color: isActive ? '#ffffff' : C.textMid,
                 fontWeight: isActive ? 900 : 700,
-                fontSize: '12.5px', cursor: 'pointer', transition: 'all 0.2s ease', whiteSpace: 'nowrap',
+                fontSize: '14.5px', cursor: 'pointer', transition: 'all 0.2s ease', whiteSpace: 'nowrap',
                 display: 'flex', alignItems: 'center', gap: '8px'
               }}
             >
@@ -637,8 +657,10 @@ export default function ManageEmployeeIncentives() {
                 {/* 6. Employees At Target */}
                 <div {...kpiCardProps(false, () => openKpi('TARGETS', ''))} style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '16px', padding: '16px', display: 'flex', flexDirection: 'column', gap: '4px', ...kpiCardStyle(false, C.teal) }}>
                   <span style={{ fontSize: '11px', fontWeight: 800, color: C.textMid, textTransform: 'uppercase' }}>Employees At Target</span>
-                  <div style={{ fontSize: '20px', fontWeight: 900, color: '#8B5CF6' }}>{new Set(bonusRules.filter(r => r.target_achieved).map(r => r.employee_id)).size} Staff</div>
-                  <span style={{ fontSize: '11px', color: '#8B5CF6', fontWeight: 800 }}>🎯 Bonus target achieved</span>
+                  <div style={{ fontSize: '20px', fontWeight: 900, color: '#8B5CF6' }}>{kpi.employees_at_target !== undefined
+                    ? parseInt(kpi.employees_at_target || 0)
+                    : new Set(bonusRules.filter(r => r.target_achieved).map(r => r.employee_id)).size} Staff</div>
+                  <span style={{ fontSize: '11px', color: '#8B5CF6', fontWeight: 800 }}>🎯 Target achieved (100%)</span>
                 </div>
 
                 {/* 7. Pending Payouts */}
@@ -656,6 +678,215 @@ export default function ManageEmployeeIncentives() {
                 </div>
               </div>
 
+              {/* Recent Employee Incentive Applications */}
+              <div style={{
+                background: C.card,
+                border: `1px solid ${C.border}`,
+                borderRadius: '18px',
+                padding: '18px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '14px'
+              }}>
+                <div style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  flexWrap: 'wrap',
+                  gap: '10px'
+                }}>
+                  <div>
+                    <h3 style={{ fontSize: '15px', fontWeight: 900, color: C.text, margin: 0 }}>
+                      Employee Incentive Applications
+                    </h3>
+                  </div>
+
+                  <button
+                    onClick={() => setActiveTab('AUDIT')}
+                    style={{
+                      border: 'none',
+                      background: 'transparent',
+                      color: C.teal,
+                      fontSize: '13px',
+                      fontWeight: 900,
+                      cursor: 'pointer'
+                    }}
+                  >
+                    View All Applications →
+                  </button>
+                </div>
+
+                <div style={{ overflowX: 'auto' }}>
+                  <table style={{
+                    width: '100%',
+                    minWidth: '950px',
+                    borderCollapse: 'collapse',
+                    fontSize: '12px',
+                    textAlign: 'left'
+                  }}>
+                    <thead>
+                      <tr style={{
+                        color: C.textMid,
+                        borderBottom: `1px solid ${C.border}`
+                      }}>
+                        {[
+                          'Incentive ID',
+                          'Employee',
+                          'Role',
+                          'Application & Lead',
+                          'Product',
+                          'Earned Amount',
+                          'Status',
+                          'Actions'
+                        ].map(header => (
+                          <th key={header} style={{ padding: '10px 8px', fontWeight: 800 }}>
+                            {header}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+
+                    <tbody>
+                      {(data.table?.data || []).slice(0, 5).map((row, index) => {
+                        const status = (row.status || 'PENDING').toUpperCase();
+                        const released = ['RELEASE', 'RELEASED', 'PAID', 'COMPLETED'].includes(status);
+                        const held = ['HOLD', 'ON_HOLD', 'HELD'].some(value => status.includes(value));
+                        const incentiveId = row.app_number || row.application_number || '—';
+
+                        return (
+                          <tr key={incentiveId || index} style={{
+                            borderBottom: `1px solid ${C.border}`
+                          }}>
+                            <td style={{ padding: '11px 8px', color: C.text, fontWeight: 800 }}>
+                              {incentiveId || '—'}
+                            </td>
+
+                            <td style={{ padding: '11px 8px', color: C.text }}>
+                              <div style={{ fontWeight: 800 }}>{row.employee_name || '—'}</div>
+                              <div style={{ fontSize: '10px', color: C.textMid }}>
+                                {row.emp_code || ''}
+                              </div>
+                            </td>
+
+                            <td style={{ padding: '11px 8px', color: C.textMid }}>
+                              {row.role || '—'}
+                            </td>
+
+                            <td style={{ padding: '11px 8px', color: C.text }}>
+                              <div>{row.app_number || '—'}</div>
+                              <div style={{ fontSize: '10px', color: C.textMid }}>
+                                {row.customer_name || '—'}
+                              </div>
+                            </td>
+
+                            <td style={{ padding: '11px 8px', color: C.text }}>
+                              {row.product_name || '—'}
+                            </td>
+
+                            <td style={{ padding: '11px 8px', color: C.teal, fontWeight: 900 }}>
+                              {formatINR(row.incentive_earned || row.amount || 0)}
+                            </td>
+
+                            <td style={{ padding: '11px 8px' }}>
+                              {renderStatusBadge(row.status)}
+                              {held && row.hold_reason && (
+                                <div style={{
+                                  color: '#F59E0B',
+                                  fontSize: '10px',
+                                  marginTop: '4px',
+                                  maxWidth: '150px'
+                                }}>
+                                  {row.hold_reason}
+                                </div>
+                              )}
+                            </td>
+
+                            <td style={{ padding: '11px 8px' }}>
+                              <div style={{ display: 'flex', gap: '5px' }}>
+                                <button
+                                  onClick={() => {
+                                    setSelectedIncentive(row);
+                                    setUpdateStatus(row.status || 'PENDING');
+                                    setPaymentRef(row.payment_reference || '');
+                                    setHoldReason(row.hold_reason || '');
+                                  }}
+                                  title="View details"
+                                  style={{
+                                    padding: '5px 8px',
+                                    borderRadius: '6px',
+                                    border: `1px solid ${C.border}`,
+                                    background: C.bgSecondary,
+                                    color: C.text,
+                                    cursor: 'pointer'
+                                  }}
+                                >
+                                  <FaEye size={11} />
+                                </button>
+
+                                {!released && (
+                                  <>
+                                    {!held && (
+                                      <button
+                                        onClick={() => handleQuickHold(row)}
+                                        style={{
+                                          padding: '5px 8px',
+                                          borderRadius: '6px',
+                                          border: '1px solid #8B5CF6',
+                                          background: '#8B5CF615',
+                                          color: '#8B5CF6',
+                                          fontSize: '10px',
+                                          fontWeight: 800,
+                                          cursor: 'pointer'
+                                        }}
+                                      >
+                                        Hold
+                                      </button>
+                                    )}
+                                  </>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+
+                      {(!data.table?.data || data.table.data.length === 0) && (
+                        <tr>
+                          <td colSpan={8} style={{
+                            padding: '25px',
+                            textAlign: 'center',
+                            color: C.textMid
+                          }}>
+                            No incentive applications found.
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+
+                <div style={{
+                  display: 'flex',
+                  justifyContent: 'flex-end',
+                  borderTop: `1px solid ${C.border}`,
+                  paddingTop: '12px'
+                }}>
+                  <button
+                    onClick={() => setActiveTab('AUDIT')}
+                    style={{
+                      border: 'none',
+                      background: 'transparent',
+                      color: C.teal,
+                      fontSize: '12px',
+                      fontWeight: 900,
+                      cursor: 'pointer'
+                    }}
+                  >
+                    View All Applications →
+                  </button>
+                </div>
+              </div>
+
               {/* Grid Section: Trend Chart & Performance Breakdown */}
               <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1.5fr 1fr', gap: '16px' }}>
                 {/* 5. Incentive Trend Line Chart */}
@@ -663,7 +894,6 @@ export default function ManageEmployeeIncentives() {
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
                     <div>
                       <h3 style={{ fontSize: '15px', fontWeight: 900, color: C.text, margin: 0 }}>Incentive Trend</h3>
-                      <span style={{ fontSize: '11px', color: C.textMid, fontWeight: 700 }}>Click any date point on chart to view details</span>
                     </div>
                     <div style={{ display: 'flex', gap: '4px', background: C.bgSecondary, padding: '3px', borderRadius: '8px' }}>
                       {['Daily', 'Weekly', 'Monthly'].map(f => (
@@ -767,7 +997,6 @@ export default function ManageEmployeeIncentives() {
                                     {pt.released_count > 0 && <div style={{ fontWeight: 800, color: '#3b82f6' }}>✅ Released Count: {pt.released_count}</div>}
                                     <div style={{ fontWeight: 800, color: C.teal }}>Earned: {formatINR(pt.earned)}</div>
                                     <div style={{ fontWeight: 800, color: '#3b82f6' }}>Released: {formatINR(pt.paid)}</div>
-                                    <div style={{ fontSize: '10px', color: C.textMid, marginTop: '4px', fontStyle: 'italic' }}>Click point to fix selection</div>
                                   </div>
                                 );
                               }
@@ -925,7 +1154,6 @@ export default function ManageEmployeeIncentives() {
                     <h3 style={{ fontSize: '17px', fontWeight: 900, color: C.text, margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
                       <FaTrophy style={{ color: '#F59E0B' }} size={20} /> Target Progress & Performance Breakdown
                     </h3>
-                    <span style={{ fontSize: '12px', color: C.textMid }}>Visual progress bars for employee monthly card targets and bonus thresholds</span>
                   </div>
                 </div>
 
@@ -1073,7 +1301,7 @@ export default function ManageEmployeeIncentives() {
                   </tr>
                 </thead>
                 <tbody>
-                  {(data.top_employees || []).map((emp, idx) => (
+                  {(data.employee_summary || data.top_employees || []).map((emp, idx) => (
                     <tr key={idx} style={{ borderBottom: `1px solid ${C.border}` }}>
                       <td style={{ padding: '10px 14px' }}>
                         <span style={{ fontWeight: 800, color: C.text, display: 'block' }}>{emp.full_name}</span>
@@ -1086,10 +1314,7 @@ export default function ManageEmployeeIncentives() {
                       <td style={{ padding: '10px 14px', textAlign: 'right', fontWeight: 800, color: '#F59E0B' }}>{formatINR(emp.pending)}</td>
                       <td style={{ padding: '10px 14px', textAlign: 'center' }}>
                         <button
-                          onClick={() => {
-                            setWhyData(emp);
-                            setShowWhyModal(true);
-                          }}
+                          onClick={() => loadEmployeeBreakdown(emp)}
                           style={{
                             background: C.bgSecondary,
                             color: C.teal,
@@ -1140,7 +1365,7 @@ export default function ManageEmployeeIncentives() {
             const tableList = Array.isArray(tableRows) ? tableRows : [];
             const pendingHeldList = tableList.filter(r => 
               ['PENDING', 'HOLD', 'ON_HOLD', 'HELD', 'HELD_APPFILE_PENDING', 'HELD_TARGET_PENDING'].includes((r.status || '').toUpperCase()) &&
-              (!r.application_id || isApprovedApplicationStatus(r.application_status))
+              isIncentiveEligible(r)
             );
             return (
             <div style={{ background: C.card, borderRadius: '18px', border: `1px solid ${C.border}`, padding: '20px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
@@ -1191,7 +1416,7 @@ export default function ManageEmployeeIncentives() {
                       const tableRows = data?.table?.data;
                       const list = (Array.isArray(tableRows) ? tableRows : []).filter(r => 
                         ['PENDING', 'HOLD', 'ON_HOLD', 'HELD', 'HELD_APPFILE_PENDING', 'HELD_TARGET_PENDING', 'IN_REVIEW'].includes((r.status || '').toUpperCase()) &&
-                        (!r.application_id || isApprovedApplicationStatus(r.application_status))
+                        isIncentiveEligible(r)
                       );
                       if (list.length === 0) {
                         return (
@@ -1218,7 +1443,7 @@ export default function ManageEmployeeIncentives() {
                           {/* 1. Application & Product */}
                           <td style={{ padding: '10px 12px' }}>
                             <div style={{ fontWeight: 900, color: C.teal, fontFamily: 'monospace', fontSize: '12.5px' }}>
-                              {row.app_number ? `#${row.app_number.replace(/^#/, '')}` : `#INC-${row.incentive_id?.slice(0, 8)}`}
+                              {row.app_number || row.application_number || '—'}
                             </div>
                             <div style={{ color: C.text, fontSize: '11.5px', fontWeight: 600 }}>
                               {row.product_name || 'N/A'}
@@ -1334,98 +1559,65 @@ export default function ManageEmployeeIncentives() {
                 </div>
               </div>
               <div style={{ overflowX: 'auto' }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px', textAlign: 'left' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
                   <thead>
-                    <tr style={{ background: C.bgSecondary, color: C.textMid, fontWeight: 800, borderBottom: `2px solid ${C.border}`, textTransform: 'uppercase' }}>
-                      <th style={{ padding: '10px 12px' }}>Application</th>
-                      <th style={{ padding: '10px 12px' }}>Customer</th>
-                      <th style={{ padding: '10px 12px' }}>Employee</th>
-                      <th style={{ padding: '10px 12px' }}>Process Type</th>
-                      <th style={{ padding: '10px 12px', textAlign: 'right' }}>Incentive</th>
-                      <th style={{ padding: '10px 12px', textAlign: 'center' }}>Status</th>
-                      <th style={{ padding: '10px 12px', textAlign: 'center' }}>Action</th>
+                    <tr style={{ background: C.bgSecondary }}>
+                      {['Employee', 'Employee Code', 'Applications', 'Total Released', 'Action'].map((heading) => (
+                        <th key={heading} style={{
+                          padding: '12px',
+                          color: C.textMid,
+                          fontSize: '14px',
+                          borderBottom: `1px solid ${C.border}`,
+                          whiteSpace: 'nowrap'
+                        }}>
+                          {heading}
+                        </th>
+                      ))}
                     </tr>
                   </thead>
                   <tbody>
-                    {(() => {
-                      const tableRows = data?.table?.data;
-                      const releasedList = (Array.isArray(tableRows) ? tableRows : []).filter(r => 
-                        ['RELEASE', 'RELEASED', 'PAID', 'COMPLETED'].includes((r.status || '').toUpperCase())
-                      );
-                      if (releasedList.length === 0) {
-                        return (
-                          <tr>
-                            <td colSpan={7} style={{ padding: '24px', textAlign: 'center', color: C.textMid, fontWeight: 700 }}>
-                              No released employee incentive records found.
-                            </td>
-                          </tr>
-                        );
-                      }
-                      return releasedList.map((row, idx) => (
-                        <tr key={idx} style={{ borderBottom: `1px solid ${C.border}` }}>
-                          {/* 1. Application & Product */}
-                          <td style={{ padding: '10px 12px' }}>
-                            <div style={{ fontWeight: 900, color: C.teal, fontFamily: 'monospace', fontSize: '12.5px' }}>
-                              {row.app_number ? `#${row.app_number.replace(/^#/, '')}` : `#INC-${row.incentive_id?.slice(0, 8)}`}
-                            </div>
-                            <div style={{ color: C.text, fontSize: '11.5px', fontWeight: 600 }}>
-                              {row.product_name || 'N/A'}
-                            </div>
-                            <div style={{ fontSize: '10.5px', color: C.textMid }}>
-                              {row.bank_name ? `${row.bank_name} • ` : ''}Product ID: <span title={row.product_id || ''} style={{ fontFamily: 'monospace' }}>{row.product_id ? row.product_id.slice(0, 8) : 'N/A'}</span>
-                            </div>
+                    {(data.employee_summary || [])
+                      .filter(emp => Number(emp.paid || 0) > 0)
+                      .map(emp => (
+                        <tr key={emp.employee_uuid} style={{ borderBottom: `1px solid ${C.border}` }}>
+                          <td style={{ padding: '13px 12px', color: C.text, fontWeight: 800 }}>
+                            {emp.full_name}
                           </td>
-
-                          {/* 2. Customer */}
-                          <td style={{ padding: '10px 12px', color: C.text }}>
-                            <div style={{ fontWeight: 700 }}>{row.customer_name || 'N/A'}</div>
-                            <div style={{ fontSize: '10.5px', color: C.textMid }}>{row.customer_mobile || 'N/A'}</div>
+                          <td style={{ padding: '13px 12px', color: C.textMid }}>
+                            {emp.emp_code || '—'}
                           </td>
-
-                          {/* 3. Employee */}
-                          <td style={{ padding: '10px 12px', color: C.text }}>
-                            <div style={{ fontWeight: 700 }}>{row.employee_name || 'Employee Member'}</div>
-                            <span style={{ fontSize: '10.5px', color: C.teal, fontWeight: 800 }}>{row.emp_code || 'N/A'}</span>
+                          <td style={{ padding: '13px 12px', color: C.text }}>
+                            {emp.released_count || 0}
                           </td>
-
-                          {/* 4. Process Type */}
-                          <td style={{ padding: '10px 12px', color: C.textMid, fontWeight: 700 }}>
-                            <span style={{ background: C.bgSecondary, color: C.text, padding: '3px 8px', borderRadius: '6px', fontSize: '11px' }}>
-                              {row.process_type || 'lead punching'}
-                            </span>
+                          <td style={{ padding: '13px 12px', color: '#3b82f6', fontWeight: 900 }}>
+                            {formatINR(emp.paid || 0)}
                           </td>
-
-                          {/* 5. Commission */}
-                          <td style={{ padding: '10px 12px', textAlign: 'right', fontWeight: 900, color: '#3b82f6', fontSize: '13.5px' }}>
-                            {formatINR(row.incentive_earned)}
-                          </td>
-
-                          {/* 6. Status */}
-                          <td style={{ padding: '10px 12px', textAlign: 'center' }}>
-                            <span style={{ background: '#dbeafe', color: '#1d4ed8', padding: '4px 10px', borderRadius: '10px', fontWeight: 800, fontSize: '10.5px' }}>
-                              released
-                            </span>
-                          </td>
-
-                          {/* 7. Action */}
-                          <td style={{ padding: '10px 12px', textAlign: 'center' }}>
-                            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px' }}>
-                              <button
-                                onClick={() => { setSelectedTransaction(row); setShowDetailsModal(true); }}
-                                style={{ background: '#eff6ff', color: '#1d4ed8', padding: '4px 10px', borderRadius: '6px', fontWeight: 800, fontSize: '11px', cursor: 'pointer', border: 'none' }}
-                              >
-                                View Details
-                              </button>
-                              {(row.payment_reference || row.incentive_id) && (
-                                <span style={{ fontSize: '10px', color: C.textMid, fontFamily: 'monospace', fontWeight: 700 }}>
-                                  TXN: {row.payment_reference || `REL-${row.incentive_id?.slice(0, 8)}`}
-                                </span>
-                              )}
-                            </div>
+                          <td style={{ padding: '13px 12px' }}>
+                            <button
+                              onClick={() => loadEmployeeBreakdown(emp)}
+                              style={{
+                                background: C.bgSecondary,
+                                color: C.teal,
+                                border: `1px solid ${C.teal}`,
+                                padding: '5px 11px',
+                                borderRadius: '8px',
+                                fontSize: '11.5px',
+                                fontWeight: 800,
+                                cursor: 'pointer'
+                              }}
+                            >
+                              View Breakdown
+                            </button>
                           </td>
                         </tr>
-                      ));
-                    })()}
+                      ))}
+                    {!(data.employee_summary || []).some(emp => Number(emp.paid || 0) > 0) && (
+                      <tr>
+                        <td colSpan={5} style={{ padding: '25px', textAlign: 'center', color: C.textMid, fontWeight: 700 }}>
+                          No released employee incentives found.
+                        </td>
+                      </tr>
+                    )}
                   </tbody>
                 </table>
               </div>
@@ -1496,9 +1688,7 @@ export default function ManageEmployeeIncentives() {
                   <tbody>
                     {(() => {
                       const tableRows = data?.table?.data;
-                      const auditList = (Array.isArray(tableRows) ? tableRows : []).filter(row =>
-                        !row.application_status || ['approved', 'super_admin_approved', 'disbursed', 'sanctioned', 'commission_released', 'commission_received'].includes(String(row.application_status).toLowerCase())
-                      );
+                      const auditList = (Array.isArray(tableRows) ? tableRows : []).filter(isIncentiveEligible);
                       if (auditList.length === 0) {
                         return (
                           <tr>
@@ -1510,7 +1700,7 @@ export default function ManageEmployeeIncentives() {
                       }
                       return auditList.map((row, idx) => (
                         <tr key={idx} style={{ borderBottom: `1px solid ${C.border}` }}>
-                          <td style={{ padding: '10px 12px', fontWeight: 800, color: C.teal }}>INC-{row.incentive_id?.slice(0, 6)}</td>
+                          <td style={{ padding: '10px 12px', fontWeight: 800, color: C.teal }}>{row.app_number || row.application_number || '—'}</td>
                           <td style={{ padding: '10px 12px' }}>
                             <span style={{ fontWeight: 800, color: C.text, display: 'block' }}>{row.employee_name}</span>
                             <span style={{ fontSize: '10.5px', color: C.textMid }}>{row.emp_code}</span>
@@ -1615,7 +1805,7 @@ export default function ManageEmployeeIncentives() {
               <div>
                 <span style={{ color: C.textMid, fontWeight: 700, fontSize: '11px', textTransform: 'uppercase' }}>Application ID</span>
                 <div style={{ color: C.teal, fontWeight: 900, fontFamily: 'monospace', marginTop: '2px' }}>
-                  {selectedTransaction.app_number ? `#${selectedTransaction.app_number.replace(/^#/, '')}` : `#INC-${selectedTransaction.incentive_id?.slice(0, 8)}`}
+                  {selectedTransaction.app_number || selectedTransaction.application_number || '—'}
                 </div>
               </div>
 
@@ -1764,57 +1954,419 @@ export default function ManageEmployeeIncentives() {
         </div>
       )}
 
-      {/* ── INCENTIVE CALCULATION BREAKDOWN ("WHY") MODAL ── */}
-      {showWhyModal && whyData && (
-        <div style={{
-          position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
-          background: 'rgba(0,0,0,0.65)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center',
-          zIndex: 1100
-        }}>
-          <div style={{ background: C.card, borderRadius: '20px', padding: '24px', maxWidth: '580px', width: '92%', border: `1px solid ${C.border}`, boxShadow: '0 20px 40px rgba(0,0,0,0.35)', display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: `1px solid ${C.border}`, paddingBottom: '12px' }}>
-              <div>
-                <h3 style={{ fontSize: '18px', fontWeight: 900, color: C.text, margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <FaInfoCircle color={C.teal} /> Incentive Calculation Breakdown ("WHY")
-                </h3>
-                <span style={{ fontSize: '11.5px', color: C.textMid, fontWeight: 600 }}>Recorded incentive for the selected period</span>
-              </div>
-              <button onClick={() => setShowWhyModal(false)} style={{ background: 'none', border: 'none', fontSize: '18px', color: C.textMid, cursor: 'pointer', fontWeight: 900 }}>✕</button>
-            </div>
+      {/* ── EMPLOYEE INCENTIVE TRANSACTION BREAKDOWN MODAL ── */}
+      {showWhyModal && whyData && (() => {
+        const totalApplications = employeeBreakdown.length;
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', background: C.bgSecondary, padding: '16px', borderRadius: '14px', fontSize: '13px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span style={{ color: C.textMid }}>Employee:</span>
-                <strong style={{ color: C.text }}>{whyData.full_name} ({whyData.emp_code})</strong>
-              </div>
-              {[
-                ['Applications', whyData.applications || 0],
-                ['Approved Applications', whyData.approved || 0],
-                ['Released', formatINR(whyData.paid)],
-                ['Pending', formatINR(whyData.pending)],
-                ['On Hold', formatINR(whyData.hold)],
-              ].map(([label, value]) => (
-                <div key={label} style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span style={{ color: C.textMid }}>{label}:</span>
-                  <strong style={{ color: C.text }}>{value}</strong>
-                </div>
-              ))}
-              <hr style={{ border: 'none', borderTop: `1px dashed ${C.border}`, margin: '4px 0' }} />
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '15px' }}>
-                <span style={{ fontWeight: 900, color: C.text }}>Total Earned Incentive:</span>
-                <strong style={{ color: C.teal, fontSize: '17px' }}>{formatINR(whyData.earned)}</strong>
-              </div>
-            </div>
+        const totalIncentive = employeeBreakdown.reduce(
+          (sum, item) => sum + Number(item.amount || 0), 0
+        );
 
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
-              <button onClick={() => setShowWhyModal(false)} style={{ padding: '8px 20px', background: C.teal, color: '#fff', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: 800 }}>
-                Close Breakdown
-              </button>
+        const releasedAmount = employeeBreakdown.reduce((sum, item) => {
+          const status = String(item.status || '').toUpperCase();
+          return ['RELEASE', 'RELEASED', 'PAID', 'COMPLETED'].includes(status)
+            ? sum + Number(item.amount || 0)
+            : sum;
+        }, 0);
+
+        const holdAmount = employeeBreakdown.reduce((sum, item) => {
+          const status = String(item.status || '').toUpperCase();
+          return ['HOLD', 'ON_HOLD', 'HELD', 'HELD_APPFILE_PENDING', 'HELD_TARGET_PENDING'].includes(status)
+            ? sum + Number(item.amount || 0)
+            : sum;
+        }, 0);
+
+        const statusStyle = (status) => {
+          const value = String(status || '').toUpperCase();
+
+          if (['RELEASE', 'RELEASED', 'PAID', 'COMPLETED'].includes(value)) {
+            return { background: '#DCFCE7', color: '#15803D' };
+          }
+
+          if (['HOLD', 'ON_HOLD', 'HELD', 'HELD_APPFILE_PENDING', 'HELD_TARGET_PENDING'].includes(value)) {
+            return { background: '#FEF3C7', color: '#B45309' };
+          }
+
+          return { background: '#F1F5F9', color: '#475569' };
+        };
+
+        const summaryCard = (label, value, color, icon) => (
+          <div style={{
+            flex: '1 1 180px',
+            minWidth: 0,
+            background: C.card || C.bg,
+            border: `1px solid ${C.border}`,
+            borderRadius: '12px',
+            padding: '15px 17px'
+          }}>
+            <div style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              marginBottom: '10px'
+            }}>
+              <span style={{ fontSize: '12px', color: C.textMid, fontWeight: 600 }}>
+                {label}
+              </span>
+              <span style={{ fontSize: '17px', color }}>{icon}</span>
+            </div>
+            <div style={{
+              fontSize: '21px',
+              fontWeight: 900,
+              color: C.text,
+              overflowWrap: 'anywhere'
+            }}>
+              {value}
             </div>
           </div>
-        </div>
-      )}
+        );
 
+        return (
+          <div style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(15,23,42,0.72)',
+            backdropFilter: 'blur(5px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 1100,
+            padding: '16px'
+          }}>
+            <div style={{
+              background: C.bg,
+              border: `1px solid ${C.border}`,
+              borderRadius: '18px',
+              width: '100%',
+              maxWidth: '1150px',
+              maxHeight: '90vh',
+              overflow: 'auto',
+              padding: '24px',
+              boxShadow: '0 25px 70px rgba(0,0,0,0.25)'
+            }}>
+
+              {/* HEADER */}
+              <div style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: '15px',
+                marginBottom: '22px'
+              }}>
+                <div>
+                  <div style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '9px',
+                    marginBottom: '7px'
+                  }}>
+                    <div style={{
+                      width: '36px',
+                      height: '36px',
+                      borderRadius: '10px',
+                      background: '#DCFCE7',
+                      color: '#15803D',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      fontSize: '19px'
+                    }}>
+                      ₹
+                    </div>
+                    <h3 style={{
+                      fontSize: '19px',
+                      fontWeight: 900,
+                      color: C.text,
+                      margin: 0
+                    }}>
+                      Employee Incentive Breakdown
+                    </h3>
+                  </div>
+
+                  <div style={{
+                    fontSize: '12px',
+                    color: C.textMid
+                  }}>
+                    {whyData.employee_name} · {whyData.emp_code}
+                  </div>
+                </div>
+
+                <button
+                  onClick={() => setShowWhyModal(false)}
+                  aria-label="Close modal"
+                  style={{
+                    width: '36px',
+                    height: '36px',
+                    flexShrink: 0,
+                    background: C.card || C.bg,
+                    border: `1px solid ${C.border}`,
+                    borderRadius: '10px',
+                    fontSize: '18px',
+                    color: C.textMid,
+                    cursor: 'pointer'
+                  }}
+                >
+                  ✕
+                </button>
+              </div>
+
+              {/* SUMMARY CARDS */}
+              {!breakdownLoading && !breakdownError && employeeBreakdown.length > 0 && (
+                <div style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  gap: '12px',
+                  marginBottom: '22px'
+                }}>
+                  {summaryCard('Total Applications', totalApplications, '#2563EB', '▤')}
+                  {summaryCard('Total Incentive', formatINR(totalIncentive), '#16A34A', '₹')}
+                  {summaryCard('Released Amount', formatINR(releasedAmount), '#15803D', '✓')}
+                  {summaryCard('On Hold Amount', formatINR(holdAmount), '#D97706', '◷')}
+                </div>
+              )}
+
+              {/* CONTENT */}
+              {breakdownLoading ? (
+                <div style={{
+                  padding: '55px 20px',
+                  textAlign: 'center',
+                  color: C.textMid
+                }}>
+                  <div style={{ fontSize: '28px', marginBottom: '10px' }}>⏳</div>
+                  Loading incentive transactions...
+                </div>
+              ) : breakdownError ? (
+                <div style={{
+                  padding: '25px',
+                  textAlign: 'center',
+                  color: '#EF4444',
+                  background: 'rgba(239,68,68,0.06)',
+                  borderRadius: '12px'
+                }}>
+                  {breakdownError}
+                </div>
+              ) : employeeBreakdown.length === 0 ? (
+                <div style={{
+                  padding: '45px 20px',
+                  textAlign: 'center',
+                  color: C.textMid,
+                  background: C.card || C.bg,
+                  border: `1px dashed ${C.border}`,
+                  borderRadius: '12px'
+                }}>
+                  <div style={{ fontSize: '30px', marginBottom: '10px' }}>📋</div>
+                  No incentive transactions found for this employee.
+                </div>
+              ) : (
+                <>
+                  <div style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: '10px',
+                    flexWrap: 'wrap',
+                    marginBottom: '12px'
+                  }}>
+                    <div style={{
+                      fontSize: '15px',
+                      fontWeight: 800,
+                      color: C.text
+                    }}>
+                      Application Transactions
+                    </div>
+                    <div style={{
+                      fontSize: '12px',
+                      color: C.textMid
+                    }}>
+                      {totalApplications} Records
+                    </div>
+                  </div>
+
+                  <div style={{
+                    overflowX: 'auto',
+                    border: `1px solid ${C.border}`,
+                    borderRadius: '12px'
+                  }}>
+                    <table style={{
+                      width: '100%',
+                      minWidth: '850px',
+                      borderCollapse: 'collapse',
+                      fontSize: '13px',
+                      textAlign: 'left'
+                    }}>
+                      <thead>
+                        <tr style={{
+                          background: C.card || 'rgba(148,163,184,0.10)'
+                        }}>
+                          {[
+                            'Application ID',
+                            'Application Status',
+                            'File Generated',
+                            'Incentive Amount',
+                            'Transaction Status',
+                            'Date'
+                          ].map((heading) => (
+                            <th key={heading} style={{
+                              padding: '14px 13px',
+                              color: C.textMid,
+                              fontSize: '12px',
+                              fontWeight: 800,
+                              textTransform: 'uppercase',
+                              letterSpacing: '0.35px',
+                              borderBottom: `1px solid ${C.border}`,
+                              whiteSpace: 'nowrap'
+                            }}>
+                              {heading}
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+
+                      <tbody>
+                        {employeeBreakdown.map((item, index) => (
+                          <tr
+                            key={item.incentive_id}
+                            style={{
+                              background: index % 2 === 0
+                                ? 'transparent'
+                                : 'rgba(148,163,184,0.045)'
+                            }}
+                          >
+                            <td style={{
+                              padding: '14px 13px',
+                              color: C.text,
+                              fontWeight: 800,
+                              whiteSpace: 'nowrap',
+                              borderBottom: `1px solid ${C.border}`
+                            }}>
+                              {item.application_number || '—'}
+                            </td>
+
+                            <td style={{
+                              padding: '14px 13px',
+                              borderBottom: `1px solid ${C.border}`
+                            }}>
+                              <span style={{
+                                display: 'inline-block',
+                                padding: '5px 9px',
+                                borderRadius: '20px',
+                                background: '#DBEAFE',
+                                color: '#1D4ED8',
+                                fontSize: '12px',
+                                fontWeight: 800,
+                                textTransform: 'uppercase'
+                              }}>
+                                {item.application_status || '—'}
+                              </span>
+                            </td>
+
+                            <td style={{
+                              padding: '14px 13px',
+                              color: C.text,
+                              borderBottom: `1px solid ${C.border}`
+                            }}>
+                              <span style={{
+                                display: 'inline-block',
+                                padding: '5px 10px',
+                                borderRadius: '20px',
+                                fontSize: '12px',
+                                fontWeight: 800,
+                                background: String(item.app_file_generated).toLowerCase() === 'yes'
+                                  ? '#DCFCE7'
+                                  : String(item.app_file_generated).toLowerCase() === 'no'
+                                    ? '#FEE2E2'
+                                    : '#F1F5F9',
+                                color: String(item.app_file_generated).toLowerCase() === 'yes'
+                                  ? '#15803D'
+                                  : String(item.app_file_generated).toLowerCase() === 'no'
+                                    ? '#EF4444'
+                                    : '#475569'
+                              }}>
+                                {item.app_file_generated || '—'}
+                              </span>
+                            </td>
+
+                            <td style={{
+                              padding: '14px 13px',
+                              color: Number(item.amount || 0) === 0 ? '#EF4444' : '#0b9164',
+                              fontWeight: 900,
+                              whiteSpace: 'nowrap',
+                              borderBottom: `1px solid ${C.border}`
+                            }}>
+                              {formatINR(item.amount || 0)}
+                            </td>
+
+                            <td style={{
+                              padding: '14px 13px',
+                              borderBottom: `1px solid ${C.border}`
+                            }}>
+                              <span style={{
+                                display: 'inline-block',
+                                padding: '6px 11px',
+                                borderRadius: '20px',
+                                fontSize: '12px',
+                                fontWeight: 900,
+                                letterSpacing: '0.3px',
+                                whiteSpace: 'nowrap',
+                                ...statusStyle(item.status)
+                              }}>
+                                {item.status || 'UNKNOWN'}
+                              </span>
+                            </td>
+
+                            <td style={{
+                              padding: '14px 13px',
+                              color: C.textMid,
+                              whiteSpace: 'nowrap',
+                              borderBottom: `1px solid ${C.border}`
+                            }}>
+                              {item.created_at
+                                ? new Date(item.created_at).toLocaleDateString('en-IN')
+                                : '—'}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {/* FOOTER */}
+                  <div style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    flexWrap: 'wrap',
+                    gap: '12px',
+                    marginTop: '16px',
+                    padding: '14px 16px',
+                    background: C.card || 'rgba(148,163,184,0.08)',
+                    border: `1px solid ${C.border}`,
+                    borderRadius: '10px'
+                  }}>
+                    <span style={{
+                      fontSize: '12px',
+                      color: C.textMid,
+                      fontWeight: 600
+                    }}>
+                      Showing {totalApplications} application transactions
+                    </span>
+
+                    <div style={{
+                      fontSize: '16px',
+                      color: C.text,
+                      fontWeight: 800
+                    }}>
+                      Total Incentive: <span style={{ color: '#16A34A' }}>
+                        {formatINR(totalIncentive)}
+                      </span>
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        );
+      })()}
 
     </div>
   );
