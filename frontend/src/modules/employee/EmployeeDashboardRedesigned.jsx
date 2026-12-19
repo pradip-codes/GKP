@@ -971,7 +971,7 @@ export default function EmployeeDashboardRedesigned() {
               <div style={{
                 width: '100%',
                 maxWidth: '760px',
-                maxHeight: '94vh',
+                maxHeight: '90vh',
                 overflowY: 'auto',
                 overflowX: 'hidden',
                 background: isDark ? '#111C17' : '#FFFFFF',
@@ -980,18 +980,77 @@ export default function EmployeeDashboardRedesigned() {
                 border: `1px solid ${isDark ? '#28543A' : '#D1FAE5'}`
               }}>
 
-
-              {/* PROMOTIONAL HERO BANNER */}
+              {/* TOP DARK HEADER (ABOVE POSTER) */}
               <div style={{
-                position: 'relative',
-                overflow: 'hidden',
-                height: '280px',
-                minHeight: '280px',
-                borderRadius: '21px 21px 0 0',
-                background: '#064E3B',
-                color: '#FFFFFF'
+                background: 'linear-gradient(90deg, #0F172A, #022C22)',
+                color: '#FFFFFF',
+                padding: '16px 24px',
+                borderRadius: '21px 21px 0 0'
               }}>
-                {contest.image_url && (
+                <div style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '7px',
+                  padding: '5px 12px',
+                  borderRadius: '30px',
+                  background: 'rgba(255,255,255,0.16)',
+                  width: 'fit-content',
+                  fontSize: '10px',
+                  fontWeight: 900,
+                  letterSpacing: '1.4px',
+                  marginBottom: '10px'
+                }}>
+                  <FaExclamationCircle />
+                  MANDATORY CONTEST ANNOUNCEMENT
+                </div>
+
+                <div style={{
+                  fontSize: '11px',
+                  fontWeight: 800,
+                  letterSpacing: '2.5px',
+                  color: '#BBF7D0',
+                  marginBottom: '4px'
+                }}>
+                  THE MONTHLY CHALLENGE
+                </div>
+
+                <h1 style={{
+                  margin: 0,
+                  fontSize: 'clamp(22px, 4vw, 30px)',
+                  lineHeight: 1.18,
+                  fontWeight: 900,
+                  letterSpacing: '-0.5px',
+                  textTransform: 'uppercase'
+                }}>
+                  {contest.title}
+                </h1>
+
+                {contest.short_description && (
+                  <p style={{
+                    fontSize: '14px',
+                    lineHeight: 1.5,
+                    fontWeight: 500,
+                    color: '#D1FAE5',
+                    margin: '6px 0 0',
+                    maxWidth: '640px'
+                  }}>
+                    {contest.short_description}
+                  </p>
+                )}
+              </div>
+
+              {/* FULL UNCROPPED POSTER BELOW HEADER */}
+              {contest.image_url && (
+                <div style={{
+                  width: '100%',
+                  background: isDark ? 'rgba(15, 23, 42, 0.5)' : '#F1F5F9',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  padding: '12px',
+                  boxSizing: 'border-box',
+                  borderBottom: `1px solid ${isDark ? '#1E293B' : '#E2E8F0'}`
+                }}>
                   <img
                     src={getImageUrl(contest.image_url)}
                     alt={contest.title}
@@ -999,92 +1058,15 @@ export default function EmployeeDashboardRedesigned() {
                       e.currentTarget.style.display = 'none';
                     }}
                     style={{
-                      position: 'absolute',
-                      inset: 0,
                       width: '100%',
-                      height: '100%',
-                      objectFit: 'cover'
+                      maxHeight: '380px',
+                      objectFit: 'contain',
+                      borderRadius: '8px',
+                      display: 'block'
                     }}
                   />
-                )}
-
-                <div style={{
-                  position: 'absolute',
-                  inset: 0,
-                  background: 'linear-gradient(90deg, rgba(2,35,23,0.92), rgba(2,35,23,0.48))'
-                }} />
-
-                <div style={{
-                  position: 'relative',
-                  zIndex: 1,
-                  padding: '24px 30px',
-                  height: '280px',
-                  minHeight: '280px',
-                  boxSizing: 'border-box',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  justifyContent: 'center'
-                }}>
-                  <div style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '7px',
-                    padding: '7px 13px',
-                    borderRadius: '30px',
-                    background: 'rgba(255,255,255,0.18)',
-                    width: 'fit-content',
-                    fontSize: '10px',
-                    fontWeight: 900,
-                    letterSpacing: '1.5px',
-                    marginBottom: '20px'
-                  }}>
-                    <FaExclamationCircle />
-                    MANDATORY CONTEST ANNOUNCEMENT
-                  </div>
-
-                  <div style={{
-                    fontSize: '12px',
-                    fontWeight: 800,
-                    letterSpacing: '3px',
-                    color: '#BBF7D0',
-                    marginBottom: '8px'
-                  }}>
-                    THE MONTHLY CHALLENGE
-                  </div>
-
-                  <h1 style={{
-                    margin: 0,
-                    fontSize: 'clamp(30px, 6vw, 45px)',
-                    lineHeight: 1.12,
-                    fontWeight: 1000,
-                    letterSpacing: '-1px',
-                    textTransform: 'uppercase'
-                  }}>
-                    {contest.title}
-                  </h1>
-
-                  <div style={{
-                    width: '65px',
-                    height: '4px',
-                    background: '#FDE68A',
-                    borderRadius: '10px',
-                    margin: '19px 0'
-                  }} />
-
-                  {contest.short_description && (
-                    <p style={{
-                      fontSize: '16px',
-                      lineHeight: 1.6,
-                      fontWeight: 600,
-                      color: '#ECFDF5',
-                      margin: 0,
-                      maxWidth: '540px'
-                    }}>
-                      {contest.short_description}
-                    </p>
-                  )}
                 </div>
-              </div>
+              )}
 
 
                 {/* CONTEST CONTENT */}

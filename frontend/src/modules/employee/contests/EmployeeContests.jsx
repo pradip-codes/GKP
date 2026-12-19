@@ -252,18 +252,16 @@ export default function EmployeeContests() {
                   transition: 'transform 0.2s, box-shadow 0.2s'
                 }}
               >
-                {/* Contest Image Banner (1200x500 px ratio ~ 12:5 ratio) */}
-                <div style={{ position: 'relative', width: '100%', paddingTop: '41.67%', background: '#0F172A', overflow: 'hidden' }}>
+                {/* Contest Image Banner (uncropped poster container) */}
+                <div style={{ position: 'relative', width: '100%', height: '200px', background: isDark ? '#0F172A' : '#F1F5F9', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '8px', boxSizing: 'border-box', overflow: 'hidden', borderBottom: `1px solid ${C.border}` }}>
                   <img
                     src={getImageUrl(contest.image_url) || DEFAULT_CONTEST_BANNER}
                     alt={contest.title}
                     style={{
-                      position: 'absolute',
-                      top: 0,
-                      left: 0,
                       width: '100%',
                       height: '100%',
-                      objectFit: 'cover'
+                      objectFit: 'contain',
+                      borderRadius: '8px'
                     }}
                     onError={(e) => {
                       e.currentTarget.onerror = null;
@@ -459,38 +457,39 @@ export default function EmployeeContests() {
               <HiOutlineXMark size={20} />
             </button>
 
-            {/* Modal Contest Header Banner */}
-            <div style={{ borderRadius: '16px', overflow: 'hidden', marginBottom: '20px', position: 'relative', height: '180px' }}>
-              <img
-                src={getImageUrl(selectedContest.image_url) || DEFAULT_CONTEST_BANNER}
-                alt={selectedContest.title}
-                style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                onError={(e) => {
-                  e.currentTarget.onerror = null;
-                  e.currentTarget.src = DEFAULT_CONTEST_BANNER;
-                }}
-              />
-              <div
-                style={{
-                  position: 'absolute',
-                  inset: 0,
-                  background: 'linear-gradient(to top, rgba(15,23,42,0.8), transparent)'
-                }}
-              />
+            {/* Modal Contest Header & Uncropped Poster */}
+            <div style={{ marginBottom: '20px' }}>
               <h2
                 style={{
-                  position: 'absolute',
-                  bottom: '16px',
-                  left: '20px',
-                  right: '20px',
-                  color: '#FFFFFF',
+                  color: C.text,
                   fontSize: '20px',
                   fontWeight: 900,
-                  margin: 0
+                  margin: '0 0 12px 0',
+                  paddingRight: '36px'
                 }}
               >
                 {selectedContest.title}
               </h2>
+              <div style={{
+                borderRadius: '14px',
+                overflow: 'hidden',
+                background: isDark ? 'rgba(15, 23, 42, 0.5)' : '#F1F5F9',
+                border: `1px solid ${C.border}`,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                padding: '10px'
+              }}>
+                <img
+                  src={getImageUrl(selectedContest.image_url) || DEFAULT_CONTEST_BANNER}
+                  alt={selectedContest.title}
+                  style={{ width: '100%', maxHeight: '360px', objectFit: 'contain', borderRadius: '8px', display: 'block' }}
+                  onError={(e) => {
+                    e.currentTarget.onerror = null;
+                    e.currentTarget.src = DEFAULT_CONTEST_BANNER;
+                  }}
+                />
+              </div>
             </div>
 
             {/* Contest Overview */}
