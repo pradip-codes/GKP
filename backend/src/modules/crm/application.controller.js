@@ -4640,6 +4640,32 @@ const importApplications = async (req, res, next) => {
 // "Pending for Bio KYC" / "Pending for Biokyc", "Pending for VKYC/SVKYC" / "Pending for VKYC / SVKYC", "EMAIL_VAL".
 const KYC_EXPORT_STAGE_KEYS = ['pendingforbiokyc', 'pendingforvkycsvkyc', 'emailval'];
 
+// ── Curable Operator export (Physical / Digital; Email Curable codes are Digital) ──
+const CURABLE_EXPORT_HDFC_BANK_ID = 'f0b5742d-f04d-4a91-b162-6009ddf6e345';
+const CURABLE_EXPORT_TATA_BANK_ID = '1eacfa67-1187-48c7-adde-8a6edcfe9969';
+// Code key: upper case, leading zeros removed, so Excel-trimmed "6A" / "08" match "06A" / "8".
+const curableCodeKey = (code) => String(code ?? '').trim().toUpperCase().replace(/^0+/, '');
+// The system curable code lists (constants/hdfcDeclineCodes.js): 27 Physical, 25 Digital.
+const CURABLE_EXPORT_CODE_KEYS = {
+  PHYSICAL_CURABLE: HDFC_DECLINE_CODES.filter(c => c.designation === CURING_DESIGNATIONS.PHYSICAL_CURABLE).map(c => curableCodeKey(c.code)),
+  DIGITAL_CURABLE: HDFC_DECLINE_CODES.filter(c => c.designation === CURING_DESIGNATIONS.DIGITAL_CURABLE).map(c => curableCodeKey(c.code))
+};
+// Approved states (lower case, spaces as underscores) never exported to curable operators.
+const CURABLE_EXPORT_APPROVED_STATES = ['approve', 'approved', 'super_admin_approved', 'sanctioned', 'disbursed', 'commission_released', 'commission_received'];
+const CURABLE_EXPORT_DESIGNATIONS = {
+  PHYSICAL_CURABLE: ['PHYSICAL CURABLE', 'PHYSICAL_CURABLE', 'PHYSICAL CURABLE OPERATOR', 'PHYSICAL_CURABLE_OPERATOR'],
+  DIGITAL_CURABLE: ['DIGITAL CURABLE', 'DIGITAL_CURABLE', 'DIGITAL CURABLE OPERATOR', 'DIGITAL_CURABLE_OPERATOR',
+    'EMAIL CURABLE', 'EMAIL_CURABLE', 'EMAIL CURABLE OPERATOR', 'EMAIL_CURABLE_OPERATOR']
+};
+/** 'PHYSICAL_CURABLE' | 'DIGITAL_CURABLE' for a curable operator (own role / designation), else null. */
+const getCurableExportTeam = (role, designation) => Object.keys(CURABLE_EXPORT_DESIGNATIONS).find(team =>
+  CURABLE_EXPORT_DESIGNATIONS[team].includes(String(designation || '').toUpperCase()) ||
+  CURABLE_EXPORT_DESIGNATIONS[team].includes(String(role || '').toUpperCase())
+) || null;
+/** SQL: a decline code column, trimmed and upper case; empty / NA / N/A / NONE / NULL → NULL. */
+const curableExportCodeSql = (col) =>
+  `(CASE WHEN UPPER(TRIM(COALESCE(${col}, ''))) IN ('', 'NA', 'N/A', 'NONE', 'NULL') THEN NULL ELSE UPPER(TRIM(${col})) END)`;
+
 const exportApplicationsCSV = async (req, res, next) => {
   try {
     const userRole = (req.user?.role || req.user?.user_role || '').toUpperCase();
@@ -4749,6 +4775,26 @@ const exportApplicationsCSV = async (req, res, next) => {
       whereClause = whereClause ? `${whereClause} AND ${kycStageExportFilter}` : `WHERE ${kycStageExportFilter}`;
     }
 
+    // Curable Operator export (Physical / Digital; Email Curable = Digital): only HDFC (not Tata) rows
+    // that are not approved and whose DECLINE_CODE is one of the team's system curable codes
+    // (export only — the on-screen curable lists keep their own rules). Own designation only;
+    // a curing_designation query parameter cannot widen or switch the team.
+    const curableExportTeam = getCurableExportTeam(userRole, userDesignation);
+    if (curableExportTeam) {
+      const teamCodeKeys = CURABLE_EXPORT_CODE_KEYS[curableExportTeam];
+      const codeKeySQL = `REGEXP_REPLACE(combined.curable_export_decline_code, '^0+', '')`;
+      const approvedSQL = (expr) => `REPLACE(LOWER(TRIM(COALESCE(${expr}, ''))), ' ', '_') IN (${CURABLE_EXPORT_APPROVED_STATES.map(s => `'${s}'`).join(', ')})`;
+      const curableExportFilter = `(
+        combined.curable_export_decline_code IS NOT NULL
+        AND ${codeKeySQL} IN (${teamCodeKeys.map(k => `'${k}'`).join(', ')})
+        AND NOT (${approvedSQL('combined.status')} OR ${approvedSQL('combined.final_status')} OR ${approvedSQL('combined.final_card_approve_status')})
+        AND (combined.bank_id = '${CURABLE_EXPORT_HDFC_BANK_ID}'::uuid OR LOWER(COALESCE(combined.bank_name, '')) LIKE '%hdfc%')
+        AND LOWER(COALESCE(combined.bank_name, '')) NOT LIKE '%tata%'
+        AND combined.bank_id IS DISTINCT FROM '${CURABLE_EXPORT_TATA_BANK_ID}'::uuid
+      )`;
+      whereClause = whereClause ? `${whereClause} AND ${curableExportFilter}` : `WHERE ${curableExportFilter}`;
+    }
+
     const { rows } = await query(`
       SELECT * FROM (
         SELECT 
@@ -4819,7 +4865,10 @@ const exportApplicationsCSV = async (req, res, next) => {
           a.submitted_by,
           -- CURRENT STAGE (HDFC dump current_stage, else Final form in_process_stage), letters/digits only.
           -- Filter key for the KYC Operator export; not a CSV column.
-          regexp_replace(LOWER(TRIM(COALESCE(NULLIF(to_jsonb(a)->>'current_stage', ''), NULLIF(to_jsonb(a)->>'in_process_stage', ''), NULLIF(to_jsonb(pad)->>'in_process_stage', ''), ''))), '[^a-z0-9]', '', 'g') as kyc_current_stage_key
+          regexp_replace(LOWER(TRIM(COALESCE(NULLIF(to_jsonb(a)->>'current_stage', ''), NULLIF(to_jsonb(a)->>'in_process_stage', ''), NULLIF(to_jsonb(pad)->>'in_process_stage', ''), ''))), '[^a-z0-9]', '', 'g') as kyc_current_stage_key,
+          -- DECLINE_CODE (HDFC dump / Final form decline_code, never primary_decline_code), upper case;
+          -- NA / N/A / NONE count as empty. Filter key for the Curable Operator export; not a CSV column.
+          COALESCE(${curableExportCodeSql('a.decline_code')}, ${curableExportCodeSql('pad.decline_code')}) as curable_export_decline_code
         FROM applications a
         LEFT JOIN leads l ON l.id = a.lead_id
         LEFT JOIN customers c ON c.id = a.customer_id
@@ -4890,7 +4939,8 @@ const exportApplicationsCSV = async (req, res, next) => {
           l.created_at,
           l.partner_id,
           COALESCE(l.created_by, c.created_by) as submitted_by,
-          NULL::text as kyc_current_stage_key
+          NULL::text as kyc_current_stage_key,
+          NULL::text as curable_export_decline_code
         FROM leads l
         LEFT JOIN customers c ON c.id = l.customer_id OR (l.customer_id IS NULL AND c.mobile = l.mobile)
         LEFT JOIN products p ON p.id = l.product_id

@@ -6,6 +6,34 @@ import api from '../../services/api';
 import { HDFC_DUMP_FIELDS, resolveDumpValues, formatDateTime as formatDumpDateTime } from './HdfcBankDumpDetails';
 import { SBI_DUMP_FIELDS, formatSbiDumpValue } from './SbiBankDumpDetails';
 import { AXIS_DUMP_FIELDS, formatAxisDumpValue } from './AxisBankDumpDetails';
+import { HDFC_DECLINE_CODES, CURING_DESIGNATIONS } from '../../constants/hdfcDeclineCodes';
+
+// ── Curable Operator export (Physical / Digital; Email Curable codes are Digital) ──
+// Code key: upper case, leading zeros removed, so Excel-trimmed "6A" / "08" match "06A" / "8".
+const curableCodeKey = (code) => String(code ?? '').trim().toUpperCase().replace(/^0+/, '');
+const codeKeysFor = (designation) => new Set(HDFC_DECLINE_CODES.filter(c => c.designation === designation).map(c => curableCodeKey(c.code)));
+const PHYSICAL_CODES = codeKeysFor(CURING_DESIGNATIONS.PHYSICAL_CURABLE); // 27 system codes
+const DIGITAL_CODES = codeKeysFor(CURING_DESIGNATIONS.DIGITAL_CURABLE);   // 25 system codes (incl. former Email Curable)
+const CURABLE_EXPORT_APPROVED_STATES = ['approve', 'approved', 'super_admin_approved', 'sanctioned', 'disbursed', 'commission_released', 'commission_received'];
+const EMPTY_CODE_VALUES = ['', 'NA', 'N/A', 'NONE', 'NULL'];
+// DECLINE_CODE: HDFC dump value, then the application, then the Final form (never primary_decline_code).
+const curableExportDeclineCode = (app) => [
+  app?.hdfc_dump?.decline_code,
+  app?.decline_code,
+  app?.physical_details?.decline_code
+].map(v => String(v ?? '').trim().toUpperCase()).find(v => !EMPTY_CODE_VALUES.includes(v)) || '';
+const isCurableExportApproved = (app) => [
+  app?.status,
+  app?.final_status,
+  app?.final_card_approve_status,
+  app?.hdfc_dump?.final_decision,
+  app?.physical_details?.final_status
+].some(v => CURABLE_EXPORT_APPROVED_STATES.includes(String(v ?? '').trim().toLowerCase().replace(/\s+/g, '_')));
+const isCurableExportRow = (app, teamCodes) => {
+  if (isCurableExportApproved(app)) return false;
+  const code = curableExportDeclineCode(app);
+  return code !== '' && teamCodes.has(curableCodeKey(code));
+};
 
 // KYC Operator exports only these CURRENT STAGE values (letters/digits only, lower case):
 // "Pending for Bio KYC" / "Pending for Biokyc", "Pending for VKYC/SVKYC" / "Pending for VKYC / SVKYC", "EMAIL_VAL".
@@ -131,6 +159,12 @@ export default function ExportApplicationsModal({ isOpen, onClose, defaultApplic
   const isHdfcCurableOperator = ['PHYSICAL CURABLE', 'PHYSICAL_CURABLE', 'DIGITAL CURABLE', 'DIGITAL_CURABLE', 'EMAIL CURABLE', 'EMAIL_CURABLE'].some(r =>
     userRole.includes(r) || userDesignation.includes(r)
   );
+  // Team for the curable export filter: Physical, else Digital (Email Curable = Digital)
+  const curableExportCodes = ['PHYSICAL CURABLE', 'PHYSICAL_CURABLE'].some(r => userRole.includes(r) || userDesignation.includes(r))
+    ? PHYSICAL_CODES
+    : (['DIGITAL CURABLE', 'DIGITAL_CURABLE', 'EMAIL CURABLE', 'EMAIL_CURABLE'].some(r => userRole.includes(r) || userDesignation.includes(r))
+      ? DIGITAL_CODES
+      : null);
   const isCardActivationOperator = ['CARD ACTIVATION', 'CARD_ACTIVATION', 'CARD ACTIVATION OPERATOR', 'CARD_ACTIVATION_OPERATOR'].some(r =>
     userRole.includes(r) || userDesignation.includes(r)
   );
@@ -485,6 +519,19 @@ export default function ExportApplicationsModal({ isOpen, onClose, defaultApplic
         filtered = filtered.filter(isKycExportStageApp);
         if (filtered.length === 0) {
           alert('No applications with Current Stage "Pending for Bio KYC", "Pending for VKYC / SVKYC" or "EMAIL_VAL" found for the selected filters.');
+          setExporting(false);
+          return;
+        }
+      }
+
+      // Curable Operator export (also "Export Selected"): never approved cases, and only rows whose
+      // DECLINE_CODE is one of the operator's system curable codes (27 Physical / 25 Digital).
+      if (curableExportCodes) {
+        const hadRows = filtered.length > 0;
+        filtered = filtered.filter(app => isCurableExportRow(app, curableExportCodes));
+        if (hadRows && filtered.length === 0) {
+          const teamLabel = curableExportCodes === PHYSICAL_CODES ? 'Physical Curable' : 'Digital Curable';
+          alert(`No applications to export: none of the selected applications are open (not approved) with a ${teamLabel} decline code.`);
           setExporting(false);
           return;
         }
