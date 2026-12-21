@@ -42,6 +42,33 @@ const getCategoryIcon = (cat, props = { size: 24 }) => {
   return <MdAccountBalanceWallet color="#8B5CF6" {...props} />;
 };
 
+const isCreditOrCobrandCardProduct = (p) => {
+  if (!p) return false;
+  const cat = String(p.category || '').toLowerCase();
+  const isLocOrEoc = ['loc', 'eoc', 'loc_eoc', 'loan_on_credit_card', 'smart_emi', 'loan_on_card', 'card_on_loan'].includes(cat);
+  if (isLocOrEoc) return false;
+  const bankText = `${p.bank_name || ''} ${p.bank_code || ''} ${p.name || ''}`.toLowerCase();
+  return (
+    cat === 'credit_card' ||
+    cat === 'co_brand_card' ||
+    cat === 'cobrand_card' ||
+    cat.includes('credit_card') ||
+    cat.includes('co_brand') ||
+    cat.includes('cobrand') ||
+    (cat.includes('card') && !cat.includes('loan')) ||
+    bankText.includes('co-brand') ||
+    bankText.includes('co brand') ||
+    bankText.includes('cobrand')
+  );
+};
+
+const getDisplayPayoutValue = (p, isEmployeeView) => {
+  if (isEmployeeView && isCreditOrCobrandCardProduct(p)) {
+    return 200;
+  }
+  return parseFloat(p?.commission_value || 0);
+};
+
 const getMarketingBadges = (p, isEmployee = false) => {
   const val = parseFloat(p.commission_value || 0);
   const cat = p.category?.toLowerCase() || '';
@@ -1775,7 +1802,7 @@ export default function PartnerProducts({
                           {isEmployee ? t("Incentives") : t("Partner Payout")}
                         </span>
                         <span style={{ fontSize: isMobile ? '22px' : '28px', fontWeight: 800, color: C.green }}>
-                          ₹{parseFloat(product.commission_value || 0).toLocaleString('en-IN')}
+                          ₹{getDisplayPayoutValue(product, isEmployee).toLocaleString('en-IN')}
                         </span>
                       </div>
 
@@ -1996,7 +2023,7 @@ export default function PartnerProducts({
               </h3>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: '4px' }}>
                 <p style={{ fontSize: '12px', color: C.textMid, margin: 0 }}>
-                  {isEmployee ? "Incentive: " : "Payout: "}<strong style={{ color: C.green }}>₹{parseFloat(selectedProduct.commission_value || 0).toLocaleString('en-IN')}</strong>
+                  {isEmployee ? "Incentive: " : "Payout: "}<strong style={{ color: C.green }}>₹{getDisplayPayoutValue(selectedProduct, isEmployee).toLocaleString('en-IN')}</strong>
                 </p>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                   {isTataCobrandHdfcProduct ? (
@@ -2743,10 +2770,10 @@ export default function PartnerProducts({
                       <tr>
                         <td style={{ padding: '14px 12px', borderBottom: `1px solid ${C.border}`, fontWeight: 800, color: C.textLight }}>Your Payout</td>
                         <td style={{ padding: '14px 12px', borderBottom: `1px solid ${C.border}`, fontWeight: 800, color: C.green, fontSize: '15px' }}>
-                          ₹{parseFloat(p1.commission_value || 0).toLocaleString('en-IN')}
+                          ₹{getDisplayPayoutValue(p1, isEmployee).toLocaleString('en-IN')}
                         </td>
                         <td style={{ padding: '14px 12px', borderBottom: `1px solid ${C.border}`, fontWeight: 800, color: C.green, fontSize: '15px' }}>
-                          ₹{parseFloat(p2.commission_value || 0).toLocaleString('en-IN')}
+                          ₹{getDisplayPayoutValue(p2, isEmployee).toLocaleString('en-IN')}
                         </td>
                       </tr>
                       {/* Bank Code */}
