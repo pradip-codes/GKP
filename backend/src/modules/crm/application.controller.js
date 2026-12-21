@@ -3257,6 +3257,18 @@ const getApplication = async (req, res, next) => {
 
     const { rows: [pd] } = await query(`SELECT * FROM physical_application_details WHERE application_id = $1 OR application_id::text = $2`, [app.id, id]);
     app.physical_details = pd || {};
+
+    // VKYC Link (Remark form) and Capture Link (bulk upload) are one link: same
+    // precedence as kycLinkValueSQL, so the form shows what the list shows.
+    const kycLink = [app.vkyc_link, app.vkyc_url, pd?.vkyc_url, app.metadata?.vkyc_url, app.metadata?.vkyc_link]
+      .map(v => String(v || '').trim())
+      .find(v => /^https?:\/\/\S+$/i.test(v));
+    if (kycLink) {
+      app.vkyc_link = kycLink;
+      app.vkyc_url = kycLink;
+      if (pd) pd.vkyc_url = kycLink;
+    }
+
     if (pd) {
       const isClean = (val) => val && val.toLowerCase() !== 'none' && val.toLowerCase() !== 'null';
       if (!isClean(app.appcode_status) && pd.appcode_status) app.appcode_status = pd.appcode_status;
@@ -3708,6 +3720,7 @@ const updateBankProcessingStatus = async (req, res, next) => {
               company_address = COALESCE($22, company_address),
               mother_name = COALESCE($23, mother_name),
               vkyc_url = COALESCE($24, vkyc_url),
+              vkyc_link = COALESCE($24, vkyc_link),
               user_remark = COALESCE($25, user_remark),
               notes = COALESCE($25, notes),
               operational_remarks = COALESCE($25, operational_remarks),
@@ -3773,6 +3786,7 @@ const updateBankProcessingStatus = async (req, res, next) => {
           company_address = COALESCE($17, company_address),
           mother_name = COALESCE($18, mother_name),
           vkyc_url = COALESCE($19, vkyc_url),
+          vkyc_link = COALESCE($19, vkyc_link),
           user_remark = COALESCE($20, user_remark),
           notes = COALESCE($20, notes),
           operational_remarks = COALESCE($20, operational_remarks),
@@ -5546,6 +5560,7 @@ const updateApplicationDetails = async (req, res, next) => {
         bank_ref_number = COALESCE(NULLIF($1, ''), bank_ref_number),
         vkyc_status = COALESCE(NULLIF($2, ''), vkyc_status),
         vkyc_url = COALESCE(NULLIF($3, ''), vkyc_url),
+        vkyc_link = COALESCE(NULLIF($3, ''), vkyc_link),
         salary_slip_url = COALESCE(NULLIF($4, ''), salary_slip_url),
         pan_card_url = COALESCE(NULLIF($5, ''), pan_card_url),
         status = CASE WHEN $6::text IS NOT NULL AND $6::text != '' AND EXISTS (SELECT 1 FROM pg_enum JOIN pg_type ON pg_enum.enumtypid = pg_type.oid WHERE pg_type.typname = 'application_status' AND enumlabel = $6::text) THEN $6::text::application_status ELSE status END,
@@ -6433,12 +6448,17 @@ const updateVkyc = async (req, res, next) => {
       UPDATE applications
       SET vkyc_status = COALESCE(NULLIF($1, ''), vkyc_status),
           vkyc_url = COALESCE(NULLIF($2, ''), vkyc_url),
+          vkyc_link = COALESCE(NULLIF($2, ''), vkyc_link),
           updated_at = NOW()
       WHERE id::text = $3 OR app_number = $3 OR tracking_token = $3 OR bank_application_number = $3 OR bank_ref_number = $3
       RETURNING *
     `, [vkyc_status ? vkyc_status.trim() : null, targetUrl ? targetUrl.trim() : null, id]);
 
     if (!app) return notFound(res, 'Application or Lead record not found');
+
+    if (targetUrl && targetUrl.trim()) {
+      await query(`UPDATE physical_application_details SET vkyc_url = $1, updated_at = NOW() WHERE application_id = $2`, [targetUrl.trim(), app.id]);
+    }
 
     await logApplicationAudit(req, id, app.lead_id, 'VKYC_UPDATED', { vkyc_status: app.vkyc_status }, { vkyc_status, vkyc_url: targetUrl }, remarks);
 
@@ -6963,6 +6983,7 @@ const submitPhysicalApplicationByToken = async (req, res, next) => {
            bank_ref_number = COALESCE(NULLIF($2, ''), bank_ref_number),
            bank_application_number = COALESCE(NULLIF($2, ''), bank_application_number),
            vkyc_url = COALESCE(NULLIF($3, ''), vkyc_url),
+           vkyc_link = COALESCE(NULLIF($3, ''), vkyc_link),
            appcode_status = COALESCE(NULLIF($4, ''), appcode_status),
            soft_approval_status = COALESCE(NULLIF($5, ''), soft_approval_status),
            vkyc_stage = COALESCE(NULLIF($6, ''), vkyc_stage),

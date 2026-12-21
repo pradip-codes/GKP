@@ -46,8 +46,8 @@ export const HDFC_DUMP_FIELDS: [string, string, DumpFieldType?][] = [
 
 // Dump key → application column(s), first non-empty wins. Used when the server did not send `hdfc_dump`.
 const DUMP_SOURCE_COLUMNS: Record<string, string[]> = {
-  application_reference_number: ['bank_application_number', 'bank_ref_number'],
-  creation_date_time: ['created_at'],
+  application_reference_number: ['bank_ref_number', 'bank_application_number'],
+  creation_date_time: ['submission_date'],
   customer_type: ['customer_type'],
   customer_name: ['customer_name'],
   state: ['state'],
@@ -63,7 +63,7 @@ const DUMP_SOURCE_COLUMNS: Record<string, string[]> = {
   vkyc_status: ['vkyc_stage'],
   vkyc_consent_date: ['vkyc_consent_date'],
   vkyc_expiry_date: ['vkyc_expiry_date'],
-  capture_link: ['vkyc_link', 'vkyc_url'],
+  capture_link: ['vkyc_url', 'vkyc_link'],
   promo_code: ['promo_code'],
   product_code: ['product_code'],
   final_decision: ['final_status'],
@@ -82,7 +82,7 @@ const DUMP_SOURCE_COLUMNS: Record<string, string[]> = {
   application_no: ['application_no'],
   source_channel: ['source_channel'],
   merged_defect_codes: ['merged_defect_codes'],
-  final_dap_submission_date: ['submission_date'],
+  final_dap_submission_date: ['final_dap'],
   decision_filler_3: ['decision_filler_3'],
 };
 

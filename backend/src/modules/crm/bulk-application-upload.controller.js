@@ -14,7 +14,8 @@
  * Two modes:
  *   mode=preview (default) — parses, matches and returns old → new per field; writes nothing.
  *   mode=apply             — performs the updates (one savepoint per row: a bad row never
- *                            blocks the others) and returns the same report.
+ *                            blocks the others), writes the audit log entry in the same
+ *                            transaction, and returns the same report.
  *
  * Deliberately NOT updatable from a file: identity data (customer name, mobile, PAN, email,
  * address), product/bank, status and money fields (status, approved / commission amounts) —
@@ -24,6 +25,8 @@ const { query, getClient } = require('../../config/database');
 const { success, error } = require('../../utils/response/response');
 const logger = require('../../config/logger');
 const { parseCsv, parseWorkbook } = require('./hdfc-mis-upload.controller.js');
+const { ensureBulkUploadAudit, recordBulkUpload } = require('./bulk-upload-audit.controller.js');
+const { invalidateApplicationsCache } = require('../../services/applicationCache.service');
 
 const MAX_ROWS = 5000;
 const MAX_REPORT_ROWS = 2000;
@@ -56,7 +59,7 @@ const FIELDS = [
   { label: 'KYC Stage', columns: ['kyc_stage'], headers: ['kycstage'] },
   { label: 'VKYC Stage', columns: ['vkyc_stage'], headers: ['vkycstage'] },
   { label: 'VKYC Status', columns: ['vkyc_status'], headers: ['vkycstatus'] },
-  { label: 'VKYC Link', columns: ['vkyc_url'], headers: ['vkyclink', 'kyclink', 'vkycurl'], type: 'url' },
+  { label: 'VKYC Link', columns: ['vkyc_url', 'vkyc_link'], headers: ['vkyclink', 'kyclink', 'vkycurl', 'capturelink'], type: 'url' },
   { label: 'VKYC Executive Code', columns: ['vkyc_executive_code'], headers: ['vkycexecutivecode'] },
   { label: 'APPCODE Status', columns: ['appcode_status'], headers: ['appcodestatus'] },
   { label: 'Soft Approval Status', columns: ['soft_approval_status'], headers: ['softapprovalstatus', 'softapprovalstage'] },
@@ -93,7 +96,8 @@ FIELDS.forEach(f => f.headers.forEach(h => HEADER_TO_FIELD.set(h, f)));
 const DUMP_ID_HEADERS = ['applicationreferencenumber', 'applicationrefnumber', 'applicationrefno'];
 const APP_ONLY = ['applications'];
 const DUMP_FIELDS = [
-  { label: 'Creation Date Time', columns: ['created_at'], headers: ['creationdatetime', 'creationdate'], type: 'datetime', tables: APP_ONLY },
+  // The bank's creation time goes to submission_date: created_at stays the time the record was created here.
+  { label: 'Creation Date Time', columns: ['submission_date'], headers: ['creationdatetime', 'creationdate'], type: 'datetime', tables: APP_ONLY },
   { label: 'Customer Type', columns: ['customer_type'], headers: ['customertype'], tables: APP_ONLY },
   { label: 'Customer Name', columns: ['customer_name'], headers: ['customername'] },
   { label: 'State', columns: ['state'], headers: ['state'] },
@@ -109,8 +113,8 @@ const DUMP_FIELDS = [
   { label: 'VKYC Status → VKYC Stage', columns: ['vkyc_stage'], headers: ['vkycstatus'] },
   { label: 'VKYC Consent Date', columns: ['vkyc_consent_date'], headers: ['vkycconsentdate'], type: 'datetime', tables: APP_ONLY },
   { label: 'VKYC Expiry Date', columns: ['vkyc_expiry_date'], headers: ['vkycexpirydate'], type: 'datetime', tables: APP_ONLY },
-  // vkyc_url is kept in step: the application panels read the VKYC link from it.
-  { label: 'Capture Link → VKYC Link', columns: ['vkyc_link', 'vkyc_url'], headers: ['capturelink'], type: 'url' },
+  // CAPTURE_LINK → vkyc_url (the Remark form's VKYC Link); vkyc_link is kept in step.
+  { label: 'Capture Link → VKYC Link', columns: ['vkyc_url', 'vkyc_link'], headers: ['capturelink'], type: 'url' },
   { label: 'Promo Code', columns: ['promo_code'], headers: ['promocode'], tables: APP_ONLY },
   { label: 'Product Code', columns: ['product_code'], headers: ['productcode'], tables: APP_ONLY },
   { label: 'Final Decision → Final Status', columns: ['final_status'], headers: ['finaldecision'] },
@@ -121,8 +125,6 @@ const DUMP_FIELDS = [
   { label: 'Company Name', columns: ['company_name'], headers: ['companyname'] },
   { label: 'BKYC Status', columns: ['bkyc_status'], headers: ['bkycstatus'], tables: APP_ONLY },
   { label: 'Reason', columns: ['bkyc_reason'], headers: ['reason'], tables: APP_ONLY },
-  // Older dumps carried a single combined column.
-  { label: 'BKYC Status Reason', columns: ['bkyc_status_reason'], headers: ['bkycstatusreason'], tables: APP_ONLY },
   { label: 'KYC Status', columns: ['kyc_status'], headers: ['kycstatus'], tables: APP_ONLY },
   { label: 'Decision Month', columns: ['decision_month'], headers: ['decisionmonth'], tables: APP_ONLY },
   { label: 'Product Description', columns: ['product_description'], headers: ['productdes', 'productdesc', 'productdescription'], tables: APP_ONLY },
@@ -132,8 +134,7 @@ const DUMP_FIELDS = [
   { label: 'Application No', columns: ['application_no'], headers: ['applicationno'], tables: APP_ONLY },
   { label: 'Source Channel', columns: ['source_channel'], headers: ['sourcechannel'], tables: APP_ONLY },
   { label: 'Merged Defect Codes', columns: ['merged_defect_codes'], headers: ['mergeddefectcodes'], tables: APP_ONLY },
-  { label: 'Final DAP', columns: ['final_dap'], headers: ['finaldap'], tables: APP_ONLY },
-  { label: 'Submission Date', columns: ['submission_date'], headers: ['submissiondate', 'finaldapsubmissiondate'], type: 'datetime', tables: APP_ONLY },
+  { label: 'Final DAP Submission Date', columns: ['final_dap'], headers: ['finaldapsubmissiondate'], type: 'datetime', tables: APP_ONLY },
   { label: 'Decision Filler 3', columns: ['decision_filler_3'], headers: ['decisionfiller3'], tables: APP_ONLY },
 ];
 const DUMP_HEADER_TO_FIELD = new Map();
@@ -455,13 +456,13 @@ const bulkUploadApplications = async (req, res) => {
         const oldPrimary = usesPad && padRow && cellValue(padRow[field.columns[0]]) !== null
           ? padRow[field.columns[0]]
           : aRow[field.columns[0]];
-        const differs = targets.some(({ table, col }) => {
+        const stale = targets.find(({ table, col }) => {
           const src = table === 'applications' ? aRow : padRow;
           if (field.type === 'datetime') return !sameInstant(src[col], value);
           const oldVal = field.type === 'date' && src[col] ? String(src[col]).slice(0, 10) : src[col];
           return !sameValue(oldVal, value);
         });
-        if (!differs) continue;
+        if (!stale) continue;
 
         targets.forEach(({ table, col }) => { sets[table][col] = value; });
         const show = (v) => {
@@ -472,7 +473,8 @@ const bulkUploadApplications = async (req, res) => {
         };
         entry.changes.push({
           field: field.label,
-          old: show(oldPrimary),
+          // When the displayed copy already matches, report the copy that is being corrected.
+          old: show(oldPrimary) === show(value) ? show((stale.table === 'applications' ? aRow : padRow)[stale.col]) : show(oldPrimary),
           new: show(value)
         });
       }
@@ -484,6 +486,7 @@ const bulkUploadApplications = async (req, res) => {
 
     // ── Apply ───────────────────────────────────────────────────────────────
     if (mode === 'apply' && counts.to_update) {
+      await ensureBulkUploadAudit();
       const client = await getClient();
       try {
         await client.query('BEGIN');
@@ -493,10 +496,13 @@ const bulkUploadApplications = async (req, res) => {
           try {
             for (const table of ['applications', 'physical_application_details']) {
               const cols = Object.keys(entry._sets[table]);
-              if (!cols.length) continue;
+              // applications.updated_at is the "last changed" time, also when only
+              // the physical details row changed.
+              if (!cols.length && table !== 'applications') continue;
               const params = [entry._appId];
               const assigns = cols.map(col => { params.push(entry._sets[table][col]); return `"${col}" = $${params.length}`; });
               if (tableCols[table].has('updated_at')) assigns.push('updated_at = NOW()');
+              if (!assigns.length) continue;
               const where = table === 'applications' ? 'id = $1' : 'application_id = $1';
               await client.query(`UPDATE ${table} SET ${assigns.join(', ')} WHERE ${where}`, params);
             }
@@ -510,6 +516,12 @@ const bulkUploadApplications = async (req, res) => {
             counts.failed++;
           }
         }
+        await recordBulkUpload(client, req, {
+          fileName: file.originalname,
+          matchMode: isDump ? 'bank_reference' : 'application_id',
+          counts,
+          entries: report
+        });
         await client.query('COMMIT');
       } catch (txErr) {
         await client.query('ROLLBACK').catch(() => {});
@@ -517,6 +529,7 @@ const bulkUploadApplications = async (req, res) => {
       } finally {
         client.release();
       }
+      await invalidateApplicationsCache({ action: 'bulk_application_upload', count: counts.updated });
       logger.info('[BULK APP UPLOAD] Applied', {
         userId: req.user?.id, file: file.originalname, updated: counts.updated, failed: counts.failed, not_found: counts.not_found
       });

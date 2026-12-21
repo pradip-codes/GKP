@@ -730,6 +730,14 @@ const startServer = async () => {
       logger.warn(`Application dump columns boot migration note: ${dumpColsErr.message}`);
     }
 
+    // Bulk application upload — audit log tables
+    try {
+      const migrateBulkUploadAudit = require('./database/migrations/migrate_bulk_upload_audit.js');
+      await migrateBulkUploadAudit();
+    } catch (bulkAuditErr) {
+      logger.warn(`Bulk upload audit boot migration note: ${bulkAuditErr.message}`);
+    }
+
     // Initialize scheduled CRON jobs
     const { initReportJobs } = require('./jobs/report.job.js');
     initReportJobs();
@@ -792,6 +800,16 @@ const startServer = async () => {
       ╚════════════════════════════════════════╝
       `);
 
+
+      // Bank application dump upload — ensure dump-only columns on applications without delaying /health binding
+      (async () => {
+        try {
+          const migrateApplicationDumpColumns = require('./database/migrations/migrate_application_dump_columns.js');
+          await migrateApplicationDumpColumns();
+        } catch (dumpColsErr) {
+          logger.warn(`Application dump columns boot migration note: ${dumpColsErr.message}`);
+        }
+      })();
 
       // Initialize Daily Reminder Engine timer (runs once every 24 hours)
       setInterval(async () => {
