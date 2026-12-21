@@ -20,6 +20,7 @@ const cache = require('../../services/cache.service');
 const { hdfcDumpSelectSql } = require('../../utils/helpers/hdfcDump');
 const { sbiDumpSelectSql, SBI_DUMP_PRIVATE_COLUMNS } = require('../../utils/helpers/sbiDump');
 const { axisDumpSelectSql, AXIS_DUMP_PRIVATE_COLUMNS } = require('../../utils/helpers/axisDump');
+const incentiveRules = require('../../utils/helpers/employeeIncentiveRules');
 const {
   DEFAULT_APPLICATIONS_CACHE_TTL,
   buildApplicationListCacheKey,
@@ -957,7 +958,8 @@ const syncEmployeeIncentiveLifecycle = async (dbOrClient, application, appFileGe
 
   // CRITICAL SECURITY FIX: Always perform authoritative database read with FOR UPDATE lock
   const { rows: [dbApp] } = await dbQuery(
-    `SELECT id, status, employee_id, submitted_by, product_id, customer_id, app_file_generated, customer_name 
+    `SELECT id, status, employee_id, submitted_by, product_id, customer_id, app_file_generated, customer_name,
+            TO_CHAR(DATE(COALESCE(approved_at, updated_at, created_at)), 'YYYY-MM') AS incentive_month
      FROM applications WHERE id = $1 FOR UPDATE`,
     [appId]
   );
@@ -983,91 +985,135 @@ const syncEmployeeIncentiveLifecycle = async (dbOrClient, application, appFileGe
   const { rows: [empCheck] } = await dbQuery(`SELECT id FROM employees WHERE id = $1 LIMIT 1`, [employeeId]);
   if (!empCheck) return;
 
-  // Resolve customer name
-  let customerName = dbApp.customer_name;
-  if (!customerName && dbApp.customer_id) {
-    const { rows: [cust] } = await dbQuery(`SELECT full_name FROM customers WHERE id = $1`, [dbApp.customer_id]);
-    if (cust) customerName = cust.full_name;
-  }
-  if (!customerName) customerName = 'Customer';
+  // ── Card incentive amounts: same rules as the Monthly Incentive Report ──
+  // Only the employee's assigned banks earn; only status 'approved' + App File Generated = Yes
+  // counts; with a target rule cards 1..target earn ₹0 and every card above it earns the rule rate.
+  // Card positions depend on the whole month, so the employee's month for this bank is recalculated.
+  if (!dbApp.product_id || !dbApp.incentive_month) return;
+  const { rows: [prod] } = await dbQuery(`SELECT bank_id FROM products WHERE id = $1`, [dbApp.product_id]);
+  const bankId = prod?.bank_id ? String(prod.bank_id) : null;
+  if (!bankId) return;
 
-  // Calculate incentive amount: employee product link first, then the
-  // product's configured commission. Never invent a flat default — if no
-  // amount is configured for this product, no incentive is earned.
-  let incentiveAmount = 0;
-  if (dbApp.product_id) {
-    const { rows: [link] } = await dbQuery(
-      `SELECT incentive_amount FROM employee_product_links WHERE employee_id = $1 AND product_id = $2 AND status = 'ACTIVE' LIMIT 1`,
-      [employeeId, dbApp.product_id]
-    );
-    if (link && link.incentive_amount) {
-      incentiveAmount = parseFloat(link.incentive_amount);
-    } else {
-      const { rows: [prod] } = await dbQuery(`SELECT COALESCE(commission_amount, commission_value) as default_amt FROM products WHERE id = $1`, [dbApp.product_id]);
-      if (prod && prod.default_amt) incentiveAmount = parseFloat(prod.default_amt);
-    }
-  }
-  if (!incentiveAmount || incentiveAmount <= 0) {
-    logger.warn(`[INCENTIVE] Skipping incentive for application ${appId}: no incentive amount configured for employee ${employeeId} / product ${dbApp.product_id}`);
+  const {
+    monthRange: incentiveMonthRange,
+    loadEmployeeIncentiveRules,
+    isApprovedStatus,
+    isAppFileYes,
+    isReleasedTxStatus,
+    cardIncentive,
+    EMPLOYEE_MONTH_APPS_SQL
+  } = incentiveRules;
+  const [incYear, incMonth] = String(dbApp.incentive_month).split('-');
+  const { start: monthStart, end: monthEnd } = incentiveMonthRange(incYear, incMonth);
+  const { assignedBankIds, ruleByBank } = await loadEmployeeIncentiveRules(employeeId, monthStart, monthEnd, dbQuery);
+
+  // An incentive already released or credited is never changed or removed.
+  const removeUnreleasedIncentive = (applicationId) => dbQuery(
+    `DELETE FROM employee_incentive_transactions
+     WHERE application_id = $1
+       AND wallet_ledger_id IS NULL
+       AND UPPER(status::text) NOT IN ('RELEASE', 'RELEASED', 'PAID', 'COMPLETED')`,
+    [applicationId]
+  );
+
+  if (!assignedBankIds.has(bankId)) {
+    // Not one of the employee's assigned banks: no card incentive.
+    if (isApprovedStatus(dbApp.status)) await removeUnreleasedIncentive(dbApp.id);
+    logger.info(`[INCENTIVE] Application ${appId}: bank ${bankId} is not assigned to employee ${employeeId}, no incentive`);
     return;
   }
+  const rule = ruleByBank[bankId] || null;
 
-  // Determine Incentive Lifecycle Status (PENDING vs HOLD vs RELEASE)
-  const isAppFileYes = appFileGenVal !== null 
-    ? (String(appFileGenVal).trim().toLowerCase() === 'yes')
-    : (String(dbApp.app_file_generated || '').trim().toLowerCase() === 'yes');
+  const { rows: monthApps } = await dbQuery(EMPLOYEE_MONTH_APPS_SQL, [employeeId, [bankId], monthStart, monthEnd]);
+  if (!monthApps.length) return;
 
-  const incentiveStatus = isAppFileYes ? 'PENDING' : 'HOLD';
-  const holdReason = isAppFileYes ? null : 'App File Pending';
-
-  // Perform Upsert into employee_incentive_transactions
-  await dbQuery(
-    `
-    INSERT INTO employee_incentive_transactions (
-      employee_id,
-      product_id,
-      application_id,
-      transaction_type,
-      amount,
-      status,
-      hold_reason,
-      customer_name
-    )
-    VALUES (
-      $1::uuid,
-      $2::uuid,
-      $3::uuid,
-      'DIRECT',
-      $4::numeric,
-      $5::varchar,
-      $6::text,
-      $7::text
-    )
-    ON CONFLICT (application_id) WHERE application_id IS NOT NULL DO UPDATE SET
-      amount = CASE
-        WHEN UPPER(employee_incentive_transactions.status::text) IN ('RELEASE', 'RELEASED', 'PAID', 'COMPLETED') THEN employee_incentive_transactions.amount
-        ELSE EXCLUDED.amount
-      END,
-      status = CASE 
-        WHEN UPPER(employee_incentive_transactions.status::text) IN ('RELEASE', 'RELEASED', 'PAID', 'COMPLETED') THEN employee_incentive_transactions.status
-        ELSE EXCLUDED.status
-      END,
-      hold_reason = CASE 
-        WHEN UPPER(employee_incentive_transactions.status::text) IN ('RELEASE', 'RELEASED', 'PAID', 'COMPLETED') THEN employee_incentive_transactions.hold_reason
-        ELSE EXCLUDED.hold_reason
-      END,
-      updated_at = NOW()
-    `,
-    [
-      employeeId,
-      dbApp.product_id,
-      dbApp.id,
-      incentiveAmount,
-      incentiveStatus,
-      holdReason,
-      customerName
-    ]
+  const { rows: existingTx } = await dbQuery(
+    `SELECT application_id, status, wallet_ledger_id FROM employee_incentive_transactions WHERE application_id = ANY($1::uuid[])`,
+    [monthApps.map(a => a.id)]
   );
+  const lockedAppIds = new Set(
+    existingTx
+      .filter(tx => tx.wallet_ledger_id || isReleasedTxStatus(tx.status))
+      .map(tx => String(tx.application_id))
+  );
+
+  let cardSeq = 0;
+  for (const monthApp of monthApps) {
+    if (!isApprovedStatus(monthApp.status)) continue; // only 'approved' cards count
+
+    const isTriggerApp = String(monthApp.id) === String(dbApp.id);
+    const appFileValue = isTriggerApp && appFileGenVal !== null ? appFileGenVal : monthApp.app_file_generated;
+    const fileYes = isAppFileYes(appFileValue);
+
+    let amount;
+    if (fileYes) {
+      cardSeq += 1;
+      amount = cardIncentive(rule, cardSeq, monthApp.product_incentive);
+    } else {
+      // App File pending: held at what the card would earn as the next card.
+      amount = cardIncentive(rule, cardSeq + 1, monthApp.product_incentive);
+    }
+
+    if (lockedAppIds.has(String(monthApp.id))) continue;
+
+    if (!(amount > 0)) {
+      // Card within the monthly target (₹0) or no amount configured: no incentive row.
+      await removeUnreleasedIncentive(monthApp.id);
+      continue;
+    }
+
+    const customerName = (isTriggerApp && dbApp.customer_name) || monthApp.customer_name || 'Customer';
+    const incentiveStatus = fileYes ? 'PENDING' : 'HOLD';
+    const holdReason = fileYes ? null : 'App File Pending';
+
+    await dbQuery(
+      `
+      INSERT INTO employee_incentive_transactions (
+        employee_id,
+        product_id,
+        application_id,
+        transaction_type,
+        amount,
+        status,
+        hold_reason,
+        customer_name
+      )
+      VALUES (
+        $1::uuid,
+        $2::uuid,
+        $3::uuid,
+        'DIRECT',
+        $4::numeric,
+        $5::varchar,
+        $6::text,
+        $7::text
+      )
+      ON CONFLICT (application_id) WHERE application_id IS NOT NULL DO UPDATE SET
+        amount = CASE
+          WHEN UPPER(employee_incentive_transactions.status::text) IN ('RELEASE', 'RELEASED', 'PAID', 'COMPLETED') THEN employee_incentive_transactions.amount
+          ELSE EXCLUDED.amount
+        END,
+        status = CASE
+          WHEN UPPER(employee_incentive_transactions.status::text) IN ('RELEASE', 'RELEASED', 'PAID', 'COMPLETED') THEN employee_incentive_transactions.status
+          ELSE EXCLUDED.status
+        END,
+        hold_reason = CASE
+          WHEN UPPER(employee_incentive_transactions.status::text) IN ('RELEASE', 'RELEASED', 'PAID', 'COMPLETED') THEN employee_incentive_transactions.hold_reason
+          ELSE EXCLUDED.hold_reason
+        END,
+        updated_at = NOW()
+      `,
+      [
+        employeeId,
+        monthApp.product_id,
+        monthApp.id,
+        amount,
+        incentiveStatus,
+        holdReason,
+        customerName
+      ]
+    );
+  }
 };
 
 // PUT /applications/:id/status (transition logic)

@@ -6,6 +6,13 @@ const jwtAuth = require('../../middleware/authentication/jwtAuth.middleware');
 const roleCheck = require('../../middleware/authorization/role.middleware');
 const candidateOnboardingGuard = require('../../middleware/authorization/candidateOnboarding.middleware');
 const logger = require('../../config/logger');
+const {
+  isApprovedStatus,
+  isIncentiveEligible,
+  isReleasedTxStatus,
+  loadEmployeeIncentiveRules,
+  cardIncentive
+} = require('../../utils/helpers/employeeIncentiveRules');
 const { uploadToS3 } = require('../../services/aws/s3.service');
 const multer = require('multer');
 
@@ -1327,116 +1334,88 @@ router.get('/credit-cards', async (req, res, next) => {
 });
 
 // GET /api/v1/employee/my-bonus-progress — Get active target & bonus progress for employee dashboard
+// Same calculation as the Monthly Incentive Report (current month): assigned banks only,
+// status 'approved' + App File Generated = Yes, cards 1..target ₹0, cards above target earn the rate.
 router.get('/my-bonus-progress', async (req, res, next) => {
   try {
     const empId = req.employee.id;
+    const now = new Date();
+    const report = await getMonthlyIncentiveReportData(empId, now.getFullYear(), now.getMonth() + 1);
+    const { start_date: periodStart, end_date: periodEnd } = report.period;
 
-    const deptRulesRes = await query(`
-      SELECT 
-        br.*,
-        b.name as bank_name,
-        b.logo_url as bank_logo
-      FROM employee_bonus_rules br
-      JOIN banks b ON b.id = br.bank_id
-      WHERE br.employee_id = $1 AND br.status = 'ACTIVE'
-      ORDER BY br.start_date DESC
-    `, [empId]);
-
-    const deptBankIds = deptRulesRes.rows.map(r => r.bank_id);
-
-    // 1. Calculate Department-Assigned Bank Progress (Target-based)
     let totalDepartmentUnlockedBonus = 0;
     let totalDepartmentPendingBonus = 0;
 
-    const departmentBonusProgress = await Promise.all(deptRulesRes.rows.map(async (rule) => {
-      const appCountRes = await query(`
-        SELECT COUNT(*) as approved_count
-        FROM applications app
-        JOIN products p ON p.id = app.product_id
-        WHERE (app.employee_id = $1 OR app.submitted_by = $2)
-          AND p.bank_id = $3
-          AND app.status::text IN ('approved', 'disbursed', 'sanctioned', 'super_admin_approved', 'commission_released', 'commission_received')
-          AND DATE(COALESCE(app.approved_at, app.updated_at, app.created_at)) >= $4
-          AND DATE(COALESCE(app.approved_at, app.updated_at, app.created_at)) <= $5
-      `, [empId, req.user.id, rule.bank_id, rule.start_date, rule.end_date]);
+    // 1. Assigned banks with a target rule (shared bank rule, else the employee's own rule)
+    const departmentBonusProgress = report.bank_breakdown
+      .filter(bm => bm.rule_source)
+      .map(bm => {
+        const eligibleCount = bm.app_file_yes_cards_count;
+        const targetCount = parseInt(bm.target_count || 0, 10);
+        const bonusPerCard = parseFloat(bm.bonus_per_card || 0);
+        const targetAchieved = eligibleCount >= targetCount;
+        const earnedBonus = bm.earned_incentive;
+        const remainingCount = Math.max(0, targetCount - eligibleCount);
+        const percentage = targetCount > 0 ? Math.min(100, Math.round((eligibleCount / targetCount) * 100)) : 100;
 
-      const approvedCount = parseInt(appCountRes.rows[0]?.approved_count || 0);
-      const targetCount = parseInt(rule.target_count || 0);
-      const bonusPerCard = parseFloat(rule.bonus_per_card || 0);
-      const targetAchieved = targetCount > 0 && approvedCount >= targetCount;
-      const bonusEligibleCount = Math.max(0, approvedCount - targetCount);
-      const projectedBonus = bonusEligibleCount * bonusPerCard;
-      const totalEarnedBonus = targetAchieved ? projectedBonus : 0;
-      const remainingCount = Math.max(0, targetCount - approvedCount);
-      const remainingBonus = remainingCount * bonusPerCard;
-      const percentage = targetCount > 0 ? Math.min(100, Math.round((approvedCount / targetCount) * 100)) : 0;
+        if (targetAchieved) {
+          totalDepartmentUnlockedBonus += earnedBonus;
+        } else {
+          totalDepartmentPendingBonus += earnedBonus;
+        }
 
-      if (targetAchieved) {
-        totalDepartmentUnlockedBonus += totalEarnedBonus;
-      } else {
-        totalDepartmentPendingBonus += projectedBonus;
-      }
+        return {
+          id: bm.bank_id,
+          bank_id: bm.bank_id,
+          bank_name: bm.bank_name,
+          bank_logo: bm.bank_logo_url,
+          rule_source: bm.rule_source,
+          target_type: bm.target_type,
+          start_date: periodStart,
+          end_date: periodEnd,
+          target_count: targetCount,
+          approved_count: eligibleCount,
+          bonus_per_card: bonusPerCard,
+          projected_bonus: earnedBonus,
+          earned_bonus: earnedBonus,
+          is_department_bank: true,
+          bonus_status: targetAchieved ? 'UNLOCKED' : 'HELD_TARGET_PENDING',
+          remaining_count: remainingCount,
+          remaining_bonus: remainingCount * bonusPerCard,
+          target_achieved: targetAchieved,
+          progress_percentage: percentage
+        };
+      });
 
-      return {
-        id: rule.id,
-        bank_id: rule.bank_id,
-        bank_name: rule.bank_name,
-        bank_logo: rule.bank_logo,
-        start_date: rule.start_date,
-        end_date: rule.end_date,
-        target_count: targetCount,
-        approved_count: approvedCount,
-        bonus_per_card: bonusPerCard,
-        projected_bonus: projectedBonus,
-        earned_bonus: totalEarnedBonus,
-        is_department_bank: true,
-        bonus_status: targetAchieved ? 'UNLOCKED' : 'HELD_TARGET_PENDING',
-        remaining_count: remainingCount,
-        remaining_bonus: remainingBonus,
-        target_achieved: targetAchieved,
-        progress_percentage: percentage
-      };
-    }));
-
-    // 2. Calculate Non-Department Bank Incentives (Immediate - No Target Required)
-    const nonDeptRes = await query(`
-      SELECT 
-        p.bank_id,
-        COALESCE(b.name, 'Other Bank') as bank_name,
-        b.logo_url as bank_logo,
-        COUNT(app.id) as approved_count,
-        COALESCE(SUM(app.commission_amount), COUNT(app.id) * 500) as total_incentive
-      FROM applications app
-      JOIN products p ON p.id = app.product_id
-      LEFT JOIN banks b ON b.id = p.bank_id
-      WHERE (app.employee_id = $1 OR app.submitted_by = $2)
-        AND app.status::text IN ('approved', 'disbursed', 'sanctioned', 'super_admin_approved', 'commission_released', 'commission_received')
-        ${deptBankIds.length > 0 ? `AND (p.bank_id IS NULL OR p.bank_id NOT IN (${deptBankIds.map((_, i) => `$${i + 3}`).join(',')}))` : ''}
-      GROUP BY p.bank_id, b.name, b.logo_url
-    `, [empId, req.user.id, ...deptBankIds]);
-
-    const nonDepartmentIncentives = nonDeptRes.rows.map(row => ({
-      bank_id: row.bank_id,
-      bank_name: row.bank_name,
-      bank_logo: row.bank_logo,
-      approved_count: parseInt(row.approved_count || 0),
-      total_incentive: parseFloat(row.total_incentive || 0),
-      is_department_bank: false,
-      bonus_status: 'IMMEDIATE_RELEASED'
-    }));
+    // 2. Assigned banks without a target rule: product incentive per eligible card
+    const nonDepartmentIncentives = report.bank_breakdown
+      .filter(bm => !bm.rule_source && bm.app_file_yes_cards_count > 0)
+      .map(bm => ({
+        bank_id: bm.bank_id,
+        bank_name: bm.bank_name,
+        bank_logo: bm.bank_logo_url,
+        approved_count: bm.app_file_yes_cards_count,
+        total_incentive: bm.earned_incentive,
+        is_department_bank: false,
+        bonus_status: 'IMMEDIATE_RELEASED'
+      }));
 
     const totalNonDepartmentIncentive = nonDepartmentIncentives.reduce((sum, item) => sum + item.total_incentive, 0);
 
     res.json({
       success: true,
+      period: report.period,
       summary: {
-        total_earned_now: totalNonDepartmentIncentive + totalDepartmentUnlockedBonus,
+        total_earned_now: report.summary.total_incentive_earned,
         non_department_immediate_incentive: totalNonDepartmentIncentive,
         department_unlocked_bonus: totalDepartmentUnlockedBonus,
         department_pending_bonus: totalDepartmentPendingBonus
       },
       department_bonus_progress: departmentBonusProgress,
       non_department_incentives: nonDepartmentIncentives,
+      // Fields read by the employee dashboard bonus widget
+      bonus_rules: departmentBonusProgress,
+      total_earned_bonus: report.summary.total_incentive_earned,
       data: departmentBonusProgress // Backward compatibility
     });
   } catch (err) {
@@ -3624,99 +3603,47 @@ async function getMonthlyIncentiveReportData(employeeId, targetYear, targetMonth
   const banksRes = await query(`SELECT id, name, COALESCE(short_code, '') as code, logo_url FROM banks ORDER BY name ASC`);
   const allBanks = banksRes.rows;
 
-  const deptAssignRes = await query(`
-    SELECT bank_id FROM employee_bank_assignments WHERE employee_id = $1
-  `, [employeeId]).catch(() => ({ rows: [] }));
-  const deptBankIds = new Set(deptAssignRes.rows.map(r => r.bank_id));
+  // Assigned banks + the rule per ASSIGNED bank (shared bank rule, else legacy employee rule).
+  // Rules for banks the employee is not assigned to never apply.
+  const { assignedBankIds, ruleByBank } = await loadEmployeeIncentiveRules(employeeId, startDateStr, endDateStr);
 
-  // Active salary structure: same gross components as payroll (read-only, payroll is not modified).
-  const salaryRes = await query(`
-    SELECT
-      COALESCE(basic, 0) +
-      COALESCE(da, 0) +
-      COALESCE(hra, 0) +
-      COALESCE(conveyance, 0) +
-      COALESCE(medical_allowance, 0) +
-      COALESCE(special_allowance, 0) +
-      COALESCE(other_fixed_allowance, 0) AS monthly_gross
-    FROM employee_salary_structures
-    WHERE employee_id = $1
-      AND is_active = true
-    ORDER BY effective_from DESC
-    LIMIT 1
-  `, [employeeId]).catch(() => ({ rows: [] }));
-
-  const monthlyGross = Number(salaryRes.rows[0]?.monthly_gross || 0);
-
-  // Shared bank-wise incentive rules (configured by Super Admin), applied to every bank
-  // the employee has applications for. SALARY_BASED target = floor(monthly gross / divisor).
-  const bankRulesRes = await query(`
-    SELECT *
-    FROM bank_incentive_rules
-    WHERE status = 'ACTIVE'
-      AND effective_from <= $1::date
-      AND effective_to >= $2::date
-  `, [endDateStr, startDateStr]).catch(() => ({ rows: [] }));
-
-  const bankRuleMap = {};
-  bankRulesRes.rows.forEach(rule => {
-    const target = String(rule.target_type).toUpperCase() === 'SALARY_BASED'
-      ? Math.floor(monthlyGross / Number(rule.salary_divisor || 1000))
-      : Number(rule.fixed_target || 0);
-
-    bankRuleMap[rule.bank_id] = {
-      ...rule,
-      target_count: target,
-      bonus_per_card: Number(rule.bonus_per_card || 0)
-    };
-  });
-
-  // Legacy employee-specific rules remain a fallback for banks without a shared bank-wise rule.
-  const legacyRulesRes = await query(`
-    SELECT * FROM employee_bonus_rules
-    WHERE employee_id = $1
-      AND start_date <= $2::date
-      AND end_date >= $3::date
-      AND status = 'ACTIVE'
-  `, [employeeId, endDateStr, startDateStr]).catch(() => ({ rows: [] }));
-
-  legacyRulesRes.rows.forEach(rule => {
-    if (!bankRuleMap[rule.bank_id]) {
-      bankRuleMap[rule.bank_id] = {
-        ...rule,
-        target_count: Number(rule.target_count || 0),
-        bonus_per_card: Number(rule.bonus_per_card || 0)
-      };
-    }
-  });
-
+  // Only applications of the employee's assigned banks are part of the report.
   const appsRes = await query(`
-    SELECT 
+    SELECT
       app.id, app.app_number, app.status, app.app_file_generated, app.approved_at, app.created_at,
       app.customer_name, app.customer_mobile,
-      p.id as product_id, p.name as product_name, p.bank_id, COALESCE(p.commission_amount, p.commission_value, 0) as default_incentive,
+      p.id as product_id, p.name as product_name, p.bank_id,
+      COALESCE(NULLIF(epl.incentive_amount, 0), p.commission_amount, p.commission_value, 0) as default_incentive,
       b.name as bank_name, b.logo_url as bank_logo_url,
       it.amount as tx_amount, it.status as tx_status
     FROM applications app
     JOIN products p ON p.id = app.product_id
     JOIN banks b ON b.id = p.bank_id
+    LEFT JOIN LATERAL (
+      SELECT incentive_amount FROM employee_product_links
+      WHERE employee_id = $1 AND product_id = app.product_id AND status = 'ACTIVE'
+      LIMIT 1
+    ) epl ON true
     LEFT JOIN employee_incentive_transactions it ON it.application_id = app.id AND it.employee_id = $1
     WHERE (app.employee_id = $1 OR app.submitted_by IN (SELECT user_id FROM employees WHERE id = $1))
+      AND p.bank_id = ANY($4::uuid[])
       AND DATE(COALESCE(app.approved_at, app.updated_at, app.created_at)) >= $2::date
       AND DATE(COALESCE(app.approved_at, app.updated_at, app.created_at)) <= $3::date
-    ORDER BY app.created_at ASC
-  `, [employeeId, startDateStr, endDateStr]);
+    ORDER BY app.created_at ASC, app.id ASC
+  `, [employeeId, startDateStr, endDateStr, [...assignedBankIds]]);
 
-  const bankMetricsMap = {};
-  allBanks.forEach(b => {
-    const isDept = deptBankIds.has(b.id) || !!bankRuleMap[b.id];
-    const rule = bankRuleMap[b.id] || null;
-    bankMetricsMap[b.id] = {
-      bank_id: b.id,
-      bank_name: b.name,
-      bank_logo_url: b.logo_url,
-      is_department: isDept,
-      target_count: rule ? parseInt(rule.target_count || 0) : 0,
+  const newBankMetrics = (bankId, bankName, bankLogoUrl) => {
+    const rule = ruleByBank[bankId] || null;
+    return {
+      bank_id: bankId,
+      bank_name: bankName,
+      bank_logo_url: bankLogoUrl,
+      is_department: assignedBankIds.has(String(bankId)),
+      rule_source: rule ? rule.source : null,
+      target_type: rule ? rule.target_type : null,
+      incentive_ineligible: !!(rule && rule.ineligible),
+      ineligible_reason: rule && rule.ineligible ? rule.ineligible_reason : null,
+      target_count: rule ? parseInt(rule.target_count || 0, 10) : 0,
       bonus_per_card: rule ? parseFloat(rule.bonus_per_card || 0) : 0,
       total_apps: 0,
       approved_cards_count: 0,
@@ -3728,64 +3655,47 @@ async function getMonthlyIncentiveReportData(employeeId, targetYear, targetMonth
       released_incentive: 0,
       held_incentive: 0
     };
+  };
+
+  const bankMetricsMap = {};
+  allBanks.forEach(b => {
+    if (assignedBankIds.has(String(b.id))) bankMetricsMap[b.id] = newBankMetrics(b.id, b.name, b.logo_url);
   });
 
   appsRes.rows.forEach(app => {
     const bId = app.bank_id;
-    if (!bankMetricsMap[bId]) {
-      bankMetricsMap[bId] = {
-        bank_id: bId,
-        bank_name: app.bank_name,
-        bank_logo_url: app.bank_logo_url,
-        is_department: deptBankIds.has(bId) || !!bankRuleMap[bId],
-        target_count: bankRuleMap[bId] ? parseInt(bankRuleMap[bId].target_count || 0) : 0,
-        bonus_per_card: bankRuleMap[bId] ? parseFloat(bankRuleMap[bId].bonus_per_card || 0) : parseFloat(app.default_incentive || 0),
-        total_apps: 0,
-        approved_cards_count: 0,
-        app_file_yes_cards_count: 0,
-        target_achieved: false,
-        direct_incentive_earned: 0,
-        department_bonus_earned: 0,
-        earned_incentive: 0,
-        released_incentive: 0,
-        held_incentive: 0
-      };
-    }
-
+    if (!bankMetricsMap[bId]) bankMetricsMap[bId] = newBankMetrics(bId, app.bank_name, app.bank_logo_url);
     const bm = bankMetricsMap[bId];
+    const rule = ruleByBank[bId] || null;
     bm.total_apps += 1;
+    // No target rule for this bank: show the product incentive as its per-card rate.
+    if (!rule && !bm.bonus_per_card) bm.bonus_per_card = parseFloat(app.default_incentive || 0);
 
-    const isApproved = ['approved', 'disbursed', 'sanctioned', 'super_admin_approved', 'commission_released', 'commission_received'].includes(String(app.status || '').toLowerCase());
-    const isAppFileYes = String(app.app_file_generated || '').trim().toLowerCase() === 'yes';
-
-    if (isApproved) {
-      bm.approved_cards_count += 1;
-    }
+    // Only status 'approved' counts; the card earns only once App File Generated = Yes.
+    const isApproved = isApprovedStatus(app.status);
+    if (isApproved) bm.approved_cards_count += 1;
 
     let calculatedIncentive = 0;
     let isDeptBonus = false;
-    if (isApproved && isAppFileYes) {
+    if (isIncentiveEligible(app.status, app.app_file_generated)) {
       bm.app_file_yes_cards_count += 1;
       const cardSeq = bm.app_file_yes_cards_count;
       app.approval_sequence = cardSeq;
       app.bank_target = bm.target_count;
-
-      if (bm.is_department && bm.target_count > 0) {
-        // Target Quota Rule: First target_count cards receive 0 incentive (required for quota).
-        // Only cards exceeding target_count earn bonus_per_card!
-        if (cardSeq > bm.target_count) {
-          calculatedIncentive = Number(bm.bonus_per_card || 0);
-          isDeptBonus = true;
-        } else {
-          calculatedIncentive = 0; // Target Quota Card
-        }
-      } else {
-        calculatedIncentive = app.tx_amount ? parseFloat(app.tx_amount) : (bm.bonus_per_card || parseFloat(app.default_incentive || 0));
-      }
+      // Cards 1..target earn ₹0; each card above the target earns the rule rate.
+      // No rule for this assigned bank: the product incentive per card.
+      calculatedIncentive = cardIncentive(rule, cardSeq, app.default_incentive);
+      isDeptBonus = !!rule && calculatedIncentive > 0;
     } else {
-      calculatedIncentive = 0;
       app.approval_sequence = null;
       app.bank_target = bm.target_count;
+    }
+
+    // An incentive already released was paid at its stored amount: show what was paid.
+    const isReleased = isReleasedTxStatus(app.tx_status);
+    if (isReleased && app.tx_amount !== null && app.tx_amount !== undefined) {
+      calculatedIncentive = parseFloat(app.tx_amount) || 0;
+      isDeptBonus = !!rule && calculatedIncentive > 0;
     }
 
     app.tx_amount = calculatedIncentive;
@@ -3796,7 +3706,7 @@ async function getMonthlyIncentiveReportData(employeeId, targetYear, targetMonth
     }
     bm.earned_incentive = bm.direct_incentive_earned + bm.department_bonus_earned;
 
-    if (['RELEASE', 'RELEASED', 'PAID', 'COMPLETED'].includes(String(app.tx_status || '').toUpperCase())) {
+    if (isReleased) {
       bm.released_incentive += calculatedIncentive;
     } else if (calculatedIncentive > 0) {
       bm.held_incentive += calculatedIncentive;
@@ -3811,11 +3721,9 @@ async function getMonthlyIncentiveReportData(employeeId, targetYear, targetMonth
   let totalIncentiveHeld = 0;
 
   const bankBreakdown = Object.values(bankMetricsMap).map(bm => {
-    if (bm.is_department) {
-      bm.target_achieved = bm.app_file_yes_cards_count >= bm.target_count;
-    } else {
-      bm.target_achieved = true;
-    }
+    bm.target_achieved = bm.rule_source
+      ? (!bm.incentive_ineligible && bm.app_file_yes_cards_count >= bm.target_count)
+      : true;
 
     totalApprovedCards += bm.approved_cards_count;
     directIncentiveEarned += bm.direct_incentive_earned;
@@ -3825,7 +3733,7 @@ async function getMonthlyIncentiveReportData(employeeId, targetYear, targetMonth
     totalIncentiveHeld += bm.held_incentive;
 
     return bm;
-  }).filter(bm => bm.total_apps > 0 || bm.is_department || bm.target_count > 0);
+  });
 
   const availableMonths = [];
   const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];

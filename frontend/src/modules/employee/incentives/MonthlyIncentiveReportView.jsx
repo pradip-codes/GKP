@@ -66,7 +66,7 @@ export default function MonthlyIncentiveReportView({ employeeId = null }) {
   };
 
   const renderTargetBadge = (bm) => {
-    if (!bm.is_department) {
+    if (!bm.is_department || !bm.rule_source) {
       return (
         <span style={{ padding: '4px 10px', borderRadius: '12px', fontSize: '11px', fontWeight: 800, background: '#10b98115', color: '#10b981', border: '1px solid #10b98130' }}>
           ⚡ Immediate (No Target)
@@ -384,20 +384,25 @@ export default function MonthlyIncentiveReportView({ employeeId = null }) {
                             </span>
                           </td>
                           <td style={{ padding: '10px 16px', textAlign: 'center' }}>
-                            {app.approval_sequence ? (
-                              <span style={{
-                                padding: '3px 8px', borderRadius: '10px', fontSize: '10.5px', fontWeight: 800,
-                                background: app.approval_sequence <= (app.bank_target || 0) ? '#10b98115' : '#10B98115',
-                                color: app.approval_sequence <= (app.bank_target || 0) ? '#10b981' : '#10B981',
-                                border: `1px solid ${app.approval_sequence <= (app.bank_target || 0) ? '#10b98130' : '#10B98130'}`
-                              }}>
-                                #{app.approval_sequence} {app.bank_target > 0 ? (app.approval_sequence <= app.bank_target ? `(Quota ${app.approval_sequence}/${app.bank_target})` : '(Eligible)') : ''}
-                              </span>
-                            ) : (
+                            {app.approval_sequence ? (() => {
+                              // Blue: card within the monthly target (₹0). Green: paid card above the target.
+                              const isTargetCard = app.approval_sequence <= (app.bank_target || 0);
+                              const badgeColor = isTargetCard ? '#3B82F6' : '#10B981';
+                              return (
+                                <span style={{
+                                  padding: '3px 8px', borderRadius: '10px', fontSize: '10.5px', fontWeight: 800,
+                                  background: `${badgeColor}15`,
+                                  color: badgeColor,
+                                  border: `1px solid ${badgeColor}30`
+                                }}>
+                                  #{app.approval_sequence} {app.bank_target > 0 ? (isTargetCard ? `(Target ${app.approval_sequence}/${app.bank_target} · ₹0)` : '(Bonus)') : ''}
+                                </span>
+                              );
+                            })() : (
                               <span style={{ fontSize: '11px', color: C.textMid }}>-</span>
                             )}
                           </td>
-                          <td style={{ padding: '10px 16px', textAlign: 'right', fontWeight: 900, color: (parseFloat(app.tx_amount) || 0) > 0 ? '#10B981' : C.textMid }}>
+                          <td style={{ padding: '10px 16px', textAlign: 'right', fontWeight: 900, color: (parseFloat(app.tx_amount) || 0) > 0 ? '#10B981' : (app.approval_sequence && app.approval_sequence <= (app.bank_target || 0) ? '#3B82F6' : C.textMid) }}>
                             {formatINR(app.tx_amount || 0)}
                           </td>
                         </tr>
