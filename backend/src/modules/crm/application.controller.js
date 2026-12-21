@@ -2524,8 +2524,8 @@ const listApplications = async (req, res, next) => {
           c.email as customer_email,
           COALESCE(NULLIF(a.pan_number, ''), NULLIF(c.pan_number, ''), NULLIF(l.pan_number, '')) as pan_number,
           COALESCE(l.city, c.city) as city,
-          c.state,
-          c.pincode,
+          COALESCE(NULLIF(a.state, ''), NULLIF(c.state, ''), NULLIF(l.state, '')) as state,
+          COALESCE(NULLIF(a.pincode, ''), NULLIF(c.pincode, ''), NULLIF(l.pincode, '')) as pincode,
           c.employment_type,
           c.monthly_income,
           p.name as product_name,
@@ -2579,8 +2579,11 @@ const listApplications = async (req, res, next) => {
           COALESCE(NULLIF(a.assigned_by_name, ''), NULLIF(pad.assigned_by_name, '')) as assigned_by_name,
           COALESCE(NULLIF(a.assigned_by_code, ''), NULLIF(pad.assigned_by_code, '')) as assigned_by_code,
           COALESCE(a.assigned_at::text, pad.assigned_at::text, '') as assigned_at,
-          COALESCE(NULLIF(a.assignment_notes, ''), NULLIF(pad.assignment_notes, '')) as assignment_notes
+          COALESCE(NULLIF(a.assignment_notes, ''), NULLIF(pad.assignment_notes, '')) as assignment_notes,
+          -- HDFC bank dump values (same source and keys as GET /applications/:id → Form 2: Remark and the dump export)
+          ${hdfcDumpSelectSql('a', 'COALESCE(a.bank_id, p.bank_id)', 'b.name', 'arow.j')}
         FROM applications a
+        LEFT JOIN LATERAL (SELECT to_jsonb(a) AS j) arow ON true
         LEFT JOIN physical_application_details pad ON pad.application_id = a.id
         LEFT JOIN leads l ON l.id = a.lead_id
         LEFT JOIN customers c ON c.id = a.customer_id
@@ -3005,7 +3008,7 @@ const getApplication = async (req, res, next) => {
           NULLIF(emp.employee_id, '')
         ) as emp_code,
         emp.full_name as employee_name, emp.designation as employee_designation,
-        ${hdfcDumpSelectSql('a', 'COALESCE(a.bank_id, p.bank_id)')}
+        ${hdfcDumpSelectSql('a', 'COALESCE(a.bank_id, p.bank_id)', 'b.name')}
       FROM applications a
       LEFT JOIN leads l ON l.id = a.lead_id
       LEFT JOIN customers c ON c.id = a.customer_id
@@ -3074,7 +3077,8 @@ const getApplication = async (req, res, next) => {
             COALESCE(a.designation, c.designation) as designation,
             p.name as product_name, p.category, p.features, p.commission_type, p.commission_value,
             b.name as bank_name, b.short_code as bank_code,
-            ap.partner_code, ap.first_name as Partner_first_name, ap.last_name as Partner_last_name
+            ap.partner_code, ap.first_name as Partner_first_name, ap.last_name as Partner_last_name,
+            ${hdfcDumpSelectSql('a', 'COALESCE(a.bank_id, p.bank_id)', 'b.name')}
           FROM applications a
           LEFT JOIN leads l ON l.id = a.lead_id
           LEFT JOIN customers c ON c.id = a.customer_id
@@ -3115,7 +3119,8 @@ const getApplication = async (req, res, next) => {
             COALESCE(a.designation, c.designation) as designation,
             p.name as product_name, p.category, p.features, p.commission_type, p.commission_value,
             b.name as bank_name, b.short_code as bank_code,
-            ap.partner_code, ap.first_name as Partner_first_name, ap.last_name as Partner_last_name
+            ap.partner_code, ap.first_name as Partner_first_name, ap.last_name as Partner_last_name,
+            ${hdfcDumpSelectSql('a', 'COALESCE(a.bank_id, p.bank_id)', 'b.name')}
           FROM applications a
           LEFT JOIN leads l ON l.id = a.lead_id
           LEFT JOIN customers c ON c.id = a.customer_id
@@ -4674,8 +4679,8 @@ const exportApplicationsCSV = async (req, res, next) => {
           c.email as customer_email,
           COALESCE(NULLIF(a.pan_number, ''), NULLIF(pad.pan_number, ''), NULLIF(l.pan_number, ''), c.pan_number) as pan_number,
           COALESCE(l.city, c.city) as city,
-          c.state,
-          c.pincode,
+          COALESCE(NULLIF(a.state, ''), NULLIF(c.state, ''), NULLIF(l.state, '')) as state,
+          COALESCE(NULLIF(a.pincode, ''), NULLIF(c.pincode, ''), NULLIF(l.pincode, '')) as pincode,
           COALESCE(NULLIF(su.full_name, ''), NULLIF(TRIM(CONCAT(ap.first_name, ' ', COALESCE(ap.last_name, ''))), ''), su.email, 'Team Member') as submitted_by_name,
           p.name as product_name,
           p.category,

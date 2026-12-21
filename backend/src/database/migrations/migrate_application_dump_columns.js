@@ -54,6 +54,7 @@ async function migrateApplicationDumpColumns() {
       ADD COLUMN IF NOT EXISTS ipa_stage            VARCHAR(100),
       ADD COLUMN IF NOT EXISTS vkyc_stage           VARCHAR(100),
       ADD COLUMN IF NOT EXISTS vkyc_link            TEXT,
+      ADD COLUMN IF NOT EXISTS vkyc_url             TEXT,
       ADD COLUMN IF NOT EXISTS final_status         VARCHAR(50),
       ADD COLUMN IF NOT EXISTS decline_code         VARCHAR(100),
       ADD COLUMN IF NOT EXISTS decline_reason       TEXT,

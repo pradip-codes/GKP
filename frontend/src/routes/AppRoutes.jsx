@@ -417,6 +417,7 @@ const AppRoutes = () => {
             <Route path="/admin/kyc-operator" element={<KycOperatorDashboard />} />
             <Route path="/admin/kyc" element={<KycOperatorDashboard />} />
             <Route path="/admin/applications" element={<ManageApplications />} />
+            <Route path="/admin/applications/upload-audit" element={<BulkUploadAuditLog />} />
             <Route path="/admin/partners" element={<ManagePartners />} />
             <Route path="/admin/withdrawals" element={<ManageWithdrawals />} />
             <Route path="/admin/leads" element={<ManageLeads />} />

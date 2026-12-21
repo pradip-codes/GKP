@@ -296,6 +296,7 @@ const bulkUploadApplications = async (req, res) => {
 
     const recognised = []; // { index, header, field }
     const ignored = [];
+    const unstorable = []; // dump headers we know, whose database column does not exist yet
     const usedFields = new Set();
     headers.forEach((h, idx) => {
       if (idx === idIndex || !h) return;
@@ -306,9 +307,16 @@ const bulkUploadApplications = async (req, res) => {
         usedFields.add(field.label);
         recognised.push({ index: idx, header: h, field });
       } else {
+        if (isDump && field && !storable) unstorable.push(`${h} → ${field.columns.join(' / ')}`);
         ignored.push(h);
       }
     });
+    // A bank dump must never be applied with some of its columns silently dropped
+    // (e.g. when the dump-column migration could not run): stop and say which ones.
+    if (unstorable.length) {
+      logger.error('[BULK APP UPLOAD] Dump columns missing in the database', { missing: unstorable });
+      return error(res, `The database is missing columns for these dump fields: ${unstorable.join(', ')}. Nothing was saved. Run the application dump column migration (migrate_application_dump_columns.js) and upload again.`, 503);
+    }
     if (!recognised.length) {
       return error(res, isDump
         ? 'No updatable dump columns found in the file (e.g. CUSTOMER_NAME, IPA_STATUS, VKYC_STATUS, FINAL_DECISION).'

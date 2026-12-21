@@ -3,6 +3,7 @@ import { useTheme } from '../../contexts/ThemeContext';
 import { useAuthStore } from '../../app/store/authStore';
 import { Download, Calendar, Filter, X, Check, FileText, Clock, History, CalendarDays, BarChart2, Edit3, Globe } from 'lucide-react';
 import api from '../../services/api';
+import { HDFC_DUMP_FIELDS, resolveDumpValues, formatDateTime as formatDumpDateTime } from './HdfcBankDumpDetails';
 
 export default function ExportApplicationsModal({ isOpen, onClose, defaultApplications = [], initialBank = 'all', banksList = [], selectedIds = null }) {
   // "Export Selected": when the parent passes the ids ticked in the table, the
@@ -48,6 +49,8 @@ export default function ExportApplicationsModal({ isOpen, onClose, defaultApplic
   const [fromDate, setFromDate] = useState(getTodayStr());
   const [toDate, setToDate] = useState(getTodayStr());
   const [statusFilter, setStatusFilter] = useState('all');
+  // HDFC dump export: append the HDFC bank dump fields (same values as "Form 2: Remark")
+  const [includeBankDumpCols, setIncludeBankDumpCols] = useState(true);
   const KNOWN_HDFC_UUIDS = [
     'f0b5742d-f04d-4a91-b162-6009ddf6e345',
     '1eacfa67-1187-48c7-adde-8a6edcfe9969'
@@ -727,6 +730,23 @@ export default function ExportApplicationsModal({ isOpen, onClose, defaultApplic
         { header: 'VKYC Calling Remark', getVal: a => pickCleanDumpVal(a.vkyc_calling_remark, a.physical_details?.vkyc_calling_remark) }
       ];
 
+      // HDFC bank dump fields, in the bank file's order and names. Values come from the same
+      // resolveDumpValues + formatting as "Form 2: Remark", so the file shows what the form shows.
+      const dumpValuesCache = new WeakMap();
+      const dumpValuesOf = (a) => {
+        if (!a || typeof a !== 'object') return {};
+        if (!dumpValuesCache.has(a)) dumpValuesCache.set(a, resolveDumpValues(a));
+        return dumpValuesCache.get(a);
+      };
+      const HDFC_BANK_DUMP_COL_DEFS = HDFC_DUMP_FIELDS.map(([key, label, type]) => ({
+        header: label,
+        getVal: a => {
+          const raw = dumpValuesOf(a)[key];
+          if (raw == null || String(raw).trim() === '') return 'NA';
+          return type === 'datetime' ? formatDumpDateTime(raw) : String(raw).trim();
+        }
+      }));
+
       // ── Bank-wise columns: each selected bank gets the fields of its own
       //    "Application Remark & Stage Tracking" form and "Final" form (same fields as AdminDocumentVerificationModal) ──
       const pickField = (a, ...keys) => {
@@ -856,7 +876,7 @@ export default function ExportApplicationsModal({ isOpen, onClose, defaultApplic
         (selectedBankIds.length === 0 && filtered.length > 0 && checkIsAllHdfcApplications(filtered)));
 
       const activeColDefs = isFinalHdfcDump
-        ? HDFC_COL_DEFS
+        ? (includeBankDumpCols ? [...HDFC_COL_DEFS, ...HDFC_BANK_DUMP_COL_DEFS] : HDFC_COL_DEFS)
         : (selectedBankIds.length > 0 ? buildBankWiseColDefs(selectedBankObjs) : colDefs);
       const datePart = period === 'all' ? 'all_time' : (period === 'custom' ? `${fromDate}_to_${toDate}` : period);
       const bankSlug = isFinalHdfcDump
@@ -1073,6 +1093,18 @@ export default function ExportApplicationsModal({ isOpen, onClose, defaultApplic
             )}
           </div>
 
+          {/* HDFC dump: optionally append the bank dump fields shown in "Form 2: Remark" */}
+          {isHdfcSelected && !isMultiBank && (
+            <label style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '12.5px', fontWeight: 700, color: C.text, cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={includeBankDumpCols}
+                onChange={(e) => setIncludeBankDumpCols(e.target.checked)}
+              />
+              <span>Include HDFC bank dump columns ({HDFC_DUMP_FIELDS.length}, same values as Form 2: Remark)</span>
+            </label>
+          )}
+
           {/* Status Filter */}
           {!isSelectionMode && (
           <div>
@@ -1116,7 +1148,9 @@ export default function ExportApplicationsModal({ isOpen, onClose, defaultApplic
                   : isMultiBank
                     ? `Download ${selectedBankIds.length} Banks CSV`
                   : isHdfcSelected
-                    ? 'Download HDFC Dump CSV (33 Cols)'
+                    ? (includeBankDumpCols
+                      ? `Download HDFC Dump CSV (33 Cols + ${HDFC_DUMP_FIELDS.length} Bank Dump Cols)`
+                      : 'Download HDFC Dump CSV (33 Cols)')
                     : bankFilter !== 'all'
                       ? `Download ${selectedBankObj?.name || bankFilter.toUpperCase()} CSV`
                       : isSelectionMode

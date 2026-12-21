@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { ArrowLeft, ChevronDown, ChevronRight, FileSpreadsheet, Loader2, Search } from 'lucide-react';
 import api from '../../../services/api';
 import { useTheme, makeS } from '../../../contexts/ThemeContext';
@@ -133,6 +133,9 @@ export default function BulkUploadAuditLog() {
   const { C } = useTheme();
   const S = makeS(C);
   const navigate = useNavigate();
+  const location = useLocation();
+  // Opened from /admin/applications (Administrative Operator) or /super-admin/applications
+  const backPath = location.pathname.startsWith('/admin/') ? '/admin/applications' : '/super-admin/applications';
 
   const emptyFilters = { search: '', from_date: '', to_date: '' };
   const [form, setForm] = useState(emptyFilters);
@@ -178,7 +181,7 @@ export default function BulkUploadAuditLog() {
 
   return (
     <div style={{ fontFamily: 'Inter, sans-serif', paddingBottom: 80 }}>
-      <button type="button" onClick={() => navigate('/super-admin/applications')} style={{ background: 'none', border: 'none', padding: 0, marginBottom: 10, color: C.teal, fontSize: 13, fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6 }}>
+      <button type="button" onClick={() => navigate(backPath)} style={{ background: 'none', border: 'none', padding: 0, marginBottom: 10, color: C.teal, fontSize: 13, fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6 }}>
         <ArrowLeft size={16} /> Applications Tracking
       </button>
       <h2 style={{ fontSize: 24, fontWeight: 900, color: C.text, margin: 0 }}>Bulk Upload Audit Log</h2>

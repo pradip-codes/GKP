@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams, useNavigate } from 'react-router-dom';
 import api from "../../../services/api";
 import { useTheme, makeS } from "../../../contexts/ThemeContext";
 import { Icons } from "../../../components/Icon/PartnerIcons";
@@ -13,7 +13,7 @@ import { FaFileAlt, FaSlidersH } from 'react-icons/fa';
 import AdminDocumentVerificationModal from './AdminDocumentVerificationModal';
 import AssignSalesExecutiveModal from './AssignSalesExecutiveModal';
 import ExportApplicationsModal from '../../../components/Admin/ExportApplicationsModal';
-import HdfcMisUploadModal from '../../../components/Admin/HdfcMisUploadModal';
+import BulkApplicationUploadModal from '../../../components/Admin/BulkApplicationUploadModal';
 import { HDFC_BANK_ID, HDFC_DUMP_FIELDS, resolveDumpValues, formatDateTime as formatDumpDateTime } from '../../../components/Admin/HdfcBankDumpDetails';
 import LoadingLogo from '../../../components/Loader/LoadingLogo';
 import { useAuthStore } from '../../../app/store/authStore';
@@ -109,7 +109,8 @@ export default function ManageApplications() {
   const [appDetail, setAppDetail] = useState(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
-  const [isHdfcUploadOpen, setIsHdfcUploadOpen] = useState(false);
+  const [isBulkUploadOpen, setIsBulkUploadOpen] = useState(false);
+  const navigate = useNavigate();
   const [timelines, setTimelines] = useState([]);
   const [superAdminRemark, setSuperAdminRemark] = useState("");
   const [submittingApprove, setSubmittingApprove] = useState(false);
@@ -382,7 +383,12 @@ export default function ManageApplications() {
         const det = res.data.data;
         const pd = det.physical_details || {};
         const realAppId = det.app_number || det.id || app?.app_number || app?.id || det.application_id || app?.application_id;
-        const merged = { ...app, ...det, ...pd, real_id: realAppId, app_number: det.app_number || app?.app_number };
+        // Physical details still take precedence, but only where they hold a value:
+        // a blank/null physical field must not wipe the matched application value.
+        const filledPd = Object.fromEntries(
+          Object.entries(pd).filter(([, v]) => v !== null && v !== undefined && !(typeof v === 'string' && v.trim() === ''))
+        );
+        const merged = { ...app, ...det, ...filledPd, real_id: realAppId, app_number: det.app_number || app?.app_number };
         setAppDetail(merged);
         if (det.ops_remark || det.operational_remarks || det.processing_remark || det.remarks || pd.ops_remark || pd.operational_remarks) {
           setSuperAdminRemark(det.ops_remark || det.operational_remarks || det.processing_remark || det.remarks || pd.ops_remark || pd.operational_remarks);
@@ -771,7 +777,7 @@ export default function ManageApplications() {
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           {canUploadHdfcMis && (
           <button
-            onClick={() => setIsHdfcUploadOpen(true)}
+            onClick={() => setIsBulkUploadOpen(true)}
             style={{
               padding: '9px 16px', borderRadius: '10px', background: C.card, color: C.text,
               border: `1px solid ${C.border}`, fontSize: '13px', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px'
@@ -779,6 +785,19 @@ export default function ManageApplications() {
           >
             <MdUploadFile size={18} />
             <span>Upload Bulk Application</span>
+          </button>
+          )}
+
+          {canUploadHdfcMis && (
+          <button
+            onClick={() => navigate('/admin/applications/upload-audit')}
+            style={{
+              padding: '9px 16px', borderRadius: '10px', background: C.card, color: C.text,
+              border: `1px solid ${C.border}`, fontSize: '13px', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px'
+            }}
+          >
+            <MdHistory size={18} />
+            <span>Audit Log</span>
           </button>
           )}
 
@@ -2232,11 +2251,11 @@ export default function ManageApplications() {
         />
       )}
 
-      {/* HDFC MIS Bulk Upload Modal */}
+      {/* Bulk Application Upload (Application ID file or HDFC bank dump with APPLICATION_REFERENCE_NUMBER) */}
       {canUploadHdfcMis && (
-      <HdfcMisUploadModal
-        isOpen={isHdfcUploadOpen}
-        onClose={() => setIsHdfcUploadOpen(false)}
+      <BulkApplicationUploadModal
+        isOpen={isBulkUploadOpen}
+        onClose={() => setIsBulkUploadOpen(false)}
         onUploaded={() => fetchApplications()}
       />
       )}
