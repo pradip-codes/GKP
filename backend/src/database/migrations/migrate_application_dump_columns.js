@@ -13,7 +13,7 @@ const logger = require('../../config/logger');
  *   FINAL_DECISION → final_status, DECLINE_CODE → decline_code,
  *   DECLINE_DESCRIPTION → decline_reason, COMPANY_NAME → company_name,
  *   KYC Status → kyc_status, Card Activation Status → card_activation_stage,
- *   CREATION_DATE_TIME → created_at.
+ *   CREATION_DATE_TIME → submission_date, Final DAP Submission Date → final_dap.
  */
 async function migrateApplicationDumpColumns() {
   await query(`

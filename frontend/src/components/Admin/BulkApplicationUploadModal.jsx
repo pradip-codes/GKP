@@ -27,7 +27,7 @@ const STATUS_META = {
  * Rows are matched by the "Application ID" column; only non-empty cells are written.
  * Step 1: Preview (nothing saved, shows old → new per field). Step 2: Apply.
  */
-export default function BulkApplicationUploadModal({ isOpen, onClose, onUploaded, onOpenHdfcMis }) {
+export default function BulkApplicationUploadModal({ isOpen, onClose, onUploaded }) {
   const fileInputRef = useRef(null);
   const [file, setFile] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -121,14 +121,7 @@ export default function BulkApplicationUploadModal({ isOpen, onClose, onUploaded
       <div onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: report ? 900 : 560, maxHeight: '92vh', overflowY: 'auto', background: '#fff', borderRadius: 16, boxShadow: '0 24px 60px rgba(0,0,0,0.35)', padding: 24, fontFamily: "'Inter', sans-serif" }}>
         {/* Header */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 14 }}>
-          <div>
-            <h3 style={{ margin: 0, fontSize: 17, fontWeight: 800, color: '#101828' }}>Upload Bulk Application</h3>
-            <p style={{ margin: '6px 0 0', fontSize: 12.5, color: '#667085', lineHeight: 1.5 }}>
-              Upload an Excel (.xlsx, .xls) or CSV file with an <strong>Application ID</strong> column, or the bank
-              <strong> application dump</strong> with its <strong>APPLICATION_REFERENCE_NUMBER</strong> column (matched to the
-              Bank Application Number / Bank Ref Number). Only the cells that have a value are updated — <strong>empty / NA cells never change anything</strong>.
-            </p>
-          </div>
+          <h3 style={{ margin: 0, fontSize: 17, fontWeight: 800, color: '#101828' }}>Upload Bulk Application</h3>
           <button onClick={handleClose} disabled={busy} style={{ background: 'none', border: 'none', cursor: busy ? 'not-allowed' : 'pointer', color: '#667085', padding: 4 }} aria-label="Close">
             <X size={20} />
           </button>
@@ -152,20 +145,10 @@ export default function BulkApplicationUploadModal({ isOpen, onClose, onUploaded
               )}
             </label>
 
-            <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, marginTop: 10, fontSize: 12 }}>
+            <div style={{ marginTop: 10, fontSize: 12 }}>
               <button type="button" onClick={downloadTemplate} style={{ background: 'none', border: 'none', padding: 0, color: '#0E9384', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4 }}>
                 <Download size={14} /> Download sample template
               </button>
-              {onOpenHdfcMis && (
-                <button type="button" onClick={() => { reset(); onOpenHdfcMis(); }} style={{ background: 'none', border: 'none', padding: 0, color: '#475467', fontWeight: 600, cursor: 'pointer', textDecoration: 'underline' }}>
-                  Uploading an HDFC MIS file? Use HDFC MIS upload
-                </button>
-              )}
-            </div>
-            <div style={{ fontSize: 11.5, color: '#667085', marginTop: 8, lineHeight: 1.5 }}>
-              Tip: export the applications, edit the stage / remark columns and upload the same file. With the Application ID
-              file, customer details, product/bank, Status and amounts are never changed. With the bank dump, only the dump
-              columns (customer name, state, pin code, IPA / VKYC / KYC status, final decision, decline code, ...) are updated.
             </div>
           </>
         )}

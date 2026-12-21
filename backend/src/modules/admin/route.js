@@ -13,6 +13,7 @@ const superAdminCtrl = require('../super-admin/controller.js');
 const designationAuditCtrl = require('./designationAudit.controller.js');
 const { bulkUploadHdfcMis } = require('../crm/hdfc-mis-upload.controller.js');
 const { bulkUploadApplications } = require('../crm/bulk-application-upload.controller.js');
+const { listBulkUploads, getBulkUpload } = require('../crm/bulk-upload-audit.controller.js');
 const multer = require('multer');
 const hdfcMisUpload = multer({
   storage: multer.memoryStorage(),
@@ -83,6 +84,10 @@ router.post('/applications/bulk-upload',
   hdfcMisUpload.single('file'),
   bulkUploadApplications
 );
+
+// ── GET /admin/applications/bulk-uploads[/:id] (audit log of the bulk uploads) ──
+router.get('/applications/bulk-uploads', hdfcMisUploadGuard, listBulkUploads);
+router.get('/applications/bulk-uploads/:id', hdfcMisUploadGuard, getBulkUpload);
 
 // ── POST /admin/commission-rule ──────────────────────────────────────────────
 router.post('/commission-rule', roleCheck('SUPER_ADMIN'), commissionRules, validate, productCtrl.setCommission);

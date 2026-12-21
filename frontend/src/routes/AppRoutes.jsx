@@ -115,6 +115,7 @@ const ManageEmployeeIncentives = lazy(() => import('../modules/super-admin/incen
 const ManageCommissionRules = lazy(() => import('../modules/super-admin/settings/ManageCommissionRules'));
 const ManageWallet = lazy(() => import('../modules/super-admin/wallet/ManageWallet'));
 const SuperAdminManageApplications = lazy(() => import('../modules/super-admin/crm/ManageApplications'));
+const BulkUploadAuditLog = lazy(() => import('../modules/super-admin/crm/BulkUploadAuditLog'));
 const NotificationCenter = lazy(() => import('../modules/notifications/NotificationCenter'));
 const ManageAnnouncements = lazy(() => import('../modules/super-admin/notifications/ManageAnnouncements'));
 const AdminProfilePage = lazy(() => import('../modules/super-admin/profile/AdminProfilePage'));
@@ -473,6 +474,7 @@ const AppRoutes = () => {
             <Route path="/super-admin/referrals" element={<EmployeeReferralManagement />} />
             <Route path="/super-admin/leads" element={<Navigate to="/super-admin/overview" replace />} />
             <Route path="/super-admin/applications" element={<SuperAdminManageApplications />} />
+            <Route path="/super-admin/applications/upload-audit" element={<BulkUploadAuditLog />} />
             <Route path="/super-admin/crm" element={<SuperAdminManageApplications />} />
             <Route path="/super-admin/reports" element={<SuperAdminReports />} />
             <Route path="/super-admin/reports/referral-analytics" element={<ReferralAnalyticsView />} />

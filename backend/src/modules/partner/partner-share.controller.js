@@ -394,6 +394,7 @@ const submitShareLead = async (req, res, next) => {
           vkyc_status = COALESCE(NULLIF($2, ''), vkyc_status),
           monthly_salary = COALESCE($3, monthly_salary),
           vkyc_url = COALESCE(NULLIF($4, ''), vkyc_url),
+          vkyc_link = COALESCE(NULLIF($4, ''), vkyc_link),
           pan_number = COALESCE(NULLIF($5, ''), pan_number),
           notes = COALESCE(NULLIF($6, ''), notes),
           updated_at = NOW()
@@ -1320,6 +1321,7 @@ const updatePostApplyDetails = async (req, res, next) => {
             dispatch_status = COALESCE(NULLIF($14, ''), dispatch_status),
             bank_application_number = COALESCE(NULLIF($15, ''), bank_application_number),
             vkyc_url = COALESCE(NULLIF($16, ''), vkyc_url),
+            vkyc_link = COALESCE(NULLIF($16, ''), vkyc_link),
             final_status = COALESCE(NULLIF($17, ''), final_status),
             decline_reason = COALESCE(NULLIF($18, ''), decline_reason),
             eligible_reqd = COALESCE(NULLIF($19, ''), eligible_reqd),

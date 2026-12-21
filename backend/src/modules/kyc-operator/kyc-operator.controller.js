@@ -829,7 +829,7 @@ const updateKycStageAndDetails = async (req, res) => {
     }
 
     if (vkyc_link !== undefined) {
-      updates.push(`vkyc_link = $${pIdx}`);
+      updates.push(`vkyc_link = $${pIdx}::text`, `vkyc_url = $${pIdx}::text`);
       params.push(vkyc_link);
       pIdx++;
       fieldChanges.vkyc_link = vkyc_link;
@@ -867,6 +867,9 @@ const updateKycStageAndDetails = async (req, res) => {
       updates.push(`updated_at = NOW()`);
       params.push(appId);
       await query(`UPDATE applications SET ${updates.join(', ')} WHERE id = $${pIdx}`, params);
+      if (vkyc_link !== undefined) {
+        await query(`UPDATE physical_application_details SET vkyc_url = $1, updated_at = NOW() WHERE application_id = $2`, [vkyc_link, appId]);
+      }
 
       // Record immutable audit history for this update
       let actionName = 'KYC_DETAILS_UPDATED';

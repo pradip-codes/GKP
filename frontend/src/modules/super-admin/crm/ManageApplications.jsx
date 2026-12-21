@@ -658,6 +658,19 @@ export default function ManageApplications() {
           </button>
           )}
 
+          {canUploadHdfcMis && (
+          <button
+            onClick={() => navigate('/super-admin/applications/upload-audit')}
+            style={{
+              padding: '9px 16px', borderRadius: '10px', background: C.card, color: C.text,
+              border: `1px solid ${C.border}`, fontSize: '13px', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px'
+            }}
+          >
+            <MdHistory size={18} />
+            <span>Audit Log</span>
+          </button>
+          )}
+
           {canExport && (
           <button 
             onClick={() => { setExportSelectedIds(null); setIsExportModalOpen(true); }}
@@ -1658,7 +1671,6 @@ export default function ManageApplications() {
         isOpen={isBulkUploadOpen}
         onClose={() => setIsBulkUploadOpen(false)}
         onUploaded={() => fetchApplications()}
-        onOpenHdfcMis={() => { setIsBulkUploadOpen(false); setIsHdfcUploadOpen(true); }}
       />
       )}
 
