@@ -585,7 +585,11 @@ router.post('/register', upload.single('resume'), async (req, res, next) => {
               $7, $8, $9, 'Sales & Support', CURRENT_DATE,
               $10, $11, $12, 'ONBOARDING', 'PENDING',
               $13, $14
-            ) ON CONFLICT (mobile_number) DO NOTHING RETURNING id`,
+            ) ON CONFLICT (mobile_number) DO UPDATE SET
+              candidate_id = COALESCE(employees.candidate_id, EXCLUDED.candidate_id),
+              user_id = COALESCE(employees.user_id, EXCLUDED.user_id),
+              updated_at = NOW()
+            RETURNING id`,
             [
               empCode, uId, registeredCand.id, full_name.trim(), mobile_number.trim(), email_id.trim().toLowerCase(),
               parseDate(date_of_birth), finalAddress, target_role || 'TC',

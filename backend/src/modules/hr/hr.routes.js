@@ -665,29 +665,6 @@ router.post('/candidates/:id/re-assign-assessment', async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Candidate not found' });
     }
 
-    // For a Technical re-assign, reset the linked employee record to active
-    // pre-onboarding so the candidate login redirects to /my-assessment again,
-    // and move the candidate back to an active pre-onboarding pipeline status.
-    if (assessmentType === 'TECHNICAL') {
-      await query(
-        `UPDATE employees
-         SET employee_status = 'ONBOARDING',
-             activation_status = 'PENDING',
-             updated_at = NOW()
-         WHERE candidate_id = $1`,
-        [id]
-      );
-
-      await query(
-        `UPDATE employee_candidates
-         SET interview_status = 'INTERVIEW_PENDING',
-             converted_to_employee_id = NULL,
-             updated_at = NOW()
-         WHERE id = $1`,
-        [id]
-      );
-    }
-
     const result = await reassignCandidateAssessmentRound(id, cand.target_role, assessmentType);
 
     logger.info(`[HR] Re-assigned ${assessmentType} assessment to candidate ${id} (round ${result.roundNumber}) by ${req.user?.id}`);
