@@ -1042,8 +1042,8 @@ export default function PartnerApplications() {
       <div style={{ display: 'grid', gridTemplateColumns: isMobile ? 'repeat(2, 1fr)' : 'repeat(4, 1fr)', gap: isMobile ? 6 : 12, marginBottom: 14 }}>
         {[
           { key: '', commKey: '', label: 'Total Leads', val: dashboardStats?.total ?? dashboardStats?.total_applications ?? applications.length, color: accent, icon: FileText },
-          { key: '', commKey: 'pending', label: 'Commission Pending', val: dashboardStats?.commission_pending ?? (Array.isArray(applications) ? applications : []).filter(a => ['pending', 'unpaid', 'initiated', 'due'].includes(String(a.commission_status || '').toLowerCase()) || a.commission_status === 'pending').length, color: '#f59e0b', icon: Clock },
-          { key: '', commKey: 'released', label: 'Commission Received', val: dashboardStats?.commission_received ?? dashboardStats?.commission_approved ?? dashboardStats?.commission_released ?? (Array.isArray(applications) ? applications : []).filter(a => ['released', 'paid', 'received', 'credited', 'commission_released', 'commission_received'].includes(String(a.commission_status || '').toLowerCase()) || a.commission_status === 'released' || a.commission_status === 'credited').length, color: '#06b6d4', icon: CheckCircle2 },
+          { key: '', commKey: 'pending', label: isEmployeeRole ? 'Incentive Pending' : 'Commission Pending', val: dashboardStats?.commission_pending ?? (Array.isArray(applications) ? applications : []).filter(a => ['pending', 'unpaid', 'initiated', 'due'].includes(String(a.commission_status || '').toLowerCase()) || a.commission_status === 'pending').length, color: '#f59e0b', icon: Clock },
+          { key: '', commKey: 'released', label: isEmployeeRole ? 'Incentive Received' : 'Commission Received', val: dashboardStats?.commission_received ?? dashboardStats?.commission_approved ?? dashboardStats?.commission_released ?? (Array.isArray(applications) ? applications : []).filter(a => ['released', 'paid', 'received', 'credited', 'commission_released', 'commission_received'].includes(String(a.commission_status || '').toLowerCase()) || a.commission_status === 'released' || a.commission_status === 'credited').length, color: '#06b6d4', icon: CheckCircle2 },
           { key: 'rejected', commKey: '', label: 'Rejected', val: dashboardStats?.rejected ?? (Array.isArray(applications) ? applications : []).filter(a => a.status === 'rejected').length, color: '#ef4444', icon: XCircle },
         ].map((stat) => {
           const Icon = stat.icon;
@@ -1129,7 +1129,7 @@ export default function PartnerApplications() {
           </select>
 
           <select value={commFilter} onChange={e => setCommFilter(e.target.value)} style={{ ...selectStyle, flex: 1, minWidth: 130 }}>
-            <option value="">All Commissions</option>
+            <option value="">{isEmployeeRole ? 'All Incentives' : 'All Commissions'}</option>
             <option value="pending">Pending</option>
             <option value="credited">Released</option>
           </select>
@@ -1269,7 +1269,7 @@ export default function PartnerApplications() {
                         <th style={{ padding: '12px 14px' }}>Customer</th>
                         <th style={{ padding: '12px 14px' }}>Product</th>
                         <th style={{ padding: '12px 14px' }}>Status</th>
-                        <th style={{ padding: '12px 14px' }}>Commission</th>
+                        <th style={{ padding: '12px 14px' }}>{isEmployeeRole ? 'Incentive' : 'Commission'}</th>
                         <th style={{ padding: '12px 14px', textAlign: 'right' }}>Actions</th>
                       </tr>
                     </thead>
