@@ -3,12 +3,8 @@ require('dotenv').config({ path: path.resolve(__dirname, '../../.env') });
 
 const { query, pool } = require('../config/database');
 const { creditWalletFromPayment } = require('../modules/wallet/service');
-const { reconcileTransaction } = require('../modules/payment/payment.controller');
-const payuHelper = require('../utils/helpers/payu');
-// RazorpayX payout webhook (withdrawals) — still used by TEST 8.
+const { verifyPayment } = require('../modules/payment/payment.controller');
 const { handleRazorpayWebhook } = require('../modules/wallet/controller');
-const crypto = require('crypto');
-const migratePayuTransactions = require('../database/migrations/migrate_payu_transactions');
 const migrateFinancialTables = require('../database/migrations/migrate_financial_tables');
 
 // Color helpers
@@ -111,9 +107,7 @@ function mockRes() {
 
 async function runTests() {
   const { partnerAId, partnerBId } = await setupTestFixtures();
-  await migratePayuTransactions();
   const testPaymentIds = [];
-  const testTxnIds = [];
 
   console.log(yellow('\n=================================================='));
   console.log(yellow('     FINANCIAL CONCURRENCY & IDEMPOTENCY SUITE'));
@@ -192,43 +186,78 @@ async function runTests() {
   }
 
   // --------------------------------------------------------------------------
-  // TEST 3: PayU callback + webhook racing for the same paid order
+  // TEST 3: Verify Payment + Webhook Simultaneously
   // --------------------------------------------------------------------------
-  console.log(yellow('--- TEST 3: PayU Callback & Webhook Racing Simultaneously ---'));
-  const txn3 = `GKPTEST3${Date.now()}`;
-  const mih3 = `mih3_${Date.now()}`;
-  const p3 = `payu_${mih3}`;
+  console.log(yellow('--- TEST 3: Verify Payment & Webhook Racing Simultaneously ---'));
+  const p3 = `pay_test3_${Date.now()}`;
+  const order3 = `order_test3_${Date.now()}`;
   testPaymentIds.push(p3);
-  testTxnIds.push(txn3);
 
+  // Reset wallet balance
   await query(`UPDATE partner_wallets SET available_balance = 0 WHERE partner_id = $1`, [partnerAId]);
-  await query(
-    `INSERT INTO payu_transactions (txnid, partner_id, purpose, amount, productinfo, status)
-     VALUES ($1, $2, 'WALLET_TOPUP', 2500, 'GharKaPaisa Wallet Topup', 'INITIATED')`,
-    [txn3, partnerAId]
-  );
-  payuHelper.verifyPayment = async () => ({ found: true, status: 'success', amount: '2500.00', mihpayid: mih3, mode: 'UPI', raw: {} });
 
-  await Promise.all([
-    reconcileTransaction(txn3, 'callback'),
-    reconcileTransaction(txn3, 'webhook'),
-    reconcileTransaction(txn3, 'status_check')
-  ]);
+  const reqWebhook = {
+    headers: { 'x-razorpay-signature': 'mock' },
+    rawBody: JSON.stringify({
+      event: 'payment.captured',
+      event_id: `evt_test3_${Date.now()}`,
+      payload: {
+        payment: {
+          entity: {
+            id: p3,
+            order_id: order3,
+            amount: 250000, // 2500 INR in paise
+            notes: { partner_id: partnerAId }
+          }
+        }
+      }
+    }),
+    body: {
+      event: 'payment.captured',
+      event_id: `evt_test3_${Date.now()}`,
+      payload: {
+        payment: {
+          entity: {
+            id: p3,
+            order_id: order3,
+            amount: 250000,
+            notes: { partner_id: partnerAId }
+          }
+        }
+      }
+    }
+  };
+
+  process.env.RAZORPAY_WEBHOOK_SECRET = 'test_webhook_secret';
+  const crypto = require('crypto');
+  const validWebhookSig = crypto
+    .createHmac('sha256', process.env.RAZORPAY_WEBHOOK_SECRET)
+    .update(reqWebhook.rawBody)
+    .digest('hex');
+  reqWebhook.headers['x-razorpay-signature'] = validWebhookSig;
+
+  const resWebhook = mockRes();
+
+  // Run direct credit call and webhook simultaneously
+  const racePromises = [
+    creditWalletFromPayment(partnerAId, 2500, p3, order3),
+    handleRazorpayWebhook(reqWebhook, resWebhook, (err) => console.error(err))
+  ];
+
+  await Promise.all(racePromises);
 
   const wallet3 = await query(`SELECT available_balance FROM partner_wallets WHERE partner_id = $1`, [partnerAId]);
   const ledger3 = await query(`SELECT COUNT(*) FROM wallet_ledger WHERE reference_number = $1`, [p3]);
-  const txnRow3 = await query(`SELECT status, credited FROM payu_transactions WHERE txnid = $1`, [txn3]);
 
   console.log(`Available Balance: ₹${wallet3.rows[0].available_balance}`);
   console.log(`Ledger Rows: ${ledger3.rows[0].count}`);
-  console.log(`PayU Row:`, txnRow3.rows[0]);
+  console.log(`Webhook Res Code: ${resWebhook.statusCode}`);
 
   if (
     parseFloat(wallet3.rows[0].available_balance) === 2500 &&
-    parseInt(ledger3.rows[0].count) === 1 &&
-    txnRow3.rows[0].status === 'SUCCESS' && txnRow3.rows[0].credited === true
+    parseInt(ledger3.rows[0].count) === 1
   ) {
-    console.log(green('✅ TEST 3 PASSED: Callback, webhook and status check racing credited the wallet exactly once.\n'));
+    console.log(green('✅ TEST 3 PASSED: Direct credit and webhook race safely credited wallet exactly once.\n'));
   } else {
     console.log(red('❌ TEST 3 FAILED!\n'));
   }
@@ -271,44 +300,47 @@ async function runTests() {
   }
 
   // --------------------------------------------------------------------------
-  // TEST 5: PayU amount mismatch is never credited; credit goes to the order's partner
+  // TEST 5: Order Partner Ownership Mismatch
   // --------------------------------------------------------------------------
-  console.log(yellow('--- TEST 5: PayU Amount Mismatch & Order Ownership ---'));
-  const txn5 = `GKPTEST5${Date.now()}`;
-  const mih5 = `mih5_${Date.now()}`;
-  testPaymentIds.push(`payu_${mih5}`);
-  testTxnIds.push(txn5);
+  console.log(yellow('--- TEST 5: Payment Verification with Partner Mismatch ---'));
+  const p5 = `pay_test5_${Date.now()}`;
+  const order5 = `order_test5_${Date.now()}`;
 
-  const balB5Before = parseFloat((await query(`SELECT available_balance FROM partner_wallets WHERE partner_id = $1`, [partnerBId])).rows[0].available_balance);
-  await query(`UPDATE partner_wallets SET available_balance = 0 WHERE partner_id = $1`, [partnerAId]);
-  await query(
-    `INSERT INTO payu_transactions (txnid, partner_id, purpose, amount, productinfo, status)
-     VALUES ($1, $2, 'WALLET_TOPUP', 1000, 'GharKaPaisa Wallet Topup', 'INITIATED')`,
-    [txn5, partnerAId]
-  );
+  const reqMismatch = {
+    body: {
+      razorpay_order_id: order5,
+      razorpay_payment_id: p5,
+      razorpay_signature: 'mock_sig'
+    },
+    user: { id: partnerBId },
+    partner: { id: partnerBId }
+  };
+  const resMismatch = mockRes();
 
-  // PayU confirms only ₹1 for a ₹1000 order → must not credit.
-  payuHelper.verifyPayment = async () => ({ found: true, status: 'success', amount: '1.00', mihpayid: mih5, raw: { udf2: partnerBId } });
-  const r5a = await reconcileTransaction(txn5, 'webhook');
-  const walletA5a = await query(`SELECT available_balance FROM partner_wallets WHERE partner_id = $1`, [partnerAId]);
+  process.env.RAZORPAY_KEY_SECRET = 'test_secret';
+  const expectedSig5 = crypto
+    .createHmac('sha256', process.env.RAZORPAY_KEY_SECRET)
+    .update(`${order5}|${p5}`)
+    .digest('hex');
+  reqMismatch.body.razorpay_signature = expectedSig5;
 
-  // Correct amount → credited to Partner A (the order owner), never Partner B.
-  payuHelper.verifyPayment = async () => ({ found: true, status: 'success', amount: '1000.00', mihpayid: mih5, raw: { udf2: partnerBId } });
-  const r5b = await reconcileTransaction(txn5, 'webhook');
-  const walletA5b = await query(`SELECT available_balance FROM partner_wallets WHERE partner_id = $1`, [partnerAId]);
-  const walletB5 = await query(`SELECT available_balance FROM partner_wallets WHERE partner_id = $1`, [partnerBId]);
+  const Razorpay = require('razorpay');
+  Razorpay.prototype.orders = {
+    fetch: async () => ({
+      id: order5,
+      amount: 100000,
+      currency: 'INR',
+      notes: { partner_id: partnerAId } // Order belongs to Partner A
+    })
+  };
 
-  console.log(`Mismatch → status ${r5a.row.status}, credited ${r5a.row.credited}, Partner A balance ₹${walletA5a.rows[0].available_balance}`);
-  console.log(`Correct  → status ${r5b.row.status}, credited ${r5b.row.credited}, Partner A balance ₹${walletA5b.rows[0].available_balance}, Partner B ₹${walletB5.rows[0].available_balance}`);
+  await verifyPayment(reqMismatch, resMismatch);
 
-  if (
-    r5a.row.status === 'PENDING' && r5a.row.credited === false &&
-    parseFloat(walletA5a.rows[0].available_balance) === 0 &&
-    r5b.row.status === 'SUCCESS' && r5b.row.credited === true &&
-    parseFloat(walletA5b.rows[0].available_balance) === 1000 &&
-    parseFloat(walletB5.rows[0].available_balance) === balB5Before
-  ) {
-    console.log(green('✅ TEST 5 PASSED: Mismatched amount held for review; correct payment credited to the order owner only.\n'));
+  console.log(`Mismatch Response Code: ${resMismatch.statusCode}`);
+  console.log(`Mismatch Response Body:`, resMismatch.body);
+
+  if (resMismatch.statusCode === 403 && resMismatch.body?.success === false) {
+    console.log(green('✅ TEST 5 PASSED: Unauthorized payment verification rejected with 403 Forbidden.\n'));
   } else {
     console.log(red('❌ TEST 5 FAILED!\n'));
   }
@@ -364,40 +396,64 @@ async function runTests() {
   }
 
   // --------------------------------------------------------------------------
-  // TEST 7: PayU webhook retry (same notification delivered twice)
+  // TEST 7: Webhook Retry Idempotency & State Recovery
   // --------------------------------------------------------------------------
-  console.log(yellow('--- TEST 7: PayU Webhook Retry Idempotency ---'));
-  const txn7 = `GKPTEST7${Date.now()}`;
-  const mih7 = `mih7_${Date.now()}`;
-  const p7 = `payu_${mih7}`;
+  console.log(yellow('--- TEST 7: Webhook Retry Idempotency & Recovery ---'));
+  const evt7 = `evt_test7_${Date.now()}`;
+  const p7 = `pay_test7_${Date.now()}`;
+  const order7 = `order_test7_${Date.now()}`;
   testPaymentIds.push(p7);
-  testTxnIds.push(txn7);
 
-  await query(`UPDATE partner_wallets SET available_balance = 0 WHERE partner_id = $1`, [partnerAId]);
-  await query(
-    `INSERT INTO payu_transactions (txnid, partner_id, purpose, amount, productinfo, status)
-     VALUES ($1, $2, 'WALLET_TOPUP', 4000, 'GharKaPaisa Wallet Topup', 'INITIATED')`,
-    [txn7, partnerAId]
-  );
-  payuHelper.verifyPayment = async () => ({ found: true, status: 'success', amount: '4000.00', mihpayid: mih7, raw: {} });
+  const webhookBody7 = {
+    event: 'payment.captured',
+    event_id: evt7,
+    payload: {
+      payment: {
+        entity: {
+          id: p7,
+          order_id: order7,
+          amount: 400000,
+          notes: { partner_id: partnerAId }
+        }
+      }
+    }
+  };
 
-  const r7a = await reconcileTransaction(txn7, 'webhook');
-  const r7b = await reconcileTransaction(txn7, 'webhook');
+  const reqWebhook7 = {
+    headers: {},
+    rawBody: JSON.stringify(webhookBody7),
+    body: webhookBody7
+  };
+
+  const sig7 = crypto
+    .createHmac('sha256', process.env.RAZORPAY_WEBHOOK_SECRET)
+    .update(reqWebhook7.rawBody)
+    .digest('hex');
+  reqWebhook7.headers['x-razorpay-signature'] = sig7;
+
+  const resWeb7_1 = mockRes();
+  await handleRazorpayWebhook(reqWebhook7, resWeb7_1, (err) => console.error(err));
+
+  const resWeb7_2 = mockRes();
+  await handleRazorpayWebhook(reqWebhook7, resWeb7_2, (err) => console.error(err));
 
   const wallet7 = await query(`SELECT available_balance FROM partner_wallets WHERE partner_id = $1`, [partnerAId]);
   const proc7 = await query(`SELECT COUNT(*) FROM razorpay_processed_payments WHERE payment_id = $1`, [p7]);
+  const evt7Count = await query(`SELECT COUNT(*) FROM razorpay_webhook_events WHERE event_id = $1`, [evt7]);
 
-  console.log(`Call 1 → ${r7a.row.status} / credited ${r7a.row.credited}`);
-  console.log(`Call 2 → ${r7b.row.status} / credited ${r7b.row.credited}`);
+  console.log(`Call 1 Response:`, resWeb7_1.body);
+  console.log(`Call 2 Response:`, resWeb7_2.body);
   console.log(`Available Balance: ₹${wallet7.rows[0].available_balance}`);
   console.log(`Processed Payments count: ${proc7.rows[0].count}`);
+  console.log(`Webhook Events count: ${evt7Count.rows[0].count}`);
 
   if (
-    r7a.row.status === 'SUCCESS' && r7b.row.status === 'SUCCESS' &&
-    parseFloat(wallet7.rows[0].available_balance) === 4000 &&
-    parseInt(proc7.rows[0].count) === 1
+    resWeb7_1.statusCode === 200 &&
+    resWeb7_2.body?.already_processed === true &&
+    parseInt(proc7.rows[0].count) === 1 &&
+    parseInt(evt7Count.rows[0].count) === 1
   ) {
-    console.log(green('✅ TEST 7 PASSED: Repeated PayU webhook credited the wallet exactly once.\n'));
+    console.log(green('✅ TEST 7 PASSED: Webhook retry safely recognized event_id deduplication. Balance credited exactly once.\n'));
   } else {
     console.log(red('❌ TEST 7 FAILED!\n'));
   }
@@ -406,7 +462,6 @@ async function runTests() {
   // TEST 8: Real DB Payout Reversal Accounting (payout.processed -> payout.reversed)
   // --------------------------------------------------------------------------
   console.log(yellow('--- TEST 8: Real PostgreSQL Payout Reversal Accounting ---'));
-  process.env.RAZORPAY_WEBHOOK_SECRET = 'test_webhook_secret';
   const payout8 = `pout_test8_${Date.now()}`;
   const evt8a = `evt_pout8_proc_${Date.now()}`;
   const evt8b = `evt_pout8_rev_${Date.now()}`;
@@ -470,7 +525,6 @@ async function runTests() {
   }
 
   // Cleanup test data
-  await query(`DELETE FROM payu_transactions WHERE txnid = ANY($1::varchar[])`, [testTxnIds]).catch(() => {});
   await cleanupFixtures(partnerAId, partnerBId, testPaymentIds);
   await query(`DELETE FROM wallet_withdrawals WHERE id = $1`, [withdrawal8Id]);
   await query(`DELETE FROM razorpay_webhook_events WHERE event_id IN ($1, $2)`, [evt8a, evt8b]);

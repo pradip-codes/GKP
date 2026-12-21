@@ -11,7 +11,10 @@ import {
   HiOutlinePhoto
 } from 'react-icons/hi2';
 import api from '../../../services/api';
+import { getImageUrl } from '../../../config/api';
 import { formatContestEnd, istToIso, toIstParts } from '../../../utils/contestTime';
+
+const DEFAULT_CONTEST_BANNER = 'https://images.unsplash.com/photo-1559526324-4b87b5e36e44?auto=format&fit=crop&w=1200&q=80';
 
 export default function ManageContests() {
   const { C, isDark } = useTheme();
@@ -53,8 +56,6 @@ export default function ManageContests() {
   });
   const [bannerFile, setBannerFile] = useState(null);
   const [bannerPreview, setBannerPreview] = useState(null);
-  const [posterFile, setPosterFile] = useState(null);
-  const [posterPreview, setPosterPreview] = useState(null);
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
@@ -129,8 +130,6 @@ export default function ManageContests() {
     });
     setBannerFile(null);
     setBannerPreview(null);
-    setPosterFile(null);
-    setPosterPreview(null);
     setModalOpen(true);
   };
 
@@ -156,9 +155,7 @@ export default function ManageContests() {
       status: contest.status || 'ACTIVE'
     });
     setBannerFile(null);
-    setBannerPreview(contest.image_url || null);
-    setPosterFile(null);
-    setPosterPreview(contest.poster_url || null);
+    setBannerPreview(contest.image_url ? getImageUrl(contest.image_url) : null);
     setModalOpen(true);
   };
 
@@ -167,14 +164,6 @@ export default function ManageContests() {
     if (file) {
       setBannerFile(file);
       setBannerPreview(URL.createObjectURL(file));
-    }
-  };
-
-  const handlePosterFileChange = (e) => {
-    const file = e.target.files[0];
-    if (file) {
-      setPosterFile(file);
-      setPosterPreview(URL.createObjectURL(file));
     }
   };
 
@@ -196,9 +185,6 @@ export default function ManageContests() {
       });
       if (bannerFile) {
         data.append('banner', bannerFile);
-      }
-      if (posterFile) {
-        data.append('poster', posterFile);
       }
 
       if (editingId) {
@@ -358,11 +344,12 @@ export default function ManageContests() {
               {/* Banner Header Image */}
               <div style={{ position: 'relative', width: '100%', height: '140px', background: '#0F172A' }}>
                 <img
-                  src={contest.image_url}
+                  src={getImageUrl(contest.image_url) || DEFAULT_CONTEST_BANNER}
                   alt={contest.title}
                   style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                   onError={(e) => {
-                    e.target.src = 'https://images.unsplash.com/photo-1559526324-4b87b5e36e44?auto=format&fit=crop&w=1200&q=80';
+                    e.currentTarget.onerror = null;
+                    e.currentTarget.src = DEFAULT_CONTEST_BANNER;
                   }}
                 />
                 <span
@@ -668,25 +655,15 @@ export default function ManageContests() {
                 />
                 {bannerPreview && (
                   <div style={{ marginTop: '8px', width: '100%', height: '120px', borderRadius: '10px', overflow: 'hidden', border: `1px solid ${C.border}` }}>
-                    <img src={bannerPreview} alt="Preview" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                  </div>
-                )}
-              </div>
-
-              {/* Full-Size Contest Poster (Optional) */}
-              <div>
-                <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '4px', color: C.text }}>
-                  Full-Size Contest Poster (Optional — shown inside Mandatory Announcement)
-                </label>
-                <input
-                  type="file"
-                  accept="image/*"
-                  onChange={handlePosterFileChange}
-                  style={{ marginBottom: '8px', fontSize: '12px' }}
-                />
-                {posterPreview && (
-                  <div style={{ marginTop: '8px', width: '100%', maxHeight: '160px', borderRadius: '10px', overflow: 'hidden', border: `1px solid ${C.border}`, background: C.bgSecondary }}>
-                    <img src={posterPreview} alt="Poster Preview" style={{ width: '100%', maxHeight: '160px', objectFit: 'contain' }} />
+                    <img
+                      src={getImageUrl(bannerPreview) || DEFAULT_CONTEST_BANNER}
+                      alt="Preview"
+                      style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                      onError={(e) => {
+                        e.currentTarget.onerror = null;
+                        e.currentTarget.src = DEFAULT_CONTEST_BANNER;
+                      }}
+                    />
                   </div>
                 )}
               </div>

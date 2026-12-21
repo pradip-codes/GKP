@@ -1,6 +1,7 @@
 
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import api from '../../services/api';
+import { getTechnicalAssessmentState } from './assessmentSelection';
 import './CandidateMyAssessment.css';
 
 const DURATION_SECONDS = 10 * 60;
@@ -200,10 +201,10 @@ useEffect(() => {
     return labels[status] || status;
   };
 
-  const technicalItem = assessments.find(a => a.assessment_type === 'TECHNICAL');
-  const technicalPassed = Boolean(technicalItem) &&
-    (String(technicalItem.status || '').toUpperCase() === 'PASSED' ||
-      Number(technicalItem.score_percentage) >= 50);
+  // Latest round wins for display; pass/fail mirrors the backend's
+  // authoritative latest-submitted-attempt rule so a newer unsubmitted
+  // round (e.g. an approved re-exam) cannot mask an earlier PASS.
+  const { passed: technicalPassed } = getTechnicalAssessmentState(assessments);
 
   if (loading) {
     return (

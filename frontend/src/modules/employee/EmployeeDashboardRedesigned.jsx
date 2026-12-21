@@ -8,11 +8,12 @@ import {
   FaChartLine, FaUserPlus, FaChartBar, FaChevronLeft, FaChevronRight,
   FaUsers, FaGift, FaComments, FaCheckCircle, FaClock, FaUserCircle,
   FaExclamationCircle, FaExternalLinkAlt, FaExclamationTriangle, FaSignOutAlt,
-  FaBuilding, FaRupeeSign, FaFileInvoiceDollar, FaFolderOpen, FaChevronDown, FaChevronUp, FaArrowLeft
+  FaBuilding, FaRupeeSign, FaFileInvoiceDollar, FaFolderOpen, FaChevronDown, FaChevronUp, FaArrowLeft,
+  FaVolumeUp, FaVolumeMute, FaSearchPlus, FaTimes
 } from 'react-icons/fa';
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import api from '../../services/api';
-import { getApiV1Url } from '../../config/api';
+import { getApiV1Url, getImageUrl } from '../../config/api';
 import { formatContestEnd } from '../../utils/contestTime';
 import LoadingLogo from '../../components/Loader/LoadingLogo';
 import { useLocalStorageCache } from '../../hooks/useLocalStorageCache';
@@ -210,7 +211,88 @@ export default function EmployeeDashboardRedesigned() {
   const [pendingContestAnnouncements, setPendingContestAnnouncements] = useState([]);
   const [contestAckChecks, setContestAckChecks] = useState({});
   const [contestAckSubmitting, setContestAckSubmitting] = useState({});
-  const [expandedContestRules, setExpandedContestRules] = useState({});
+  const [contestChimeMuted, setContestChimeMuted] = useState(false);
+  const [contestDescExpanded, setContestDescExpanded] = useState(false);
+  const [contestZoomImage, setContestZoomImage] = useState(null);
+
+  // 30-second Web Audio API launch alert chime while mandatory contest modal is open
+  useEffect(() => {
+    const hasPending = pendingContestAnnouncements.length > 0;
+    if (!hasPending || contestChimeMuted) return;
+
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+
+    let audioCtx = null;
+    let intervalId = null;
+    let stopTimeoutId = null;
+    let started = false;
+    let disposed = false;
+
+    const playChime = () => {
+      if (!audioCtx || audioCtx.state !== 'running' || disposed) return;
+      const now = audioCtx.currentTime;
+      const notes = [523.25, 659.25, 783.99]; // C5 -> E5 -> G5
+      notes.forEach((freq, idx) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now + idx * 0.13);
+        gain.gain.setValueAtTime(0.0001, now + idx * 0.13);
+        gain.gain.exponentialRampToValueAtTime(0.075, now + idx * 0.13 + 0.025);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.13 + 0.42);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now + idx * 0.13);
+        osc.stop(now + idx * 0.13 + 0.45);
+      });
+    };
+
+    const cleanupAudio = () => {
+      disposed = true;
+      if (intervalId) clearInterval(intervalId);
+      if (stopTimeoutId) clearTimeout(stopTimeoutId);
+      window.removeEventListener('pointerdown', handleFirstGesture);
+      window.removeEventListener('keydown', handleFirstGesture);
+      if (audioCtx && audioCtx.state !== 'closed') {
+        audioCtx.close().catch(() => {});
+      }
+    };
+
+    const startSchedule = () => {
+      if (started || disposed) return;
+      started = true;
+      playChime();
+      intervalId = setInterval(playChime, 2500);
+      stopTimeoutId = setTimeout(() => {
+        cleanupAudio();
+        setContestChimeMuted(true);
+      }, 30000);
+    };
+
+    const handleFirstGesture = () => {
+      if (!audioCtx || disposed) return;
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume().then(startSchedule).catch(() => {});
+      } else {
+        startSchedule();
+      }
+    };
+
+    try {
+      audioCtx = new AudioCtx();
+      if (audioCtx.state === 'running') {
+        startSchedule();
+      } else {
+        window.addEventListener('pointerdown', handleFirstGesture, { once: true });
+        window.addEventListener('keydown', handleFirstGesture, { once: true });
+      }
+    } catch {
+      return undefined;
+    }
+
+    return cleanupAudio;
+  }, [pendingContestAnnouncements.length, contestChimeMuted]);
 
   // Fetch real, unacknowledged contest announcements
   useEffect(() => {
@@ -952,16 +1034,6 @@ export default function EmployeeDashboardRedesigned() {
         {pendingContestAnnouncements.slice(0, 1).map(contest => {
           const checks = contestAckChecks[contest.id] || {};
           const submitting = contestAckSubmitting[contest.id];
-          const showAllRules = !!expandedContestRules[contest.id];
-          const apiOrigin = getApiV1Url().replace(/\/api\/v1\/?$/, '');
-          const posterUrl = contest.poster_url
-            ? (contest.poster_url.startsWith('/uploads/') ? `${apiOrigin}${contest.poster_url}` : contest.poster_url)
-            : null;
-          const contestRules = String(contest.description || '')
-            .split(/\r?\n/)
-            .map(r => r.trim())
-            .filter(Boolean);
-          const visibleRules = showAllRules ? contestRules : contestRules.slice(0, 2);
 
           return (
             <div
@@ -982,7 +1054,7 @@ export default function EmployeeDashboardRedesigned() {
               <div style={{
                 width: '100%',
                 maxWidth: '760px',
-                maxHeight: '94vh',
+                maxHeight: '90vh',
                 overflowY: 'auto',
                 overflowX: 'hidden',
                 background: isDark ? '#111C17' : '#FFFFFF',
@@ -991,111 +1063,183 @@ export default function EmployeeDashboardRedesigned() {
                 border: `1px solid ${isDark ? '#28543A' : '#D1FAE5'}`
               }}>
 
-
-              {/* PROMOTIONAL HERO BANNER */}
+              {/* TOP DARK HEADER (ABOVE POSTER) */}
               <div style={{
-                position: 'relative',
-                overflow: 'hidden',
-                height: '280px',
-                minHeight: '280px',
-                borderRadius: '21px 21px 0 0',
-                background: '#064E3B',
-                color: '#FFFFFF'
+                background: 'linear-gradient(90deg, #0F172A, #022C22)',
+                color: '#FFFFFF',
+                padding: '16px 24px',
+                borderRadius: '21px 21px 0 0'
               }}>
-                {contest.image_url && (
-                  <img
-                    src={contest.image_url}
-                    alt={contest.title}
-                    onError={e => {
-                      e.currentTarget.style.display = 'none';
-                    }}
-                    style={{
-                      position: 'absolute',
-                      inset: 0,
-                      width: '100%',
-                      height: '100%',
-                      objectFit: 'cover'
-                    }}
-                  />
-                )}
-
                 <div style={{
-                  position: 'absolute',
-                  inset: 0,
-                  background: 'linear-gradient(90deg, rgba(2,35,23,0.92), rgba(2,35,23,0.48))'
-                }} />
-
-                <div style={{
-                  position: 'relative',
-                  zIndex: 1,
-                  padding: '24px 30px',
-                  height: '280px',
-                  minHeight: '280px',
-                  boxSizing: 'border-box',
                   display: 'flex',
-                  flexDirection: 'column',
-                  justifyContent: 'center'
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '12px',
+                  flexWrap: 'wrap',
+                  marginBottom: '10px'
                 }}>
                   <div style={{
                     display: 'inline-flex',
                     alignItems: 'center',
                     gap: '7px',
-                    padding: '7px 13px',
+                    padding: '5px 12px',
                     borderRadius: '30px',
-                    background: 'rgba(255,255,255,0.18)',
+                    background: 'rgba(255,255,255,0.16)',
                     width: 'fit-content',
                     fontSize: '10px',
                     fontWeight: 900,
-                    letterSpacing: '1.5px',
-                    marginBottom: '20px'
+                    letterSpacing: '1.4px'
                   }}>
                     <FaExclamationCircle />
                     MANDATORY CONTEST ANNOUNCEMENT
                   </div>
 
-                  <div style={{
-                    fontSize: '12px',
-                    fontWeight: 800,
-                    letterSpacing: '3px',
-                    color: '#BBF7D0',
-                    marginBottom: '8px'
-                  }}>
-                    THE MONTHLY CHALLENGE
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setContestChimeMuted(prev => !prev)}
+                    title={contestChimeMuted ? 'Sound Muted' : 'Mute / Stop Alert Sound'}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      padding: '5px 11px',
+                      borderRadius: '20px',
+                      border: '1px solid rgba(255,255,255,0.22)',
+                      background: contestChimeMuted ? 'rgba(255,255,255,0.1)' : 'rgba(16,185,129,0.25)',
+                      color: '#FFFFFF',
+                      fontSize: '11px',
+                      fontWeight: 700,
+                      cursor: 'pointer'
+                    }}
+                  >
+                    {contestChimeMuted ? <FaVolumeMute /> : <FaVolumeUp />}
+                    {contestChimeMuted ? 'Sound Muted' : 'Mute Sound'}
+                  </button>
+                </div>
 
-                  <h1 style={{
-                    margin: 0,
-                    fontSize: 'clamp(30px, 6vw, 45px)',
-                    lineHeight: 1.12,
-                    fontWeight: 1000,
-                    letterSpacing: '-1px',
-                    textTransform: 'uppercase'
-                  }}>
-                    {contest.title}
-                  </h1>
+                <div style={{
+                  fontSize: '11px',
+                  fontWeight: 800,
+                  letterSpacing: '2.5px',
+                  color: '#BBF7D0',
+                  marginBottom: '4px'
+                }}>
+                  THE MONTHLY CHALLENGE
+                </div>
 
+                <h1 style={{
+                  margin: 0,
+                  fontSize: 'clamp(22px, 4vw, 30px)',
+                  lineHeight: 1.18,
+                  fontWeight: 900,
+                  letterSpacing: '-0.5px',
+                  textTransform: 'uppercase'
+                }}>
+                  {contest.title}
+                </h1>
+
+                {contest.short_description && (
+                  <p style={{
+                    fontSize: '14px',
+                    lineHeight: 1.5,
+                    fontWeight: 500,
+                    color: '#D1FAE5',
+                    margin: '6px 0 0',
+                    maxWidth: '640px'
+                  }}>
+                    {contest.short_description}
+                  </p>
+                )}
+              </div>
+
+              {/* PREMIUM LAYERED POSTER SHOWCASE BELOW HEADER */}
+              {contest.image_url && (
+                <div style={{
+                  position: 'relative',
+                  width: '100%',
+                  background: '#0B1220',
+                  overflow: 'hidden',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  padding: '20px 18px',
+                  boxSizing: 'border-box',
+                  borderBottom: `1px solid ${isDark ? '#1E293B' : '#CBD5E1'}`
+                }}>
+                  <img
+                    src={getImageUrl(contest.image_url)}
+                    alt=""
+                    aria-hidden="true"
+                    onError={e => { e.currentTarget.style.display = 'none'; }}
+                    style={{
+                      position: 'absolute',
+                      inset: 0,
+                      width: '100%',
+                      height: '100%',
+                      objectFit: 'cover',
+                      filter: 'blur(26px)',
+                      transform: 'scale(1.15)',
+                      opacity: 0.35,
+                      pointerEvents: 'none'
+                    }}
+                  />
                   <div style={{
-                    width: '65px',
-                    height: '4px',
-                    background: '#FDE68A',
-                    borderRadius: '10px',
-                    margin: '19px 0'
+                    position: 'absolute',
+                    inset: 0,
+                    background: 'rgba(8, 15, 28, 0.58)',
+                    pointerEvents: 'none'
                   }} />
 
-                  {contest.short_description && (
-                    <p style={{
-                      fontSize: '16px',
-                      lineHeight: 1.6,
-                      fontWeight: 600,
-                      color: '#ECFDF5',
-                      margin: 0,
-                      maxWidth: '540px'
+                  <div
+                    onClick={() => setContestZoomImage({ url: getImageUrl(contest.image_url), title: contest.title })}
+                    title="Click to view full size"
+                    style={{
+                      position: 'relative',
+                      zIndex: 1,
+                      cursor: 'zoom-in',
+                      borderRadius: '14px',
+                      overflow: 'hidden',
+                      border: '1px solid rgba(251, 191, 36, 0.35)',
+                      boxShadow: '0 20px 50px rgba(0, 0, 0, 0.55)',
+                      background: 'rgba(15, 23, 42, 0.65)',
+                      maxWidth: '100%'
+                    }}
+                  >
+                    <img
+                      src={getImageUrl(contest.image_url)}
+                      alt={contest.title}
+                      onError={e => {
+                        e.currentTarget.style.display = 'none';
+                      }}
+                      style={{
+                        width: '100%',
+                        maxHeight: '380px',
+                        objectFit: 'contain',
+                        display: 'block'
+                      }}
+                    />
+                    <div style={{
+                      position: 'absolute',
+                      bottom: '10px',
+                      right: '10px',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '5px',
+                      padding: '5px 10px',
+                      borderRadius: '20px',
+                      background: 'rgba(15, 23, 42, 0.78)',
+                      border: '1px solid rgba(255,255,255,0.2)',
+                      color: '#F8FAFC',
+                      fontSize: '10.5px',
+                      fontWeight: 700,
+                      backdropFilter: 'blur(6px)'
                     }}>
-                      {contest.short_description}
-                    </p>
-                  )}
+                      <FaSearchPlus size={11} />
+                      Click to view full size
+                    </div>
+                  </div>
                 </div>
-              </div>
+              )}
 
 
                 {/* CONTEST CONTENT */}
@@ -1111,76 +1255,61 @@ export default function EmployeeDashboardRedesigned() {
                     CONTEST OVERVIEW
                   </div>
 
-                  {contest.description && (
-                    <div style={{
-                      fontSize: '14px',
-                      lineHeight: 1.8,
-                      color: isDark ? '#D1D5DB' : '#475569',
-                      whiteSpace: 'pre-wrap',
-                      marginBottom: '18px'
-                    }}>
-                      {visibleRules.join('\n')}
-                      {contestRules.length > 2 && (
-                        <div>
+                  {contest.description && (() => {
+                    const descText = String(contest.description);
+                    const isLongDesc = descText.length > 220 || descText.split('\n').length > 4;
+                    const collapsed = isLongDesc && !contestDescExpanded;
+                    return (
+                      <div style={{ marginBottom: '22px' }}>
+                        <div style={{ position: 'relative' }}>
+                          <div style={{
+                            fontSize: '14px',
+                            lineHeight: 1.75,
+                            color: isDark ? '#D1D5DB' : '#475569',
+                            whiteSpace: 'pre-wrap',
+                            ...(collapsed ? {
+                              maxHeight: '110px',
+                              overflow: 'hidden',
+                              display: '-webkit-box',
+                              WebkitLineClamp: 5,
+                              WebkitBoxOrient: 'vertical'
+                            } : {})
+                          }}>
+                            {descText}
+                          </div>
+                          {collapsed && (
+                            <div style={{
+                              position: 'absolute',
+                              bottom: 0,
+                              left: 0,
+                              right: 0,
+                              height: '32px',
+                              background: `linear-gradient(to bottom, transparent, ${isDark ? '#111C17' : '#FFFFFF'})`,
+                              pointerEvents: 'none'
+                            }} />
+                          )}
+                        </div>
+                        {isLongDesc && (
                           <button
                             type="button"
-                            onClick={() =>
-                              setExpandedContestRules(prev => ({
-                                ...prev,
-                                [contest.id]: !prev[contest.id]
-                              }))
-                            }
+                            onClick={() => setContestDescExpanded(prev => !prev)}
                             style={{
+                              marginTop: '8px',
+                              background: 'none',
                               border: 'none',
-                              background: 'transparent',
+                              padding: 0,
                               color: '#16A34A',
-                              fontSize: '13px',
+                              fontSize: '12.5px',
                               fontWeight: 800,
-                              cursor: 'pointer',
-                              padding: '4px 0 0'
+                              cursor: 'pointer'
                             }}
                           >
-                            {showAllRules ? 'View Less...' : 'View More...'}
+                            {contestDescExpanded ? 'View Less ▲' : 'View More ▼'}
                           </button>
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {/* FULL CONTEST POSTER */}
-                  {posterUrl && (
-                    <div style={{ marginBottom: '20px' }}>
-                      <a
-                        href={posterUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        title="Click to view full-size poster"
-                        style={{
-                          display: 'block',
-                          cursor: 'zoom-in',
-                          borderRadius: '14px',
-                          overflow: 'hidden',
-                          border: `1px solid ${isDark ? '#28543A' : '#E2E8F0'}`,
-                          background: isDark ? '#17251D' : '#F8FAFC'
-                        }}
-                      >
-                        <img
-                          src={posterUrl}
-                          alt={`${contest.title} Poster`}
-                          style={{
-                            display: 'block',
-                            width: '100%',
-                            height: 'auto',
-                            maxWidth: '100%',
-                            objectFit: 'contain'
-                          }}
-                        />
-                      </a>
-                      <div style={{ textAlign: 'center', fontSize: '11px', color: '#94A3B8', marginTop: '6px' }}>
-                        Click on the poster to view it in full size.
+                        )}
                       </div>
-                    </div>
-                  )}
+                    );
+                  })()}
 
                   {/* CONTEST PERIOD */}
                   <div style={{
@@ -1362,6 +1491,62 @@ export default function EmployeeDashboardRedesigned() {
             </div>
           );
         })}
+
+        {/* Contest Poster Full-Size Lightbox */}
+        {contestZoomImage && (
+          <div
+            onClick={() => setContestZoomImage(null)}
+            style={{
+              position: 'fixed',
+              inset: 0,
+              zIndex: 100001,
+              background: 'rgba(2, 6, 23, 0.92)',
+              backdropFilter: 'blur(6px)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: '24px',
+              cursor: 'zoom-out'
+            }}
+          >
+            <button
+              type="button"
+              onClick={() => setContestZoomImage(null)}
+              aria-label="Close full size poster"
+              style={{
+                position: 'absolute',
+                top: '18px',
+                right: '18px',
+                width: '40px',
+                height: '40px',
+                borderRadius: '50%',
+                border: '1px solid rgba(255,255,255,0.25)',
+                background: 'rgba(15, 23, 42, 0.85)',
+                color: '#FFFFFF',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer'
+              }}
+            >
+              <FaTimes size={16} />
+            </button>
+            <img
+              src={contestZoomImage.url}
+              alt={contestZoomImage.title || 'Contest Poster'}
+              onClick={(e) => e.stopPropagation()}
+              style={{
+                maxWidth: '94vw',
+                maxHeight: '90vh',
+                objectFit: 'contain',
+                borderRadius: '14px',
+                border: '1px solid rgba(251, 191, 36, 0.35)',
+                boxShadow: '0 25px 70px rgba(0, 0, 0, 0.75)',
+                cursor: 'default'
+              }}
+            />
+          </div>
+        )}
 
         {/* Working Hours End Attendance Reminder Alert */}
         {shouldRemindCheckout && (

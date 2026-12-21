@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { ArrowLeft, ChevronDown, ChevronRight, FileSpreadsheet, Loader2, Search } from 'lucide-react';
 import api from '../../../services/api';
 import { useTheme, makeS } from '../../../contexts/ThemeContext';
@@ -14,7 +14,20 @@ const STATUS_LABELS = {
   missing_id: 'No Application ID',
   duplicate: 'Duplicate row',
   ambiguous: 'Bank no. on many apps',
+  wrong_bank: 'Wrong bank',
+  invalid_id: 'Invalid number',
+  not_credit_card: 'Not a credit card',
   failed: 'Failed'
+};
+
+// Bank-locked match modes → the bank they belong to.
+const MATCH_MODE_BANK = { sbi_application_number: 'SBI', axis_application_no: 'AXIS' };
+
+// What kind of file an upload was, for the uploads list.
+const uploadKindLabel = (u) => {
+  const bank = u.bank || MATCH_MODE_BANK[u.match_mode] || '';
+  const kind = u.match_mode === 'application_id' || !u.match_mode ? 'Application ID file' : 'Bank dump';
+  return bank ? `${bank} · ${kind}` : kind;
 };
 
 const formatDateTime = (v) => new Date(v).toLocaleString('en-IN', {
@@ -61,7 +74,7 @@ function UploadDetails({ uploadId, initialSearch }) {
     return () => { active = false; };
   }, [uploadId, status, search, page]);
 
-  const statusColor = (s) => (s === 'updated' ? C.green : s === 'failed' || s === 'ambiguous' ? C.red : s === 'no_change' ? C.textLight : C.gold);
+  const statusColor = (s) => (s === 'updated' ? C.green : ['failed', 'ambiguous', 'wrong_bank', 'invalid_id', 'not_credit_card'].includes(s) ? C.red : s === 'no_change' ? C.textLight : C.gold);
   const cell = { padding: '10px 12px', verticalAlign: 'top' };
 
   return (
@@ -133,6 +146,9 @@ export default function BulkUploadAuditLog() {
   const { C } = useTheme();
   const S = makeS(C);
   const navigate = useNavigate();
+  const location = useLocation();
+  // Opened from /admin/applications (Administrative Operator) or /super-admin/applications
+  const backPath = location.pathname.startsWith('/admin/') ? '/admin/applications' : '/super-admin/applications';
 
   const emptyFilters = { search: '', from_date: '', to_date: '' };
   const [form, setForm] = useState(emptyFilters);
@@ -178,7 +194,7 @@ export default function BulkUploadAuditLog() {
 
   return (
     <div style={{ fontFamily: 'Inter, sans-serif', paddingBottom: 80 }}>
-      <button type="button" onClick={() => navigate('/super-admin/applications')} style={{ background: 'none', border: 'none', padding: 0, marginBottom: 10, color: C.teal, fontSize: 13, fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6 }}>
+      <button type="button" onClick={() => navigate(backPath)} style={{ background: 'none', border: 'none', padding: 0, marginBottom: 10, color: C.teal, fontSize: 13, fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6 }}>
         <ArrowLeft size={16} /> Applications Tracking
       </button>
       <h2 style={{ fontSize: 24, fontWeight: 900, color: C.text, margin: 0 }}>Bulk Upload Audit Log</h2>
@@ -226,7 +242,7 @@ export default function BulkUploadAuditLog() {
                 {uploads.map((u) => {
                   const open = openId === u.id;
                   const n = u.counts || {};
-                  const others = (n.failed || 0) + (n.ambiguous || 0) + (n.duplicate || 0) + (n.missing_id || 0);
+                  const others = (n.failed || 0) + (n.ambiguous || 0) + (n.duplicate || 0) + (n.missing_id || 0) + (n.wrong_bank || 0) + (n.invalid_id || 0) + (n.not_credit_card || 0);
                   return (
                     <React.Fragment key={u.id}>
                       <tr onClick={() => setOpenId(open ? null : u.id)} style={{ borderTop: `1px solid ${C.border}`, cursor: 'pointer', background: open ? `${C.teal}0D` : 'transparent' }}>
@@ -243,7 +259,7 @@ export default function BulkUploadAuditLog() {
                         </td>
                         <td style={{ ...cell, wordBreak: 'break-word' }}>
                           <span style={{ display: 'flex', gap: 6 }}><FileSpreadsheet size={15} color={C.teal} style={{ flexShrink: 0, marginTop: 1 }} /> {u.file_name || '—'}</span>
-                          <div style={{ fontSize: 11.5, color: C.textLight }}>{u.match_mode === 'bank_reference' ? 'Bank dump' : 'Application ID file'}</div>
+                          <div style={{ fontSize: 11.5, color: C.textLight }}>{uploadKindLabel(u)}</div>
                         </td>
                         <td style={cell}>{n.total_rows ?? 0}</td>
                         <td style={{ ...cell, fontWeight: 800, color: C.green }}>{n.updated ?? 0}</td>

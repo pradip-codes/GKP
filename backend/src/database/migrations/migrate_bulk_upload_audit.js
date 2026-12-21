@@ -38,6 +38,9 @@ async function migrateBulkUploadAudit() {
       errors              JSONB NOT NULL DEFAULT '[]'::jsonb
     );
 
+    -- Which bank's dump the file was uploaded for (HDFC / SBI); NULL for older uploads.
+    ALTER TABLE application_bulk_uploads ADD COLUMN IF NOT EXISTS bank TEXT;
+
     CREATE INDEX IF NOT EXISTS idx_app_bulk_uploads_created ON application_bulk_uploads(created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_app_bulk_items_upload ON application_bulk_upload_items(upload_id, row_number);
     CREATE INDEX IF NOT EXISTS idx_app_bulk_items_app ON application_bulk_upload_items(application_id);

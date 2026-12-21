@@ -1,7 +1,97 @@
+const fs = require('fs');
+const path = require('path');
 const { query } = require('../../config/database');
-const { uploadToS3, getCloudFrontUrl } = require('../../services/aws/s3.service.js');
+const { uploadToS3, getCloudFrontUrl, getSignedDownloadUrl } = require('../../services/aws/s3.service.js');
 const { success, created, error, notFound } = require('../../utils/response/response');
 const logger = require('../../config/logger');
+
+const CONTEST_UPLOAD_DIR = path.join(__dirname, '../../../public/uploads/contests');
+
+async function saveContestBannerFile(file) {
+  if (!file) return { url: null, key: null };
+  if (process.env.AWS_S3_BUCKET) {
+    // Use public 'banners' S3 prefix (same as banner & bank banner modules) so CloudFront serves HTTP 200
+    const { url, key } = await uploadToS3(file.buffer, file.originalname, 'banners');
+    return { url, key };
+  }
+  await fs.promises.mkdir(CONTEST_UPLOAD_DIR, { recursive: true });
+  const ext = path.extname(file.originalname || '').toLowerCase() || '.png';
+  const filename = `${Date.now()}-${Math.round(Math.random() * 1e9)}${ext}`;
+  await fs.promises.writeFile(path.join(CONTEST_UPLOAD_DIR, filename), file.buffer);
+  return { url: `/uploads/contests/${filename}`, key: null };
+}
+
+function extractContestsS3Key(rawUrl, imageKey) {
+  const cleanKey = typeof imageKey === 'string' ? imageKey.replace(/^\/+/, '').split('?')[0] : '';
+  if (cleanKey.startsWith('contests/')) return cleanKey;
+  if (!rawUrl || typeof rawUrl !== 'string') return null;
+  if (rawUrl.includes('.cloudfront.net/')) {
+    const k = rawUrl.split('.cloudfront.net/')[1].split('?')[0].replace(/^\/+/, '');
+    if (k.startsWith('contests/')) return k;
+  }
+  if (rawUrl.includes('.amazonaws.com/')) {
+    const k = rawUrl.split('.amazonaws.com/')[1].split('?')[0].replace(/^\/+/, '');
+    if (k.startsWith('contests/')) return k;
+  }
+  return null;
+}
+
+async function resolveContestImageUrl(rawUrl, imageKey) {
+  const cfUrl = getCloudFrontUrl(rawUrl || imageKey);
+  if (!cfUrl) return null;
+  const privateContestKey = extractContestsS3Key(cfUrl, imageKey);
+  if (privateContestKey && process.env.AWS_S3_BUCKET) {
+    try {
+      return await getSignedDownloadUrl(privateContestKey, 3600);
+    } catch (err) {
+      logger.warn(`Failed to sign contest image key ${privateContestKey}: ${err.message}`);
+    }
+  }
+  return cfUrl;
+}
+
+function normalizeArrayField(val) {
+  if (Array.isArray(val)) return val;
+  if (typeof val === 'string') {
+    const trimmed = val.trim();
+    if (!trimmed || trimmed === '{}') return [];
+    if (trimmed.startsWith('{') && trimmed.endsWith('}')) {
+      return trimmed
+        .slice(1, -1)
+        .split(',')
+        .map((s) => s.trim().replace(/^"(.*)"$/, '$1'))
+        .filter(Boolean);
+    }
+    if (trimmed.startsWith('[')) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        if (Array.isArray(parsed)) return parsed;
+      } catch {}
+    }
+    return trimmed.split(',').map((s) => s.trim()).filter(Boolean);
+  }
+  return [];
+}
+
+async function formatContestRow(contest, bankNameMap, progress = undefined) {
+  const targetDepts = normalizeArrayField(contest.target_departments);
+  const targetBanks = normalizeArrayField(contest.target_banks);
+  const targetBankNames = targetBanks
+    .map((bid) => bankNameMap?.get(String(bid).toLowerCase()))
+    .filter(Boolean);
+  const resolvedImageUrl = await resolveContestImageUrl(contest.image_url, contest.image_key);
+  const out = {
+    ...contest,
+    target_departments: targetDepts,
+    target_banks: targetBanks,
+    target_bank_names: targetBankNames,
+    image_url: resolvedImageUrl
+  };
+  if (progress !== undefined) {
+    out.progress = progress;
+  }
+  return out;
+}
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -49,12 +139,32 @@ function isAdminUser(user) {
 
 /**
  * Resolve an employee's department and assigned bank IDs from:
- * - employees.department (fallback users.department)
+ * - employees.department (fallback users.department / req.user.department)
+ * - banks matched by department name / short_code (e.g. department = 'HDFC Bank')
  * - employee_bank_assignments
  * - employee_bonus_rules (status = 'ACTIVE')
  * - employee_task_commitments (bank_name matched against banks)
  */
-async function getEmployeeTargetingProfile(userId) {
+async function matchBankIdsByDepartment(department) {
+  const deptNorm = String(department || '').trim().toLowerCase();
+  if (!deptNorm) return [];
+  const { rows } = await query(
+    `SELECT id, name, short_code, to_jsonb(b)->>'code' AS code FROM banks b`
+  ).catch(() => ({ rows: [] }));
+  const matched = [];
+  for (const b of rows) {
+    if (!b.id) continue;
+    const candidates = [b.name, b.short_code, b.code]
+      .map((v) => String(v || '').trim().toLowerCase())
+      .filter(Boolean);
+    if (candidates.includes(deptNorm)) {
+      matched.push(String(b.id).toLowerCase());
+    }
+  }
+  return matched;
+}
+
+async function getEmployeeTargetingProfile(userId, fallbackDepartment = '') {
   if (!userId) return { employeeId: null, department: '', bankIds: [] };
   try {
     const { rows: [emp] } = await query(
@@ -68,14 +178,15 @@ async function getEmployeeTargetingProfile(userId) {
       [userId]
     );
 
-    let department = emp?.department || '';
+    let department = String(emp?.department || fallbackDepartment || '').trim();
     if (!emp) {
       const { rows: [uRow] } = await query(`SELECT department FROM users WHERE id = $1 LIMIT 1`, [userId]).catch(() => ({ rows: [] }));
-      department = String(uRow?.department || '').trim();
-      return { employeeId: null, department, bankIds: [] };
+      department = String(uRow?.department || fallbackDepartment || '').trim();
+      const deptBankIds = await matchBankIdsByDepartment(department);
+      return { employeeId: null, department, bankIds: deptBankIds };
     }
 
-    const [assignedRes, bonusRes, commitRes] = await Promise.all([
+    const [assignedRes, bonusRes, commitRes, deptBankIds] = await Promise.all([
       query(`SELECT bank_id FROM employee_bank_assignments WHERE employee_id = $1`, [emp.id]).catch(() => ({ rows: [] })),
       query(`SELECT bank_id FROM employee_bonus_rules WHERE employee_id = $1 AND status = 'ACTIVE'`, [emp.id]).catch(() => ({ rows: [] })),
       query(
@@ -88,17 +199,18 @@ async function getEmployeeTargetingProfile(userId) {
            AND c.bank_name IS NOT NULL
            AND TRIM(c.bank_name) <> ''`,
         [emp.id]
-      ).catch(() => ({ rows: [] }))
+      ).catch(() => ({ rows: [] })),
+      matchBankIdsByDepartment(department)
     ]);
 
-    const bankSet = new Set();
+    const bankSet = new Set(deptBankIds);
     for (const r of [...assignedRes.rows, ...bonusRes.rows, ...commitRes.rows]) {
       if (r.bank_id) bankSet.add(String(r.bank_id).toLowerCase());
     }
 
     return {
       employeeId: emp.id,
-      department: String(department).trim(),
+      department,
       bankIds: Array.from(bankSet)
     };
   } catch (err) {
@@ -108,12 +220,12 @@ async function getEmployeeTargetingProfile(userId) {
 }
 
 function isContestTargetedForEmployee(contest, profile) {
-  const targetDepts = Array.isArray(contest?.target_departments)
-    ? contest.target_departments.map((d) => String(d || '').trim().toLowerCase()).filter(Boolean)
-    : [];
-  const targetBanks = Array.isArray(contest?.target_banks)
-    ? contest.target_banks.map((b) => String(b || '').trim().toLowerCase()).filter(Boolean)
-    : [];
+  const targetDepts = normalizeArrayField(contest?.target_departments)
+    .map((d) => String(d || '').trim().toLowerCase())
+    .filter(Boolean);
+  const targetBanks = normalizeArrayField(contest?.target_banks)
+    .map((b) => String(b || '').trim().toLowerCase())
+    .filter(Boolean);
 
   const deptMatch = targetDepts.length === 0 || (
     Boolean(profile?.department) &&
@@ -218,8 +330,11 @@ const listContests = async (req, res, next) => {
     const { rows } = await query(sql, params);
 
     let filteredRows = rows;
-    if (req.user && !isAdminUser(req.user)) {
-      const profile = await getEmployeeTargetingProfile(req.user.id);
+    if (!req.user) {
+      filteredRows = rows.filter((c) => isContestTargetedForEmployee(c, { department: '', bankIds: [] }));
+    } else if (!isAdminUser(req.user)) {
+      const uid = req.user.id || req.user.userId;
+      const profile = await getEmployeeTargetingProfile(uid, req.user.department);
       filteredRows = rows.filter((c) => isContestTargetedForEmployee(c, profile));
     }
 
@@ -227,18 +342,7 @@ const listContests = async (req, res, next) => {
     const contestsWithProgress = await Promise.all(
       filteredRows.map(async (c) => {
         const progress = await getEmployeeProgress(employeeId, c);
-        const targetBankNames = (Array.isArray(c.target_banks) ? c.target_banks : [])
-          .map((bid) => bankNameMap.get(String(bid).toLowerCase()))
-          .filter(Boolean);
-        return {
-          ...c,
-          target_departments: Array.isArray(c.target_departments) ? c.target_departments : [],
-          target_banks: Array.isArray(c.target_banks) ? c.target_banks : [],
-          target_bank_names: targetBankNames,
-          image_url: getCloudFrontUrl(c.image_url),
-          poster_url: getCloudFrontUrl(c.poster_url),
-          progress
-        };
+        return formatContestRow(c, bankNameMap, progress);
       })
     );
 
@@ -258,27 +362,21 @@ const getContestById = async (req, res, next) => {
     if (rows.length === 0) return notFound(res, 'Contest not found');
 
     const contest = rows[0];
-    if (req.user && !isAdminUser(req.user)) {
-      const profile = await getEmployeeTargetingProfile(req.user.id);
+    if (!req.user) {
+      if (!isContestTargetedForEmployee(contest, { department: '', bankIds: [] })) {
+        return error(res, 'You are not eligible for this contest', 403);
+      }
+    } else if (!isAdminUser(req.user)) {
+      const uid = req.user.id || req.user.userId;
+      const profile = await getEmployeeTargetingProfile(uid, req.user.department);
       if (!isContestTargetedForEmployee(contest, profile)) {
         return error(res, 'You are not eligible for this contest', 403);
       }
     }
     const progress = await getEmployeeProgress(employeeId, contest);
     const bankNameMap = await getBankNameMap();
-    const targetBankNames = (Array.isArray(contest.target_banks) ? contest.target_banks : [])
-      .map((bid) => bankNameMap.get(String(bid).toLowerCase()))
-      .filter(Boolean);
 
-    return success(res, {
-      ...contest,
-      target_departments: Array.isArray(contest.target_departments) ? contest.target_departments : [],
-      target_banks: Array.isArray(contest.target_banks) ? contest.target_banks : [],
-      target_bank_names: targetBankNames,
-      image_url: getCloudFrontUrl(contest.image_url),
-      poster_url: getCloudFrontUrl(contest.poster_url),
-      progress
-    });
+    return success(res, await formatContestRow(contest, bankNameMap, progress));
   } catch (err) {
     next(err);
   }
@@ -288,7 +386,7 @@ const getContestById = async (req, res, next) => {
 // Fetch contests not yet acknowledged by the logged-in employee
 const listPendingContestAnnouncements = async (req, res, next) => {
   try {
-    const employeeId = req.user?.id;
+    const employeeId = req.user?.id || req.user?.userId;
 
     if (!employeeId) {
       return res.status(401).json({
@@ -320,23 +418,16 @@ const listPendingContestAnnouncements = async (req, res, next) => {
 
     let filteredRows = rows;
     if (!isAdminUser(req.user)) {
-      const profile = await getEmployeeTargetingProfile(employeeId);
+      const profile = await getEmployeeTargetingProfile(employeeId, req.user?.department);
       filteredRows = rows.filter((c) => isContestTargetedForEmployee(c, profile));
     }
 
     const bankNameMap = await getBankNameMap();
     const announcements = await Promise.all(
-      filteredRows.map(async (contest) => ({
-        ...contest,
-        target_departments: Array.isArray(contest.target_departments) ? contest.target_departments : [],
-        target_banks: Array.isArray(contest.target_banks) ? contest.target_banks : [],
-        target_bank_names: (Array.isArray(contest.target_banks) ? contest.target_banks : [])
-          .map((bid) => bankNameMap.get(String(bid).toLowerCase()))
-          .filter(Boolean),
-        image_url: getCloudFrontUrl(contest.image_url),
-        poster_url: getCloudFrontUrl(contest.poster_url),
-        progress: await getEmployeeProgress(employeeId, contest)
-      }))
+      filteredRows.map(async (contest) => {
+        const progress = await getEmployeeProgress(employeeId, contest);
+        return formatContestRow(contest, bankNameMap, progress);
+      })
     );
 
     return success(res, announcements);
@@ -350,7 +441,7 @@ const listPendingContestAnnouncements = async (req, res, next) => {
 // Save mandatory employee acknowledgement
 const acknowledgeContest = async (req, res, next) => {
   try {
-    const employeeId = req.user?.id;
+    const employeeId = req.user?.id || req.user?.userId;
     const { id } = req.params;
     const { viewed_confirmed, terms_accepted } = req.body;
 
@@ -423,20 +514,6 @@ const acknowledgeContest = async (req, res, next) => {
   }
 };
 
-async function uploadContestMedia(file, folder) {
-  if (!file) return null;
-  if (process.env.AWS_S3_BUCKET && file.buffer) {
-    return uploadToS3(file.buffer, file.originalname, folder);
-  }
-  if (file.filename) {
-    return { url: `/uploads/contests/${file.filename}`, key: null };
-  }
-  if (process.env.NODE_ENV === 'production' && !process.env.AWS_S3_BUCKET) {
-    throw new Error('AWS S3 is not configured for contest media upload in production');
-  }
-  return null;
-}
-
 // POST /contests - Create Contest (Admin/SuperAdmin)
 const createContest = async (req, res, next) => {
   try {
@@ -463,22 +540,13 @@ const createContest = async (req, res, next) => {
 
     let image_url = req.body.image_url;
     let image_key = null;
-    let poster_url = req.body.poster_url || null;
-    let poster_key = null;
 
-    const bannerFile = req.files?.banner?.[0] || req.file;
-    const posterFile = req.files?.poster?.[0];
-
-    const uploadedBanner = await uploadContestMedia(bannerFile, 'contests');
-    if (uploadedBanner) {
-      image_url = uploadedBanner.url;
-      image_key = uploadedBanner.key;
-    }
-
-    const uploadedPoster = await uploadContestMedia(posterFile, 'contests/posters');
-    if (uploadedPoster) {
-      poster_url = uploadedPoster.url;
-      poster_key = uploadedPoster.key;
+    if (req.file) {
+      const saved = await saveContestBannerFile(req.file);
+      if (saved.url) {
+        image_url = saved.url;
+        image_key = saved.key;
+      }
     }
 
     if (!image_url) {
@@ -487,11 +555,11 @@ const createContest = async (req, res, next) => {
 
     const { rows: [createdRow] } = await query(
       `INSERT INTO contests (
-        title, short_description, description, image_url, image_key, poster_url, poster_key,
+        title, short_description, description, image_url, image_key,
         contest_type, target_value, target_unit, reward_type, reward_value,
         start_date, end_date, department_id, eligible_employees, status, created_by,
         target_departments, target_banks
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19::text[], $20::uuid[])
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17::text[], $18::uuid[])
       RETURNING *`,
       [
         title,
@@ -499,8 +567,6 @@ const createContest = async (req, res, next) => {
         description || short_description || title,
         image_url,
         image_key,
-        poster_url,
-        poster_key,
         contest_type || 'credit_card',
         target_value ? parseFloat(target_value) : 50,
         target_unit || 'Approved Applications',
@@ -517,11 +583,8 @@ const createContest = async (req, res, next) => {
       ]
     );
 
-    return created(res, {
-      ...createdRow,
-      image_url: getCloudFrontUrl(createdRow.image_url),
-      poster_url: getCloudFrontUrl(createdRow.poster_url)
-    }, 'Contest created successfully');
+    const bankNameMap = await getBankNameMap();
+    return created(res, await formatContestRow(createdRow, bankNameMap), 'Contest created successfully');
   } catch (err) {
     next(err);
   }
@@ -561,22 +624,13 @@ const updateContest = async (req, res, next) => {
 
     let image_url = req.body.image_url || existing.image_url;
     let image_key = existing.image_key;
-    let poster_url = req.body.poster_url || existing.poster_url;
-    let poster_key = existing.poster_key;
 
-    const bannerFile = req.files?.banner?.[0] || req.file;
-    const posterFile = req.files?.poster?.[0];
-
-    const uploadedBanner = await uploadContestMedia(bannerFile, 'contests');
-    if (uploadedBanner) {
-      image_url = uploadedBanner.url;
-      image_key = uploadedBanner.key;
-    }
-
-    const uploadedPoster = await uploadContestMedia(posterFile, 'contests/posters');
-    if (uploadedPoster) {
-      poster_url = uploadedPoster.url;
-      poster_key = uploadedPoster.key;
+    if (req.file) {
+      const saved = await saveContestBannerFile(req.file);
+      if (saved.url) {
+        image_url = saved.url;
+        image_key = saved.key;
+      }
     }
 
     const { rows: [updatedRow] } = await query(
@@ -586,31 +640,27 @@ const updateContest = async (req, res, next) => {
         description = COALESCE($3, description),
         image_url = COALESCE($4, image_url),
         image_key = COALESCE($5, image_key),
-        poster_url = COALESCE($6, poster_url),
-        poster_key = COALESCE($7, poster_key),
-        contest_type = COALESCE($8, contest_type),
-        target_value = COALESCE($9, target_value),
-        target_unit = COALESCE($10, target_unit),
-        reward_type = COALESCE($11, reward_type),
-        reward_value = COALESCE($12, reward_value),
-        start_date = COALESCE($13, start_date),
-        end_date = COALESCE($14, end_date),
-        department_id = COALESCE($15, department_id),
-        eligible_employees = COALESCE($16, eligible_employees),
-        status = COALESCE($17, status),
-        updated_by = $18,
-        target_departments = $19::text[],
-        target_banks = $20::uuid[],
+        contest_type = COALESCE($6, contest_type),
+        target_value = COALESCE($7, target_value),
+        target_unit = COALESCE($8, target_unit),
+        reward_type = COALESCE($9, reward_type),
+        reward_value = COALESCE($10, reward_value),
+        start_date = COALESCE($11, start_date),
+        end_date = COALESCE($12, end_date),
+        department_id = COALESCE($13, department_id),
+        eligible_employees = COALESCE($14, eligible_employees),
+        status = COALESCE($15, status),
+        updated_by = $16,
+        target_departments = $17::text[],
+        target_banks = $18::uuid[],
         updated_at = NOW()
-      WHERE id = $21 RETURNING *`,
+      WHERE id = $19 RETURNING *`,
       [
         title,
         short_description,
         description,
         image_url,
         image_key,
-        poster_url,
-        poster_key,
         contest_type,
         target_value ? parseFloat(target_value) : existing.target_value,
         target_unit,
@@ -628,11 +678,8 @@ const updateContest = async (req, res, next) => {
       ]
     );
 
-    return success(res, {
-      ...updatedRow,
-      image_url: getCloudFrontUrl(updatedRow.image_url),
-      poster_url: getCloudFrontUrl(updatedRow.poster_url)
-    }, 'Contest updated successfully');
+    const bankNameMap = await getBankNameMap();
+    return success(res, await formatContestRow(updatedRow, bankNameMap), 'Contest updated successfully');
   } catch (err) {
     next(err);
   }

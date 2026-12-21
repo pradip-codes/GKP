@@ -19,26 +19,35 @@ import {
   normalizeDocumentType, 
   isVideoDocument, 
   isBankDocument, 
-  isFaceBiometricDocument,
-  isAadhaarDocument,
-  isPanDocument
+  isFaceBiometricDocument 
 } from '../../../constants/documentTypes';
-
-// Documents collected in the employee onboarding KYC process. The employee
-// details drawer shows only these (the face reference has its own tab).
-const KYC_TRACKED_DOCS = [
-  { key: 'pan', name: 'PAN Card' },
-  { key: 'aadhaar', name: 'Aadhaar Card' },
-  { key: 'bank', name: 'Bank Account Proof' },
-  { key: 'terms_video', name: 'Terms Agreement Video (Video KYC)' }
-];
-
-const isKycDocumentType = (type) =>
-  isPanDocument(type) || isAadhaarDocument(type) || isBankDocument(type) ||
-  isVideoDocument(type) || isFaceBiometricDocument(type);
 
 const EmployeeReferralManagement = lazy(() => import('../../referrals/EmployeeReferralManagement'));
 const HRPayslipRequests = lazy(() => import('../../hr/HRPayslipRequests'));
+
+// 'YYYY-MM-DD' in local time (toISOString would shift the date to UTC).
+const toLocalDateInput = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+const formatRuleDate = (value) => {
+  if (!value) return '-';
+  const d = new Date(value);
+  return Number.isNaN(d.getTime())
+    ? String(value).slice(0, 10)
+    : d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+};
+
+const getDefaultBankRuleForm = () => {
+  const now = new Date();
+  return {
+    bank_id: '',
+    target_type: 'FIXED',
+    fixed_target: '40',
+    salary_divisor: '1000',
+    bonus_per_card: '200',
+    effective_from: toLocalDateInput(new Date(now.getFullYear(), now.getMonth(), 1)),
+    effective_to: toLocalDateInput(new Date(now.getFullYear(), now.getMonth() + 1, 0))
+  };
+};
 
 export default function EmployeeManagement() {
   const { C } = useTheme();
@@ -863,6 +872,14 @@ Generated On        : ${new Date().toLocaleString()}
     bonus_per_card: '500'
   });
 
+  // Bank-wise Incentive Rules (shared rule per bank for all assigned employees)
+  const [bankRuleModalOpen, setBankRuleModalOpen] = useState(false);
+  const [bankRulesList, setBankRulesList] = useState([]);
+  const [loadingBankRules, setLoadingBankRules] = useState(false);
+  const [savingBankRule, setSavingBankRule] = useState(false);
+  const [bankRuleBanksList, setBankRuleBanksList] = useState([]);
+  const [bankRuleForm, setBankRuleForm] = useState(() => getDefaultBankRuleForm());
+
   // Create Employee Form
   const [createForm, setCreateForm] = useState({
     full_name: '',
@@ -1628,6 +1645,74 @@ Generated On        : ${new Date().toLocaleString()}
       }
     } catch (err) {
       alert(err.response?.data?.message || 'Failed to delete bonus rule');
+    }
+  };
+
+  // ── Bank-wise Incentive Rule Handlers ──
+  const fetchBankIncentiveRules = async () => {
+    setLoadingBankRules(true);
+    try {
+      const res = await api.get('/employees/bank-incentive-rules');
+      setBankRulesList(res.data?.success ? (res.data.data || []) : []);
+    } catch (err) {
+      console.error('Failed to fetch bank incentive rules:', err);
+      setBankRulesList([]);
+    } finally {
+      setLoadingBankRules(false);
+    }
+  };
+
+  const fetchBankRuleBanks = async () => {
+    try {
+      const res = await api.get('/banks/active');
+      setBankRuleBanksList(Array.isArray(res.data?.data) ? res.data.data : []);
+    } catch (err) {
+      console.error('Failed to load active banks:', err);
+      setBankRuleBanksList([]);
+    }
+  };
+
+  const openBankRuleModal = () => {
+    setBankRuleForm(getDefaultBankRuleForm());
+    setBankRuleModalOpen(true);
+    fetchBankIncentiveRules();
+    fetchBankRuleBanks();
+  };
+
+  const handleSaveBankIncentiveRule = async (e) => {
+    e.preventDefault();
+    if (
+      !bankRuleForm.bank_id ||
+      !bankRuleForm.effective_from ||
+      !bankRuleForm.effective_to ||
+      bankRuleForm.bonus_per_card === '' ||
+      Number(bankRuleForm.bonus_per_card) < 0 ||
+      (bankRuleForm.target_type === 'FIXED' && !(Number(bankRuleForm.fixed_target) > 0)) ||
+      (bankRuleForm.target_type === 'SALARY_BASED' && !(Number(bankRuleForm.salary_divisor) > 0))
+    ) {
+      alert('Please complete all required bank incentive settings.');
+      return;
+    }
+    if (bankRuleForm.effective_to < bankRuleForm.effective_from) {
+      alert('Effective To date cannot be before Effective From date.');
+      return;
+    }
+    setSavingBankRule(true);
+    try {
+      const res = await api.post('/employees/bank-incentive-rules', {
+        ...bankRuleForm,
+        fixed_target: Number(bankRuleForm.fixed_target || 0),
+        salary_divisor: Number(bankRuleForm.salary_divisor || 1000),
+        bonus_per_card: Number(bankRuleForm.bonus_per_card)
+      });
+      if (res.data?.success) {
+        alert(res.data.message || 'Bank incentive rule saved successfully.');
+        fetchBankIncentiveRules();
+      }
+    } catch (err) {
+      alert(err.response?.data?.message || 'Failed to save bank incentive rule.');
+    } finally {
+      setSavingBankRule(false);
     }
   };
 
@@ -4328,16 +4413,27 @@ Generated On        : ${new Date().toLocaleString()}
                     Assign monthly targets & card bonus rates across employees and departments
                   </div>
                 </div>
-                <button 
-                  onClick={() => openBonusModal()} 
-                  style={{ 
-                    background: C.teal, color: '#fff', border: 'none', padding: '10px 20px', 
+                <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+                <button
+                  onClick={openBankRuleModal}
+                  style={{
+                    background: C.bgSecondary, color: C.text, border: `1px solid ${C.border}`, padding: '10px 20px',
+                    borderRadius: '10px', fontWeight: 800, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px'
+                  }}
+                >
+                  <FaUniversity style={{ color: C.teal }} /> Bank-wise Incentive Rules
+                </button>
+                <button
+                  onClick={() => openBonusModal()}
+                  style={{
+                    background: C.teal, color: '#fff', border: 'none', padding: '10px 20px',
                     borderRadius: '10px', fontWeight: 800, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px',
-                    boxShadow: '0 4px 12px rgba(13, 148, 136, 0.25)' 
+                    boxShadow: '0 4px 12px rgba(13, 148, 136, 0.25)'
                   }}
                 >
                   <FaPlus /> Create Bonus Target
                 </button>
+                </div>
               </div>
 
               {/* Month Selector & Search Filter Bar */}
@@ -5162,8 +5258,6 @@ Generated On        : ${new Date().toLocaleString()}
                       const seenTypes = new Set();
                       (emp360Data.documents || []).forEach(doc => {
                         const typeKey = (doc.document_type || '').toLowerCase().trim();
-                        // Only documents collected in the employee KYC process.
-                        if (!isKycDocumentType(typeKey)) return;
                         if (typeKey && !seenTypes.has(typeKey)) {
                           seenTypes.add(typeKey);
                           uniqueDocs.push(doc);
@@ -5987,6 +6081,209 @@ Generated On        : ${new Date().toLocaleString()}
                 <button onClick={() => setDeptModalEmp(null)} style={{ background: C.bgSecondary, border: `1px solid ${C.border}`, color: C.text, padding: '10px 20px', borderRadius: '10px', fontWeight: 700, cursor: 'pointer' }}>Cancel</button>
               </div>
 
+            </div>
+          </div>
+        )}
+
+        {/* ── MODAL: Bank-wise Incentive Management ── */}
+        {bankRuleModalOpen && (
+          <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }}>
+            <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '24px', width: '100%', maxWidth: '850px', padding: '24px', maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 20px 40px rgba(0,0,0,0.25)' }}>
+
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '20px', borderBottom: `1px solid ${C.border}`, paddingBottom: '14px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                  <div style={{ width: '42px', height: '42px', borderRadius: '12px', background: '#F59E0B20', color: '#D97706', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '20px' }}>
+                    <FaCoins />
+                  </div>
+                  <div>
+                    <h3 style={{ fontSize: '18px', fontWeight: 900, margin: 0, color: C.text }}>Bank-wise Incentive Management</h3>
+                    <div style={{ fontSize: '12px', color: C.textMid, fontWeight: 700 }}>
+                      Configure monthly bank targets and incentive rates for all assigned employees.
+                    </div>
+                  </div>
+                </div>
+                <button onClick={() => setBankRuleModalOpen(false)} style={{ background: C.bgSecondary, border: `1px solid ${C.border}`, borderRadius: '50%', width: '32px', height: '32px', cursor: 'pointer', color: C.textMid, fontWeight: 900 }}>✕</button>
+              </div>
+
+              {/* Bank-wise Rule Configuration */}
+              <form onSubmit={handleSaveBankIncentiveRule} style={{ background: C.bgSecondary, border: `1px solid ${C.border}`, borderRadius: '16px', padding: '20px', marginBottom: '24px' }}>
+                <div style={{ fontSize: '14px', fontWeight: 900, color: C.text, marginBottom: '14px' }}>
+                  <FaBullseye style={{ color: C.teal, marginRight: '8px' }} />
+                  Configure Monthly Bank Incentive
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '14px' }}>
+                  <div>
+                    <label style={{ fontSize: '12px', fontWeight: 800, color: C.textMid }}>Select Bank *</label>
+                    <select
+                      value={bankRuleForm.bank_id}
+                      onChange={e => setBankRuleForm(prev => ({ ...prev, bank_id: e.target.value }))}
+                      required
+                      style={{ width: '100%', padding: '10px', marginTop: '6px', background: C.card, border: `1px solid ${C.border}`, borderRadius: '9px', color: C.text }}
+                    >
+                      <option value="">{bankRuleBanksList.length ? 'Select Bank' : 'Loading banks...'}</option>
+                      {bankRuleBanksList.map(bank => (
+                        <option key={bank.id} value={bank.id}>{bank.bank_name || bank.name}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label style={{ fontSize: '12px', fontWeight: 800, color: C.textMid }}>Target Type *</label>
+                    <select
+                      value={bankRuleForm.target_type}
+                      onChange={e => setBankRuleForm(prev => ({ ...prev, target_type: e.target.value }))}
+                      style={{ width: '100%', padding: '10px', marginTop: '6px', background: C.card, border: `1px solid ${C.border}`, borderRadius: '9px', color: C.text }}
+                    >
+                      <option value="FIXED">Fixed Monthly Target</option>
+                      <option value="SALARY_BASED">Based on Monthly Gross Salary</option>
+                    </select>
+                  </div>
+
+                  {bankRuleForm.target_type === 'FIXED' ? (
+                    <div>
+                      <label style={{ fontSize: '12px', fontWeight: 800, color: C.textMid }}>Monthly Target (Cards) *</label>
+                      <input
+                        type="number"
+                        min="1"
+                        value={bankRuleForm.fixed_target}
+                        onChange={e => setBankRuleForm(prev => ({ ...prev, fixed_target: e.target.value }))}
+                        required
+                        style={{ width: '100%', padding: '10px', marginTop: '6px', background: C.card, border: `1px solid ${C.border}`, borderRadius: '9px', color: C.text }}
+                      />
+                    </div>
+                  ) : (
+                    <div>
+                      <label style={{ fontSize: '12px', fontWeight: 800, color: C.textMid }}>Salary Divisor *</label>
+                      <input
+                        type="number"
+                        min="1"
+                        value={bankRuleForm.salary_divisor}
+                        onChange={e => setBankRuleForm(prev => ({ ...prev, salary_divisor: e.target.value }))}
+                        required
+                        style={{ width: '100%', padding: '10px', marginTop: '6px', background: C.card, border: `1px solid ${C.border}`, borderRadius: '9px', color: C.text }}
+                      />
+                      <div style={{ fontSize: '11px', color: C.textMid, marginTop: '4px' }}>
+                        Target = Monthly Gross Salary ÷ Divisor
+                      </div>
+                    </div>
+                  )}
+
+                  <div>
+                    <label style={{ fontSize: '12px', fontWeight: 800, color: C.textMid }}>Incentive Per Extra Card (₹) *</label>
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={bankRuleForm.bonus_per_card}
+                      onChange={e => setBankRuleForm(prev => ({ ...prev, bonus_per_card: e.target.value }))}
+                      required
+                      style={{ width: '100%', padding: '10px', marginTop: '6px', background: C.card, border: `1px solid ${C.border}`, borderRadius: '9px', color: C.text }}
+                    />
+                  </div>
+
+                  <div>
+                    <label style={{ fontSize: '12px', fontWeight: 800, color: C.textMid }}>Effective From *</label>
+                    <input
+                      type="date"
+                      value={bankRuleForm.effective_from}
+                      onChange={e => setBankRuleForm(prev => ({ ...prev, effective_from: e.target.value }))}
+                      required
+                      style={{ width: '100%', padding: '10px', marginTop: '6px', background: C.card, border: `1px solid ${C.border}`, borderRadius: '9px', color: C.text }}
+                    />
+                  </div>
+
+                  <div>
+                    <label style={{ fontSize: '12px', fontWeight: 800, color: C.textMid }}>Effective To *</label>
+                    <input
+                      type="date"
+                      value={bankRuleForm.effective_to}
+                      onChange={e => setBankRuleForm(prev => ({ ...prev, effective_to: e.target.value }))}
+                      required
+                      style={{ width: '100%', padding: '10px', marginTop: '6px', background: C.card, border: `1px solid ${C.border}`, borderRadius: '9px', color: C.text }}
+                    />
+                  </div>
+                </div>
+
+                <div style={{ marginTop: '14px', padding: '12px', background: C.card, borderRadius: '10px', color: C.textMid, fontSize: '12px' }}>
+                  <strong style={{ color: C.text }}>Rule preview:</strong>{' '}
+                  {bankRuleForm.target_type === 'FIXED'
+                    ? `First ${bankRuleForm.fixed_target || 0} qualifying approved cards are the target (₹0).`
+                    : `Target is each employee's active monthly gross salary divided by ${bankRuleForm.salary_divisor || 1000}.`
+                  }{' '}
+                  Each qualifying card above the target earns ₹{Number(bankRuleForm.bonus_per_card || 0).toLocaleString('en-IN')}.
+                  {' '}Applies only to employees assigned to this bank; a card qualifies when it is APPROVED and App File Generated is Yes.
+                </div>
+
+                <div style={{ textAlign: 'right', marginTop: '16px' }}>
+                  <button
+                    type="submit"
+                    disabled={savingBankRule}
+                    style={{ background: C.teal, color: '#fff', border: 'none', padding: '11px 24px', borderRadius: '10px', fontWeight: 800, cursor: savingBankRule ? 'not-allowed' : 'pointer' }}
+                  >
+                    {savingBankRule ? 'Saving...' : 'Save Bank Incentive Rule'}
+                  </button>
+                </div>
+              </form>
+
+              {/* Configured Bank Rules */}
+              <div>
+                <h4 style={{ fontSize: '15px', fontWeight: 900, color: C.text, marginBottom: '12px' }}>
+                  Configured Bank Incentive Rules
+                </h4>
+
+                {loadingBankRules ? (
+                  <div style={{ padding: '24px', textAlign: 'center', color: C.textMid }}>
+                    Loading bank rules...
+                  </div>
+                ) : bankRulesList.length === 0 ? (
+                  <div style={{ padding: '24px', textAlign: 'center', color: C.textMid, background: C.bgSecondary, borderRadius: '12px' }}>
+                    No bank incentive rules configured yet.
+                  </div>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                    {bankRulesList.map(rule => (
+                      <div key={rule.id} style={{ background: C.bgSecondary, border: `1px solid ${C.border}`, borderRadius: '12px', padding: '15px' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+                          <strong style={{ color: C.text, fontSize: '14px' }}>{rule.bank_name}</strong>
+                          <span style={{ color: '#10B981', background: '#10B98115', borderRadius: '8px', padding: '4px 9px', fontSize: '11px', fontWeight: 800 }}>
+                            {rule.status}
+                          </span>
+                        </div>
+
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(145px, 1fr))', gap: '12px', marginTop: '12px', fontSize: '12px', color: C.textMid }}>
+                          <div>
+                            Target Type<br />
+                            <strong style={{ color: C.text }}>
+                              {rule.target_type === 'SALARY_BASED' ? 'Salary Based' : 'Fixed'}
+                            </strong>
+                          </div>
+                          <div>
+                            Monthly Target<br />
+                            <strong style={{ color: C.text }}>
+                              {rule.target_type === 'SALARY_BASED'
+                                ? `Gross ÷ ${Number(rule.salary_divisor).toLocaleString('en-IN')}`
+                                : `${rule.fixed_target} Cards`}
+                            </strong>
+                          </div>
+                          <div>
+                            Incentive Rate<br />
+                            <strong style={{ color: C.text }}>
+                              ₹{Number(rule.bonus_per_card || 0).toLocaleString('en-IN')} / card
+                            </strong>
+                          </div>
+                          <div>
+                            Effective Period<br />
+                            <strong style={{ color: C.text }}>
+                              {formatRuleDate(rule.effective_from)} – {formatRuleDate(rule.effective_to)}
+                            </strong>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         )}
@@ -7411,12 +7708,22 @@ Generated On        : ${new Date().toLocaleString()}
                           <FaFileAlt style={{ color: C.teal }} /> Required Documents Inspection
                         </span>
                         <span style={{ fontSize: '11.5px', color: C.teal, fontWeight: 900, background: `${C.teal}15`, padding: '3px 10px', borderRadius: '12px' }}>
-                          {KYC_TRACKED_DOCS.length} KYC Documents
+                          9 Tracked Documents
                         </span>
                       </div>
 
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                        {KYC_TRACKED_DOCS.map((docItem) => {
+                        {[
+                          { key: 'aadhaar', name: 'Aadhaar Card (Front & Back)' },
+                          { key: 'pan', name: 'PAN Card' },
+                          { key: 'bank', name: 'Bank Passbook / Cheque' },
+                          { key: 'photo', name: 'Profile Photograph' },
+                          { key: 'offer_letter', name: 'Signed Offer Letter' },
+                          { key: 'resume', name: 'Resume / Curriculum Vitae' },
+                          { key: 'education_certificate', name: 'Highest Education Certificate' },
+                          { key: 'experience_letter', name: 'Experience / Relieving Letter' },
+                          { key: 'terms_video', name: 'Terms Agreement Video Declaration' }
+                        ].map((docItem) => {
                           const docInfo = docStatuses[docItem.key] || { status: 'Not Uploaded', reason: '', url: null };
                           const isRejectingThis = rejectingDocKey === docItem.key;
                           const statusUpper = (docInfo.status || 'Not Uploaded').toUpperCase();

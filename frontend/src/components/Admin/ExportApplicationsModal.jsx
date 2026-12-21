@@ -3,6 +3,53 @@ import { useTheme } from '../../contexts/ThemeContext';
 import { useAuthStore } from '../../app/store/authStore';
 import { Download, Calendar, Filter, X, Check, FileText, Clock, History, CalendarDays, BarChart2, Edit3, Globe } from 'lucide-react';
 import api from '../../services/api';
+import { HDFC_DUMP_FIELDS, resolveDumpValues, formatDateTime as formatDumpDateTime } from './HdfcBankDumpDetails';
+import { SBI_DUMP_FIELDS, formatSbiDumpValue } from './SbiBankDumpDetails';
+import { AXIS_DUMP_FIELDS, formatAxisDumpValue } from './AxisBankDumpDetails';
+import { HDFC_DECLINE_CODES, CURING_DESIGNATIONS } from '../../constants/hdfcDeclineCodes';
+
+// ── Curable Operator export (Physical / Digital; Email Curable codes are Digital) ──
+// Code key: upper case, leading zeros removed, so Excel-trimmed "6A" / "08" match "06A" / "8".
+const curableCodeKey = (code) => String(code ?? '').trim().toUpperCase().replace(/^0+/, '');
+const codeKeysFor = (designation) => new Set(HDFC_DECLINE_CODES.filter(c => c.designation === designation).map(c => curableCodeKey(c.code)));
+const PHYSICAL_CODES = codeKeysFor(CURING_DESIGNATIONS.PHYSICAL_CURABLE); // 27 system codes
+const DIGITAL_CODES = codeKeysFor(CURING_DESIGNATIONS.DIGITAL_CURABLE);   // 25 system codes (incl. former Email Curable)
+const CURABLE_EXPORT_APPROVED_STATES = ['approve', 'approved', 'super_admin_approved', 'sanctioned', 'disbursed', 'commission_released', 'commission_received'];
+const EMPTY_CODE_VALUES = ['', 'NA', 'N/A', 'NONE', 'NULL'];
+// DECLINE_CODE: HDFC dump value, then the application, then the Final form (never primary_decline_code).
+const curableExportDeclineCode = (app) => [
+  app?.hdfc_dump?.decline_code,
+  app?.decline_code,
+  app?.physical_details?.decline_code
+].map(v => String(v ?? '').trim().toUpperCase()).find(v => !EMPTY_CODE_VALUES.includes(v)) || '';
+const isCurableExportApproved = (app) => [
+  app?.status,
+  app?.final_status,
+  app?.final_card_approve_status,
+  app?.hdfc_dump?.final_decision,
+  app?.physical_details?.final_status
+].some(v => CURABLE_EXPORT_APPROVED_STATES.includes(String(v ?? '').trim().toLowerCase().replace(/\s+/g, '_')));
+const isCurableExportRow = (app, teamCodes) => {
+  if (isCurableExportApproved(app)) return false;
+  const code = curableExportDeclineCode(app);
+  return code !== '' && teamCodes.has(curableCodeKey(code));
+};
+
+// KYC Operator exports only these CURRENT STAGE values (letters/digits only, lower case):
+// "Pending for Bio KYC" / "Pending for Biokyc", "Pending for VKYC/SVKYC" / "Pending for VKYC / SVKYC", "EMAIL_VAL".
+const KYC_EXPORT_STAGE_KEYS = ['pendingforbiokyc', 'pendingforvkycsvkyc', 'emailval'];
+const stageKey = (v) => String(v ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
+// CURRENT STAGE: HDFC dump value first, then the Final form's in_process_stage.
+const isKycExportStageApp = (app) => {
+  const value = [
+    app?.hdfc_dump?.CURRENT_STAGE,
+    app?.hdfc_dump?.current_stage,
+    app?.current_stage,
+    app?.in_process_stage,
+    app?.physical_details?.in_process_stage
+  ].find((v) => stageKey(v) !== '');
+  return KYC_EXPORT_STAGE_KEYS.includes(stageKey(value));
+};
 
 export default function ExportApplicationsModal({ isOpen, onClose, defaultApplications = [], initialBank = 'all', banksList = [], selectedIds = null }) {
   // "Export Selected": when the parent passes the ids ticked in the table, the
@@ -22,6 +69,8 @@ export default function ExportApplicationsModal({ isOpen, onClose, defaultApplic
   const user = useAuthStore((state) => state.user);
   const userRole = (user?.role || user?.user_role || '').toUpperCase();
   const userDesignation = (user?.designation || '').toUpperCase();
+  // Same KYC Operator check as ManageApplications.jsx
+  const isKycOperatorUser = ['KYC OPERATOR', 'KYC_OPERATOR'].includes(userDesignation) || ['KYC OPERATOR', 'KYC_OPERATOR'].includes(userRole);
   // Privacy: exports mask mobile & PAN to last 4 digits for all roles EXCEPT SUPER_ADMIN panel
   const isSuperAdminExport = ['SUPER_ADMIN', 'SUPERADMIN'].includes(userRole) ||
     (typeof window !== 'undefined' && window.location.pathname.startsWith('/super-admin'));
@@ -48,6 +97,8 @@ export default function ExportApplicationsModal({ isOpen, onClose, defaultApplic
   const [fromDate, setFromDate] = useState(getTodayStr());
   const [toDate, setToDate] = useState(getTodayStr());
   const [statusFilter, setStatusFilter] = useState('all');
+  // HDFC dump export: append the HDFC bank dump fields (same values as "Form 2: Remark")
+  const [includeBankDumpCols, setIncludeBankDumpCols] = useState(true);
   const KNOWN_HDFC_UUIDS = [
     'f0b5742d-f04d-4a91-b162-6009ddf6e345',
     '1eacfa67-1187-48c7-adde-8a6edcfe9969'
@@ -108,6 +159,12 @@ export default function ExportApplicationsModal({ isOpen, onClose, defaultApplic
   const isHdfcCurableOperator = ['PHYSICAL CURABLE', 'PHYSICAL_CURABLE', 'DIGITAL CURABLE', 'DIGITAL_CURABLE', 'EMAIL CURABLE', 'EMAIL_CURABLE'].some(r =>
     userRole.includes(r) || userDesignation.includes(r)
   );
+  // Team for the curable export filter: Physical, else Digital (Email Curable = Digital)
+  const curableExportCodes = ['PHYSICAL CURABLE', 'PHYSICAL_CURABLE'].some(r => userRole.includes(r) || userDesignation.includes(r))
+    ? PHYSICAL_CODES
+    : (['DIGITAL CURABLE', 'DIGITAL_CURABLE', 'EMAIL CURABLE', 'EMAIL_CURABLE'].some(r => userRole.includes(r) || userDesignation.includes(r))
+      ? DIGITAL_CODES
+      : null);
   const isCardActivationOperator = ['CARD ACTIVATION', 'CARD_ACTIVATION', 'CARD ACTIVATION OPERATOR', 'CARD_ACTIVATION_OPERATOR'].some(r =>
     userRole.includes(r) || userDesignation.includes(r)
   );
@@ -457,6 +514,29 @@ export default function ExportApplicationsModal({ isOpen, onClose, defaultApplic
         }
       }
 
+      // KYC Operator export: only CURRENT STAGE Pending for Bio KYC / Pending for VKYC/SVKYC / EMAIL_VAL
+      if (isKycOperatorUser && filtered.length > 0) {
+        filtered = filtered.filter(isKycExportStageApp);
+        if (filtered.length === 0) {
+          alert('No applications with Current Stage "Pending for Bio KYC", "Pending for VKYC / SVKYC" or "EMAIL_VAL" found for the selected filters.');
+          setExporting(false);
+          return;
+        }
+      }
+
+      // Curable Operator export (also "Export Selected"): never approved cases, and only rows whose
+      // DECLINE_CODE is one of the operator's system curable codes (27 Physical / 25 Digital).
+      if (curableExportCodes) {
+        const hadRows = filtered.length > 0;
+        filtered = filtered.filter(app => isCurableExportRow(app, curableExportCodes));
+        if (hadRows && filtered.length === 0) {
+          const teamLabel = curableExportCodes === PHYSICAL_CODES ? 'Physical Curable' : 'Digital Curable';
+          alert(`No applications to export: none of the selected applications are open (not approved) with a ${teamLabel} decline code.`);
+          setExporting(false);
+          return;
+        }
+      }
+
       if (filtered.length === 0) {
         const bankNameNotice = isMultiBank ? selectedBankObjs.map(b => b.name).join(', ') : (selectedBankObj?.name || (bankFilter !== 'all' ? bankFilter.toUpperCase() : ''));
         alert(`No applications found${bankNameNotice ? ` for ${bankNameNotice}` : ''} for the selected period (${period === 'custom' ? `${fromDate} to ${toDate}` : period}).`);
@@ -727,6 +807,23 @@ export default function ExportApplicationsModal({ isOpen, onClose, defaultApplic
         { header: 'VKYC Calling Remark', getVal: a => pickCleanDumpVal(a.vkyc_calling_remark, a.physical_details?.vkyc_calling_remark) }
       ];
 
+      // HDFC bank dump fields, in the bank file's order and names. Values come from the same
+      // resolveDumpValues + formatting as "Form 2: Remark", so the file shows what the form shows.
+      const dumpValuesCache = new WeakMap();
+      const dumpValuesOf = (a) => {
+        if (!a || typeof a !== 'object') return {};
+        if (!dumpValuesCache.has(a)) dumpValuesCache.set(a, resolveDumpValues(a));
+        return dumpValuesCache.get(a);
+      };
+      const HDFC_BANK_DUMP_COL_DEFS = HDFC_DUMP_FIELDS.map(([key, label, type]) => ({
+        header: label,
+        getVal: a => {
+          const raw = dumpValuesOf(a)[key];
+          if (raw == null || String(raw).trim() === '') return 'NA';
+          return type === 'datetime' ? formatDumpDateTime(raw) : String(raw).trim();
+        }
+      }));
+
       // ── Bank-wise columns: each selected bank gets the fields of its own
       //    "Application Remark & Stage Tracking" form and "Final" form (same fields as AdminDocumentVerificationModal) ──
       const pickField = (a, ...keys) => {
@@ -742,6 +839,7 @@ export default function ExportApplicationsModal({ isOpen, onClose, defaultApplic
         if (t.includes('sbi') || t.includes('state bank') || t.includes('e7c2c604-139d-4fcf-a87c-695633535a02')) return 'sbi';
         if ((t.includes('tata') && t.includes('hdfc')) || t.includes('1eacfa67-1187-48c7-adde-8a6edcfe9969')) return 'tata_hdfc';
         if (b?.isHdfc || t.includes('hdfc')) return 'hdfc';
+        if (t.includes('axis')) return 'axis';
         return 'other';
       };
       const appFamilyOf = (a) => {
@@ -750,6 +848,7 @@ export default function ExportApplicationsModal({ isOpen, onClose, defaultApplic
         if (bId === 'e7c2c604-139d-4fcf-a87c-695633535a02' || t.includes('sbi') || t.includes('state bank')) return 'sbi';
         if (bId === '1eacfa67-1187-48c7-adde-8a6edcfe9969' || (t.includes('tata') && t.includes('hdfc'))) return 'tata_hdfc';
         if (bId === 'f0b5742d-f04d-4a91-b162-6009ddf6e345' || (t.includes('hdfc') && !t.includes('ergo'))) return 'hdfc';
+        if (t.includes('axis')) return 'axis';
         return 'other';
       };
       const finalStatusOf = (a) => pickField(a, 'final_card_approve_status', 'final_status');
@@ -823,6 +922,8 @@ export default function ExportApplicationsModal({ isOpen, onClose, defaultApplic
           ],
         },
       };
+      // Axis Bank uses the general bank form (same Remark / Final fields); it is its own family for the Axis dump columns
+      BANK_FORM_FIELDS.axis = BANK_FORM_FIELDS.other;
 
       const buildBankWiseColDefs = (banks) => {
         const base = colDefs.slice(0, 13); // Application No … Status (common identity columns)
@@ -830,14 +931,19 @@ export default function ExportApplicationsModal({ isOpen, onClose, defaultApplic
         const seenGroups = new Set();
         banks.forEach(b => {
           const fam = bankFamilyOf(b);
-          // SBI / HDFC / Tata HDFC have one shared form each; other banks get a group per bank
+          // SBI / HDFC / Tata HDFC / Axis have one shared form each; other banks get a group per bank
           const groupKey = fam === 'other' ? `other:${b.id}` : fam;
           if (seenGroups.has(groupKey)) return;
           seenGroups.add(groupKey);
-          const label = fam === 'sbi' ? 'SBI' : fam === 'hdfc' ? 'HDFC' : fam === 'tata_hdfc' ? 'TATA HDFC' : (b.code || b.name);
+          const label = fam === 'sbi' ? 'SBI' : fam === 'hdfc' ? 'HDFC' : fam === 'tata_hdfc' ? 'TATA HDFC' : fam === 'axis' ? 'Axis' : (b.code || b.name);
           const belongs = (a) => (fam === 'other' ? (appFamilyOf(a) === 'other' && matchesBank(a, b.id, b)) : appFamilyOf(a) === fam);
           const fields = BANK_FORM_FIELDS[fam];
-          [['Remark', fields.remark], ['Final', fields.final]].forEach(([formName, list]) => {
+          // SBI / Axis: that bank's dump fields too (internal users only; the server never sends sbi_dump / axis_dump to partners)
+          const dumpList = userRole === 'PARTNER' ? []
+            : fam === 'sbi' ? SBI_DUMP_FIELDS.map(([key, dumpLabel, type]) => [dumpLabel, a => formatSbiDumpValue(a?.sbi_dump?.[key], type)])
+            : fam === 'axis' ? AXIS_DUMP_FIELDS.map(([key, dumpLabel, type]) => [dumpLabel, a => formatAxisDumpValue(a?.axis_dump?.[key], type)])
+            : [];
+          [['Remark', fields.remark], ['Final', fields.final], ['Dump', dumpList]].forEach(([formName, list]) => {
             list.forEach(([header, getter]) => {
               bankCols.push({ header: `${label} ${formName} - ${header}`, getVal: a => (belongs(a) ? (getter(a) || 'NA') : '') });
             });
@@ -856,7 +962,7 @@ export default function ExportApplicationsModal({ isOpen, onClose, defaultApplic
         (selectedBankIds.length === 0 && filtered.length > 0 && checkIsAllHdfcApplications(filtered)));
 
       const activeColDefs = isFinalHdfcDump
-        ? HDFC_COL_DEFS
+        ? (includeBankDumpCols ? [...HDFC_COL_DEFS, ...HDFC_BANK_DUMP_COL_DEFS] : HDFC_COL_DEFS)
         : (selectedBankIds.length > 0 ? buildBankWiseColDefs(selectedBankObjs) : colDefs);
       const datePart = period === 'all' ? 'all_time' : (period === 'custom' ? `${fromDate}_to_${toDate}` : period);
       const bankSlug = isFinalHdfcDump
@@ -1073,6 +1179,18 @@ export default function ExportApplicationsModal({ isOpen, onClose, defaultApplic
             )}
           </div>
 
+          {/* HDFC dump: optionally append the bank dump fields shown in "Form 2: Remark" */}
+          {isHdfcSelected && !isMultiBank && (
+            <label style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '12.5px', fontWeight: 700, color: C.text, cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={includeBankDumpCols}
+                onChange={(e) => setIncludeBankDumpCols(e.target.checked)}
+              />
+              <span>Include HDFC bank dump columns ({HDFC_DUMP_FIELDS.length}, same values as Form 2: Remark)</span>
+            </label>
+          )}
+
           {/* Status Filter */}
           {!isSelectionMode && (
           <div>
@@ -1116,7 +1234,9 @@ export default function ExportApplicationsModal({ isOpen, onClose, defaultApplic
                   : isMultiBank
                     ? `Download ${selectedBankIds.length} Banks CSV`
                   : isHdfcSelected
-                    ? 'Download HDFC Dump CSV (33 Cols)'
+                    ? (includeBankDumpCols
+                      ? `Download HDFC Dump CSV (33 Cols + ${HDFC_DUMP_FIELDS.length} Bank Dump Cols)`
+                      : 'Download HDFC Dump CSV (33 Cols)')
                     : bankFilter !== 'all'
                       ? `Download ${selectedBankObj?.name || bankFilter.toUpperCase()} CSV`
                       : isSelectionMode

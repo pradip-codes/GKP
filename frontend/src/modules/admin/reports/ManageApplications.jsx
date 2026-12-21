@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams, useNavigate } from 'react-router-dom';
 import api from "../../../services/api";
 import { useTheme, makeS } from "../../../contexts/ThemeContext";
 import { Icons } from "../../../components/Icon/PartnerIcons";
@@ -13,8 +13,10 @@ import { FaFileAlt, FaSlidersH } from 'react-icons/fa';
 import AdminDocumentVerificationModal from './AdminDocumentVerificationModal';
 import AssignSalesExecutiveModal from './AssignSalesExecutiveModal';
 import ExportApplicationsModal from '../../../components/Admin/ExportApplicationsModal';
-import HdfcMisUploadModal from '../../../components/Admin/HdfcMisUploadModal';
+import BulkApplicationUploadModal from '../../../components/Admin/BulkApplicationUploadModal';
 import { HDFC_BANK_ID, HDFC_DUMP_FIELDS, resolveDumpValues, formatDateTime as formatDumpDateTime } from '../../../components/Admin/HdfcBankDumpDetails';
+import SbiBankDumpDetails, { isSbiBankApplication, resolveSbiDumpValues } from '../../../components/Admin/SbiBankDumpDetails';
+import AxisBankDumpDetails, { isAxisBankApplication, resolveAxisDumpValues } from '../../../components/Admin/AxisBankDumpDetails';
 import LoadingLogo from '../../../components/Loader/LoadingLogo';
 import { useAuthStore } from '../../../app/store/authStore';
 import { canExportData } from '../../../utils/subAdminUtils';
@@ -109,7 +111,8 @@ export default function ManageApplications() {
   const [appDetail, setAppDetail] = useState(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
-  const [isHdfcUploadOpen, setIsHdfcUploadOpen] = useState(false);
+  const [isBulkUploadOpen, setIsBulkUploadOpen] = useState(false);
+  const navigate = useNavigate();
   const [timelines, setTimelines] = useState([]);
   const [superAdminRemark, setSuperAdminRemark] = useState("");
   const [submittingApprove, setSubmittingApprove] = useState(false);
@@ -382,7 +385,12 @@ export default function ManageApplications() {
         const det = res.data.data;
         const pd = det.physical_details || {};
         const realAppId = det.app_number || det.id || app?.app_number || app?.id || det.application_id || app?.application_id;
-        const merged = { ...app, ...det, ...pd, real_id: realAppId, app_number: det.app_number || app?.app_number };
+        // Physical details still take precedence, but only where they hold a value:
+        // a blank/null physical field must not wipe the matched application value.
+        const filledPd = Object.fromEntries(
+          Object.entries(pd).filter(([, v]) => v !== null && v !== undefined && !(typeof v === 'string' && v.trim() === ''))
+        );
+        const merged = { ...app, ...det, ...filledPd, real_id: realAppId, app_number: det.app_number || app?.app_number };
         setAppDetail(merged);
         if (det.ops_remark || det.operational_remarks || det.processing_remark || det.remarks || pd.ops_remark || pd.operational_remarks) {
           setSuperAdminRemark(det.ops_remark || det.operational_remarks || det.processing_remark || det.remarks || pd.ops_remark || pd.operational_remarks);
@@ -771,7 +779,7 @@ export default function ManageApplications() {
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           {canUploadHdfcMis && (
           <button
-            onClick={() => setIsHdfcUploadOpen(true)}
+            onClick={() => setIsBulkUploadOpen(true)}
             style={{
               padding: '9px 16px', borderRadius: '10px', background: C.card, color: C.text,
               border: `1px solid ${C.border}`, fontSize: '13px', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px'
@@ -779,6 +787,19 @@ export default function ManageApplications() {
           >
             <MdUploadFile size={18} />
             <span>Upload Bulk Application</span>
+          </button>
+          )}
+
+          {canUploadHdfcMis && (
+          <button
+            onClick={() => navigate('/admin/applications/upload-audit')}
+            style={{
+              padding: '9px 16px', borderRadius: '10px', background: C.card, color: C.text,
+              border: `1px solid ${C.border}`, fontSize: '13px', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px'
+            }}
+          >
+            <MdHistory size={18} />
+            <span>Audit Log</span>
           </button>
           )}
 
@@ -1862,6 +1883,112 @@ export default function ManageApplications() {
                         </div>
                       </div>
                     </div>
+
+                    {/* Form 2 : remark form */}
+                    <div style={{ background: C.bgSecondary, border: `1px solid ${C.border}`, borderRadius: '12px', padding: '16px' }}>
+                      <h4 style={{ fontSize: '13.5px', fontWeight: 800, color: '#0d9488', margin: '0 0 12px', borderBottom: `1px solid ${C.border}`, paddingBottom: '6px' }}>
+                        Form 2 : remark form
+                      </h4>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '12px', fontSize: '12.5px' }}>
+                        <div>
+                          <span style={{ color: C.textLight }}>1. Insta/jumbo:</span>{' '}
+                          <strong style={{ color: C.text }}>
+                            {appDetail.insta_jumbo_offer || appDetail.insta_jumbo || appDetail.physical_details?.insta_jumbo_offer || 'None'}
+                          </strong>
+                        </div>
+                        <div>
+                          <span style={{ color: C.textLight }}>2. Customer loan type:</span>{' '}
+                          <strong style={{ color: C.text }}>
+                            {appDetail.customer_loan_type || appDetail.customer_loan_offer || appDetail.physical_details?.customer_loan_type || appDetail.physical_details?.customer_loan_offer || 'None'}
+                          </strong>
+                        </div>
+                        <div>
+                          <span style={{ color: C.textLight }}>3. Offer tenure:</span>{' '}
+                          <strong style={{ color: C.text }}>
+                            {appDetail.offer_tenure || appDetail.physical_details?.offer_tenure || 'None'}
+                          </strong>
+                        </div>
+                        <div>
+                          <span style={{ color: C.textLight }}>4. Disbursement amount:</span>{' '}
+                          <strong style={{ color: '#16a34a', fontWeight: 800 }}>
+                            {(() => {
+                              const amt = appDetail.disbursement_amount ?? appDetail.disbursed_amount ?? appDetail.disbursed_smart_emi ?? appDetail.physical_details?.disbursement_amount ?? appDetail.physical_details?.disbursed_amount;
+                              if (amt !== null && amt !== undefined && amt !== '' && !isNaN(Number(amt)) && Number(amt) >= 0) {
+                                return `₹${parseFloat(amt).toLocaleString('en-IN')}`;
+                              }
+                              return '—';
+                            })()}
+                          </strong>
+                        </div>
+                        <div>
+                          <span style={{ color: C.textLight }}>5. Disbursement tenure:</span>{' '}
+                          <strong style={{ color: C.text }}>
+                            {appDetail.disbursement_tenure || appDetail.disbursed_tenure || appDetail.disbursed_smart_emi_tenure || appDetail.physical_details?.disbursement_tenure || 'None'}
+                          </strong>
+                        </div>
+                        <div>
+                          <span style={{ color: C.textLight }}>6. Operational remark:</span>{' '}
+                          <strong style={{ color: C.text }}>
+                            {appDetail.ops_remark || appDetail.processing_remark || appDetail.remarks || appDetail.operational_remarks || appDetail.user_remark || '—'}
+                          </strong>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Form 3 : final form */}
+                    <div style={{ background: C.bgSecondary, border: `1px solid ${C.border}`, borderRadius: '12px', padding: '16px' }}>
+                      <h4 style={{ fontSize: '13.5px', fontWeight: 800, color: '#9333ea', margin: '0 0 12px', borderBottom: `1px solid ${C.border}`, paddingBottom: '6px' }}>
+                        Form 3 : final form
+                      </h4>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '12px', fontSize: '12.5px' }}>
+                        <div>
+                          <span style={{ color: C.textLight }}>1. Los NO:</span>{' '}
+                          <strong style={{ color: C.text, fontFamily: 'monospace' }}>
+                            {appDetail.los_no || appDetail.bank_ref_number || appDetail.bank_application_number || appDetail.physical_details?.los_no || '—'}
+                          </strong>
+                        </div>
+                        <div>
+                          <span style={{ color: C.textLight }}>2. Disbursement completed:</span>{' '}
+                          <strong style={{ color: C.text }}>
+                            {appDetail.disbursement_completed || appDetail.physical_details?.disbursement_completed || 'None'}
+                          </strong>
+                        </div>
+                        <div>
+                          <span style={{ color: C.textLight }}>3. DISBURSEMENT date:</span>{' '}
+                          <strong style={{ color: C.text }}>
+                            {formatDisplayDate(appDetail.disbursement_date || appDetail.disbursal_date || appDetail.physical_details?.disbursement_date || appDetail.physical_details?.disbursal_date)}
+                          </strong>
+                        </div>
+                        <div>
+                          <span style={{ color: C.textLight }}>4. Decline reason:</span>{' '}
+                          <strong style={{ color: C.text }}>
+                            {appDetail.decline_reason || appDetail.offer_decline_reason || appDetail.physical_details?.decline_reason || '—'}
+                          </strong>
+                        </div>
+                        <div>
+                          <span style={{ color: C.textLight }}>5. User remark:</span>{' '}
+                          <strong style={{ color: C.text }}>
+                            {appDetail.user_remark || appDetail.notes || appDetail.physical_details?.user_remark || '—'}
+                          </strong>
+                        </div>
+                        <div>
+                          <span style={{ color: C.textLight }}>6. Bank remark:</span>{' '}
+                          <strong style={{ color: C.text }}>
+                            {(() => {
+                              const u = appDetail.user_remark || appDetail.notes || appDetail.physical_details?.user_remark;
+                              if (u && String(u).trim() !== '' && String(u).trim().toUpperCase() !== 'NA' && String(u).trim().toUpperCase() !== 'N/A') {
+                                return String(u).trim();
+                              }
+                              const b = appDetail.bank_remark || appDetail.physical_details?.bank_remark;
+                              if (b && String(b).trim() !== '' && String(b).trim().toUpperCase() !== 'NA' && String(b).trim().toUpperCase() !== 'N/A') {
+                                return String(b).trim();
+                              }
+                              return 'NA';
+                            })()}
+                          </strong>
+                        </div>
+                      </div>
+                    </div>
                   </>
                 ) : (
                   <>
@@ -1918,6 +2045,7 @@ export default function ManageApplications() {
                         </div>
                       </div>
                     </div>
+
                   </>
                 )}
 
@@ -1962,6 +2090,16 @@ export default function ManageApplications() {
                 </div>
                 ) : (
                   <>
+                    {/* SBI bank dump fields (SBI applications only) */}
+                    {(appDetail.sbi_dump || isSbiBankApplication(appDetail)) && (
+                      <SbiBankDumpDetails dump={resolveSbiDumpValues(appDetail)} />
+                    )}
+
+                    {/* Axis Bank dump fields (Axis Bank applications only) */}
+                    {(appDetail.axis_dump || isAxisBankApplication(appDetail)) && (
+                      <AxisBankDumpDetails dump={resolveAxisDumpValues(appDetail)} />
+                    )}
+
                     {/* Part 2: Operational Processing & Remark Form */}
                     <div style={{ background: C.bgSecondary, border: `1px solid ${C.border}`, borderRadius: '12px', padding: '16px' }}>
                       <h4 style={{ fontSize: '13.5px', fontWeight: 800, color: '#0d9488', margin: '0 0 12px', borderBottom: `1px solid ${C.border}`, paddingBottom: '6px' }}>
@@ -2125,11 +2263,11 @@ export default function ManageApplications() {
         />
       )}
 
-      {/* HDFC MIS Bulk Upload Modal */}
+      {/* Bulk Application Upload (Application ID file or HDFC bank dump with APPLICATION_REFERENCE_NUMBER) */}
       {canUploadHdfcMis && (
-      <HdfcMisUploadModal
-        isOpen={isHdfcUploadOpen}
-        onClose={() => setIsHdfcUploadOpen(false)}
+      <BulkApplicationUploadModal
+        isOpen={isBulkUploadOpen}
+        onClose={() => setIsBulkUploadOpen(false)}
         onUploaded={() => fetchApplications()}
       />
       )}

@@ -25,7 +25,6 @@ const ApplicationStatus = lazy(() => import('../modules/home/ApplicationStatus')
 const HRDashboard = lazy(() => import('../modules/hr/HRDashboard'));
 const HRHelp = lazy(() => import('../modules/hr/HRHelp'));
 const EmployeeManagement = lazy(() => import('../modules/super-admin/employees/EmployeeManagement'));
-const PaymentStatus = lazy(() => import('../modules/payment/PaymentStatus'));
 const EmployeeLogin = lazy(() => import('../modules/employee/EmployeeLogin'));
 const EmployeeDashboard = lazy(() => import('../modules/employee/EmployeeDashboard'));
 const EmployeeAttendance = lazy(() => import('../modules/employee/attendance/EmployeeAttendance'));
@@ -66,7 +65,6 @@ const ShippingPolicy = lazy(() => import('../modules/home/ShippingPolicy'));
 const RefundPolicy = lazy(() => import('../modules/home/RefundPolicy'));
 const CustomerUploadPortal = lazy(() => import('../modules/customer/CustomerUploadPortal'));
 const PublicCustomerUploadPage = lazy(() => import('../modules/public/PublicCustomerUploadPage'));
-const ExternalAttendancePage = lazy(() => import('../modules/public/ExternalAttendancePage'));
 const PhysicalApplicationForm = lazy(() => import('../modules/customer/PhysicalApplicationForm'));
 const CustomerShareApplyForm = lazy(() => import('../modules/customer/CustomerShareApplyForm'));
 const CustomerTrackApplication = lazy(() => import('../modules/customer/CustomerTrackApplication'));
@@ -196,6 +194,7 @@ const AppRoutes = () => {
         <Route path="/credit-cards/lifetime-free-credit-cards-ltf" element={<Home />} />
         <Route path="/credit-cards/:bankSlug" element={<DynamicCreditCardsPage />} />
         <Route path="/credit-cards/:bankIdParam/:typeParam" element={<Home />} />
+        <Route path="/money-transfer/fastag" element={<Home />} />
         <Route path="/travel-transit/flight-booking" element={<Home />} />
         <Route path="/attractive-cards-loans" element={<Home />} />
         <Route path="/attractive-cards-loans/:catParam" element={<Home />} />
@@ -276,17 +275,9 @@ const AppRoutes = () => {
       <Route path="/customer/upload-details/:token" element={<PublicCustomerUploadPage />} />
       <Route path="/customer/application/:token" element={<CustomerUploadPortal />} />
 
-      {/* Link-only external attendance page (not linked anywhere in the app) */}
-      <Route path="/mark-attendance" element={<ExternalAttendancePage />} />
-
       {/* Smart Messenger Fallback Route */}
       <Route element={<ProtectedRoute />}>
         <Route path="/messenger" element={<SmartMessengerRedirect />} />
-      </Route>
-
-      {/* PayU payment result (customer is returned here after paying) */}
-      <Route element={<ProtectedRoute />}>
-        <Route path="/payment/status" element={<PaymentStatus />} />
       </Route>
 
       {/* Partner Protected Routes */}
@@ -426,6 +417,7 @@ const AppRoutes = () => {
             <Route path="/admin/kyc-operator" element={<KycOperatorDashboard />} />
             <Route path="/admin/kyc" element={<KycOperatorDashboard />} />
             <Route path="/admin/applications" element={<ManageApplications />} />
+            <Route path="/admin/applications/upload-audit" element={<BulkUploadAuditLog />} />
             <Route path="/admin/partners" element={<ManagePartners />} />
             <Route path="/admin/withdrawals" element={<ManageWithdrawals />} />
             <Route path="/admin/leads" element={<ManageLeads />} />

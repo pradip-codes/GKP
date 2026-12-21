@@ -8,6 +8,8 @@ import AdminDocumentVerificationModal from '../../admin/reports/AdminDocumentVer
 import ExportApplicationsModal from '../../../components/Admin/ExportApplicationsModal';
 import LoadingLogo from '../../../components/Loader/LoadingLogo';
 import { HDFC_DUMP_FIELDS, resolveDumpValues, formatDateTime as formatDumpDateTime } from '../../../components/Admin/HdfcBankDumpDetails';
+import { SBI_DUMP_FIELDS, isSbiBankApplication, resolveSbiDumpValues, formatSbiDumpValue } from '../../../components/Admin/SbiBankDumpDetails';
+import { AXIS_DUMP_FIELDS, isAxisBankApplication, resolveAxisDumpValues, formatAxisDumpValue } from '../../../components/Admin/AxisBankDumpDetails';
 import { 
   Search, Filter, Download, Upload, CheckCircle2, Clock, 
   XCircle, AlertCircle, Phone, MessageSquare, ArrowUpRight, 
@@ -1042,8 +1044,8 @@ export default function PartnerApplications() {
       <div style={{ display: 'grid', gridTemplateColumns: isMobile ? 'repeat(2, 1fr)' : 'repeat(4, 1fr)', gap: isMobile ? 6 : 12, marginBottom: 14 }}>
         {[
           { key: '', commKey: '', label: 'Total Leads', val: dashboardStats?.total ?? dashboardStats?.total_applications ?? applications.length, color: accent, icon: FileText },
-          { key: '', commKey: 'pending', label: 'Commission Pending', val: dashboardStats?.commission_pending ?? (Array.isArray(applications) ? applications : []).filter(a => ['pending', 'unpaid', 'initiated', 'due'].includes(String(a.commission_status || '').toLowerCase()) || a.commission_status === 'pending').length, color: '#f59e0b', icon: Clock },
-          { key: '', commKey: 'released', label: 'Commission Received', val: dashboardStats?.commission_received ?? dashboardStats?.commission_approved ?? dashboardStats?.commission_released ?? (Array.isArray(applications) ? applications : []).filter(a => ['released', 'paid', 'received', 'credited', 'commission_released', 'commission_received'].includes(String(a.commission_status || '').toLowerCase()) || a.commission_status === 'released' || a.commission_status === 'credited').length, color: '#06b6d4', icon: CheckCircle2 },
+          { key: '', commKey: 'pending', label: isEmployeeRole ? 'Incentive Pending' : 'Commission Pending', val: dashboardStats?.commission_pending ?? (Array.isArray(applications) ? applications : []).filter(a => ['pending', 'unpaid', 'initiated', 'due'].includes(String(a.commission_status || '').toLowerCase()) || a.commission_status === 'pending').length, color: '#f59e0b', icon: Clock },
+          { key: '', commKey: 'released', label: isEmployeeRole ? 'Incentive Received' : 'Commission Received', val: dashboardStats?.commission_received ?? dashboardStats?.commission_approved ?? dashboardStats?.commission_released ?? (Array.isArray(applications) ? applications : []).filter(a => ['released', 'paid', 'received', 'credited', 'commission_released', 'commission_received'].includes(String(a.commission_status || '').toLowerCase()) || a.commission_status === 'released' || a.commission_status === 'credited').length, color: '#06b6d4', icon: CheckCircle2 },
           { key: 'rejected', commKey: '', label: 'Rejected', val: dashboardStats?.rejected ?? (Array.isArray(applications) ? applications : []).filter(a => a.status === 'rejected').length, color: '#ef4444', icon: XCircle },
         ].map((stat) => {
           const Icon = stat.icon;
@@ -1129,7 +1131,7 @@ export default function PartnerApplications() {
           </select>
 
           <select value={commFilter} onChange={e => setCommFilter(e.target.value)} style={{ ...selectStyle, flex: 1, minWidth: 130 }}>
-            <option value="">All Commissions</option>
+            <option value="">{isEmployeeRole ? 'All Incentives' : 'All Commissions'}</option>
             <option value="pending">Pending</option>
             <option value="credited">Released</option>
           </select>
@@ -1269,7 +1271,7 @@ export default function PartnerApplications() {
                         <th style={{ padding: '12px 14px' }}>Customer</th>
                         <th style={{ padding: '12px 14px' }}>Product</th>
                         <th style={{ padding: '12px 14px' }}>Status</th>
-                        <th style={{ padding: '12px 14px' }}>Commission</th>
+                        <th style={{ padding: '12px 14px' }}>{isEmployeeRole ? 'Incentive' : 'Commission'}</th>
                         <th style={{ padding: '12px 14px', textAlign: 'right' }}>Actions</th>
                       </tr>
                     </thead>
@@ -1878,6 +1880,14 @@ export default function PartnerApplications() {
         // Bank dump fields shown under "Operational Stage & Remarks".
         const dumpValues = resolveDumpValues({ ...pd, ...d });
 
+        // SBI bank dump fields: internal employees only, never external partners
+        // (the server also leaves sbi_dump out for partners).
+        const showSbiDump = isEmployeeRole && userRole !== 'PARTNER' && !isHdfcBank && (!!d.sbi_dump || isSbiBankApplication(d));
+        const sbiDumpValues = showSbiDump ? resolveSbiDumpValues(d) : {};
+        // Axis Bank dump: internal employees only, never external partners
+        const showAxisDump = isEmployeeRole && userRole !== 'PARTNER' && !isHdfcBank && (!!d.axis_dump || isAxisBankApplication(d));
+        const axisDumpValues = showAxisDump ? resolveAxisDumpValues(d) : {};
+
         // HDFC Bank MIS details (populated by bulk MIS upload) — shown below Bank Remark
         const hdfcMis = (isHdfcBank && d.hdfc_mis_details && typeof d.hdfc_mis_details === 'object') ? d.hdfc_mis_details : null;
         const MIS_LABELS = [
@@ -2363,6 +2373,54 @@ export default function PartnerApplications() {
                             );
                           }) : (
                             <>
+                              {showSbiDump && (
+                                <div style={{ gridColumn: 'span 2' }}>
+                                  <div style={{ color: textMuted, fontSize: 10, fontWeight: 700, marginBottom: 6 }}>SBI BANK DUMP DETAILS</div>
+                                  <div style={{
+                                    background: isDark ? '#0c2a3f' : '#f0f9ff',
+                                    border: `1px solid ${isDark ? '#075985' : '#bae6fd'}`,
+                                    borderRadius: '10px',
+                                    padding: '10px 12px',
+                                    display: 'grid',
+                                    gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))',
+                                    gap: '8px 14px'
+                                  }}>
+                                    {SBI_DUMP_FIELDS.map(([key, label, type]) => {
+                                      const value = formatSbiDumpValue(sbiDumpValues[key], type) || 'NA';
+                                      return (
+                                        <div key={key} style={{ minWidth: 0 }}>
+                                          <div style={{ color: textMuted, fontSize: 9.5, fontWeight: 700, letterSpacing: '0.03em' }}>{label}</div>
+                                          <div style={{ fontWeight: 800, color: value === 'NA' ? textMuted : textPrimary, fontSize: 12, marginTop: 2, wordBreak: 'break-word', fontFamily: key === 'application_number' ? 'monospace' : undefined }}>{value}</div>
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
+                                </div>
+                              )}
+                              {showAxisDump && (
+                                <div style={{ gridColumn: 'span 2' }}>
+                                  <div style={{ color: textMuted, fontSize: 10, fontWeight: 700, marginBottom: 6 }}>AXIS BANK DUMP DETAILS</div>
+                                  <div style={{
+                                    background: isDark ? '#3b0a24' : '#fdf2f8',
+                                    border: `1px solid ${isDark ? '#9d174d' : '#fbcfe8'}`,
+                                    borderRadius: '10px',
+                                    padding: '10px 12px',
+                                    display: 'grid',
+                                    gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))',
+                                    gap: '8px 14px'
+                                  }}>
+                                    {AXIS_DUMP_FIELDS.map(([key, label, type]) => {
+                                      const value = formatAxisDumpValue(axisDumpValues[key], type) || 'NA';
+                                      return (
+                                        <div key={key} style={{ minWidth: 0 }}>
+                                          <div style={{ color: textMuted, fontSize: 9.5, fontWeight: 700, letterSpacing: '0.03em' }}>{label}</div>
+                                          <div style={{ fontWeight: 800, color: value === 'NA' ? textMuted : textPrimary, fontSize: 12, marginTop: 2, wordBreak: 'break-word', fontFamily: key === 'application_no' ? 'monospace' : undefined }}>{value}</div>
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
+                                </div>
+                              )}
                               <div>
                                 <div style={{ color: textMuted, fontSize: 10, fontWeight: 700 }}>BANK APPLICATION NUMBER</div>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 2 }}>

@@ -36,13 +36,26 @@ const PENDING_ASSESSMENT_EXISTS_SQL = `
     JOIN employee_candidates nc ON nc.id = a.candidate_id
     WHERE a.candidate_id = $1
       AND a.status NOT IN ('COMPLETED', 'PASSED', 'FAILED')
-      AND nc.created_at >= $2::date
-      AND NOT EXISTS (
-        SELECT 1 FROM employees oe
-        WHERE oe.candidate_id = nc.id
-          AND oe.created_at < $2::date
+      AND (
+        (
+          nc.created_at >= $2::date
+          AND NOT EXISTS (
+            SELECT 1 FROM employees oe
+            WHERE oe.candidate_id = nc.id
+              AND oe.created_at < $2::date
+          )
+        )
+        OR a.assigned_at >= $2::date
       )
   )`;
+
+// A (re)assigned pending round is explicitly accessible to the candidate even
+// when the employee record is no longer ONBOARDING/PENDING — e.g. an approved
+// re-exam for an already-ACTIVE employee, or an HR reassignment for an older
+// candidate. assigned_at is refreshed on every assign/reassign/unlock, so a
+// stale pre-cutoff row can never satisfy this.
+const FRESH_PENDING_ASSIGNMENT_SQL = (alias) =>
+  `(${alias}.assigned_at >= '${ASSESSMENT_PENDING_CUTOFF}'::date AND ${alias}.status IN ('ASSIGNED', 'IN_PROGRESS'))`;
 
 // True when the candidate has already been selected/onboarded by HR.
 // Expects $1 = candidate_id.
@@ -243,6 +256,45 @@ async function reassignCandidateAssessmentRound(candidateId, targetRole, assessm
     roundNumber = inserted[0]?.round_number || 1;
   }
 
+  if (type === 'TECHNICAL') {
+    // Restore pre-onboarding pipeline state ONLY for candidates that were
+    // never converted/selected — a selected/onboarded candidate must never be
+    // silently un-selected or have ACTIVE employee status overwritten. The
+    // fresh assigned_at already grants assessment access on its own.
+    await query(
+      `UPDATE employee_candidates
+       SET interview_status = 'INTERVIEW_PENDING',
+           converted_to_employee_id = NULL,
+           updated_at = NOW()
+       WHERE id = $1
+         AND converted_to_employee_id IS NULL
+         AND UPPER(COALESCE(interview_status, '')) NOT IN ('EMPLOYEE_CREATED', 'SELECTED', 'ONBOARDED')`,
+      [candidateId]
+    );
+
+    await query(
+      `UPDATE employees
+       SET employee_status = 'ONBOARDING',
+           activation_status = 'PENDING',
+           updated_at = NOW()
+       WHERE candidate_id = $1
+         AND employee_status = 'ONBOARDING'`,
+      [candidateId]
+    );
+
+    // The HR Round is sequential: it stays LOCKED until the latest Technical
+    // Round is passed again. Attempts/history are preserved untouched.
+    await query(
+      `UPDATE candidate_assessment_assignments
+       SET status = 'LOCKED',
+           updated_at = NOW()
+       WHERE candidate_id = $1
+         AND assessment_type = 'HR_ROUND'
+         AND status <> 'LOCKED'`,
+      [candidateId]
+    );
+  }
+
   const { rows: attemptRows } = await query(
     `SELECT COALESCE(MAX(attempt_number), 0) + 1 AS next_attempt
      FROM candidate_assessment_attempts
@@ -318,8 +370,10 @@ async function startTechnicalAssessment(userId, assignmentId) {
            SELECT 1 FROM employees e
            WHERE e.candidate_id = c.id
              AND e.user_id = $2
-             AND e.employee_status = 'ONBOARDING'
-             AND e.activation_status = 'PENDING'
+             AND (
+               (e.employee_status = 'ONBOARDING' AND e.activation_status = 'PENDING')
+               OR ${FRESH_PENDING_ASSIGNMENT_SQL('a')}
+             )
          )
        FOR UPDATE OF a`,
       [assignmentId, userId]
@@ -649,8 +703,10 @@ async function saveTechnicalAssessmentAnswer(
      WHERE a.id = $1
        AND e.user_id = $2
        AND ca.assessment_type IN ('TECHNICAL', 'HR_ROUND')
-       AND e.employee_status = 'ONBOARDING'
-       AND e.activation_status = 'PENDING'
+       AND (
+         (e.employee_status = 'ONBOARDING' AND e.activation_status = 'PENDING')
+         OR ${FRESH_PENDING_ASSIGNMENT_SQL('ca')}
+       )
      LIMIT 1`,
     [attemptId, userId, DURATION_MINUTES]
   );
@@ -728,8 +784,10 @@ async function submitTechnicalAssessment(userId, attemptId, answers) {
            FROM employees e
            WHERE e.candidate_id = ca.candidate_id
              AND e.user_id = $2
-             AND e.employee_status = 'ONBOARDING'
-             AND e.activation_status = 'PENDING'
+             AND (
+               (e.employee_status = 'ONBOARDING' AND e.activation_status = 'PENDING')
+               OR ${FRESH_PENDING_ASSIGNMENT_SQL('ca')}
+             )
          )
        FOR UPDATE OF a, ca`,
       [attemptId, userId]
@@ -853,6 +911,7 @@ async function submitTechnicalAssessment(userId, attemptId, answers) {
         `UPDATE candidate_assessment_assignments
          SET status = 'ASSIGNED',
              assigned_at = NOW(),
+             completed_at = NULL,
              updated_at = NOW()
          WHERE candidate_id = $1
            AND assessment_type = 'HR_ROUND'

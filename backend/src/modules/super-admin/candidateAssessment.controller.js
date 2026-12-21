@@ -32,7 +32,7 @@ exports.approveReExam = async (req, res) => {
     const candidate = candidates[0];
 
     const { rows: previous } = await query(
-      `SELECT id, round_number
+      `SELECT id, round_number, status
        FROM candidate_assessment_assignments
        WHERE candidate_id = $1
          AND assessment_type = 'TECHNICAL'
@@ -42,6 +42,16 @@ exports.approveReExam = async (req, res) => {
     );
 
     const previousAssignment = previous[0] || null;
+
+    // Idempotency: a re-exam that is already assigned/in-progress must not
+    // spawn unlimited duplicate rounds on repeated approvals.
+    if (previousAssignment && ['ASSIGNED', 'IN_PROGRESS'].includes(String(previousAssignment.status || '').toUpperCase())) {
+      return res.status(409).json({
+        success: false,
+        message: 'A re-exam is already pending for this candidate.'
+      });
+    }
+
     const nextRound = Number(previousAssignment?.round_number || 0) + 1;
 
     const client = await require('../../config/database').getClient();
@@ -98,6 +108,14 @@ exports.approveReExam = async (req, res) => {
       });
     } catch (error) {
       await client.query('ROLLBACK');
+      // Concurrent approvals race past the pre-check above; the second one
+      // loses on UNIQUE(candidate_id, assessment_type, round_number).
+      if (error && error.code === '23505') {
+        return res.status(409).json({
+          success: false,
+          message: 'A re-exam is already pending for this candidate.'
+        });
+      }
       throw error;
     } finally {
       client.release();
@@ -413,28 +431,6 @@ exports.reassignTests = async (req, res) => {
     }
 
     const candidate = rows[0];
-
-    // For a Technical re-assign, reset the candidate/employee back to active
-    // pre-onboarding so the fresh test is reachable from /my-assessment.
-    if (type === 'TECHNICAL') {
-      await query(
-        `UPDATE employees
-         SET employee_status = 'ONBOARDING',
-             activation_status = 'PENDING',
-             updated_at = NOW()
-         WHERE candidate_id = $1`,
-        [candidateId]
-      );
-
-      await query(
-        `UPDATE employee_candidates
-         SET interview_status = 'INTERVIEW_PENDING',
-             converted_to_employee_id = NULL,
-             updated_at = NOW()
-         WHERE id = $1`,
-        [candidateId]
-      );
-    }
 
     const result = await reassignCandidateAssessmentRound(
       candidateId,

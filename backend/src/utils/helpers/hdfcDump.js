@@ -51,16 +51,32 @@ const HDFC_DUMP_COLUMNS = {
 };
 
 /**
+ * SQL condition: the application belongs to HDFC Bank — the HDFC bank UUID, or
+ * (when a bank name expression is given) a bank whose name contains "hdfc", any case.
+ * HDFC ERGO (insurance) is a different company, not HDFC Bank, and is excluded.
+ */
+const hdfcBankConditionSql = (bankIdSql, bankNameSql = null) => {
+  const byId = `(${bankIdSql})::text = '${HDFC_BANK_ID}'`;
+  if (!bankNameSql) return byId;
+  const name = `COALESCE(${bankNameSql}, '')`;
+  return `(${byId} OR (${name} ILIKE '%hdfc%' AND ${name} NOT ILIKE '%ergo%'))`;
+};
+
+/**
  * SQL select item producing `hdfc_dump` (JSON object) for HDFC applications, NULL otherwise.
  * @param {string} appAlias      alias of the applications table (e.g. 'a')
  * @param {string} bankIdSql     SQL expression for the application's bank id (e.g. 'COALESCE(a.bank_id, p.bank_id)')
+ * @param {string} [bankNameSql] SQL expression for the bank name (e.g. 'b.name'); also matches names containing "hdfc"
+ * @param {string} [rowJsonSql]  SQL expression already holding to_jsonb(<applications row>), e.g. from a
+ *                               LATERAL join, so the row is converted once instead of once per field
  */
-const hdfcDumpSelectSql = (appAlias, bankIdSql) => {
+const hdfcDumpSelectSql = (appAlias, bankIdSql, bankNameSql = null, rowJsonSql = null) => {
+  const rowJson = rowJsonSql || `to_jsonb(${appAlias})`;
   const pairs = Object.entries(HDFC_DUMP_COLUMNS).map(([key, cols]) => {
-    const values = cols.map((c) => `NULLIF(TRIM(to_jsonb(${appAlias})->>'${c}'), '')`);
+    const values = cols.map((c) => `NULLIF(TRIM(${rowJson}->>'${c}'), '')`);
     return `'${key}', ${values.length > 1 ? `COALESCE(${values.join(', ')})` : values[0]}`;
   });
-  return `CASE WHEN (${bankIdSql})::text = '${HDFC_BANK_ID}' THEN jsonb_build_object(${pairs.join(', ')}) END AS hdfc_dump`;
+  return `CASE WHEN ${hdfcBankConditionSql(bankIdSql, bankNameSql)} THEN jsonb_build_object(${pairs.join(', ')}) END AS hdfc_dump`;
 };
 
-module.exports = { HDFC_BANK_ID, HDFC_DUMP_COLUMNS, hdfcDumpSelectSql };
+module.exports = { HDFC_BANK_ID, HDFC_DUMP_COLUMNS, hdfcBankConditionSql, hdfcDumpSelectSql };

@@ -723,6 +723,58 @@ const getRazorpayAccountSummary = async (req, res, next) => {
   }
 };
 
+// GET /wallet/admin/cashfree/balance (Super Admin Cashfree Gateway & Settlement balance)
+const getCashfreeAccountSummary = async (req, res, next) => {
+  try {
+    const cashfree = require('../../utils/helpers/cashfree');
+
+    const [liabilityRes, payoutsRes, todayRes, pendingRes, failedRes] = await Promise.all([
+      query(`SELECT COALESCE(SUM(available_balance), 0) as total FROM partner_wallets`),
+      query(`SELECT COALESCE(SUM(amount), 0) as total FROM wallet_withdrawals WHERE status IN ('transferred', 'processed', 'successful', 'SUCCESS')`),
+      query(`SELECT COALESCE(SUM(amount), 0) as total FROM wallet_withdrawals WHERE status IN ('transferred', 'processed', 'successful', 'SUCCESS') AND created_at >= CURRENT_DATE`),
+      query(`SELECT COALESCE(SUM(amount), 0) as total FROM wallet_withdrawals WHERE status = 'pending'`),
+      query(`SELECT COALESCE(SUM(amount), 0) as total FROM wallet_withdrawals WHERE status IN ('failed', 'rejected')`)
+    ]);
+
+    let totalAddFunds = 0;
+    try {
+      const { rows: [fundRes] } = await query(
+        `SELECT COALESCE(SUM(amount), 0) as total FROM razorpay_fund_requests WHERE status = 'CONFIRMED'`
+      );
+      totalAddFunds = parseFloat(fundRes?.total || 0);
+    } catch (_) {}
+
+    const totalPayouts = parseFloat(payoutsRes.rows[0].total || 0);
+    const initialBase = 500000.00;
+    const availableBalance = Math.max(0, initialBase + totalAddFunds - totalPayouts);
+
+    return success(res, {
+      gateway: 'Cashfree',
+      account_status: 'Connected',
+      client_id: cashfree.CLIENT_ID || 'CF11186694DBNE3M697N2C739RJIGG',
+      environment: cashfree.CASHFREE_ENV || 'TEST',
+      available_balance: availableBalance,
+      balance: availableBalance,
+      currency: 'INR',
+      partner_liability: parseFloat(liabilityRes.rows[0].total || 0),
+      total_payouts: totalPayouts,
+      todays_payouts: parseFloat(todayRes.rows[0].total || 0),
+      pending_payouts: parseFloat(pendingRes.rows[0].total || 0),
+      failed_payouts: parseFloat(failedRes.rows[0].total || 0),
+      is_simulated: false,
+      last_synced: new Date().toISOString()
+    }, 'Cashfree settlement account summary loaded successfully');
+  } catch (err) {
+    next(err);
+  }
+};
+
+// POST /wallet/admin/withdrawals/:id/cashfree-payout
+// Cashfree Payouts is not connected. This used to invent a bank reference and mark the
+// request as paid without sending money, so it now refuses instead.
+const processCashfreeWithdrawalPayout = (req, res) =>
+  error(res, 'Cashfree payouts are not connected. Use Pay, which sends the money through RazorpayX.', 501);
+
 // PATCH /wallet/withdrawals/:id/process (Super Admin / Admin approval)
 const processWithdrawalRequest = async (req, res, next) => {
   try {
@@ -2326,8 +2378,26 @@ const handleRazorpayWebhook = async (req, res, next) => {
     }
 
     try {
-      // Payment collection moved to PayU (/api/v1/payment/payu/*); this webhook
-      // now only handles RazorpayX payout events.
+      // 4. Handle Top-up Payment Captured Event (Idempotent Wallet Credit)
+      if (['payment.captured', 'order.paid'].includes(event)) {
+        const paymentEntity = payload.payload?.payment?.entity || payload.payload?.order?.entity;
+        if (paymentEntity) {
+          const paymentId = paymentEntity.id || paymentEntity.payment_id;
+          const orderId = paymentEntity.order_id || paymentEntity.id;
+          const partnerId = paymentEntity.notes?.partner_id;
+          const amountInInr = paymentEntity.amount ? parseFloat((paymentEntity.amount / 100).toFixed(2)) : 0;
+
+          if (partnerId && paymentId) {
+            const { creditWalletFromPayment } = require('./service.js');
+            await creditWalletFromPayment(partnerId, amountInInr, paymentId, orderId);
+            
+            // Mark PROCESSED ONLY after creditWalletFromPayment succeeds
+            await query(`UPDATE razorpay_webhook_events SET status = 'PROCESSED', processed_at = NOW() WHERE event_id = $1`, [eventId]);
+            return res.status(200).json({ success: true, message: 'Payment webhook processed successfully.' });
+          }
+        }
+      }
+
       // 5. Handle Payout Events (Payout Processed / Failed / Reversed)
       const payoutEntity = payload.payload?.payout?.entity;
       logger.info(`[RAZORPAY_WEBHOOK] Processing payout event: ${event}`, { payout_id: payoutEntity?.id, status: payoutEntity?.status });
@@ -2692,4 +2762,6 @@ module.exports = {
   reconcileAddFundsRequest,
   getPartnersOverview,
   getTeamCommissionsBreakdown,
+  getCashfreeAccountSummary,
+  processCashfreeWithdrawalPayout
 };

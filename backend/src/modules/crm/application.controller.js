@@ -18,6 +18,9 @@ const { canEditCardApproval, loadUsesFinalCardApprove } = require('../../utils/h
 const { getHdfcCuringDesignation, getHdfcDeclineCodeInfo, HDFC_DECLINE_CODES, CURING_DESIGNATIONS } = require('../../constants/hdfcDeclineCodes');
 const cache = require('../../services/cache.service');
 const { hdfcDumpSelectSql } = require('../../utils/helpers/hdfcDump');
+const { sbiDumpSelectSql, SBI_DUMP_PRIVATE_COLUMNS } = require('../../utils/helpers/sbiDump');
+const { axisDumpSelectSql, AXIS_DUMP_PRIVATE_COLUMNS } = require('../../utils/helpers/axisDump');
+const incentiveRules = require('../../utils/helpers/employeeIncentiveRules');
 const {
   DEFAULT_APPLICATIONS_CACHE_TTL,
   buildApplicationListCacheKey,
@@ -955,7 +958,8 @@ const syncEmployeeIncentiveLifecycle = async (dbOrClient, application, appFileGe
 
   // CRITICAL SECURITY FIX: Always perform authoritative database read with FOR UPDATE lock
   const { rows: [dbApp] } = await dbQuery(
-    `SELECT id, status, employee_id, submitted_by, product_id, customer_id, app_file_generated, customer_name 
+    `SELECT id, status, employee_id, submitted_by, product_id, customer_id, app_file_generated, customer_name,
+            TO_CHAR(DATE(COALESCE(approved_at, updated_at, created_at)), 'YYYY-MM') AS incentive_month
      FROM applications WHERE id = $1 FOR UPDATE`,
     [appId]
   );
@@ -981,91 +985,135 @@ const syncEmployeeIncentiveLifecycle = async (dbOrClient, application, appFileGe
   const { rows: [empCheck] } = await dbQuery(`SELECT id FROM employees WHERE id = $1 LIMIT 1`, [employeeId]);
   if (!empCheck) return;
 
-  // Resolve customer name
-  let customerName = dbApp.customer_name;
-  if (!customerName && dbApp.customer_id) {
-    const { rows: [cust] } = await dbQuery(`SELECT full_name FROM customers WHERE id = $1`, [dbApp.customer_id]);
-    if (cust) customerName = cust.full_name;
-  }
-  if (!customerName) customerName = 'Customer';
+  // ── Card incentive amounts: same rules as the Monthly Incentive Report ──
+  // Only the employee's assigned banks earn; only status 'approved' + App File Generated = Yes
+  // counts; with a target rule cards 1..target earn ₹0 and every card above it earns the rule rate.
+  // Card positions depend on the whole month, so the employee's month for this bank is recalculated.
+  if (!dbApp.product_id || !dbApp.incentive_month) return;
+  const { rows: [prod] } = await dbQuery(`SELECT bank_id FROM products WHERE id = $1`, [dbApp.product_id]);
+  const bankId = prod?.bank_id ? String(prod.bank_id) : null;
+  if (!bankId) return;
 
-  // Calculate incentive amount: employee product link first, then the
-  // product's configured commission. Never invent a flat default — if no
-  // amount is configured for this product, no incentive is earned.
-  let incentiveAmount = 0;
-  if (dbApp.product_id) {
-    const { rows: [link] } = await dbQuery(
-      `SELECT incentive_amount FROM employee_product_links WHERE employee_id = $1 AND product_id = $2 AND status = 'ACTIVE' LIMIT 1`,
-      [employeeId, dbApp.product_id]
-    );
-    if (link && link.incentive_amount) {
-      incentiveAmount = parseFloat(link.incentive_amount);
-    } else {
-      const { rows: [prod] } = await dbQuery(`SELECT COALESCE(commission_amount, commission_value) as default_amt FROM products WHERE id = $1`, [dbApp.product_id]);
-      if (prod && prod.default_amt) incentiveAmount = parseFloat(prod.default_amt);
-    }
-  }
-  if (!incentiveAmount || incentiveAmount <= 0) {
-    logger.warn(`[INCENTIVE] Skipping incentive for application ${appId}: no incentive amount configured for employee ${employeeId} / product ${dbApp.product_id}`);
+  const {
+    monthRange: incentiveMonthRange,
+    loadEmployeeIncentiveRules,
+    isApprovedStatus,
+    isAppFileYes,
+    isReleasedTxStatus,
+    cardIncentive,
+    EMPLOYEE_MONTH_APPS_SQL
+  } = incentiveRules;
+  const [incYear, incMonth] = String(dbApp.incentive_month).split('-');
+  const { start: monthStart, end: monthEnd } = incentiveMonthRange(incYear, incMonth);
+  const { assignedBankIds, ruleByBank } = await loadEmployeeIncentiveRules(employeeId, monthStart, monthEnd, dbQuery);
+
+  // An incentive already released or credited is never changed or removed.
+  const removeUnreleasedIncentive = (applicationId) => dbQuery(
+    `DELETE FROM employee_incentive_transactions
+     WHERE application_id = $1
+       AND wallet_ledger_id IS NULL
+       AND UPPER(status::text) NOT IN ('RELEASE', 'RELEASED', 'PAID', 'COMPLETED')`,
+    [applicationId]
+  );
+
+  if (!assignedBankIds.has(bankId)) {
+    // Not one of the employee's assigned banks: no card incentive.
+    if (isApprovedStatus(dbApp.status)) await removeUnreleasedIncentive(dbApp.id);
+    logger.info(`[INCENTIVE] Application ${appId}: bank ${bankId} is not assigned to employee ${employeeId}, no incentive`);
     return;
   }
+  const rule = ruleByBank[bankId] || null;
 
-  // Determine Incentive Lifecycle Status (PENDING vs HOLD vs RELEASE)
-  const isAppFileYes = appFileGenVal !== null 
-    ? (String(appFileGenVal).trim().toLowerCase() === 'yes')
-    : (String(dbApp.app_file_generated || '').trim().toLowerCase() === 'yes');
+  const { rows: monthApps } = await dbQuery(EMPLOYEE_MONTH_APPS_SQL, [employeeId, [bankId], monthStart, monthEnd]);
+  if (!monthApps.length) return;
 
-  const incentiveStatus = isAppFileYes ? 'PENDING' : 'HOLD';
-  const holdReason = isAppFileYes ? null : 'App File Pending';
-
-  // Perform Upsert into employee_incentive_transactions
-  await dbQuery(
-    `
-    INSERT INTO employee_incentive_transactions (
-      employee_id,
-      product_id,
-      application_id,
-      transaction_type,
-      amount,
-      status,
-      hold_reason,
-      customer_name
-    )
-    VALUES (
-      $1::uuid,
-      $2::uuid,
-      $3::uuid,
-      'DIRECT',
-      $4::numeric,
-      $5::varchar,
-      $6::text,
-      $7::text
-    )
-    ON CONFLICT (application_id) WHERE application_id IS NOT NULL DO UPDATE SET
-      amount = CASE
-        WHEN UPPER(employee_incentive_transactions.status::text) IN ('RELEASE', 'RELEASED', 'PAID', 'COMPLETED') THEN employee_incentive_transactions.amount
-        ELSE EXCLUDED.amount
-      END,
-      status = CASE 
-        WHEN UPPER(employee_incentive_transactions.status::text) IN ('RELEASE', 'RELEASED', 'PAID', 'COMPLETED') THEN employee_incentive_transactions.status
-        ELSE EXCLUDED.status
-      END,
-      hold_reason = CASE 
-        WHEN UPPER(employee_incentive_transactions.status::text) IN ('RELEASE', 'RELEASED', 'PAID', 'COMPLETED') THEN employee_incentive_transactions.hold_reason
-        ELSE EXCLUDED.hold_reason
-      END,
-      updated_at = NOW()
-    `,
-    [
-      employeeId,
-      dbApp.product_id,
-      dbApp.id,
-      incentiveAmount,
-      incentiveStatus,
-      holdReason,
-      customerName
-    ]
+  const { rows: existingTx } = await dbQuery(
+    `SELECT application_id, status, wallet_ledger_id FROM employee_incentive_transactions WHERE application_id = ANY($1::uuid[])`,
+    [monthApps.map(a => a.id)]
   );
+  const lockedAppIds = new Set(
+    existingTx
+      .filter(tx => tx.wallet_ledger_id || isReleasedTxStatus(tx.status))
+      .map(tx => String(tx.application_id))
+  );
+
+  let cardSeq = 0;
+  for (const monthApp of monthApps) {
+    if (!isApprovedStatus(monthApp.status)) continue; // only 'approved' cards count
+
+    const isTriggerApp = String(monthApp.id) === String(dbApp.id);
+    const appFileValue = isTriggerApp && appFileGenVal !== null ? appFileGenVal : monthApp.app_file_generated;
+    const fileYes = isAppFileYes(appFileValue);
+
+    let amount;
+    if (fileYes) {
+      cardSeq += 1;
+      amount = cardIncentive(rule, cardSeq, monthApp.product_incentive);
+    } else {
+      // App File pending: held at what the card would earn as the next card.
+      amount = cardIncentive(rule, cardSeq + 1, monthApp.product_incentive);
+    }
+
+    if (lockedAppIds.has(String(monthApp.id))) continue;
+
+    if (!(amount > 0)) {
+      // Card within the monthly target (₹0) or no amount configured: no incentive row.
+      await removeUnreleasedIncentive(monthApp.id);
+      continue;
+    }
+
+    const customerName = (isTriggerApp && dbApp.customer_name) || monthApp.customer_name || 'Customer';
+    const incentiveStatus = fileYes ? 'PENDING' : 'HOLD';
+    const holdReason = fileYes ? null : 'App File Pending';
+
+    await dbQuery(
+      `
+      INSERT INTO employee_incentive_transactions (
+        employee_id,
+        product_id,
+        application_id,
+        transaction_type,
+        amount,
+        status,
+        hold_reason,
+        customer_name
+      )
+      VALUES (
+        $1::uuid,
+        $2::uuid,
+        $3::uuid,
+        'DIRECT',
+        $4::numeric,
+        $5::varchar,
+        $6::text,
+        $7::text
+      )
+      ON CONFLICT (application_id) WHERE application_id IS NOT NULL DO UPDATE SET
+        amount = CASE
+          WHEN UPPER(employee_incentive_transactions.status::text) IN ('RELEASE', 'RELEASED', 'PAID', 'COMPLETED') THEN employee_incentive_transactions.amount
+          ELSE EXCLUDED.amount
+        END,
+        status = CASE
+          WHEN UPPER(employee_incentive_transactions.status::text) IN ('RELEASE', 'RELEASED', 'PAID', 'COMPLETED') THEN employee_incentive_transactions.status
+          ELSE EXCLUDED.status
+        END,
+        hold_reason = CASE
+          WHEN UPPER(employee_incentive_transactions.status::text) IN ('RELEASE', 'RELEASED', 'PAID', 'COMPLETED') THEN employee_incentive_transactions.hold_reason
+          ELSE EXCLUDED.hold_reason
+        END,
+        updated_at = NOW()
+      `,
+      [
+        employeeId,
+        monthApp.product_id,
+        monthApp.id,
+        amount,
+        incentiveStatus,
+        holdReason,
+        customerName
+      ]
+    );
+  }
 };
 
 // PUT /applications/:id/status (transition logic)
@@ -2448,6 +2496,8 @@ const listApplications = async (req, res, next) => {
           COALESCE(NULLIF(to_jsonb(a)->>'calling_stage_remark', ''), NULLIF(to_jsonb(pad)->>'calling_stage_remark', '')) as calling_stage_remark,
           COALESCE(NULLIF(to_jsonb(a)->>'vkyc_calling_remark', ''), NULLIF(to_jsonb(pad)->>'vkyc_calling_remark', '')) as vkyc_calling_remark,
           COALESCE(NULLIF(to_jsonb(a)->>'in_process_stage', ''), NULLIF(to_jsonb(pad)->>'in_process_stage', '')) as in_process_stage,
+          -- HDFC dump CURRENT_STAGE (output only; used by the KYC Operator export filter)
+          NULLIF(to_jsonb(a)->>'current_stage', '') as current_stage,
           a.digital_card_issued,
           COALESCE(NULLIF(a.appcode_status, ''), NULLIF(pad.appcode_status, '')) as appcode_status,
           COALESCE(NULLIF(a.dispatch_status, ''), NULLIF(pad.dispatch_status, '')) as dispatch_status,
@@ -2523,9 +2573,9 @@ const listApplications = async (req, res, next) => {
           COALESCE(NULLIF(l.mobile, ''), NULLIF(l.customer_mobile, ''), c.mobile) as customer_mobile,
           c.email as customer_email,
           COALESCE(NULLIF(a.pan_number, ''), NULLIF(c.pan_number, ''), NULLIF(l.pan_number, '')) as pan_number,
-          COALESCE(l.city, c.city) as city,
-          c.state,
-          c.pincode,
+          COALESCE(NULLIF(a.city, ''), NULLIF(pad.city, ''), NULLIF(l.city, ''), c.city) as city,
+          COALESCE(NULLIF(a.state, ''), NULLIF(c.state, ''), NULLIF(l.state, '')) as state,
+          COALESCE(NULLIF(a.pincode, ''), NULLIF(c.pincode, ''), NULLIF(l.pincode, '')) as pincode,
           c.employment_type,
           c.monthly_income,
           p.name as product_name,
@@ -2579,8 +2629,15 @@ const listApplications = async (req, res, next) => {
           COALESCE(NULLIF(a.assigned_by_name, ''), NULLIF(pad.assigned_by_name, '')) as assigned_by_name,
           COALESCE(NULLIF(a.assigned_by_code, ''), NULLIF(pad.assigned_by_code, '')) as assigned_by_code,
           COALESCE(a.assigned_at::text, pad.assigned_at::text, '') as assigned_at,
-          COALESCE(NULLIF(a.assignment_notes, ''), NULLIF(pad.assignment_notes, '')) as assignment_notes
+          COALESCE(NULLIF(a.assignment_notes, ''), NULLIF(pad.assignment_notes, '')) as assignment_notes,
+          -- HDFC bank dump values (same source and keys as GET /applications/:id → Form 2: Remark and the dump export)
+          ${hdfcDumpSelectSql('a', 'COALESCE(a.bank_id, p.bank_id)', 'b.name', 'arow.j')},
+          -- SBI bank dump values (same source and keys as GET /applications/:id → SBI dump block)
+          ${sbiDumpSelectSql('a', 'COALESCE(a.bank_id, p.bank_id)', 'b.name', 'arow.j')},
+          -- Axis Bank dump values (same source and keys as GET /applications/:id → Axis dump block)
+          ${axisDumpSelectSql('a', 'b.name', 'b.short_code', 'arow.j')}
         FROM applications a
+        LEFT JOIN LATERAL (SELECT to_jsonb(a) AS j) arow ON true
         LEFT JOIN physical_application_details pad ON pad.application_id = a.id
         LEFT JOIN leads l ON l.id = a.lead_id
         LEFT JOIN customers c ON c.id = a.customer_id
@@ -2896,6 +2953,8 @@ const listApplications = async (req, res, next) => {
     const [listResult, statusResult, countResult] = await Promise.all([listTask, statusTask, countTask]);
 
     const rows = listResult.rows;
+    // SBI bank-dump data is internal: never sent to external partners.
+    if (userRole === 'PARTNER') rows.forEach((r) => { delete r.sbi_dump; delete r.axis_dump; });
     const statusCountsRows = statusResult.rows;
     let count = 0;
 
@@ -3005,7 +3064,9 @@ const getApplication = async (req, res, next) => {
           NULLIF(emp.employee_id, '')
         ) as emp_code,
         emp.full_name as employee_name, emp.designation as employee_designation,
-        ${hdfcDumpSelectSql('a', 'COALESCE(a.bank_id, p.bank_id)')}
+        ${hdfcDumpSelectSql('a', 'COALESCE(a.bank_id, p.bank_id)', 'b.name')},
+        ${sbiDumpSelectSql('a', 'COALESCE(a.bank_id, p.bank_id)', 'b.name')},
+        ${axisDumpSelectSql('a', 'b.name', 'b.short_code')}
       FROM applications a
       LEFT JOIN leads l ON l.id = a.lead_id
       LEFT JOIN customers c ON c.id = a.customer_id
@@ -3074,7 +3135,10 @@ const getApplication = async (req, res, next) => {
             COALESCE(a.designation, c.designation) as designation,
             p.name as product_name, p.category, p.features, p.commission_type, p.commission_value,
             b.name as bank_name, b.short_code as bank_code,
-            ap.partner_code, ap.first_name as Partner_first_name, ap.last_name as Partner_last_name
+            ap.partner_code, ap.first_name as Partner_first_name, ap.last_name as Partner_last_name,
+            ${hdfcDumpSelectSql('a', 'COALESCE(a.bank_id, p.bank_id)', 'b.name')},
+            ${sbiDumpSelectSql('a', 'COALESCE(a.bank_id, p.bank_id)', 'b.name')},
+            ${axisDumpSelectSql('a', 'b.name', 'b.short_code')}
           FROM applications a
           LEFT JOIN leads l ON l.id = a.lead_id
           LEFT JOIN customers c ON c.id = a.customer_id
@@ -3115,7 +3179,10 @@ const getApplication = async (req, res, next) => {
             COALESCE(a.designation, c.designation) as designation,
             p.name as product_name, p.category, p.features, p.commission_type, p.commission_value,
             b.name as bank_name, b.short_code as bank_code,
-            ap.partner_code, ap.first_name as Partner_first_name, ap.last_name as Partner_last_name
+            ap.partner_code, ap.first_name as Partner_first_name, ap.last_name as Partner_last_name,
+            ${hdfcDumpSelectSql('a', 'COALESCE(a.bank_id, p.bank_id)', 'b.name')},
+            ${sbiDumpSelectSql('a', 'COALESCE(a.bank_id, p.bank_id)', 'b.name')},
+            ${axisDumpSelectSql('a', 'b.name', 'b.short_code')}
           FROM applications a
           LEFT JOIN leads l ON l.id = a.lead_id
           LEFT JOIN customers c ON c.id = a.customer_id
@@ -3251,6 +3318,13 @@ const getApplication = async (req, res, next) => {
 
 
 
+
+    // SBI bank-dump data is internal (Admin / Super Admin / Employee views): never sent to external partners.
+    if (req.user.role === 'PARTNER') {
+      delete app.sbi_dump;
+      delete app.axis_dump;
+      [...SBI_DUMP_PRIVATE_COLUMNS, ...AXIS_DUMP_PRIVATE_COLUMNS].forEach((c) => { delete app[c]; });
+    }
 
     const notes = await getFilteredNotes(app.id, req.user.role);
     app.notes_list = notes;
@@ -4562,6 +4636,36 @@ const importApplications = async (req, res, next) => {
 
 // ── GET /applications/export/csv — Export applications as CSV ──────
 // ── GET /applications/export/csv — Export applications as CSV ──────
+// CURRENT STAGE values (letters/digits only, lower case) a KYC Operator export is limited to:
+// "Pending for Bio KYC" / "Pending for Biokyc", "Pending for VKYC/SVKYC" / "Pending for VKYC / SVKYC", "EMAIL_VAL".
+const KYC_EXPORT_STAGE_KEYS = ['pendingforbiokyc', 'pendingforvkycsvkyc', 'emailval'];
+
+// ── Curable Operator export (Physical / Digital; Email Curable codes are Digital) ──
+const CURABLE_EXPORT_HDFC_BANK_ID = 'f0b5742d-f04d-4a91-b162-6009ddf6e345';
+const CURABLE_EXPORT_TATA_BANK_ID = '1eacfa67-1187-48c7-adde-8a6edcfe9969';
+// Code key: upper case, leading zeros removed, so Excel-trimmed "6A" / "08" match "06A" / "8".
+const curableCodeKey = (code) => String(code ?? '').trim().toUpperCase().replace(/^0+/, '');
+// The system curable code lists (constants/hdfcDeclineCodes.js): 27 Physical, 25 Digital.
+const CURABLE_EXPORT_CODE_KEYS = {
+  PHYSICAL_CURABLE: HDFC_DECLINE_CODES.filter(c => c.designation === CURING_DESIGNATIONS.PHYSICAL_CURABLE).map(c => curableCodeKey(c.code)),
+  DIGITAL_CURABLE: HDFC_DECLINE_CODES.filter(c => c.designation === CURING_DESIGNATIONS.DIGITAL_CURABLE).map(c => curableCodeKey(c.code))
+};
+// Approved states (lower case, spaces as underscores) never exported to curable operators.
+const CURABLE_EXPORT_APPROVED_STATES = ['approve', 'approved', 'super_admin_approved', 'sanctioned', 'disbursed', 'commission_released', 'commission_received'];
+const CURABLE_EXPORT_DESIGNATIONS = {
+  PHYSICAL_CURABLE: ['PHYSICAL CURABLE', 'PHYSICAL_CURABLE', 'PHYSICAL CURABLE OPERATOR', 'PHYSICAL_CURABLE_OPERATOR'],
+  DIGITAL_CURABLE: ['DIGITAL CURABLE', 'DIGITAL_CURABLE', 'DIGITAL CURABLE OPERATOR', 'DIGITAL_CURABLE_OPERATOR',
+    'EMAIL CURABLE', 'EMAIL_CURABLE', 'EMAIL CURABLE OPERATOR', 'EMAIL_CURABLE_OPERATOR']
+};
+/** 'PHYSICAL_CURABLE' | 'DIGITAL_CURABLE' for a curable operator (own role / designation), else null. */
+const getCurableExportTeam = (role, designation) => Object.keys(CURABLE_EXPORT_DESIGNATIONS).find(team =>
+  CURABLE_EXPORT_DESIGNATIONS[team].includes(String(designation || '').toUpperCase()) ||
+  CURABLE_EXPORT_DESIGNATIONS[team].includes(String(role || '').toUpperCase())
+) || null;
+/** SQL: a decline code column, trimmed and upper case; empty / NA / N/A / NONE / NULL → NULL. */
+const curableExportCodeSql = (col) =>
+  `(CASE WHEN UPPER(TRIM(COALESCE(${col}, ''))) IN ('', 'NA', 'N/A', 'NONE', 'NULL') THEN NULL ELSE UPPER(TRIM(${col})) END)`;
+
 const exportApplicationsCSV = async (req, res, next) => {
   try {
     const userRole = (req.user?.role || req.user?.user_role || '').toUpperCase();
@@ -4663,6 +4767,34 @@ const exportApplicationsCSV = async (req, res, next) => {
       whereClause = whereClause ? `${whereClause} AND ${hdfcBankIdFilter}` : `WHERE ${hdfcBankIdFilter}`;
     }
 
+    // KYC Operator export: only CURRENT STAGE Pending for Bio KYC / Pending for VKYC/SVKYC / EMAIL_VAL
+    // (export only — the on-screen KYC lists keep their own rules).
+    const isKycOperatorExportUser = ['KYC OPERATOR', 'KYC_OPERATOR'].includes(userRole) || ['KYC OPERATOR', 'KYC_OPERATOR'].includes(userDesignation);
+    if (isKycOperatorExportUser) {
+      const kycStageExportFilter = `combined.kyc_current_stage_key IN (${KYC_EXPORT_STAGE_KEYS.map(k => `'${k}'`).join(', ')})`;
+      whereClause = whereClause ? `${whereClause} AND ${kycStageExportFilter}` : `WHERE ${kycStageExportFilter}`;
+    }
+
+    // Curable Operator export (Physical / Digital; Email Curable = Digital): only HDFC (not Tata) rows
+    // that are not approved and whose DECLINE_CODE is one of the team's system curable codes
+    // (export only — the on-screen curable lists keep their own rules). Own designation only;
+    // a curing_designation query parameter cannot widen or switch the team.
+    const curableExportTeam = getCurableExportTeam(userRole, userDesignation);
+    if (curableExportTeam) {
+      const teamCodeKeys = CURABLE_EXPORT_CODE_KEYS[curableExportTeam];
+      const codeKeySQL = `REGEXP_REPLACE(combined.curable_export_decline_code, '^0+', '')`;
+      const approvedSQL = (expr) => `REPLACE(LOWER(TRIM(COALESCE(${expr}, ''))), ' ', '_') IN (${CURABLE_EXPORT_APPROVED_STATES.map(s => `'${s}'`).join(', ')})`;
+      const curableExportFilter = `(
+        combined.curable_export_decline_code IS NOT NULL
+        AND ${codeKeySQL} IN (${teamCodeKeys.map(k => `'${k}'`).join(', ')})
+        AND NOT (${approvedSQL('combined.status')} OR ${approvedSQL('combined.final_status')} OR ${approvedSQL('combined.final_card_approve_status')})
+        AND (combined.bank_id = '${CURABLE_EXPORT_HDFC_BANK_ID}'::uuid OR LOWER(COALESCE(combined.bank_name, '')) LIKE '%hdfc%')
+        AND LOWER(COALESCE(combined.bank_name, '')) NOT LIKE '%tata%'
+        AND combined.bank_id IS DISTINCT FROM '${CURABLE_EXPORT_TATA_BANK_ID}'::uuid
+      )`;
+      whereClause = whereClause ? `${whereClause} AND ${curableExportFilter}` : `WHERE ${curableExportFilter}`;
+    }
+
     const { rows } = await query(`
       SELECT * FROM (
         SELECT 
@@ -4673,9 +4805,9 @@ const exportApplicationsCSV = async (req, res, next) => {
           COALESCE(NULLIF(a.mobile, ''), NULLIF(pad.mobile, ''), NULLIF(l.mobile, ''), NULLIF(l.customer_mobile, ''), c.mobile) as customer_mobile,
           c.email as customer_email,
           COALESCE(NULLIF(a.pan_number, ''), NULLIF(pad.pan_number, ''), NULLIF(l.pan_number, ''), c.pan_number) as pan_number,
-          COALESCE(l.city, c.city) as city,
-          c.state,
-          c.pincode,
+          COALESCE(NULLIF(a.city, ''), NULLIF(pad.city, ''), NULLIF(l.city, ''), c.city) as city,
+          COALESCE(NULLIF(a.state, ''), NULLIF(c.state, ''), NULLIF(l.state, '')) as state,
+          COALESCE(NULLIF(a.pincode, ''), NULLIF(c.pincode, ''), NULLIF(l.pincode, '')) as pincode,
           COALESCE(NULLIF(su.full_name, ''), NULLIF(TRIM(CONCAT(ap.first_name, ' ', COALESCE(ap.last_name, ''))), ''), su.email, 'Team Member') as submitted_by_name,
           p.name as product_name,
           p.category,
@@ -4730,7 +4862,13 @@ const exportApplicationsCSV = async (req, res, next) => {
           COALESCE(NULLIF(to_jsonb(a)->>'vkyc_calling_remark', ''), NULLIF(to_jsonb(pad)->>'vkyc_calling_remark', '')) as vkyc_calling_remark,
           a.created_at,
           a.partner_id,
-          a.submitted_by
+          a.submitted_by,
+          -- CURRENT STAGE (HDFC dump current_stage, else Final form in_process_stage), letters/digits only.
+          -- Filter key for the KYC Operator export; not a CSV column.
+          regexp_replace(LOWER(TRIM(COALESCE(NULLIF(to_jsonb(a)->>'current_stage', ''), NULLIF(to_jsonb(a)->>'in_process_stage', ''), NULLIF(to_jsonb(pad)->>'in_process_stage', ''), ''))), '[^a-z0-9]', '', 'g') as kyc_current_stage_key,
+          -- DECLINE_CODE (HDFC dump / Final form decline_code, never primary_decline_code), upper case;
+          -- NA / N/A / NONE count as empty. Filter key for the Curable Operator export; not a CSV column.
+          COALESCE(${curableExportCodeSql('a.decline_code')}, ${curableExportCodeSql('pad.decline_code')}) as curable_export_decline_code
         FROM applications a
         LEFT JOIN leads l ON l.id = a.lead_id
         LEFT JOIN customers c ON c.id = a.customer_id
@@ -4800,7 +4938,9 @@ const exportApplicationsCSV = async (req, res, next) => {
           NULL as vkyc_calling_remark,
           l.created_at,
           l.partner_id,
-          COALESCE(l.created_by, c.created_by) as submitted_by
+          COALESCE(l.created_by, c.created_by) as submitted_by,
+          NULL::text as kyc_current_stage_key,
+          NULL::text as curable_export_decline_code
         FROM leads l
         LEFT JOIN customers c ON c.id = l.customer_id OR (l.customer_id IS NULL AND c.mobile = l.mobile)
         LEFT JOIN products p ON p.id = l.product_id

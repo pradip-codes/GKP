@@ -11,10 +11,14 @@ import {
   HiOutlineInformationCircle,
   HiOutlineXMark,
   HiOutlineFire,
-  HiOutlineArrowLeft
+  HiOutlineArrowLeft,
+  HiOutlineMagnifyingGlassPlus
 } from 'react-icons/hi2';
 import PartnerBannerCarousel from '../../../components/PartnerBannerCarousel';
 import api from '../../../services/api';
+import { getImageUrl } from '../../../config/api';
+
+const DEFAULT_CONTEST_BANNER = 'https://images.unsplash.com/photo-1559526324-4b87b5e36e44?auto=format&fit=crop&w=1200&q=80';
 
 export default function EmployeeContests() {
   const { C, isDark } = useTheme();
@@ -23,6 +27,8 @@ export default function EmployeeContests() {
   const [contests, setContests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedContest, setSelectedContest] = useState(null);
+  const [descExpanded, setDescExpanded] = useState(false);
+  const [zoomImage, setZoomImage] = useState(null);
   const [isMobile, setIsMobile] = useState(typeof window !== 'undefined' ? window.innerWidth < 768 : false);
 
   useEffect(() => {
@@ -249,21 +255,42 @@ export default function EmployeeContests() {
                   transition: 'transform 0.2s, box-shadow 0.2s'
                 }}
               >
-                {/* Contest Image Banner (1200x500 px ratio ~ 12:5 ratio) */}
-                <div style={{ position: 'relative', width: '100%', paddingTop: '41.67%', background: '#0F172A', overflow: 'hidden' }}>
+                {/* Contest Image Banner (layered showcase, uncropped) */}
+                <div style={{ position: 'relative', width: '100%', height: '210px', background: '#0B1220', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '12px', boxSizing: 'border-box', overflow: 'hidden', borderBottom: `1px solid ${C.border}` }}>
                   <img
-                    src={contest.image_url}
-                    alt={contest.title}
+                    src={getImageUrl(contest.image_url) || DEFAULT_CONTEST_BANNER}
+                    alt=""
+                    aria-hidden="true"
                     style={{
                       position: 'absolute',
-                      top: 0,
-                      left: 0,
+                      inset: 0,
                       width: '100%',
                       height: '100%',
-                      objectFit: 'cover'
+                      objectFit: 'cover',
+                      filter: 'blur(22px)',
+                      transform: 'scale(1.15)',
+                      opacity: 0.35,
+                      pointerEvents: 'none'
+                    }}
+                    onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                  />
+                  <div style={{ position: 'absolute', inset: 0, background: 'rgba(8, 15, 28, 0.56)', pointerEvents: 'none' }} />
+                  <img
+                    src={getImageUrl(contest.image_url) || DEFAULT_CONTEST_BANNER}
+                    alt={contest.title}
+                    style={{
+                      position: 'relative',
+                      zIndex: 1,
+                      maxWidth: '100%',
+                      maxHeight: '100%',
+                      objectFit: 'contain',
+                      borderRadius: '10px',
+                      border: '1px solid rgba(251, 191, 36, 0.3)',
+                      boxShadow: '0 12px 28px rgba(0, 0, 0, 0.45)'
                     }}
                     onError={(e) => {
-                      e.target.src = 'https://images.unsplash.com/photo-1559526324-4b87b5e36e44?auto=format&fit=crop&w=1200&q=80';
+                      e.currentTarget.onerror = null;
+                      e.currentTarget.src = DEFAULT_CONTEST_BANNER;
                     }}
                   />
                   {/* Status Overlay Badge */}
@@ -377,7 +404,10 @@ export default function EmployeeContests() {
 
                   {/* View Details Action Button */}
                   <button
-                    onClick={() => setSelectedContest(contest)}
+                    onClick={() => {
+                      setDescExpanded(false);
+                      setSelectedContest(contest);
+                    }}
                     style={{
                       width: '100%',
                       padding: '11px',
@@ -455,34 +485,91 @@ export default function EmployeeContests() {
               <HiOutlineXMark size={20} />
             </button>
 
-            {/* Modal Contest Header Banner */}
-            <div style={{ borderRadius: '16px', overflow: 'hidden', marginBottom: '20px', position: 'relative', height: '180px' }}>
-              <img
-                src={selectedContest.image_url}
-                alt={selectedContest.title}
-                style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-              />
-              <div
-                style={{
-                  position: 'absolute',
-                  inset: 0,
-                  background: 'linear-gradient(to top, rgba(15,23,42,0.8), transparent)'
-                }}
-              />
+            {/* Modal Contest Header & Uncropped Poster */}
+            <div style={{ marginBottom: '20px' }}>
               <h2
                 style={{
-                  position: 'absolute',
-                  bottom: '16px',
-                  left: '20px',
-                  right: '20px',
-                  color: '#FFFFFF',
+                  color: C.text,
                   fontSize: '20px',
                   fontWeight: 900,
-                  margin: 0
+                  margin: '0 0 12px 0',
+                  paddingRight: '36px'
                 }}
               >
                 {selectedContest.title}
               </h2>
+              <div style={{
+                position: 'relative',
+                borderRadius: '14px',
+                overflow: 'hidden',
+                background: '#0B1220',
+                border: `1px solid ${C.border}`,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                padding: '16px'
+              }}>
+                <img
+                  src={getImageUrl(selectedContest.image_url) || DEFAULT_CONTEST_BANNER}
+                  alt=""
+                  aria-hidden="true"
+                  style={{
+                    position: 'absolute',
+                    inset: 0,
+                    width: '100%',
+                    height: '100%',
+                    objectFit: 'cover',
+                    filter: 'blur(26px)',
+                    transform: 'scale(1.15)',
+                    opacity: 0.35,
+                    pointerEvents: 'none'
+                  }}
+                  onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                />
+                <div style={{ position: 'absolute', inset: 0, background: 'rgba(8, 15, 28, 0.58)', pointerEvents: 'none' }} />
+                <div
+                  onClick={() => setZoomImage({ url: getImageUrl(selectedContest.image_url) || DEFAULT_CONTEST_BANNER, title: selectedContest.title })}
+                  title="Click to view full size"
+                  style={{
+                    position: 'relative',
+                    zIndex: 1,
+                    cursor: 'zoom-in',
+                    borderRadius: '12px',
+                    overflow: 'hidden',
+                    border: '1px solid rgba(251, 191, 36, 0.35)',
+                    boxShadow: '0 20px 50px rgba(0, 0, 0, 0.55)',
+                    maxWidth: '100%'
+                  }}
+                >
+                  <img
+                    src={getImageUrl(selectedContest.image_url) || DEFAULT_CONTEST_BANNER}
+                    alt={selectedContest.title}
+                    style={{ width: '100%', maxHeight: '360px', objectFit: 'contain', display: 'block' }}
+                    onError={(e) => {
+                      e.currentTarget.onerror = null;
+                      e.currentTarget.src = DEFAULT_CONTEST_BANNER;
+                    }}
+                  />
+                  <div style={{
+                    position: 'absolute',
+                    bottom: '8px',
+                    right: '8px',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '5px',
+                    padding: '4px 10px',
+                    borderRadius: '20px',
+                    background: 'rgba(15, 23, 42, 0.78)',
+                    border: '1px solid rgba(255,255,255,0.2)',
+                    color: '#F8FAFC',
+                    fontSize: '10.5px',
+                    fontWeight: 700
+                  }}>
+                    <HiOutlineMagnifyingGlassPlus size={13} />
+                    Click to view full size
+                  </div>
+                </div>
+              </div>
             </div>
 
             {/* Contest Overview */}
@@ -491,9 +578,62 @@ export default function EmployeeContests() {
                 <h4 style={{ fontSize: '13px', fontWeight: 800, textTransform: 'uppercase', color: isDark ? '#94A3B8' : '#64748B', margin: '0 0 6px 0' }}>
                   Contest Description & Rules
                 </h4>
-                <p style={{ fontSize: '14px', color: C.text, margin: 0, lineHeight: 1.6 }}>
-                  {selectedContest.description || selectedContest.short_description}
-                </p>
+                {(() => {
+                  const descText = String(selectedContest.description || selectedContest.short_description || '');
+                  const isLong = descText.length > 220 || descText.split('\n').length > 4;
+                  const collapsed = isLong && !descExpanded;
+                  return (
+                    <>
+                      <div style={{ position: 'relative' }}>
+                        <p style={{
+                          fontSize: '14px',
+                          color: C.text,
+                          margin: 0,
+                          lineHeight: 1.65,
+                          whiteSpace: 'pre-wrap',
+                          ...(collapsed ? {
+                            maxHeight: '108px',
+                            overflow: 'hidden',
+                            display: '-webkit-box',
+                            WebkitLineClamp: 5,
+                            WebkitBoxOrient: 'vertical'
+                          } : {})
+                        }}>
+                          {descText}
+                        </p>
+                        {collapsed && (
+                          <div style={{
+                            position: 'absolute',
+                            bottom: 0,
+                            left: 0,
+                            right: 0,
+                            height: '28px',
+                            background: `linear-gradient(to bottom, transparent, ${C.card})`,
+                            pointerEvents: 'none'
+                          }} />
+                        )}
+                      </div>
+                      {isLong && (
+                        <button
+                          type="button"
+                          onClick={() => setDescExpanded(prev => !prev)}
+                          style={{
+                            marginTop: '6px',
+                            background: 'none',
+                            border: 'none',
+                            padding: 0,
+                            color: '#10B981',
+                            fontSize: '12.5px',
+                            fontWeight: 800,
+                            cursor: 'pointer'
+                          }}
+                        >
+                          {descExpanded ? 'View Less ▲' : 'View More ▼'}
+                        </button>
+                      )}
+                    </>
+                  );
+                })()}
               </div>
 
               {/* Contest Key Details Grid */}
@@ -581,6 +721,62 @@ export default function EmployeeContests() {
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Full-Size Poster Lightbox */}
+      {zoomImage && (
+        <div
+          onClick={() => setZoomImage(null)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 100001,
+            background: 'rgba(2, 6, 23, 0.92)',
+            backdropFilter: 'blur(6px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '24px',
+            cursor: 'zoom-out'
+          }}
+        >
+          <button
+            type="button"
+            onClick={() => setZoomImage(null)}
+            aria-label="Close full size poster"
+            style={{
+              position: 'absolute',
+              top: '18px',
+              right: '18px',
+              width: '40px',
+              height: '40px',
+              borderRadius: '50%',
+              border: '1px solid rgba(255,255,255,0.25)',
+              background: 'rgba(15, 23, 42, 0.85)',
+              color: '#FFFFFF',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              cursor: 'pointer'
+            }}
+          >
+            <HiOutlineXMark size={20} />
+          </button>
+          <img
+            src={zoomImage.url}
+            alt={zoomImage.title || 'Contest Poster'}
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              maxWidth: '94vw',
+              maxHeight: '90vh',
+              objectFit: 'contain',
+              borderRadius: '14px',
+              border: '1px solid rgba(251, 191, 36, 0.35)',
+              boxShadow: '0 25px 70px rgba(0, 0, 0, 0.75)',
+              cursor: 'default'
+            }}
+          />
         </div>
       )}
     </div>

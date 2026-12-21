@@ -271,8 +271,6 @@ export default function AttendanceScreen() {
         // Show reporting modal after check-out
         setShowReportingModal(true);
       }
-      // Switch the center dock button (Attendance / Add Lead) right away
-      triggerDayStatusRefresh();
       await loadAllData();
     } catch (err: any) {
       Alert.alert('Action Failed', err.message || 'Could not record attendance');

@@ -6,7 +6,7 @@
 const express = require('express');
 const router  = express.Router();
 const { query } = require('../../config/database');
-const { startTechnicalAssessment, submitTechnicalAssessment, saveTechnicalAssessmentAnswer } = require('../public/candidate-assessment.service');
+const { startTechnicalAssessment, submitTechnicalAssessment, saveTechnicalAssessmentAnswer, ASSESSMENT_PENDING_CUTOFF } = require('../public/candidate-assessment.service');
 const jwtAuth = require('../../middleware/authentication/jwtAuth.middleware.js');
 const roleCheck = require('../../middleware/authorization/role.middleware.js');
 const {
@@ -80,23 +80,49 @@ router.get('/my-assessments', jwtAuth, async (req, res) => {
       [userId]
     );
     const employee = employees[0];
-    if (
-      !employee?.candidate_id ||
-      String(employee.employee_status || '').toUpperCase() !== 'ONBOARDING' ||
-      String(employee.activation_status || '').toUpperCase() !== 'PENDING'
-    ) {
+    const isPendingEmployee =
+      String(employee?.employee_status || '').toUpperCase() === 'ONBOARDING' &&
+      String(employee?.activation_status || '').toUpperCase() === 'PENDING';
+
+    // Pre-onboarding candidates always qualify. Anyone else (e.g. an ACTIVE
+    // employee with an approved re-exam, or an older candidate reassigned by
+    // HR) qualifies only while holding a freshly (re)assigned pending round.
+    let hasFreshPendingRound = false;
+    if (employee?.candidate_id && !isPendingEmployee) {
+      const { rows: [ar] } = await query(
+        `SELECT EXISTS (
+           SELECT 1
+           FROM candidate_assessment_assignments pa
+           WHERE pa.candidate_id = $1
+             AND pa.assessment_type IN ('TECHNICAL', 'HR_ROUND')
+             AND pa.status IN ('ASSIGNED', 'IN_PROGRESS')
+             AND pa.assigned_at >= $2::date
+         ) AS has_pending`,
+        [employee.candidate_id, ASSESSMENT_PENDING_CUTOFF]
+      ).catch(() => ({ rows: [{ has_pending: false }] }));
+      hasFreshPendingRound = Boolean(ar?.has_pending);
+    }
+
+    if (!employee?.candidate_id || (!isPendingEmployee && !hasFreshPendingRound)) {
       return res.status(403).json({ success: false, message: 'Candidate assessment access is not available.' });
     }
     const { rows: assignments } = await query(
-      `SELECT a.id, a.assessment_type, a.status, a.assigned_at, a.due_at, a.completed_at,
+      `SELECT a.id, a.assessment_type, a.status, a.assigned_at, a.due_at, a.completed_at, a.round_number,
               latest_attempt.score_percentage, latest_attempt.total_questions,
-              latest_attempt.correct_answers, latest_attempt.submitted_at
+              latest_attempt.correct_answers, latest_attempt.submitted_at,
+              latest_submitted.score_percentage AS latest_submitted_score
        FROM candidate_assessment_assignments a
        LEFT JOIN LATERAL (
          SELECT score_percentage, total_questions, correct_answers, submitted_at
          FROM candidate_assessment_attempts
          WHERE assignment_id = a.id ORDER BY attempt_number DESC LIMIT 1
        ) latest_attempt ON TRUE
+       LEFT JOIN LATERAL (
+         SELECT score_percentage
+         FROM candidate_assessment_attempts
+         WHERE assignment_id = a.id AND submitted_at IS NOT NULL
+         ORDER BY attempt_number DESC LIMIT 1
+       ) latest_submitted ON TRUE
        WHERE a.candidate_id = $1
        ORDER BY CASE a.assessment_type WHEN 'TECHNICAL' THEN 1 WHEN 'HR_ROUND' THEN 2 WHEN 'AI_VOICE' THEN 3 ELSE 4 END, a.created_at ASC`,
       [employee.candidate_id]

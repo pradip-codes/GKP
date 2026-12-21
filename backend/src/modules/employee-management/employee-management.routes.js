@@ -3690,8 +3690,18 @@ router.delete('/bonus-rules/:id', async (req, res, next) => {
   }
 });
 
-// ── POST /api/v1/employees/bonus-rules/apply — Trigger Automatic Bonus Rule Conversion to Incentives ──
+// ── POST /api/v1/employees/bonus-rules/apply — DISABLED ──
+// Card incentives above the target are now stored per card by syncEmployeeIncentiveLifecycle
+// (utils/helpers/employeeIncentiveRules.js). This endpoint added a lump-sum BONUS on top of
+// those amounts, which would pay the same cards twice, so it no longer writes anything.
+const LEGACY_BONUS_APPLY_DISABLED = true;
 router.post('/bonus-rules/apply', async (req, res, next) => {
+  if (LEGACY_BONUS_APPLY_DISABLED) {
+    return res.status(410).json({
+      success: false,
+      message: 'This action is disabled. Bonus for cards above the monthly target is calculated automatically per approved card.'
+    });
+  }
   try {
     const { rows: rules } = await query(`
       SELECT br.*, e.full_name as employee_name, b.name as bank_name

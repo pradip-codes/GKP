@@ -11,6 +11,31 @@ const TEMPLATE_HEADERS = [
   'Decline Reason'
 ];
 
+// SBI dump: exact columns of the SBI bank file.
+const SBI_TEMPLATE_HEADERS = [
+  'APPLICATION_NUMBER', 'PROMO_CODE', 'CARD_TYPE', 'SOURCE_CODE', 'APPLICATION_STATUS',
+  'RESI_CITY', 'EMP_DESIGNATION', 'APPL_FILE_SENT_DATE', 'Sub CHANNEL_NAME'
+];
+
+// The bank must be chosen first: the server only applies the file to that bank's applications.
+const BANKS = [
+  { key: 'hdfc', label: 'HDFC', hint: 'HDFC dump (APPLICATION_REFERENCE_NUMBER) or the Application ID file' },
+  { key: 'sbi', label: 'SBI', hint: 'SBI dump — matched on APPLICATION_NUMBER (13 digits), SBI applications only' },
+  { key: 'axis', label: 'Axis Bank', hint: 'Axis Bank dump — matched on APPLICATION_NO (e.g. C1-00000083326347-C1), Axis credit card applications only' }
+];
+
+// Axis Bank dump: exact columns of the Axis bank file.
+const AXIS_TEMPLATE_HEADERS = [
+  'APPLICATION_NO', 'INTRO DATE', 'BLAZE_OUTPUT', 'NAME', 'CARDTYPE', 'CHANNEL', 'IPA STATUS',
+  'DECLINE REASON', 'FINAL STATUS', 'EXISTING_C', 'VKYC STATUS', 'CORE/NON-CORE', 'ETCC NO'
+];
+
+// Bank-locked match modes → short label for the matched number.
+const LOCKED_MATCH_MODES = {
+  sbi_application_number: { bank: 'SBI', column: 'SBI No.' },
+  axis_application_no: { bank: 'Axis Bank', column: 'Axis No.' }
+};
+
 const STATUS_META = {
   update: { label: 'Will update', bg: '#DBEAFE', color: '#1E40AF' },
   updated: { label: 'Updated', bg: '#D1FAE5', color: '#065F46' },
@@ -19,16 +44,21 @@ const STATUS_META = {
   missing_id: { label: 'No Application ID', bg: '#FEF3C7', color: '#92400E' },
   duplicate: { label: 'Duplicate row', bg: '#FEF3C7', color: '#92400E' },
   ambiguous: { label: 'Bank no. on many apps', bg: '#FEE2E2', color: '#991B1B' },
+  wrong_bank: { label: 'Wrong bank', bg: '#FEE2E2', color: '#991B1B' },
+  invalid_id: { label: 'Invalid number', bg: '#FEE2E2', color: '#991B1B' },
+  not_credit_card: { label: 'Not a credit card', bg: '#FEE2E2', color: '#991B1B' },
   failed: { label: 'Failed', bg: '#FEE2E2', color: '#991B1B' }
 };
 
 /**
  * BulkApplicationUploadModal — update applications in bulk from an Excel / CSV file.
- * Rows are matched by the "Application ID" column; only non-empty cells are written.
+ * Step 0: choose the bank (HDFC / SBI / Axis Bank). Rows are only matched
+ * to that bank's applications. Only non-empty cells are written.
  * Step 1: Preview (nothing saved, shows old → new per field). Step 2: Apply.
  */
 export default function BulkApplicationUploadModal({ isOpen, onClose, onUploaded }) {
   const fileInputRef = useRef(null);
+  const [bank, setBank] = useState('');
   const [file, setFile] = useState(null);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -49,9 +79,17 @@ export default function BulkApplicationUploadModal({ isOpen, onClose, onUploaded
   if (!isOpen) return null;
 
   const reset = () => {
-    setFile(null); setBusy(false); setProgress(0); setPreview(null); setResult(null); setErrorMsg(''); setRowFilter('all');
+    setBank(''); setFile(null); setBusy(false); setProgress(0); setPreview(null); setResult(null); setErrorMsg(''); setRowFilter('all');
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
+
+  // Changing the bank discards the file and any preview made for the other bank.
+  const chooseBank = (key) => {
+    if (busy || key === bank) return;
+    setBank(key); setFile(null); setPreview(null); setResult(null); setErrorMsg(''); setRowFilter('all');
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+  const bankLabel = BANKS.find(b => b.key === bank)?.label || '';
   const handleClose = () => { if (busy) return; reset(); onClose && onClose(); };
 
   const handleFileChange = (e) => {
@@ -72,10 +110,11 @@ export default function BulkApplicationUploadModal({ isOpen, onClose, onUploaded
   };
 
   const send = async (mode) => {
-    if (!file || busy) return;
+    if (!file || !bank || busy) return;
     setBusy(true); setProgress(0); setErrorMsg('');
     const formData = new FormData();
     formData.append('mode', mode);
+    formData.append('bank', bank);
     formData.append('file', file);
     try {
       const res = await api.post('/admin/applications/bulk-upload', formData, {
@@ -100,11 +139,18 @@ export default function BulkApplicationUploadModal({ isOpen, onClose, onUploaded
   };
 
   const downloadTemplate = () => {
-    const csv = `${TEMPLATE_HEADERS.join(',')}\nAPP2026121500000,,,,,,,,,,,,,,,,\n`;
+    const isSbiTemplate = bank === 'sbi';
+    const isAxisTemplate = bank === 'axis';
+    const csv = isSbiTemplate
+      ? `${SBI_TEMPLATE_HEADERS.join(',')}\n2925913025150,,,,,,,,\n`
+      : isAxisTemplate
+      ? `${AXIS_TEMPLATE_HEADERS.join(',')}\nC1-00000083326347-C1,,,,,,,,,,,,\n`
+      : `${TEMPLATE_HEADERS.join(',')}\nAPP2026121500000,,,,,,,,,,,,,,,,\n`;
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
-    link.href = url; link.download = 'bulk_application_update_template.csv';
+    link.href = url;
+    link.download = isSbiTemplate ? 'sbi_dump_upload_template.csv' : isAxisTemplate ? 'axis_dump_upload_template.csv' : 'bulk_application_update_template.csv';
     document.body.appendChild(link); link.click(); document.body.removeChild(link);
     URL.revokeObjectURL(url);
   };
@@ -129,9 +175,49 @@ export default function BulkApplicationUploadModal({ isOpen, onClose, onUploaded
 
         {!result && (
           <>
-            <label style={{ display: 'block', border: '2px dashed #D0D5DD', borderRadius: 12, padding: '20px 16px', textAlign: 'center', cursor: busy ? 'not-allowed' : 'pointer', background: '#F9FAFB' }}>
-              <input ref={fileInputRef} type="file" accept=".xlsx,.xls,.csv" onChange={handleFileChange} disabled={busy} style={{ display: 'none' }} />
-              {file ? (
+            {/* Step 1: bank — the file is only ever applied to this bank's applications */}
+            <div style={{ marginBottom: 12 }}>
+              <div style={{ fontSize: 12, fontWeight: 800, color: '#344054', marginBottom: 6 }}>1. Select the bank this file belongs to</div>
+              <div role="radiogroup" aria-label="Bank" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
+                {BANKS.map(b => {
+                  const selected = bank === b.key;
+                  return (
+                    <button
+                      key={b.key}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      disabled={b.disabled || busy || !!preview}
+                      onClick={() => chooseBank(b.key)}
+                      title={b.hint}
+                      style={{
+                        padding: '10px 8px', borderRadius: 10, textAlign: 'center',
+                        border: `2px solid ${selected ? '#0E9384' : '#D0D5DD'}`,
+                        background: b.disabled ? '#F2F4F7' : selected ? '#F0FDF9' : '#fff',
+                        color: b.disabled ? '#98A2B3' : '#101828',
+                        cursor: b.disabled || busy || preview ? 'not-allowed' : 'pointer'
+                      }}
+                    >
+                      <div style={{ fontSize: 13.5, fontWeight: 800 }}>{b.label}</div>
+                      {b.disabled && <div style={{ fontSize: 10.5, fontWeight: 700, marginTop: 2 }}>Coming Soon</div>}
+                    </button>
+                  );
+                })}
+              </div>
+              {bank && (
+                <div style={{ fontSize: 11.5, color: '#475467', marginTop: 6 }}>
+                  {BANKS.find(b => b.key === bank)?.hint}
+                  {preview && <span style={{ color: '#98A2B3' }}> · To change the bank, cancel and start again.</span>}
+                </div>
+              )}
+            </div>
+
+            <div style={{ fontSize: 12, fontWeight: 800, color: bank ? '#344054' : '#98A2B3', marginBottom: 6 }}>2. Choose the {bankLabel ? `${bankLabel} ` : ''}file</div>
+            <label style={{ display: 'block', border: '2px dashed #D0D5DD', borderRadius: 12, padding: '20px 16px', textAlign: 'center', cursor: busy || !bank ? 'not-allowed' : 'pointer', background: '#F9FAFB', opacity: bank ? 1 : 0.6 }}>
+              <input ref={fileInputRef} type="file" accept=".xlsx,.xls,.csv" onChange={handleFileChange} disabled={busy || !bank} style={{ display: 'none' }} />
+              {!bank ? (
+                <div style={{ color: '#98A2B3', fontSize: 13, fontWeight: 700 }}>Select the bank first</div>
+              ) : file ? (
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, color: '#101828', fontSize: 13.5, fontWeight: 700 }}>
                   <FileSpreadsheet size={20} color="#0E9384" /> {file.name}
                   <span style={{ color: '#98A2B3', fontWeight: 500 }}>({(file.size / 1024).toFixed(1)} KB)</span>
@@ -145,11 +231,13 @@ export default function BulkApplicationUploadModal({ isOpen, onClose, onUploaded
               )}
             </label>
 
-            <div style={{ marginTop: 10, fontSize: 12 }}>
-              <button type="button" onClick={downloadTemplate} style={{ background: 'none', border: 'none', padding: 0, color: '#0E9384', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4 }}>
-                <Download size={14} /> Download sample template
-              </button>
-            </div>
+            {bank && (
+              <div style={{ marginTop: 10, fontSize: 12 }}>
+                <button type="button" onClick={downloadTemplate} style={{ background: 'none', border: 'none', padding: 0, color: '#0E9384', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4 }}>
+                  <Download size={14} /> Download {bankLabel} sample template
+                </button>
+              </div>
+            )}
           </>
         )}
 
@@ -185,11 +273,15 @@ export default function BulkApplicationUploadModal({ isOpen, onClose, onUploaded
               {stat('No change', report.no_change)}
               {stat('Not found', report.not_found, report.not_found ? '#B54708' : undefined)}
               {report.ambiguous ? stat('Ambiguous', report.ambiguous, '#B42318') : null}
+              {report.wrong_bank ? stat('Wrong bank', report.wrong_bank, '#B42318') : null}
+              {report.invalid_id ? stat('Invalid number', report.invalid_id, '#B42318') : null}
+              {report.not_credit_card ? stat('Not a credit card', report.not_credit_card, '#B42318') : null}
               {result && report.failed ? stat('Failed', report.failed, '#B42318') : null}
             </div>
 
             <div style={{ fontSize: 12, color: '#475467', marginTop: 10, lineHeight: 1.6 }}>
-              <div><strong>Matched on:</strong> {report.id_column}{report.match_mode === 'bank_reference' ? ' → Bank Application Number / Bank Ref Number' : ''}</div>
+              {report.bank && <div><strong>Bank:</strong> {report.bank}{LOCKED_MATCH_MODES[report.match_mode] ? ` — only ${LOCKED_MATCH_MODES[report.match_mode].bank} credit card applications are matched` : ''}</div>}
+              <div><strong>Matched on:</strong> {report.id_column}{report.match_mode === 'bank_reference' || LOCKED_MATCH_MODES[report.match_mode] ? ' → Bank Application Number / Bank Ref Number' : ''}</div>
               <div><strong>Columns that update the application:</strong> {(report.recognised_columns || []).map(c => c.header).join(', ') || '—'}</div>
               {(report.ignored_columns || []).length > 0 && (
                 <div><strong>Ignored columns</strong> (read-only or not recognised): {report.ignored_columns.join(', ')}</div>
@@ -208,7 +300,7 @@ export default function BulkApplicationUploadModal({ isOpen, onClose, onUploaded
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
                 <thead>
                   <tr style={{ background: '#F9FAFB', position: 'sticky', top: 0 }}>
-                    {['Row', report.match_mode === 'bank_reference' ? 'Bank Ref → Application' : 'Application ID', 'Result', 'Changes (old → new)'].map(h => (
+                    {['Row', LOCKED_MATCH_MODES[report.match_mode] ? `${LOCKED_MATCH_MODES[report.match_mode].column} → Application` : report.match_mode === 'bank_reference' ? 'Bank Ref → Application' : 'Application ID', 'Result', 'Changes (old → new)'].map(h => (
                       <th key={h} style={{ textAlign: 'left', padding: '8px 10px', color: '#475467', fontWeight: 700, borderBottom: '1px solid #EAECF0' }}>{h}</th>
                     ))}
                   </tr>
@@ -262,12 +354,12 @@ export default function BulkApplicationUploadModal({ isOpen, onClose, onUploaded
             <>
               <button type="button" onClick={handleClose} disabled={busy} style={{ padding: '9px 16px', borderRadius: 10, border: '1px solid #D0D5DD', background: '#fff', color: '#344054', fontSize: 13, fontWeight: 700, cursor: busy ? 'not-allowed' : 'pointer' }}>Cancel</button>
               {!preview ? (
-                <button type="button" onClick={() => send('preview')} disabled={!file || busy} style={{ padding: '9px 16px', borderRadius: 10, border: 'none', background: !file || busy ? '#98A2B3' : '#0E9384', color: '#fff', fontSize: 13, fontWeight: 800, cursor: !file || busy ? 'not-allowed' : 'pointer' }}>
+                <button type="button" onClick={() => send('preview')} disabled={!file || !bank || busy} style={{ padding: '9px 16px', borderRadius: 10, border: 'none', background: !file || !bank || busy ? '#98A2B3' : '#0E9384', color: '#fff', fontSize: 13, fontWeight: 800, cursor: !file || !bank || busy ? 'not-allowed' : 'pointer' }}>
                   Preview Changes
                 </button>
               ) : (
                 <button type="button" onClick={() => send('apply')} disabled={busy || !preview.to_update} style={{ padding: '9px 16px', borderRadius: 10, border: 'none', background: busy || !preview.to_update ? '#98A2B3' : '#0E9384', color: '#fff', fontSize: 13, fontWeight: 800, cursor: busy || !preview.to_update ? 'not-allowed' : 'pointer' }}>
-                  {preview.to_update ? `Apply ${preview.to_update} Update${preview.to_update === 1 ? '' : 's'}` : 'Nothing to update'}
+                  {preview.to_update ? `Apply ${preview.to_update} ${bankLabel} Update${preview.to_update === 1 ? '' : 's'}` : 'Nothing to update'}
                 </button>
               )}
             </>
