@@ -7,6 +7,22 @@ import { HDFC_DUMP_FIELDS, resolveDumpValues, formatDateTime as formatDumpDateTi
 import { SBI_DUMP_FIELDS, formatSbiDumpValue } from './SbiBankDumpDetails';
 import { AXIS_DUMP_FIELDS, formatAxisDumpValue } from './AxisBankDumpDetails';
 
+// KYC Operator exports only these CURRENT STAGE values (letters/digits only, lower case):
+// "Pending for Bio KYC" / "Pending for Biokyc", "Pending for VKYC/SVKYC" / "Pending for VKYC / SVKYC", "EMAIL_VAL".
+const KYC_EXPORT_STAGE_KEYS = ['pendingforbiokyc', 'pendingforvkycsvkyc', 'emailval'];
+const stageKey = (v) => String(v ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
+// CURRENT STAGE: HDFC dump value first, then the Final form's in_process_stage.
+const isKycExportStageApp = (app) => {
+  const value = [
+    app?.hdfc_dump?.CURRENT_STAGE,
+    app?.hdfc_dump?.current_stage,
+    app?.current_stage,
+    app?.in_process_stage,
+    app?.physical_details?.in_process_stage
+  ].find((v) => stageKey(v) !== '');
+  return KYC_EXPORT_STAGE_KEYS.includes(stageKey(value));
+};
+
 export default function ExportApplicationsModal({ isOpen, onClose, defaultApplications = [], initialBank = 'all', banksList = [], selectedIds = null }) {
   // "Export Selected": when the parent passes the ids ticked in the table, the
   // file contains exactly those applications (period / status filters skipped).
@@ -25,6 +41,8 @@ export default function ExportApplicationsModal({ isOpen, onClose, defaultApplic
   const user = useAuthStore((state) => state.user);
   const userRole = (user?.role || user?.user_role || '').toUpperCase();
   const userDesignation = (user?.designation || '').toUpperCase();
+  // Same KYC Operator check as ManageApplications.jsx
+  const isKycOperatorUser = ['KYC OPERATOR', 'KYC_OPERATOR'].includes(userDesignation) || ['KYC OPERATOR', 'KYC_OPERATOR'].includes(userRole);
   // Privacy: exports mask mobile & PAN to last 4 digits for all roles EXCEPT SUPER_ADMIN panel
   const isSuperAdminExport = ['SUPER_ADMIN', 'SUPERADMIN'].includes(userRole) ||
     (typeof window !== 'undefined' && window.location.pathname.startsWith('/super-admin'));
@@ -459,6 +477,16 @@ export default function ExportApplicationsModal({ isOpen, onClose, defaultApplic
           filtered = (Array.isArray(filtered) ? filtered : []).filter(isHdfcApp);
         } else {
           filtered = (Array.isArray(filtered) ? filtered : []).filter(app => matchesBank(app, bankFilter, selectedBankObj));
+        }
+      }
+
+      // KYC Operator export: only CURRENT STAGE Pending for Bio KYC / Pending for VKYC/SVKYC / EMAIL_VAL
+      if (isKycOperatorUser && filtered.length > 0) {
+        filtered = filtered.filter(isKycExportStageApp);
+        if (filtered.length === 0) {
+          alert('No applications with Current Stage "Pending for Bio KYC", "Pending for VKYC / SVKYC" or "EMAIL_VAL" found for the selected filters.');
+          setExporting(false);
+          return;
         }
       }
 

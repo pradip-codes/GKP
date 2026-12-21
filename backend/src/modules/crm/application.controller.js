@@ -2450,6 +2450,8 @@ const listApplications = async (req, res, next) => {
           COALESCE(NULLIF(to_jsonb(a)->>'calling_stage_remark', ''), NULLIF(to_jsonb(pad)->>'calling_stage_remark', '')) as calling_stage_remark,
           COALESCE(NULLIF(to_jsonb(a)->>'vkyc_calling_remark', ''), NULLIF(to_jsonb(pad)->>'vkyc_calling_remark', '')) as vkyc_calling_remark,
           COALESCE(NULLIF(to_jsonb(a)->>'in_process_stage', ''), NULLIF(to_jsonb(pad)->>'in_process_stage', '')) as in_process_stage,
+          -- HDFC dump CURRENT_STAGE (output only; used by the KYC Operator export filter)
+          NULLIF(to_jsonb(a)->>'current_stage', '') as current_stage,
           a.digital_card_issued,
           COALESCE(NULLIF(a.appcode_status, ''), NULLIF(pad.appcode_status, '')) as appcode_status,
           COALESCE(NULLIF(a.dispatch_status, ''), NULLIF(pad.dispatch_status, '')) as dispatch_status,
@@ -4588,6 +4590,10 @@ const importApplications = async (req, res, next) => {
 
 // ── GET /applications/export/csv — Export applications as CSV ──────
 // ── GET /applications/export/csv — Export applications as CSV ──────
+// CURRENT STAGE values (letters/digits only, lower case) a KYC Operator export is limited to:
+// "Pending for Bio KYC" / "Pending for Biokyc", "Pending for VKYC/SVKYC" / "Pending for VKYC / SVKYC", "EMAIL_VAL".
+const KYC_EXPORT_STAGE_KEYS = ['pendingforbiokyc', 'pendingforvkycsvkyc', 'emailval'];
+
 const exportApplicationsCSV = async (req, res, next) => {
   try {
     const userRole = (req.user?.role || req.user?.user_role || '').toUpperCase();
@@ -4689,6 +4695,14 @@ const exportApplicationsCSV = async (req, res, next) => {
       whereClause = whereClause ? `${whereClause} AND ${hdfcBankIdFilter}` : `WHERE ${hdfcBankIdFilter}`;
     }
 
+    // KYC Operator export: only CURRENT STAGE Pending for Bio KYC / Pending for VKYC/SVKYC / EMAIL_VAL
+    // (export only — the on-screen KYC lists keep their own rules).
+    const isKycOperatorExportUser = ['KYC OPERATOR', 'KYC_OPERATOR'].includes(userRole) || ['KYC OPERATOR', 'KYC_OPERATOR'].includes(userDesignation);
+    if (isKycOperatorExportUser) {
+      const kycStageExportFilter = `combined.kyc_current_stage_key IN (${KYC_EXPORT_STAGE_KEYS.map(k => `'${k}'`).join(', ')})`;
+      whereClause = whereClause ? `${whereClause} AND ${kycStageExportFilter}` : `WHERE ${kycStageExportFilter}`;
+    }
+
     const { rows } = await query(`
       SELECT * FROM (
         SELECT 
@@ -4756,7 +4770,10 @@ const exportApplicationsCSV = async (req, res, next) => {
           COALESCE(NULLIF(to_jsonb(a)->>'vkyc_calling_remark', ''), NULLIF(to_jsonb(pad)->>'vkyc_calling_remark', '')) as vkyc_calling_remark,
           a.created_at,
           a.partner_id,
-          a.submitted_by
+          a.submitted_by,
+          -- CURRENT STAGE (HDFC dump current_stage, else Final form in_process_stage), letters/digits only.
+          -- Filter key for the KYC Operator export; not a CSV column.
+          regexp_replace(LOWER(TRIM(COALESCE(NULLIF(to_jsonb(a)->>'current_stage', ''), NULLIF(to_jsonb(a)->>'in_process_stage', ''), NULLIF(to_jsonb(pad)->>'in_process_stage', ''), ''))), '[^a-z0-9]', '', 'g') as kyc_current_stage_key
         FROM applications a
         LEFT JOIN leads l ON l.id = a.lead_id
         LEFT JOIN customers c ON c.id = a.customer_id
@@ -4826,7 +4843,8 @@ const exportApplicationsCSV = async (req, res, next) => {
           NULL as vkyc_calling_remark,
           l.created_at,
           l.partner_id,
-          COALESCE(l.created_by, c.created_by) as submitted_by
+          COALESCE(l.created_by, c.created_by) as submitted_by,
+          NULL::text as kyc_current_stage_key
         FROM leads l
         LEFT JOIN customers c ON c.id = l.customer_id OR (l.customer_id IS NULL AND c.mobile = l.mobile)
         LEFT JOIN products p ON p.id = l.product_id
