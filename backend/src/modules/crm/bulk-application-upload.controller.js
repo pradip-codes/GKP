@@ -28,6 +28,7 @@ const { parseCsv, parseWorkbook } = require('./hdfc-mis-upload.controller.js');
 const { ensureBulkUploadAudit, recordBulkUpload } = require('./bulk-upload-audit.controller.js');
 const { invalidateApplicationsCache } = require('../../services/applicationCache.service');
 const { sbiBankConditionSql } = require('../../utils/helpers/sbiDump');
+const { axisBankConditionSql } = require('../../utils/helpers/axisDump');
 
 const MAX_ROWS = 5000;
 const MAX_REPORT_ROWS = 2000;
@@ -183,7 +184,72 @@ const sbiNumberError = (v) => {
   return null;
 };
 
-const UPLOAD_BANKS = { hdfc: 'HDFC', sbi: 'SBI' };
+// ── Axis Bank application DUMP (bank = Axis; identified by its APPLICATION_NO column) ──
+// Same rules as SBI: matched on bank_application_number OR bank_ref_number of Axis
+// credit card applications only. "APPLICATION_NO" alone does not identify the file
+// (the HDFC dump and our export have an "Application No" column too): the columns
+// below that only the Axis dump has do.
+const AXIS_ID_HEADER = 'applicationno';
+const AXIS_DUMP_HEADERS = ['APPLICATION_NO', 'INTRO DATE', 'BLAZE_OUTPUT', 'NAME', 'CARDTYPE', 'CHANNEL', 'IPA STATUS',
+  'DECLINE REASON', 'FINAL STATUS', 'EXISTING_C', 'VKYC STATUS', 'CORE/NON-CORE', 'ETCC NO'];
+const AXIS_ONLY_HEADERS = ['introdate', 'blazeoutput', 'corenoncore', 'etccno'];
+const AXIS_DUMP_FIELDS = [
+  { label: 'Intro Date', columns: ['intro_date'], headers: ['introdate'], type: 'date', tables: APP_ONLY },
+  { label: 'Blaze Output', columns: ['blaze_output'], headers: ['blazeoutput'], tables: APP_ONLY },
+  { label: 'Name → Customer Name', columns: ['customer_name'], headers: ['name'] },
+  { label: 'Card Type', columns: ['card_type'], headers: ['cardtype'], tables: APP_ONLY },
+  { label: 'Channel → Source Channel', columns: ['source_channel'], headers: ['channel'], tables: APP_ONLY },
+  { label: 'IPA Status → IPA Stage', columns: ['ipa_stage'], headers: ['ipastatus'] },
+  // Text reason only: decline_code is never written (a decline code moves the application to "rejected").
+  { label: 'Decline Reason', columns: ['decline_reason'], headers: ['declinereason'] },
+  // The exact bank text; never written to applications.status (internal workflow / commission enum).
+  { label: 'Final Status (bank text)', columns: ['bank_final_status'], headers: ['finalstatus'], tables: APP_ONLY },
+  { label: 'Existing Customer → Customer Type', columns: ['customer_type'], headers: ['existingc'], tables: APP_ONLY },
+  { label: 'VKYC Status → VKYC Stage', columns: ['vkyc_stage'], headers: ['vkycstatus'] },
+  { label: 'Core / Non-Core', columns: ['core_non_core'], headers: ['corenoncore'], tables: APP_ONLY },
+  { label: 'ETCC No', columns: ['etcc_no'], headers: ['etccno'], tables: APP_ONLY },
+];
+// The Axis Final form's "Final Card Approve" (final_status) in its own values, so the form and
+// the KPIs read it and a later form save does not lose it. Other bank texts leave it unchanged.
+const AXIS_FINAL_STATUS_MAP = { approved: 'approve', declined: 'decline', ipa: 'in process', 'u/w': 'in process', fi: 'in process', rcu: 'in process' };
+const AXIS_DERIVED_FIELDS = [
+  {
+    label: 'Final Card Approve (from Final Status)', columns: ['final_status'], derivedFrom: 'Final Status (bank text)',
+    derive: (v) => AXIS_FINAL_STATUS_MAP[String(v).trim().toLowerCase().replace(/\s*\/\s*/g, '/').replace(/\s+/g, ' ')]
+  },
+];
+const AXIS_HEADER_TO_FIELD = new Map();
+AXIS_DUMP_FIELDS.forEach(f => f.headers.forEach(h => AXIS_HEADER_TO_FIELD.set(h, f)));
+
+// Axis application numbers look like C1-00000083326347-C1.
+const normalizeAxisNumber = (v) => (v === null ? null : String(v).replace(/\s+/g, '').toUpperCase());
+const axisNumberError = (v) => (/^[A-Z0-9]{1,4}-\d{6,20}-[A-Z0-9]{1,4}$/.test(v)
+  ? null
+  : `"${v}" is not a valid Axis Bank application number (expected a format like C1-00000083326347-C1).`);
+
+// Only credit card applications can be updated from a card dump: same category rule as the
+// applications list (no category counts as a card), LOC / EOC / Smart EMI excluded.
+const CREDIT_CARD_APP_SQL = `((
+    LOWER(COALESCE(NULLIF(a.metadata->>'category', ''), p.category::text, 'credit_card')) IN ('credit_card', 'creditcard', 'cards', 'card', 'co_branded_card', 'fd_card')
+    OR LOWER(COALESCE(NULLIF(a.metadata->>'category', ''), p.category::text, '')) LIKE '%credit%card%'
+  )
+  AND LOWER(COALESCE(NULLIF(p.sub_category, ''), NULLIF(a.metadata->>'product_type', ''), '')) NOT IN ('loc', 'eoc', 'loc_eoc', 'loan_on_credit_card', 'smart_emi', 'loan_on_card', 'card_on_loan'))`;
+
+const UPLOAD_BANKS = { hdfc: 'HDFC', sbi: 'SBI', axis: 'AXIS' };
+
+// Banks whose dump is matched ONLY against that bank's credit card applications.
+const LOCKED_BANK_PROFILES = {
+  sbi: {
+    label: 'SBI', idHeader: SBI_ID_HEADER, idHeaderName: 'APPLICATION_NUMBER', headerNames: SBI_DUMP_HEADERS,
+    headerToField: SBI_HEADER_TO_FIELD, derived: SBI_DERIVED_FIELDS, normalizeId: normalizeSbiNumber, idError: sbiNumberError,
+    matchMode: 'sbi_application_number', bankConditionSql: sbiBankConditionSql('COALESCE(a.bank_id, p.bank_id)', 'b.name')
+  },
+  axis: {
+    label: 'Axis', idHeader: AXIS_ID_HEADER, idHeaderName: 'APPLICATION_NO', headerNames: AXIS_DUMP_HEADERS,
+    headerToField: AXIS_HEADER_TO_FIELD, derived: AXIS_DERIVED_FIELDS, normalizeId: normalizeAxisNumber, idError: axisNumberError,
+    matchMode: 'axis_application_no', bankConditionSql: axisBankConditionSql('b.name', 'b.short_code')
+  }
+};
 
 // Make sure the dump-only columns exist (same as the boot migration), once per process.
 let dumpColumnsReady = null;
@@ -292,9 +358,9 @@ const bulkUploadApplications = async (req, res) => {
     // The bank the file belongs to must be chosen explicitly: a file is only ever
     // applied to that bank's applications.
     const bankKey = String(req.body?.bank || req.query?.bank || '').trim().toLowerCase();
-    if (bankKey === 'axis') return error(res, 'Axis Bank dump upload is coming soon. Choose HDFC or SBI.', 400);
-    if (!UPLOAD_BANKS[bankKey]) return error(res, 'Choose the bank (HDFC or SBI) this file belongs to before uploading.', 400);
-    const isSbi = bankKey === 'sbi';
+    if (!UPLOAD_BANKS[bankKey]) return error(res, 'Choose the bank (HDFC, SBI or Axis Bank) this file belongs to before uploading.', 400);
+    // SBI / Axis: matched only against that bank's credit card applications
+    const profile = LOCKED_BANK_PROFILES[bankKey] || null;
     const name = String(file.originalname || '').toLowerCase();
     const isCsv = name.endsWith('.csv');
     const isExcel = /\.(xlsx|xls)$/.test(name);
@@ -320,16 +386,23 @@ const bulkUploadApplications = async (req, res) => {
     const normalizedHeaders = headers.map(normalizeHeader);
     const hasHdfcDumpId = normalizedHeaders.some(h => DUMP_ID_HEADERS.includes(h));
     const hasSbiDumpId = normalizedHeaders.includes(SBI_ID_HEADER);
-    if (isSbi) {
+    const axisOnlyHeaders = headers.filter((h, i) => AXIS_ONLY_HEADERS.includes(normalizedHeaders[i]));
+    if (bankKey !== 'axis' && axisOnlyHeaders.length) {
+      return error(res, `Axis Bank file detected (it has ${axisOnlyHeaders.join(', ')}), but ${UPLOAD_BANKS[bankKey]} is selected. Nothing was read. Select Axis Bank for this file.`, 400);
+    }
+    if (profile) {
       if (hasHdfcDumpId) {
-        return error(res, 'This is an HDFC dump file (it has an APPLICATION_REFERENCE_NUMBER column), but SBI is selected. Nothing was read. Select HDFC for this file, or upload the SBI dump.', 400);
+        return error(res, `This is an HDFC dump file (it has an APPLICATION_REFERENCE_NUMBER column), but ${profile.label} is selected. Nothing was read. Select HDFC for this file, or upload the ${profile.label} dump.`, 400);
       }
-      if (!hasSbiDumpId) {
-        return error(res, `This is not an SBI dump file: the APPLICATION_NUMBER column is missing. Expected columns: ${SBI_DUMP_HEADERS.join(', ')}.`, 400);
+      if (bankKey === 'axis' && hasSbiDumpId) {
+        return error(res, 'This is an SBI dump file (it has an APPLICATION_NUMBER column), but Axis Bank is selected. Nothing was read. Select SBI for this file.', 400);
       }
-      const unknown = headers.filter((h, i) => h && normalizedHeaders[i] !== SBI_ID_HEADER && !SBI_HEADER_TO_FIELD.has(normalizedHeaders[i]));
+      if (!normalizedHeaders.includes(profile.idHeader)) {
+        return error(res, `This is not an ${profile.label} dump file: the ${profile.idHeaderName} column is missing. Expected columns: ${profile.headerNames.join(', ')}.`, 400);
+      }
+      const unknown = headers.filter((h, i) => h && normalizedHeaders[i] !== profile.idHeader && !profile.headerToField.has(normalizedHeaders[i]));
       if (unknown.length) {
-        return error(res, `These columns are not part of the SBI dump format: ${unknown.join(', ')}. Nothing was read. Expected columns: ${SBI_DUMP_HEADERS.join(', ')}.`, 400);
+        return error(res, `These columns are not part of the ${profile.label} dump format: ${unknown.join(', ')}. Nothing was read. Expected columns: ${profile.headerNames.join(', ')}.`, 400);
       }
     } else if (hasSbiDumpId && !hasHdfcDumpId) {
       return error(res, 'This looks like an SBI dump file (APPLICATION_NUMBER without APPLICATION_REFERENCE_NUMBER), but HDFC is selected. Nothing was read. Select SBI for this file.', 400);
@@ -337,17 +410,17 @@ const bulkUploadApplications = async (req, res) => {
 
     // A bank dump carries APPLICATION_REFERENCE_NUMBER: match rows on the bank
     // application / reference number and read only the dump columns.
-    if (isSbi) {
-      idIndex = normalizedHeaders.indexOf(SBI_ID_HEADER);
+    if (profile) {
+      idIndex = normalizedHeaders.indexOf(profile.idHeader);
     } else {
       for (const key of DUMP_ID_HEADERS) {
         idIndex = headers.findIndex(h => normalizeHeader(h) === key);
         if (idIndex !== -1) break;
       }
     }
-    const isDump = !isSbi && idIndex !== -1;
-    const isBankDump = isDump || isSbi;
-    const headerToField = isSbi ? SBI_HEADER_TO_FIELD : isDump ? DUMP_HEADER_TO_FIELD : HEADER_TO_FIELD;
+    const isDump = !profile && idIndex !== -1;
+    const isBankDump = isDump || !!profile;
+    const headerToField = profile ? profile.headerToField : isDump ? DUMP_HEADER_TO_FIELD : HEADER_TO_FIELD;
 
     if (!isBankDump) {
       for (const key of ID_HEADERS) {
@@ -359,7 +432,7 @@ const bulkUploadApplications = async (req, res) => {
       return error(res, 'No "Application ID" or "APPLICATION_REFERENCE_NUMBER" column found. Add a column named "Application ID" (our ID, e.g. APP2026121542502) or upload the bank dump with its APPLICATION_REFERENCE_NUMBER column.', 400);
     }
 
-    const matchMode = isSbi ? 'sbi_application_number' : isDump ? 'bank_reference' : 'application_id';
+    const matchMode = profile ? profile.matchMode : isDump ? 'bank_reference' : 'application_id';
 
     if (isBankDump) await ensureDumpColumns();
 
@@ -389,9 +462,9 @@ const bulkUploadApplications = async (req, res) => {
         ignored.push(h);
       }
     });
-    // SBI: APPLICATION_STATUS also keeps the SBI Final form fields in step.
-    if (isSbi) {
-      SBI_DERIVED_FIELDS.forEach((field) => {
+    // SBI: APPLICATION_STATUS, Axis: FINAL STATUS also keep that bank's Final form fields in step.
+    if (profile) {
+      profile.derived.forEach((field) => {
         const source = recognised.find(r => r.field.label === field.derivedFrom);
         if (!source) return;
         const storable = field.columns.some(c => ['applications', 'physical_application_details'].some(t => tableCols[t].has(c)));
@@ -406,8 +479,8 @@ const bulkUploadApplications = async (req, res) => {
       return error(res, `The database is missing columns for these dump fields: ${unstorable.join(', ')}. Nothing was saved. Run the application dump column migration (migrate_application_dump_columns.js) and upload again.`, 503);
     }
     if (!recognised.length) {
-      return error(res, isSbi
-        ? `No SBI dump columns besides APPLICATION_NUMBER found in the file. Expected columns: ${SBI_DUMP_HEADERS.join(', ')}.`
+      return error(res, profile
+        ? `No ${profile.label} dump columns besides ${profile.idHeaderName} found in the file. Expected columns: ${profile.headerNames.join(', ')}.`
         : isDump
         ? 'No updatable dump columns found in the file (e.g. CUSTOMER_NAME, IPA_STATUS, VKYC_STATUS, FINAL_DECISION).'
         : 'No updatable columns found in the file. Use the column names from the Export file (e.g. "KYC Stage", "Final Status", "Bank Remark").', 400);
@@ -431,9 +504,9 @@ const bulkUploadApplications = async (req, res) => {
       });
       let appId = cellValue(cells[idIndex]);
       let idError = null;
-      if (isSbi && appId !== null) {
-        appId = normalizeSbiNumber(appId);
-        idError = sbiNumberError(appId);
+      if (profile && appId !== null) {
+        appId = profile.normalizeId(appId);
+        idError = profile.idError(appId);
       }
       parsed.push({ rowNumber: i + 1, appId, idError, values });
     }
@@ -441,15 +514,17 @@ const bulkUploadApplications = async (req, res) => {
     const keys = [...new Set(parsed.filter(r => !r.idError).map(r => r.appId).filter(Boolean).map(s => s.toLowerCase()))];
     const appByKey = new Map();
     const ambiguousKeys = new Map(); // key -> number of applications sharing it
-    const wrongBankKeys = new Map(); // SBI: key -> bank name(s) of the non-SBI application(s) holding it
+    const wrongBankKeys = new Map(); // SBI / Axis: key -> bank name(s) of the other-bank application(s) holding it
+    const notCardKeys = new Set(); // SBI / Axis: key held only by that bank's non-credit-card applications
     const current = new Map();
-    if (keys.length && isSbi) {
+    if (keys.length && profile) {
       const { rows } = await query(
         `SELECT a.id,
                 COALESCE(NULLIF(a.app_number, ''), NULLIF(a.application_number, ''), a.id::text) AS display_id,
                 LOWER(TRIM(COALESCE(a.bank_application_number, ''))) AS k_bankapp,
                 LOWER(TRIM(COALESCE(a.bank_ref_number, ''))) AS k_bankref,
-                COALESCE(${sbiBankConditionSql('COALESCE(a.bank_id, p.bank_id)', 'b.name')}, false) AS in_bank,
+                COALESCE(${profile.bankConditionSql}, false) AS in_bank,
+                COALESCE(${CREDIT_CARD_APP_SQL}, false) AS is_credit_card,
                 b.name AS bank_name,
                 to_jsonb(a) AS a_row,
                 to_jsonb(pad) AS pad_row
@@ -461,17 +536,20 @@ const bulkUploadApplications = async (req, res) => {
             OR LOWER(TRIM(COALESCE(a.bank_ref_number, ''))) = ANY($1::text[])`,
         [keys]
       );
-      // Only SBI applications can be matched. bank_application_number wins over
-      // bank_ref_number; a number shared by several SBI applications is never guessed.
+      // Only the selected bank's credit card applications can be matched. bank_application_number
+      // wins over bank_ref_number; a number shared by several applications is never guessed.
       const byBankApp = new Map();
       const byBankRef = new Map();
       const otherBank = new Map();
+      const notCard = new Set();
       const add = (map, k, r) => { if (!k) return; if (!map.has(k)) map.set(k, new Map()); map.get(k).set(r.id, r); };
       rows.forEach(r => {
-        if (r.in_bank) {
+        if (r.in_bank && r.is_credit_card) {
           add(byBankApp, r.k_bankapp, r);
           add(byBankRef, r.k_bankref, r);
           current.set(r.id, r);
+        } else if (r.in_bank) {
+          [r.k_bankapp, r.k_bankref].forEach(k => { if (k) notCard.add(k); });
         } else {
           [r.k_bankapp, r.k_bankref].forEach(k => {
             if (!k) return;
@@ -485,6 +563,8 @@ const bulkUploadApplications = async (req, res) => {
         if (hits) {
           if (hits.size === 1) appByKey.set(k, [...hits.values()][0]);
           else ambiguousKeys.set(k, hits.size);
+        } else if (notCard.has(k)) {
+          notCardKeys.add(k);
         } else if (otherBank.has(k)) {
           wrongBankKeys.set(k, [...otherBank.get(k)].join(', '));
         }
@@ -545,7 +625,7 @@ const bulkUploadApplications = async (req, res) => {
     const seen = new Map();
     const report = [];
     const counts = { total_rows: parsed.length, matched: 0, not_found: 0, missing_id: 0, duplicate: 0, ambiguous: 0, to_update: 0, no_change: 0, updated: 0, failed: 0 };
-    if (isSbi) Object.assign(counts, { wrong_bank: 0, invalid_id: 0 });
+    if (profile) Object.assign(counts, { wrong_bank: 0, not_credit_card: 0, invalid_id: 0 });
 
     for (const r of parsed) {
       const entry = { row: r.rowNumber, application_id: r.appId || '', status: '', changes: [], errors: [] };
@@ -559,10 +639,16 @@ const bulkUploadApplications = async (req, res) => {
         counts.invalid_id++;
         continue;
       }
+      if (notCardKeys.has(r.appId.toLowerCase())) {
+        entry.status = 'not_credit_card';
+        entry.errors.push(`${profile.label} application, but not a credit card. Not updated.`);
+        counts.not_credit_card++;
+        continue;
+      }
       const wrongBank = wrongBankKeys.get(r.appId.toLowerCase());
       if (wrongBank) {
         entry.status = 'wrong_bank';
-        entry.errors.push(`This number belongs to a ${wrongBank} application, not an SBI application. Not updated.`);
+        entry.errors.push(`This number belongs to a ${wrongBank} application, not an ${profile.label} application. Not updated.`);
         counts.wrong_bank++;
         continue;
       }
@@ -709,8 +795,8 @@ const bulkUploadApplications = async (req, res) => {
 
     report.forEach(e => { delete e._sets; delete e._appId; });
 
-    const sbiProblems = isSbi
-      ? `${counts.wrong_bank ? `, ${counts.wrong_bank} wrong bank` : ''}${counts.invalid_id ? `, ${counts.invalid_id} invalid number` : ''}`
+    const sbiProblems = profile
+      ? `${counts.wrong_bank ? `, ${counts.wrong_bank} wrong bank` : ''}${counts.not_credit_card ? `, ${counts.not_credit_card} not a credit card` : ''}${counts.invalid_id ? `, ${counts.invalid_id} invalid number` : ''}`
       : '';
     const message = mode === 'apply'
       ? `${counts.updated} application(s) updated, ${counts.no_change} unchanged, ${counts.not_found} not found${counts.ambiguous ? `, ${counts.ambiguous} ambiguous` : ''}${sbiProblems}${counts.failed ? `, ${counts.failed} failed` : ''}.`
@@ -733,4 +819,5 @@ const bulkUploadApplications = async (req, res) => {
   }
 };
 
-module.exports = { bulkUploadApplications, FIELDS, DUMP_FIELDS, SBI_DUMP_FIELDS, SBI_DERIVED_FIELDS, sbiNumberError, normalizeSbiNumber, parseDateValue, parseDateTimeValue, stripBankPrefix, cellValue };
+module.exports = { bulkUploadApplications, FIELDS, DUMP_FIELDS, SBI_DUMP_FIELDS, SBI_DERIVED_FIELDS, sbiNumberError, normalizeSbiNumber,
+  AXIS_DUMP_FIELDS, AXIS_DERIVED_FIELDS, axisNumberError, normalizeAxisNumber, parseDateValue, parseDateTimeValue, stripBankPrefix, cellValue };

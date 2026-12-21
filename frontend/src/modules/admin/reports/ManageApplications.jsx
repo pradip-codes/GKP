@@ -16,6 +16,7 @@ import ExportApplicationsModal from '../../../components/Admin/ExportApplication
 import BulkApplicationUploadModal from '../../../components/Admin/BulkApplicationUploadModal';
 import { HDFC_BANK_ID, HDFC_DUMP_FIELDS, resolveDumpValues, formatDateTime as formatDumpDateTime } from '../../../components/Admin/HdfcBankDumpDetails';
 import SbiBankDumpDetails, { isSbiBankApplication, resolveSbiDumpValues } from '../../../components/Admin/SbiBankDumpDetails';
+import AxisBankDumpDetails, { isAxisBankApplication, resolveAxisDumpValues } from '../../../components/Admin/AxisBankDumpDetails';
 import LoadingLogo from '../../../components/Loader/LoadingLogo';
 import { useAuthStore } from '../../../app/store/authStore';
 import { canExportData } from '../../../utils/subAdminUtils';
@@ -2092,6 +2093,11 @@ export default function ManageApplications() {
                     {/* SBI bank dump fields (SBI applications only) */}
                     {(appDetail.sbi_dump || isSbiBankApplication(appDetail)) && (
                       <SbiBankDumpDetails dump={resolveSbiDumpValues(appDetail)} />
+                    )}
+
+                    {/* Axis Bank dump fields (Axis Bank applications only) */}
+                    {(appDetail.axis_dump || isAxisBankApplication(appDetail)) && (
+                      <AxisBankDumpDetails dump={resolveAxisDumpValues(appDetail)} />
                     )}
 
                     {/* Part 2: Operational Processing & Remark Form */}

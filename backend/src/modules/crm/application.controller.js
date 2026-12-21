@@ -19,6 +19,7 @@ const { getHdfcCuringDesignation, getHdfcDeclineCodeInfo, HDFC_DECLINE_CODES, CU
 const cache = require('../../services/cache.service');
 const { hdfcDumpSelectSql } = require('../../utils/helpers/hdfcDump');
 const { sbiDumpSelectSql, SBI_DUMP_PRIVATE_COLUMNS } = require('../../utils/helpers/sbiDump');
+const { axisDumpSelectSql, AXIS_DUMP_PRIVATE_COLUMNS } = require('../../utils/helpers/axisDump');
 const {
   DEFAULT_APPLICATIONS_CACHE_TTL,
   buildApplicationListCacheKey,
@@ -2584,7 +2585,9 @@ const listApplications = async (req, res, next) => {
           -- HDFC bank dump values (same source and keys as GET /applications/:id → Form 2: Remark and the dump export)
           ${hdfcDumpSelectSql('a', 'COALESCE(a.bank_id, p.bank_id)', 'b.name', 'arow.j')},
           -- SBI bank dump values (same source and keys as GET /applications/:id → SBI dump block)
-          ${sbiDumpSelectSql('a', 'COALESCE(a.bank_id, p.bank_id)', 'b.name', 'arow.j')}
+          ${sbiDumpSelectSql('a', 'COALESCE(a.bank_id, p.bank_id)', 'b.name', 'arow.j')},
+          -- Axis Bank dump values (same source and keys as GET /applications/:id → Axis dump block)
+          ${axisDumpSelectSql('a', 'b.name', 'b.short_code', 'arow.j')}
         FROM applications a
         LEFT JOIN LATERAL (SELECT to_jsonb(a) AS j) arow ON true
         LEFT JOIN physical_application_details pad ON pad.application_id = a.id
@@ -2903,7 +2906,7 @@ const listApplications = async (req, res, next) => {
 
     const rows = listResult.rows;
     // SBI bank-dump data is internal: never sent to external partners.
-    if (userRole === 'PARTNER') rows.forEach((r) => { delete r.sbi_dump; });
+    if (userRole === 'PARTNER') rows.forEach((r) => { delete r.sbi_dump; delete r.axis_dump; });
     const statusCountsRows = statusResult.rows;
     let count = 0;
 
@@ -3014,7 +3017,8 @@ const getApplication = async (req, res, next) => {
         ) as emp_code,
         emp.full_name as employee_name, emp.designation as employee_designation,
         ${hdfcDumpSelectSql('a', 'COALESCE(a.bank_id, p.bank_id)', 'b.name')},
-        ${sbiDumpSelectSql('a', 'COALESCE(a.bank_id, p.bank_id)', 'b.name')}
+        ${sbiDumpSelectSql('a', 'COALESCE(a.bank_id, p.bank_id)', 'b.name')},
+        ${axisDumpSelectSql('a', 'b.name', 'b.short_code')}
       FROM applications a
       LEFT JOIN leads l ON l.id = a.lead_id
       LEFT JOIN customers c ON c.id = a.customer_id
@@ -3085,7 +3089,8 @@ const getApplication = async (req, res, next) => {
             b.name as bank_name, b.short_code as bank_code,
             ap.partner_code, ap.first_name as Partner_first_name, ap.last_name as Partner_last_name,
             ${hdfcDumpSelectSql('a', 'COALESCE(a.bank_id, p.bank_id)', 'b.name')},
-            ${sbiDumpSelectSql('a', 'COALESCE(a.bank_id, p.bank_id)', 'b.name')}
+            ${sbiDumpSelectSql('a', 'COALESCE(a.bank_id, p.bank_id)', 'b.name')},
+            ${axisDumpSelectSql('a', 'b.name', 'b.short_code')}
           FROM applications a
           LEFT JOIN leads l ON l.id = a.lead_id
           LEFT JOIN customers c ON c.id = a.customer_id
@@ -3128,7 +3133,8 @@ const getApplication = async (req, res, next) => {
             b.name as bank_name, b.short_code as bank_code,
             ap.partner_code, ap.first_name as Partner_first_name, ap.last_name as Partner_last_name,
             ${hdfcDumpSelectSql('a', 'COALESCE(a.bank_id, p.bank_id)', 'b.name')},
-            ${sbiDumpSelectSql('a', 'COALESCE(a.bank_id, p.bank_id)', 'b.name')}
+            ${sbiDumpSelectSql('a', 'COALESCE(a.bank_id, p.bank_id)', 'b.name')},
+            ${axisDumpSelectSql('a', 'b.name', 'b.short_code')}
           FROM applications a
           LEFT JOIN leads l ON l.id = a.lead_id
           LEFT JOIN customers c ON c.id = a.customer_id
@@ -3268,7 +3274,8 @@ const getApplication = async (req, res, next) => {
     // SBI bank-dump data is internal (Admin / Super Admin / Employee views): never sent to external partners.
     if (req.user.role === 'PARTNER') {
       delete app.sbi_dump;
-      SBI_DUMP_PRIVATE_COLUMNS.forEach((c) => { delete app[c]; });
+      delete app.axis_dump;
+      [...SBI_DUMP_PRIVATE_COLUMNS, ...AXIS_DUMP_PRIVATE_COLUMNS].forEach((c) => { delete app[c]; });
     }
 
     const notes = await getFilteredNotes(app.id, req.user.role);

@@ -5,6 +5,7 @@ import { Download, Calendar, Filter, X, Check, FileText, Clock, History, Calenda
 import api from '../../services/api';
 import { HDFC_DUMP_FIELDS, resolveDumpValues, formatDateTime as formatDumpDateTime } from './HdfcBankDumpDetails';
 import { SBI_DUMP_FIELDS, formatSbiDumpValue } from './SbiBankDumpDetails';
+import { AXIS_DUMP_FIELDS, formatAxisDumpValue } from './AxisBankDumpDetails';
 
 export default function ExportApplicationsModal({ isOpen, onClose, defaultApplications = [], initialBank = 'all', banksList = [], selectedIds = null }) {
   // "Export Selected": when the parent passes the ids ticked in the table, the
@@ -763,6 +764,7 @@ export default function ExportApplicationsModal({ isOpen, onClose, defaultApplic
         if (t.includes('sbi') || t.includes('state bank') || t.includes('e7c2c604-139d-4fcf-a87c-695633535a02')) return 'sbi';
         if ((t.includes('tata') && t.includes('hdfc')) || t.includes('1eacfa67-1187-48c7-adde-8a6edcfe9969')) return 'tata_hdfc';
         if (b?.isHdfc || t.includes('hdfc')) return 'hdfc';
+        if (t.includes('axis')) return 'axis';
         return 'other';
       };
       const appFamilyOf = (a) => {
@@ -771,6 +773,7 @@ export default function ExportApplicationsModal({ isOpen, onClose, defaultApplic
         if (bId === 'e7c2c604-139d-4fcf-a87c-695633535a02' || t.includes('sbi') || t.includes('state bank')) return 'sbi';
         if (bId === '1eacfa67-1187-48c7-adde-8a6edcfe9969' || (t.includes('tata') && t.includes('hdfc'))) return 'tata_hdfc';
         if (bId === 'f0b5742d-f04d-4a91-b162-6009ddf6e345' || (t.includes('hdfc') && !t.includes('ergo'))) return 'hdfc';
+        if (t.includes('axis')) return 'axis';
         return 'other';
       };
       const finalStatusOf = (a) => pickField(a, 'final_card_approve_status', 'final_status');
@@ -844,6 +847,8 @@ export default function ExportApplicationsModal({ isOpen, onClose, defaultApplic
           ],
         },
       };
+      // Axis Bank uses the general bank form (same Remark / Final fields); it is its own family for the Axis dump columns
+      BANK_FORM_FIELDS.axis = BANK_FORM_FIELDS.other;
 
       const buildBankWiseColDefs = (banks) => {
         const base = colDefs.slice(0, 13); // Application No … Status (common identity columns)
@@ -851,16 +856,17 @@ export default function ExportApplicationsModal({ isOpen, onClose, defaultApplic
         const seenGroups = new Set();
         banks.forEach(b => {
           const fam = bankFamilyOf(b);
-          // SBI / HDFC / Tata HDFC have one shared form each; other banks get a group per bank
+          // SBI / HDFC / Tata HDFC / Axis have one shared form each; other banks get a group per bank
           const groupKey = fam === 'other' ? `other:${b.id}` : fam;
           if (seenGroups.has(groupKey)) return;
           seenGroups.add(groupKey);
-          const label = fam === 'sbi' ? 'SBI' : fam === 'hdfc' ? 'HDFC' : fam === 'tata_hdfc' ? 'TATA HDFC' : (b.code || b.name);
+          const label = fam === 'sbi' ? 'SBI' : fam === 'hdfc' ? 'HDFC' : fam === 'tata_hdfc' ? 'TATA HDFC' : fam === 'axis' ? 'Axis' : (b.code || b.name);
           const belongs = (a) => (fam === 'other' ? (appFamilyOf(a) === 'other' && matchesBank(a, b.id, b)) : appFamilyOf(a) === fam);
           const fields = BANK_FORM_FIELDS[fam];
-          // SBI: the SBI bank dump fields too (internal users only; the server never sends sbi_dump to partners)
-          const dumpList = fam === 'sbi' && userRole !== 'PARTNER'
-            ? SBI_DUMP_FIELDS.map(([key, dumpLabel, type]) => [dumpLabel, a => formatSbiDumpValue(a?.sbi_dump?.[key], type)])
+          // SBI / Axis: that bank's dump fields too (internal users only; the server never sends sbi_dump / axis_dump to partners)
+          const dumpList = userRole === 'PARTNER' ? []
+            : fam === 'sbi' ? SBI_DUMP_FIELDS.map(([key, dumpLabel, type]) => [dumpLabel, a => formatSbiDumpValue(a?.sbi_dump?.[key], type)])
+            : fam === 'axis' ? AXIS_DUMP_FIELDS.map(([key, dumpLabel, type]) => [dumpLabel, a => formatAxisDumpValue(a?.axis_dump?.[key], type)])
             : [];
           [['Remark', fields.remark], ['Final', fields.final], ['Dump', dumpList]].forEach(([formName, list]) => {
             list.forEach(([header, getter]) => {

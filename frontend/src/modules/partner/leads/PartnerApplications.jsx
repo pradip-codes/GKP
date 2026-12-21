@@ -9,6 +9,7 @@ import ExportApplicationsModal from '../../../components/Admin/ExportApplication
 import LoadingLogo from '../../../components/Loader/LoadingLogo';
 import { HDFC_DUMP_FIELDS, resolveDumpValues, formatDateTime as formatDumpDateTime } from '../../../components/Admin/HdfcBankDumpDetails';
 import { SBI_DUMP_FIELDS, isSbiBankApplication, resolveSbiDumpValues, formatSbiDumpValue } from '../../../components/Admin/SbiBankDumpDetails';
+import { AXIS_DUMP_FIELDS, isAxisBankApplication, resolveAxisDumpValues, formatAxisDumpValue } from '../../../components/Admin/AxisBankDumpDetails';
 import { 
   Search, Filter, Download, Upload, CheckCircle2, Clock, 
   XCircle, AlertCircle, Phone, MessageSquare, ArrowUpRight, 
@@ -1883,6 +1884,9 @@ export default function PartnerApplications() {
         // (the server also leaves sbi_dump out for partners).
         const showSbiDump = isEmployeeRole && userRole !== 'PARTNER' && !isHdfcBank && (!!d.sbi_dump || isSbiBankApplication(d));
         const sbiDumpValues = showSbiDump ? resolveSbiDumpValues(d) : {};
+        // Axis Bank dump: internal employees only, never external partners
+        const showAxisDump = isEmployeeRole && userRole !== 'PARTNER' && !isHdfcBank && (!!d.axis_dump || isAxisBankApplication(d));
+        const axisDumpValues = showAxisDump ? resolveAxisDumpValues(d) : {};
 
         // HDFC Bank MIS details (populated by bulk MIS upload) — shown below Bank Remark
         const hdfcMis = (isHdfcBank && d.hdfc_mis_details && typeof d.hdfc_mis_details === 'object') ? d.hdfc_mis_details : null;
@@ -2387,6 +2391,30 @@ export default function PartnerApplications() {
                                         <div key={key} style={{ minWidth: 0 }}>
                                           <div style={{ color: textMuted, fontSize: 9.5, fontWeight: 700, letterSpacing: '0.03em' }}>{label}</div>
                                           <div style={{ fontWeight: 800, color: value === 'NA' ? textMuted : textPrimary, fontSize: 12, marginTop: 2, wordBreak: 'break-word', fontFamily: key === 'application_number' ? 'monospace' : undefined }}>{value}</div>
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
+                                </div>
+                              )}
+                              {showAxisDump && (
+                                <div style={{ gridColumn: 'span 2' }}>
+                                  <div style={{ color: textMuted, fontSize: 10, fontWeight: 700, marginBottom: 6 }}>AXIS BANK DUMP DETAILS</div>
+                                  <div style={{
+                                    background: isDark ? '#3b0a24' : '#fdf2f8',
+                                    border: `1px solid ${isDark ? '#9d174d' : '#fbcfe8'}`,
+                                    borderRadius: '10px',
+                                    padding: '10px 12px',
+                                    display: 'grid',
+                                    gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))',
+                                    gap: '8px 14px'
+                                  }}>
+                                    {AXIS_DUMP_FIELDS.map(([key, label, type]) => {
+                                      const value = formatAxisDumpValue(axisDumpValues[key], type) || 'NA';
+                                      return (
+                                        <div key={key} style={{ minWidth: 0 }}>
+                                          <div style={{ color: textMuted, fontSize: 9.5, fontWeight: 700, letterSpacing: '0.03em' }}>{label}</div>
+                                          <div style={{ fontWeight: 800, color: value === 'NA' ? textMuted : textPrimary, fontSize: 12, marginTop: 2, wordBreak: 'break-word', fontFamily: key === 'application_no' ? 'monospace' : undefined }}>{value}</div>
                                         </div>
                                       );
                                     })}

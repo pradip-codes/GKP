@@ -16,12 +16,16 @@ const STATUS_LABELS = {
   ambiguous: 'Bank no. on many apps',
   wrong_bank: 'Wrong bank',
   invalid_id: 'Invalid number',
+  not_credit_card: 'Not a credit card',
   failed: 'Failed'
 };
 
+// Bank-locked match modes → the bank they belong to.
+const MATCH_MODE_BANK = { sbi_application_number: 'SBI', axis_application_no: 'AXIS' };
+
 // What kind of file an upload was, for the uploads list.
 const uploadKindLabel = (u) => {
-  const bank = u.bank || (u.match_mode === 'sbi_application_number' ? 'SBI' : '');
+  const bank = u.bank || MATCH_MODE_BANK[u.match_mode] || '';
   const kind = u.match_mode === 'application_id' || !u.match_mode ? 'Application ID file' : 'Bank dump';
   return bank ? `${bank} · ${kind}` : kind;
 };
@@ -70,7 +74,7 @@ function UploadDetails({ uploadId, initialSearch }) {
     return () => { active = false; };
   }, [uploadId, status, search, page]);
 
-  const statusColor = (s) => (s === 'updated' ? C.green : ['failed', 'ambiguous', 'wrong_bank', 'invalid_id'].includes(s) ? C.red : s === 'no_change' ? C.textLight : C.gold);
+  const statusColor = (s) => (s === 'updated' ? C.green : ['failed', 'ambiguous', 'wrong_bank', 'invalid_id', 'not_credit_card'].includes(s) ? C.red : s === 'no_change' ? C.textLight : C.gold);
   const cell = { padding: '10px 12px', verticalAlign: 'top' };
 
   return (
@@ -238,7 +242,7 @@ export default function BulkUploadAuditLog() {
                 {uploads.map((u) => {
                   const open = openId === u.id;
                   const n = u.counts || {};
-                  const others = (n.failed || 0) + (n.ambiguous || 0) + (n.duplicate || 0) + (n.missing_id || 0) + (n.wrong_bank || 0) + (n.invalid_id || 0);
+                  const others = (n.failed || 0) + (n.ambiguous || 0) + (n.duplicate || 0) + (n.missing_id || 0) + (n.wrong_bank || 0) + (n.invalid_id || 0) + (n.not_credit_card || 0);
                   return (
                     <React.Fragment key={u.id}>
                       <tr onClick={() => setOpenId(open ? null : u.id)} style={{ borderTop: `1px solid ${C.border}`, cursor: 'pointer', background: open ? `${C.teal}0D` : 'transparent' }}>

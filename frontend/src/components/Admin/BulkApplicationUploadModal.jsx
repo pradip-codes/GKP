@@ -21,8 +21,20 @@ const SBI_TEMPLATE_HEADERS = [
 const BANKS = [
   { key: 'hdfc', label: 'HDFC', hint: 'HDFC dump (APPLICATION_REFERENCE_NUMBER) or the Application ID file' },
   { key: 'sbi', label: 'SBI', hint: 'SBI dump — matched on APPLICATION_NUMBER (13 digits), SBI applications only' },
-  { key: 'axis', label: 'Axis Bank', disabled: true, hint: 'Coming soon' }
+  { key: 'axis', label: 'Axis Bank', hint: 'Axis Bank dump — matched on APPLICATION_NO (e.g. C1-00000083326347-C1), Axis credit card applications only' }
 ];
+
+// Axis Bank dump: exact columns of the Axis bank file.
+const AXIS_TEMPLATE_HEADERS = [
+  'APPLICATION_NO', 'INTRO DATE', 'BLAZE_OUTPUT', 'NAME', 'CARDTYPE', 'CHANNEL', 'IPA STATUS',
+  'DECLINE REASON', 'FINAL STATUS', 'EXISTING_C', 'VKYC STATUS', 'CORE/NON-CORE', 'ETCC NO'
+];
+
+// Bank-locked match modes → short label for the matched number.
+const LOCKED_MATCH_MODES = {
+  sbi_application_number: { bank: 'SBI', column: 'SBI No.' },
+  axis_application_no: { bank: 'Axis Bank', column: 'Axis No.' }
+};
 
 const STATUS_META = {
   update: { label: 'Will update', bg: '#DBEAFE', color: '#1E40AF' },
@@ -34,12 +46,13 @@ const STATUS_META = {
   ambiguous: { label: 'Bank no. on many apps', bg: '#FEE2E2', color: '#991B1B' },
   wrong_bank: { label: 'Wrong bank', bg: '#FEE2E2', color: '#991B1B' },
   invalid_id: { label: 'Invalid number', bg: '#FEE2E2', color: '#991B1B' },
+  not_credit_card: { label: 'Not a credit card', bg: '#FEE2E2', color: '#991B1B' },
   failed: { label: 'Failed', bg: '#FEE2E2', color: '#991B1B' }
 };
 
 /**
  * BulkApplicationUploadModal — update applications in bulk from an Excel / CSV file.
- * Step 0: choose the bank (HDFC / SBI; Axis Bank coming soon). Rows are only matched
+ * Step 0: choose the bank (HDFC / SBI / Axis Bank). Rows are only matched
  * to that bank's applications. Only non-empty cells are written.
  * Step 1: Preview (nothing saved, shows old → new per field). Step 2: Apply.
  */
@@ -127,13 +140,17 @@ export default function BulkApplicationUploadModal({ isOpen, onClose, onUploaded
 
   const downloadTemplate = () => {
     const isSbiTemplate = bank === 'sbi';
+    const isAxisTemplate = bank === 'axis';
     const csv = isSbiTemplate
       ? `${SBI_TEMPLATE_HEADERS.join(',')}\n2925913025150,,,,,,,,\n`
+      : isAxisTemplate
+      ? `${AXIS_TEMPLATE_HEADERS.join(',')}\nC1-00000083326347-C1,,,,,,,,,,,,\n`
       : `${TEMPLATE_HEADERS.join(',')}\nAPP2026121500000,,,,,,,,,,,,,,,,\n`;
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
-    link.href = url; link.download = isSbiTemplate ? 'sbi_dump_upload_template.csv' : 'bulk_application_update_template.csv';
+    link.href = url;
+    link.download = isSbiTemplate ? 'sbi_dump_upload_template.csv' : isAxisTemplate ? 'axis_dump_upload_template.csv' : 'bulk_application_update_template.csv';
     document.body.appendChild(link); link.click(); document.body.removeChild(link);
     URL.revokeObjectURL(url);
   };
@@ -258,12 +275,13 @@ export default function BulkApplicationUploadModal({ isOpen, onClose, onUploaded
               {report.ambiguous ? stat('Ambiguous', report.ambiguous, '#B42318') : null}
               {report.wrong_bank ? stat('Wrong bank', report.wrong_bank, '#B42318') : null}
               {report.invalid_id ? stat('Invalid number', report.invalid_id, '#B42318') : null}
+              {report.not_credit_card ? stat('Not a credit card', report.not_credit_card, '#B42318') : null}
               {result && report.failed ? stat('Failed', report.failed, '#B42318') : null}
             </div>
 
             <div style={{ fontSize: 12, color: '#475467', marginTop: 10, lineHeight: 1.6 }}>
-              {report.bank && <div><strong>Bank:</strong> {report.bank}{report.match_mode === 'sbi_application_number' ? ' — only SBI applications are matched' : ''}</div>}
-              <div><strong>Matched on:</strong> {report.id_column}{report.match_mode === 'bank_reference' || report.match_mode === 'sbi_application_number' ? ' → Bank Application Number / Bank Ref Number' : ''}</div>
+              {report.bank && <div><strong>Bank:</strong> {report.bank}{LOCKED_MATCH_MODES[report.match_mode] ? ` — only ${LOCKED_MATCH_MODES[report.match_mode].bank} credit card applications are matched` : ''}</div>}
+              <div><strong>Matched on:</strong> {report.id_column}{report.match_mode === 'bank_reference' || LOCKED_MATCH_MODES[report.match_mode] ? ' → Bank Application Number / Bank Ref Number' : ''}</div>
               <div><strong>Columns that update the application:</strong> {(report.recognised_columns || []).map(c => c.header).join(', ') || '—'}</div>
               {(report.ignored_columns || []).length > 0 && (
                 <div><strong>Ignored columns</strong> (read-only or not recognised): {report.ignored_columns.join(', ')}</div>
@@ -282,7 +300,7 @@ export default function BulkApplicationUploadModal({ isOpen, onClose, onUploaded
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
                 <thead>
                   <tr style={{ background: '#F9FAFB', position: 'sticky', top: 0 }}>
-                    {['Row', report.match_mode === 'sbi_application_number' ? 'SBI No. → Application' : report.match_mode === 'bank_reference' ? 'Bank Ref → Application' : 'Application ID', 'Result', 'Changes (old → new)'].map(h => (
+                    {['Row', LOCKED_MATCH_MODES[report.match_mode] ? `${LOCKED_MATCH_MODES[report.match_mode].column} → Application` : report.match_mode === 'bank_reference' ? 'Bank Ref → Application' : 'Application ID', 'Result', 'Changes (old → new)'].map(h => (
                       <th key={h} style={{ textAlign: 'left', padding: '8px 10px', color: '#475467', fontWeight: 700, borderBottom: '1px solid #EAECF0' }}>{h}</th>
                     ))}
                   </tr>

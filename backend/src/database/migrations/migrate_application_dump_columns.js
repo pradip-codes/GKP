@@ -70,7 +70,16 @@ async function migrateApplicationDumpColumns() {
       -- the SBI dump also writes these; older databases may lack them
       ADD COLUMN IF NOT EXISTS city                 VARCHAR(100),
       ADD COLUMN IF NOT EXISTS designation          VARCHAR(255),
-      ADD COLUMN IF NOT EXISTS app_file_generated   VARCHAR(50)
+      ADD COLUMN IF NOT EXISTS app_file_generated   VARCHAR(50),
+      -- Axis Bank dump (APPLICATION_NO file): columns with no existing home.
+      -- NAME → customer_name, CARDTYPE → card_type, CHANNEL → source_channel,
+      -- IPA STATUS → ipa_stage, DECLINE REASON → decline_reason, EXISTING_C →
+      -- customer_type and VKYC STATUS → vkyc_stage reuse existing columns.
+      ADD COLUMN IF NOT EXISTS intro_date           DATE,
+      ADD COLUMN IF NOT EXISTS blaze_output         TEXT,
+      ADD COLUMN IF NOT EXISTS core_non_core        TEXT,
+      ADD COLUMN IF NOT EXISTS etcc_no              TEXT,
+      ADD COLUMN IF NOT EXISTS bank_final_status    TEXT
   `);
 
   // Dump rows are matched by the bank reference number.
