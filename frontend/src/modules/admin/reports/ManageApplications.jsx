@@ -15,6 +15,7 @@ import AssignSalesExecutiveModal from './AssignSalesExecutiveModal';
 import ExportApplicationsModal from '../../../components/Admin/ExportApplicationsModal';
 import BulkApplicationUploadModal from '../../../components/Admin/BulkApplicationUploadModal';
 import { HDFC_BANK_ID, HDFC_DUMP_FIELDS, resolveDumpValues, formatDateTime as formatDumpDateTime } from '../../../components/Admin/HdfcBankDumpDetails';
+import SbiBankDumpDetails, { isSbiBankApplication, resolveSbiDumpValues } from '../../../components/Admin/SbiBankDumpDetails';
 import LoadingLogo from '../../../components/Loader/LoadingLogo';
 import { useAuthStore } from '../../../app/store/authStore';
 import { canExportData } from '../../../utils/subAdminUtils';
@@ -2088,6 +2089,11 @@ export default function ManageApplications() {
                 </div>
                 ) : (
                   <>
+                    {/* SBI bank dump fields (SBI applications only) */}
+                    {(appDetail.sbi_dump || isSbiBankApplication(appDetail)) && (
+                      <SbiBankDumpDetails dump={resolveSbiDumpValues(appDetail)} />
+                    )}
+
                     {/* Part 2: Operational Processing & Remark Form */}
                     <div style={{ background: C.bgSecondary, border: `1px solid ${C.border}`, borderRadius: '12px', padding: '16px' }}>
                       <h4 style={{ fontSize: '13.5px', fontWeight: 800, color: '#0d9488', margin: '0 0 12px', borderBottom: `1px solid ${C.border}`, paddingBottom: '6px' }}>

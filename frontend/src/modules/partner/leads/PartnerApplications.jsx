@@ -8,6 +8,7 @@ import AdminDocumentVerificationModal from '../../admin/reports/AdminDocumentVer
 import ExportApplicationsModal from '../../../components/Admin/ExportApplicationsModal';
 import LoadingLogo from '../../../components/Loader/LoadingLogo';
 import { HDFC_DUMP_FIELDS, resolveDumpValues, formatDateTime as formatDumpDateTime } from '../../../components/Admin/HdfcBankDumpDetails';
+import { SBI_DUMP_FIELDS, isSbiBankApplication, resolveSbiDumpValues, formatSbiDumpValue } from '../../../components/Admin/SbiBankDumpDetails';
 import { 
   Search, Filter, Download, Upload, CheckCircle2, Clock, 
   XCircle, AlertCircle, Phone, MessageSquare, ArrowUpRight, 
@@ -1878,6 +1879,11 @@ export default function PartnerApplications() {
         // Bank dump fields shown under "Operational Stage & Remarks".
         const dumpValues = resolveDumpValues({ ...pd, ...d });
 
+        // SBI bank dump fields: internal employees only, never external partners
+        // (the server also leaves sbi_dump out for partners).
+        const showSbiDump = isEmployeeRole && userRole !== 'PARTNER' && !isHdfcBank && (!!d.sbi_dump || isSbiBankApplication(d));
+        const sbiDumpValues = showSbiDump ? resolveSbiDumpValues(d) : {};
+
         // HDFC Bank MIS details (populated by bulk MIS upload) — shown below Bank Remark
         const hdfcMis = (isHdfcBank && d.hdfc_mis_details && typeof d.hdfc_mis_details === 'object') ? d.hdfc_mis_details : null;
         const MIS_LABELS = [
@@ -2363,6 +2369,30 @@ export default function PartnerApplications() {
                             );
                           }) : (
                             <>
+                              {showSbiDump && (
+                                <div style={{ gridColumn: 'span 2' }}>
+                                  <div style={{ color: textMuted, fontSize: 10, fontWeight: 700, marginBottom: 6 }}>SBI BANK DUMP DETAILS</div>
+                                  <div style={{
+                                    background: isDark ? '#0c2a3f' : '#f0f9ff',
+                                    border: `1px solid ${isDark ? '#075985' : '#bae6fd'}`,
+                                    borderRadius: '10px',
+                                    padding: '10px 12px',
+                                    display: 'grid',
+                                    gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))',
+                                    gap: '8px 14px'
+                                  }}>
+                                    {SBI_DUMP_FIELDS.map(([key, label, type]) => {
+                                      const value = formatSbiDumpValue(sbiDumpValues[key], type) || 'NA';
+                                      return (
+                                        <div key={key} style={{ minWidth: 0 }}>
+                                          <div style={{ color: textMuted, fontSize: 9.5, fontWeight: 700, letterSpacing: '0.03em' }}>{label}</div>
+                                          <div style={{ fontWeight: 800, color: value === 'NA' ? textMuted : textPrimary, fontSize: 12, marginTop: 2, wordBreak: 'break-word', fontFamily: key === 'application_number' ? 'monospace' : undefined }}>{value}</div>
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
+                                </div>
+                              )}
                               <div>
                                 <div style={{ color: textMuted, fontSize: 10, fontWeight: 700 }}>BANK APPLICATION NUMBER</div>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 2 }}>

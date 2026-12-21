@@ -18,6 +18,7 @@ const { canEditCardApproval, loadUsesFinalCardApprove } = require('../../utils/h
 const { getHdfcCuringDesignation, getHdfcDeclineCodeInfo, HDFC_DECLINE_CODES, CURING_DESIGNATIONS } = require('../../constants/hdfcDeclineCodes');
 const cache = require('../../services/cache.service');
 const { hdfcDumpSelectSql } = require('../../utils/helpers/hdfcDump');
+const { sbiDumpSelectSql, SBI_DUMP_PRIVATE_COLUMNS } = require('../../utils/helpers/sbiDump');
 const {
   DEFAULT_APPLICATIONS_CACHE_TTL,
   buildApplicationListCacheKey,
@@ -2523,7 +2524,7 @@ const listApplications = async (req, res, next) => {
           COALESCE(NULLIF(l.mobile, ''), NULLIF(l.customer_mobile, ''), c.mobile) as customer_mobile,
           c.email as customer_email,
           COALESCE(NULLIF(a.pan_number, ''), NULLIF(c.pan_number, ''), NULLIF(l.pan_number, '')) as pan_number,
-          COALESCE(l.city, c.city) as city,
+          COALESCE(NULLIF(a.city, ''), NULLIF(pad.city, ''), NULLIF(l.city, ''), c.city) as city,
           COALESCE(NULLIF(a.state, ''), NULLIF(c.state, ''), NULLIF(l.state, '')) as state,
           COALESCE(NULLIF(a.pincode, ''), NULLIF(c.pincode, ''), NULLIF(l.pincode, '')) as pincode,
           c.employment_type,
@@ -2581,7 +2582,9 @@ const listApplications = async (req, res, next) => {
           COALESCE(a.assigned_at::text, pad.assigned_at::text, '') as assigned_at,
           COALESCE(NULLIF(a.assignment_notes, ''), NULLIF(pad.assignment_notes, '')) as assignment_notes,
           -- HDFC bank dump values (same source and keys as GET /applications/:id → Form 2: Remark and the dump export)
-          ${hdfcDumpSelectSql('a', 'COALESCE(a.bank_id, p.bank_id)', 'b.name', 'arow.j')}
+          ${hdfcDumpSelectSql('a', 'COALESCE(a.bank_id, p.bank_id)', 'b.name', 'arow.j')},
+          -- SBI bank dump values (same source and keys as GET /applications/:id → SBI dump block)
+          ${sbiDumpSelectSql('a', 'COALESCE(a.bank_id, p.bank_id)', 'b.name', 'arow.j')}
         FROM applications a
         LEFT JOIN LATERAL (SELECT to_jsonb(a) AS j) arow ON true
         LEFT JOIN physical_application_details pad ON pad.application_id = a.id
@@ -2899,6 +2902,8 @@ const listApplications = async (req, res, next) => {
     const [listResult, statusResult, countResult] = await Promise.all([listTask, statusTask, countTask]);
 
     const rows = listResult.rows;
+    // SBI bank-dump data is internal: never sent to external partners.
+    if (userRole === 'PARTNER') rows.forEach((r) => { delete r.sbi_dump; });
     const statusCountsRows = statusResult.rows;
     let count = 0;
 
@@ -3008,7 +3013,8 @@ const getApplication = async (req, res, next) => {
           NULLIF(emp.employee_id, '')
         ) as emp_code,
         emp.full_name as employee_name, emp.designation as employee_designation,
-        ${hdfcDumpSelectSql('a', 'COALESCE(a.bank_id, p.bank_id)', 'b.name')}
+        ${hdfcDumpSelectSql('a', 'COALESCE(a.bank_id, p.bank_id)', 'b.name')},
+        ${sbiDumpSelectSql('a', 'COALESCE(a.bank_id, p.bank_id)', 'b.name')}
       FROM applications a
       LEFT JOIN leads l ON l.id = a.lead_id
       LEFT JOIN customers c ON c.id = a.customer_id
@@ -3078,7 +3084,8 @@ const getApplication = async (req, res, next) => {
             p.name as product_name, p.category, p.features, p.commission_type, p.commission_value,
             b.name as bank_name, b.short_code as bank_code,
             ap.partner_code, ap.first_name as Partner_first_name, ap.last_name as Partner_last_name,
-            ${hdfcDumpSelectSql('a', 'COALESCE(a.bank_id, p.bank_id)', 'b.name')}
+            ${hdfcDumpSelectSql('a', 'COALESCE(a.bank_id, p.bank_id)', 'b.name')},
+            ${sbiDumpSelectSql('a', 'COALESCE(a.bank_id, p.bank_id)', 'b.name')}
           FROM applications a
           LEFT JOIN leads l ON l.id = a.lead_id
           LEFT JOIN customers c ON c.id = a.customer_id
@@ -3120,7 +3127,8 @@ const getApplication = async (req, res, next) => {
             p.name as product_name, p.category, p.features, p.commission_type, p.commission_value,
             b.name as bank_name, b.short_code as bank_code,
             ap.partner_code, ap.first_name as Partner_first_name, ap.last_name as Partner_last_name,
-            ${hdfcDumpSelectSql('a', 'COALESCE(a.bank_id, p.bank_id)', 'b.name')}
+            ${hdfcDumpSelectSql('a', 'COALESCE(a.bank_id, p.bank_id)', 'b.name')},
+            ${sbiDumpSelectSql('a', 'COALESCE(a.bank_id, p.bank_id)', 'b.name')}
           FROM applications a
           LEFT JOIN leads l ON l.id = a.lead_id
           LEFT JOIN customers c ON c.id = a.customer_id
@@ -3256,6 +3264,12 @@ const getApplication = async (req, res, next) => {
 
 
 
+
+    // SBI bank-dump data is internal (Admin / Super Admin / Employee views): never sent to external partners.
+    if (req.user.role === 'PARTNER') {
+      delete app.sbi_dump;
+      SBI_DUMP_PRIVATE_COLUMNS.forEach((c) => { delete app[c]; });
+    }
 
     const notes = await getFilteredNotes(app.id, req.user.role);
     app.notes_list = notes;
@@ -4678,7 +4692,7 @@ const exportApplicationsCSV = async (req, res, next) => {
           COALESCE(NULLIF(a.mobile, ''), NULLIF(pad.mobile, ''), NULLIF(l.mobile, ''), NULLIF(l.customer_mobile, ''), c.mobile) as customer_mobile,
           c.email as customer_email,
           COALESCE(NULLIF(a.pan_number, ''), NULLIF(pad.pan_number, ''), NULLIF(l.pan_number, ''), c.pan_number) as pan_number,
-          COALESCE(l.city, c.city) as city,
+          COALESCE(NULLIF(a.city, ''), NULLIF(pad.city, ''), NULLIF(l.city, ''), c.city) as city,
           COALESCE(NULLIF(a.state, ''), NULLIF(c.state, ''), NULLIF(l.state, '')) as state,
           COALESCE(NULLIF(a.pincode, ''), NULLIF(c.pincode, ''), NULLIF(l.pincode, '')) as pincode,
           COALESCE(NULLIF(su.full_name, ''), NULLIF(TRIM(CONCAT(ap.first_name, ' ', COALESCE(ap.last_name, ''))), ''), su.email, 'Team Member') as submitted_by_name,

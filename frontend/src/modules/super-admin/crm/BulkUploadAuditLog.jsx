@@ -14,7 +14,16 @@ const STATUS_LABELS = {
   missing_id: 'No Application ID',
   duplicate: 'Duplicate row',
   ambiguous: 'Bank no. on many apps',
+  wrong_bank: 'Wrong bank',
+  invalid_id: 'Invalid number',
   failed: 'Failed'
+};
+
+// What kind of file an upload was, for the uploads list.
+const uploadKindLabel = (u) => {
+  const bank = u.bank || (u.match_mode === 'sbi_application_number' ? 'SBI' : '');
+  const kind = u.match_mode === 'application_id' || !u.match_mode ? 'Application ID file' : 'Bank dump';
+  return bank ? `${bank} · ${kind}` : kind;
 };
 
 const formatDateTime = (v) => new Date(v).toLocaleString('en-IN', {
@@ -61,7 +70,7 @@ function UploadDetails({ uploadId, initialSearch }) {
     return () => { active = false; };
   }, [uploadId, status, search, page]);
 
-  const statusColor = (s) => (s === 'updated' ? C.green : s === 'failed' || s === 'ambiguous' ? C.red : s === 'no_change' ? C.textLight : C.gold);
+  const statusColor = (s) => (s === 'updated' ? C.green : ['failed', 'ambiguous', 'wrong_bank', 'invalid_id'].includes(s) ? C.red : s === 'no_change' ? C.textLight : C.gold);
   const cell = { padding: '10px 12px', verticalAlign: 'top' };
 
   return (
@@ -229,7 +238,7 @@ export default function BulkUploadAuditLog() {
                 {uploads.map((u) => {
                   const open = openId === u.id;
                   const n = u.counts || {};
-                  const others = (n.failed || 0) + (n.ambiguous || 0) + (n.duplicate || 0) + (n.missing_id || 0);
+                  const others = (n.failed || 0) + (n.ambiguous || 0) + (n.duplicate || 0) + (n.missing_id || 0) + (n.wrong_bank || 0) + (n.invalid_id || 0);
                   return (
                     <React.Fragment key={u.id}>
                       <tr onClick={() => setOpenId(open ? null : u.id)} style={{ borderTop: `1px solid ${C.border}`, cursor: 'pointer', background: open ? `${C.teal}0D` : 'transparent' }}>
@@ -246,7 +255,7 @@ export default function BulkUploadAuditLog() {
                         </td>
                         <td style={{ ...cell, wordBreak: 'break-word' }}>
                           <span style={{ display: 'flex', gap: 6 }}><FileSpreadsheet size={15} color={C.teal} style={{ flexShrink: 0, marginTop: 1 }} /> {u.file_name || '—'}</span>
-                          <div style={{ fontSize: 11.5, color: C.textLight }}>{u.match_mode === 'bank_reference' ? 'Bank dump' : 'Application ID file'}</div>
+                          <div style={{ fontSize: 11.5, color: C.textLight }}>{uploadKindLabel(u)}</div>
                         </td>
                         <td style={cell}>{n.total_rows ?? 0}</td>
                         <td style={{ ...cell, fontWeight: 800, color: C.green }}>{n.updated ?? 0}</td>

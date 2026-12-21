@@ -4,6 +4,7 @@ import { useAuthStore } from '../../app/store/authStore';
 import { Download, Calendar, Filter, X, Check, FileText, Clock, History, CalendarDays, BarChart2, Edit3, Globe } from 'lucide-react';
 import api from '../../services/api';
 import { HDFC_DUMP_FIELDS, resolveDumpValues, formatDateTime as formatDumpDateTime } from './HdfcBankDumpDetails';
+import { SBI_DUMP_FIELDS, formatSbiDumpValue } from './SbiBankDumpDetails';
 
 export default function ExportApplicationsModal({ isOpen, onClose, defaultApplications = [], initialBank = 'all', banksList = [], selectedIds = null }) {
   // "Export Selected": when the parent passes the ids ticked in the table, the
@@ -857,7 +858,11 @@ export default function ExportApplicationsModal({ isOpen, onClose, defaultApplic
           const label = fam === 'sbi' ? 'SBI' : fam === 'hdfc' ? 'HDFC' : fam === 'tata_hdfc' ? 'TATA HDFC' : (b.code || b.name);
           const belongs = (a) => (fam === 'other' ? (appFamilyOf(a) === 'other' && matchesBank(a, b.id, b)) : appFamilyOf(a) === fam);
           const fields = BANK_FORM_FIELDS[fam];
-          [['Remark', fields.remark], ['Final', fields.final]].forEach(([formName, list]) => {
+          // SBI: the SBI bank dump fields too (internal users only; the server never sends sbi_dump to partners)
+          const dumpList = fam === 'sbi' && userRole !== 'PARTNER'
+            ? SBI_DUMP_FIELDS.map(([key, dumpLabel, type]) => [dumpLabel, a => formatSbiDumpValue(a?.sbi_dump?.[key], type)])
+            : [];
+          [['Remark', fields.remark], ['Final', fields.final], ['Dump', dumpList]].forEach(([formName, list]) => {
             list.forEach(([header, getter]) => {
               bankCols.push({ header: `${label} ${formName} - ${header}`, getVal: a => (belongs(a) ? (getter(a) || 'NA') : '') });
             });

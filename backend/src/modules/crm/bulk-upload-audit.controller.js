@@ -20,15 +20,15 @@ const ensureBulkUploadAudit = () => {
 };
 
 /** @param entries report rows of the upload; `_appId` is the matched application id */
-const recordBulkUpload = async (client, req, { fileName, matchMode, counts, entries }) => {
+const recordBulkUpload = async (client, req, { fileName, matchMode, bank, counts, entries }) => {
   const u = req.user || {};
   const ip = String(req.ip || '').replace(/^::ffff:/, '') || null;
   const { rows: [upload] } = await client.query(
     `INSERT INTO application_bulk_uploads
-       (file_name, match_mode, uploaded_by, uploaded_by_name, uploaded_by_email, uploaded_by_role, ip_address, counts)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb)
+       (file_name, match_mode, bank, uploaded_by, uploaded_by_name, uploaded_by_email, uploaded_by_role, ip_address, counts)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb)
      RETURNING id`,
-    [fileName || null, matchMode, u.id || null, u.full_name || u.name || null, u.email || null,
+    [fileName || null, matchMode, bank || null, u.id || null, u.full_name || u.name || null, u.email || null,
       u.designation || u.actual_role || u.role || null, ip, JSON.stringify(counts)]
   );
   await client.query(

@@ -59,7 +59,18 @@ async function migrateApplicationDumpColumns() {
       ADD COLUMN IF NOT EXISTS decline_code         VARCHAR(100),
       ADD COLUMN IF NOT EXISTS decline_reason       TEXT,
       ADD COLUMN IF NOT EXISTS kyc_status           VARCHAR(50),
-      ADD COLUMN IF NOT EXISTS card_activation_stage VARCHAR(100)
+      ADD COLUMN IF NOT EXISTS card_activation_stage VARCHAR(100),
+      -- SBI dump (APPLICATION_NUMBER file): columns with no existing home.
+      -- PROMO_CODE → promo_code, CARD_TYPE → card_type, RESI_CITY → city and
+      -- EMP_DESIGNATION → designation reuse existing columns.
+      ADD COLUMN IF NOT EXISTS source_code          TEXT,
+      ADD COLUMN IF NOT EXISTS bank_application_status TEXT,
+      ADD COLUMN IF NOT EXISTS appl_file_sent_date  DATE,
+      ADD COLUMN IF NOT EXISTS sub_channel_name     TEXT,
+      -- the SBI dump also writes these; older databases may lack them
+      ADD COLUMN IF NOT EXISTS city                 VARCHAR(100),
+      ADD COLUMN IF NOT EXISTS designation          VARCHAR(255),
+      ADD COLUMN IF NOT EXISTS app_file_generated   VARCHAR(50)
   `);
 
   // Dump rows are matched by the bank reference number.
