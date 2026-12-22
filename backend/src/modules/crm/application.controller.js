@@ -2308,10 +2308,8 @@ const listApplications = async (req, res, next) => {
     if (isCurableOperatorUser && req.user?.id) {
       // Email Curable codes/team are merged into Digital Curable
       const effectiveCurableTeam = activeCurableTeam === 'EMAIL_CURABLE' ? 'DIGITAL_CURABLE' : activeCurableTeam;
-      const allowedDesignationTokens = effectiveCurableTeam === 'DIGITAL_CURABLE'
-        ? ["'DIGITAL_CURABLE'", "'DIGITAL_CURABLE_OPERATOR'", "'EMAIL_CURABLE'", "'EMAIL_CURABLE_OPERATOR'"]
-        : [`'${effectiveCurableTeam}'`, `'${effectiveCurableTeam}_OPERATOR'`];
-      const allowedDesignationSQL = `(${allowedDesignationTokens.join(', ')})`;
+      // Only cases whose decline code (primary, else secondary) is one of the team's selected
+      // system codes are shown — a curing_designation alone no longer qualifies.
 
       const teamCodes = HDFC_DECLINE_CODES
         .filter(c => c.designation === CURING_DESIGNATIONS[effectiveCurableTeam])
@@ -2350,12 +2348,19 @@ const listApplications = async (req, res, next) => {
               ${secondaryCodeSQL} IN ${teamCodesSQL}
               OR ${codePrefix(secondaryCodeSQL)} IN ${teamCodesSQL}
               OR ${secondaryCodeSQL} IN ${teamTypesSQL}
-              OR REPLACE(UPPER(TRIM(COALESCE(combined.primary_curing_designation, combined.curing_designation, combined.cureble_type, ''))), ' ', '_') IN ${allowedDesignationSQL}
-              OR REPLACE(UPPER(TRIM(COALESCE(combined.secondary_curing_designation, ''))), ' ', '_') IN ${allowedDesignationSQL}
             )
           )
         )
         AND ${primaryCodeSQL} NOT IN ('CIBIL DECLINE', 'NONE')
+      )`;
+
+      // Final decision / card final approval "approved" cases are never shown to curable operators.
+      const curableApprovedStates = ['approve', 'approved', 'super_admin_approved', 'sanctioned', 'disbursed', 'commission_released', 'commission_received'];
+      const curableApprovedSQL = (expr) => `REPLACE(LOWER(TRIM(COALESCE(${expr}, ''))), ' ', '_') IN (${curableApprovedStates.map(s => `'${s}'`).join(', ')})`;
+      const notApprovedSQL = `NOT (
+        ${curableApprovedSQL('combined.status')}
+        OR ${curableApprovedSQL('combined.final_status')}
+        OR ${curableApprovedSQL('combined.final_card_approve_status')}
       )`;
 
       const hdfcBankScopeSQL = `(
@@ -2381,7 +2386,7 @@ const listApplications = async (req, res, next) => {
         OR (combined.decline_code IS NOT NULL AND TRIM(combined.decline_code) != '' AND UPPER(TRIM(combined.decline_code)) != 'NONE')
       )`;
 
-      curableOperatorFilterSQL = ` AND ${isDeclineCaseSQL} AND ${creditCardAppSQL} AND ${hdfcBankScopeSQL} AND ${curableCondition}`;
+      curableOperatorFilterSQL = ` AND ${isDeclineCaseSQL} AND ${notApprovedSQL} AND ${creditCardAppSQL} AND ${hdfcBankScopeSQL} AND ${curableCondition}`;
     }
 
     // ── KYC Operator: ONLY HDFC Bank applications with eligible KYC stage ──

@@ -462,7 +462,7 @@ export default function HRDashboardScreen() {
       Alert.alert(
         'Candidate Onboarded',
         empId
-          ? `Employee ID: ${empId}${tempPass ? `\nTemp Password: ${tempPass}` : ''}\n\nCredentials sent to ${selectModalCand.full_name}.`
+          ? `Employee ID: ${empId}${tempPass ? `\nTemp Password: ${tempPass}` : ''}\n\nCredentials sent to ${selectModalCand.full_name}.\n\nThe account is now in ONBOARDING. It will become ACTIVE automatically once the employee submits all onboarding documents (PAN, Aadhaar, Bank proof, Video KYC) and they are approved.`
           : `${selectModalCand.full_name} is now onboarded for employee KYC.`
       );
       loadCandidates();

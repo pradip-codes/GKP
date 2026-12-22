@@ -3,6 +3,65 @@ import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import { getSecureItem } from '../services/storage.service';
 import { isSubAdminUser } from './subAdminUtils';
+import { HDFC_DECLINE_CODES, CURING_DESIGNATIONS } from './hdfcDeclineCodes';
+import { SBI_DUMP_FIELDS, formatBankDumpValue } from './sbiDump';
+import { AXIS_DUMP_FIELDS } from './axisDump';
+
+// ── KYC Operator export (website ExportApplicationsModal parity) ──
+// Only these CURRENT STAGE values (letters/digits only, lower case):
+// "Pending for Bio KYC" / "Pending for Biokyc", "Pending for VKYC/SVKYC" / "Pending for VKYC / SVKYC", "EMAIL_VAL".
+const KYC_EXPORT_STAGE_KEYS = ['pendingforbiokyc', 'pendingforvkycsvkyc', 'emailval'];
+const stageKey = (v: any) => String(v ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
+// CURRENT STAGE: HDFC dump value first, then the Final form's in_process_stage.
+const isKycExportStageApp = (app: any) => {
+  const value = [
+    app?.hdfc_dump?.CURRENT_STAGE,
+    app?.hdfc_dump?.current_stage,
+    app?.current_stage,
+    app?.in_process_stage,
+    app?.physical_details?.in_process_stage,
+  ].find((v) => stageKey(v) !== '');
+  return KYC_EXPORT_STAGE_KEYS.includes(stageKey(value));
+};
+
+// ── Curable Operator export (Physical / Digital; Email Curable codes are Digital) ──
+// Code key: upper case, leading zeros removed, so Excel-trimmed "6A" / "08" match "06A" / "8".
+const curableCodeKey = (code: any) => String(code ?? '').trim().toUpperCase().replace(/^0+/, '');
+type CurableTeamCodes = { codes: Set<string>; types: Set<string> };
+const codeKeysFor = (designation: string): CurableTeamCodes => {
+  const items = HDFC_DECLINE_CODES.filter((c) => c.designation === designation);
+  return {
+    codes: new Set(items.map((c) => curableCodeKey(c.code))),
+    types: new Set(items.map((c) => String(c.type).trim().toUpperCase())),
+  };
+};
+const PHYSICAL_CODES = codeKeysFor(CURING_DESIGNATIONS.PHYSICAL_CURABLE);
+const DIGITAL_CODES = codeKeysFor(CURING_DESIGNATIONS.DIGITAL_CURABLE);
+// A stored decline code may be "41", "41 - SALARY CHECK NEGATIVE" (picker label) or
+// "SALARY CHECK NEGATIVE" (type text): match the code, its leading token, or the type,
+// the same way the on-screen curable list (listApplications) does.
+const matchesCurableTeamCode = (code: string, team: CurableTeamCodes) => {
+  const upper = code.trim().toUpperCase();
+  const leading = upper.replace(/[^A-Z0-9].*$/, '');
+  return team.codes.has(curableCodeKey(upper))
+    || (leading !== '' && team.codes.has(curableCodeKey(leading)))
+    || team.types.has(upper);
+};
+const CURABLE_EXPORT_APPROVED_STATES = ['approve', 'approved', 'super_admin_approved', 'sanctioned', 'disbursed', 'commission_released', 'commission_received'];
+const EMPTY_CODE_VALUES = ['', 'NA', 'N/A', 'NONE', 'NULL'];
+// DECLINE_CODE: HDFC dump value, then the application, then the Final form (never primary_decline_code).
+const curableExportDeclineCode = (app: any) =>
+  [app?.hdfc_dump?.decline_code, app?.decline_code, app?.physical_details?.decline_code]
+    .map((v) => String(v ?? '').trim().toUpperCase())
+    .find((v) => !EMPTY_CODE_VALUES.includes(v)) || '';
+const isCurableExportApproved = (app: any) =>
+  [app?.status, app?.final_status, app?.final_card_approve_status, app?.hdfc_dump?.final_decision, app?.physical_details?.final_status]
+    .some((v) => CURABLE_EXPORT_APPROVED_STATES.includes(String(v ?? '').trim().toLowerCase().replace(/\s+/g, '_')));
+const isCurableExportRow = (app: any, teamCodes: CurableTeamCodes) => {
+  if (isCurableExportApproved(app)) return false;
+  const code = curableExportDeclineCode(app);
+  return code !== '' && matchesCurableTeamCode(code, teamCodes);
+};
 
 export const escapeCsvVal = (val: any): string => {
   if (val === null || val === undefined) return '""';
@@ -133,7 +192,7 @@ export interface ApplicationsCsvOptions {
 export function buildApplicationsExportCsv(
   rawList: any[],
   opts: ApplicationsCsvOptions = {}
-): { csv: string; filename: string; filteredCount: number } {
+): { csv: string; filename: string; filteredCount: number; emptyMessage?: string } {
   const userRole = String(opts.userRole || opts.user?.role || opts.user?.user_role || '').toUpperCase();
   const userDesignation = String(opts.userDesignation || opts.user?.designation || '').toUpperCase();
   const isSuperAdminExport = ['SUPER_ADMIN', 'SUPERADMIN'].includes(userRole);
@@ -179,6 +238,36 @@ export function buildApplicationsExportCsv(
         const hay = `${app.bank_name || ''} ${app.bank || ''} ${app.bank_code || ''} ${app.product_name || ''}`.toLowerCase();
         return hay.includes(bf);
       });
+    }
+  }
+
+  // KYC Operator export: only CURRENT STAGE Pending for Bio KYC / Pending for VKYC/SVKYC / EMAIL_VAL
+  const isKycOperatorUser = ['KYC OPERATOR', 'KYC_OPERATOR'].includes(userDesignation) || ['KYC OPERATOR', 'KYC_OPERATOR'].includes(userRole);
+  if (isKycOperatorUser && filtered.length > 0) {
+    filtered = filtered.filter(isKycExportStageApp);
+    if (filtered.length === 0) {
+      return {
+        csv: '', filename: 'applications_report.csv', filteredCount: 0,
+        emptyMessage: 'No applications with Current Stage "Pending for Bio KYC", "Pending for VKYC / SVKYC" or "EMAIL_VAL" found for the selected filters.',
+      };
+    }
+  }
+
+  // Curable Operator export: never approved cases, and only rows whose DECLINE_CODE is one of the
+  // operator's system curable codes (Physical, else Digital — Email Curable = Digital).
+  const curableExportCodes = ['PHYSICAL CURABLE', 'PHYSICAL_CURABLE'].some((r) => userRole.includes(r) || userDesignation.includes(r))
+    ? PHYSICAL_CODES
+    : ['DIGITAL CURABLE', 'DIGITAL_CURABLE', 'EMAIL CURABLE', 'EMAIL_CURABLE'].some((r) => userRole.includes(r) || userDesignation.includes(r))
+    ? DIGITAL_CODES
+    : null;
+  if (curableExportCodes && filtered.length > 0) {
+    filtered = filtered.filter((app) => isCurableExportRow(app, curableExportCodes));
+    if (filtered.length === 0) {
+      const teamLabel = curableExportCodes === PHYSICAL_CODES ? 'Physical Curable' : 'Digital Curable';
+      return {
+        csv: '', filename: 'applications_report.csv', filteredCount: 0,
+        emptyMessage: `No applications to export: none of the selected applications are open (not approved) with a ${teamLabel} decline code.`,
+      };
     }
   }
 
@@ -303,6 +392,20 @@ export function buildApplicationsExportCsv(
     { header: 'Approved Amount', getVal: (a) => a.approved_amount || a.physical_details?.approved_amount || 0 },
     { header: 'Created Date', getVal: (a) => (a.created_at ? new Date(a.created_at).toLocaleDateString('en-IN') : 'N/A') }
   );
+
+  // SBI / Axis bank dump columns (internal users only; the server never sends sbi_dump / axis_dump to partners)
+  if (userRole !== 'PARTNER') {
+    if (filtered.some((a) => a?.sbi_dump && typeof a.sbi_dump === 'object')) {
+      SBI_DUMP_FIELDS.forEach(([key, label, type]) =>
+        colDefs.push({ header: `SBI ${label}`, getVal: (a) => formatBankDumpValue(a?.sbi_dump?.[key], type) || 'NA' })
+      );
+    }
+    if (filtered.some((a) => a?.axis_dump && typeof a.axis_dump === 'object')) {
+      AXIS_DUMP_FIELDS.forEach(([key, label, type]) =>
+        colDefs.push({ header: `AXIS ${label}`, getVal: (a) => formatBankDumpValue(a?.axis_dump?.[key], type) || 'NA' })
+      );
+    }
+  }
 
   const HDFC_COL_DEFS: Array<{ header: string; getVal: (a: any) => any }> = [
     { header: 'Application no', getVal: (a) => a.app_number || a.application_no || a.id || '' },

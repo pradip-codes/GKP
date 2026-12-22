@@ -28,6 +28,7 @@ import { Card } from '../../../components/Card';
 import { Icon } from '../../../components/Icon';
 import { Button } from '../../../components/Button';
 import { BiometricManagementModal } from '../../../components/BiometricManagementModal';
+import BankIncentiveRulesModal from '../../../components/admin/BankIncentiveRulesModal';
 import {
   fetchEmployeesList,
   fetchEmployeeStats,
@@ -298,6 +299,7 @@ export default function SuperAdminEmployeesScreen() {
 
   // Bonus & Targets Modal State
   const [bonusModalVisible, setBonusModalVisible] = useState(false);
+  const [bankRuleModalVisible, setBankRuleModalVisible] = useState(false);
   const [bonusModalEmp, setBonusModalEmp] = useState<any>(null);
   const [bonusRulesList, setBonusRulesList] = useState<any[]>([]);
   const [loadingRules, setLoadingRules] = useState(false);
@@ -3098,10 +3100,19 @@ export default function SuperAdminEmployeesScreen() {
                     <Text style={styles.bonusTitle}>Employee Bonus & Department Target Manager</Text>
                     <Text style={styles.bonusSub}>Assign monthly targets & card bonus rates across employees and departments</Text>
                   </View>
-                  <TouchableOpacity style={styles.bonusCreateBtn} onPress={() => openBonusModal()}>
-                    <Icon name="plus" size={14} color="#FFFFFF" />
-                    <Text style={styles.bonusCreateBtnText}>Create Target</Text>
-                  </TouchableOpacity>
+                  <View style={{ gap: 6 }}>
+                    <TouchableOpacity style={styles.bonusCreateBtn} onPress={() => openBonusModal()}>
+                      <Icon name="plus" size={14} color="#FFFFFF" />
+                      <Text style={styles.bonusCreateBtnText}>Create Target</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[styles.bonusCreateBtn, { backgroundColor: 'transparent', borderWidth: 1, borderColor: colors.border }]}
+                      onPress={() => setBankRuleModalVisible(true)}
+                    >
+                      <Icon name="business" size={14} color={colors.primary} />
+                      <Text style={[styles.bonusCreateBtnText, { color: colors.text }]}>Bank-wise Rules</Text>
+                    </TouchableOpacity>
+                  </View>
                 </View>
 
                 {/* Bonus Search Input */}
@@ -3976,6 +3987,9 @@ export default function SuperAdminEmployeesScreen() {
       </Modal>
 
       {/* 4. Manage Bonus & Targets Modal */}
+      {/* Bank-wise Incentive Management (website parity) */}
+      <BankIncentiveRulesModal visible={bankRuleModalVisible} onClose={() => setBankRuleModalVisible(false)} />
+
       <Modal visible={bonusModalVisible} transparent animationType="slide" onRequestClose={() => setBonusModalVisible(false)}>
         <View style={styles.modalBackdrop}>
           <View style={[styles.modalCard, { maxHeight: '92%' }]}>

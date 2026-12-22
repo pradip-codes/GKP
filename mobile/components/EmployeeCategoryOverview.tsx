@@ -20,6 +20,7 @@ import { spacing } from '../theme/spacing';
 import apiClient from '../services/api';
 import { generatePartnerShareLink } from '../services/partner.service';
 import { resolveMediaUrl } from '../services/messenger.service';
+import { getDisplayPayoutValue } from '../utils/employeeIncentive';
 import i18n from '../i18n';
 import { useTranslation } from 'react-i18next';
 
@@ -601,7 +602,7 @@ export default function EmployeeCategoryOverview({ category = 'credit_card' as C
         if (linkRes?.share_url || linkRes?.short_url) shareUrl = linkRes.share_url || linkRes.short_url;
       } catch (_) {}
 
-      const payout = parseFloat(String(product.commission_value || 0)) || 0;
+      const payout = getDisplayPayoutValue(product, true, parseFloat(String(product.commission_value || 0)) || 0);
       const message =
         `Apply for ${product.name} with GharKaPaisa!\n` +
         (payout > 0 ? `• Earn up to ₹${payout.toLocaleString('en-IN')}\n` : '') +
@@ -644,7 +645,7 @@ export default function EmployeeCategoryOverview({ category = 'credit_card' as C
 
   // ── Renderers ──
   const renderProductCard = (product: Product) => {
-    const payout = parseFloat(String(product.commission_value || 0)) || 0;
+    const payout = getDisplayPayoutValue(product, true, parseFloat(String(product.commission_value || 0)) || 0);
     const img = productImage(product);
     return (
       <TouchableOpacity
@@ -1073,7 +1074,7 @@ export default function EmployeeCategoryOverview({ category = 'credit_card' as C
                     </Text>
                   ) : (
                     entityProducts.map((p) => {
-                      const payout = parseFloat(String(p.commission_value || p.payout || 0)) || 0;
+                      const payout = getDisplayPayoutValue(p, true, parseFloat(String(p.commission_value || p.payout || 0)) || 0);
                       const img = productImage(p);
                       return (
                         <View key={p.id} style={[styles.entityProductRow, { borderColor: colors.border }]}>

@@ -23,6 +23,7 @@ import i18n from '../../i18n';
 import { useTranslation } from 'react-i18next';
 
 const ACCENT = '#0F766E';
+const DEFAULT_CONTEST_BANNER = 'https://images.unsplash.com/photo-1559526324-4b87b5e36e44?auto=format&fit=crop&w=1200&q=80';
 
 interface ContestProgress {
   current_value: number;
@@ -95,6 +96,17 @@ export default function EmployeeContestsScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [selectedContest, setSelectedContest] = useState<Contest | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  // Collapsible description + full-size poster lightbox (website parity)
+  const [descExpanded, setDescExpanded] = useState(false);
+  const [zoomImage, setZoomImage] = useState<{ url: string; title?: string } | null>(null);
+  const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
+  const posterUri = (raw?: string) => {
+    const uri = resolveMediaUrl(raw) || DEFAULT_CONTEST_BANNER;
+    return failedImages[uri] ? DEFAULT_CONTEST_BANNER : uri;
+  };
+  const markFailed = (uri: string) => {
+    if (uri !== DEFAULT_CONTEST_BANNER) setFailedImages((prev) => (prev[uri] ? prev : { ...prev, [uri]: true }));
+  };
 
   // Banner carousel — /banners?page=employee like PartnerBannerCarousel
   const [banners, setBanners] = useState<any[]>([]);
@@ -193,14 +205,16 @@ export default function EmployeeContestsScreen() {
       remaining: contest.target_value,
     };
     const isCompleted = activeTab === 'COMPLETED';
-    const imgUri = resolveMediaUrl(contest.image_url) || 'https://images.unsplash.com/photo-1559526324-4b87b5e36e44?auto=format&fit=crop&w=1200&q=80';
+    const imgUri = posterUri(contest.image_url);
     const badgeBg = activeTab === 'ACTIVE' ? ['#EF4444', '#DC2626'] : activeTab === 'UPCOMING' ? ['#F59E0B', '#D97706'] : ['#10B981', colors.primary];
 
     return (
       <View key={contest.id} style={[styles.contestCard, { backgroundColor: cardBg, borderColor: borderCol }]}>
-        {/* Image banner with status overlay — website 12:5 ratio */}
+        {/* Contest poster — layered showcase: blurred backdrop + full uncropped poster (website parity) */}
         <View style={styles.imgBanner}>
-          <Image source={{ uri: imgUri }} style={StyleSheet.absoluteFill} resizeMode="cover" />
+          <Image source={{ uri: imgUri }} style={[StyleSheet.absoluteFill, { opacity: 0.35 }]} resizeMode="cover" blurRadius={18} />
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(8, 15, 28, 0.56)' }]} />
+          <Image source={{ uri: imgUri }} style={styles.posterImg} resizeMode="contain" onError={() => markFailed(imgUri)} />
           <View style={[styles.statusBadge, { backgroundColor: badgeBg[0] }]}>
             <Icon name={activeTab === 'ACTIVE' ? 'flame' : activeTab === 'UPCOMING' ? 'time' : 'checkmark-circle'} size={11} color="#fff" />
             <Text style={styles.statusBadgeText}>
@@ -260,7 +274,7 @@ export default function EmployeeContestsScreen() {
 
           <TouchableOpacity
             style={[styles.detailsBtn, { backgroundColor: isDark ? '#334155' : '#F1F5F9' }]}
-            onPress={() => setSelectedContest(contest)}
+            onPress={() => { setDescExpanded(false); setSelectedContest(contest); }}
           >
             <Icon name="information-circle" size={15} color={colors.text} />
             <Text style={[styles.detailsBtnText, { color: colors.text }]}>{i18n.t('employee_contests.view_contest_details','View Contest Details')} </Text>
@@ -272,7 +286,9 @@ export default function EmployeeContestsScreen() {
 
   const sel = selectedContest;
   const selProgress: ContestProgress | undefined = sel?.progress;
-  const selImg = sel ? (resolveMediaUrl(sel.image_url) || 'https://images.unsplash.com/photo-1559526324-4b87b5e36e44?auto=format&fit=crop&w=1200&q=80') : '';
+  const selImg = sel ? posterUri(sel.image_url) : '';
+  const selDesc = sel ? String(sel.description || sel.short_description || '') : '';
+  const selDescLong = selDesc.length > 220 || selDesc.split('\n').length > 4;
 
   return (
     <View style={[styles.container, { backgroundColor: colors.bg }]}>
@@ -387,21 +403,46 @@ export default function EmployeeContestsScreen() {
           <View style={[styles.modalCard, { backgroundColor: cardBg, borderColor: borderCol }]}>
             {sel && (
               <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: 18, gap: 16 }}>
-                {/* Image header with gradient + title */}
-                <View style={styles.modalImgWrap}>
-                  <Image source={{ uri: selImg }} style={StyleSheet.absoluteFill} resizeMode="cover" />
-                  <View style={styles.modalImgGradient} />
-                  <TouchableOpacity style={styles.modalCloseBtn} onPress={() => setSelectedContest(null)}>
-                    <Icon name="close" size={16} color={colors.text} />
-                  </TouchableOpacity>
-                  <Text style={styles.modalImgTitle}>{sel.title}</Text>
+                {/* Title + full uncropped poster (tap to view full size) */}
+                <View>
+                  <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginBottom: 12 }}>
+                    <Text style={{ flex: 1, fontSize: 19, fontWeight: '900', color: colors.text }}>{sel.title}</Text>
+                    <TouchableOpacity style={[styles.modalCloseBtn, { position: 'relative', top: 0, right: 0, backgroundColor: isDark ? '#334155' : '#F1F5F9' }]} onPress={() => setSelectedContest(null)}>
+                      <Icon name="close" size={16} color={colors.text} />
+                    </TouchableOpacity>
+                  </View>
+                  <View style={styles.modalImgWrap}>
+                    <Image source={{ uri: selImg }} style={[StyleSheet.absoluteFill, { opacity: 0.35 }]} resizeMode="cover" blurRadius={20} />
+                    <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(8, 15, 28, 0.58)' }]} />
+                    <TouchableOpacity
+                      activeOpacity={0.85}
+                      style={styles.modalPosterTouch}
+                      onPress={() => setZoomImage({ url: selImg, title: sel.title })}
+                    >
+                      <Image source={{ uri: selImg }} style={{ width: '100%', height: '100%' }} resizeMode="contain" onError={() => markFailed(selImg)} />
+                      <View style={styles.zoomHint}>
+                        <Icon name="search" size={12} color="#F8FAFC" />
+                        <Text style={styles.zoomHintText}>Tap to view full size</Text>
+                      </View>
+                    </TouchableOpacity>
+                  </View>
                 </View>
 
                 <View>
                   <Text style={[styles.modalSectionLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>{i18n.t('employee_contests.contest_description_rules','Contest Description & Rules')} </Text>
-                  <Text style={{ fontSize: 14, color: colors.text, lineHeight: 22 }}>
-                    {sel.description || sel.short_description}
+                  <Text
+                    style={{ fontSize: 14, color: colors.text, lineHeight: 22 }}
+                    numberOfLines={selDescLong && !descExpanded ? 5 : undefined}
+                  >
+                    {selDesc}
                   </Text>
+                  {selDescLong && (
+                    <TouchableOpacity onPress={() => setDescExpanded((prev) => !prev)} style={{ marginTop: 6, alignSelf: 'flex-start' }}>
+                      <Text style={{ color: '#10B981', fontSize: 12.5, fontWeight: '800' }}>
+                        {descExpanded ? 'View Less ▲' : 'View More ▼'}
+                      </Text>
+                    </TouchableOpacity>
+                  )}
                 </View>
 
                 {/* Details grid */}
@@ -463,6 +504,23 @@ export default function EmployeeContestsScreen() {
             )}
           </View>
         </View>
+      </Modal>
+
+      {/* Full-size poster lightbox */}
+      <Modal visible={!!zoomImage} transparent animationType="fade" onRequestClose={() => setZoomImage(null)}>
+        <TouchableOpacity activeOpacity={1} style={styles.lightboxOverlay} onPress={() => setZoomImage(null)}>
+          <TouchableOpacity style={styles.lightboxClose} onPress={() => setZoomImage(null)} accessibilityLabel="Close full size poster">
+            <Icon name="close" size={20} color="#FFFFFF" />
+          </TouchableOpacity>
+          {!!zoomImage && (
+            <Image
+              source={{ uri: zoomImage.url }}
+              style={{ width: screenWidth * 0.94, height: screenHeight * 0.85, borderRadius: 14 }}
+              resizeMode="contain"
+              accessibilityLabel={zoomImage.title || 'Contest Poster'}
+            />
+          )}
+        </TouchableOpacity>
       </Modal>
     </View>
   );
@@ -536,7 +594,24 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     shadowColor: '#000', shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.06, shadowRadius: 12, elevation: 3,
   },
-  imgBanner: { width: '100%', aspectRatio: 12 / 5, backgroundColor: '#0F172A', overflow: 'hidden' },
+  imgBanner: { width: '100%', height: 210, backgroundColor: '#0B1220', overflow: 'hidden', alignItems: 'center', justifyContent: 'center', padding: 12 },
+  posterImg: { width: '100%', height: '100%', borderRadius: 10 },
+  modalPosterTouch: {
+    width: '100%', height: '100%', borderRadius: 12, overflow: 'hidden',
+    borderWidth: 1, borderColor: 'rgba(251, 191, 36, 0.35)',
+  },
+  zoomHint: {
+    position: 'absolute', bottom: 8, right: 8, flexDirection: 'row', alignItems: 'center', gap: 5,
+    paddingHorizontal: 10, paddingVertical: 4, borderRadius: 20,
+    backgroundColor: 'rgba(15, 23, 42, 0.78)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)',
+  },
+  zoomHintText: { color: '#F8FAFC', fontSize: 10.5, fontWeight: '700' },
+  lightboxOverlay: { flex: 1, backgroundColor: 'rgba(2, 6, 23, 0.94)', alignItems: 'center', justifyContent: 'center' },
+  lightboxClose: {
+    position: 'absolute', top: 44, right: 18, zIndex: 2, width: 40, height: 40, borderRadius: 20,
+    borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)', backgroundColor: 'rgba(15, 23, 42, 0.85)',
+    alignItems: 'center', justifyContent: 'center',
+  },
   statusBadge: {
     position: 'absolute', top: 12, right: 12,
     flexDirection: 'row', alignItems: 'center', gap: 4,
@@ -562,7 +637,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   // Modal
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', padding: 16 },
   modalCard: { borderRadius: 22, borderWidth: 1, maxHeight: '90%' },
-  modalImgWrap: { height: 170, borderRadius: 14, overflow: 'hidden', marginBottom: 4 },
+  modalImgWrap: { height: 280, borderRadius: 14, overflow: 'hidden', marginBottom: 4, backgroundColor: '#0B1220', padding: 12, alignItems: 'center', justifyContent: 'center' },
   modalImgGradient: {
     position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
     backgroundColor: 'transparent',

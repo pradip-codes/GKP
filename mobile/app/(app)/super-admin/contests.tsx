@@ -17,6 +17,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../../contexts/ThemeContext';
 import apiClient from '../../../services/api';
 import * as ImagePicker from 'expo-image-picker';
+import { resolveMediaUrl } from '../../../services/messenger.service';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Super Admin palette — mirrors the website Super Admin Contest Manager page
@@ -59,6 +60,9 @@ interface BannerAsset {
 
 const DEFAULT_IMAGE =
   'https://images.unsplash.com/photo-1559526324-4b87b5e36e44?auto=format&fit=crop&w=1200&q=80';
+
+// Website ManageContests default departments; extended with the departments employees actually have.
+const DEFAULT_DEPARTMENTS = ['Sales & Support', 'Credit Cards', 'Personal Loans', 'Business Loans', 'Insurance', 'Operations', 'HR'];
 
 const STATUS_TABS = ['ALL', 'ACTIVE', 'UPCOMING', 'COMPLETED', 'DRAFT'];
 const STATUS_OPTIONS = ['ACTIVE', 'UPCOMING', 'COMPLETED', 'DRAFT'];
@@ -107,6 +111,36 @@ export default function SuperAdminContestsScreen() {
   const [contestType, setContestType] = useState('credit_card');
   const [departmentId, setDepartmentId] = useState('Credit Cards');
   const [eligibleEmployees, setEligibleEmployees] = useState('All eligible employees');
+  // Bank & department targeting — empty list means "all"
+  const [targetDepartments, setTargetDepartments] = useState<string[]>([]);
+  const [targetBanks, setTargetBanks] = useState<string[]>([]);
+  const [banksList, setBanksList] = useState<{ id: string; name: string }[]>([]);
+  const [departmentsList, setDepartmentsList] = useState<string[]>(DEFAULT_DEPARTMENTS);
+
+  useEffect(() => {
+    (async () => {
+      const [banksRes, empRes] = await Promise.all([
+        apiClient.get('/banks', { params: { limit: 1000 } }).catch(() => ({ data: {} as any })),
+        apiClient.get('/employees', { params: { limit: 500, lite: true } }).catch(() => ({ data: {} as any })),
+      ]);
+      const rawBanks = banksRes.data?.data || banksRes.data?.banks || [];
+      if (Array.isArray(rawBanks)) {
+        setBanksList(rawBanks.filter((b: any) => b && b.id && b.name).map((b: any) => ({ id: String(b.id), name: b.name })));
+      }
+      const rawEmps = empRes.data?.data || [];
+      if (Array.isArray(rawEmps)) {
+        const set = new Set(DEFAULT_DEPARTMENTS);
+        rawEmps.forEach((e: any) => {
+          const d = String(e?.department || '').trim();
+          if (d) set.add(d);
+        });
+        setDepartmentsList(Array.from(set));
+      }
+    })();
+  }, []);
+
+  const toggleIn = (list: string[], value: string) =>
+    list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
 
   const fetchContests = useCallback(async () => {
     try {
@@ -152,6 +186,8 @@ export default function SuperAdminContestsScreen() {
     setContestType('credit_card');
     setDepartmentId('Credit Cards');
     setEligibleEmployees('All eligible employees');
+    setTargetDepartments([]);
+    setTargetBanks([]);
     setModalVisible(true);
   };
 
@@ -171,6 +207,8 @@ export default function SuperAdminContestsScreen() {
     setContestType(c.contest_type || 'credit_card');
     setDepartmentId(c.department_id || 'Credit Cards');
     setEligibleEmployees(c.eligible_employees || 'All eligible employees');
+    setTargetDepartments(Array.isArray(c.target_departments) ? c.target_departments.map(String) : []);
+    setTargetBanks(Array.isArray(c.target_banks) ? c.target_banks.map(String) : []);
     setModalVisible(true);
   };
 
@@ -183,8 +221,7 @@ export default function SuperAdminContestsScreen() {
     const res = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ImagePicker.MediaTypeOptions.Images,
       quality: 0.85,
-      allowsEditing: true,
-      aspect: [12, 5],
+      allowsEditing: false,
     });
     if (!res.canceled && res.assets?.[0]) {
       const asset = res.assets[0];
@@ -227,6 +264,9 @@ export default function SuperAdminContestsScreen() {
       formData.append('department_id', departmentId);
       formData.append('eligible_employees', eligibleEmployees);
       formData.append('status', status);
+      // Arrays as JSON, like the website form
+      formData.append('target_departments', JSON.stringify(targetDepartments));
+      formData.append('target_banks', JSON.stringify(targetBanks));
 
       if (banner) {
         formData.append('banner', {
@@ -371,7 +411,7 @@ export default function SuperAdminContestsScreen() {
                 {/* Banner header image */}
                 <View style={styles.cardBanner}>
                   <Image
-                    source={{ uri: c.image_url || DEFAULT_IMAGE }}
+                    source={{ uri: resolveMediaUrl(c.image_url) || DEFAULT_IMAGE }}
                     style={styles.cardBannerImg}
                     resizeMode="cover"
                   />
@@ -400,6 +440,28 @@ export default function SuperAdminContestsScreen() {
                       <Text style={styles.metaStrong}>Dates: </Text>
                       {fmtDate(c.start_date)} - {fmtDate(c.end_date)}
                     </Text>
+                  </View>
+
+                  {/* Target department & bank badges */}
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 12 }}>
+                    {(Array.isArray(c.target_departments) && c.target_departments.length > 0
+                      ? c.target_departments.map((d: string) => `Dept: ${d}`)
+                      : ['All Departments']
+                    ).map((label: string) => (
+                      <View key={label} style={[styles.targetBadge, { backgroundColor: 'rgba(37,99,235,0.10)', borderColor: 'rgba(37,99,235,0.30)' }]}>
+                        <Text style={[styles.targetBadgeText, { color: '#2563EB' }]}>{label}</Text>
+                      </View>
+                    ))}
+                    {(Array.isArray(c.target_banks) && c.target_banks.length > 0
+                      ? (Array.isArray(c.target_bank_names) && c.target_bank_names.length > 0
+                          ? c.target_bank_names.map((b: string) => `Bank: ${b}`)
+                          : [`Bank: ${c.target_banks.length} Bank(s)`])
+                      : ['All Banks']
+                    ).map((label: string) => (
+                      <View key={label} style={[styles.targetBadge, { backgroundColor: 'rgba(5,150,105,0.10)', borderColor: 'rgba(5,150,105,0.30)' }]}>
+                        <Text style={[styles.targetBadgeText, { color: '#059669' }]}>{label}</Text>
+                      </View>
+                    ))}
                   </View>
 
                   {/* Actions */}
@@ -476,7 +538,7 @@ export default function SuperAdminContestsScreen() {
 
               {/* Banner image */}
               <Text style={styles.fieldLabel}>
-                Contest Banner Image (1200 x 500 px / 12:5 ratio recommended)
+                Contest Banner / Poster Image (shown full size, uncropped)
               </Text>
               <TouchableOpacity style={styles.imagePickBtn} onPress={pickBannerImage} activeOpacity={0.85}>
                 <Ionicons name="image" size={16} color={C.teal} />
@@ -492,9 +554,76 @@ export default function SuperAdminContestsScreen() {
               />
               {(banner?.uri || imageUrl) && (
                 <View style={styles.previewBox}>
-                  <Image source={{ uri: banner?.uri || imageUrl }} style={styles.previewImg} resizeMode="cover" />
+                  <Image source={{ uri: banner?.uri || resolveMediaUrl(imageUrl) || DEFAULT_IMAGE }} style={styles.previewImg} resizeMode="contain" />
                 </View>
               )}
+
+              {/* Target departments */}
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                <Text style={styles.fieldLabel}>
+                  Target Departments ({targetDepartments.length === 0 ? 'All Departments' : `${targetDepartments.length} selected`})
+                </Text>
+                {targetDepartments.length > 0 && (
+                  <TouchableOpacity onPress={() => setTargetDepartments([])}>
+                    <Text style={{ fontSize: 11.5, fontWeight: '700', color: '#2563EB', marginTop: 12 }}>Clear</Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+              <View style={styles.chipWrap}>
+                <TouchableOpacity
+                  style={[styles.targetChip, targetDepartments.length === 0 && { backgroundColor: '#2563EB', borderColor: '#2563EB' }]}
+                  onPress={() => setTargetDepartments([])}
+                >
+                  <Text style={[styles.targetChipText, targetDepartments.length === 0 && { color: '#FFFFFF' }]}>All Departments</Text>
+                </TouchableOpacity>
+                {departmentsList.map((dept) => {
+                  const on = targetDepartments.includes(dept);
+                  return (
+                    <TouchableOpacity
+                      key={dept}
+                      style={[styles.targetChip, on && { backgroundColor: 'rgba(37,99,235,0.12)', borderColor: '#2563EB' }]}
+                      onPress={() => setTargetDepartments((prev) => toggleIn(prev, dept))}
+                    >
+                      <Text style={[styles.targetChipText, on && { color: '#2563EB' }]}>{on ? '✓ ' : ''}{dept}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
+              {/* Target banks */}
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                <Text style={styles.fieldLabel}>
+                  Target Banks ({targetBanks.length === 0 ? 'All Banks' : `${targetBanks.length} selected`})
+                </Text>
+                {targetBanks.length > 0 && (
+                  <TouchableOpacity onPress={() => setTargetBanks([])}>
+                    <Text style={{ fontSize: 11.5, fontWeight: '700', color: '#059669', marginTop: 12 }}>Clear</Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+              <View style={styles.chipWrap}>
+                <TouchableOpacity
+                  style={[styles.targetChip, targetBanks.length === 0 && { backgroundColor: '#059669', borderColor: '#059669' }]}
+                  onPress={() => setTargetBanks([])}
+                >
+                  <Text style={[styles.targetChipText, targetBanks.length === 0 && { color: '#FFFFFF' }]}>All Banks</Text>
+                </TouchableOpacity>
+                {banksList.map((bank) => {
+                  const on = targetBanks.includes(bank.id);
+                  return (
+                    <TouchableOpacity
+                      key={bank.id}
+                      style={[styles.targetChip, on && { backgroundColor: 'rgba(5,150,105,0.12)', borderColor: '#059669' }]}
+                      onPress={() => setTargetBanks((prev) => toggleIn(prev, bank.id))}
+                    >
+                      <Text style={[styles.targetChipText, on && { color: '#059669' }]}>{on ? '✓ ' : ''}{bank.name}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+              <Text style={{ fontSize: 11, color: C.textLight, marginTop: 6 }}>
+                Only employees in the selected departments / assigned to the selected banks see this contest; progress counts only those banks.
+              </Text>
 
               {/* Target & reward */}
               <View style={styles.gridRow}>
@@ -688,6 +817,11 @@ const createStyles = (C: SAColors) =>
     modalScroll: { marginTop: 6 },
 
     fieldLabel: { fontSize: 12, fontWeight: '700', color: C.text, marginBottom: 5, marginTop: 12 },
+    chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+    targetChip: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 16, borderWidth: 1, borderColor: C.border, backgroundColor: C.fieldBg },
+    targetChipText: { fontSize: 11.5, fontWeight: '700', color: C.text },
+    targetBadge: { paddingHorizontal: 9, paddingVertical: 3, borderRadius: 10, borderWidth: 1 },
+    targetBadgeText: { fontSize: 10.5, fontWeight: '800' },
     input: {
       backgroundColor: C.fieldBg, borderRadius: 10, borderWidth: 1, borderColor: C.border,
       paddingHorizontal: 12, paddingVertical: 11, fontSize: 13, color: C.text,

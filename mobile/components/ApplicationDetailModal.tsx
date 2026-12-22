@@ -22,6 +22,8 @@ import { useAuth } from '../contexts/AuthContext';
 import { isLockedEmployeeStageLabel } from '../utils/subAdminUtils';
 import { HDFC_DECLINE_CODES, HDFC_SPECIAL_DECLINE_OPTIONS, getHdfcCuringDesignation } from '../utils/hdfcDeclineCodes';
 import { HDFC_DUMP_FIELDS, resolveDumpValues, formatDumpDateTime } from '../utils/hdfcDump';
+import { SBI_DUMP_FIELDS, isSbiBankApplication, resolveSbiDumpValues, formatBankDumpValue } from '../utils/sbiDump';
+import { AXIS_DUMP_FIELDS, isAxisBankApplication, resolveAxisDumpValues } from '../utils/axisDump';
 import { lightColors as colors, darkColors } from '../theme/colors';
 
 export type DetailModalTab = 'overview' | 'timeline' | 'documents' | 'remark' | 'notes';
@@ -200,6 +202,12 @@ export function ApplicationDetailModal({
   const isHdfcBank =
     bankId === HDFC_BANK_ID ||
     (String(bankName).toLowerCase().includes('hdfc') && !String(productName).toLowerCase().includes('tata'));
+
+  // SBI / Axis bank dump fields: internal employees and admins only, never external partners
+  // (the server also leaves sbi_dump / axis_dump out for partners).
+  const dumpSource = { ...pd, ...d, bank_id: bankId, bank_name: d.bank_name || app.bank_name, bank_code: d.bank_code || app.bank_code };
+  const showSbiDump = isEmployeeRole && !isHdfcBank && (!!d.sbi_dump || isSbiBankApplication(dumpSource));
+  const showAxisDump = isEmployeeRole && !isHdfcBank && !showSbiDump && (!!d.axis_dump || isAxisBankApplication(dumpSource));
 
   const categoryStr = `${d.category || app.category || ''} ${d.sub_category || app.sub_category || ''} ${d.product_type || app.product_type || ''} ${d.product_category || app.product_category || ''} ${d.lead_type || app.lead_type || ''} ${d.card_name || app.card_name || ''} ${d.product_name || app.product_name || ''} ${productName}`.toLowerCase();
 
@@ -633,6 +641,45 @@ export function ApplicationDetailModal({
                           </>
                         ) : !isHdfcBank ? (
                           <>
+                            {(showSbiDump || showAxisDump) && (() => {
+                              const isSbi = showSbiDump;
+                              const fields = isSbi ? SBI_DUMP_FIELDS : AXIS_DUMP_FIELDS;
+                              const values = isSbi ? resolveSbiDumpValues(dumpSource) : resolveAxisDumpValues(dumpSource);
+                              const monoKey = isSbi ? 'application_number' : 'application_no';
+                              const accent = isSbi ? '#0284C7' : '#BE185D';
+                              return (
+                                <View
+                                  style={{
+                                    width: '100%',
+                                    marginBottom: 10,
+                                    borderRadius: 10,
+                                    padding: 10,
+                                    borderWidth: 1,
+                                    backgroundColor: isSbi ? (isDark ? '#0C2A3F' : '#F0F9FF') : (isDark ? '#3B0A24' : '#FDF2F8'),
+                                    borderColor: isSbi ? (isDark ? '#075985' : '#BAE6FD') : (isDark ? '#9D174D' : '#FBCFE8'),
+                                  }}
+                                >
+                                  <Text style={{ fontSize: 10, fontWeight: '800', color: accent, letterSpacing: 0.4, marginBottom: 8 }}>
+                                    {isSbi ? 'SBI BANK DUMP DETAILS' : 'AXIS BANK DUMP DETAILS'}
+                                  </Text>
+                                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }}>
+                                    {fields.map(([key, label, type]) => {
+                                      const value = formatBankDumpValue(values[key], type) || 'NA';
+                                      return (
+                                        <FieldCell
+                                          key={key}
+                                          label={label}
+                                          value={value}
+                                          full={key === 'decline_reason'}
+                                          mono={key === monoKey}
+                                          valueColor={value === 'NA' ? C.textLight : undefined}
+                                        />
+                                      );
+                                    })}
+                                  </View>
+                                </View>
+                              );
+                            })()}
                             <FieldCell label="IPA Stage" value={d.ipa_stage || pd.ipa_stage || 'None'} />
                             <FieldCell label="KYC Stage" value={d.kyc_stage || pd.kyc_stage || 'None'} />
                             <FieldCell label="Soft Approval Stage" value={d.soft_approval_status || pd.soft_approval_status || 'N/A'} />
