@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "900092904296",
+    "project_id": "gharkapaisa-cbf80",
+    "storage_bucket": "gharkapaisa-cbf80.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:900092904296:android:5d6c16ea4b62001e5dccdd",
+        "android_client_info": {
+          "package_name": "com.gharkapaisa.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD3qPoW2vQzU8aRQokKxIretQ_WsNJ-HsI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
