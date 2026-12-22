@@ -3560,6 +3560,7 @@ Generated On        : ${new Date().toLocaleString()}
                                                 emp.employee_code,
                                                 emp.employee_id,
                                                 emp.designation,
+                                                emp.department,
                                                 emp.hierarchy_level
                                               ].some(value => String(value || '').toLowerCase().includes(search));
                                             });
@@ -3621,17 +3622,13 @@ Generated On        : ${new Date().toLocaleString()}
                                             const managerCount = getOrgDirectReports(manager, 'MANAGER').length;
 
                                             return (
-                                              <tr key={manager.id} style={{
-                                                borderTop: `1px solid ${C.border}`,
-                                                color: C.text
-                                              }}>
-                                                <td style={{ padding: '12px', minWidth: '150px' }}>
-                                                  <strong>{manager.full_name || '—'}</strong>
-                                                  <div style={{ color: C.textMid, fontSize: '10px', marginTop: '3px' }}>
-                                                    {manager.employee_code || manager.employee_id || '—'}
-                                                  </div>
-                                                </td>
-
+                                              <OrgExpandableRow
+                                                key={manager.id}
+                                                member={manager}
+                                                colSpan={8}
+                                                formatTime={formatOrgTime}
+                                                C={C}
+                                              >
                                                 <td style={{
                                                   padding: '12px',
                                                   color: getOrgAttendanceColor(manager.attendance_status),
@@ -3659,6 +3656,7 @@ Generated On        : ${new Date().toLocaleString()}
                                                     ? (manager.updated_completed_tasks ?? 0)
                                                     : (manager.completed_tasks ?? 0)}
                                                   <ExtraTasksBadge extra={manager.updated_extra_tasks ?? manager.extra_tasks} />
+                                                  <OrgCheckpointSummary member={manager} C={C} />
                                                 </td>
 
                                                 <td style={{ padding: '12px', fontWeight: 700 }}>
@@ -3688,7 +3686,7 @@ Generated On        : ${new Date().toLocaleString()}
                                                     View Managers
                                                   </button>
                                                 </td>
-                                              </tr>
+                                              </OrgExpandableRow>
                                             );
                                           })}
                                         </tbody>
@@ -8922,6 +8920,250 @@ function ExtraTasksBadge({ extra }) {
   );
 }
 
+// ── Organization Team Overview: department & commitment progress ─────────────
+const ORG_CHECKPOINTS = [
+  { key: '12PM', label: '12 PM' },
+  { key: '4PM', label: '4 PM' },
+  { key: '6PM', label: '6 PM' },
+  { key: 'CHECKOUT', label: 'Checkout' }
+];
+
+const ORG_COUNT_FIELD_LABELS = {
+  kyc_count: 'KYC',
+  activation_count: 'Activation',
+  transaction_count: 'Transaction',
+  physical_count: 'Physical',
+  digital_count: 'Digital',
+  interview_count: 'Interviews',
+  joining_count: 'Joinings'
+};
+
+const ORG_DEPARTMENT_COLORS = {
+  sales: '#2563EB',
+  backend: '#7C3AED',
+  hr: '#DB2777',
+  mis: '#0891B2',
+  accounts: '#CA8A04',
+  it: '#4F46E5',
+  trainer: '#EA580C',
+  other: '#64748B'
+};
+
+const getOrgDepartmentColor = (department) => {
+  const raw = String(department || '').trim().toLowerCase();
+  if (/^sales/.test(raw)) return ORG_DEPARTMENT_COLORS.sales;
+  if (/^it(\b|\s*\/)/.test(raw)) return ORG_DEPARTMENT_COLORS.it;
+  if (/^(hr|human resource)/.test(raw)) return ORG_DEPARTMENT_COLORS.hr;
+  const key = Object.keys(ORG_DEPARTMENT_COLORS).find(k => raw.startsWith(k));
+  return ORG_DEPARTMENT_COLORS[key] || ORG_DEPARTMENT_COLORS.other;
+};
+
+const formatOrgCount = (value) => {
+  const num = Number(value);
+  if (!Number.isFinite(num)) return '—';
+  return Number.isInteger(num) ? String(num) : num.toFixed(2).replace(/\.?0+$/, '');
+};
+
+// Labelled count entries of a department payload (Backend 5-step, HR counts).
+const getOrgCountEntries = (data) => {
+  if (!data || typeof data !== 'object') return [];
+  return Object.entries(data)
+    .filter(([key, value]) => ORG_COUNT_FIELD_LABELS[key] && value !== null && value !== '')
+    .map(([key, value]) => [ORG_COUNT_FIELD_LABELS[key], formatOrgCount(value)]);
+};
+
+function OrgDepartmentBadge({ department }) {
+  const label = String(department || '').trim();
+  if (!label) return null;
+  const color = getOrgDepartmentColor(label);
+
+  return (
+    <span style={{
+      display: 'inline-block',
+      marginLeft: '6px',
+      padding: '1px 7px',
+      borderRadius: '999px',
+      fontSize: '10px',
+      fontWeight: 700,
+      color,
+      background: `${color}1A`,
+      border: `1px solid ${color}40`,
+      whiteSpace: 'nowrap',
+      verticalAlign: 'middle'
+    }}>
+      {label}
+    </span>
+  );
+}
+
+// Compact checkpoint line under the Completed column: 12 PM · 4 PM · 6 PM · Checkout.
+function OrgCheckpointSummary({ member, C }) {
+  const totals = member?.checkpoint_totals;
+  if (!totals || !ORG_CHECKPOINTS.some(cp => totals[cp.key] !== null && totals[cp.key] !== undefined)) {
+    return null;
+  }
+
+  return (
+    <div style={{ marginTop: '4px', fontSize: '10px', fontWeight: 600, color: C.textMid, whiteSpace: 'nowrap' }}>
+      {ORG_CHECKPOINTS.map((cp, index) => {
+        const value = totals[cp.key];
+        const submitted = value !== null && value !== undefined;
+        return (
+          <span key={cp.key} style={{ color: submitted ? C.text : C.textMid }}>
+            {index > 0 ? ' · ' : ''}
+            {cp.label === 'Checkout' ? 'CO' : cp.label.replace(' ', '')} {submitted ? formatOrgCount(value) : '—'}
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+
+// Full department-wise commitment + checkpoint breakdown for one employee.
+function OrgCommitmentDetails({ member, formatTime, C }) {
+  const details = Array.isArray(member?.updated_task_details) ? member.updated_task_details : [];
+
+  if (!details.length) {
+    return (
+      <div style={{ color: C.textMid, fontSize: '12px' }}>
+        No commitments submitted for this date.
+      </div>
+    );
+  }
+
+  const cellStyle = { padding: '6px 8px', borderTop: `1px solid ${C.border}`, verticalAlign: 'top' };
+
+  return (
+    <div style={{ display: 'grid', gap: '12px' }}>
+      {details.map((task, index) => {
+        const morningCounts = getOrgCountEntries(task.commitment_data);
+        const checkpoints = task.checkpoints && typeof task.checkpoints === 'object' ? task.checkpoints : {};
+        const extra = Number(task.extra_tasks) || 0;
+
+        return (
+          <div key={task.commitment_id || index} style={{
+            background: C.card,
+            border: `1px solid ${C.border}`,
+            borderRadius: '10px',
+            padding: '12px'
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '6px', marginBottom: '8px' }}>
+              <strong style={{ color: C.text, fontSize: '12px' }}>
+                {task.process_type || task.department || 'Commitment'}
+              </strong>
+              <OrgDepartmentBadge department={task.department} />
+              {task.bank_name && (
+                <span style={{ color: C.textMid, fontSize: '11px' }}>· {task.bank_name}</span>
+              )}
+            </div>
+
+            <div style={{ fontSize: '11px', color: C.text, marginBottom: '8px', lineHeight: 1.6 }}>
+              <span style={{ color: C.textMid, fontWeight: 700 }}>Morning commitment: </span>
+              {formatOrgCount(task.total_tasks)} total
+              {morningCounts.length > 0 && (
+                <span> ({morningCounts.map(([label, value]) => `${label} ${value}`).join(', ')})</span>
+              )}
+              {task.task_description && (
+                <div style={{ color: C.textMid, whiteSpace: 'pre-wrap' }}>{task.task_description}</div>
+              )}
+            </div>
+
+            <div style={{ overflowX: 'auto' }}>
+              <table style={{ width: '100%', minWidth: '520px', borderCollapse: 'collapse', fontSize: '11px', color: C.text }}>
+                <thead>
+                  <tr style={{ color: C.textMid, textAlign: 'left' }}>
+                    {['Checkpoint', 'Completed', 'Breakdown', 'Work Done', 'Updated'].map(label => (
+                      <th key={label} style={{ padding: '6px 8px', whiteSpace: 'nowrap' }}>{label}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {ORG_CHECKPOINTS.map(cp => {
+                    const snapshot = checkpoints[cp.key];
+                    const progressCounts = getOrgCountEntries(snapshot?.progress_data);
+                    const workDone = snapshot?.progress_data?.completed_description;
+
+                    return (
+                      <tr key={cp.key}>
+                        <td style={{ ...cellStyle, fontWeight: 700, whiteSpace: 'nowrap' }}>{cp.label}</td>
+                        <td style={{ ...cellStyle, fontWeight: 700, color: snapshot ? '#059669' : C.textMid }}>
+                          {snapshot ? formatOrgCount(snapshot.completed_count) : 'Not submitted'}
+                        </td>
+                        <td style={cellStyle}>
+                          {progressCounts.length ? progressCounts.map(([label, value]) => `${label} ${value}`).join(', ') : '—'}
+                        </td>
+                        <td style={{ ...cellStyle, whiteSpace: 'pre-wrap', maxWidth: '260px' }}>{workDone || '—'}</td>
+                        <td style={{ ...cellStyle, whiteSpace: 'nowrap' }}>
+                          {snapshot?.submitted_at ? formatTime(snapshot.submitted_at) : '—'}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            <div style={{ marginTop: '8px', fontSize: '11px', color: C.textMid }}>
+              Latest: <strong style={{ color: C.text }}>{formatOrgCount(task.completed_tasks)}</strong>
+              {' / '}{formatOrgCount(task.total_tasks)}
+              {extra > 0 && <strong style={{ color: '#059669' }}> · +{formatOrgCount(extra)} Extra</strong>}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+// Table row with the Employee cell (name, code, designation, department
+// badge, details toggle) plus an expandable commitment breakdown row.
+function OrgExpandableRow({ member, colSpan, formatTime, C, children }) {
+  const [expanded, setExpanded] = useState(false);
+  const hasDetails = Array.isArray(member?.updated_task_details) && member.updated_task_details.length > 0;
+  const designation = member.designation || (member.hierarchy_level ? String(member.hierarchy_level).replace(/_/g, ' ') : '');
+
+  return (
+    <>
+      <tr style={{ borderTop: `1px solid ${C.border}`, color: C.text }}>
+        <td style={{ padding: '12px', minWidth: '170px' }}>
+          <strong>{member.full_name || '—'}</strong>
+          <div style={{ fontSize: '10px', color: C.textMid, marginTop: '3px' }}>
+            {member.employee_code || member.employee_id || '—'}
+            {designation ? ` · ${designation}` : ''}
+            <OrgDepartmentBadge department={member.department} />
+          </div>
+          <button
+            type="button"
+            onClick={() => setExpanded(prev => !prev)}
+            style={{
+              marginTop: '5px',
+              background: 'none',
+              border: 'none',
+              padding: 0,
+              color: hasDetails ? C.teal : C.textMid,
+              fontSize: '10px',
+              fontWeight: 700,
+              cursor: 'pointer'
+            }}
+          >
+            {expanded ? '▾ Hide Details' : '▸ View Details'}
+          </button>
+        </td>
+        {children}
+      </tr>
+      {expanded && (
+        <tr>
+          <td colSpan={colSpan} style={{ padding: '0 12px 14px', background: C.bgSecondary }}>
+            <div style={{ paddingTop: '12px' }}>
+              <OrgCommitmentDetails member={member} formatTime={formatTime} C={C} />
+            </div>
+          </td>
+        </tr>
+      )}
+    </>
+  );
+}
+
 const OrgHierarchyTable = ({
   members,
   childLabel,
@@ -8975,18 +9217,13 @@ const OrgHierarchyTable = ({
             const count = hasChildren ? getChildCount(member) : 0;
 
             return (
-              <tr key={member.id} style={{
-                borderTop: `1px solid ${C.border}`,
-                color: C.text
-              }}>
-                <td style={{ padding: '12px', minWidth: '150px' }}>
-                  <strong>{member.full_name || '—'}</strong>
-                  <div style={{ fontSize: '10px', color: C.textMid, marginTop: '3px' }}>
-                    {member.employee_code || member.employee_id || '—'}
-                    {(member.designation || member.hierarchy_level) ? ` · ${member.designation || String(member.hierarchy_level).replace(/_/g, ' ')}` : ''}
-                  </div>
-                </td>
-
+              <OrgExpandableRow
+                key={member.id}
+                member={member}
+                colSpan={hasChildren ? 8 : 6}
+                formatTime={formatTime}
+                C={C}
+              >
                 <td style={{
                   padding: '12px',
                   color: attendanceColor(member.attendance_status),
@@ -9014,6 +9251,7 @@ const OrgHierarchyTable = ({
                     ? (member.updated_completed_tasks ?? 0)
                     : (member.completed_tasks ?? 0)}
                   <ExtraTasksBadge extra={member.updated_extra_tasks ?? member.extra_tasks} />
+                  <OrgCheckpointSummary member={member} C={C} />
                 </td>
 
                 {hasChildren && (
@@ -9043,7 +9281,7 @@ const OrgHierarchyTable = ({
                     </td>
                   </>
                 )}
-              </tr>
+              </OrgExpandableRow>
             );
           })}
         </tbody>

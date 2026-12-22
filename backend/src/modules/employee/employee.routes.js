@@ -1675,13 +1675,20 @@ router.get('/team', async (req, res, next) => {
              COALESCE(
                jsonb_agg(
                  jsonb_build_object(
+                   'commitment_id', c.id,
                    'bank_name', c.bank_name,
                    'process_type', c.task_category,
                    'process_detail', c.task_description,
+                   'task_description', c.task_description,
                    'total_tasks', c.committed_count,
                    'completed_tasks', COALESCE(lp.completed_count, 0),
                    'extra_tasks', GREATEST(COALESCE(lp.completed_count, 0) - c.committed_count, 0),
-                   'checkpoint', lp.checkpoint
+                   'checkpoint', lp.checkpoint,
+                   -- Department-wise payloads (schema-safe: NULL / {} when unmigrated)
+                   'department', NULLIF(TRIM(to_jsonb(c)->>'department'), ''),
+                   'commitment_data', COALESCE(to_jsonb(c)->'commitment_data', '{}'::jsonb),
+                   'progress_data', COALESCE(lp.progress_data, '{}'::jsonb),
+                   'checkpoints', COALESCE(cps.checkpoints, '{}'::jsonb)
                  )
                  ORDER BY c.created_at
                ),
@@ -1691,13 +1698,28 @@ router.get('/team', async (req, res, next) => {
            LEFT JOIN LATERAL (
              SELECT
                p.completed_count,
-               p.checkpoint
+               p.checkpoint,
+               to_jsonb(p)->'progress_data' AS progress_data
              FROM employee_task_progress p
              WHERE p.commitment_id = c.id
                AND p.task_date = $1::date
              ORDER BY p.submitted_at DESC
              LIMIT 1
            ) lp ON true
+           -- Every checkpoint snapshot (12PM / 4PM / 6PM / CHECKOUT) for this commitment
+           LEFT JOIN LATERAL (
+             SELECT jsonb_object_agg(
+                      UPPER(p2.checkpoint),
+                      jsonb_build_object(
+                        'completed_count', p2.completed_count,
+                        'progress_data', COALESCE(to_jsonb(p2)->'progress_data', '{}'::jsonb),
+                        'submitted_at', p2.submitted_at
+                      )
+                    ) AS checkpoints
+             FROM employee_task_progress p2
+             WHERE p2.commitment_id = c.id
+               AND p2.task_date = $1::date
+           ) cps ON true
            WHERE c.task_date = $1::date
              AND c.employee_id = ANY($2::uuid[])
            GROUP BY c.employee_id`,
@@ -1715,13 +1737,33 @@ router.get('/team', async (req, res, next) => {
 
       return members.map(member => {
         const progress = progressMap.get(String(member.id));
+        const details = Array.isArray(progress?.updated_task_details)
+          ? progress.updated_task_details
+          : [];
+
+        // Employee-level checkpoint totals (sum of every commitment's
+        // cumulative completed_count submitted at that checkpoint).
+        const checkpointTotals = {};
+        for (const cp of ['12PM', '4PM', '6PM', 'CHECKOUT']) {
+          const submitted = details.filter(d => d?.checkpoints && d.checkpoints[cp]);
+          checkpointTotals[cp] = submitted.length
+            ? submitted.reduce((sum, d) => sum + (Number(d.checkpoints[cp].completed_count) || 0), 0)
+            : null;
+        }
+
+        const commitmentDepartments = [...new Set(
+          details.map(d => d?.department).filter(Boolean)
+        )];
 
         return {
           ...member,
+          department: member.department || commitmentDepartments[0] || null,
+          commitment_departments: commitmentDepartments,
+          checkpoint_totals: checkpointTotals,
           updated_total_tasks: Number(progress?.updated_total_tasks || 0),
           updated_completed_tasks: Number(progress?.updated_completed_tasks || 0),
           updated_extra_tasks: Number(progress?.updated_extra_tasks || 0),
-          updated_task_details: progress?.updated_task_details || []
+          updated_task_details: details
         };
       });
     };
@@ -1786,6 +1828,10 @@ router.get('/team', async (req, res, next) => {
               NULLIF(TRIM(to_jsonb(e)->>'branch_office'), ''),
               NULLIF(TRIM(to_jsonb(c)->>'branch_office'), '')
             ) AS branch_code,
+            COALESCE(
+              NULLIF(TRIM(to_jsonb(e)->>'department'), ''),
+              NULLIF(TRIM(to_jsonb(u)->>'department'), '')
+            ) AS department,
             CASE REPLACE(COALESCE(
               NULLIF(UPPER(TRIM(h.hierarchy_level)), ''),
               CASE
@@ -1836,6 +1882,7 @@ router.get('/team', async (req, res, next) => {
           e.designation,
           e.mobile_number,
           e.branch_code,
+          e.department,
           e.hierarchy_level,
           e.branch_head_id,
           e.senior_manager_id,
@@ -1882,6 +1929,7 @@ router.get('/team', async (req, res, next) => {
                e.designation,
                e.mobile_number,
                NULL::text AS branch_code,
+               NULLIF(TRIM(e.department), '') AS department,
                NULL::text AS hierarchy_level,
                NULL::uuid AS branch_head_id,
                NULL::uuid AS senior_manager_id,
@@ -1989,6 +2037,7 @@ router.get('/team', async (req, res, next) => {
              e.employee_id AS employee_code,
              e.designation,
              e.mobile_number,
+             NULLIF(TRIM(to_jsonb(e)->>'department'), '') AS department,
              m.hierarchy_level,
              m.depth,
              m.branch_head_id,
