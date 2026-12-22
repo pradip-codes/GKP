@@ -7,6 +7,25 @@ import {
 import TaskRow from './TaskRow';
 import employeeCommitmentsService from '../../../../services/employeeCommitments.service';
 import { useAuthStore } from '../../../../app/store/authStore';
+import { getMorningTarget, resolveCommitmentDepartment } from '../departmentCommitments';
+
+const finalInputStyle = {
+  width: '100%',
+  boxSizing: 'border-box',
+  padding: '10px',
+  border: '1px solid #CBD5E1',
+  borderRadius: '9px',
+  fontSize: '13px',
+  background: '#FFFFFF'
+};
+const finalLabelStyle = {
+  display: 'block',
+  fontSize: '12px',
+  fontWeight: 700,
+  marginBottom: '5px',
+  color: '#475569'
+};
+const isNonNegIntValue = (v) => v !== '' && v !== null && v !== undefined && Number.isInteger(Number(v)) && Number(v) >= 0;
 
 /**
  * Screen 3: End-of-Day Review Modal (on Check-Out)
@@ -49,6 +68,56 @@ export default function EndOfDayReviewModal({
       setSummaryData(null);
     }
   }, [isOpen, allTasks]);
+
+  // Optional final department progress (CHECKOUT snapshot) for today's
+  // structured morning commitments. Hidden when there are none, so the
+  // existing check-out flow is unchanged for those employees.
+  const [finalProgress, setFinalProgress] = useState([]);
+  const [finalProgressLoading, setFinalProgressLoading] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    let active = true;
+    Promise.resolve()
+      .then(() => {
+        if (active) {
+          setFinalProgress([]);
+          setFinalProgressLoading(true);
+        }
+        return employeeCommitmentsService.getTodayTasks();
+      })
+      .then((res) => {
+        if (!active) return;
+        const data = res?.data || res || {};
+        const commitments = Array.isArray(data.commitments) ? data.commitments : [];
+        setFinalProgress(commitments.map((c) => {
+          const deptType = resolveCommitmentDepartment(c.department).type;
+          const history = Array.isArray(c.progress_history) ? c.progress_history : [];
+          const latest = history.length ? history[history.length - 1] : null;
+          const latestData = latest?.progress_data || {};
+          return {
+            id: c.id,
+            deptType,
+            label: deptType
+              ? `${deptType}${c.bank_name ? ` — ${c.bank_name}` : ''}`
+              : `${c.bank_name || 'Task'} — ${c.task_category || 'Target'}`,
+            morningDescription: c.task_description || '',
+            target: deptType ? getMorningTarget(c, deptType) : Number(c.committed_count || 0),
+            completedInput: String(c.latest_completed_count ?? 0),
+            interview_count: latestData.interview_count ?? '',
+            joining_count: latestData.joining_count ?? '',
+            completed_description: latestData.completed_description || ''
+          };
+        }));
+      })
+      .catch((err) => console.warn('[EOD] Final department progress unavailable:', err?.response?.data?.message || err.message))
+      .finally(() => { if (active) setFinalProgressLoading(false); });
+    return () => { active = false; };
+  }, [isOpen]);
+
+  const updateFinalProgress = (id, field, value) => {
+    setFinalProgress((prev) => prev.map((row) => (row.id === id ? { ...row, [field]: value } : row)));
+  };
 
   // Live time ticker
   useEffect(() => {
@@ -130,8 +199,52 @@ export default function EndOfDayReviewModal({
       return;
     }
 
+    // Build the optional CHECKOUT progress snapshot (extra above target allowed)
+    const finalUpdates = [];
+    for (const row of finalProgress) {
+      if (row.deptType === 'HR') {
+        if (!isNonNegIntValue(row.interview_count) || !isNonNegIntValue(row.joining_count)) {
+          alert(`Enter final interview and joining counts for ${row.label} (0 is allowed).`);
+          return;
+        }
+        finalUpdates.push({
+          commitment_id: row.id,
+          completed_count: Number(row.interview_count) + Number(row.joining_count),
+          progress_data: {
+            interview_count: Number(row.interview_count),
+            joining_count: Number(row.joining_count),
+            completed_description: String(row.completed_description || '').trim()
+          }
+        });
+        continue;
+      }
+      const descriptionOnly = row.deptType === 'MIS' || row.deptType === 'Accounts';
+      if (!descriptionOnly && !isNonNegIntValue(row.completedInput)) {
+        alert(`Enter a valid final completed count (0 or more) for ${row.label}.`);
+        return;
+      }
+      finalUpdates.push({
+        commitment_id: row.id,
+        completed_count: descriptionOnly ? 0 : Number(row.completedInput),
+        progress_data: { completed_description: String(row.completed_description || '').trim() }
+      });
+    }
+
     setSubmitting(true);
     try {
+      if (finalUpdates.length) {
+        try {
+          await employeeCommitmentsService.saveTaskProgress('CHECKOUT', finalUpdates);
+        } catch (progressErr) {
+          const reason = progressErr.response?.data?.message || progressErr.message || 'Unknown error';
+          const proceed = window.confirm(`Final department progress could not be saved (${reason}).\n\nCheck out anyway?`);
+          if (!proceed) {
+            setSubmitting(false);
+            return;
+          }
+        }
+      }
+
       const res = await employeeCommitmentsService.checkOut({
         completedTaskIds: completedIds,
         verificationSessionId
@@ -592,6 +705,91 @@ export default function EndOfDayReviewModal({
                   ))
                 )}
               </div>
+
+              {/* Section 4: Final Department Progress (optional CHECKOUT snapshot) */}
+              {(finalProgressLoading || finalProgress.length > 0) && (
+                <div style={{ marginTop: '32px' }}>
+                  <h3
+                    style={{
+                      fontSize: '13px',
+                      fontWeight: 800,
+                      textTransform: 'uppercase',
+                      letterSpacing: '0.5px',
+                      color: '#0F766E',
+                      margin: '0 0 4px'
+                    }}
+                  >
+                    Final department progress
+                  </h3>
+                  <p style={{ fontSize: '12px', color: '#64748B', margin: '0 0 12px' }}>
+                    Confirm today's final numbers against your morning targets. Completing more than the target counts as extra tasks.
+                  </p>
+
+                  {finalProgressLoading ? (
+                    <div style={{ padding: '14px', fontSize: '13px', color: '#64748B' }}>Loading department progress...</div>
+                  ) : (
+                    finalProgress.map((row) => {
+                      const descriptionOnly = row.deptType === 'MIS' || row.deptType === 'Accounts';
+                      const completedNum = Number(row.completedInput);
+                      const extra = !descriptionOnly && row.deptType !== 'HR' && Number.isFinite(completedNum) && completedNum > row.target
+                        ? completedNum - row.target
+                        : 0;
+                      return (
+                        <div
+                          key={row.id}
+                          style={{ background: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: '14px', padding: '14px', marginBottom: '12px' }}
+                        >
+                          <div style={{ fontWeight: 800, fontSize: '14px', color: '#101828', marginBottom: '4px' }}>{row.label}</div>
+                          {row.morningDescription && (
+                            <div style={{ fontSize: '12px', color: '#64748B', marginBottom: '10px' }}>{row.morningDescription}</div>
+                          )}
+
+                          {row.deptType === 'HR' ? (
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '10px' }}>
+                              <div>
+                                <label style={finalLabelStyle}>Final Interviews</label>
+                                <input type="number" min="0" step="1" value={row.interview_count}
+                                  onChange={(e) => updateFinalProgress(row.id, 'interview_count', e.target.value)}
+                                  disabled={submitting} style={finalInputStyle} />
+                              </div>
+                              <div>
+                                <label style={finalLabelStyle}>Final Joinings</label>
+                                <input type="number" min="0" step="1" value={row.joining_count}
+                                  onChange={(e) => updateFinalProgress(row.id, 'joining_count', e.target.value)}
+                                  disabled={submitting} style={finalInputStyle} />
+                              </div>
+                            </div>
+                          ) : !descriptionOnly && (
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '10px' }}>
+                              <div>
+                                <label style={finalLabelStyle}>Morning Target</label>
+                                <input type="number" value={row.target} readOnly style={{ ...finalInputStyle, background: '#F8FAFC', color: '#64748B' }} />
+                              </div>
+                              <div>
+                                <label style={finalLabelStyle}>Final Completed</label>
+                                <input type="number" min="0" step="1" value={row.completedInput}
+                                  onChange={(e) => updateFinalProgress(row.id, 'completedInput', e.target.value)}
+                                  disabled={submitting} style={finalInputStyle} />
+                                {extra > 0 && (
+                                  <div style={{ marginTop: '4px', fontSize: '12px', fontWeight: 700, color: '#15803D' }}>+{extra} Extra Tasks</div>
+                                )}
+                              </div>
+                            </div>
+                          )}
+
+                          <div style={{ marginTop: '10px' }}>
+                            <label style={finalLabelStyle}>Final work description{descriptionOnly ? '' : ' (optional)'}</label>
+                            <input type="text" value={row.completed_description}
+                              onChange={(e) => updateFinalProgress(row.id, 'completed_description', e.target.value)}
+                              placeholder="Summarise what you completed today"
+                              disabled={submitting} style={finalInputStyle} />
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              )}
             </div>
           </div>
 

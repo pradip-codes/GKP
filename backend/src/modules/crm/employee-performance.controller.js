@@ -1,0 +1,302 @@
+/**
+ * Employee Dashboard → Monthly Performance.
+ *
+ * GET /api/v1/applications/my-performance?range=month&month=YYYY-MM
+ * GET /api/v1/applications/my-performance?range=today
+ *
+ * Read-only. Counts the logged-in employee's applications for one IST month or for
+ * today (IST), using the bank dump values first and the internal status only when
+ * the dump has no decision. Every application lands in exactly one status group,
+ * so Approved + Pending + Rejected = Total, and the top cards and the Final Status
+ * card read the same per-row group.
+ *
+ * Bank dump uploads (crm/bulk-application-upload.controller.js) do not create rows:
+ * they update the matched application's own columns. So a manually punched
+ * application and its later dump values are one row, never counted twice:
+ *   HDFC  FINAL_DECISION → final_status, IPA_STATUS → ipa_stage, VKYC_STATUS → vkyc_stage,
+ *         KYC Status → kyc_status, DECLINE_CODE → decline_code
+ *   SBI   APPLICATION_STATUS → bank_application_status ("Final Decline" also sets final_status = 'Decline')
+ *   Axis  FINAL STATUS → bank_final_status and final_status (approve / decline / in process),
+ *         IPA STATUS → ipa_stage, VKYC STATUS → vkyc_stage
+ *
+ * Nothing here writes data, and listApplications, the dump upload/export and the
+ * incentive calculation are not used or changed.
+ */
+const { query } = require('../../config/database');
+const { success, error } = require('../../utils/response/response');
+const logger = require('../../config/logger');
+
+const IST = 'Asia/Kolkata';
+const MAX_LIST_ROWS = 2000;
+
+// Lower-cased, "_" / "-" / repeated spaces → one space, trimmed; placeholders become NULL.
+const meaningful = (expr) => `(CASE
+    WHEN LOWER(TRIM(REGEXP_REPLACE(COALESCE(${expr}, ''), '[_\\s-]+', ' ', 'g'))) IN ('', 'none', 'na', 'n/a', 'null', 'nil') THEN NULL
+    ELSE LOWER(TRIM(REGEXP_REPLACE(COALESCE(${expr}, ''), '[_\\s-]+', ' ', 'g')))
+  END)`;
+
+// Bank dump decision first: applications.final_status, then the physical form's final_status,
+// then the Axis raw FINAL STATUS text, then the SBI APPLICATION_STATUS only when it is a decline.
+// Values in the codebase: approve, approved, decline, declined, rejected, in process,
+// details_submitted, disbursed, CARD_DELIVERED, None (placeholder).
+const DUMP_DECISION_SQL = `COALESCE(
+    ${meaningful("r.j->>'final_status'")},
+    ${meaningful("r.pj->>'final_status'")},
+    ${meaningful("r.j->>'bank_final_status'")},
+    CASE WHEN ${meaningful("r.j->>'bank_application_status'")} ~ '(declin|reject)'
+      THEN ${meaningful("r.j->>'bank_application_status'")} END
+  )`;
+
+// KYC: dump KYC Status, then the dump VKYC Status, then the Remark form's KYC stage.
+// Values in the codebase: VKYC Pending / Complete / Completed / Success / Failed / Link Send / Expired,
+// BIO Pending / Complete / Success / Failed / Link Send, ID-COM Pending / Success / Failed,
+// Awaiting, KYC Link Not Working, Error Occured, Pending, Completed, Failed, Initiated, Exempted, approved.
+const KYC_VALUE_SQL = `COALESCE(
+    ${meaningful("r.j->>'kyc_status'")},
+    ${meaningful("r.j->>'vkyc_stage'")},
+    ${meaningful("r.j->>'vkyc_status'")},
+    ${meaningful("r.j->>'kyc_stage'")},
+    ${meaningful("r.pj->>'vkyc_stage'")},
+    ${meaningful("r.pj->>'kyc_stage'")}
+  )`;
+
+// IPA: dump IPA Status (ipa_stage), then the physical form, then the older iqa_stage.
+// Values in the codebase: In Progress, Approved, Declined, Referred, Pending, Approve, Decline,
+// Error, IPA Failed, IPA Success, IPA Approved Cibil / Income / Decline, STAGE_3_APPROVED.
+const IPA_VALUE_SQL = `COALESCE(
+    ${meaningful("r.j->>'ipa_stage'")},
+    ${meaningful("r.pj->>'ipa_stage'")},
+    ${meaningful("r.j->>'iqa_stage'")},
+    ${meaningful("r.pj->>'iqa_stage'")}
+  )`;
+
+// One group per application. Cancelled counts as rejected.
+const FINAL_BUCKET_SQL = `(CASE
+    WHEN v.dump_decision IS NOT NULL THEN
+      CASE
+        WHEN v.dump_decision ~ '(declin|reject|cancel|technical error|not approv)' THEN 'rejected'
+        WHEN v.dump_decision ~ '(approv|sanction|disburs|card delivered)' THEN 'approved'
+        ELSE 'pending'
+      END
+    WHEN v.internal_status ~ '(cancel|declin|reject|technical error)' THEN 'rejected'
+    WHEN v.internal_status IN ('approved', 'sanctioned', 'super admin approved', 'disbursed',
+      'commission received', 'commission released', 'released', 'credited', 'paid') THEN 'approved'
+    WHEN v.decline_code IS NOT NULL THEN 'rejected'
+    ELSE 'pending'
+  END)`;
+
+const KYC_BUCKET_SQL = `(CASE
+    WHEN v.kyc_value IS NULL THEN 'not_available'
+    WHEN v.kyc_value ~ '(^| )not (approved|verified|done|completed?)' THEN 'pending'
+    WHEN v.kyc_value ~ '(fail|expir|reject|declin)' THEN 'rejected'
+    WHEN v.kyc_value ~ '(complete|success|approv|verified|exempt|done)' THEN 'approved'
+    ELSE 'pending'
+  END)`;
+
+// Any IPA value containing decline / reject (e.g. "IPA Approved Decline") or fail is rejected,
+// checked before the approval words; "IPA Approved Cibil / Income" stay approved.
+const IPA_BUCKET_SQL = `(CASE
+    WHEN v.ipa_value IS NULL THEN 'not_available'
+    WHEN v.ipa_value ~ '(declin|reject|fail)' THEN 'rejected'
+    WHEN v.ipa_value ~ '(^| )not approv' THEN 'pending'
+    WHEN v.ipa_value ~ '(approv|success)' THEN 'approved'
+    ELSE 'pending'
+  END)`;
+
+const PERFORMANCE_SQL = `
+  SELECT
+    a.id,
+    COALESCE(NULLIF(a.app_number, ''), NULLIF(r.j->>'application_number', '')) AS app_number,
+    COALESCE(NULLIF(l.customer_name, ''), NULLIF(c.full_name, ''), 'Customer') AS customer_name,
+    p.name AS product_name,
+    COALESCE(NULLIF(a.metadata->>'category', ''), p.category::text) AS category,
+    COALESCE(p.sub_category, a.metadata->>'product_type') AS sub_category,
+    COALESCE(NULLIF(b.name, ''), NULLIF(a.metadata->>'bank_name', ''), NULLIF(a.metadata->>'bankName', '')) AS bank_name,
+    a.status::text AS status,
+    COALESCE(NULLIF(r.j->>'process_type', ''), NULLIF(r.j->>'source', ''), 'lead_punching') AS process_by,
+    COALESCE(
+      CASE WHEN ${meaningful("r.j->>'final_status'")} IS NOT NULL THEN TRIM(r.j->>'final_status') END,
+      CASE WHEN ${meaningful("r.pj->>'final_status'")} IS NOT NULL THEN TRIM(r.pj->>'final_status') END,
+      NULLIF(TRIM(r.j->>'bank_final_status'), '')
+    ) AS final_decision,
+    a.created_at,
+    TO_CHAR(a.created_at AT TIME ZONE '${IST}', 'YYYY-MM-DD') AS ist_date,
+    EXTRACT(HOUR FROM a.created_at AT TIME ZONE '${IST}')::int AS ist_hour,
+    ${FINAL_BUCKET_SQL} AS final_bucket,
+    ${KYC_BUCKET_SQL} AS kyc_bucket,
+    ${IPA_BUCKET_SQL} AS ipa_bucket,
+    -- Same rule as the incentive calculation: status 'approved' + App File Generated = Yes
+    (LOWER(TRIM(COALESCE(a.status::text, ''))) = 'approved'
+      AND LOWER(TRIM(COALESCE(r.j->>'app_file_generated', ''))) = 'yes') AS incentive_eligible
+  FROM applications a
+  LEFT JOIN LATERAL (
+    SELECT d.* FROM physical_application_details d WHERE d.application_id = a.id LIMIT 1
+  ) pad ON true
+  LEFT JOIN leads l ON l.id = a.lead_id
+  LEFT JOIN customers c ON c.id = a.customer_id
+  LEFT JOIN products p ON p.id = a.product_id
+  LEFT JOIN banks b ON b.id = COALESCE(a.bank_id, p.bank_id)
+  CROSS JOIN LATERAL (SELECT to_jsonb(a) AS j, to_jsonb(pad) AS pj) r
+  CROSS JOIN LATERAL (
+    SELECT
+      ${DUMP_DECISION_SQL} AS dump_decision,
+      ${KYC_VALUE_SQL} AS kyc_value,
+      ${IPA_VALUE_SQL} AS ipa_value,
+      ${meaningful('a.status::text')} AS internal_status,
+      ${meaningful("COALESCE(NULLIF(r.j->>'decline_code', ''), r.pj->>'decline_code')")} AS decline_code
+  ) v
+  WHERE (
+      a.submitted_by = $1::uuid
+      OR a.employee_id IN (SELECT e.id FROM employees e WHERE e.user_id = $1::uuid)
+      OR ($2::uuid IS NOT NULL AND a.partner_id = $2::uuid AND a.submitted_by IS NULL)
+    )
+    AND a.created_at >= ($3::date)::timestamp AT TIME ZONE '${IST}'
+    AND a.created_at < (($4::date) + 1)::timestamp AT TIME ZONE '${IST}'
+  ORDER BY a.created_at DESC
+`;
+
+const normalize = (value) =>
+  String(value || '').toLowerCase().replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim();
+
+// Same product rules the dashboard used before, with "other" for anything unmatched.
+const productBucket = (row) => {
+  const category = normalize(row.category);
+  const subCategory = normalize(row.sub_category);
+  const productName = normalize(row.product_name);
+  const productText = `${category} ${subCategory} ${productName}`;
+
+  if (productText.includes('insurance')) return 'insurance';
+  if (subCategory === 'eoc' || category === 'smart emi' || productText.includes('smart emi') || productText.includes('emi on credit card')) {
+    return 'smart_emi';
+  }
+  if (
+    ['loc', 'loan on card', 'loan on credit card'].includes(subCategory) ||
+    productText.includes('loan on card') ||
+    productText.includes('loan on credit card') ||
+    (category === 'loc eoc' && ['loan', 'insta loan', 'instant loan', 'jumbo loan', 'encash', 'dial a draft'].some((v) => productName.includes(v)))
+  ) {
+    return 'loan_on_credit_card';
+  }
+  if (category === 'loc eoc' || category === 'loc' || category === 'eoc') return 'other';
+  if (category.includes('loan') || subCategory.includes('loan') || productName.includes('loan')) return 'loans';
+  if (
+    category.includes('credit card') ||
+    ['creditcard', 'cards', 'card', 'co branded card', 'fd card'].includes(category) ||
+    subCategory.includes('credit card') ||
+    productName.includes('credit card')
+  ) {
+    return 'credit_cards';
+  }
+  return 'other';
+};
+
+// process_type values in the codebase: lead_punching, partner_punch, linked_share, link_sharing,
+// direct_link, direct_bank, customer_sell, physical_process, co_browsing, partner_cell.
+// When process_type is empty, applications.source: partner_portal, share_link, bank_redirect, physical.
+const processBucket = (row) => {
+  const process = normalize(row.process_by);
+  if (process.includes('physical')) return 'physical';
+  if (process === 'direct' || process.includes('direct bank') || process === 'customer sell' || process === 'bank redirect') {
+    return 'direct_bank';
+  }
+  if (process.includes('share') || process.includes('link')) return 'linked_share';
+  if (process.includes('punch') || process.includes('lead') || process === 'partner portal') return 'lead_punching';
+  return 'other';
+};
+
+const istToday = () =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: IST, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+
+const resolveRange = (req) => {
+  const range = String(req.query.range || 'month').toLowerCase();
+  if (range === 'today') {
+    const today = istToday();
+    return { range: 'today', fromDate: today, toDate: today };
+  }
+  if (range !== 'month') return { invalid: 'range must be "month" or "today".' };
+
+  const month = String(req.query.month || istToday().slice(0, 7));
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return { invalid: 'month must be in YYYY-MM format.' };
+  const [year, monthNumber] = month.split('-').map(Number);
+  const lastDay = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate();
+  return { range: 'month', month, fromDate: `${month}-01`, toDate: `${month}-${String(lastDay).padStart(2, '0')}` };
+};
+
+const getMyPerformance = async (req, res, next) => {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return error(res, 'Not authenticated.', 401);
+
+    const period = resolveRange(req);
+    if (period.invalid) return error(res, period.invalid, 400);
+
+    const { rows: [partner] } = await query('SELECT id FROM partner_profiles WHERE user_id = $1 LIMIT 1', [userId]);
+    const { rows } = await query(PERFORMANCE_SQL, [userId, partner?.id || null, period.fromDate, period.toDate]);
+
+    const status = { approved: 0, pending: 0, rejected: 0 };
+    const kyc = { approved: 0, pending: 0, rejected: 0, not_available: 0 };
+    const ipa = { approved: 0, pending: 0, rejected: 0, not_available: 0 };
+    const products = { credit_cards: 0, loan_on_credit_card: 0, loans: 0, smart_emi: 0, insurance: 0, other: 0 };
+    const processes = { lead_punching: 0, linked_share: 0, direct_bank: 0, physical: 0, other: 0 };
+    let incentiveEligible = 0;
+
+    const daily = new Map();
+    if (period.range === 'month') {
+      const lastDay = Number(period.toDate.slice(-2));
+      for (let day = 1; day <= lastDay; day += 1) daily.set(`${period.month}-${String(day).padStart(2, '0')}`, 0);
+    }
+    const hourly = Array.from({ length: 24 }, () => 0);
+
+    const applications = rows.map((row) => {
+      const product = productBucket(row);
+      const process = processBucket(row);
+      status[row.final_bucket] += 1;
+      kyc[row.kyc_bucket] += 1;
+      ipa[row.ipa_bucket] += 1;
+      products[product] += 1;
+      processes[process] += 1;
+      if (row.incentive_eligible) incentiveEligible += 1;
+      if (daily.has(row.ist_date)) daily.set(row.ist_date, daily.get(row.ist_date) + 1);
+      if (row.ist_hour >= 0 && row.ist_hour < 24) hourly[row.ist_hour] += 1;
+
+      return {
+        id: row.id,
+        app_number: row.app_number,
+        customer_name: row.customer_name,
+        product_name: row.product_name,
+        bank_name: row.bank_name,
+        status: row.status,
+        final_decision: row.final_decision,
+        final_bucket: row.final_bucket,
+        incentive_eligible: row.incentive_eligible,
+        created_at: row.created_at
+      };
+    });
+
+    return success(res, {
+      range: period.range,
+      month: period.month || null,
+      from_date: period.fromDate,
+      to_date: period.toDate,
+      timezone: IST,
+      total: rows.length,
+      status,
+      // Same per-row group as `status`; "rejected" is shown as "Declined" on this card.
+      final_status: { approved: status.approved, declined: status.rejected, pending: status.pending },
+      kyc,
+      ipa,
+      products,
+      processes,
+      incentive_eligible: incentiveEligible,
+      daily: Array.from(daily, ([date, count]) => ({ date, count })),
+      hourly: period.range === 'today' ? hourly.map((count, hour) => ({ hour, count })) : [],
+      applications: applications.slice(0, MAX_LIST_ROWS),
+      applications_truncated: applications.length > MAX_LIST_ROWS
+    });
+  } catch (err) {
+    logger.error(`[my-performance] ${err.message}`);
+    return next(err);
+  }
+};
+
+module.exports = { getMyPerformance, productBucket, processBucket };

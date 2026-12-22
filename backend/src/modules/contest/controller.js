@@ -146,7 +146,12 @@ function isAdminUser(user) {
  * - employee_task_commitments (bank_name matched against banks)
  */
 async function matchBankIdsByDepartment(department) {
-  const deptNorm = String(department || '').trim().toLowerCase();
+  // "Sales - <Bank>" departments target <Bank>; other values match as-is.
+  const deptNorm = String(department || '')
+    .trim()
+    .replace(/^sales\s*-\s*/i, '')
+    .trim()
+    .toLowerCase();
   if (!deptNorm) return [];
   const { rows } = await query(
     `SELECT id, name, short_code, to_jsonb(b)->>'code' AS code FROM banks b`

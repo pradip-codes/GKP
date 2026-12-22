@@ -89,6 +89,19 @@ async function ensureTasksTableExists() {
       ON employee_task_progress(employee_id, task_date);
     `);
 
+    // Department-wise commitment payloads (additive; must run AFTER the
+    // CREATE TABLE statements above so fresh databases succeed too).
+    // NOTE: the UNIQUE (commitment_id, checkpoint) constraint is required by
+    // saveTaskProgress's ON CONFLICT upsert and must never be dropped.
+    await query(`
+      ALTER TABLE employee_task_commitments
+        ADD COLUMN IF NOT EXISTS department VARCHAR(100),
+        ADD COLUMN IF NOT EXISTS commitment_data JSONB NOT NULL DEFAULT '{}'::jsonb;
+
+      ALTER TABLE employee_task_progress
+        ADD COLUMN IF NOT EXISTS progress_data JSONB NOT NULL DEFAULT '{}'::jsonb;
+    `);
+
     // One-time backfill: legacy attendance_tasks -> employee_tasks (idempotent)
     try {
       const { rows: [tbl] } = await query(
@@ -606,8 +619,8 @@ async function getTodayTasks({ reqUser }) {
 
   // Structured daily commitments (morning targets) with per-checkpoint progress
   const { rows: commitmentRows } = await query(
-    `SELECT id, employee_id, designation, bank_name, task_category,
-            task_description, committed_count, created_at
+    `SELECT id, employee_id, designation, department, bank_name, task_category,
+            task_description, committed_count, commitment_data, created_at
      FROM employee_task_commitments
      WHERE employee_id = ANY($1::uuid[]) AND task_date = $2
      ORDER BY created_at ASC`,
@@ -615,36 +628,46 @@ async function getTodayTasks({ reqUser }) {
   );
 
   const { rows: progressRows } = await query(
-    `SELECT commitment_id, checkpoint, completed_count, submitted_at
+    `SELECT commitment_id, checkpoint, completed_count, progress_data, submitted_at
      FROM employee_task_progress
      WHERE employee_id = ANY($1::uuid[]) AND task_date = $2
-     ORDER BY submitted_at ASC`,
+     ORDER BY submitted_at ASC, id ASC`,
     [employeeIds, todayDate]
   );
 
   const commitments = (commitmentRows || []).map(c => {
     const progress = {};
-    (progressRows || [])
+    const history = (progressRows || [])
       .filter(p => p.commitment_id === c.id)
-      .forEach(p => {
-        progress[p.checkpoint] = {
-          completed_count: Number(p.completed_count) || 0,
-          submitted_at: p.submitted_at
-        };
-      });
+      .map(p => ({
+        checkpoint: p.checkpoint,
+        completed_count: Number(p.completed_count) || 0,
+        progress_data: p.progress_data || {},
+        submitted_at: p.submitted_at
+      }));
 
-    const checkpoints = Object.values(progress);
-    const latest = checkpoints.length ? checkpoints[checkpoints.length - 1] : null;
+    history.forEach(p => {
+      progress[p.checkpoint] = {
+        completed_count: p.completed_count,
+        progress_data: p.progress_data,
+        submitted_at: p.submitted_at
+      };
+    });
+
+    const latest = history.length ? history[history.length - 1] : null;
 
     return {
       id: c.id,
       employee_id: c.employee_id,
       designation: c.designation,
+      department: c.department || null,
       bank_name: c.bank_name,
       task_category: c.task_category,
       task_description: c.task_description,
       committed_count: Number(c.committed_count) || 0,
+      commitment_data: c.commitment_data || {},
       progress,
+      progress_history: history,
       latest_completed_count: latest ? latest.completed_count : 0
     };
   });
@@ -1104,8 +1127,9 @@ async function executeCheckOut({ reqUser, completedTaskIds = [], extraTasks = []
       [attendance.id, session.id, session.matched_environment_code || null, nextCheckOutStatus]
     );
 
-    // 8. Compute stats
-    const { rows: stats } = await query(
+    // 8. Compute stats (inside the transaction so this checkout's own
+    //    uncommitted task status updates are counted)
+    const { rows: stats } = await client.query(
       `SELECT 
          COUNT(CASE WHEN status = 'completed' THEN 1 END)::int AS completed_count,
          COUNT(CASE WHEN status = 'pending' THEN 1 END)::int AS pending_count,
@@ -1253,11 +1277,69 @@ function assertCheckpointWindowOpen(checkpoint) {
   }
 }
 
+// Final end-of-day progress snapshot submitted from the check-out review.
+// Not bound to an IST window — it is only reachable while checking out.
+const CHECKOUT_CHECKPOINT = 'CHECKOUT';
+
+// ── Department-wise commitment rules ───────────────────────────────────────
+// Departments: Sales, Backend, MIS, IT, HR, Accounts, Trainer, Other.
+// Legacy / unknown departments (NULL department) keep the original generic
+// rule: task category + positive committed count.
+const COMMITMENT_DEPARTMENTS = ['Sales', 'Backend', 'MIS', 'IT', 'HR', 'Accounts', 'Trainer', 'Other'];
+const BACKEND_COUNT_FIELDS = ['kyc_count', 'activation_count', 'transaction_count', 'physical_count', 'digital_count'];
+const HR_COUNT_FIELDS = ['interview_count', 'joining_count'];
+
+function normalizeCommitmentDepartment(value) {
+  const raw = String(value || '').trim();
+  if (!raw) return '';
+  if (/^sales(?:\s*[-&]|\s*$)/i.test(raw)) return 'Sales';
+  if (/^it(?:\s*\/|\s*$)/i.test(raw)) return 'IT';
+  const match = COMMITMENT_DEPARTMENTS.find(d => d.toLowerCase() === raw.toLowerCase());
+  return match || '';
+}
+
+function isPlainObject(value) {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function badRequest(message) {
+  const error = new Error(message);
+  error.statusCode = 400;
+  return error;
+}
+
+/**
+ * Parse optional non-negative integer count fields from a JSON payload.
+ * Returns { values, provided } where provided counts fields that were filled.
+ */
+function readCountFields(data, fields, { required = false, label = 'count' } = {}) {
+  const values = {};
+  let provided = 0;
+  for (const field of fields) {
+    const rawValue = data[field];
+    if (rawValue === undefined || rawValue === null || rawValue === '') {
+      if (required) throw badRequest(`Enter the ${field.replace(/_/g, ' ')} (${label}). Zero is allowed.`);
+      continue;
+    }
+    const num = Number(rawValue);
+    if (!Number.isInteger(num) || num < 0) {
+      throw badRequest(`Invalid ${field.replace(/_/g, ' ')} — must be a whole number of 0 or more.`);
+    }
+    values[field] = num;
+    provided += 1;
+  }
+  return { values, provided };
+}
+
 /**
  * Save the morning "Daily Target Commitments" (bank / process / committed
  * count) entered during the post-check-in commitments step. These rows are
  * the employee's total_tasks targets that checkpoint progress is measured
  * against, so they can only be (re)written before the day is checked out.
+ *
+ * Department-aware: committed_count always stores the effective morning
+ * target (Backend = sum of process counts, HR = interviews + joinings) so
+ * MyTeam / reports keep computing total & extra tasks correctly.
  */
 async function saveDailyTaskCommitments({ reqUser, tasks }) {
   await ensureTasksTableExists();
@@ -1310,29 +1392,81 @@ async function saveDailyTaskCommitments({ reqUser, tasks }) {
     );
 
     for (const task of tasks) {
-      const category = String(task.task_category || '').trim();
+      if (!isPlainObject(task)) continue;
+
+      const department = normalizeCommitmentDepartment(task.department);
+      const category = String(task.task_category || department || '').trim().slice(0, 100);
       const description = String(task.task_description || '').trim();
+      const bankName = String(task.bank_name || '').trim().slice(0, 150) || null;
+      const inputData = isPlainObject(task.commitment_data) ? task.commitment_data : {};
 
       if (!category) continue;
 
-      const committedCount = Number(task.committed_count);
-      if (!Number.isFinite(committedCount) || committedCount <= 0) {
-        throw new Error('Committed task count must be a positive number');
+      const rawCount = task.committed_count;
+      const hasRawCount = rawCount !== undefined && rawCount !== null && rawCount !== '';
+      const parsedCount = hasRawCount ? Number(rawCount) : 0;
+      if (hasRawCount && (!Number.isFinite(parsedCount) || parsedCount < 0)) {
+        throw badRequest('Committed task count must be 0 or more');
       }
+
+      let committedCount = parsedCount;
+      let commitmentData = {};
+
+      switch (department) {
+        case 'Sales':
+        case 'IT':
+        case 'Trainer':
+          if (!(parsedCount > 0)) {
+            throw badRequest(`Committed quantity must be greater than 0 for ${department}`);
+          }
+          break;
+        case 'Backend': {
+          if (!bankName) throw badRequest('Select a bank for the Backend commitment');
+          const { values, provided } = readCountFields(inputData, BACKEND_COUNT_FIELDS, { label: 'Backend' });
+          if (!provided && !description) {
+            throw badRequest('Enter at least one Backend process count or a task description');
+          }
+          commitmentData = values;
+          committedCount = Object.values(values).reduce((sum, n) => sum + n, 0);
+          break;
+        }
+        case 'HR': {
+          const { values } = readCountFields(inputData, HR_COUNT_FIELDS, { required: true, label: 'HR' });
+          commitmentData = values;
+          committedCount = values.interview_count + values.joining_count;
+          break;
+        }
+        case 'MIS':
+        case 'Accounts':
+          if (!description) throw badRequest(`Describe today's ${department} task`);
+          break;
+        case 'Other':
+          break;
+        default:
+          // Legacy / unconfigured department — original generic rule.
+          if (!(parsedCount > 0)) {
+            throw badRequest('Committed task count must be a positive number');
+          }
+      }
+
+      if (department) commitmentData.department = department;
 
       await client.query(
         `INSERT INTO employee_task_commitments
          (employee_id, task_date, designation, bank_name,
-          task_category, task_description, committed_count)
-         VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+          task_category, task_description, committed_count,
+          department, commitment_data)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb)`,
         [
           employeeId,
           today,
           task.designation || null,
-          task.bank_name || null,
+          bankName,
           category,
           description || null,
-          committedCount
+          committedCount,
+          department || null,
+          JSON.stringify(commitmentData)
         ]
       );
     }
@@ -1366,8 +1500,12 @@ async function saveTaskProgress({ reqUser, checkpoint, updates }) {
   }
 
   const normalizedCheckpoint = String(checkpoint || '').trim().toUpperCase();
+  const isCheckoutSnapshot = normalizedCheckpoint === CHECKOUT_CHECKPOINT;
 
-  if (!ALLOWED_CHECKPOINTS.includes(normalizedCheckpoint) || !Array.isArray(updates)) {
+  if (
+    (!ALLOWED_CHECKPOINTS.includes(normalizedCheckpoint) && !isCheckoutSnapshot) ||
+    !Array.isArray(updates)
+  ) {
     const error = new Error('Invalid checkpoint or progress data');
     error.statusCode = 400;
     throw error;
@@ -1375,8 +1513,10 @@ async function saveTaskProgress({ reqUser, checkpoint, updates }) {
 
   // Time-window enforcement: only the currently open IST checkpoint may be
   // submitted; anything else is rejected so direct API calls outside the
-  // window fail with 403.
-  assertCheckpointWindowOpen(normalizedCheckpoint);
+  // window fail with 403. The CHECKOUT snapshot (end-of-day review) is exempt.
+  if (!isCheckoutSnapshot) {
+    assertCheckpointWindowOpen(normalizedCheckpoint);
+  }
 
   const today = await getKolkataDateString();
 
@@ -1388,7 +1528,9 @@ async function saveTaskProgress({ reqUser, checkpoint, updates }) {
     await client.query('BEGIN');
 
     for (const item of updates) {
-      const completed = Number(item.completed_count);
+      if (!isPlainObject(item)) throw badRequest('Invalid progress data');
+
+      let completed = Number(item.completed_count);
 
       if (!Number.isFinite(completed) || completed < 0) {
         const err = new Error('Invalid completed task count');
@@ -1396,8 +1538,13 @@ async function saveTaskProgress({ reqUser, checkpoint, updates }) {
         throw err;
       }
 
+      if (item.progress_data !== undefined && item.progress_data !== null && !isPlainObject(item.progress_data)) {
+        throw badRequest('Invalid department progress data');
+      }
+      const inputProgress = isPlainObject(item.progress_data) ? item.progress_data : {};
+
       const { rows: [commitment] } = await client.query(
-        `SELECT id, employee_id, committed_count
+        `SELECT id, employee_id, committed_count, department
          FROM employee_task_commitments
          WHERE id = $1 AND employee_id = ANY($2::uuid[]) AND task_date = $3`,
         [item.commitment_id, employeeIds, today]
@@ -1407,6 +1554,22 @@ async function saveTaskProgress({ reqUser, checkpoint, updates }) {
         const err = new Error('Commitment not found');
         err.statusCode = 404;
         throw err;
+      }
+
+      // Department-wise progress payload. Completed counts may still exceed
+      // the morning target — the excess is tracked as extra tasks.
+      const commitmentDepartment = normalizeCommitmentDepartment(commitment.department);
+      const progressData = {};
+      if (commitmentDepartment === 'Backend') {
+        Object.assign(progressData, readCountFields(inputProgress, BACKEND_COUNT_FIELDS, { label: 'Backend' }).values);
+      } else if (commitmentDepartment === 'HR') {
+        const { values } = readCountFields(inputProgress, HR_COUNT_FIELDS, { required: true, label: 'HR' });
+        Object.assign(progressData, values);
+        completed = values.interview_count + values.joining_count;
+      }
+      const completedDescription = String(inputProgress.completed_description || '').trim();
+      if (completedDescription) {
+        progressData.completed_description = completedDescription.slice(0, 2000);
       }
 
       // Save additional fields: process details, bank and process type
@@ -1445,13 +1608,14 @@ async function saveTaskProgress({ reqUser, checkpoint, updates }) {
 
       await client.query(
         `INSERT INTO employee_task_progress
-         (commitment_id, employee_id, task_date, checkpoint, completed_count)
-         VALUES ($1,$2,$3,$4,$5)
+         (commitment_id, employee_id, task_date, checkpoint, completed_count, progress_data)
+         VALUES ($1,$2,$3,$4,$5,$6::jsonb)
          ON CONFLICT (commitment_id, checkpoint)
          DO UPDATE SET
            completed_count = EXCLUDED.completed_count,
+           progress_data = EXCLUDED.progress_data,
            submitted_at = NOW()`,
-        [commitment.id, commitment.employee_id, today, normalizedCheckpoint, completed]
+        [commitment.id, commitment.employee_id, today, normalizedCheckpoint, completed, JSON.stringify(progressData)]
       );
     }
 
@@ -1490,5 +1654,7 @@ module.exports = {
   saveDailyTaskCommitments,
   saveTaskProgress,
   getCurrentCheckpointWindow,
-  CHECKPOINT_WINDOWS
+  CHECKPOINT_WINDOWS,
+  CHECKOUT_CHECKPOINT,
+  normalizeCommitmentDepartment
 };

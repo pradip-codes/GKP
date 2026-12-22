@@ -50,6 +50,29 @@ const migrateEmployeeTaskCommitments = async () => {
     await query(`CREATE INDEX IF NOT EXISTS idx_task_progress_employee_date
       ON employee_task_progress(employee_id, task_date)`);
 
+    // Department-wise commitment fields (Sales / Backend / MIS / IT / HR /
+    // Accounts / Trainer / Other). Additive only — existing rows keep working
+    // with department NULL and empty JSON payloads.
+    await query(`
+      ALTER TABLE employee_task_commitments
+        ADD COLUMN IF NOT EXISTS department VARCHAR(100),
+        ADD COLUMN IF NOT EXISTS commitment_data JSONB NOT NULL DEFAULT '{}'::jsonb
+    `);
+    await query(`
+      ALTER TABLE employee_task_progress
+        ADD COLUMN IF NOT EXISTS progress_data JSONB NOT NULL DEFAULT '{}'::jsonb
+    `);
+
+    // saveTaskProgress upserts with ON CONFLICT (commitment_id, checkpoint).
+    // Guarantee a matching unique index exists even if the original table
+    // constraint was ever dropped. Isolated so a failure never blocks boot.
+    try {
+      await query(`CREATE UNIQUE INDEX IF NOT EXISTS uq_task_progress_commitment_checkpoint
+        ON employee_task_progress(commitment_id, checkpoint)`);
+    } catch (idxErr) {
+      logger.warn(`[MIGRATION] Task progress unique index note: ${idxErr.message}`);
+    }
+
     // Reporting-hierarchy columns consumed by /employee/team and /hr/employees
     await query(`
       ALTER TABLE employee_hierarchy

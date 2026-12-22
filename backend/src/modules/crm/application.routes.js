@@ -29,6 +29,8 @@ router.post('/:id/physical-link', requireApprovedPartnerOrAdmin, appCtrl.generat
 
 // Dashboards, Search, and Analytics
 router.get('/dashboard', requireApprovedPartnerOrAdmin, appCtrl.getApplicationsDashboard);
+// Employee Dashboard → Monthly Performance (read-only; must stay before /:id)
+router.get('/my-performance', requireApprovedPartnerOrAdmin, require('./employee-performance.controller.js').getMyPerformance);
 router.get('/remark-operator/dashboard', authorize('ADMIN', 'SUPER_ADMIN'), appCtrl.getRemarkOperatorDashboard);
 router.get('/analytics', requireApprovedPartnerOrAdmin, appCtrl.getAnalytics);
 router.get('/search', requireApprovedPartnerOrAdmin, appCtrl.listApplications);
