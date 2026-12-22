@@ -167,6 +167,19 @@ export class NotificationService {
   }
 
   /**
+   * Unregister this device's push token (on logout) so the next user on the phone does not get it.
+   */
+  async unregisterDevicePushToken(token: string): Promise<boolean> {
+    try {
+      const response = await apiClient.delete('/notifications/device-token', { data: { token } });
+      return response.data?.success === true;
+    } catch (error) {
+      console.warn('Push token unregister failed:', error);
+      return false;
+    }
+  }
+
+  /**
    * Schedule end-of-attendance warning notification at 6:55 PM
    */
   async scheduleEndAttendanceWarning(employeeId: string): Promise<void> {
