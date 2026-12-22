@@ -1,7 +1,7 @@
 -- =============================================================================
 -- create_application_perf_indexes.sql
--- Indexes for GET /api/v1/applications (listApplications two-step query,
--- partner/team scope, and the index-friendly bank pre-filter).
+-- Indexes for GET /api/v1/applications (listApplications two-step query
+-- and partner/team scope).
 --
 -- HOW TO RUN (manually, off-peak, by a DBA):
 --   1. Run each statement ON ITS OWN, one at a time, e.g. in psql with autocommit on:
@@ -52,6 +52,6 @@ CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_pp_referred_by
 CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_users_created_by
   ON users (created_by);
 
--- D. Bank pre-filter (applications.bank_id = ANY(...) / IS NULL) combined with the sort order.
+-- D. Bank-scoped paging (applications.bank_id combined with the sort order).
 CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_apps_bank_created_id
   ON applications (bank_id, created_at DESC, id DESC);
