@@ -347,7 +347,13 @@ export default function MonthlyIncentiveReportView({ employeeId = null }) {
                   </thead>
                   <tbody>
                     {applications.map((app, idx) => {
-                      const isApproved = ['approved', 'disbursed', 'sanctioned', 'super_admin_approved'].includes(String(app.status || '').toLowerCase());
+                      // card_approved comes from the backend (Bank Dump decision first, then status).
+                      const isApproved = typeof app.card_approved === 'boolean'
+                        ? app.card_approved
+                        : ['approved', 'disbursed', 'sanctioned', 'super_admin_approved'].includes(String(app.status || '').toLowerCase());
+                      const isDumpApproved = app.dump_approved === true || app.dump_bucket === 'approved';
+                      const isDumpRejected = app.dump_bucket === 'rejected';
+                      const dumpDecisionLabel = String(app.dump_decision || '').toUpperCase();
                       const isFileYes = String(app.app_file_generated || '').trim().toLowerCase() === 'yes';
 
                       return (
@@ -372,16 +378,33 @@ export default function MonthlyIncentiveReportView({ employeeId = null }) {
                             }}>
                               {String(app.status || '').toUpperCase().replace(/_/g, ' ')}
                             </span>
+                            {dumpDecisionLabel && (
+                              <span style={{ display: 'block', marginTop: '4px', fontSize: '10px', fontWeight: 700, color: isDumpApproved ? '#10B981' : (isDumpRejected ? '#EF4444' : C.textMid) }}>
+                                Bank: {dumpDecisionLabel}
+                              </span>
+                            )}
                           </td>
                           <td style={{ padding: '10px 16px', textAlign: 'center' }}>
-                            <span style={{
-                              padding: '3px 8px', borderRadius: '10px', fontSize: '10.5px', fontWeight: 800,
-                              background: isFileYes ? '#10B98115' : '#F59E0B15',
-                              color: isFileYes ? '#10B981' : '#F59E0B',
-                              border: `1px solid ${isFileYes ? '#10B98130' : '#F59E0B30'}`
-                            }}>
-                              {isFileYes ? 'YES' : (app.app_file_generated || 'NO')}
-                            </span>
+                            {isDumpApproved ? (
+                              <span
+                                title={`Approved by Bank Dump${dumpDecisionLabel ? ` (${dumpDecisionLabel})` : ''}: counts without App File`}
+                                style={{
+                                  padding: '3px 8px', borderRadius: '10px', fontSize: '10.5px', fontWeight: 800,
+                                  background: '#10B98115', color: '#10B981', border: '1px solid #10B98130'
+                                }}
+                              >
+                                DUMP APPROVED
+                              </span>
+                            ) : (
+                              <span style={{
+                                padding: '3px 8px', borderRadius: '10px', fontSize: '10.5px', fontWeight: 800,
+                                background: isFileYes ? '#10B98115' : '#F59E0B15',
+                                color: isFileYes ? '#10B981' : '#F59E0B',
+                                border: `1px solid ${isFileYes ? '#10B98130' : '#F59E0B30'}`
+                              }}>
+                                {isFileYes ? 'YES' : (app.app_file_generated || 'NO')}
+                              </span>
+                            )}
                           </td>
                           <td style={{ padding: '10px 16px', textAlign: 'center' }}>
                             {app.approval_sequence ? (() => {

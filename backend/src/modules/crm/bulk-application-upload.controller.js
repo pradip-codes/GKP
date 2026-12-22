@@ -33,6 +33,50 @@ const { axisBankConditionSql } = require('../../utils/helpers/axisDump');
 const MAX_ROWS = 5000;
 const MAX_REPORT_ROWS = 2000;
 
+/**
+ * After a bulk / Bank Dump upload has been committed: recalculate the employee card
+ * incentives (employee_incentive_transactions → Ledger / Wallet) of every updated
+ * application, so they match the Monthly Incentive Report (Bank Dump decision approved
+ * = approved card). Runs in the background after the response; every application in
+ * its own transaction, every error only logged: the upload itself can never fail here.
+ */
+const scheduleIncentiveSync = (appIds, context = {}) => {
+  const ids = [...new Set((appIds || []).filter(Boolean).map(String))];
+  if (!ids.length) return;
+  setImmediate(async () => {
+    let synced = 0;
+    let failed = 0;
+    try {
+      // Required here: application.controller.js is large and must not load at module start.
+      const { syncEmployeeIncentiveLifecycle } = require('./application.controller');
+      if (typeof syncEmployeeIncentiveLifecycle !== 'function') {
+        logger.warn('[BULK APP UPLOAD] Incentive sync skipped: syncEmployeeIncentiveLifecycle not available');
+        return;
+      }
+      for (const appId of ids) {
+        let client = null;
+        try {
+          client = await getClient();
+          await client.query('BEGIN');
+          await syncEmployeeIncentiveLifecycle(client, appId);
+          await client.query('COMMIT');
+          synced++;
+        } catch (syncErr) {
+          failed++;
+          if (client) await client.query('ROLLBACK').catch(() => {});
+          logger.warn(`[BULK APP UPLOAD] Incentive sync failed for application ${appId}: ${syncErr.message}`);
+        } finally {
+          if (client) client.release();
+        }
+      }
+    } catch (err) {
+      logger.error('[BULK APP UPLOAD] Incentive sync error:', err.message);
+    } finally {
+      logger.info('[BULK APP UPLOAD] Incentive sync finished', { ...context, applications: ids.length, synced, failed });
+    }
+  });
+};
+
 const normalizeHeader = (h) => String(h || '').trim().toLowerCase().replace(/[^a-z0-9]/g, '');
 
 // Bank-wise export headers look like "HDFC Bank Final - Final Card Approve" or
@@ -791,6 +835,16 @@ const bulkUploadApplications = async (req, res) => {
       logger.info('[BULK APP UPLOAD] Applied', {
         userId: req.user?.id, file: file.originalname, updated: counts.updated, failed: counts.failed, not_found: counts.not_found
       });
+
+      // Keep the employee incentive Ledger / Wallet in step with the new dump values.
+      try {
+        scheduleIncentiveSync(
+          report.filter(e => e.status === 'updated').map(e => e._appId),
+          { file: file.originalname, bank: UPLOAD_BANKS[bankKey] }
+        );
+      } catch (syncErr) {
+        logger.warn('[BULK APP UPLOAD] Could not schedule incentive sync:', syncErr.message);
+      }
     }
 
     report.forEach(e => { delete e._sets; delete e._appId; });
