@@ -94,6 +94,8 @@ const EMPTY_PERFORMANCE = {
   ipa: { approved: 0, pending: 0, rejected: 0, not_available: 0 },
   products: {},
   processes: {},
+  banks: [],
+  bank_wise: [],
   incentive_eligible: 0,
   daily: [],
   hourly: [],
@@ -130,6 +132,9 @@ export default function EmployeeDashboardRedesigned() {
   const [monthlyPerformanceError, setMonthlyPerformanceError] = useState(false);
   const [performanceKpi, setPerformanceKpi] = useState(null); // null | 'all' | 'approved' | 'pending' | 'rejected'
   const [performanceRetry, setPerformanceRetry] = useState(0);
+  // Bank filter for Monthly Performance: null = All Banks, else { id, name }.
+  const [performanceBank, setPerformanceBank] = useState(null);
+  const performanceBankId = performanceBank?.id || null;
   const [verState, setVerState] = useState(null);
   const [apiBanners, setApiBanners] = useState([]);
 
@@ -411,8 +416,10 @@ export default function EmployeeDashboardRedesigned() {
 
       try {
         // One server-side summary: bank dump decision first, IST day bounds on created_at.
+        const params = performanceRange === 'today' ? { range: 'today' } : { range: 'month', month: performanceMonth };
+        if (performanceBankId) params.bank_id = performanceBankId;
         const response = await api.get('/applications/my-performance', {
-          params: performanceRange === 'today' ? { range: 'today' } : { range: 'month', month: performanceMonth },
+          params,
           signal: controller.signal,
           skipLoader: true
         });
@@ -439,7 +446,7 @@ export default function EmployeeDashboardRedesigned() {
       isCurrentRequest = false;
       controller.abort();
     };
-  }, [performanceMonth, performanceRange, performanceRetry]);
+  }, [performanceMonth, performanceRange, performanceRetry, performanceBankId]);
 
   const fetchDashboardData = async (forceRefresh = false) => {
     setLoading(true);
@@ -684,6 +691,16 @@ export default function EmployeeDashboardRedesigned() {
   const monthlyProductCounts = performanceData.products || {};
   const monthlyProcessCounts = performanceData.processes || {};
   const performancePeriodText = isTodayPerformance ? 'today' : 'this month';
+  const performanceBanks = Array.isArray(performanceData.banks) ? performanceData.banks : [];
+  const performanceBankWise = Array.isArray(performanceData.bank_wise) ? performanceData.bank_wise : [];
+  // Keep the selected bank in the dropdown even while loading or when this period has none of it.
+  const performanceBankOptions = performanceBank && !performanceBanks.some((b) => b.id === performanceBank.id)
+    ? [performanceBank, ...performanceBanks]
+    : performanceBanks;
+  const selectPerformanceBank = (bank) => {
+    setPerformanceKpi(null);
+    setPerformanceBank(bank && bank.id ? { id: bank.id, name: bank.name } : null);
+  };
 
   // Month: one point per IST day. Today: one point per IST hour.
   const performanceChartData = isTodayPerformance
@@ -1692,6 +1709,7 @@ export default function EmployeeDashboardRedesigned() {
               <h2 style={{ fontSize: '20px', fontWeight: 800, color: C.text, margin: '0 0 4px' }}>Monthly Performance</h2>
               <p style={{ fontSize: '13px', color: C.textMid, margin: 0 }}>
                 {isTodayPerformance ? 'Applications created today (IST)' : 'Applications created during the selected month (IST)'}
+                {performanceBank ? ` · ${performanceBank.name}` : ''}
               </p>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
@@ -1743,6 +1761,32 @@ export default function EmployeeDashboardRedesigned() {
                   />
                 </label>
               )}
+              <label style={{ display: 'flex', alignItems: 'center', gap: '8px', color: C.textMid, fontSize: '12px', fontWeight: 600 }}>
+                Bank
+                <select
+                  value={performanceBankId || ''}
+                  aria-label="Filter performance by bank"
+                  onChange={(event) => {
+                    const id = event.target.value;
+                    selectPerformanceBank(id ? performanceBankOptions.find((b) => b.id === id) : null);
+                  }}
+                  style={{
+                    border: `1px solid ${C.border}`,
+                    background: C.card,
+                    color: C.text,
+                    borderRadius: '9px',
+                    padding: '8px 10px',
+                    font: 'inherit',
+                    maxWidth: '200px',
+                    colorScheme: isDark ? 'dark' : 'light'
+                  }}
+                >
+                  <option value="">All Banks</option>
+                  {performanceBankOptions.map((bank) => (
+                    <option key={bank.id} value={bank.id}>{bank.name}</option>
+                  ))}
+                </select>
+              </label>
             </div>
           </div>
 
@@ -1802,12 +1846,14 @@ export default function EmployeeDashboardRedesigned() {
             return (
               <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '14px', marginBottom: '16px', maxHeight: '360px', overflow: 'auto' }}>
                 {rows.length === 0 ? (
-                  <div style={{ padding: '18px', textAlign: 'center', color: C.textMid, fontSize: '13px' }}>No applications in this group for {performancePeriodText}.</div>
+                  <div style={{ padding: '18px', textAlign: 'center', color: C.textMid, fontSize: '13px' }}>
+                    No applications in this group for {performancePeriodText}{performanceBank ? ` at ${performanceBank.name}` : ''}.
+                  </div>
                 ) : (
                   <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px', textAlign: 'left' }}>
                     <thead>
                       <tr style={{ color: C.textMid, borderBottom: `1px solid ${C.border}` }}>
-                        {['App No', 'Customer', 'Product', 'Final Decision', 'Status', 'Date'].map((h) => <th key={h} scope="col" style={{ padding: '10px 12px' }}>{h}</th>)}
+                        {['App No', 'Customer', 'Bank', 'Product', 'Final Decision', 'Status', 'Date'].map((h) => <th key={h} scope="col" style={{ padding: '10px 12px' }}>{h}</th>)}
                       </tr>
                     </thead>
                     <tbody>
@@ -1815,7 +1861,8 @@ export default function EmployeeDashboardRedesigned() {
                         <tr key={a.id} style={{ borderBottom: `1px solid ${C.border}`, color: C.text }}>
                           <td style={{ padding: '9px 12px', fontWeight: 700 }}>{a.app_number || '—'}</td>
                           <td style={{ padding: '9px 12px' }}>{a.customer_name || '—'}</td>
-                          <td style={{ padding: '9px 12px' }}>{a.product_name || a.bank_name || '—'}</td>
+                          <td style={{ padding: '9px 12px' }}>{a.bank_name || '—'}</td>
+                          <td style={{ padding: '9px 12px' }}>{a.product_name || '—'}</td>
                           <td style={{ padding: '9px 12px' }}>{a.final_decision || '—'}</td>
                           <td style={{ padding: '9px 12px' }}>{String(a.status || '—').replace(/_/g, ' ')}</td>
                           <td style={{ padding: '9px 12px' }}>{a.created_at ? new Date(a.created_at).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' }) : '—'}</td>
@@ -1854,6 +1901,81 @@ export default function EmployeeDashboardRedesigned() {
           <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'repeat(2, minmax(0, 1fr))', gap: '14px', marginBottom: '14px' }}>
             {renderPerformanceTable('Product-wise', PERFORMANCE_PRODUCTS.map((item) => ({ label: item.label, count: monthlyProductCounts[item.key] || 0 })))}
             {renderPerformanceTable('Process-wise', PERFORMANCE_PROCESSES.map((item) => ({ label: item.label, count: monthlyProcessCounts[item.key] || 0 })))}
+          </div>
+
+          {/* Bank-wise: whole period (not bank-filtered) so banks can be compared; click a row to filter. */}
+          <div style={{
+            background: C.card, border: `1px solid ${C.border}`, borderRadius: '14px',
+            padding: isMobile ? '14px' : '18px', marginBottom: '14px', minWidth: 0,
+            boxShadow: '0 4px 14px rgba(16,24,40,0.04)'
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', marginBottom: '10px', flexWrap: 'wrap' }}>
+              <h3 style={{ color: C.text, fontSize: '15px', fontWeight: 800, margin: 0 }}>Bank-wise</h3>
+              {performanceBank && (
+                <button
+                  type="button"
+                  onClick={() => selectPerformanceBank(null)}
+                  style={{
+                    border: `1px solid ${C.border}`, background: C.card, color: C.primary,
+                    borderRadius: '8px', padding: '4px 10px', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer'
+                  }}
+                >
+                  Show all banks
+                </button>
+              )}
+            </div>
+            {monthlyPerformanceLoading ? (
+              <div style={{ color: C.textMid, fontSize: '12px', padding: '8px 4px' }}>...</div>
+            ) : monthlyPerformanceError ? (
+              <div style={{ color: C.textMid, fontSize: '12px', padding: '8px 4px' }}>—</div>
+            ) : performanceBankWise.length === 0 ? (
+              <div style={{ color: C.textMid, fontSize: '12px', padding: '8px 4px' }}>No applications for {performancePeriodText}.</div>
+            ) : (
+              <div style={{ overflowX: 'auto' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
+                  <thead>
+                    <tr style={{ color: C.textMid, borderBottom: `1px solid ${C.border}` }}>
+                      {['Bank', 'Total', 'Approved', 'Pending', 'Rejected'].map((h, index) => (
+                        <th key={h} scope="col" style={{ textAlign: index === 0 ? 'left' : 'right', fontWeight: 600, padding: '7px 4px' }}>{h}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {performanceBankWise.map((row) => {
+                      const selectable = Boolean(row.bank_id);
+                      const selected = selectable && row.bank_id === performanceBankId;
+                      const choose = () => {
+                        if (!selectable) return;
+                        selectPerformanceBank(selected ? null : { id: row.bank_id, name: row.bank_name });
+                      };
+                      return (
+                        <tr
+                          key={row.bank_id || 'none'}
+                          onClick={choose}
+                          onKeyDown={(event) => {
+                            if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); choose(); }
+                          }}
+                          tabIndex={selectable ? 0 : undefined}
+                          aria-selected={selectable ? selected : undefined}
+                          title={selectable ? (selected ? 'Show all banks' : `Filter dashboard to ${row.bank_name}`) : 'Applications without a bank cannot be filtered'}
+                          style={{
+                            borderBottom: `1px solid ${C.border}`,
+                            cursor: selectable ? 'pointer' : 'default',
+                            background: selected ? (isDark ? 'rgba(99,102,241,0.18)' : '#EEF2FF') : 'transparent'
+                          }}
+                        >
+                          <th scope="row" style={{ color: C.text, textAlign: 'left', fontWeight: selected ? 800 : 600, padding: '9px 4px' }}>{row.bank_name}</th>
+                          <td style={{ color: C.text, textAlign: 'right', padding: '9px 4px', fontWeight: 700 }}>{row.total}</td>
+                          <td style={{ color: '#059669', textAlign: 'right', padding: '9px 4px' }}>{row.approved}</td>
+                          <td style={{ color: '#D97706', textAlign: 'right', padding: '9px 4px' }}>{row.pending}</td>
+                          <td style={{ color: '#DC2626', textAlign: 'right', padding: '9px 4px' }}>{row.rejected}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'repeat(3, minmax(0, 1fr))', gap: '14px' }}>
