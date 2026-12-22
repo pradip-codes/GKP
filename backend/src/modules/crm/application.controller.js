@@ -38,6 +38,43 @@ const kycLinkValueSQL = `(CASE
   WHEN TRIM(COALESCE(a.metadata->>'vkyc_link', '')) ~* ${KYC_URL_REGEX_SQL} THEN TRIM(a.metadata->>'vkyc_link')
   ELSE ''
 END)`;
+// Same value as kycLinkValueSQL, read straight from applications.vkyc_link instead of serialising the
+// whole row with to_jsonb(a) per candidate row. Used only by the GET /applications filter/count queries,
+// which fall back to the to_jsonb form if the column is missing (see LIST_SQL_FALLBACK_CODES).
+const kycLinkDirectSQL = kycLinkValueSQL.split("to_jsonb(a)->>'vkyc_link'").join('a.vkyc_link');
+
+// ── GET /applications performance helpers ─────────────────────────────────────
+// Postgres error codes that mean the optimized list SQL cannot run on this database
+// (42703 undefined_column: a directly-read column is missing; 42601 syntax_error: e.g. no
+// "AS MATERIALIZED" before PostgreSQL 12). On these the legacy SQL runs instead, unchanged.
+const LIST_SQL_FALLBACK_CODES = new Set(['42703', '42601']);
+const OPTIMIZED_LIST_SQL_RETRY_MS = 10 * 60 * 1000;
+let optimizedListSqlDisabledUntil = 0;
+
+// True when applications.bank_id has a validated foreign key to banks(id): then a non-null
+// applications.bank_id always points at an existing bank. Checked once per process.
+let applicationsBankFkPromise = null;
+const hasApplicationsBankForeignKey = () => {
+  if (!applicationsBankFkPromise) {
+    applicationsBankFkPromise = query(`
+      SELECT EXISTS (
+        SELECT 1
+        FROM pg_constraint con
+        JOIN pg_attribute att ON att.attrelid = con.conrelid AND att.attnum = con.conkey[1]
+        WHERE con.conrelid = 'applications'::regclass
+          AND con.confrelid = 'banks'::regclass
+          AND con.contype = 'f'
+          AND con.convalidated
+          AND array_length(con.conkey, 1) = 1
+          AND att.attname = 'bank_id'
+      ) AS ok
+    `).then(r => Boolean(r.rows[0]?.ok)).catch(() => {
+      applicationsBankFkPromise = null;
+      return false;
+    });
+  }
+  return applicationsBankFkPromise;
+};
 
 // Card Activation queue: "1. FINAL CARD APPROVE" (Final form, final_status) is approve / approved.
 // Read like the form does: application value first, physical details only when that is empty.
@@ -2104,6 +2141,17 @@ const listApplications = async (req, res, next) => {
       }
     }
 
+    // Bank predicates that are ANDed into the WHERE below. Each one is turned into an extra,
+    // index-friendly applications.bank_id check that every row passing it also passes, so it
+    // never changes the result (see bankPrefilterSQL). Only collected here, nothing is filtered yet.
+    const bankPrefilterPredicates = [];
+    if (validBankId) {
+      bankPrefilterPredicates.push(
+        selectedBankFilterSQL.replace(/\$4::uuid/g, `'${validBankId}'::uuid`).replace(/\$4\b/g, `'${validBankId}'::uuid`)
+      );
+    }
+    let baseBankMatchList = [];
+
     if (!isPartnerOrTeam && !isSuperAdmin && req.user?.id) {
       let resAssignments;
       
@@ -2171,6 +2219,7 @@ const listApplications = async (req, res, next) => {
         // Without specific bank assignments, user has unrestricted bank access across all banks
         baseBankAccessFilterSQL = '';
       } else {
+        baseBankMatchList = abRows.map(buildSingleBankMatchSQL);
         const byCat = {};
         for (const b of abRows) {
           const cat = normalizeAssignmentCategory(b.category);
@@ -2212,9 +2261,12 @@ const listApplications = async (req, res, next) => {
     let panCheckerFilterSQL = '';
     if (isPanCheckerUser && req.user?.id) {
       const panCheckerBankScope = (baseBankAccessFilterSQL || '').trim();
-      const bankFilterClause = panCheckerBankScope && panCheckerBankScope !== 'AND 1=0'
+      const usesAssignedBankScope = Boolean(panCheckerBankScope && panCheckerBankScope !== 'AND 1=0');
+      const panCheckerSbiScopeSQL = `((LOWER(COALESCE(combined.bank_code, '')) = 'sbi' OR LOWER(COALESCE(combined.bank_name, '')) LIKE '%sbi%') AND LOWER(COALESCE(combined.bank_name, '')) NOT LIKE '%tata%' AND LOWER(COALESCE(combined.bank_code, '')) NOT LIKE '%tata%')`;
+      const bankFilterClause = usesAssignedBankScope
         ? panCheckerBankScope
-        : `AND ((LOWER(COALESCE(combined.bank_code, '')) = 'sbi' OR LOWER(COALESCE(combined.bank_name, '')) LIKE '%sbi%') AND LOWER(COALESCE(combined.bank_name, '')) NOT LIKE '%tata%' AND LOWER(COALESCE(combined.bank_code, '')) NOT LIKE '%tata%')`;
+        : `AND ${panCheckerSbiScopeSQL}`;
+      if (!usesAssignedBankScope) bankPrefilterPredicates.push(panCheckerSbiScopeSQL);
       panCheckerFilterSQL = ` ${bankFilterClause} AND combined.status NOT IN ('approved', 'disbursed', 'sanctioned') AND LOWER(COALESCE(combined.pan_check, 'no')) = 'no'`;
     }
 
@@ -2273,6 +2325,7 @@ const listApplications = async (req, res, next) => {
       // Spaces and case are ignored, so "V+ Active", "v+active" and "V + ACTIVE" all match.
       const cardActivationStatusSQL = `(LOWER(REGEXP_REPLACE(COALESCE(combined.card_activation_stage, ''), '\\s+', '', 'g')) IN ('v+active', 'inactive', '#n/a'))`;
       cardActivationFilterSQL = ` AND ${cardActivationHdfcScopeSQL} AND ${FINAL_CARD_APPROVED_SQL} AND ${cardActivationStatusSQL}`;
+      bankPrefilterPredicates.push(cardActivationHdfcScopeSQL);
     }
 
     let querableOperatorFilterSQL = '';
@@ -2387,6 +2440,7 @@ const listApplications = async (req, res, next) => {
       )`;
 
       curableOperatorFilterSQL = ` AND ${isDeclineCaseSQL} AND ${notApprovedSQL} AND ${creditCardAppSQL} AND ${hdfcBankScopeSQL} AND ${curableCondition}`;
+      bankPrefilterPredicates.push(hdfcBankScopeSQL);
     }
 
     // ── KYC Operator: ONLY HDFC Bank applications with eligible KYC stage ──
@@ -2418,6 +2472,7 @@ const listApplications = async (req, res, next) => {
         )
       )`;
       kycOperatorFilterSQL = ` ${baseBankAccessFilterSQL} AND ${kycHdfcBankScopeSQL} AND ${kycEligibleStageSQL}`;
+      bankPrefilterPredicates.push(kycHdfcBankScopeSQL);
     }
 
     if (!isPartnerOrTeam && !isSuperAdmin && req.user?.id) {
@@ -2427,6 +2482,61 @@ const listApplications = async (req, res, next) => {
       } else {
         opHeadBankFilterSQL = baseBankAccessFilterSQL;
         countOpHeadBankFilterSQL = baseBankAccessFilterSQL;
+      }
+    }
+
+    // The assigned-bank scope is in the WHERE when the op-head filter or any filter that embeds it is
+    // active (sales exec, PAN checker with assignments, QD, remark, final status, querable, KYC).
+    // Each assignment's category condition only narrows, so the OR of the bank matches is implied by it.
+    const baseBankScopeApplied = Boolean(baseBankAccessFilterSQL) && (
+      Boolean(opHeadBankFilterSQL) || isSalesExecUser || isPanCheckerUser || isQdOperatorUser ||
+      isRemarkOperatorUser || isFinalStatusOperatorUser || isQuerableOperatorUser || isKycOperatorUser
+    );
+    if (baseBankScopeApplied && baseBankMatchList.length > 0 && !baseBankMatchList.includes('1=1')) {
+      bankPrefilterPredicates.push(`(${baseBankMatchList.join(' OR ')})`);
+    }
+
+    // ── Bank pre-filter (index-friendly, never changes the result) ──
+    // For a row whose applications.bank_id is set, combined.bank_id/bank_code/bank_name come from that
+    // bank whenever it exists and has both a name and a short code. So a bank predicate on combined.*
+    // can only hold if the same predicate holds on that bank's row. Evaluating each predicate once
+    // against the small banks table gives the bank ids that can match; rows with no bank_id, with a bank
+    // missing a name or code (metadata fallback), or with a dangling bank_id are always let through.
+    let bankPrefilterSQL = '';
+    if (bankPrefilterPredicates.length > 0) {
+      try {
+        const toBanksTablePredicate = (sql) => {
+          if (!sql || /\$\d/.test(sql)) return null;
+          const mapped = sql
+            .replace(/combined\.bank_id\b/g, 'bx.id')
+            .replace(/combined\.bank_code\b/g, 'bx.short_code')
+            .replace(/combined\.bank_name\b/g, 'bx.name');
+          return /combined\./.test(mapped) ? null : mapped;
+        };
+        const usablePredicates = bankPrefilterPredicates.map(toBanksTablePredicate).filter(Boolean);
+        if (usablePredicates.length > 0) {
+          const matchColumnsSQL = usablePredicates.map((pred, i) => `COALESCE((${pred}), false) AS m${i}`).join(',\n              ');
+          const [{ rows: bankRows }, bankFkValidated] = await Promise.all([
+            query(`
+              SELECT bx.id::text AS id,
+              (NULLIF(bx.name, '') IS NULL OR NULLIF(bx.short_code, '') IS NULL) AS weak,
+              ${matchColumnsSQL}
+              FROM banks bx
+            `),
+            hasApplicationsBankForeignKey()
+          ]);
+          usablePredicates.forEach((_, i) => {
+            const ids = bankRows.filter(r => r.weak || r[`m${i}`]).map(r => r.id).filter(isUuid);
+            const idArraySQL = ids.length > 0 ? `ARRAY[${ids.map(id => `'${id}'`).join(', ')}]::uuid[]` : `ARRAY[]::uuid[]`;
+            const danglingSQL = bankFkValidated ? '' : ' OR combined.bank_row_id IS NULL';
+            bankPrefilterSQL += `
+        AND (combined.raw_bank_id IS NULL OR combined.raw_bank_id = ANY(${idArraySQL})${danglingSQL})`;
+          });
+        }
+      } catch (prefilterErr) {
+        // The pre-filter is only an optimisation: without it the query returns exactly the same rows.
+        bankPrefilterSQL = '';
+        logger.warn('[Applications List] Bank pre-filter skipped:', prefilterErr.message);
       }
     }
 
@@ -2479,9 +2589,8 @@ const listApplications = async (req, res, next) => {
       OR ($2::text NOT IN ('pending', 'details_submitted', 'operational_verified', 'approved', 'commission_received', 'rejected', 'cancelled', 'declined') AND combined.status = $2::text)
     )`;
 
-    const listQuerySQL = `
-      SELECT * FROM (
-        SELECT 
+    // Output columns of every list row (the API response shape). Shared by the optimized and legacy SQL.
+    const listProjectionSQL = `
           a.id,
           COALESCE(NULLIF(a.app_number, ''), NULLIF(a.application_number, '')) as app_number,
           a.status::text,
@@ -2640,8 +2749,10 @@ const listApplications = async (req, res, next) => {
           -- SBI bank dump values (same source and keys as GET /applications/:id → SBI dump block)
           ${sbiDumpSelectSql('a', 'COALESCE(a.bank_id, p.bank_id)', 'b.name', 'arow.j')},
           -- Axis Bank dump values (same source and keys as GET /applications/:id → Axis dump block)
-          ${axisDumpSelectSql('a', 'b.name', 'b.short_code', 'arow.j')}
-        FROM applications a
+          ${axisDumpSelectSql('a', 'b.name', 'b.short_code', 'arow.j')}`;
+
+    // Joins that the output columns need (all one-row lookups: pad.application_id and employees.user_id are UNIQUE).
+    const listJoinsSQL = `
         LEFT JOIN LATERAL (SELECT to_jsonb(a) AS j) arow ON true
         LEFT JOIN physical_application_details pad ON pad.application_id = a.id
         LEFT JOIN leads l ON l.id = a.lead_id
@@ -2655,8 +2766,11 @@ const listApplications = async (req, res, next) => {
         LEFT JOIN users oh ON oh.id = COALESCE(p.operation_head_id, b.operation_head_id)
         LEFT JOIN users appu ON appu.id = a.approved_by
         LEFT JOIN employees appemp ON appemp.user_id = appu.id
-        LEFT JOIN employees appemp_id ON appemp_id.id = appu.id
-      ) combined
+        LEFT JOIN employees appemp_id ON appemp_id.id = appu.id`;
+
+    // Row visibility + every filter of the list. Shared, word for word, by the optimized page selection
+    // and the legacy list query, so no role's scope can differ between them.
+    const listWhereSQL = `
       ${effectivePartnerTeamScopeSQL}
         AND ${statusFilterBlockSQL}
         AND ($3::uuid IS NULL OR combined.product_id = $3)
@@ -2705,9 +2819,103 @@ const listApplications = async (req, res, next) => {
         ${cardActivationFilterSQL}
         ${querableOperatorFilterSQL}
         ${curableOperatorFilterSQL}
-        ${kycOperatorFilterSQL}
+        ${kycOperatorFilterSQL}`;
+
+    // Legacy list query: exactly the SQL used before the two-step optimisation (fallback only).
+    const legacyListQuerySQL = `
+      SELECT * FROM (
+        SELECT ${listProjectionSQL}
+        FROM applications a
+        ${listJoinsSQL}
+      ) combined
+      ${listWhereSQL}
       ORDER BY combined.created_at DESC, combined.id DESC
       LIMIT $15::int OFFSET $16::int
+    `;
+
+    // Step 1 columns: every combined.* column that any scope/filter/status-bucket SQL references,
+    // defined exactly as in listProjectionSQL, except that columns the old SQL read through
+    // to_jsonb(a)/to_jsonb(pad) are read directly (same value, no whole-row serialisation).
+    // customer_name / customer_mobile / pan_number are only used by the search filter ($5), so
+    // leads/customers are joined only when searching (with no search, $5 IS NULL makes them irrelevant).
+    const pageSearchColumnsSQL = validSearch ? `
+            COALESCE(NULLIF(l.customer_name, ''), NULLIF(c.full_name, ''), 'Customer') as customer_name,
+            COALESCE(NULLIF(l.mobile, ''), NULLIF(l.customer_mobile, ''), c.mobile) as customer_mobile,
+            COALESCE(NULLIF(a.pan_number, ''), NULLIF(c.pan_number, ''), NULLIF(l.pan_number, '')) as pan_number,` : `
+            NULL::text as customer_name,
+            NULL::text as customer_mobile,
+            NULL::text as pan_number,`;
+    const pageSearchJoinSQL = validSearch ? `
+          LEFT JOIN leads l ON l.id = a.lead_id
+          LEFT JOIN customers c ON c.id = a.customer_id` : '';
+    const pageFilterColumnsSQL = `
+            a.id,
+            a.created_at,
+            a.status::text as status,
+            a.commission_status::text as commission_status,
+            a.partner_id,
+            a.product_id,
+            a.submitted_by,
+            a.employee_id,
+            a.process_type,
+            a.bank_id as raw_bank_id,
+            b.id as bank_row_id,
+            COALESCE(a.bank_id, p.bank_id) as bank_id,
+            COALESCE(p.operation_head_id, b.operation_head_id) as operation_head_id,
+            COALESCE(NULLIF(a.app_number, ''), NULLIF(a.application_number, '')) as app_number,
+            COALESCE(NULLIF(a.bank_application_number, ''), NULLIF(a.bank_ref_number, ''), NULLIF(pad.bank_application_number, ''), NULLIF(pad.bank_ref_number, '')) as bank_application_number,
+            COALESCE(NULLIF(a.bank_ref_number, ''), NULLIF(pad.bank_ref_number, ''), NULLIF(a.bank_application_number, ''), NULLIF(pad.bank_application_number, '')) as bank_ref_number,${pageSearchColumnsSQL}
+            COALESCE(NULLIF(a.kyc_stage, ''), NULLIF(pad.kyc_stage, ''), NULLIF(a.vkyc_stage, ''), NULLIF(a.vkyc_status, ''), NULLIF(pad.vkyc_stage, '')) as kyc_stage,
+            COALESCE(NULLIF(a.card_activation_stage, ''), NULLIF(pad.card_activation_stage, '')) as card_activation_stage,
+            COALESCE(NULLIF(a.in_process_stage, ''), NULLIF(pad.in_process_stage, '')) as in_process_stage,
+            COALESCE(NULLIF(a.dispatch_status, ''), NULLIF(pad.dispatch_status, '')) as dispatch_status,
+            ${kycLinkDirectSQL} as vkyc_link,
+            COALESCE(NULLIF(a.user_remark, ''), NULLIF(pad.user_remark, ''), NULLIF(a.notes, ''), NULLIF(a.bank_remark, ''), NULLIF(pad.bank_remark, ''), 'NA') as bank_remark,
+            COALESCE(NULLIF(a.final_status, ''), NULLIF(pad.final_status, '')) as final_status,
+            CASE WHEN LOWER(TRIM(COALESCE(pad.final_status, ''))) NOT IN ('', 'none', 'na', 'n/a', 'null') THEN pad.final_status WHEN LOWER(TRIM(COALESCE(a.final_status, ''))) NOT IN ('', 'none', 'na', 'n/a', 'null') THEN a.final_status ELSE '' END as final_card_approve_status,
+            COALESCE(NULLIF(a.decline_code, ''), NULLIF(pad.decline_code, '')) as decline_code,
+            COALESCE(NULLIF(a.curing_designation, ''), NULLIF(pad.curing_designation, '')) as curing_designation,
+            COALESCE(NULLIF(a.primary_decline_code, ''), NULLIF(pad.primary_decline_code, ''), NULLIF(a.decline_code, ''), NULLIF(pad.decline_code, '')) as primary_decline_code,
+            COALESCE(NULLIF(a.primary_curing_designation, ''), NULLIF(pad.primary_curing_designation, ''), NULLIF(a.curing_designation, ''), NULLIF(pad.curing_designation, '')) as primary_curing_designation,
+            COALESCE(NULLIF(a.secondary_decline_code, ''), NULLIF(pad.secondary_decline_code, '')) as secondary_decline_code,
+            COALESCE(NULLIF(a.secondary_curing_designation, ''), NULLIF(pad.secondary_curing_designation, '')) as secondary_curing_designation,
+            COALESCE(NULLIF(a.curing_designation, ''), NULLIF(pad.curing_designation, '')) as cureble_type,
+            COALESCE(NULLIF(a.queryable_remark, ''), NULLIF(pad.queryable_remark, ''), 'NOT REQUIRED') as queryable_remark,
+            COALESCE(a.process_type, a.source, 'lead_punching') as process_by,
+            p.name as product_name,
+            COALESCE(NULLIF(a.metadata->>'category', ''), p.category::text) as category,
+            COALESCE(p.sub_category, (a.metadata->>'product_type')) as sub_category,
+            COALESCE(NULLIF(b.name, ''), NULLIF(a.metadata->>'bank_name', ''), NULLIF(a.metadata->>'bankName', '')) as bank_name,
+            COALESCE(NULLIF(b.short_code, ''), NULLIF(a.metadata->>'bank_code', ''), NULLIF(a.metadata->>'bankCode', '')) as bank_code,
+            COALESCE(NULLIF(a.pan_check, ''), NULLIF(pad.pan_check, ''), 'no') as pan_check,
+            COALESCE(NULLIF(a.bank_current_lead_status, ''), NULLIF(pad.bank_current_lead_status, ''), 'None') as bank_current_lead_status,
+            COALESCE(a.assigned_to_employee_id::text, pad.assigned_to_employee_id::text, '') as assigned_to_employee_id,
+            COALESCE(a.assigned_to_user_id::text, pad.assigned_to_user_id::text, '') as assigned_to_user_id,
+            a.assigned_by_user_id::text as assigned_by_user_id,
+            a.assigned_by_employee_id::text as assigned_by_employee_id`;
+
+    // Two-step list query (one statement, one snapshot):
+    //   1. "page": filter + sort + paginate on the lightweight filter columns only (same WHERE,
+    //      same ORDER BY, same LIMIT/OFFSET as before; plus the result-neutral bank pre-filter).
+    //   2. Build the full output row (to_jsonb(a), HDFC/SBI/Axis dumps, all joins) for those rows only.
+    const optimizedListQuerySQL = `
+      WITH page AS MATERIALIZED (
+        SELECT combined.id, combined.created_at FROM (
+          SELECT ${pageFilterColumnsSQL}
+          FROM applications a
+          LEFT JOIN physical_application_details pad ON pad.application_id = a.id${pageSearchJoinSQL}
+          LEFT JOIN products p ON p.id = a.product_id
+          LEFT JOIN banks b ON b.id = COALESCE(a.bank_id, p.bank_id)
+        ) combined
+        ${listWhereSQL}${bankPrefilterSQL}
+        ORDER BY combined.created_at DESC, combined.id DESC
+        LIMIT $15::int OFFSET $16::int
+      )
+      SELECT ${listProjectionSQL}
+      FROM page
+      JOIN applications a ON a.id = page.id
+      ${listJoinsSQL}
+      ORDER BY page.created_at DESC, page.id DESC
     `;
 
     // Dynamic count scope based on user role/partner parameters
@@ -2755,24 +2963,34 @@ const listApplications = async (req, res, next) => {
         LEFT JOIN customers c ON c.id = a.customer_id
     ` : '';
 
-    const countQuerySQL = `
-      SELECT COUNT(*) FROM (
-        SELECT a.id, a.partner_id, a.submitted_by, a.employee_id, COALESCE(
+    // Inner columns of the count / status-count queries. direct=false is the legacy SQL exactly;
+    // direct=true reads the to_jsonb(a)/to_jsonb(pad) extracts straight from the columns (same values),
+    // drops "assigned_to" (no filter references it) and adds raw_bank_id/bank_row_id for the bank pre-filter.
+    // These definitions intentionally stay as they were (some differ from the list's, e.g. category and
+    // bank_remark), so KPI numbers are unchanged.
+    const countInnerSelectSQL = (direct) => `
+        SELECT a.id, a.partner_id, a.submitted_by, a.employee_id, ${direct ? `a.bank_id as raw_bank_id, b.id as bank_row_id,` : `COALESCE(
           NULLIF(to_jsonb(a)->>'assigned_to', ''),
           NULLIF(to_jsonb(pad)->>'assigned_to', ''),
           NULLIF(a.assigned_to_name, ''),
           NULLIF(pad.assigned_to_name, '')
-        ) AS assigned_to, a.process_type, a.status::text, a.commission_status::text, a.product_id, COALESCE(a.bank_id, p.bank_id) as bank_id, COALESCE(NULLIF(a.app_number, ''), NULLIF(a.application_number, '')) as app_number, COALESCE(NULLIF(a.bank_application_number, ''), NULLIF(a.bank_ref_number, ''), NULLIF(pad.bank_application_number, ''), NULLIF(pad.bank_ref_number, '')) as bank_application_number, COALESCE(NULLIF(a.bank_ref_number, ''), NULLIF(pad.bank_ref_number, '')) as bank_ref_number, COALESCE(NULLIF(a.dispatch_status, ''), NULLIF(pad.dispatch_status, '')) as dispatch_status,
+        ) AS assigned_to,`} a.process_type, a.status::text, a.commission_status::text, a.product_id, COALESCE(a.bank_id, p.bank_id) as bank_id, COALESCE(NULLIF(a.app_number, ''), NULLIF(a.application_number, '')) as app_number, COALESCE(NULLIF(a.bank_application_number, ''), NULLIF(a.bank_ref_number, ''), NULLIF(pad.bank_application_number, ''), NULLIF(pad.bank_ref_number, '')) as bank_application_number, COALESCE(NULLIF(a.bank_ref_number, ''), NULLIF(pad.bank_ref_number, '')) as bank_ref_number, COALESCE(NULLIF(a.dispatch_status, ''), NULLIF(pad.dispatch_status, '')) as dispatch_status,
         ${validSearch ? "COALESCE(NULLIF(a.pan_number, ''), NULLIF(c.pan_number, ''), NULLIF(l.pan_number, ''))" : "a.pan_number"} as pan_number,
         ${validSearch ? "COALESCE(NULLIF(l.customer_name, ''), NULLIF(c.full_name, ''), NULLIF(a.customer_name, ''), 'Customer')" : "COALESCE(NULLIF(a.customer_name, ''), 'Customer')"} as customer_name,
         ${validSearch ? "COALESCE(NULLIF(l.mobile, ''), NULLIF(l.customer_mobile, ''), c.mobile)" : "a.customer_mobile"} as customer_mobile,
         COALESCE(a.process_type, a.source, 'lead_punching') as process_by, COALESCE(p.operation_head_id, b.operation_head_id) as operation_head_id, p.name as product_name, p.category::text as category, COALESCE(p.sub_category, (a.metadata->>'product_type')) as sub_category, a.created_at, COALESCE(NULLIF(b.short_code, ''), NULLIF(a.metadata->>'bank_code', ''), NULLIF(a.metadata->>'bankCode', '')) as bank_code, COALESCE(NULLIF(b.name, ''), NULLIF(a.metadata->>'bank_name', ''), NULLIF(a.metadata->>'bankName', '')) as bank_name, a.bank_remark, COALESCE(NULLIF(a.pan_check, ''), NULLIF(pad.pan_check, ''), 'no') as pan_check, COALESCE(NULLIF(a.bank_current_lead_status, ''), NULLIF(pad.bank_current_lead_status, ''), 'None') as bank_current_lead_status, COALESCE(NULLIF(a.requery_date::text, ''), NULLIF(pad.requery_date::text, '')) as requery_date,
         COALESCE(NULLIF(a.final_status, ''), NULLIF(pad.final_status, '')) as final_status,
-        CASE WHEN LOWER(TRIM(COALESCE(to_jsonb(pad)->>'final_status', ''))) NOT IN ('', 'none', 'na', 'n/a', 'null') THEN pad.final_status WHEN LOWER(TRIM(COALESCE(to_jsonb(a)->>'final_status', ''))) NOT IN ('', 'none', 'na', 'n/a', 'null') THEN a.final_status ELSE '' END as final_card_approve_status,
-        COALESCE(NULLIF(to_jsonb(a)->>'in_process_stage', ''), NULLIF(to_jsonb(pad)->>'in_process_stage', '')) as in_process_stage,
+        ${direct
+          ? `CASE WHEN LOWER(TRIM(COALESCE(pad.final_status, ''))) NOT IN ('', 'none', 'na', 'n/a', 'null') THEN pad.final_status WHEN LOWER(TRIM(COALESCE(a.final_status, ''))) NOT IN ('', 'none', 'na', 'n/a', 'null') THEN a.final_status ELSE '' END`
+          : `CASE WHEN LOWER(TRIM(COALESCE(to_jsonb(pad)->>'final_status', ''))) NOT IN ('', 'none', 'na', 'n/a', 'null') THEN pad.final_status WHEN LOWER(TRIM(COALESCE(to_jsonb(a)->>'final_status', ''))) NOT IN ('', 'none', 'na', 'n/a', 'null') THEN a.final_status ELSE '' END`} as final_card_approve_status,
+        ${direct
+          ? `COALESCE(NULLIF(a.in_process_stage, ''), NULLIF(pad.in_process_stage, ''))`
+          : `COALESCE(NULLIF(to_jsonb(a)->>'in_process_stage', ''), NULLIF(to_jsonb(pad)->>'in_process_stage', ''))`} as in_process_stage,
         COALESCE(NULLIF(a.kyc_stage, ''), NULLIF(pad.kyc_stage, ''), NULLIF(a.vkyc_stage, ''), NULLIF(a.vkyc_status, ''), NULLIF(pad.vkyc_stage, '')) as kyc_stage,
         CASE WHEN LOWER(TRIM(COALESCE(a.card_approval_stage, ''))) NOT IN ('', 'none', 'na', 'n/a', 'null') THEN a.card_approval_stage ELSE COALESCE(NULLIF(pad.card_approval_stage, ''), NULLIF(a.card_approval_stage, '')) END as card_approval_stage,
-        COALESCE(NULLIF(to_jsonb(a)->>'card_activation_stage', ''), NULLIF(to_jsonb(pad)->>'card_activation_stage', '')) as card_activation_stage,
+        ${direct
+          ? `COALESCE(NULLIF(a.card_activation_stage, ''), NULLIF(pad.card_activation_stage, ''))`
+          : `COALESCE(NULLIF(to_jsonb(a)->>'card_activation_stage', ''), NULLIF(to_jsonb(pad)->>'card_activation_stage', ''))`} as card_activation_stage,
         COALESCE(NULLIF(a.decline_reason, ''), NULLIF(pad.decline_reason, '')) as decline_reason,
         COALESCE(NULLIF(a.decline_code, ''), NULLIF(pad.decline_code, '')) as decline_code,
         COALESCE(NULLIF(a.decline_description, ''), NULLIF(pad.decline_description, '')) as decline_description,
@@ -2786,8 +3004,8 @@ const listApplications = async (req, res, next) => {
         COALESCE(NULLIF(a.curing_designation, ''), NULLIF(pad.curing_designation, '')) as cureble_type,
         COALESCE(NULLIF(a.queryable_remark, ''), NULLIF(pad.queryable_remark, ''), 'NOT REQUIRED') as queryable_remark,
         COALESCE(a.sales_claimed_by, pad.sales_claimed_by, '') as sales_claimed_by,
-        ${kycLinkValueSQL} as vkyc_link,
-        NULLIF(to_jsonb(a)->>'assigned_to_user_id', '') as assigned_to_user_id,
+        ${direct ? kycLinkDirectSQL : kycLinkValueSQL} as vkyc_link,
+        ${direct ? `a.assigned_to_user_id::text` : `NULLIF(to_jsonb(a)->>'assigned_to_user_id', '')`} as assigned_to_user_id,
         COALESCE(a.assigned_to_employee_id::text, pad.assigned_to_employee_id::text, '') as assigned_to_employee_id,
         COALESCE(a.assigned_by_user_id::text, '') as assigned_by_user_id,
         COALESCE(a.assigned_by_employee_id::text, '') as assigned_by_employee_id
@@ -2795,10 +3013,10 @@ const listApplications = async (req, res, next) => {
         ${countSearchJoinSQL}
         LEFT JOIN products p ON p.id = a.product_id
         LEFT JOIN banks b ON b.id = COALESCE(a.bank_id, p.bank_id)
-        LEFT JOIN physical_application_details pad ON pad.application_id = a.id
-      ) combined
-      ${effectiveCountScopeSQL}
-        AND ${statusFilterBlockSQL}
+        LEFT JOIN physical_application_details pad ON pad.application_id = a.id`;
+
+    // Every count filter after the status line (identical for the total count and the status counts).
+    const countFiltersSQL = `
         AND ($3::uuid IS NULL OR combined.product_id = $3)
         AND ${selectedBankFilterSQL}
         AND ($5::text IS NULL OR (combined.app_number ILIKE $5 OR combined.customer_name ILIKE $5 OR combined.customer_mobile ILIKE $5 OR combined.bank_application_number ILIKE $5 OR combined.bank_ref_number ILIKE $5 OR combined.pan_number ILIKE $5))
@@ -2845,101 +3063,21 @@ const listApplications = async (req, res, next) => {
         ${cardActivationFilterSQL}
         ${querableOperatorFilterSQL}
         ${curableOperatorFilterSQL}
-        ${kycOperatorFilterSQL}
+        ${kycOperatorFilterSQL}`;
+
+    const buildCountQuerySQL = (direct) => `
+      SELECT COUNT(*) FROM (${countInnerSelectSQL(direct)}
+      ) combined
+      ${effectiveCountScopeSQL}
+        AND ${statusFilterBlockSQL}${countFiltersSQL}${direct ? bankPrefilterSQL : ''}
     `;
 
     // Compute canonical status counts scoped to user role & bank filters
-    const statusCountsSQL = `
-      SELECT ${statusBucketSQL} as bucket, COUNT(*)::int as count, COUNT(*) FILTER (WHERE ${APP_DECLINED_SQL})::int as declined_count FROM (
-        SELECT a.id, a.partner_id, a.submitted_by, a.employee_id, COALESCE(
-          NULLIF(to_jsonb(a)->>'assigned_to', ''),
-          NULLIF(to_jsonb(pad)->>'assigned_to', ''),
-          NULLIF(a.assigned_to_name, ''),
-          NULLIF(pad.assigned_to_name, '')
-        ) AS assigned_to, a.process_type, a.status::text, a.commission_status::text, a.product_id, COALESCE(a.bank_id, p.bank_id) as bank_id, COALESCE(NULLIF(a.app_number, ''), NULLIF(a.application_number, '')) as app_number, COALESCE(NULLIF(a.bank_application_number, ''), NULLIF(a.bank_ref_number, ''), NULLIF(pad.bank_application_number, ''), NULLIF(pad.bank_ref_number, '')) as bank_application_number, COALESCE(NULLIF(a.bank_ref_number, ''), NULLIF(pad.bank_ref_number, '')) as bank_ref_number, COALESCE(NULLIF(a.dispatch_status, ''), NULLIF(pad.dispatch_status, '')) as dispatch_status,
-        ${validSearch ? "COALESCE(NULLIF(a.pan_number, ''), NULLIF(c.pan_number, ''), NULLIF(l.pan_number, ''))" : "a.pan_number"} as pan_number,
-        ${validSearch ? "COALESCE(NULLIF(l.customer_name, ''), NULLIF(c.full_name, ''), NULLIF(a.customer_name, ''), 'Customer')" : "COALESCE(NULLIF(a.customer_name, ''), 'Customer')"} as customer_name,
-        ${validSearch ? "COALESCE(NULLIF(l.mobile, ''), NULLIF(l.customer_mobile, ''), c.mobile)" : "a.customer_mobile"} as customer_mobile,
-        COALESCE(a.process_type, a.source, 'lead_punching') as process_by, COALESCE(p.operation_head_id, b.operation_head_id) as operation_head_id, p.name as product_name, p.category::text as category, COALESCE(p.sub_category, (a.metadata->>'product_type')) as sub_category, a.created_at, COALESCE(NULLIF(b.short_code, ''), NULLIF(a.metadata->>'bank_code', ''), NULLIF(a.metadata->>'bankCode', '')) as bank_code, COALESCE(NULLIF(b.name, ''), NULLIF(a.metadata->>'bank_name', ''), NULLIF(a.metadata->>'bankName', '')) as bank_name, a.bank_remark, COALESCE(NULLIF(a.pan_check, ''), NULLIF(pad.pan_check, ''), 'no') as pan_check, COALESCE(NULLIF(a.bank_current_lead_status, ''), NULLIF(pad.bank_current_lead_status, ''), 'None') as bank_current_lead_status, COALESCE(NULLIF(a.requery_date::text, ''), NULLIF(pad.requery_date::text, '')) as requery_date,
-        COALESCE(NULLIF(a.final_status, ''), NULLIF(pad.final_status, '')) as final_status,
-        CASE WHEN LOWER(TRIM(COALESCE(to_jsonb(pad)->>'final_status', ''))) NOT IN ('', 'none', 'na', 'n/a', 'null') THEN pad.final_status WHEN LOWER(TRIM(COALESCE(to_jsonb(a)->>'final_status', ''))) NOT IN ('', 'none', 'na', 'n/a', 'null') THEN a.final_status ELSE '' END as final_card_approve_status,
-        COALESCE(NULLIF(to_jsonb(a)->>'in_process_stage', ''), NULLIF(to_jsonb(pad)->>'in_process_stage', '')) as in_process_stage,
-        COALESCE(NULLIF(a.kyc_stage, ''), NULLIF(pad.kyc_stage, ''), NULLIF(a.vkyc_stage, ''), NULLIF(a.vkyc_status, ''), NULLIF(pad.vkyc_stage, '')) as kyc_stage,
-        CASE WHEN LOWER(TRIM(COALESCE(a.card_approval_stage, ''))) NOT IN ('', 'none', 'na', 'n/a', 'null') THEN a.card_approval_stage ELSE COALESCE(NULLIF(pad.card_approval_stage, ''), NULLIF(a.card_approval_stage, '')) END as card_approval_stage,
-        COALESCE(NULLIF(to_jsonb(a)->>'card_activation_stage', ''), NULLIF(to_jsonb(pad)->>'card_activation_stage', '')) as card_activation_stage,
-        COALESCE(NULLIF(a.decline_reason, ''), NULLIF(pad.decline_reason, '')) as decline_reason,
-        COALESCE(NULLIF(a.decline_code, ''), NULLIF(pad.decline_code, '')) as decline_code,
-        COALESCE(NULLIF(a.decline_description, ''), NULLIF(pad.decline_description, '')) as decline_description,
-        COALESCE(NULLIF(a.curing_designation, ''), NULLIF(pad.curing_designation, '')) as curing_designation,
-        COALESCE(NULLIF(a.primary_curing_designation, ''), NULLIF(pad.primary_curing_designation, ''), NULLIF(a.curing_designation, ''), NULLIF(pad.curing_designation, '')) as primary_curing_designation,
-        COALESCE(NULLIF(a.primary_decline_description, ''), NULLIF(pad.primary_decline_description, ''), NULLIF(a.decline_description, ''), NULLIF(pad.decline_description, '')) as primary_decline_description,
-        COALESCE(NULLIF(a.secondary_curing_designation, ''), NULLIF(pad.secondary_curing_designation, '')) as secondary_curing_designation,
-        COALESCE(NULLIF(a.secondary_decline_description, ''), NULLIF(pad.secondary_decline_description, '')) as secondary_decline_description,
-        COALESCE(NULLIF(a.primary_decline_code, ''), NULLIF(pad.primary_decline_code, ''), NULLIF(a.decline_code, ''), NULLIF(pad.decline_code, '')) as primary_decline_code,
-        COALESCE(NULLIF(a.secondary_decline_code, ''), NULLIF(pad.secondary_decline_code, '')) as secondary_decline_code,
-        COALESCE(NULLIF(a.curing_designation, ''), NULLIF(pad.curing_designation, '')) as cureble_type,
-        COALESCE(NULLIF(a.queryable_remark, ''), NULLIF(pad.queryable_remark, ''), 'NOT REQUIRED') as queryable_remark,
-        COALESCE(a.sales_claimed_by, pad.sales_claimed_by, '') as sales_claimed_by,
-        ${kycLinkValueSQL} as vkyc_link,
-        NULLIF(to_jsonb(a)->>'assigned_to_user_id', '') as assigned_to_user_id,
-        COALESCE(a.assigned_to_employee_id::text, pad.assigned_to_employee_id::text, '') as assigned_to_employee_id,
-        COALESCE(a.assigned_by_user_id::text, '') as assigned_by_user_id,
-        COALESCE(a.assigned_by_employee_id::text, '') as assigned_by_employee_id
-        FROM applications a
-        ${countSearchJoinSQL}
-        LEFT JOIN products p ON p.id = a.product_id
-        LEFT JOIN banks b ON b.id = COALESCE(a.bank_id, p.bank_id)
-        LEFT JOIN physical_application_details pad ON pad.application_id = a.id
+    const buildStatusCountsSQL = (direct) => `
+      SELECT ${statusBucketSQL} as bucket, COUNT(*)::int as count, COUNT(*) FILTER (WHERE ${APP_DECLINED_SQL})::int as declined_count FROM (${countInnerSelectSQL(direct)}
       ) combined
       ${effectiveCountScopeSQL}
-        AND ($2::text IS NULL OR TRUE) -- the selected status must not change the KPI numbers
-        AND ($3::uuid IS NULL OR combined.product_id = $3)
-        AND ${selectedBankFilterSQL}
-        AND ($5::text IS NULL OR (combined.app_number ILIKE $5 OR combined.customer_name ILIKE $5 OR combined.customer_mobile ILIKE $5 OR combined.bank_application_number ILIKE $5 OR combined.bank_ref_number ILIKE $5 OR combined.pan_number ILIKE $5))
-        AND ($7::text IS NULL OR combined.process_by = $7 OR combined.submitted_by::text = $7)
-        AND ($8::uuid IS NULL OR combined.operation_head_id = $8::uuid)
-        AND (
-          $9::text IS NULL OR $9::text = ''
-          OR ($9::text = 'my' AND (combined.submitted_by = $6::uuid OR (combined.partner_id = $1::uuid AND (combined.submitted_by IS NULL OR combined.submitted_by = $6::uuid))))
-          OR ($9::text = 'team' AND NOT (combined.submitted_by = $6::uuid OR (combined.partner_id = $1::uuid AND (combined.submitted_by IS NULL OR combined.submitted_by = $6::uuid))))
-        )
-        AND ($10::uuid IS NULL OR combined.submitted_by = $10::uuid OR combined.partner_id IN (SELECT id FROM partner_profiles WHERE user_id = $10::uuid OR id = $10::uuid))
-        AND (
-          $11::text IS NULL OR $11::text = '' OR $11::text = 'all'
-          OR ($11::text IN ('loc_eoc', 'LOC/EOC', 'loc-eoc', 'LOC_EOC') AND ${locEocAppSQL})
-          OR ($11::text IN ('loan_on_credit_card', 'loc', 'LOC') AND (
-            LOWER(COALESCE(combined.sub_category, '')) = 'loc'
-            OR (LOWER(COALESCE(combined.category::text, '')) = 'loc_eoc' AND LOWER(COALESCE(combined.sub_category, '')) = 'loc')
-          ))
-          OR ($11::text IN ('smart_emi', 'eoc', 'EOC') AND (
-            LOWER(COALESCE(combined.sub_category, '')) = 'eoc'
-            OR (LOWER(COALESCE(combined.category::text, '')) = 'loc_eoc' AND LOWER(COALESCE(combined.sub_category, '')) = 'eoc')
-          ))
-          OR ($11::text = 'credit_card' AND ${creditCardAppSQL})
-          OR ($11::text IN ('loan', 'loans', 'personal_loan') AND (LOWER(combined.category::text) LIKE '%loan%' OR LOWER(combined.category::text) LIKE '%personal%') AND LOWER(COALESCE(combined.category::text, '')) != 'loc_eoc' AND LOWER(COALESCE(combined.sub_category, '')) NOT IN ('loc', 'eoc'))
-          OR ($11::text = 'business_loan' AND (LOWER(combined.category::text) LIKE '%business%'))
-          OR ($11::text = 'insurance' AND (LOWER(combined.category::text) LIKE '%insurance%'))
-          OR ($11::text = 'utility' AND (LOWER(combined.category::text) LIKE '%utilit%' OR LOWER(combined.category::text) LIKE '%recharge%'))
-          OR (LOWER(combined.category::text) = LOWER($11::text))
-        )
-        AND (
-          $12::text IS NULL OR $12::text = '' OR $12::text = 'all'
-          OR combined.commission_status = $12::text
-          OR ($12::text = 'released' AND combined.commission_status IN ('released', 'credited', 'paid', 'approved', 'commission_released'))
-          OR ($12::text = 'pending' AND combined.commission_status IN ('pending', 'unpaid', 'due', 'initiated'))
-        )
-        AND ($13::timestamp IS NULL OR combined.created_at >= $13::timestamp)
-        AND ($14::timestamp IS NULL OR combined.created_at <= $14::timestamp)
-        ${countOpHeadBankFilterSQL}
-        ${salesExecFilterSQL}
-        ${panCheckerFilterSQL}
-        ${qdOperatorFilterSQL}
-        ${remarkOperatorFilterSQL}
-        ${finalStatusOperatorFilterSQL}
-        ${cardActivationFilterSQL}
-        ${querableOperatorFilterSQL}
-        ${curableOperatorFilterSQL}
-        ${kycOperatorFilterSQL}
+        AND ($2::text IS NULL OR TRUE) -- the selected status must not change the KPI numbers${countFiltersSQL}${direct ? bankPrefilterSQL : ''}
       GROUP BY 1
     `;
 
@@ -2947,15 +3085,89 @@ const listApplications = async (req, res, next) => {
     // Fast-path: For dashboard recent widgets (limit <= 5 with no status/search filters), bypass expensive global status scan
     const isSmallDashboardPreview = limit <= 5 && !validStatus && !validSearch && !validFromDate && !validToDate;
 
-    const listTask = query(listQuerySQL, queryParams);
-    const statusTask = isSmallDashboardPreview
-      ? Promise.resolve({ rows: [] })
-      : query(statusCountsSQL, countQueryParams);
-    const countTask = (isStatusFiltered || isSmallDashboardPreview)
-      ? query(countQuerySQL, countQueryParams)
-      : Promise.resolve(null);
+    // ── Page-independent count cache ──
+    // Status counts and the total do not depend on page/limit (status counts not on status either), so
+    // they are cached separately and reused while paging. Same scope as the list cache (role + user +
+    // designation + every filter, plus the curing team), same TTL, cleared by invalidateApplicationsCache
+    // (the keys start with "app_list:"). Exports always count fresh.
+    const countsCacheKeyBase = `${buildApplicationListCacheKey(req, {
+      page: 1,
+      limit: 25,
+      status: '',
+      partner_id: validPartnerId,
+      product_id: validProductId,
+      search,
+      bank_id: validBankId,
+      process_by: validProcessBy,
+      operation_head_id: validOpHeadId,
+      member_id: validMemberId,
+      category: validCategory,
+      commission_status: validCommissionStatus,
+      from_date: validFromDate,
+      to_date: validToDate,
+      scope: validScope
+    })}:counts:${activeCurableTeam || '-'}`;
+    const statusCountsCacheKey = `${countsCacheKeyBase}:status`;
+    const totalCountCacheKey = `${countsCacheKeyBase}:total:${encodeURIComponent(validStatus || '')}`;
 
-    const [listResult, statusResult, countResult] = await Promise.all([listTask, statusTask, countTask]);
+    const needsStatusCounts = !isSmallDashboardPreview;
+    const needsTotalCount = isStatusFiltered || isSmallDashboardPreview;
+    const [cachedStatusCounts, cachedTotalCount] = isExportRequest
+      ? [null, null]
+      : await Promise.all([
+        needsStatusCounts ? getCachedApplicationList(statusCountsCacheKey) : null,
+        needsTotalCount ? getCachedApplicationList(totalCountCacheKey) : null
+      ]);
+    const statusCountsFromCache = Array.isArray(cachedStatusCounts?.rows);
+    const totalCountFromCache = cachedTotalCount && cachedTotalCount.count !== undefined;
+
+    const runListQueries = (optimized) => {
+      const listTask = query(optimized ? optimizedListQuerySQL : legacyListQuerySQL, queryParams);
+      const statusTask = !needsStatusCounts
+        ? Promise.resolve({ rows: [] })
+        : statusCountsFromCache
+          ? Promise.resolve({ rows: cachedStatusCounts.rows })
+          : query(buildStatusCountsSQL(optimized), countQueryParams);
+      const countTask = !needsTotalCount
+        ? Promise.resolve(null)
+        : totalCountFromCache
+          ? Promise.resolve({ rows: [{ count: cachedTotalCount.count }] })
+          : query(buildCountQuerySQL(optimized), countQueryParams);
+      return Promise.all([listTask, statusTask, countTask]);
+    };
+
+    let listQueryResults;
+    if (Date.now() >= optimizedListSqlDisabledUntil) {
+      try {
+        listQueryResults = await runListQueries(true);
+      } catch (optimizedErr) {
+        if (!LIST_SQL_FALLBACK_CODES.has(optimizedErr.code)) throw optimizedErr;
+        // This database cannot run the optimized SQL (missing column / old PostgreSQL): use the legacy SQL,
+        // and keep using it for a while instead of failing first on every request.
+        optimizedListSqlDisabledUntil = Date.now() + OPTIMIZED_LIST_SQL_RETRY_MS;
+        logger.warn('[Applications List] Optimized query unavailable, using legacy query', {
+          requestId: correlationId,
+          code: optimizedErr.code,
+          errorMessage: optimizedErr.message
+        });
+      }
+    }
+    if (!listQueryResults) listQueryResults = await runListQueries(false);
+
+    const [listResult, statusResult, countResult] = listQueryResults;
+
+    if (!isExportRequest) {
+      const countCacheWrites = [];
+      if (needsStatusCounts && !statusCountsFromCache) {
+        countCacheWrites.push(setCachedApplicationList(statusCountsCacheKey, { rows: statusResult.rows }, DEFAULT_APPLICATIONS_CACHE_TTL));
+      }
+      if (needsTotalCount && !totalCountFromCache && countResult) {
+        countCacheWrites.push(setCachedApplicationList(totalCountCacheKey, { count: countResult.rows[0]?.count ?? 0 }, DEFAULT_APPLICATIONS_CACHE_TTL));
+      }
+      await Promise.all(countCacheWrites).catch(cacheErr => {
+        logger.warn('[AppCache] Failed to store application counts in cache:', cacheErr.message);
+      });
+    }
 
     const rows = listResult.rows;
     // SBI bank-dump data is internal: never sent to external partners.
