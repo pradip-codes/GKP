@@ -10,7 +10,7 @@ import {
   getAndClearPendingDestination,
   clearPendingDestination,
 } from '../services/deeplink.service';
-import { registerPushNotifications } from '../services/pushNotification';
+import { registerPushNotifications, unregisterPushNotifications } from '../services/pushNotification';
 
 interface AuthContextType {
   user: UserProfile | null;
@@ -117,6 +117,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const logout = async () => {
     disconnectMessengerSocket();
     await clearPendingDestination();
+    // While still signed in: stop pushes to this phone for the user who is leaving.
+    await unregisterPushNotifications();
     await logoutSession();
     setApiUser(null);
     setToken(null);

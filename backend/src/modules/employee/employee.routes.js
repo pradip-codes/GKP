@@ -1675,13 +1675,20 @@ router.get('/team', async (req, res, next) => {
              COALESCE(
                jsonb_agg(
                  jsonb_build_object(
+                   'commitment_id', c.id,
                    'bank_name', c.bank_name,
                    'process_type', c.task_category,
                    'process_detail', c.task_description,
+                   'task_description', c.task_description,
                    'total_tasks', c.committed_count,
                    'completed_tasks', COALESCE(lp.completed_count, 0),
                    'extra_tasks', GREATEST(COALESCE(lp.completed_count, 0) - c.committed_count, 0),
-                   'checkpoint', lp.checkpoint
+                   'checkpoint', lp.checkpoint,
+                   -- Department-wise payloads (schema-safe: NULL / {} when unmigrated)
+                   'department', NULLIF(TRIM(to_jsonb(c)->>'department'), ''),
+                   'commitment_data', COALESCE(to_jsonb(c)->'commitment_data', '{}'::jsonb),
+                   'progress_data', COALESCE(lp.progress_data, '{}'::jsonb),
+                   'checkpoints', COALESCE(cps.checkpoints, '{}'::jsonb)
                  )
                  ORDER BY c.created_at
                ),
@@ -1691,13 +1698,28 @@ router.get('/team', async (req, res, next) => {
            LEFT JOIN LATERAL (
              SELECT
                p.completed_count,
-               p.checkpoint
+               p.checkpoint,
+               to_jsonb(p)->'progress_data' AS progress_data
              FROM employee_task_progress p
              WHERE p.commitment_id = c.id
                AND p.task_date = $1::date
              ORDER BY p.submitted_at DESC
              LIMIT 1
            ) lp ON true
+           -- Every checkpoint snapshot (12PM / 4PM / 6PM / CHECKOUT) for this commitment
+           LEFT JOIN LATERAL (
+             SELECT jsonb_object_agg(
+                      UPPER(p2.checkpoint),
+                      jsonb_build_object(
+                        'completed_count', p2.completed_count,
+                        'progress_data', COALESCE(to_jsonb(p2)->'progress_data', '{}'::jsonb),
+                        'submitted_at', p2.submitted_at
+                      )
+                    ) AS checkpoints
+             FROM employee_task_progress p2
+             WHERE p2.commitment_id = c.id
+               AND p2.task_date = $1::date
+           ) cps ON true
            WHERE c.task_date = $1::date
              AND c.employee_id = ANY($2::uuid[])
            GROUP BY c.employee_id`,
@@ -1715,13 +1737,33 @@ router.get('/team', async (req, res, next) => {
 
       return members.map(member => {
         const progress = progressMap.get(String(member.id));
+        const details = Array.isArray(progress?.updated_task_details)
+          ? progress.updated_task_details
+          : [];
+
+        // Employee-level checkpoint totals (sum of every commitment's
+        // cumulative completed_count submitted at that checkpoint).
+        const checkpointTotals = {};
+        for (const cp of ['12PM', '4PM', '6PM', 'CHECKOUT']) {
+          const submitted = details.filter(d => d?.checkpoints && d.checkpoints[cp]);
+          checkpointTotals[cp] = submitted.length
+            ? submitted.reduce((sum, d) => sum + (Number(d.checkpoints[cp].completed_count) || 0), 0)
+            : null;
+        }
+
+        const commitmentDepartments = [...new Set(
+          details.map(d => d?.department).filter(Boolean)
+        )];
 
         return {
           ...member,
+          department: member.department || commitmentDepartments[0] || null,
+          commitment_departments: commitmentDepartments,
+          checkpoint_totals: checkpointTotals,
           updated_total_tasks: Number(progress?.updated_total_tasks || 0),
           updated_completed_tasks: Number(progress?.updated_completed_tasks || 0),
           updated_extra_tasks: Number(progress?.updated_extra_tasks || 0),
-          updated_task_details: progress?.updated_task_details || []
+          updated_task_details: details
         };
       });
     };
@@ -1732,7 +1774,11 @@ router.get('/team', async (req, res, next) => {
     // and Sub Admins always receive the organization-wide overview.
     // --------------------------------------------------
     if (isSuperAdmin) {
-      const { rows: organizationRows } = await query(
+      // Schema-tolerant: columns added by boot migrations (branch_office,
+      // branch_head_id, senior_manager_id) are read via to_jsonb() so a
+      // missing column yields NULL instead of a SQL error. users.role is the
+      // user_role ENUM, so it must be cast to text before UPPER().
+      const organizationSql =
         `WITH selected_day AS (
           SELECT $1::date AS report_date
         ),
@@ -1740,8 +1786,8 @@ router.get('/team', async (req, res, next) => {
           SELECT DISTINCT ON (h.employee_id)
             h.employee_id,
             h.hierarchy_level,
-            h.branch_head_id,
-            h.senior_manager_id,
+            NULLIF(to_jsonb(h)->>'branch_head_id', '')::uuid AS branch_head_id,
+            NULLIF(to_jsonb(h)->>'senior_manager_id', '')::uuid AS senior_manager_id,
             h.manager_id,
             h.team_leader_id
           FROM employee_hierarchy h
@@ -1779,9 +1825,13 @@ router.get('/team', async (req, res, next) => {
             e.designation,
             e.mobile_number,
             COALESCE(
-              NULLIF(TRIM(e.branch_office), ''),
-              NULLIF(TRIM(c.branch_office), '')
+              NULLIF(TRIM(to_jsonb(e)->>'branch_office'), ''),
+              NULLIF(TRIM(to_jsonb(c)->>'branch_office'), '')
             ) AS branch_code,
+            COALESCE(
+              NULLIF(TRIM(to_jsonb(e)->>'department'), ''),
+              NULLIF(TRIM(to_jsonb(u)->>'department'), '')
+            ) AS department,
             CASE REPLACE(COALESCE(
               NULLIF(UPPER(TRIM(h.hierarchy_level)), ''),
               CASE
@@ -1820,7 +1870,7 @@ router.get('/team', async (req, res, next) => {
             OR UPPER(COALESCE(e.activation_status, '')) IN ('APPROVED', 'ACTIVE')
           )
             AND UPPER(COALESCE(e.employee_status, '')) NOT IN ('TERMINATED', 'INACTIVE', 'SUSPENDED', 'RESIGNED', 'REJECTED')
-            AND (u.role IS NULL OR UPPER(u.role) = 'EMPLOYEE' OR h.employee_id IS NOT NULL)
+            AND (u.role IS NULL OR UPPER(u.role::text) = 'EMPLOYEE' OR h.employee_id IS NOT NULL)
             AND COALESCE(e.designation, '') NOT ILIKE '%HR%'
             AND COALESCE(e.designation, '') NOT ILIKE '%Human Resource%'
         )
@@ -1832,6 +1882,7 @@ router.get('/team', async (req, res, next) => {
           e.designation,
           e.mobile_number,
           e.branch_code,
+          e.department,
           e.hierarchy_level,
           e.branch_head_id,
           e.senior_manager_id,
@@ -1854,9 +1905,56 @@ router.get('/team', async (req, res, next) => {
             WHEN 'TC' THEN 5
             ELSE 6
           END,
-          e.full_name ASC`,
-        [selectedDate]
-      );
+          e.full_name ASC`;
+
+      // Never 500 the overview: on any SQL failure fall back to a minimal
+      // base-schema query (employees + that day's attendance) and flag it.
+      let organizationRows = [];
+      let degraded = false;
+      try {
+        ({ rows: organizationRows } = await query(organizationSql, [selectedDate]));
+      } catch (orgErr) {
+        degraded = true;
+        logger.error('Super Admin team overview query failed; using fallback', {
+          message: orgErr.message,
+          code: orgErr.code
+        });
+        try {
+          ({ rows: organizationRows } = await query(
+            `SELECT
+               e.id,
+               e.full_name,
+               e.employee_id,
+               e.employee_id AS employee_code,
+               e.designation,
+               e.mobile_number,
+               NULL::text AS branch_code,
+               NULLIF(TRIM(e.department), '') AS department,
+               NULL::text AS hierarchy_level,
+               NULL::uuid AS branch_head_id,
+               NULL::uuid AS senior_manager_id,
+               NULL::uuid AS manager_id,
+               NULL::uuid AS team_leader_id,
+               COALESCE(a.status, 'NOT_MARKED') AS attendance_status,
+               a.check_in_time,
+               a.check_out_time,
+               0 AS assigned_tasks,
+               0 AS completed_tasks
+             FROM employees e
+             LEFT JOIN employee_attendance a
+               ON a.employee_id = e.id AND a.attendance_date = $1::date
+             WHERE UPPER(COALESCE(e.employee_status, 'ACTIVE')) = 'ACTIVE'
+             ORDER BY e.full_name ASC`,
+            [selectedDate]
+          ));
+        } catch (fallbackErr) {
+          logger.error('Super Admin team overview fallback query failed', {
+            message: fallbackErr.message,
+            code: fallbackErr.code
+          });
+          organizationRows = [];
+        }
+      }
 
       const enrichedOrganizationRows =
         await attachUpdatedTaskProgress(organizationRows);
@@ -1866,7 +1964,8 @@ router.get('/team', async (req, res, next) => {
         is_super_admin_view: true,
         designation: req.user?.role || 'Super Admin',
         today: selectedDate,
-        organization_team: enrichedOrganizationRows
+        organization_team: enrichedOrganizationRows,
+        ...(degraded ? { degraded: true } : {})
       });
     }
 
@@ -1938,6 +2037,7 @@ router.get('/team', async (req, res, next) => {
              e.employee_id AS employee_code,
              e.designation,
              e.mobile_number,
+             NULLIF(TRIM(to_jsonb(e)->>'department'), '') AS department,
              m.hierarchy_level,
              m.depth,
              m.branch_head_id,

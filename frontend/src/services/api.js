@@ -74,6 +74,28 @@ export async function refreshAccessToken() {
   throw new Error(response.data?.message || 'Refresh returned unsuccessful response');
 }
 
+// Single shared refresh: concurrent callers (proactive pre-request refresh
+// and the 401 retry path) await one /auth/refresh call, so the rotating
+// refresh token is never spent twice.
+let refreshInFlight = null;
+function refreshAccessTokenOnce() {
+  if (!refreshInFlight) {
+    refreshInFlight = refreshAccessToken().finally(() => { refreshInFlight = null; });
+  }
+  return refreshInFlight;
+}
+
+// True when the stored JWT's exp claim has already passed (10s skew).
+// Unverified decode — used only to avoid sending a known-expired token.
+function isAccessTokenExpired(token) {
+  try {
+    const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+    return typeof payload?.exp === 'number' && payload.exp * 1000 <= Date.now() + 10000;
+  } catch {
+    return false;
+  }
+}
+
 export function getAccessToken() {
   if (!inMemoryAccessToken && typeof window !== 'undefined') {
     try { inMemoryAccessToken = localStorage.getItem('token'); } catch (e) {}
@@ -109,7 +131,7 @@ const getTokenRole = () => {
 };
 
 // ── Request: attach access token ──────────────────────────────────────────────
-api.interceptors.request.use((config) => {
+api.interceptors.request.use(async (config) => {
   if (
     SUB_ADMIN_EXPORT_PATH_RE.test(config.url || '') &&
     !SUB_ADMIN_EXPORT_ALLOWED_RE.test(config.url || '') &&
@@ -139,7 +161,16 @@ api.interceptors.request.use((config) => {
     activeRequests++;
     showLoader();
   }
-  const token = getAccessToken();
+  let token = getAccessToken();
+  // Refresh a known-expired token BEFORE sending, instead of letting the
+  // request (e.g. 60s notification / messenger polls) fail with a 401 that
+  // the browser logs to the console. On refresh failure, fall through: the
+  // 401 handler below keeps its existing behaviour.
+  if (token && !(config.url || '').includes('/auth/') && isAccessTokenExpired(token)) {
+    try {
+      token = await refreshAccessTokenOnce();
+    } catch { /* handled by the 401 path */ }
+  }
   if (token) config.headers.Authorization = `Bearer ${token}`;
   return config;
 }, (err) => {
@@ -256,7 +287,7 @@ api.interceptors.response.use(
       isRefreshing = true;
 
       try {
-        const newToken = await refreshAccessToken();
+        const newToken = await refreshAccessTokenOnce();
         originalRequest.headers['Authorization'] = 'Bearer ' + newToken;
         processQueue(null, newToken);
         isRefreshing = false;

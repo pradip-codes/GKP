@@ -106,26 +106,33 @@ const SuperAdminLayout = () => {
 
   useEffect(() => {
     if (!user) return;
-    fetchNotifications();
+    let eventSource = null;
+    let disposed = false;
 
-    const eventSource = new EventSource(`${getApiV1Url()}/notifications/stream?token=${getAccessToken()}`);
-    eventSource.onmessage = (event) => {
-      try {
-        const message = JSON.parse(event.data);
-        if (message.type === 'notification') {
-          setNotifications(prev => [message.data, ...prev.slice(0, 4)]);
-          setUnreadCount(message.unread_count);
-        } else if (message.type === 'announcement') {
-          alert(`📢 Announcement: ${message.data.title}\n\n${message.data.description}`);
+    // Open the SSE stream only after the first fetch: the api interceptor
+    // refreshes an expired access token there, so the stream's ?token= is
+    // fresh and does not 401 on load.
+    fetchNotifications().finally(() => {
+      if (disposed) return;
+      eventSource = new EventSource(`${getApiV1Url()}/notifications/stream?token=${getAccessToken()}`);
+      eventSource.onmessage = (event) => {
+        try {
+          const message = JSON.parse(event.data);
+          if (message.type === 'notification') {
+            setNotifications(prev => [message.data, ...prev.slice(0, 4)]);
+            setUnreadCount(message.unread_count);
+          } else if (message.type === 'announcement') {
+            alert(`📢 Announcement: ${message.data.title}\n\n${message.data.description}`);
+          }
+        } catch (err) {
+          console.error('SSE Message parsing failed', err);
         }
-      } catch (err) {
-        console.error('SSE Message parsing failed', err);
-      }
-    };
+      };
 
-    eventSource.onerror = (err) => {
-      eventSource.close();
-    };
+      eventSource.onerror = () => {
+        eventSource.close();
+      };
+    });
 
     const handleUnreadUpdate = () => {
       fetchNotifications();
@@ -159,7 +166,8 @@ const SuperAdminLayout = () => {
     }
 
     return () => {
-      eventSource.close();
+      disposed = true;
+      if (eventSource) eventSource.close();
       window.removeEventListener('messenger:unread_updated', handleUnreadUpdate);
       clearInterval(interval);
       if (socket) {

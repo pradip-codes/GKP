@@ -8169,7 +8169,7 @@ const getAssignableEmployees = async (req, res, next) => {
           'ADMINISTRATIVE SALES OPERATOR', 'ADMINISTRATIVE_SALES_OPERATOR',
           'SALES EXECUTIVE', 'SALES_EXECUTIVE'
         )
-        OR UPPER(COALESCE(u.role, '')) IN (
+        OR UPPER(COALESCE(u.role::text, '')) IN (
           'ADMINISTRATIVE SALES EXECUTIVE', 'ADMINISTRATIVE_SALES_EXECUTIVE',
           'ADMINISTRATIVE SALES OPERATOR', 'ADMINISTRATIVE_SALES_OPERATOR'
         )
