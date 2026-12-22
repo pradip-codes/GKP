@@ -30,6 +30,7 @@ import {
 } from '../../services/employee.service';
 import { getTodayAttendance, AttendanceRecord } from '../../services/attendance.service';
 import apiClient from '../../services/api';
+import ContestAnnouncementModal from '../../components/ContestAnnouncementModal';
 import i18n from '../../i18n';
 import { useTranslation } from 'react-i18next';
 
@@ -488,6 +489,9 @@ export default function EmployeeDashboardScreen() {
   }
 
   return (
+    <>
+    {/* Mandatory contest announcement (website parity) — blocks the dashboard until confirmed */}
+    {String(user?.role || '').toUpperCase() === 'EMPLOYEE' && <ContestAnnouncementModal />}
     <ScrollView
       style={styles.container}
       contentContainerStyle={styles.content}
@@ -844,6 +848,7 @@ export default function EmployeeDashboardScreen() {
         </TouchableOpacity>
       </View>
     </ScrollView>
+    </>
   );
 }
 

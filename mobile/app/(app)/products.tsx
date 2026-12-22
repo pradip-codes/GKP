@@ -31,6 +31,7 @@ import { typography } from '../../theme/typography';
 import { spacing } from '../../theme/spacing';
 import i18n from '../../i18n';
 import { useTranslation } from 'react-i18next';
+import { getDisplayPayoutValue } from '../../utils/employeeIncentive';
 
 // Mirrors the website PartnerProducts category grouping (loc_eoc variants → loan_on_credit_card)
 const CATEGORY_GROUPS: Record<string, string> = {
@@ -120,6 +121,9 @@ export default function ProductsScreen() {
 
   const isEmployee = user?.role === 'TEAM_MEMBER' || user?.role === 'EMPLOYEE';
   const isPartnerPanel = user?.role === 'PARTNER' || user?.role === 'TEAM_MEMBER';
+  // Employees see a flat ₹200 incentive on credit card / co-brand card products (website parity)
+  const isEmployeeView = user?.role === 'EMPLOYEE';
+  const payoutOf = useCallback((p: any) => getDisplayPayoutValue(p, isEmployeeView, getPayout(p)), [isEmployeeView]);
 
   const loadProducts = useCallback(async (isRefresh = false) => {
     try {
@@ -188,12 +192,12 @@ export default function ProductsScreen() {
     });
 
     if (sortBy === 'payout') {
-      list = [...list].sort((a, b) => getPayout(b) - getPayout(a));
+      list = [...list].sort((a, b) => payoutOf(b) - payoutOf(a));
     } else if (sortBy === 'name') {
       list = [...list].sort((a, b) => getName(a).localeCompare(getName(b)));
     }
     return list;
-  }, [products, search, activeCategory, activeBank, sortBy]);
+  }, [products, search, activeCategory, activeBank, sortBy, payoutOf]);
 
   const handleShareProduct = async (item: any) => {
     try {
@@ -233,7 +237,7 @@ export default function ProductsScreen() {
   const renderProductCard = ({ item }: { item: any }) => {
     const pId = String(item.id || item.product_id || '');
     const name = getName(item);
-    const payout = getPayout(item);
+    const payout = payoutOf(item);
     const imgUri = getImage(item);
     const features = getFeatures(item).slice(0, 3);
     const isComparing = compareIds.includes(pId);
@@ -558,7 +562,7 @@ export default function ProductsScreen() {
                   <Text style={[styles.compareCellLabel, { color: colors.textLight }]}>{i18n.t('products.payout','Payout')} </Text>
                   {compareProducts.map((p) => (
                     <Text key={String(p.id)} style={[styles.compareCell, styles.compareCellValue, { color: '#059669' }]}>
-                      ₹{getPayout(p).toLocaleString('en-IN')}
+                      ₹{payoutOf(p).toLocaleString('en-IN')}
                     </Text>
                   ))}
                 </View>

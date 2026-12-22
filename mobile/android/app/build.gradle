@@ -2,6 +2,20 @@ apply plugin: "com.android.application"
 apply plugin: "org.jetbrains.kotlin.android"
 apply plugin: "com.facebook.react"
 
+// Firebase Cloud Messaging: the Firebase config lives at mobile/google-services.json (or here in
+// android/app/). The plugin is applied only when the file exists, so builds without it still work
+// (push is then skipped at runtime).
+def googleServicesRoot = file("../../google-services.json")
+def googleServicesApp = file("google-services.json")
+if (!googleServicesApp.exists() && googleServicesRoot.exists()) {
+    copy { from googleServicesRoot; into projectDir }
+}
+if (googleServicesApp.exists() || googleServicesRoot.exists()) {
+    apply plugin: "com.google.gms.google-services"
+} else {
+    logger.warn("google-services.json not found: Firebase push notifications are disabled in this build.")
+}
+
 def projectRoot = rootDir.getAbsoluteFile().getParentFile().getAbsolutePath()
 
 /**

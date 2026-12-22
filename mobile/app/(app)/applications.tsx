@@ -347,7 +347,7 @@ export default function ApplicationsScreen() {
       } catch {
         records = [...applications];
       }
-      const { csv, filename, filteredCount } = buildApplicationsExportCsv(records, {
+      const { csv, filename, filteredCount, emptyMessage } = buildApplicationsExportCsv(records, {
         user,
         period: expPeriod,
         fromDate: from,
@@ -356,7 +356,7 @@ export default function ApplicationsScreen() {
         bankFilter: expBank,
       });
       if (filteredCount === 0 || !csv) {
-        Alert.alert('No Applications', 'No matching applications found for the selected period and filters.');
+        Alert.alert('No Applications', emptyMessage || 'No matching applications found for the selected period and filters.');
         return;
       }
       setShowExportModal(false);
@@ -574,8 +574,8 @@ export default function ApplicationsScreen() {
   // Website parity: KPI funnel cards (clickable filters)
   const kpis = [
     { label: 'Total Leads', val: stats?.total ?? stats?.total_applications ?? total, color: themeColor, commKey: '', statusKey: '' },
-    { label: 'Commission Pending', val: stats?.commission_pending ?? stats?.pending_commission ?? applications.filter(a => ['pending', 'unpaid', 'initiated', 'due'].includes(String(a.commission_status || '').toLowerCase())).length, color: '#F59E0B', commKey: 'pending', statusKey: '' },
-    { label: 'Commission Received', val: stats?.commission_received ?? stats?.commission_approved ?? stats?.commission_released ?? applications.filter(a => ['released', 'paid', 'received', 'credited', 'commission_released', 'commission_received'].includes(String(a.commission_status || '').toLowerCase())).length, color: '#06B6D4', commKey: 'credited', statusKey: '' },
+    { label: isEmployeeRole ? 'Incentive Pending' : 'Commission Pending', val: stats?.commission_pending ?? stats?.pending_commission ?? applications.filter(a => ['pending', 'unpaid', 'initiated', 'due'].includes(String(a.commission_status || '').toLowerCase())).length, color: '#F59E0B', commKey: 'pending', statusKey: '' },
+    { label: isEmployeeRole ? 'Incentive Received' : 'Commission Received', val: stats?.commission_received ?? stats?.commission_approved ?? stats?.commission_released ?? applications.filter(a => ['released', 'paid', 'received', 'credited', 'commission_released', 'commission_received'].includes(String(a.commission_status || '').toLowerCase())).length, color: '#06B6D4', commKey: 'credited', statusKey: '' },
     { label: 'Rejected', val: stats?.rejected ?? applications.filter(a => String(a.status || '').toLowerCase() === 'rejected').length, color: '#EF4444', commKey: '', statusKey: 'rejected' },
   ];
   const kpiActive = (k: any) => k.commKey ? commFilter === k.commKey : (statusFilter === k.statusKey && !commFilter);
@@ -663,7 +663,7 @@ export default function ApplicationsScreen() {
             <Text style={{ fontSize: 11, fontWeight: '700', color: item.final_status ? '#D97706' : C.textLight }} numberOfLines={1}>{item.final_status || '—'}</Text>
           </View>
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={{ fontSize: 9, fontWeight: '800', color: C.textLight, textTransform: 'uppercase', letterSpacing: 0.4 }}>Commission</Text>
+            <Text style={{ fontSize: 9, fontWeight: '800', color: C.textLight, textTransform: 'uppercase', letterSpacing: 0.4 }}>{isEmployeeRole ? 'Incentive' : 'Commission'}</Text>
             <Text style={{ fontSize: 11, fontWeight: '800', color: Number(item.commission_amount) > 0 ? '#059669' : C.textLight }} numberOfLines={1}>{inr(item.commission_amount)}</Text>
             {!!item.commission_status && <Text style={{ fontSize: 9, color: C.textLight }} numberOfLines={1}>{item.commission_status}</Text>}
           </View>
@@ -834,17 +834,17 @@ export default function ApplicationsScreen() {
             <TouchableOpacity
               onPress={() => {
                 const opts = [
-                  { id: '', label: 'All Commissions' },
+                  { id: '', label: isEmployeeRole ? 'All Incentives' : 'All Commissions' },
                   { id: 'pending', label: 'Pending' },
                   { id: 'credited', label: 'Released' },
                 ];
                 setPickerSearch('');
-                setPicker({ kind: 'comm', title: 'Select Commission', options: opts, value: commFilter, onPick: (id) => { setCommFilter(id); setPicker(null); } });
+                setPicker({ kind: 'comm', title: isEmployeeRole ? 'Select Incentive' : 'Select Commission', options: opts, value: commFilter, onPick: (id) => { setCommFilter(id); setPicker(null); } });
               }}
               style={{ flex: 1, minWidth: 110, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 10, paddingVertical: 9, borderRadius: 10, borderWidth: 1.5, borderColor: commFilter ? themeColor : C.border, backgroundColor: isDark ? '#0F172A' : '#F8FAFC' }}
             >
               <Text style={{ fontSize: 12, fontWeight: '700', color: commFilter ? themeColor : C.text, flex: 1 }} numberOfLines={1}>
-                {commFilter === 'credited' ? 'Released' : commFilter === 'pending' ? 'Pending' : 'All Commissions'}
+                {commFilter === 'credited' ? 'Released' : commFilter === 'pending' ? 'Pending' : isEmployeeRole ? 'All Incentives' : 'All Commissions'}
               </Text>
               <Icon name="chevron-down" size={14} color={C.textLight} />
             </TouchableOpacity>
@@ -994,7 +994,7 @@ export default function ApplicationsScreen() {
                   {STATUSES.map(s => chip(s ? s.replace(/_/g, ' ') : 'All', tmpStatus === s, () => setTmpStatus(s)))}
                 </View>
 
-                <Text style={{ fontSize: 12, fontWeight: '700', color: C.text, marginBottom: 6 }}>Commission</Text>
+                <Text style={{ fontSize: 12, fontWeight: '700', color: C.text, marginBottom: 6 }}>{isEmployeeRole ? 'Incentive' : 'Commission'}</Text>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: 12 }}>
                   {COMM_STATUSES.map(s => chip(s === 'credited' ? 'Released' : (s ? s.replace(/_/g, ' ') : 'All'), tmpComm === s, () => setTmpComm(s), '#7C3AED'))}
                 </View>

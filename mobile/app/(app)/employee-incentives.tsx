@@ -194,7 +194,18 @@ function MonthlyReport({ isDark, cardBg, bgSecondary, borderCol, colors, isTable
                   </View>
                 </View>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14 }}>
-                  <View><Text style={[styles.miniLabel, { color: colors.textMid }]}>{i18n.t('employee_incentives.monthly_target','MONTHLY TARGET')} </Text><Text style={{ fontSize: 13, fontWeight: '800', color: colors.text }}>{bm.is_department && bm.target_count > 0 ? `${bm.target_count} Cards` : 'No Target'}</Text></View>
+                  <View><Text style={[styles.miniLabel, { color: colors.textMid }]}>{i18n.t('employee_incentives.monthly_target','MONTHLY TARGET')} </Text><Text style={{ fontSize: 13, fontWeight: '800', color: colors.text }}>{bm.is_department && bm.rule_source && bm.target_count > 0 ? `${bm.target_count} Cards` : 'No Target'}</Text></View>
+                  <View><Text style={[styles.miniLabel, { color: colors.textMid }]}>TARGET STATUS</Text>{(() => {
+                    // Website renderTargetBadge parity: no matched rule → immediate; else achieved / pending
+                    const noTarget = !bm.is_department || !bm.rule_source;
+                    const tone = noTarget || bm.target_achieved ? '#10B981' : '#F59E0B';
+                    const label = noTarget
+                      ? '⚡ Immediate (No Target)'
+                      : bm.target_achieved
+                      ? `✓ Target Achieved (${bm.app_file_yes_cards_count}/${bm.target_count})`
+                      : `⏳ Target Pending (${bm.app_file_yes_cards_count}/${bm.target_count})`;
+                    return <Text style={{ fontSize: 12, fontWeight: '800', color: tone }}>{label}</Text>;
+                  })()}</View>
                   <View><Text style={[styles.miniLabel, { color: colors.textMid }]}>{i18n.t('employee_incentives.approved_cards','APPROVED CARDS')} </Text><Text style={{ fontSize: 13, fontWeight: '900', color: bm.app_file_yes_cards_count > 0 ? '#10B981' : colors.textMid }}>{bm.app_file_yes_cards_count} Approved{bm.approved_cards_count > bm.app_file_yes_cards_count ? ` (+${bm.approved_cards_count - bm.app_file_yes_cards_count} pending)` : ''}</Text></View>
                   <View><Text style={[styles.miniLabel, { color: colors.textMid }]}>{i18n.t('employee_incentives.incentive_rate','INCENTIVE RATE')} </Text><Text style={{ fontSize: 13, fontWeight: '800', color: ACCENT }}>{bm.is_department ? (bm.bonus_per_card > 0 ? `${inr(bm.bonus_per_card)} / Card` : 'Rate Not Configured') : 'Standard Product Rate'}</Text></View>
                   <View><Text style={[styles.miniLabel, { color: colors.textMid }]}>{i18n.t('employee_incentives.earned','EARNED')} </Text><Text style={{ fontSize: 14, fontWeight: '900', color: '#10B981' }}>{inr(bm.earned_incentive)}{bm.held_incentive > 0 ? `  (Held: ${inr(bm.held_incentive)})` : ''}</Text></View>
@@ -218,7 +229,7 @@ function MonthlyReport({ isDark, cardBg, bgSecondary, borderCol, colors, isTable
                 <View key={app.id || i} style={{ padding: 12, borderBottomWidth: i < applications.length - 1 ? 1 : 0, borderBottomColor: borderCol, gap: 6 }}>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                     <Text style={{ fontSize: 13, fontWeight: '800', color: ACCENT }}>{app.app_number || 'N/A'}</Text>
-                    <Text style={{ fontSize: 13.5, fontWeight: '900', color: Number(app.tx_amount) > 0 ? '#10B981' : colors.textMid }}>{inr(app.tx_amount || 0)}</Text>
+                    <Text style={{ fontSize: 13.5, fontWeight: '900', color: Number(app.tx_amount) > 0 ? '#10B981' : (app.approval_sequence && app.approval_sequence <= (app.bank_target || 0) ? '#3B82F6' : colors.textMid) }}>{inr(app.tx_amount || 0)}</Text>
                   </View>
                   <Text style={{ fontSize: 13, fontWeight: '800', color: colors.text }}>{app.customer_name || 'Customer'} <Text style={{ fontSize: 11, fontWeight: '600', color: colors.textMid }}>{app.customer_mobile || ''}</Text></Text>
                   <Text style={{ fontSize: 12, color: colors.text }}>{app.product_name} <Text style={{ color: colors.textMid }}>{app.bank_name}</Text></Text>
@@ -229,11 +240,16 @@ function MonthlyReport({ isDark, cardBg, bgSecondary, borderCol, colors, isTable
                     <View style={{ backgroundColor: isFileYes ? '#10B98115' : '#F59E0B15', borderWidth: 1, borderColor: isFileYes ? '#10B98130' : '#F59E0B30', borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3 }}>
                       <Text style={{ fontSize: 10, fontWeight: '800', color: isFileYes ? '#10B981' : '#F59E0B' }}>App File: {isFileYes ? 'YES' : (app.app_file_generated || 'NO')}</Text>
                     </View>
-                    {!!app.approval_sequence && (
-                      <View style={{ backgroundColor: app.approval_sequence <= (app.bank_target || 0) ? '#04785715' : '#10B98115', borderWidth: 1, borderColor: app.approval_sequence <= (app.bank_target || 0) ? '#04785730' : '#10B98130', borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3 }}>
-                        <Text style={{ fontSize: 10, fontWeight: '800', color: app.approval_sequence <= (app.bank_target || 0) ? '#047857' : '#10B981' }}>#{app.approval_sequence}{app.bank_target > 0 ? (app.approval_sequence <= app.bank_target ? ` (Quota ${app.approval_sequence}/${app.bank_target})` : ' (Eligible)') : ''}</Text>
-                      </View>
-                    )}
+                    {!!app.approval_sequence && (() => {
+                      // Blue: card within the monthly target (₹0). Green: paid card above the target.
+                      const isTargetCard = app.approval_sequence <= (app.bank_target || 0);
+                      const badgeColor = isTargetCard ? '#3B82F6' : '#10B981';
+                      return (
+                        <View style={{ backgroundColor: `${badgeColor}15`, borderWidth: 1, borderColor: `${badgeColor}30`, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3 }}>
+                          <Text style={{ fontSize: 10, fontWeight: '800', color: badgeColor }}>#{app.approval_sequence}{app.bank_target > 0 ? (isTargetCard ? ` (Target ${app.approval_sequence}/${app.bank_target} · ₹0)` : ' (Bonus)') : ''}</Text>
+                        </View>
+                      );
+                    })()}
                   </View>
                 </View>
               );

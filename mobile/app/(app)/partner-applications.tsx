@@ -338,8 +338,8 @@ export default function PartnerApplicationsScreen() {
   // Website parity: KPI funnel cards (clickable filters)
   const kpis = [
     { label: 'Total Leads', val: sorted.length, color: '#0D5CAB', commKey: '', statusKey: '' },
-    { label: 'Commission Pending', val: sorted.filter(a => ['pending', 'unpaid', 'initiated', 'due'].includes(String(a.commission_status || '').toLowerCase())).length, color: '#F59E0B', commKey: 'pending', statusKey: '' },
-    { label: 'Commission Received', val: sorted.filter(a => ['released', 'paid', 'received', 'credited', 'commission_released', 'commission_received'].includes(String(a.commission_status || '').toLowerCase())).length, color: '#06B6D4', commKey: 'credited', statusKey: '' },
+    { label: isEmployeeRole ? 'Incentive Pending' : 'Commission Pending', val: sorted.filter(a => ['pending', 'unpaid', 'initiated', 'due'].includes(String(a.commission_status || '').toLowerCase())).length, color: '#F59E0B', commKey: 'pending', statusKey: '' },
+    { label: isEmployeeRole ? 'Incentive Received' : 'Commission Received', val: sorted.filter(a => ['released', 'paid', 'received', 'credited', 'commission_released', 'commission_received'].includes(String(a.commission_status || '').toLowerCase())).length, color: '#06B6D4', commKey: 'credited', statusKey: '' },
     { label: 'Rejected', val: sorted.filter(a => String(a.status || '').toLowerCase() === 'rejected').length, color: '#EF4444', commKey: '', statusKey: 'rejected' },
   ];
   const kpiActive = (k: any) => k.commKey ? commFilter === k.commKey : (statusFilter === k.statusKey && !commFilter);
@@ -502,7 +502,7 @@ export default function PartnerApplicationsScreen() {
             <View style={{ minWidth: 940 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 10, backgroundColor: isDark ? 'rgba(27,116,187,0.18)' : '#EBF3FB', borderRadius: 8, marginBottom: 4 }}>
                 <View style={{ width: 28 }} />
-                {[['App #', 1.1], ['Process', 1], ['Customer', 1.2], ['Product', 1.3], ['Status', 1], ['Commission', 0.9], ['Actions', 2.4]].map(([h, f]: any) => (
+                {[['App #', 1.1], ['Process', 1], ['Customer', 1.2], ['Product', 1.3], ['Status', 1], [isEmployeeRole ? 'Incentive' : 'Commission', 0.9], ['Actions', 2.4]].map(([h, f]: any) => (
                   <Text key={h} style={{ flex: f, fontSize: 11, fontWeight: '800', color: isDark ? '#94A3B8' : '#475569', textTransform: 'uppercase' }}>{h}</Text>
                 ))}
               </View>
@@ -623,7 +623,7 @@ export default function PartnerApplicationsScreen() {
               <Text style={{ fontSize: 12, fontWeight: '700', color: C.textLight, marginBottom: 6 }}>{sorted.length} applications found</Text>
               {[
                 ['Status', <View key="st" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 12 }}>{STATUSES.map(s => <TouchableOpacity key={s} onPress={() => setStatusFilter(s)} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 14, backgroundColor: statusFilter === s ? '#0D5CAB' : (isDark ? '#1E293B' : '#E2E8F0') }}><Text style={{ fontSize: 11, fontWeight: '600', color: statusFilter === s ? '#fff' : C.text }}>{s ? s.replace(/_/g, ' ') : 'All'}</Text></TouchableOpacity>)}</View>],
-                ['Commission', <View key="c" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 12 }}>{COMM_STATUSES.map(s => <TouchableOpacity key={s} onPress={() => setCommFilter(s)} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 14, backgroundColor: commFilter === s ? '#7C3AED' : (isDark ? '#1E293B' : '#E2E8F0') }}><Text style={{ fontSize: 11, fontWeight: '600', color: commFilter === s ? '#fff' : C.text }}>{s === 'credited' ? 'Released' : (s || 'All')}</Text></TouchableOpacity>)}</View>],
+                [isEmployeeRole ? 'Incentive' : 'Commission', <View key="c" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 12 }}>{COMM_STATUSES.map(s => <TouchableOpacity key={s} onPress={() => setCommFilter(s)} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 14, backgroundColor: commFilter === s ? '#7C3AED' : (isDark ? '#1E293B' : '#E2E8F0') }}><Text style={{ fontSize: 11, fontWeight: '600', color: commFilter === s ? '#fff' : C.text }}>{s === 'credited' ? 'Released' : (s || 'All')}</Text></TouchableOpacity>)}</View>],
                 ['Category', <View key="cat" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 12 }}>{CATEGORY_PILLS.map(c => <TouchableOpacity key={c.id} onPress={() => setCategoryFilter(c.id === 'all' ? '' : c.id)} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 14, backgroundColor: (categoryFilter || 'all') === c.id ? '#0D5CAB' : (isDark ? '#1E293B' : '#E2E8F0') }}><Text style={{ fontSize: 11, fontWeight: '600', color: (categoryFilter || 'all') === c.id ? '#fff' : C.text }}>{c.label}</Text></TouchableOpacity>)}</View>],
                 ['Team Member', <View key="m" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 12 }}>
                   <TouchableOpacity onPress={() => setMemberFilter('')} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 14, backgroundColor: !memberFilter ? '#0D5CAB' : (isDark ? '#1E293B' : '#E2E8F0') }}><Text style={{ fontSize: 11, fontWeight: '600', color: !memberFilter ? '#fff' : C.text }}>All Team Members</Text></TouchableOpacity>
