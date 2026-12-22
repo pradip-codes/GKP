@@ -2479,9 +2479,8 @@ const listApplications = async (req, res, next) => {
       OR ($2::text NOT IN ('pending', 'details_submitted', 'operational_verified', 'approved', 'commission_received', 'rejected', 'cancelled', 'declined') AND combined.status = $2::text)
     )`;
 
-    // The "combined" row source of the list: every column expression and join exactly as before.
-    // Shared verbatim by the legacy list query and both steps of the two-step query below.
-    const listCombinedInnerSQL = `
+    const listQuerySQL = `
+      SELECT * FROM (
         SELECT 
           a.id,
           COALESCE(NULLIF(a.app_number, ''), NULLIF(a.application_number, '')) as app_number,
@@ -2656,10 +2655,8 @@ const listApplications = async (req, res, next) => {
         LEFT JOIN users oh ON oh.id = COALESCE(p.operation_head_id, b.operation_head_id)
         LEFT JOIN users appu ON appu.id = a.approved_by
         LEFT JOIN employees appemp ON appemp.user_id = appu.id
-        LEFT JOIN employees appemp_id ON appemp_id.id = appu.id`;
-
-    // Row visibility + every filter of the list, exactly as before (shared verbatim, never modified).
-    const listWhereSQL = `
+        LEFT JOIN employees appemp_id ON appemp_id.id = appu.id
+      ) combined
       ${effectivePartnerTeamScopeSQL}
         AND ${statusFilterBlockSQL}
         AND ($3::uuid IS NULL OR combined.product_id = $3)
@@ -2708,36 +2705,9 @@ const listApplications = async (req, res, next) => {
         ${cardActivationFilterSQL}
         ${querableOperatorFilterSQL}
         ${curableOperatorFilterSQL}
-        ${kycOperatorFilterSQL}`;
-
-    // Legacy single-step list query: byte-for-byte the SQL used before (fallback only).
-    const listQuerySQL = `
-      SELECT * FROM (${listCombinedInnerSQL}
-      ) combined
-      ${listWhereSQL}
+        ${kycOperatorFilterSQL}
       ORDER BY combined.created_at DESC, combined.id DESC
       LIMIT $15::int OFFSET $16::int
-    `;
-
-    // Two-step list query (one statement, one snapshot). Filters, columns and order are unchanged:
-    //   Step 1 (page): the unmodified combined row source + unmodified WHERE pick the page ids with the
-    //     same ORDER BY and LIMIT/OFFSET. Only id/created_at are selected, so Postgres skips the heavy
-    //     output-only expressions (to_jsonb(a) for the dumps, hdfc/sbi/axis dumps) for non-page rows.
-    //     GROUP BY id guarantees an application can never appear twice in one page.
-    //   Step 2: the same combined row source, joined to those page ids only, builds the full output rows.
-    const optimizedListQuerySQL = `
-      WITH page AS MATERIALIZED (
-        SELECT combined.id, combined.created_at FROM (${listCombinedInnerSQL}
-        ) combined
-        ${listWhereSQL}
-        GROUP BY combined.id, combined.created_at
-        ORDER BY combined.created_at DESC, combined.id DESC
-        LIMIT $15::int OFFSET $16::int
-      )
-      SELECT combined.* FROM (${listCombinedInnerSQL}
-      ) combined
-      JOIN page ON page.id = combined.id
-      ORDER BY page.created_at DESC, page.id DESC
     `;
 
     // Dynamic count scope based on user role/partner parameters
@@ -2977,15 +2947,7 @@ const listApplications = async (req, res, next) => {
     // Fast-path: For dashboard recent widgets (limit <= 5 with no status/search filters), bypass expensive global status scan
     const isSmallDashboardPreview = limit <= 5 && !validStatus && !validSearch && !validFromDate && !validToDate;
 
-    const listTask = query(optimizedListQuerySQL, queryParams).catch((listErr) => {
-      // Only if this PostgreSQL cannot parse "AS MATERIALIZED" (before v12): run the legacy single-step query.
-      if (listErr.code !== '42601') throw listErr;
-      logger.warn('[Applications List] Two-step query unsupported, using legacy list query', {
-        requestId: correlationId,
-        errorMessage: listErr.message
-      });
-      return query(listQuerySQL, queryParams);
-    });
+    const listTask = query(listQuerySQL, queryParams);
     const statusTask = isSmallDashboardPreview
       ? Promise.resolve({ rows: [] })
       : query(statusCountsSQL, countQueryParams);
