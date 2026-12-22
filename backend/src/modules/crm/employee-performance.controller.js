@@ -4,8 +4,9 @@
  * GET /api/v1/applications/my-performance?range=month&month=YYYY-MM
  * GET /api/v1/applications/my-performance?range=today
  * Optional &bank_id=<uuid> (bank = COALESCE(products.bank_id, applications.bank_id)) limits
- * every count, table and the trend to that bank; `banks` and `bank_wise` always cover the
- * whole period so the dropdown and the bank comparison stay complete.
+ * every count, table and the trend to that bank. `banks` lists every active bank (plus any
+ * bank in the period's applications); `bank_wise` covers the employee's applications for the
+ * whole period, ignoring the bank filter, so banks can be compared.
  *
  * Read-only. Counts the logged-in employee's applications for one IST month or for
  * today (IST), using the bank dump values first and the internal status only when
@@ -271,11 +272,18 @@ const getMyPerformance = async (req, res, next) => {
     const { rows: [partner] } = await query('SELECT id FROM partner_profiles WHERE user_id = $1 LIMIT 1', [userId]);
     const { rows: periodRows } = await query(PERFORMANCE_SQL, [userId, partner?.id || null, period.fromDate, period.toDate]);
 
-    // Bank list and bank-wise comparison: whole period. Every other number: selected bank only.
+    // Dropdown: every active bank, plus any (possibly inactive) bank in the employee's
+    // applications for the period, sorted by name. Bank-wise: the employee's applications only.
     const bankWise = buildBankWise(periodRows);
-    const banks = bankWise
-      .filter((b) => b.bank_id)
-      .map((b) => ({ id: b.bank_id, name: b.bank_name }))
+    const { rows: activeBanks } = await query(
+      `SELECT id, name FROM banks WHERE COALESCE(is_active, true) = true AND NULLIF(TRIM(name), '') IS NOT NULL`
+    );
+    const bankMap = new Map();
+    activeBanks.forEach((b) => bankMap.set(String(b.id).toLowerCase(), { id: String(b.id).toLowerCase(), name: b.name }));
+    bankWise
+      .filter((b) => b.bank_id && !bankMap.has(b.bank_id))
+      .forEach((b) => bankMap.set(b.bank_id, { id: b.bank_id, name: b.bank_name }));
+    const banks = Array.from(bankMap.values())
       .sort((x, y) => String(x.name).localeCompare(String(y.name)));
     const rows = bankFilter.bankId
       ? periodRows.filter((row) => row.bank_id && String(row.bank_id).toLowerCase() === bankFilter.bankId)
@@ -329,7 +337,7 @@ const getMyPerformance = async (req, res, next) => {
       to_date: period.toDate,
       timezone: IST,
       bank_id: bankFilter.bankId,
-      // Banks present in the employee's applications for this period (dropdown options).
+      // Dropdown options: all active banks merged with banks in this period's applications.
       banks,
       // Per-bank Total / Approved / Pending / Rejected for the whole period (not bank-filtered).
       bank_wise: bankWise,

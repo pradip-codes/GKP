@@ -1824,6 +1824,81 @@ export default function EmployeeDashboardRedesigned() {
             })}
           </div>
 
+          {/* Bank-wise: whole period (not bank-filtered) so banks can be compared; click a row to filter. */}
+          <div style={{
+            background: C.card, border: `1px solid ${C.border}`, borderRadius: '14px',
+            padding: isMobile ? '14px' : '18px', marginBottom: '14px', minWidth: 0,
+            boxShadow: '0 4px 14px rgba(16,24,40,0.04)'
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', marginBottom: '10px', flexWrap: 'wrap' }}>
+              <h3 style={{ color: C.text, fontSize: '15px', fontWeight: 800, margin: 0 }}>Bank-wise</h3>
+              {performanceBank && (
+                <button
+                  type="button"
+                  onClick={() => selectPerformanceBank(null)}
+                  style={{
+                    border: `1px solid ${C.border}`, background: C.card, color: C.primary,
+                    borderRadius: '8px', padding: '4px 10px', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer'
+                  }}
+                >
+                  Show all banks
+                </button>
+              )}
+            </div>
+            {monthlyPerformanceLoading ? (
+              <div style={{ color: C.textMid, fontSize: '12px', padding: '8px 4px' }}>...</div>
+            ) : monthlyPerformanceError ? (
+              <div style={{ color: C.textMid, fontSize: '12px', padding: '8px 4px' }}>—</div>
+            ) : performanceBankWise.length === 0 ? (
+              <div style={{ color: C.textMid, fontSize: '12px', padding: '8px 4px' }}>No applications for {performancePeriodText}.</div>
+            ) : (
+              <div style={{ overflowX: 'auto' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
+                  <thead>
+                    <tr style={{ color: C.textMid, borderBottom: `1px solid ${C.border}` }}>
+                      {['Bank', 'Total', 'Approved', 'Pending', 'Rejected'].map((h, index) => (
+                        <th key={h} scope="col" style={{ textAlign: index === 0 ? 'left' : 'right', fontWeight: 600, padding: '7px 4px' }}>{h}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {performanceBankWise.map((row) => {
+                      const selectable = Boolean(row.bank_id);
+                      const selected = selectable && row.bank_id === performanceBankId;
+                      const choose = () => {
+                        if (!selectable) return;
+                        selectPerformanceBank(selected ? null : { id: row.bank_id, name: row.bank_name });
+                      };
+                      return (
+                        <tr
+                          key={row.bank_id || 'none'}
+                          onClick={choose}
+                          onKeyDown={(event) => {
+                            if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); choose(); }
+                          }}
+                          tabIndex={selectable ? 0 : undefined}
+                          aria-selected={selectable ? selected : undefined}
+                          title={selectable ? (selected ? 'Show all banks' : `Filter dashboard to ${row.bank_name}`) : 'Applications without a bank cannot be filtered'}
+                          style={{
+                            borderBottom: `1px solid ${C.border}`,
+                            cursor: selectable ? 'pointer' : 'default',
+                            background: selected ? (isDark ? 'rgba(99,102,241,0.18)' : '#EEF2FF') : 'transparent'
+                          }}
+                        >
+                          <th scope="row" style={{ color: C.text, textAlign: 'left', fontWeight: selected ? 800 : 600, padding: '9px 4px' }}>{row.bank_name}</th>
+                          <td style={{ color: C.text, textAlign: 'right', padding: '9px 4px', fontWeight: 700 }}>{row.total}</td>
+                          <td style={{ color: '#059669', textAlign: 'right', padding: '9px 4px' }}>{row.approved}</td>
+                          <td style={{ color: '#D97706', textAlign: 'right', padding: '9px 4px' }}>{row.pending}</td>
+                          <td style={{ color: '#DC2626', textAlign: 'right', padding: '9px 4px' }}>{row.rejected}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+
           {!monthlyPerformanceError && (
             <div style={{ display: 'flex', marginBottom: '16px' }}>
               <span
@@ -1901,81 +1976,6 @@ export default function EmployeeDashboardRedesigned() {
           <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'repeat(2, minmax(0, 1fr))', gap: '14px', marginBottom: '14px' }}>
             {renderPerformanceTable('Product-wise', PERFORMANCE_PRODUCTS.map((item) => ({ label: item.label, count: monthlyProductCounts[item.key] || 0 })))}
             {renderPerformanceTable('Process-wise', PERFORMANCE_PROCESSES.map((item) => ({ label: item.label, count: monthlyProcessCounts[item.key] || 0 })))}
-          </div>
-
-          {/* Bank-wise: whole period (not bank-filtered) so banks can be compared; click a row to filter. */}
-          <div style={{
-            background: C.card, border: `1px solid ${C.border}`, borderRadius: '14px',
-            padding: isMobile ? '14px' : '18px', marginBottom: '14px', minWidth: 0,
-            boxShadow: '0 4px 14px rgba(16,24,40,0.04)'
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', marginBottom: '10px', flexWrap: 'wrap' }}>
-              <h3 style={{ color: C.text, fontSize: '15px', fontWeight: 800, margin: 0 }}>Bank-wise</h3>
-              {performanceBank && (
-                <button
-                  type="button"
-                  onClick={() => selectPerformanceBank(null)}
-                  style={{
-                    border: `1px solid ${C.border}`, background: C.card, color: C.primary,
-                    borderRadius: '8px', padding: '4px 10px', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer'
-                  }}
-                >
-                  Show all banks
-                </button>
-              )}
-            </div>
-            {monthlyPerformanceLoading ? (
-              <div style={{ color: C.textMid, fontSize: '12px', padding: '8px 4px' }}>...</div>
-            ) : monthlyPerformanceError ? (
-              <div style={{ color: C.textMid, fontSize: '12px', padding: '8px 4px' }}>—</div>
-            ) : performanceBankWise.length === 0 ? (
-              <div style={{ color: C.textMid, fontSize: '12px', padding: '8px 4px' }}>No applications for {performancePeriodText}.</div>
-            ) : (
-              <div style={{ overflowX: 'auto' }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
-                  <thead>
-                    <tr style={{ color: C.textMid, borderBottom: `1px solid ${C.border}` }}>
-                      {['Bank', 'Total', 'Approved', 'Pending', 'Rejected'].map((h, index) => (
-                        <th key={h} scope="col" style={{ textAlign: index === 0 ? 'left' : 'right', fontWeight: 600, padding: '7px 4px' }}>{h}</th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {performanceBankWise.map((row) => {
-                      const selectable = Boolean(row.bank_id);
-                      const selected = selectable && row.bank_id === performanceBankId;
-                      const choose = () => {
-                        if (!selectable) return;
-                        selectPerformanceBank(selected ? null : { id: row.bank_id, name: row.bank_name });
-                      };
-                      return (
-                        <tr
-                          key={row.bank_id || 'none'}
-                          onClick={choose}
-                          onKeyDown={(event) => {
-                            if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); choose(); }
-                          }}
-                          tabIndex={selectable ? 0 : undefined}
-                          aria-selected={selectable ? selected : undefined}
-                          title={selectable ? (selected ? 'Show all banks' : `Filter dashboard to ${row.bank_name}`) : 'Applications without a bank cannot be filtered'}
-                          style={{
-                            borderBottom: `1px solid ${C.border}`,
-                            cursor: selectable ? 'pointer' : 'default',
-                            background: selected ? (isDark ? 'rgba(99,102,241,0.18)' : '#EEF2FF') : 'transparent'
-                          }}
-                        >
-                          <th scope="row" style={{ color: C.text, textAlign: 'left', fontWeight: selected ? 800 : 600, padding: '9px 4px' }}>{row.bank_name}</th>
-                          <td style={{ color: C.text, textAlign: 'right', padding: '9px 4px', fontWeight: 700 }}>{row.total}</td>
-                          <td style={{ color: '#059669', textAlign: 'right', padding: '9px 4px' }}>{row.approved}</td>
-                          <td style={{ color: '#D97706', textAlign: 'right', padding: '9px 4px' }}>{row.pending}</td>
-                          <td style={{ color: '#DC2626', textAlign: 'right', padding: '9px 4px' }}>{row.rejected}</td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'repeat(3, minmax(0, 1fr))', gap: '14px' }}>
