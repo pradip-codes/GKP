@@ -1732,7 +1732,11 @@ router.get('/team', async (req, res, next) => {
     // and Sub Admins always receive the organization-wide overview.
     // --------------------------------------------------
     if (isSuperAdmin) {
-      const { rows: organizationRows } = await query(
+      // Schema-tolerant: columns added by boot migrations (branch_office,
+      // branch_head_id, senior_manager_id) are read via to_jsonb() so a
+      // missing column yields NULL instead of a SQL error. users.role is the
+      // user_role ENUM, so it must be cast to text before UPPER().
+      const organizationSql =
         `WITH selected_day AS (
           SELECT $1::date AS report_date
         ),
@@ -1740,8 +1744,8 @@ router.get('/team', async (req, res, next) => {
           SELECT DISTINCT ON (h.employee_id)
             h.employee_id,
             h.hierarchy_level,
-            h.branch_head_id,
-            h.senior_manager_id,
+            NULLIF(to_jsonb(h)->>'branch_head_id', '')::uuid AS branch_head_id,
+            NULLIF(to_jsonb(h)->>'senior_manager_id', '')::uuid AS senior_manager_id,
             h.manager_id,
             h.team_leader_id
           FROM employee_hierarchy h
@@ -1779,8 +1783,8 @@ router.get('/team', async (req, res, next) => {
             e.designation,
             e.mobile_number,
             COALESCE(
-              NULLIF(TRIM(e.branch_office), ''),
-              NULLIF(TRIM(c.branch_office), '')
+              NULLIF(TRIM(to_jsonb(e)->>'branch_office'), ''),
+              NULLIF(TRIM(to_jsonb(c)->>'branch_office'), '')
             ) AS branch_code,
             CASE REPLACE(COALESCE(
               NULLIF(UPPER(TRIM(h.hierarchy_level)), ''),
@@ -1820,7 +1824,7 @@ router.get('/team', async (req, res, next) => {
             OR UPPER(COALESCE(e.activation_status, '')) IN ('APPROVED', 'ACTIVE')
           )
             AND UPPER(COALESCE(e.employee_status, '')) NOT IN ('TERMINATED', 'INACTIVE', 'SUSPENDED', 'RESIGNED', 'REJECTED')
-            AND (u.role IS NULL OR UPPER(u.role) = 'EMPLOYEE' OR h.employee_id IS NOT NULL)
+            AND (u.role IS NULL OR UPPER(u.role::text) = 'EMPLOYEE' OR h.employee_id IS NOT NULL)
             AND COALESCE(e.designation, '') NOT ILIKE '%HR%'
             AND COALESCE(e.designation, '') NOT ILIKE '%Human Resource%'
         )
@@ -1854,9 +1858,55 @@ router.get('/team', async (req, res, next) => {
             WHEN 'TC' THEN 5
             ELSE 6
           END,
-          e.full_name ASC`,
-        [selectedDate]
-      );
+          e.full_name ASC`;
+
+      // Never 500 the overview: on any SQL failure fall back to a minimal
+      // base-schema query (employees + that day's attendance) and flag it.
+      let organizationRows = [];
+      let degraded = false;
+      try {
+        ({ rows: organizationRows } = await query(organizationSql, [selectedDate]));
+      } catch (orgErr) {
+        degraded = true;
+        logger.error('Super Admin team overview query failed; using fallback', {
+          message: orgErr.message,
+          code: orgErr.code
+        });
+        try {
+          ({ rows: organizationRows } = await query(
+            `SELECT
+               e.id,
+               e.full_name,
+               e.employee_id,
+               e.employee_id AS employee_code,
+               e.designation,
+               e.mobile_number,
+               NULL::text AS branch_code,
+               NULL::text AS hierarchy_level,
+               NULL::uuid AS branch_head_id,
+               NULL::uuid AS senior_manager_id,
+               NULL::uuid AS manager_id,
+               NULL::uuid AS team_leader_id,
+               COALESCE(a.status, 'NOT_MARKED') AS attendance_status,
+               a.check_in_time,
+               a.check_out_time,
+               0 AS assigned_tasks,
+               0 AS completed_tasks
+             FROM employees e
+             LEFT JOIN employee_attendance a
+               ON a.employee_id = e.id AND a.attendance_date = $1::date
+             WHERE UPPER(COALESCE(e.employee_status, 'ACTIVE')) = 'ACTIVE'
+             ORDER BY e.full_name ASC`,
+            [selectedDate]
+          ));
+        } catch (fallbackErr) {
+          logger.error('Super Admin team overview fallback query failed', {
+            message: fallbackErr.message,
+            code: fallbackErr.code
+          });
+          organizationRows = [];
+        }
+      }
 
       const enrichedOrganizationRows =
         await attachUpdatedTaskProgress(organizationRows);
@@ -1866,7 +1916,8 @@ router.get('/team', async (req, res, next) => {
         is_super_admin_view: true,
         designation: req.user?.role || 'Super Admin',
         today: selectedDate,
-        organization_team: enrichedOrganizationRows
+        organization_team: enrichedOrganizationRows,
+        ...(degraded ? { degraded: true } : {})
       });
     }
 
