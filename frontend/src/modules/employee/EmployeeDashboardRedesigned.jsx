@@ -64,110 +64,41 @@ const PERFORMANCE_PRODUCTS = [
   { key: 'loan_on_credit_card', label: 'Loan on Credit Cards' },
   { key: 'loans', label: 'Loans' },
   { key: 'smart_emi', label: 'Smart EMI on Credit Cards' },
-  { key: 'insurance', label: 'Insurance' }
+  { key: 'insurance', label: 'Insurance' },
+  { key: 'other', label: 'Other' }
 ];
 
 const PERFORMANCE_PROCESSES = [
   { key: 'lead_punching', label: 'Lead Punching' },
   { key: 'linked_share', label: 'Linked Share' },
-  { key: 'direct_bank', label: 'Direct Bank' }
+  { key: 'direct_bank', label: 'Direct Bank' },
+  { key: 'physical', label: 'Physical' },
+  { key: 'other', label: 'Other' }
 ];
 
-const normalizePerformanceValue = (value) =>
-  String(value || '').toLowerCase().replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim();
+// KYC / IPA rows; "No Status" keeps each table adding up to the total.
+const PERFORMANCE_STAGE_ROWS = [
+  { key: 'approved', label: 'Approved' },
+  { key: 'pending', label: 'Pending' },
+  { key: 'rejected', label: 'Rejected' },
+  { key: 'not_available', label: 'No Status' }
+];
 
-const getApplicationPerformanceStatus = (application) => {
-  const status = normalizePerformanceValue(application.status);
-  const finalStatus = normalizePerformanceValue(application.final_status);
-  const declinedStatuses = ['declined', 'decline', 'rejected', 'technical error'];
-  const approvedStatuses = [
-    'approved', 'sanctioned', 'super admin approved', 'disbursed',
-    'commission received', 'commission released', 'released', 'credited', 'paid'
-  ];
-
-  if (declinedStatuses.some((value) => status.includes(value) || finalStatus.includes(value))) {
-    return 'rejected';
-  }
-  if (status.includes('cancel')) return null;
-  if (approvedStatuses.includes(status) || approvedStatuses.some((value) => finalStatus.includes(value))) {
-    return 'approved';
-  }
-  const pendingStatuses = [
-    'lead created', 'new', 'draft', 'initiated', 'link sent', 'confirmed',
-    'link pending', 'details submitted', 'submitted', 'bank form submitted',
-    'operational verified', 'under review', 'verification', 'in process',
-    'in progress', 'bank verification', 'vkyc completed', 'applied'
-  ];
-  if (
-    status.includes('pending') ||
-    finalStatus.includes('pending') ||
-    pendingStatuses.includes(status) ||
-    pendingStatuses.includes(finalStatus)
-  ) {
-    return 'pending';
-  }
-  return null;
-};
-
-const getApplicationPerformanceProduct = (application) => {
-  const category = normalizePerformanceValue(application.category);
-  const subCategory = normalizePerformanceValue(application.sub_category);
-  const productName = normalizePerformanceValue(application.product_name);
-  const productText = `${category} ${subCategory} ${productName}`;
-
-  if (productText.includes('insurance')) return 'insurance';
-  if (
-    subCategory === 'eoc' ||
-    category === 'smart emi' ||
-    productText.includes('smart emi') ||
-    productText.includes('emi on credit card')
-  ) {
-    return 'smart_emi';
-  }
-  if (
-    ['loc', 'loan on card', 'loan on credit card'].includes(subCategory) ||
-    productText.includes('loan on card') ||
-    productText.includes('loan on credit card') ||
-    (category === 'loc eoc' &&
-      ['loan', 'insta loan', 'instant loan', 'jumbo loan', 'encash', 'dial a draft']
-        .some((value) => productName.includes(value)))
-  ) {
-    return 'loan_on_credit_card';
-  }
-  if (category === 'loc eoc' || category === 'loc' || category === 'eoc') return null;
-  if (category.includes('loan') || subCategory.includes('loan') || productName.includes('loan')) {
-    return 'loans';
-  }
-  if (
-    category.includes('credit card') ||
-    ['creditcard', 'cards', 'card', 'co branded card', 'fd card'].includes(category) ||
-    subCategory.includes('credit card') ||
-    productName.includes('credit card')
-  ) {
-    return 'credit_cards';
-  }
-  return null;
-};
-
-const getApplicationPerformanceProcess = (application) => {
-  const process = normalizePerformanceValue(application.process_type || application.process_by);
-  if (process.includes('direct bank') || process === 'direct') return 'direct_bank';
-  if (process.includes('share') || process.includes('link')) return 'linked_share';
-  if (process.includes('lead') || process.includes('punch')) return 'lead_punching';
-  return null;
-};
-
-const getPerformanceStageStatus = (value) => {
-  const status = normalizePerformanceValue(value);
-  if (status.includes('not approved') || status.includes('not verified')) return 'pending';
-  if (status.includes('rejected') || status.includes('declined')) return null;
-  if (status.includes('approved') || status.includes('verified') || status.includes('completed') || status.includes('success')) {
-    return 'approved';
-  }
-  if (status.includes('pending') || status.includes('review') || status.includes('progress') || status.includes('submitted')) {
-    return 'pending';
-  }
-  return null;
+// Counts come grouped from GET /applications/my-performance: bank dump decision first,
+// internal status only when the dump has none, IST dates on created_at.
+const EMPTY_PERFORMANCE = {
+  total: 0,
+  status: { approved: 0, pending: 0, rejected: 0 },
+  final_status: { approved: 0, declined: 0, pending: 0 },
+  kyc: { approved: 0, pending: 0, rejected: 0, not_available: 0 },
+  ipa: { approved: 0, pending: 0, rejected: 0, not_available: 0 },
+  products: {},
+  processes: {},
+  incentive_eligible: 0,
+  daily: [],
+  hourly: [],
+  applications: [],
+  applications_truncated: false
 };
 
 export default function EmployeeDashboardRedesigned() {
@@ -193,7 +124,8 @@ export default function EmployeeDashboardRedesigned() {
     const now = new Date();
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
   });
-  const [monthlyPerformanceApplications, setMonthlyPerformanceApplications] = useState([]);
+  const [performanceRange, setPerformanceRange] = useState('month'); // 'month' | 'today' (IST)
+  const [performanceData, setPerformanceData] = useState(EMPTY_PERFORMANCE);
   const [monthlyPerformanceLoading, setMonthlyPerformanceLoading] = useState(true);
   const [monthlyPerformanceError, setMonthlyPerformanceError] = useState(false);
   const [performanceKpi, setPerformanceKpi] = useState(null); // null | 'all' | 'approved' | 'pending' | 'rejected'
@@ -469,63 +401,28 @@ export default function EmployeeDashboardRedesigned() {
     const fetchMonthlyPerformance = async () => {
       setMonthlyPerformanceLoading(true);
       setMonthlyPerformanceError(false);
-      setMonthlyPerformanceApplications([]);
+      setPerformanceData(EMPTY_PERFORMANCE);
 
-      const monthParts = performanceMonth.split('-').map(Number);
-      if (monthParts.length !== 2 || !monthParts[0] || monthParts[1] < 1 || monthParts[1] > 12) {
+      if (performanceRange === 'month' && !/^\d{4}-(0[1-9]|1[0-2])$/.test(performanceMonth)) {
         setMonthlyPerformanceError(true);
         setMonthlyPerformanceLoading(false);
         return;
       }
 
-      const [year, month] = monthParts;
-      const fromDate = `${performanceMonth}-01`;
-      const toDate = `${performanceMonth}-${String(new Date(year, month, 0).getDate()).padStart(2, '0')}`;
-      const pageSize = 200;
-
       try {
-        const firstResponse = await api.get('/applications', {
-          params: { scope: 'my', from_date: fromDate, to_date: toDate, page: 1, limit: pageSize },
+        // One server-side summary: bank dump decision first, IST day bounds on created_at.
+        const response = await api.get('/applications/my-performance', {
+          params: performanceRange === 'today' ? { range: 'today' } : { range: 'month', month: performanceMonth },
           signal: controller.signal,
           skipLoader: true
         });
-        const firstPayload = firstResponse.data;
-        if (!firstPayload?.success || !Array.isArray(firstPayload.data)) {
-          throw new Error('Monthly applications response is missing its data array.');
-        }
-
-        const pagination = firstPayload.pagination;
-        const reportedTotal = Number(pagination?.total);
-        if (!Number.isFinite(reportedTotal) || reportedTotal < 0) {
-          throw new Error('Monthly applications response is missing valid pagination totals.');
-        }
-
-        const responsePageSize = Number(pagination?.limit) || pageSize;
-        const pageCount = Math.max(Number(pagination.totalPages) || 0, Math.ceil(reportedTotal / responsePageSize));
-        const allApplications = [...firstPayload.data];
-
-        for (let page = 2; page <= pageCount; page += 1) {
-          const pageResponse = await api.get('/applications', {
-            params: { scope: 'my', from_date: fromDate, to_date: toDate, page, limit: pageSize },
-            signal: controller.signal,
-            skipLoader: true
-          });
-          const pagePayload = pageResponse.data;
-          if (!pagePayload?.success || !Array.isArray(pagePayload.data) || pagePayload.data.length === 0) {
-            throw new Error(`Monthly applications page ${page} could not be loaded completely.`);
-          }
-          allApplications.push(...pagePayload.data);
-        }
-
-        const uniqueApplications = new Map();
-        for (const application of allApplications) {
-          if (!application?.id) continue;
-          const id = String(application.id);
-          if (!uniqueApplications.has(id)) uniqueApplications.set(id, application);
+        const payload = response.data;
+        if (!payload?.success || !payload.data || !Number.isFinite(Number(payload.data.total))) {
+          throw new Error('Performance response is missing its totals.');
         }
 
         if (isCurrentRequest) {
-          setMonthlyPerformanceApplications(Array.from(uniqueApplications.values()));
+          setPerformanceData({ ...EMPTY_PERFORMANCE, ...payload.data });
         }
       } catch (error) {
         if (!controller.signal.aborted) {
@@ -542,7 +439,7 @@ export default function EmployeeDashboardRedesigned() {
       isCurrentRequest = false;
       controller.abort();
     };
-  }, [performanceMonth, performanceRetry]);
+  }, [performanceMonth, performanceRange, performanceRetry]);
 
   const fetchDashboardData = async (forceRefresh = false) => {
     setLoading(true);
@@ -776,61 +673,32 @@ export default function EmployeeDashboardRedesigned() {
   const pendingTasksCount = Array.isArray(missingItems) ? missingItems.filter(i => i.status !== 'APPROVED' && i.status !== 'VERIFIED').length : 0;
   const isFullyVerified = verState?.overall_status === 'VERIFIED';
 
-  const monthlyPerformanceTotal = monthlyPerformanceApplications.length;
-  const monthlyStatusCounts = { approved: 0, pending: 0, rejected: 0 };
-  const monthlyProductCounts = Object.fromEntries(PERFORMANCE_PRODUCTS.map(({ key }) => [key, 0]));
-  const monthlyProcessCounts = Object.fromEntries(PERFORMANCE_PROCESSES.map(({ key }) => [key, 0]));
-  const monthlyKycCounts = { pending: 0, approved: 0 };
-  const monthlyIpaCounts = { pending: 0, approved: 0 };
-  const monthlyFinalCounts = { approved: 0, declined: 0 };
+  // All groups are computed per application on the server, so Approved + Pending + Rejected = Total
+  // and the Final Status table always matches the top cards.
+  const isTodayPerformance = performanceRange === 'today';
+  const monthlyPerformanceTotal = Number(performanceData.total) || 0;
+  const monthlyStatusCounts = { ...EMPTY_PERFORMANCE.status, ...performanceData.status };
+  const monthlyFinalCounts = { ...EMPTY_PERFORMANCE.final_status, ...performanceData.final_status };
+  const monthlyKycCounts = { ...EMPTY_PERFORMANCE.kyc, ...performanceData.kyc };
+  const monthlyIpaCounts = { ...EMPTY_PERFORMANCE.ipa, ...performanceData.ipa };
+  const monthlyProductCounts = performanceData.products || {};
+  const monthlyProcessCounts = performanceData.processes || {};
+  const performancePeriodText = isTodayPerformance ? 'today' : 'this month';
 
-  for (const application of monthlyPerformanceApplications) {
-    const status = getApplicationPerformanceStatus(application);
-    if (status) monthlyStatusCounts[status] += 1;
-
-    const product = getApplicationPerformanceProduct(application);
-    if (product && Object.prototype.hasOwnProperty.call(monthlyProductCounts, product)) {
-      monthlyProductCounts[product] += 1;
-    }
-
-    const process = getApplicationPerformanceProcess(application);
-    if (process && Object.prototype.hasOwnProperty.call(monthlyProcessCounts, process)) {
-      monthlyProcessCounts[process] += 1;
-    }
-
-    const kycStatus = getPerformanceStageStatus(application.kyc_stage || application.vkyc_stage || application.vkyc_status);
-    if (kycStatus) monthlyKycCounts[kycStatus] += 1;
-
-    const ipaStatus = getPerformanceStageStatus(application.ipa_stage || application.iqa_stage);
-    if (ipaStatus) monthlyIpaCounts[ipaStatus] += 1;
-
-    const finalStatus = normalizePerformanceValue(application.final_status);
-    if (finalStatus.includes('approved') || finalStatus.includes('sanctioned') || finalStatus.includes('disbursed')) {
-      monthlyFinalCounts.approved += 1;
-    } else if (finalStatus.includes('declin') || finalStatus.includes('reject')) {
-      monthlyFinalCounts.declined += 1;
-    }
-  }
-
-  const [selectedPerformanceYear, selectedPerformanceMonth] = performanceMonth.split('-').map(Number);
-  const daysInSelectedMonth = new Date(selectedPerformanceYear, selectedPerformanceMonth, 0).getDate();
-  const dailyApplicationCounts = Array.from({ length: daysInSelectedMonth }, (_, index) => ({
-    date: `${performanceMonth}-${String(index + 1).padStart(2, '0')}`,
-    count: 0
-  }));
-  const dailyCountsByDate = new Map(dailyApplicationCounts.map((day) => [day.date, day]));
-
-  for (const application of monthlyPerformanceApplications) {
-    const createdAt = new Date(application.created_at);
-    if (Number.isNaN(createdAt.getTime())) continue;
-    const date = [
-      createdAt.getFullYear(),
-      String(createdAt.getMonth() + 1).padStart(2, '0'),
-      String(createdAt.getDate()).padStart(2, '0')
-    ].join('-');
-    const day = dailyCountsByDate.get(date);
-    if (day) day.count += 1;
-  }
+  // Month: one point per IST day. Today: one point per IST hour.
+  const performanceChartData = isTodayPerformance
+    ? (performanceData.hourly || []).map((point) => {
+      const hour = String(point.hour).padStart(2, '0');
+      return { count: point.count, tick: hour, tooltip: `${hour}:00 – ${hour}:59 IST` };
+    })
+    : (performanceData.daily || []).map((point) => {
+      const [year, month, day] = String(point.date).split('-').map(Number);
+      return {
+        count: point.count,
+        tick: String(day),
+        tooltip: new Date(year, month - 1, day).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+      };
+    });
 
   const performancePercentage = (count) =>
     monthlyPerformanceTotal > 0 ? `${((count / monthlyPerformanceTotal) * 100).toFixed(1)}%` : '0.0%';
@@ -1822,31 +1690,65 @@ export default function EmployeeDashboardRedesigned() {
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px', marginBottom: '16px' }}>
             <div>
               <h2 style={{ fontSize: '20px', fontWeight: 800, color: C.text, margin: '0 0 4px' }}>Monthly Performance</h2>
-              <p style={{ fontSize: '13px', color: C.textMid, margin: 0 }}>Applications created during the selected month</p>
+              <p style={{ fontSize: '13px', color: C.textMid, margin: 0 }}>
+                {isTodayPerformance ? 'Applications created today (IST)' : 'Applications created during the selected month (IST)'}
+              </p>
             </div>
-            <label style={{ display: 'flex', alignItems: 'center', gap: '8px', color: C.textMid, fontSize: '12px', fontWeight: 600 }}>
-              Month
-              <input
-                type="month"
-                value={performanceMonth}
-                aria-label="Select month for performance"
-                onChange={(event) => setPerformanceMonth(event.target.value)}
-                style={{
-                  border: `1px solid ${C.border}`,
-                  background: C.card,
-                  color: C.text,
-                  borderRadius: '9px',
-                  padding: '8px 10px',
-                  font: 'inherit',
-                  colorScheme: isDark ? 'dark' : 'light'
-                }}
-              />
-            </label>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+              <div role="group" aria-label="Performance period" style={{ display: 'inline-flex', border: `1px solid ${C.border}`, borderRadius: '9px', overflow: 'hidden' }}>
+                {[{ key: 'today', label: 'Today' }, { key: 'month', label: 'Month' }].map((option) => {
+                  const active = performanceRange === option.key;
+                  return (
+                    <button
+                      key={option.key}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => {
+                        if (active) return;
+                        setPerformanceKpi(null);
+                        setPerformanceRange(option.key);
+                      }}
+                      style={{
+                        border: 'none',
+                        background: active ? C.primary : C.card,
+                        color: active ? '#fff' : C.textMid,
+                        padding: '8px 14px',
+                        fontSize: '12px',
+                        fontWeight: 700,
+                        cursor: active ? 'default' : 'pointer'
+                      }}
+                    >
+                      {option.label}
+                    </button>
+                  );
+                })}
+              </div>
+              {!isTodayPerformance && (
+                <label style={{ display: 'flex', alignItems: 'center', gap: '8px', color: C.textMid, fontSize: '12px', fontWeight: 600 }}>
+                  Month
+                  <input
+                    type="month"
+                    value={performanceMonth}
+                    aria-label="Select month for performance"
+                    onChange={(event) => { setPerformanceKpi(null); setPerformanceMonth(event.target.value); }}
+                    style={{
+                      border: `1px solid ${C.border}`,
+                      background: C.card,
+                      color: C.text,
+                      borderRadius: '9px',
+                      padding: '8px 10px',
+                      font: 'inherit',
+                      colorScheme: isDark ? 'dark' : 'light'
+                    }}
+                  />
+                </label>
+              )}
+            </div>
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(150px, 1fr))', gap: '10px', overflowX: 'auto', paddingBottom: '4px', marginBottom: '16px' }}>
             {[
-              { key: 'all', title: 'Total Applications', value: monthlyPerformanceTotal, description: 'For selected month', color: '#059669', background: '#ECFDF5', icon: FaFileAlt },
+              { key: 'all', title: 'Total Applications', value: monthlyPerformanceTotal, description: isTodayPerformance ? 'Created today' : 'For selected month', color: '#059669', background: '#ECFDF5', icon: FaFileAlt },
               { key: 'approved', title: 'Approved', value: monthlyStatusCounts.approved, description: 'Applications approved', color: '#059669', background: '#ECFDF5', icon: FaCheckCircle },
               { key: 'pending', title: 'Pending', value: monthlyStatusCounts.pending, description: 'Applications in progress', color: '#D97706', background: '#FFFBEB', icon: FaClock },
               { key: 'rejected', title: 'Rejected', value: monthlyStatusCounts.rejected, description: 'Applications rejected', color: '#DC2626', background: '#FEF2F2', icon: FaExclamationCircle }
@@ -1878,17 +1780,34 @@ export default function EmployeeDashboardRedesigned() {
             })}
           </div>
 
+          {!monthlyPerformanceError && (
+            <div style={{ display: 'flex', marginBottom: '16px' }}>
+              <span
+                title="Applications in this period with status Approved and App File Generated = Yes. The payout also depends on your assigned banks and monthly target."
+                style={{
+                  display: 'inline-flex', alignItems: 'center', gap: '6px',
+                  border: `1px solid ${C.border}`, background: C.card, color: C.textMid,
+                  borderRadius: '999px', padding: '5px 12px', fontSize: '11.5px', fontWeight: 600
+                }}
+              >
+                <FaCoins style={{ color: C.gold }} aria-hidden="true" />
+                Incentive-eligible (Approved + App File: Yes):
+                <strong style={{ color: C.text }}>{monthlyPerformanceLoading ? '...' : performanceData.incentive_eligible}</strong>
+              </span>
+            </div>
+          )}
+
           {performanceKpi && !monthlyPerformanceLoading && !monthlyPerformanceError && (() => {
-            const rows = monthlyPerformanceApplications.filter((a) => performanceKpi === 'all' || getApplicationPerformanceStatus(a) === performanceKpi);
+            const rows = (performanceData.applications || []).filter((a) => performanceKpi === 'all' || a.final_bucket === performanceKpi);
             return (
               <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '14px', marginBottom: '16px', maxHeight: '360px', overflow: 'auto' }}>
                 {rows.length === 0 ? (
-                  <div style={{ padding: '18px', textAlign: 'center', color: C.textMid, fontSize: '13px' }}>No applications in this group for the selected month.</div>
+                  <div style={{ padding: '18px', textAlign: 'center', color: C.textMid, fontSize: '13px' }}>No applications in this group for {performancePeriodText}.</div>
                 ) : (
                   <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px', textAlign: 'left' }}>
                     <thead>
                       <tr style={{ color: C.textMid, borderBottom: `1px solid ${C.border}` }}>
-                        {['App No', 'Customer', 'Product', 'Status', 'Date'].map((h) => <th key={h} scope="col" style={{ padding: '10px 12px' }}>{h}</th>)}
+                        {['App No', 'Customer', 'Product', 'Final Decision', 'Status', 'Date'].map((h) => <th key={h} scope="col" style={{ padding: '10px 12px' }}>{h}</th>)}
                       </tr>
                     </thead>
                     <tbody>
@@ -1897,12 +1816,16 @@ export default function EmployeeDashboardRedesigned() {
                           <td style={{ padding: '9px 12px', fontWeight: 700 }}>{a.app_number || '—'}</td>
                           <td style={{ padding: '9px 12px' }}>{a.customer_name || '—'}</td>
                           <td style={{ padding: '9px 12px' }}>{a.product_name || a.bank_name || '—'}</td>
+                          <td style={{ padding: '9px 12px' }}>{a.final_decision || '—'}</td>
                           <td style={{ padding: '9px 12px' }}>{String(a.status || '—').replace(/_/g, ' ')}</td>
-                          <td style={{ padding: '9px 12px' }}>{a.created_at ? new Date(a.created_at).toLocaleDateString('en-IN') : '—'}</td>
+                          <td style={{ padding: '9px 12px' }}>{a.created_at ? new Date(a.created_at).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' }) : '—'}</td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
+                )}
+                {performanceData.applications_truncated && (
+                  <div style={{ padding: '8px 12px', color: C.textMid, fontSize: '11px' }}>Showing the latest 2,000 applications. The counts above include all of them.</div>
                 )}
               </div>
             );
@@ -1929,42 +1852,49 @@ export default function EmployeeDashboardRedesigned() {
           )}
 
           <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'repeat(2, minmax(0, 1fr))', gap: '14px', marginBottom: '14px' }}>
-            {renderPerformanceTable('Product-wise', PERFORMANCE_PRODUCTS.map((item) => ({ label: item.label, count: monthlyProductCounts[item.key] })))}
-            {renderPerformanceTable('Process-wise', PERFORMANCE_PROCESSES.map((item) => ({ label: item.label, count: monthlyProcessCounts[item.key] })))}
+            {renderPerformanceTable('Product-wise', PERFORMANCE_PRODUCTS.map((item) => ({ label: item.label, count: monthlyProductCounts[item.key] || 0 })))}
+            {renderPerformanceTable('Process-wise', PERFORMANCE_PROCESSES.map((item) => ({ label: item.label, count: monthlyProcessCounts[item.key] || 0 })))}
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'repeat(3, minmax(0, 1fr))', gap: '14px' }}>
-            {renderPerformanceTable('KYC', [{ label: 'Pending', count: monthlyKycCounts.pending }, { label: 'Approved', count: monthlyKycCounts.approved }])}
-            {renderPerformanceTable('IPA', [{ label: 'Pending', count: monthlyIpaCounts.pending }, { label: 'Approved', count: monthlyIpaCounts.approved }])}
-            {renderPerformanceTable('Final Status', [{ label: 'Approved', count: monthlyFinalCounts.approved }, { label: 'Declined', count: monthlyFinalCounts.declined }])}
+            {renderPerformanceTable('KYC', PERFORMANCE_STAGE_ROWS.map((item) => ({ label: item.label, count: monthlyKycCounts[item.key] || 0 })))}
+            {renderPerformanceTable('IPA', PERFORMANCE_STAGE_ROWS.map((item) => ({ label: item.label, count: monthlyIpaCounts[item.key] || 0 })))}
+            {renderPerformanceTable('Final Status', [
+              { label: 'Approved', count: monthlyFinalCounts.approved },
+              { label: 'Declined', count: monthlyFinalCounts.declined },
+              { label: 'Pending', count: monthlyFinalCounts.pending }
+            ])}
           </div>
 
           <div style={{
             background: C.card, border: `1px solid ${C.border}`, borderRadius: '14px',
             padding: isMobile ? '14px' : '18px', marginTop: '14px', boxShadow: '0 4px 14px rgba(16,24,40,0.04)'
           }}>
-            <h3 style={{ color: C.text, fontSize: '15px', fontWeight: 800, margin: '0 0 4px' }}>Monthly Application Trend</h3>
-            <p style={{ color: C.textMid, fontSize: '12px', margin: '0 0 12px' }}>Daily applications for the selected month</p>
+            <h3 style={{ color: C.text, fontSize: '15px', fontWeight: 800, margin: '0 0 4px' }}>
+              {isTodayPerformance ? "Today's Application Trend" : 'Monthly Application Trend'}
+            </h3>
+            <p style={{ color: C.textMid, fontSize: '12px', margin: '0 0 12px' }}>
+              {isTodayPerformance ? 'Hourly applications for today (IST)' : 'Daily applications for the selected month (IST)'}
+            </p>
 
             {!monthlyPerformanceLoading && !monthlyPerformanceError && monthlyPerformanceTotal === 0 && (
               <div role="status" style={{ color: C.textMid, fontSize: '12px', marginBottom: '8px' }}>
-                No applications recorded for this month. Daily counts are zero.
+                No applications recorded for {performancePeriodText}. {isTodayPerformance ? 'Hourly' : 'Daily'} counts are zero.
               </div>
             )}
 
             <div style={{ width: '100%', height: isMobile ? '230px' : '270px' }}>
               {monthlyPerformanceLoading || monthlyPerformanceError ? (
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', color: C.textMid, fontSize: '12px' }}>
-                  {monthlyPerformanceLoading ? 'Loading monthly trend...' : 'Monthly trend is unavailable.'}
+                  {monthlyPerformanceLoading ? 'Loading trend...' : 'Trend is unavailable.'}
                 </div>
               ) : (
                 <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={dailyApplicationCounts} margin={{ top: 8, right: 12, left: -18, bottom: 0 }}>
+                  <LineChart data={performanceChartData} margin={{ top: 8, right: 12, left: -18, bottom: 0 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke={C.border} vertical={false} />
                     <XAxis
-                      dataKey="date"
-                      tickFormatter={(date) => String(Number(date.slice(-2)))}
-                      interval={daysInSelectedMonth > 20 ? 4 : daysInSelectedMonth > 15 ? 2 : 0}
+                      dataKey="tick"
+                      interval={isTodayPerformance ? 2 : performanceChartData.length > 20 ? 4 : performanceChartData.length > 15 ? 2 : 0}
                       stroke={C.textMid}
                       fontSize={10}
                       tickLine={false}
@@ -1976,11 +1906,9 @@ export default function EmployeeDashboardRedesigned() {
                       content={({ active, payload }) => {
                         if (!active || !payload?.length) return null;
                         const point = payload[0].payload;
-                        const [year, month, day] = point.date.split('-').map(Number);
-                        const formattedDate = new Date(year, month - 1, day).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
                         return (
                           <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '9px', padding: '9px 12px', boxShadow: '0 4px 14px rgba(16,24,40,0.12)' }}>
-                            <div style={{ color: C.textMid, fontSize: '11px', marginBottom: '4px' }}>{formattedDate}</div>
+                            <div style={{ color: C.textMid, fontSize: '11px', marginBottom: '4px' }}>{point.tooltip}</div>
                             <div style={{ color: C.text, fontSize: '12px', fontWeight: 700 }}>Applications: {point.count}</div>
                           </div>
                         );
