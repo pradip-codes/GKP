@@ -956,20 +956,46 @@ const syncEmployeeIncentiveLifecycle = async (dbOrClient, application, appFileGe
 
   if (!appId) return;
 
-  // CRITICAL SECURITY FIX: Always perform authoritative database read with FOR UPDATE lock
+  const {
+    monthRange: incentiveMonthRange,
+    loadEmployeeIncentiveRules,
+    isCardApproved,
+    isCardEligible,
+    isReleasedTxStatus,
+    cardIncentive,
+    IST: INCENTIVE_TZ,
+    DUMP_BUCKET_SQL,
+    INCENTIVE_MONTH_TS_SQL,
+    EMPLOYEE_MONTH_APPS_SQL
+  } = incentiveRules;
+
+  // CRITICAL SECURITY FIX: Always perform authoritative database read with FOR UPDATE lock.
+  // Bank = product's bank, else the application's own bank. dump_bucket = Bank Dump decision
+  // group (same precedence as the Employee Dashboard). Month = IST month of
+  // COALESCE(approved_at, final_decision_date, submission_date, created_at).
   const { rows: [dbApp] } = await dbQuery(
-    `SELECT id, status, employee_id, submitted_by, product_id, customer_id, app_file_generated, customer_name,
-            TO_CHAR(DATE(COALESCE(approved_at, updated_at, created_at)), 'YYYY-MM') AS incentive_month
-     FROM applications WHERE id = $1 FOR UPDATE`,
+    `SELECT app.id, app.status, app.employee_id, app.submitted_by, app.product_id, app.customer_id,
+            app.app_file_generated, app.customer_name,
+            COALESCE(p.bank_id, app.bank_id) AS bank_id,
+            ${DUMP_BUCKET_SQL} AS dump_bucket,
+            TO_CHAR((${INCENTIVE_MONTH_TS_SQL}) AT TIME ZONE '${INCENTIVE_TZ}', 'YYYY-MM') AS incentive_month
+     FROM applications app
+     LEFT JOIN products p ON p.id = app.product_id
+     LEFT JOIN physical_application_details pd ON pd.application_id = app.id
+     CROSS JOIN LATERAL (SELECT to_jsonb(app) AS j, to_jsonb(pd) AS pj) r
+     WHERE app.id = $1
+     FOR UPDATE OF app`,
     [appId]
   );
 
   if (!dbApp) return;
 
   const currentDbStatus = String(dbApp.status || '').trim().toLowerCase();
+  const dumpBucket = dbApp.dump_bucket;
 
-  // Authoritative Status Gate
-  if (!INCENTIVE_ELIGIBLE_STATUSES.has(currentDbStatus)) {
+  // Authoritative Status Gate: an incentive-eligible status, or a Bank Dump decision
+  // (approved → may earn; rejected → its unreleased incentive is removed and the month renumbered).
+  if (!INCENTIVE_ELIGIBLE_STATUSES.has(currentDbStatus) && dumpBucket !== 'approved' && dumpBucket !== 'rejected') {
     return;
   }
 
@@ -985,27 +1011,14 @@ const syncEmployeeIncentiveLifecycle = async (dbOrClient, application, appFileGe
   const { rows: [empCheck] } = await dbQuery(`SELECT id FROM employees WHERE id = $1 LIMIT 1`, [employeeId]);
   if (!empCheck) return;
 
-  // ── Card incentive amounts: same rules as the Monthly Incentive Report ──
-  // Only the employee's assigned banks earn; only status 'approved' + App File Generated = Yes
-  // counts; with a target rule cards 1..target earn ₹0 and every card above it earns the rule rate.
+  // ── Card incentive amounts: same rules and same query as the Monthly Incentive Report ──
+  // Only the employee's assigned banks earn (explicit assignments + "Sales - <Bank>" department);
+  // Bank Dump decision first: approved → counts and earns, declined → never a card; with no or an
+  // in-process decision status 'approved' counts and earns with App File Generated = Yes. With a target
+  // rule cards 1..target earn ₹0 and every card above it earns the rule rate.
   // Card positions depend on the whole month, so the employee's month for this bank is recalculated.
-  if (!dbApp.product_id || !dbApp.incentive_month) return;
-  const { rows: [prod] } = await dbQuery(`SELECT bank_id FROM products WHERE id = $1`, [dbApp.product_id]);
-  const bankId = prod?.bank_id ? String(prod.bank_id) : null;
-  if (!bankId) return;
-
-  const {
-    monthRange: incentiveMonthRange,
-    loadEmployeeIncentiveRules,
-    isApprovedStatus,
-    isAppFileYes,
-    isReleasedTxStatus,
-    cardIncentive,
-    EMPLOYEE_MONTH_APPS_SQL
-  } = incentiveRules;
-  const [incYear, incMonth] = String(dbApp.incentive_month).split('-');
-  const { start: monthStart, end: monthEnd } = incentiveMonthRange(incYear, incMonth);
-  const { assignedBankIds, ruleByBank } = await loadEmployeeIncentiveRules(employeeId, monthStart, monthEnd, dbQuery);
+  const bankId = dbApp.bank_id ? String(dbApp.bank_id).toLowerCase() : null;
+  if (!bankId || !dbApp.incentive_month) return;
 
   // An incentive already released or credited is never changed or removed.
   const removeUnreleasedIncentive = (applicationId) => dbQuery(
@@ -1016,15 +1029,22 @@ const syncEmployeeIncentiveLifecycle = async (dbOrClient, application, appFileGe
     [applicationId]
   );
 
+  // Bank declined it: never a card, its unreleased incentive goes.
+  if (dumpBucket === 'rejected') await removeUnreleasedIncentive(dbApp.id);
+
+  const [incYear, incMonth] = String(dbApp.incentive_month).split('-');
+  const { start: monthStart, end: monthEnd } = incentiveMonthRange(incYear, incMonth);
+  const { assignedBankIds, ruleByBank, linkedEmployeeIds } = await loadEmployeeIncentiveRules(employeeId, monthStart, monthEnd, dbQuery);
+
   if (!assignedBankIds.has(bankId)) {
     // Not one of the employee's assigned banks: no card incentive.
-    if (isApprovedStatus(dbApp.status)) await removeUnreleasedIncentive(dbApp.id);
+    if (isCardApproved(dbApp)) await removeUnreleasedIncentive(dbApp.id);
     logger.info(`[INCENTIVE] Application ${appId}: bank ${bankId} is not assigned to employee ${employeeId}, no incentive`);
     return;
   }
   const rule = ruleByBank[bankId] || null;
 
-  const { rows: monthApps } = await dbQuery(EMPLOYEE_MONTH_APPS_SQL, [employeeId, [bankId], monthStart, monthEnd]);
+  const { rows: monthApps } = await dbQuery(EMPLOYEE_MONTH_APPS_SQL, [linkedEmployeeIds, [bankId], monthStart, monthEnd]);
   if (!monthApps.length) return;
 
   const { rows: existingTx } = await dbQuery(
@@ -1039,11 +1059,17 @@ const syncEmployeeIncentiveLifecycle = async (dbOrClient, application, appFileGe
 
   let cardSeq = 0;
   for (const monthApp of monthApps) {
-    if (!isApprovedStatus(monthApp.status)) continue; // only 'approved' cards count
+    if (!isCardApproved(monthApp)) {
+      // Not a card. A bank-declined application loses its unreleased incentive.
+      if (monthApp.dump_bucket === 'rejected' && !lockedAppIds.has(String(monthApp.id))) {
+        await removeUnreleasedIncentive(monthApp.id);
+      }
+      continue;
+    }
 
     const isTriggerApp = String(monthApp.id) === String(dbApp.id);
     const appFileValue = isTriggerApp && appFileGenVal !== null ? appFileGenVal : monthApp.app_file_generated;
-    const fileYes = isAppFileYes(appFileValue);
+    const fileYes = isCardEligible(monthApp, appFileValue);
 
     let amount;
     if (fileYes) {
@@ -8878,7 +8904,8 @@ module.exports = {
   claimApplicationRequest,
   getAssignableEmployees,
   assignApplicationToEmployee,
-  assignApplicationToSalesExecutive
+  assignApplicationToSalesExecutive,
+  syncEmployeeIncentiveLifecycle
 };
 
 

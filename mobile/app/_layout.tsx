@@ -6,10 +6,12 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider } from '../contexts/AuthContext';
 import { ThemeProvider, useTheme } from '../contexts/ThemeContext';
 import { useDeepLinking } from '../hooks/useDeepLinking';
+import { usePushNavigation } from '../hooks/usePushNavigation';
 import { initI18n } from '../i18n';
 
 function RootNavigation() {
   useDeepLinking();
+  usePushNavigation();
   const { colors, isDark } = useTheme();
 
   return (

@@ -36,6 +36,29 @@ export const setForegroundOpenHandler = (handler: ((target: string) => void) | n
   foregroundOpenHandler = handler;
 };
 
+/**
+ * Calls `onOpen` with the app route when the user taps a push, both while the app is in the
+ * background and when the tap starts the app. Returns a function that stops listening.
+ */
+export const listenForPushOpens = (onOpen: (target: string) => void): (() => void) => {
+  const messaging = getMessaging();
+  if (!messaging) return () => {};
+  let active = true;
+  try {
+    // Firebase returns the message that started the app only once.
+    messaging().getInitialNotification()
+      .then((message: any) => { if (active && message) onOpen(resolvePushTarget(message.data)); })
+      .catch(() => {});
+    const unsubscribe = messaging().onNotificationOpenedApp((message: any) => {
+      onOpen(resolvePushTarget(message?.data));
+    });
+    return () => { active = false; unsubscribe(); };
+  } catch (error) {
+    console.warn('[PushNotifications] Could not listen for notification taps:', error);
+    return () => {};
+  }
+};
+
 const requestAndroidNotificationPermission = async (): Promise<boolean> => {
   // Android 13+ (API 33) needs the runtime POST_NOTIFICATIONS permission.
   if (Platform.OS !== 'android' || Number(Platform.Version) < 33) return true;

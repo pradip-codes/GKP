@@ -7,11 +7,12 @@ const roleCheck = require('../../middleware/authorization/role.middleware');
 const candidateOnboardingGuard = require('../../middleware/authorization/candidateOnboarding.middleware');
 const logger = require('../../config/logger');
 const {
-  isApprovedStatus,
-  isIncentiveEligible,
+  isCardApproved,
+  isCardEligible,
   isReleasedTxStatus,
   loadEmployeeIncentiveRules,
-  cardIncentive
+  cardIncentive,
+  EMPLOYEE_MONTH_APPS_SQL
 } = require('../../utils/helpers/employeeIncentiveRules');
 const { uploadToS3 } = require('../../services/aws/s3.service');
 const multer = require('multer');
@@ -3703,34 +3704,17 @@ async function getMonthlyIncentiveReportData(employeeId, targetYear, targetMonth
   const banksRes = await query(`SELECT id, name, COALESCE(short_code, '') as code, logo_url FROM banks ORDER BY name ASC`);
   const allBanks = banksRes.rows;
 
-  // Assigned banks + the rule per ASSIGNED bank (shared bank rule, else legacy employee rule).
+  // Assigned banks (explicit assignments of every linked employee row + the "Sales - <Bank>"
+  // department's bank) and the rule per ASSIGNED bank (shared bank rule, else legacy employee rule).
   // Rules for banks the employee is not assigned to never apply.
-  const { assignedBankIds, ruleByBank } = await loadEmployeeIncentiveRules(employeeId, startDateStr, endDateStr);
+  const { assignedBankIds, ruleByBank, linkedEmployeeIds } = await loadEmployeeIncentiveRules(employeeId, startDateStr, endDateStr);
 
-  // Only applications of the employee's assigned banks are part of the report.
-  const appsRes = await query(`
-    SELECT
-      app.id, app.app_number, app.status, app.app_file_generated, app.approved_at, app.created_at,
-      app.customer_name, app.customer_mobile,
-      p.id as product_id, p.name as product_name, p.bank_id,
-      COALESCE(NULLIF(epl.incentive_amount, 0), p.commission_amount, p.commission_value, 0) as default_incentive,
-      b.name as bank_name, b.logo_url as bank_logo_url,
-      it.amount as tx_amount, it.status as tx_status
-    FROM applications app
-    JOIN products p ON p.id = app.product_id
-    JOIN banks b ON b.id = p.bank_id
-    LEFT JOIN LATERAL (
-      SELECT incentive_amount FROM employee_product_links
-      WHERE employee_id = $1 AND product_id = app.product_id AND status = 'ACTIVE'
-      LIMIT 1
-    ) epl ON true
-    LEFT JOIN employee_incentive_transactions it ON it.application_id = app.id AND it.employee_id = $1
-    WHERE (app.employee_id = $1 OR app.submitted_by IN (SELECT user_id FROM employees WHERE id = $1))
-      AND p.bank_id = ANY($4::uuid[])
-      AND DATE(COALESCE(app.approved_at, app.updated_at, app.created_at)) >= $2::date
-      AND DATE(COALESCE(app.approved_at, app.updated_at, app.created_at)) <= $3::date
-    ORDER BY app.created_at ASC, app.id ASC
-  `, [employeeId, startDateStr, endDateStr, [...assignedBankIds]]);
+  // Only applications of the employee's assigned banks are part of the report. Same query as
+  // syncEmployeeIncentiveLifecycle (linked employee rows, bank from product else application,
+  // IST month, Bank Dump decision).
+  const appsRes = assignedBankIds.size === 0
+    ? { rows: [] }
+    : await query(EMPLOYEE_MONTH_APPS_SQL, [linkedEmployeeIds, [...assignedBankIds], startDateStr, endDateStr]);
 
   const newBankMetrics = (bankId, bankName, bankLogoUrl) => {
     const rule = ruleByBank[bankId] || null;
@@ -3769,22 +3753,26 @@ async function getMonthlyIncentiveReportData(employeeId, targetYear, targetMonth
     const rule = ruleByBank[bId] || null;
     bm.total_apps += 1;
     // No target rule for this bank: show the product incentive as its per-card rate.
-    if (!rule && !bm.bonus_per_card) bm.bonus_per_card = parseFloat(app.default_incentive || 0);
+    if (!rule && !bm.bonus_per_card) bm.bonus_per_card = parseFloat(app.product_incentive || 0);
 
-    // Only status 'approved' counts; the card earns only once App File Generated = Yes.
-    const isApproved = isApprovedStatus(app.status);
+    // Bank Dump decision first: approved → approved and earning card, declined → never a card.
+    // No / in-process decision: status 'approved' counts, and earns with App File Generated = Yes.
+    const isApproved = isCardApproved(app);
+    app.card_approved = isApproved;
+    // For the Applications Log badge: the card counts because the bank dump approved it.
+    app.dump_approved = app.dump_bucket === 'approved';
     if (isApproved) bm.approved_cards_count += 1;
 
     let calculatedIncentive = 0;
     let isDeptBonus = false;
-    if (isIncentiveEligible(app.status, app.app_file_generated)) {
+    if (isCardEligible(app)) {
       bm.app_file_yes_cards_count += 1;
       const cardSeq = bm.app_file_yes_cards_count;
       app.approval_sequence = cardSeq;
       app.bank_target = bm.target_count;
       // Cards 1..target earn ₹0; each card above the target earns the rule rate.
       // No rule for this assigned bank: the product incentive per card.
-      calculatedIncentive = cardIncentive(rule, cardSeq, app.default_incentive);
+      calculatedIncentive = cardIncentive(rule, cardSeq, app.product_incentive);
       isDeptBonus = !!rule && calculatedIncentive > 0;
     } else {
       app.approval_sequence = null;

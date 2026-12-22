@@ -4,6 +4,7 @@ const logger = require('../../config/logger');
 const faceBiometricProvider = require('../../services/biometric/faceBiometric.provider');
 const { uploadBiometricReference, uploadToS3, getSignedDownloadUrl } = require('../../services/aws/s3.service');
 const { logAction } = require('../admin/audit.service');
+const { sendPushToUser } = require('../../services/push/push.service');
 const { JWT_SECRET } = require('../../config/jwt');
 
 const BUCKET_NAME = process.env.AWS_S3_BUCKET || 'gharkapaisa-production-storage';
@@ -616,6 +617,7 @@ const sendFaceVerificationReminder = async ({ employeeId, message, reqUser }) =>
           defaultMsg
         ]
       );
+      sendPushToUser(emp.user_id, { title: 'Face Verification Required', body: defaultMsg, link: '/attendance' });
     } catch (e) {
       // Non-critical fallback
       logger.warn('Failed to insert into notifications table:', e.message);
@@ -922,6 +924,7 @@ const revokeEmployeeBiometric = async ({ employeeId, reason, reqUser }) => {
        VALUES ($1, $2, $3, 'FACE_VERIFICATION_REMINDER', false, NOW())`,
       [emp.user_id, 'Face Verification Reset Required', reasonText]
     ).catch(() => {});
+    sendPushToUser(emp.user_id, { title: 'Face Verification Reset Required', body: reasonText, link: '/attendance' });
   }
 
   await logAction(reqUser, 'FACE_BIOMETRIC_REVOKED', emp.id, {

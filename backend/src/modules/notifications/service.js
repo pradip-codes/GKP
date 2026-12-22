@@ -1,5 +1,6 @@
 const { query } = require('../../config/database');
 const logger = require('../../config/logger');
+const { sendPushToUser } = require('../../services/push/push.service');
 const EventEmitter = require('events');
 
 const notificationEvents = new EventEmitter();
@@ -184,6 +185,9 @@ const createNotification = async (userId, title, message, type = 'info', link = 
         data: newNotif, 
         unread_count: count 
       });
+
+      // Phone push: not awaited, so a slow Firebase call never delays the request
+      sendPushToUser(userId, { title, body: message, link: redirect_url || link, notificationId: newNotif?.id });
     }
 
     if (emailEnabled && (channel === 'email' || channel === 'both')) {
