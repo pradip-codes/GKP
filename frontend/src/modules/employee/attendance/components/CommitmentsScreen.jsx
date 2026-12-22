@@ -1,5 +1,11 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { useAuthStore } from '../../../../app/store/authStore';
+import {
+  BACKEND_COUNT_FIELDS,
+  resolveCommitmentDepartment,
+  validateCommitmentRow
+} from '../departmentCommitments';
 import { 
   Plus, CheckCircle2, Clock, AlertCircle, Calendar, 
   HelpCircle, Sparkles, Send, Loader2
@@ -30,6 +36,161 @@ const commitmentInputStyle = {
   boxSizing: 'border-box'
 };
 
+const commitmentLabelStyle = {
+  display: 'block',
+  fontSize: '12px',
+  fontWeight: 700,
+  color: '#475569',
+  marginBottom: '5px'
+};
+
+/**
+ * Department-specific morning commitment fields.
+ * Sales: bank (locked when known) + optional description + quantity
+ * Backend: bank + optional KYC/Activation/Transaction/Physical/Digital counts + description
+ * MIS / Accounts: task description
+ * IT / Trainer: optional description + quantity
+ * HR: committed interviews + joinings
+ * Other: optional description + optional quantity
+ */
+function DepartmentCommitmentFields({ task, index, departmentType, salesBankName, banks, onChange, onChangeData }) {
+  const data = task.commitment_data || {};
+  const bankOptions = (Array.isArray(banks) ? banks : []).map((bank, i) => {
+    const name = bank.name || bank.bank_name;
+    return name ? <option key={bank.id || i} value={name}>{name}</option> : null;
+  });
+
+  const descriptionInput = (placeholder, required = false) => (
+    <input
+      value={task.task_description}
+      onChange={e => onChange(index, 'task_description', e.target.value)}
+      placeholder={`${placeholder}${required ? ' *' : ''}`}
+      style={commitmentInputStyle}
+    />
+  );
+
+  const quantityInput = (placeholder, min = 1) => (
+    <input
+      type="number"
+      min={min}
+      step="1"
+      value={task.committed_count}
+      onChange={e => onChange(index, 'committed_count', e.target.value)}
+      placeholder={placeholder}
+      style={{ ...commitmentInputStyle, marginBottom: 0 }}
+    />
+  );
+
+  switch (departmentType) {
+    case 'Sales':
+      return (
+        <>
+          {salesBankName ? (
+            <input value={salesBankName} readOnly title="Assigned bank" style={{ ...commitmentInputStyle, background: '#F1F5F9', color: '#475569' }} />
+          ) : (
+            <select
+              value={task.bank_name}
+              onChange={e => onChange(index, 'bank_name', e.target.value)}
+              style={commitmentInputStyle}
+            >
+              <option value="">Select bank *</option>
+              {bankOptions}
+            </select>
+          )}
+          {descriptionInput('Task description (optional)')}
+          {quantityInput('Committed quantity *')}
+        </>
+      );
+    case 'Backend':
+      return (
+        <>
+          <label style={commitmentLabelStyle}>Bank *</label>
+          <select
+            value={task.bank_name}
+            onChange={e => onChange(index, 'bank_name', e.target.value)}
+            style={commitmentInputStyle}
+          >
+            <option value="">Select bank *</option>
+            {bankOptions}
+          </select>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '0 10px' }}>
+            {BACKEND_COUNT_FIELDS.map(field => (
+              <div key={field.key}>
+                <label style={commitmentLabelStyle}>{field.label} Count</label>
+                <input
+                  type="number"
+                  min="0"
+                  step="1"
+                  value={data[field.key] ?? ''}
+                  onChange={e => onChangeData(index, field.key, e.target.value)}
+                  placeholder="Optional"
+                  style={commitmentInputStyle}
+                />
+              </div>
+            ))}
+          </div>
+          <input
+            value={task.task_description}
+            onChange={e => onChange(index, 'task_description', e.target.value)}
+            placeholder="Additional task description (optional)"
+            style={{ ...commitmentInputStyle, marginBottom: 0 }}
+          />
+        </>
+      );
+    case 'MIS':
+    case 'Accounts':
+      return (
+        <input
+          value={task.task_description}
+          onChange={e => onChange(index, 'task_description', e.target.value)}
+          placeholder={`Describe today's ${departmentType} task *`}
+          style={{ ...commitmentInputStyle, marginBottom: 0 }}
+        />
+      );
+    case 'IT':
+    case 'Trainer':
+      return (
+        <>
+          {descriptionInput(departmentType === 'Trainer' ? 'Training description (optional)' : 'Task description (optional)')}
+          {quantityInput('Committed quantity *')}
+        </>
+      );
+    case 'HR':
+      return (
+        <>
+          <label style={commitmentLabelStyle}>Committed Interviews *</label>
+          <input
+            type="number"
+            min="0"
+            step="1"
+            value={data.interview_count ?? ''}
+            onChange={e => onChangeData(index, 'interview_count', e.target.value)}
+            placeholder="Number of interviews"
+            style={commitmentInputStyle}
+          />
+          <label style={commitmentLabelStyle}>Committed Joinings *</label>
+          <input
+            type="number"
+            min="0"
+            step="1"
+            value={data.joining_count ?? ''}
+            onChange={e => onChangeData(index, 'joining_count', e.target.value)}
+            placeholder="Number of joinings"
+            style={{ ...commitmentInputStyle, marginBottom: 0 }}
+          />
+        </>
+      );
+    case 'Other':
+    default:
+      return (
+        <>
+          {descriptionInput('Task description (optional)')}
+          {quantityInput('Committed quantity (optional)', 0)}
+        </>
+      );
+  }
+}
+
 export default function CommitmentsScreen({
   checkInTime,
   initialCarryOver = [],
@@ -46,16 +207,26 @@ export default function CommitmentsScreen({
   const [submitSuccess, setSubmitSuccess] = useState(false);
   const inputRef = useRef(null);
 
+  const user = useAuthStore((state) => state.user);
   const [banks, setBanks] = useState([]);
-  const [structuredTasks, setStructuredTasks] = useState([
-    {
-      designation: '',
-      task_category: '',
-      bank_name: '',
-      task_description: '',
-      committed_count: ''
-    }
-  ]);
+
+  // Department-wise commitment form (legacy values remapped on the frontend;
+  // unknown departments fall back to the generic form below).
+  const { type: departmentType, bankName: salesBankName } = useMemo(
+    () => resolveCommitmentDepartment(user?.department, banks),
+    [user?.department, banks]
+  );
+
+  const createEmptyStructuredTask = () => ({
+    designation: '',
+    task_category: '',
+    bank_name: '',
+    task_description: '',
+    committed_count: '',
+    commitment_data: {}
+  });
+
+  const [structuredTasks, setStructuredTasks] = useState([createEmptyStructuredTask()]);
 
   useEffect(() => {
     employeeCommitmentsService.getBanks()
@@ -69,14 +240,16 @@ export default function CommitmentsScreen({
     ));
   };
 
+  const updateCommitmentData = (index, field, value) => {
+    setStructuredTasks(prev => prev.map((task, i) =>
+      i === index
+        ? { ...task, commitment_data: { ...(task.commitment_data || {}), [field]: value } }
+        : task
+    ));
+  };
+
   const addStructuredTask = () => {
-    setStructuredTasks(prev => [...prev, {
-      designation: '',
-      task_category: '',
-      bank_name: '',
-      task_description: '',
-      committed_count: ''
-    }]);
+    setStructuredTasks(prev => [...prev, createEmptyStructuredTask()]);
   };
 
   const removeStructuredTask = (index) => {
@@ -167,15 +340,17 @@ export default function CommitmentsScreen({
 
   // Submit Commitments Handler
   const handleConfirmSubmit = async () => {
-    const validTasks = structuredTasks.filter(task =>
-      task.task_category.trim() &&
-      Number(task.committed_count) > 0
+    const rowErrors = structuredTasks.map(task =>
+      validateCommitmentRow(task, departmentType, salesBankName)
     );
+    const firstError = rowErrors.find(Boolean);
 
-    if (validTasks.length !== structuredTasks.length) {
-      alert('Complete the category and committed quantity for every structured task row, or remove the empty row.');
+    if (firstError) {
+      alert(firstError);
       return;
     }
+
+    const validTasks = structuredTasks;
 
     if (!todayTasks.length && !carryOverTasks.length && !validTasks.length) {
       alert('Add at least one task commitment.');
@@ -186,10 +361,21 @@ export default function CommitmentsScreen({
     try {
       if (validTasks.length) {
         await employeeCommitmentsService.saveDailyTaskCommitments(
-          validTasks.map(task => ({
-            ...task,
-            committed_count: Number(task.committed_count)
-          }))
+          validTasks.map(task => {
+            if (!departmentType) {
+              // Generic / legacy form — unchanged payload
+              return { ...task, committed_count: Number(task.committed_count) };
+            }
+            const isSales = departmentType === 'Sales';
+            return {
+              ...task,
+              department: departmentType,
+              task_category: task.task_category || departmentType,
+              bank_name: isSales ? (salesBankName || task.bank_name || '') : (task.bank_name || ''),
+              committed_count: task.committed_count === '' ? 0 : Number(task.committed_count),
+              commitment_data: { ...(task.commitment_data || {}) }
+            };
+          })
         );
       }
 
@@ -207,7 +393,7 @@ export default function CommitmentsScreen({
   };
 
   const structuredTaskCount = structuredTasks.filter(task =>
-    task.task_category.trim() && Number(task.committed_count) > 0
+    !validateCommitmentRow(task, departmentType, salesBankName)
   ).length;
 
   const totalTasksCount =
@@ -336,7 +522,9 @@ export default function CommitmentsScreen({
                 Daily Target Commitments
               </h3>
               <p style={{ margin: '4px 0 0', fontSize: '12px', color: '#64748B' }}>
-                Add each target separately.
+                {departmentType
+                  ? `${departmentType}${salesBankName ? ` – ${salesBankName}` : ''} · Add each target separately.`
+                  : 'Add each target separately.'}
               </p>
             </div>
             <button type="button" onClick={addStructuredTask} style={{
@@ -372,6 +560,18 @@ export default function CommitmentsScreen({
                 )}
               </div>
 
+              {departmentType ? (
+                <DepartmentCommitmentFields
+                  task={task}
+                  index={index}
+                  departmentType={departmentType}
+                  salesBankName={salesBankName}
+                  banks={banks}
+                  onChange={updateStructuredTask}
+                  onChangeData={updateCommitmentData}
+                />
+              ) : (
+              <>
               <input
                 value={task.designation}
                 onChange={e => updateStructuredTask(index, 'designation', e.target.value)}
@@ -423,6 +623,8 @@ export default function CommitmentsScreen({
                 placeholder="Committed quantity *"
                 style={{ ...commitmentInputStyle, marginBottom: 0 }}
               />
+              </>
+              )}
             </div>
           ))}
         </div>

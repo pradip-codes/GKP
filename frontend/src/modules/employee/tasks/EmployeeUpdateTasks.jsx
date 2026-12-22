@@ -1,6 +1,16 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import employeeCommitmentsService from '../../../services/employeeCommitments.service';
 import { useAttendanceGate } from '../attendance/AttendanceGate';
+import {
+  BACKEND_COUNT_FIELDS,
+  getMorningTarget,
+  resolveCommitmentDepartment
+} from '../attendance/departmentCommitments';
+
+// Departments whose progress is a completed quantity (extra above target allowed)
+const COUNT_DEPARTMENTS = ['Sales', 'Backend', 'IT', 'Trainer', 'Other'];
+// Departments that must describe the work completed at each checkpoint
+const DESCRIPTION_REQUIRED_DEPARTMENTS = ['MIS', 'IT', 'Accounts'];
 
 // Checkpoint windows (Asia/Kolkata / IST). Each checkpoint unlocks at its
 // scheduled time and stays open until the next one:
@@ -59,6 +69,169 @@ function istTimeLabel() {
   }) + ' IST';
 }
 
+/**
+ * Department-wise checkpoint progress card. Count-based departments keep the
+ * ExtraTaskBadge — completing more than the morning target is tracked as
+ * extra tasks, never blocked.
+ */
+function DepartmentProgressCard({ task, onChange, onChangeData }) {
+  const dept = task.deptType;
+  const data = task.progressData || {};
+  const morningData = task.commitment_data || {};
+  const history = Array.isArray(task.progress_history) ? task.progress_history : [];
+  const inputClass = 'w-full rounded-lg border p-2';
+  const labelClass = 'mb-1 block text-sm font-medium';
+
+  const completedQuantity = (label, optional = false) => (
+    <div>
+      <label className={labelClass}>{label}{optional ? ' (optional)' : ' *'}</label>
+      <input
+        type="number"
+        min="0"
+        step="1"
+        value={task.completedInput}
+        onChange={e => onChange(task.id, 'completedInput', e.target.value)}
+        className={inputClass}
+      />
+      <ExtraTaskBadge targetInput={task.targetInput} completedInput={task.completedInput} />
+    </div>
+  );
+
+  const completedDescription = (required, placeholder) => (
+    <div className="md:col-span-2">
+      <label className={labelClass}>Completed Task Description{required ? ' *' : ' (optional)'}</label>
+      <textarea
+        rows="2"
+        value={data.completed_description}
+        onChange={e => onChangeData(task.id, 'completed_description', e.target.value)}
+        placeholder={placeholder}
+        className={inputClass}
+      />
+    </div>
+  );
+
+  return (
+    <div className="mb-4 rounded-xl border bg-white p-4">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h3 className="font-bold text-gray-800">{dept}</h3>
+        <span className="rounded-full bg-green-50 px-3 py-1 text-xs font-semibold text-green-800">
+          {task.bankInput || dept}
+        </span>
+      </div>
+
+      <div className="mb-3 rounded-lg bg-gray-50 p-3 text-sm">
+        {dept === 'HR' ? (
+          <>
+            <div className="text-gray-500">Morning Commitments</div>
+            <div>Interviews: {morningData.interview_count ?? 0} · Joinings: {morningData.joining_count ?? 0}</div>
+          </>
+        ) : (
+          <>
+            {!['MIS', 'Accounts'].includes(dept) && (
+              <div><span className="text-gray-500">Total Tasks (Morning Target): </span><strong>{task.targetInput}</strong></div>
+            )}
+            {dept === 'Backend' && (
+              <div className="mt-1 text-gray-600">
+                {BACKEND_COUNT_FIELDS.filter(f => morningData[f.key] !== undefined)
+                  .map(f => `${f.label}: ${morningData[f.key]}`).join(' · ') || 'No process counts committed'}
+              </div>
+            )}
+            <div className="mt-1 text-gray-600">{task.task_description || 'No description provided'}</div>
+          </>
+        )}
+      </div>
+
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+        {dept === 'Sales' && completedQuantity('Completed Tasks')}
+
+        {dept === 'Backend' && (
+          <>
+            {BACKEND_COUNT_FIELDS.map(field => (
+              <div key={field.key}>
+                <label className={labelClass}>{field.label} Completed (optional)</label>
+                <input
+                  type="number"
+                  min="0"
+                  step="1"
+                  value={data[field.key]}
+                  onChange={e => onChangeData(task.id, field.key, e.target.value)}
+                  className={inputClass}
+                />
+              </div>
+            ))}
+            {completedQuantity('Total Completed Tasks')}
+          </>
+        )}
+
+        {(dept === 'MIS' || dept === 'Accounts') &&
+          completedDescription(true, `Describe completed ${dept} work`)}
+
+        {dept === 'IT' && (
+          <>
+            {completedDescription(true, 'Describe completed IT work')}
+            {completedQuantity('Completed Quantity')}
+          </>
+        )}
+
+        {dept === 'Trainer' && completedQuantity('Completed Quantity')}
+
+        {dept === 'HR' && (
+          <>
+            <div>
+              <label className={labelClass}>Completed Interviews *</label>
+              <input
+                type="number"
+                min="0"
+                step="1"
+                value={data.interview_count}
+                onChange={e => onChangeData(task.id, 'interview_count', e.target.value)}
+                className={inputClass}
+              />
+            </div>
+            <div>
+              <label className={labelClass}>Completed Joinings *</label>
+              <input
+                type="number"
+                min="0"
+                step="1"
+                value={data.joining_count}
+                onChange={e => onChangeData(task.id, 'joining_count', e.target.value)}
+                className={inputClass}
+              />
+            </div>
+          </>
+        )}
+
+        {dept === 'Other' && (
+          <>
+            {completedDescription(false, 'Optional description')}
+            {completedQuantity('Completed Quantity', true)}
+          </>
+        )}
+      </div>
+
+      {history.length > 0 && (
+        <div className="mt-4 border-t pt-3">
+          <div className="mb-2 text-sm font-semibold">Submission history</div>
+          <div className="flex flex-wrap gap-2">
+            {history.map((entry, index) => (
+              <span
+                key={`${entry.checkpoint}-${entry.submitted_at}-${index}`}
+                className="rounded-full bg-green-50 px-3 py-1 text-xs font-medium text-green-800"
+              >
+                {entry.checkpoint} · {entry.completed_count} completed
+                {entry.submitted_at
+                  ? ` · ${new Date(entry.submitted_at).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: true })}`
+                  : ''}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function EmployeeUpdateTasks() {
   const { refreshDayStatus } = useAttendanceGate() || {};
   const [tasks, setTasks] = useState([]);
@@ -100,15 +273,30 @@ export default function EmployeeUpdateTasks() {
 
       setBanks(Array.isArray(bankRes) ? bankRes : []);
 
-      setTasks(commitments.map(task => ({
-        ...task,
-        bankInput: task.bank_name || '',
-        processInput: task.task_category || '',
-        processDetail: task.task_description || '',
-        // Total Tasks is the morning check-in target — auto-filled and read-only
-        targetInput: String(task.committed_count ?? 0),
-        completedInput: String(task.latest_completed_count ?? 0)
-      })));
+      setTasks(commitments.map(task => {
+        // Department rows were saved with a department; legacy rows (NULL)
+        // keep the original generic bank / process form.
+        const deptType = resolveCommitmentDepartment(task.department).type;
+        const history = Array.isArray(task.progress_history) ? task.progress_history : [];
+        const latestData = history.length ? (history[history.length - 1].progress_data || {}) : {};
+
+        return {
+          ...task,
+          deptType,
+          bankInput: task.bank_name || '',
+          processInput: task.task_category || '',
+          processDetail: task.task_description || '',
+          // Total Tasks is the morning check-in target — auto-filled and read-only
+          targetInput: String(deptType ? getMorningTarget(task, deptType) : (task.committed_count ?? 0)),
+          completedInput: String(task.latest_completed_count ?? 0),
+          progressData: {
+            ...Object.fromEntries(BACKEND_COUNT_FIELDS.map(f => [f.key, latestData[f.key] ?? ''])),
+            interview_count: latestData.interview_count ?? '',
+            joining_count: latestData.joining_count ?? '',
+            completed_description: latestData.completed_description || ''
+          }
+        };
+      }));
     } catch (err) {
       setError(err.response?.data?.message || 'Unable to load tasks.');
     } finally {
@@ -124,6 +312,68 @@ export default function EmployeeUpdateTasks() {
     setTasks(previous => previous.map(task =>
       task.id === id ? { ...task, [field]: value } : task
     ));
+  };
+
+  const updateProgressData = (id, field, value) => {
+    setTasks(previous => previous.map(task =>
+      task.id === id
+        ? { ...task, progressData: { ...(task.progressData || {}), [field]: value } }
+        : task
+    ));
+  };
+
+  /** Build the progress update for a department row, or return an error string. */
+  const buildDepartmentUpdate = (task) => {
+    const dept = task.deptType;
+    const data = task.progressData || {};
+    const description = String(data.completed_description || '').trim();
+    const isNonNegInt = (v) => v !== '' && v !== null && v !== undefined && Number.isInteger(Number(v)) && Number(v) >= 0;
+    let completedCount = 0;
+
+    if (COUNT_DEPARTMENTS.includes(dept)) {
+      const optional = dept === 'Other' && task.completedInput === '';
+      if (!optional && !isNonNegInt(task.completedInput)) {
+        return { error: `Completed Tasks must be 0 or greater for ${task.bankInput || dept}.` };
+      }
+      completedCount = optional ? 0 : Number(task.completedInput);
+    }
+
+    if (dept === 'Backend') {
+      const bad = BACKEND_COUNT_FIELDS.find(f => data[f.key] !== '' && data[f.key] != null && !isNonNegInt(data[f.key]));
+      if (bad) return { error: `Enter a valid ${bad.label} completed count.` };
+    }
+
+    if (dept === 'HR') {
+      if (!isNonNegInt(data.interview_count) || !isNonNegInt(data.joining_count)) {
+        return { error: 'Enter both completed interview and joining counts. Zero is allowed.' };
+      }
+      completedCount = Number(data.interview_count) + Number(data.joining_count);
+    }
+
+    if (DESCRIPTION_REQUIRED_DEPARTMENTS.includes(dept) && !description) {
+      return { error: `Enter the completed task description for ${dept}.` };
+    }
+
+    const progressData = { completed_description: description };
+    if (dept === 'Backend') {
+      BACKEND_COUNT_FIELDS.forEach(f => {
+        if (data[f.key] !== '' && data[f.key] != null) progressData[f.key] = Number(data[f.key]);
+      });
+    }
+    if (dept === 'HR') {
+      progressData.interview_count = Number(data.interview_count);
+      progressData.joining_count = Number(data.joining_count);
+    }
+
+    // The morning task_description is kept intact — the completed description
+    // travels in progress_data only.
+    return {
+      update: {
+        commitment_id: task.id,
+        completed_count: completedCount,
+        progress_data: progressData
+      }
+    };
   };
 
   const submit = async (e) => {
@@ -143,6 +393,16 @@ export default function EmployeeUpdateTasks() {
     const updates = [];
 
     for (const task of tasks) {
+      if (task.deptType) {
+        const { error: deptError, update } = buildDepartmentUpdate(task);
+        if (deptError) {
+          setError(deptError);
+          return;
+        }
+        updates.push(update);
+        continue;
+      }
+
       const completed = Number(task.completedInput);
 
       if (!task.bankInput || !task.processInput) {
@@ -236,7 +496,14 @@ export default function EmployeeUpdateTasks() {
             )}
           </div>
 
-          {tasks.map(task => (
+          {tasks.map(task => task.deptType ? (
+            <DepartmentProgressCard
+              key={task.id}
+              task={task}
+              onChange={updateTask}
+              onChangeData={updateProgressData}
+            />
+          ) : (
             <div key={task.id} className="mb-4 rounded-xl border p-4">
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                 <div>

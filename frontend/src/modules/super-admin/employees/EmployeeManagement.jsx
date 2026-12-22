@@ -7152,7 +7152,7 @@ Generated On        : ${new Date().toLocaleString()}
                                       display: 'flex', justifyContent: 'space-between', alignItems: 'center'
                                     }}
                                   >
-                                    Banks
+                                    Sales
                                     <FaChevronLeft size={13} />
                                   </button>
 
@@ -7166,18 +7166,21 @@ Generated On        : ${new Date().toLocaleString()}
                                         deptBanksList.map((bank) => {
                                           const bankName = bank.bank_name || bank.name || bank.bankName || bank.title;
                                           if (!bankName) return null;
+                                          const salesDepartment = `Sales - ${bankName}`;
                                           return (
                                             <button
                                               key={bank.id || bank._id || bankName}
                                               type="button"
                                               onClick={() => {
-                                                setEditEmpForm({ ...editEmpForm, department: bankName, department_bank_id: bank.id || null });
+                                                // Department label only — existing multi-bank
+                                                // assignments are intentionally left untouched.
+                                                setEditEmpForm({ ...editEmpForm, department: salesDepartment, department_bank_id: null });
                                                 setDepartmentMenuOpen(false);
                                                 setBankSubmenuOpen(false);
                                               }}
                                               style={{
                                                 width: '100%', padding: '9px 10px', border: 'none',
-                                                background: editEmpForm.department === bankName ? `${C.teal}15` : C.card,
+                                                background: (editEmpForm.department === salesDepartment || editEmpForm.department === bankName) ? `${C.teal}15` : C.card,
                                                 color: C.text, textAlign: 'left', borderRadius: '5px',
                                                 fontSize: '12px', fontWeight: 600, cursor: 'pointer'
                                               }}
@@ -7197,7 +7200,7 @@ Generated On        : ${new Date().toLocaleString()}
 
                                 <div style={{ height: '1px', background: C.border, margin: '4px 0' }} />
 
-                                {['Sales & Support', 'IT / Technical', 'HR', 'Accounts', 'Other'].map((department) => (
+                                {['Backend', 'MIS', 'IT', 'HR', 'Accounts', 'Trainer', 'Other'].map((department) => (
                                   <button
                                     key={department}
                                     type="button"
