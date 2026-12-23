@@ -4644,55 +4644,115 @@ const bulkUpdateStatus = async (req, res, next) => {
 };
 
 // ── POST /applications/import — CSV bulk import ────────────────────
+const IMPORT_MAX_ROWS = 500;
 const importApplications = async (req, res, next) => {
   if (!req.file) return error(res, 'CSV file is required', 400);
 
-  const csvData = req.file.buffer.toString('utf-8');
-  const lines = csvData.split('\n').filter(l => l.trim());
+  const lines = req.file.buffer.toString('utf-8').replace(/^\uFEFF/, '').split(/\r?\n/).filter(l => l.trim());
   if (lines.length < 2) return error(res, 'CSV must have a header row and at least one data row', 400);
+  if (lines.length - 1 > IMPORT_MAX_ROWS) return error(res, `A file can have at most ${IMPORT_MAX_ROWS} rows`, 400);
 
   const headers = lines[0].split(',').map(h => h.trim().toLowerCase());
   const nameIdx = headers.indexOf('customer_name');
   const mobileIdx = headers.indexOf('mobile');
   const productIdx = headers.indexOf('product_name');
-
-  if (nameIdx === -1 || mobileIdx === -1) {
-    return error(res, 'CSV must include columns: customer_name, mobile', 400);
+  // An application cannot be stored without a product
+  if (nameIdx === -1 || mobileIdx === -1 || productIdx === -1) {
+    return error(res, 'CSV must include columns: customer_name, mobile, product_name', 400);
   }
 
-  const client = await getClient();
-  try {
-    const PartnerId = req.partner?.id;
-    let imported = 0;
+  const role = String(req.user?.role || '').toUpperCase();
+  const partnerId = req.partner?.id || null;
+  if (!partnerId && ['PARTNER', 'TEAM_MEMBER'].includes(role)) return error(res, 'Partner profile required', 400);
 
+  let client;
+  try {
+    client = await getClient();
     await client.query('BEGIN');
 
+    const { rows: products } = await client.query(
+      `SELECT p.id, p.name, p.bank_id FROM products p JOIN banks b ON b.id = p.bank_id WHERE p.is_active = true`
+    );
+    const nameKey = (v) => String(v || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    const productsByName = new Map();
+    for (const p of products) {
+      const key = nameKey(p.name);
+      productsByName.set(key, [...(productsByName.get(key) || []), p]);
+    }
+
+    const { rows: [profile] } = await client.query(`SELECT parent_partner_id FROM partner_profiles WHERE id = $1`, [partnerId]);
+    const parentPartnerId = profile?.parent_partner_id || null;
+
+    const skipped = [];
+    const imported = [];
+    const batch = Date.now().toString(36).toUpperCase();
+
     for (let i = 1; i < lines.length; i++) {
+      const row = i + 1;
       const cols = lines[i].split(',').map(c => c.trim());
       const customerName = cols[nameIdx] || '';
-      const mobile = cols[mobileIdx] || '';
-      const productName = productIdx !== -1 ? (cols[productIdx] || '') : '';
+      const mobile = (cols[mobileIdx] || '').replace(/\D/g, '').replace(/^(?:91|0)(?=\d{10}$)/, '');
+      const productName = cols[productIdx] || '';
 
-      if (!customerName || !mobile) continue;
+      if (!customerName) { skipped.push({ row, reason: 'Customer name is missing' }); continue; }
+      if (!/^[6-9]\d{9}$/.test(mobile)) { skipped.push({ row, reason: 'Mobile number is not valid' }); continue; }
+      const matches = productsByName.get(nameKey(productName)) || [];
+      if (matches.length !== 1) {
+        skipped.push({ row, reason: matches.length ? `More than one product is named "${productName}"` : `Product "${productName}" was not found` });
+        continue;
+      }
+      const product = matches[0];
 
-      const appNumber = generateAppNumber();
-      await client.query(
-        `INSERT INTO applications (app_number, partner_id, customer_name, customer_mobile, product_name, status, source, created_at, updated_at)
-         VALUES ($1, $2, $3, $4, $5, 'details_submitted', 'csv_import', NOW(), NOW())`,
-        [appNumber, PartnerId, customerName, mobile, productName]
-      );
-      imported++;
+      // Same 30-day duplicate rule as a normal application; also catches repeats inside the file
+      const { rows: [duplicate] } = await client.query(`
+        SELECT app_number FROM applications
+        WHERE product_id = $1
+          AND customer_id IN (SELECT id FROM customers WHERE mobile = $2)
+          AND created_at >= NOW() - INTERVAL '30 days'
+          AND status::text NOT IN ('rejected', 'cancelled')
+        LIMIT 1
+      `, [product.id, mobile]);
+      if (duplicate) { skipped.push({ row, reason: 'An active application already exists for this mobile and product' }); continue; }
+
+      // An existing customer record is linked but never renamed from a file
+      const { rows: [existing] } = await client.query(`SELECT id FROM customers WHERE mobile = $1`, [mobile]);
+      const customerId = existing?.id || (await client.query(
+        `INSERT INTO customers (full_name, mobile, created_by) VALUES ($1, $2, $3) RETURNING id`, [customerName, mobile, req.user.id]
+      )).rows[0].id;
+
+      const { rows: [lead] } = await client.query(`
+        INSERT INTO leads (lead_number, partner_id, parent_partner_id, created_by, customer_id, product_id, customer_name, mobile, status, process_type, otp_verified, source, pipeline_stage)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'confirmed', 'lead_punching', FALSE, 'csv_import', 'submitted')
+        RETURNING id
+      `, [`LEAD-${batch}-${row}`, partnerId, parentPartnerId, req.user.id, customerId, product.id, customerName, mobile]);
+
+      const commission = await calculatePartnerCommission(product.id, partnerId, 0, client);
+      const { rows: [{ nextval }] } = await client.query(`SELECT nextval('app_number_seq')`);
+      const d = new Date();
+      const appNumber = `APP${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}${nextval}`;
+
+      const { rows: [app] } = await client.query(`
+        INSERT INTO applications
+          (app_number, application_number, lead_id, customer_id, product_id, partner_id, parent_partner_id, bank_id, submitted_by, commission_amount, status, process_type, source, submitted_at, status_history)
+        VALUES ($1, $11, $2, $3, $4, $5, $6, $7, $8, $9, 'details_submitted', 'lead_punching', 'csv_import', NOW(),
+          jsonb_build_array(jsonb_build_object('status','details_submitted','at',NOW(),'by',$10::text)))
+        RETURNING id
+      `, [appNumber, lead.id, customerId, product.id, partnerId, parentPartnerId, product.bank_id, req.user.id, commission, String(req.user.id), appNumber]);
+      await client.query(`UPDATE leads SET application_id = $1 WHERE id = $2`, [app.id, lead.id]);
+      await logTimeline(client, app.id, 'submitted', 'Application Created', 'Application imported from a CSV file.', req.user.id);
+      imported.push(app.id);
     }
 
     await client.query('COMMIT');
-    await logAction(req, 'IMPORT_APPLICATIONS_CSV', null, { imported, total_rows: lines.length - 1 });
-
-    return success(res, { imported, total_rows: lines.length - 1 }, `${imported} applications imported successfully`);
+    const summary = { imported: imported.length, total_rows: lines.length - 1, skipped };
+    if (imported.length) await invalidateApplicationsCache({ action: 'import_applications' });
+    await logAction(req, 'IMPORT_APPLICATIONS_CSV', null, { imported: summary.imported, total_rows: summary.total_rows });
+    return success(res, summary, `${summary.imported} applications imported successfully`);
   } catch (err) {
-    await client.query('ROLLBACK');
+    if (client) await client.query('ROLLBACK').catch(() => {});
     next(err);
   } finally {
-    client.release();
+    if (client) client.release();
   }
 };
 
@@ -7121,18 +7181,22 @@ const submitPhysicalApplicationByToken = async (req, res, next) => {
       soft_approval_status,
       vkyc_stage,
       iqa_stage,
-      dispatch_status,
-      bank_remark,
-      final_status,
       app_file_generated,
       appfile_generated,
-      decline_reason,
       eligible_reqd
     } = req.body;
 
+    // This route is public: anyone holding the link (or an application number) can post to it.
+    // Only signed-in staff may set the bank and decision fields; from anyone else they are ignored.
+    const isOpsOrAdminUser = Boolean(req.user) && ['ADMIN', 'SUPER_ADMIN', 'OPERATIONS', 'OPERATIONS_HEAD', 'ADMINISTRATIVE_OPERATOR', 'ADMIN_OPERATOR', 'OPERATOR'].includes((req.user.role || '').toUpperCase());
+    const final_status = isOpsOrAdminUser ? req.body.final_status : null;
+    const decline_reason = isOpsOrAdminUser ? req.body.decline_reason : null;
+    const dispatch_status = isOpsOrAdminUser ? req.body.dispatch_status : null;
+    const bank_remark = isOpsOrAdminUser ? req.body.bank_remark : null;
+
     const parsedDob = parseDobToIso(dob);
     const appId = tokenRec.application_id;
-    const appFileGenVal = app_file_generated || appfile_generated || null;
+    const appFileGenVal = isOpsOrAdminUser ? (app_file_generated || appfile_generated || null) : null;
 
     await client.query(
       `INSERT INTO physical_application_details (
@@ -7165,8 +7229,6 @@ const submitPhysicalApplicationByToken = async (req, res, next) => {
         sub_area || null, landmark || null, pincode || null, company_address || null, bank_ref_number || null, vkyc_url || null, appFileGenVal || null
       ]
     );
-
-    const isOpsOrAdminUser = req.user && ['ADMIN', 'SUPER_ADMIN', 'OPERATIONS', 'OPERATIONS_HEAD', 'ADMINISTRATIVE_OPERATOR', 'ADMIN_OPERATOR', 'OPERATOR'].includes((req.user.role || '').toUpperCase());
 
     const isAppFileYes = appFileGenVal && String(appFileGenVal).trim().toLowerCase() === 'yes';
 

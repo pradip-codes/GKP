@@ -446,6 +446,7 @@ const ICON_MAP: Record<string, IoniconName> = {
   'image': 'image',
   'file-tray': 'file-tray',
   'upload-cloud': 'cloud-upload',
+  'refresh': 'refresh',
   'refresh-cw': 'refresh',
   'edit': 'create',
   'flag': 'flag',
@@ -476,6 +477,9 @@ const ICON_MAP: Record<string, IoniconName> = {
   'whatsapp': 'logo-whatsapp',
   'volume-2': 'volume-high',
   'trash-2': 'trash',
+  'mic': 'mic',
+  'mic-off': 'mic-off',
+  'videocam-off': 'videocam-off',
 };
 
 export const Icon: React.FC<IconProps> = ({ name, size = 16, color = '#000', style }) => {

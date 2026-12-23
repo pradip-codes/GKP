@@ -196,6 +196,9 @@ export const ADMIN_NAV_SECTIONS: PanelNavSection[] = [
       { label: 'Products', k: 'drawer.products', icon: 'grid', route: '/(app)/product-management' },
       { label: 'Product Links', k: 'drawer.productLinks', icon: 'link', route: '/(app)/product-links' },
       { label: 'Designation Rules', k: 'drawer.designationRules', icon: 'shield', route: '/(app)/admin-designation-rules' },
+      { label: 'Banners', k: 'drawer.banners', icon: 'image', route: '/(app)/admin-banners' },
+      { label: 'Website Sections', k: 'drawer.websiteSections', icon: 'layers', route: '/(app)/admin-sections' },
+      { label: 'Services', k: 'drawer.services', icon: 'construct', route: '/(app)/admin-services' },
     ],
   },
   {
@@ -262,6 +265,10 @@ export function getOperatorNavSections(designation?: string | null): PanelNavSec
       { label: 'Insurance', k: 'drawer.insurance', icon: 'shield', route: '/(app)/admin-insurance' },
       { label: 'Customers / Leads', k: 'drawer.customersLeads', icon: 'people', route: '/(app)/leads' },
     );
+  }
+
+  if (/ADMINISTRATIVE\s*OPERATOR/.test(d)) {
+    extra.push({ label: 'Upload Audit Log', k: 'drawer.uploadAuditLog', icon: 'cloud-upload', route: '/(app)/bulk-upload-audit' });
   }
 
   return OPERATOR_NAV_SECTIONS.map((sec, i) =>

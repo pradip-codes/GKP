@@ -21,8 +21,23 @@ import { useTheme } from '../../contexts/ThemeContext';
 import { typography } from '../../theme/typography';
 import { spacing } from '../../theme/spacing';
 import { buildCsvString, exportCsvFile } from '../../utils/csvExport';
+import { Pills } from '../../components/ScreenKit';
+import { TeamTreeTab, TeamAnalyticsTab, TeamGoalsTab, TeamActivityTab, TeamSettingsTab } from '../../components/team/TeamTabs';
 import i18n from '../../i18n';
 import { useTranslation } from 'react-i18next';
+
+const TEAM_TABS = [
+  { value: 'members', label: 'Members' },
+  { value: 'tree', label: 'Tree' },
+  { value: 'analytics', label: 'Analytics' },
+  { value: 'goals', label: 'Goals' },
+  { value: 'activity', label: 'Activity' },
+  { value: 'settings', label: 'Settings' },
+] as const;
+type TeamTab = (typeof TEAM_TABS)[number]['value'];
+const EXTRA_TABS: Record<Exclude<TeamTab, 'members'>, React.ComponentType> = {
+  tree: TeamTreeTab, analytics: TeamAnalyticsTab, goals: TeamGoalsTab, activity: TeamActivityTab, settings: TeamSettingsTab,
+};
 
 export default function TeamScreen() {
   const { colors, isDark } = useTheme();
@@ -36,6 +51,7 @@ export default function TeamScreen() {
   const [upgradeLoading, setUpgradeLoading] = useState(false);
   const [upgradeMsg, setUpgradeMsg] = useState('');
 
+  const [tab, setTab] = useState<TeamTab>('members');
   const [teamMembers, setTeamMembers] = useState<any[]>([]);
   const [teamSummary, setTeamSummary] = useState<any>(null);
   const [loading, setLoading] = useState<boolean>(true);
@@ -301,8 +317,12 @@ export default function TeamScreen() {
         </TouchableOpacity>
       </View>
 
+      <View style={{ paddingHorizontal: spacing.md, paddingTop: spacing.sm }}>
+        <Pills options={TEAM_TABS} selected={tab} onPress={setTab} />
+      </View>
+
       {/* Summary Banner if available */}
-      {teamSummary ? (
+      {tab === 'members' && teamSummary ? (
         <View style={styles.summaryBar}>
           <View style={styles.summaryCol}>
             <Text style={styles.summaryLabel}>{i18n.t('team.total_members','Total Members')} </Text>
@@ -317,7 +337,9 @@ export default function TeamScreen() {
         </View>
       ) : null}
 
-      {loading ? (
+      {tab !== 'members' ? (
+        React.createElement(EXTRA_TABS[tab])
+      ) : loading ? (
         <View style={styles.centerContainer}>
           <ActivityIndicator size="large" color={colors.primary} />
         </View>

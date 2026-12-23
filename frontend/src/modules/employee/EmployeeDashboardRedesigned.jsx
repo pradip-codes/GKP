@@ -135,6 +135,7 @@ export default function EmployeeDashboardRedesigned() {
   // Bank filter for Monthly Performance: null = All Banks, else { id, name }.
   const [performanceBank, setPerformanceBank] = useState(null);
   const performanceBankId = performanceBank?.id || null;
+  const bankPillsRef = useRef(null);
   const [verState, setVerState] = useState(null);
   const [apiBanners, setApiBanners] = useState([]);
 
@@ -406,7 +407,8 @@ export default function EmployeeDashboardRedesigned() {
     const fetchMonthlyPerformance = async () => {
       setMonthlyPerformanceLoading(true);
       setMonthlyPerformanceError(false);
-      setPerformanceData(EMPTY_PERFORMANCE);
+      // Keep the bank list so the bank pills and dropdown stay in place while loading
+      setPerformanceData((previous) => ({ ...EMPTY_PERFORMANCE, banks: previous.banks }));
 
       if (performanceRange === 'month' && !/^\d{4}-(0[1-9]|1[0-2])$/.test(performanceMonth)) {
         setMonthlyPerformanceError(true);
@@ -447,6 +449,18 @@ export default function EmployeeDashboardRedesigned() {
       controller.abort();
     };
   }, [performanceMonth, performanceRange, performanceRetry, performanceBankId]);
+
+  // Bring the selected bank pill into view (sideways only), e.g. after choosing it in the dropdown
+  useEffect(() => {
+    const strip = bankPillsRef.current;
+    const pill = strip?.querySelector('[aria-pressed="true"]');
+    if (!pill) return;
+    const stripBox = strip.getBoundingClientRect();
+    const pillBox = pill.getBoundingClientRect();
+    if (pillBox.left < stripBox.left || pillBox.right > stripBox.right) {
+      strip.scrollBy({ left: pillBox.left - stripBox.left - (stripBox.width - pillBox.width) / 2, behavior: 'smooth' });
+    }
+  }, [performanceBankId]);
 
   const fetchDashboardData = async (forceRefresh = false) => {
     setLoading(true);
@@ -693,12 +707,12 @@ export default function EmployeeDashboardRedesigned() {
   const performancePeriodText = isTodayPerformance ? 'today' : 'this month';
   const performanceBanks = Array.isArray(performanceData.banks) ? performanceData.banks : [];
   const performanceBankWise = Array.isArray(performanceData.bank_wise) ? performanceData.bank_wise : [];
-  // Keep the selected bank in the dropdown even while loading or when this period has none of it.
+  // Keep the selected bank in the pills and dropdown even while loading or when this period has none of it.
   const performanceBankOptions = performanceBank && !performanceBanks.some((b) => b.id === performanceBank.id)
     ? [performanceBank, ...performanceBanks]
     : performanceBanks;
+  // Shared by the pills, dropdown and Bank-wise table; an open card list stays open for the new bank
   const selectPerformanceBank = (bank) => {
-    setPerformanceKpi(null);
     setPerformanceBank(bank && bank.id ? { id: bank.id, name: bank.name } : null);
   };
 
@@ -1788,6 +1802,39 @@ export default function EmployeeDashboardRedesigned() {
                 </select>
               </label>
             </div>
+          </div>
+
+          <div
+            ref={bankPillsRef}
+            role="group"
+            aria-label="Filter performance by bank"
+            style={{ display: 'flex', gap: '8px', overflowX: 'auto', padding: '4px 4px 8px', marginBottom: '12px', scrollbarWidth: 'thin' }}
+          >
+            {[{ id: null, name: 'All Banks' }, ...performanceBankOptions].map((bank) => {
+              const active = bank.id === performanceBankId;
+              return (
+                <button
+                  key={bank.id || 'all'}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => selectPerformanceBank(bank)}
+                  style={{
+                    flexShrink: 0,
+                    whiteSpace: 'nowrap',
+                    border: `1px solid ${active ? '#059669' : C.border}`,
+                    background: active ? '#059669' : C.card,
+                    color: active ? '#fff' : C.textMid,
+                    borderRadius: '999px',
+                    padding: '7px 14px',
+                    fontSize: '12px',
+                    fontWeight: 700,
+                    cursor: 'pointer'
+                  }}
+                >
+                  {bank.name}
+                </button>
+              );
+            })}
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(150px, 1fr))', gap: '10px', overflowX: 'auto', paddingBottom: '4px', marginBottom: '16px' }}>

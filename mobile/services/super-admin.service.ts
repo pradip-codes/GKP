@@ -1,3 +1,5 @@
+import * as FileSystem from 'expo-file-system/legacy';
+import * as Sharing from 'expo-sharing';
 import apiClient from './api';
 
 // ============================================================================
@@ -821,6 +823,18 @@ export const toggleEmployeeStatus = async (employeeId: string) => {
   } catch (err: any) {
     throw err.response?.data || { success: false, message: 'Failed to toggle status' };
   }
+};
+
+/** Generates the appointment letter PDF on the server, saves it to the phone and opens the share sheet. */
+export const generateAppointmentLetter = async (employeeId: string) => {
+  const res = await apiClient.post(`/hr/employees/${employeeId}/generate-appointment-letter`, {}, { timeout: 90000 });
+  const { file_name, pdf_base64 } = res.data?.data || {};
+  if (!pdf_base64) throw new Error('The server did not return the letter.');
+  const name = String(file_name || 'Appointment_Letter.pdf').replace(/[^\w.\-]+/g, '_');
+  const uri = `${FileSystem.cacheDirectory}${name}`;
+  await FileSystem.writeAsStringAsync(uri, String(pdf_base64).replace(/^data:[^,]*,/, ''), { encoding: FileSystem.EncodingType.Base64 });
+  if (!(await Sharing.isAvailableAsync())) throw new Error('The letter was generated, but this phone cannot share files.');
+  await Sharing.shareAsync(uri, { mimeType: 'application/pdf', dialogTitle: 'Appointment letter' });
 };
 
 export const downloadProfileSummary = async (employeeId: string) => {

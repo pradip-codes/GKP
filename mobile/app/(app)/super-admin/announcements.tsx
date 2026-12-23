@@ -10,9 +10,10 @@ import {
   Alert,
   RefreshControl,
   Modal,
-  Share,
+  KeyboardAvoidingView,
 } from 'react-native';
 import { router } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../../contexts/ThemeContext';
 import { spacing } from '../../../theme/spacing';
 import { Icon } from '../../../components/Icon';
@@ -144,6 +145,8 @@ const getSAColors = (isDark: boolean) => ({
   errorSoft: isDark ? 'rgba(248,113,113,0.15)' : '#FEF2F2',
   errorBorder: isDark ? 'rgba(248,113,113,0.45)' : '#FCA5A5',
   overlay: 'rgba(0,0,0,0.6)',
+  // text and icons on the primary color (the dark theme's accent is too light for white)
+  onPrimary: isDark ? '#06231D' : '#FFFFFF',
   // KPI icon tiles
   kpiBlue: isDark ? 'rgba(2,132,199,0.18)' : '#e0f2fe',
   kpiGreen: isDark ? 'rgba(22,163,74,0.18)' : '#dcfce7',
@@ -159,6 +162,24 @@ const getSAColors = (isDark: boolean) => ({
 });
 
 type SAColors = ReturnType<typeof getSAColors>;
+
+/** "YYYY-MM-DD HH:mm" in the phone's time zone → exact UTC time, or null when it is not a real date. */
+const toUtcIso = (text: string): string | null => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})$/.exec(text.trim());
+  if (!m) return null;
+  const [y, mo, d, h, mi] = m.slice(1).map(Number);
+  const date = new Date(y, mo - 1, d, h, mi);
+  const real = date.getMonth() === mo - 1 && date.getDate() === d && date.getHours() === h && date.getMinutes() === mi;
+  return real ? date.toISOString() : null;
+};
+
+/** Stored UTC time → "YYYY-MM-DD HH:mm" in the phone's time zone. */
+const toLocalText = (iso?: string | null): string => {
+  const d = iso ? new Date(iso) : null;
+  if (!d || Number.isNaN(d.getTime())) return '';
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+};
 
 const initialForm = () => ({
   title: '',
@@ -181,6 +202,8 @@ export default function SuperAdminAnnouncementsScreen() {
   const { isDark } = useTheme();
   const C = useMemo(() => getSAColors(isDark), [isDark]);
   const styles = useMemo(() => createStyles(C), [C]);
+  const insets = useSafeAreaInsets();
+  const sheetPad = { paddingBottom: Math.max(insets.bottom, 12) + 4 };
 
   const [activeTab, setActiveTab] = useState<'announcements' | 'history' | 'broadcast'>('announcements');
   const [loading, setLoading] = useState(true);
@@ -301,9 +324,9 @@ export default function SuperAdminAnnouncementsScreen() {
       priority: (ann.priority || 'MEDIUM').toUpperCase(),
       delivery_channels: Array.isArray(ann.delivery_channels) ? ann.delivery_channels : ['in-app'],
       schedule_option: ann.status === 'SCHEDULED' ? 'schedule' : 'now',
-      scheduled_at: ann.scheduled_at ? String(ann.scheduled_at).substring(0, 16) : '',
+      scheduled_at: toLocalText(ann.scheduled_at),
       expiry_option: ann.expires_at ? 'date' : 'never',
-      expires_at: ann.expires_at ? String(ann.expires_at).substring(0, 16) : '',
+      expires_at: toLocalText(ann.expires_at),
       banner_image: ann.banner_image || '',
       redirect_url: ann.redirect_url || '',
       status: (ann.status || 'PUBLISHED').toUpperCase(),
@@ -323,13 +346,28 @@ export default function SuperAdminAnnouncementsScreen() {
       Alert.alert('Required', 'Please select at least one target designation.');
       return;
     }
+    const isDraft = actionType === 'draft';
+    const scheduledAt = formData.schedule_option === 'schedule' ? toUtcIso(formData.scheduled_at) : null;
+    const expiresAt = formData.expiry_option === 'date' ? toUtcIso(formData.expires_at) : null;
+    if (formData.schedule_option === 'schedule' && !scheduledAt && !(isDraft && !formData.scheduled_at.trim())) {
+      Alert.alert('Check the date', 'Enter the publish date and time as YYYY-MM-DD HH:mm, for example 2026-12-31 18:30.');
+      return;
+    }
+    if (!isDraft && scheduledAt && new Date(scheduledAt).getTime() <= Date.now()) {
+      Alert.alert('Check the date', 'The publish time has already passed. Choose a later time, or choose Publish now.');
+      return;
+    }
+    if (formData.expiry_option === 'date' && !expiresAt && !(isDraft && !formData.expires_at.trim())) {
+      Alert.alert('Check the date', 'Enter the expiry date and time as YYYY-MM-DD HH:mm, for example 2026-12-31 18:30.');
+      return;
+    }
     setSaving(true);
     try {
       const payload = {
         ...formData,
-        status: actionType === 'draft' ? 'DRAFT' : formData.schedule_option === 'schedule' ? 'SCHEDULED' : 'PUBLISHED',
-        scheduled_at: formData.schedule_option === 'schedule' ? formData.scheduled_at : null,
-        expires_at: formData.expiry_option === 'date' ? formData.expires_at : null,
+        status: isDraft ? 'DRAFT' : formData.schedule_option === 'schedule' ? 'SCHEDULED' : 'PUBLISHED',
+        scheduled_at: scheduledAt,
+        expires_at: expiresAt,
       };
       if (formMode === 'create') {
         await apiClient.post('/superadmin/announcement', payload);
@@ -526,13 +564,20 @@ export default function SuperAdminAnnouncementsScreen() {
   const priorityBadge = (pri?: string) => PRIORITY_BADGE[(pri || 'MEDIUM').toUpperCase()] || PRIORITY_BADGE.MEDIUM;
   const statusBadge = (st?: string) => STATUS_BADGE[(st || 'DRAFT').toUpperCase()] || STATUS_BADGE.DRAFT;
 
-  const kpis = [
-    { label: 'Total Announcements', val: totalCount, icon: 'megaphone', icColor: C.icBlue, bg: C.kpiBlue, filterKey: 'all' },
-    { label: 'Published Live', val: publishedCount, icon: 'check-circle', icColor: C.icGreen, bg: C.kpiGreen, filterKey: 'published' },
+  const statusCards = [
+    { label: 'All', val: totalCount, icon: 'megaphone', icColor: C.icBlue, bg: C.kpiBlue, filterKey: 'all' },
+    { label: 'Live', val: publishedCount, icon: 'check-circle', icColor: C.icGreen, bg: C.kpiGreen, filterKey: 'published' },
     { label: 'Scheduled', val: scheduledCount, icon: 'clock', icColor: C.icAmber, bg: C.kpiAmber, filterKey: 'scheduled' },
     { label: 'Drafts', val: draftCount, icon: 'create', icColor: C.icSlate, bg: C.kpiSlate, filterKey: 'draft' },
-    { label: 'Total Reach', val: (totalReachSum || 0).toLocaleString(), icon: 'people', icColor: C.icPurple, bg: C.kpiPurple, filterKey: 'all' },
   ];
+
+  const activeFilterCount = [filterStatus, filterAudience, filterPriority].filter((f) => f !== 'all').length;
+  const resetFilters = () => {
+    setFilterStatus('all');
+    setFilterAudience('all');
+    setFilterPriority('all');
+    setSearchQuery('');
+  };
 
   const filteredHistory = useMemo(() => {
     return (Array.isArray(historyData) ? historyData : []).filter((log) => {
@@ -561,172 +606,200 @@ export default function SuperAdminAnnouncementsScreen() {
     <View style={styles.container}>
       {/* HEADER */}
       <View style={styles.header}>
-        <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
-          <Icon name="chevron-left" size={24} color={C.text} />
+        <TouchableOpacity style={styles.backBtn} onPress={() => router.back()} hitSlop={8} accessibilityRole="button" accessibilityLabel="Go back">
+          <Icon name="chevron-left" size={22} color={C.text} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Announcements</Text>
+        <Text style={styles.headerTitle} numberOfLines={1}>Announcements</Text>
       </View>
 
-      <View style={styles.headerActions}>
-        <TouchableOpacity style={styles.outlineBtn} onPress={loadAnnouncementsData}>
+      {/* ACTIONS: refresh, filters and new announcement on one line */}
+      <View style={styles.actionRow}>
+        <TouchableOpacity
+          style={styles.actionBtn}
+          onPress={() => (activeTab === 'history' ? loadHistoryData() : loadAnnouncementsData())}
+          accessibilityRole="button"
+        >
           <Icon name="refresh" size={15} color={C.primary} />
-          <Text style={styles.outlineBtnText}>Refresh</Text>
+          <Text style={styles.actionText}>Refresh</Text>
         </TouchableOpacity>
         <TouchableOpacity
-          style={[styles.outlineBtn, showFilterDrawer && { backgroundColor: C.primarySoft, borderColor: C.primaryBorder }]}
-          onPress={() => setShowFilterDrawer((v) => !v)}
+          style={[styles.actionBtn, activeTab === 'announcements' && (showFilterDrawer || activeFilterCount > 0) && styles.actionBtnActive]}
+          onPress={() => {
+            // The filters belong to the announcements list, so open them there
+            setShowFilterDrawer(activeTab === 'announcements' ? !showFilterDrawer : true);
+            setActiveTab('announcements');
+          }}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: showFilterDrawer }}
+          accessibilityLabel={`Filters, ${activeFilterCount} active`}
         >
           <Icon name="options" size={15} color={C.primary} />
-          <Text style={styles.outlineBtnText}>{showFilterDrawer ? 'Filters (Active)' : 'Filters'}</Text>
+          <Text style={styles.actionText}>Filters</Text>
+          {activeFilterCount > 0 && (
+            <View style={styles.countDot}>
+              <Text style={styles.countDotText}>{activeFilterCount}</Text>
+            </View>
+          )}
         </TouchableOpacity>
-        <TouchableOpacity style={styles.primaryBtn} onPress={openCreateModal}>
-          <Icon name="plus" size={15} color="#fff" />
-          <Text style={styles.primaryBtnText}>New Announcement</Text>
+        <TouchableOpacity style={[styles.actionBtn, styles.newBtn]} onPress={openCreateModal} accessibilityRole="button">
+          <Icon name="plus" size={15} color={C.onPrimary} />
+          <Text style={[styles.actionText, styles.newBtnText]} numberOfLines={1} adjustsFontSizeToFit>New Announcement</Text>
         </TouchableOpacity>
+      </View>
+
+      {/* TABS: stay in place while the content scrolls */}
+      <View style={styles.tabsRow}>
+        {(
+          [
+            { id: 'announcements', label: 'Announcements', icon: 'megaphone' },
+            { id: 'history', label: 'History & Audit Logs', icon: 'clock' },
+            { id: 'broadcast', label: 'Direct Broadcast Alert', icon: 'send' },
+          ] as const
+        ).map((tab) => {
+          const active = activeTab === tab.id;
+          return (
+            <TouchableOpacity
+              key={tab.id}
+              onPress={() => setActiveTab(tab.id)}
+              style={[styles.tabBtn, active && styles.tabBtnActive]}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: active }}
+            >
+              <Icon name={tab.icon} size={17} color={active ? C.onPrimary : C.primary} />
+              <Text style={[styles.tabText, active && styles.tabTextActive]} numberOfLines={2}>{tab.label}</Text>
+            </TouchableOpacity>
+          );
+        })}
       </View>
 
       <ScrollView
         style={styles.scroll}
-        contentContainerStyle={{ paddingBottom: 48 }}
+        contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={C.primary} />}
       >
-        {/* FILTER DRAWER */}
-        {showFilterDrawer && (
-          <View style={styles.filterDrawer}>
-            <Text style={styles.filterLabel}>Status</Text>
-            <View style={styles.chipWrap}>
-              {['all', 'published', 'scheduled', 'draft', 'expired'].map((s) => (
-                <TouchableOpacity
-                  key={s}
-                  style={[styles.chip, filterStatus === s && styles.chipActive]}
-                  onPress={() => setFilterStatus(s)}
-                >
-                  <Text style={[styles.chipText, filterStatus === s && styles.chipTextActive]}>
-                    {s === 'all' ? 'All Statuses' : s.charAt(0).toUpperCase() + s.slice(1)}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-
-            <Text style={styles.filterLabel}>Target Audience</Text>
-            <View style={styles.chipWrap}>
-              {['all', 'all_users', 'employees', 'partners', 'telecallers', 'managers'].map((a) => (
-                <TouchableOpacity
-                  key={a}
-                  style={[styles.chip, filterAudience === a && styles.chipActive]}
-                  onPress={() => setFilterAudience(a)}
-                >
-                  <Text style={[styles.chipText, filterAudience === a && styles.chipTextActive]}>
-                    {a === 'all' ? 'All Audiences' : a.replace('_', ' ').replace(/\b\w/g, (c) => c.toUpperCase())}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-
-            <Text style={styles.filterLabel}>Priority</Text>
-            <View style={styles.chipWrap}>
-              {['all', 'urgent', 'high', 'medium', 'low'].map((p) => (
-                <TouchableOpacity
-                  key={p}
-                  style={[styles.chip, filterPriority === p && styles.chipActive]}
-                  onPress={() => setFilterPriority(p)}
-                >
-                  <Text style={[styles.chipText, filterPriority === p && styles.chipTextActive]}>
-                    {p === 'all' ? 'All Priorities' : p.charAt(0).toUpperCase() + p.slice(1)}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-
-            <TouchableOpacity
-              style={[styles.outlineBtn, { width: '100%', justifyContent: 'center', marginTop: 6 }]}
-              onPress={() => {
-                setFilterStatus('all');
-                setFilterAudience('all');
-                setFilterPriority('all');
-                setSearchQuery('');
-              }}
-            >
-              <Text style={styles.outlineBtnText}>Reset Filters</Text>
-            </TouchableOpacity>
-          </View>
-        )}
-
-        {/* KPI CARDS */}
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.kpiRow}>
-          {kpis.map((kpi, idx) => (
-            <TouchableOpacity
-              key={idx}
-              style={[styles.kpiCard, filterStatus === kpi.filterKey && { borderColor: C.primary, borderWidth: 2 }]}
-              onPress={() => {
-                setFilterStatus(kpi.filterKey);
-                setActiveTab('announcements');
-              }}
-            >
-              <View style={{ flex: 1 }}>
-                <Text style={styles.kpiLabel}>{kpi.label}</Text>
-                <Text style={styles.kpiValue}>{loading ? '...' : kpi.val}</Text>
-              </View>
-              <View style={[styles.kpiIconTile, { backgroundColor: kpi.bg }]}>
-                <Icon name={kpi.icon as any} size={22} color={kpi.icColor} />
-              </View>
-            </TouchableOpacity>
-          ))}
-        </ScrollView>
-
-        {/* NAVIGATION TABS */}
-        <View style={styles.tabsRow}>
-          {(
-            [
-              { id: 'announcements', label: 'Announcements', icon: 'megaphone' },
-              { id: 'history', label: 'History & Audit Logs', icon: 'clock' },
-              { id: 'broadcast', label: 'Direct Broadcast Alert', icon: 'send' },
-            ] as const
-          ).map((tab) => {
-            const active = activeTab === tab.id;
-            return (
-              <TouchableOpacity
-                key={tab.id}
-                onPress={() => setActiveTab(tab.id as any)}
-                style={[styles.tabBtn, active && styles.tabBtnActive]}
-              >
-                <Icon name={tab.icon as any} size={15} color={active ? C.primary : C.textLight} />
-                <Text style={[styles.tabText, active && styles.tabTextActive]}>{tab.label}</Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-
         {/* TAB 1: ANNOUNCEMENTS */}
         {activeTab === 'announcements' && (
-          <View style={{ paddingHorizontal: spacing.md }}>
-            {/* Search + Export */}
+          <View>
+            {showFilterDrawer && (
+              <View style={styles.filterDrawer}>
+                <Text style={styles.filterLabel}>Status</Text>
+                <View style={styles.chipWrap}>
+                  {['all', 'published', 'scheduled', 'draft', 'expired'].map((s) => (
+                    <TouchableOpacity
+                      key={s}
+                      style={[styles.chip, filterStatus === s && styles.chipActive]}
+                      onPress={() => setFilterStatus(s)}
+                    >
+                      <Text style={[styles.chipText, filterStatus === s && styles.chipTextActive]}>
+                        {s === 'all' ? 'All Statuses' : s.charAt(0).toUpperCase() + s.slice(1)}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+
+                <Text style={styles.filterLabel}>Target Audience</Text>
+                <View style={styles.chipWrap}>
+                  {['all', 'all_users', 'employees', 'partners', 'telecallers', 'managers'].map((a) => (
+                    <TouchableOpacity
+                      key={a}
+                      style={[styles.chip, filterAudience === a && styles.chipActive]}
+                      onPress={() => setFilterAudience(a)}
+                    >
+                      <Text style={[styles.chipText, filterAudience === a && styles.chipTextActive]}>
+                        {a === 'all' ? 'All Audiences' : a.replace('_', ' ').replace(/\b\w/g, (c) => c.toUpperCase())}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+
+                <Text style={styles.filterLabel}>Priority</Text>
+                <View style={styles.chipWrap}>
+                  {['all', 'urgent', 'high', 'medium', 'low'].map((p) => (
+                    <TouchableOpacity
+                      key={p}
+                      style={[styles.chip, filterPriority === p && styles.chipActive]}
+                      onPress={() => setFilterPriority(p)}
+                    >
+                      <Text style={[styles.chipText, filterPriority === p && styles.chipTextActive]}>
+                        {p === 'all' ? 'All Priorities' : p.charAt(0).toUpperCase() + p.slice(1)}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </View>
+            )}
+
+            {/* STATUS CARDS: tap to filter the list */}
+            <View style={styles.statRow}>
+              {statusCards.map((k) => {
+                const on = filterStatus === k.filterKey;
+                return (
+                  <TouchableOpacity
+                    key={k.filterKey}
+                    style={[styles.statCard, on && styles.statCardActive]}
+                    onPress={() => setFilterStatus(k.filterKey)}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: on }}
+                    accessibilityLabel={`${k.label}: ${k.val}`}
+                  >
+                    <View style={[styles.statIcon, { backgroundColor: k.bg }]}>
+                      <Icon name={k.icon as any} size={15} color={k.icColor} />
+                    </View>
+                    <Text style={styles.statValue} numberOfLines={1} adjustsFontSizeToFit>{loading ? '–' : k.val}</Text>
+                    <Text style={[styles.statLabel, on && { color: C.primary }]} numberOfLines={1} adjustsFontSizeToFit>{k.label}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            {/* SEARCH, EXPORT */}
             <View style={styles.searchRow}>
               <View style={styles.searchBox}>
                 <Icon name="search" size={17} color={C.textLight} />
                 <TextInput
                   style={styles.searchInput}
-                  placeholder="Search title, ID, target audience..."
+                  placeholder="Search title, ID or audience"
                   placeholderTextColor={C.textLight}
                   value={searchQuery}
                   onChangeText={setSearchQuery}
+                  returnKeyType="search"
                 />
+                {!!searchQuery && (
+                  <TouchableOpacity onPress={() => setSearchQuery('')} hitSlop={10} accessibilityRole="button" accessibilityLabel="Clear search">
+                    <Icon name="x" size={16} color={C.textLight} />
+                  </TouchableOpacity>
+                )}
               </View>
-              <TouchableOpacity style={styles.outlineBtn} onPress={exportReport}>
-                <Icon name="download" size={15} color={C.primary} />
-                <Text style={styles.outlineBtnText}>Export CSV</Text>
+              <TouchableOpacity style={styles.squareBtn} onPress={exportReport} accessibilityRole="button" accessibilityLabel="Export CSV">
+                <Icon name="download" size={18} color={C.primary} />
               </TouchableOpacity>
             </View>
+
+            {/* RESULT SUMMARY */}
+            {!loading && (
+              <View style={styles.resultRow}>
+                <Text style={styles.resultText} numberOfLines={1}>
+                  {filteredAnnouncements.length} {filteredAnnouncements.length === 1 ? 'announcement' : 'announcements'}
+                  {activeFilterCount === 0 && !searchQuery ? ` · ${(totalReachSum || 0).toLocaleString()} total reach` : ''}
+                </Text>
+                {(activeFilterCount > 0 || !!searchQuery) && (
+                  <TouchableOpacity onPress={resetFilters} hitSlop={10} accessibilityRole="button">
+                    <Text style={styles.linkText}>Clear filters</Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+            )}
 
             {loading ? (
               <View style={styles.centered}>
                 <ActivityIndicator size="large" color={C.primary} />
-                <Text style={styles.loadingText}>Loading dynamic announcements from database...</Text>
+                <Text style={styles.loadingText}>Loading announcements...</Text>
               </View>
             ) : filteredAnnouncements.length === 0 ? (
               <View style={styles.centered}>
                 <Icon name="megaphone" size={44} color={C.textLight} />
-                <Text style={styles.emptyText}>No announcements found matching the current search & filters.</Text>
+                <Text style={styles.emptyText}>{activeFilterCount > 0 || searchQuery ? 'No announcements match your search or filters.' : 'No announcements yet. Tap New Announcement to create one.'}</Text>
               </View>
             ) : (
               filteredAnnouncements.map((ann) => {
@@ -735,7 +808,7 @@ export default function SuperAdminAnnouncementsScreen() {
                 return (
                   <View key={ann.id} style={styles.annCard}>
                     <View style={styles.annCardTop}>
-                      <Text style={styles.annCode}>{ann.announcement_id || 'ANN-SPEC'}</Text>
+                      <Text style={[styles.annCode, { flex: 1 }]} numberOfLines={1}>{ann.announcement_id || 'ANN-SPEC'}</Text>
                       <View style={{ flexDirection: 'row', gap: 6 }}>
                         <View style={[styles.badge, { backgroundColor: pb.bg }]}>
                           <Text style={[styles.badgeText, { color: pb.color }]}>{pb.label}</Text>
@@ -746,7 +819,7 @@ export default function SuperAdminAnnouncementsScreen() {
                       </View>
                     </View>
 
-                    <Text style={styles.annTitle}>{ann.title}</Text>
+                    <Text style={styles.annTitle} numberOfLines={2}>{ann.title}</Text>
                     <Text style={styles.annMsg} numberOfLines={2}>
                       {ann.short_description || ann.message || ann.description}
                     </Text>
@@ -766,16 +839,18 @@ export default function SuperAdminAnnouncementsScreen() {
                     </View>
 
                     <View style={styles.annActions}>
-                      <TouchableOpacity style={styles.viewBtn} onPress={() => open360DetailView(ann)}>
+                      <TouchableOpacity style={[styles.viewBtn, { flex: 1 }]} onPress={() => open360DetailView(ann)} accessibilityRole="button">
                         <Icon name="eye" size={14} color={C.primary} />
-                        <Text style={styles.viewBtnText}>View</Text>
+                        <Text style={styles.viewBtnText}>View report</Text>
                       </TouchableOpacity>
-                      <TouchableOpacity style={styles.iconBtn} onPress={() => openEditModal(ann)}>
+                      <TouchableOpacity style={styles.iconBtn} onPress={() => openEditModal(ann)} accessibilityRole="button" accessibilityLabel="Edit">
                         <Icon name="edit-2" size={15} color={C.text} />
                       </TouchableOpacity>
                       <TouchableOpacity
                         style={[styles.iconBtn, { backgroundColor: C.errorSoft, borderColor: C.errorBorder }]}
                         onPress={() => handleDeleteAnnouncement(ann.id, ann.title)}
+                        accessibilityRole="button"
+                        accessibilityLabel="Delete"
                       >
                         <Icon name="trash" size={15} color={C.error} />
                       </TouchableOpacity>
@@ -785,41 +860,12 @@ export default function SuperAdminAnnouncementsScreen() {
               })
             )}
 
-            {/* QUICK ACTIONS */}
-            <View style={styles.panelCard}>
-              <Text style={styles.panelTitle}>Quick Actions</Text>
-              <TouchableOpacity style={styles.primaryBtnFull} onPress={openCreateModal}>
-                <Icon name="megaphone" size={15} color="#fff" />
-                <Text style={styles.primaryBtnText}>Create New Announcement</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.outlineBtnFull} onPress={() => setFilterStatus('scheduled')}>
-                <Icon name="clock" size={15} color={C.primary} />
-                <Text style={styles.outlineBtnText}>View Scheduled ({scheduledCount})</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.outlineBtnFull} onPress={() => setFilterStatus('draft')}>
-                <Icon name="create" size={15} color={C.primary} />
-                <Text style={styles.outlineBtnText}>View Drafts ({draftCount})</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.outlineBtnFull} onPress={() => setActiveTab('history')}>
-                <Icon name="clock" size={15} color={C.primary} />
-                <Text style={styles.outlineBtnText}>View History & Audit Logs</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.outlineBtnFull} onPress={() => setActiveTab('broadcast')}>
-                <Icon name="send" size={15} color={C.primary} />
-                <Text style={styles.outlineBtnText}>Direct Broadcast Alert</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.outlineBtnFull} onPress={exportReport}>
-                <Icon name="download" size={15} color={C.primary} />
-                <Text style={styles.outlineBtnText}>Export Full Report</Text>
-              </TouchableOpacity>
-            </View>
-
             {/* TOP PERFORMING HIGHLIGHT */}
-            {topPerformingAnn && (
+            {!loading && topPerformingAnn && (
               <View style={[styles.panelCard, { backgroundColor: C.primarySoft, borderColor: C.primaryBorder }]}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                   <Icon name="check-circle" size={13} color={C.primary} />
-                  <Text style={styles.topLabel}>Top Performing Broadcast</Text>
+                  <Text style={styles.topLabel}>Top performing</Text>
                 </View>
                 <Text style={styles.topTitle}>{topPerformingAnn.title}</Text>
                 <Text style={styles.topDesc}>
@@ -827,7 +873,7 @@ export default function SuperAdminAnnouncementsScreen() {
                   <Text style={styles.topStrong}>{topPerformingAnn.engagement_rate || 0}%</Text> engagement.
                 </Text>
                 <TouchableOpacity style={styles.outlineBtnFull} onPress={() => open360DetailView(topPerformingAnn)}>
-                  <Text style={styles.outlineBtnText}>View 360° Report</Text>
+                  <Text style={styles.outlineBtnText}>View report</Text>
                 </TouchableOpacity>
               </View>
             )}
@@ -836,25 +882,20 @@ export default function SuperAdminAnnouncementsScreen() {
 
         {/* TAB 2: HISTORY & AUDIT LOGS */}
         {activeTab === 'history' && (
-          <View style={{ paddingHorizontal: spacing.md }}>
-            <View style={styles.panelCard}>
-              <Text style={styles.panelTitle}>Announcement Audit History</Text>
-              <Text style={styles.panelSub}>
-                Real-time audit trail of announcement creations, updates, broadcasts & deletions
-              </Text>
-
+          <View>
+            <View style={{ gap: 10, marginBottom: 12 }}>
               <View style={styles.searchBox}>
                 <Icon name="search" size={17} color={C.textLight} />
                 <TextInput
                   style={styles.searchInput}
-                  placeholder="Search action, title, ID, operator..."
+                  placeholder="Search action, title, ID or person"
                   placeholderTextColor={C.textLight}
                   value={historySearchQuery}
                   onChangeText={setHistorySearchQuery}
                 />
               </View>
 
-              <View style={styles.chipWrap}>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} keyboardShouldPersistTaps="handled">
                 {['all', 'created', 'published', 'updated', 'deleted', 'broadcast'].map((a) => (
                   <TouchableOpacity
                     key={a}
@@ -862,16 +903,11 @@ export default function SuperAdminAnnouncementsScreen() {
                     onPress={() => setHistoryActionFilter(a)}
                   >
                     <Text style={[styles.chipText, historyActionFilter === a && styles.chipTextActive]}>
-                      {a === 'all' ? 'All Action Types' : a.charAt(0).toUpperCase() + a.slice(1)}
+                      {a === 'all' ? 'All' : a.charAt(0).toUpperCase() + a.slice(1)}
                     </Text>
                   </TouchableOpacity>
                 ))}
-              </View>
-
-              <TouchableOpacity style={[styles.outlineBtn, { alignSelf: 'flex-start', marginTop: 4 }]} onPress={loadHistoryData}>
-                <Icon name="refresh" size={14} color={C.primary} />
-                <Text style={styles.outlineBtnText}>Refresh History</Text>
-              </TouchableOpacity>
+              </ScrollView>
             </View>
 
             {loadingHistory ? (
@@ -888,26 +924,26 @@ export default function SuperAdminAnnouncementsScreen() {
                 const hb = historyBadge(log.action);
                 return (
                   <View key={log.id} style={styles.annCard}>
-                    <Text style={styles.dateText}>
-                      {log.created_at ? new Date(log.created_at).toLocaleString() : ''}
-                    </Text>
-                    <Text style={styles.annCode}>{log.announcement_code || 'ANN-EVENT'}</Text>
+                    <View style={styles.annCardTop}>
+                      <Text style={[styles.annCode, { flex: 1 }]} numberOfLines={1}>{log.announcement_code || 'ANN-EVENT'}</Text>
+                      <Text style={styles.dateText}>{log.created_at ? new Date(log.created_at).toLocaleString() : ''}</Text>
+                    </View>
                     <Text style={styles.annTitle}>{log.announcement_title}</Text>
                     <View style={styles.annMetaRow}>
-                      <View style={[styles.badge, { backgroundColor: hb.bg }]}>
+                      <View style={[styles.badge, { backgroundColor: hb.bg, flexShrink: 1 }]}>
                         <Text style={[styles.badgeText, { color: hb.color }]}>{log.action}</Text>
                       </View>
                       <Text style={styles.performedText}>{log.performed_by_name || 'Super Admin'}</Text>
                     </View>
                     <TouchableOpacity
-                      style={styles.viewBtn}
+                      style={[styles.viewBtn, { marginTop: 12 }]}
                       onPress={() => {
                         setSelectedAuditLog(log);
                         setAuditModalOpen(true);
                       }}
                     >
                       <Icon name="eye" size={14} color={C.primary} />
-                      <Text style={styles.viewBtnText}>View Log</Text>
+                      <Text style={styles.viewBtnText}>View details</Text>
                     </TouchableOpacity>
                   </View>
                 );
@@ -918,20 +954,20 @@ export default function SuperAdminAnnouncementsScreen() {
 
         {/* TAB 3: DIRECT BROADCAST ALERT */}
         {activeTab === 'broadcast' && (
-          <View style={{ paddingHorizontal: spacing.md }}>
-            <View style={styles.panelCard}>
+          <View>
+            <View style={[styles.panelCard, { marginTop: 0 }]}>
               <Text style={styles.panelTitle}>Send Direct Broadcast Alert</Text>
               <Text style={styles.panelSub}>
-                Instantly dispatch an emergency system notification to specific user roles or targeted partner codes.
+                Sends a notification straight away to everyone in the group you choose.
               </Text>
 
               <Text style={styles.filterLabel}>Target Role</Text>
               <View style={styles.chipWrap}>
                 {[
-                  ['all', 'All System Users'],
-                  ['partner', 'Partners only'],
-                  ['employee', 'Employees only'],
-                  ['admin', 'Admins only'],
+                  ['all', 'Everyone'],
+                  ['partner', 'Partners'],
+                  ['employee', 'Employees'],
+                  ['admin', 'Admins'],
                 ].map(([val, label]) => (
                   <TouchableOpacity
                     key={val}
@@ -946,9 +982,9 @@ export default function SuperAdminAnnouncementsScreen() {
               <Text style={styles.filterLabel}>Priority Level</Text>
               <View style={styles.chipWrap}>
                 {[
-                  ['MEDIUM', 'Medium Priority'],
-                  ['HIGH', 'High Alert'],
-                  ['URGENT', 'Urgent Emergency'],
+                  ['MEDIUM', 'Medium'],
+                  ['HIGH', 'High'],
+                  ['URGENT', 'Urgent'],
                 ].map(([val, label]) => (
                   <TouchableOpacity
                     key={val}
@@ -985,7 +1021,7 @@ export default function SuperAdminAnnouncementsScreen() {
                 disabled={broadcasting}
               >
                 {broadcasting ? (
-                  <ActivityIndicator size="small" color="#fff" />
+                  <ActivityIndicator size="small" color={C.onPrimary} />
                 ) : (
                   <Text style={styles.primaryBtnText}>Send Broadcast Now</Text>
                 )}
@@ -996,19 +1032,19 @@ export default function SuperAdminAnnouncementsScreen() {
       </ScrollView>
 
       {/* MODAL 1: CREATE / EDIT ANNOUNCEMENT */}
-      <Modal visible={formOpen} transparent animationType="fade" onRequestClose={() => setFormOpen(false)}>
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
+      <Modal visible={formOpen} transparent animationType="slide" onRequestClose={() => setFormOpen(false)}>
+        <KeyboardAvoidingView behavior="padding" style={styles.modalBackdrop}>
+          <View style={[styles.modalCard, sheetPad]}>
             <View style={styles.modalHeaderRow}>
               <Text style={styles.modalTitle}>
-                {formMode === 'create' ? 'Create New Announcement' : 'Edit Announcement'}
+                {formMode === 'create' ? 'New announcement' : 'Edit announcement'}
               </Text>
-              <TouchableOpacity style={styles.closeCircle} onPress={() => setFormOpen(false)}>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel="Close" style={styles.closeCircle} onPress={() => setFormOpen(false)}>
                 <Icon name="x" size={20} color={C.textLight} />
               </TouchableOpacity>
             </View>
 
-            <ScrollView style={{ maxHeight: 460 }} showsVerticalScrollIndicator={false}>
+            <ScrollView style={styles.sheetBody} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
               <Text style={styles.inputLabel}>Announcement Title *</Text>
               <TextInput
                 style={styles.input}
@@ -1018,7 +1054,7 @@ export default function SuperAdminAnnouncementsScreen() {
                 onChangeText={(t) => setFormData({ ...formData, title: t })}
               />
 
-              <Text style={styles.inputLabel}>Short Description (Summary preview for notification cards)</Text>
+              <Text style={styles.inputLabel}>Short Description (shown on notification cards)</Text>
               <TextInput
                 style={styles.input}
                 placeholder="Brief 1-line summary..."
@@ -1053,7 +1089,7 @@ export default function SuperAdminAnnouncementsScreen() {
                     style={[styles.chip, formData.priority === p && styles.chipActive]}
                     onPress={() => setFormData({ ...formData, priority: p })}
                   >
-                    <Text style={[styles.chipText, formData.priority === p && styles.chipTextActive]}>{p}</Text>
+                    <Text style={[styles.chipText, formData.priority === p && styles.chipTextActive]}>{PRIORITY_BADGE[p].label}</Text>
                   </TouchableOpacity>
                 ))}
               </View>
@@ -1081,7 +1117,7 @@ export default function SuperAdminAnnouncementsScreen() {
                     return (
                       <TouchableOpacity key={desig} style={[styles.checkRow, checked && styles.checkRowActive]} onPress={() => toggleDesignation(desig)}>
                         <View style={[styles.checkbox, checked && styles.checkboxActive]}>
-                          {checked && <Icon name="check" size={12} color="#fff" />}
+                          {checked && <Icon name="check" size={12} color={C.onPrimary} />}
                         </View>
                         <Text style={styles.checkLabel}>{desig}</Text>
                       </TouchableOpacity>
@@ -1099,7 +1135,7 @@ export default function SuperAdminAnnouncementsScreen() {
                     return (
                       <TouchableOpacity key={desig} style={[styles.checkRow, checked && styles.checkRowActive]} onPress={() => toggleDesignation(desig)}>
                         <View style={[styles.checkbox, checked && styles.checkboxActive]}>
-                          {checked && <Icon name="check" size={12} color="#fff" />}
+                          {checked && <Icon name="check" size={12} color={C.onPrimary} />}
                         </View>
                         <Text style={styles.checkLabel}>{desig}</Text>
                       </TouchableOpacity>
@@ -1131,7 +1167,7 @@ export default function SuperAdminAnnouncementsScreen() {
                   onPress={() => setFormData({ ...formData, schedule_option: 'now' })}
                 >
                   <Text style={[styles.chipText, formData.schedule_option === 'now' && styles.chipTextActive]}>
-                    Publish Immediately Live
+                    Publish now
                   </Text>
                 </TouchableOpacity>
                 <TouchableOpacity
@@ -1139,13 +1175,13 @@ export default function SuperAdminAnnouncementsScreen() {
                   onPress={() => setFormData({ ...formData, schedule_option: 'schedule' })}
                 >
                   <Text style={[styles.chipText, formData.schedule_option === 'schedule' && styles.chipTextActive]}>
-                    Schedule for Later
+                    Schedule for later
                   </Text>
                 </TouchableOpacity>
               </View>
               {formData.schedule_option === 'schedule' && (
                 <TextInput
-                  style={styles.input}
+                  style={[styles.input, { marginTop: 8 }]}
                   placeholder="YYYY-MM-DD HH:mm"
                   placeholderTextColor={C.textLight}
                   value={formData.scheduled_at}
@@ -1161,7 +1197,7 @@ export default function SuperAdminAnnouncementsScreen() {
                   onPress={() => setFormData({ ...formData, expiry_option: 'never' })}
                 >
                   <Text style={[styles.chipText, formData.expiry_option === 'never' && styles.chipTextActive]}>
-                    Never Expires
+                    Never expires
                   </Text>
                 </TouchableOpacity>
                 <TouchableOpacity
@@ -1169,13 +1205,13 @@ export default function SuperAdminAnnouncementsScreen() {
                   onPress={() => setFormData({ ...formData, expiry_option: 'date' })}
                 >
                   <Text style={[styles.chipText, formData.expiry_option === 'date' && styles.chipTextActive]}>
-                    Set Expiry Date & Time
+                    Set expiry date
                   </Text>
                 </TouchableOpacity>
               </View>
               {formData.expiry_option === 'date' && (
                 <TextInput
-                  style={styles.input}
+                  style={[styles.input, { marginTop: 8 }]}
                   placeholder="YYYY-MM-DD HH:mm"
                   placeholderTextColor={C.textLight}
                   value={formData.expires_at}
@@ -1201,59 +1237,59 @@ export default function SuperAdminAnnouncementsScreen() {
                 disabled={saving}
               >
                 {saving ? (
-                  <ActivityIndicator size="small" color="#fff" />
+                  <ActivityIndicator size="small" color={C.onPrimary} />
                 ) : (
                   <Text style={styles.primaryBtnText}>
-                    {formData.schedule_option === 'schedule' ? 'Schedule Broadcast' : 'Publish Live Now'}
+                    {formData.schedule_option === 'schedule' ? 'Schedule' : 'Publish'}
                   </Text>
                 )}
               </TouchableOpacity>
             </View>
           </View>
-        </View>
-      </Modal>
+        </KeyboardAvoidingView>
 
-      {/* AUDIENCE PICKER */}
-      <Modal visible={audiencePickerVisible} transparent animationType="fade" onRequestClose={() => setAudiencePickerVisible(false)}>
-        <View style={styles.modalBackdrop}>
-          <View style={[styles.modalCard, { maxHeight: '80%' }]}>
-            <View style={styles.modalHeaderRow}>
-              <Text style={styles.modalTitle}>Target Audience</Text>
-              <TouchableOpacity style={styles.closeCircle} onPress={() => setAudiencePickerVisible(false)}>
-                <Icon name="x" size={20} color={C.textLight} />
-              </TouchableOpacity>
+        {/* AUDIENCE PICKER: nested, because iOS will not open a second modal beside an open one */}
+        <Modal visible={audiencePickerVisible} transparent animationType="slide" onRequestClose={() => setAudiencePickerVisible(false)}>
+          <KeyboardAvoidingView behavior="padding" style={styles.modalBackdrop}>
+            <View style={[styles.modalCard, sheetPad]}>
+              <View style={styles.modalHeaderRow}>
+                <Text style={styles.modalTitle}>Target Audience</Text>
+                <TouchableOpacity accessibilityRole="button" accessibilityLabel="Close" style={styles.closeCircle} onPress={() => setAudiencePickerVisible(false)}>
+                  <Icon name="x" size={20} color={C.textLight} />
+                </TouchableOpacity>
+              </View>
+              <ScrollView style={styles.sheetBody} showsVerticalScrollIndicator={false}>
+                {AUDIENCE_GROUPS.map((group, gi) => (
+                  <View key={gi}>
+                    {group.label && <Text style={styles.groupLabel}>{group.label}</Text>}
+                    {group.options.map((o) => {
+                      const selected = currentAudienceValue() === o.value;
+                      return (
+                        <TouchableOpacity key={o.value} style={[styles.optionRow, selected && styles.optionRowActive]} onPress={() => selectAudience(o.value)}>
+                          <Text style={[styles.optionText, selected && { color: C.primary, fontWeight: '800' }]}>{o.label}</Text>
+                          {selected && <Icon name="check" size={16} color={C.primary} />}
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                ))}
+              </ScrollView>
             </View>
-            <ScrollView showsVerticalScrollIndicator={false}>
-              {AUDIENCE_GROUPS.map((group, gi) => (
-                <View key={gi}>
-                  {group.label && <Text style={styles.groupLabel}>{group.label}</Text>}
-                  {group.options.map((o) => {
-                    const selected = currentAudienceValue() === o.value;
-                    return (
-                      <TouchableOpacity key={o.value} style={[styles.optionRow, selected && styles.optionRowActive]} onPress={() => selectAudience(o.value)}>
-                        <Text style={[styles.optionText, selected && { color: C.primary, fontWeight: '800' }]}>{o.label}</Text>
-                        {selected && <Icon name="check" size={16} color={C.primary} />}
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
-              ))}
-            </ScrollView>
-          </View>
-        </View>
+          </KeyboardAvoidingView>
+        </Modal>
       </Modal>
 
       {/* MODAL 2: 360° DETAILS & ENGAGEMENT REPORT */}
-      <Modal visible={detailOpen} transparent animationType="fade" onRequestClose={() => setDetailOpen(false)}>
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
+      <Modal visible={detailOpen} transparent animationType="slide" onRequestClose={() => setDetailOpen(false)}>
+        <KeyboardAvoidingView behavior="padding" style={styles.modalBackdrop}>
+          <View style={[styles.modalCard, sheetPad]}>
             <View style={styles.modalHeaderRow}>
-              <Text style={styles.modalTitle}>Announcement 360° Report</Text>
-              <TouchableOpacity style={styles.closeCircle} onPress={() => setDetailOpen(false)}>
+              <Text style={styles.modalTitle}>Announcement report</Text>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel="Close" style={styles.closeCircle} onPress={() => setDetailOpen(false)}>
                 <Icon name="x" size={20} color={C.textLight} />
               </TouchableOpacity>
             </View>
-            <ScrollView style={{ maxHeight: 460 }} showsVerticalScrollIndicator={false}>
+            <ScrollView style={styles.sheetBody} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
                 <Text style={styles.annCode}>{selectedAnnouncement?.announcement_id || 'ANN-SPEC'}</Text>
                 {selectedAnnouncement && (
@@ -1317,23 +1353,23 @@ export default function SuperAdminAnnouncementsScreen() {
               )}
             </ScrollView>
             <TouchableOpacity style={[styles.primaryBtnFull, { marginTop: 16 }]} onPress={() => setDetailOpen(false)}>
-              <Text style={styles.primaryBtnText}>Close 360° Report</Text>
+              <Text style={styles.primaryBtnText}>Close</Text>
             </TouchableOpacity>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* MODAL 3: AUDIT LOG DETAILS */}
-      <Modal visible={auditModalOpen} transparent animationType="fade" onRequestClose={() => setAuditModalOpen(false)}>
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
+      <Modal visible={auditModalOpen} transparent animationType="slide" onRequestClose={() => setAuditModalOpen(false)}>
+        <KeyboardAvoidingView behavior="padding" style={styles.modalBackdrop}>
+          <View style={[styles.modalCard, sheetPad]}>
             <View style={styles.modalHeaderRow}>
-              <Text style={styles.modalTitle}>Audit Log Record Details</Text>
-              <TouchableOpacity style={styles.closeCircle} onPress={() => setAuditModalOpen(false)}>
+              <Text style={styles.modalTitle}>Audit log details</Text>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel="Close" style={styles.closeCircle} onPress={() => setAuditModalOpen(false)}>
                 <Icon name="x" size={20} color={C.textLight} />
               </TouchableOpacity>
             </View>
-            <ScrollView style={{ maxHeight: 460 }} showsVerticalScrollIndicator={false}>
+            <ScrollView style={styles.sheetBody} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
               <View style={styles.auditGrid}>
                 <Text style={styles.auditItem}>
                   <Text style={styles.auditKey}>Action: </Text>
@@ -1366,10 +1402,10 @@ export default function SuperAdminAnnouncementsScreen() {
               )}
             </ScrollView>
             <TouchableOpacity style={[styles.primaryBtnFull, { marginTop: 16 }]} onPress={() => setAuditModalOpen(false)}>
-              <Text style={styles.primaryBtnText}>Close Log</Text>
+              <Text style={styles.primaryBtnText}>Close</Text>
             </TouchableOpacity>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );
@@ -1381,54 +1417,66 @@ const createStyles = (C: SAColors) =>
     header: {
       flexDirection: 'row',
       alignItems: 'center',
-      paddingHorizontal: spacing.md,
-      paddingTop: spacing.xl,
-      paddingBottom: 4,
-    },
-    backBtn: { marginRight: spacing.sm, padding: 4 },
-    headerTitle: { fontSize: 22, fontWeight: '800', color: C.text, flex: 1 },
-    headerActions: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
       gap: 8,
       paddingHorizontal: spacing.md,
-      paddingTop: 8,
-      paddingBottom: 4,
+      paddingVertical: 10,
+      backgroundColor: C.card,
     },
-    scroll: { flex: 1 },
-
-    outlineBtn: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-      paddingHorizontal: 12,
-      paddingVertical: 8,
+    backBtn: { width: 32, height: 38, alignItems: 'center', justifyContent: 'center' },
+    headerTitle: { fontSize: 19, fontWeight: '800', color: C.text, flex: 1 },
+    squareBtn: {
+      width: 44,
+      height: 44,
       borderRadius: 10,
       borderWidth: 1,
       borderColor: C.border,
       backgroundColor: C.card,
-    },
-    outlineBtnText: { fontSize: 12.5, fontWeight: '700', color: C.primary },
-    outlineBtnFull: {
-      flexDirection: 'row',
       alignItems: 'center',
-      gap: 8,
-      paddingHorizontal: 14,
-      paddingVertical: 11,
-      borderRadius: 10,
-      borderWidth: 1,
-      borderColor: C.border,
-      backgroundColor: C.card,
+      justifyContent: 'center',
     },
-    primaryBtn: {
-      flexDirection: 'row',
+    countDot: {
+      position: 'absolute',
+      top: -5,
+      right: -5,
+      minWidth: 17,
+      height: 17,
+      borderRadius: 9,
+      paddingHorizontal: 4,
       alignItems: 'center',
-      gap: 6,
-      paddingHorizontal: 14,
-      paddingVertical: 8,
-      borderRadius: 10,
+      justifyContent: 'center',
       backgroundColor: C.primary,
     },
+    countDotText: { fontSize: 10, fontWeight: '800', color: C.onPrimary },
+    scroll: { flex: 1 },
+    scrollContent: { padding: spacing.md, paddingBottom: 32 },
+
+    outlineBtnText: { fontSize: 12.5, fontWeight: '700', color: C.primary },
+    outlineBtnFull: {
+      alignItems: 'center',
+      justifyContent: 'center',
+      minHeight: 42,
+      borderRadius: 10,
+      borderWidth: 1,
+      borderColor: C.primaryBorder,
+      backgroundColor: C.card,
+    },
+    actionRow: { flexDirection: 'row', gap: 6, paddingHorizontal: spacing.md, backgroundColor: C.card },
+    actionBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 4,
+      height: 40,
+      paddingHorizontal: 8,
+      borderRadius: 10,
+      borderWidth: 1,
+      borderColor: C.border,
+      backgroundColor: C.card,
+    },
+    actionBtnActive: { backgroundColor: C.primarySoft, borderColor: C.primary },
+    actionText: { fontSize: 12, fontWeight: '700', color: C.primary },
+    newBtn: { flex: 1, backgroundColor: C.primary, borderColor: C.primary },
+    newBtnText: { flexShrink: 1, color: C.onPrimary },
     primaryBtnFull: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -1439,17 +1487,17 @@ const createStyles = (C: SAColors) =>
       borderRadius: 10,
       backgroundColor: C.primary,
     },
-    primaryBtnText: { fontSize: 13, fontWeight: '800', color: '#fff' },
+    primaryBtnText: { fontSize: 13, fontWeight: '800', color: C.onPrimary },
 
     filterDrawer: {
-      marginHorizontal: spacing.md,
-      marginTop: 8,
-      marginBottom: 4,
-      padding: 16,
-      borderRadius: 14,
+      marginBottom: 12,
+      paddingHorizontal: 14,
+      paddingTop: 4,
+      paddingBottom: 14,
+      borderRadius: 12,
       backgroundColor: C.card,
       borderWidth: 1,
-      borderColor: C.primaryBorder,
+      borderColor: C.border,
       gap: 6,
     },
     filterLabel: { fontSize: 12, fontWeight: '700', color: C.textMid, marginTop: 8, marginBottom: 2 },
@@ -1465,58 +1513,66 @@ const createStyles = (C: SAColors) =>
     },
     chipActive: { backgroundColor: C.primary, borderColor: C.primary },
     chipText: { fontSize: 11.5, fontWeight: '700', color: C.textMid },
-    chipTextActive: { color: '#fff' },
+    chipTextActive: { color: C.onPrimary },
 
-    kpiRow: { paddingHorizontal: spacing.md, paddingVertical: 12, gap: 12 },
-    kpiCard: {
-      width: 176,
-      flexDirection: 'row',
+    statRow: { flexDirection: 'row', gap: 8, marginBottom: 12 },
+    statCard: {
+      flex: 1,
       alignItems: 'center',
-      padding: 14,
+      paddingVertical: 10,
+      paddingHorizontal: 4,
       borderRadius: 12,
       backgroundColor: C.card,
-      borderWidth: 1,
+      borderWidth: 1.5,
       borderColor: C.border,
     },
-    kpiLabel: { fontSize: 11.5, fontWeight: '600', color: C.textLight },
-    kpiValue: { fontSize: 22, fontWeight: '800', color: C.text, marginTop: 4 },
-    kpiIconTile: {
-      width: 42,
-      height: 42,
-      borderRadius: 12,
-      alignItems: 'center',
-      justifyContent: 'center',
-      marginLeft: 8,
-    },
+    statCardActive: { borderColor: C.primary, backgroundColor: C.primarySoft },
+    statLabel: { fontSize: 11.5, fontWeight: '700', color: C.textLight, marginTop: 1 },
+    statValue: { fontSize: 19, fontWeight: '800', color: C.text, marginTop: 6 },
+    statIcon: { width: 30, height: 30, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
 
     tabsRow: {
       flexDirection: 'row',
-      flexWrap: 'wrap',
-      gap: 14,
+      gap: 8,
       paddingHorizontal: spacing.md,
-      paddingBottom: 10,
+      paddingVertical: 10,
+      backgroundColor: C.card,
       borderBottomWidth: 1,
       borderBottomColor: C.border,
-      marginBottom: 14,
     },
-    tabBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 8, borderBottomWidth: 3, borderBottomColor: 'transparent' },
-    tabBtnActive: { borderBottomColor: C.primary },
-    tabText: { fontSize: 13, fontWeight: '600', color: C.textLight },
-    tabTextActive: { color: C.primary, fontWeight: '800' },
+    tabBtn: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 4,
+      minHeight: 62,
+      paddingHorizontal: 4,
+      paddingVertical: 7,
+      borderRadius: 10,
+      borderWidth: 1,
+      borderColor: C.border,
+      backgroundColor: C.bg,
+    },
+    tabBtnActive: { backgroundColor: C.primary, borderColor: C.primary },
+    tabText: { fontSize: 11.5, lineHeight: 15, fontWeight: '700', color: C.textMid, textAlign: 'center' },
+    tabTextActive: { color: C.onPrimary },
 
     searchRow: { flexDirection: 'row', gap: 8, alignItems: 'center', marginBottom: 12 },
+    resultRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 10 },
+    resultText: { flex: 1, fontSize: 12, fontWeight: '600', color: C.textLight },
+    linkText: { fontSize: 12.5, fontWeight: '800', color: C.primary },
     searchBox: {
-      flex: 1,
+      flexGrow: 1,
+      flexShrink: 1,
       flexDirection: 'row',
       alignItems: 'center',
       gap: 8,
       paddingHorizontal: 12,
-      height: 42,
+      height: 44,
       borderRadius: 10,
       borderWidth: 1,
       borderColor: C.inputBorder,
       backgroundColor: C.inputBg,
-      marginBottom: 8,
     },
     searchInput: { flex: 1, fontSize: 13, color: C.text, paddingVertical: 0 },
 
@@ -1525,14 +1581,14 @@ const createStyles = (C: SAColors) =>
     emptyText: { fontSize: 13, color: C.textLight, textAlign: 'center', paddingHorizontal: 20 },
 
     annCard: {
-      padding: 16,
+      padding: 14,
       borderRadius: 12,
       backgroundColor: C.card,
       borderWidth: 1,
       borderColor: C.border,
       marginBottom: 12,
     },
-    annCardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+    annCardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 4 },
     annCode: { fontSize: 10, fontWeight: '800', color: C.primary, textTransform: 'uppercase', letterSpacing: 0.5 },
     annTitle: { fontSize: 14.5, fontWeight: '700', color: C.text, marginTop: 4 },
     annMsg: { fontSize: 12.5, color: C.textLight, marginTop: 4, lineHeight: 18 },
@@ -1557,7 +1613,6 @@ const createStyles = (C: SAColors) =>
       flexDirection: 'row',
       gap: 8,
       marginTop: 12,
-      justifyContent: 'flex-end',
       borderTopWidth: 1,
       borderTopColor: C.borderLight,
       paddingTop: 12,
@@ -1565,9 +1620,10 @@ const createStyles = (C: SAColors) =>
     viewBtn: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 4,
+      justifyContent: 'center',
+      gap: 6,
+      minHeight: 40,
       paddingHorizontal: 12,
-      paddingVertical: 7,
       borderRadius: 8,
       borderWidth: 1,
       borderColor: C.border,
@@ -1575,8 +1631,10 @@ const createStyles = (C: SAColors) =>
     },
     viewBtnText: { fontSize: 12, fontWeight: '700', color: C.primary },
     iconBtn: {
-      paddingHorizontal: 10,
-      paddingVertical: 7,
+      width: 44,
+      minHeight: 40,
+      alignItems: 'center',
+      justifyContent: 'center',
       borderRadius: 8,
       borderWidth: 1,
       borderColor: C.border,
@@ -1587,7 +1645,7 @@ const createStyles = (C: SAColors) =>
     badgeText: { fontSize: 10.5, fontWeight: '800' },
 
     panelCard: {
-      padding: 18,
+      padding: 14,
       borderRadius: 14,
       backgroundColor: C.card,
       borderWidth: 1,
@@ -1596,8 +1654,8 @@ const createStyles = (C: SAColors) =>
       marginBottom: 12,
       gap: 10,
     },
-    panelTitle: { fontSize: 15, fontWeight: '800', color: C.text, marginBottom: 4 },
-    panelSub: { fontSize: 12, color: C.textLight, marginTop: -4, marginBottom: 4, lineHeight: 17 },
+    panelTitle: { fontSize: 15, fontWeight: '800', color: C.text },
+    panelSub: { fontSize: 12, color: C.textLight, marginTop: -8, lineHeight: 17 },
     topLabel: { fontSize: 11, fontWeight: '800', color: C.primary, textTransform: 'uppercase' },
     topTitle: { fontSize: 14.5, fontWeight: '800', color: C.text },
     topDesc: { fontSize: 12, color: C.textLight, lineHeight: 17 },
@@ -1615,18 +1673,20 @@ const createStyles = (C: SAColors) =>
       paddingVertical: 10,
       fontSize: 13,
       color: C.text,
-      marginBottom: 8,
+      marginBottom: 0,
     },
 
     // Modals
-    modalBackdrop: { flex: 1, backgroundColor: C.overlay, justifyContent: 'center', padding: spacing.md },
+    modalBackdrop: { flex: 1, backgroundColor: C.overlay, justifyContent: 'flex-end' },
     modalCard: {
+      maxHeight: '90%',
       backgroundColor: C.card,
-      borderRadius: 16,
-      padding: spacing.lg,
-      borderWidth: 1,
-      borderColor: C.border,
+      borderTopLeftRadius: 20,
+      borderTopRightRadius: 20,
+      paddingHorizontal: spacing.lg,
+      paddingTop: spacing.lg,
     },
+    sheetBody: { flexGrow: 0, flexShrink: 1 },
     modalHeaderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
     modalTitle: { fontSize: 18, fontWeight: '800', color: C.text, flex: 1 },
     closeCircle: {
@@ -1637,7 +1697,7 @@ const createStyles = (C: SAColors) =>
       justifyContent: 'center',
       backgroundColor: C.bgSecondary,
     },
-    inputLabel: { fontSize: 12.5, fontWeight: '700', color: C.textMid, marginBottom: 5, marginTop: 6 },
+    inputLabel: { fontSize: 12.5, fontWeight: '700', color: C.textMid, marginBottom: 6, marginTop: 14 },
     selectBtn: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -1648,7 +1708,7 @@ const createStyles = (C: SAColors) =>
       borderRadius: 10,
       paddingHorizontal: 12,
       paddingVertical: 12,
-      marginBottom: 8,
+      marginBottom: 0,
     },
     selectBtnText: { fontSize: 13, color: C.text, flex: 1, marginRight: 8 },
 
@@ -1691,31 +1751,16 @@ const createStyles = (C: SAColors) =>
 
     modalActions: {
       flexDirection: 'row',
-      justifyContent: 'flex-end',
-      alignItems: 'center',
-      flexWrap: 'wrap',
       gap: 8,
-      marginTop: 16,
+      marginTop: 12,
       borderTopWidth: 1,
       borderTopColor: C.border,
-      paddingTop: 14,
+      paddingTop: 12,
     },
-    modalCancelBtn: { paddingHorizontal: 14, paddingVertical: 10, borderRadius: 10 },
+    modalCancelBtn: { flex: 1, minHeight: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 10 },
     modalCancelText: { fontSize: 13, fontWeight: '700', color: C.textMid },
-    modalOutlineBtn: {
-      paddingHorizontal: 14,
-      paddingVertical: 10,
-      borderRadius: 10,
-      borderWidth: 1,
-      borderColor: C.border,
-      backgroundColor: C.card,
-    },
-    modalConfirmBtn: {
-      paddingHorizontal: 18,
-      paddingVertical: 10,
-      borderRadius: 10,
-      backgroundColor: C.primary,
-    },
+    modalOutlineBtn: { flex: 1.2, minHeight: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 10, borderWidth: 1, borderColor: C.border, backgroundColor: C.card },
+    modalConfirmBtn: { flex: 1.4, minHeight: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: C.primary },
 
     groupLabel: {
       fontSize: 11,

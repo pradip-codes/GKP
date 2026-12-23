@@ -15,6 +15,47 @@ import api from '../../../services/api';
 import { useAuthStore } from '../../../app/store/authStore';
 import { canExportData } from '../../../utils/subAdminUtils';
 
+// Date in India (YYYY-MM-DD), offsetDays from today. toISOString() is UTC: yesterday's date before 5:30 AM IST.
+const getIstDate = (offsetDays = 0) =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' })
+    .format(new Date(Date.now() + offsetDays * 86400000));
+
+const formatIstTimeInput = (isoString) =>
+  new Date(isoString).toLocaleTimeString('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: false });
+
+// Statuses kept when opening the manual form; anything else (ABSENT, NOT_MARKED, WEEKEND, ...) starts as PRESENT
+const MANUAL_FORM_KEPT_STATUSES = ['PRESENT', 'HALF_DAY', 'LATE', 'PART_TIME', 'LEAVE'];
+
+// Statuses that exist only on the History tab
+const HISTORY_ONLY_STATUSES = ['WEEKEND', 'HOLIDAY'];
+
+// A failed export arrives as a file (blob) that holds the server's JSON message
+const readExportError = async (err) => {
+  const body = err.response?.data;
+  if (body instanceof Blob) {
+    try {
+      const { message } = JSON.parse(await body.text());
+      if (message) return message;
+    } catch {
+      // Not JSON (for example a proxy error page): use the general message
+    }
+  }
+  return body?.message || (err.response ? 'The server could not create the file. Please try again.' : err.message) || 'Export failed. Please try again.';
+};
+
+const saveFile = (blob, filename) => {
+  const url = window.URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.style.display = 'none';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  // Freeing the URL straight after the click can cancel the download
+  setTimeout(() => window.URL.revokeObjectURL(url), 60000);
+};
+
 export default function SuperAdminAttendanceDashboard() {
   const { C, isDark } = useTheme();
   const user = useAuthStore((s) => s.user);
@@ -36,16 +77,14 @@ export default function SuperAdminAttendanceDashboard() {
   const [activeTab, setActiveTab] = useState(urlTab || 'today');
 
   // Filter States
-  const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0]);
+  const [selectedDate, setSelectedDate] = useState(getIstDate());
   const [startDate, setStartDate] = useState(() => {
     if (urlStart) return urlStart;
-    const d = new Date();
-    d.setDate(d.getDate() - 30);
-    return d.toISOString().split('T')[0];
+    return getIstDate(-30);
   });
   const [endDate, setEndDate] = useState(() => {
     if (urlEnd) return urlEnd;
-    return new Date().toISOString().split('T')[0];
+    return getIstDate();
   });
   const [searchTerm, setSearchTerm] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
@@ -60,6 +99,7 @@ export default function SuperAdminAttendanceDashboard() {
   // Data States
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
+  const [exportMsg, setExportMsg] = useState(null);
 
   // Building Geofences State
   const [buildingsList, setBuildingsList] = useState([]);
@@ -93,7 +133,7 @@ export default function SuperAdminAttendanceDashboard() {
   const [accountDropdownOpen, setAccountDropdownOpen] = useState(false);
   const [manualTab, setManualTab] = useState('manual'); // 'manual' | 'exemption'
   const [manualForm, setManualForm] = useState({
-    date: new Date().toISOString().split('T')[0],
+    date: getIstDate(),
     status: 'PRESENT',
     attendanceType: 'FULL_TIME',
     checkInTime: '09:30',
@@ -104,8 +144,8 @@ export default function SuperAdminAttendanceDashboard() {
     bypassLocation: true,
     bypassFace: false,
     duration: 'today',
-    startDate: new Date().toISOString().split('T')[0],
-    endDate: new Date().toISOString().split('T')[0],
+    startDate: getIstDate(),
+    endDate: getIstDate(),
     reason: 'Super Admin location exemption approved'
   });
   const [manualSubmitting, setManualSubmitting] = useState(false);
@@ -139,8 +179,11 @@ export default function SuperAdminAttendanceDashboard() {
   };
 
   const handleOpenManualModal = async (row, options = {}) => {
-    const matchedRecord = row?.employee_id && Array.isArray(records)
-      ? records.find(r => r.employee_id === row.employee_id)
+    // A clicked row is used exactly as clicked: History has several dates per employee. Only an account picked from
+    // the dropdown is looked up, and only in Today's Overview, where each employee has a single row for the date.
+    const isAccountPick = Boolean(options.fromAccountSelect);
+    const matchedRecord = isAccountPick && activeTab === 'today' && manualForm.date === selectedDate && Array.isArray(records)
+      ? records.find(r => r.employee_id === row?.employee_id)
       : null;
     const targetRow = matchedRecord ? { ...row, ...matchedRecord } : (row || null);
     setManualTarget(targetRow);
@@ -150,13 +193,16 @@ export default function SuperAdminAttendanceDashboard() {
       setAccountSearch('');
       setAccountDropdownOpen(!targetRow);
     }
-    const rowDate = targetRow?.date || targetRow?.attendance_date || selectedDate || new Date().toISOString().split('T')[0];
+    const rowDate = isAccountPick
+      ? (manualForm.date || getIstDate())
+      : (targetRow?.date || targetRow?.attendance_date || (activeTab === 'today' && selectedDate) || getIstDate());
+    const rowStatus = String(targetRow?.status || targetRow?.attendance_status || '').toUpperCase();
     setManualForm({
       date: rowDate,
-      status: (targetRow?.status || targetRow?.attendance_status || 'PRESENT') === 'NOT_MARKED' ? 'PRESENT' : (targetRow?.status || targetRow?.attendance_status || 'PRESENT'),
+      status: MANUAL_FORM_KEPT_STATUSES.includes(rowStatus) ? rowStatus : 'PRESENT',
       attendanceType: targetRow?.attendance_type || 'FULL_TIME',
-      checkInTime: targetRow?.check_in_time ? new Date(targetRow.check_in_time).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false }) : '09:30',
-      checkOutTime: targetRow?.check_out_time ? new Date(targetRow.check_out_time).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false }) : '',
+      checkInTime: targetRow?.check_in_time ? formatIstTimeInput(targetRow.check_in_time) : '09:30',
+      checkOutTime: targetRow?.check_out_time ? formatIstTimeInput(targetRow.check_out_time) : '',
       remarks: 'Manual attendance marked by Super Admin',
     });
     setExemptionForm({
@@ -272,7 +318,7 @@ export default function SuperAdminAttendanceDashboard() {
   };
 
   const handleOpenReAttendanceModal = (row) => {
-    setReAttendanceTarget(row);
+    setReAttendanceTarget({ ...row, target_date: row.date || row.attendance_date || selectedDate });
     setReAttendanceMode('RESET_CHECKOUT');
     setReAttendanceMsg(null);
     setReAttendanceModalOpen(true);
@@ -285,13 +331,15 @@ export default function SuperAdminAttendanceDashboard() {
     try {
       const res = await api.post('/attendance/admin/re-attendance', {
         employeeId: reAttendanceTarget.employee_id,
-        date: selectedDate,
+        date: reAttendanceTarget.target_date,
         mode: reAttendanceMode
       });
       setReAttendanceMsg({ type: 'success', text: res.data?.message || 'Re-attendance granted successfully!' });
       setTimeout(() => {
         setReAttendanceModalOpen(false);
-        fetchTodayAttendance();
+        if (activeTab === 'history') fetchHistoryAttendance();
+        else if (activeTab === 'reports') fetchReportsAttendance();
+        else fetchTodayAttendance();
       }, 1200);
     } catch (err) {
       setReAttendanceMsg({
@@ -327,6 +375,7 @@ export default function SuperAdminAttendanceDashboard() {
       totalLate: 0,
       totalHalfDay: 0,
       totalLeave: 0,
+      totalAbsent: 0,
       totalWorkingHoursFormatted: '0h 0m',
     },
     pagination: { totalRecords: 0, currentPage: 1, totalPages: 1, limit: 20 },
@@ -397,6 +446,7 @@ export default function SuperAdminAttendanceDashboard() {
     try {
       const res = await api.get('/attendance/admin/history', {
         params: {
+          include_missing: 1,
           startDate,
           endDate,
           search: debouncedSearch,
@@ -600,36 +650,37 @@ export default function SuperAdminAttendanceDashboard() {
 
   // Handle Export CSV/Excel
   const handleExport = async (format) => {
+    if (exporting) return;
+    if (!startDate || !endDate) {
+      setExportMsg({ type: 'error', text: 'Please select both a start date and an end date.' });
+      return;
+    }
+    if (startDate > endDate) {
+      setExportMsg({ type: 'error', text: 'Start date must be on or before the end date.' });
+      return;
+    }
+    setExporting(true);
+    setExportMsg(null);
     try {
-      setExporting(true);
-      const response = await api.get('/attendance/admin/reports/export', {
+      const { data } = await api.get('/attendance/admin/reports/export', {
         params: {
           format,
           start_date: startDate,
           end_date: endDate,
-          search: debouncedSearch,
+          search: searchTerm.trim(),
           status: statusFilter,
           department: departmentFilter,
           source: sourceFilter,
         },
         responseType: 'blob',
+        skipCache: true,
       });
-
-      const blob = new Blob([response.data], {
-        type: format === 'xlsx'
-          ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-          : 'text/csv'
-      });
-      const url = window.URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.setAttribute('download', `attendance-report-${startDate}-to-${endDate}.${format}`);
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.URL.revokeObjectURL(url);
+      const filename = `attendance-report-${startDate}-to-${endDate}.${format}`;
+      saveFile(data, filename);
+      setExportMsg({ type: 'success', text: `${filename} is ready. Check your browser downloads.` });
     } catch (err) {
       console.error('Failed to export attendance report:', err);
+      setExportMsg({ type: 'error', text: `Export failed: ${await readExportError(err)}` });
     } finally {
       setExporting(false);
     }
@@ -648,11 +699,9 @@ export default function SuperAdminAttendanceDashboard() {
     setStatusFilter('ALL');
     setDepartmentFilter('ALL');
     setSourceFilter('ALL');
-    const d = new Date();
-    setEndDate(d.toISOString().split('T')[0]);
-    d.setDate(d.getDate() - 30);
-    setStartDate(d.toISOString().split('T')[0]);
-    setSelectedDate(new Date().toISOString().split('T')[0]);
+    setEndDate(getIstDate());
+    setStartDate(getIstDate(-30));
+    setSelectedDate(getIstDate());
     setPage(1);
   };
 
@@ -781,6 +830,16 @@ export default function SuperAdminAttendanceDashboard() {
         color = '#EF4444';
         icon = <FaTimesCircle size={11} />;
         break;
+      case 'WEEKEND':
+        bg = 'rgba(100, 116, 139, 0.15)';
+        color = '#64748B';
+        icon = <FaCalendarAlt size={11} />;
+        break;
+      case 'HOLIDAY':
+        bg = 'rgba(14, 165, 233, 0.15)';
+        color = '#0EA5E9';
+        icon = <FaCalendarAlt size={11} />;
+        break;
       case 'NOT_MARKED':
       default:
         bg = isDark ? 'rgba(255,255,255,0.08)' : '#F3F4F6';
@@ -889,7 +948,7 @@ export default function SuperAdminAttendanceDashboard() {
         {/* Action Controls & Tab Switcher */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', width: isMobile ? '100%' : 'auto' }}>
           <button
-            onClick={() => { setActiveTab('today'); setPage(1); }}
+            onClick={() => { setActiveTab('today'); if (HISTORY_ONLY_STATUSES.includes(statusFilter)) setStatusFilter('ALL'); setPage(1); }}
             style={{
               padding: '9px 16px',
               borderRadius: '10px',
@@ -931,7 +990,7 @@ export default function SuperAdminAttendanceDashboard() {
           </button>
 
           <button
-            onClick={() => { setActiveTab('reports'); setPage(1); }}
+            onClick={() => { setActiveTab('reports'); if (statusFilter === 'NOT_MARKED' || HISTORY_ONLY_STATUSES.includes(statusFilter)) setStatusFilter('ALL'); setPage(1); }}
             style={{
               padding: '9px 16px',
               borderRadius: '10px',
@@ -1219,7 +1278,7 @@ export default function SuperAdminAttendanceDashboard() {
       {/* ── METRIC CARDS OVERVIEW ── */}
       <div style={{
         display: 'grid',
-        gridTemplateColumns: isMobile ? 'repeat(2, 1fr)' : 'repeat(6, 1fr)',
+        gridTemplateColumns: isMobile ? 'repeat(2, 1fr)' : activeTab === 'history' || activeTab === 'reports' ? 'repeat(7, 1fr)' : 'repeat(6, 1fr)',
         gap: '14px'
       }}>
         {/* Total Employees / Total Records */}
@@ -1242,7 +1301,7 @@ export default function SuperAdminAttendanceDashboard() {
               : (reportsData.summary?.total_records ?? 0)}
           </div>
           <span style={{ fontSize: '11px', color: C.textLight }}>
-            {activeTab === 'today' ? 'Active System Population' : 'Filtered Attendance Logs'}
+            {activeTab === 'today' ? 'Active System Population' : activeTab === 'history' ? 'Excludes Weekends & Holidays' : 'Filtered Attendance Logs'}
           </span>
         </div>
 
@@ -1334,6 +1393,26 @@ export default function SuperAdminAttendanceDashboard() {
           <span style={{ fontSize: '11px', color: C.textLight }}>Approved Absence</span>
         </div>
 
+        {/* Absent (History & Reports) */}
+        {(activeTab === 'history' || activeTab === 'reports') && (
+          <div {...kpiCardProps(statusFilter === 'ABSENT', () => selectKpi('ABSENT'))} style={{
+            background: C.card, border: `1px solid ${C.border}`, borderRadius: '14px',
+            padding: '16px', display: 'flex', flexDirection: 'column', gap: '6px', ...kpiCardStyle(statusFilter === 'ABSENT', '#EF4444') }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <span style={{ fontSize: '11.5px', fontWeight: 800, color: '#EF4444', letterSpacing: '0.5px' }}>
+                ABSENT
+              </span>
+              <div style={{ width: '28px', height: '28px', borderRadius: '8px', background: 'rgba(239, 68, 68, 0.15)', color: '#EF4444', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <FaTimesCircle size={14} />
+              </div>
+            </div>
+            <div style={{ fontSize: '24px', fontWeight: 900, color: '#EF4444' }}>
+              {activeTab === 'history' ? (historyData.summary?.totalAbsent ?? 0) : (reportsData.summary?.absent_count ?? 0)}
+            </div>
+            <span style={{ fontSize: '11px', color: C.textLight }}>Unmarked Working Days</span>
+          </div>
+        )}
+
         {/* Not Marked / Working Hours */}
         <div {...(activeTab === 'today' ? kpiCardProps(statusFilter === 'NOT_MARKED', () => selectKpi('NOT_MARKED')) : {})} style={{
           background: C.card, border: `1px solid ${C.border}`, borderRadius: '14px',
@@ -1388,11 +1467,8 @@ export default function SuperAdminAttendanceDashboard() {
                 { label: 'This Week', days: 6 },
                 { label: 'This Month', days: 29 },
               ].map((preset) => {
-                const endD = new Date();
-                const startD = new Date();
-                startD.setDate(startD.getDate() - preset.days);
-                const s = startD.toISOString().split('T')[0];
-                const e = endD.toISOString().split('T')[0];
+                const s = getIstDate(-preset.days);
+                const e = getIstDate();
                 const isActive = startDate === s && endDate === e;
                 return (
                   <button
@@ -1428,11 +1504,8 @@ export default function SuperAdminAttendanceDashboard() {
               <button
                 type="button"
                 onClick={() => {
-                  const endD = new Date();
-                  const startD = new Date();
-                  startD.setDate(startD.getDate() - 30);
-                  setEndDate(endD.toISOString().split('T')[0]);
-                  setStartDate(startD.toISOString().split('T')[0]);
+                  setEndDate(getIstDate());
+                  setStartDate(getIstDate(-30));
                   setPage(1);
                 }}
                 style={{
@@ -1581,7 +1654,10 @@ export default function SuperAdminAttendanceDashboard() {
               <option value="LATE">Late</option>
               <option value="HALF_DAY">Half Day</option>
               <option value="LEAVE">Leave</option>
-              <option value="NOT_MARKED">Not Marked</option>
+              <option value="ABSENT">Absent</option>
+              {activeTab !== 'reports' && <option value="NOT_MARKED">Not Marked</option>}
+              {activeTab === 'history' && <option value="WEEKEND">Weekend</option>}
+              {activeTab === 'history' && <option value="HOLIDAY">Holiday</option>}
             </select>
           </div>
 
@@ -1632,6 +1708,8 @@ export default function SuperAdminAttendanceDashboard() {
                 <option value="ALL">All Sources</option>
                 <option value="WEB">Web Platform</option>
                 <option value="MOBILE">Mobile App</option>
+                <option value="SUPER_ADMIN_MANUAL">Marked by Admin</option>
+                <option value="SYSTEM">No Record (Absent)</option>
               </select>
             </div>
           )}
@@ -1736,6 +1814,19 @@ export default function SuperAdminAttendanceDashboard() {
             )}
           </div>
         )}
+        {activeTab === 'reports' && exportMsg && (
+          <div role={exportMsg.type === 'error' ? 'alert' : 'status'} style={{
+            padding: '10px 14px',
+            borderRadius: '8px',
+            fontSize: '12.5px',
+            fontWeight: 700,
+            color: C.text,
+            border: `1px solid ${exportMsg.type === 'error' ? '#EF4444' : '#059669'}`,
+            background: exportMsg.type === 'error' ? 'rgba(239, 68, 68, 0.1)' : 'rgba(5, 150, 105, 0.1)'
+          }}>
+            {exportMsg.text}
+          </div>
+        )}
       </div>
 
       {/* ── SPECIAL BANNER FOR 18 SEP - 30 SEP REPORT ── */}
@@ -1838,6 +1929,19 @@ export default function SuperAdminAttendanceDashboard() {
         </div>
       )}
 
+      {/* ── HISTORY: WHY MISSING DATES ARE NOT SHOWN ── */}
+      {activeTab === 'history' && !loading && (historyData.missingDates?.applied === false || (HISTORY_ONLY_STATUSES.includes(statusFilter) && historyData.missingDates?.includesNonWorkingDays === false)) && (
+        <div style={{
+          background: 'rgba(245, 158, 11, 0.12)', border: '1px solid rgba(245, 158, 11, 0.4)', borderRadius: '12px',
+          padding: '12px 16px', fontSize: '13px', fontWeight: 600, color: C.text, display: 'flex', alignItems: 'center', gap: '8px'
+        }}>
+          <FaInfoCircle size={14} color="#F59E0B" style={{ flexShrink: 0 }} />
+          {historyData.missingDates?.applied === false
+            ? `Showing saved attendance only. Absent dates are filled in for up to ${historyData.missingDates.maxDays} days${historyData.missingDates.maxDays < 92 ? ' (92 days with a search or department)' : ''}: shorten the date range to see them.`
+            : 'Search for an employee to see weekend and holiday dates.'}
+        </div>
+      )}
+
       {/* ── MAIN ATTENDANCE TABLE ── */}
       <div style={{
         background: C.card, border: `1px solid ${C.border}`, borderRadius: '16px',
@@ -1879,7 +1983,7 @@ export default function SuperAdminAttendanceDashboard() {
               <tbody>
                 {records.map((row, idx) => (
                   <tr 
-                    key={row.attendance_id || row.employee_id || row.employee_code || idx}
+                    key={`${row.employee_id || row.employee_code || idx}_${row.date || row.attendance_date || selectedDate}_${row.attendance_id || 'unmarked'}`}
                     style={{ borderBottom: `1px solid ${C.border}`, transition: 'background 0.15s ease' }}
                   >
                     {/* Employee Profile */}
@@ -1926,7 +2030,7 @@ export default function SuperAdminAttendanceDashboard() {
                       <div style={{ fontSize: '13px', fontWeight: 700, color: row.check_in_time ? C.text : C.textLight }}>
                         {formatTime(row.check_in_time)}
                       </div>
-                      {row.source && (
+                      {row.source && !row.is_missing && (
                         <span style={{ fontSize: '10.5px', color: C.textLight, textTransform: 'uppercase' }}>
                           via {row.source}
                         </span>
@@ -2032,7 +2136,8 @@ export default function SuperAdminAttendanceDashboard() {
                       </button>
                       <button
                         onClick={() => handleOpenReAttendanceModal(row)}
-                        title="Grant Re-Attendance (Reopen Day or Fresh Reset)"
+                        disabled={Boolean(row.is_missing)}
+                        title={row.is_missing ? 'No attendance saved for this date: use Manual / Exemption' : 'Grant Re-Attendance (Reopen Day or Fresh Reset)'}
                         style={{
                           padding: '6px 12px',
                           borderRadius: '8px',
@@ -2041,7 +2146,8 @@ export default function SuperAdminAttendanceDashboard() {
                           color: C.teal,
                           fontSize: '12px',
                           fontWeight: 700,
-                          cursor: 'pointer',
+                          cursor: row.is_missing ? 'not-allowed' : 'pointer',
+                          opacity: row.is_missing ? 0.45 : 1,
                           display: 'inline-flex',
                           alignItems: 'center',
                           gap: '6px',
@@ -2091,7 +2197,7 @@ export default function SuperAdminAttendanceDashboard() {
             background: C.card
           }}>
             <span style={{ fontSize: '13px', color: C.textLight, fontWeight: 600 }}>
-              Page {activePagination.currentPage} of {activePagination.totalPages} ({activePagination.totalRecords} total records)
+              Page {activePagination.currentPage} of {activePagination.totalPages} ({activePagination.totalRecords} {activeTab === 'history' ? 'rows' : 'total records'})
             </span>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -3034,7 +3140,7 @@ export default function SuperAdminAttendanceDashboard() {
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12.5px', color: C.textLight }}>
                 <span>Designation: {reAttendanceTarget.designation || 'Employee'}</span>
-                <span>Date: {selectedDate}</span>
+                <span>Date: {formatDateReadable(reAttendanceTarget.target_date)}</span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12.5px', color: C.textLight }}>
                 <span>Status: {reAttendanceTarget.status || reAttendanceTarget.attendance_status || 'NOT_MARKED'}</span>
@@ -3087,7 +3193,9 @@ export default function SuperAdminAttendanceDashboard() {
                 <div>
                   <div style={{ fontSize: '13.5px', fontWeight: 800, color: C.text }}>Full Reset (Allow Fresh Check-In)</div>
                   <div style={{ fontSize: '12px', color: C.textLight, marginTop: '2px' }}>
-                    Resets attendance so the employee can perform biometric face/location check-in again.
+                    {reAttendanceTarget.target_date === getIstDate()
+                      ? 'Resets attendance so the employee can perform biometric face/location check-in again.'
+                      : 'Clears this past date, which then counts as Absent. Employees can only check in for today.'}
                   </div>
                 </div>
               </label>

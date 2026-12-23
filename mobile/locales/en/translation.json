@@ -222,6 +222,9 @@
     "assignedBanks": "Assigned Banks"
   },
   "drawer": {
+    "websiteSections": "Website Sections",
+    "services": "Services",
+    "uploadAuditLog": "Upload Audit Log",
     "secOverview": "OVERVIEW",
     "secUsersAccounts": "USERS & ACCOUNTS",
     "secLeadApplications": "LEAD & APPLICATIONS",

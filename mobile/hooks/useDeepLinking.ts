@@ -22,7 +22,8 @@ export const useDeepLinking = () => {
       const parsed = parseDeepLinkUrl(event.url);
       if (!parsed) return;
 
-      if (isAuthenticated) {
+      // Public pages (customer application form) open without signing in
+      if (isAuthenticated || parsed.path.startsWith('/(public)')) {
         console.log(`[DeepLinkHook] Navigating to authenticated target: ${parsed.fullTarget}`);
         router.push(parsed.fullTarget as any);
       } else {

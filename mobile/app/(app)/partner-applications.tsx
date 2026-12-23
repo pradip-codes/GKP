@@ -13,6 +13,7 @@ import apiClient from '../../services/api';
 import { lightColors as colors, darkColors } from '../../theme/colors';
 import { useAuth } from '../../contexts/AuthContext';
 import { buildApplicationsExportCsv, exportCsvFile } from '../../utils/csvExport';
+import ImportApplicationsModal from '../../components/ImportApplicationsModal';
 import { ApplicationDetailModal, DetailModalTab } from '../../components/ApplicationDetailModal';
 
 const inr = (n: any) => `₹${Number(n || 0).toLocaleString('en-IN')}`;
@@ -103,6 +104,7 @@ export default function PartnerApplicationsScreen() {
   const [assignLoading, setAssignLoading] = useState(false);
   const [assignSubmitting, setAssignSubmitting] = useState(false);
 
+  const [importOpen, setImportOpen] = useState(false);
   const load = useCallback(async (isRefresh = false) => {
     try {
       isRefresh ? setRefreshing(true) : setLoading(true);
@@ -364,11 +366,17 @@ export default function PartnerApplicationsScreen() {
           <Icon name="options" size={13} color={C.text} />
           <Text style={{ fontSize: 11, fontWeight: '700', color: C.text }}>Filter</Text>
         </TouchableOpacity>
+        <TouchableOpacity onPress={() => setImportOpen(true)} accessibilityRole="button" accessibilityLabel="Import applications from CSV" style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: isDark ? '#1E293B' : '#F1F5F9', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, marginRight: 8 }}>
+          <Icon name="upload-cloud" size={13} color={C.text} />
+          <Text style={{ fontSize: 11, fontWeight: '700', color: C.text }}>Import</Text>
+        </TouchableOpacity>
         <TouchableOpacity onPress={exportCsv} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: themeColor, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }}>
           <Icon name="download" size={13} color="#fff" />
           <Text style={{ fontSize: 11, fontWeight: '700', color: '#fff' }}>CSV</Text>
         </TouchableOpacity>
       </View>
+
+      <ImportApplicationsModal visible={importOpen} onClose={() => setImportOpen(false)} onImported={() => load(true)} />
 
       {/* Category pills — same as website */}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: spacing.md, gap: 8, paddingVertical: 10 }}>

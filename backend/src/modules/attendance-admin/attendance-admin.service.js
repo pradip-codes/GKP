@@ -1,5 +1,6 @@
 const { query } = require('../../config/database');
 const logger = require('../../config/logger');
+const { awaitingFreshCheckInSql } = require('../../utils/helpers/attendanceSql');
 
 /**
  * Get current Asia/Kolkata date string (YYYY-MM-DD)
@@ -57,7 +58,7 @@ const getTodayAdminAttendance = async ({
         ) AS _rn
       FROM employees e
       LEFT JOIN users u ON u.id = e.user_id
-      LEFT JOIN employee_attendance att ON att.employee_id = e.id AND att.attendance_date = $1
+      LEFT JOIN employee_attendance att ON att.employee_id = e.id AND att.attendance_date = $1 AND NOT ${awaitingFreshCheckInSql()}
       WHERE e.employee_status = 'ACTIVE'
     ),
     deduped_employees AS (
@@ -102,7 +103,7 @@ const getTodayAdminAttendance = async ({
       COUNT(att.id) FILTER (WHERE att.attendance_type = 'FULL_TIME' OR (att.status = 'PRESENT' AND (att.attendance_type IS NULL OR att.attendance_type = 'FULL_TIME')))::INT AS total_full_time,
       COUNT(att.id) FILTER (WHERE att.is_re_attendance = TRUE)::INT AS total_re_attendance
     FROM deduped_employees e
-    LEFT JOIN employee_attendance att ON att.employee_id = e.id AND att.attendance_date = $1
+    LEFT JOIN employee_attendance att ON att.employee_id = e.id AND att.attendance_date = $1 AND NOT ${awaitingFreshCheckInSql()}
     ${baseWhere}
   `;
   const { rows: [summaryRow] } = await query(summaryQuery, params);
@@ -142,7 +143,7 @@ const getTodayAdminAttendance = async ({
     SELECT COUNT(e.id)::INT AS total
     FROM deduped_employees e
     LEFT JOIN users u ON u.id = e.user_id
-    LEFT JOIN employee_attendance att ON att.employee_id = e.id AND att.attendance_date = $1
+    LEFT JOIN employee_attendance att ON att.employee_id = e.id AND att.attendance_date = $1 AND NOT ${awaitingFreshCheckInSql()}
     ${baseWhere}
   `;
   const { rows: [countRow] } = await query(countQuery, params);
@@ -184,7 +185,7 @@ const getTodayAdminAttendance = async ({
       COALESCE((SELECT COUNT(*)::INT FROM employee_tasks et WHERE et.employee_id = e.id AND et.task_date = $1 AND (et.carried_from_date IS NOT NULL OR et.carry_count > 0 OR et.task_type = 'CARRY_OVER')), 0) AS carry_forward_tasks_count
     FROM deduped_employees e
     LEFT JOIN users u ON u.id = e.user_id
-    LEFT JOIN employee_attendance att ON att.employee_id = e.id AND att.attendance_date = $1
+    LEFT JOIN employee_attendance att ON att.employee_id = e.id AND att.attendance_date = $1 AND NOT ${awaitingFreshCheckInSql()}
     ${baseWhere}
     ORDER BY e.employee_id ASC
     LIMIT $${paramIdx} OFFSET $${paramIdx + 1}
@@ -225,6 +226,246 @@ const getTodayAdminAttendance = async ({
   };
 };
 
+// History: longest range for which dates without a saved row are filled in
+const MISSING_DATES_MAX_DAYS = 31;
+const MISSING_DATES_MAX_DAYS_FILTERED = 92; // with a search, department or employee filter
+
+/**
+ * History including dates that have no attendance row (read only, nothing is saved).
+ * Every saved row is kept. For each person (linked duplicate profiles count as one) the other dates from the
+ * joining date up to today (IST) are ABSENT (past working day), NOT_MARKED (today), or WEEKEND / HOLIDAY
+ * (only when searching for an employee, and never counted in totalRecords).
+ */
+const getHistoryWithMissingDates = async ({
+  validStartDate, validEndDate, kolkataToday, search, status, department, employeeId, pageNum, limitNum
+}) => {
+  const searchText = (search || '').trim();
+  const departmentText = department && department.trim().toUpperCase() !== 'ALL' ? department.trim() : '';
+  const employeeText = (employeeId || '').trim();
+
+  const lastDate = validEndDate < kolkataToday ? validEndDate : kolkataToday;
+  const rangeDays = Math.round((Date.parse(lastDate) - Date.parse(validStartDate)) / 86400000) + 1;
+  const maxDays = searchText || departmentText || employeeText ? MISSING_DATES_MAX_DAYS_FILTERED : MISSING_DATES_MAX_DAYS;
+  const applied = rangeDays <= maxDays;
+  const includeNonWorking = applied && Boolean(searchText || employeeText);
+
+  const params = [validStartDate, validEndDate, kolkataToday, applied, includeNonWorking];
+  const addParam = (value) => { params.push(value); return `$${params.length}`; };
+
+  let employeeWhere = '1=1';
+  if (searchText) {
+    const p = addParam(`%${searchText}%`);
+    employeeWhere += ` AND (e.full_name ILIKE ${p} OR e.employee_code ILIKE ${p} OR e.email_id ILIKE ${p} OR e.mobile_number ILIKE ${p})`;
+  }
+  if (departmentText) employeeWhere += ` AND e.department = ${addParam(departmentText)}`;
+  if (employeeText) {
+    const p = addParam(employeeText);
+    employeeWhere += ` AND (e.id::text = ${p} OR e.user_id::text = ${p} OR e.employee_code = ${p} OR e.mobile_number = ${p})`;
+  }
+
+  const cte = `
+    WITH people AS (
+      SELECT
+        e.id, e.employee_id AS employee_code, e.user_id, e.full_name, e.email_id, e.mobile_number,
+        e.department, e.designation, e.work_location, e.joining_date::date AS joining_date, e.created_at,
+        UPPER(COALESCE(u.role::text, 'EMPLOYEE')) AS user_role,
+        COALESCE(
+          NULLIF(CASE WHEN LENGTH(REGEXP_REPLACE(COALESCE(u.mobile, e.mobile_number, ''), '[^0-9]', '', 'g')) >= 10
+            THEN RIGHT(REGEXP_REPLACE(COALESCE(u.mobile, e.mobile_number, ''), '[^0-9]', '', 'g'), 10)
+          END, ''),
+          NULLIF(LOWER(TRIM(COALESCE(u.email, e.email_id, ''))), ''),
+          e.user_id::TEXT,
+          e.id::TEXT
+        ) AS person_key
+      FROM employees e
+      LEFT JOIN users u ON u.id = e.user_id
+      WHERE e.employee_status = 'ACTIVE'
+    ),
+    matched AS (
+      SELECT e.* FROM people e WHERE ${employeeWhere}
+    ),
+    person_marked AS (
+      SELECT p.person_key, p.id AS employee_id, att.attendance_date
+      FROM employee_attendance att
+      JOIN people p ON p.id = att.employee_id
+      WHERE att.attendance_date >= $1::date AND att.attendance_date <= $2::date
+        AND NOT ${awaitingFreshCheckInSql()}
+    ),
+    -- One profile per person: the one attendance is saved on, else the same order as the reports
+    one_profile AS (
+      SELECT DISTINCT ON (m.person_key) m.*
+      FROM matched m
+      ORDER BY
+        m.person_key,
+        CASE WHEN EXISTS (SELECT 1 FROM person_marked pm WHERE pm.employee_id = m.id) THEN 0 ELSE 1 END,
+        CASE WHEN m.employee_code ~ '^CAND' THEN 0 WHEN m.employee_code ~ '^EMP' THEN 1 ELSE 2 END,
+        m.created_at ASC NULLS LAST,
+        m.id ASC
+    ),
+    scheduled AS (
+      SELECT o.*, pol.schedule_config
+      FROM one_profile o
+      LEFT JOIN LATERAL (
+        SELECT p.schedule_config
+        FROM admin_working_hour_policies p
+        WHERE p.is_enabled = TRUE
+          AND (
+            (p.scope_type = 'USER' AND (p.user_id = o.user_id OR o.user_id = ANY(p.user_ids)))
+            OR (p.scope_type = 'DESIGNATION' AND EXISTS (SELECT 1 FROM unnest(p.designations) dg WHERE LOWER(dg) = LOWER(COALESCE(o.designation, ''))))
+            OR (p.scope_type = 'ROLE' AND o.user_role = ANY(p.roles))
+            OR p.scope_type = 'GLOBAL'
+          )
+        ORDER BY
+          CASE p.scope_type WHEN 'USER' THEN 1 WHEN 'DESIGNATION' THEN 2 WHEN 'ROLE' THEN 3 ELSE 4 END ASC,
+          p.priority DESC,
+          p.created_at DESC
+        LIMIT 1
+      ) pol ON TRUE
+    ),
+    missing AS (
+      SELECT
+        s.*,
+        d.dt::date AS dt,
+        CASE
+          WHEN EXISTS (
+            SELECT 1 FROM admin_working_hour_holidays h
+            WHERE h.is_active = TRUE
+              AND h.holiday_date = d.dt::date
+              AND (
+                (h.scope_type = 'USER' AND h.user_id = s.user_id)
+                OR (h.scope_type = 'DESIGNATION' AND s.designation = ANY(h.designations))
+                OR (h.scope_type = 'ROLE' AND s.user_role = ANY(h.roles))
+                OR h.scope_type = 'GLOBAL'
+              )
+          ) THEN 'HOLIDAY'
+          WHEN COALESCE(((s.schedule_config -> TRIM(LOWER(TO_CHAR(d.dt, 'Day')))) ->> 'is_working')::boolean, EXTRACT(DOW FROM d.dt) <> 0) = FALSE THEN 'WEEKEND'
+          WHEN d.dt::date = $3::date THEN 'NOT_MARKED'
+          ELSE 'ABSENT'
+        END AS day_status
+      FROM scheduled s
+      CROSS JOIN LATERAL generate_series(
+        GREATEST($1::date, COALESCE(s.joining_date, $1::date))::timestamp,
+        LEAST($2::date, $3::date)::timestamp,
+        '1 day'::interval
+      ) AS d(dt)
+      WHERE $4::boolean
+        AND NOT EXISTS (SELECT 1 FROM person_marked pm WHERE pm.person_key = s.person_key AND pm.attendance_date = d.dt::date)
+    ),
+    history_rows AS (
+      SELECT
+        att.id AS attendance_id, e.id AS employee_id, e.employee_code, e.full_name, e.email_id, e.mobile_number,
+        e.department, e.designation, e.work_location,
+        att.attendance_date::TEXT AS attendance_date,
+        att.check_in_time, att.check_out_time,
+        att.status::text AS attendance_status,
+        att.attendance_type::text AS attendance_type,
+        COALESCE(att.is_re_attendance, FALSE) AS is_re_attendance,
+        att.verification_status::text AS verification_status, att.verification_reference::text AS verification_reference,
+        att.source::text AS source, att.matched_environment_code::text AS matched_environment_code,
+        att.liveness_status::text AS liveness_status, att.face_status::text AS face_status, att.environment_status::text AS environment_status,
+        att.created_at, att.updated_at,
+        FALSE AS is_missing
+      FROM employee_attendance att
+      JOIN matched e ON e.id = att.employee_id
+      WHERE att.attendance_date >= $1::date AND att.attendance_date <= $2::date
+        AND NOT ${awaitingFreshCheckInSql()}
+      UNION ALL
+      SELECT
+        NULL, m.id, m.employee_code, m.full_name, m.email_id, m.mobile_number,
+        m.department, m.designation, m.work_location,
+        m.dt::TEXT,
+        NULL, NULL,
+        m.day_status,
+        NULL, FALSE, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
+        TRUE
+      FROM missing m
+      WHERE $5::boolean OR m.day_status NOT IN ('WEEKEND', 'HOLIDAY')
+    )
+  `;
+
+  // Summary cards ignore the status filter so clicking one does not zero the others
+  const summaryTask = query(`
+    ${cte}
+    SELECT
+      COUNT(*) FILTER (WHERE h.attendance_status NOT IN ('WEEKEND', 'HOLIDAY'))::INT AS total_records,
+      COUNT(*) FILTER (WHERE h.attendance_status IN ('PRESENT', 'PART_TIME', 'FULL_TIME'))::INT AS total_present,
+      COUNT(*) FILTER (WHERE h.attendance_status = 'LATE')::INT AS total_late,
+      COUNT(*) FILTER (WHERE h.attendance_status = 'HALF_DAY')::INT AS total_half_day,
+      COUNT(*) FILTER (WHERE h.attendance_status = 'LEAVE')::INT AS total_leave,
+      COUNT(*) FILTER (WHERE h.attendance_status = 'ABSENT')::INT AS total_absent,
+      COUNT(*) FILTER (WHERE h.attendance_status = 'NOT_MARKED')::INT AS total_not_marked,
+      COALESCE(SUM(EXTRACT(EPOCH FROM (h.check_out_time - h.check_in_time))), 0)::BIGINT AS total_working_seconds
+    FROM history_rows h
+  `, [...params]);
+
+  let statusWhere = '';
+  const normalizedStatus = (status || '').trim().toUpperCase();
+  if (normalizedStatus && normalizedStatus !== 'ALL') {
+    if (normalizedStatus === 'FULL_TIME' || normalizedStatus === 'PART_TIME') {
+      statusWhere = `WHERE h.attendance_type = ${addParam(normalizedStatus)}`;
+    } else if (normalizedStatus === 'PRESENT') {
+      statusWhere = `WHERE h.attendance_status IN ('PRESENT', 'PART_TIME', 'FULL_TIME')`;
+    } else {
+      statusWhere = `WHERE h.attendance_status = ${addParam(normalizedStatus)}`;
+    }
+  }
+
+  const countTask = query(`${cte} SELECT COUNT(*)::INT AS total FROM history_rows h ${statusWhere}`, [...params]);
+  const limitParam = addParam(limitNum);
+  const offsetParam = addParam((pageNum - 1) * limitNum);
+  const listTask = query(`
+    ${cte},
+    page_rows AS (
+      SELECT h.* FROM history_rows h
+      ${statusWhere}
+      ORDER BY h.attendance_date DESC, h.check_in_time DESC NULLS LAST, h.full_name ASC, h.employee_id ASC
+      LIMIT ${limitParam} OFFSET ${offsetParam}
+    )
+    SELECT
+      r.*,
+      t.total_tasks, t.completed_tasks, t.extra_tasks_count, t.carry_forward_tasks_count
+    FROM page_rows r
+    LEFT JOIN LATERAL (
+      SELECT
+        COUNT(*)::INT AS total_tasks,
+        COUNT(*) FILTER (WHERE et.status = 'completed')::INT AS completed_tasks,
+        COUNT(*) FILTER (WHERE et.task_type = 'EXTRA')::INT AS extra_tasks_count,
+        COUNT(*) FILTER (WHERE et.carried_from_date IS NOT NULL OR et.carry_count > 0 OR et.task_type = 'CARRY_OVER')::INT AS carry_forward_tasks_count
+      FROM employee_tasks et
+      WHERE et.employee_id = r.employee_id AND et.task_date = r.attendance_date::date
+    ) t ON TRUE
+    ORDER BY r.attendance_date DESC, r.check_in_time DESC NULLS LAST, r.full_name ASC, r.employee_id ASC
+  `, params);
+
+  const [{ rows: [summaryRow] }, { rows: [countRow] }, { rows: records }] = await Promise.all([summaryTask, countTask, listTask]);
+  const totals = summaryRow || {};
+  const totalFiltered = countRow?.total || 0;
+  const totalSeconds = Number(totals.total_working_seconds || 0);
+
+  return {
+    startDate: validStartDate,
+    endDate: validEndDate,
+    missingDates: { applied, maxDays, rangeDays, includesNonWorkingDays: includeNonWorking },
+    summary: {
+      totalRecords: totals.total_records || 0,
+      totalPresent: totals.total_present || 0,
+      totalLate: totals.total_late || 0,
+      totalHalfDay: totals.total_half_day || 0,
+      totalLeave: totals.total_leave || 0,
+      totalAbsent: totals.total_absent || 0,
+      totalNotMarked: totals.total_not_marked || 0,
+      totalWorkingHoursFormatted: `${Math.floor(totalSeconds / 3600)}h ${Math.floor((totalSeconds % 3600) / 60)}m`,
+    },
+    pagination: {
+      totalRecords: totalFiltered,
+      currentPage: pageNum,
+      totalPages: Math.ceil(totalFiltered / limitNum) || 1,
+      limit: limitNum,
+    },
+    records,
+  };
+};
+
 /**
  * 2. Get Admin Attendance History with Pagination & Filters
  */
@@ -237,6 +478,7 @@ const getAdminAttendanceHistory = async ({
   employeeId,
   page = 1,
   limit = 20,
+  includeMissing = false,
 }) => {
   const kolkataToday = await getKolkataTodayDate();
 
@@ -254,12 +496,19 @@ const getAdminAttendanceHistory = async ({
   const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10) || 20));
   const offset = (pageNum - 1) * limitNum;
 
+  if (includeMissing) {
+    return getHistoryWithMissingDates({
+      validStartDate, validEndDate, kolkataToday, search, status, department, employeeId, pageNum, limitNum
+    });
+  }
+
   const params = [validStartDate, validEndDate];
   let paramIdx = 3;
 
   let baseWhere = `
     WHERE att.attendance_date >= $1 AND att.attendance_date <= $2
       AND e.employee_status = 'ACTIVE'
+      AND NOT ${awaitingFreshCheckInSql()}
   `;
 
   if (search && search.trim()) {
@@ -673,7 +922,8 @@ const getEmployeeAttendanceDetails = async (employeeId, month, year, date) => {
  * 4. Super Admin: Grant Re-Attendance for an employee on a specified date
  * Modes:
  * - 'RESET_CHECKOUT': Reopens the work day by clearing check_out_time (best for mistaken checkout past 10m).
- * - 'FULL_RESET': Clears check_in, check_out, and commitments so employee can check in fresh.
+ * - 'FULL_RESET': Clears check_in, check_out, verification and commitments so employee can check in fresh.
+ *   Stored as ABSENT (the status constraint has no NOT_MARKED); shown as Not Marked while the date is today.
  */
 const grantReAttendance = async ({ employeeId, date, mode = 'RESET_CHECKOUT', reason = '', adminUser }) => {
   if (!employeeId) {
@@ -707,7 +957,8 @@ const grantReAttendance = async ({ employeeId, date, mode = 'RESET_CHECKOUT', re
   }
 
   if (mode === 'FULL_RESET') {
-    // Full Reset: Clear check-in, check-out, commitments so employee starts fresh
+    // Full Reset: Clear check-in, check-out, commitments so employee starts fresh.
+    // Check-in reuses this row because it has no check_in_time, and sets the real status.
     await query(
       `UPDATE employee_attendance 
        SET check_in_time = NULL,
@@ -715,7 +966,14 @@ const grantReAttendance = async ({ employeeId, date, mode = 'RESET_CHECKOUT', re
            check_out_time = NULL,
            check_out = NULL,
            commitments_submitted_at = NULL,
-           status = 'NOT_MARKED',
+           status = 'ABSENT',
+           verification_status = 'MANUAL',
+           verification_session_id = NULL,
+           verification_reference = NULL,
+           liveness_status = NULL,
+           face_status = NULL,
+           environment_status = NULL,
+           matched_environment_code = NULL,
            is_re_attendance = TRUE,
            re_attendance_granted_at = NOW(),
            re_attendance_granted_by = $1,
@@ -746,12 +1004,28 @@ const grantReAttendance = async ({ employeeId, date, mode = 'RESET_CHECKOUT', re
     );
   }
 
+  // Keep what was cleared, so a reset can be traced or corrected by hand
+  const { logAction } = require('../admin/audit.service');
+  await logAction(adminUser, 'ATTENDANCE_RE_ATTENDANCE', employeeId, {
+    date: targetDate,
+    mode,
+    reason: reason || null,
+    previous_status: attendance.status,
+    previous_check_in_time: attendance.check_in_time,
+    previous_check_out_time: attendance.check_out_time,
+    previous_verification_reference: attendance.verification_reference
+  });
+
+  const isToday = targetDate === await getKolkataTodayDate();
+
   logger.info(`[RE-ATTENDANCE] Super Admin ${adminUser?.id || 'ADMIN'} granted ${mode} re-attendance for ${emp.full_name} (${emp.employee_id}) on ${targetDate}`);
 
   return {
     success: true,
     message: mode === 'FULL_RESET'
-      ? `Full re-attendance granted for ${emp.full_name}. Fresh check-in unlocked.`
+      ? (isToday
+        ? `Full re-attendance granted for ${emp.full_name}. Fresh check-in unlocked.`
+        : `Attendance cleared for ${emp.full_name} on ${targetDate}. The date now counts as Absent: use Manual / Exemption to mark it.`)
       : `Check-out cleared for ${emp.full_name}. Work day reopened.`,
     mode,
     employeeId,

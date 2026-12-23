@@ -386,6 +386,9 @@ async function resolveAnnouncementTargetUsers(audienceType, targetRole, targetUs
       ? targetDesignations
       : (typeof targetDesignations === 'string' ? JSON.parse(targetDesignations || '[]') : []);
 
+    // Without its designations the audience is unknown: send to nobody rather than to every user
+    if ((type === 'ADMIN_DESIGNATION' || type === 'EMPLOYEE_DESIGNATION') && rawDesigs.length === 0) return [];
+
     if (type === 'ADMIN_DESIGNATION' || (rawDesigs.length > 0 && (type === 'ADMIN' || type === 'ADMINS'))) {
       if (rawDesigs.length > 0) {
         const uppercaseDesigs = rawDesigs.map(d => String(d).toUpperCase());
@@ -1306,6 +1309,7 @@ const getAuditLogsController = async (req, res, next) => {
 };
 
 module.exports = {
+  resolveAnnouncementTargetUsers,
   handleSSEStream,
   getNotifications,
   getUnreadNotifications,

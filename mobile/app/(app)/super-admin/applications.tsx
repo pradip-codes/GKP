@@ -605,6 +605,18 @@ export default function SuperAdminApplicationsScreen() {
           </TouchableOpacity>
         </View>
 
+        {canUploadHdfcMis && (
+          <View style={[styles.topActionRow, { paddingTop: 0 }]}>
+            <TouchableOpacity
+              style={[styles.exportBtn, { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, flex: 1, justifyContent: 'center', marginLeft: 0 }]}
+              onPress={() => router.push('/(app)/bulk-upload-audit' as any)}
+            >
+              <Icon name="clock" size={14} color={colors.primary} />
+              <Text style={[styles.exportBtnText, { color: colors.text }]}>Upload Audit Log</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
         {/* Tab Navigation */}
         <View style={styles.tabRow}>
           <TouchableOpacity

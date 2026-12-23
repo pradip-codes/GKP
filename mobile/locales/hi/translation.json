@@ -188,6 +188,9 @@
     "assignedBanks": "नियुक्त बैंक"
   },
   "drawer": {
+    "websiteSections": "वेबसाइट सेक्शन",
+    "services": "सेवाएँ",
+    "uploadAuditLog": "अपलोड ऑडिट लॉग",
     "admins": "एडमिन",
     "partners": "साझेदार",
     "directCardLeads": "सीधे कार्ड लीड्स",

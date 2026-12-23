@@ -10,6 +10,7 @@ const { uploadToS3 } = require('../../services/aws/s3.service');
 const { createNotification } = require('../notifications/service');
 const { success, error, notFound } = require('../../utils/response/response');
 const logger = require('../../config/logger');
+const { PERSON_KEY_SQL, awaitingFreshCheckInSql } = require('../../utils/helpers/attendanceSql');
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SALARY_MONTH_REGEX = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -101,7 +102,8 @@ router.get('/attendance-history', roleCheck('HR', 'SUPER_ADMIN'), async (req, re
     if (search) {
       params.push(`%${search}%`);
       const pIdx = `$${params.length}`;
-      conditions.push(`(e.full_name ILIKE ${pIdx} OR e.employee_id ILIKE ${pIdx} OR e.email_id ILIKE ${pIdx})`);
+      // Matches any linked profile, so searching either employee code finds the person
+      conditions.push(`e.person_key IN (SELECT ap.person_key FROM active_profiles ap WHERE ap.full_name ILIKE ${pIdx} OR ap.employee_id ILIKE ${pIdx} OR ap.email_id ILIKE ${pIdx})`);
     }
 
     const whereClause = `WHERE ${conditions.join(' AND ')}`;
@@ -126,7 +128,8 @@ router.get('/attendance-history', roleCheck('HR', 'SUPER_ADMIN'), async (req, re
           e.department,
           e.designation,
           UPPER(COALESCE(u.role::text, 'EMPLOYEE')) AS user_role,
-          e.joining_date
+          e.joining_date,
+          ${PERSON_KEY_SQL} AS person_key
         FROM employees e
         LEFT JOIN users u ON u.id = e.user_id
         WHERE e.employee_status = 'ACTIVE'
@@ -142,6 +145,24 @@ router.get('/attendance-history', roleCheck('HR', 'SUPER_ADMIN'), async (req, re
           CASE WHEN e.employee_id ~ '^CAND' THEN 0 WHEN e.employee_id ~ '^EMP' THEN 1 ELSE 2 END,
           e.created_at ASC NULLS LAST,
           e.id ASC
+      ),
+      active_profiles AS (
+        SELECT e.id, e.employee_id, e.full_name, e.email_id, ${PERSON_KEY_SQL} AS person_key
+        FROM employees e
+        LEFT JOIN users u ON u.id = e.user_id
+        WHERE e.employee_status = 'ACTIVE'
+      ),
+      -- One row per person and date, also when it was saved on a linked duplicate profile
+      person_att AS (
+        SELECT DISTINCT ON (d.id, att.attendance_date)
+          att.*,
+          d.id AS person_employee_id
+        FROM employee_attendance att
+        JOIN active_profiles ap ON ap.id = att.employee_id
+        JOIN deduped_active_employees d ON d.person_key = ap.person_key
+        WHERE att.attendance_date >= $1::date AND att.attendance_date <= $2::date
+          AND NOT ${awaitingFreshCheckInSql()}
+        ORDER BY d.id, att.attendance_date, CASE WHEN att.employee_id = d.id THEN 0 ELSE 1 END, att.created_at DESC NULLS LAST, att.id DESC
       ),
       working_dates AS (
         SELECT d::date AS dt
@@ -185,8 +206,8 @@ router.get('/attendance-history', roleCheck('HR', 'SUPER_ADMIN'), async (req, re
             p.created_at DESC
           LIMIT 1
         ) pol ON TRUE
-        LEFT JOIN employee_attendance att
-          ON att.employee_id = e.id AND att.attendance_date = wd.dt
+        LEFT JOIN person_att att
+          ON att.person_employee_id = e.id AND att.attendance_date = wd.dt
         ${whereClause}
           AND (e.joining_date IS NULL OR wd.dt >= e.joining_date::date)
           AND (
@@ -228,7 +249,7 @@ router.get('/attendance-history', roleCheck('HR', 'SUPER_ADMIN'), async (req, re
          SELECT *
          FROM combined_history
          ${statusFilterClause}
-         ORDER BY date DESC, check_in_time DESC NULLS LAST, employee_name ASC
+         ORDER BY date DESC, check_in_time DESC NULLS LAST, employee_name ASC, employee_code ASC
          LIMIT $${finalParams.length + 1} OFFSET $${finalParams.length + 2}`,
         [...finalParams, limit, offset]
       )

@@ -188,6 +188,9 @@
     "assignedBanks": "নিযুক্ত ব্যাংক"
   },
   "drawer": {
+    "websiteSections": "ওয়েবসাইট বিভাগ",
+    "services": "পরিষেবা",
+    "uploadAuditLog": "আপলোড অডিট লগ",
     "admins": "এডমিনগণ",
     "partners": "অংশীদার",
     "directCardLeads": "সরাসরি কার্ড লিড",

@@ -188,6 +188,9 @@
     "assignedBanks": "ஒதுக்கப்பட்ட வங்கிகள்"
   },
   "drawer": {
+    "websiteSections": "இணையதளப் பிரிவுகள்",
+    "services": "சேவைகள்",
+    "uploadAuditLog": "பதிவேற்ற தணிக்கைப் பதிவு",
     "admins": "நிர்வாகிகள்",
     "partners": "பங்குதாரர்கள்",
     "directCardLeads": "நேரடி கார்டு லீட்ஸ்",

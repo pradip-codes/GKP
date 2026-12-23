@@ -54,6 +54,7 @@ import {
   resetLoginCredentials,
   toggleEmployeeStatus,
   downloadProfileSummary,
+  generateAppointmentLetter,
   fetchEmployeeDepartments,
   saveEmployeeDepartments,
   fetchBonusRules,
@@ -121,6 +122,7 @@ export default function SuperAdminEmployeesScreen() {
   useTranslation(); // subscribe to language changes
   const { user } = useAuth();
   const canExport = canExportData(user);
+  const [letterBusy, setLetterBusy] = useState(false);
   const { colors, isDark } = useTheme();
   const styles = createThemedStyles(colors, isDark);
   const [activeTab, setActiveTab] = useState<'employees' | 'hierarchy' | 'bonus' | 'candidates'>('employees');
@@ -2268,6 +2270,29 @@ export default function SuperAdminEmployeesScreen() {
                   <View style={styles.actionRowContent}>
                     <Text style={styles.actionRowTitle}>{i18n.t('employees.download_official_profile_summary','Download Official Profile Summary')} </Text>
                     <Text style={styles.actionRowSub}>{i18n.t('employees.export_comprehensive_employee_record_text_file','Export comprehensive employee record text file')} </Text>
+                  </View>
+                </TouchableOpacity>
+              )}
+
+              {canExport && (
+                <TouchableOpacity
+                  style={[styles.actionRowBtn, letterBusy && { opacity: 0.6 }]}
+                  disabled={letterBusy}
+                  onPress={async () => {
+                    setLetterBusy(true);
+                    try {
+                      await generateAppointmentLetter(emp.id);
+                    } catch (err: any) {
+                      Alert.alert('Appointment letter', err?.response?.data?.message || err?.message || 'Could not generate the letter');
+                    } finally {
+                      setLetterBusy(false);
+                    }
+                  }}
+                >
+                  {letterBusy ? <ActivityIndicator size="small" color={TEAL} /> : <Icon name="document" size={20} color={TEAL} />}
+                  <View style={styles.actionRowContent}>
+                    <Text style={styles.actionRowTitle}>Generate Appointment Letter</Text>
+                    <Text style={styles.actionRowSub}>Create the PDF letter and share or save it</Text>
                   </View>
                 </TouchableOpacity>
               )}

@@ -20,6 +20,7 @@ import { Card, Button, LoadingState, ErrorState } from '../../components';
 import { Icon } from '../../components/Icon';
 import { notificationService } from '../../services/notification.service';
 import { NotificationItem, NotificationPreference } from '../../types';
+import apiClient from '../../services/api';
 import i18n from '../../i18n';
 import { useTranslation } from 'react-i18next';
 
@@ -43,6 +44,7 @@ export default function NotificationsScreen() {
 
   // Preferences Modal State
   const [showPreferences, setShowPreferences] = useState(false);
+  const [clearing, setClearing] = useState(false);
   const [preferences, setPreferences] = useState<NotificationPreference | null>(null);
   const [loadingPreferences, setLoadingPreferences] = useState(false);
   const [savingPreferences, setSavingPreferences] = useState(false);
@@ -169,6 +171,25 @@ export default function NotificationsScreen() {
     } finally {
       setMarkingAllRead(false);
     }
+  };
+
+  // Removes the notifications listed on screen one by one: the server's clear-all route does not work
+  const clearListed = () => {
+    const ids = notifications.map((n) => n.id);
+    Alert.alert('Clear notifications?', `The ${ids.length} notifications in this list will be deleted.`, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Clear', style: 'destructive', onPress: async () => {
+        setClearing(true);
+        let failed = 0;
+        for (let i = 0; i < ids.length; i += 5) {
+          const done = await Promise.allSettled(ids.slice(i, i + 5).map((id) => apiClient.delete(`/notifications/${id}`)));
+          failed += done.filter((d) => d.status === 'rejected').length;
+        }
+        setClearing(false);
+        await loadNotifications(1, false, filter === 'unread');
+        if (failed) Alert.alert('Some were not cleared', `${failed} notifications could not be deleted. Please try again.`);
+      } },
+    ]);
   };
 
   const openPreferencesModal = async () => {
@@ -312,6 +333,11 @@ export default function NotificationsScreen() {
           </View>
 
           <View style={styles.headerActions}>
+            {notifications.length > 0 && (
+              <TouchableOpacity style={styles.iconBtn} onPress={clearListed} disabled={clearing} accessibilityRole="button" accessibilityLabel="Clear notifications">
+                {clearing ? <ActivityIndicator size="small" color={colors.primary} /> : <Icon name="trash" size={18} color={colors.text} />}
+              </TouchableOpacity>
+            )}
             <TouchableOpacity
               style={styles.iconBtn}
               onPress={openPreferencesModal}
@@ -516,6 +542,32 @@ export default function NotificationsScreen() {
                     onValueChange={(val) => setPreferences({ ...preferences, marketing_enabled: val })}
                     trackColor={{ false: colors.border, true: colors.primaryLight }}
                     thumbColor={preferences.marketing_enabled !== false ? colors.primary : '#F4F3F4'}
+                  />
+                </View>
+
+                <View style={styles.prefRow}>
+                  <View style={styles.prefTextGroup}>
+                    <Text style={styles.prefLabel}>Messenger</Text>
+                    <Text style={styles.prefDesc}>New chat messages</Text>
+                  </View>
+                  <Switch
+                    value={preferences.messenger_enabled !== false}
+                    onValueChange={(val) => setPreferences({ ...preferences, messenger_enabled: val })}
+                    trackColor={{ false: colors.border, true: colors.primaryLight }}
+                    thumbColor={preferences.messenger_enabled !== false ? colors.primary : '#F4F3F4'}
+                  />
+                </View>
+
+                <View style={styles.prefRow}>
+                  <View style={styles.prefTextGroup}>
+                    <Text style={styles.prefLabel}>Sound</Text>
+                    <Text style={styles.prefDesc}>Play a sound with notifications</Text>
+                  </View>
+                  <Switch
+                    value={preferences.sound_enabled !== false}
+                    onValueChange={(val) => setPreferences({ ...preferences, sound_enabled: val })}
+                    trackColor={{ false: colors.border, true: colors.primaryLight }}
+                    thumbColor={preferences.sound_enabled !== false ? colors.primary : '#F4F3F4'}
                   />
                 </View>
               </ScrollView>
