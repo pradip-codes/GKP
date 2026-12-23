@@ -180,20 +180,16 @@ const buildCurableQueueFilterSQL = (effectiveCurableTeam) => {
     AND ${primaryCodeSQL} <> 'CIBIL DECLINE'
   )`;
 
-  // Final decision / card final approval "approved" cases are never shown to curable operators.
-  // Only the internal status being approved does not hide a case whose bank decision (final_status) is
-  // a decline: the dump never updates status, and saving a cure remark sets it to approved.
-  // Disbursed / commission states always stay hidden.
-  const curableApprovedStates = ['approve', 'approved', 'super_admin_approved', 'sanctioned', 'disbursed', 'commission_released', 'commission_received'];
-  const curableApprovedSQL = (expr) => `REPLACE(LOWER(TRIM(COALESCE(${expr}, ''))), ' ', '_') IN (${curableApprovedStates.map(s => `'${s}'`).join(', ')})`;
-  const bankDeclinedOverApprovedSQL = `(
-      REPLACE(LOWER(TRIM(COALESCE(combined.status, ''))), ' ', '_') IN ('approve', 'approved', 'super_admin_approved', 'sanctioned')
-      AND LOWER(COALESCE(combined.final_status, '')) ~ '(declin|reject)'
-    )`;
+  // Hidden only when the bank's final decision (final_status / final card approve) is approved, or the case is
+  // disbursed / commission. An internal "approved" status never hides a case with a valid curable code:
+  // saving a cure remark sets it, and only the bank decides the final outcome.
+  const curableStateIn = (expr, states) => `REPLACE(LOWER(TRIM(COALESCE(${expr}, ''))), ' ', '_') IN (${states.map(s => `'${s}'`).join(', ')})`;
+  const internalApprovedStates = ['approve', 'approved', 'super_admin_approved', 'sanctioned'];
+  const paidStates = ['disbursed', 'commission_released', 'commission_received'];
   const notApprovedSQL = `NOT (
-    (${curableApprovedSQL('combined.status')} AND NOT ${bankDeclinedOverApprovedSQL})
-    OR ${curableApprovedSQL('combined.final_status')}
-    OR ${curableApprovedSQL('combined.final_card_approve_status')}
+    ${curableStateIn('combined.status', paidStates)}
+    OR ${curableStateIn('combined.final_status', [...internalApprovedStates, ...paidStates])}
+    OR ${curableStateIn('combined.final_card_approve_status', [...internalApprovedStates, ...paidStates])}
   )`;
 
   const hdfcBankScopeSQL = `(
@@ -217,6 +213,7 @@ const buildCurableQueueFilterSQL = (effectiveCurableTeam) => {
     OR LOWER(COALESCE(combined.bank_current_lead_status, '')) LIKE '%decline%'
     OR (combined.primary_decline_code IS NOT NULL AND TRIM(combined.primary_decline_code) != '' AND UPPER(TRIM(combined.primary_decline_code)) != 'NONE')
     OR (combined.decline_code IS NOT NULL AND TRIM(combined.decline_code) != '' AND UPPER(TRIM(combined.decline_code)) != 'NONE')
+    OR ${curableStateIn('combined.status', internalApprovedStates)}
   )`;
 
   return ` AND ${isDeclineCaseSQL} AND ${notApprovedSQL} AND ${creditCardAppSQL} AND ${hdfcBankScopeSQL} AND ${curableCondition}`;
