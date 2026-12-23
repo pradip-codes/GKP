@@ -84,14 +84,37 @@ const PERFORMANCE_STAGE_ROWS = [
   { key: 'not_available', label: 'No Status' }
 ];
 
-// Sections of axis_breakdown, shown when Axis Bank is selected
-const AXIS_SECTIONS = [
-  { key: 'ipa_status', title: 'IPA STATUS' },
-  { key: 'blaze_output', title: 'BLAZ_OUTPUT' },
-  { key: 'final_status', title: 'FINAL STATUS' },
-  { key: 'vkyc_status', title: 'VKYC STATUS' },
-  { key: 'etcc_number', title: 'ETCC NUMBER' },
-  { key: 'card_type', title: 'CARD TYPE' }
+// Banks with their own breakdown sections. `field` holds the section rows in the response and
+// `tag` holds, on each application, the row (or rows) it belongs to in every section.
+const BANK_BREAKDOWNS = [
+  {
+    name: 'Axis Bank',
+    field: 'axis_breakdown',
+    tag: 'axis',
+    matches: (bankName) => /axis/i.test(bankName),
+    sections: [
+      { key: 'ipa_status', title: 'IPA STATUS' },
+      { key: 'blaze_output', title: 'BLAZ_OUTPUT' },
+      { key: 'final_status', title: 'FINAL STATUS' },
+      { key: 'vkyc_status', title: 'VKYC STATUS' },
+      { key: 'etcc_number', title: 'ETCC NUMBER' },
+      { key: 'card_type', title: 'CARD TYPE' }
+    ]
+  },
+  {
+    name: 'SBI Card',
+    field: 'sbi_breakdown',
+    tag: 'sbi',
+    matches: (bankName) => /sbi|state bank/i.test(bankName) && !/life|general|insurance|mutual|securities|caps/i.test(bankName),
+    sections: [
+      { key: 'total_applications', title: 'TOTAL APPLICATIONS' },
+      { key: 'soft_approval', title: 'SOFT APPROVAL' },
+      { key: 'promo_code', title: 'PROMO CODE' },
+      { key: 'vkyc_status', title: 'VKYC STATUS' },
+      { key: 'dispatch_status', title: 'TOTAL DISPATCH' },
+      { key: 'application_status', title: 'APPLICATION STATUS' }
+    ]
+  }
 ];
 
 // Bank pill colours: `color` fills the active pill (white text), `darkText` is the text on dark theme
@@ -124,6 +147,7 @@ const EMPTY_PERFORMANCE = {
   daily: [],
   hourly: [],
   axis_breakdown: null,
+  sbi_breakdown: null,
   applications: [],
   applications_truncated: false
 };
@@ -156,7 +180,7 @@ export default function EmployeeDashboardRedesigned() {
   const [monthlyPerformanceLoading, setMonthlyPerformanceLoading] = useState(true);
   const [monthlyPerformanceError, setMonthlyPerformanceError] = useState(false);
   const [performanceKpi, setPerformanceKpi] = useState(null); // null | 'all' | 'approved' | 'pending' | 'rejected'
-  const [axisFilter, setAxisFilter] = useState(null); // null | { section, key, label }: open Axis row
+  const [breakdownFilter, setBreakdownFilter] = useState(null); // null | { section, key, label }: open Axis / SBI row
   const [performanceRetry, setPerformanceRetry] = useState(0);
   // Bank filter for Monthly Performance: null = All Banks, else { id, name }.
   const [performanceBank, setPerformanceBank] = useState(null);
@@ -739,24 +763,26 @@ export default function EmployeeDashboardRedesigned() {
     : performanceBanks;
   // Shared by the pills, dropdown and Bank-wise table; an open card list stays open for the new bank
   const selectPerformanceBank = (bank) => {
-    if ((bank?.id || null) !== performanceBankId) setAxisFilter(null);
+    if ((bank?.id || null) !== performanceBankId) setBreakdownFilter(null);
     setPerformanceBank(bank && bank.id ? { id: bank.id, name: bank.name } : null);
   };
 
-  const axisBreakdown = performanceData.axis_breakdown;
-  const axisAccent = getBankStyle({ id: 'axis', name: 'Axis Bank' }).color;
-  const showAxisBreakdown = !monthlyPerformanceError
-    && Boolean(axisBreakdown || (monthlyPerformanceLoading && /axis/i.test(performanceBank?.name || '')));
+  // Breakdown of the selected bank; while loading it is chosen by bank name so the cards stay in place
+  const breakdownBank = monthlyPerformanceError ? null : BANK_BREAKDOWNS.find((bank) => (monthlyPerformanceLoading
+    ? bank.matches(performanceBank?.name || '')
+    : performanceData[bank.field]));
+  const breakdownRows = breakdownBank ? performanceData[breakdownBank.field] : null;
+  const breakdownAccent = breakdownBank ? getBankStyle({ id: breakdownBank.tag, name: breakdownBank.name }).color : C.border;
 
-  // Only one list is open at a time: from a KPI card or from an Axis row
+  // Only one list is open at a time: from a KPI card or from a breakdown row
   const togglePerformanceKpi = (key) => {
-    setAxisFilter(null);
+    setBreakdownFilter(null);
     setPerformanceKpi(performanceKpi === key ? null : key);
   };
-  const isAxisRowOpen = (section, key) => axisFilter?.section === section && axisFilter.key === key;
-  const toggleAxisRow = (section, row) => {
+  const isBreakdownRowOpen = (section, key) => breakdownFilter?.section === section && breakdownFilter.key === key;
+  const toggleBreakdownRow = (section, row) => {
     setPerformanceKpi(null);
-    setAxisFilter(isAxisRowOpen(section.key, row.key) ? null : { section: section.key, key: row.key, label: `${section.title}: ${row.label}` });
+    setBreakdownFilter(isBreakdownRowOpen(section.key, row.key) ? null : { section: section.key, key: row.key, label: `${section.title}: ${row.label}` });
   };
 
   // Month: one point per IST day. Today: one point per IST hour.
@@ -815,30 +841,31 @@ export default function EmployeeDashboardRedesigned() {
     );
   };
 
-  const renderAxisSection = (section) => (
+  const renderBreakdownSection = (section) => (
     <div key={section.key} style={{
-      background: C.card, border: `1px solid ${C.border}`, borderTop: `3px solid ${axisAccent}`,
+      background: C.card, border: `1px solid ${C.border}`, borderTop: `3px solid ${breakdownAccent}`,
       borderRadius: '14px', padding: '14px', minWidth: 0, boxShadow: '0 4px 14px rgba(16,24,40,0.04)'
     }}>
       <h3 style={{ color: C.text, fontSize: '13px', fontWeight: 800, letterSpacing: '0.02em', margin: '0 0 8px' }}>{section.title}</h3>
       <div style={{ maxHeight: '260px', overflowY: 'auto' }}>
-        {!axisBreakdown && <div style={{ color: C.textMid, fontSize: '12px', padding: '8px' }}>...</div>}
-        {axisBreakdown?.[section.key]?.length === 0 && (
+        {!breakdownRows && <div style={{ color: C.textMid, fontSize: '12px', padding: '8px' }}>...</div>}
+        {breakdownRows?.[section.key]?.length === 0 && (
           <div style={{ color: C.textMid, fontSize: '12px', padding: '8px' }}>No applications for {performancePeriodText}.</div>
         )}
-        {(axisBreakdown?.[section.key] || []).map((row) => {
-          const open = isAxisRowOpen(section.key, row.key);
+        {(breakdownRows?.[section.key] || []).map((row) => {
+          const open = isBreakdownRowOpen(section.key, row.key);
           return (
             <button
               key={row.key}
               type="button"
               aria-pressed={open}
               title={open ? 'Hide applications' : 'Show applications'}
-              onClick={() => toggleAxisRow(section, row)}
+              onClick={() => toggleBreakdownRow(section, row)}
               style={{
                 display: 'flex', alignItems: 'center', gap: '8px', width: '100%', textAlign: 'left',
                 border: 'none', borderRadius: '8px', padding: '8px', cursor: 'pointer', font: 'inherit', fontSize: '12px',
-                background: open ? (isDark ? 'rgba(249,168,212,0.16)' : '#FDF2F8') : 'transparent', color: C.text
+                background: open ? `${breakdownAccent}${isDark ? '55' : '14'}` : row.highlight ? (isDark ? 'rgba(217,119,6,0.22)' : '#FFFBEB') : 'transparent',
+                color: row.highlight ? (isDark ? '#FCD34D' : '#B45309') : C.text
               }}
             >
               <span style={{ flex: 1, minWidth: 0, fontWeight: open ? 800 : 600, overflowWrap: 'anywhere' }}>{row.label}</span>
@@ -1855,7 +1882,7 @@ export default function EmployeeDashboardRedesigned() {
                       onClick={() => {
                         if (active) return;
                         setPerformanceKpi(null);
-                        setAxisFilter(null);
+                        setBreakdownFilter(null);
                         setPerformanceRange(option.key);
                       }}
                       style={{
@@ -1880,7 +1907,7 @@ export default function EmployeeDashboardRedesigned() {
                     type="month"
                     value={performanceMonth}
                     aria-label="Select month for performance"
-                    onChange={(event) => { setPerformanceKpi(null); setAxisFilter(null); setPerformanceMonth(event.target.value); }}
+                    onChange={(event) => { setPerformanceKpi(null); setBreakdownFilter(null); setPerformanceMonth(event.target.value); }}
                     style={{
                       border: `1px solid ${C.border}`,
                       background: C.card,
@@ -1995,18 +2022,18 @@ export default function EmployeeDashboardRedesigned() {
             })}
           </div>
 
-          {showAxisBreakdown && (
-            <section aria-label="Axis Bank breakdown">
+          {breakdownBank && (
+            <section aria-label={`${breakdownBank.name} breakdown`}>
               <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : isTablet ? 'repeat(2, minmax(0, 1fr))' : 'repeat(3, minmax(0, 1fr))', gap: '14px', marginBottom: '14px' }}>
-                {AXIS_SECTIONS.map(renderAxisSection)}
+                {breakdownBank.sections.map(renderBreakdownSection)}
               </div>
-              {axisFilter && !monthlyPerformanceLoading && (
+              {breakdownFilter && !monthlyPerformanceLoading && (
                 <>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', marginBottom: '8px' }}>
-                    <strong style={{ color: C.text, fontSize: '13px' }}>{axisFilter.label}</strong>
+                    <strong style={{ color: C.text, fontSize: '13px' }}>{breakdownFilter.label}</strong>
                     <button
                       type="button"
-                      onClick={() => setAxisFilter(null)}
+                      onClick={() => setBreakdownFilter(null)}
                       style={{
                         border: `1px solid ${C.border}`, background: C.card, color: C.primary,
                         borderRadius: '8px', padding: '4px 10px', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer'
@@ -2015,7 +2042,7 @@ export default function EmployeeDashboardRedesigned() {
                       Close
                     </button>
                   </div>
-                  {renderPerformanceApplications((a) => a.axis?.[axisFilter.section] === axisFilter.key)}
+                  {renderPerformanceApplications((a) => [a[breakdownBank.tag]?.[breakdownFilter.section]].flat().includes(breakdownFilter.key))}
                 </>
               )}
             </section>
@@ -2140,8 +2167,8 @@ export default function EmployeeDashboardRedesigned() {
             {renderPerformanceTable('Process-wise', PERFORMANCE_PROCESSES.map((item) => ({ label: item.label, count: monthlyProcessCounts[item.key] || 0 })))}
           </div>
 
-          {/* Axis Bank shows its own IPA, VKYC and FINAL STATUS sections above instead */}
-          {!showAxisBreakdown && <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'repeat(3, minmax(0, 1fr))', gap: '14px' }}>
+          {/* Axis Bank and SBI show their own status sections above instead */}
+          {!breakdownBank && <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'repeat(3, minmax(0, 1fr))', gap: '14px' }}>
             {renderPerformanceTable('KYC', PERFORMANCE_STAGE_ROWS.map((item) => ({ label: item.label, count: monthlyKycCounts[item.key] || 0 })))}
             {renderPerformanceTable('IPA', PERFORMANCE_STAGE_ROWS.map((item) => ({ label: item.label, count: monthlyIpaCounts[item.key] || 0 })))}
             {renderPerformanceTable('Final Status', [
