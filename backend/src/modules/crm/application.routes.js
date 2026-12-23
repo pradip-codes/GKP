@@ -1,8 +1,9 @@
 const express = require('express');
 const router = express.Router();
 const appCtrl = require('./application.controller.js');
-const { authenticate, syncUser, authorize, requireApprovedPartner, requireApprovedPartnerOrAdmin } = require('../../middleware/authentication/auth.middleware.js');
+const { authenticate, optionalAuth, syncUser, authorize, requireApprovedPartner, requireApprovedPartnerOrAdmin } = require('../../middleware/authentication/auth.middleware.js');
 const { upload } = require('../../services/aws/s3.service.js');
+const { uploadCsv } = require('../../middleware/upload/csvUpload.middleware.js');
 const { applicationRules, validate } = require('../../middleware/validation/validation.middleware.js');
 
 // Public routes for homepage lead generation & public customer token completion
@@ -16,7 +17,7 @@ router.post('/apply/:token', appCtrl.submitPublicApplyToken);
 
 // Dedicated Physical Application Form Public Routes
 router.get('/physical-application/:token', appCtrl.getPhysicalApplicationByToken);
-router.post('/physical-application/:token/submit', appCtrl.submitPhysicalApplicationByToken);
+router.post('/physical-application/:token/submit', optionalAuth, appCtrl.submitPhysicalApplicationByToken);
 
 router.use(authenticate, syncUser);
 
@@ -41,7 +42,7 @@ router.get('/super-admin/applications', authorize('SUPER_ADMIN', 'ADMIN', 'OPERA
 // Bulk Operations & Export (must be before /:id routes)
 router.put('/bulk-status', requireApprovedPartnerOrAdmin, appCtrl.bulkUpdateStatus);
 router.patch('/bulk-status', requireApprovedPartnerOrAdmin, appCtrl.bulkUpdateStatus);
-router.post('/import', requireApprovedPartnerOrAdmin, upload.single('file'), appCtrl.importApplications);
+router.post('/import', requireApprovedPartnerOrAdmin, uploadCsv('file'), appCtrl.importApplications);
 router.get('/export/csv', requireApprovedPartnerOrAdmin, appCtrl.exportApplicationsCSV);
 
 // Sub-resource & lifecycle endpoints (MUST be defined before generic /:id)
