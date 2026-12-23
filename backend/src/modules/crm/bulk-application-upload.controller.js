@@ -29,6 +29,7 @@ const { ensureBulkUploadAudit, recordBulkUpload } = require('./bulk-upload-audit
 const { invalidateApplicationsCache } = require('../../services/applicationCache.service');
 const { sbiBankConditionSql } = require('../../utils/helpers/sbiDump');
 const { axisBankConditionSql } = require('../../utils/helpers/axisDump');
+const { realDeclineCode } = require('../../constants/hdfcDeclineCodes');
 
 const MAX_ROWS = 5000;
 const MAX_REPORT_ROWS = 2000;
@@ -778,6 +779,20 @@ const bulkUploadApplications = async (req, res) => {
           old: show(oldPrimary) === show(value) ? show((stale.table === 'applications' ? aRow : padRow)[stale.col]) : show(oldPrimary),
           new: show(value)
         });
+      }
+
+      // HDFC dump: also fill primary_decline_code when it is empty / None (a real primary code is never replaced)
+      const dumpDeclineCode = isDump ? realDeclineCode(r.values['Decline Code']) : null;
+      if (dumpDeclineCode) {
+        const primaryTables = [['applications', aRow], ['physical_application_details', padRow]].filter(([table, row]) => {
+          const meta = tableCols[table].get('primary_decline_code');
+          return row && meta && !realDeclineCode(row.primary_decline_code)
+            && !(meta.character_maximum_length && dumpDeclineCode.length > meta.character_maximum_length);
+        });
+        primaryTables.forEach(([table]) => { sets[table].primary_decline_code = dumpDeclineCode; });
+        if (primaryTables.length) {
+          entry.changes.push({ field: 'Primary Decline Code (from Decline Code)', old: String(primaryTables[0][1].primary_decline_code ?? ''), new: dumpDeclineCode });
+        }
       }
 
       entry._sets = sets;

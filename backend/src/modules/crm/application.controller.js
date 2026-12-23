@@ -15,7 +15,7 @@ const { ensureBankDirectProcessLinksTable } = require('../../database/migrations
 const { resolveDirectProcessLinkForProductRow } = require('../super-admin/bankDirectLinks.controller');
 const { sendEmail, sendLeadApplicationCreatedEmail } = require('../../services/email/email.service');
 const { canEditCardApproval, loadUsesFinalCardApprove } = require('../../utils/helpers/cardApprovalAccess');
-const { getHdfcCuringDesignation, getHdfcDeclineCodeInfo, HDFC_DECLINE_CODES, CURING_DESIGNATIONS } = require('../../constants/hdfcDeclineCodes');
+const { getHdfcCuringDesignation, getHdfcDeclineCodeInfo, HDFC_DECLINE_CODES, CURING_DESIGNATIONS, realDeclineCode, declineCodeKey, getProtectedDeclineCode } = require('../../constants/hdfcDeclineCodes');
 const cache = require('../../services/cache.service');
 const { hdfcDumpSelectSql } = require('../../utils/helpers/hdfcDump');
 const { sbiDumpSelectSql, SBI_DUMP_PRIVATE_COLUMNS } = require('../../utils/helpers/sbiDump');
@@ -81,6 +81,143 @@ const CURABLE_STATUS_BUCKET_SQL = `(CASE
   WHEN UPPER(TRIM(COALESCE(combined.queryable_remark, ''))) IN ('PHYSICAL PENDING', 'DIGITAL PENDING', 'PHYSICAL', 'DIGITAL') THEN 'operational_verified'
   ELSE 'rejected'
 END)`;
+
+// ── Category rules shared by the applications list and the curable queue ──
+const locEocAppSQL = `(
+      LOWER(COALESCE(combined.category::text, '')) IN ('loc_eoc', 'loc', 'eoc', 'loan_on_credit_card', 'smart_emi', 'loan_on_card', 'card_on_loan')
+      OR LOWER(COALESCE(combined.sub_category, '')) IN ('loc', 'eoc', 'loc_eoc', 'loan_on_credit_card', 'smart_emi', 'loan_on_card', 'card_on_loan')
+      OR LOWER(COALESCE(combined.product_name, '')) LIKE '%encash%'
+      OR LOWER(COALESCE(combined.product_name, '')) LIKE '%loan on card%'
+      OR LOWER(COALESCE(combined.product_name, '')) LIKE '%loan on credit card%'
+      OR LOWER(COALESCE(combined.product_name, '')) LIKE '%smart emi%'
+      OR LOWER(COALESCE(combined.product_name, '')) LIKE '%smartemi%'
+      OR LOWER(COALESCE(combined.product_name, '')) LIKE '%emi on card%'
+      OR LOWER(COALESCE(combined.product_name, '')) LIKE '%emi on credit card%'
+      OR LOWER(COALESCE(combined.product_name, '')) LIKE '%dial a draft%'
+      OR LOWER(COALESCE(combined.product_name, '')) LIKE '%jumbo loan%'
+      OR LOWER(COALESCE(combined.product_name, '')) LIKE '%insta loan%'
+      OR LOWER(COALESCE(combined.product_name, '')) LIKE '%instant & jumbo loan%'
+      OR LOWER(COALESCE(combined.product_name, '')) LIKE '%instant and jumbo loan%'
+      OR LOWER(COALESCE(combined.product_name, '')) LIKE '%instant loan%'
+      OR UPPER(COALESCE(combined.bank_code, '')) = 'LOC_EOC'
+      OR combined.bank_name ~* 'loc|loan on card|smart emi'
+    )`;
+
+const creditCardAppSQL = `(
+      NOT ${locEocAppSQL}
+      AND (
+        LOWER(COALESCE(combined.category::text, 'credit_card')) IN ('credit_card', 'creditcard', 'cards', 'card', 'co_branded_card', 'fd_card')
+        OR LOWER(COALESCE(combined.category::text, '')) LIKE '%credit%card%'
+        OR (
+          combined.category IS NULL
+          AND NOT (
+            LOWER(COALESCE(combined.product_name, '')) LIKE '%loan%'
+            OR LOWER(COALESCE(combined.product_name, '')) LIKE '%emi%'
+            OR LOWER(COALESCE(combined.product_name, '')) LIKE '%encash%'
+            OR LOWER(COALESCE(combined.product_name, '')) LIKE '%dial a draft%'
+            OR LOWER(COALESCE(combined.sub_category, '')) IN ('loc', 'eoc', 'loc_eoc', 'loan_on_credit_card', 'smart_emi', 'loan_on_card', 'card_on_loan')
+          )
+        )
+      )
+    )`;
+
+// ── Curable queue (Physical / Digital Curable): ONE rule for the panel, its KPIs and its CSV export ──
+/** SQL: decline code column, trimmed and upper case; empty / NA / N/A / NONE / NULL → NULL. */
+const curableCodeSql = (col) =>
+  `(CASE WHEN UPPER(TRIM(COALESCE(${col}, ''))) IN ('', 'NA', 'N/A', 'NONE', 'NULL') THEN NULL ELSE UPPER(TRIM(${col})) END)`;
+const CURABLE_QUEUE_CODE_SQL = `COALESCE(${['a.decline_code', 'pad.decline_code', 'a.primary_decline_code', 'pad.primary_decline_code'].map(curableCodeSql).join(', ')}, '')`;
+
+/**
+ * SQL conditions (starting with AND) on a "combined" row that has a curable_queue_code column.
+ * @param {'PHYSICAL_CURABLE'|'DIGITAL_CURABLE'} effectiveCurableTeam
+ */
+const buildCurableQueueFilterSQL = (effectiveCurableTeam) => {
+  // Only cases whose decline code (primary, else secondary) is one of the team's selected
+  // system codes are shown — a curing_designation alone no longer qualifies.
+
+  // Codes are compared without leading zeros ("6A" = "06A", "08" = "8").
+  const teamCodes = HDFC_DECLINE_CODES
+    .filter(c => c.designation === CURING_DESIGNATIONS[effectiveCurableTeam])
+    .map(c => `'${declineCodeKey(c.code)}'`);
+  const teamCodesSQL = `(${teamCodes.join(', ')})`;
+
+  const teamTypes = HDFC_DECLINE_CODES
+    .filter(c => c.designation === CURING_DESIGNATIONS[effectiveCurableTeam])
+    .map(c => `'${c.type.toUpperCase().replace(/'/g, "''")}'`);
+  const teamTypesSQL = `(${teamTypes.join(', ')})`;
+
+  const otherTeamsCodes = HDFC_DECLINE_CODES
+    .filter(c => c.designation !== CURING_DESIGNATIONS[effectiveCurableTeam])
+    .map(c => `'${declineCodeKey(c.code)}'`);
+  const otherTeamsCodesSQL = `(${otherTeamsCodes.join(', ')})`;
+
+  const otherTeamsTypes = HDFC_DECLINE_CODES
+    .filter(c => c.designation !== CURING_DESIGNATIONS[effectiveCurableTeam])
+    .map(c => `'${c.type.toUpperCase().replace(/'/g, "''")}'`);
+  const otherTeamsTypesSQL = `(${otherTeamsTypes.join(', ')})`;
+
+  const stripZeros = (expr) => `REGEXP_REPLACE(${expr}, '^0+', '')`;
+  const primaryCodeSQL = stripZeros('combined.curable_queue_code');
+  const secondaryCodeSQL = stripZeros(`UPPER(TRIM(COALESCE(NULLIF(TRIM(combined.secondary_decline_code), ''), '')))`);
+  const codePrefix = (expr) => `REGEXP_REPLACE(${expr}, '[^A-Z0-9].*$', '')`;
+
+  const curableCondition = `(
+    (
+      ${primaryCodeSQL} IN ${teamCodesSQL}
+      OR ${codePrefix(primaryCodeSQL)} IN ${teamCodesSQL}
+      OR ${primaryCodeSQL} IN ${teamTypesSQL}
+      OR (
+        ${primaryCodeSQL} NOT IN ${otherTeamsCodesSQL}
+        AND ${codePrefix(primaryCodeSQL)} NOT IN ${otherTeamsCodesSQL}
+        AND ${primaryCodeSQL} NOT IN ${otherTeamsTypesSQL}
+        AND (
+          ${secondaryCodeSQL} IN ${teamCodesSQL}
+          OR ${codePrefix(secondaryCodeSQL)} IN ${teamCodesSQL}
+          OR ${secondaryCodeSQL} IN ${teamTypesSQL}
+        )
+      )
+    )
+    AND ${primaryCodeSQL} <> 'CIBIL DECLINE'
+  )`;
+
+  // Hidden only when the bank's final decision (final_status / final card approve) is approved, or the case is
+  // disbursed / commission. An internal "approved" status never hides a case with a valid curable code:
+  // saving a cure remark sets it, and only the bank decides the final outcome.
+  const curableStateIn = (expr, states) => `REPLACE(LOWER(TRIM(COALESCE(${expr}, ''))), ' ', '_') IN (${states.map(s => `'${s}'`).join(', ')})`;
+  const internalApprovedStates = ['approve', 'approved', 'super_admin_approved', 'sanctioned'];
+  const paidStates = ['disbursed', 'commission_released', 'commission_received'];
+  const notApprovedSQL = `NOT (
+    ${curableStateIn('combined.status', paidStates)}
+    OR ${curableStateIn('combined.final_status', [...internalApprovedStates, ...paidStates])}
+    OR ${curableStateIn('combined.final_card_approve_status', [...internalApprovedStates, ...paidStates])}
+  )`;
+
+  const hdfcBankScopeSQL = `(
+    (
+      combined.bank_id = 'f0b5742d-f04d-4a91-b162-6009ddf6e345'::uuid
+      OR LOWER(COALESCE(combined.bank_name, '')) LIKE '%hdfc%'
+      OR LOWER(COALESCE(combined.bank_code, '')) LIKE '%hdfc%'
+    )
+    AND LOWER(COALESCE(combined.bank_name, '')) NOT LIKE '%tata%'
+    AND LOWER(COALESCE(combined.bank_code, '')) NOT LIKE '%tata%'
+  )`;
+
+  const isDeclineCaseSQL = `(
+    combined.status IN ('rejected', 'declined', 'decline', 'technical_error')
+    OR LOWER(COALESCE(combined.status, '')) LIKE '%reject%'
+    OR LOWER(COALESCE(combined.status, '')) LIKE '%decline%'
+    OR LOWER(COALESCE(combined.final_status, '')) IN ('rejected', 'declined', 'decline', 'technical_error')
+    OR LOWER(COALESCE(combined.final_status, '')) LIKE '%reject%'
+    OR LOWER(COALESCE(combined.final_status, '')) LIKE '%decline%'
+    OR LOWER(COALESCE(combined.bank_current_lead_status, '')) LIKE '%reject%'
+    OR LOWER(COALESCE(combined.bank_current_lead_status, '')) LIKE '%decline%'
+    OR (combined.primary_decline_code IS NOT NULL AND TRIM(combined.primary_decline_code) != '' AND UPPER(TRIM(combined.primary_decline_code)) != 'NONE')
+    OR (combined.decline_code IS NOT NULL AND TRIM(combined.decline_code) != '' AND UPPER(TRIM(combined.decline_code)) != 'NONE')
+    OR ${curableStateIn('combined.status', internalApprovedStates)}
+  )`;
+
+  return ` AND ${isDeclineCaseSQL} AND ${notApprovedSQL} AND ${creditCardAppSQL} AND ${hdfcBankScopeSQL} AND ${curableCondition}`;
+};
 
 // Helper to determine strictly if an application belongs to HDFC Bank Credit Card (and not LOC/EOC)
 const isHdfcCreditCardApp = (app, pRow) => {
@@ -2069,44 +2206,6 @@ const listApplications = async (req, res, next) => {
     const isSuperAdmin = userRole === 'SUPER_ADMIN';
     let baseBankAccessFilterSQL = '';
 
-    const locEocAppSQL = `(
-      LOWER(COALESCE(combined.category::text, '')) IN ('loc_eoc', 'loc', 'eoc', 'loan_on_credit_card', 'smart_emi', 'loan_on_card', 'card_on_loan')
-      OR LOWER(COALESCE(combined.sub_category, '')) IN ('loc', 'eoc', 'loc_eoc', 'loan_on_credit_card', 'smart_emi', 'loan_on_card', 'card_on_loan')
-      OR LOWER(COALESCE(combined.product_name, '')) LIKE '%encash%'
-      OR LOWER(COALESCE(combined.product_name, '')) LIKE '%loan on card%'
-      OR LOWER(COALESCE(combined.product_name, '')) LIKE '%loan on credit card%'
-      OR LOWER(COALESCE(combined.product_name, '')) LIKE '%smart emi%'
-      OR LOWER(COALESCE(combined.product_name, '')) LIKE '%smartemi%'
-      OR LOWER(COALESCE(combined.product_name, '')) LIKE '%emi on card%'
-      OR LOWER(COALESCE(combined.product_name, '')) LIKE '%emi on credit card%'
-      OR LOWER(COALESCE(combined.product_name, '')) LIKE '%dial a draft%'
-      OR LOWER(COALESCE(combined.product_name, '')) LIKE '%jumbo loan%'
-      OR LOWER(COALESCE(combined.product_name, '')) LIKE '%insta loan%'
-      OR LOWER(COALESCE(combined.product_name, '')) LIKE '%instant & jumbo loan%'
-      OR LOWER(COALESCE(combined.product_name, '')) LIKE '%instant and jumbo loan%'
-      OR LOWER(COALESCE(combined.product_name, '')) LIKE '%instant loan%'
-      OR UPPER(COALESCE(combined.bank_code, '')) = 'LOC_EOC'
-      OR combined.bank_name ~* 'loc|loan on card|smart emi'
-    )`;
-
-    const creditCardAppSQL = `(
-      NOT ${locEocAppSQL}
-      AND (
-        LOWER(COALESCE(combined.category::text, 'credit_card')) IN ('credit_card', 'creditcard', 'cards', 'card', 'co_branded_card', 'fd_card')
-        OR LOWER(COALESCE(combined.category::text, '')) LIKE '%credit%card%'
-        OR (
-          combined.category IS NULL
-          AND NOT (
-            LOWER(COALESCE(combined.product_name, '')) LIKE '%loan%'
-            OR LOWER(COALESCE(combined.product_name, '')) LIKE '%emi%'
-            OR LOWER(COALESCE(combined.product_name, '')) LIKE '%encash%'
-            OR LOWER(COALESCE(combined.product_name, '')) LIKE '%dial a draft%'
-            OR LOWER(COALESCE(combined.sub_category, '')) IN ('loc', 'eoc', 'loc_eoc', 'loan_on_credit_card', 'smart_emi', 'loan_on_card', 'card_on_loan')
-          )
-        )
-      )
-    )`;
-
     let selectedBankFilterSQL = `($4::uuid IS NULL OR combined.bank_id = $4)`;
     if (validBankId && selectedBankRow) {
       const isVirtualLocBank = (selectedBankRow.short_code || '').toUpperCase() === 'LOC_EOC' || /loc[\s/_]*eoc|loan\s+on\s+card/i.test(selectedBankRow.name || '');
@@ -2331,88 +2430,18 @@ const listApplications = async (req, res, next) => {
     const isCurableOperatorUser = Boolean(activeCurableTeam);
 
     let curableOperatorFilterSQL = '';
+    // Extra select column and KPI/count category used by the curable queue only; every other role keeps its query as is.
+    let curableColumnsSQL = '';
+    let countCategorySQL = 'p.category::text';
     if (isCurableOperatorUser && req.user?.id) {
+      // The bank dump writes decline_code, so a real decline_code wins over an older primary_decline_code.
+      curableColumnsSQL = `,
+          ${CURABLE_QUEUE_CODE_SQL} as curable_queue_code`;
+      // Same category as the list rows (metadata first), so the KPI numbers match the list.
+      countCategorySQL = `COALESCE(NULLIF(a.metadata->>'category', ''), p.category::text)`;
       // Email Curable codes/team are merged into Digital Curable
       const effectiveCurableTeam = activeCurableTeam === 'EMAIL_CURABLE' ? 'DIGITAL_CURABLE' : activeCurableTeam;
-      // Only cases whose decline code (primary, else secondary) is one of the team's selected
-      // system codes are shown — a curing_designation alone no longer qualifies.
-
-      const teamCodes = HDFC_DECLINE_CODES
-        .filter(c => c.designation === CURING_DESIGNATIONS[effectiveCurableTeam])
-        .map(c => `'${c.code.toUpperCase()}'`);
-      const teamCodesSQL = `(${teamCodes.join(', ')})`;
-
-      const teamTypes = HDFC_DECLINE_CODES
-        .filter(c => c.designation === CURING_DESIGNATIONS[effectiveCurableTeam])
-        .map(c => `'${c.type.toUpperCase().replace(/'/g, "''")}'`);
-      const teamTypesSQL = `(${teamTypes.join(', ')})`;
-
-      const otherTeamsCodes = HDFC_DECLINE_CODES
-        .filter(c => c.designation !== CURING_DESIGNATIONS[effectiveCurableTeam])
-        .map(c => `'${c.code.toUpperCase()}'`);
-      const otherTeamsCodesSQL = `(${otherTeamsCodes.join(', ')})`;
-
-      const otherTeamsTypes = HDFC_DECLINE_CODES
-        .filter(c => c.designation !== CURING_DESIGNATIONS[effectiveCurableTeam])
-        .map(c => `'${c.type.toUpperCase().replace(/'/g, "''")}'`);
-      const otherTeamsTypesSQL = `(${otherTeamsTypes.join(', ')})`;
-
-      const primaryCodeSQL = `UPPER(TRIM(COALESCE(NULLIF(TRIM(combined.primary_decline_code), ''), NULLIF(TRIM(combined.decline_code), ''), '')))`;
-      const secondaryCodeSQL = `UPPER(TRIM(COALESCE(NULLIF(TRIM(combined.secondary_decline_code), ''), '')))`;
-      const codePrefix = (expr) => `REGEXP_REPLACE(${expr}, '[^A-Z0-9].*$', '')`;
-
-      const curableCondition = `(
-        (
-          ${primaryCodeSQL} IN ${teamCodesSQL}
-          OR ${codePrefix(primaryCodeSQL)} IN ${teamCodesSQL}
-          OR ${primaryCodeSQL} IN ${teamTypesSQL}
-          OR (
-            ${primaryCodeSQL} NOT IN ${otherTeamsCodesSQL}
-            AND ${codePrefix(primaryCodeSQL)} NOT IN ${otherTeamsCodesSQL}
-            AND ${primaryCodeSQL} NOT IN ${otherTeamsTypesSQL}
-            AND (
-              ${secondaryCodeSQL} IN ${teamCodesSQL}
-              OR ${codePrefix(secondaryCodeSQL)} IN ${teamCodesSQL}
-              OR ${secondaryCodeSQL} IN ${teamTypesSQL}
-            )
-          )
-        )
-        AND ${primaryCodeSQL} NOT IN ('CIBIL DECLINE', 'NONE')
-      )`;
-
-      // Final decision / card final approval "approved" cases are never shown to curable operators.
-      const curableApprovedStates = ['approve', 'approved', 'super_admin_approved', 'sanctioned', 'disbursed', 'commission_released', 'commission_received'];
-      const curableApprovedSQL = (expr) => `REPLACE(LOWER(TRIM(COALESCE(${expr}, ''))), ' ', '_') IN (${curableApprovedStates.map(s => `'${s}'`).join(', ')})`;
-      const notApprovedSQL = `NOT (
-        ${curableApprovedSQL('combined.status')}
-        OR ${curableApprovedSQL('combined.final_status')}
-        OR ${curableApprovedSQL('combined.final_card_approve_status')}
-      )`;
-
-      const hdfcBankScopeSQL = `(
-        (
-          combined.bank_id = 'f0b5742d-f04d-4a91-b162-6009ddf6e345'::uuid
-          OR LOWER(COALESCE(combined.bank_name, '')) LIKE '%hdfc%'
-          OR LOWER(COALESCE(combined.bank_code, '')) LIKE '%hdfc%'
-        )
-        AND LOWER(COALESCE(combined.bank_name, '')) NOT LIKE '%tata%'
-        AND LOWER(COALESCE(combined.bank_code, '')) NOT LIKE '%tata%'
-      )`;
-
-      const isDeclineCaseSQL = `(
-        combined.status IN ('rejected', 'declined', 'decline', 'technical_error')
-        OR LOWER(COALESCE(combined.status, '')) LIKE '%reject%'
-        OR LOWER(COALESCE(combined.status, '')) LIKE '%decline%'
-        OR LOWER(COALESCE(combined.final_status, '')) IN ('rejected', 'declined', 'decline', 'technical_error')
-        OR LOWER(COALESCE(combined.final_status, '')) LIKE '%reject%'
-        OR LOWER(COALESCE(combined.final_status, '')) LIKE '%decline%'
-        OR LOWER(COALESCE(combined.bank_current_lead_status, '')) LIKE '%reject%'
-        OR LOWER(COALESCE(combined.bank_current_lead_status, '')) LIKE '%decline%'
-        OR (combined.primary_decline_code IS NOT NULL AND TRIM(combined.primary_decline_code) != '' AND UPPER(TRIM(combined.primary_decline_code)) != 'NONE')
-        OR (combined.decline_code IS NOT NULL AND TRIM(combined.decline_code) != '' AND UPPER(TRIM(combined.decline_code)) != 'NONE')
-      )`;
-
-      curableOperatorFilterSQL = ` AND ${isDeclineCaseSQL} AND ${notApprovedSQL} AND ${creditCardAppSQL} AND ${hdfcBankScopeSQL} AND ${curableCondition}`;
+      curableOperatorFilterSQL = buildCurableQueueFilterSQL(effectiveCurableTeam);
     }
 
     // ── KYC Operator: ONLY HDFC Bank applications with eligible KYC stage ──
@@ -2447,7 +2476,8 @@ const listApplications = async (req, res, next) => {
     }
 
     if (!isPartnerOrTeam && !isSuperAdmin && req.user?.id) {
-      if (isSalesExecUser || isPanCheckerUser || isKycOperatorUser || isQdOperatorUser || isRemarkOperatorUser || isFinalStatusOperatorUser || isCardActivationUser || isQuerableOperatorUser || isCurableOperatorUser) {
+      if (isSalesExecUser || isPanCheckerUser || isKycOperatorUser || isQdOperatorUser || isRemarkOperatorUser || isFinalStatusOperatorUser || isCardActivationUser || isQuerableOperatorUser || ownCurableTeam) {
+        // ownCurableTeam, not the ?curing_designation= parameter: a query parameter must never widen bank access.
         opHeadBankFilterSQL = ``;
         countOpHeadBankFilterSQL = ``;
       } else {
@@ -2666,7 +2696,7 @@ const listApplications = async (req, res, next) => {
           -- SBI bank dump values (same source and keys as GET /applications/:id → SBI dump block)
           ${sbiDumpSelectSql('a', 'COALESCE(a.bank_id, p.bank_id)', 'b.name', 'arow.j')},
           -- Axis Bank dump values (same source and keys as GET /applications/:id → Axis dump block)
-          ${axisDumpSelectSql('a', 'b.name', 'b.short_code', 'arow.j')}
+          ${axisDumpSelectSql('a', 'b.name', 'b.short_code', 'arow.j')}${curableColumnsSQL}
         FROM applications a
         LEFT JOIN LATERAL (SELECT to_jsonb(a) AS j) arow ON true
         LEFT JOIN physical_application_details pad ON pad.application_id = a.id
@@ -2792,7 +2822,7 @@ const listApplications = async (req, res, next) => {
         ${validSearch ? "COALESCE(NULLIF(a.pan_number, ''), NULLIF(c.pan_number, ''), NULLIF(l.pan_number, ''))" : "a.pan_number"} as pan_number,
         ${validSearch ? "COALESCE(NULLIF(l.customer_name, ''), NULLIF(c.full_name, ''), NULLIF(a.customer_name, ''), 'Customer')" : "COALESCE(NULLIF(a.customer_name, ''), 'Customer')"} as customer_name,
         ${validSearch ? "COALESCE(NULLIF(l.mobile, ''), NULLIF(l.customer_mobile, ''), c.mobile)" : "a.customer_mobile"} as customer_mobile,
-        COALESCE(a.process_type, a.source, 'lead_punching') as process_by, COALESCE(p.operation_head_id, b.operation_head_id) as operation_head_id, p.name as product_name, p.category::text as category, COALESCE(p.sub_category, (a.metadata->>'product_type')) as sub_category, a.created_at, COALESCE(NULLIF(b.short_code, ''), NULLIF(a.metadata->>'bank_code', ''), NULLIF(a.metadata->>'bankCode', '')) as bank_code, COALESCE(NULLIF(b.name, ''), NULLIF(a.metadata->>'bank_name', ''), NULLIF(a.metadata->>'bankName', '')) as bank_name, a.bank_remark, COALESCE(NULLIF(a.pan_check, ''), NULLIF(pad.pan_check, ''), 'no') as pan_check, COALESCE(NULLIF(a.bank_current_lead_status, ''), NULLIF(pad.bank_current_lead_status, ''), 'None') as bank_current_lead_status, COALESCE(NULLIF(a.requery_date::text, ''), NULLIF(pad.requery_date::text, '')) as requery_date,
+        COALESCE(a.process_type, a.source, 'lead_punching') as process_by, COALESCE(p.operation_head_id, b.operation_head_id) as operation_head_id, p.name as product_name, ${countCategorySQL} as category, COALESCE(p.sub_category, (a.metadata->>'product_type')) as sub_category, a.created_at, COALESCE(NULLIF(b.short_code, ''), NULLIF(a.metadata->>'bank_code', ''), NULLIF(a.metadata->>'bankCode', '')) as bank_code, COALESCE(NULLIF(b.name, ''), NULLIF(a.metadata->>'bank_name', ''), NULLIF(a.metadata->>'bankName', '')) as bank_name, a.bank_remark, COALESCE(NULLIF(a.pan_check, ''), NULLIF(pad.pan_check, ''), 'no') as pan_check, COALESCE(NULLIF(a.bank_current_lead_status, ''), NULLIF(pad.bank_current_lead_status, ''), 'None') as bank_current_lead_status, COALESCE(NULLIF(a.requery_date::text, ''), NULLIF(pad.requery_date::text, '')) as requery_date,
         COALESCE(NULLIF(a.final_status, ''), NULLIF(pad.final_status, '')) as final_status,
         CASE WHEN LOWER(TRIM(COALESCE(to_jsonb(pad)->>'final_status', ''))) NOT IN ('', 'none', 'na', 'n/a', 'null') THEN pad.final_status WHEN LOWER(TRIM(COALESCE(to_jsonb(a)->>'final_status', ''))) NOT IN ('', 'none', 'na', 'n/a', 'null') THEN a.final_status ELSE '' END as final_card_approve_status,
         COALESCE(NULLIF(to_jsonb(a)->>'in_process_stage', ''), NULLIF(to_jsonb(pad)->>'in_process_stage', '')) as in_process_stage,
@@ -2816,7 +2846,7 @@ const listApplications = async (req, res, next) => {
         NULLIF(to_jsonb(a)->>'assigned_to_user_id', '') as assigned_to_user_id,
         COALESCE(a.assigned_to_employee_id::text, pad.assigned_to_employee_id::text, '') as assigned_to_employee_id,
         COALESCE(a.assigned_by_user_id::text, '') as assigned_by_user_id,
-        COALESCE(a.assigned_by_employee_id::text, '') as assigned_by_employee_id
+        COALESCE(a.assigned_by_employee_id::text, '') as assigned_by_employee_id${curableColumnsSQL}
         FROM applications a
         ${countSearchJoinSQL}
         LEFT JOIN products p ON p.id = a.product_id
@@ -2886,7 +2916,7 @@ const listApplications = async (req, res, next) => {
         ${validSearch ? "COALESCE(NULLIF(a.pan_number, ''), NULLIF(c.pan_number, ''), NULLIF(l.pan_number, ''))" : "a.pan_number"} as pan_number,
         ${validSearch ? "COALESCE(NULLIF(l.customer_name, ''), NULLIF(c.full_name, ''), NULLIF(a.customer_name, ''), 'Customer')" : "COALESCE(NULLIF(a.customer_name, ''), 'Customer')"} as customer_name,
         ${validSearch ? "COALESCE(NULLIF(l.mobile, ''), NULLIF(l.customer_mobile, ''), c.mobile)" : "a.customer_mobile"} as customer_mobile,
-        COALESCE(a.process_type, a.source, 'lead_punching') as process_by, COALESCE(p.operation_head_id, b.operation_head_id) as operation_head_id, p.name as product_name, p.category::text as category, COALESCE(p.sub_category, (a.metadata->>'product_type')) as sub_category, a.created_at, COALESCE(NULLIF(b.short_code, ''), NULLIF(a.metadata->>'bank_code', ''), NULLIF(a.metadata->>'bankCode', '')) as bank_code, COALESCE(NULLIF(b.name, ''), NULLIF(a.metadata->>'bank_name', ''), NULLIF(a.metadata->>'bankName', '')) as bank_name, a.bank_remark, COALESCE(NULLIF(a.pan_check, ''), NULLIF(pad.pan_check, ''), 'no') as pan_check, COALESCE(NULLIF(a.bank_current_lead_status, ''), NULLIF(pad.bank_current_lead_status, ''), 'None') as bank_current_lead_status, COALESCE(NULLIF(a.requery_date::text, ''), NULLIF(pad.requery_date::text, '')) as requery_date,
+        COALESCE(a.process_type, a.source, 'lead_punching') as process_by, COALESCE(p.operation_head_id, b.operation_head_id) as operation_head_id, p.name as product_name, ${countCategorySQL} as category, COALESCE(p.sub_category, (a.metadata->>'product_type')) as sub_category, a.created_at, COALESCE(NULLIF(b.short_code, ''), NULLIF(a.metadata->>'bank_code', ''), NULLIF(a.metadata->>'bankCode', '')) as bank_code, COALESCE(NULLIF(b.name, ''), NULLIF(a.metadata->>'bank_name', ''), NULLIF(a.metadata->>'bankName', '')) as bank_name, a.bank_remark, COALESCE(NULLIF(a.pan_check, ''), NULLIF(pad.pan_check, ''), 'no') as pan_check, COALESCE(NULLIF(a.bank_current_lead_status, ''), NULLIF(pad.bank_current_lead_status, ''), 'None') as bank_current_lead_status, COALESCE(NULLIF(a.requery_date::text, ''), NULLIF(pad.requery_date::text, '')) as requery_date,
         COALESCE(NULLIF(a.final_status, ''), NULLIF(pad.final_status, '')) as final_status,
         CASE WHEN LOWER(TRIM(COALESCE(to_jsonb(pad)->>'final_status', ''))) NOT IN ('', 'none', 'na', 'n/a', 'null') THEN pad.final_status WHEN LOWER(TRIM(COALESCE(to_jsonb(a)->>'final_status', ''))) NOT IN ('', 'none', 'na', 'n/a', 'null') THEN a.final_status ELSE '' END as final_card_approve_status,
         COALESCE(NULLIF(to_jsonb(a)->>'in_process_stage', ''), NULLIF(to_jsonb(pad)->>'in_process_stage', '')) as in_process_stage,
@@ -2910,7 +2940,7 @@ const listApplications = async (req, res, next) => {
         NULLIF(to_jsonb(a)->>'assigned_to_user_id', '') as assigned_to_user_id,
         COALESCE(a.assigned_to_employee_id::text, pad.assigned_to_employee_id::text, '') as assigned_to_employee_id,
         COALESCE(a.assigned_by_user_id::text, '') as assigned_by_user_id,
-        COALESCE(a.assigned_by_employee_id::text, '') as assigned_by_employee_id
+        COALESCE(a.assigned_by_employee_id::text, '') as assigned_by_employee_id${curableColumnsSQL}
         FROM applications a
         ${countSearchJoinSQL}
         LEFT JOIN products p ON p.id = a.product_id
@@ -2984,6 +3014,7 @@ const listApplications = async (req, res, next) => {
     const [listResult, statusResult, countResult] = await Promise.all([listTask, statusTask, countTask]);
 
     const rows = listResult.rows;
+    if (isCurableOperatorUser) rows.forEach((r) => { delete r.curable_queue_code; }); // filter key only
     // SBI bank-dump data is internal: never sent to external partners.
     if (userRole === 'PARTNER') rows.forEach((r) => { delete r.sbi_dump; delete r.axis_dump; });
     const statusCountsRows = statusResult.rows;
@@ -4672,17 +4703,6 @@ const importApplications = async (req, res, next) => {
 const KYC_EXPORT_STAGE_KEYS = ['pendingforbiokyc', 'pendingforvkycsvkyc', 'emailval'];
 
 // ── Curable Operator export (Physical / Digital; Email Curable codes are Digital) ──
-const CURABLE_EXPORT_HDFC_BANK_ID = 'f0b5742d-f04d-4a91-b162-6009ddf6e345';
-const CURABLE_EXPORT_TATA_BANK_ID = '1eacfa67-1187-48c7-adde-8a6edcfe9969';
-// Code key: upper case, leading zeros removed, so Excel-trimmed "6A" / "08" match "06A" / "8".
-const curableCodeKey = (code) => String(code ?? '').trim().toUpperCase().replace(/^0+/, '');
-// The system curable code lists (constants/hdfcDeclineCodes.js): 27 Physical, 25 Digital.
-const CURABLE_EXPORT_CODE_KEYS = {
-  PHYSICAL_CURABLE: HDFC_DECLINE_CODES.filter(c => c.designation === CURING_DESIGNATIONS.PHYSICAL_CURABLE).map(c => curableCodeKey(c.code)),
-  DIGITAL_CURABLE: HDFC_DECLINE_CODES.filter(c => c.designation === CURING_DESIGNATIONS.DIGITAL_CURABLE).map(c => curableCodeKey(c.code))
-};
-// Approved states (lower case, spaces as underscores) never exported to curable operators.
-const CURABLE_EXPORT_APPROVED_STATES = ['approve', 'approved', 'super_admin_approved', 'sanctioned', 'disbursed', 'commission_released', 'commission_received'];
 const CURABLE_EXPORT_DESIGNATIONS = {
   PHYSICAL_CURABLE: ['PHYSICAL CURABLE', 'PHYSICAL_CURABLE', 'PHYSICAL CURABLE OPERATOR', 'PHYSICAL_CURABLE_OPERATOR'],
   DIGITAL_CURABLE: ['DIGITAL CURABLE', 'DIGITAL_CURABLE', 'DIGITAL CURABLE OPERATOR', 'DIGITAL_CURABLE_OPERATOR',
@@ -4693,10 +4713,6 @@ const getCurableExportTeam = (role, designation) => Object.keys(CURABLE_EXPORT_D
   CURABLE_EXPORT_DESIGNATIONS[team].includes(String(designation || '').toUpperCase()) ||
   CURABLE_EXPORT_DESIGNATIONS[team].includes(String(role || '').toUpperCase())
 ) || null;
-/** SQL: a decline code column, trimmed and upper case; empty / NA / N/A / NONE / NULL → NULL. */
-const curableExportCodeSql = (col) =>
-  `(CASE WHEN UPPER(TRIM(COALESCE(${col}, ''))) IN ('', 'NA', 'N/A', 'NONE', 'NULL') THEN NULL ELSE UPPER(TRIM(${col})) END)`;
-
 const exportApplicationsCSV = async (req, res, next) => {
   try {
     const userRole = (req.user?.role || req.user?.user_role || '').toUpperCase();
@@ -4713,6 +4729,9 @@ const exportApplicationsCSV = async (req, res, next) => {
     const isPartnerOrTeam = ['PARTNER', 'TEAM_MEMBER'].includes(userRole);
     const validPartnerId = isUuid(partnerId) ? partnerId : null;
     const validUserId = isUuid(userId) ? userId : null;
+
+    // Curable operators export exactly their panel's queue (own designation only, never a query parameter)
+    const curableExportTeam = getCurableExportTeam(userRole, userDesignation);
 
     let whereClause = '';
     const params = [validPartnerId, validUserId];
@@ -4733,7 +4752,7 @@ const exportApplicationsCSV = async (req, res, next) => {
           )
         )
       `;
-    } else if (userRole !== 'SUPER_ADMIN' && userId) {
+    } else if (userRole !== 'SUPER_ADMIN' && userId && !curableExportTeam) {
       const { rows: abRows } = await query(`
         SELECT aba.bank_id, COALESCE(aba.category, 'credit_card') as category, b.short_code, b.name 
         FROM admin_bank_assignments aba
@@ -4806,22 +4825,36 @@ const exportApplicationsCSV = async (req, res, next) => {
       whereClause = whereClause ? `${whereClause} AND ${kycStageExportFilter}` : `WHERE ${kycStageExportFilter}`;
     }
 
-    // Curable Operator export (Physical / Digital; Email Curable = Digital): only HDFC (not Tata) rows
-    // that are not approved and whose DECLINE_CODE is one of the team's system curable codes
-    // (export only — the on-screen curable lists keep their own rules). Own designation only;
-    // a curing_designation query parameter cannot widen or switch the team.
-    const curableExportTeam = getCurableExportTeam(userRole, userDesignation);
+    // Same rows as the Physical / Digital Curable panel (Email Curable = Digital): the queue rule runs on
+    // the same columns as listApplications.
+    let curableAppIdSQL = '';
+    let curableLeadIdSQL = '';
     if (curableExportTeam) {
-      const teamCodeKeys = CURABLE_EXPORT_CODE_KEYS[curableExportTeam];
-      const codeKeySQL = `REGEXP_REPLACE(combined.curable_export_decline_code, '^0+', '')`;
-      const approvedSQL = (expr) => `REPLACE(LOWER(TRIM(COALESCE(${expr}, ''))), ' ', '_') IN (${CURABLE_EXPORT_APPROVED_STATES.map(s => `'${s}'`).join(', ')})`;
-      const curableExportFilter = `(
-        combined.curable_export_decline_code IS NOT NULL
-        AND ${codeKeySQL} IN (${teamCodeKeys.map(k => `'${k}'`).join(', ')})
-        AND NOT (${approvedSQL('combined.status')} OR ${approvedSQL('combined.final_status')} OR ${approvedSQL('combined.final_card_approve_status')})
-        AND (combined.bank_id = '${CURABLE_EXPORT_HDFC_BANK_ID}'::uuid OR LOWER(COALESCE(combined.bank_name, '')) LIKE '%hdfc%')
-        AND LOWER(COALESCE(combined.bank_name, '')) NOT LIKE '%tata%'
-        AND combined.bank_id IS DISTINCT FROM '${CURABLE_EXPORT_TATA_BANK_ID}'::uuid
+      curableAppIdSQL = `,
+          a.id as curable_app_id`;
+      curableLeadIdSQL = `,
+          NULL::uuid as curable_app_id`;
+      const curableExportFilter = `combined.curable_app_id IN (
+        SELECT combined.id FROM (
+          SELECT a.id, a.status::text as status, p.name as product_name,
+            COALESCE(NULLIF(a.final_status, ''), NULLIF(pad.final_status, '')) as final_status,
+            CASE WHEN LOWER(TRIM(COALESCE(pad.final_status, ''))) NOT IN ('', 'none', 'na', 'n/a', 'null') THEN pad.final_status WHEN LOWER(TRIM(COALESCE(a.final_status, ''))) NOT IN ('', 'none', 'na', 'n/a', 'null') THEN a.final_status ELSE '' END as final_card_approve_status,
+            COALESCE(NULLIF(a.bank_current_lead_status, ''), NULLIF(pad.bank_current_lead_status, ''), 'None') as bank_current_lead_status,
+            COALESCE(NULLIF(a.decline_code, ''), NULLIF(pad.decline_code, '')) as decline_code,
+            COALESCE(NULLIF(a.primary_decline_code, ''), NULLIF(pad.primary_decline_code, ''), NULLIF(a.decline_code, ''), NULLIF(pad.decline_code, '')) as primary_decline_code,
+            COALESCE(NULLIF(a.secondary_decline_code, ''), NULLIF(pad.secondary_decline_code, '')) as secondary_decline_code,
+            COALESCE(NULLIF(a.metadata->>'category', ''), p.category::text) as category,
+            COALESCE(p.sub_category, (a.metadata->>'product_type')) as sub_category,
+            COALESCE(a.bank_id, p.bank_id) as bank_id,
+            COALESCE(NULLIF(b.name, ''), NULLIF(a.metadata->>'bank_name', ''), NULLIF(a.metadata->>'bankName', '')) as bank_name,
+            COALESCE(NULLIF(b.short_code, ''), NULLIF(a.metadata->>'bank_code', ''), NULLIF(a.metadata->>'bankCode', '')) as bank_code,
+            ${CURABLE_QUEUE_CODE_SQL} as curable_queue_code
+          FROM applications a
+          LEFT JOIN physical_application_details pad ON pad.application_id = a.id
+          LEFT JOIN products p ON p.id = a.product_id
+          LEFT JOIN banks b ON b.id = COALESCE(a.bank_id, p.bank_id)
+        ) combined
+        WHERE 1=1${buildCurableQueueFilterSQL(curableExportTeam)}
       )`;
       whereClause = whereClause ? `${whereClause} AND ${curableExportFilter}` : `WHERE ${curableExportFilter}`;
     }
@@ -4896,10 +4929,7 @@ const exportApplicationsCSV = async (req, res, next) => {
           a.submitted_by,
           -- CURRENT STAGE (HDFC dump current_stage, else Final form in_process_stage), letters/digits only.
           -- Filter key for the KYC Operator export; not a CSV column.
-          regexp_replace(LOWER(TRIM(COALESCE(NULLIF(to_jsonb(a)->>'current_stage', ''), NULLIF(to_jsonb(a)->>'in_process_stage', ''), NULLIF(to_jsonb(pad)->>'in_process_stage', ''), ''))), '[^a-z0-9]', '', 'g') as kyc_current_stage_key,
-          -- DECLINE_CODE (HDFC dump / Final form decline_code, never primary_decline_code), upper case;
-          -- NA / N/A / NONE count as empty. Filter key for the Curable Operator export; not a CSV column.
-          COALESCE(${curableExportCodeSql('a.decline_code')}, ${curableExportCodeSql('pad.decline_code')}) as curable_export_decline_code
+          regexp_replace(LOWER(TRIM(COALESCE(NULLIF(to_jsonb(a)->>'current_stage', ''), NULLIF(to_jsonb(a)->>'in_process_stage', ''), NULLIF(to_jsonb(pad)->>'in_process_stage', ''), ''))), '[^a-z0-9]', '', 'g') as kyc_current_stage_key${curableAppIdSQL}
         FROM applications a
         LEFT JOIN leads l ON l.id = a.lead_id
         LEFT JOIN customers c ON c.id = a.customer_id
@@ -4970,8 +5000,7 @@ const exportApplicationsCSV = async (req, res, next) => {
           l.created_at,
           l.partner_id,
           COALESCE(l.created_by, c.created_by) as submitted_by,
-          NULL::text as kyc_current_stage_key,
-          NULL::text as curable_export_decline_code
+          NULL::text as kyc_current_stage_key${curableLeadIdSQL}
         FROM leads l
         LEFT JOIN customers c ON c.id = l.customer_id OR (l.customer_id IS NULL AND c.mobile = l.mobile)
         LEFT JOIN products p ON p.id = l.product_id
@@ -4983,7 +5012,7 @@ const exportApplicationsCSV = async (req, res, next) => {
       ${whereClause}
       ORDER BY combined.created_at DESC
       LIMIT 10000
-    `, params);
+    `, curableExportTeam ? [] : params); // the curable query has no $1 / $2: Postgres rejects unused parameters
 
     const isAuthorizedForOpCodesAndReQd = ['SUPER_ADMIN', 'ADMIN', 'OPERATIONAL_HEAD', 'OPERATIONAL HEAD', 'OPERATIONS_HEAD', 'OPERATIONS HEAD', 'ADMINISTRATIVE_OPERATOR', 'ADMINISTRATIVE OPERATOR'].includes(userRole) || ['ADMINISTRATIVE OPERATOR', 'ADMINISTRATIVE_OPERATOR', 'OPERATIONAL HEAD', 'OPERATIONAL_HEAD'].includes(userDesignation);
 
@@ -5617,6 +5646,18 @@ const updateApplicationDetails = async (req, res, next) => {
     let derivedCuringDesignation = undefined;
     let derivedDeclineDesc = effectiveDeclineDescInput;
 
+    // A form must not replace the bank dump's decline code with "None" or an older primary code.
+    let storedDeclineCode = null;
+    if (!isLeadOnly && (effectiveDeclineCode !== undefined || effectiveSecondaryDeclineCode !== undefined)) {
+      const { rows: [padCodes] } = await client.query(`SELECT to_jsonb(pad) AS j FROM physical_application_details pad WHERE pad.application_id = $1 LIMIT 1`, [app.id]);
+      storedDeclineCode = realDeclineCode(app.decline_code) || realDeclineCode(padCodes?.j?.decline_code);
+      const protectedCode = getProtectedDeclineCode(effectiveDeclineCode, { ...app, bank_id: effectiveBankId }, padCodes?.j);
+      if (protectedCode) {
+        effectiveDeclineCode = protectedCode;
+        derivedDeclineDesc = realDeclineCode(getHdfcDeclineCodeInfo(protectedCode)?.type) || realDeclineCode(app.decline_description) || undefined;
+      }
+    }
+
     if (effectiveDeclineCode) {
       if (String(effectiveDeclineCode).trim().toUpperCase() === 'NONE') {
         effectiveDeclineCode = 'None';
@@ -5627,12 +5668,15 @@ const updateApplicationDetails = async (req, res, next) => {
           return error(res, 'Please select a valid Primary decline code (such as CIBIL decline or an HDFC decline code) when marking final approval status as Decline for HDFC Credit Card.', 400);
         }
       } else {
-        const declineInfo = getHdfcDeclineCodeInfo(effectiveDeclineCode);
+        // Excel-trimmed bank codes ("6A") resolve to the system code ("06A")
+        const declineInfo = getHdfcDeclineCodeInfo(effectiveDeclineCode)
+          || getHdfcDeclineCodeInfo(HDFC_DECLINE_CODES.find(c => declineCodeKey(c.code) === declineCodeKey(effectiveDeclineCode))?.code);
         if (declineInfo) {
           effectiveDeclineCode = declineInfo.code;
           derivedCuringDesignation = declineInfo.designation;
           derivedDeclineDesc = derivedDeclineDesc || declineInfo.description || declineInfo.type;
-        } else if (isHdfcCC) {
+        } else if (isHdfcCC && declineCodeKey(effectiveDeclineCode) !== declineCodeKey(storedDeclineCode)) {
+          // An unchanged bank code outside the system list is kept as it is
           await client.query('ROLLBACK');
           return error(res, `Invalid HDFC Primary decline code: "${effectiveDeclineCode}". Please select a valid decline code from the list.`, 400);
         }
@@ -7506,6 +7550,16 @@ const updateRemarkOperatorApplication = async (req, res, next) => {
       return notFound(res, 'Application not found');
     }
 
+    // Keep the bank dump's decline code when the form sends "None" or an older primary code
+    if (remarkDeclineCode) {
+      const { rows: [padCodes] } = await client.query(`SELECT to_jsonb(pad) AS j FROM physical_application_details pad WHERE pad.application_id = $1 LIMIT 1`, [app.id]);
+      if (getProtectedDeclineCode(remarkDeclineCode, app, padCodes?.j)) {
+        remarkDeclineCode = null;
+        remarkDeclineDesc = null;
+        remarkCuringDesig = null;
+      }
+    }
+
     const userRole = (req.user?.role || '').toUpperCase();
     const userDesignation = (req.user?.designation || '').toUpperCase();
     const isQuerableOperator = ['QUERABLE OPERATOR', 'QUERABLE_OPERATOR', 'QUERYABLE OPERATOR', 'QUERYABLE_OPERATOR'].includes(userDesignation) || ['QUERABLE OPERATOR', 'QUERABLE_OPERATOR', 'QUERYABLE OPERATOR', 'QUERYABLE_OPERATOR'].includes(userRole);
@@ -7596,20 +7650,20 @@ const updateRemarkOperatorApplication = async (req, res, next) => {
         // Routed by decline code or curing designation
         const teamCodes = HDFC_DECLINE_CODES
           .filter(c => c.designation === CURING_DESIGNATIONS[resolvedCurableTeamForUpdate])
-          .map(c => c.code.toUpperCase());
+          .map(c => declineCodeKey(c.code));
         const teamTypes = HDFC_DECLINE_CODES
           .filter(c => c.designation === CURING_DESIGNATIONS[resolvedCurableTeamForUpdate])
           .map(c => c.type.toUpperCase());
         const otherTeamsCodes = HDFC_DECLINE_CODES
           .filter(c => c.designation !== CURING_DESIGNATIONS[resolvedCurableTeamForUpdate])
-          .map(c => c.code.toUpperCase());
+          .map(c => declineCodeKey(c.code));
         const otherTeamsTypes = HDFC_DECLINE_CODES
           .filter(c => c.designation !== CURING_DESIGNATIONS[resolvedCurableTeamForUpdate])
           .map(c => c.type.toUpperCase());
         const allowedDesigForUpdate = resolvedCurableTeamForUpdate === 'DIGITAL_CURABLE'
           ? ['DIGITAL_CURABLE', 'DIGITAL_CURABLE_OPERATOR', 'EMAIL_CURABLE', 'EMAIL_CURABLE_OPERATOR']
           : [resolvedCurableTeamForUpdate, `${resolvedCurableTeamForUpdate}_OPERATOR`];
-        const normalizeDeclineCode = (v) => String(v || '').trim().toUpperCase().replace(/[^A-Z0-9].*$/, '');
+        const normalizeDeclineCode = (v) => declineCodeKey(v).replace(/[^A-Z0-9].*$/, '');
 
         // Decline codes can live on applications or physical_application_details (same fallback as the list query)
         let curablePad = null;
@@ -7625,14 +7679,17 @@ const updateRemarkOperatorApplication = async (req, res, next) => {
           await client.query('ROLLBACK TO SAVEPOINT curable_guard_sp');
           await client.query('RELEASE SAVEPOINT curable_guard_sp');
         }
-        const appPrimaryDeclineCode = normalizeDeclineCode(app.primary_decline_code || app.decline_code || curablePad?.primary_decline_code || curablePad?.decline_code);
+        // Same code as the curable queue: a real decline_code (bank dump) wins over an older primary_decline_code
+        const queueCode = [app.decline_code, curablePad?.decline_code, app.primary_decline_code, curablePad?.primary_decline_code].map(realDeclineCode).find(Boolean) || '';
+        const isStoredNone = !queueCode && [app.primary_decline_code, app.decline_code, curablePad?.primary_decline_code, curablePad?.decline_code].some(v => String(v || '').trim().toUpperCase() === 'NONE');
+        const appPrimaryDeclineCode = normalizeDeclineCode(queueCode);
         const appSecondaryDeclineCode = normalizeDeclineCode(app.secondary_decline_code || curablePad?.secondary_decline_code);
-        const rawPrimary = String(app.primary_decline_code || app.decline_code || curablePad?.primary_decline_code || curablePad?.decline_code || '').trim().toUpperCase();
+        const rawPrimary = queueCode.toUpperCase();
         const rawSecondary = String(app.secondary_decline_code || curablePad?.secondary_decline_code || '').trim().toUpperCase();
         const rawCuringDesig = String(app.primary_curing_designation || app.curing_designation || curablePad?.primary_curing_designation || curablePad?.curing_designation || '').trim().toUpperCase().replace(/ /g, '_');
         const rawSecondaryCuringDesig = String(app.secondary_curing_designation || curablePad?.secondary_curing_designation || '').trim().toUpperCase().replace(/ /g, '_');
 
-        if (rawPrimary === 'CIBIL DECLINE' || rawPrimary === 'NONE') {
+        if (rawPrimary === 'CIBIL DECLINE') {
           await client.query('ROLLBACK');
           return forbidden(res, 'Curable Operators cannot access non-curable or CIBIL decline applications.');
         }
@@ -7646,7 +7703,7 @@ const updateRemarkOperatorApplication = async (req, res, next) => {
         } else if (!isPrimaryOtherMatch) {
           if (teamCodes.includes(appSecondaryDeclineCode) || teamTypes.includes(rawSecondary)) {
             isMatch = true;
-          } else if (allowedDesigForUpdate.includes(rawCuringDesig) || allowedDesigForUpdate.includes(rawSecondaryCuringDesig)) {
+          } else if (!isStoredNone && (allowedDesigForUpdate.includes(rawCuringDesig) || allowedDesigForUpdate.includes(rawSecondaryCuringDesig))) {
             isMatch = true;
           }
         }

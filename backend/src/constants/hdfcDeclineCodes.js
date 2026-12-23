@@ -135,7 +135,45 @@ function getHdfcDeclineCodeInfo(code) {
   return HDFC_DECLINE_CODES_MAP[norm] || null;
 }
 
+/** Trimmed decline code, or null for the "no code" values (empty / None / NA / N/A / NULL). */
+function realDeclineCode(code) {
+  const s = String(code ?? '').trim();
+  return ['', 'NONE', 'NA', 'N/A', 'NULL'].includes(s.toUpperCase()) ? null : s;
+}
+
+/** Match key: upper case, leading zeros removed, so Excel-trimmed "6A" / "08" match "06A" / "8". */
+function declineCodeKey(code) {
+  return String(code ?? '').trim().toUpperCase().replace(/^0+/, '');
+}
+
+const HDFC_DUMP_ONLY_COLUMNS = ['current_stage', 'final_decision_date', 'decision_month', 'dap_final_flag', 'idcom_status'];
+
+/**
+ * Stored HDFC decline code that a form save must keep, or null when the submitted value may be saved.
+ * The bank dump writes decline_code; a form opened on an older primary_decline_code sends back that
+ * old value (or "None"), which must not replace the bank's code.
+ * @param {*} submitted  decline code sent by the form
+ * @param {object} app   applications row
+ * @param {object} [pad] physical_application_details row
+ */
+function getProtectedDeclineCode(submitted, app, pad) {
+  const fromDump = HDFC_DUMP_ONLY_COLUMNS.some(col => app?.[col]);
+  if (!fromDump && app?.bank_id !== 'f0b5742d-f04d-4a91-b162-6009ddf6e345') return null;
+  const stored = realDeclineCode(app?.decline_code) || realDeclineCode(pad?.decline_code);
+  if (!stored) return null;
+  const storedPrimary = realDeclineCode(app?.primary_decline_code) || realDeclineCode(pad?.primary_decline_code);
+  const value = realDeclineCode(submitted);
+  if (!value) return fromDump || !storedPrimary ? stored : null;
+  const isStaleEcho = storedPrimary
+    && declineCodeKey(value) === declineCodeKey(storedPrimary)
+    && declineCodeKey(storedPrimary) !== declineCodeKey(stored);
+  return isStaleEcho ? stored : null;
+}
+
 module.exports = {
+  realDeclineCode,
+  declineCodeKey,
+  getProtectedDeclineCode,
   CURING_DESIGNATIONS,
   CURING_DESIGNATION_LABELS,
   HDFC_DECLINE_CODES,

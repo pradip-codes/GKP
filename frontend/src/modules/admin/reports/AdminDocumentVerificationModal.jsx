@@ -534,7 +534,10 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
   const [cardActivationStage, setCardActivationStage] = useState(sanitizeVal(application?.card_activation_stage) || sanitizeVal(application?.physical_details?.card_activation_stage) || 'None');
   const [vkycCallingRemark, setVkycCallingRemark] = useState(sanitizeVal(application?.vkyc_calling_remark) || sanitizeVal(application?.physical_details?.vkyc_calling_remark) || '');
   const [callingStageRemark, setCallingStageRemark] = useState(sanitizeVal(application?.calling_stage_remark) || sanitizeVal(application?.physical_details?.calling_stage_remark) || '');
-  const initialPrimaryDecline = sanitizeVal(application?.primary_decline_code) || sanitizeVal(application?.physical_details?.primary_decline_code) || sanitizeVal(application?.decline_code) || sanitizeVal(application?.physical_details?.decline_code) || (isHdfcCcApp ? 'None' : '');
+  // Curable operators: the bank dump's decline_code wins over an older / "None" primary code (same rule as their queue)
+  const curableQueueCode = (app, pd) => (!isCurableOperator ? '' : [app?.decline_code, pd?.decline_code, app?.primary_decline_code, pd?.primary_decline_code]
+    .find(v => !['', 'NONE', 'NA', 'N/A', 'NULL'].includes(String(v ?? '').trim().toUpperCase())) || '');
+  const initialPrimaryDecline = curableQueueCode(application, application?.physical_details) || sanitizeVal(application?.primary_decline_code) || sanitizeVal(application?.physical_details?.primary_decline_code) || sanitizeVal(application?.decline_code) || sanitizeVal(application?.physical_details?.decline_code) || (isHdfcCcApp ? 'None' : '');
   const initialSecondaryDecline = sanitizeVal(application?.secondary_decline_code) || sanitizeVal(application?.physical_details?.secondary_decline_code) || 'None';
   const [primaryDeclineCode, setPrimaryDeclineCode] = useState(initialPrimaryDecline);
   const [secondaryDeclineCode, setSecondaryDeclineCode] = useState(initialSecondaryDecline);
@@ -886,7 +889,7 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
         setCardActivationStage(sanitizeVal(app.card_activation_stage) || sanitizeVal(pd.card_activation_stage) || 'None');
         setVkycCallingRemark(sanitizeVal(app.vkyc_calling_remark) || sanitizeVal(pd.vkyc_calling_remark) || '');
         setCallingStageRemark(sanitizeVal(app.calling_stage_remark) || sanitizeVal(pd.calling_stage_remark) || '');
-        const fetchedPrimaryDecline = sanitizeVal(app.primary_decline_code) || sanitizeVal(pd.primary_decline_code) || sanitizeVal(app.decline_code) || sanitizeVal(pd.decline_code) || (isHdfcCcApp ? 'None' : '');
+        const fetchedPrimaryDecline = curableQueueCode(app, pd) || sanitizeVal(app.primary_decline_code) || sanitizeVal(pd.primary_decline_code) || sanitizeVal(app.decline_code) || sanitizeVal(pd.decline_code) || (isHdfcCcApp ? 'None' : '');
         const fetchedSecondaryDecline = sanitizeVal(app.secondary_decline_code) || sanitizeVal(pd.secondary_decline_code) || 'None';
         setPrimaryDeclineCode(fetchedPrimaryDecline);
         setSecondaryDeclineCode(fetchedSecondaryDecline);

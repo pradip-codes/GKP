@@ -3,6 +3,10 @@
  *
  * GET /api/v1/applications/my-performance?range=month&month=YYYY-MM
  * GET /api/v1/applications/my-performance?range=today
+ * Optional &bank_id=<uuid> (bank = COALESCE(products.bank_id, applications.bank_id)) limits
+ * every count, table and the trend to that bank. `banks` lists every active bank (plus any
+ * bank in the period's applications); `bank_wise` covers the employee's applications for the
+ * whole period, ignoring the bank filter, so banks can be compared.
  *
  * Read-only. Counts the logged-in employee's applications for one IST month or for
  * today (IST), using the bank dump values first and the internal status only when
@@ -111,6 +115,7 @@ const PERFORMANCE_SQL = `
     p.name AS product_name,
     COALESCE(NULLIF(a.metadata->>'category', ''), p.category::text) AS category,
     COALESCE(p.sub_category, a.metadata->>'product_type') AS sub_category,
+    COALESCE(p.bank_id, a.bank_id) AS bank_id,
     COALESCE(NULLIF(b.name, ''), NULLIF(a.metadata->>'bank_name', ''), NULLIF(a.metadata->>'bankName', '')) AS bank_name,
     a.status::text AS status,
     COALESCE(NULLIF(r.j->>'process_type', ''), NULLIF(r.j->>'source', ''), 'lead_punching') AS process_by,
@@ -135,7 +140,7 @@ const PERFORMANCE_SQL = `
   LEFT JOIN leads l ON l.id = a.lead_id
   LEFT JOIN customers c ON c.id = a.customer_id
   LEFT JOIN products p ON p.id = a.product_id
-  LEFT JOIN banks b ON b.id = COALESCE(a.bank_id, p.bank_id)
+  LEFT JOIN banks b ON b.id = COALESCE(p.bank_id, a.bank_id)
   CROSS JOIN LATERAL (SELECT to_jsonb(a) AS j, to_jsonb(pad) AS pj) r
   CROSS JOIN LATERAL (
     SELECT
@@ -222,6 +227,38 @@ const resolveRange = (req) => {
   return { range: 'month', month, fromDate: `${month}-01`, toDate: `${month}-${String(lastDay).padStart(2, '0')}` };
 };
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// Optional ?bank_id=<uuid>: '' / 'all' mean every bank.
+const resolveBankFilter = (req) => {
+  const raw = String(req.query.bank_id || '').trim();
+  if (!raw || raw.toLowerCase() === 'all') return { bankId: null };
+  if (!UUID_RE.test(raw)) return { invalid: 'bank_id must be a bank UUID.' };
+  return { bankId: raw.toLowerCase() };
+};
+
+// Bank-wise totals over every application of the period (never bank-filtered), so the
+// employee can compare banks. Applications without a resolvable bank form one "No bank" row.
+const buildBankWise = (rows) => {
+  const byBank = new Map();
+  rows.forEach((row) => {
+    const bankId = row.bank_id ? String(row.bank_id).toLowerCase() : null;
+    const key = bankId || 'none';
+    if (!byBank.has(key)) {
+      byBank.set(key, {
+        bank_id: bankId,
+        bank_name: bankId ? (row.bank_name || 'Unknown bank') : 'No bank',
+        total: 0, approved: 0, pending: 0, rejected: 0
+      });
+    }
+    const entry = byBank.get(key);
+    entry.total += 1;
+    if (entry[row.final_bucket] !== undefined) entry[row.final_bucket] += 1;
+  });
+  return Array.from(byBank.values()).sort((x, y) =>
+    (y.total - x.total) || String(x.bank_name).localeCompare(String(y.bank_name)));
+};
+
 const getMyPerformance = async (req, res, next) => {
   try {
     const userId = req.user?.id;
@@ -229,9 +266,28 @@ const getMyPerformance = async (req, res, next) => {
 
     const period = resolveRange(req);
     if (period.invalid) return error(res, period.invalid, 400);
+    const bankFilter = resolveBankFilter(req);
+    if (bankFilter.invalid) return error(res, bankFilter.invalid, 400);
 
     const { rows: [partner] } = await query('SELECT id FROM partner_profiles WHERE user_id = $1 LIMIT 1', [userId]);
-    const { rows } = await query(PERFORMANCE_SQL, [userId, partner?.id || null, period.fromDate, period.toDate]);
+    const { rows: periodRows } = await query(PERFORMANCE_SQL, [userId, partner?.id || null, period.fromDate, period.toDate]);
+
+    // Dropdown: every active bank, plus any (possibly inactive) bank in the employee's
+    // applications for the period, sorted by name. Bank-wise: the employee's applications only.
+    const bankWise = buildBankWise(periodRows);
+    const { rows: activeBanks } = await query(
+      `SELECT id, name FROM banks WHERE COALESCE(is_active, true) = true AND NULLIF(TRIM(name), '') IS NOT NULL`
+    );
+    const bankMap = new Map();
+    activeBanks.forEach((b) => bankMap.set(String(b.id).toLowerCase(), { id: String(b.id).toLowerCase(), name: b.name }));
+    bankWise
+      .filter((b) => b.bank_id && !bankMap.has(b.bank_id))
+      .forEach((b) => bankMap.set(b.bank_id, { id: b.bank_id, name: b.bank_name }));
+    const banks = Array.from(bankMap.values())
+      .sort((x, y) => String(x.name).localeCompare(String(y.name)));
+    const rows = bankFilter.bankId
+      ? periodRows.filter((row) => row.bank_id && String(row.bank_id).toLowerCase() === bankFilter.bankId)
+      : periodRows;
 
     const status = { approved: 0, pending: 0, rejected: 0 };
     const kyc = { approved: 0, pending: 0, rejected: 0, not_available: 0 };
@@ -264,6 +320,7 @@ const getMyPerformance = async (req, res, next) => {
         app_number: row.app_number,
         customer_name: row.customer_name,
         product_name: row.product_name,
+        bank_id: row.bank_id || null,
         bank_name: row.bank_name,
         status: row.status,
         final_decision: row.final_decision,
@@ -279,6 +336,11 @@ const getMyPerformance = async (req, res, next) => {
       from_date: period.fromDate,
       to_date: period.toDate,
       timezone: IST,
+      bank_id: bankFilter.bankId,
+      // Dropdown options: all active banks merged with banks in this period's applications.
+      banks,
+      // Per-bank Total / Approved / Pending / Rejected for the whole period (not bank-filtered).
+      bank_wise: bankWise,
       total: rows.length,
       status,
       // Same per-row group as `status`; "rejected" is shown as "Declined" on this card.
