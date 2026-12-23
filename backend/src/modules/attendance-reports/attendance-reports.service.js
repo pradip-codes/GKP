@@ -4,7 +4,7 @@ const security = require('../auth/security.service');
 const ExcelJS = require('exceljs');
 const { awaitingFreshCheckInSql } = require('../../utils/helpers/attendanceSql');
 
-// Most rows in one export file; the on-screen total can only differ beyond this
+// Most rows in one export file; a larger range is refused with a clear message
 const EXPORT_MAX_ROWS = 50000;
 
 /**
@@ -40,7 +40,7 @@ const formatDurationDisplay = (durationMinutes) => {
  * Sanitize text fields against CSV formula injection
  */
 const sanitizeCsvField = (val) => {
-  if (typeof val !== 'string') return val;
+  if (typeof val !== 'string' || val === '-') return val;
   const trimmed = val.trim();
   if (/^[=+\-@\t\r]/.test(trimmed)) {
     return `'${val}`;
@@ -71,8 +71,9 @@ const formatKolkataTime = (isoString) => {
  * Shared CTE builder for active-employee attendance reports & exports.
  * Synthesizes ABSENT rows for past working dates (Mon-Sat, >= joining_date, < kolkataToday)
  * where an ACTIVE employee has no attendance record, and computes daily Active/Present/Absent counts.
+ * includeDaysOff also returns WEEKEND / HOLIDAY rows (used by the export only).
  */
-function buildAttendanceReportCte({ validStartDate, validEndDate, kolkataToday, search, department, status, source, employeeId }) {
+function buildAttendanceReportCte({ validStartDate, validEndDate, kolkataToday, search, department, status, source, employeeId, includeDaysOff = false }) {
   const params = [validStartDate, validEndDate, kolkataToday];
   let paramIdx = 4;
 
@@ -94,12 +95,7 @@ function buildAttendanceReportCte({ validStartDate, validEndDate, kolkataToday, 
   }
 
   if (employeeId && employeeId.trim()) {
-    const isEmpUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(employeeId.trim());
-    if (isEmpUuid) {
-      empFilter += ` AND (e.id = $${paramIdx} OR e.employee_id = $${paramIdx} OR e.user_id = $${paramIdx})`;
-    } else {
-      empFilter += ` AND (e.employee_id = $${paramIdx} OR e.mobile_number = $${paramIdx})`;
-    }
+    empFilter += ` AND (e.id::text = $${paramIdx} OR e.employee_id = $${paramIdx} OR e.user_id::text = $${paramIdx} OR e.mobile_number = $${paramIdx})`;
     params.push(employeeId.trim());
     paramIdx++;
   }
@@ -127,6 +123,30 @@ function buildAttendanceReportCte({ validStartDate, validEndDate, kolkataToday, 
     paramIdx++;
   }
 
+  const isWorkingDaySql = `COALESCE(((pol.schedule_config -> TRIM(LOWER(TO_CHAR(wd.dt, 'Day')))) ->> 'is_working')::boolean, EXTRACT(DOW FROM wd.dt) <> 0) = TRUE`;
+  const isHolidaySql = `EXISTS (
+              SELECT 1 FROM admin_working_hour_holidays h
+              WHERE h.is_active = TRUE
+                AND h.holiday_date = wd.dt
+                AND (
+                  (h.scope_type = 'USER' AND h.user_id = e.user_id)
+                  OR (h.scope_type = 'DESIGNATION' AND e.designation = ANY(h.designations))
+                  OR (h.scope_type = 'ROLE' AND e.user_role = ANY(h.roles))
+                  OR h.scope_type = 'GLOBAL'
+                )
+            )`;
+  const missingStatusSql = includeDaysOff
+    ? `CASE WHEN ${isHolidaySql} THEN 'HOLIDAY' WHEN NOT (${isWorkingDaySql}) THEN 'WEEKEND' ELSE 'ABSENT' END`
+    : `'ABSENT'`;
+  // Today without a record is not final yet, so it is never listed as absent
+  const missingRowSql = includeDaysOff
+    ? `(wd.dt < $3::date OR NOT (${isWorkingDaySql}) OR ${isHolidaySql})`
+    : `(
+            wd.dt < $3::date
+            AND ${isWorkingDaySql}
+            AND NOT ${isHolidaySql}
+          )`;
+
   const cte = `
     WITH deduped_active_employees AS (
       SELECT DISTINCT ON (
@@ -149,6 +169,7 @@ function buildAttendanceReportCte({ validStartDate, validEndDate, kolkataToday, 
         e.designation,
         UPPER(COALESCE(u.role::text, 'EMPLOYEE')) AS user_role,
         e.work_location,
+        COALESCE(NULLIF(TRIM(e.branch_office), ''), NULLIF(TRIM(u.branch_office), '')) AS branch_office,
         e.joining_date,
         COALESCE(
           NULLIF(CASE WHEN LENGTH(REGEXP_REPLACE(COALESCE(u.mobile, e.mobile_number, ''), '[^0-9]', '', 'g')) >= 10
@@ -222,6 +243,7 @@ function buildAttendanceReportCte({ validStartDate, validEndDate, kolkataToday, 
         e.department,
         e.designation,
         e.work_location,
+        e.branch_office,
         att.check_in_time,
         att.check_out_time,
         CASE
@@ -229,8 +251,8 @@ function buildAttendanceReportCte({ validStartDate, validEndDate, kolkataToday, 
           THEN ROUND(EXTRACT(EPOCH FROM (att.check_out_time - att.check_in_time)) / 60)::INT
           ELSE NULL
         END AS duration_minutes,
-        COALESCE(att.status, 'ABSENT') AS status,
-        COALESCE(att.status, 'ABSENT') AS attendance_status,
+        COALESCE(att.status, ${missingStatusSql}) AS status,
+        COALESCE(att.status, ${missingStatusSql}) AS attendance_status,
         COALESCE(att.attendance_type, 'FULL_TIME') AS attendance_type,
         COALESCE(att.is_re_attendance, FALSE) AS is_re_attendance,
         COALESCE(att.source, CASE WHEN att.id IS NULL THEN 'SYSTEM' ELSE 'WEB' END) AS source,
@@ -270,27 +292,13 @@ function buildAttendanceReportCte({ validStartDate, validEndDate, kolkataToday, 
         AND (e.joining_date IS NULL OR wd.dt >= e.joining_date::date)
         AND (
           att.id IS NOT NULL
-          OR (
-            wd.dt < $3::date
-            AND COALESCE(((pol.schedule_config -> TRIM(LOWER(TO_CHAR(wd.dt, 'Day')))) ->> 'is_working')::boolean, EXTRACT(DOW FROM wd.dt) <> 0) = TRUE
-            AND NOT EXISTS (
-              SELECT 1 FROM admin_working_hour_holidays h
-              WHERE h.is_active = TRUE
-                AND h.holiday_date = wd.dt
-                AND (
-                  (h.scope_type = 'USER' AND h.user_id = e.user_id)
-                  OR (h.scope_type = 'DESIGNATION' AND e.designation = ANY(h.designations))
-                  OR (h.scope_type = 'ROLE' AND e.user_role = ANY(h.roles))
-                  OR h.scope_type = 'GLOBAL'
-                )
-            )
-          )
+          OR ${missingRowSql}
         )
     ),
     daily_counts AS (
       SELECT
         b.attendance_date,
-        COUNT(*)::INT AS total_active_employees,
+        COUNT(*) FILTER (WHERE b.status NOT IN ('WEEKEND', 'HOLIDAY'))::INT AS total_active_employees,
         COUNT(*) FILTER (WHERE b.status IN ('PRESENT', 'LATE', 'HALF_DAY', 'PART_TIME', 'FULL_TIME'))::INT AS present_count,
         COUNT(*) FILTER (WHERE b.status = 'LATE')::INT AS late_count,
         COUNT(*) FILTER (WHERE b.status = 'HALF_DAY')::INT AS half_day_count,
@@ -501,6 +509,211 @@ const getAttendanceReports = async ({
   };
 };
 
+const SOURCE_LABELS = {
+  WEB: 'Employee App',
+  MOBILE: 'Employee App',
+  SUPER_ADMIN_MANUAL: 'Marked by Admin',
+  ADMIN_MANUAL: 'Marked by Admin',
+  SYSTEM: 'No Record (Absent)'
+};
+const DAY_OFF_STATUSES = ['WEEKEND', 'HOLIDAY'];
+
+// Columns of the attendance sheet, the same in CSV and Excel
+const EXPORT_COLUMNS = [
+  { header: 'Employee Name', key: 'employee_name', width: 24 },
+  { header: 'Employee Code', key: 'employee_code', width: 16 },
+  { header: 'Department', key: 'department', width: 20 },
+  { header: 'Branch', key: 'branch', width: 22 },
+  { header: 'Designation', key: 'designation', width: 22 },
+  { header: 'Date (IST)', key: 'date', width: 14 },
+  { header: 'Status', key: 'status', width: 14 },
+  { header: 'Check-In Time', key: 'check_in', width: 15 },
+  { header: 'Check-Out Time', key: 'check_out', width: 15 },
+  { header: 'Working Duration', key: 'duration', width: 17 },
+  { header: 'Source', key: 'source', width: 20 },
+  { header: 'Remarks/Location', key: 'remarks', width: 28 },
+  { header: 'Attendance Type', key: 'attendance_type', width: 16 },
+  { header: 'Face Verification Status', key: 'face_verification', width: 22 },
+  { header: 'Location Verification Status', key: 'location_verification', width: 24 },
+  { header: 'Total Tasks', key: 'total_tasks', width: 13 },
+  { header: 'Completed Tasks', key: 'completed_tasks', width: 15 },
+  { header: 'Pending Tasks', key: 'pending_tasks', width: 14 },
+  { header: 'Extra Tasks', key: 'extra_tasks', width: 13 },
+  { header: 'Carry-Forward Tasks', key: 'carry_forward_tasks', width: 18 },
+  { header: 'Task Completion %', key: 'completion_pct', width: 18 },
+  { header: 'End-of-Day Status', key: 'eod_status', width: 18 },
+  { header: 'Task Titles', key: 'task_titles', width: 40 },
+  { header: 'Daily Active Employees', key: 'daily_active_employees', width: 22 },
+  { header: 'Daily Present', key: 'daily_present_count', width: 15 },
+  { header: 'Daily Absent', key: 'daily_absent_count', width: 15 }
+];
+
+const getExportRemarks = (r) => {
+  if (r.status === 'WEEKEND') return 'Weekly off';
+  if (r.status === 'HOLIDAY') return 'Holiday';
+  if (!r.attendance_id) return 'No attendance record';
+  if (SOURCE_LABELS[r.source] === 'Marked by Admin') return 'Marked by Admin';
+  return r.matched_environment_code || r.work_location || '-';
+};
+
+const toExportRow = (r) => {
+  const hasRecord = Boolean(r.attendance_id);
+  const isDayOff = !hasRecord && DAY_OFF_STATUSES.includes(r.status);
+  // PART_TIME / FULL_TIME saved as a status mean present; the type column carries the difference
+  const isTypeStatus = ['PART_TIME', 'FULL_TIME'].includes(r.status);
+  const totalTasks = r.total_tasks || 0;
+  const completedTasks = r.completed_tasks || 0;
+  const verifiedStatus = r.verification_status === 'VERIFIED' ? 'PASSED' : null;
+  const row = {
+    employee_name: r.employee_name || '-',
+    employee_code: r.employee_code || '-',
+    department: r.department || '-',
+    branch: r.branch_office || '-',
+    designation: r.designation || '-',
+    date: r.attendance_date,
+    status: isTypeStatus ? 'PRESENT' : r.status,
+    check_in: formatKolkataTime(r.check_in_time),
+    check_out: formatKolkataTime(r.check_out_time),
+    duration: formatDurationDisplay(r.duration_minutes) || (r.check_in_time && !r.check_out_time ? 'In Progress' : '-'),
+    source: isDayOff ? '-' : (SOURCE_LABELS[r.source] || r.source || '-'),
+    remarks: getExportRemarks(r),
+    attendance_type: !hasRecord ? '-' : (isTypeStatus ? r.status : r.attendance_type),
+    face_verification: r.face_status || verifiedStatus || r.verification_status || '-',
+    location_verification: r.environment_status || (r.matched_environment_code ? `MATCHED (${r.matched_environment_code})` : (verifiedStatus || '-')),
+    total_tasks: totalTasks,
+    completed_tasks: completedTasks,
+    pending_tasks: Math.max(0, totalTasks - completedTasks),
+    extra_tasks: r.extra_tasks_count || 0,
+    carry_forward_tasks: r.carry_forward_tasks_count || 0,
+    completion_pct: totalTasks > 0 ? `${Math.round((completedTasks / totalTasks) * 100)}%` : '0%',
+    eod_status: r.check_out_time ? 'COMPLETED' : (r.check_in_time ? 'PENDING' : 'NOT_MARKED'),
+    task_titles: r.task_titles || '-',
+    daily_active_employees: r.daily_active_employees ?? 0,
+    daily_present_count: r.daily_present_count ?? 0,
+    daily_absent_count: r.daily_absent_count ?? 0
+  };
+  Object.keys(row).forEach((key) => { row[key] = sanitizeCsvField(row[key]); });
+  return row;
+};
+
+const buildCsvBuffer = (rows) => {
+  const escapeCsv = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+  const lines = [
+    EXPORT_COLUMNS.map((col) => escapeCsv(col.header)).join(','),
+    ...rows.map((row) => EXPORT_COLUMNS.map((col) => escapeCsv(row[col.key])).join(','))
+  ];
+  // UTF-8 BOM so Excel on Windows reads the text correctly
+  return Buffer.from('\uFEFF' + lines.join('\r\n'), 'utf-8');
+};
+
+const addExportSheet = (workbook, name, columns, headerColor) => {
+  const sheet = workbook.addWorksheet(name, { views: [{ state: 'frozen', ySplit: 1 }] });
+  sheet.columns = columns;
+  const header = sheet.getRow(1);
+  header.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+  header.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: headerColor } };
+  header.alignment = { vertical: 'middle', horizontal: 'center' };
+  return sheet;
+};
+
+const toTaskRow = (t) => {
+  const taskType = String(t.task_type || '').toUpperCase();
+  const isExtra = taskType === 'EXTRA';
+  const isCarry = Boolean(t.carried_from_date || Number(t.carry_count) > 0 || taskType === 'CARRY_OVER');
+  return {
+    date: t.task_date,
+    employee_code: sanitizeCsvField(t.employee_code || '-'),
+    employee_name: sanitizeCsvField(t.employee_name || '-'),
+    department: sanitizeCsvField(t.department || '-'),
+    designation: sanitizeCsvField(t.designation || '-'),
+    task_title: sanitizeCsvField(t.title || '-'),
+    task_type: isExtra ? 'EXTRA' : (isCarry ? 'CARRY_OVER' : 'STANDARD'),
+    task_category: isExtra ? 'Extra Task' : (isCarry ? 'Carry-Forward Task' : 'Morning Commitment'),
+    task_status: String(t.task_status || '').toLowerCase() === 'completed' ? 'COMPLETED' : 'PENDING',
+    carried_from_date: t.carried_from_date || '-',
+    created_at: formatKolkataTime(t.created_at),
+    submitted_at: formatKolkataTime(t.submitted_at)
+  };
+};
+
+const buildExcelBuffer = async (rows, dailyCounts, tasks) => {
+  const workbook = new ExcelJS.Workbook();
+  workbook.creator = 'GharKaPaisa Super Admin Attendance System';
+  workbook.created = new Date();
+
+  addExportSheet(workbook, 'Attendance', EXPORT_COLUMNS, 'FF0F172A').addRows(rows);
+  addExportSheet(workbook, 'Daily Counts', [
+    { header: 'Date', key: 'attendance_date', width: 14 },
+    { header: 'Total Active Employees', key: 'total_active_employees', width: 22 },
+    { header: 'Present (Incl. Late/Half-Day)', key: 'present_count', width: 28 },
+    { header: 'Late', key: 'late_count', width: 12 },
+    { header: 'Half Day', key: 'half_day_count', width: 12 },
+    { header: 'Leave', key: 'leave_count', width: 12 },
+    { header: 'Absent', key: 'absent_count', width: 12 }
+  ], 'FF0F172A').addRows(dailyCounts);
+  addExportSheet(workbook, 'Individual Task Details', [
+    { header: 'Date', key: 'date', width: 14 },
+    { header: 'Employee ID', key: 'employee_code', width: 16 },
+    { header: 'Employee Name', key: 'employee_name', width: 24 },
+    { header: 'Department', key: 'department', width: 20 },
+    { header: 'Designation', key: 'designation', width: 22 },
+    { header: 'Task Title', key: 'task_title', width: 36 },
+    { header: 'Task Type', key: 'task_type', width: 16 },
+    { header: 'Task Category', key: 'task_category', width: 22 },
+    { header: 'Task Status', key: 'task_status', width: 15 },
+    { header: 'Carried From Date', key: 'carried_from_date', width: 18 },
+    { header: 'Created At (IST)', key: 'created_at', width: 18 },
+    { header: 'Submitted At (IST)', key: 'submitted_at', width: 18 }
+  ], 'FF0D9488').addRows(tasks.map(toTaskRow));
+
+  return Buffer.from(await workbook.xlsx.writeBuffer());
+};
+
+/** Individual tasks for the Excel task sheet */
+const getExportTasks = async ({ startDate, endDate, search, department, employeeId }) => {
+  const params = [startDate, endDate];
+  let where = `et.task_date >= $1 AND et.task_date <= $2 AND e.employee_status = 'ACTIVE'`;
+
+  if (search && search.trim()) {
+    params.push(`%${search.trim()}%`);
+    const p = `$${params.length}`;
+    where += ` AND (e.full_name ILIKE ${p} OR e.employee_id ILIKE ${p} OR e.email_id ILIKE ${p} OR et.title ILIKE ${p})`;
+  }
+  if (department && department.trim() && department.toUpperCase() !== 'ALL') {
+    params.push(department.trim());
+    where += ` AND e.department = $${params.length}`;
+  }
+  if (employeeId && employeeId.trim()) {
+    params.push(employeeId.trim());
+    const p = `$${params.length}`;
+    where += ` AND (e.id::text = ${p} OR e.employee_id = ${p} OR e.user_id::text = ${p} OR e.mobile_number = ${p})`;
+  }
+
+  const { rows } = await query(`
+    SELECT
+      et.task_date::TEXT AS task_date,
+      et.title,
+      et.status AS task_status,
+      et.task_type,
+      et.carried_from_date::TEXT AS carried_from_date,
+      et.carry_count,
+      et.submitted_at,
+      et.created_at,
+      e.employee_id AS employee_code,
+      e.full_name AS employee_name,
+      e.department,
+      e.designation
+    FROM employee_tasks et
+    JOIN employees e ON e.id = et.employee_id
+    WHERE ${where}
+    ORDER BY et.task_date DESC, e.employee_id ASC, et.created_at ASC
+    LIMIT ${EXPORT_MAX_ROWS}
+  `, params);
+  return rows;
+};
+
+const badRequest = (message) => Object.assign(new Error(message), { statusCode: 400 });
+
 /**
  * 2. Export Attendance Reports (CSV or XLSX format)
  */
@@ -516,6 +729,8 @@ const exportAttendanceReports = async ({
   reqUser,
   req,
 }) => {
+  if (!['csv', 'xlsx'].includes(format)) throw badRequest('Unsupported export format. Use csv or xlsx.');
+
   const kolkataToday = await getKolkataTodayDate();
   const validEndDate = isValidDateFormat(endDate) ? endDate.trim() : kolkataToday;
   let validStartDate = isValidDateFormat(startDate) ? startDate.trim() : null;
@@ -525,108 +740,64 @@ const exportAttendanceReports = async ({
     endD.setDate(endD.getDate() - 30);
     validStartDate = endD.toISOString().split('T')[0];
   }
+  if (validStartDate > validEndDate) throw badRequest('Start date must be on or before the end date.');
 
-  // Build parameterized WHERE conditions
+  // Without a status or source filter the file also lists weekly offs and holidays,
+  // so every employee has a row for every past date
+  const isAll = (value) => !value || !value.trim() || value.trim().toUpperCase() === 'ALL';
   const { cte, params } = buildAttendanceReportCte({
-    validStartDate, validEndDate, kolkataToday, search, department, status, source, employeeId
+    validStartDate, validEndDate, kolkataToday, search, department, status, source, employeeId,
+    includeDaysOff: isAll(status) && isAll(source)
   });
 
-  // Fetch all matching attendance records (including synthesized ABSENT working days) + daily counts
-  const exportQuery = `
+  const { rows: records } = await query(`
     ${cte}
     SELECT
       fr.*,
-      COALESCE((SELECT COUNT(*)::INT FROM employee_tasks et WHERE et.employee_id = fr.employee_id AND et.task_date = fr.attendance_date::date), 0) AS total_tasks,
-      COALESCE((SELECT COUNT(*)::INT FROM employee_tasks et WHERE et.employee_id = fr.employee_id AND et.task_date = fr.attendance_date::date AND et.status = 'completed'), 0) AS completed_tasks,
-      COALESCE((SELECT COUNT(*)::INT FROM employee_tasks et WHERE et.employee_id = fr.employee_id AND et.task_date = fr.attendance_date::date AND et.task_type = 'EXTRA'), 0) AS extra_tasks_count,
-      COALESCE((SELECT COUNT(*)::INT FROM employee_tasks et WHERE et.employee_id = fr.employee_id AND et.task_date = fr.attendance_date::date AND (et.carried_from_date IS NOT NULL OR et.carry_count > 0 OR et.task_type = 'CARRY_OVER')), 0) AS carry_forward_tasks_count
+      et.total_tasks,
+      et.completed_tasks,
+      et.extra_tasks_count,
+      et.carry_forward_tasks_count,
+      et.task_titles
     FROM filtered_report fr
-    ORDER BY fr.attendance_date DESC, fr.check_in_time DESC NULLS LAST, fr.employee_name ASC
-    LIMIT ${EXPORT_MAX_ROWS}
-  `;
+    LEFT JOIN (
+      SELECT
+        t.employee_id,
+        t.task_date,
+        COUNT(*)::INT AS total_tasks,
+        COUNT(*) FILTER (WHERE t.status = 'completed')::INT AS completed_tasks,
+        COUNT(*) FILTER (WHERE t.task_type = 'EXTRA')::INT AS extra_tasks_count,
+        COUNT(*) FILTER (WHERE t.carried_from_date IS NOT NULL OR t.carry_count > 0 OR t.task_type = 'CARRY_OVER')::INT AS carry_forward_tasks_count,
+        STRING_AGG(t.title, '; ' ORDER BY t.created_at) AS task_titles
+      FROM employee_tasks t
+      WHERE t.task_date >= $1::date AND t.task_date <= $2::date
+      GROUP BY t.employee_id, t.task_date
+    ) et ON et.employee_id = fr.employee_id AND et.task_date = fr.attendance_date::date
+    ORDER BY fr.attendance_date DESC, fr.check_in_time DESC NULLS LAST, fr.employee_name ASC, fr.employee_uuid ASC
+    LIMIT ${EXPORT_MAX_ROWS + 1}
+  `, params);
 
-  const [{ rows: dedupedRecords }, { rows: dailyCountsRows }] = await Promise.all([
-    query(exportQuery, params),
-    query(`${cte} SELECT * FROM daily_counts ORDER BY attendance_date DESC`, params)
-  ]);
-  const rawRecords = dedupedRecords;
-
-  // Fetch individual tasks for the matching date range and filters in a single query (Zero N+1)
-  const taskParams = [validStartDate, validEndDate];
-  let taskParamIdx = 3;
-  let taskBaseWhere = `
-    WHERE et.task_date >= $1 AND et.task_date <= $2
-      AND e.employee_status = 'ACTIVE'
-  `;
-
-  if (search && search.trim()) {
-    const searchPattern = `%${search.trim()}%`;
-    taskBaseWhere += ` AND (e.full_name ILIKE $${taskParamIdx} OR e.employee_id ILIKE $${taskParamIdx} OR e.email_id ILIKE $${taskParamIdx} OR et.title ILIKE $${taskParamIdx})`;
-    taskParams.push(searchPattern);
-    taskParamIdx++;
+  if (records.length > EXPORT_MAX_ROWS) {
+    throw badRequest(`This export has more than ${EXPORT_MAX_ROWS.toLocaleString('en-IN')} rows. Please choose a shorter date range.`);
   }
 
-  if (department && department.trim() && department.toUpperCase() !== 'ALL') {
-    taskBaseWhere += ` AND e.department = $${taskParamIdx}`;
-    taskParams.push(department.trim());
-    taskParamIdx++;
+  const rows = records.map(toExportRow);
+  let buffer;
+  if (format === 'xlsx') {
+    const [{ rows: dailyCounts }, tasks] = await Promise.all([
+      query(`${cte} SELECT * FROM daily_counts ORDER BY attendance_date DESC`, params),
+      getExportTasks({ startDate: validStartDate, endDate: validEndDate, search, department, employeeId })
+    ]);
+    buffer = await buildExcelBuffer(rows, dailyCounts, tasks);
+  } else {
+    buffer = buildCsvBuffer(rows);
   }
-
-  if (employeeId && employeeId.trim()) {
-    const isEmpUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(employeeId.trim());
-    if (isEmpUuid) {
-      taskBaseWhere += ` AND (et.employee_id = $${taskParamIdx} OR e.employee_id = $${taskParamIdx} OR e.user_id = $${taskParamIdx})`;
-    } else {
-      taskBaseWhere += ` AND (e.employee_id = $${taskParamIdx} OR e.mobile_number = $${taskParamIdx})`;
-    }
-    taskParams.push(employeeId.trim());
-    taskParamIdx++;
-  }
-
-  const taskQuery = `
-    SELECT
-      et.id AS task_id,
-      et.employee_id,
-      et.task_date::TEXT AS task_date,
-      et.title,
-      et.status AS task_status,
-      et.task_type,
-      et.carried_from_date::TEXT AS carried_from_date,
-      et.carry_count,
-      et.submitted_at,
-      et.created_at,
-      e.employee_id AS employee_code,
-      e.full_name AS employee_name,
-      e.department,
-      e.designation
-    FROM employee_tasks et
-    JOIN employees e ON e.id = et.employee_id
-    LEFT JOIN users u ON u.id = e.user_id
-    ${taskBaseWhere}
-    ORDER BY et.task_date DESC, e.employee_id ASC, et.created_at ASC
-    LIMIT 50000
-  `;
-
-  const { rows: rawTasks } = await query(taskQuery, taskParams);
-
-  // Group tasks by employee_id + '_' + task_date for fast lookup
-  const tasksByEmpAndDate = new Map();
-  const matchedTaskIds = new Set();
-
-  (rawTasks || []).forEach(t => {
-    const key = `${t.employee_id}_${t.task_date}`;
-    if (!tasksByEmpAndDate.has(key)) {
-      tasksByEmpAndDate.set(key, []);
-    }
-    tasksByEmpAndDate.get(key).push(t);
-  });
 
   // Audit export execution
   if (reqUser && reqUser.id) {
     await security.audit(reqUser.id, 'ATTENDANCE_REPORT_EXPORT', req, {
       export_format: format.toUpperCase(),
-      record_count: rawRecords.length,
-      task_count: (rawTasks || []).length,
+      record_count: records.length,
       filters: {
         startDate: validStartDate,
         endDate: validEndDate,
@@ -639,293 +810,12 @@ const exportAttendanceReports = async ({
     }).catch(err => logger.error('Export audit error:', err.message));
   }
 
-  let buffer;
-  const filename = `attendance-report-${validStartDate}-to-${validEndDate}.${format === 'xlsx' ? 'xlsx' : 'csv'}`;
-
-  if (format === 'xlsx') {
-    // ── EXCEL EXPORT: 2 SEPARATE SHEETS ──
-    // Sheet 1: Daily Summary
-    // Sheet 2: Individual Task Details
-    const workbook = new ExcelJS.Workbook();
-    workbook.creator = 'GharKaPaisa Super Admin Attendance System';
-    workbook.lastModifiedBy = 'Super Admin';
-    workbook.created = new Date();
-
-    // ── SHEET 1: Daily Summary ──
-    const summarySheet = workbook.addWorksheet('Daily Summary', {
-      views: [{ state: 'frozen', ySplit: 1 }]
-    });
-
-    summarySheet.columns = [
-      { header: 'Date', key: 'date', width: 14 },
-      { header: 'Employee ID', key: 'employee_code', width: 16 },
-      { header: 'Employee Name', key: 'employee_name', width: 24 },
-      { header: 'Department', key: 'department', width: 20 },
-      { header: 'Designation', key: 'designation', width: 22 },
-      { header: 'Check In', key: 'check_in', width: 14 },
-      { header: 'Check Out', key: 'check_out', width: 14 },
-      { header: 'Total Duration', key: 'duration', width: 15 },
-      { header: 'Attendance Status', key: 'status', width: 18 },
-      { header: 'Attendance Type', key: 'attendance_type', width: 16 },
-      { header: 'Total Tasks', key: 'total_tasks', width: 13 },
-      { header: 'Completed Tasks', key: 'completed_tasks', width: 15 },
-      { header: 'Pending Tasks', key: 'pending_tasks', width: 14 },
-      { header: 'Extra Tasks', key: 'extra_tasks', width: 13 },
-      { header: 'Carry-Forward Tasks', key: 'carry_forward_tasks', width: 18 },
-      { header: 'Task Completion %', key: 'completion_pct', width: 18 },
-      { header: 'End-of-Day Status', key: 'eod_status', width: 18 },
-      { header: 'Face Verification Status', key: 'face_verification', width: 22 },
-      { header: 'Location Verification Status', key: 'location_verification', width: 24 },
-      { header: 'Office Environment', key: 'office_environment', width: 18 },
-      { header: 'Source', key: 'source', width: 12 },
-      { header: 'Daily Active Employees', key: 'daily_active_employees', width: 22 },
-      { header: 'Daily Present', key: 'daily_present_count', width: 15 },
-      { header: 'Daily Absent', key: 'daily_absent_count', width: 15 }
-    ];
-
-    // Format Sheet 1 Header Row
-    const headerRow1 = summarySheet.getRow(1);
-    headerRow1.font = { bold: true, color: { argb: 'FFFFFFFF' } };
-    headerRow1.fill = {
-      type: 'pattern',
-      pattern: 'solid',
-      fgColor: { argb: 'FF0F172A' } // Dark Slate
-    };
-    headerRow1.alignment = { vertical: 'middle', horizontal: 'center' };
-
-    dedupedRecords.forEach(r => {
-      const durDisp = formatDurationDisplay(r.duration_minutes) || (r.check_in_time && !r.check_out_time ? 'In Progress' : '-');
-      const checkInStr = formatKolkataTime(r.check_in_time);
-      const checkOutStr = formatKolkataTime(r.check_out_time);
-      const totalTasks = r.total_tasks || 0;
-      const completedTasks = r.completed_tasks || 0;
-      const pendingTasks = Math.max(0, totalTasks - completedTasks);
-      const extraTasks = r.extra_tasks_count || 0;
-      const carryForwardTasks = r.carry_forward_tasks_count || 0;
-      const completionPct = totalTasks > 0 ? `${Math.round((completedTasks / totalTasks) * 100)}%` : '0%';
-      const eodStatus = r.check_out_time ? 'COMPLETED' : (r.check_in_time ? 'PENDING' : 'NOT_MARKED');
-      const faceStatus = r.face_status || (r.verification_status === 'VERIFIED' ? 'PASSED' : (r.verification_status || '-'));
-      const locStatus = r.environment_status || (r.matched_environment_code ? `MATCHED (${r.matched_environment_code})` : (r.verification_status === 'VERIFIED' ? 'PASSED' : '-'));
-
-      summarySheet.addRow({
-        date: r.attendance_date,
-        employee_code: sanitizeCsvField(r.employee_code || '-'),
-        employee_name: sanitizeCsvField(r.employee_name || '-'),
-        department: sanitizeCsvField(r.department || '-'),
-        designation: sanitizeCsvField(r.designation || '-'),
-        check_in: checkInStr,
-        check_out: checkOutStr,
-        duration: durDisp,
-        status: r.attendance_status || 'NOT_MARKED',
-        attendance_type: r.attendance_type || 'FULL_TIME',
-        total_tasks: totalTasks,
-        completed_tasks: completedTasks,
-        pending_tasks: pendingTasks,
-        extra_tasks: extraTasks,
-        carry_forward_tasks: carryForwardTasks,
-        completion_pct: completionPct,
-        eod_status: eodStatus,
-        face_verification: faceStatus,
-        location_verification: locStatus,
-        office_environment: sanitizeCsvField(r.matched_environment_code || '-'),
-        source: r.source || 'WEB',
-        daily_active_employees: r.daily_active_employees ?? 0,
-        daily_present_count: r.daily_present_count ?? 0,
-        daily_absent_count: r.daily_absent_count ?? 0
-      });
-    });
-
-    // ── SHEET 1B: Daily Counts Summary ──
-    const dailyCountsSheet = workbook.addWorksheet('Daily Counts', {
-      views: [{ state: 'frozen', ySplit: 1 }]
-    });
-    dailyCountsSheet.columns = [
-      { header: 'Date', key: 'attendance_date', width: 14 },
-      { header: 'Total Active Employees', key: 'total_active_employees', width: 22 },
-      { header: 'Present (Incl. Late/Half-Day)', key: 'present_count', width: 28 },
-      { header: 'Late', key: 'late_count', width: 12 },
-      { header: 'Half Day', key: 'half_day_count', width: 12 },
-      { header: 'Leave', key: 'leave_count', width: 12 },
-      { header: 'Absent', key: 'absent_count', width: 12 }
-    ];
-    const dcHeader = dailyCountsSheet.getRow(1);
-    dcHeader.font = { bold: true, color: { argb: 'FFFFFFFF' } };
-    dcHeader.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F172A' } };
-    dcHeader.alignment = { vertical: 'middle', horizontal: 'center' };
-    (dailyCountsRows || []).forEach((dc) => dailyCountsSheet.addRow(dc));
-
-    // ── SHEET 2: Individual Task Details ──
-    const taskSheet = workbook.addWorksheet('Individual Task Details', {
-      views: [{ state: 'frozen', ySplit: 1 }]
-    });
-
-    taskSheet.columns = [
-      { header: 'Date', key: 'date', width: 14 },
-      { header: 'Employee ID', key: 'employee_code', width: 16 },
-      { header: 'Employee Name', key: 'employee_name', width: 24 },
-      { header: 'Department', key: 'department', width: 20 },
-      { header: 'Designation', key: 'designation', width: 22 },
-      { header: 'Task Title', key: 'task_title', width: 36 },
-      { header: 'Task Type', key: 'task_type', width: 16 },
-      { header: 'Task Category', key: 'task_category', width: 22 },
-      { header: 'Task Status', key: 'task_status', width: 15 },
-      { header: 'Carried From Date', key: 'carried_from_date', width: 18 },
-      { header: 'Created At (IST)', key: 'created_at', width: 18 },
-      { header: 'Submitted At (IST)', key: 'submitted_at', width: 18 }
-    ];
-
-    // Format Sheet 2 Header Row
-    const headerRow2 = taskSheet.getRow(1);
-    headerRow2.font = { bold: true, color: { argb: 'FFFFFFFF' } };
-    headerRow2.fill = {
-      type: 'pattern',
-      pattern: 'solid',
-      fgColor: { argb: 'FF0D9488' } // Teal
-    };
-    headerRow2.alignment = { vertical: 'middle', horizontal: 'center' };
-
-    (rawTasks || []).forEach(t => {
-      const isCarry = Boolean(t.carried_from_date || (t.carry_count && Number(t.carry_count) > 0) || (t.task_type && String(t.task_type).toUpperCase() === 'CARRY_OVER'));
-      const isExtra = Boolean(t.task_type && String(t.task_type).toUpperCase() === 'EXTRA');
-      const taskType = isExtra ? 'EXTRA' : (isCarry ? 'CARRY_OVER' : 'STANDARD');
-      const taskCategory = isExtra ? 'Extra Task' : (isCarry ? 'Carry-Forward Task' : 'Morning Commitment');
-      const taskStatus = (t.task_status && String(t.task_status).toLowerCase() === 'completed') ? 'COMPLETED' : 'PENDING';
-
-      taskSheet.addRow({
-        date: t.task_date,
-        employee_code: sanitizeCsvField(t.employee_code || '-'),
-        employee_name: sanitizeCsvField(t.employee_name || '-'),
-        department: sanitizeCsvField(t.department || '-'),
-        designation: sanitizeCsvField(t.designation || '-'),
-        task_title: sanitizeCsvField(t.title || '-'),
-        task_type: taskType,
-        task_category: taskCategory,
-        task_status: taskStatus,
-        carried_from_date: t.carried_from_date || '-',
-        created_at: formatKolkataTime(t.created_at),
-        submitted_at: formatKolkataTime(t.submitted_at)
-      });
-    });
-
-    buffer = await workbook.xlsx.writeBuffer();
-  } else {
-    // ── CSV EXPORT: UNIFIED COMPREHENSIVE DATA (SUMMARY + INDIVIDUAL TASKS) ──
-    const csvHeaders = [
-      'Date',
-      'Employee ID',
-      'Employee Name',
-      'Department',
-      'Designation',
-      'Check In',
-      'Check Out',
-      'Total Duration',
-      'Attendance Status',
-      'Attendance Type',
-      'Total Tasks',
-      'Completed Tasks',
-      'Pending Tasks',
-      'Extra Tasks',
-      'Carry-Forward Tasks',
-      'Task Completion %',
-      'End-of-Day Status',
-      'Face Verification Status',
-      'Location Verification Status',
-      'Office Environment',
-      'Source',
-      'Daily Active Employees',
-      'Daily Present',
-      'Daily Absent',
-      'Task Title',
-      'Task Type',
-      'Task Category',
-      'Task Status',
-      'Carried From Date'
-    ];
-
-    const escapeCsv = (val) => {
-      if (val === null || val === undefined) return '""';
-      let str = String(val).trim();
-      // Guard against CSV formula injection
-      if (/^[=+\-@\t\r]/.test(str)) {
-        str = `'${str}`;
-      }
-      str = str.replace(/"/g, '""');
-      return `"${str}"`;
-    };
-
-    const csvRows = [];
-
-    // Iterate through attendance records and emit row for each task, or 1 row if 0 tasks
-    dedupedRecords.forEach(r => {
-      const durDisp = formatDurationDisplay(r.duration_minutes) || (r.check_in_time && !r.check_out_time ? 'In Progress' : '-');
-      const checkInStr = formatKolkataTime(r.check_in_time);
-      const checkOutStr = formatKolkataTime(r.check_out_time);
-      const totalTasks = r.total_tasks || 0;
-      const completedTasks = r.completed_tasks || 0;
-      const pendingTasks = Math.max(0, totalTasks - completedTasks);
-      const extraTasks = r.extra_tasks_count || 0;
-      const carryForwardTasks = r.carry_forward_tasks_count || 0;
-      const completionPct = totalTasks > 0 ? `${Math.round((completedTasks / totalTasks) * 100)}%` : '0%';
-      const eodStatus = r.check_out_time ? 'COMPLETED' : (r.check_in_time ? 'PENDING' : 'NOT_MARKED');
-      const faceStatus = r.face_status || (r.verification_status === 'VERIFIED' ? 'PASSED' : (r.verification_status || '-'));
-      const locStatus = r.environment_status || (r.matched_environment_code ? `MATCHED (${r.matched_environment_code})` : (r.verification_status === 'VERIFIED' ? 'PASSED' : '-'));
-
-      const summaryFields = [
-        escapeCsv(r.attendance_date),
-        escapeCsv(r.employee_code || '-'),
-        escapeCsv(r.employee_name || '-'),
-        escapeCsv(r.department || '-'),
-        escapeCsv(r.designation || '-'),
-        escapeCsv(checkInStr),
-        escapeCsv(checkOutStr),
-        escapeCsv(durDisp),
-        escapeCsv(r.attendance_status || 'NOT_MARKED'),
-        escapeCsv(r.attendance_type || 'FULL_TIME'),
-        escapeCsv(totalTasks),
-        escapeCsv(completedTasks),
-        escapeCsv(pendingTasks),
-        escapeCsv(extraTasks),
-        escapeCsv(carryForwardTasks),
-        escapeCsv(completionPct),
-        escapeCsv(eodStatus),
-        escapeCsv(faceStatus),
-        escapeCsv(locStatus),
-        escapeCsv(r.matched_environment_code || '-'),
-        escapeCsv(r.source || 'WEB'),
-        escapeCsv(r.daily_active_employees ?? 0),
-        escapeCsv(r.daily_present_count ?? 0),
-        escapeCsv(r.daily_absent_count ?? 0)
-      ];
-
-      const empTasks = tasksByEmpAndDate.get(`${r.employee_id}_${r.attendance_date}`) || [];
-      empTasks.forEach(t => matchedTaskIds.add(t.task_id));
-
-      // One row per attendance record — task titles aggregated into a single field
-      const taskTitles = empTasks.map(t => t.title).filter(Boolean).join('; ');
-      csvRows.push([
-        ...summaryFields,
-        escapeCsv(taskTitles || '-'),
-        escapeCsv('-'),
-        escapeCsv('-'),
-        escapeCsv('-'),
-        escapeCsv('-')
-      ].join(','));
-    });
-
-    // Task-only rows (no attendance record) are intentionally excluded —
-    // the CSV is an attendance report, not a task export (tasks are in Excel Sheet 2)
-
-    // Prepend UTF-8 BOM so Excel on Windows recognizes UTF-8 cleanly
-    const csvContent = '\uFEFF' + [csvHeaders.join(','), ...csvRows].join('\r\n');
-    buffer = Buffer.from(csvContent, 'utf-8');
-  }
-
   return {
     buffer,
-    filename,
+    filename: `attendance-report-${validStartDate}-to-${validEndDate}.${format}`,
     contentType: format === 'xlsx'
       ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-      : 'text/csv'
+      : 'text/csv; charset=utf-8'
   };
 };
 

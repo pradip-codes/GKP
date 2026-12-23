@@ -131,7 +131,7 @@ const getAttendanceReports = async (req, res, next) => {
  */
 const exportAttendanceReports = async (req, res, next) => {
   try {
-    const format = (req.query.format || 'csv').toLowerCase();
+    const format = String(req.query.format || 'csv').toLowerCase();
     const startDate = req.query.startDate || req.query.start_date;
     const endDate = req.query.endDate || req.query.end_date;
     const search = req.query.search;
@@ -155,6 +155,7 @@ const exportAttendanceReports = async (req, res, next) => {
 
     res.setHeader('Content-Type', contentType);
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.setHeader('Cache-Control', 'no-store');
     return res.status(200).send(buffer);
   } catch (error) {
     logger.error(`[ATTENDANCE-ADMIN] exportAttendanceReports error: ${error.message}`);

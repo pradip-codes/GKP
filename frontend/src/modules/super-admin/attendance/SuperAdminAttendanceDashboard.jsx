@@ -29,6 +29,33 @@ const MANUAL_FORM_KEPT_STATUSES = ['PRESENT', 'HALF_DAY', 'LATE', 'PART_TIME', '
 // Statuses that exist only on the History tab
 const HISTORY_ONLY_STATUSES = ['WEEKEND', 'HOLIDAY'];
 
+// A failed export arrives as a file (blob) that holds the server's JSON message
+const readExportError = async (err) => {
+  const body = err.response?.data;
+  if (body instanceof Blob) {
+    try {
+      const { message } = JSON.parse(await body.text());
+      if (message) return message;
+    } catch {
+      // Not JSON (for example a proxy error page): use the general message
+    }
+  }
+  return body?.message || (err.response ? 'The server could not create the file. Please try again.' : err.message) || 'Export failed. Please try again.';
+};
+
+const saveFile = (blob, filename) => {
+  const url = window.URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.style.display = 'none';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  // Freeing the URL straight after the click can cancel the download
+  setTimeout(() => window.URL.revokeObjectURL(url), 60000);
+};
+
 export default function SuperAdminAttendanceDashboard() {
   const { C, isDark } = useTheme();
   const user = useAuthStore((s) => s.user);
@@ -72,6 +99,7 @@ export default function SuperAdminAttendanceDashboard() {
   // Data States
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
+  const [exportMsg, setExportMsg] = useState(null);
 
   // Building Geofences State
   const [buildingsList, setBuildingsList] = useState([]);
@@ -622,36 +650,37 @@ export default function SuperAdminAttendanceDashboard() {
 
   // Handle Export CSV/Excel
   const handleExport = async (format) => {
+    if (exporting) return;
+    if (!startDate || !endDate) {
+      setExportMsg({ type: 'error', text: 'Please select both a start date and an end date.' });
+      return;
+    }
+    if (startDate > endDate) {
+      setExportMsg({ type: 'error', text: 'Start date must be on or before the end date.' });
+      return;
+    }
+    setExporting(true);
+    setExportMsg(null);
     try {
-      setExporting(true);
-      const response = await api.get('/attendance/admin/reports/export', {
+      const { data } = await api.get('/attendance/admin/reports/export', {
         params: {
           format,
           start_date: startDate,
           end_date: endDate,
-          search: debouncedSearch,
+          search: searchTerm.trim(),
           status: statusFilter,
           department: departmentFilter,
           source: sourceFilter,
         },
         responseType: 'blob',
+        skipCache: true,
       });
-
-      const blob = new Blob([response.data], {
-        type: format === 'xlsx'
-          ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-          : 'text/csv'
-      });
-      const url = window.URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.setAttribute('download', `attendance-report-${startDate}-to-${endDate}.${format}`);
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.URL.revokeObjectURL(url);
+      const filename = `attendance-report-${startDate}-to-${endDate}.${format}`;
+      saveFile(data, filename);
+      setExportMsg({ type: 'success', text: `${filename} is ready. Check your browser downloads.` });
     } catch (err) {
       console.error('Failed to export attendance report:', err);
+      setExportMsg({ type: 'error', text: `Export failed: ${await readExportError(err)}` });
     } finally {
       setExporting(false);
     }
@@ -1783,6 +1812,19 @@ export default function SuperAdminAttendanceDashboard() {
               </button>
             </div>
             )}
+          </div>
+        )}
+        {activeTab === 'reports' && exportMsg && (
+          <div role={exportMsg.type === 'error' ? 'alert' : 'status'} style={{
+            padding: '10px 14px',
+            borderRadius: '8px',
+            fontSize: '12.5px',
+            fontWeight: 700,
+            color: C.text,
+            border: `1px solid ${exportMsg.type === 'error' ? '#EF4444' : '#059669'}`,
+            background: exportMsg.type === 'error' ? 'rgba(239, 68, 68, 0.1)' : 'rgba(5, 150, 105, 0.1)'
+          }}>
+            {exportMsg.text}
           </div>
         )}
       </div>
