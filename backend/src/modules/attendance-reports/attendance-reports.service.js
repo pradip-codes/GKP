@@ -144,7 +144,15 @@ function buildAttendanceReportCte({ validStartDate, validEndDate, kolkataToday, 
         e.designation,
         UPPER(COALESCE(u.role::text, 'EMPLOYEE')) AS user_role,
         e.work_location,
-        e.joining_date
+        e.joining_date,
+        COALESCE(
+          NULLIF(CASE WHEN LENGTH(REGEXP_REPLACE(COALESCE(u.mobile, e.mobile_number, ''), '[^0-9]', '', 'g')) >= 10
+            THEN RIGHT(REGEXP_REPLACE(COALESCE(u.mobile, e.mobile_number, ''), '[^0-9]', '', 'g'), 10)
+          END, ''),
+          NULLIF(LOWER(TRIM(COALESCE(u.email, e.email_id, ''))), ''),
+          e.user_id::TEXT,
+          e.id::TEXT
+        ) AS person_key
       FROM employees e
       LEFT JOIN users u ON u.id = e.user_id
       WHERE e.employee_status = 'ACTIVE'
@@ -161,22 +169,41 @@ function buildAttendanceReportCte({ validStartDate, validEndDate, kolkataToday, 
         e.created_at ASC NULLS LAST,
         e.id ASC
     ),
+    active_profiles AS (
+      SELECT
+        e.id,
+        COALESCE(
+          NULLIF(CASE WHEN LENGTH(REGEXP_REPLACE(COALESCE(u.mobile, e.mobile_number, ''), '[^0-9]', '', 'g')) >= 10
+            THEN RIGHT(REGEXP_REPLACE(COALESCE(u.mobile, e.mobile_number, ''), '[^0-9]', '', 'g'), 10)
+          END, ''),
+          NULLIF(LOWER(TRIM(COALESCE(u.email, e.email_id, ''))), ''),
+          e.user_id::TEXT,
+          e.id::TEXT
+        ) AS person_key
+      FROM employees e
+      LEFT JOIN users u ON u.id = e.user_id
+      WHERE e.employee_status = 'ACTIVE'
+    ),
     working_dates AS (
       SELECT d::date AS dt
       FROM generate_series($1::date, LEAST($2::date, $3::date), '1 day'::interval) d
     ),
+    -- One row per person and date, also when it was saved on a linked duplicate profile
     latest_att AS (
-      SELECT DISTINCT ON (att.employee_id, att.attendance_date)
-        att.*
+      SELECT DISTINCT ON (d.id, att.attendance_date)
+        att.*,
+        d.id AS person_employee_id
       FROM employee_attendance att
+      JOIN active_profiles ap ON ap.id = att.employee_id
+      JOIN deduped_active_employees d ON d.person_key = ap.person_key
       WHERE att.attendance_date >= $1::date AND att.attendance_date <= $2::date
-      ORDER BY att.employee_id, att.attendance_date, att.created_at DESC NULLS LAST, att.id DESC
+      ORDER BY d.id, att.attendance_date, CASE WHEN att.employee_id = d.id THEN 0 ELSE 1 END, att.created_at DESC NULLS LAST, att.id DESC
     ),
     report_base AS (
       SELECT
         att.id AS attendance_id,
         e.id AS employee_uuid,
-        e.id AS employee_id,
+        COALESCE(att.employee_id, e.id) AS employee_id,
         wd.dt::TEXT AS attendance_date,
         e.employee_id AS employee_code,
         e.full_name AS employee_name,
@@ -228,7 +255,7 @@ function buildAttendanceReportCte({ validStartDate, validEndDate, kolkataToday, 
         LIMIT 1
       ) pol ON TRUE
       LEFT JOIN latest_att att
-        ON att.employee_id = e.id AND att.attendance_date = wd.dt
+        ON att.person_employee_id = e.id AND att.attendance_date = wd.dt
       WHERE ${empFilter}
         AND (e.joining_date IS NULL OR wd.dt >= e.joining_date::date)
         AND (

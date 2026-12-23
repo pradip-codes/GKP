@@ -45,6 +45,8 @@ const getAttendanceHistory = async (req, res, next) => {
     const employeeId = req.query.employeeId;
     const page = req.query.page;
     const limit = req.query.limit;
+    // Only the History tab sends this; the Reports tab and the mobile app keep the saved rows only
+    const includeMissing = ['1', 'true'].includes(String(req.query.include_missing || '').toLowerCase());
 
     const data = await attendanceAdminService.getAdminAttendanceHistory({
       startDate,
@@ -55,6 +57,7 @@ const getAttendanceHistory = async (req, res, next) => {
       employeeId,
       page,
       limit,
+      includeMissing,
     });
 
     res.json({
