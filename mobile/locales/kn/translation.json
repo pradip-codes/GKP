@@ -188,6 +188,9 @@
     "assignedBanks": "ನಿಯೋಜಿಸಲಾದ ಬ್ಯಾಂಕುಗಳು"
   },
   "drawer": {
+    "websiteSections": "ವೆಬ್‌ಸೈಟ್ ವಿಭಾಗಗಳು",
+    "services": "ಸೇವೆಗಳು",
+    "uploadAuditLog": "ಅಪ್‌ಲೋಡ್ ಆಡಿಟ್ ಲಾಗ್",
     "admins": "ಅಡ್ಮಿನ್ಗಳು",
     "partners": "ಪಾಲುದಾರರು",
     "directCardLeads": "ಡೈರೆಕ್ಟ್ ಕಾರ್ಡ್ ಲೀಡ್ಸ್",

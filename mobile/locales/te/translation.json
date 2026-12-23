@@ -188,6 +188,9 @@
     "assignedBanks": "కేటాయించిన బ్యాంకులు"
   },
   "drawer": {
+    "websiteSections": "వెబ్‌సైట్ విభాగాలు",
+    "services": "సేవలు",
+    "uploadAuditLog": "అప్‌లోడ్ ఆడిట్ లాగ్",
     "admins": "అడ్మిన్లు",
     "partners": "భాగస్వాములు",
     "directCardLeads": "డైరెక్ట్ కార్డ్ లీడ్స్",

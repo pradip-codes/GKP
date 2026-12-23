@@ -18,6 +18,7 @@ import { typography } from '../../theme/typography';
 import { spacing } from '../../theme/spacing';
 import { Card, Button, ErrorState } from '../../components';
 import { Icon } from '../../components/Icon';
+import LoginHistoryCard from '../../components/LoginHistoryCard';
 import {
   changePassword,
   fetchActiveDevices,
@@ -361,6 +362,8 @@ export default function SecurityScreen() {
           ))
         )}
       </Card>
+
+      <LoginHistoryCard />
     </ScrollView>
   );
 }

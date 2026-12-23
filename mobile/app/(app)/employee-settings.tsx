@@ -24,6 +24,7 @@ import {
   updateEmployeeSettings,
   EmployeeSettings,
 } from '../../services/employee.service';
+import LoginHistoryCard from '../../components/LoginHistoryCard';
 import { FaqAccordion } from '../../components/FaqAccordion';
 import { buildCsvString, exportCsvFile } from '../../utils/csvExport';
 import i18n from '../../i18n';
@@ -334,6 +335,8 @@ export default function EmployeeSettingsScreen() {
                 </View>
               </View>
             </View>
+
+            <LoginHistoryCard />
 
             {/* Manage Devices — real sessions from /auth/devices */}
             <View style={[styles.formCard, { backgroundColor: bgSecondary, borderColor: borderCol }]}>

@@ -27,11 +27,12 @@ import {
 import apiClient from '../../../services/api';
 import i18n from '../../../i18n';
 import { useTranslation } from 'react-i18next';
+import WalletReconciliation from '../../../components/WalletReconciliation';
 import { buildCsvString, exportCsvFile } from '../../../utils/csvExport';
 import { SearchPickerModal, searchPartners, type PickerItem } from '../../../components/admin/SearchPickerModal';
 import { PaymentDetailModal, commissionDetail, incentiveDetail, money, type PaymentDetail } from '../../../components/admin/PaymentDetailModal';
 
-type TabId = 'overview' | 'commissions' | 'withdrawals' | 'incentives' | 'team' | 'partners' | 'add_funds' | 'ledger';
+type TabId = 'overview' | 'commissions' | 'withdrawals' | 'incentives' | 'team' | 'partners' | 'add_funds' | 'ledger' | 'reconciliation';
 type WithdrawalFilter = 'PENDING' | 'APPROVED' | 'REJECTED' | 'ALL';
 
 /** One text-entry dialog shared by every action that needs a reason, note or reference. */
@@ -55,6 +56,7 @@ const WALLET_TABS: { id: TabId; label: string; icon: string }[] = [
   { id: 'partners', label: 'Partners', icon: '🤝' },
   { id: 'add_funds', label: 'Add Funds', icon: '➕' },
   { id: 'ledger', label: 'Ledger', icon: '📜' },
+  { id: 'reconciliation', label: 'Reconciliation', icon: '⚖️' },
 ];
 
 const WITHDRAWAL_GROUPS: Record<Exclude<WithdrawalFilter, 'ALL'>, string[]> = {
@@ -78,6 +80,7 @@ export default function SuperAdminWalletScreen() {
   const styles = useMemo(() => createThemedStyles(colors), [colors]);
 
   const [activeTab, setActiveTab] = useState<TabId>('overview');
+  const [reconciliation, setReconciliation] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState('');
@@ -145,6 +148,9 @@ export default function SuperAdminWalletScreen() {
         setIncKpi(res.data?.kpi || {});
         const all: any[] = Array.isArray(res.data?.table?.data) ? res.data.table.data : [];
         setRows(incSubTab === 'all' ? all : all.filter((r) => INCENTIVE_PAID.includes(up(r.status)) === (incSubTab === 'paid')));
+      } else if (activeTab === 'reconciliation') {
+        const res = await apiClient.get('/wallet/reconciliation');
+        if (!isStale()) setReconciliation(res.data?.data || null);
       } else if (activeTab === 'team') {
         const res = await apiClient.get('/wallet/admin/team-commissions', { params: { search: searchParam } });
         if (isStale()) return;
@@ -488,6 +494,7 @@ export default function SuperAdminWalletScreen() {
   const renderTab = () => {
     if (activeTab === 'overview') return <>{renderOverview()}{renderWithdrawals()}</>;
     if (activeTab === 'withdrawals') return renderWithdrawals();
+    if (activeTab === 'reconciliation') return <WalletReconciliation data={reconciliation} />;
 
     if (activeTab === 'commissions') return (
       <>
@@ -642,13 +649,15 @@ export default function SuperAdminWalletScreen() {
             <Icon name="plus-circle" size={15} color={colors.primary} />
             <Text style={styles.actionRowBtnText}>Manual Adjust</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={[styles.actionRowBtn, { backgroundColor: colors.primary }]} onPress={handleExport} disabled={exporting}>
-            {exporting ? <ActivityIndicator size="small" color="#fff" /> : <Icon name="download" size={15} color="#fff" />}
-            <Text style={[styles.actionRowBtnText, { color: '#fff' }]}>Export CSV</Text>
-          </TouchableOpacity>
+          {activeTab !== 'reconciliation' && (
+            <TouchableOpacity style={[styles.actionRowBtn, { backgroundColor: colors.primary }]} onPress={handleExport} disabled={exporting}>
+              {exporting ? <ActivityIndicator size="small" color="#fff" /> : <Icon name="download" size={15} color="#fff" />}
+              <Text style={[styles.actionRowBtnText, { color: '#fff' }]}>Export CSV</Text>
+            </TouchableOpacity>
+          )}
         </View>
 
-        {activeTab !== 'overview' && (
+        {activeTab !== 'overview' && activeTab !== 'reconciliation' && (
           <View style={styles.searchBox}>
             <Icon name="search" size={16} color={colors.textLight} />
             <TextInput

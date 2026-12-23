@@ -146,6 +146,21 @@ export default function PartnerSettingsScreen() {
       </View>
 
       <View style={styles.content}>
+        <Text style={styles.sectionTitle}>Security</Text>
+        <Card style={styles.settingCard} onPress={() => router.push('/(app)/security' as any)}>
+          <View style={[styles.settingItem, { borderBottomWidth: 0 }]}>
+            <View style={styles.settingLeft}>
+              <View style={[styles.settingIconBg, { backgroundColor: colors.primarySoft }]}>
+                <Icon name="shield" size={16} color={colors.primary} />
+              </View>
+              <View style={styles.settingTextCol}>
+                <Text style={styles.settingLabel}>Login History & Devices</Text>
+                <Text style={styles.settingSublabel}>See recent logins and sign out other devices</Text>
+              </View>
+            </View>
+            <Icon name="chevron-right" size={16} color={colors.textLight} />
+          </View>
+        </Card>
         <Text style={styles.sectionTitle}>Appearance</Text>
         <Card style={styles.settingCard}>
           <View style={[styles.settingItem, { borderBottomWidth: 0 }]}>

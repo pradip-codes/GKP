@@ -29,6 +29,7 @@ const WHITELISTED_PATHS: Record<string, string> = {
   '/dashboard': '/(app)/dashboard',
   '/partner-dashboard': '/(app)/partner-dashboard',
   '/team-dashboard': '/(app)/team-dashboard',
+  '/physical-application': '/(public)/physical-application',
 };
 
 // Simple ID sanitizer (alphanumeric, hyphens, underscores only)

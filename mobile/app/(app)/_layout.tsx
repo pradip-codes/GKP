@@ -20,6 +20,7 @@ import { getUnreadCount } from '../../services/messenger.service';
 import { getMessengerSocket } from '../../services/messengerSocket';
 import { registerDayLockedListener } from '../../services/api';
 import { getEmployeeDayStatus, subscribeDayStatusRefresh, CheckpointLockPayload } from '../../services/employee.service';
+import CallManager from '../../components/CallManager';
 import { isSubAdminUser, isSubAdminBlockedRoute, isSuperAdminPanelRole } from '../../utils/subAdminUtils';
 
 const TabIcon = ({ label, focused, badgeCount }: { label: string; focused: boolean; badgeCount?: number }) => {
@@ -219,6 +220,7 @@ export default function AppLayout() {
   const isOperatorUser = isOperatorDesignation(userDesignation, role);
   const isSubAdmin = isSubAdminUser(user);
   const isSaPanel = isSuperAdminPanelRole(role);
+  const isPendingCandidate = ['EMPLOYEE', 'CANDIDATE'].includes(role) && (user as any)?.is_candidate_pending_onboarding === true;
 
   // Checkpoint task screen lock (12:10 / 4:10 / 6:10 PM IST grace expiry, ad151767)
   // Applies only to regular EMPLOYEE-role users (not operators, admins, or pending candidates).
@@ -290,6 +292,9 @@ export default function AppLayout() {
     if (pathname === '/dashboard' && ['SUPER_ADMIN', 'SUB_ADMIN', 'ADMIN', 'HR'].includes(role)) return roleHome;
     if (superAdminOnMore) return roleHome;
 
+    // Website ProtectedRoute parity: a pending candidate starts on My Assessment, not a dashboard
+    if (isPendingCandidate && ['/dashboard', '/employee-dashboard', roleHome].includes(pathname)) return '/my-assessment';
+
     // SUB_ADMIN: block direct navigation to the 13 restricted sections
     if (isSubAdmin && isSubAdminBlockedRoute(pathname)) {
       return '/super-admin/overview';
@@ -316,6 +321,8 @@ export default function AppLayout() {
         const opAllowed = ['/op-queue', '/work', '/messenger', '/attendance', '/notifications', '/support', '/settings', '/profile', '/security', '/more', '/application-details', '/lead-details', '/customer-details'];
         if (isSalesExec) opAllowed.push('/admin-dashboard', '/leads', '/products');
         if (isBackend) opAllowed.push('/admin-dashboard', '/admin-bank-applications', '/admin-loans', '/admin-insurance', '/leads', '/products');
+        if (/ADMINISTRATIVE[\s_]*OPERATOR/i.test(userDesignation || '')) opAllowed.push('/bulk-upload-audit');
+        if (isPendingCandidate) opAllowed.push('/my-assessment');
         if (!opAllowed.some((p) => pathname === p || pathname.startsWith(p + '/'))) {
           return roleHome;
         }
@@ -573,6 +580,10 @@ export default function AppLayout() {
     { id: 'settings', label: 'Settings & Preferences', icon: 'settings', route: '/(app)/employee-settings', match: '/employee-settings' },
   ];
 
+  if (isPendingCandidate) {
+    employeeSidebarItems.unshift({ id: 'my-assessment', label: 'My Assessment', icon: 'clipboard', route: '/(app)/my-assessment', match: '/my-assessment' });
+  }
+
   const dockClearance = Math.max(insets.bottom, Platform.OS === 'ios' ? 12 : 8) + 86;
 
   return (
@@ -773,7 +784,13 @@ export default function AppLayout() {
       <Tabs.Screen name="partner-reports" />
       <Tabs.Screen name="partner-applications" />
       <Tabs.Screen name="hr-attendance" />
+      <Tabs.Screen name="my-assessment" />
+      <Tabs.Screen name="admin-banners" />
+      <Tabs.Screen name="admin-sections" />
+      <Tabs.Screen name="admin-services" />
+      <Tabs.Screen name="bulk-upload-audit" />
       </Tabs>
+      {isAuthenticated && <CallManager key={user?.id} />}
       {['ADMIN', 'HR'].includes(role) ? (
         <MinimalDock items={dockItems} />
       ) : (

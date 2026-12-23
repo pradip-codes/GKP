@@ -38,6 +38,7 @@ import {
   MessengerAdminAccount,
   MessengerAssignment,
 } from '../../services/messenger.service';
+import { startCall } from '../../components/CallManager';
 
 import { AppState } from 'react-native';
 import { getMessengerSocket } from '../../services/messengerSocket';
@@ -868,6 +869,14 @@ export default function MessengerScreen() {
   // Conversation Thread View
   if (activeConv) {
     const convName = activeConv.name || activeConv.other_user?.full_name || 'Conversation';
+    const handleCall = (video: boolean) => {
+      const conv = activeConv as any;
+      const others: any[] = conv.other_participants || conv.participants || [];
+      const other = others.find((p) => (p.user_id || p.id) !== user?.id) || conv.other_user;
+      const peerId = other?.user_id || other?.id || conv.target_user_id || conv.participant_user_id;
+      if (!peerId || peerId === user?.id) return Alert.alert('Call', 'Could not find who to call in this chat.');
+      startCall({ peerId, name: convName, video, conversationId: activeConv.id });
+    };
 
     return (
       <SafeAreaView style={styles.safeArea}>
@@ -930,6 +939,16 @@ export default function MessengerScreen() {
               </Text>
             </View>
 
+            {activeConv.conversation_type === 'DIRECT' && (
+              <>
+                <TouchableOpacity onPress={() => handleCall(false)} style={styles.pinHeaderBtn} accessibilityRole="button" accessibilityLabel="Voice call">
+                  <Icon name="phone" size={18} color="#008A60" />
+                </TouchableOpacity>
+                <TouchableOpacity onPress={() => handleCall(true)} style={styles.pinHeaderBtn} accessibilityRole="button" accessibilityLabel="Video call">
+                  <Icon name="video" size={19} color="#008A60" />
+                </TouchableOpacity>
+              </>
+            )}
             {(activeConv.conversation_type === 'GROUP' || activeConv.conversation_type === 'DEPARTMENT') && (
               <TouchableOpacity onPress={openMembersModal} style={styles.pinHeaderBtn}>
                 <Icon name="people" size={18} color={colors.textMid} />

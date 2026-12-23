@@ -188,6 +188,9 @@
     "assignedBanks": "સોંપાયેલ બેંકો"
   },
   "drawer": {
+    "websiteSections": "વેબસાઇટ વિભાગો",
+    "services": "સેવાઓ",
+    "uploadAuditLog": "અપલોડ ઑડિટ લૉગ",
     "admins": "એડમિન",
     "partners": "ભાગીદારો",
     "directCardLeads": "સીધી કાર્ડ લીડ્સ",

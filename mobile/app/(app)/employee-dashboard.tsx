@@ -30,6 +30,7 @@ import {
 } from '../../services/employee.service';
 import { getTodayAttendance, AttendanceRecord } from '../../services/attendance.service';
 import apiClient from '../../services/api';
+import PerformanceSummary from '../../components/PerformanceSummary';
 import ContestAnnouncementModal from '../../components/ContestAnnouncementModal';
 import i18n from '../../i18n';
 import { useTranslation } from 'react-i18next';
@@ -573,6 +574,9 @@ export default function EmployeeDashboardScreen() {
 
       {/* Banner Carousel */}
       {renderBannerCarousel()}
+
+      {/* Performance worked out by the server from the bank dumps */}
+      <PerformanceSummary />
 
       {/* Monthly Performance — mirrors website EmployeeDashboardRedesigned */}
       <View style={[styles.perfCard, { backgroundColor: colors.card, borderColor: colors.border }]}>

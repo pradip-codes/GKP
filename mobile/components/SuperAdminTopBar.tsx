@@ -126,6 +126,9 @@ export const SUPER_ADMIN_NAV_SECTIONS: { title: string; titleKey: string; items:
     items: [
       { label: 'Contest Manager', k: 'drawer.contestManager', icon: 'trophy', route: '/(app)/super-admin/contests' },
       { label: 'Links', k: 'drawer.links', icon: 'link', route: '/(app)/super-admin/links' },
+      { label: 'Banners', k: 'drawer.banners', icon: 'image', route: '/(app)/admin-banners' },
+      { label: 'Website Sections', k: 'drawer.websiteSections', icon: 'layers', route: '/(app)/admin-sections' },
+      { label: 'Services', k: 'drawer.services', icon: 'construct', route: '/(app)/admin-services' },
     ],
   },
   {
@@ -138,6 +141,7 @@ export const SUPER_ADMIN_NAV_SECTIONS: { title: string; titleKey: string; items:
       { label: 'Announcements Manager', k: 'drawer.announcementsManager', icon: 'megaphone', route: '/(app)/super-admin/announcements' },
       { label: 'Support Tickets', k: 'drawer.supportTickets', icon: 'help-buoy', route: '/(app)/super-admin/support' },
       { label: 'Audit Logs', k: 'drawer.auditLogs', icon: 'document-text', route: '/(app)/super-admin/audit-logs' },
+      { label: 'Upload Audit Log', k: 'drawer.uploadAuditLog', icon: 'cloud-upload', route: '/(app)/bulk-upload-audit' },
       { label: 'Reports', k: 'drawer.reports', icon: 'stats-chart', route: '/(app)/super-admin/reports' },
       { label: 'Referral Analytics', k: 'drawer.referralAnalytics', icon: 'git-network', route: '/(app)/referral-analytics' },
       { label: 'Penalty Settings', k: 'drawer.penaltySettings', icon: 'warning', route: '/(app)/super-admin/penalty-settings' },

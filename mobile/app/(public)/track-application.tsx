@@ -132,6 +132,9 @@ export default function TrackApplicationScreen() {
           loading={loading}
           style={{ marginTop: spacing.md }}
         />
+        <TouchableOpacity onPress={() => router.push('/(public)/physical-application' as any)} style={{ paddingVertical: 14, alignItems: 'center' }} accessibilityRole="link">
+          <Text style={{ color: colors.teal, fontWeight: '700', fontSize: 13 }}>Received an application form link? Open it here</Text>
+        </TouchableOpacity>
       </Card>
 
       </View>

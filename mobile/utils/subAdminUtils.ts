@@ -33,6 +33,8 @@ export const canExportData = (user: any): boolean => !isSubAdminUser(user);
  * Mobile route pathnames hidden from SUB_ADMIN (13 restricted sections + aliases).
  */
 export const SUB_ADMIN_BLOCKED_ROUTES = [
+  // Bulk upload audit log (the server allows full Super Admin and Administrative Operator only)
+  '/bulk-upload-audit',
   // 1. Admins / Manage Admins
   '/super-admin/dashboard',
   // 2. Payslip Requests (web blocks /super-admin/hr/payslip-requests & /hr/payslip-requests)

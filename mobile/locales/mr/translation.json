@@ -188,6 +188,9 @@
     "assignedBanks": "नियुक्त बँका"
   },
   "drawer": {
+    "websiteSections": "वेबसाइट विभाग",
+    "services": "सेवा",
+    "uploadAuditLog": "अपलोड ऑडिट लॉग",
     "admins": "ॲडमिन",
     "partners": "भागीदार",
     "directCardLeads": "थेट कार्ड लीड्स",
