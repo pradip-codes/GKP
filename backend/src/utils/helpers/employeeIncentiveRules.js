@@ -12,6 +12,7 @@
  *    employee code, mobile or email), like resolveLinkedEmployeeIds.
  *  - Bank Dump decision first (same precedence as crm/employee-performance.controller.js):
  *    approved → approved and earning card; declined / rejected → never a card.
+ *    SBI "APPL File Generated" is an approved decision, "Final Decline" a declined one.
  *    No decision or in process → approved card when status 'approved', earning when
  *    status 'approved' AND App File Generated = Yes.
  *  - Assigned bank with an active rule: cards 1..target earn ₹0, every card above the target
@@ -65,9 +66,15 @@ const meaningful = (expr) => `(CASE
     ELSE LOWER(TRIM(REGEXP_REPLACE(COALESCE(${expr}, ''), '[_\\s-]+', ' ', 'g')))
   END)`;
 
-// Bank dump decision first: applications.final_status, then the physical form's final_status,
+// SBI APPLICATION_STATUS "APPL File Generated" = approved by the bank, also while the form still says
+// in process; an explicit decline in either final_status wins. Only the SBI dump writes this column.
+const SBI_APPROVED_SQL = `(COALESCE(${meaningful("r.j->>'bank_application_status'")}, '') = 'appl file generated'
+    AND CONCAT_WS(' | ', ${meaningful("r.j->>'final_status'")}, ${meaningful("r.pj->>'final_status'")}) !~ '(declin|reject|cancel|not approv)')`;
+
+// Bank dump decision first: an SBI approval, applications.final_status, then the physical form's final_status,
 // then the Axis raw FINAL STATUS text, then the SBI APPLICATION_STATUS only when it is a decline.
 const DUMP_DECISION_SQL = `COALESCE(
+    CASE WHEN ${SBI_APPROVED_SQL} THEN 'approved' END,
     ${meaningful("r.j->>'final_status'")},
     ${meaningful("r.pj->>'final_status'")},
     ${meaningful("r.j->>'bank_final_status'")},
