@@ -1,11 +1,23 @@
 const { query } = require('../../config/database');
 const logger = require('../../config/logger');
 const security = require('../auth/security.service');
+const { PassThrough } = require('stream');
 const ExcelJS = require('exceljs');
 const { awaitingFreshCheckInSql } = require('../../utils/helpers/attendanceSql');
 
-// Most rows in one export file; a larger range is refused with a clear message
-const EXPORT_MAX_ROWS = 50000;
+// Most attendance rows, and most task rows, in one export; a larger range is refused with a clear message
+const EXPORT_MAX_ROWS = 20000;
+// Rows written before other requests get a turn
+const EXPORT_YIELD_EVERY = 200;
+
+// Creating a formatter is slow and memory-heavy, so one is shared by every row
+const kolkataTimeFormatter = new Intl.DateTimeFormat('en-IN', {
+  timeZone: 'Asia/Kolkata',
+  hour12: false,
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit'
+});
 
 /**
  * Get current Asia/Kolkata date string (YYYY-MM-DD)
@@ -36,16 +48,17 @@ const formatDurationDisplay = (durationMinutes) => {
   return `${hrs}h ${remMins < 10 ? '0' : ''}${remMins}m`;
 };
 
+// Characters not allowed in XML (control characters, unpaired surrogates); Excel cannot open a file with them
+// eslint-disable-next-line no-control-regex
+const INVALID_XML_CHARS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]|\p{Cs}/gu;
+
 /**
- * Sanitize text fields against CSV formula injection
+ * Make text safe for CSV and Excel: no invalid XML characters, no formula injection
  */
 const sanitizeCsvField = (val) => {
   if (typeof val !== 'string' || val === '-') return val;
-  const trimmed = val.trim();
-  if (/^[=+\-@\t\r]/.test(trimmed)) {
-    return `'${val}`;
-  }
-  return val;
+  const clean = val.replace(INVALID_XML_CHARS, '');
+  return /^[=+\-@\t\r]/.test(clean.trim()) ? `'${clean}` : clean;
 };
 
 /**
@@ -54,14 +67,7 @@ const sanitizeCsvField = (val) => {
 const formatKolkataTime = (isoString) => {
   if (!isoString) return '-';
   try {
-    const d = new Date(isoString);
-    return d.toLocaleTimeString('en-IN', {
-      timeZone: 'Asia/Kolkata',
-      hour12: false,
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit'
-    });
+    return kolkataTimeFormatter.format(new Date(isoString));
   } catch (e) {
     return '-';
   }
@@ -596,24 +602,36 @@ const toExportRow = (r) => {
   return row;
 };
 
-const buildCsvBuffer = (rows) => {
-  const escapeCsv = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
-  const lines = [
-    EXPORT_COLUMNS.map((col) => escapeCsv(col.header)).join(','),
-    ...rows.map((row) => EXPORT_COLUMNS.map((col) => escapeCsv(row[col.key])).join(','))
-  ];
+/** Run a step for each row, regularly letting other requests (and /health) run in between */
+const forEachRow = async (rows, step) => {
+  for (let i = 0; i < rows.length; i++) {
+    step(rows[i]);
+    if ((i + 1) % EXPORT_YIELD_EVERY === 0) await new Promise((resolve) => setImmediate(resolve));
+  }
+};
+
+const buildCsvBuffer = async (records) => {
+  const toLine = (values) => values.map((val) => `"${String(val ?? '').replace(/"/g, '""')}"`).join(',');
+  const lines = [toLine(EXPORT_COLUMNS.map((col) => col.header))];
+  await forEachRow(records, (record) => {
+    const row = toExportRow(record);
+    lines.push(toLine(EXPORT_COLUMNS.map((col) => row[col.key])));
+  });
   // UTF-8 BOM so Excel on Windows reads the text correctly
   return Buffer.from('\uFEFF' + lines.join('\r\n'), 'utf-8');
 };
 
-const addExportSheet = (workbook, name, columns, headerColor) => {
+/** Write one sheet of a streaming workbook; each row is released as soon as it is written */
+const writeExportSheet = async (workbook, name, columns, headerColor, rows, toRow = (row) => row) => {
   const sheet = workbook.addWorksheet(name, { views: [{ state: 'frozen', ySplit: 1 }] });
   sheet.columns = columns;
   const header = sheet.getRow(1);
   header.font = { bold: true, color: { argb: 'FFFFFFFF' } };
   header.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: headerColor } };
   header.alignment = { vertical: 'middle', horizontal: 'center' };
-  return sheet;
+  header.commit();
+  await forEachRow(rows, (row) => sheet.addRow(toRow(row)).commit());
+  sheet.commit();
 };
 
 const toTaskRow = (t) => {
@@ -636,37 +654,50 @@ const toTaskRow = (t) => {
   };
 };
 
-const buildExcelBuffer = async (rows, dailyCounts, tasks) => {
-  const workbook = new ExcelJS.Workbook();
-  workbook.creator = 'GharKaPaisa Super Admin Attendance System';
-  workbook.created = new Date();
+const DAILY_COUNT_COLUMNS = [
+  { header: 'Date', key: 'attendance_date', width: 14 },
+  { header: 'Total Active Employees', key: 'total_active_employees', width: 22 },
+  { header: 'Present (Incl. Late/Half-Day)', key: 'present_count', width: 28 },
+  { header: 'Late', key: 'late_count', width: 12 },
+  { header: 'Half Day', key: 'half_day_count', width: 12 },
+  { header: 'Leave', key: 'leave_count', width: 12 },
+  { header: 'Absent', key: 'absent_count', width: 12 }
+];
 
-  addExportSheet(workbook, 'Attendance', EXPORT_COLUMNS, 'FF0F172A').addRows(rows);
-  addExportSheet(workbook, 'Daily Counts', [
-    { header: 'Date', key: 'attendance_date', width: 14 },
-    { header: 'Total Active Employees', key: 'total_active_employees', width: 22 },
-    { header: 'Present (Incl. Late/Half-Day)', key: 'present_count', width: 28 },
-    { header: 'Late', key: 'late_count', width: 12 },
-    { header: 'Half Day', key: 'half_day_count', width: 12 },
-    { header: 'Leave', key: 'leave_count', width: 12 },
-    { header: 'Absent', key: 'absent_count', width: 12 }
-  ], 'FF0F172A').addRows(dailyCounts);
-  addExportSheet(workbook, 'Individual Task Details', [
-    { header: 'Date', key: 'date', width: 14 },
-    { header: 'Employee ID', key: 'employee_code', width: 16 },
-    { header: 'Employee Name', key: 'employee_name', width: 24 },
-    { header: 'Department', key: 'department', width: 20 },
-    { header: 'Designation', key: 'designation', width: 22 },
-    { header: 'Task Title', key: 'task_title', width: 36 },
-    { header: 'Task Type', key: 'task_type', width: 16 },
-    { header: 'Task Category', key: 'task_category', width: 22 },
-    { header: 'Task Status', key: 'task_status', width: 15 },
-    { header: 'Carried From Date', key: 'carried_from_date', width: 18 },
-    { header: 'Created At (IST)', key: 'created_at', width: 18 },
-    { header: 'Submitted At (IST)', key: 'submitted_at', width: 18 }
-  ], 'FF0D9488').addRows(tasks.map(toTaskRow));
+const TASK_COLUMNS = [
+  { header: 'Date', key: 'date', width: 14 },
+  { header: 'Employee ID', key: 'employee_code', width: 16 },
+  { header: 'Employee Name', key: 'employee_name', width: 24 },
+  { header: 'Department', key: 'department', width: 20 },
+  { header: 'Designation', key: 'designation', width: 22 },
+  { header: 'Task Title', key: 'task_title', width: 36 },
+  { header: 'Task Type', key: 'task_type', width: 16 },
+  { header: 'Task Category', key: 'task_category', width: 22 },
+  { header: 'Task Status', key: 'task_status', width: 15 },
+  { header: 'Carried From Date', key: 'carried_from_date', width: 18 },
+  { header: 'Created At (IST)', key: 'created_at', width: 18 },
+  { header: 'Submitted At (IST)', key: 'submitted_at', width: 18 }
+];
 
-  return Buffer.from(await workbook.xlsx.writeBuffer());
+const buildExcelBuffer = async (records, dailyCounts, tasks) => {
+  // Only the finished (compressed) file is kept in memory, so an error can still be sent as JSON
+  const output = new PassThrough();
+  const chunks = [];
+  output.on('data', (chunk) => chunks.push(chunk));
+
+  const workbook = new ExcelJS.stream.xlsx.WorkbookWriter({
+    stream: output,
+    useStyles: true,
+    useSharedStrings: false,
+    creator: 'GharKaPaisa Super Admin Attendance System',
+    created: new Date()
+  });
+  await writeExportSheet(workbook, 'Attendance', EXPORT_COLUMNS, 'FF0F172A', records, toExportRow);
+  await writeExportSheet(workbook, 'Daily Counts', DAILY_COUNT_COLUMNS, 'FF0F172A', dailyCounts);
+  await writeExportSheet(workbook, 'Individual Task Details', TASK_COLUMNS, 'FF0D9488', tasks, toTaskRow);
+  await workbook.commit();
+
+  return Buffer.concat(chunks);
 };
 
 /** Individual tasks for the Excel task sheet */
@@ -707,12 +738,19 @@ const getExportTasks = async ({ startDate, endDate, search, department, employee
     JOIN employees e ON e.id = et.employee_id
     WHERE ${where}
     ORDER BY et.task_date DESC, e.employee_id ASC, et.created_at ASC
-    LIMIT ${EXPORT_MAX_ROWS}
+    LIMIT ${EXPORT_MAX_ROWS + 1}
   `, params);
   return rows;
 };
 
 const badRequest = (message) => Object.assign(new Error(message), { statusCode: 400 });
+
+// Queries read one row more than the limit, so a larger export is noticed without loading all of it
+const assertExportSize = (rows, label) => {
+  if (rows.length > EXPORT_MAX_ROWS) {
+    throw badRequest(`This export has more than ${EXPORT_MAX_ROWS.toLocaleString('en-IN')} ${label}. Please select a shorter date range.`);
+  }
+};
 
 /**
  * 2. Export Attendance Reports (CSV or XLSX format)
@@ -777,20 +815,18 @@ const exportAttendanceReports = async ({
     LIMIT ${EXPORT_MAX_ROWS + 1}
   `, params);
 
-  if (records.length > EXPORT_MAX_ROWS) {
-    throw badRequest(`This export has more than ${EXPORT_MAX_ROWS.toLocaleString('en-IN')} rows. Please choose a shorter date range.`);
-  }
+  assertExportSize(records, 'attendance rows');
 
-  const rows = records.map(toExportRow);
   let buffer;
   if (format === 'xlsx') {
     const [{ rows: dailyCounts }, tasks] = await Promise.all([
       query(`${cte} SELECT * FROM daily_counts ORDER BY attendance_date DESC`, params),
       getExportTasks({ startDate: validStartDate, endDate: validEndDate, search, department, employeeId })
     ]);
-    buffer = await buildExcelBuffer(rows, dailyCounts, tasks);
+    assertExportSize(tasks, 'task rows');
+    buffer = await buildExcelBuffer(records, dailyCounts, tasks);
   } else {
-    buffer = buildCsvBuffer(rows);
+    buffer = await buildCsvBuffer(records);
   }
 
   // Audit export execution
