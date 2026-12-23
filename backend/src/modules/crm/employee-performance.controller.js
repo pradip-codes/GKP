@@ -7,6 +7,8 @@
  * every count, table and the trend to that bank. `banks` lists every active bank (plus any
  * bank in the period's applications); `bank_wise` covers the employee's applications for the
  * whole period, ignoring the bank filter, so banks can be compared.
+ * When the selected bank is Axis Bank, `axis_breakdown` adds six sections from the Axis dump
+ * and each application carries its row in every section (`axis`) for the drill-down.
  *
  * Read-only. Counts the logged-in employee's applications for one IST month or for
  * today (IST), using the bank dump values first and the internal status only when
@@ -130,6 +132,11 @@ const PERFORMANCE_SQL = `
     ${FINAL_BUCKET_SQL} AS final_bucket,
     ${KYC_BUCKET_SQL} AS kyc_bucket,
     ${IPA_BUCKET_SQL} AS ipa_bucket,
+    -- Axis dump columns (same columns as utils/helpers/axisDump.js), used by axis_breakdown only
+    ${meaningful("r.j->>'blaze_output'")} AS axis_blaze,
+    COALESCE(${meaningful("r.j->>'vkyc_stage'")}, ${meaningful("r.j->>'vkyc_status'")}) AS axis_vkyc,
+    ${meaningful("r.j->>'etcc_no'")} AS axis_etcc,
+    CASE WHEN ${meaningful("r.j->>'card_type'")} IS NOT NULL THEN TRIM(REGEXP_REPLACE(r.j->>'card_type', '\\s+', ' ', 'g')) END AS axis_card_type,
     -- Same rule as the incentive calculation: status 'approved' + App File Generated = Yes
     (LOWER(TRIM(COALESCE(a.status::text, ''))) = 'approved'
       AND LOWER(TRIM(COALESCE(r.j->>'app_file_generated', ''))) = 'yes') AS incentive_eligible
@@ -259,6 +266,99 @@ const buildBankWise = (rows) => {
     (y.total - x.total) || String(x.bank_name).localeCompare(String(y.bank_name)));
 };
 
+// Order of the bank pills and dropdown: HDFC (HDFC Bank, then co-brands), SBI, Axis, ICICI,
+// IndusInd, then every other bank by name.
+const BANK_ORDER = [/^hdfc( bank)?( ltd\.?| limited)?$/i, /hdfc/i, /\bsbi\b|state bank of india/i, /\baxis\b/i, /\bicici\b/i, /indus\s*ind/i];
+const bankRank = (name) => {
+  const rank = BANK_ORDER.findIndex((pattern) => pattern.test(String(name || '').trim()));
+  return rank === -1 ? BANK_ORDER.length : rank;
+};
+const compareBanks = (x, y) =>
+  (bankRank(x.name) - bankRank(y.name)) || String(x.name).localeCompare(String(y.name));
+
+// Same rule as axisBankConditionSql: short code AXIS, or a name containing "axis".
+const isAxisBank = (bank) =>
+  String(bank?.short_code || '').toLowerCase() === 'axis' || /axis/i.test(String(bank?.name || ''));
+
+// Axis sections. Rows marked `optional` are returned only when they have applications, so
+// every section adds up to the total.
+const AXIS_SECTIONS = {
+  ipa_status: [
+    { key: 'approved', label: 'APPROVED' },
+    { key: 'decline', label: 'DECLINE' },
+    { key: 'pending', label: 'PENDING' }
+  ],
+  blaze_output: [
+    { key: 'accept', label: 'ACCEPT' },
+    { key: 'refer with fi', label: 'REFER WITH FI' },
+    { key: 'stpi', label: 'STPI' },
+    { key: 'stpk', label: 'STPK' },
+    { key: 'stpt', label: 'STPT' },
+    { key: 'other', label: 'Other / Blank', optional: true }
+  ],
+  final_status: [
+    { key: 'approve', label: 'APPROVE' },
+    { key: 'decline', label: 'DECLINE' },
+    { key: 'pending', label: 'Pending / In Process', optional: true }
+  ],
+  vkyc_status: [
+    { key: 'hard reject', label: 'HARD REJECT' },
+    { key: 'hard accept', label: 'HARD ACCEPT' },
+    { key: 'pending', label: 'PENDING' },
+    { key: 'other', label: 'Drop-off / Other', optional: true }
+  ],
+  etcc_number: [
+    { key: 'ntb', label: 'NTB' },
+    { key: 'etb', label: 'ETB' },
+    { key: 'etcc', label: 'ETCC' },
+    { key: 'other', label: 'Other / Blank', optional: true }
+  ]
+};
+const AXIS_NO_CARD_TYPE = 'Not specified';
+
+const knownOrOther = (section, value) =>
+  (AXIS_SECTIONS[section].some((item) => item.key === value) ? value : 'other');
+
+const axisVkycKey = (value) => {
+  if (!value || value.includes('pending')) return 'pending';
+  return knownOrOther('vkyc_status', value);
+};
+
+// The row of each section an Axis application belongs to. IPA and FINAL STATUS use the same
+// groups as the rest of the dashboard, so FINAL STATUS always matches the KPI cards.
+const axisTags = (row) => ({
+  ipa_status: { approved: 'approved', rejected: 'decline' }[row.ipa_bucket] || 'pending',
+  blaze_output: knownOrOther('blaze_output', row.axis_blaze),
+  final_status: { approved: 'approve', rejected: 'decline' }[row.final_bucket] || 'pending',
+  vkyc_status: axisVkycKey(row.axis_vkyc),
+  etcc_number: knownOrOther('etcc_number', row.axis_etcc),
+  card_type: String(row.axis_card_type || AXIS_NO_CARD_TYPE).toLowerCase()
+});
+
+const buildAxisBreakdown = (rows) => {
+  const tagged = rows.map((row) => ({ tags: axisTags(row), cardType: row.axis_card_type || AXIS_NO_CARD_TYPE }));
+  const breakdown = {};
+  Object.entries(AXIS_SECTIONS).forEach(([section, items]) => {
+    breakdown[section] = items
+      .map(({ key, label, optional }) => ({
+        key, label, optional, count: tagged.filter(({ tags }) => tags[section] === key).length
+      }))
+      .filter((item) => item.count > 0 || !item.optional)
+      .map(({ key, label, count }) => ({ key, label, count }));
+  });
+
+  // Card types as written in the dump; the same name in different letter case is one type
+  const cardTypes = new Map();
+  tagged.forEach(({ tags, cardType }) => {
+    const entry = cardTypes.get(tags.card_type) || { key: tags.card_type, label: cardType, count: 0 };
+    entry.count += 1;
+    cardTypes.set(tags.card_type, entry);
+  });
+  breakdown.card_type = Array.from(cardTypes.values())
+    .sort((x, y) => (y.count - x.count) || x.label.localeCompare(y.label));
+  return breakdown;
+};
+
 const getMyPerformance = async (req, res, next) => {
   try {
     const userId = req.user?.id;
@@ -273,18 +373,21 @@ const getMyPerformance = async (req, res, next) => {
     const { rows: periodRows } = await query(PERFORMANCE_SQL, [userId, partner?.id || null, period.fromDate, period.toDate]);
 
     // Dropdown: every active bank, plus any (possibly inactive) bank in the employee's
-    // applications for the period, sorted by name. Bank-wise: the employee's applications only.
+    // applications for the period, sorted by BANK_ORDER. Bank-wise: the employee's applications only.
     const bankWise = buildBankWise(periodRows);
     const { rows: activeBanks } = await query(
-      `SELECT id, name FROM banks WHERE COALESCE(is_active, true) = true AND NULLIF(TRIM(name), '') IS NOT NULL`
+      `SELECT id, name, short_code FROM banks WHERE COALESCE(is_active, true) = true AND NULLIF(TRIM(name), '') IS NOT NULL`
     );
     const bankMap = new Map();
     activeBanks.forEach((b) => bankMap.set(String(b.id).toLowerCase(), { id: String(b.id).toLowerCase(), name: b.name }));
     bankWise
       .filter((b) => b.bank_id && !bankMap.has(b.bank_id))
       .forEach((b) => bankMap.set(b.bank_id, { id: b.bank_id, name: b.bank_name }));
-    const banks = Array.from(bankMap.values())
-      .sort((x, y) => String(x.name).localeCompare(String(y.name)));
+    const banks = Array.from(bankMap.values()).sort(compareBanks);
+    const isAxis = Boolean(bankFilter.bankId) && (
+      isAxisBank(bankMap.get(bankFilter.bankId))
+      || activeBanks.some((b) => String(b.id).toLowerCase() === bankFilter.bankId && isAxisBank(b))
+    );
     const rows = bankFilter.bankId
       ? periodRows.filter((row) => row.bank_id && String(row.bank_id).toLowerCase() === bankFilter.bankId)
       : periodRows;
@@ -326,7 +429,8 @@ const getMyPerformance = async (req, res, next) => {
         final_decision: row.final_decision,
         final_bucket: row.final_bucket,
         incentive_eligible: row.incentive_eligible,
-        created_at: row.created_at
+        created_at: row.created_at,
+        ...(isAxis ? { axis: axisTags(row) } : {})
       };
     });
 
@@ -350,6 +454,8 @@ const getMyPerformance = async (req, res, next) => {
       products,
       processes,
       incentive_eligible: incentiveEligible,
+      // Axis Bank only, otherwise null
+      axis_breakdown: isAxis ? buildAxisBreakdown(rows) : null,
       daily: Array.from(daily, ([date, count]) => ({ date, count })),
       hourly: period.range === 'today' ? hourly.map((count, hour) => ({ hour, count })) : [],
       applications: applications.slice(0, MAX_LIST_ROWS),
