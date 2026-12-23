@@ -1,0 +1,19 @@
+version: 0.2
+
+phases:
+  install:
+    runtime-versions:
+      nodejs: 20
+    commands:
+      - echo "Installing frontend dependencies..."
+      - cd frontend && npm install --no-audit
+  build:
+    commands:
+      - echo "Building frontend..."
+      - cd frontend && npm run build
+
+artifacts:
+  files:
+    - '**/*'
+  base-directory: frontend/build
+  discard-paths: no
