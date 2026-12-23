@@ -1,5 +1,6 @@
 const { query } = require('../../config/database');
 const logger = require('../../config/logger');
+const { awaitingFreshCheckInSql } = require('../../utils/helpers/attendanceSql');
 
 /**
  * Get current Asia/Kolkata date string (YYYY-MM-DD)
@@ -57,7 +58,7 @@ const getTodayAdminAttendance = async ({
         ) AS _rn
       FROM employees e
       LEFT JOIN users u ON u.id = e.user_id
-      LEFT JOIN employee_attendance att ON att.employee_id = e.id AND att.attendance_date = $1
+      LEFT JOIN employee_attendance att ON att.employee_id = e.id AND att.attendance_date = $1 AND NOT ${awaitingFreshCheckInSql()}
       WHERE e.employee_status = 'ACTIVE'
     ),
     deduped_employees AS (
@@ -102,7 +103,7 @@ const getTodayAdminAttendance = async ({
       COUNT(att.id) FILTER (WHERE att.attendance_type = 'FULL_TIME' OR (att.status = 'PRESENT' AND (att.attendance_type IS NULL OR att.attendance_type = 'FULL_TIME')))::INT AS total_full_time,
       COUNT(att.id) FILTER (WHERE att.is_re_attendance = TRUE)::INT AS total_re_attendance
     FROM deduped_employees e
-    LEFT JOIN employee_attendance att ON att.employee_id = e.id AND att.attendance_date = $1
+    LEFT JOIN employee_attendance att ON att.employee_id = e.id AND att.attendance_date = $1 AND NOT ${awaitingFreshCheckInSql()}
     ${baseWhere}
   `;
   const { rows: [summaryRow] } = await query(summaryQuery, params);
@@ -142,7 +143,7 @@ const getTodayAdminAttendance = async ({
     SELECT COUNT(e.id)::INT AS total
     FROM deduped_employees e
     LEFT JOIN users u ON u.id = e.user_id
-    LEFT JOIN employee_attendance att ON att.employee_id = e.id AND att.attendance_date = $1
+    LEFT JOIN employee_attendance att ON att.employee_id = e.id AND att.attendance_date = $1 AND NOT ${awaitingFreshCheckInSql()}
     ${baseWhere}
   `;
   const { rows: [countRow] } = await query(countQuery, params);
@@ -184,7 +185,7 @@ const getTodayAdminAttendance = async ({
       COALESCE((SELECT COUNT(*)::INT FROM employee_tasks et WHERE et.employee_id = e.id AND et.task_date = $1 AND (et.carried_from_date IS NOT NULL OR et.carry_count > 0 OR et.task_type = 'CARRY_OVER')), 0) AS carry_forward_tasks_count
     FROM deduped_employees e
     LEFT JOIN users u ON u.id = e.user_id
-    LEFT JOIN employee_attendance att ON att.employee_id = e.id AND att.attendance_date = $1
+    LEFT JOIN employee_attendance att ON att.employee_id = e.id AND att.attendance_date = $1 AND NOT ${awaitingFreshCheckInSql()}
     ${baseWhere}
     ORDER BY e.employee_id ASC
     LIMIT $${paramIdx} OFFSET $${paramIdx + 1}
@@ -288,6 +289,7 @@ const getHistoryWithMissingDates = async ({
       FROM employee_attendance att
       JOIN people p ON p.id = att.employee_id
       WHERE att.attendance_date >= $1::date AND att.attendance_date <= $2::date
+        AND NOT ${awaitingFreshCheckInSql()}
     ),
     -- One profile per person: the one attendance is saved on, else the same order as the reports
     one_profile AS (
@@ -366,6 +368,7 @@ const getHistoryWithMissingDates = async ({
       FROM employee_attendance att
       JOIN matched e ON e.id = att.employee_id
       WHERE att.attendance_date >= $1::date AND att.attendance_date <= $2::date
+        AND NOT ${awaitingFreshCheckInSql()}
       UNION ALL
       SELECT
         NULL, m.id, m.employee_code, m.full_name, m.email_id, m.mobile_number,
@@ -505,6 +508,7 @@ const getAdminAttendanceHistory = async ({
   let baseWhere = `
     WHERE att.attendance_date >= $1 AND att.attendance_date <= $2
       AND e.employee_status = 'ACTIVE'
+      AND NOT ${awaitingFreshCheckInSql()}
   `;
 
   if (search && search.trim()) {
@@ -918,7 +922,8 @@ const getEmployeeAttendanceDetails = async (employeeId, month, year, date) => {
  * 4. Super Admin: Grant Re-Attendance for an employee on a specified date
  * Modes:
  * - 'RESET_CHECKOUT': Reopens the work day by clearing check_out_time (best for mistaken checkout past 10m).
- * - 'FULL_RESET': Clears check_in, check_out, and commitments so employee can check in fresh.
+ * - 'FULL_RESET': Clears check_in, check_out, verification and commitments so employee can check in fresh.
+ *   Stored as ABSENT (the status constraint has no NOT_MARKED); shown as Not Marked while the date is today.
  */
 const grantReAttendance = async ({ employeeId, date, mode = 'RESET_CHECKOUT', reason = '', adminUser }) => {
   if (!employeeId) {
@@ -952,7 +957,8 @@ const grantReAttendance = async ({ employeeId, date, mode = 'RESET_CHECKOUT', re
   }
 
   if (mode === 'FULL_RESET') {
-    // Full Reset: Clear check-in, check-out, commitments so employee starts fresh
+    // Full Reset: Clear check-in, check-out, commitments so employee starts fresh.
+    // Check-in reuses this row because it has no check_in_time, and sets the real status.
     await query(
       `UPDATE employee_attendance 
        SET check_in_time = NULL,
@@ -960,7 +966,14 @@ const grantReAttendance = async ({ employeeId, date, mode = 'RESET_CHECKOUT', re
            check_out_time = NULL,
            check_out = NULL,
            commitments_submitted_at = NULL,
-           status = 'NOT_MARKED',
+           status = 'ABSENT',
+           verification_status = 'MANUAL',
+           verification_session_id = NULL,
+           verification_reference = NULL,
+           liveness_status = NULL,
+           face_status = NULL,
+           environment_status = NULL,
+           matched_environment_code = NULL,
            is_re_attendance = TRUE,
            re_attendance_granted_at = NOW(),
            re_attendance_granted_by = $1,
@@ -991,12 +1004,28 @@ const grantReAttendance = async ({ employeeId, date, mode = 'RESET_CHECKOUT', re
     );
   }
 
+  // Keep what was cleared, so a reset can be traced or corrected by hand
+  const { logAction } = require('../admin/audit.service');
+  await logAction(adminUser, 'ATTENDANCE_RE_ATTENDANCE', employeeId, {
+    date: targetDate,
+    mode,
+    reason: reason || null,
+    previous_status: attendance.status,
+    previous_check_in_time: attendance.check_in_time,
+    previous_check_out_time: attendance.check_out_time,
+    previous_verification_reference: attendance.verification_reference
+  });
+
+  const isToday = targetDate === await getKolkataTodayDate();
+
   logger.info(`[RE-ATTENDANCE] Super Admin ${adminUser?.id || 'ADMIN'} granted ${mode} re-attendance for ${emp.full_name} (${emp.employee_id}) on ${targetDate}`);
 
   return {
     success: true,
     message: mode === 'FULL_RESET'
-      ? `Full re-attendance granted for ${emp.full_name}. Fresh check-in unlocked.`
+      ? (isToday
+        ? `Full re-attendance granted for ${emp.full_name}. Fresh check-in unlocked.`
+        : `Attendance cleared for ${emp.full_name} on ${targetDate}. The date now counts as Absent: use Manual / Exemption to mark it.`)
       : `Check-out cleared for ${emp.full_name}. Work day reopened.`,
     mode,
     employeeId,

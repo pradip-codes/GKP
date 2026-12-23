@@ -17,7 +17,8 @@ router.get('/today', ctrl.getTodayAttendance);
  * GET /api/v1/attendance/admin/history and /reports
  * Retrieve historical attendance records with date range filtering, search, and pagination
  */
-router.get(['/history', '/reports'], ctrl.getAttendanceHistory);
+router.get('/history', ctrl.getAttendanceHistory);
+router.get('/reports', ctrl.getAttendanceReports);
 router.get(['/history/export', '/reports/export'], ctrl.exportAttendanceReports);
 
 /**

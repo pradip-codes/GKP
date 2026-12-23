@@ -45,7 +45,7 @@ const getAttendanceHistory = async (req, res, next) => {
     const employeeId = req.query.employeeId;
     const page = req.query.page;
     const limit = req.query.limit;
-    // Only the History tab sends this; the Reports tab and the mobile app keep the saved rows only
+    // Only the web History tab sends this; the mobile app's history keeps the saved rows only
     const includeMissing = ['1', 'true'].includes(String(req.query.include_missing || '').toLowerCase());
 
     const data = await attendanceAdminService.getAdminAttendanceHistory({
@@ -67,6 +67,60 @@ const getAttendanceHistory = async (req, res, next) => {
     });
   } catch (error) {
     logger.error(`[ATTENDANCE-ADMIN] getAttendanceHistory error: ${error.message}`);
+    next(error);
+  }
+};
+
+/**
+ * GET /api/v1/attendance/admin/reports
+ * Reports tab: same rows, filters (including source) and counts as the export below
+ */
+const getAttendanceReports = async (req, res, next) => {
+  try {
+    const { search, status, department, employeeId, source, page, limit } = req.query;
+
+    const report = await attendanceReportsService.getAttendanceReports({
+      startDate: req.query.startDate || req.query.start_date,
+      endDate: req.query.endDate || req.query.end_date,
+      search,
+      status,
+      department,
+      employeeId,
+      source,
+      sortBy: req.query.sort_by,
+      sortOrder: req.query.sort_order,
+      page,
+      limit,
+    });
+
+    // The web dashboard reads the camelCase names, the mobile app the snake_case ones
+    const { data: records, summary, pagination, ...rest } = report;
+    res.json({
+      success: true,
+      message: 'Attendance report retrieved successfully',
+      data: {
+        ...rest,
+        summary: {
+          ...summary,
+          totalRecords: summary.total_records,
+          totalPresent: summary.present_count,
+          totalLate: summary.late_count,
+          totalHalfDay: summary.half_day_count,
+          totalLeave: summary.leave_count,
+          totalAbsent: summary.absent_count,
+          totalWorkingHoursFormatted: summary.total_working_duration,
+        },
+        pagination: {
+          totalRecords: pagination.total,
+          currentPage: pagination.page,
+          totalPages: pagination.total_pages,
+          limit: pagination.limit,
+        },
+        records,
+      },
+    });
+  } catch (error) {
+    logger.error(`[ATTENDANCE-ADMIN] getAttendanceReports error: ${error.message}`);
     next(error);
   }
 };
@@ -398,6 +452,7 @@ const setEmployeeExemption = async (req, res, next) => {
 module.exports = {
   getTodayAttendance,
   getAttendanceHistory,
+  getAttendanceReports,
   exportAttendanceReports,
   getEmployeeAttendanceDetails,
   createEnvironmentBypass,

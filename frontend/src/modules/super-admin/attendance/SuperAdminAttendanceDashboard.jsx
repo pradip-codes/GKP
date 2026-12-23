@@ -961,7 +961,7 @@ export default function SuperAdminAttendanceDashboard() {
           </button>
 
           <button
-            onClick={() => { setActiveTab('reports'); if (HISTORY_ONLY_STATUSES.includes(statusFilter)) setStatusFilter('ALL'); setPage(1); }}
+            onClick={() => { setActiveTab('reports'); if (statusFilter === 'NOT_MARKED' || HISTORY_ONLY_STATUSES.includes(statusFilter)) setStatusFilter('ALL'); setPage(1); }}
             style={{
               padding: '9px 16px',
               borderRadius: '10px',
@@ -1249,7 +1249,7 @@ export default function SuperAdminAttendanceDashboard() {
       {/* ── METRIC CARDS OVERVIEW ── */}
       <div style={{
         display: 'grid',
-        gridTemplateColumns: isMobile ? 'repeat(2, 1fr)' : activeTab === 'history' ? 'repeat(7, 1fr)' : 'repeat(6, 1fr)',
+        gridTemplateColumns: isMobile ? 'repeat(2, 1fr)' : activeTab === 'history' || activeTab === 'reports' ? 'repeat(7, 1fr)' : 'repeat(6, 1fr)',
         gap: '14px'
       }}>
         {/* Total Employees / Total Records */}
@@ -1364,8 +1364,8 @@ export default function SuperAdminAttendanceDashboard() {
           <span style={{ fontSize: '11px', color: C.textLight }}>Approved Absence</span>
         </div>
 
-        {/* Absent (History) */}
-        {activeTab === 'history' && (
+        {/* Absent (History & Reports) */}
+        {(activeTab === 'history' || activeTab === 'reports') && (
           <div {...kpiCardProps(statusFilter === 'ABSENT', () => selectKpi('ABSENT'))} style={{
             background: C.card, border: `1px solid ${C.border}`, borderRadius: '14px',
             padding: '16px', display: 'flex', flexDirection: 'column', gap: '6px', ...kpiCardStyle(statusFilter === 'ABSENT', '#EF4444') }}>
@@ -1378,7 +1378,7 @@ export default function SuperAdminAttendanceDashboard() {
               </div>
             </div>
             <div style={{ fontSize: '24px', fontWeight: 900, color: '#EF4444' }}>
-              {historyData.summary?.totalAbsent ?? 0}
+              {activeTab === 'history' ? (historyData.summary?.totalAbsent ?? 0) : (reportsData.summary?.absent_count ?? 0)}
             </div>
             <span style={{ fontSize: '11px', color: C.textLight }}>Unmarked Working Days</span>
           </div>
@@ -1626,7 +1626,7 @@ export default function SuperAdminAttendanceDashboard() {
               <option value="HALF_DAY">Half Day</option>
               <option value="LEAVE">Leave</option>
               <option value="ABSENT">Absent</option>
-              <option value="NOT_MARKED">Not Marked</option>
+              {activeTab !== 'reports' && <option value="NOT_MARKED">Not Marked</option>}
               {activeTab === 'history' && <option value="WEEKEND">Weekend</option>}
               {activeTab === 'history' && <option value="HOLIDAY">Holiday</option>}
             </select>
@@ -1679,6 +1679,8 @@ export default function SuperAdminAttendanceDashboard() {
                 <option value="ALL">All Sources</option>
                 <option value="WEB">Web Platform</option>
                 <option value="MOBILE">Mobile App</option>
+                <option value="SUPER_ADMIN_MANUAL">Marked by Admin</option>
+                <option value="SYSTEM">No Record (Absent)</option>
               </select>
             </div>
           )}
@@ -1986,7 +1988,7 @@ export default function SuperAdminAttendanceDashboard() {
                       <div style={{ fontSize: '13px', fontWeight: 700, color: row.check_in_time ? C.text : C.textLight }}>
                         {formatTime(row.check_in_time)}
                       </div>
-                      {row.source && (
+                      {row.source && !row.is_missing && (
                         <span style={{ fontSize: '10.5px', color: C.textLight, textTransform: 'uppercase' }}>
                           via {row.source}
                         </span>
@@ -3149,7 +3151,9 @@ export default function SuperAdminAttendanceDashboard() {
                 <div>
                   <div style={{ fontSize: '13.5px', fontWeight: 800, color: C.text }}>Full Reset (Allow Fresh Check-In)</div>
                   <div style={{ fontSize: '12px', color: C.textLight, marginTop: '2px' }}>
-                    Resets attendance so the employee can perform biometric face/location check-in again.
+                    {reAttendanceTarget.target_date === getIstDate()
+                      ? 'Resets attendance so the employee can perform biometric face/location check-in again.'
+                      : 'Clears this past date, which then counts as Absent. Employees can only check in for today.'}
                   </div>
                 </div>
               </label>

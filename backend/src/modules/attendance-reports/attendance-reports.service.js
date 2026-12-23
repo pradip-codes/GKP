@@ -2,6 +2,10 @@ const { query } = require('../../config/database');
 const logger = require('../../config/logger');
 const security = require('../auth/security.service');
 const ExcelJS = require('exceljs');
+const { awaitingFreshCheckInSql } = require('../../utils/helpers/attendanceSql');
+
+// Most rows in one export file; the on-screen total can only differ beyond this
+const EXPORT_MAX_ROWS = 50000;
 
 /**
  * Get current Asia/Kolkata date string (YYYY-MM-DD)
@@ -77,7 +81,8 @@ function buildAttendanceReportCte({ validStartDate, validEndDate, kolkataToday, 
 
   if (search && search.trim()) {
     const searchPattern = `%${search.trim()}%`;
-    empFilter += ` AND (e.full_name ILIKE $${paramIdx} OR e.employee_id ILIKE $${paramIdx} OR e.email_id ILIKE $${paramIdx} OR e.mobile_number ILIKE $${paramIdx})`;
+    // Matches any linked profile, so searching either employee code finds the person
+    empFilter += ` AND e.person_key IN (SELECT ap.person_key FROM active_profiles ap WHERE ap.full_name ILIKE $${paramIdx} OR ap.employee_id ILIKE $${paramIdx} OR ap.email_id ILIKE $${paramIdx} OR ap.mobile_number ILIKE $${paramIdx})`;
     params.push(searchPattern);
     paramIdx++;
   }
@@ -172,6 +177,10 @@ function buildAttendanceReportCte({ validStartDate, validEndDate, kolkataToday, 
     active_profiles AS (
       SELECT
         e.id,
+        e.employee_id,
+        e.full_name,
+        e.email_id,
+        e.mobile_number,
         COALESCE(
           NULLIF(CASE WHEN LENGTH(REGEXP_REPLACE(COALESCE(u.mobile, e.mobile_number, ''), '[^0-9]', '', 'g')) >= 10
             THEN RIGHT(REGEXP_REPLACE(COALESCE(u.mobile, e.mobile_number, ''), '[^0-9]', '', 'g'), 10)
@@ -197,6 +206,7 @@ function buildAttendanceReportCte({ validStartDate, validEndDate, kolkataToday, 
       JOIN active_profiles ap ON ap.id = att.employee_id
       JOIN deduped_active_employees d ON d.person_key = ap.person_key
       WHERE att.attendance_date >= $1::date AND att.attendance_date <= $2::date
+        AND NOT ${awaitingFreshCheckInSql()}
       ORDER BY d.id, att.attendance_date, CASE WHEN att.employee_id = d.id THEN 0 ELSE 1 END, att.created_at DESC NULLS LAST, att.id DESC
     ),
     report_base AS (
@@ -340,8 +350,6 @@ const getAttendanceReports = async ({
 
   // Count total filtered records
   const countQuery = `${cte} SELECT COUNT(*)::INT AS total FROM filtered_report`;
-  const { rows: [countRow] } = await query(countQuery, params);
-  const totalFiltered = countRow ? countRow.total : 0;
 
   // Validate sort parameters
   const allowedSortFields = {
@@ -365,11 +373,15 @@ const getAttendanceReports = async ({
       COALESCE((SELECT COUNT(*)::INT FROM employee_tasks et WHERE et.employee_id = fr.employee_id AND et.task_date = fr.attendance_date::date AND et.task_type = 'EXTRA'), 0) AS extra_tasks_count,
       COALESCE((SELECT COUNT(*)::INT FROM employee_tasks et WHERE et.employee_id = fr.employee_id AND et.task_date = fr.attendance_date::date AND (et.carried_from_date IS NOT NULL OR et.carry_count > 0 OR et.task_type = 'CARRY_OVER')), 0) AS carry_forward_tasks_count
     FROM filtered_report fr
-    ORDER BY ${sortColumn} ${sortDirection}, fr.check_in_time DESC NULLS LAST, fr.employee_name ASC
+    ORDER BY ${sortColumn} ${sortDirection}, fr.check_in_time DESC NULLS LAST, fr.employee_name ASC, fr.employee_uuid ASC, fr.attendance_date DESC
     LIMIT $${nextParamIdx} OFFSET $${nextParamIdx + 1}
   `;
 
-  const { rows: rawRecords } = await query(listQuery, listParams);
+  const [{ rows: [countRow] }, { rows: rawRecords }] = await Promise.all([
+    query(countQuery, params),
+    query(listQuery, listParams)
+  ]);
+  const totalFiltered = countRow ? countRow.total : 0;
 
   const data = rawRecords.map(r => {
     const totalTasks = r.total_tasks || 0;
@@ -386,8 +398,12 @@ const getAttendanceReports = async ({
       attendance_id: r.attendance_id,
       date: r.attendance_date,
       attendance_date: r.attendance_date,
-      employee_id: r.employee_uuid,
+      // The profile the attendance is saved on, so row actions change that record
+      employee_id: r.employee_id,
       employee_name: r.employee_name,
+      full_name: r.employee_name,
+      email_id: r.email_id,
+      mobile_number: r.mobile_number,
       employee_code: r.employee_code,
       department: r.department,
       designation: r.designation,
@@ -400,6 +416,7 @@ const getAttendanceReports = async ({
       attendance_status: r.status,
       attendance_type: r.attendance_type || 'FULL_TIME',
       is_re_attendance: Boolean(r.is_re_attendance),
+      is_missing: !r.attendance_id,
       source: r.source,
       verification_status: r.verification_status,
       verification_reference: r.verification_reference,
@@ -525,7 +542,7 @@ const exportAttendanceReports = async ({
       COALESCE((SELECT COUNT(*)::INT FROM employee_tasks et WHERE et.employee_id = fr.employee_id AND et.task_date = fr.attendance_date::date AND (et.carried_from_date IS NOT NULL OR et.carry_count > 0 OR et.task_type = 'CARRY_OVER')), 0) AS carry_forward_tasks_count
     FROM filtered_report fr
     ORDER BY fr.attendance_date DESC, fr.check_in_time DESC NULLS LAST, fr.employee_name ASC
-    LIMIT 10000
+    LIMIT ${EXPORT_MAX_ROWS}
   `;
 
   const [{ rows: dedupedRecords }, { rows: dailyCountsRows }] = await Promise.all([
