@@ -33,7 +33,14 @@ async function processScheduledAnnouncements() {
           targetTeamIds = [];
         }
 
-        const targetUsers = await resolveAnnouncementTargetUsers(ann.audience_type, ann.target_role, targetUserIds, targetTeamIds);
+        let targetDesignations = [];
+        try {
+          targetDesignations = typeof ann.target_designations === 'string' ? JSON.parse(ann.target_designations) : (ann.target_designations || []);
+        } catch (e) {
+          targetDesignations = [];
+        }
+
+        const targetUsers = await resolveAnnouncementTargetUsers(ann.audience_type, ann.target_role, targetUserIds, targetTeamIds, targetDesignations);
 
         // Update status to PUBLISHED
         await query(`
