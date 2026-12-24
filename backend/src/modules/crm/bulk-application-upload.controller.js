@@ -205,17 +205,25 @@ const SBI_DUMP_FIELDS = [
   { label: 'Appl File Sent Date', columns: ['appl_file_sent_date'], headers: ['applfilesentdate'], type: 'date', tables: APP_ONLY },
   { label: 'Sub Channel Name', columns: ['sub_channel_name'], headers: ['subchannelname'], tables: APP_ONLY },
 ];
-// Fields of the SBI Final form kept in step with APPLICATION_STATUS (only for these two values).
+// Fields of the SBI Final form kept in step with APPLICATION_STATUS (only for these two values):
+// "APPL File Generated" = approved by the bank with the file generated, "Final Decline" = declined.
+const sbiStatusText = (v) => String(v ?? '').trim().toLowerCase().replace(/[_\s-]+/g, ' ');
+const SBI_FINAL_STATUS_MAP = { 'appl file generated': 'approve', 'final decline': 'Decline' };
 const SBI_DERIVED_FIELDS = [
   {
     label: 'App File Generated (from Application Status)', columns: ['app_file_generated'], derivedFrom: 'Application Status',
-    derive: (v) => (/^appl\s+file\s+generated$/i.test(String(v).trim()) ? 'Yes' : undefined)
+    derive: (v) => (sbiStatusText(v) === 'appl file generated' ? 'Yes' : undefined)
   },
   {
     label: 'Final Bank Stage (from Application Status)', columns: ['final_status'], derivedFrom: 'Application Status',
-    derive: (v) => (/^final\s+decline$/i.test(String(v).trim()) ? 'Decline' : undefined)
+    derive: (v) => SBI_FINAL_STATUS_MAP[sbiStatusText(v)],
+    keepDecision: true
   },
 ];
+// Stored final decisions an SBI approval must not replace. final_status has no decision date, so a
+// stored decline always stays (and is reported); later stages (e.g. Commission Received) stay as they are.
+const DECLINED_DECISION = /declin|reject|cancel|not[\s_-]*approv/i;
+const APPROVED_DECISION = /approv|sanction|disburs|commission|released|credited|paid|card[\s_-]*delivered/i;
 const SBI_HEADER_TO_FIELD = new Map();
 SBI_DUMP_FIELDS.forEach(f => f.headers.forEach(h => SBI_HEADER_TO_FIELD.set(h, f)));
 
@@ -741,7 +749,7 @@ const bulkUploadApplications = async (req, res) => {
         }
 
         let tooLong = false;
-        const targets = [];
+        let targets = [];
         for (const col of field.columns) {
           for (const table of (field.tables || ['applications', 'physical_application_details'])) {
             if (table === 'physical_application_details' && !padRow) continue;
@@ -752,6 +760,15 @@ const bulkUploadApplications = async (req, res) => {
           }
         }
         if (tooLong) { entry.errors.push(`${field.label}: value is longer than ${tooLong} characters — skipped.`); continue; }
+        if (field.keepDecision && value === 'approve') {
+          const stored = (table) => String((table === 'applications' ? aRow : padRow)?.[field.columns[0]] ?? '');
+          const declined = ['applications', 'physical_application_details'].map(stored).find(v => DECLINED_DECISION.test(v));
+          if (declined) {
+            entry.errors.push(`${field.label}: already "${declined}", kept. If SBI has now approved it, change the Final Status on the application.`);
+            continue;
+          }
+          targets = targets.filter(({ table }) => !APPROVED_DECISION.test(stored(table)));
+        }
         if (!targets.length) continue;
 
         const usesPad = !field.tables || field.tables.includes('physical_application_details');

@@ -7,6 +7,10 @@
  * every count, table and the trend to that bank. `banks` lists every active bank (plus any
  * bank in the period's applications); `bank_wise` covers the employee's applications for the
  * whole period, ignoring the bank filter, so banks can be compared.
+ * When the selected bank is Axis Bank, `axis_breakdown` adds six sections from the Axis dump
+ * and each application carries its row in every section (`axis`) for the drill-down.
+ * For SBI, `sbi_breakdown` and `sbi` do the same: promo code and application status come from
+ * the SBI dump; soft approval, VKYC and dispatch come from the application / remark forms.
  *
  * Read-only. Counts the logged-in employee's applications for one IST month or for
  * today (IST), using the bank dump values first and the internal status only when
@@ -19,7 +23,8 @@
  * application and its later dump values are one row, never counted twice:
  *   HDFC  FINAL_DECISION → final_status, IPA_STATUS → ipa_stage, VKYC_STATUS → vkyc_stage,
  *         KYC Status → kyc_status, DECLINE_CODE → decline_code
- *   SBI   APPLICATION_STATUS → bank_application_status ("Final Decline" also sets final_status = 'Decline')
+ *   SBI   APPLICATION_STATUS → bank_application_status ("APPL File Generated" = approved, also sets
+ *         final_status = 'approve'; "Final Decline" also sets final_status = 'Decline')
  *   Axis  FINAL STATUS → bank_final_status and final_status (approve / decline / in process),
  *         IPA STATUS → ipa_stage, VKYC STATUS → vkyc_stage
  *
@@ -29,6 +34,7 @@
 const { query } = require('../../config/database');
 const { success, error } = require('../../utils/response/response');
 const logger = require('../../config/logger');
+const { SBI_BANK_ID } = require('../../utils/helpers/sbiDump');
 
 const IST = 'Asia/Kolkata';
 const MAX_LIST_ROWS = 2000;
@@ -39,11 +45,17 @@ const meaningful = (expr) => `(CASE
     ELSE LOWER(TRIM(REGEXP_REPLACE(COALESCE(${expr}, ''), '[_\\s-]+', ' ', 'g')))
   END)`;
 
-// Bank dump decision first: applications.final_status, then the physical form's final_status,
+// SBI APPLICATION_STATUS "APPL File Generated" = approved by the bank, also while the form still says
+// in process; an explicit decline in either final_status wins. Only the SBI dump writes this column.
+const SBI_APPROVED_SQL = `(COALESCE(${meaningful("r.j->>'bank_application_status'")}, '') = 'appl file generated'
+    AND CONCAT_WS(' | ', ${meaningful("r.j->>'final_status'")}, ${meaningful("r.pj->>'final_status'")}) !~ '(declin|reject|cancel|not approv)')`;
+
+// Bank dump decision first: an SBI approval, applications.final_status, then the physical form's final_status,
 // then the Axis raw FINAL STATUS text, then the SBI APPLICATION_STATUS only when it is a decline.
 // Values in the codebase: approve, approved, decline, declined, rejected, in process,
 // details_submitted, disbursed, CARD_DELIVERED, None (placeholder).
 const DUMP_DECISION_SQL = `COALESCE(
+    CASE WHEN ${SBI_APPROVED_SQL} THEN 'approved' END,
     ${meaningful("r.j->>'final_status'")},
     ${meaningful("r.pj->>'final_status'")},
     ${meaningful("r.j->>'bank_final_status'")},
@@ -107,6 +119,21 @@ const IPA_BUCKET_SQL = `(CASE
     ELSE 'pending'
   END)`;
 
+// SBI VKYC: the form's VKYC status (kyc_stage / vkyc_stage) first. applications.vkyc_status is
+// 'pending' from creation, so it is read last and cannot hide a later value.
+const SBI_VKYC_SQL = `COALESCE(
+    ${meaningful("r.j->>'kyc_stage'")},
+    ${meaningful("r.j->>'vkyc_stage'")},
+    ${meaningful("r.pj->>'kyc_stage'")},
+    ${meaningful("r.pj->>'vkyc_stage'")},
+    ${meaningful("r.j->>'kyc_status'")},
+    ${meaningful("r.j->>'vkyc_status'")}
+  )`;
+
+// Text as entered (repeated spaces removed), NULL for blanks and placeholders.
+const displayText = (expr) =>
+  `(CASE WHEN ${meaningful(expr)} IS NOT NULL THEN TRIM(REGEXP_REPLACE(${expr}, '\\s+', ' ', 'g')) END)`;
+
 const PERFORMANCE_SQL = `
   SELECT
     a.id,
@@ -130,9 +157,21 @@ const PERFORMANCE_SQL = `
     ${FINAL_BUCKET_SQL} AS final_bucket,
     ${KYC_BUCKET_SQL} AS kyc_bucket,
     ${IPA_BUCKET_SQL} AS ipa_bucket,
-    -- Same rule as the incentive calculation: status 'approved' + App File Generated = Yes
-    (LOWER(TRIM(COALESCE(a.status::text, ''))) = 'approved'
-      AND LOWER(TRIM(COALESCE(r.j->>'app_file_generated', ''))) = 'yes') AS incentive_eligible
+    -- Axis dump columns (same columns as utils/helpers/axisDump.js), used by axis_breakdown only
+    ${meaningful("r.j->>'blaze_output'")} AS axis_blaze,
+    COALESCE(${meaningful("r.j->>'vkyc_stage'")}, ${meaningful("r.j->>'vkyc_status'")}) AS axis_vkyc,
+    ${meaningful("r.j->>'etcc_no'")} AS axis_etcc,
+    ${displayText("r.j->>'card_type'")} AS axis_card_type,
+    -- Used by sbi_breakdown only
+    COALESCE(${displayText("r.j->>'soft_approval_status'")}, ${displayText("r.pj->>'soft_approval_status'")}) AS sbi_soft_approval,
+    ${displayText("r.j->>'promo_code'")} AS sbi_promo_code,
+    ${SBI_VKYC_SQL} AS sbi_vkyc,
+    COALESCE(${meaningful("r.j->>'dispatch_status'")}, ${meaningful("r.pj->>'dispatch_status'")}) AS sbi_dispatch,
+    ${displayText("r.j->>'bank_application_status'")} AS sbi_application_status,
+    -- Status 'approved' + App File Generated = Yes, or approved with the file generated by the SBI dump
+    ((LOWER(TRIM(COALESCE(a.status::text, ''))) = 'approved'
+      AND LOWER(TRIM(COALESCE(r.j->>'app_file_generated', ''))) = 'yes')
+      OR ${SBI_APPROVED_SQL}) AS incentive_eligible
   FROM applications a
   LEFT JOIN LATERAL (
     SELECT d.* FROM physical_application_details d WHERE d.application_id = a.id LIMIT 1
@@ -259,6 +298,201 @@ const buildBankWise = (rows) => {
     (y.total - x.total) || String(x.bank_name).localeCompare(String(y.bank_name)));
 };
 
+// Order of the bank pills and dropdown: HDFC (HDFC Bank, then co-brands), SBI, Axis, ICICI,
+// IndusInd, then every other bank by name.
+const BANK_ORDER = [/^hdfc( bank)?( ltd\.?| limited)?$/i, /hdfc/i, /\bsbi\b|state bank of india/i, /\baxis\b/i, /\bicici\b/i, /indus\s*ind/i];
+const bankRank = (name) => {
+  const rank = BANK_ORDER.findIndex((pattern) => pattern.test(String(name || '').trim()));
+  return rank === -1 ? BANK_ORDER.length : rank;
+};
+const compareBanks = (x, y) =>
+  (bankRank(x.name) - bankRank(y.name)) || String(x.name).localeCompare(String(y.name));
+
+// Same rule as axisBankConditionSql: short code AXIS, or a name containing "axis".
+const isAxisBank = (bank) =>
+  String(bank?.short_code || '').toLowerCase() === 'axis' || /axis/i.test(String(bank?.name || ''));
+
+// Same rule as sbiBankConditionSql: the SBI bank id, or an SBI / State Bank name that is not
+// another SBI company (SBI Life, SBI General, ...).
+const isSbiBank = (bank) =>
+  String(bank?.id || '').toLowerCase() === SBI_BANK_ID
+  || (/sbi|state bank/i.test(String(bank?.name || '')) && !/life|general|insurance|mutual|securities|caps/i.test(String(bank.name)));
+
+// Rows of a section with fixed values; `optional` rows are left out when they are empty
+const countFixedRows = (items, keys) => items
+  .map(({ optional, ...item }) => ({ optional, ...item, count: keys.filter((key) => key === item.key).length }))
+  .filter((item) => item.count > 0 || !item.optional)
+  .map(({ optional: _optional, ...item }) => item);
+
+// Rows of a section listing every distinct value ({ key, label }), largest first
+const countDistinctRows = (values) => {
+  const rows = new Map();
+  values.forEach(({ key, label }) => {
+    if (!rows.has(key)) rows.set(key, { key, label, count: 0 });
+    rows.get(key).count += 1;
+  });
+  return Array.from(rows.values()).sort((x, y) => (y.count - x.count) || x.label.localeCompare(y.label));
+};
+
+// Axis sections. Rows marked `optional` are returned only when they have applications, so
+// every section adds up to the total.
+const AXIS_SECTIONS = {
+  ipa_status: [
+    { key: 'approved', label: 'APPROVED' },
+    { key: 'decline', label: 'DECLINE' },
+    { key: 'pending', label: 'PENDING' }
+  ],
+  blaze_output: [
+    { key: 'accept', label: 'ACCEPT' },
+    { key: 'refer with fi', label: 'REFER WITH FI' },
+    { key: 'stpi', label: 'STPI' },
+    { key: 'stpk', label: 'STPK' },
+    { key: 'stpt', label: 'STPT' },
+    { key: 'other', label: 'Other / Blank', optional: true }
+  ],
+  final_status: [
+    { key: 'approve', label: 'APPROVE' },
+    { key: 'decline', label: 'DECLINE' },
+    { key: 'pending', label: 'Pending / In Process', optional: true }
+  ],
+  vkyc_status: [
+    { key: 'hard reject', label: 'HARD REJECT' },
+    { key: 'hard accept', label: 'HARD ACCEPT' },
+    { key: 'pending', label: 'PENDING' },
+    { key: 'other', label: 'Drop-off / Other', optional: true }
+  ],
+  etcc_number: [
+    { key: 'ntb', label: 'NTB' },
+    { key: 'etb', label: 'ETB' },
+    { key: 'etcc', label: 'ETCC' },
+    { key: 'other', label: 'Other / Blank', optional: true }
+  ]
+};
+const AXIS_NO_CARD_TYPE = 'Not specified';
+
+const knownOrOther = (section, value) =>
+  (AXIS_SECTIONS[section].some((item) => item.key === value) ? value : 'other');
+
+const axisVkycKey = (value) => {
+  if (!value || value.includes('pending')) return 'pending';
+  return knownOrOther('vkyc_status', value);
+};
+
+// The row of each section an Axis application belongs to. IPA and FINAL STATUS use the same
+// groups as the rest of the dashboard, so FINAL STATUS always matches the KPI cards.
+const axisTags = (row) => ({
+  ipa_status: { approved: 'approved', rejected: 'decline' }[row.ipa_bucket] || 'pending',
+  blaze_output: knownOrOther('blaze_output', row.axis_blaze),
+  final_status: { approved: 'approve', rejected: 'decline' }[row.final_bucket] || 'pending',
+  vkyc_status: axisVkycKey(row.axis_vkyc),
+  etcc_number: knownOrOther('etcc_number', row.axis_etcc),
+  card_type: String(row.axis_card_type || AXIS_NO_CARD_TYPE).toLowerCase()
+});
+
+const buildAxisBreakdown = (rows) => {
+  const tags = rows.map(axisTags);
+  const breakdown = {};
+  Object.entries(AXIS_SECTIONS).forEach(([section, items]) => {
+    breakdown[section] = countFixedRows(items, tags.map((tag) => tag[section]));
+  });
+  // Card types as written in the dump; the same name in different letter case is one type
+  breakdown.card_type = countDistinctRows(rows.map((row, index) => ({
+    key: tags[index].card_type, label: row.axis_card_type || AXIS_NO_CARD_TYPE
+  })));
+  return breakdown;
+};
+
+// SBI sections with fixed rows
+const SBI_TOTAL_ROWS = [
+  { key: 'all', label: 'Total SBI Applications' },
+  { key: 'status:approved', label: 'Status: Approved' },
+  { key: 'status:pending', label: 'Status: Pending' },
+  { key: 'status:rejected', label: 'Status: Rejected' },
+  { key: 'source:lead_punching', label: 'Source: Lead Punching', optional: true },
+  { key: 'source:linked_share', label: 'Source: Linked Share', optional: true },
+  { key: 'source:direct_bank', label: 'Source: Direct Bank', optional: true },
+  { key: 'source:physical', label: 'Source: Physical', optional: true },
+  { key: 'source:other', label: 'Source: Other', optional: true }
+];
+const SBI_VKYC_ROWS = [
+  { key: 'pending', label: 'VKYC Pending', highlight: true },
+  { key: 'completed', label: 'Verified / Completed' },
+  { key: 'rejected', label: 'Rejected / Expired' }
+];
+const SBI_DISPATCH_ROWS = [
+  { key: 'dispatched', label: 'Dispatched' },
+  { key: 'pending', label: 'Pending Dispatch / Not Dispatched' },
+  { key: 'esign complete', label: 'E-Sign Complete', optional: true },
+  { key: 'esign pending', label: 'E-Sign Pending', optional: true },
+  { key: 'other', label: 'RTB Error / Returned / Other', optional: true }
+];
+
+// The forms spell some statuses differently; these are the same status
+const SBI_STATUS_ALIASES = [
+  { match: /^approved?$/, key: 'approved', label: 'Approved' },
+  { match: /^(declined?|rejected)$/, key: 'declined', label: 'Declined' },
+  { match: /^decline ?s5$/, key: 'decline s5', label: 'Decline S5' },
+  { match: /^approval nsdp ci[vb]il based?$/, key: 'approval nsdp cibil base', label: 'Approval NSDP Cibil Base' },
+  { match: /^(eqt|etq)$/, key: 'eqt', label: 'EQT' },
+  { match: /^in process$/, key: 'in process', label: 'In Process' },
+  { match: /^technical error$/, key: 'technical error', label: 'Technical Error' }
+];
+const sbiStatus = (value, blankLabel) => {
+  const key = normalize(value);
+  if (!key) return { key: 'blank', label: blankLabel };
+  const alias = SBI_STATUS_ALIASES.find((item) => item.match.test(key));
+  return alias ? { key: alias.key, label: alias.label } : { key, label: value };
+};
+const sbiSoftApproval = (row) =>
+  sbiStatus(/^pending$/i.test(row.sbi_soft_approval || '') ? null : row.sbi_soft_approval, 'Pending / Not Updated');
+// APPLICATION_STATUS from the dump; the form's final status only when the dump has none
+const sbiApplicationStatus = (row) => {
+  if (normalize(row.sbi_application_status) === 'appl file generated' && row.final_bucket === 'approved') {
+    return { key: 'appl file generated:approved', label: 'APPL File Generated (Approved)' };
+  }
+  return sbiStatus(row.sbi_application_status || row.final_decision, 'Not Updated / Blank');
+};
+const sbiPromoCode = (row) => {
+  const code = String(row.sbi_promo_code || '').toUpperCase();
+  return code ? { key: `code:${code}`, label: code } : { key: 'blank', label: 'No Promo Code / Blank' };
+};
+
+const sbiVkycKey = (value) => {
+  if (!value || /(^| )not (approved|verified|done|completed?)/.test(value)) return 'pending';
+  if (/fail|expir|reject|declin/.test(value)) return 'rejected';
+  return /complete|success|approv|verified|exempt|done/.test(value) ? 'completed' : 'pending';
+};
+
+const sbiDispatchKey = (value) => {
+  if (!value) return 'pending';
+  if (/^e ?sign/.test(value)) return /complete|done/.test(value) ? 'esign complete' : 'esign pending';
+  if (/pending|hold|not (available|dispatched)/.test(value)) return 'pending';
+  return /^(dispatch )?completed?$|^(digital|physical) dispatch$|^dispatched$|^delivered$|^in transit$/.test(value)
+    ? 'dispatched' : 'other';
+};
+
+// The row(s) of each section an SBI application belongs to
+const sbiTags = (row) => ({
+  total_applications: ['all', `status:${row.final_bucket}`, `source:${processBucket(row)}`],
+  soft_approval: sbiSoftApproval(row).key,
+  promo_code: sbiPromoCode(row).key,
+  vkyc_status: sbiVkycKey(row.sbi_vkyc),
+  dispatch_status: sbiDispatchKey(row.sbi_dispatch),
+  application_status: sbiApplicationStatus(row).key
+});
+
+const buildSbiBreakdown = (rows) => {
+  const tags = rows.map(sbiTags);
+  return {
+    total_applications: countFixedRows(SBI_TOTAL_ROWS, tags.flatMap((tag) => tag.total_applications)),
+    soft_approval: countDistinctRows(rows.map(sbiSoftApproval)),
+    promo_code: countDistinctRows(rows.map(sbiPromoCode)),
+    vkyc_status: countFixedRows(SBI_VKYC_ROWS, tags.map((tag) => tag.vkyc_status)),
+    dispatch_status: countFixedRows(SBI_DISPATCH_ROWS, tags.map((tag) => tag.dispatch_status)),
+    application_status: countDistinctRows(rows.map(sbiApplicationStatus))
+  };
+};
+
 const getMyPerformance = async (req, res, next) => {
   try {
     const userId = req.user?.id;
@@ -273,18 +507,22 @@ const getMyPerformance = async (req, res, next) => {
     const { rows: periodRows } = await query(PERFORMANCE_SQL, [userId, partner?.id || null, period.fromDate, period.toDate]);
 
     // Dropdown: every active bank, plus any (possibly inactive) bank in the employee's
-    // applications for the period, sorted by name. Bank-wise: the employee's applications only.
+    // applications for the period, sorted by BANK_ORDER. Bank-wise: the employee's applications only.
     const bankWise = buildBankWise(periodRows);
     const { rows: activeBanks } = await query(
-      `SELECT id, name FROM banks WHERE COALESCE(is_active, true) = true AND NULLIF(TRIM(name), '') IS NOT NULL`
+      `SELECT id, name, short_code FROM banks WHERE COALESCE(is_active, true) = true AND NULLIF(TRIM(name), '') IS NOT NULL`
     );
     const bankMap = new Map();
     activeBanks.forEach((b) => bankMap.set(String(b.id).toLowerCase(), { id: String(b.id).toLowerCase(), name: b.name }));
     bankWise
       .filter((b) => b.bank_id && !bankMap.has(b.bank_id))
       .forEach((b) => bankMap.set(b.bank_id, { id: b.bank_id, name: b.bank_name }));
-    const banks = Array.from(bankMap.values())
-      .sort((x, y) => String(x.name).localeCompare(String(y.name)));
+    const banks = Array.from(bankMap.values()).sort(compareBanks);
+    const isAxis = Boolean(bankFilter.bankId) && (
+      isAxisBank(bankMap.get(bankFilter.bankId))
+      || activeBanks.some((b) => String(b.id).toLowerCase() === bankFilter.bankId && isAxisBank(b))
+    );
+    const isSbi = Boolean(bankFilter.bankId) && isSbiBank(bankMap.get(bankFilter.bankId));
     const rows = bankFilter.bankId
       ? periodRows.filter((row) => row.bank_id && String(row.bank_id).toLowerCase() === bankFilter.bankId)
       : periodRows;
@@ -326,7 +564,9 @@ const getMyPerformance = async (req, res, next) => {
         final_decision: row.final_decision,
         final_bucket: row.final_bucket,
         incentive_eligible: row.incentive_eligible,
-        created_at: row.created_at
+        created_at: row.created_at,
+        ...(isAxis ? { axis: axisTags(row) } : {}),
+        ...(isSbi ? { sbi: sbiTags(row) } : {})
       };
     });
 
@@ -350,6 +590,10 @@ const getMyPerformance = async (req, res, next) => {
       products,
       processes,
       incentive_eligible: incentiveEligible,
+      // Axis Bank only, otherwise null
+      axis_breakdown: isAxis ? buildAxisBreakdown(rows) : null,
+      // SBI only, otherwise null
+      sbi_breakdown: isSbi ? buildSbiBreakdown(rows) : null,
       daily: Array.from(daily, ([date, count]) => ({ date, count })),
       hourly: period.range === 'today' ? hourly.map((count, hour) => ({ hour, count })) : [],
       applications: applications.slice(0, MAX_LIST_ROWS),
