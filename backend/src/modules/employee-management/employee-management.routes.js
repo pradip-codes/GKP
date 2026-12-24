@@ -25,6 +25,7 @@ const {
   isFaceBiometricDocument
 } = require('../../constants/documentTypes');
 const { createNotification } = require('../notifications/service');
+const { mapWithConcurrency } = require('../../utils/helpers/mapWithConcurrency');
 
 // Helper to convert raw S3 URLs/Keys into presigned S3 download URLs
 const resolveS3Url = async (urlOrKey) => {
@@ -58,6 +59,8 @@ router.use(roleCheck('SUPER_ADMIN', 'ADMIN'));
 // In-memory verification state cache (60s TTL) to prevent N+1 query storms during search & pagination
 const verificationStateCache = new Map();
 const VERIFICATION_CACHE_TTL_MS = 60 * 1000;
+// Each verification state runs about 8 queries, so 100 employees at once would fill the DB pool
+const VERIFICATION_CONCURRENCY = 5;
 
 async function getCachedEmployeeVerificationState(empId) {
   const cached = verificationStateCache.get(empId);
@@ -731,7 +734,7 @@ router.get('/', async (req, res, next) => {
         total_docs_count: 3
       }));
     } else {
-      enrichedRows = await Promise.all(rows.map(async (emp) => {
+      enrichedRows = await mapWithConcurrency(rows, VERIFICATION_CONCURRENCY, async (emp) => {
         try {
           const vState = await getCachedEmployeeVerificationState(emp.id);
           const resolvedPhoto = vState.profile_photo_url || (emp.profile_photo_url ? await resolveS3Url(emp.profile_photo_url) : null);
@@ -757,7 +760,7 @@ router.get('/', async (req, res, next) => {
         } catch (e) {
           return emp;
         }
-      }));
+      });
     }
 
     res.json({

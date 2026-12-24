@@ -138,7 +138,7 @@ export default function SuperAdminAttendanceDashboard() {
     attendanceType: 'FULL_TIME',
     checkInTime: '09:30',
     checkOutTime: '',
-    remarks: 'Manual attendance marked by Super Admin',
+    remarks: 'Marked by Super Admin',
   });
   const [exemptionForm, setExemptionForm] = useState({
     bypassLocation: true,
@@ -146,7 +146,7 @@ export default function SuperAdminAttendanceDashboard() {
     duration: 'today',
     startDate: getIstDate(),
     endDate: getIstDate(),
-    reason: 'Super Admin location exemption approved'
+    reason: 'Approved by Super Admin'
   });
   const [manualSubmitting, setManualSubmitting] = useState(false);
   const [manualMsg, setManualMsg] = useState(null);
@@ -203,7 +203,7 @@ export default function SuperAdminAttendanceDashboard() {
       attendanceType: targetRow?.attendance_type || 'FULL_TIME',
       checkInTime: targetRow?.check_in_time ? formatIstTimeInput(targetRow.check_in_time) : '09:30',
       checkOutTime: targetRow?.check_out_time ? formatIstTimeInput(targetRow.check_out_time) : '',
-      remarks: 'Manual attendance marked by Super Admin',
+      remarks: 'Marked by Super Admin',
     });
     setExemptionForm({
       bypassLocation: true,
@@ -211,7 +211,7 @@ export default function SuperAdminAttendanceDashboard() {
       duration: 'today',
       startDate: rowDate,
       endDate: rowDate,
-      reason: 'Super Admin location exemption approved'
+      reason: 'Approved by Super Admin'
     });
     setManualModalOpen(true);
     loadAllAccounts();
@@ -241,7 +241,7 @@ export default function SuperAdminAttendanceDashboard() {
     setManualSubmitting(true);
     setManualMsg(null);
     try {
-      const res = await api.post('/attendance/admin/manual-mark', {
+      await api.post('/attendance/admin/manual-mark', {
         employeeId: manualTarget.employee_id,
         date: manualForm.date,
         status: manualForm.status,
@@ -250,7 +250,7 @@ export default function SuperAdminAttendanceDashboard() {
         checkOutTime: manualForm.checkOutTime || null,
         remarks: manualForm.remarks
       });
-      setManualMsg({ type: 'success', text: res.data?.message || 'Manual attendance marked successfully!' });
+      setManualMsg({ type: 'success', text: 'Attendance saved.' });
       setTimeout(() => {
         setManualModalOpen(false);
         if (activeTab === 'today') fetchTodayAttendance();
@@ -260,7 +260,7 @@ export default function SuperAdminAttendanceDashboard() {
     } catch (err) {
       setManualMsg({
         type: 'error',
-        text: err.response?.data?.message || err.message || 'Failed to mark manual attendance'
+        text: err.response?.data?.message || err.message || 'Could not save attendance. Please try again.'
       });
     } finally {
       setManualSubmitting(false);
@@ -291,7 +291,7 @@ export default function SuperAdminAttendanceDashboard() {
     }
 
     try {
-      const res = await api.post(`/attendance/admin/employee/${manualTarget.employee_id}/exemption`, {
+      await api.post(`/attendance/admin/employee/${manualTarget.employee_id}/exemption`, {
         bypassLocation: exemptionForm.bypassLocation,
         bypassFace: exemptionForm.bypassFace,
         startDate: exemptionForm.startDate,
@@ -300,7 +300,7 @@ export default function SuperAdminAttendanceDashboard() {
       });
       setManualMsg({
         type: 'success',
-        text: res.data?.message || 'Verification exemption access granted successfully!'
+        text: 'Permission saved.'
       });
       setTimeout(() => {
         setManualModalOpen(false);
@@ -310,7 +310,7 @@ export default function SuperAdminAttendanceDashboard() {
     } catch (err) {
       setManualMsg({
         type: 'error',
-        text: err.response?.data?.message || err.message || 'Failed to set verification exemption'
+        text: err.response?.data?.message || err.message || 'Could not give permission. Please try again.'
       });
     } finally {
       setManualSubmitting(false);
@@ -334,7 +334,7 @@ export default function SuperAdminAttendanceDashboard() {
         date: reAttendanceTarget.target_date,
         mode: reAttendanceMode
       });
-      setReAttendanceMsg({ type: 'success', text: res.data?.message || 'Re-attendance granted successfully!' });
+      setReAttendanceMsg({ type: 'success', text: res.data?.message || 'Done. Attendance updated.' });
       setTimeout(() => {
         setReAttendanceModalOpen(false);
         if (activeTab === 'history') fetchHistoryAttendance();
@@ -344,7 +344,7 @@ export default function SuperAdminAttendanceDashboard() {
     } catch (err) {
       setReAttendanceMsg({
         type: 'error',
-        text: err.response?.data?.message || err.message || 'Failed to grant re-attendance'
+        text: err.response?.data?.message || err.message || 'Could not update. Please try again.'
       });
     } finally {
       setReAttendanceLoading(false);
@@ -599,7 +599,7 @@ export default function SuperAdminAttendanceDashboard() {
       }
 
       if (parsedCoords.length < 3) {
-        setBuildingActionMsg({ type: 'error', text: 'At least 3 valid polygon coordinates (latitude, longitude) are required.' });
+        setBuildingActionMsg({ type: 'error', text: 'Please enter at least 3 correct points (latitude, longitude).' });
         setSavingBuilding(false);
         return;
       }
@@ -629,22 +629,22 @@ export default function SuperAdminAttendanceDashboard() {
         setBuildingModalOpen(false);
         fetchBuildings();
       } else {
-        setBuildingActionMsg({ type: 'error', text: res.data?.message || 'Failed to save building' });
+        setBuildingActionMsg({ type: 'error', text: res.data?.message || 'Could not save the office. Please try again.' });
       }
     } catch (err) {
-      setBuildingActionMsg({ type: 'error', text: err.response?.data?.message || err.message || 'Error saving building' });
+      setBuildingActionMsg({ type: 'error', text: err.response?.data?.message || err.message || 'Could not save the office. Please try again.' });
     } finally {
       setSavingBuilding(false);
     }
   };
 
   const handleDeleteBuilding = async (b) => {
-    if (!window.confirm(`Are you sure you want to delete building "${b.name}"?`)) return;
+    if (!window.confirm(`Delete "${b.name}"?`)) return;
     try {
       await api.delete(`/attendance/admin/buildings/${b.id}`);
       fetchBuildings();
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to delete building');
+      alert(err.response?.data?.message || 'Could not delete the office. Please try again.');
     }
   };
 
@@ -652,11 +652,11 @@ export default function SuperAdminAttendanceDashboard() {
   const handleExport = async (format) => {
     if (exporting) return;
     if (!startDate || !endDate) {
-      setExportMsg({ type: 'error', text: 'Please select both a start date and an end date.' });
+      setExportMsg({ type: 'error', text: 'Please select start date and end date.' });
       return;
     }
     if (startDate > endDate) {
-      setExportMsg({ type: 'error', text: 'Start date must be on or before the end date.' });
+      setExportMsg({ type: 'error', text: 'Start date cannot be after end date.' });
       return;
     }
     setExporting(true);
@@ -677,7 +677,7 @@ export default function SuperAdminAttendanceDashboard() {
       });
       const filename = `attendance-report-${startDate}-to-${endDate}.${format}`;
       saveFile(data, filename);
-      setExportMsg({ type: 'success', text: `${filename} is ready. Check your browser downloads.` });
+      setExportMsg({ type: 'success', text: `${filename} downloaded.` });
     } catch (err) {
       console.error('Failed to export attendance report:', err);
       setExportMsg({ type: 'error', text: `Export failed: ${await readExportError(err)}` });
@@ -936,10 +936,10 @@ export default function SuperAdminAttendanceDashboard() {
             </div>
             <div>
               <h1 style={{ fontSize: '22px', fontWeight: 900, color: C.text, margin: 0 }}>
-                Super Admin Attendance Dashboard
+                Employee Attendance
               </h1>
               <p style={{ fontSize: '13px', color: C.textLight, margin: '2px 0 0 0' }}>
-                Authoritative employee attendance monitoring, verification history & report exports (Asia/Kolkata)
+                View, correct and download attendance
               </p>
             </div>
           </div>
@@ -965,7 +965,7 @@ export default function SuperAdminAttendanceDashboard() {
               transition: 'all 0.2s'
             }}
           >
-            <FaClock /> Today's Overview
+            <FaClock /> Today
           </button>
 
           <button
@@ -1007,7 +1007,7 @@ export default function SuperAdminAttendanceDashboard() {
               transition: 'all 0.2s'
             }}
           >
-            <FaFileDownload /> Reports & Export
+            <FaFileDownload /> Reports
           </button>
 
           <button
@@ -1028,12 +1028,12 @@ export default function SuperAdminAttendanceDashboard() {
               transition: 'all 0.2s'
             }}
           >
-            <FaBuilding /> Office Buildings & Geofences
+            <FaBuilding /> Office Locations
           </button>
 
           <button
             onClick={() => handleOpenManualModal(null)}
-            title="Mark Attendance Manually & Configure Verification Exemption"
+            title="Mark attendance or give permission"
             style={{
               padding: '9px 16px',
               borderRadius: '10px',
@@ -1050,7 +1050,7 @@ export default function SuperAdminAttendanceDashboard() {
               transition: 'all 0.2s'
             }}
           >
-            <FaUserCheck size={13} /> Mark Attendance Manually
+            <FaUserCheck size={13} /> Mark Attendance
           </button>
 
           <button
@@ -1060,7 +1060,7 @@ export default function SuperAdminAttendanceDashboard() {
               else if (activeTab === 'reports') fetchReportsAttendance();
               else if (activeTab === 'buildings') fetchBuildings();
             }}
-            title="Refresh Data"
+            title="Refresh"
             style={{
               padding: '9px',
               borderRadius: '10px',
@@ -1090,10 +1090,10 @@ export default function SuperAdminAttendanceDashboard() {
           }}>
             <div>
               <h2 style={{ fontSize: '18px', fontWeight: 900, color: C.text, margin: '0 0 4px' }}>
-                Configured Office Buildings & Geofence Boundaries
+                Office Locations
               </h2>
               <p style={{ fontSize: '13px', color: C.textLight, margin: 0 }}>
-                Attendance verification is strictly validated against these physical building 4-corner GPS polygon boundaries.
+                Employees can mark attendance only inside these offices.
               </p>
             </div>
             <button
@@ -1113,25 +1113,25 @@ export default function SuperAdminAttendanceDashboard() {
                 boxShadow: `0 4px 12px ${C.teal}35`
               }}
             >
-              <FaPlus /> Add Office Building
+              <FaPlus /> Add Office
             </button>
           </div>
 
           {/* Buildings List / Grid */}
           {loadingBuildings ? (
             <div style={{ padding: '60px', textAlign: 'center', background: C.card, borderRadius: '16px', border: `1px solid ${C.border}` }}>
-              <LoadingLogo message="Loading building geofences..." />
+              <LoadingLogo message="Loading offices..." />
             </div>
           ) : buildingsList.length === 0 ? (
             <div style={{ padding: '48px', textAlign: 'center', background: C.card, borderRadius: '16px', border: `1px solid ${C.border}` }}>
               <FaBuilding size={36} color={C.textLight} style={{ marginBottom: '12px' }} />
-              <h3 style={{ fontSize: '16px', fontWeight: 800, color: C.text, margin: '0 0 6px' }}>No Office Buildings Configured</h3>
-              <p style={{ fontSize: '13px', color: C.textLight, margin: '0 0 16px' }}>Add your first office building with 4-corner GPS polygon coordinates.</p>
+              <h3 style={{ fontSize: '16px', fontWeight: 800, color: C.text, margin: '0 0 6px' }}>No office added</h3>
+              <p style={{ fontSize: '13px', color: C.textLight, margin: '0 0 16px' }}>Add your first office to start.</p>
               <button
                 onClick={handleOpenAddBuilding}
                 style={{ padding: '8px 16px', borderRadius: '8px', border: 'none', background: C.teal, color: '#fff', fontWeight: 700, cursor: 'pointer' }}
               >
-                <FaPlus /> Add Building
+                <FaPlus /> Add Office
               </button>
             </div>
           ) : (
@@ -1195,14 +1195,14 @@ export default function SuperAdminAttendanceDashboard() {
                         display: 'flex',
                         justifyContent: 'space-between'
                       }}>
-                        <span style={{ fontWeight: 600 }}>Boundary Tolerance:</span>
-                        <span style={{ fontWeight: 800, color: C.text }}>{b.tolerance_meters || 35} meters</span>
+                        <span style={{ fontWeight: 600 }}>Extra distance allowed:</span>
+                        <span style={{ fontWeight: 800, color: C.text }}>{b.tolerance_meters || 35} metres</span>
                       </div>
 
                       {/* 4-Corner Polygon Coordinates */}
                       <div>
                         <span style={{ fontSize: '11px', fontWeight: 800, color: C.textLight, letterSpacing: '0.5px', display: 'block', marginBottom: '6px' }}>
-                          POLYGON BOUNDARY CORNERS ({coords.length} POINTS)
+                          CORNER POINTS ({coords.length})
                         </span>
                         <div style={{
                           background: C.inputBg,
@@ -1301,7 +1301,7 @@ export default function SuperAdminAttendanceDashboard() {
               : (reportsData.summary?.total_records ?? 0)}
           </div>
           <span style={{ fontSize: '11px', color: C.textLight }}>
-            {activeTab === 'today' ? 'Active System Population' : activeTab === 'history' ? 'Excludes Weekends & Holidays' : 'Filtered Attendance Logs'}
+            {activeTab === 'today' ? 'Active employees' : activeTab === 'history' ? 'Without weekends and holidays' : 'As per filters'}
           </span>
         </div>
 
@@ -1324,7 +1324,7 @@ export default function SuperAdminAttendanceDashboard() {
               ? (historyData.summary?.totalPresent ?? 0)
               : (reportsData.summary?.present_count ?? 0)}
           </div>
-          <span style={{ fontSize: '11px', color: C.textLight }}>Verified Check-Ins</span>
+          <span style={{ fontSize: '11px', color: C.textLight }}>Came to work</span>
         </div>
 
         {/* Late */}
@@ -1346,7 +1346,7 @@ export default function SuperAdminAttendanceDashboard() {
               ? (historyData.summary?.totalLate ?? 0)
               : (reportsData.summary?.late_count ?? 0)}
           </div>
-          <span style={{ fontSize: '11px', color: C.textLight }}>Late Arrivals</span>
+          <span style={{ fontSize: '11px', color: C.textLight }}>Came late</span>
         </div>
 
         {/* Half Day */}
@@ -1368,7 +1368,7 @@ export default function SuperAdminAttendanceDashboard() {
               ? (historyData.summary?.totalHalfDay ?? 0)
               : (reportsData.summary?.half_day_count ?? 0)}
           </div>
-          <span style={{ fontSize: '11px', color: C.textLight }}>Partial Shifts</span>
+          <span style={{ fontSize: '11px', color: C.textLight }}>Worked half day</span>
         </div>
 
         {/* Leave */}
@@ -1390,7 +1390,7 @@ export default function SuperAdminAttendanceDashboard() {
               ? (historyData.summary?.totalLeave ?? 0)
               : (reportsData.summary?.leave_count ?? 0)}
           </div>
-          <span style={{ fontSize: '11px', color: C.textLight }}>Approved Absence</span>
+          <span style={{ fontSize: '11px', color: C.textLight }}>Approved leave</span>
         </div>
 
         {/* Absent (History & Reports) */}
@@ -1409,7 +1409,7 @@ export default function SuperAdminAttendanceDashboard() {
             <div style={{ fontSize: '24px', fontWeight: 900, color: '#EF4444' }}>
               {activeTab === 'history' ? (historyData.summary?.totalAbsent ?? 0) : (reportsData.summary?.absent_count ?? 0)}
             </div>
-            <span style={{ fontSize: '11px', color: C.textLight }}>Unmarked Working Days</span>
+            <span style={{ fontSize: '11px', color: C.textLight }}>Attendance not marked</span>
           </div>
         )}
 
@@ -1421,7 +1421,7 @@ export default function SuperAdminAttendanceDashboard() {
         }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <span style={{ fontSize: '11.5px', fontWeight: 800, color: C.textLight, letterSpacing: '0.5px' }}>
-              {activeTab === 'today' ? 'NOT MARKED' : 'WORKING DURATION'}
+              {activeTab === 'today' ? 'NOT MARKED' : 'WORKING HOURS'}
             </span>
             <div style={{ width: '28px', height: '28px', borderRadius: '8px', background: `${C.border}`, color: C.textMid, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <FaInfoCircle size={14} />
@@ -1435,7 +1435,7 @@ export default function SuperAdminAttendanceDashboard() {
               : (reportsData.summary?.total_working_duration || '0h 0m')}
           </div>
           <span style={{ fontSize: '11px', color: C.textLight }}>
-            {activeTab === 'today' ? 'Pending Check-In' : 'Aggregated Duration'}
+            {activeTab === 'today' ? 'Yet to check in' : 'Total hours'}
           </span>
         </div>
       </div>
@@ -1553,7 +1553,7 @@ export default function SuperAdminAttendanceDashboard() {
             <FaSearch style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: C.textLight, fontSize: '13px' }} />
             <input
               type="text"
-              placeholder="Search name, code, email, mobile..."
+              placeholder="Search name, ID, email or mobile"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               style={{
@@ -1647,10 +1647,10 @@ export default function SuperAdminAttendanceDashboard() {
                 outline: 'none'
               }}
             >
-              <option value="ALL">All Statuses</option>
+              <option value="ALL">All</option>
               <option value="PRESENT">Present</option>
-              <option value="FULL_TIME">Full-Time (Before 7 PM)</option>
-              <option value="PART_TIME">Part-Time (7 PM & After)</option>
+              <option value="FULL_TIME">Full Time (before 7 PM)</option>
+              <option value="PART_TIME">Part Time (7 PM onwards)</option>
               <option value="LATE">Late</option>
               <option value="HALF_DAY">Half Day</option>
               <option value="LEAVE">Leave</option>
@@ -1663,7 +1663,7 @@ export default function SuperAdminAttendanceDashboard() {
 
           {/* Department Filter */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <label style={{ fontSize: '12px', fontWeight: 800, color: C.textLight, whiteSpace: 'nowrap' }}>Dept:</label>
+            <label style={{ fontSize: '12px', fontWeight: 800, color: C.textLight, whiteSpace: 'nowrap' }}>Department:</label>
             <select
               value={departmentFilter}
               onChange={(e) => { setDepartmentFilter(e.target.value); setPage(1); }}
@@ -1689,7 +1689,7 @@ export default function SuperAdminAttendanceDashboard() {
           {/* Source Filter (Only on Reports Tab) */}
           {activeTab === 'reports' && (
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <label style={{ fontSize: '12px', fontWeight: 800, color: C.textLight, whiteSpace: 'nowrap' }}>Source:</label>
+              <label style={{ fontSize: '12px', fontWeight: 800, color: C.textLight, whiteSpace: 'nowrap' }}>Marked from:</label>
               <select
                 value={sourceFilter}
                 onChange={(e) => { setSourceFilter(e.target.value); setPage(1); }}
@@ -1705,11 +1705,11 @@ export default function SuperAdminAttendanceDashboard() {
                   outline: 'none'
                 }}
               >
-                <option value="ALL">All Sources</option>
-                <option value="WEB">Web Platform</option>
+                <option value="ALL">All</option>
+                <option value="WEB">Website</option>
                 <option value="MOBILE">Mobile App</option>
-                <option value="SUPER_ADMIN_MANUAL">Marked by Admin</option>
-                <option value="SYSTEM">No Record (Absent)</option>
+                <option value="SUPER_ADMIN_MANUAL">Admin</option>
+                <option value="SYSTEM">Not marked</option>
               </select>
             </div>
           )}
@@ -1873,11 +1873,11 @@ export default function SuperAdminAttendanceDashboard() {
                   fontSize: '11px',
                   fontWeight: 800
                 }}>
-                  ACTIVE REPORT
+                  REPORT
                 </span>
               </div>
               <div style={{ fontSize: '12.5px', color: C.textLight, marginTop: '2px' }}>
-                Total Records: <strong style={{ color: C.text }}>{reportsData.summary?.total_records || 0}</strong> | Present: <strong style={{ color: '#10B981' }}>{reportsData.summary?.present_count || 0}</strong> | Working Duration: <strong style={{ color: C.text }}>{reportsData.summary?.total_working_duration || '0h 0m'}</strong>
+                Total Records: <strong style={{ color: C.text }}>{reportsData.summary?.total_records || 0}</strong> | Present: <strong style={{ color: '#10B981' }}>{reportsData.summary?.present_count || 0}</strong> | Working Hours: <strong style={{ color: C.text }}>{reportsData.summary?.total_working_duration || '0h 0m'}</strong>
               </div>
             </div>
           </div>
@@ -1949,16 +1949,16 @@ export default function SuperAdminAttendanceDashboard() {
       }}>
         {loading ? (
           <div style={{ padding: '60px 20px', textAlign: 'center' }}>
-            <LoadingLogo message="Fetching attendance records..." />
+            <LoadingLogo message="Loading attendance..." />
           </div>
         ) : records.length === 0 ? (
           <div style={{ padding: '60px 20px', textAlign: 'center', color: C.textLight }}>
             <FaUserTimes size={44} style={{ marginBottom: '12px', opacity: 0.5 }} />
             <h3 style={{ fontSize: '16px', fontWeight: 800, color: C.text, margin: '0 0 4px 0' }}>
-              No Attendance Records Found
+              No attendance found
             </h3>
             <p style={{ fontSize: '13px', margin: 0 }}>
-              No employee records match the selected date, status or search parameters.
+              Try another date, status or name.
             </p>
           </div>
         ) : (
@@ -1967,15 +1967,15 @@ export default function SuperAdminAttendanceDashboard() {
               <thead>
                 <tr style={{ background: isDark ? 'rgba(255,255,255,0.03)' : '#F9FAFB', borderBottom: `1px solid ${C.border}` }}>
                   <th style={{ padding: '12px 16px', fontSize: '11px', fontWeight: 800, color: C.textLight, letterSpacing: '0.5px' }}>EMPLOYEE</th>
-                  <th style={{ padding: '12px 16px', fontSize: '11px', fontWeight: 800, color: C.textLight, letterSpacing: '0.5px' }}>DEPT & DESIGNATION</th>
+                  <th style={{ padding: '12px 16px', fontSize: '11px', fontWeight: 800, color: C.textLight, letterSpacing: '0.5px' }}>DEPARTMENT</th>
                   {activeTab !== 'today' && (
                     <th style={{ padding: '12px 16px', fontSize: '11px', fontWeight: 800, color: C.textLight, letterSpacing: '0.5px' }}>DATE</th>
                   )}
-                  <th style={{ padding: '12px 16px', fontSize: '11px', fontWeight: 800, color: C.textLight, letterSpacing: '0.5px' }}>START WORK</th>
-                  <th style={{ padding: '12px 16px', fontSize: '11px', fontWeight: 800, color: C.textLight, letterSpacing: '0.5px' }}>END WORK</th>
-                  <th style={{ padding: '12px 16px', fontSize: '11px', fontWeight: 800, color: C.textLight, letterSpacing: '0.5px' }}>WORK DURATION</th>
+                  <th style={{ padding: '12px 16px', fontSize: '11px', fontWeight: 800, color: C.textLight, letterSpacing: '0.5px' }}>CHECK-IN</th>
+                  <th style={{ padding: '12px 16px', fontSize: '11px', fontWeight: 800, color: C.textLight, letterSpacing: '0.5px' }}>CHECK-OUT</th>
+                  <th style={{ padding: '12px 16px', fontSize: '11px', fontWeight: 800, color: C.textLight, letterSpacing: '0.5px' }}>WORKING HOURS</th>
                   <th style={{ padding: '12px 16px', fontSize: '11px', fontWeight: 800, color: C.textLight, letterSpacing: '0.5px' }}>VERIFICATION</th>
-                  <th style={{ padding: '12px 16px', fontSize: '11px', fontWeight: 800, color: C.textLight, letterSpacing: '0.5px' }}>ENVIRONMENT</th>
+                  <th style={{ padding: '12px 16px', fontSize: '11px', fontWeight: 800, color: C.textLight, letterSpacing: '0.5px' }}>OFFICE</th>
                   <th style={{ padding: '12px 16px', fontSize: '11px', fontWeight: 800, color: C.textLight, letterSpacing: '0.5px' }}>STATUS</th>
                   <th style={{ padding: '12px 16px', fontSize: '11px', fontWeight: 800, color: C.textLight, letterSpacing: '0.5px', textAlign: 'right' }}>ACTIONS</th>
                 </tr>
@@ -2116,7 +2116,7 @@ export default function SuperAdminAttendanceDashboard() {
                     <td style={{ padding: '14px 16px', textAlign: 'right', whiteSpace: 'nowrap' }}>
                       <button
                         onClick={() => handleOpenEmpDetail(row)}
-                        title="View Daily Work Report"
+                        title="View daily report"
                         style={{
                           padding: '6px 12px',
                           borderRadius: '8px',
@@ -2137,7 +2137,7 @@ export default function SuperAdminAttendanceDashboard() {
                       <button
                         onClick={() => handleOpenReAttendanceModal(row)}
                         disabled={Boolean(row.is_missing)}
-                        title={row.is_missing ? 'No attendance saved for this date: use Manual / Exemption' : 'Grant Re-Attendance (Reopen Day or Fresh Reset)'}
+                        title={row.is_missing ? 'No attendance on this date. Use Mark / Permission.' : 'Allow employee to mark again'}
                         style={{
                           padding: '6px 12px',
                           borderRadius: '8px',
@@ -2155,11 +2155,11 @@ export default function SuperAdminAttendanceDashboard() {
                           marginLeft: '6px'
                         }}
                       >
-                        <FaRedo size={11} /> Re-Attendance
+                        <FaRedo size={11} /> Mark Again
                       </button>
                       <button
                         onClick={() => handleOpenManualModal(row)}
-                        title="Mark Attendance Manually & Configure Verification Exemption (Location / Face)"
+                        title="Mark attendance or give permission"
                         style={{
                           padding: '6px 12px',
                           borderRadius: '8px',
@@ -2176,7 +2176,7 @@ export default function SuperAdminAttendanceDashboard() {
                           marginLeft: '6px'
                         }}
                       >
-                        <FaUserCheck size={11} color="#10B981" /> Manual / Exemption
+                        <FaUserCheck size={11} color="#10B981" /> Mark / Permission
                       </button>
                     </td>
                   </tr>
@@ -2268,7 +2268,7 @@ export default function SuperAdminAttendanceDashboard() {
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <FaFileAlt color={C.teal} size={18} />
                   <h2 style={{ fontSize: '18px', fontWeight: 900, color: C.text, margin: 0 }}>
-                    Employee Daily Work Report
+                    Daily Work Report
                   </h2>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '4px', flexWrap: 'wrap' }}>
@@ -2300,7 +2300,7 @@ export default function SuperAdminAttendanceDashboard() {
                     type="date"
                     value={modalSelectedDate}
                     onChange={(e) => handleModalDateChange(e.target.value)}
-                    title="Select date to view historical daily work report"
+                    title="Select date"
                     style={{
                       border: 'none', background: 'transparent',
                       color: C.text, fontSize: '12.5px', fontWeight: 700,
@@ -2324,7 +2324,7 @@ export default function SuperAdminAttendanceDashboard() {
 
             {loadingModal ? (
               <div style={{ padding: '60px 20px', textAlign: 'center' }}>
-                <LoadingLogo message="Loading employee daily work report..." />
+                <LoadingLogo message="Loading report..." />
               </div>
             ) : empModalData ? (
               (() => {
@@ -2368,7 +2368,7 @@ export default function SuperAdminAttendanceDashboard() {
                           </div>
                         </div>
                         <div>
-                          <span style={{ fontSize: '11px', color: C.textLight, fontWeight: 800, display: 'block' }}>WORKING DURATION</span>
+                          <span style={{ fontSize: '11px', color: C.textLight, fontWeight: 800, display: 'block' }}>WORKING HOURS</span>
                           <span style={{ fontSize: '13.5px', fontWeight: 800, color: C.teal }}>
                             {daily.total_working_duration || '-'}
                           </span>
@@ -2390,7 +2390,7 @@ export default function SuperAdminAttendanceDashboard() {
                           </span>
                         </div>
                         <div>
-                          <span style={{ fontSize: '11px', color: C.textLight, fontWeight: 800, display: 'block' }}>END-OF-DAY SUBMISSION</span>
+                          <span style={{ fontSize: '11px', color: C.textLight, fontWeight: 800, display: 'block' }}>DAY-END REPORT</span>
                           <div style={{ marginTop: '3px' }}>
                             {daily.end_of_day_submission_status === 'COMPLETED' ? (
                               <span style={{
@@ -2408,7 +2408,7 @@ export default function SuperAdminAttendanceDashboard() {
                                 background: 'rgba(245, 158, 11, 0.15)', color: '#F59E0B',
                                 fontSize: '11.5px', fontWeight: 800
                               }}>
-                                <FaClock size={10} /> Pending / Incomplete
+                                <FaClock size={10} /> Pending
                               </span>
                             ) : (
                               <span style={{
@@ -2427,7 +2427,7 @@ export default function SuperAdminAttendanceDashboard() {
                       {/* Column 3: Biometric & Location Verification */}
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                         <div>
-                          <span style={{ fontSize: '11px', color: C.textLight, fontWeight: 800, display: 'block' }}>FACE VERIFICATION</span>
+                          <span style={{ fontSize: '11px', color: C.textLight, fontWeight: 800, display: 'block' }}>FACE CHECK</span>
                           <div style={{ marginTop: '3px' }}>
                             {(daily.face_verification_status === 'PASSED' || daily.face_verification_status === 'VERIFIED') ? (
                               <span style={{
@@ -2452,7 +2452,7 @@ export default function SuperAdminAttendanceDashboard() {
                         </div>
 
                         <div>
-                          <span style={{ fontSize: '11px', color: C.textLight, fontWeight: 800, display: 'block' }}>LOCATION VERIFICATION</span>
+                          <span style={{ fontSize: '11px', color: C.textLight, fontWeight: 800, display: 'block' }}>LOCATION CHECK</span>
                           <div style={{ marginTop: '3px' }}>
                             {(daily.location_verification_status && (daily.location_verification_status.includes('MATCHED') || daily.location_verification_status === 'PASSED')) ? (
                               <span style={{
@@ -2477,7 +2477,7 @@ export default function SuperAdminAttendanceDashboard() {
                         </div>
 
                         <div>
-                          <span style={{ fontSize: '11px', color: C.textLight, fontWeight: 800, display: 'block' }}>OFFICE ENVIRONMENT</span>
+                          <span style={{ fontSize: '11px', color: C.textLight, fontWeight: 800, display: 'block' }}>OFFICE</span>
                           <span style={{ fontSize: '12.5px', fontWeight: 700, color: C.textMid, display: 'inline-flex', alignItems: 'center', gap: '5px', marginTop: '2px' }}>
                             <FaBuilding size={11} color={C.teal} /> {daily.office_environment || 'Main Office'}
                           </span>
@@ -2520,14 +2520,14 @@ export default function SuperAdminAttendanceDashboard() {
                       </div>
 
                       <div style={{ background: 'rgba(236, 72, 153, 0.08)', border: `1px solid rgba(236, 72, 153, 0.25)`, borderRadius: '12px', padding: '12px 14px' }}>
-                        <span style={{ fontSize: '11px', color: '#EC4899', fontWeight: 800, display: 'block' }}>CARRY-FORWARD</span>
+                        <span style={{ fontSize: '11px', color: '#EC4899', fontWeight: 800, display: 'block' }}>FROM EARLIER</span>
                         <div style={{ fontSize: '20px', fontWeight: 900, color: '#EC4899', marginTop: '2px' }}>
                           {daily.carry_forward_tasks || 0}
                         </div>
                       </div>
 
                       <div style={{ background: `${C.teal}12`, border: `1px solid ${C.teal}35`, borderRadius: '12px', padding: '12px 14px' }}>
-                        <span style={{ fontSize: '11px', color: C.teal, fontWeight: 800, display: 'block' }}>COMPLETION %</span>
+                        <span style={{ fontSize: '11px', color: C.teal, fontWeight: 800, display: 'block' }}>DONE %</span>
                         <div style={{ fontSize: '20px', fontWeight: 900, color: C.teal, marginTop: '2px' }}>
                           {daily.task_completion_percentage || 0}%
                         </div>
@@ -2560,7 +2560,7 @@ export default function SuperAdminAttendanceDashboard() {
                           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                             <FaSun size={13} color="#F59E0B" />
                             <span style={{ fontSize: '13px', fontWeight: 800, color: C.text }}>
-                              Morning Commitments
+                              Morning Tasks
                             </span>
                             <span style={{ fontSize: '11px', color: C.textLight }}>
                               (Tasks committed at morning check-in)
@@ -2577,7 +2577,7 @@ export default function SuperAdminAttendanceDashboard() {
 
                         {morningTasks.length === 0 ? (
                           <div style={{ padding: '16px', textAlign: 'center', color: C.textLight, fontSize: '12.5px' }}>
-                            No morning commitments recorded for this day.
+                            No morning tasks for this day.
                           </div>
                         ) : (
                           <div style={{ display: 'flex', flexDirection: 'column' }}>
@@ -2661,7 +2661,7 @@ export default function SuperAdminAttendanceDashboard() {
 
                         {extraTasks.length === 0 ? (
                           <div style={{ padding: '16px', textAlign: 'center', color: C.textLight, fontSize: '12.5px' }}>
-                            No extra tasks added for this day.
+                            No extra tasks for this day.
                           </div>
                         ) : (
                           <div style={{ display: 'flex', flexDirection: 'column' }}>
@@ -2728,7 +2728,7 @@ export default function SuperAdminAttendanceDashboard() {
                           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                             <FaHistory size={13} color="#EC4899" />
                             <span style={{ fontSize: '13px', fontWeight: 800, color: C.text }}>
-                              Carry-Forward Tasks
+                              Pending from Earlier
                             </span>
                             <span style={{ fontSize: '11px', color: C.textLight }}>
                               (Tasks carried forward from previous days)
@@ -2745,7 +2745,7 @@ export default function SuperAdminAttendanceDashboard() {
 
                         {carryForwardTasks.length === 0 ? (
                           <div style={{ padding: '16px', textAlign: 'center', color: C.textLight, fontSize: '12.5px' }}>
-                            No carry-forward tasks for this day.
+                            No earlier tasks pending.
                           </div>
                         ) : (
                           <div style={{ display: 'flex', flexDirection: 'column' }}>
@@ -2850,7 +2850,7 @@ export default function SuperAdminAttendanceDashboard() {
                               <span style={{ fontSize: '18px', fontWeight: 900, color: C.text }}>{empModalData.summary.totalLeave}</span>
                             </div>
                             <div>
-                              <span style={{ fontSize: '11px', color: C.textMid, fontWeight: 800, display: 'block' }}>TOTAL WORKING TIME</span>
+                              <span style={{ fontSize: '11px', color: C.textMid, fontWeight: 800, display: 'block' }}>TOTAL HOURS</span>
                               <span style={{ fontSize: '16px', fontWeight: 900, color: C.teal }}>{empModalData.summary.totalWorkingHoursFormatted}</span>
                             </div>
                           </div>
@@ -2858,7 +2858,7 @@ export default function SuperAdminAttendanceDashboard() {
                           {/* Monthly Logs Table */}
                           {empModalData.records.length === 0 ? (
                             <p style={{ fontSize: '13px', color: C.textLight, textAlign: 'center', padding: '12px' }}>
-                              No attendance records found for this month.
+                              No attendance found for this month.
                             </p>
                           ) : (
                             <div style={{ overflowX: 'auto', maxHeight: '240px', border: `1px solid ${C.border}`, borderRadius: '10px' }}>
@@ -2868,7 +2868,7 @@ export default function SuperAdminAttendanceDashboard() {
                                     <th style={{ padding: '8px 10px', color: C.textLight }}>Date</th>
                                     <th style={{ padding: '8px 10px', color: C.textLight }}>Check-In</th>
                                     <th style={{ padding: '8px 10px', color: C.textLight }}>Check-Out</th>
-                                    <th style={{ padding: '8px 10px', color: C.textLight }}>Verification Reference</th>
+                                    <th style={{ padding: '8px 10px', color: C.textLight }}>Reference No.</th>
                                     <th style={{ padding: '8px 10px', color: C.textLight }}>Status</th>
                                   </tr>
                                 </thead>
@@ -2930,10 +2930,10 @@ export default function SuperAdminAttendanceDashboard() {
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: `1px solid ${C.border}`, paddingBottom: '14px' }}>
               <div>
                 <h2 style={{ fontSize: '18px', fontWeight: 900, color: C.text, margin: 0 }}>
-                  {editingBuilding ? 'Edit Office Building Geofence' : 'Add New Office Building Geofence'}
+                  {editingBuilding ? 'Edit Office' : 'Add Office'}
                 </h2>
                 <span style={{ fontSize: '12.5px', color: C.textLight }}>
-                  Define building polygon corners to restrict attendance within physical premises
+                  Attendance will be allowed only inside this area
                 </span>
               </div>
               <button
@@ -2960,7 +2960,7 @@ export default function SuperAdminAttendanceDashboard() {
             <form onSubmit={handleSaveBuilding} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
               <div>
                 <label style={{ fontSize: '12.5px', fontWeight: 800, color: C.text, display: 'block', marginBottom: '6px' }}>
-                  Building Name *
+                  Office Name *
                 </label>
                 <input
                   type="text"
@@ -2979,7 +2979,7 @@ export default function SuperAdminAttendanceDashboard() {
               <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: '12px' }}>
                 <div>
                   <label style={{ fontSize: '12.5px', fontWeight: 800, color: C.text, display: 'block', marginBottom: '6px' }}>
-                    Building Code <span style={{ fontSize: '11px', color: C.textLight, fontWeight: 500 }}>(Optional - Auto-generated if blank)</span>
+                    Office Code <span style={{ fontSize: '11px', color: C.textLight, fontWeight: 500 }}>(Optional)</span>
                   </label>
                   <input
                     type="text"
@@ -2996,7 +2996,7 @@ export default function SuperAdminAttendanceDashboard() {
 
                 <div>
                   <label style={{ fontSize: '12.5px', fontWeight: 800, color: C.text, display: 'block', marginBottom: '6px' }}>
-                    Tolerance Buffer (meters)
+                    Extra distance allowed (metres)
                   </label>
                   <input
                     type="number"
@@ -3034,9 +3034,9 @@ export default function SuperAdminAttendanceDashboard() {
               <div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
                   <label style={{ fontSize: '12.5px', fontWeight: 800, color: C.text }}>
-                    4-Corner Polygon Coordinates (Latitude, Longitude) *
+                    Office corner points (Latitude, Longitude) *
                   </label>
-                  <span style={{ fontSize: '11px', color: C.teal, fontWeight: 700 }}>One pair per line</span>
+                  <span style={{ fontSize: '11px', color: C.teal, fontWeight: 700 }}>One point per line</span>
                 </div>
                 <textarea
                   rows={5}
@@ -3051,7 +3051,7 @@ export default function SuperAdminAttendanceDashboard() {
                   }}
                 />
                 <span style={{ fontSize: '11.5px', color: C.textLight, display: 'block', marginTop: '4px' }}>
-                  Example format: <code>18.619737, 73.874738</code> (Center), 10m radius perimeter points, etc.
+                  Example: <code>18.619737, 73.874738</code>. Minimum 3 points.
                 </span>
               </div>
 
@@ -3064,7 +3064,7 @@ export default function SuperAdminAttendanceDashboard() {
                   style={{ width: '16px', height: '16px', cursor: 'pointer', accentColor: C.teal }}
                 />
                 <label htmlFor="building_active_cb" style={{ fontSize: '13px', fontWeight: 700, color: C.text, cursor: 'pointer' }}>
-                  Active Geofence (Enforce attendance restriction for this building)
+                  Use this office for attendance
                 </label>
               </div>
 
@@ -3090,7 +3090,7 @@ export default function SuperAdminAttendanceDashboard() {
                     boxShadow: `0 4px 12px ${C.teal}35`
                   }}
                 >
-                  {savingBuilding ? 'Saving...' : editingBuilding ? 'Update Building' : 'Create Building'}
+                  {savingBuilding ? 'Saving...' : editingBuilding ? 'Save Changes' : 'Add Office'}
                 </button>
               </div>
             </form>
@@ -3115,10 +3115,10 @@ export default function SuperAdminAttendanceDashboard() {
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: `1px solid ${C.border}`, paddingBottom: '14px' }}>
               <div>
                 <h2 style={{ fontSize: '18px', fontWeight: 900, color: C.text, margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <FaRedo color={C.teal} size={16} /> Grant Re-Attendance
+                  <FaRedo color={C.teal} size={16} /> Allow to Mark Again
                 </h2>
                 <span style={{ fontSize: '12.5px', color: C.textLight }}>
-                  Unlock employee day or allow fresh biometric attendance check-in
+                  Correct a wrong check-in or check-out
                 </span>
               </div>
               <button
@@ -3150,7 +3150,7 @@ export default function SuperAdminAttendanceDashboard() {
 
             {/* Mode Selection */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-              <label style={{ fontSize: '13px', fontWeight: 800, color: C.text }}>Select Re-Attendance Action:</label>
+              <label style={{ fontSize: '13px', fontWeight: 800, color: C.text }}>What do you want to do?</label>
               
               <label style={{
                 display: 'flex', alignItems: 'flex-start', gap: '10px',
@@ -3168,9 +3168,9 @@ export default function SuperAdminAttendanceDashboard() {
                   style={{ marginTop: '3px' }}
                 />
                 <div>
-                  <div style={{ fontSize: '13.5px', fontWeight: 800, color: C.text }}>Reopen Work Day (Clear Check-Out)</div>
+                  <div style={{ fontSize: '13.5px', fontWeight: 800, color: C.text }}>Remove check-out</div>
                   <div style={{ fontSize: '12px', color: C.textLight, marginTop: '2px' }}>
-                    Clears accidental check-out so the employee’s panel unlocks back to active working state.
+                    Employee can continue working.
                   </div>
                 </div>
               </label>
@@ -3191,11 +3191,11 @@ export default function SuperAdminAttendanceDashboard() {
                   style={{ marginTop: '3px' }}
                 />
                 <div>
-                  <div style={{ fontSize: '13.5px', fontWeight: 800, color: C.text }}>Full Reset (Allow Fresh Check-In)</div>
+                  <div style={{ fontSize: '13.5px', fontWeight: 800, color: C.text }}>Remove full attendance</div>
                   <div style={{ fontSize: '12px', color: C.textLight, marginTop: '2px' }}>
                     {reAttendanceTarget.target_date === getIstDate()
-                      ? 'Resets attendance so the employee can perform biometric face/location check-in again.'
-                      : 'Clears this past date, which then counts as Absent. Employees can only check in for today.'}
+                      ? 'Employee has to check in again.'
+                      : 'This past date will become Absent. Employee cannot check in for it again.'}
                   </div>
                 </div>
               </label>
@@ -3237,7 +3237,7 @@ export default function SuperAdminAttendanceDashboard() {
                   opacity: reAttendanceLoading ? 0.7 : 1
                 }}
               >
-                <FaRedo size={12} /> {reAttendanceLoading ? 'Granting...' : 'Confirm Re-Attendance'}
+                <FaRedo size={12} /> {reAttendanceLoading ? 'Saving...' : 'Confirm'}
               </button>
             </div>
           </div>
@@ -3276,10 +3276,10 @@ export default function SuperAdminAttendanceDashboard() {
                 </div>
                 <div>
                   <h3 style={{ margin: 0, fontSize: '17px', fontWeight: 900, color: C.text }}>
-                    Attendance Control & Verification Exemption
+                    Mark Attendance or Give Permission
                   </h3>
                   <p style={{ margin: '2px 0 0', fontSize: '12px', color: C.textLight }}>
-                    Mark attendance manually or configure per-account location & face exemptions
+                    For one employee only
                   </p>
                 </div>
               </div>
@@ -3303,7 +3303,7 @@ export default function SuperAdminAttendanceDashboard() {
             }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <span style={{ fontSize: '11.5px', fontWeight: 800, color: C.teal, textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                  Select Account
+                  Select Employee
                 </span>
                 <span style={{ fontSize: '12px', color: C.textLight, fontWeight: 600 }}>
                   Date: {manualForm.date}
@@ -3321,7 +3321,7 @@ export default function SuperAdminAttendanceDashboard() {
                     setAccountSearch(e.target.value);
                     setAccountDropdownOpen(true);
                   }}
-                  placeholder="Search account by name, ID, email, or mobile number..."
+                  placeholder="Search name, ID, email or mobile"
                   style={{
                     width: '100%',
                     boxSizing: 'border-box',
@@ -3381,11 +3381,11 @@ export default function SuperAdminAttendanceDashboard() {
                     }}>
                       {loadingAccounts && pool.length === 0 ? (
                         <div style={{ padding: '12px', textAlign: 'center', fontSize: '12.5px', color: C.textLight }}>
-                          Loading employee accounts...
+                          Loading employees...
                         </div>
                       ) : filteredAccounts.length === 0 ? (
                         <div style={{ padding: '12px', textAlign: 'center', fontSize: '12.5px', color: C.textLight }}>
-                          No matching accounts found
+                          No employee found
                         </div>
                       ) : (
                         filteredAccounts.map(acc => {
@@ -3462,7 +3462,7 @@ export default function SuperAdminAttendanceDashboard() {
                 </div>
               ) : (
                 <div style={{ fontSize: '12px', color: C.textLight, fontWeight: 600 }}>
-                  Search and select an employee account above to mark attendance or configure exemptions.
+                  Please select an employee first.
                 </div>
               )}
             </div>
@@ -3486,7 +3486,7 @@ export default function SuperAdminAttendanceDashboard() {
                   transition: 'all 0.2s'
                 }}
               >
-                <FaUserCheck size={13} /> Mark Attendance Manually
+                <FaUserCheck size={13} /> Mark Attendance
               </button>
               <button
                 type="button"
@@ -3501,7 +3501,7 @@ export default function SuperAdminAttendanceDashboard() {
                   transition: 'all 0.2s'
                 }}
               >
-                <FaShieldAlt size={13} /> Verification Access (Exemptions)
+                <FaShieldAlt size={13} /> Give Permission
               </button>
             </div>
 
@@ -3511,7 +3511,7 @@ export default function SuperAdminAttendanceDashboard() {
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                   <div>
                     <label style={{ fontSize: '12px', fontWeight: 800, color: C.text, display: 'block', marginBottom: '4px' }}>
-                      Attendance Status:
+                      Status
                     </label>
                     <select
                       value={manualForm.status}
@@ -3522,18 +3522,18 @@ export default function SuperAdminAttendanceDashboard() {
                         fontSize: '13px', fontWeight: 700
                       }}
                     >
-                      <option value="PRESENT">PRESENT (Full Day)</option>
-                      <option value="HALF_DAY">HALF_DAY (Half Day)</option>
-                      <option value="LATE">LATE (Late Mark)</option>
-                      <option value="PART_TIME">PART_TIME (Evening Shift)</option>
-                      <option value="LEAVE">LEAVE (Approved Leave)</option>
-                      <option value="ABSENT">ABSENT (Absent)</option>
+                      <option value="PRESENT">Present (full day)</option>
+                      <option value="HALF_DAY">Half day</option>
+                      <option value="LATE">Late</option>
+                      <option value="PART_TIME">Part time (evening)</option>
+                      <option value="LEAVE">Leave (approved)</option>
+                      <option value="ABSENT">Absent</option>
                     </select>
                   </div>
 
                   <div>
                     <label style={{ fontSize: '12px', fontWeight: 800, color: C.text, display: 'block', marginBottom: '4px' }}>
-                      Shift Type:
+                      Shift
                     </label>
                     <select
                       value={manualForm.attendanceType}
@@ -3544,8 +3544,8 @@ export default function SuperAdminAttendanceDashboard() {
                         fontSize: '13px', fontWeight: 700
                       }}
                     >
-                      <option value="FULL_TIME">Full-Time (Standard Shift)</option>
-                      <option value="PART_TIME">Part-Time (Evening Shift)</option>
+                      <option value="FULL_TIME">Full time</option>
+                      <option value="PART_TIME">Part time (evening)</option>
                     </select>
                   </div>
                 </div>
@@ -3553,7 +3553,7 @@ export default function SuperAdminAttendanceDashboard() {
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                   <div>
                     <label style={{ fontSize: '12px', fontWeight: 800, color: C.text, display: 'block', marginBottom: '4px' }}>
-                      Check-In Time:
+                      Check-in time
                     </label>
                     <input
                       type="time"
@@ -3569,7 +3569,7 @@ export default function SuperAdminAttendanceDashboard() {
 
                   <div>
                     <label style={{ fontSize: '12px', fontWeight: 800, color: C.text, display: 'block', marginBottom: '4px' }}>
-                      Check-Out Time (Optional):
+                      Check-out time (optional)
                     </label>
                     <input
                       type="time"
@@ -3587,13 +3587,13 @@ export default function SuperAdminAttendanceDashboard() {
 
                 <div>
                   <label style={{ fontSize: '12px', fontWeight: 800, color: C.text, display: 'block', marginBottom: '4px' }}>
-                    Admin Remarks / Justification:
+                    Reason
                   </label>
                   <input
                     type="text"
                     value={manualForm.remarks}
                     onChange={(e) => setManualForm({ ...manualForm, remarks: e.target.value })}
-                    placeholder="Reason for manual marking"
+                    placeholder="e.g. Phone not working"
                     style={{
                       width: '100%', padding: '9px 12px', borderRadius: '8px',
                       border: `1px solid ${C.border}`, background: C.inputBg, color: C.text,
@@ -3607,7 +3607,7 @@ export default function SuperAdminAttendanceDashboard() {
                   background: 'rgba(16, 185, 129, 0.08)', border: '1px solid rgba(16, 185, 129, 0.25)',
                   fontSize: '12px', color: '#10B981', fontWeight: 600
                 }}>
-                  ✓ Marking attendance will record this employee as verified with <code style={{ fontWeight: 800 }}>SUPER_ADMIN_MANUAL</code> authority.
+                  This will be saved as marked by Super Admin.
                 </div>
               </div>
             )}
@@ -3620,7 +3620,7 @@ export default function SuperAdminAttendanceDashboard() {
                   background: 'rgba(59, 130, 246, 0.08)', border: '1px solid rgba(59, 130, 246, 0.25)',
                   fontSize: '12.5px', color: '#3B82F6', fontWeight: 600, lineHeight: 1.5
                 }}>
-                  ℹ️ <strong>Per-Account Exemption:</strong> Select which verification is <u>NOT required</u> for this specific account. <strong>All other employees will remain strictly verified</strong> as usual.
+                  Select which check to skip. No change for other employees.
                 </div>
 
                 {/* Exemption Checkboxes */}
@@ -3640,10 +3640,10 @@ export default function SuperAdminAttendanceDashboard() {
                     />
                     <div>
                       <div style={{ fontSize: '13.5px', fontWeight: 800, color: C.text, display: 'flex', alignItems: 'center', gap: '6px' }}>
-                        📍 Location / Office Geofence NOT Required
+                        📍 Allow from outside office
                       </div>
                       <div style={{ fontSize: '12px', color: C.textLight, marginTop: '3px', lineHeight: 1.4 }}>
-                        When enabled, <strong>only this account</strong> is exempt from office building geofence checks. The employee can mark attendance from field/home/remote locations.
+                        For field work or work from home. GPS must be on.
                       </div>
                     </div>
                   </label>
@@ -3663,10 +3663,10 @@ export default function SuperAdminAttendanceDashboard() {
                     />
                     <div>
                       <div style={{ fontSize: '13.5px', fontWeight: 800, color: C.text, display: 'flex', alignItems: 'center', gap: '6px' }}>
-                        👤 Face / Biometric Matching NOT Required
+                        👤 Skip face check
                       </div>
                       <div style={{ fontSize: '12px', color: C.textLight, marginTop: '3px', lineHeight: 1.4 }}>
-                        When enabled, <strong>only this account</strong> is exempt from camera facial recognition and KYC template matching.
+                        Attendance without face matching.
                       </div>
                     </div>
                   </label>
@@ -3675,14 +3675,14 @@ export default function SuperAdminAttendanceDashboard() {
                 {/* Duration */}
                 <div>
                   <label style={{ fontSize: '12px', fontWeight: 800, color: C.text, display: 'block', marginBottom: '6px' }}>
-                    Exemption Duration:
+                    Valid for
                   </label>
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '8px' }}>
                     {[
-                      { key: 'today', label: 'Today Only' },
+                      { key: 'today', label: 'Today' },
                       { key: '7days', label: '7 Days' },
                       { key: '30days', label: '30 Days' },
-                      { key: 'permanent', label: 'Permanent' }
+                      { key: 'permanent', label: 'Always' }
                     ].map(p => (
                       <button
                         key={p.key}
@@ -3705,13 +3705,13 @@ export default function SuperAdminAttendanceDashboard() {
 
                 <div>
                   <label style={{ fontSize: '12px', fontWeight: 800, color: C.text, display: 'block', marginBottom: '4px' }}>
-                    Reason / Approval Note:
+                    Reason
                   </label>
                   <input
                     type="text"
                     value={exemptionForm.reason}
                     onChange={(e) => setExemptionForm({ ...exemptionForm, reason: e.target.value })}
-                    placeholder="e.g. Field executive / remote client site approval"
+                    placeholder="e.g. Client visit"
                     style={{
                       width: '100%', padding: '9px 12px', borderRadius: '8px',
                       border: `1px solid ${C.border}`, background: C.inputBg, color: C.text,
@@ -3761,7 +3761,7 @@ export default function SuperAdminAttendanceDashboard() {
                     boxShadow: '0 2px 8px rgba(16, 185, 129, 0.3)'
                   }}
                 >
-                  <FaUserCheck size={12} /> {manualSubmitting ? 'Saving...' : 'Mark Attendance Now'}
+                  <FaUserCheck size={12} /> {manualSubmitting ? 'Saving...' : 'Save Attendance'}
                 </button>
               ) : (
                 <button
@@ -3777,7 +3777,7 @@ export default function SuperAdminAttendanceDashboard() {
                     boxShadow: '0 2px 8px rgba(16, 185, 129, 0.3)'
                   }}
                 >
-                  <FaShieldAlt size={12} /> {manualSubmitting ? 'Granting...' : 'Grant Verification Exemption'}
+                  <FaShieldAlt size={12} /> {manualSubmitting ? 'Saving...' : 'Save Permission'}
                 </button>
               )}
             </div>

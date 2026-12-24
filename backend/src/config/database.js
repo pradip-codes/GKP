@@ -87,14 +87,24 @@ const isReadOnlyQuery = (sqlText) => {
   return false;
 };
 
+// Warn only when every connection is busy. waitingCount alone is not a problem: pg-pool queues
+// each request for one tick even when idle connections are available.
+const POOL_WARN_INTERVAL_MS = 5000;
+let lastPoolWarnAt = 0;
+const warnIfPoolSaturated = (p) => {
+  if (p.waitingCount === 0 || p.idleCount > 0 || p.totalCount < p.options.max) return;
+  const now = Date.now();
+  if (now - lastPoolWarnAt < POOL_WARN_INTERVAL_MS) return;
+  lastPoolWarnAt = now;
+  logger.warn(`Database connection pool contention: Total=${p.totalCount}/${p.options.max}, Idle=${p.idleCount}, Waiting=${p.waitingCount}`);
+};
+
 // Helper: run a query with transient connection failure retry logic
 const query = async (text, params, retries = 2) => {
   const queueStart = Date.now();
   const currentPool = getActivePool();
 
-  if (currentPool.waitingCount > 0) {
-    logger.warn(`Database connection pool contention: Total=${currentPool.totalCount}/${currentPool.options.max}, Idle=${currentPool.idleCount}, Waiting=${currentPool.waitingCount}`);
-  }
+  warnIfPoolSaturated(currentPool);
 
   let client;
   try {

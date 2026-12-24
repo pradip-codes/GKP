@@ -3,6 +3,8 @@ const logger = require('../../config/logger');
 const faceBiometricProvider = require('../../services/biometric/faceBiometric.provider');
 const faceLivenessProvider = require('../../services/biometric/faceLiveness.provider');
 const faceMatchProvider = require('../../services/biometric/faceMatch.provider');
+const localFace = require('../../services/biometric/local/localFace.provider');
+const faceProfiles = require('../../services/biometric/local/faceProfiles');
 const environmentMatchProvider = require('../../services/biometric/environmentMatch.provider');
 const mockLocationDetection = require('../../services/attendance/mockLocationDetection.service');
 const { logAction } = require('../admin/audit.service');
@@ -105,10 +107,76 @@ const createVerificationSession = async ({ reqUser }) => {
   };
 };
 
+// Unfinished or failed local checks allowed per employee in 15 minutes, so a challenge cannot be re-rolled until it suits a recording
+const MAX_LOCAL_ATTEMPTS = 10;
+
 /**
- * 2. Create AWS Rekognition / Provider Liveness Session
+ * Start a check on our own face engine. The random challenge is saved on the session row, so any server can judge it.
  */
-const initiateLivenessSession = async ({ sessionId, reqUser }) => {
+const initiateLocalLiveness = async (session, authEmpId) => {
+  const { rows: [attempts] } = await query(
+    `SELECT COUNT(*)::int AS count FROM attendance_verification_sessions
+     WHERE employee_id = $1 AND provider_liveness_session_id LIKE 'LOCAL%'
+       AND status NOT IN ('PASSED', 'CONSUMED') AND created_at > NOW() - INTERVAL '15 minutes'`,
+    [authEmpId]
+  );
+  if (attempts?.count >= MAX_LOCAL_ATTEMPTS) {
+    const error = new Error('Too many face verification attempts. Please wait 15 minutes and try again.');
+    error.statusCode = 429;
+    error.reason = 'TOO_MANY_ATTEMPTS';
+    throw error;
+  }
+
+  // Keeps the first challenge if one was already issued for this session
+  const { rows: [saved] } = await query(
+    `UPDATE attendance_verification_sessions
+     SET status = 'LIVENESS_PENDING', provider_liveness_session_id = COALESCE(provider_liveness_session_id, $1), updated_at = NOW()
+     WHERE id = $2 AND status IN ('CREATED', 'LIVENESS_PENDING')
+     RETURNING provider_liveness_session_id`,
+    [localFace.createChallenge(), session.id]
+  );
+  if (!localFace.isLocalId(saved?.provider_liveness_session_id)) {
+    const error = new Error('This verification session was already used. Please start again.');
+    error.statusCode = 410;
+    error.reason = 'SESSION_ALREADY_CONSUMED';
+    throw error;
+  }
+
+  return {
+    success: true,
+    engine: 'local',
+    sessionId: session.id,
+    providerSessionId: saved.provider_liveness_session_id,
+    steps: localFace.stepsOf(saved.provider_liveness_session_id),
+  };
+};
+
+/**
+ * Judge the recorded frames. Each challenge can be answered once, even if two requests arrive together.
+ */
+const getLocalLivenessResult = async (session, providerSessionId, frames) => {
+  const error = new Error('The face recording does not belong to this verification session. Please start again.');
+  error.statusCode = 400;
+  error.reason = 'LIVENESS_FAILED';
+  if (providerSessionId !== session.provider_liveness_session_id || !frames?.length) throw error;
+
+  const { rows: [claimed] } = await query(
+    `UPDATE attendance_verification_sessions
+     SET provider_liveness_session_id = 'LOCAL_USED-' || provider_liveness_session_id, updated_at = NOW()
+     WHERE id = $1 AND provider_liveness_session_id = $2
+     RETURNING id`,
+    [session.id, providerSessionId]
+  );
+  if (!claimed) throw error;
+
+  return localFace.checkLiveness(providerSessionId, frames);
+};
+
+/**
+ * 2. Create Provider Liveness Session.
+ * Clients that can record for our own engine send engine='local'. The mobile app embeds the AWS widget, so it stays on AWS.
+ */
+const initiateLivenessSession = async ({ sessionId, reqUser, engine }) => {
   const authEmpId = await resolveEmployeeId(reqUser);
 
   if (!authEmpId) {
@@ -183,6 +251,10 @@ const initiateLivenessSession = async ({ sessionId, reqUser }) => {
       status: 'BYPASSED',
       exempt: true
     };
+  }
+
+  if (engine === 'local' && localFace.isEnabled()) {
+    return initiateLocalLiveness(session, authEmpId);
   }
 
   const livenessRes = await faceLivenessProvider.createLivenessSession({
@@ -302,6 +374,7 @@ const validateLivenessResult = async ({
   speed,
   userAgent,
   reqUser,
+  frames,
 }) => {
   const authEmpId = await resolveEmployeeId(reqUser);
 
@@ -328,7 +401,7 @@ const validateLivenessResult = async ({
   }
 
   const { rows: [session] } = await query(
-    `SELECT id, employee_id, status, liveness_status, face_status, environment_status, failure_reason, expires_at, consumed_at 
+    `SELECT id, employee_id, status, liveness_status, face_status, environment_status, failure_reason, expires_at, consumed_at, provider_liveness_session_id 
      FROM attendance_verification_sessions WHERE id = $1 LIMIT 1`,
     [sessionId]
   );
@@ -516,8 +589,11 @@ const validateLivenessResult = async ({
     }
   }
 
-  // 1. Retrieve & evaluate AWS Rekognition Face Liveness result
-  const livenessResult = await faceLivenessProvider.getLivenessSessionResult(providerSessionId);
+  // 1. Retrieve & evaluate the liveness result. The session row decides the engine, never the client.
+  const usesLocalEngine = String(session.provider_liveness_session_id || '').startsWith('LOCAL');
+  const livenessResult = usesLocalEngine
+    ? await getLocalLivenessResult(session, providerSessionId, frames)
+    : await faceLivenessProvider.getLivenessSessionResult(providerSessionId);
 
   const isExpired = livenessResult.status === 'LIVENESS_EXPIRED';
   const isProcessing = livenessResult.status === 'LIVENESS_PROCESSING';
@@ -527,7 +603,7 @@ const validateLivenessResult = async ({
   const failureReason = isProcessing
     ? 'LIVENESS_PROCESSING'
     : (isProviderConfig || isProviderError
-      ? 'AWS_LIVENESS_ERROR'
+      ? (usesLocalEngine ? 'FACE_ENGINE_ERROR' : 'AWS_LIVENESS_ERROR')
       : (isExpired ? 'SESSION_EXPIRED' : (livenessResult.isLive ? null : (livenessResult.decisionReason || 'LIVENESS_FAILED'))));
 
   // Determine compliant database statuses adhering to schema CHECK constraints:
@@ -586,10 +662,10 @@ const validateLivenessResult = async ({
     const errorMsg = isProcessing
       ? 'Face liveness check is still being processed by AWS. Please wait a moment and try again.'
       : (isProviderConfig || isProviderError
-        ? 'Liveness verification service encountered an AWS provider error.'
+        ? 'Liveness verification service encountered an error. Please try again.'
         : (isExpired
           ? 'Face verification session expired. Please retry.'
-          : 'Liveness verification failed. Please align face inside the frame and retry.'));
+          : (livenessResult.message || 'Liveness verification failed. Please align face inside the frame and retry.')));
 
     const error = new Error(errorMsg);
     error.statusCode = statusCode;
@@ -703,7 +779,7 @@ const validateLivenessResult = async ({
     }
 
     const liveImageBuffer = livenessResult.referenceImageBuffer;
-    if (!liveImageBuffer) {
+    if (!usesLocalEngine && !liveImageBuffer) {
       try {
         await query(
           `UPDATE attendance_verification_sessions 
@@ -733,8 +809,10 @@ const validateLivenessResult = async ({
       throw error;
     }
 
-    // Compare live AWS liveness reference image against active employee biometric template S3 key
-    faceRes = await faceMatchProvider.compareFace(liveImageBuffer, activeTemplate.s3_key);
+    // Compare the live face against the active employee biometric template
+    faceRes = usesLocalEngine
+      ? await faceProfiles.recognise(livenessResult.embedding, activeTemplate)
+      : await faceMatchProvider.compareFace(liveImageBuffer, activeTemplate.s3_key);
 
     if (!faceRes.matched) {
       const reason = faceRes.matchStatus === 'FACE_PROVIDER_NOT_CONFIGURED' || faceRes.matchStatus === 'FACE_PROVIDER_ERROR'
@@ -754,6 +832,7 @@ const validateLivenessResult = async ({
         session_id: sessionId,
         reason,
         similarity: faceRes.similarity,
+        identified_as: faceRes.identifiedAs || null, // tells admins when a colleague's face was used
       });
 
       const statusCode = reason === 'AWS_LIVENESS_ERROR' ? 500 : 400;
@@ -906,6 +985,8 @@ const validateLivenessResult = async ({
     [matchedBuildingCode, sessionId]
   );
 
+  if (usesLocalEngine && activeTemplate) await faceProfiles.learnFromAttendance(activeTemplate.id, livenessResult.embedding);
+
   await logAction(reqUser, 'ATTENDANCE_FACE_MATCH_SUCCESS', authEmpId, {
     session_id: sessionId,
     similarity: faceRes.similarity,
@@ -930,6 +1011,7 @@ const validateLivenessResult = async ({
       face: 'PASSED',
       location: 'PASSED',
       building: matchedBuildingName,
+      identifiedAs: faceRes.identifiedAs || null,
     },
   };
 };

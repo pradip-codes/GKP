@@ -21,12 +21,12 @@ const createSession = async (req, res) => {
 // POST /api/v1/attendance/verification/liveness/session
 const createLivenessSession = async (req, res) => {
   try {
-    const { session_id } = req.body;
+    const { session_id, engine } = req.body;
     if (!session_id) {
       return res.status(400).json({ success: false, reason: 'INVALID_REQUEST', message: 'session_id is required' });
     }
 
-    const result = await service.initiateLivenessSession({ sessionId: session_id, reqUser: req.user });
+    const result = await service.initiateLivenessSession({ sessionId: session_id, reqUser: req.user, engine });
     return success(res, result, 'Liveness session initiated');
   } catch (err) {
     logger.error('Error initiating liveness session:', err.message);
@@ -39,9 +39,23 @@ const createLivenessSession = async (req, res) => {
   }
 };
 
+// Frames arrive as multipart, where every field is text. Restore the numbers the JSON clients send.
+const readResultBody = (req) => {
+  if (!req.files) return req.body;
+  const body = { ...req.body };
+  for (const key of ['latitude', 'longitude', 'accuracy', 'timestamp', 'speed']) {
+    const value = body[key];
+    body[key] = value === undefined || value === '' || !Number.isFinite(Number(value)) ? undefined : Number(value);
+  }
+  return body;
+};
+
+// Frames are named "<step>-<number>.jpg"
+const readFrames = (req) => (req.files || []).map((file) => ({ step: parseInt(file.originalname, 10), buffer: file.buffer }));
+
 // POST /api/v1/attendance/verification/liveness/result
 const validateLivenessResult = async (req, res) => {
-  const { session_id, provider_session_id, latitude, longitude, accuracy, lat, lng, mocked, timestamp, speed } = req.body;
+  const { session_id, provider_session_id, latitude, longitude, accuracy, lat, lng, mocked, timestamp, speed } = readResultBody(req);
   const clientLat = latitude !== undefined ? latitude : lat;
   const clientLng = longitude !== undefined ? longitude : lng;
   const empId = req.user?.employeeId || req.user?.employee_id || req.user?.id || null;
@@ -75,6 +89,7 @@ const validateLivenessResult = async (req, res) => {
       speed,
       userAgent: req.get('user-agent'),
       reqUser: req.user,
+      frames: readFrames(req),
     });
 
     return success(res, result, 'Attendance verification passed');
