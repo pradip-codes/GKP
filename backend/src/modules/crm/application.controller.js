@@ -1979,6 +1979,59 @@ const isUuid = (str) => typeof str === 'string' && /^[0-9a-fA-F]{8}-[0-9a-fA-F]{
 // Runtime schema alterations removed - use migrations instead
 // See: backend/src/database/migrations/migrate_consolidated_application_stage_columns.js
 
+/**
+ * Everyone behind one employee reference (employees.id, users.id or an exact employee code), as the
+ * ids an application can be SOURCED by: applications.employee_id and applications.submitted_by.
+ * Linked profiles = same user, employee code, 10-digit mobile or email (like resolveLinkedEmployeeIds),
+ * but with every employee status, so a former employee's code still finds their applications.
+ * Accounts linked only by mobile / email must be EMPLOYEE accounts: the same person's partner or
+ * customer account sources its own applications.
+ */
+const resolveSourcingEmployee = async (ref) => {
+  const { rows: [row] } = await query(`
+    WITH me AS (
+      SELECT e.id AS emp_id, e.user_id,
+             NULLIF(LOWER(TRIM(COALESCE(e.employee_id, ''))), '') AS code,
+             RIGHT(REGEXP_REPLACE(COALESCE(e.mobile_number, ''), '[^0-9]', '', 'g'), 10) AS mobile10,
+             NULLIF(LOWER(TRIM(COALESCE(e.email_id, ''))), '') AS email
+      FROM employees e
+      WHERE e.id::text = LOWER($1::text) OR e.user_id::text = LOWER($1::text) OR LOWER(TRIM(e.employee_id)) = LOWER($1::text)
+      UNION ALL
+      SELECT NULL::uuid, u.id,
+             NULLIF(LOWER(TRIM(COALESCE(u.employee_id, ''))), ''),
+             RIGHT(REGEXP_REPLACE(COALESCE(u.mobile, ''), '[^0-9]', '', 'g'), 10),
+             NULLIF(LOWER(TRIM(COALESCE(u.email, ''))), '')
+      FROM users u
+      WHERE u.id::text = LOWER($1::text) OR LOWER(TRIM(u.employee_id)) = LOWER($1::text)
+    ),
+    linked_emp AS (
+      SELECT DISTINCT e.id, e.user_id
+      FROM employees e
+      JOIN me ON e.id = me.emp_id
+        OR e.user_id = me.user_id
+        OR LOWER(TRIM(e.employee_id)) = me.code
+        OR (LENGTH(me.mobile10) = 10 AND RIGHT(REGEXP_REPLACE(COALESCE(e.mobile_number, ''), '[^0-9]', '', 'g'), 10) = me.mobile10)
+        OR LOWER(TRIM(e.email_id)) = me.email
+    ),
+    linked_user AS (
+      SELECT user_id AS id FROM me WHERE user_id IS NOT NULL
+      UNION
+      SELECT user_id FROM linked_emp WHERE user_id IS NOT NULL
+      UNION
+      SELECT u.id
+      FROM users u
+      JOIN me ON LOWER(TRIM(u.employee_id)) = me.code
+        OR (UPPER(u.role::text) = 'EMPLOYEE' AND (
+             (LENGTH(me.mobile10) = 10 AND RIGHT(REGEXP_REPLACE(COALESCE(u.mobile, ''), '[^0-9]', '', 'g'), 10) = me.mobile10)
+             OR LOWER(TRIM(u.email)) = me.email
+           ))
+    )
+    SELECT ARRAY(SELECT id::text FROM linked_emp) AS employee_ids,
+           ARRAY(SELECT id::text FROM linked_user) AS user_ids
+  `, [ref]);
+  return { employeeIds: row?.employee_ids || [], userIds: row?.user_ids || [] };
+};
+
 const listApplications = async (req, res, next) => {
   const correlationId = req.headers['x-request-id'] || `req_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
   const startMs = Date.now();
@@ -2139,6 +2192,13 @@ const listApplications = async (req, res, next) => {
     // Count and status count queries use base parameter array ($1 - $14):
     const countQueryParams = [...baseQueryParams];
 
+    // Super Admin Application Tracking only: filter by sourcing employee, and exact employee code in the
+    // search bar. Every other role and every export keeps its SQL and parameters unchanged.
+    const canFilterByEmployee = userRole === 'SUPER_ADMIN' && !isExportRequest;
+    const employeeRef = canFilterByEmployee && typeof req.query.employee_id === 'string' && req.query.employee_id.trim()
+      ? req.query.employee_id.trim()
+      : null;
+
     // Check cached response for interactive application requests
     const cacheKey = buildApplicationListCacheKey(req, {
       page,
@@ -2155,7 +2215,8 @@ const listApplications = async (req, res, next) => {
       commission_status: validCommissionStatus,
       from_date: validFromDate,
       to_date: validToDate,
-      scope: validScope
+      scope: validScope,
+      employee_id: employeeRef
     });
 
     if (!isExportRequest) {
@@ -2170,6 +2231,29 @@ const listApplications = async (req, res, next) => {
           durationMs: hitDurationMs
         });
         return res.status(200).json(cachedData);
+      }
+    }
+
+    // Sourced applications only (submitted_by / employee_id), never processing assignments (assigned_to_*).
+    // The ids are appended after each query's own parameters, so $1 - $16 keep their positions.
+    const listEmployeeSQL = { filter: '', search: '' };
+    const countEmployeeSQL = { filter: '', search: '' };
+    const buildSourcedBySQL = (params, { userIds, employeeIds }) => {
+      params.push(userIds, employeeIds);
+      return `(combined.submitted_by = ANY($${params.length - 1}::uuid[]) OR combined.employee_id = ANY($${params.length}::uuid[]))`;
+    };
+    if (employeeRef) {
+      // An unknown employee resolves to empty lists and matches nothing, never everything.
+      const sourcing = await resolveSourcingEmployee(employeeRef);
+      listEmployeeSQL.filter = ` AND ${buildSourcedBySQL(queryParams, sourcing)}`;
+      countEmployeeSQL.filter = ` AND ${buildSourcedBySQL(countQueryParams, sourcing)}`;
+    }
+    const searchedCode = canFilterByEmployee && validSearch ? search.trim() : '';
+    if (/^[a-z0-9][a-z0-9/_.-]{1,49}$/i.test(searchedCode)) {
+      const sourcing = await resolveSourcingEmployee(searchedCode);
+      if (sourcing.userIds.length > 0 || sourcing.employeeIds.length > 0) {
+        listEmployeeSQL.search = ` OR ${buildSourcedBySQL(queryParams, sourcing)}`;
+        countEmployeeSQL.search = ` OR ${buildSourcedBySQL(countQueryParams, sourcing)}`;
       }
     }
 
@@ -2717,7 +2801,7 @@ const listApplications = async (req, res, next) => {
         AND ${statusFilterBlockSQL}
         AND ($3::uuid IS NULL OR combined.product_id = $3)
         AND ${selectedBankFilterSQL}
-        AND ($5::text IS NULL OR (combined.app_number ILIKE $5 OR combined.customer_name ILIKE $5 OR combined.customer_mobile ILIKE $5 OR combined.bank_application_number ILIKE $5 OR combined.bank_ref_number ILIKE $5 OR combined.pan_number ILIKE $5))
+        AND ($5::text IS NULL OR (combined.app_number ILIKE $5 OR combined.customer_name ILIKE $5 OR combined.customer_mobile ILIKE $5 OR combined.bank_application_number ILIKE $5 OR combined.bank_ref_number ILIKE $5 OR combined.pan_number ILIKE $5${listEmployeeSQL.search}))
         AND ($7::text IS NULL OR combined.process_by = $7 OR combined.submitted_by::text = $7)
         AND ($8::uuid IS NULL OR combined.operation_head_id = $8::uuid)
         AND (
@@ -2761,7 +2845,7 @@ const listApplications = async (req, res, next) => {
         ${cardActivationFilterSQL}
         ${querableOperatorFilterSQL}
         ${curableOperatorFilterSQL}
-        ${kycOperatorFilterSQL}
+        ${kycOperatorFilterSQL}${listEmployeeSQL.filter}
       ORDER BY combined.created_at DESC, combined.id DESC
       LIMIT $15::int OFFSET $16::int
     `;
@@ -2857,7 +2941,7 @@ const listApplications = async (req, res, next) => {
         AND ${statusFilterBlockSQL}
         AND ($3::uuid IS NULL OR combined.product_id = $3)
         AND ${selectedBankFilterSQL}
-        AND ($5::text IS NULL OR (combined.app_number ILIKE $5 OR combined.customer_name ILIKE $5 OR combined.customer_mobile ILIKE $5 OR combined.bank_application_number ILIKE $5 OR combined.bank_ref_number ILIKE $5 OR combined.pan_number ILIKE $5))
+        AND ($5::text IS NULL OR (combined.app_number ILIKE $5 OR combined.customer_name ILIKE $5 OR combined.customer_mobile ILIKE $5 OR combined.bank_application_number ILIKE $5 OR combined.bank_ref_number ILIKE $5 OR combined.pan_number ILIKE $5${countEmployeeSQL.search}))
         AND ($7::text IS NULL OR combined.process_by = $7 OR combined.submitted_by::text = $7)
         AND ($8::uuid IS NULL OR combined.operation_head_id = $8::uuid)
         AND (
@@ -2901,7 +2985,7 @@ const listApplications = async (req, res, next) => {
         ${cardActivationFilterSQL}
         ${querableOperatorFilterSQL}
         ${curableOperatorFilterSQL}
-        ${kycOperatorFilterSQL}
+        ${kycOperatorFilterSQL}${countEmployeeSQL.filter}
     `;
 
     // Compute canonical status counts scoped to user role & bank filters
@@ -2951,7 +3035,7 @@ const listApplications = async (req, res, next) => {
         AND ($2::text IS NULL OR TRUE) -- the selected status must not change the KPI numbers
         AND ($3::uuid IS NULL OR combined.product_id = $3)
         AND ${selectedBankFilterSQL}
-        AND ($5::text IS NULL OR (combined.app_number ILIKE $5 OR combined.customer_name ILIKE $5 OR combined.customer_mobile ILIKE $5 OR combined.bank_application_number ILIKE $5 OR combined.bank_ref_number ILIKE $5 OR combined.pan_number ILIKE $5))
+        AND ($5::text IS NULL OR (combined.app_number ILIKE $5 OR combined.customer_name ILIKE $5 OR combined.customer_mobile ILIKE $5 OR combined.bank_application_number ILIKE $5 OR combined.bank_ref_number ILIKE $5 OR combined.pan_number ILIKE $5${countEmployeeSQL.search}))
         AND ($7::text IS NULL OR combined.process_by = $7 OR combined.submitted_by::text = $7)
         AND ($8::uuid IS NULL OR combined.operation_head_id = $8::uuid)
         AND (
@@ -2995,7 +3079,7 @@ const listApplications = async (req, res, next) => {
         ${cardActivationFilterSQL}
         ${querableOperatorFilterSQL}
         ${curableOperatorFilterSQL}
-        ${kycOperatorFilterSQL}
+        ${kycOperatorFilterSQL}${countEmployeeSQL.filter}
       GROUP BY 1
     `;
 
@@ -4758,9 +4842,23 @@ const importApplications = async (req, res, next) => {
 
 // ── GET /applications/export/csv — Export applications as CSV ──────
 // ── GET /applications/export/csv — Export applications as CSV ──────
-// CURRENT STAGE values (letters/digits only, lower case) a KYC Operator export is limited to:
+// CURRENT STAGE values (letters/digits only, lower case) a KYC Operator export includes:
 // "Pending for Bio KYC" / "Pending for Biokyc", "Pending for VKYC/SVKYC" / "Pending for VKYC / SVKYC", "EMAIL_VAL".
 const KYC_EXPORT_STAGE_KEYS = ['pendingforbiokyc', 'pendingforvkycsvkyc', 'emailval'];
+// It also includes every open HDFC application with a valid VKYC link, whatever its CURRENT STAGE: same-day
+// applications have none until a Bank Dump arrives. Same HDFC, "not finalized" and link rules as the
+// on-screen KYC queue (kycOperatorFilterSQL in listApplications), over the export's own table aliases.
+const KYC_EXPORT_FINAL_STATUS_SQL = `LOWER(TRIM(CASE WHEN LOWER(TRIM(COALESCE(pad.final_status, ''))) NOT IN ('', 'none', 'na', 'n/a', 'null') THEN pad.final_status WHEN LOWER(TRIM(COALESCE(a.final_status, ''))) NOT IN ('', 'none', 'na', 'n/a', 'null') THEN a.final_status ELSE '' END))`;
+const KYC_EXPORT_OPEN_LINK_SQL = `(
+            (
+              COALESCE(a.bank_id, p.bank_id) = 'f0b5742d-f04d-4a91-b162-6009ddf6e345'::uuid
+              OR LOWER(COALESCE(NULLIF(b.name, ''), NULLIF(a.metadata->>'bank_name', ''), NULLIF(a.metadata->>'bankName', ''), '')) LIKE '%hdfc%'
+              OR LOWER(COALESCE(NULLIF(b.short_code, ''), NULLIF(a.metadata->>'bank_code', ''), NULLIF(a.metadata->>'bankCode', ''), '')) LIKE '%hdfc%'
+            )
+            AND ${KYC_EXPORT_FINAL_STATUS_SQL} !~ '(approve|decline|reject)'
+            AND LOWER(COALESCE(a.status::text, '')) NOT IN ('approved', 'rejected', 'declined', 'cancelled', 'canceled', 'disbursed', 'sanctioned')
+            AND ${kycLinkValueSQL} <> ''
+          )`;
 
 // ── Curable Operator export (Physical / Digital; Email Curable codes are Digital) ──
 const CURABLE_EXPORT_DESIGNATIONS = {
@@ -4794,6 +4892,7 @@ const exportApplicationsCSV = async (req, res, next) => {
     const curableExportTeam = getCurableExportTeam(userRole, userDesignation);
 
     let whereClause = '';
+    let assignedBanksExcludeTata = false; // read by the KYC Operator export only
     const params = [validPartnerId, validUserId];
 
     if (isPartnerOrTeam) {
@@ -4836,6 +4935,7 @@ const exportApplicationsCSV = async (req, res, next) => {
           }
         });
         whereClause = `WHERE (${pairClauses.join(' OR ')})`;
+        assignedBanksExcludeTata = !abRows.some(b => `${b.name || ''} ${b.short_code || ''}`.toLowerCase().includes('tata'));
       }
     }
 
@@ -4877,11 +4977,19 @@ const exportApplicationsCSV = async (req, res, next) => {
       whereClause = whereClause ? `${whereClause} AND ${hdfcBankIdFilter}` : `WHERE ${hdfcBankIdFilter}`;
     }
 
-    // KYC Operator export: only CURRENT STAGE Pending for Bio KYC / Pending for VKYC/SVKYC / EMAIL_VAL
-    // (export only — the on-screen KYC lists keep their own rules).
+    // KYC Operator export: CURRENT STAGE Pending for Bio KYC / Pending for VKYC/SVKYC / EMAIL_VAL, or an open
+    // HDFC application with a valid VKYC link (export only — the on-screen KYC lists keep their own rules).
+    let kycOpenLinkAppSQL = '';
+    let kycOpenLinkLeadSQL = '';
     const isKycOperatorExportUser = ['KYC OPERATOR', 'KYC_OPERATOR'].includes(userRole) || ['KYC OPERATOR', 'KYC_OPERATOR'].includes(userDesignation);
     if (isKycOperatorExportUser) {
-      const kycStageExportFilter = `combined.kyc_current_stage_key IN (${KYC_EXPORT_STAGE_KEYS.map(k => `'${k}'`).join(', ')})`;
+      kycOpenLinkAppSQL = `,
+          ${KYC_EXPORT_OPEN_LINK_SQL} as kyc_open_with_link`;
+      kycOpenLinkLeadSQL = `,
+          FALSE as kyc_open_with_link`;
+      // Like the screen: an HDFC Bank assignment does not cover Tata co-brand applications.
+      const tataClause = assignedBanksExcludeTata ? ` AND LOWER(COALESCE(combined.bank_name, '')) NOT LIKE '%tata%'` : '';
+      const kycStageExportFilter = `(combined.kyc_current_stage_key IN (${KYC_EXPORT_STAGE_KEYS.map(k => `'${k}'`).join(', ')}) OR (combined.kyc_open_with_link${tataClause}))`;
       whereClause = whereClause ? `${whereClause} AND ${kycStageExportFilter}` : `WHERE ${kycStageExportFilter}`;
     }
 
@@ -4989,7 +5097,7 @@ const exportApplicationsCSV = async (req, res, next) => {
           a.submitted_by,
           -- CURRENT STAGE (HDFC dump current_stage, else Final form in_process_stage), letters/digits only.
           -- Filter key for the KYC Operator export; not a CSV column.
-          regexp_replace(LOWER(TRIM(COALESCE(NULLIF(to_jsonb(a)->>'current_stage', ''), NULLIF(to_jsonb(a)->>'in_process_stage', ''), NULLIF(to_jsonb(pad)->>'in_process_stage', ''), ''))), '[^a-z0-9]', '', 'g') as kyc_current_stage_key${curableAppIdSQL}
+          regexp_replace(LOWER(TRIM(COALESCE(NULLIF(to_jsonb(a)->>'current_stage', ''), NULLIF(to_jsonb(a)->>'in_process_stage', ''), NULLIF(to_jsonb(pad)->>'in_process_stage', ''), ''))), '[^a-z0-9]', '', 'g') as kyc_current_stage_key${curableAppIdSQL}${kycOpenLinkAppSQL}
         FROM applications a
         LEFT JOIN leads l ON l.id = a.lead_id
         LEFT JOIN customers c ON c.id = a.customer_id
@@ -5060,7 +5168,7 @@ const exportApplicationsCSV = async (req, res, next) => {
           l.created_at,
           l.partner_id,
           COALESCE(l.created_by, c.created_by) as submitted_by,
-          NULL::text as kyc_current_stage_key${curableLeadIdSQL}
+          NULL::text as kyc_current_stage_key${curableLeadIdSQL}${kycOpenLinkLeadSQL}
         FROM leads l
         LEFT JOIN customers c ON c.id = l.customer_id OR (l.customer_id IS NULL AND c.mobile = l.mobile)
         LEFT JOIN products p ON p.id = l.product_id
@@ -5072,7 +5180,7 @@ const exportApplicationsCSV = async (req, res, next) => {
       ${whereClause}
       ORDER BY combined.created_at DESC
       LIMIT 10000
-    `, curableExportTeam ? [] : params); // the curable query has no $1 / $2: Postgres rejects unused parameters
+    `, curableExportTeam || (isKycOperatorExportUser && !isPartnerOrTeam) ? [] : params); // these queries have no $1 / $2: Postgres rejects unused parameters
 
     const isAuthorizedForOpCodesAndReQd = ['SUPER_ADMIN', 'ADMIN', 'OPERATIONAL_HEAD', 'OPERATIONAL HEAD', 'OPERATIONS_HEAD', 'OPERATIONS HEAD', 'ADMINISTRATIVE_OPERATOR', 'ADMINISTRATIVE OPERATOR'].includes(userRole) || ['ADMINISTRATIVE OPERATOR', 'ADMINISTRATIVE_OPERATOR', 'OPERATIONAL HEAD', 'OPERATIONAL_HEAD'].includes(userDesignation);
 

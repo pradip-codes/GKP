@@ -62,6 +62,10 @@ function buildApplicationListCacheKey(req, queryParams = {}) {
     td: queryParams.to_date || ''
   };
 
+  // Sourcing employee filter (Super Admin only). Added only when set, so every other key is unchanged.
+  const employeeId = String(queryParams.employee_id || '').toLowerCase().trim();
+  if (employeeId) canonicalParams.e = employeeId;
+
   const paramHash = crypto
     .createHash('sha256')
     .update(JSON.stringify(canonicalParams))

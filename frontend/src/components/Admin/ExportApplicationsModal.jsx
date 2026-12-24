@@ -7,7 +7,7 @@ import { HDFC_DUMP_FIELDS, resolveDumpValues, formatDateTime as formatDumpDateTi
 import { SBI_DUMP_FIELDS, formatSbiDumpValue } from './SbiBankDumpDetails';
 import { AXIS_DUMP_FIELDS, formatAxisDumpValue } from './AxisBankDumpDetails';
 
-// KYC Operator exports only these CURRENT STAGE values (letters/digits only, lower case):
+// KYC Operator exports these CURRENT STAGE values (letters/digits only, lower case):
 // "Pending for Bio KYC" / "Pending for Biokyc", "Pending for VKYC/SVKYC" / "Pending for VKYC / SVKYC", "EMAIL_VAL".
 const KYC_EXPORT_STAGE_KEYS = ['pendingforbiokyc', 'pendingforvkycsvkyc', 'emailval'];
 const stageKey = (v) => String(v ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -22,6 +22,11 @@ const isKycExportStageApp = (app) => {
   ].find((v) => stageKey(v) !== '');
   return KYC_EXPORT_STAGE_KEYS.includes(stageKey(value));
 };
+// ... plus every application with a valid VKYC link, whatever its CURRENT STAGE: same-day applications have none
+// until a Bank Dump arrives. GET /applications only returns open HDFC applications to a KYC Operator.
+const hasValidVkycLink = (app) => [app?.vkyc_link, app?.vkyc_url, app?.physical_details?.vkyc_url]
+  .some((v) => /^https?:\/\/\S+$/i.test(String(v ?? '').trim()));
+const isKycExportApp = (app) => isKycExportStageApp(app) || hasValidVkycLink(app);
 
 export default function ExportApplicationsModal({ isOpen, onClose, defaultApplications = [], initialBank = 'all', banksList = [], selectedIds = null }) {
   // "Export Selected": when the parent passes the ids ticked in the table, the
@@ -483,11 +488,11 @@ export default function ExportApplicationsModal({ isOpen, onClose, defaultApplic
         }
       }
 
-      // KYC Operator export: only CURRENT STAGE Pending for Bio KYC / Pending for VKYC/SVKYC / EMAIL_VAL
+      // KYC Operator export: CURRENT STAGE Pending for Bio KYC / Pending for VKYC/SVKYC / EMAIL_VAL, or a valid VKYC link
       if (isKycOperatorUser && filtered.length > 0) {
-        filtered = filtered.filter(isKycExportStageApp);
+        filtered = filtered.filter(isKycExportApp);
         if (filtered.length === 0) {
-          alert('No applications with Current Stage "Pending for Bio KYC", "Pending for VKYC / SVKYC" or "EMAIL_VAL" found for the selected filters.');
+          alert('No applications with Current Stage "Pending for Bio KYC", "Pending for VKYC / SVKYC" or "EMAIL_VAL", or with a valid VKYC link, found for the selected filters.');
           setExporting(false);
           return;
         }
