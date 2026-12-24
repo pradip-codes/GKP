@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import api from '../../../services/api';
 import { useTheme, makeS } from '../../../contexts/ThemeContext';
 import { Icons } from '../../../components/Icon/PartnerIcons';
@@ -36,12 +36,130 @@ const getInitials = (name) => {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 };
 
+const SEARCH_DEBOUNCE_MS = 400;
+
+const getEmployeeCode = (e) => e.employee_id || e.employee_code || e.emp_code || '';
+const getEmployeeName = (e) => e.full_name || e.name || e.employee_name || 'Employee';
+
+// Same rule as the "Active" card in Employee Management. Former employees are
+// found by typing their exact employee code in the main search bar.
+const isActiveEmployee = (e) => {
+  const status = String(e.employee_status || '').toUpperCase();
+  const activation = String(e.activation_status || '').toUpperCase();
+  const left = ['INACTIVE', 'SUSPENDED', 'TERMINATED'];
+  return (activation === 'APPROVED' || status === 'ACTIVE') &&
+    !left.includes(status) && !left.includes(activation) && e.is_active !== false;
+};
+
+// Searchable "Name (Code)" dropdown; `value` is the employee's id ('' = all employees)
+function EmployeeFilterSelect({ employees, value, onChange, C, inputStyle }) {
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState('');
+  const [activeIndex, setActiveIndex] = useState(0);
+  const boxRef = useRef(null);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const closeOnOutside = (e) => { if (!boxRef.current?.contains(e.target)) setOpen(false); };
+    document.addEventListener('mousedown', closeOnOutside);
+    return () => document.removeEventListener('mousedown', closeOnOutside);
+  }, [open]);
+
+  const labelOf = (e) => `${getEmployeeName(e)} (${getEmployeeCode(e) || 'No code'})`;
+  const selected = employees.find(e => String(e.id) === String(value));
+  const words = text.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const matches = employees.filter(e => {
+    const label = labelOf(e).toLowerCase();
+    return words.every(w => label.includes(w));
+  });
+  const options = words.length > 0 ? matches : [null, ...matches]; // null = "All Employees"
+
+  const openList = () => { if (!open) { setText(''); setActiveIndex(0); setOpen(true); } };
+  const pick = (e) => { onChange(e ? String(e.id) : ''); setText(''); setOpen(false); };
+
+  const handleKeyDown = (e) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (!open) { openList(); return; }
+      const step = e.key === 'ArrowDown' ? 1 : -1;
+      const next = Math.min(Math.max(activeIndex + step, 0), Math.max(options.length - 1, 0));
+      setActiveIndex(next);
+      document.getElementById(`employee-filter-option-${next}`)?.scrollIntoView({ block: 'nearest' });
+    } else if (e.key === 'Enter') {
+      e.preventDefault(); // never submit the filter form from here
+      if (open && activeIndex < options.length) pick(options[activeIndex]);
+    } else if (e.key === 'Escape' || e.key === 'Tab') {
+      setOpen(false);
+    }
+  };
+
+  return (
+    <div ref={boxRef} style={{ position: 'relative' }}>
+      <input
+        id="employee-filter-input"
+        role="combobox"
+        aria-expanded={open}
+        aria-controls="employee-filter-list"
+        aria-autocomplete="list"
+        aria-activedescendant={open && options.length > 0 ? `employee-filter-option-${activeIndex}` : undefined}
+        autoComplete="off"
+        style={{ ...inputStyle, width: '100%', paddingRight: value ? '30px' : undefined }}
+        placeholder={open && selected ? labelOf(selected) : 'All Employees'}
+        value={open ? text : (selected ? labelOf(selected) : '')}
+        onFocus={openList}
+        onClick={openList}
+        onChange={(e) => { setText(e.target.value); setActiveIndex(0); setOpen(true); }}
+        onKeyDown={handleKeyDown}
+      />
+      {value && (
+        <button
+          type="button"
+          aria-label="Clear employee filter"
+          onClick={() => pick(null)}
+          style={{ position: 'absolute', right: '8px', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: C.textLight, cursor: 'pointer', display: 'flex', alignItems: 'center', padding: 0 }}
+        >
+          <MdClose size={16} />
+        </button>
+      )}
+      {open && (
+        <div
+          id="employee-filter-list"
+          role="listbox"
+          aria-label="Employees"
+          style={{ position: 'absolute', top: 'calc(100% + 4px)', left: 0, right: 0, maxHeight: '240px', overflowY: 'auto', background: C.card, border: `1px solid ${C.border}`, borderRadius: '10px', boxShadow: '0 8px 24px rgba(0,0,0,0.18)', zIndex: 200, padding: '4px' }}
+        >
+          {options.map((e, idx) => (
+            <div
+              key={e ? e.id : 'all'}
+              id={`employee-filter-option-${idx}`}
+              role="option"
+              aria-selected={e ? String(e.id) === String(value) : !value}
+              onMouseDown={(evt) => { evt.preventDefault(); pick(e); }}
+              onMouseEnter={() => setActiveIndex(idx)}
+              style={{ padding: '7px 10px', borderRadius: '6px', fontSize: '12.5px', fontWeight: 600, color: C.text, cursor: 'pointer', background: idx === activeIndex ? C.bgSecondary : 'transparent' }}
+            >
+              {e ? labelOf(e) : 'All Employees'}
+            </div>
+          ))}
+          {options.length === 0 && (
+            <div style={{ padding: '8px 10px', fontSize: '12px', color: C.textLight }}>
+              No active employee found. For a former employee, type their exact code in the main search bar.
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function ManageApplications() {
   const { C, isDark } = useTheme();
   const S = makeS(C);
   const user = useAuthStore((state) => state.user);
   const canExport = canExportData(user);
   const userRole = (user?.role || '').toUpperCase();
+  // Employee filter and employee code search are applied by the API for Super Admin only
+  const canFilterByEmployee = userRole === 'SUPER_ADMIN';
   const userDesignation = (user?.designation || '').toUpperCase();
   const isSalesExecUser = ['ADMINISTRATIVE SALES EXECUTIVE', 'ADMINISTRATIVE_SALES_EXECUTIVE', 'ADMINISTRATIVE SALES OPERATOR', 'ADMINISTRATIVE_SALES_OPERATOR'].includes(userDesignation) || ['ADMINISTRATIVE SALES EXECUTIVE', 'ADMINISTRATIVE_SALES_EXECUTIVE', 'ADMINISTRATIVE SALES OPERATOR', 'ADMINISTRATIVE_SALES_OPERATOR'].includes(userRole);
   const isPanCheckerUser = ['PAN CHECKER', 'PAN_CHECKER'].includes(userDesignation) || ['PAN CHECKER', 'PAN_CHECKER'].includes(userRole);
@@ -86,10 +204,11 @@ export default function ManageApplications() {
   const [totalPages, setTotalPages] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
   const [claimingId, setClaimingId] = useState(null);
-  const [searchDebounceTimer, setSearchDebounceTimer] = useState(null);
+  const listAbortRef = useRef(null);
 
   // ── FILTER STATES ──
   const [search, setSearch] = useState('');
+  const [appliedSearch, setAppliedSearch] = useState(''); // debounced, trimmed value sent to the API
   const [searchField, setSearchField] = useState('all');
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [dateRange, setDateRange] = useState('all');
@@ -98,6 +217,7 @@ export default function ManageApplications() {
   const [processTypeFilter, setProcessTypeFilter] = useState('all'); // all | direct_link | share_link | punch_only
   const [sourceTypeFilter, setSourceTypeFilter] = useState('all');   // all | partner | employee | customer
   const [partnerFilter, setPartnerFilter] = useState('');
+  const [employeeFilter, setEmployeeFilter] = useState(''); // employees.id of the sourcing employee
   const [statusFilter, setStatusFilter] = useState(urlStatus || 'all');
   const [commFilter, setCommFilter] = useState('all');
 
@@ -213,6 +333,10 @@ export default function ManageApplications() {
   };
 
   const fetchApplications = async () => {
+    // Only the latest request may update the table
+    listAbortRef.current?.abort();
+    const controller = new AbortController();
+    listAbortRef.current = controller;
     setLoading(true);
     try {
       const activePartnerId = (partnerFilter && partnerFilter !== 'ALL_PARTNERS' && partnerFilter !== 'ALL_EMPLOYEES') ? partnerFilter.trim() : undefined;
@@ -229,11 +353,14 @@ export default function ManageApplications() {
             partner_id: activePartnerId,
             source_type: activeSourceType,
             process_by: processTypeFilter !== 'all' ? processTypeFilter : undefined,
-            search: search.trim() || undefined
-          }
+            employee_id: (canFilterByEmployee && employeeFilter) || undefined,
+            search: appliedSearch || undefined
+          },
+          signal: controller.signal
         }),
-        api.get('/applications/dashboard').catch(() => null)
+        api.get('/applications/dashboard', { signal: controller.signal }).catch(() => null)
       ]);
+      if (controller.signal.aborted) return;
 
       if (dashRes?.data?.data?.stats) {
         setGlobalStats(dashRes.data.data.stats);
@@ -268,44 +395,51 @@ export default function ManageApplications() {
         setTotalPages(computedPages);
       }
     } catch (e) {
+      if (controller.signal.aborted) return; // replaced by a newer request
       console.error('Applications load failed:', e);
       if (e.response?.status === 503) {
         console.error('Backend service unavailable (503)');
       }
     } finally {
-      setLoading(false);
+      if (listAbortRef.current === controller) setLoading(false);
     }
   };
+
+  // Typing waits for a pause, then searches from page 1
+  useEffect(() => {
+    const next = search.trim();
+    if (next === appliedSearch) return undefined;
+    const timer = setTimeout(() => {
+      setAppliedSearch(next);
+      setPage(1);
+    }, SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [search, appliedSearch]);
 
   useEffect(() => {
     fetchApplications();
-    return () => {
-      if (searchDebounceTimer) {
-        clearTimeout(searchDebounceTimer);
-      }
-    };
-  }, [page, limit, statusFilter, commFilter, partnerFilter, processTypeFilter, bankFilter, search]);
+    return () => listAbortRef.current?.abort();
+  }, [page, limit, statusFilter, commFilter, partnerFilter, employeeFilter, processTypeFilter, bankFilter, appliedSearch]);
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
+    const next = search.trim();
+    if (next === appliedSearch && page === 1) {
+      fetchApplications(); // nothing changed: plain refresh
+      return;
+    }
+    setAppliedSearch(next);
     setPage(1);
-    fetchApplications();
   };
 
-  const handleSearchChange = (value) => {
-    setSearch(value);
-    if (searchDebounceTimer) {
-      clearTimeout(searchDebounceTimer);
-    }
-    const timer = setTimeout(() => {
-      setPage(1);
-      fetchApplications();
-    }, 500);
-    setSearchDebounceTimer(timer);
+  const clearSearch = () => {
+    setSearch('');
+    setAppliedSearch('');
+    setPage(1);
   };
 
   const clearAllFilters = () => {
-    setSearch('');
+    clearSearch();
     setSearchField('all');
     setDateRange('all');
     setProductFilter('all');
@@ -313,6 +447,7 @@ export default function ManageApplications() {
     setProcessTypeFilter('all');
     setSourceTypeFilter('all');
     setPartnerFilter('');
+    setEmployeeFilter('');
     setStatusFilter('all');
     setCommFilter('all');
     setPage(1);
@@ -812,6 +947,7 @@ export default function ManageApplications() {
               <option value="name">Customer Name</option>
               <option value="mobile">Mobile Number</option>
               <option value="pan">PAN Card</option>
+              {canFilterByEmployee && <option value="employee_code">Employee Code</option>}
             </select>
 
             {/* Search Input with Inside Arrow Button */}
@@ -826,7 +962,7 @@ export default function ManageApplications() {
                   borderRadius: '10px',
                   width: '100%'
                 }}
-                placeholder={searchField === 'bank_app_no' ? "Search by bank application number..." : searchField === 'name' ? "Search by customer name..." : searchField === 'mobile' ? "Search by mobile number..." : searchField === 'app_number' ? "Search by application ID..." : searchField === 'pan' ? "Search by PAN card..." : "Search by bank application number, customer name, mobile, application ID, PAN..."}
+                placeholder={searchField === 'bank_app_no' ? "Search by bank application number..." : searchField === 'name' ? "Search by customer name..." : searchField === 'mobile' ? "Search by mobile number..." : searchField === 'app_number' ? "Search by application ID..." : searchField === 'pan' ? "Search by PAN card..." : searchField === 'employee_code' ? "Enter the exact employee code (active or former)..." : canFilterByEmployee ? "Search by bank application number, customer name, mobile, application ID, PAN, employee code..." : "Search by bank application number, customer name, mobile, application ID, PAN..."}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
@@ -835,7 +971,7 @@ export default function ManageApplications() {
               {search && (
                 <button
                   type="button"
-                  onClick={() => { setSearch(''); fetchApplications(); }}
+                  onClick={clearSearch}
                   style={{ position: 'absolute', right: '42px', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: C.textLight, cursor: 'pointer', display: 'flex', alignItems: 'center' }}
                   title="Clear search"
                 >
@@ -997,6 +1133,19 @@ export default function ManageApplications() {
                   )}
                 </select>
               </div>
+
+              {canFilterByEmployee && (
+                <div>
+                  <label htmlFor="employee-filter-input" style={{ fontSize: '11px', fontWeight: 800, color: C.textLight, display: 'block', marginBottom: '4px' }}>Filter by Employee (Name / Code)</label>
+                  <EmployeeFilterSelect
+                    employees={employeesList.filter(isActiveEmployee)}
+                    value={employeeFilter}
+                    onChange={(id) => { setEmployeeFilter(id); setPage(1); }}
+                    C={C}
+                    inputStyle={{ ...S.input, height: '36px', fontSize: '12.5px' }}
+                  />
+                </div>
+              )}
 
               <div>
                 <label style={{ fontSize: '11px', fontWeight: 800, color: C.textLight, display: 'block', marginBottom: '4px' }}>Application Status</label>
