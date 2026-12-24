@@ -24,7 +24,8 @@ const attendanceService = {
   },
 
   initiateLivenessSession: async (sessionId) => {
-    const payload = { session_id: sessionId };
+    // engine tells the server this page can record for its own face engine; the server decides which one to use
+    const payload = { session_id: sessionId, engine: 'local' };
     try {
       const response = await api.post('/attendance/verification/liveness/session', payload);
       return response.data;
@@ -95,6 +96,21 @@ const attendanceService = {
       }
       throw err;
     }
+  },
+
+  // Our own face engine: the recorded frames go up with the location in one request
+  submitLivenessFrames: async (sessionId, providerSessionId, locationData, frames) => {
+    const formData = new FormData();
+    formData.append('session_id', sessionId);
+    formData.append('provider_session_id', providerSessionId);
+    for (const key of ['latitude', 'longitude', 'accuracy', 'timestamp', 'speed']) {
+      if (locationData[key] !== undefined && locationData[key] !== null) formData.append(key, locationData[key]);
+    }
+    frames.forEach(({ step, blob }, i) => formData.append('frames', blob, `${step}-${i}.jpg`));
+    const response = await api.post('/attendance/verification/liveness/result', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return response.data;
   },
 
   // Office Building Geofence Endpoints

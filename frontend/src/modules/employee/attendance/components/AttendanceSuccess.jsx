@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { Check, ArrowRight, Building2, MapPin, User, Clock } from 'lucide-react';
+import { Check, ArrowRight, Building2, MapPin, ScanFace, User, Clock } from 'lucide-react';
 
 export default function AttendanceSuccess({ verResult, user, onClose }) {
   const isVerifyCheckOut = verResult?.action === 'VERIFY_CHECK_OUT';
@@ -151,6 +151,17 @@ export default function AttendanceSuccess({ verResult, user, onClose }) {
             {employeeName}
           </span>
         </div>
+
+        {verResult?.identifiedAs && (
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', borderTop: '1px solid #E7EAF0', paddingTop: '10px' }}>
+            <span style={{ fontSize: '13px', color: '#64748B', display: 'flex', alignItems: 'center', gap: '6px', whiteSpace: 'nowrap' }}>
+              <ScanFace size={15} style={{ color: '#16C784' }} /> Face recognised
+            </span>
+            <span style={{ fontSize: '13.5px', fontWeight: 700, color: '#111827', textAlign: 'right' }}>
+              {verResult.identifiedAs.name} ({verResult.identifiedAs.code})
+            </span>
+          </div>
+        )}
 
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid #E7EAF0', paddingTop: '10px' }}>
           <span style={{ fontSize: '13px', color: '#64748B', display: 'flex', alignItems: 'center', gap: '6px' }}>
