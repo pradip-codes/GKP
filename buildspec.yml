@@ -6,11 +6,11 @@ phases:
       nodejs: 20
     commands:
       - echo "Installing frontend dependencies..."
-      - cd frontend && npm install --no-audit
+      - cd "$CODEBUILD_SRC_DIR/frontend" && npm install --no-audit
   build:
     commands:
       - echo "Building frontend..."
-      - cd frontend && npm run build
+      - cd "$CODEBUILD_SRC_DIR/frontend" && npm run build
 
 artifacts:
   files:
