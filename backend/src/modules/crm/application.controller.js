@@ -5180,6 +5180,7 @@ const exportApplicationsCSV = async (req, res, next) => {
           a.created_at,
           a.partner_id,
           a.submitted_by,
+          a.employee_id,
           -- CURRENT STAGE (HDFC dump current_stage, else Final form in_process_stage), letters/digits only.
           -- Filter key for the KYC Operator export; not a CSV column.
           regexp_replace(LOWER(TRIM(COALESCE(NULLIF(to_jsonb(a)->>'current_stage', ''), NULLIF(to_jsonb(a)->>'in_process_stage', ''), NULLIF(to_jsonb(pad)->>'in_process_stage', ''), ''))), '[^a-z0-9]', '', 'g') as kyc_current_stage_key${curableAppIdSQL}${kycOpenLinkAppSQL}
@@ -5253,6 +5254,7 @@ const exportApplicationsCSV = async (req, res, next) => {
           l.created_at,
           l.partner_id,
           COALESCE(l.created_by, c.created_by) as submitted_by,
+          NULL::uuid as employee_id,
           NULL::text as kyc_current_stage_key${curableLeadIdSQL}${kycOpenLinkLeadSQL}
         FROM leads l
         LEFT JOIN customers c ON c.id = l.customer_id OR (l.customer_id IS NULL AND c.mobile = l.mobile)

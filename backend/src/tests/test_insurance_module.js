@@ -24,13 +24,14 @@ const ins = require('../modules/crm/insurance.service');
 const insCtrl = require('../modules/crm/insurance_application.controller');
 const products = require('../modules/products/controller');
 const whatsapp = require('../modules/whatsapp/whatsapp.controller');
+const applications = require('../modules/crm/application.controller');
 
 let passed = 0;
 const test = async (name, fn) => { calls.length = 0; respond = () => []; await fn(); passed++; console.log(`  ok - ${name}`); };
 const run = async (handler, req) => {
   const out = { status: 200, body: null };
   const res = {
-    status(code) { out.status = code; return res; }, json(body) { out.body = body; return res; }, setHeader() {}, set() { return res; }
+    status(code) { out.status = code; return res; }, json(body) { out.body = body; return res; }, setHeader() {}, set() { return res; }, send() { return res; }, end() { return res; }
   };
   await handler({ query: {}, params: {}, body: {}, headers: {}, ip: '127.0.0.1', get: () => '', ...req }, res, (err) => { if (err) throw err; });
   return out;
@@ -192,6 +193,22 @@ const OPERATOR = { id: 'u-op', role: 'ADMIN', designation: 'Administrative Opera
     calls.length = 0;
     await run(insCtrl.listInsuranceApplications, { user: SALES, query: {} });
     assert.ok(calls.filter(c => /insurance_applications/.test(c.sql)).every(c => /1=0/.test(c.sql)));
+  });
+
+  await test('applications export: every filtered column exists in both halves of the query', async () => {
+    for (const user of [PARTNER, EMPLOYEE, { ...SALES, has_insurance: true }, SUPER]) {
+      calls.length = 0;
+      await run(applications.exportApplicationsCSV, { user: { ...user, id: '33333333-3333-4333-8333-333333333333' } });
+      const { sql, params } = calls.find(c => /UNION ALL/.test(c.sql) && /FROM leads l/.test(c.sql));
+      const [body, where] = sql.split(/\) combined\s+(?=WHERE|ORDER)/);
+      const halves = body.split(/UNION ALL/);
+      assert.strictEqual(halves.length, 2);
+      for (const [, column] of where.matchAll(/combined\.(\w+)/g)) {
+        halves.forEach((half, i) => assert.match(half.split(/\n\s+FROM (?:applications a|leads l)\n/)[0], new RegExp(`(?:\\.|as )${column}\\b,?`), `${user.role}: ${column} missing in part ${i + 1}`));
+      }
+      if (params.length) checkPlaceholders({ sql, params });
+      else assert.ok(!/\$\d/.test(sql));
+    }
   });
 
   await test('status of a linked record is changed in Applications only', async () => {
