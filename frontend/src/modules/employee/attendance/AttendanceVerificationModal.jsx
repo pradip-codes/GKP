@@ -7,6 +7,7 @@ import GpsAcquisitionProgress from './components/GpsAcquisitionProgress';
 import LivenessPreparation from './components/LivenessPreparation';
 import CameraPermissionState from './components/CameraPermissionState';
 const LivenessState = React.lazy(() => import('./components/LivenessState'));
+import LocalLivenessState from './components/LocalLivenessState';
 import LivenessAnalysis from './components/LivenessAnalysis';
 import LivenessSuccess from './components/LivenessSuccess';
 import IdentityVerificationProgress from './components/IdentityVerificationProgress';
@@ -36,10 +37,12 @@ export default function AttendanceVerificationModal({
   const [failureType, setFailureType] = useState('LIVENESS_FAILED');
   const [errorMessage, setErrorMessage] = useState('');
   
+  const identifiedAsRef = useRef(null); // { code, name } of the person the face belongs to
   const [sessionId, setSessionId] = useState(null);
   const [awsProviderSessionId, setAwsProviderSessionId] = useState(null);
   const [awsRegion, setAwsRegion] = useState('ap-south-1');
   const [awsCredentials, setAwsCredentials] = useState(null);
+  const [localSteps, setLocalSteps] = useState(null); // head movements to record; null when the server uses AWS
   const [verificationResult, setVerificationResult] = useState(null);
   const [isMobile, setIsMobile] = useState(typeof window !== 'undefined' ? window.innerWidth < 768 : false);
   
@@ -340,7 +343,7 @@ export default function AttendanceVerificationModal({
           setErrorMessage('Liveness verification service is not configured in production environment');
         } else {
           setFailureType('LIVENESS_FAILED');
-          setErrorMessage('Failed to initialize AWS Face Liveness session. Please retry.');
+          setErrorMessage('Failed to initialize the face liveness session. Please retry.');
         }
         setCurrentState('FAILURE');
         return;
@@ -350,6 +353,7 @@ export default function AttendanceVerificationModal({
       providerSessionIdRef.current = cleanProviderSessionId;
       setAwsProviderSessionId(cleanProviderSessionId);
       setAwsRegion(region);
+      setLocalSteps(livenessData?.engine === 'local' ? livenessData.steps : null);
 
       if (tempCredentials) {
         credentialsRef.current = tempCredentials;
@@ -475,8 +479,8 @@ export default function AttendanceVerificationModal({
     credentialProvider
   }), [credentialProvider]);
 
-  // Called when AWS Amplify FaceLivenessDetectorCore completes client challenge
-  const handleAnalysisComplete = useCallback(async () => {
+  // Called when the liveness recording is finished. Our own recorder passes its frames; the AWS widget passes nothing.
+  const handleAnalysisComplete = useCallback(async (frames) => {
     try {
       const activeSessionId = sessionIdRef.current || sessionId;
       const activeProviderSessionId = providerSessionIdRef.current || awsProviderSessionId;
@@ -507,12 +511,12 @@ export default function AttendanceVerificationModal({
 
       console.log('[ATTENDANCE GEOFENCE] Submitting verified GPS to backend validation:', locationData);
 
-      // Validate AWS Rekognition Liveness & Building Geofence on Backend
-      const validateRes = await attendanceService.validateLivenessResult(
-        activeSessionId,
-        activeProviderSessionId,
-        locationData
-      );
+      // Validate Liveness, Face Match & Building Geofence on Backend
+      const validateRes = Array.isArray(frames)
+        ? await attendanceService.submitLivenessFrames(activeSessionId, activeProviderSessionId, locationData, frames)
+        : await attendanceService.validateLivenessResult(activeSessionId, activeProviderSessionId, locationData);
+
+      identifiedAsRef.current = (validateRes?.data || validateRes)?.verification?.identifiedAs || null;
 
       // Save matched building info if returned
       if (validateRes?.data?.building_name || validateRes?.building_name) {
@@ -586,6 +590,7 @@ export default function AttendanceVerificationModal({
           status: 'VERIFIED',
           buildingName: verificationResult?.buildingName,
           locationStatus: 'INSIDE_BUILDING',
+          identifiedAs: identifiedAsRef.current,
           action: actionType
         };
 
@@ -617,6 +622,7 @@ export default function AttendanceVerificationModal({
         status: attendanceData?.status || 'PRESENT',
         buildingName: attendanceData?.matched_building_name,
         locationStatus: attendanceData?.location_status || 'INSIDE_BUILDING',
+        identifiedAs: identifiedAsRef.current,
         action: actionType
       };
 
@@ -736,8 +742,18 @@ export default function AttendanceVerificationModal({
           />
         )}
 
-        {/* STEP 3: LIVE AWS FACE LIVENESS DETECTOR */}
-        {currentState === 'LIVENESS_ACTIVE' && awsProviderSessionId && (
+        {/* STEP 3: LIVENESS RECORDING (own engine, or the AWS widget when the server says so) */}
+        {currentState === 'LIVENESS_ACTIVE' && awsProviderSessionId && localSteps && (
+          <LocalLivenessState
+            key="local_liveness_active"
+            steps={localSteps}
+            onComplete={handleAnalysisComplete}
+            onError={handleLivenessError}
+            onUserCancel={handleLivenessCancel}
+            isMobile={isMobile}
+          />
+        )}
+        {currentState === 'LIVENESS_ACTIVE' && awsProviderSessionId && !localSteps && (
           <React.Suspense fallback={
             <div style={{ padding: '32px', textAlign: 'center', color: '#64748B' }}>
               <div style={{ marginBottom: '12px', fontSize: '14px', fontWeight: 600 }}>Loading biometric verification...</div>

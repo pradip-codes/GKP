@@ -23,6 +23,7 @@ import {
 } from '../../../constants/documentTypes';
 
 const EmployeeReferralManagement = lazy(() => import('../../referrals/EmployeeReferralManagement'));
+const SuperAdminAttendanceDashboard = lazy(() => import('../attendance/SuperAdminAttendanceDashboard'));
 const HRPayslipRequests = lazy(() => import('../../hr/HRPayslipRequests'));
 
 // 'YYYY-MM-DD' in local time (toISOString would shift the date to UTC).
@@ -65,7 +66,7 @@ export default function EmployeeManagement() {
   const isMobile = windowWidth < 768;
   const isTablet = windowWidth >= 768 && windowWidth < 1024;
 
-  const [activeTab, setActiveTab] = useState('employees'); // 'employees', 'hierarchy', 'bonus', 'referrals', 'payslips'
+  const [activeTab, setActiveTab] = useState('employees'); // 'employees', 'hierarchy', 'bonus', 'attendance', 'referrals', 'payslips'
   const [drawerEmp, setDrawerEmp] = useState(null); // Right-side drawer / mobile modal selected employee
   const [drawerTab, setDrawerTab] = useState('overview'); // 'overview', 'kyc', 'face', 'access', 'attendance', 'activity'
   const [recordsViewTab, setRecordsViewTab] = useState('recent'); // 'recent', 'processed'
@@ -397,10 +398,12 @@ export default function EmployeeManagement() {
   const [credentialsModalEmp, setCredentialsModalEmp] = useState(null);
   const [credentialsTempPassword, setCredentialsTempPassword] = useState('GharKaPaisa@2026');
   const [credentialsCopied, setCredentialsCopied] = useState(false);
+  const [credentialsNotice, setCredentialsNotice] = useState(null); // { ok, text }
 
   const handleResendCreds = (emp) => {
     setCredentialsTempPassword('GharKaPaisa@2026');
     setCredentialsCopied(false);
+    setCredentialsNotice(null);
     setCredentialsModalEmp(emp || drawerEmp);
   };
 
@@ -408,6 +411,16 @@ export default function EmployeeManagement() {
     if (!emp) return '';
     const empCode = emp.employee_code || emp.employee_id || emp.emp_code || 'EMP10001';
     return `*GharKaPaisa Employee Access Credentials*\n\nDear ${emp.full_name},\n\nWelcome to GharKaPaisa! Your employee portal login credentials have been configured:\n\n👤 *Username / ID:* ${empCode}\n📱 *Registered Mobile:* ${emp.mobile_number || 'N/A'}\n🔑 *Temporary Password:* ${pwd}\n🌐 *Portal URL:* https://gharkapaisa.in/login\n\nPlease log in and update your password on your first access.\n\nBest regards,\nGharKaPaisa Operations & HR Team`;
+  };
+
+  // Opens the message app and tells the admin what to do next
+  const openCredentialsMessage = (send, appName) => {
+    if (!String(credentialsModalEmp.mobile_number || '').replace(/\D/g, '')) {
+      setCredentialsNotice({ ok: false, text: 'Mobile number is missing. Please add it first.' });
+      return;
+    }
+    send(credentialsModalEmp, credentialsTempPassword);
+    setCredentialsNotice({ ok: true, text: `Please press Send in ${appName}.` });
   };
 
   const handleSendWhatsAppCredentials = (emp, pwd) => {
@@ -2289,10 +2302,11 @@ Generated On        : ${new Date().toLocaleString()}
         {/* Workspace Views Navigation */}
         <div style={{ display: 'flex', gap: '10px', marginBottom: '20px', borderBottom: `1px solid ${C.border}`, paddingBottom: '10px', overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
           {[
-            { id: 'employees', label: 'Employees Workspace', icon: <FaUsers />, badge: targetEmployeeList.length },
-            { id: 'hierarchy', label: 'Team Hierarchy Tree', icon: <FaSitemap />, badge: null },
-            { id: 'bonus', label: 'Manage Bonus & Targets', icon: <FaCoins />, badge: null },
-            { id: 'referrals', label: 'Employee Referrals', icon: <FaUserPlus />, badge: null },
+            { id: 'employees', label: 'Employees', icon: <FaUsers />, badge: targetEmployeeList.length },
+            { id: 'hierarchy', label: 'Team Hierarchy', icon: <FaSitemap />, badge: null },
+            { id: 'bonus', label: 'Bonus & Targets', icon: <FaCoins />, badge: null },
+            { id: 'attendance', label: 'Attendance', icon: <FaClock />, badge: null },
+            { id: 'referrals', label: 'Referrals', icon: <FaUserPlus />, badge: null },
             // Payslip Requests is restricted for SUB_ADMIN (same rule as the old sidebar link)
             ...(isSubAdminUser(user) ? [] : [{ id: 'payslips', label: 'Payslip Requests', icon: <FaFileAlt />, badge: null }])
           ].map(tab => (
@@ -3861,7 +3875,7 @@ Generated On        : ${new Date().toLocaleString()}
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: isMobile ? 'stretch' : 'center', flexDirection: isMobile ? 'column' : 'row', gap: '12px', marginBottom: '20px' }}>
                 <div>
                   <h2 style={{ fontSize: isMobile ? '18px' : '22px', fontWeight: 900, margin: 0, display: 'flex', alignItems: 'center', gap: '8px', color: C.text }}>
-                    Team Hierarchy Tree <FaInfoCircle style={{ fontSize: '15px', color: C.textMid, cursor: 'pointer' }} title="Visualize and manage reporting structure" />
+                    Team Hierarchy <FaInfoCircle style={{ fontSize: '15px', color: C.textMid, cursor: 'pointer' }} title="Visualize and manage reporting structure" />
                   </h2>
                   <p style={{ fontSize: isMobile ? '12px' : '13px', color: C.textMid, margin: '4px 0 0' }}>
                     Select a role level and an employee to inspect their organizational hierarchy structure
@@ -4339,6 +4353,13 @@ Generated On        : ${new Date().toLocaleString()}
             </div>
           );
         })()}
+
+        {/* Employee Attendance Tab View */}
+        {activeTab === 'attendance' && (
+          <Suspense fallback={<div style={{ padding: '40px', display: 'flex', justifyContent: 'center' }}><LoadingLogo /></div>}>
+            <SuperAdminAttendanceDashboard />
+          </Suspense>
+        )}
 
         {/* Employee Referrals Tab View */}
         {activeTab === 'referrals' && (
@@ -8178,7 +8199,10 @@ Generated On        : ${new Date().toLocaleString()}
                         </div>
                       </div>
                       <button
-                        onClick={() => openBiometricModal(drawerEmp)}
+                        onClick={() => {
+                          setBiometricModalEmp(drawerEmp);
+                          setBiometricModalOpen(true);
+                        }}
                         style={{ padding: '6px 12px', background: `${C.teal}15`, border: `1px solid ${C.teal}40`, borderRadius: '6px', color: C.teal, fontSize: '11.5px', fontWeight: 800, cursor: 'pointer' }}
                       >
                         ⚙ Biometric Settings
@@ -8552,6 +8576,12 @@ Generated On        : ${new Date().toLocaleString()}
                 />
               </div>
 
+              {credentialsNotice && (
+                <div role="status" style={{ marginBottom: '12px', fontSize: '12.5px', fontWeight: 800, color: credentialsNotice.ok ? '#059669' : '#DC2626' }}>
+                  {credentialsNotice.text}
+                </div>
+              )}
+
               {/* Action Buttons */}
               <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center' }}>
                 <button
@@ -8567,20 +8597,14 @@ Generated On        : ${new Date().toLocaleString()}
 
                 <div style={{ display: 'flex', gap: '10px' }}>
                   <button
-                    onClick={() => {
-                      handleSendSmsCredentials(credentialsModalEmp, credentialsTempPassword);
-                      toast.success('SMS application opened with pre-filled credentials template!');
-                    }}
+                    onClick={() => openCredentialsMessage(handleSendSmsCredentials, 'your SMS app')}
                     style={{ padding: '9px 16px', background: '#3B82F6', color: '#fff', border: 'none', borderRadius: '0px', fontSize: '12.5px', fontWeight: 900, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}
                   >
                     💬 Send via SMS
                   </button>
 
                   <button
-                    onClick={() => {
-                      handleSendWhatsAppCredentials(credentialsModalEmp, credentialsTempPassword);
-                      toast.success('WhatsApp opened with pre-filled credentials template!');
-                    }}
+                    onClick={() => openCredentialsMessage(handleSendWhatsAppCredentials, 'WhatsApp')}
                     style={{ padding: '9px 16px', background: '#25D366', color: '#fff', border: 'none', borderRadius: '0px', fontSize: '12.5px', fontWeight: 900, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px', boxShadow: '0 2px 8px rgba(37, 211, 102, 0.3)' }}
                   >
                     📲 Send via WhatsApp

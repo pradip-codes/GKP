@@ -730,6 +730,16 @@ const startServer = async () => {
       logger.warn(`HDFC MIS details boot migration note: ${hdfcMisErr.message}`);
     }
 
+    // Daily face training for website attendance
+    try {
+      const { migrateFaceProfiles } = require('./database/migrations/migrate_face_profiles.js');
+      await migrateFaceProfiles();
+      const { initFaceTrainingJob } = require('./jobs/faceTraining.job.js');
+      initFaceTrainingJob();
+    } catch (faceTrainingErr) {
+      logger.error(`Face training setup failed: ${faceTrainingErr.message}`);
+    }
+
     // Initialize scheduled CRON jobs
     const { initReportJobs } = require('./jobs/report.job.js');
     initReportJobs();

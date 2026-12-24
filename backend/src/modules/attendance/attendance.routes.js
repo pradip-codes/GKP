@@ -103,11 +103,12 @@ router.get(['/enrollment/reminders/:employeeId', '/enrollment/reminder/:employee
 // Verification fallback routes
 const verificationCtrl = require('../attendance-verification/attendance-verification.controller');
 const { upload } = require('../../services/aws/s3.service');
+const livenessFrames = require('../attendance-verification/livenessFrames.middleware');
 
 router.post(['/verification/session', '/verification/session/', '/verification-session', '/verification-session/', '/session', '/session/'], verificationCtrl.createSession);
 router.post(['/verification/liveness/session', '/verification/liveness/session/', '/liveness/session', '/liveness/session/'], verificationCtrl.createLivenessSession);
 router.post(['/verification/liveness/credentials', '/verification/liveness/credentials/', '/liveness/credentials', '/liveness/credentials/'], verificationCtrl.getLivenessCredentials);
-router.post(['/verification/liveness/result', '/verification/liveness/result/', '/liveness/result', '/liveness/result/'], verificationCtrl.validateLivenessResult);
+router.post(['/verification/liveness/result', '/verification/liveness/result/', '/liveness/result', '/liveness/result/'], livenessFrames, verificationCtrl.validateLivenessResult);
 router.post(['/verification/complete', '/verification/complete/', '/complete', '/complete/'], upload.single('face_image'), verificationCtrl.completeVerification);
 router.get(['/verification/session/:sessionId', '/verification/session/:sessionId/', '/session/:sessionId', '/session/:sessionId/'], verificationCtrl.getSessionStatus);
 
