@@ -38,6 +38,48 @@ const getInitials = (name) => {
 
 const SEARCH_DEBOUNCE_MS = 400;
 
+// Shown first in the bank dropdowns, in this order; every other bank follows A–Z
+const PRIORITY_BANKS = [
+  { code: 'HDFC', name: /^hdfc( bank)?$/i },
+  { code: 'TATA_HDFC', name: /tata.*hdfc|hdfc.*tata/i },
+  { code: 'SBI', name: /^(sbi\b|state bank of india)/i },
+  { code: 'AXIS', name: /^axis( bank)?$/i },
+  { code: 'ICICI', name: /^icici( bank)?$/i },
+  { code: 'INDUSIND', name: /^indusind( bank)?$/i }
+];
+const bankRank = (b) => {
+  const code = String(b.short_code || '').trim().toUpperCase();
+  const name = String(b.name || '').trim();
+  const idx = PRIORITY_BANKS.findIndex(p => p.code === code || p.name.test(name));
+  return idx === -1 ? PRIORITY_BANKS.length : idx;
+};
+const sortBanks = (banks) => [...banks].sort((a, b) =>
+  bankRank(a) - bankRank(b) || String(a.name || '').localeCompare(String(b.name || ''), 'en', { sensitivity: 'base' }));
+
+// Used only while the bank list is not available; the API also accepts these codes
+const FALLBACK_BANKS = [
+  { id: 'hdfc', name: 'HDFC Bank' },
+  { id: 'sbi', name: 'State Bank of India (SBI)' },
+  { id: 'axis', name: 'Axis Bank' },
+  { id: 'icici', name: 'ICICI Bank' },
+  { id: 'idfc', name: 'IDFC First Bank' },
+  { id: 'kotak', name: 'Kotak Mahindra Bank' }
+];
+
+// Options shared by the search row and the filter panel, which set the same bank filter
+function BankOptions({ banks }) {
+  return (
+    <>
+      <option value="all">All Banks</option>
+      {(banks.length > 0 ? banks : FALLBACK_BANKS).map(b => (
+        <option key={b.id} value={b.id}>
+          {b.name}{b.short_code ? ` (${b.short_code})` : ''}
+        </option>
+      ))}
+    </>
+  );
+}
+
 const getEmployeeCode = (e) => e.employee_id || e.employee_code || e.emp_code || '';
 const getEmployeeName = (e) => e.full_name || e.name || e.employee_name || 'Employee';
 
@@ -264,13 +306,16 @@ export default function ManageApplications() {
     };
     fetchAgents();
 
-    api.get('/banks')
+    api.get('/banks', { params: { limit: 1000 } }) // the default page holds only 20 banks
       .then(res => {
         let bArr = res.data?.data || res.data || [];
         if (!Array.isArray(bArr) && typeof bArr === 'object') {
           bArr = bArr.banks || bArr.rows || [];
         }
-        setBanksList(Array.isArray(bArr) ? bArr : []);
+        const banks = sortBanks(Array.isArray(bArr) ? bArr : []);
+        setBanksList(banks);
+        // A fallback code picked before the list arrived becomes that bank's id
+        setBankFilter(prev => banks.find(b => String(b.short_code || '').toLowerCase() === prev)?.id ?? prev);
       })
       .catch(err => console.error('Failed to load banks for filter:', err));
   }, []);
@@ -332,6 +377,9 @@ export default function ManageApplications() {
     rejected: (Array.isArray(todayApps) ? todayApps : []).filter(a => (a.status || '').toLowerCase().includes('reject')).length
   };
 
+  const selectedBank = banksList.find(b => b.id === bankFilter);
+  const handleBankChange = (e) => { setBankFilter(e.target.value); setPage(1); };
+
   const fetchApplications = async () => {
     // Only the latest request may update the table
     listAbortRef.current?.abort();
@@ -381,7 +429,8 @@ export default function ManageApplications() {
             (a.employee_id && String(a.employee_id).toLowerCase().includes(pf))
           );
         }
-        if (bankFilter !== 'all') {
+        // A bank picked by id is already matched exactly by the API
+        if (bankFilter !== 'all' && !selectedBank) {
           const bf = bankFilter.toLowerCase();
           list = (Array.isArray(list) ? list : []).filter(a => {
             const bName = `${a.bank_name || ''} ${a.bank_code || ''} ${a.bank || ''} ${a.product_name || ''}`.toLowerCase();
@@ -950,6 +999,19 @@ export default function ManageApplications() {
               {canFilterByEmployee && <option value="employee_code">Employee Code</option>}
             </select>
 
+            <select
+              aria-label="Filter by bank"
+              value={bankFilter}
+              onChange={handleBankChange}
+              style={{
+                height: '42px', padding: '0 12px', borderRadius: '10px', maxWidth: '240px',
+                background: C.bgSecondary, border: `1px solid ${bankFilter !== 'all' ? C.teal : C.border}`,
+                color: C.text, fontSize: '12.5px', fontWeight: 700, cursor: 'pointer'
+              }}
+            >
+              <BankOptions banks={banksList} />
+            </select>
+
             {/* Search Input with Inside Arrow Button */}
             <div style={{ flex: 1, minWidth: '220px', position: 'relative', display: 'flex', alignItems: 'center' }}>
               <input
@@ -1028,25 +1090,9 @@ export default function ManageApplications() {
                 <select 
                   style={{ ...S.input, height: '36px', fontSize: '12.5px' }} 
                   value={bankFilter} 
-                  onChange={e => { setBankFilter(e.target.value); setPage(1); }}
+                  onChange={handleBankChange}
                 >
-                  <option value="all">All Banks</option>
-                  {banksList.length > 0 ? (
-                    banksList.map(b => (
-                      <option key={b.id} value={b.short_code ? b.short_code.toLowerCase() : b.id}>
-                        {b.name} {b.short_code ? `(${b.short_code})` : ''}
-                      </option>
-                    ))
-                  ) : (
-                    <>
-                      <option value="hdfc">HDFC Bank</option>
-                      <option value="sbi">State Bank of India (SBI)</option>
-                      <option value="axis">Axis Bank</option>
-                      <option value="icici">ICICI Bank</option>
-                      <option value="idfc">IDFC First Bank</option>
-                      <option value="kotak">Kotak Mahindra Bank</option>
-                    </>
-                  )}
+                  <BankOptions banks={banksList} />
                 </select>
               </div>
 
@@ -1839,7 +1885,7 @@ export default function ManageApplications() {
           onClose={() => { setIsExportModalOpen(false); setExportSelectedIds(null); }}
           defaultApplications={applications}
           selectedIds={exportSelectedIds}
-          initialBank={bankFilter}
+          initialBank={selectedBank?.short_code ? selectedBank.short_code.toLowerCase() : bankFilter}
           banksList={banksList}
         />
       )}

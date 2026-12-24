@@ -4842,9 +4842,23 @@ const importApplications = async (req, res, next) => {
 
 // ── GET /applications/export/csv — Export applications as CSV ──────
 // ── GET /applications/export/csv — Export applications as CSV ──────
-// CURRENT STAGE values (letters/digits only, lower case) a KYC Operator export is limited to:
+// CURRENT STAGE values (letters/digits only, lower case) a KYC Operator export includes:
 // "Pending for Bio KYC" / "Pending for Biokyc", "Pending for VKYC/SVKYC" / "Pending for VKYC / SVKYC", "EMAIL_VAL".
 const KYC_EXPORT_STAGE_KEYS = ['pendingforbiokyc', 'pendingforvkycsvkyc', 'emailval'];
+// It also includes every open HDFC application with a valid VKYC link, whatever its CURRENT STAGE: same-day
+// applications have none until a Bank Dump arrives. Same HDFC, "not finalized" and link rules as the
+// on-screen KYC queue (kycOperatorFilterSQL in listApplications), over the export's own table aliases.
+const KYC_EXPORT_FINAL_STATUS_SQL = `LOWER(TRIM(CASE WHEN LOWER(TRIM(COALESCE(pad.final_status, ''))) NOT IN ('', 'none', 'na', 'n/a', 'null') THEN pad.final_status WHEN LOWER(TRIM(COALESCE(a.final_status, ''))) NOT IN ('', 'none', 'na', 'n/a', 'null') THEN a.final_status ELSE '' END))`;
+const KYC_EXPORT_OPEN_LINK_SQL = `(
+            (
+              COALESCE(a.bank_id, p.bank_id) = 'f0b5742d-f04d-4a91-b162-6009ddf6e345'::uuid
+              OR LOWER(COALESCE(NULLIF(b.name, ''), NULLIF(a.metadata->>'bank_name', ''), NULLIF(a.metadata->>'bankName', ''), '')) LIKE '%hdfc%'
+              OR LOWER(COALESCE(NULLIF(b.short_code, ''), NULLIF(a.metadata->>'bank_code', ''), NULLIF(a.metadata->>'bankCode', ''), '')) LIKE '%hdfc%'
+            )
+            AND ${KYC_EXPORT_FINAL_STATUS_SQL} !~ '(approve|decline|reject)'
+            AND LOWER(COALESCE(a.status::text, '')) NOT IN ('approved', 'rejected', 'declined', 'cancelled', 'canceled', 'disbursed', 'sanctioned')
+            AND ${kycLinkValueSQL} <> ''
+          )`;
 
 // ── Curable Operator export (Physical / Digital; Email Curable codes are Digital) ──
 const CURABLE_EXPORT_DESIGNATIONS = {
@@ -4878,6 +4892,7 @@ const exportApplicationsCSV = async (req, res, next) => {
     const curableExportTeam = getCurableExportTeam(userRole, userDesignation);
 
     let whereClause = '';
+    let assignedBanksExcludeTata = false; // read by the KYC Operator export only
     const params = [validPartnerId, validUserId];
 
     if (isPartnerOrTeam) {
@@ -4920,6 +4935,7 @@ const exportApplicationsCSV = async (req, res, next) => {
           }
         });
         whereClause = `WHERE (${pairClauses.join(' OR ')})`;
+        assignedBanksExcludeTata = !abRows.some(b => `${b.name || ''} ${b.short_code || ''}`.toLowerCase().includes('tata'));
       }
     }
 
@@ -4961,11 +4977,19 @@ const exportApplicationsCSV = async (req, res, next) => {
       whereClause = whereClause ? `${whereClause} AND ${hdfcBankIdFilter}` : `WHERE ${hdfcBankIdFilter}`;
     }
 
-    // KYC Operator export: only CURRENT STAGE Pending for Bio KYC / Pending for VKYC/SVKYC / EMAIL_VAL
-    // (export only — the on-screen KYC lists keep their own rules).
+    // KYC Operator export: CURRENT STAGE Pending for Bio KYC / Pending for VKYC/SVKYC / EMAIL_VAL, or an open
+    // HDFC application with a valid VKYC link (export only — the on-screen KYC lists keep their own rules).
+    let kycOpenLinkAppSQL = '';
+    let kycOpenLinkLeadSQL = '';
     const isKycOperatorExportUser = ['KYC OPERATOR', 'KYC_OPERATOR'].includes(userRole) || ['KYC OPERATOR', 'KYC_OPERATOR'].includes(userDesignation);
     if (isKycOperatorExportUser) {
-      const kycStageExportFilter = `combined.kyc_current_stage_key IN (${KYC_EXPORT_STAGE_KEYS.map(k => `'${k}'`).join(', ')})`;
+      kycOpenLinkAppSQL = `,
+          ${KYC_EXPORT_OPEN_LINK_SQL} as kyc_open_with_link`;
+      kycOpenLinkLeadSQL = `,
+          FALSE as kyc_open_with_link`;
+      // Like the screen: an HDFC Bank assignment does not cover Tata co-brand applications.
+      const tataClause = assignedBanksExcludeTata ? ` AND LOWER(COALESCE(combined.bank_name, '')) NOT LIKE '%tata%'` : '';
+      const kycStageExportFilter = `(combined.kyc_current_stage_key IN (${KYC_EXPORT_STAGE_KEYS.map(k => `'${k}'`).join(', ')}) OR (combined.kyc_open_with_link${tataClause}))`;
       whereClause = whereClause ? `${whereClause} AND ${kycStageExportFilter}` : `WHERE ${kycStageExportFilter}`;
     }
 
@@ -5073,7 +5097,7 @@ const exportApplicationsCSV = async (req, res, next) => {
           a.submitted_by,
           -- CURRENT STAGE (HDFC dump current_stage, else Final form in_process_stage), letters/digits only.
           -- Filter key for the KYC Operator export; not a CSV column.
-          regexp_replace(LOWER(TRIM(COALESCE(NULLIF(to_jsonb(a)->>'current_stage', ''), NULLIF(to_jsonb(a)->>'in_process_stage', ''), NULLIF(to_jsonb(pad)->>'in_process_stage', ''), ''))), '[^a-z0-9]', '', 'g') as kyc_current_stage_key${curableAppIdSQL}
+          regexp_replace(LOWER(TRIM(COALESCE(NULLIF(to_jsonb(a)->>'current_stage', ''), NULLIF(to_jsonb(a)->>'in_process_stage', ''), NULLIF(to_jsonb(pad)->>'in_process_stage', ''), ''))), '[^a-z0-9]', '', 'g') as kyc_current_stage_key${curableAppIdSQL}${kycOpenLinkAppSQL}
         FROM applications a
         LEFT JOIN leads l ON l.id = a.lead_id
         LEFT JOIN customers c ON c.id = a.customer_id
@@ -5144,7 +5168,7 @@ const exportApplicationsCSV = async (req, res, next) => {
           l.created_at,
           l.partner_id,
           COALESCE(l.created_by, c.created_by) as submitted_by,
-          NULL::text as kyc_current_stage_key${curableLeadIdSQL}
+          NULL::text as kyc_current_stage_key${curableLeadIdSQL}${kycOpenLinkLeadSQL}
         FROM leads l
         LEFT JOIN customers c ON c.id = l.customer_id OR (l.customer_id IS NULL AND c.mobile = l.mobile)
         LEFT JOIN products p ON p.id = l.product_id
@@ -5156,7 +5180,7 @@ const exportApplicationsCSV = async (req, res, next) => {
       ${whereClause}
       ORDER BY combined.created_at DESC
       LIMIT 10000
-    `, curableExportTeam ? [] : params); // the curable query has no $1 / $2: Postgres rejects unused parameters
+    `, curableExportTeam || (isKycOperatorExportUser && !isPartnerOrTeam) ? [] : params); // these queries have no $1 / $2: Postgres rejects unused parameters
 
     const isAuthorizedForOpCodesAndReQd = ['SUPER_ADMIN', 'ADMIN', 'OPERATIONAL_HEAD', 'OPERATIONAL HEAD', 'OPERATIONS_HEAD', 'OPERATIONS HEAD', 'ADMINISTRATIVE_OPERATOR', 'ADMINISTRATIVE OPERATOR'].includes(userRole) || ['ADMINISTRATIVE OPERATOR', 'ADMINISTRATIVE_OPERATOR', 'OPERATIONAL HEAD', 'OPERATIONAL_HEAD'].includes(userDesignation);
 
