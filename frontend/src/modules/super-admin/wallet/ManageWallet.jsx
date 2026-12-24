@@ -4,6 +4,7 @@ import api from '../../../services/api';
 import { useTheme, makeS } from '../../../contexts/ThemeContext';
 import { useAuthStore } from '../../../app/store/authStore';
 import { canExportData } from '../../../utils/subAdminUtils';
+import { isInsurance, maskInsuranceMobile } from '../../../utils/insuranceConfig';
 import { 
   MdSearch, MdAccountBalance, MdCheckCircle, MdBlock, 
   MdCompareArrows, MdHistory, MdFileDownload, MdClose, MdRefresh,
@@ -434,7 +435,7 @@ export default function ManageWallet() {
         'Product': inc.product_name || '',
         'Bank': inc.bank_name || '',
         'Customer Name': inc.customer_name || '',
-        'Customer Mobile': inc.customer_mobile || '',
+        'Customer Mobile': isInsurance(inc) ? maskInsuranceMobile(inc.customer_mobile) : (inc.customer_mobile || ''),
         'Earned Amount': inc.incentive_earned || 0,
         'Paid Amount': inc.incentive_paid || 0,
         'Status': inc.status || '',
@@ -451,7 +452,7 @@ export default function ManageWallet() {
         'Product': c.product_name || '',
         'Bank': c.bank_name || '',
         'Customer Name': c.customer_name || '',
-        'Customer Mobile': c.customer_mobile || '',
+        'Customer Mobile': isInsurance(c) ? maskInsuranceMobile(c.customer_mobile) : (c.customer_mobile || ''),
         'Type': c.transaction_type || '',
         'Amount': c.credit || c.amount || 0,
         'Status': c.status || '',

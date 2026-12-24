@@ -19,8 +19,11 @@ import apiClient from '../../services/api';
 const INSURANCE_TYPES = [
   { slug: 'health-insurance', title: 'Health Insurance' },
   { slug: 'life-insurance', title: 'Life Insurance' },
+  { slug: 'term-insurance', title: 'Term Insurance' },
   { slug: 'general-insurance', title: 'General Insurance' },
+  { slug: 'motor-insurance', title: 'Motor Insurance' },
 ];
+const POLICY_TYPES = ['Individual', 'Family Floater'];
 
 const STATUS_FILTERS = ['all', 'submitted', 'approved', 'rejected'] as const;
 type TabId = 'list' | 'add' | 'reports';
@@ -51,7 +54,7 @@ export default function AdminInsuranceScreen() {
     customer_name: '',
     mobile: '',
     email: '',
-    policy_type: 'Comprehensive',
+    policy_type: 'Individual',
     sum_insured: '',
     premium_amount: '',
     nominee_name: '',
@@ -117,7 +120,7 @@ export default function AdminInsuranceScreen() {
           customer_name: '',
           mobile: '',
           email: '',
-          policy_type: 'Comprehensive',
+          policy_type: 'Individual',
           sum_insured: '',
           premium_amount: '',
           nominee_name: '',
@@ -298,6 +301,11 @@ export default function AdminInsuranceScreen() {
                       )}
                     </View>
 
+                    {app.application_id ? (
+                      <Text style={{ fontSize: 11.5, color: colors.textMid, marginTop: 12 }}>
+                        Application #{app.app_number || ''}: change its status in Applications.
+                      </Text>
+                    ) : (
                     <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
                       <TouchableOpacity
                         style={[styles.actionBtn, { backgroundColor: '#10B981' }]}
@@ -314,6 +322,7 @@ export default function AdminInsuranceScreen() {
                         <Text style={styles.actionText}>Reject</Text>
                       </TouchableOpacity>
                     </View>
+                    )}
                   </View>
                 );
               })
@@ -326,11 +335,27 @@ export default function AdminInsuranceScreen() {
             <Text style={{ fontSize: 16, fontWeight: '800', color: colors.text, marginBottom: 4 }}>
               New {activeMeta.title} Policy Application
             </Text>
+            <View>
+              <Text style={[styles.fieldLabel, { color: colors.textMid }]}>Policy Type</Text>
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                {POLICY_TYPES.map((type) => {
+                  const active = formData.policy_type === type;
+                  return (
+                    <TouchableOpacity
+                      key={type}
+                      onPress={() => setFormData((p) => ({ ...p, policy_type: type }))}
+                      style={[styles.chip, { backgroundColor: colors.bg, borderColor: colors.border }, active && { backgroundColor: accent, borderColor: accent }]}
+                    >
+                      <Text style={{ fontSize: 12, fontWeight: '700', color: active ? '#FFF' : colors.textMid }}>{type}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </View>
             {([
               ['customer_name', 'Customer Full Name *', 'default'],
               ['mobile', 'Mobile Number *', 'phone-pad'],
               ['email', 'Email Address', 'email-address'],
-              ['policy_type', 'Policy Sub-Type', 'default'],
               ['sum_insured', 'Sum Insured (₹)', 'numeric'],
               ['premium_amount', 'Annual Premium Amount (₹)', 'numeric'],
               ['nominee_name', 'Nominee Name', 'default'],

@@ -14,6 +14,7 @@ import useNotificationPolling from '../hooks/useNotificationPolling';
 import { MdExpandMore, MdChevronRight, MdAccountBalance, MdShoppingBag, MdSettings, MdMenu, MdClose, MdNotifications, MdSmartToy } from 'react-icons/md';
 import { FaComments } from 'react-icons/fa';
 import AdminMobileBottomNav from '../components/AdminMobileBottomNav';
+import { INSURANCE_TYPES } from '../utils/insuranceConfig';
 
 const DEFAULT_BANKS = [
   { id: 'hdfc', name: 'HDFC Bank', short_code: 'HDFC' },
@@ -43,12 +44,6 @@ const LOAN_TYPES = [
   { slug: 'education-loan', title: 'Education Loan' },
   { slug: 'overdraft', title: 'Overdraft' },
   { slug: 'working-capital', title: 'Working Capital' }
-];
-
-const INSURANCE_TYPES = [
-  { slug: 'health-insurance', title: 'Health Insurance' },
-  { slug: 'life-insurance', title: 'Life Insurance' },
-  { slug: 'general-insurance', title: 'General Insurance' }
 ];
 
 // Reusable active link style
@@ -205,7 +200,7 @@ const AdminLayout = () => {
         navigate('/admin/applications', { replace: true });
       }
     } else if (isSalesExec) {
-      const allowedPaths = ['/admin/dashboard', '/admin/applications', '/admin/messenger', '/admin/attendance'];
+      const allowedPaths = ['/admin/dashboard', '/admin/applications', '/admin/messenger', '/admin/attendance', ...(user?.has_insurance ? ['/admin/insurance'] : [])];
       const isAllowed = allowedPaths.some(p => location.pathname === p || location.pathname.startsWith(p));
       if (!isAllowed) {
         navigate('/admin/dashboard', { replace: true });
@@ -217,7 +212,7 @@ const AdminLayout = () => {
         navigate('/admin/dashboard', { replace: true });
       }
     }
-  }, [location.pathname, isHR, isKycOperator, isSuperAdmin, isRemarkOperator, isQdOperator, isFinalStatusOperator, isQuerableOperator, isCurableOperator, isSalesExec, isBackend, navigate]);
+  }, [location.pathname, isHR, isKycOperator, isSuperAdmin, isRemarkOperator, isQdOperator, isFinalStatusOperator, isQuerableOperator, isCurableOperator, isSalesExec, isBackend, user?.has_insurance, navigate]);
 
   const handleLogout = () => {
     logout();
@@ -388,8 +383,8 @@ const AdminLayout = () => {
               </div>
             )}
 
-            {/* INSURANCE — Only Assigned Banks */}
-            {!isPanChecker && !isRemarkOperator && !isSalesExec && !isQdOperator && !isKycOperator && !isFinalStatusOperator && !isQuerableOperator && !isCurableOperator && (
+            {/* INSURANCE — by type (policies have no bank); sales executives need the insurance access */}
+            {!isPanChecker && !isRemarkOperator && (!isSalesExec || user?.has_insurance) && !isQdOperator && !isKycOperator && !isFinalStatusOperator && !isQuerableOperator && !isCurableOperator && (
               <div>
                 <button onClick={() => setOpenInsuranceMenu(!openInsuranceMenu)} style={menuBtnStyle(openInsuranceMenu)}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
@@ -401,14 +396,11 @@ const AdminLayout = () => {
 
                 {openInsuranceMenu && (
                   <div style={{ paddingLeft: '28px', display: 'flex', flexDirection: 'column', gap: '2px', marginTop: '4px' }}>
-                    {banks.map((bank) => {
-                      const slug = (bank.short_code || bank.name).toLowerCase().replace(/[^a-z0-9]/g, '');
-                      return (
-                        <NavLink key={bank.id} to={`/admin/insurance/${slug}`} style={subLinkStyle}>
-                          {bank.name}
-                        </NavLink>
-                      );
-                    })}
+                    {INSURANCE_TYPES.map((type) => (
+                      <NavLink key={type.slug} to={`/admin/insurance/${type.slug}`} style={subLinkStyle}>
+                        {type.title}
+                      </NavLink>
+                    ))}
                   </div>
                 )}
               </div>

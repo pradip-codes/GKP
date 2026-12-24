@@ -4,6 +4,8 @@ const appCtrl = require('./application.controller.js');
 const { authenticate, optionalAuth, syncUser, authorize, requireApprovedPartner, requireApprovedPartnerOrAdmin } = require('../../middleware/authentication/auth.middleware.js');
 const { upload } = require('../../services/aws/s3.service.js');
 const { uploadCsv } = require('../../middleware/upload/csvUpload.middleware.js');
+const { query } = require('../../config/database');
+const { createInsuranceAccessGuard } = require('./insurance.service.js');
 const { applicationRules, validate } = require('../../middleware/validation/validation.middleware.js');
 
 // Public routes for homepage lead generation & public customer token completion
@@ -20,6 +22,10 @@ router.get('/physical-application/:token', appCtrl.getPhysicalApplicationByToken
 router.post('/physical-application/:token/submit', optionalAuth, appCtrl.submitPhysicalApplicationByToken);
 
 router.use(authenticate, syncUser);
+
+// Insurance applications: every /:id endpoint below checks the insurance access of the user
+const insuranceAccessGuard = createInsuranceAccessGuard(query);
+router.param('id', (req, res, next) => insuranceAccessGuard(req, res, next));
 
 // Configurable Bank Requirements & Customer Share Link
 router.get('/bank-requirements', requireApprovedPartnerOrAdmin, appCtrl.getBankRequirements);

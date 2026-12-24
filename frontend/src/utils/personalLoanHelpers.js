@@ -7,6 +7,8 @@
  * - Preset product templates for CIBIL-Based Bank & Finance products
  */
 
+import { INSURANCE_TYPES, getInsuranceTypeSlug, isInsurance } from './insuranceConfig.js';
+
 export const FINANCE_COMPANIES = [
   { id: 'finable', label: 'Finable', match: ['finable'] },
   { id: 'punawalla', label: 'Punawalla Finance', match: ['punawalla', 'poonawalla'] },
@@ -1002,6 +1004,11 @@ export const isProductOfSubCategory = (p, subCat) => {
   const pCat = String(p.category || '').toLowerCase().trim();
   const pSub = String(p.sub_category || '').toLowerCase().trim();
   const pName = String(p.name || '').toLowerCase().trim();
+
+  // INSURANCE: a policy belongs to exactly one of the five types
+  if (INSURANCE_TYPES.some(t => t.slug === rawSlug)) {
+    return isInsurance(p) && getInsuranceTypeSlug(p) === rawSlug;
+  }
 
   // 1. HOME LOAN
   if (rawSlug === 'home-loan' || rawSlug === 'home_loan' || rawSlug === 'home' || slug === 'home loan') {

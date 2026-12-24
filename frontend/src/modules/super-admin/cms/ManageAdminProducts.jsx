@@ -5,6 +5,8 @@ import { useTheme, makeS } from "../../../contexts/ThemeContext";
 import { useActiveBanks } from "../../../contexts/BanksContext";
 import { getCleanImageUrl } from "../../../utils/urlHelper";
 import { getBankApplyLink } from "../../home/components/CreditCards/cardLinkHelper";
+import InsuranceProductModal from "./InsuranceProductModal";
+import { INSURANCE_TYPE_NAMES, formatRupees, getAllowedPolicyTypes } from "../../../utils/insuranceConfig";
 import { 
   isFinanceProduct, 
   isBankProduct, 
@@ -394,6 +396,10 @@ export default function ManageAdminProducts() {
   const openEditModal = async (item) => {
     setEditItem(item);
     setCardImageFile(null);
+    if (activeCategory === 'insurance') { // has its own form, which loads the policy itself
+      setModalOpen(true);
+      return;
+    }
 
     const buildFormFromItem = (prod) => {
       const fees = prod.fees || prod.fees_structure || {};
@@ -782,7 +788,9 @@ export default function ManageAdminProducts() {
           <p style={{ fontSize: '13px', color: C.textLight || '#64748B', margin: '4px 0 0' }}>
             {activeCategory === 'loans' 
               ? 'Create, allocate and manage loan products, tenure, interest rates and criteria' 
-              : 'Create, edit and manage credit cards and product specifications dynamically'}
+              : activeCategory === 'insurance'
+                ? 'Create and manage insurance policies, policy types, sum assured, tenure and payout'
+                : 'Create, edit and manage credit cards and product specifications dynamically'}
           </p>
         </div>
 
@@ -866,6 +874,8 @@ export default function ManageAdminProducts() {
                   <option value="Business Loan">Business Loan</option>
                   <option value="Instant Cash Loan">Instant Cash Loan</option>
                 </>
+              ) : activeCategory === 'insurance' ? (
+                INSURANCE_TYPE_NAMES.map(name => <option key={name} value={name}>{name}</option>)
               ) : (
                 <>
                   <option value="Core Cards">Core Cards</option>
@@ -896,7 +906,7 @@ export default function ManageAdminProducts() {
                 <option value="income_finance">Income-Based • Finance</option>
               </select>
             </div>
-          ) : (
+          ) : activeCategory === 'insurance' ? null : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', flex: isMobile ? '1 1 calc(50% - 6px)' : 'none' }}>
               <span style={{ fontSize: '11px', fontWeight: 800, color: C.textLight }}>Annual Fee</span>
               <select value={feeFilter} onChange={(e) => setFeeFilter(e.target.value)} style={{ ...S.input, height: '42px', minWidth: isMobile ? '100%' : '160px', width: '100%', padding: '0 12px', fontSize: '13px', fontWeight: 700, borderRadius: '10px', boxSizing: 'border-box' }}>
@@ -930,6 +940,7 @@ export default function ManageAdminProducts() {
         {(() => {
           const isLocEoc = activeCategory === 'loc_eoc';
           const isLoans = activeCategory === 'loans';
+          const isInsurancePage = activeCategory === 'insurance';
           const isLoanOrEmi = isLoans || isLocEoc || activeCategory === 'loan_on_credit_card' || activeCategory === 'smart_emi';
           return (
         <table style={{ width: '100%', minWidth: '950px', borderCollapse: 'collapse', textAlign: 'left', fontSize: '13.5px' }}>
@@ -937,7 +948,7 @@ export default function ManageAdminProducts() {
             <tr style={{ background: isDark ? C.bgSecondary : '#F8FAFC', borderBottom: `1px solid ${C.border}` }}>
               <th style={{ padding: '14px 16px', fontWeight: 800 }}>Image</th>
               <th style={{ padding: '14px 16px', fontWeight: 800 }}>Product Name</th>
-              <th style={{ padding: '14px 16px', fontWeight: 800 }}>Bank / Institution</th>
+              <th style={{ padding: '14px 16px', fontWeight: 800 }}>{isInsurancePage ? 'Insurance Provider' : 'Bank / Institution'}</th>
               {isLoans ? (
                 <>
                   <th style={{ padding: '14px 16px', fontWeight: 800 }}>Subcategory</th>
@@ -959,7 +970,7 @@ export default function ManageAdminProducts() {
               ) : (
                 <>
                   <th style={{ padding: '14px 16px', fontWeight: 800 }}>Type</th>
-                  <th style={{ padding: '14px 16px', fontWeight: 800 }}>Fee</th>
+                  <th style={{ padding: '14px 16px', fontWeight: 800 }}>{isInsurancePage ? 'Policy Type / Payout' : 'Fee'}</th>
                 </>
               )}
               <th style={{ padding: '14px 16px', fontWeight: 800 }}>Status</th>
@@ -1000,7 +1011,7 @@ export default function ManageAdminProducts() {
                     {prod.name}
                     {prod.badge && <span style={{ marginLeft: '8px', fontSize: '10px', padding: '2px 6px', background: '#F59E0B20', color: '#D97706', borderRadius: '4px', fontWeight: 800 }}>{prod.badge}</span>}
                   </td>
-                  <td style={{ padding: '14px 16px', fontWeight: 700, color: C.teal }}>{prod.bank_name || 'Generic'}</td>
+                  <td style={{ padding: '14px 16px', fontWeight: 700, color: C.teal }}>{(isInsurancePage && prod.insurance_provider) || prod.bank_name || 'Generic'}</td>
                   {isLoans ? (
                     <>
                       <td style={{ padding: '14px 16px', fontSize: '12px', fontWeight: 700 }}>
@@ -1046,6 +1057,14 @@ export default function ManageAdminProducts() {
                     <>
                       <td style={{ padding: '14px 16px', fontWeight: 700, color: '#6366F1' }}>{prod.interest_rate || '—'}</td>
                       <td style={{ padding: '14px 16px', fontSize: '12px', fontWeight: 700 }}>{prod.time_period || '—'}</td>
+                    </>
+                  ) : isInsurancePage ? (
+                    <>
+                      <td style={{ padding: '14px 16px', fontSize: '12px', fontWeight: 700 }}>{prod.sub_category || '—'}</td>
+                      <td style={{ padding: '14px 16px', fontSize: '12px', fontWeight: 700 }}>
+                        {getAllowedPolicyTypes(prod).join(' / ') || <span style={{ color: '#EF4444' }}>Policy Type not set</span>}
+                        <div style={{ color: '#10B981' }}>{formatRupees(prod.commission_value)}</div>
+                      </td>
                     </>
                   ) : (
                     <>
@@ -1125,8 +1144,20 @@ export default function ManageAdminProducts() {
         </div>
       )}
 
+      {modalOpen && activeCategory === 'insurance' && (
+        <InsuranceProductModal
+          item={editItem}
+          onClose={() => setModalOpen(false)}
+          onSaved={() => { setModalOpen(false); fetchProducts(); }}
+          notify={triggerToast}
+          C={C}
+          S={S}
+          isMobile={isMobile}
+        />
+      )}
+
       {/* ── REDESIGNED 7-TAB PRODUCT MODAL ── */}
-      {modalOpen && (
+      {modalOpen && activeCategory !== 'insurance' && (
         <div style={{ position: 'fixed', inset: 0, zIndex: 9999, background: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' }}>
           <div style={{ background: C.card, borderRadius: '24px', padding: '28px', maxWidth: '850px', width: '100%', maxHeight: '90vh', overflowY: 'auto', border: `1px solid ${C.border}`, boxShadow: '0 20px 60px rgba(0,0,0,0.2)' }}>
             

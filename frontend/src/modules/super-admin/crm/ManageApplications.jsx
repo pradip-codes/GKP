@@ -4,6 +4,7 @@ import { useTheme, makeS } from '../../../contexts/ThemeContext';
 import { Icons } from '../../../components/Icon/PartnerIcons';
 import AdminDocumentVerificationModal from '../../admin/reports/AdminDocumentVerificationModal';
 import AssignSalesExecutiveModal from '../../admin/reports/AssignSalesExecutiveModal';
+import { isInsurance } from '../../../utils/insuranceConfig';
 import ExportApplicationsModal from '../../../components/Admin/ExportApplicationsModal';
 import HdfcMisUploadModal from '../../../components/Admin/HdfcMisUploadModal';
 import BulkApplicationUploadModal from '../../../components/Admin/BulkApplicationUploadModal';
@@ -1438,13 +1439,13 @@ export default function ManageApplications() {
                               >
                                 Review
                               </button>
-                              <button
+                              {!isInsurance(app) && <button
                                 onClick={() => setAssignModalApp(app)}
                                 style={{ padding: '6px 12px', borderRadius: '8px', background: '#8b5cf615', border: '1px solid #8b5cf640', color: '#8b5cf6', fontSize: '12px', fontWeight: 800, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
                                 title="Assign this application to another Administrative Sales Executive"
                               >
                                 <UserPlus size={13} /> Assign
-                              </button>
+                              </button>}
                               <button
                                 onClick={() => setActionMenuAppId(isMenuOpen ? null : app.id)}
                                 style={{ width: '32px', height: '32px', borderRadius: '8px', background: C.bgSecondary, border: `1px solid ${C.border}`, color: C.text, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}

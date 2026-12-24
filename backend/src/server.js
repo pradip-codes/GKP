@@ -551,6 +551,14 @@ const startServer = async () => {
       logger.error(`Incentive wallet release auto migration failed: ${incentiveErr.message}`);
     }
 
+    // Always ensure the insurance policy columns and the insurance access flag exist on boot
+    try {
+      const { migrateInsuranceModule } = require('./database/migrations/migrate_insurance_module.js');
+      await migrateInsuranceModule();
+    } catch (insuranceErr) {
+      logger.error(`Insurance module auto migration failed: ${insuranceErr.message}`);
+    }
+
     // Always ensure Bulk SMS tables exist on boot
     try {
       const migrateBulkSms = require('./database/migrations/migrate_bulk_sms.js');

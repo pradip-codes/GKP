@@ -9,6 +9,19 @@ const getCloudFrontUrl = typeof s3Service.getCloudFrontUrl === 'function' ? s3Se
 const appSettingsService = require('./application-settings.service');
 const { ensureBankDirectProcessLinksTable } = require('../../database/migrations/migrate_bank_direct_process_links');
 const logger = require('../../config/logger');
+const { isInsuranceProduct, hasInsuranceFlag, validateProductPolicy, INSURANCE_TYPE_NAMES } = require('../crm/insurance.service');
+
+/** Policy columns to save for an insurance product: [column, value, cast]. Null values are left out. */
+const insuranceColumns = (body, policy) => [
+  ['insurance_provider', body.insurance_provider !== undefined ? (String(body.insurance_provider || '').trim() || null) : null, ''],
+  ['policy_type', policy.policy_type, '::jsonb'],
+  ['policy_tenure', policy.policy_tenure, '::jsonb'],
+  ['sum_insured_options', policy.sum_insured_options, '::jsonb'],
+  ['premium_amount', policy.premium_amount, ''],
+  ['benefits_list', policy.benefits_list, '::jsonb'],
+  ['fees_structure', policy.fees_structure, '::jsonb']
+].filter(([, value]) => value !== null)
+  .map(([column, value, cast]) => [column, cast ? JSON.stringify(value) : value, cast]);
 
 // GET /products — list with filters
 const listProducts = async (req, res, next) => {
@@ -30,7 +43,9 @@ const listProducts = async (req, res, next) => {
     const userRole = String(req.user?.role || '').trim().toUpperCase();
     const isSalesExecUser = ['ADMINISTRATIVE SALES EXECUTIVE', 'ADMINISTRATIVE_SALES_EXECUTIVE', 'ADMINISTRATIVE SALES OPERATOR', 'ADMINISTRATIVE_SALES_OPERATOR'].includes(userDesignation) || ['ADMINISTRATIVE SALES EXECUTIVE', 'ADMINISTRATIVE_SALES_EXECUTIVE', 'ADMINISTRATIVE SALES OPERATOR', 'ADMINISTRATIVE_SALES_OPERATOR'].includes(userRole);
     if (isSalesExecUser && req.user?.id) {
-      where += ` AND (p.bank_id IN (SELECT bank_id FROM admin_bank_assignments WHERE admin_id = $${idx}) OR (EXISTS (SELECT 1 FROM admin_bank_assignments aba JOIN banks b ON b.id = aba.bank_id WHERE aba.admin_id = $${idx} AND (UPPER(b.short_code) = 'LOC_EOC' OR b.name ILIKE '%loc/eoc%' OR b.name ILIKE '%loan on card%')) AND p.category::text IN ('loc_eoc', 'loan_on_credit_card', 'smart_emi')))`;
+      // Insurance policies have no bank: shown with the insurance assignment
+      const insuranceAccess = hasInsuranceFlag(req.user) ? ` OR p.category::text ILIKE '%insurance%'` : '';
+      where += ` AND (p.bank_id IN (SELECT bank_id FROM admin_bank_assignments WHERE admin_id = $${idx}) OR (EXISTS (SELECT 1 FROM admin_bank_assignments aba JOIN banks b ON b.id = aba.bank_id WHERE aba.admin_id = $${idx} AND (UPPER(b.short_code) = 'LOC_EOC' OR b.name ILIKE '%loc/eoc%' OR b.name ILIKE '%loan on card%')) AND p.category::text IN ('loc_eoc', 'loan_on_credit_card', 'smart_emi'))${insuranceAccess})`;
       values.push(req.user.id);
       idx++;
     }
@@ -140,9 +155,12 @@ const listProducts = async (req, res, next) => {
 
       if (!isPartnerOrAdmin) {
         // Public Visitor View - Strip out commission and margin metrics
-        delete prodData.commission_value;
-        delete prodData.commission_type;
-        delete prodData.commission_enabled;
+        // (employees keep the payout configured on an insurance policy)
+        if (!(userRole === 'EMPLOYEE' && isInsuranceProduct(prodData))) {
+          delete prodData.commission_value;
+          delete prodData.commission_type;
+          delete prodData.commission_enabled;
+        }
         delete prodData.company_margin;
         delete prodData.internal_notes;
       }
@@ -225,7 +243,8 @@ const getProduct = async (req, res, next) => {
     };
 
     product.fees = product.fees_structure || {};
-    product.eligibility = product.eligibility_criteria || {};
+    // Insurance keeps its type-specific policy fields in the eligibility column
+    product.eligibility = isInsuranceProduct(product) ? (product.eligibility || {}) : (product.eligibility_criteria || {});
     product.features = (product.features_list && product.features_list.length > 0)
       ? product.features_list
       : (featuresRes.rows.length > 0 ? featuresRes.rows.map(f => ({ title: f.title, description: f.description, icon: f.icon })) : (Array.isArray(product.features) ? product.features : []));
@@ -317,9 +336,19 @@ const createProduct = async (req, res, next) => {
     }
     if (image_url) image_url = getCloudFrontUrl(image_url);
 
-    // Bank existence check
-    const { rows: [bank] } = await query(`SELECT id FROM banks WHERE id = $1`, [bank_id]);
-    if (!bank) return error(res, 'Bank not found', 400);
+    // Insurance policies have no bank; every other product needs one
+    let insuranceExtra = [];
+    const isInsurance = isInsuranceProduct({ category });
+    if (isInsurance) {
+      if (!INSURANCE_TYPE_NAMES.includes(sub_category)) return error(res, `Select an Insurance Type: ${INSURANCE_TYPE_NAMES.join(', ')}`, 400);
+      const policy = validateProductPolicy(body, true);
+      if (policy.error) return error(res, policy.error, 400);
+      insuranceExtra = insuranceColumns(body, policy.data);
+    } else {
+      // Bank existence check
+      const { rows: [bank] } = await query(`SELECT id FROM banks WHERE id = $1`, [bank_id]);
+      if (!bank) return error(res, 'Bank not found', 400);
+    }
 
     const isCommEnabled = commission_enabled !== undefined ? (commission_enabled === 'true' || commission_enabled === true) : true;
     const isFeatured = featured !== undefined ? (featured === 'true' || featured === true) : false;
@@ -351,15 +380,15 @@ const createProduct = async (req, res, next) => {
         fees_charges, apply_button_text, seo_title, seo_description, seo_keywords,
         priority, status, is_active, created_by, slug,
         card_network, card_variant, best_for, welcome_benefits, is_lifetime_free, badge, is_recommended, is_trending,
-        public_url, partner_url, joining_fee, processing_fee, interest_rate
+        public_url, partner_url, joining_fee, processing_fee, interest_rate${insuranceExtra.map(([column]) => `, ${column}`).join('')}
       )
       VALUES (
         $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,
         $21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35,$36,$37,$38,$39,
-        $40,$41,$42,$43,$44,$45,$46,$47,$48,$49,$50,$51,$52
+        $40,$41,$42,$43,$44,$45,$46,$47,$48,$49,$50,$51,$52${insuranceExtra.map(([, , cast], i) => `,$${53 + i}${cast}`).join('')}
       ) RETURNING id
     `, [
-      bank_id, name, category, sub_category || null, description, JSON.stringify(parsedFeatures || []),
+      isInsurance ? null : bank_id, name, category, sub_category || null, description, JSON.stringify(parsedFeatures || []),
       JSON.stringify(parsedEligibility || {}), commission_type || 'fixed',
       commission_value || 0, min_age || null, max_age || null, min_income || null, display_order || 0,
       annual_fee || null, time_period || null, image_url || null,
@@ -369,7 +398,8 @@ const createProduct = async (req, res, next) => {
       fees_charges || null, apply_button_text || 'Apply Now', seo_title || null, seo_description || null, seo_keywords || null,
       priority || 0, status || 'Active', isActive, req.user?.id || null, productSlug,
       card_network || null, card_variant || null, best_for || null, welcome_benefits || null, isLtf, badge || null, isRec, isTrend,
-      public_url || null, partner_url || null, safeJoiningFee || null, safeProcessingFee || null, safeInterestRate || null
+      public_url || null, partner_url || null, safeJoiningFee || null, safeProcessingFee || null, safeInterestRate || null,
+      ...insuranceExtra.map(([, value]) => value)
     ]);
 
     await logAction(req, 'CREATE_PRODUCT', p.id, { name, category, commission_value });
@@ -403,6 +433,18 @@ const updateProduct = async (req, res, next) => {
 
     const { rows: [existing] } = await query(`SELECT * FROM products WHERE id = $1`, [id]);
     if (!existing) return notFound(res, 'Product not found');
+
+    // Policy settings are saved for insurance products only
+    let insuranceExtra = [];
+    const isInsurance = isInsuranceProduct({ category: category || existing.category });
+    if (isInsurance) {
+      if (sub_category && sub_category !== existing.sub_category && !INSURANCE_TYPE_NAMES.includes(sub_category)) {
+        return error(res, `Select an Insurance Type: ${INSURANCE_TYPE_NAMES.join(', ')}`, 400);
+      }
+      const policy = validateProductPolicy(body, !isInsuranceProduct(existing));
+      if (policy.error) return error(res, policy.error, 400);
+      insuranceExtra = insuranceColumns(body, policy.data);
+    }
 
     let parsedFeatures = body.features;
     if (typeof parsedFeatures === 'string') {
@@ -500,7 +542,8 @@ const updateProduct = async (req, res, next) => {
         joining_fee = COALESCE($48, joining_fee),
         processing_fee = COALESCE($49, processing_fee),
         interest_rate = COALESCE($50, interest_rate),
-        sub_category = COALESCE($51, sub_category),
+        sub_category = COALESCE($51, sub_category),${insuranceExtra.map(([column, , cast], i) => `
+        ${column} = $${53 + i}${cast},`).join('')}
         updated_at = NOW()
       WHERE id = $52
     `, [
@@ -555,7 +598,8 @@ const updateProduct = async (req, res, next) => {
       safeProcessingFee || null,
       safeInterestRate || null,
       sub_category || null,
-      id
+      id,
+      ...insuranceExtra.map(([, value]) => value)
     ]);
 
     await logAction(req, 'UPDATE_PRODUCT', id, { name, bank_id: validBankId, category, commission_value, is_active });
@@ -655,7 +699,10 @@ const resolvePartnerCommissions = async (productsList, req) => {
             redirect_url: assignedUrl || prod.redirect_url
           };
         } else {
-          const defaultInc = parseFloat(prod.commission_amount || prod.commission_value || 500);
+          // Insurance: only the payout configured on the policy, never a default amount
+          const defaultInc = isInsuranceProduct(prod)
+            ? (parseFloat(prod.commission_amount) || parseFloat(prod.commission_value) || 0)
+            : parseFloat(prod.commission_amount || prod.commission_value || 500);
           return {
             ...prod,
             commission_value: defaultInc,
@@ -914,11 +961,11 @@ const getInsurance = async (req, res, next) => {
     await ensureBankDirectProcessLinksTable();
     const { page, limit, offset } = getPaginationParams(req.query);
     const [count, data] = await Promise.all([
-      query(`SELECT COUNT(*) FROM products p LEFT JOIN banks b ON b.id = p.bank_id LEFT JOIN bank_direct_process_links bdpl ON bdpl.bank_id = p.bank_id WHERE (p.is_active = true OR p.status = 'Active') AND p.category IN ('health_insurance', 'life_insurance', 'general_insurance')`),
+      query(`SELECT COUNT(*) FROM products p LEFT JOIN banks b ON b.id = p.bank_id LEFT JOIN bank_direct_process_links bdpl ON bdpl.bank_id = p.bank_id WHERE (p.is_active = true OR p.status = 'Active') AND p.category::text LIKE '%insurance%'`),
       query(`
         SELECT p.*, b.name as bank_name, b.short_code as bank_code, b.logo_url as bank_logo, bdpl.direct_process_link as bank_direct_process_link
         FROM products p LEFT JOIN banks b ON b.id = p.bank_id LEFT JOIN bank_direct_process_links bdpl ON bdpl.bank_id = p.bank_id
-        WHERE (p.is_active = true OR p.status = 'Active') AND p.category IN ('health_insurance', 'life_insurance', 'general_insurance')
+        WHERE (p.is_active = true OR p.status = 'Active') AND p.category::text LIKE '%insurance%'
         ORDER BY COALESCE(p.display_order, 0) ASC, COALESCE(p.commission_value, 0) DESC
         LIMIT $1 OFFSET $2
       `, [limit, offset])

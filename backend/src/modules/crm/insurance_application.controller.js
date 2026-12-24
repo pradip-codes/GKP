@@ -1,61 +1,103 @@
 const { query } = require('../../config/database');
-const { success, created, error, paginate } = require('../../utils/response/response');
+const { success, created, error, paginate, forbidden } = require('../../utils/response/response');
 const { getPaginationParams } = require('../../utils/helpers/helpers');
+const {
+  INSURANCE_TYPE_SLUGS, POLICY_TYPES, isRealDate, getInsuranceScope, maskInsuranceMobile, maskInsurancePan
+} = require('./insurance.service');
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const STATUSES = ['submitted', 'pending', 'approved', 'rejected'];
+
+// A record linked to a main application always shows that application's status.
+const STATUS_SQL = `CASE
+        WHEN a.id IS NULL THEN COALESCE(ia.status, 'submitted')
+        WHEN a.status::text IN ('approved', 'super_admin_approved', 'sanctioned', 'disbursed', 'commission_processing', 'commission_received', 'commission_released') THEN 'approved'
+        WHEN a.status::text IN ('rejected', 'declined', 'cancelled') THEN 'rejected'
+        ELSE 'submitted'
+      END`;
+const FROM_SQL = `FROM insurance_applications ia
+      LEFT JOIN applications a ON a.id = ia.application_id
+      LEFT JOIN partner_profiles pp ON pp.id = ia.partner_id`;
+
+/** WHERE conditions shared by the list and the reports; partners and employees only get their own records. */
+const buildFilters = async (req) => {
+  const scope = await getInsuranceScope(query, req.user);
+  const conditions = [];
+  const values = [];
+  const add = (sql, value) => { values.push(value); conditions.push(sql.replace(/\?/g, `$${values.length}`)); };
+
+  if (scope === 'none') conditions.push('1=0');
+  if (scope === 'own') {
+    add(`(ia.submitted_by = ? OR a.submitted_by = ?
+        OR ia.partner_id IN (SELECT id FROM partner_profiles WHERE user_id = ?)
+        OR a.employee_id IN (SELECT id FROM employees WHERE user_id = ?))`, req.user.id);
+  }
+  const type = String(req.query.insurance_type_slug || '').trim().toLowerCase();
+  if (type && type !== 'all') add('LOWER(ia.insurance_type_slug) = ?', type);
+  return { conditions, values, add };
+};
+const whereSQL = (conditions) => (conditions.length ? `WHERE ${conditions.join(' AND ')}` : '');
+
+/** Policy fields of the admin form, validated. */
+const readPolicyFields = (body) => {
+  const text = (key) => String(body[key] ?? '').trim();
+  const policyType = text('policy_type');
+  if (policyType && !POLICY_TYPES.includes(policyType)) return { error: `Policy Type must be ${POLICY_TYPES.join(' or ')}` };
+  const amounts = {};
+  for (const [key, label] of [['sum_insured', 'Sum Assured'], ['premium_amount', 'Premium amount']]) {
+    const amount = Number(text(key) || 0);
+    if (!Number.isFinite(amount) || amount < 0) return { error: `${label} must be a valid non-negative number` };
+    amounts[key] = amount;
+  }
+  const [start, end] = [text('policy_start_date'), text('policy_end_date')];
+  if ((start && !isRealDate(start)) || (end && !isRealDate(end))) return { error: 'Policy dates must be valid (YYYY-MM-DD)' };
+  if (start && end && start > end) return { error: 'Policy end date must be on or after the policy start date' };
+  return {
+    data: {
+      policy_type: policyType || null, ...amounts,
+      policy_number: text('policy_number').slice(0, 100) || null,
+      policy_tenure: text('policy_tenure').slice(0, 100) || null,
+      policy_start_date: start || null, policy_end_date: end || null,
+      nominee_name: text('nominee_name') || null, remarks: text('remarks') || null
+    }
+  };
+};
 
 // POST /api/v1/crm/insurance-applications — Submit insurance application
 const submitInsuranceApplication = async (req, res, next) => {
   try {
-    const {
-      insurance_type_slug,
-      customer_name,
-      mobile,
-      email,
-      policy_type,
-      sum_insured,
-      premium_amount,
-      pincode,
-      city,
-      state,
-      nominee_name,
-      remarks
-    } = req.body;
+    const { customer_name, mobile, email, pincode, city, state } = req.body;
+    const typeSlug = String(req.body.insurance_type_slug || '').trim().toLowerCase();
 
-    if (!insurance_type_slug || !customer_name || !mobile) {
+    if (!typeSlug || !customer_name || !mobile) {
       return error(res, 'Insurance Type, Customer Name, and Mobile Number are required', 400);
     }
-
+    if (!INSURANCE_TYPE_SLUGS.includes(typeSlug)) return error(res, 'Invalid Insurance Type', 400);
     if (!/^[6-9]\d{9}$/.test(String(mobile).trim())) {
       return error(res, 'Please provide a valid 10-digit Indian mobile number', 400);
     }
+    if (await getInsuranceScope(query, req.user) === 'none') return forbidden(res, 'You do not have access to insurance applications.');
+    const policy = readPolicyFields(req.body);
+    if (policy.error) return error(res, policy.error, 400);
+    const p = policy.data;
 
-    let partnerId = null;
-    if (req.partner?.id) {
-      partnerId = req.partner.id;
-    } else if (req.user?.id) {
-      const { rows: [p] } = await query(`SELECT id FROM partner_profiles WHERE user_id = $1`, [req.user.id]);
-      if (p) partnerId = p.id;
+    let partnerId = req.partner?.id || null;
+    if (!partnerId && req.user?.id) {
+      const { rows: [profile] } = await query(`SELECT id FROM partner_profiles WHERE user_id = $1`, [req.user.id]);
+      if (profile) partnerId = profile.id;
     }
 
     const { rows: [application] } = await query(
       `INSERT INTO insurance_applications (
         insurance_type_slug, customer_name, mobile, email, policy_type, sum_insured,
-        premium_amount, pincode, city, state, nominee_name, partner_id, remarks
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+        premium_amount, pincode, city, state, nominee_name, partner_id, remarks,
+        policy_number, policy_start_date, policy_end_date, policy_tenure, submitted_by
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
       RETURNING *`,
       [
-        insurance_type_slug.trim().toLowerCase(),
-        customer_name.trim(),
-        mobile.trim(),
-        email ? email.trim() : null,
-        policy_type || null,
-        sum_insured || 0,
-        premium_amount || 0,
-        pincode || null,
-        city || null,
-        state || null,
-        nominee_name || null,
-        partnerId,
-        remarks || null
+        typeSlug, String(customer_name).trim(), String(mobile).trim(), email ? String(email).trim() : null, p.policy_type, p.sum_insured,
+        p.premium_amount, pincode || null, city || null, state || null, p.nominee_name, partnerId, p.remarks,
+        p.policy_number, p.policy_start_date, p.policy_end_date, p.policy_tenure, req.user.id
       ]
     );
 
@@ -65,51 +107,60 @@ const submitInsuranceApplication = async (req, res, next) => {
   }
 };
 
-// GET /api/v1/crm/insurance-applications — List insurance applications
+// GET /api/v1/crm/insurance-applications — List insurance applications (?export=true: all rows, mobile and PAN masked)
 const listInsuranceApplications = async (req, res, next) => {
   try {
-    const { page, limit, offset } = getPaginationParams(req.query);
-    const { insurance_type_slug, status, search } = req.query;
+    const isExport = req.query.export === 'true';
+    if (isExport && req.user?.is_sub_admin) return forbidden(res, 'Download and export actions are restricted for Sub Admin');
+    const paging = getPaginationParams(req.query);
+    const { page, limit, offset } = isExport ? { page: 1, limit: 10000, offset: 0 } : paging;
+    const { status, search } = req.query;
+    const { conditions, values, add } = await buildFilters(req);
 
-    let whereClause = 'WHERE 1=1';
-    const values = [];
-    let idx = 1;
-
-    if (insurance_type_slug && insurance_type_slug !== 'all') {
-      whereClause += ` AND LOWER(insurance_type_slug) = $${idx}`;
-      values.push(insurance_type_slug.trim().toLowerCase());
-      idx++;
+    if (status && status !== 'all') add(`(${STATUS_SQL}) = ?`, String(status).trim());
+    if (search && String(search).trim()) {
+      add('(ia.customer_name ILIKE ? OR ia.mobile ILIKE ? OR ia.city ILIKE ? OR ia.policy_number ILIKE ? OR a.app_number ILIKE ?)', `%${String(search).trim()}%`);
     }
 
-    if (status && status !== 'all') {
-      whereClause += ` AND status = $${idx}`;
-      values.push(status.trim());
-      idx++;
-    }
-
-    if (search) {
-      whereClause += ` AND (customer_name ILIKE $${idx} OR mobile ILIKE $${idx} OR city ILIKE $${idx})`;
-      values.push(`%${search.trim()}%`);
-      idx++;
-    }
-
-    const countQuery = `SELECT COUNT(*) FROM insurance_applications ${whereClause}`;
-    const dataQuery = `
-      SELECT ia.*, pp.first_name as partner_first_name, pp.last_name as partner_last_name
-      FROM insurance_applications ia
-      LEFT JOIN partner_profiles pp ON ia.partner_id = pp.id
-      ${whereClause}
-      ORDER BY ia.created_at DESC
-      LIMIT $${idx} OFFSET $${idx + 1}
-    `;
-
+    const where = whereSQL(conditions);
     const [countResult, dataResult] = await Promise.all([
-      query(countQuery, values),
-      query(dataQuery, [...values, limit, offset])
+      query(`SELECT COUNT(*) ${FROM_SQL} ${where}`, values),
+      query(`
+      SELECT ia.*, ia.policy_start_date::text AS policy_start_date, ia.policy_end_date::text AS policy_end_date,
+        ${STATUS_SQL} AS status, a.app_number, pp.first_name as partner_first_name, pp.last_name as partner_last_name
+      ${FROM_SQL}
+      ${where}
+      ORDER BY ia.created_at DESC
+      LIMIT $${values.length + 1} OFFSET $${values.length + 2}
+    `, [...values, limit, offset])
     ]);
 
-    const total = parseInt(countResult.rows[0].count);
-    return paginate(res, dataResult.rows, total, page, limit);
+    const rows = isExport
+      ? dataResult.rows.map((r) => ({ ...r, mobile: maskInsuranceMobile(r.mobile), pan_number: maskInsurancePan(r.pan_number) }))
+      : dataResult.rows;
+    return paginate(res, rows, parseInt(countResult.rows[0].count), page, limit);
+  } catch (err) {
+    next(err);
+  }
+};
+
+// PUT /api/v1/crm/insurance-applications/:id — Update policy details
+const updateInsurancePolicy = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    if (!UUID_REGEX.test(id)) return error(res, 'Insurance application not found', 404);
+    if (await getInsuranceScope(query, req.user) !== 'all') return forbidden(res, 'You do not have access to insurance applications.');
+    const policy = readPolicyFields(req.body);
+    if (policy.error) return error(res, policy.error, 400);
+    const sent = Object.keys(policy.data).filter((key) => req.body[key] !== undefined); // fixed column names from readPolicyFields
+    if (sent.length === 0) return error(res, 'Nothing to update', 400);
+
+    const { rows: [application] } = await query(
+      `UPDATE insurance_applications SET ${sent.map((key, i) => `${key} = $${i + 2}`).join(', ')}, updated_at = NOW() WHERE id = $1 RETURNING *`,
+      [id, ...sent.map((key) => policy.data[key])]
+    );
+    if (!application) return error(res, 'Insurance application not found', 404);
+    return success(res, application, 'Policy details updated successfully');
   } catch (err) {
     next(err);
   }
@@ -119,17 +170,24 @@ const listInsuranceApplications = async (req, res, next) => {
 const updateInsuranceStatus = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const { status, remarks } = req.body;
+    const { remarks } = req.body;
+    const status = String(req.body.status || '').trim().toLowerCase();
 
     if (!status) return error(res, 'Status is required', 400);
+    if (!STATUSES.includes(status)) return error(res, `Status must be one of: ${STATUSES.join(', ')}`, 400);
+    if (!UUID_REGEX.test(id)) return error(res, 'Insurance application not found', 404);
+    if (await getInsuranceScope(query, req.user) !== 'all') return forbidden(res, 'You do not have access to insurance applications.');
+
+    const { rows: [existing] } = await query(`SELECT application_id FROM insurance_applications WHERE id = $1`, [id]);
+    if (!existing) return error(res, 'Insurance application not found', 404);
+    if (existing.application_id) {
+      return error(res, 'This record belongs to an application. Change its status in Applications.', 409);
+    }
 
     const { rows: [application] } = await query(
       `UPDATE insurance_applications SET status = $1, remarks = COALESCE($2, remarks), updated_at = NOW() WHERE id = $3 RETURNING *`,
-      [status.trim(), remarks || null, id]
+      [status, remarks || null, id]
     );
-
-    if (!application) return error(res, 'Insurance application not found', 404);
-
     return success(res, application, 'Insurance application status updated successfully');
   } catch (err) {
     next(err);
@@ -139,24 +197,16 @@ const updateInsuranceStatus = async (req, res, next) => {
 // GET /api/v1/crm/insurance-applications/reports — Insurance reports summary
 const getInsuranceReports = async (req, res, next) => {
   try {
-    const { insurance_type_slug } = req.query;
-    let filter = '';
-    const params = [];
-    if (insurance_type_slug && insurance_type_slug !== 'all') {
-      filter = 'WHERE LOWER(insurance_type_slug) = $1';
-      params.push(insurance_type_slug.trim().toLowerCase());
-    }
-
+    const { conditions, values } = await buildFilters(req);
     const { rows: stats } = await query(`
-      SELECT 
+      SELECT
         COUNT(*) as total_applications,
-        COUNT(CASE WHEN status = 'approved' THEN 1 END) as approved_count,
-        COUNT(CASE WHEN status = 'rejected' THEN 1 END) as rejected_count,
-        COUNT(CASE WHEN status = 'submitted' OR status = 'pending' THEN 1 END) as pending_count,
-        COALESCE(SUM(CASE WHEN status = 'approved' THEN premium_amount ELSE 0 END), 0) as total_premium_amount
-      FROM insurance_applications
-      ${filter}
-    `, params);
+        COUNT(CASE WHEN s.status = 'approved' THEN 1 END) as approved_count,
+        COUNT(CASE WHEN s.status = 'rejected' THEN 1 END) as rejected_count,
+        COUNT(CASE WHEN s.status IN ('submitted', 'pending') THEN 1 END) as pending_count,
+        COALESCE(SUM(CASE WHEN s.status = 'approved' THEN s.premium_amount ELSE 0 END), 0) as total_premium_amount
+      FROM (SELECT ${STATUS_SQL} AS status, ia.premium_amount ${FROM_SQL} ${whereSQL(conditions)}) s
+    `, values);
 
     return success(res, stats[0] || {});
   } catch (err) {
@@ -167,6 +217,7 @@ const getInsuranceReports = async (req, res, next) => {
 module.exports = {
   submitInsuranceApplication,
   listInsuranceApplications,
+  updateInsurancePolicy,
   updateInsuranceStatus,
   getInsuranceReports
 };

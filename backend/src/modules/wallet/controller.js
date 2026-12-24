@@ -1008,7 +1008,8 @@ const getWalletLedger = async (req, res, next) => {
                COALESCE(a.status::text, a2.status::text) as application_status,
                COALESCE(a.process_type::text, a2.process_type::text) as process_type,
                c.full_name as customer_name,
-               COALESCE(c.mobile, a.customer_mobile, a2.customer_mobile) as customer_mobile
+               COALESCE(c.mobile, a.customer_mobile, a2.customer_mobile) as customer_mobile,
+               COALESCE(p.category::text, p2.category::text) as product_category
         ${from}
         ${where}
         ORDER BY wl.created_at DESC
@@ -1971,7 +1972,8 @@ const getPendingCommissions = async (req, res, next) => {
                COALESCE(p.name, 'N/A') as product_name,
                b.name as bank_name,
                c.full_name as customer_name,
-               COALESCE(c.mobile, a.customer_mobile) as customer_mobile
+               COALESCE(c.mobile, a.customer_mobile) as customer_mobile,
+               p.category::text as product_category
         ${from}
         ORDER BY wl.created_at DESC
         LIMIT $${values.length + 1} OFFSET $${values.length + 2}
@@ -2043,7 +2045,8 @@ const getReleasedCommissions = async (req, res, next) => {
                COALESCE(p.name, 'N/A') as product_name,
                b.name as bank_name,
                c.full_name as customer_name,
-               COALESCE(c.mobile, a.customer_mobile) as customer_mobile
+               COALESCE(c.mobile, a.customer_mobile) as customer_mobile,
+               p.category::text as product_category
         ${from}
         ${where}
         ORDER BY wl.created_at DESC
@@ -2085,7 +2088,8 @@ const getTeamCommissionsBreakdown = async (req, res, next) => {
         COALESCE(p.name, 'N/A') as product_name,
         b.name as bank_name,
         c.full_name as customer_name,
-        COALESCE(c.mobile, a.customer_mobile) as customer_mobile
+        COALESCE(c.mobile, a.customer_mobile) as customer_mobile,
+        p.category::text as product_category
       FROM wallet_ledger wl
       JOIN partner_profiles ap_child ON ap_child.id = wl.partner_id
       LEFT JOIN partner_profiles ap_parent ON ap_parent.id = ap_child.parent_partner_id

@@ -63,7 +63,7 @@ async function generateEmployeeExcel(filters = {}, variant = 'summary') {
     detailedData.forEach(row => {
       detailedSheet.addRow([
         row.employee_id, row.employee_name, row.designation, row.customer_id,
-        row.customer_name, row.customer_mobile, row.application_id, row.product_name,
+        row.customer_name, row.is_insurance ? maskMobileLast4(row.customer_mobile) : row.customer_mobile, row.application_id, row.product_name,
         row.bank_name, row.application_status, row.disbursed_amount, row.commission
       ]);
     });
@@ -116,7 +116,7 @@ async function generateCustomerExcel(filters = {}) {
   const customerData = await getCustomerReportData(filters, true);
   customerData.forEach(row => {
     sheet.addRow([
-      row.customer_id, row.customer_name, row.mobile_number, row.email, row.dob,
+      row.customer_id, row.customer_name, row.is_insurance ? maskMobileLast4(row.mobile_number) : row.mobile_number, row.email, row.dob,
       row.pan, row.aadhaar_status, row.kyc_status, row.address, row.city, row.state,
       row.pincode, row.assigned_employee, row.employee_id, row.assigned_partner,
       row.product, row.application_count, row.approved_applications, row.disbursed_applications,
@@ -220,7 +220,7 @@ async function generateApplicationExcel(filters = {}, options = {}) {
   appData.forEach(row => {
     sheet.addRow([
       row.application_id, row.application_number, row.customer_name,
-      maskPII ? maskMobileLast4(row.customer_mobile) : row.customer_mobile,
+      maskPII || row.is_insurance ? maskMobileLast4(row.customer_mobile) : row.customer_mobile,
       row.product, row.bank, row.employee, row.employee_id, row.partner, row.application_date,
       row.application_status, row.soft_approval_status, row.kyc_status, row.sanction_amount,
       row.disbursed_amount, row.disbursement_date, row.commission, row.commission_status,
@@ -275,7 +275,7 @@ async function generateCompleteSystemExcel(filters = {}, options = {}) {
   const custHeaders = ['Customer ID', 'Name', 'Mobile', 'Email', 'City', 'Assigned Employee', 'Total Apps', 'Approved Apps', 'Loan Amount (₹)'];
   applyHeaderStyles(custSheet, custHeaders);
   const custData = await getCustomerReportData(filters, true);
-  custData.forEach(r => custSheet.addRow([r.customer_id, r.customer_name, maskPII ? maskMobileLast4(r.mobile_number) : r.mobile_number, r.email, r.city, r.assigned_employee, r.application_count, r.approved_applications, r.total_loan_amount]));
+  custData.forEach(r => custSheet.addRow([r.customer_id, r.customer_name, maskPII || r.is_insurance ? maskMobileLast4(r.mobile_number) : r.mobile_number, r.email, r.city, r.assigned_employee, r.application_count, r.approved_applications, r.total_loan_amount]));
   autoFitColumns(custSheet);
 
   // Sheet 4: Applications

@@ -5,6 +5,7 @@ import api from '../../../services/api';
 import { useTheme } from '../../../contexts/ThemeContext';
 import { useAuthStore } from '../../../app/store/authStore';
 import AdminDocumentVerificationModal from '../../admin/reports/AdminDocumentVerificationModal';
+import { isInsurance } from '../../../utils/insuranceConfig';
 import ExportApplicationsModal from '../../../components/Admin/ExportApplicationsModal';
 import LoadingLogo from '../../../components/Loader/LoadingLogo';
 import { HDFC_DUMP_FIELDS, resolveDumpValues, formatDateTime as formatDumpDateTime } from '../../../components/Admin/HdfcBankDumpDetails';
@@ -769,19 +770,19 @@ export default function PartnerApplications() {
   const isSuperAdminExport = ['SUPER_ADMIN', 'SUPERADMIN'].includes(userRole) ||
     (typeof window !== 'undefined' && window.location.pathname.startsWith('/super-admin'));
 
-  const maskMobileLast4 = (mobile) => {
-    if (isSuperAdminExport) return mobile ? String(mobile).trim() : '';
+  const maskMobileLast4 = (mobile, row) => {
+    if (isSuperAdminExport && !isInsurance(row)) return mobile ? String(mobile).trim() : '';
     if (!mobile) return '';
     const digits = String(mobile).replace(/\D/g, '');
     if (!digits) return '';
     return digits.length >= 4 ? `XXXXXX${digits.slice(-4)}` : `XXXXXX${digits}`;
   };
 
-  const maskPanLast4 = (pan) => {
+  const maskPanLast4 = (pan, row) => {
     if (!pan || String(pan).trim() === '' || String(pan).toUpperCase() === 'N/A' || String(pan).toUpperCase() === 'NA') return 'NA';
     const cleanPan = String(pan).trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (!cleanPan) return 'NA';
-    if (isSuperAdminExport) return cleanPan;
+    if (isSuperAdminExport && !isInsurance(row)) return cleanPan;
     return cleanPan.length >= 4 ? `XXXXXX${cleanPan.slice(-4)}` : `XXXX${cleanPan}`;
   };
 
@@ -807,9 +808,9 @@ export default function PartnerApplications() {
     const colDefs = [
       { header: 'Application / Lead ID', getVal: a => a.app_number || '' },
       { header: 'Customer Name', getVal: a => a.customer_name || '' },
-      { header: 'Customer Mobile', getVal: a => maskMobileLast4(a.customer_mobile || a.mobile || '') || 'N/A' },
+      { header: 'Customer Mobile', getVal: a => maskMobileLast4(a.customer_mobile || a.mobile || '', a) || 'N/A' },
       { header: 'Email', getVal: a => a.customer_email || a.email || '' },
-      { header: 'PAN Number', getVal: a => maskPanLast4(a.pan_number || a.pan || '') },
+      { header: 'PAN Number', getVal: a => maskPanLast4(a.pan_number || a.pan || '', a) },
       { header: 'City', getVal: a => a.city || '' },
       { header: 'State', getVal: a => a.state || '' },
       { header: 'Pincode', getVal: a => a.pincode || '' },

@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import api from "../../../services/api";
 import { useAuthStore } from "../../../app/store/authStore";
 import { canExportData } from "../../../utils/subAdminUtils";
+import { isInsurance, maskInsuranceMobile } from "../../../utils/insuranceConfig";
 import { useTheme, makeS } from "../../../contexts/ThemeContext";
 import Lead360Modal from './components/Lead360Modal';
 
@@ -128,7 +129,7 @@ export default function ManageLeads() {
 
     const headers = ['Lead ID', 'Customer Name', 'Mobile', 'City', 'Product', 'Bank', 'Partner', 'Priority', 'Source', 'Stage', 'Status', 'Created At'];
     const rows = leads.map(l => [
-      l.id, l.customer_name, l.mobile, l.city || '', l.product_name, l.bank_name,
+      l.id, l.customer_name, isInsurance(l) ? maskInsuranceMobile(l.mobile) : l.mobile, l.city || '', l.product_name, l.bank_name,
       `${l.partner_first_name || ''} ${l.partner_last_name || ''}`,
       l.priority || 'medium', l.source || 'partner', l.pipeline_stage || 'created', l.status, new Date(l.created_at).toISOString().split('T')[0]
     ]);

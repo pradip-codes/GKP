@@ -244,7 +244,7 @@ const createAdmin = async (req, res, next) => {
     const bankIds = Array.isArray(req.body.bank_ids) ? req.body.bank_ids : (req.body.bank_id ? [req.body.bank_id] : []);
     const desigUpper = String(designation || '').toUpperCase();
     const isOpHead = !isNoDesignationRole && ['OPERATIONAL_HEAD', 'OPERATIONAL HEAD', 'BACKEND', 'BACKEND OPERATION', 'BACKEND_OPERATION', 'ADMINISTRATIVE_OPERATOR', 'ADMINISTRATIVE OPERATOR', 'ADMINISTRATIVE_SALES_EXECUTIVE', 'ADMINISTRATIVE SALES EXECUTIVE', 'PAN_CHECKER', 'PAN CHECKER', 'REMARK_OPERATOR', 'REMARK OPERATOR', 'QD_OPERATOR', 'QD OPERATOR', 'FINAL_STATUS_OPERATOR', 'FINAL STATUS OPERATOR', 'CARD_ACTIVATION', 'CARD ACTIVATION', 'CARD_ACTIVATION_OPERATOR', 'CARD ACTIVATION OPERATOR', 'QUERABLE_OPERATOR', 'QUERABLE OPERATOR', 'QUERYABLE_OPERATOR', 'QUERYABLE OPERATOR', 'PHYSICAL_CURABLE', 'PHYSICAL CURABLE', 'DIGITAL_CURABLE', 'DIGITAL CURABLE', 'EMAIL_CURABLE', 'EMAIL CURABLE', 'PHYSICAL_CURABLE_OPERATOR', 'PHYSICAL CURABLE OPERATOR', 'DIGITAL_CURABLE_OPERATOR', 'DIGITAL CURABLE OPERATOR', 'EMAIL_CURABLE_OPERATOR', 'EMAIL CURABLE OPERATOR'].includes(desigUpper);
-    if (isOpHead && bankIds.length === 0) {
+    if (isOpHead && bankIds.length === 0 && req.body.has_insurance !== true) {
       return error(res, 'At least one assigned bank is required for Operational Head, Administrative Operator, Administrative Sales Executive, PAN Checker, Remark Operator, QD Operator, Final Status Operator, Card Activation Operator, Querable Operator, or Curable Operator designation', 400);
     }
 
@@ -433,7 +433,11 @@ const createAdmin = async (req, res, next) => {
     if (hasLocEocInput) {
       await query(`UPDATE users SET has_loc_eoc = TRUE WHERE id = $1`, [dbUser.id]);
     }
-    await logAction(req, 'CREATE_USER', dbUser.id, { email, role: dbUser.role, bankIds, assignmentPairs });
+    // Bank-independent access to insurance applications
+    if (req.body.has_insurance === true) {
+      await query(`UPDATE users SET has_insurance = TRUE WHERE id = $1`, [dbUser.id]);
+    }
+    await logAction(req, 'CREATE_USER', dbUser.id, { email, role: dbUser.role, bankIds, assignmentPairs, has_insurance: req.body.has_insurance === true });
 
     return created(res, {
       userId: dbUser.id,
@@ -486,6 +490,7 @@ const listAdmins = async (req, res, next) => {
         scheduled_by,
         scheduled_reason,
         COALESCE((to_jsonb(users)->>'has_loc_eoc')::boolean, FALSE) as has_loc_eoc,
+        COALESCE((to_jsonb(users)->>'has_insurance')::boolean, FALSE) as has_insurance,
         created_by as "createdBy", 
         created_at as "createdAt"
       FROM users 
@@ -721,6 +726,10 @@ const updateAdmin = async (req, res, next) => {
       await query(`UPDATE hr_profiles SET branch_office = $1 WHERE user_id = $2`, [normBranchUpdate, existing.id]).catch(() => {});
     }
 
+    if (typeof req.body.has_insurance === 'boolean') {
+      await query(`UPDATE users SET has_insurance = $1 WHERE id = $2`, [req.body.has_insurance, existing.id]);
+    }
+
     // Handle bank assignments
     let assignmentPairs = parseAssignmentPairsFromBody(req.body);
     const rawActorId = req.user?.id || req.user?._id || req.user?.userId || null;
@@ -803,7 +812,7 @@ const updateAdmin = async (req, res, next) => {
       }
     }
 
-    await logAction(req, 'UPDATE_USER', existing.id, { email, designation, role, assignmentPairs }).catch(() => {});
+    await logAction(req, 'UPDATE_USER', existing.id, { email, designation, role, assignmentPairs, has_insurance: req.body.has_insurance }).catch(() => {});
 
     return success(res, { id: existing.id }, 'Administrator updated successfully.');
   } catch (err) {
@@ -934,13 +943,17 @@ const updateAdminBanks = async (req, res, next) => {
     const hasLocEoc = assignmentPairs.some(pair => normalizeAssignmentCategory(pair.category) === 'loc_eoc');
     await safeTxQuery(client, `UPDATE users SET has_loc_eoc = $1 WHERE id = $2`, [hasLocEoc, userRec.id]);
 
+    if (typeof req.body.has_insurance === 'boolean') {
+      await client.query(`UPDATE users SET has_insurance = $1 WHERE id = $2`, [req.body.has_insurance, userRec.id]);
+    }
+
     logger.info('[BANK ASSIGNMENT] COMMIT');
     await client.query('COMMIT');
 
     // Assignments changed: drop the cached copy so the new bank scope applies immediately (cache TTL is 5 min)
     await cache.del(`admin_bank_assignments:${userRec.id}`).catch(() => {});
 
-    logAction(req, 'UPDATE_ADMIN_BANKS', userRec.id, { assignmentPairs }).catch(() => {});
+    logAction(req, 'UPDATE_ADMIN_BANKS', userRec.id, { assignmentPairs, has_insurance: req.body.has_insurance }).catch(() => {});
 
     return success(res, { adminId: userRec.id, assignedPairs: assignmentPairs }, 'Bank assignments updated successfully');
 

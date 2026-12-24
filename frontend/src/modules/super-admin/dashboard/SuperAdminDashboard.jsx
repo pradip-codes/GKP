@@ -137,7 +137,8 @@ const PL_SUBCATEGORY_CONFIGS = {
 const CategoryWiseBankSelector = ({
   allBanks = [],
   categoryAssignments = [],
-  onChange = () => {}
+  onChange = () => {},
+  allowEmpty = false
 }) => {
   const [activeTab, setActiveTab] = useState('credit_card');
   const [searchQuery, setSearchQuery] = useState('');
@@ -715,7 +716,7 @@ const CategoryWiseBankSelector = ({
         )}
       </div>
 
-      {(Array.isArray(categoryAssignments) ? categoryAssignments : []).length === 0 && (
+      {!allowEmpty && (Array.isArray(categoryAssignments) ? categoryAssignments : []).length === 0 && (
         <div style={{ fontSize: "12px", color: "#EF4444", marginTop: "10px", fontWeight: 500, display: "flex", alignItems: "center", gap: "4px" }}>
           <AlertTriangle size={14} /> At least one institution must be selected under a product category.
         </div>
@@ -723,6 +724,21 @@ const CategoryWiseBankSelector = ({
     </div>
   );
 };
+
+/** Bank-independent insurance assignment (insurance policies have no bank). */
+const InsuranceAccessToggle = ({ checked, onChange, hasBanks }) => (
+  <label style={{ display: "flex", gap: "10px", alignItems: "flex-start", marginTop: "12px", padding: "12px 14px", borderRadius: "10px", border: `1px solid ${checked ? "#0F766E" : "#E5E7EB"}`, background: checked ? "#F0FDFA" : "#FFFFFF", cursor: "pointer" }}>
+    <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} style={{ marginTop: "3px", accentColor: "#0F766E" }} />
+    <span>
+      <span style={{ display: "block", fontSize: "13.5px", fontWeight: 700, color: "#111827" }}>Insurance access</span>
+      <span style={{ fontSize: "12px", color: "#6B7280" }}>
+        {checked && !hasBanks
+          ? 'No bank is selected, so this user will see insurance applications only.'
+          : 'Lets this user work on insurance applications. No bank is needed.'}
+      </span>
+    </span>
+  </label>
+);
 
 export default function SuperAdminDashboard() {
   const { C, isDark } = useTheme();
@@ -806,6 +822,9 @@ export default function SuperAdminDashboard() {
   const [createCategoryAssignments, setCreateCategoryAssignments] = useState([]);
   const [editCategoryAssignments, setEditCategoryAssignments] = useState([]);
   const [opHeadCategoryAssignments, setOpHeadCategoryAssignments] = useState([]);
+  const [createHasInsurance, setCreateHasInsurance] = useState(false);
+  const [editHasInsurance, setEditHasInsurance] = useState(false);
+  const [opHeadHasInsurance, setOpHeadHasInsurance] = useState(false);
 
   // ── Edit Admin State ──
   const [showEditModal, setShowEditModal] = useState(false);
@@ -833,6 +852,7 @@ export default function SuperAdminDashboard() {
     }));
     setEditingAdmin(admin);
     setEditCategoryAssignments(catAssignments);
+    setEditHasInsurance(admin.has_insurance === true);
     const validRoles = ['ADMIN', 'SUPER_ADMIN', 'SUB_ADMIN', 'EMPLOYEE', 'PARTNER', 'HR'];
     let currentRole = String(admin.role || '').toUpperCase().trim();
     if (!validRoles.includes(currentRole)) {
@@ -866,8 +886,8 @@ export default function SuperAdminDashboard() {
     setSubmittingEdit(true);
     try {
       const isOpHead = ['Operational Head', 'OPERATIONAL_HEAD', 'Backend', 'BACKEND', 'Administrative Operator', 'ADMINISTRATIVE OPERATOR', 'ADMINISTRATIVE_OPERATOR', 'Administrative Sales Executive', 'ADMINISTRATIVE SALES EXECUTIVE', 'ADMINISTRATIVE_SALES_EXECUTIVE', 'PAN Checker', 'PAN CHECKER', 'PAN_CHECKER', 'Remark Operator', 'REMARK OPERATOR', 'REMARK_OPERATOR', 'QD Operator', 'QD OPERATOR', 'QD_OPERATOR', 'KYC Operator', 'KYC OPERATOR', 'KYC_OPERATOR', 'Final Status Operator', 'FINAL STATUS OPERATOR', 'FINAL_STATUS_OPERATOR', 'Card Activation Operator', 'Card Activation', 'CARD_ACTIVATION', 'CARD ACTIVATION', 'CARD_ACTIVATION_OPERATOR', 'CARD ACTIVATION OPERATOR', 'Querable Operator', 'QUERABLE OPERATOR', 'QUERABLE_OPERATOR', 'Queryable Operator', 'QUERYABLE OPERATOR', 'QUERYABLE_OPERATOR', 'Physical Curable Operator', 'PHYSICAL CURABLE OPERATOR', 'PHYSICAL_CURABLE_OPERATOR', 'Digital Curable Operator', 'DIGITAL CURABLE OPERATOR', 'DIGITAL_CURABLE_OPERATOR', 'Email Curable Operator', 'EMAIL CURABLE OPERATOR', 'EMAIL_CURABLE_OPERATOR', 'Physical Curable', 'Digital Curable', 'Email Curable'].includes(editForm.designation);
-      if (isOpHead && editCategoryAssignments.length === 0) {
-        alert('Please select at least one category and bank pair for this user');
+      if (isOpHead && editCategoryAssignments.length === 0 && !editHasInsurance) {
+        alert('Please select at least one category and bank pair, or Insurance access, for this user');
         setSubmittingEdit(false);
         return;
       }
@@ -880,6 +900,7 @@ export default function SuperAdminDashboard() {
         ...(editForm.role === 'HR' ? { branch_office: editForm.branch_office || '' } : {}),
         status: String(editForm.status || 'active').toLowerCase(),
         category_assignments: editCategoryAssignments,
+        ...(isOpHead ? { has_insurance: editHasInsurance } : {}),
         bank_ids: editCategoryAssignments.map(a => a.bank_id)
       };
       if (editForm.password) {
@@ -947,6 +968,7 @@ export default function SuperAdminDashboard() {
       bank_id: b.id || b._id || b.bank_id
     }));
     setOpHeadCategoryAssignments(catAssignments);
+    setOpHeadHasInsurance(admin.has_insurance === true);
     setBankSearchQuery('');
     setBankModalOpen(true);
 
@@ -1093,8 +1115,8 @@ export default function SuperAdminDashboard() {
     }
 
     const isOpHead = ['Operational Head', 'OPERATIONAL_HEAD', 'Backend', 'BACKEND', 'Administrative Operator', 'ADMINISTRATIVE OPERATOR', 'ADMINISTRATIVE_OPERATOR', 'Administrative Sales Executive', 'ADMINISTRATIVE SALES EXECUTIVE', 'ADMINISTRATIVE_SALES_EXECUTIVE', 'PAN Checker', 'PAN CHECKER', 'PAN_CHECKER', 'Remark Operator', 'REMARK OPERATOR', 'REMARK_OPERATOR', 'QD Operator', 'QD OPERATOR', 'QD_OPERATOR', 'KYC Operator', 'KYC OPERATOR', 'KYC_OPERATOR', 'Final Status Operator', 'FINAL STATUS OPERATOR', 'FINAL_STATUS_OPERATOR', 'Card Activation Operator', 'Card Activation', 'CARD_ACTIVATION', 'CARD ACTIVATION', 'CARD_ACTIVATION_OPERATOR', 'CARD ACTIVATION OPERATOR', 'Querable Operator', 'QUERABLE OPERATOR', 'QUERABLE_OPERATOR', 'Queryable Operator', 'QUERYABLE OPERATOR', 'QUERYABLE_OPERATOR', 'Physical Curable Operator', 'PHYSICAL CURABLE OPERATOR', 'PHYSICAL_CURABLE_OPERATOR', 'Digital Curable Operator', 'DIGITAL CURABLE OPERATOR', 'DIGITAL_CURABLE_OPERATOR', 'Email Curable Operator', 'EMAIL CURABLE OPERATOR', 'EMAIL_CURABLE_OPERATOR', 'Physical Curable', 'Digital Curable', 'Email Curable'].includes(form.designation);
-    if (isOpHead && createCategoryAssignments.length === 0) {
-      return setFormErr('At least one category and bank pair must be selected.');
+    if (isOpHead && createCategoryAssignments.length === 0 && !createHasInsurance) {
+      return setFormErr('At least one category and bank pair, or Insurance access, must be selected.');
     }
 
     setFormLoading(true);
@@ -1102,6 +1124,7 @@ export default function SuperAdminDashboard() {
       const payload = {
         ...form,
         category_assignments: createCategoryAssignments,
+        has_insurance: Boolean(isOpHead && !isNoDesignation && createHasInsurance),
         bank_ids: createCategoryAssignments.map(a => a.bank_id)
       };
       const res = await api.post('/superadmin/create-admin', payload);
@@ -1118,6 +1141,7 @@ export default function SuperAdminDashboard() {
           branch_office: ''
         });
         setCreateCategoryAssignments([]);
+        setCreateHasInsurance(false);
         fetchAdmins(); // Refresh
         setTimeout(() => setShowCreateModal(false), 1500);
       }
@@ -2264,7 +2288,9 @@ export default function SuperAdminDashboard() {
                     allBanks={allBanks}
                     categoryAssignments={createCategoryAssignments}
                     onChange={setCreateCategoryAssignments}
+                    allowEmpty={createHasInsurance}
                   />
+                  <InsuranceAccessToggle checked={createHasInsurance} onChange={setCreateHasInsurance} hasBanks={createCategoryAssignments.length > 0} />
                 </div>
               )}
             </div>
@@ -2493,7 +2519,9 @@ export default function SuperAdminDashboard() {
                       allBanks={allBanks}
                       categoryAssignments={editCategoryAssignments}
                       onChange={setEditCategoryAssignments}
+                      allowEmpty={editHasInsurance}
                     />
+                    <InsuranceAccessToggle checked={editHasInsurance} onChange={setEditHasInsurance} hasBanks={editCategoryAssignments.length > 0} />
                   </div>
                 )}
               </div>
@@ -2545,7 +2573,9 @@ export default function SuperAdminDashboard() {
               allBanks={allBanks}
               categoryAssignments={opHeadCategoryAssignments}
               onChange={setOpHeadCategoryAssignments}
+              allowEmpty={opHeadHasInsurance}
             />
+            <InsuranceAccessToggle checked={opHeadHasInsurance} onChange={setOpHeadHasInsurance} hasBanks={opHeadCategoryAssignments.length > 0} />
 
             <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", marginTop: "20px", paddingTop: "14px", borderTop: "1px solid #F3F4F6" }}>
               <button
@@ -2562,6 +2592,7 @@ export default function SuperAdminDashboard() {
                   try {
                     await api.put(`/superadmin/admins/${selectedOpHead._id || selectedOpHead.id}/banks`, {
                       category_assignments: opHeadCategoryAssignments,
+                      has_insurance: opHeadHasInsurance,
                       bank_ids: opHeadCategoryAssignments.map(a => a.bank_id)
                     });
                     setBankModalOpen(false);

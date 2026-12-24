@@ -2,23 +2,38 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useTheme, makeS } from '../../../contexts/ThemeContext';
 import api from '../../../services/api';
+import { useAuthStore } from '../../../app/store/authStore';
+import { canExportData } from '../../../utils/subAdminUtils';
 import { 
-  MdAdd, MdList, MdAssignment, MdBarChart, MdSearch, MdShield 
+  MdAdd, MdList, MdAssignment, MdBarChart, MdSearch, MdFileDownload, MdEdit
 } from 'react-icons/md';
+import { INSURANCE_TYPES, POLICY_TENURES, POLICY_TYPES, maskInsuranceMobile, maskInsurancePan } from '../../../utils/insuranceConfig';
 
-const INSURANCE_TYPES = [
-  { slug: 'health-insurance', title: 'Health Insurance' },
-  { slug: 'life-insurance', title: 'Life Insurance' },
-  { slug: 'general-insurance', title: 'General Insurance' }
+const EMPTY_FORM = {
+  customer_name: '', mobile: '', email: '', policy_type: 'Individual', sum_insured: '', premium_amount: '', policy_tenure: '',
+  policy_number: '', policy_start_date: '', policy_end_date: '', nominee_name: '', pincode: '', city: '', state: '', remarks: ''
+};
+const POLICY_KEYS = ['policy_type', 'sum_insured', 'premium_amount', 'policy_tenure', 'policy_number', 'policy_start_date', 'policy_end_date', 'nominee_name', 'remarks'];
+const EXPORT_COLUMNS = [
+  ['Application No', a => a.app_number], ['Customer', a => a.customer_name], ['Mobile', a => maskInsuranceMobile(a.mobile)], ['PAN', a => maskInsurancePan(a.pan_number)],
+  ['Policy Type', a => a.policy_type], ['Sum Assured', a => a.sum_insured], ['Policy Tenure', a => a.policy_tenure], ['Premium', a => a.premium_amount],
+  ['Policy Number', a => a.policy_number], ['Start Date', a => a.policy_start_date], ['End Date', a => a.policy_end_date],
+  ['Partner', a => `${a.partner_first_name || ''} ${a.partner_last_name || ''}`.trim()], ['Status', a => a.status], ['Created', a => String(a.created_at || '').slice(0, 10)]
 ];
+/** Quotes a CSV value; a leading = + - @ is neutralised so spreadsheets do not run it as a formula. */
+const csvCell = (value) => {
+  const s = String(value ?? '');
+  return `"${(/^[=+\-@\t\r]/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"`;
+};
 
 export default function ManageAdminInsurance() {
   const { insuranceType, tab } = useParams();
   const navigate = useNavigate();
   const { C, isDark } = useTheme();
   const S = makeS(C);
+  const canExport = canExportData(useAuthStore(state => state.user));
 
-  const activeInsuranceType = insuranceType || 'health-insurance';
+  const activeInsuranceType = INSURANCE_TYPES.some(i => i.slug === insuranceType) ? insuranceType : 'health-insurance';
   const activeTab = tab || 'list';
 
   const [applications, setApplications] = useState([]);
@@ -28,19 +43,10 @@ export default function ManageAdminInsurance() {
   const [statusFilter, setStatusFilter] = useState('all');
 
   // Form state
-  const [formData, setFormData] = useState({
-    customer_name: '',
-    mobile: '',
-    email: '',
-    policy_type: 'Comprehensive',
-    sum_insured: '',
-    premium_amount: '',
-    nominee_name: '',
-    pincode: '',
-    city: '',
-    state: '',
-    remarks: ''
-  });
+  const [formData, setFormData] = useState(EMPTY_FORM);
+  const [editApp, setEditApp] = useState(null);
+  const [editData, setEditData] = useState({});
+  const [busy, setBusy] = useState(false);
 
   const fetchApplications = async () => {
     setLoading(true);
@@ -94,11 +100,7 @@ export default function ManageAdminInsurance() {
       });
       if (res.data?.success) {
         alert('Insurance application created successfully!');
-        setFormData({
-          customer_name: '', mobile: '', email: '', policy_type: 'Comprehensive',
-          sum_insured: '', premium_amount: '', nominee_name: '',
-          pincode: '', city: '', state: '', remarks: ''
-        });
+        setFormData(EMPTY_FORM);
         navigate(`/admin/insurance/${activeInsuranceType}/list`);
       }
     } catch (err) {
@@ -118,10 +120,82 @@ export default function ManageAdminInsurance() {
     }
   };
 
+  const openEdit = (app) => {
+    setEditApp(app);
+    setEditData({
+      ...Object.fromEntries(POLICY_KEYS.map(key => [key, app[key] ?? ''])),
+      policy_type: POLICY_TYPES.includes(app.policy_type) ? app.policy_type : '' // older records may hold other text
+    });
+  };
+
+  const handleSavePolicy = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      await api.put(`/crm/insurance-applications/${editApp.id}`, editData);
+      setEditApp(null);
+      fetchApplications();
+      fetchReports();
+    } catch (err) {
+      alert(err.response?.data?.message || 'Failed to update policy details');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // Mobile and PAN are masked by the server and again here
+  const handleExport = async () => {
+    setBusy(true);
+    try {
+      const res = await api.get('/crm/insurance-applications', {
+        params: { insurance_type_slug: activeInsuranceType, status: statusFilter, search: search.trim(), export: 'true' }
+      });
+      const rows = res.data?.data || [];
+      if (rows.length === 0) return alert('No insurance applications to export.');
+      const csv = [EXPORT_COLUMNS.map(([title]) => csvCell(title)), ...rows.map(row => EXPORT_COLUMNS.map(([, get]) => csvCell(get(row))))].map(r => r.join(',')).join('\n');
+      const url = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' }));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `${activeInsuranceType}_export_${new Date().toISOString().split('T')[0]}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      alert(err.response?.data?.message || 'Failed to export insurance applications');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const policyTypeSelect = (value, onChange) => (
+    <select value={value} onChange={(e) => onChange(e.target.value)} style={{ ...S.input, height: '42px' }}>
+      <option value="">Select</option>
+      {POLICY_TYPES.map(type => <option key={type} value={type}>{type}</option>)}
+    </select>
+  );
+  const policyInputs = (data, onChange) => [
+    ['policy_tenure', 'Policy Tenure', 'text'], ['policy_number', 'Policy Number', 'text'],
+    ['policy_start_date', 'Policy Start Date', 'date'], ['policy_end_date', 'Policy End Date', 'date']
+  ].map(([key, label, type]) => (
+    <div key={key}>
+      <label style={S.label}>{label}</label>
+      <input
+        type={type}
+        maxLength={100}
+        list={key === 'policy_tenure' ? 'insurance-tenures' : undefined}
+        value={data[key]}
+        onChange={(e) => onChange(key, e.target.value)}
+        style={{ ...S.input, height: '42px' }}
+      />
+    </div>
+  ));
+
   const currentInsuranceMeta = INSURANCE_TYPES.find(i => i.slug === activeInsuranceType) || INSURANCE_TYPES[0];
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+      <datalist id="insurance-tenures">{POLICY_TENURES.map(tenure => <option key={tenure} value={tenure} />)}</datalist>
       
       {/* HEADER & INSURANCE TYPE SELECTOR */}
       <div style={{
@@ -238,14 +312,10 @@ export default function ManageAdminInsurance() {
               />
             </div>
             <div>
-              <label style={S.label}>Policy Sub-Type</label>
-              <input
-                type="text"
-                value={formData.policy_type}
-                onChange={(e) => setFormData({ ...formData, policy_type: e.target.value })}
-                style={{ ...S.input, height: '42px' }}
-              />
+              <label style={S.label}>Policy Type</label>
+              {policyTypeSelect(formData.policy_type, (value) => setFormData({ ...formData, policy_type: value }))}
             </div>
+            {policyInputs(formData, (key, value) => setFormData({ ...formData, [key]: value }))}
             <div>
               <label style={S.label}>Sum Insured (₹)</label>
               <input
@@ -326,6 +396,15 @@ export default function ManageAdminInsurance() {
               <option value="approved">Approved</option>
               <option value="rejected">Rejected</option>
             </select>
+            {canExport && <button
+              type="button"
+              onClick={handleExport}
+              disabled={busy}
+              title="Mobile and PAN are masked in the export"
+              style={{ padding: '0 16px', height: '40px', background: C.card, color: C.text, border: `1px solid ${C.border}`, borderRadius: '10px', fontWeight: 800, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}
+            >
+              <MdFileDownload size={18} /> Export CSV
+            </button>}
           </div>
 
           <div style={{ background: C.card, borderRadius: '20px', border: `1px solid ${C.border}`, overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
@@ -334,7 +413,8 @@ export default function ManageAdminInsurance() {
                 <tr style={{ background: isDark ? C.bgSecondary : '#F8FAFC', borderBottom: `1px solid ${C.border}` }}>
                   <th style={{ padding: '14px 16px', fontWeight: 800 }}>Applicant</th>
                   <th style={{ padding: '14px 16px', fontWeight: 800 }}>Mobile</th>
-                  <th style={{ padding: '14px 16px', fontWeight: 800 }}>Sum Insured</th>
+                  <th style={{ padding: '14px 16px', fontWeight: 800 }}>Policy</th>
+                  <th style={{ padding: '14px 16px', fontWeight: 800 }}>Sum Assured</th>
                   <th style={{ padding: '14px 16px', fontWeight: 800 }}>Premium</th>
                   <th style={{ padding: '14px 16px', fontWeight: 800 }}>Status</th>
                   <th style={{ padding: '14px 16px', fontWeight: 800, textAlign: 'right' }}>Actions</th>
@@ -342,14 +422,21 @@ export default function ManageAdminInsurance() {
               </thead>
               <tbody>
                 {loading ? (
-                  <tr><td colSpan={6} style={{ padding: '30px', textAlign: 'center', color: C.textMid }}>Loading applications...</td></tr>
+                  <tr><td colSpan={7} style={{ padding: '30px', textAlign: 'center', color: C.textMid }}>Loading applications...</td></tr>
                 ) : applications.length === 0 ? (
-                  <tr><td colSpan={6} style={{ padding: '30px', textAlign: 'center', color: C.textMid }}>No {currentInsuranceMeta.title} applications found.</td></tr>
+                  <tr><td colSpan={7} style={{ padding: '30px', textAlign: 'center', color: C.textMid }}>No {currentInsuranceMeta.title} applications found.</td></tr>
                 ) : (
                   applications.map(app => (
                     <tr key={app.id} style={{ borderBottom: `1px solid ${C.border}` }}>
-                      <td style={{ padding: '14px 16px', fontWeight: 800 }}>{app.customer_name}</td>
+                      <td style={{ padding: '14px 16px', fontWeight: 800 }}>
+                        {app.customer_name}
+                        {app.app_number && <div style={{ fontSize: '11.5px', color: C.textMid }}>#{app.app_number}</div>}
+                      </td>
                       <td style={{ padding: '14px 16px' }}>{app.mobile}</td>
+                      <td style={{ padding: '14px 16px' }}>
+                        {app.policy_type || '—'}{app.policy_tenure ? ` · ${app.policy_tenure}` : ''}
+                        {app.policy_number && <div style={{ fontSize: '11.5px', color: C.textMid }}>{app.policy_number}</div>}
+                      </td>
                       <td style={{ padding: '14px 16px', fontWeight: 800 }}>
                         ₹{parseFloat(app.sum_insured || 0).toLocaleString('en-IN')}
                       </td>
@@ -367,6 +454,18 @@ export default function ManageAdminInsurance() {
                       </td>
                       <td style={{ padding: '14px 16px', textAlign: 'right' }}>
                         <button
+                          onClick={() => openEdit(app)}
+                          title="Edit policy details"
+                          style={{ background: '#F59E0B20', color: '#D97706', border: 'none', borderRadius: '8px', padding: '6px 10px', cursor: 'pointer', marginRight: '6px', verticalAlign: 'middle' }}
+                        >
+                          <MdEdit size={15} />
+                        </button>
+                        {/* The status of a linked record is changed in Applications */}
+                        {app.application_id ? (
+                          <span style={{ fontSize: '11.5px', color: C.textMid }}>Status: see Applications</span>
+                        ) : (
+                        <>
+                        <button
                           onClick={() => handleUpdateStatus(app.id, 'approved')}
                           style={{ background: '#10B98120', color: '#10B981', border: 'none', borderRadius: '8px', padding: '6px 12px', fontWeight: 800, cursor: 'pointer', marginRight: '6px' }}
                         >
@@ -378,6 +477,8 @@ export default function ManageAdminInsurance() {
                         >
                           Reject
                         </button>
+                        </>
+                        )}
                       </td>
                     </tr>
                   ))
@@ -386,6 +487,31 @@ export default function ManageAdminInsurance() {
             </table>
           </div>
 
+        </div>
+      )}
+
+      {editApp && (
+        <div style={{ position: 'fixed', inset: 0, zIndex: 9999, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }}>
+          <form onSubmit={handleSavePolicy} style={{ background: C.card, borderRadius: '20px', padding: '24px', width: '100%', maxWidth: '640px', maxHeight: '90vh', overflowY: 'auto', border: `1px solid ${C.border}` }}>
+            <h3 style={{ fontSize: '16px', fontWeight: 800, color: C.text, margin: '0 0 16px' }}>Policy Details – {editApp.customer_name}</h3>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '14px' }}>
+              <div>
+                <label style={S.label}>Policy Type</label>
+                {policyTypeSelect(editData.policy_type, (value) => setEditData({ ...editData, policy_type: value }))}
+              </div>
+              {policyInputs(editData, (key, value) => setEditData({ ...editData, [key]: value }))}
+              {[['sum_insured', 'Sum Assured (₹)', 'number'], ['premium_amount', 'Annual Premium Amount (₹)', 'number'], ['nominee_name', 'Nominee Name', 'text'], ['remarks', 'Remarks', 'text']].map(([key, label, type]) => (
+                <div key={key}>
+                  <label style={S.label}>{label}</label>
+                  <input type={type} min={0} step="any" value={editData[key]} onChange={(e) => setEditData({ ...editData, [key]: e.target.value })} style={{ ...S.input, height: '42px' }} />
+                </div>
+              ))}
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '18px' }}>
+              <button type="button" onClick={() => setEditApp(null)} style={{ ...S.btn('outline'), padding: '10px 18px', cursor: 'pointer' }}>Cancel</button>
+              <button type="submit" disabled={busy} style={{ padding: '10px 22px', borderRadius: '10px', border: 'none', background: '#F59E0B', color: '#FFF', fontWeight: 800, cursor: 'pointer' }}>{busy ? 'Saving...' : 'Save'}</button>
+            </div>
+          </form>
         </div>
       )}
 

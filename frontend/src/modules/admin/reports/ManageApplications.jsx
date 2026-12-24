@@ -11,6 +11,7 @@ import {
 } from 'react-icons/md';
 import { FaFileAlt, FaSlidersH } from 'react-icons/fa';
 import AdminDocumentVerificationModal from './AdminDocumentVerificationModal';
+import { isInsurance } from '../../../utils/insuranceConfig';
 import AssignSalesExecutiveModal from './AssignSalesExecutiveModal';
 import ExportApplicationsModal from '../../../components/Admin/ExportApplicationsModal';
 import BulkApplicationUploadModal from '../../../components/Admin/BulkApplicationUploadModal';
@@ -1616,13 +1617,13 @@ export default function ManageApplications() {
                               >
                                 <FileEdit size={12} /> Remark Form
                               </button>
-                              <button
+                              {!isInsurance(app) && <button
                                 onClick={() => setAssignModalApp(app)}
                                 style={{ background: "#8b5cf615", border: "1px solid #8b5cf640", color: "#8b5cf6", padding: "6px 10px", borderRadius: "6px", fontSize: "11.5px", fontWeight: 700, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "4px" }}
                                 title="Assign this application to another Administrative Sales Executive"
                               >
                                 <UserPlus size={12} /> Assign
-                              </button>
+                              </button>}
                             </>
                           ) : (
                             <>

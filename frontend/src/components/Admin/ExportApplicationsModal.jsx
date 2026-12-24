@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useTheme } from '../../contexts/ThemeContext';
+import { isInsurance } from '../../utils/insuranceConfig';
 import { useAuthStore } from '../../app/store/authStore';
 import { Download, Calendar, Filter, X, Check, FileText, Clock, History, CalendarDays, BarChart2, Edit3, Globe } from 'lucide-react';
 import api from '../../services/api';
@@ -49,22 +50,23 @@ export default function ExportApplicationsModal({ isOpen, onClose, defaultApplic
   // Same KYC Operator check as ManageApplications.jsx
   const isKycOperatorUser = ['KYC OPERATOR', 'KYC_OPERATOR'].includes(userDesignation) || ['KYC OPERATOR', 'KYC_OPERATOR'].includes(userRole);
   // Privacy: exports mask mobile & PAN to last 4 digits for all roles EXCEPT SUPER_ADMIN panel
+  // (insurance rows are masked for every role)
   const isSuperAdminExport = ['SUPER_ADMIN', 'SUPERADMIN'].includes(userRole) ||
     (typeof window !== 'undefined' && window.location.pathname.startsWith('/super-admin'));
 
-  const maskMobileLast4 = (mobile) => {
-    if (isSuperAdminExport) return mobile ? String(mobile).trim() : 'N/A';
+  const maskMobileLast4 = (mobile, row) => {
+    if (isSuperAdminExport && !isInsurance(row)) return mobile ? String(mobile).trim() : 'N/A';
     if (!mobile) return 'N/A';
     const digits = String(mobile).replace(/\D/g, '');
     if (!digits) return 'N/A';
     return digits.length >= 4 ? `XXXXXX${digits.slice(-4)}` : `XXXXXX${digits}`;
   };
 
-  const maskPanLast4 = (pan) => {
+  const maskPanLast4 = (pan, row) => {
     if (!pan || String(pan).trim() === '' || String(pan).toUpperCase() === 'N/A' || String(pan).toUpperCase() === 'NA') return 'NA';
     const cleanPan = String(pan).trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (!cleanPan) return 'NA';
-    if (isSuperAdminExport) return cleanPan;
+    if (isSuperAdminExport && !isInsurance(row)) return cleanPan;
     return cleanPan.length >= 4 ? `XXXXXX${cleanPan.slice(-4)}` : `XXXX${cleanPan}`;
   };
 
@@ -564,10 +566,10 @@ export default function ExportApplicationsModal({ isOpen, onClose, defaultApplic
       const colDefs = [
         { header: 'Application No', getVal: a => a.app_number || a.application_no || a.id || '' },
         { header: 'Customer Name', getVal: a => a.customer_name || a.full_name || 'N/A' },
-        { header: 'Mobile Number', getVal: a => maskMobileLast4(a.customer_mobile || a.mobile || a.phone || '')
+        { header: 'Mobile Number', getVal: a => maskMobileLast4(a.customer_mobile || a.mobile || a.phone || '', a)
         },
         { header: 'Email', getVal: a => a.customer_email || a.email || 'N/A' },
-        { header: 'PAN Number', getVal: a => maskPanLast4(a.pan_number || a.pan || '')
+        { header: 'PAN Number', getVal: a => maskPanLast4(a.pan_number || a.pan || '', a)
         },
         { header: 'City', getVal: a => a.city || 'N/A' },
         { header: 'State', getVal: a => a.state || 'N/A' },
@@ -708,10 +710,10 @@ export default function ExportApplicationsModal({ isOpen, onClose, defaultApplic
       const HDFC_COL_DEFS = [
         { header: 'Application no', getVal: a => a.app_number || a.application_no || a.id || '' },
         { header: 'Customer name', getVal: a => a.customer_name || a.full_name || a.pan_name || 'N/A' },
-        { header: 'Mobile number', getVal: a => maskMobileLast4(a.customer_mobile || a.mobile || a.phone || a.aadhaar_linked_mobile || '')
+        { header: 'Mobile number', getVal: a => maskMobileLast4(a.customer_mobile || a.mobile || a.phone || a.aadhaar_linked_mobile || '', a)
         },
         { header: 'Email ID', getVal: a => a.customer_email || a.email || a.personal_email || 'N/A' },
-        { header: 'Pan no', getVal: a => maskPanLast4(a.pan_number || a.pan || '')
+        { header: 'Pan no', getVal: a => maskPanLast4(a.pan_number || a.pan || '', a)
         },
         { header: 'City', getVal: a => a.city || a.physical_details?.city || 'N/A' },
         { header: 'State', getVal: a => a.state || a.physical_details?.state || 'N/A' },

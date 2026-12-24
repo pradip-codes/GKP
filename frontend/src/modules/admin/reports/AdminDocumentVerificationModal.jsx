@@ -19,6 +19,8 @@ import {
 import HdfcBankDumpDetails from '../../../components/Admin/HdfcBankDumpDetails';
 import SbiBankDumpDetails from '../../../components/Admin/SbiBankDumpDetails';
 import AxisBankDumpDetails from '../../../components/Admin/AxisBankDumpDetails';
+import InsuranceVerificationModal from './InsuranceVerificationModal';
+import { isInsurance } from '../../../utils/insuranceConfig';
 
 export const PAN_CHECK_REMARK_OPTIONS = [
   { code: 'PAN OK', label: 'PAN OK - OK (Immediate)' },
@@ -5412,4 +5414,12 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
   );
 };
 
-export default AdminDocumentVerificationModal;
+// Insurance applications have their own remark form; all others open the form above
+const ApplicationVerificationModal = (props) => {
+  const application = props.application || props.app;
+  return isInsurance(application)
+    ? <InsuranceVerificationModal application={application} onClose={props.onClose} onRefresh={props.onRefresh} />
+    : <AdminDocumentVerificationModal {...props} />;
+};
+
+export default ApplicationVerificationModal;
