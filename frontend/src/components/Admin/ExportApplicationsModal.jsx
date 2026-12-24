@@ -924,7 +924,15 @@ export default function ExportApplicationsModal({ isOpen, onClose, defaultApplic
         resolveIsHdfc(bankFilter) ||
         (selectedBankIds.length === 0 && filtered.length > 0 && checkIsAllHdfcApplications(filtered)));
 
-      const activeColDefs = isFinalHdfcDump
+      // Card Activation Operator only: no bank dump columns, plus the two fields this role works with
+      const CARD_ACTIVATION_COL_DEFS = [
+        { header: 'Card Activation Stage', getVal: a => pickCleanDumpVal(a.card_activation_stage, a.physical_details?.card_activation_stage) },
+        { header: 'Calling Remark', getVal: a => pickCleanDumpVal(a.calling_stage_remark, a.physical_details?.calling_stage_remark) }
+      ];
+
+      const activeColDefs = isCardActivationOperator
+        ? [...HDFC_COL_DEFS, ...CARD_ACTIVATION_COL_DEFS]
+        : isFinalHdfcDump
         ? (includeBankDumpCols ? [...HDFC_COL_DEFS, ...HDFC_BANK_DUMP_COL_DEFS] : HDFC_COL_DEFS)
         : (selectedBankIds.length > 0 ? buildBankWiseColDefs(selectedBankObjs) : colDefs);
       const datePart = period === 'all' ? 'all_time' : (period === 'custom' ? `${fromDate}_to_${toDate}` : period);
@@ -1091,7 +1099,7 @@ export default function ExportApplicationsModal({ isOpen, onClose, defaultApplic
               <span>Select Bank(s)</span>
               {isHdfcSelected && !isMultiBank ? (
                 <span style={{ color: '#2563eb', fontSize: '11px', fontWeight: 900, textTransform: 'none', background: '#dbeafe', padding: '2px 8px', borderRadius: '6px' }}>
-                  HDFC 33-Column Dump
+                  {isCardActivationOperator ? 'Card Activation · 36 Columns' : 'HDFC 33-Column Dump'}
                 </span>
               ) : selectedBankIds.length > 0 ? (
                 <span style={{ color: C.primary, fontSize: '11px', fontWeight: 900, textTransform: 'none', background: `${C.primary}15`, padding: '2px 8px', borderRadius: '6px' }}>
@@ -1143,7 +1151,7 @@ export default function ExportApplicationsModal({ isOpen, onClose, defaultApplic
           </div>
 
           {/* HDFC dump: optionally append the bank dump fields shown in "Form 2: Remark" */}
-          {isHdfcSelected && !isMultiBank && (
+          {isHdfcSelected && !isMultiBank && !isCardActivationOperator && (
             <label style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '12.5px', fontWeight: 700, color: C.text, cursor: 'pointer' }}>
               <input
                 type="checkbox"
@@ -1194,6 +1202,8 @@ export default function ExportApplicationsModal({ isOpen, onClose, defaultApplic
               <Download size={16} /> {
                 exporting
                   ? 'Generating CSV...'
+                  : isCardActivationOperator
+                    ? 'Download Card Activation CSV (36 Cols)'
                   : isMultiBank
                     ? `Download ${selectedBankIds.length} Banks CSV`
                   : isHdfcSelected

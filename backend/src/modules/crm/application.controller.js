@@ -5050,6 +5050,13 @@ const exportApplicationsCSV = async (req, res, next) => {
     }
 
     const isCardActivationExportUser = ['CARD ACTIVATION', 'CARD_ACTIVATION', 'CARD ACTIVATION OPERATOR', 'CARD_ACTIVATION_OPERATOR'].includes(userRole) || ['CARD ACTIVATION', 'CARD_ACTIVATION', 'CARD ACTIVATION OPERATOR', 'CARD_ACTIVATION_OPERATOR'].includes(userDesignation);
+    // Extra CSV columns, added to the query for this role only
+    const cardActivationAppSQL = isCardActivationExportUser ? `,
+          COALESCE(NULLIF(to_jsonb(a)->>'card_activation_stage', ''), NULLIF(to_jsonb(pad)->>'card_activation_stage', '')) as card_activation_stage,
+          COALESCE(NULLIF(to_jsonb(a)->>'calling_stage_remark', ''), NULLIF(to_jsonb(pad)->>'calling_stage_remark', '')) as calling_stage_remark` : '';
+    const cardActivationLeadSQL = isCardActivationExportUser ? `,
+          NULL::text as card_activation_stage,
+          NULL::text as calling_stage_remark` : '';
     if (isCardActivationExportUser && userId) {
       // Same queue as the Card Activation panel: HDFC, Final Card Approve approved, Card Activation Status V+ Active / Inactive / #N/A
       const cardActivationStatusExistsSQL = `EXISTS (
@@ -5183,7 +5190,7 @@ const exportApplicationsCSV = async (req, res, next) => {
           a.employee_id,
           -- CURRENT STAGE (HDFC dump current_stage, else Final form in_process_stage), letters/digits only.
           -- Filter key for the KYC Operator export; not a CSV column.
-          regexp_replace(LOWER(TRIM(COALESCE(NULLIF(to_jsonb(a)->>'current_stage', ''), NULLIF(to_jsonb(a)->>'in_process_stage', ''), NULLIF(to_jsonb(pad)->>'in_process_stage', ''), ''))), '[^a-z0-9]', '', 'g') as kyc_current_stage_key${curableAppIdSQL}${kycOpenLinkAppSQL}
+          regexp_replace(LOWER(TRIM(COALESCE(NULLIF(to_jsonb(a)->>'current_stage', ''), NULLIF(to_jsonb(a)->>'in_process_stage', ''), NULLIF(to_jsonb(pad)->>'in_process_stage', ''), ''))), '[^a-z0-9]', '', 'g') as kyc_current_stage_key${curableAppIdSQL}${kycOpenLinkAppSQL}${cardActivationAppSQL}
         FROM applications a
         LEFT JOIN leads l ON l.id = a.lead_id
         LEFT JOIN customers c ON c.id = a.customer_id
@@ -5255,7 +5262,7 @@ const exportApplicationsCSV = async (req, res, next) => {
           l.partner_id,
           COALESCE(l.created_by, c.created_by) as submitted_by,
           NULL::uuid as employee_id,
-          NULL::text as kyc_current_stage_key${curableLeadIdSQL}${kycOpenLinkLeadSQL}
+          NULL::text as kyc_current_stage_key${curableLeadIdSQL}${kycOpenLinkLeadSQL}${cardActivationLeadSQL}
         FROM leads l
         LEFT JOIN customers c ON c.id = l.customer_id OR (l.customer_id IS NULL AND c.mobile = l.mobile)
         LEFT JOIN products p ON p.id = l.product_id
@@ -5398,6 +5405,7 @@ const exportApplicationsCSV = async (req, res, next) => {
         'Created date',
         'VKYC Calling Remark'
       ];
+      if (isCardActivationExportUser) hdfcHeaders.push('Card Activation Stage', 'Calling Remark');
 
       const formatCsvField = (val) => {
         if (val === null || val === undefined) return '""';
@@ -5467,6 +5475,9 @@ const exportApplicationsCSV = async (req, res, next) => {
           formatCsvField(row.created_at ? new Date(row.created_at).toLocaleDateString('en-IN') : 'N/A'),
           formatCsvField(cleanDumpVal(row.vkyc_calling_remark))
         ];
+        if (isCardActivationExportUser) {
+          rowValues.push(formatCsvField(cleanDumpVal(row.card_activation_stage)), formatCsvField(cleanDumpVal(row.calling_stage_remark)));
+        }
         hdfcLines.push(rowValues.join(','));
       }
 
@@ -6625,6 +6636,7 @@ const updateApplicationDetails = async (req, res, next) => {
     const effectiveVkycCallingRemark = pickBodyStr(['vkyc_calling_remark']);
 
     if (effectiveCardActivationStage !== undefined || effectiveCallingStageRemark !== undefined || effectiveInProcessStage !== undefined || effectiveVkycCallingRemark !== undefined) {
+      let extraStagesSaved = true;
       const saveExtraStages = async () => {
         await client.query(`
           UPDATE applications SET
@@ -6658,11 +6670,18 @@ const updateApplicationDetails = async (req, res, next) => {
             await client.query('RELEASE SAVEPOINT extra_stages_ddl_sp');
           } catch (ddlRetryErr) {
             await client.query('ROLLBACK TO SAVEPOINT extra_stages_ddl_sp').catch(() => {});
+            extraStagesSaved = false;
             logger.warn('Failed to persist card_activation_stage / calling_stage_remark / in_process_stage / vkyc_calling_remark:', ddlRetryErr.message);
           }
         } else {
+          extraStagesSaved = false;
           logger.warn('Failed to persist card_activation_stage / calling_stage_remark / in_process_stage / vkyc_calling_remark:', extraStageErr.message);
         }
+      }
+      // Never tell the Card Activation Operator that a remark was saved when it was not
+      if (!extraStagesSaved && isCardActivationUserLocal && effectiveCallingStageRemark !== undefined) {
+        await client.query('ROLLBACK');
+        return error(res, 'Calling Stage Remark could not be saved. Please try again.', 500);
       }
     }
 
@@ -6752,7 +6771,9 @@ const updateApplicationDetails = async (req, res, next) => {
     const isAppFileNo = appFileGenVal && appFileGenVal.toLowerCase() === 'no';
     const finalTargetStatus = status || targetStatus || app.status;
 
-    if ((isAppFileYes || ['approved', 'super_admin_approved'].includes(String(finalTargetStatus).toLowerCase())) && app.commission_amount > 0 && app.partner_id) {
+    if (isCardActivationUserLocal) {
+      // This role cannot change the status (checked above), so its saves never touch commission or incentive
+    } else if ((isAppFileYes || ['approved', 'super_admin_approved'].includes(String(finalTargetStatus).toLowerCase())) && app.commission_amount > 0 && app.partner_id) {
       if (app.commission_status !== 'approved') {
         try {
           await client.query('SAVEPOINT comm_sp');
@@ -6784,7 +6805,7 @@ const updateApplicationDetails = async (req, res, next) => {
 
     try {
       await client.query('SAVEPOINT inc_sp');
-      await syncEmployeeIncentiveLifecycle(client, updatedApp, appFileGenVal, finalTargetStatus);
+      if (!isCardActivationUserLocal) await syncEmployeeIncentiveLifecycle(client, updatedApp, appFileGenVal, finalTargetStatus);
       await client.query('RELEASE SAVEPOINT inc_sp');
     } catch (incErr) {
       await client.query('ROLLBACK TO SAVEPOINT inc_sp').catch(err => logger.warn('Silent catch warning:', err.message));

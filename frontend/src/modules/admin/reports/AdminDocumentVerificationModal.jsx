@@ -676,6 +676,8 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
     categoryStr.includes('loc/eoc') ||
     /\bloc\b/.test(categoryStr)
   );
+  // Card Activation works on approved (locked) applications: only the Calling Stage Remark, on the HDFC form that shows it, stays editable
+  const canEditCallingRemark = canEditRemark || (isCardActivationOperator && isHdfcBank && !isSbi && !isLocOrEoc && !isSmartEmi && !isLoanOnCreditCard);
 
   // Smart EMI States
   const [bankSmartEmiOffer, setBankSmartEmiOffer] = useState(sanitizeVal(application?.bank_smart_emi_offer) || sanitizeVal(application?.physical_details?.bank_smart_emi_offer) || '');
@@ -1122,7 +1124,7 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
         if (isCurableOperator) {
           payload.status = 'approved';
           Object.assign(payload, finalStatusPayload('Approved'));
-        } else if (isOpsOrAdmin && !['approved', 'rejected', 'sanctioned'].includes(String(currentStatus).toLowerCase())) {
+        } else if (isOpsOrAdmin && !isCardActivationOperator && !['approved', 'rejected', 'sanctioned'].includes(String(currentStatus).toLowerCase())) {
           payload.status = 'operational_verified';
         }
       } else if (formType === 'final') {
@@ -1262,6 +1264,11 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
           final_loan_disbursed: finalLoanDisbursed,
           final_loan_tenure: finalLoanTenure
         };
+      }
+
+      // Locked form: the Card Activation Operator may save the Calling Stage Remark and nothing else
+      if (isCardActivationOperator && formType === 'remark' && !canEditRemark) {
+        payload = { calling_stage_remark: callingStageRemark || '' };
       }
 
       const res = await api.put(`/applications/${application.id}/verification`, payload);
@@ -3220,11 +3227,11 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
                           <label style={{ fontSize: '12px', fontWeight: 800, color: '#334155', display: 'block', marginBottom: '6px', textTransform: 'uppercase' }}>8. CALLING STAGE REMARK</label>
                           <input
                             type="text"
-                            disabled={!canEditRemark}
+                            disabled={!canEditCallingRemark}
                             value={callingStageRemark}
                             onChange={(e) => setCallingStageRemark(e.target.value)}
                             placeholder="Enter calling stage remark..."
-                            style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px', fontWeight: 600, background: !canEditRemark ? '#f8fafc' : '#fff' }}
+                            style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px', fontWeight: 600, background: !canEditCallingRemark ? '#f8fafc' : '#fff' }}
                           />
                         </div>
                       )}
@@ -4018,7 +4025,7 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
                   zIndex: 20,
                   boxShadow: '0 -6px 16px rgba(0,0,0,0.06)'
                 }}>
-                  {canEditRemark ? (
+                  {canEditCallingRemark ? (
                     <button
                       type="button"
                       onClick={() => handleSaveDetails('remark')}
