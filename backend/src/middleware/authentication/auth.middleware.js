@@ -10,6 +10,9 @@ const { unauthorized, forbidden } = require('../../utils/response/response');
 const logger = require('../../config/logger');
 
 const { JWT_SECRET } = require('../../config/jwt.js');
+const {
+  PENDING_PARTNER_CODE, PENDING_PARTNER_MESSAGE, isPendingPartner, isAllowedForPendingPartner
+} = require('./pendingPartner.js');
 
 // ── Core: verify token ───────────────────────────────────────────────────
 const authenticate = async (req, res, next) => {
@@ -54,6 +57,11 @@ const syncUser = async (req, res, next) => {
     if (user.is_active === false || user.status === 'inactive') return forbidden(res, 'Account deactivated. Contact administrator.');
     if (user.status === 'suspended') return forbidden(res, 'Account suspended. Contact support.');
     if (user.status === 'blocked') return forbidden(res, 'Account blocked. Contact support.');
+
+    // Registered but not yet activated: limited access only
+    if (isPendingPartner(user) && !isAllowedForPendingPartner(req.method, req.originalUrl)) {
+      return res.status(403).json({ success: false, code: PENDING_PARTNER_CODE, message: PENDING_PARTNER_MESSAGE });
+    }
 
     // Update last_active_at timestamp (throttled to once per 30 seconds)
     if (!user.last_active_at || (Date.now() - new Date(user.last_active_at).getTime() > 30000)) {

@@ -6,6 +6,7 @@ const logger = require('../config/logger');
 const JWT_SECRET = process.env.JWT_SECRET;
 const { query } = require('../config/database');
 const { initValkeyClients } = require('../config/redis');
+const { isPendingPartner, PENDING_PARTNER_MESSAGE } = require('../middleware/authentication/pendingPartner.js');
 
 const HOSTNAME = os.hostname();
 const INSTANCE_ID = process.env.EC2_INSTANCE_ID || process.env.HOSTNAME || HOSTNAME;
@@ -130,6 +131,21 @@ async function init(io) {
       if (!recipient_id) {
         if (typeof ack === 'function') ack({ success: false, reason: 'RECIPIENT_ID_MISSING' });
         return socket.emit('call:error', { message: 'Recipient ID is required.' });
+      }
+
+      // Partners who are not activated yet cannot place calls
+      if (String(socket.user?.role || '').toUpperCase() === 'PARTNER') {
+        let allowed = false;
+        try {
+          const { rows: [caller] } = await query('SELECT role, status FROM users WHERE id = $1', [userId]);
+          allowed = Boolean(caller) && !isPendingPartner(caller);
+        } catch (err) {
+          logger.warn(`[CALL SIGNAL] Could not check caller status: ${err.message}`);
+        }
+        if (!allowed) {
+          if (typeof ack === 'function') ack({ success: false, reason: 'NOT_ALLOWED' });
+          return socket.emit('call:error', { message: PENDING_PARTNER_MESSAGE });
+        }
       }
 
       // Resolve canonical user ID

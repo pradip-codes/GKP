@@ -28,6 +28,8 @@ async function ensureAccountStatusSchema() {
   return schemaPromise;
 }
 
+const { isPendingPartner } = require('../../middleware/authentication/pendingPartner.js');
+
 /**
  * Derive high-level account status badge key:
  * - 'scheduled'
@@ -46,6 +48,9 @@ function determineAccountStatus(user) {
   if (user.is_active === false || ['inactive', 'suspended', 'blocked'].includes(String(user.status || '').toLowerCase())) {
     return 'inactive';
   }
+
+  // A newly registered partner still has to be activated by the team.
+  if (isPendingPartner(user)) return 'inactive';
 
   return 'active';
 }

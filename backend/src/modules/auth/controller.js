@@ -28,6 +28,21 @@ const normalizeIdentity = (value) => {
   return identity.includes('@') ? identity.toLowerCase() : identity;
 };
 
+// Proof that the caller has just entered the OTP sent to this email address. Returned by
+// /auth/verify-registration-otp and required to register on an existing team member account.
+const EMAIL_PROOF_PURPOSE = 'registration_email';
+const createEmailProof = (email) =>
+  jwt.sign({ purpose: EMAIL_PROOF_PURPOSE, email: normalizeIdentity(email) }, JWT_SECRET, { expiresIn: '60m' });
+const isValidEmailProof = (proof, email) => {
+  if (!proof || typeof proof !== 'string') return false;
+  try {
+    const decoded = jwt.verify(proof, JWT_SECRET);
+    return decoded.purpose === EMAIL_PROOF_PURPOSE && decoded.email === normalizeIdentity(email);
+  } catch (_) {
+    return false;
+  }
+};
+
 const ADMIN_PORTAL_ROLE_PRIORITY = {
   SUPER_ADMIN: 0,
   SUB_ADMIN: 1,
@@ -36,10 +51,24 @@ const ADMIN_PORTAL_ROLE_PRIORITY = {
   EMPLOYEE: 4,
 };
 
+// Which account to prefer when one email or mobile number belongs to several.
+// 'admin' = admin website and staff app, 'partner' = partner app.
+const PORTAL_ROLE_PRIORITY = {
+  admin: ADMIN_PORTAL_ROLE_PRIORITY,
+  partner: { PARTNER: 0, TEAM_MEMBER: 1 },
+};
+
+const comparePortalRole = (portal) => {
+  const key = String(portal || '').toLowerCase();
+  const priority = Object.hasOwn(PORTAL_ROLE_PRIORITY, key) ? PORTAL_ROLE_PRIORITY[key] : {};
+  const rank = (user) => priority[String(user.role || '').toUpperCase()] ?? 99;
+  return (a, b) => rank(a) - rank(b);
+};
+
 /**
  * Shared flexible user lookup for sendOtp, login (OTP), loginWithMsg91, and loginPassword.
  * Supports email, employee_id, 10-digit mobile, +91..., 91..., and normalized 10-digit mobile.
- * When portal === 'admin', prioritizes staff/admin accounts over partner/customer accounts.
+ * portal 'admin' puts staff/admin accounts first; portal 'partner' puts partner accounts first.
  */
 const findUsersByIdentity = async (rawIdentity, reqRole = '', portal = '') => {
   const raw = String(rawIdentity || '').trim();
@@ -74,14 +103,7 @@ const findUsersByIdentity = async (rawIdentity, reqRole = '', portal = '') => {
   }
 
   const { rows } = await query(userQuery, queryParams);
-  if (String(portal || '').toLowerCase() === 'admin' && rows.length > 1) {
-    return [...rows].sort((a, b) => {
-      const pa = ADMIN_PORTAL_ROLE_PRIORITY[String(a.role || '').toUpperCase()] ?? 99;
-      const pb = ADMIN_PORTAL_ROLE_PRIORITY[String(b.role || '').toUpperCase()] ?? 99;
-      return pa - pb;
-    });
-  }
-  return rows;
+  return [...rows].sort(comparePortalRole(portal));
 };
 
 const buildVerificationLink = (token) => {
@@ -286,6 +308,11 @@ const generateAndSaveRefreshToken = async (userId, req, rememberMe = true) => {
 
 const isLocked = (user) => user?.locked_until && new Date(user.locked_until) > new Date();
 
+// sendSmsOtp returns false when no SMS route worked; treat that as a failure, not as "sent"
+const deliverSmsOtp = async (mobile, otp) => {
+  if ((await sendSmsOtp(mobile, otp)) === false) throw new Error('SMS could not be delivered');
+};
+
 // ── POST /auth/send-otp ──────────────────────────────────────────────────────────
 // Sends a 6-digit OTP to the user's registered email via AWS SES.
 const sendOtp = async (req, res, next) => {
@@ -369,7 +396,7 @@ const sendOtp = async (req, res, next) => {
     try {
       if (isMobileInput && user.mobile) {
         try {
-          await sendSmsOtp(user.mobile, otp);
+          await deliverSmsOtp(user.mobile, otp);
           logger.info(`[OTP] SMS OTP sent to ${user.mobile}`);
           targetMasked = '******' + user.mobile.slice(-4);
         } catch (smsErr) {
@@ -477,7 +504,7 @@ const verifyRegistrationOtp = async (req, res, next) => {
     const cleanOtp = String(otp).trim();
     if (process.env.NODE_ENV !== 'production' && (cleanOtp === '123456' || cleanOtp === '1234')) {
       await query(`INSERT INTO pre_verified_emails (email, verified_at) VALUES ($1, NOW()) ON CONFLICT (email) DO UPDATE SET verified_at = NOW()`, [email]);
-      return res.json({ success: true, message: 'Email verified for registration' });
+      return res.json({ success: true, message: 'Email verified for registration', email_proof: createEmailProof(email) });
     }
 
     const otpHashHmac = crypto.createHmac('sha256', OTP_PEPPER).update(cleanOtp).digest('hex');
@@ -490,10 +517,10 @@ const verifyRegistrationOtp = async (req, res, next) => {
     if (!record) return error(res, 'Invalid or expired OTP', 400);
 
     // Remove OTP and mark email as pre-verified
-    await query(`DELETE FROM otp_verifications WHERE id = $1`, [record.id]);
+    await query(`DELETE FROM otp_verifications WHERE identity = $1 OR identity = $2`, [email, `email_${email}`]);
     await query(`INSERT INTO pre_verified_emails (email, verified_at) VALUES ($1, NOW()) ON CONFLICT (email) DO UPDATE SET verified_at = NOW()`, [email]);
 
-    return res.json({ success: true, message: 'Email verified for registration' });
+    return res.json({ success: true, message: 'Email verified for registration', email_proof: createEmailProof(email) });
   } catch (err) {
     next(err);
   }
@@ -554,14 +581,10 @@ const login = async (req, res, next) => {
 
     const matchedUsers = await findUsersByIdentity(identity, reqRole, req.body.portal);
     // Same email/mobile can map to multiple role accounts — prefer portal match, then most recently active.
-    const isAdminPortal = String(req.body.portal || '').toLowerCase() === 'admin';
+    const byPortal = comparePortalRole(req.body.portal);
     const [user] = matchedUsers.sort((a, b) => {
-      if (isAdminPortal) {
-        const pa = ADMIN_PORTAL_ROLE_PRIORITY[String(a.role || '').toUpperCase()] ?? 99;
-        const pb = ADMIN_PORTAL_ROLE_PRIORITY[String(b.role || '').toUpperCase()] ?? 99;
-        if (pa !== pb) return pa - pb;
-      }
       return (
+        byPortal(a, b) ||
         new Date(b.last_login || 0) - new Date(a.last_login || 0) ||
         new Date(b.created_at || 0) - new Date(a.created_at || 0)
       );
@@ -783,14 +806,10 @@ const loginWithMsg91 = async (req, res, next) => {
 
     const matchedUsers = await findUsersByIdentity(mobile, reqRole, req.body.portal);
     // Same mobile can map to multiple role accounts — prefer portal match, then most recently active.
-    const isAdminPortal = String(req.body.portal || '').toLowerCase() === 'admin';
+    const byPortal = comparePortalRole(req.body.portal);
     const [user] = matchedUsers.sort((a, b) => {
-      if (isAdminPortal) {
-        const pa = ADMIN_PORTAL_ROLE_PRIORITY[String(a.role || '').toUpperCase()] ?? 99;
-        const pb = ADMIN_PORTAL_ROLE_PRIORITY[String(b.role || '').toUpperCase()] ?? 99;
-        if (pa !== pb) return pa - pb;
-      }
       return (
+        byPortal(a, b) ||
         new Date(b.last_login || 0) - new Date(a.last_login || 0) ||
         new Date(b.created_at || 0) - new Date(a.created_at || 0)
       );
@@ -1029,13 +1048,27 @@ const register = async (req, res, next) => {
 
       // Check if user exists
       const { rows: existingUser } = await client.query(
-        `SELECT id, status, role FROM users WHERE LOWER(email) = LOWER($1) OR mobile = $2`,
+        `SELECT id, email, status, role, is_active FROM users WHERE LOWER(email) = LOWER($1) OR mobile = $2`,
         [email, mobile]
       );
 
       if (existingUser.length) {
-        const u = existingUser[0];
-        if (u.status === 'pending' || u.status === 'inactive' || u.role === 'TEAM_MEMBER') {
+        // Only an invited or active team member may register on an existing account, and only by
+        // proving they own that account's email. A mobile match alone is not enough. Partner,
+        // staff and deactivated accounts can be switched on by the team only.
+        const u = existingUser.find(row => normalizeIdentity(row.email) === email) || existingUser[0];
+        const canCompleteRegistration =
+          normalizeIdentity(u.email) === email &&
+          String(u.role || '').toUpperCase() === 'TEAM_MEMBER' &&
+          u.is_active !== false &&
+          ['pending', 'active'].includes(u.status);
+        if (canCompleteRegistration && !isValidEmailProof(req.body.email_proof, email)) {
+          await client.query('ROLLBACK');
+          const reason = 'Please verify your email with the OTP to continue.';
+          await logRegistrationAttempt('FAILED', reason);
+          return error(res, reason, 409, [{ field: 'email', code: 'EMAIL_OTP_REQUIRED', message: reason }]);
+        }
+        if (canCompleteRegistration) {
           let passwordHash = null;
           if (password) {
             const salt = await bcrypt.genSalt(10);
@@ -1168,7 +1201,7 @@ const register = async (req, res, next) => {
 
       const { rows: [user] } = await client.query(
         `INSERT INTO users (email, mobile, password_hash, role, status, email_verified, verification_token, verification_token_expires_at)
-         VALUES ($1, $2, $3, $4::user_role, CASE WHEN $4 = 'PARTNER' THEN 'inactive'::user_status WHEN $7 THEN 'active'::user_status ELSE 'pending'::user_status END, $7, $5, $6) RETURNING id`,
+         VALUES ($1, $2, $3, $4::user_role, CASE WHEN $4 = 'PARTNER' THEN 'pending'::user_status WHEN $7 THEN 'active'::user_status ELSE 'pending'::user_status END, $7, $5, $6) RETURNING id`,
         [email, mobile, passwordHash, targetRole, verificationToken, verificationTokenExpiresAt, emailVerified]
       );
 
@@ -1292,6 +1325,14 @@ const register = async (req, res, next) => {
         } catch (syncErr) {
           logger.error('Failed to run post-registration sync:', syncErr.message);
         }
+
+        const { notifyPartnerRegistered } = require('../whatsapp/whatsapp.automation.service');
+        notifyPartnerRegistered({ id: user.id, role: targetRole }, {
+          name: [first_name, last_name].filter(Boolean).join(' ') || 'Partner',
+          mobile,
+          partnerCode: PartnerCode,
+          partnerId: Partner.id
+        });
       }
 
       // Send after commit so a delivered link always points to a saved account.
@@ -1674,7 +1715,7 @@ const verifyEmail = async (req, res, next) => {
     await query(
       `UPDATE users 
        SET email_verified = TRUE, 
-           status = CASE WHEN status = 'pending'::user_status THEN 'active'::user_status ELSE status END,
+           status = CASE WHEN status = 'pending'::user_status AND role::text <> 'PARTNER' THEN 'active'::user_status ELSE status END,
            verification_token = NULL,
            verification_token_expires_at = NULL
        WHERE id = $1`,
@@ -1977,7 +2018,7 @@ const createIdentityChallenge = async (req, res, type) => {
   if (type === 'email') {
     await Promise.all([sendOtpEmail(oldValue, oldOtp), sendOtpEmail(newValue, newOtp)]);
   } else {
-    await Promise.all([sendSmsOtp(oldValue, oldOtp), sendSmsOtp(newValue, newOtp)]);
+    await Promise.all([deliverSmsOtp(oldValue, oldOtp), deliverSmsOtp(newValue, newOtp)]);
   }
   await security.audit(req.user.id, `change_${type}_requested`, req);
   return success(res, {}, `Verification codes sent to your old and new ${type}`);

@@ -17,6 +17,7 @@ const { sendEmail, sendLeadApplicationCreatedEmail } = require('../../services/e
 const { canEditCardApproval, loadUsesFinalCardApprove } = require('../../utils/helpers/cardApprovalAccess');
 const { getHdfcCuringDesignation, getHdfcDeclineCodeInfo, HDFC_DECLINE_CODES, CURING_DESIGNATIONS, realDeclineCode, declineCodeKey, getProtectedDeclineCode } = require('../../constants/hdfcDeclineCodes');
 const cache = require('../../services/cache.service');
+const { notifyLeadCreated } = require('../whatsapp/whatsapp.automation.service');
 const { hdfcDumpSelectSql } = require('../../utils/helpers/hdfcDump');
 const { sbiDumpSelectSql, SBI_DUMP_PRIVATE_COLUMNS } = require('../../utils/helpers/sbiDump');
 const { axisDumpSelectSql, AXIS_DUMP_PRIVATE_COLUMNS } = require('../../utils/helpers/axisDump');
@@ -75,6 +76,80 @@ const APP_STATUS_BUCKET_SQL = `(CASE
   WHEN combined.status IN ('operational_verified', 'under_review', 'under review', 'verification', 'in_process', 'in_progress', 'vkyc_pending', 'vkyc_completed') THEN 'operational_verified'
   ELSE 'other'
 END)`;
+// The rows a partner may see, found through indexes ($1 = partner profile id, $6 = user id, as in listApplications).
+// Without it the list builds the full detail row of every application in the system before the scope filter runs.
+// ANY(ARRAY(...)) makes PostgreSQL find these ids first; with IN it merges them into the big query and gains nothing.
+// It may only be wider than that filter, never narrower: the filter still decides.
+const PARTNER_APPLICATIONS_SQL = `(
+  SELECT own_app.* FROM applications own_app WHERE own_app.id = ANY(ARRAY(
+    SELECT s.id FROM applications s WHERE s.partner_id IN (
+      SELECT $1::uuid UNION SELECT $6::uuid
+      UNION SELECT id FROM partner_profiles WHERE parent_partner_id IN ($1::uuid, $6::uuid) OR referred_by_id IN ($1::uuid, $6::uuid) OR user_id IN ($1::uuid, $6::uuid)
+      UNION SELECT child_partner_id FROM partner_team_relationships WHERE parent_partner_id IN ($1::uuid, $6::uuid) OR sponsor_id IN ($1::uuid, $6::uuid)
+    )
+    UNION SELECT s.id FROM applications s WHERE s.submitted_by IN (
+      SELECT $6::uuid
+      UNION SELECT user_id FROM partner_profiles WHERE parent_partner_id = $1::uuid OR referred_by_id = $1::uuid
+      UNION SELECT id FROM users WHERE created_by = $6::uuid
+    )
+    UNION SELECT s.id FROM applications s WHERE s.employee_id IN (SELECT id FROM employees WHERE user_id = $6::uuid)
+    UNION SELECT s.id FROM applications s WHERE s.assigned_to_user_id IS NOT NULL AND s.assigned_to_user_id::text = $6::text
+    UNION SELECT s.id FROM applications s WHERE s.assigned_to_employee_id IS NOT NULL AND s.assigned_to_employee_id::text IN (SELECT id::text FROM employees WHERE user_id = $6::uuid)
+    UNION SELECT s.id FROM applications s WHERE s.assigned_by_user_id IS NOT NULL AND s.assigned_by_user_id::text = $6::text
+    UNION SELECT s.id FROM applications s WHERE s.assigned_by_employee_id IS NOT NULL AND s.assigned_by_employee_id::text IN (SELECT id::text FROM employees WHERE user_id = $6::uuid)
+    UNION SELECT d.application_id FROM physical_application_details d WHERE d.assigned_to_user_id IS NOT NULL AND d.assigned_to_user_id::text = $6::text
+    UNION SELECT d.application_id FROM physical_application_details d WHERE d.assigned_to_employee_id IS NOT NULL AND d.assigned_to_employee_id::text IN (SELECT id::text FROM employees WHERE user_id = $6::uuid)
+  ))
+)`;
+// Partner scope only ($1 = partner profile id, $6 = user id, as in listApplications): applications plus the
+// account's leads without an application, shaped as application rows. A lead row has id = lead_id.
+// The lead filter is the same partner/team scope as GET /leads.
+const PARTNER_APPLICATIONS_WITH_LEADS_SQL = `(
+  SELECT real_app.* FROM ${PARTNER_APPLICATIONS_SQL} real_app
+  UNION ALL
+  SELECT lead_app.*
+  FROM leads pl
+  CROSS JOIN LATERAL jsonb_populate_record(NULL::applications, jsonb_build_object(
+    'id', pl.id,
+    'lead_id', pl.id,
+    'app_number', COALESCE(NULLIF(pl.lead_number, ''), 'LEAD-' || UPPER(LEFT(pl.id::text, 8))),
+    'customer_id', pl.customer_id,
+    'product_id', pl.product_id,
+    'partner_id', pl.partner_id,
+    'submitted_by', COALESCE(pl.created_by, (SELECT user_id FROM partner_profiles WHERE id = pl.partner_id)),
+    'customer_name', pl.customer_name,
+    'customer_mobile', pl.mobile,
+    'pan_number', pl.pan_number,
+    'city', pl.city,
+    'process_type', pl.process_type,
+    'process_by', pl.process_by,
+    'source', pl.source,
+    'status', CASE
+      WHEN LOWER(pl.status::text) IN ('rejected', 'declined') THEN 'rejected'
+      WHEN LOWER(pl.status::text) IN ('cancelled', 'canceled') THEN 'cancelled'
+      WHEN LOWER(pl.status::text) IN ('approved', 'disbursed') THEN 'approved'
+      WHEN LOWER(pl.status::text) IN ('details_submitted', 'submitted', 'confirmed') THEN 'details_submitted'
+      ELSE 'pending'
+    END,
+    'commission_status', 'pending',
+    'created_at', pl.created_at,
+    'updated_at', pl.updated_at
+  )) lead_app
+  WHERE NOT EXISTS (SELECT 1 FROM applications xa WHERE xa.lead_id = pl.id OR xa.id = pl.application_id)
+    AND (
+      pl.partner_id IN (
+        SELECT $1::uuid
+        UNION SELECT id FROM partner_profiles WHERE user_id = $6::uuid
+        UNION SELECT id FROM partner_profiles WHERE parent_partner_id IN ($1::uuid, $6::uuid) OR referred_by_id IN ($1::uuid, $6::uuid)
+        UNION SELECT child_partner_id FROM partner_team_relationships WHERE parent_partner_id IN ($1::uuid, $6::uuid) OR sponsor_id IN ($1::uuid, $6::uuid)
+      )
+      OR pl.created_by = $6::uuid
+      OR pl.created_by IN (
+        SELECT user_id FROM partner_profiles WHERE parent_partner_id = $1::uuid OR referred_by_id = $1::uuid
+        UNION SELECT id FROM users WHERE created_by = $6::uuid
+      )
+    )
+)`;
 // Curable operators: buckets follow cure progress (queryable_remark), not application status
 const CURABLE_STATUS_BUCKET_SQL = `(CASE
   WHEN UPPER(TRIM(COALESCE(combined.queryable_remark, ''))) IN ('PHYSICAL SOLVED', 'DIGITAL SOLVED', 'COMPLETE', 'COMPLETED', 'COMPLETE DIGITAL JOURNEY') THEN 'approved'
@@ -2199,6 +2274,16 @@ const listApplications = async (req, res, next) => {
       ? req.query.employee_id.trim()
       : null;
 
+    // Partner app: also return the account's leads that have no application row yet. Customers who apply
+    // through a partner share link or landing page are saved as a lead only.
+    const isPartnerAccount = ['PARTNER', 'TEAM_MEMBER'].includes(userRole);
+    const includeLeads = isPartnerAccount && req.query.include_leads === 'true';
+    const applicationsSourceSQL = includeLeads
+      ? PARTNER_APPLICATIONS_WITH_LEADS_SQL
+      : (isPartnerAccount ? PARTNER_APPLICATIONS_SQL : 'applications');
+    const leadFlagSQL = includeLeads ? `,
+          (a.id = a.lead_id) as is_lead` : '';
+
     // Check cached response for interactive application requests
     const cacheKey = buildApplicationListCacheKey(req, {
       page,
@@ -2216,7 +2301,8 @@ const listApplications = async (req, res, next) => {
       from_date: validFromDate,
       to_date: validToDate,
       scope: validScope,
-      employee_id: employeeRef
+      employee_id: employeeRef,
+      include_leads: includeLeads
     });
 
     if (!isExportRequest) {
@@ -2780,8 +2866,8 @@ const listApplications = async (req, res, next) => {
           -- SBI bank dump values (same source and keys as GET /applications/:id → SBI dump block)
           ${sbiDumpSelectSql('a', 'COALESCE(a.bank_id, p.bank_id)', 'b.name', 'arow.j')},
           -- Axis Bank dump values (same source and keys as GET /applications/:id → Axis dump block)
-          ${axisDumpSelectSql('a', 'b.name', 'b.short_code', 'arow.j')}${curableColumnsSQL}
-        FROM applications a
+          ${axisDumpSelectSql('a', 'b.name', 'b.short_code', 'arow.j')}${curableColumnsSQL}${leadFlagSQL}
+        FROM ${applicationsSourceSQL} a
         LEFT JOIN LATERAL (SELECT to_jsonb(a) AS j) arow ON true
         LEFT JOIN physical_application_details pad ON pad.application_id = a.id
         LEFT JOIN leads l ON l.id = a.lead_id
@@ -2931,7 +3017,7 @@ const listApplications = async (req, res, next) => {
         COALESCE(a.assigned_to_employee_id::text, pad.assigned_to_employee_id::text, '') as assigned_to_employee_id,
         COALESCE(a.assigned_by_user_id::text, '') as assigned_by_user_id,
         COALESCE(a.assigned_by_employee_id::text, '') as assigned_by_employee_id${curableColumnsSQL}
-        FROM applications a
+        FROM ${applicationsSourceSQL} a
         ${countSearchJoinSQL}
         LEFT JOIN products p ON p.id = a.product_id
         LEFT JOIN banks b ON b.id = COALESCE(a.bank_id, p.bank_id)
@@ -3025,7 +3111,7 @@ const listApplications = async (req, res, next) => {
         COALESCE(a.assigned_to_employee_id::text, pad.assigned_to_employee_id::text, '') as assigned_to_employee_id,
         COALESCE(a.assigned_by_user_id::text, '') as assigned_by_user_id,
         COALESCE(a.assigned_by_employee_id::text, '') as assigned_by_employee_id${curableColumnsSQL}
-        FROM applications a
+        FROM ${applicationsSourceSQL} a
         ${countSearchJoinSQL}
         LEFT JOIN products p ON p.id = a.product_id
         LEFT JOIN banks b ON b.id = COALESCE(a.bank_id, p.bank_id)
@@ -3146,6 +3232,8 @@ const listApplications = async (req, res, next) => {
         max_export_limit: isExportRequest ? maxLimitAllowed : undefined,
       },
       status_counts: statusCountsObj,
+      // Tells the partner app that leads without an application are already in this list
+      ...(includeLeads ? { includes_leads: true } : {}),
       timestamp: new Date().toISOString(),
     };
 
@@ -4578,6 +4666,19 @@ const submitPartnerApplication = async (req, res, next) => {
     }
 
     await client.query('COMMIT');
+
+    if (!is_draft) {
+      notifyLeadCreated(req.user, {
+        name: trimmedName,
+        mobile: trimmedMobile,
+        productName: product.name,
+        appNumber: app.app_number,
+        leadId: syncedLeadId,
+        applicationId: app.id,
+        customerId,
+        partnerId
+      });
+    }
 
     if (process_type === 'linked_share' && shareUrl) {
       const { sendLinkedShareSms } = require('../../services/sms/sms.service');

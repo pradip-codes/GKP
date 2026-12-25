@@ -3,6 +3,7 @@ const { success, created, error, notFound, forbidden, paginate } = require('../.
 const { getPaginationParams, isEmployeeOrStaffUser } = require('../../utils/helpers/helpers');
 const logger = require('../../config/logger');
 const { sendLeadApplicationCreatedEmail } = require('../../services/email/email.service');
+const { notifyLeadCreated } = require('../whatsapp/whatsapp.automation.service');
 const { calculatePartnerCommission } = require('../partner/commission.service.js');
 const { ensureBankDirectProcessLinksTable } = require('../../database/migrations/migrate_bank_direct_process_links');
 const { resolveDirectProcessLinkForProductRow, getBankApplyLinkBackend } = require('../../services/bankLink.service');
@@ -433,6 +434,17 @@ const createLead = async (req, res, next) => {
       }
     };
 
+    const notifyCustomerLeadCreated = (lead, app) => notifyLeadCreated(req.user, {
+      name: targetName.trim(),
+      mobile: trimmedMobile,
+      productName: product.name,
+      appNumber: app.app_number || appNum,
+      leadId: lead.id,
+      applicationId: app.id,
+      customerId: lead.customer_id,
+      partnerId: partner.id
+    });
+
     const client = await getClient();
     try {
       await client.query('BEGIN');
@@ -498,6 +510,7 @@ const createLead = async (req, res, next) => {
         await client.query('COMMIT');
 
         notifyPartnerLeadCreated(app.app_number || appNum, 'linked_share');
+        notifyCustomerLeadCreated(lead, app);
 
         // Automatically send link via SMS to partner and customer (Template: Linked_share 6a8b36fe9b6fc4bd54035592)
         try {
@@ -571,6 +584,7 @@ const createLead = async (req, res, next) => {
         await client.query('COMMIT');
 
         notifyPartnerLeadCreated(app.app_number || appNum, 'direct_bank');
+        notifyCustomerLeadCreated(lead, app);
 
         return created(res, {
           lead_id: lead.id,
@@ -617,6 +631,7 @@ const createLead = async (req, res, next) => {
         await client.query('COMMIT');
 
         notifyPartnerLeadCreated(app.app_number || appNum, 'physical_process');
+        notifyCustomerLeadCreated(lead, app);
 
         const host = req.get('host') || 'gharkapaisa.in';
         const protocol = req.protocol === 'https' || req.get('x-forwarded-proto') === 'https' ? 'https' : 'http';
@@ -663,6 +678,7 @@ const createLead = async (req, res, next) => {
         await client.query('COMMIT');
 
         notifyPartnerLeadCreated(app.app_number || appNum, 'co_browsing');
+        notifyCustomerLeadCreated(lead, app);
 
         return created(res, {
           lead_id: lead.id,
@@ -713,6 +729,7 @@ const createLead = async (req, res, next) => {
       await client.query('COMMIT');
 
       notifyPartnerLeadCreated(app.app_number || appNum, 'lead_punching');
+      notifyCustomerLeadCreated(lead, app);
 
       return created(res, {
         lead_id: lead.id,

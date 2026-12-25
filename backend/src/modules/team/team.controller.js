@@ -239,7 +239,7 @@ async function sendInvite(req, res, next) {
     if (!mobile && !email) {
       return res.status(400).json({ success: false, message: 'Provide at least a mobile number or email.' });
     }
-    const data = await teamService.sendTeamInvitation(partnerId, { name, mobile, email });
+    const data = await teamService.sendTeamInvitation(partnerId, { name, mobile, email }, req.user);
     return res.json({ success: true, message: 'Invitation sent successfully', data });
   } catch (err) {
     next(err);

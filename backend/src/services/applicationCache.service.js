@@ -66,6 +66,9 @@ function buildApplicationListCacheKey(req, queryParams = {}) {
   const employeeId = String(queryParams.employee_id || '').toLowerCase().trim();
   if (employeeId) canonicalParams.e = employeeId;
 
+  // Partner list that also returns leads without an application
+  if (queryParams.include_leads) canonicalParams.il = 1;
+
   const paramHash = crypto
     .createHash('sha256')
     .update(JSON.stringify(canonicalParams))

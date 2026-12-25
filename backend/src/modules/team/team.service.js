@@ -1268,7 +1268,7 @@ async function updateTeamMemberStatus(parentPartnerId, memberId, status) {
 /**
  * Send Team Member Invitation
  */
-async function sendTeamInvitation(partnerId, payload) {
+async function sendTeamInvitation(partnerId, payload, sender = null) {
   const { name, mobile, email } = payload || {};
   if (!mobile && !email) {
     throw new Error('Provide at least a mobile number or email address.');
@@ -1331,6 +1331,18 @@ async function sendTeamInvitation(partnerId, payload) {
     } catch (mailErr) {
       logger.warn('Failed to send team invitation email:', mailErr.message);
     }
+  }
+
+  // 5. Send WhatsApp message if mobile provided
+  if (mobile) {
+    const { notifyPartnerInvited } = require('../whatsapp/whatsapp.automation.service');
+    notifyPartnerInvited(sender, {
+      name: name || 'Partner',
+      mobile,
+      inviterName: [parent?.first_name, parent?.last_name].filter(Boolean).join(' ') || 'A GharKaPaisa partner',
+      inviteLink: inviteUrl,
+      partnerId: parent?.id || null
+    });
   }
 
   return {
