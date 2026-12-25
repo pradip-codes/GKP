@@ -10,6 +10,7 @@ const appSettingsService = require('./application-settings.service');
 const { ensureBankDirectProcessLinksTable } = require('../../database/migrations/migrate_bank_direct_process_links');
 const logger = require('../../config/logger');
 const { isInsuranceProduct, hasInsuranceFlag, validateProductPolicy, INSURANCE_TYPE_NAMES } = require('../crm/insurance.service');
+const { brochureColumns, withBrochureUrl } = require('./brochure.service');
 
 /** Policy columns to save for an insurance product: [column, value, cast]. Null values are left out. */
 const insuranceColumns = (body, policy) => [
@@ -167,7 +168,7 @@ const listProducts = async (req, res, next) => {
       return prodData;
     });
 
-    const resolvedRows = await resolvePartnerCommissions(sanitizedRows, req);
+    const resolvedRows = await resolvePartnerCommissions(await Promise.all(sanitizedRows.map(withBrochureUrl)), req);
 
     return paginate(res, resolvedRows, totalCount, page, limit);
   } catch (err) {
@@ -215,6 +216,7 @@ const getProduct = async (req, res, next) => {
     }
 
     if (!product) return notFound(res);
+    product = await withBrochureUrl(product);
 
     // Fetch sub-entities in parallel
     const [faqsRes, videosRes, docsRes, offersRes, ratingsRes, featuresRes] = await Promise.all([
@@ -343,7 +345,7 @@ const createProduct = async (req, res, next) => {
       if (!INSURANCE_TYPE_NAMES.includes(sub_category)) return error(res, `Select an Insurance Type: ${INSURANCE_TYPE_NAMES.join(', ')}`, 400);
       const policy = validateProductPolicy(body, true);
       if (policy.error) return error(res, policy.error, 400);
-      insuranceExtra = insuranceColumns(body, policy.data);
+      insuranceExtra = [...insuranceColumns(body, policy.data), ...await brochureColumns(req)];
     } else {
       // Bank existence check
       const { rows: [bank] } = await query(`SELECT id FROM banks WHERE id = $1`, [bank_id]);
@@ -443,7 +445,7 @@ const updateProduct = async (req, res, next) => {
       }
       const policy = validateProductPolicy(body, !isInsuranceProduct(existing));
       if (policy.error) return error(res, policy.error, 400);
-      insuranceExtra = insuranceColumns(body, policy.data);
+      insuranceExtra = [...insuranceColumns(body, policy.data), ...await brochureColumns(req)];
     }
 
     let parsedFeatures = body.features;
@@ -970,7 +972,7 @@ const getInsurance = async (req, res, next) => {
         LIMIT $1 OFFSET $2
       `, [limit, offset])
     ]);
-    const resolvedRows = await resolvePartnerCommissions(data.rows, req);
+    const resolvedRows = await resolvePartnerCommissions(await Promise.all(data.rows.map(withBrochureUrl)), req);
     return paginate(res, resolvedRows, parseInt(count.rows[0].count), page, limit);
   } catch (err) {
     next(err);

@@ -42,6 +42,7 @@ router.get('/:id', optionalAuth, productCtrl.getProduct);
 // Protected Routes (auth required)
 const auth = [authenticate, syncUser];
 const { upload } = require('../../services/aws/s3.service.js');
+const { productUpload } = require('./brochure.service.js');
 
 // ── Partner Engagement Endpoints ─────────────────────────────────
 router.post('/bookmark', auth, engagementCtrl.bookmarkProduct);
@@ -60,12 +61,12 @@ router.put('/link/:id', auth, authorize('ADMIN', 'SUPER_ADMIN'), linkCtrl.savePr
 router.post('/link', auth, authorize('ADMIN', 'SUPER_ADMIN'), linkCtrl.saveProductLink);
 router.delete('/link/:id', auth, authorize('ADMIN', 'SUPER_ADMIN'), linkCtrl.deleteProductLink);
 router.get('/analytics/clicks', auth, authorize('ADMIN', 'SUPER_ADMIN'), productCtrl.getClickAnalytics);
-router.post('/create', auth, authorize('ADMIN', 'SUPER_ADMIN'), upload.single('image'), productCtrl.createProduct);
-router.post('/', auth, authorize('ADMIN', 'SUPER_ADMIN'), upload.single('image'), productCtrl.createProduct);
+router.post('/create', auth, authorize('ADMIN', 'SUPER_ADMIN'), productUpload, productCtrl.createProduct);
+router.post('/', auth, authorize('ADMIN', 'SUPER_ADMIN'), productUpload, productCtrl.createProduct);
 router.get('/:id/application-settings', auth, authorize('ADMIN', 'SUPER_ADMIN'), productCtrl.getApplicationSettings);
 router.put('/:id/application-settings', auth, authorize('ADMIN', 'SUPER_ADMIN'), applicationSettingsRules, validate, productCtrl.upsertApplicationSettings);
 router.delete('/:id/application-settings', auth, authorize('ADMIN', 'SUPER_ADMIN'), productCtrl.deleteApplicationSettings);
-router.put('/:id', auth, authorize('ADMIN', 'SUPER_ADMIN'), upload.single('image'), productCtrl.updateProduct);
+router.put('/:id', auth, authorize('ADMIN', 'SUPER_ADMIN'), productUpload, productCtrl.updateProduct);
 router.patch('/:id/status', auth, authorize('ADMIN', 'SUPER_ADMIN'), productCtrl.updateStatus);
 router.post('/:id/duplicate', auth, authorize('ADMIN', 'SUPER_ADMIN'), productCtrl.duplicateProduct);
 router.delete('/:id', auth, authorize('ADMIN', 'SUPER_ADMIN'), productCtrl.deleteProduct);

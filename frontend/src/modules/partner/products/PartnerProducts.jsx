@@ -14,7 +14,7 @@ import {
   MdFilterList, MdSearch, MdCheckCircle, MdLocalOffer, 
   MdAccessTime, MdInfoOutline, MdClose, MdShare, MdChevronRight,
   MdCreditCard, MdAccountBalance, MdShield, MdDirectionsCar, MdTrendingUp,
-  MdAccountBalanceWallet
+  MdAccountBalanceWallet, MdPictureAsPdf
 } from 'react-icons/md';
 import { FaBalanceScale } from 'react-icons/fa';
 import { getCardDetails } from '../../home/components/CreditCards/CardDetailsData';
@@ -2536,7 +2536,21 @@ export default function PartnerProducts({
                 ✕
               </button>
 
-              <div style={{ padding: '20px 24px', borderBottom: `1px solid ${C.border}` }}>
+              {isInsurance(p) && p.brochure_url && (
+                <button
+                  type="button"
+                  onClick={() => window.open(p.brochure_url, '_blank', 'noopener,noreferrer')}
+                  style={{
+                    position: 'absolute', top: '16px', right: '58px', zIndex: 10, height: '32px', padding: '0 12px',
+                    borderRadius: '16px', border: `1px solid ${C.primary}`, background: `${C.primary}15`, color: C.primary,
+                    display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '12.5px', fontWeight: 800, cursor: 'pointer', whiteSpace: 'nowrap'
+                  }}
+                >
+                  <MdPictureAsPdf size={16} /> View Brochure
+                </button>
+              )}
+
+              <div style={{ padding: `20px ${isInsurance(p) && p.brochure_url ? 208 : 56}px 20px 24px`, borderBottom: `1px solid ${C.border}` }}>
                 <h3 style={{ fontSize: '18px', fontWeight: 800, color: C.text, margin: '0 0 4px' }}>
                   {showBenefitsProduct.name} Benefits
                 </h3>

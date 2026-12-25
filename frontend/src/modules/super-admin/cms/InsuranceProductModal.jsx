@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { MdClose } from 'react-icons/md';
+import { MdClose, MdPictureAsPdf } from 'react-icons/md';
 import api from '../../../services/api';
 import {
   INSURANCE_TYPES, POLICY_TENURES, POLICY_TYPES, PRODUCT_FIELDS, SUM_INSURED_AMOUNTS,
@@ -15,6 +15,7 @@ const toLines = (value) => {
   if (typeof value === 'string') { try { list = JSON.parse(value); } catch { return value; } }
   return (Array.isArray(list) ? list : []).map(v => (typeof v === 'string' ? v : v?.title || v?.description || '')).filter(Boolean).join('\n');
 };
+const MAX_BROCHURE_MB = 5; // same limit as the server
 const fromLines = (value) => value.split('\n').map(s => s.trim()).filter(Boolean);
 
 const buildForm = (item) => {
@@ -26,6 +27,8 @@ const buildForm = (item) => {
     status: item?.status || (item?.is_active === false ? 'Inactive' : 'Active'),
     description: item?.description || '',
     image_url: item?.image_url || '',
+    brochure_url: item?.brochure_url || '',
+    brochure_name: item?.brochure_name || '',
     policy_type: getAllowedPolicyTypes(item),
     policy_tenure: getTenureOptions(item),
     sum_insured_options: getSumInsuredOptions(item),
@@ -44,6 +47,9 @@ const buildForm = (item) => {
 export default function InsuranceProductModal({ item, onClose, onSaved, notify, C, S, isMobile }) {
   const [form, setForm] = useState(() => buildForm(item));
   const [imageFile, setImageFile] = useState(null);
+  const [brochureFile, setBrochureFile] = useState(null);
+  const [brochureError, setBrochureError] = useState('');
+  const [removeBrochure, setRemoveBrochure] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [customTenure, setCustomTenure] = useState('');
@@ -124,6 +130,30 @@ export default function InsuranceProductModal({ item, onClose, onSaved, notify, 
     setCustomAmount('');
   };
 
+  const chooseBrochure = (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = ''; // the same file can be chosen again after Remove
+    if (!file) return;
+    if (!/\.pdf$/i.test(file.name)) return setBrochureError('Please choose a PDF file.');
+    if (file.size > MAX_BROCHURE_MB * 1024 * 1024) return setBrochureError(`The PDF must be ${MAX_BROCHURE_MB} MB or smaller.`);
+    setBrochureError('');
+    setBrochureFile(file);
+  };
+  const previewBrochure = () => {
+    if (!brochureFile) return window.open(form.brochure_url, '_blank', 'noopener,noreferrer');
+    const url = URL.createObjectURL(brochureFile);
+    window.open(url, '_blank', 'noopener,noreferrer');
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  };
+  // A newly chosen file is dropped first; the saved brochure is removed on save
+  const clearBrochure = () => {
+    setBrochureError('');
+    if (brochureFile) setBrochureFile(null);
+    else setRemoveBrochure(true);
+  };
+  const savedBrochure = !removeBrochure && (form.brochure_name || form.brochure_url);
+  const brochureLabel = brochureFile?.name || (savedBrochure ? form.brochure_name || 'Brochure.pdf' : '');
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
@@ -162,17 +192,20 @@ export default function InsuranceProductModal({ item, onClose, onSaved, notify, 
       benefits_list: fromLines(form.benefits),
       documents_required: form.documents_required
     };
+    if (removeBrochure && !brochureFile) payload.remove_brochure = true;
 
     let body = payload;
-    if (imageFile) {
+    const hasFile = !!(imageFile || brochureFile);
+    if (hasFile) {
       body = new FormData();
-      body.append('image', imageFile);
+      if (imageFile) body.append('image', imageFile);
+      if (brochureFile) body.append('brochure', brochureFile);
       Object.entries(payload).forEach(([key, value]) => {
         if (value === null || value === undefined) return;
         body.append(key, typeof value === 'object' ? JSON.stringify(value) : value);
       });
     }
-    const config = imageFile ? { headers: { 'Content-Type': 'multipart/form-data' } } : undefined;
+    const config = hasFile ? { headers: { 'Content-Type': 'multipart/form-data' } } : undefined;
 
     setSaving(true);
     try {
@@ -279,6 +312,25 @@ export default function InsuranceProductModal({ item, onClose, onSaved, notify, 
             <div>
               <label style={S.label}>Or Upload Image</label>
               <input type="file" accept="image/*" onChange={(e) => setImageFile(e.target.files?.[0] || null)} style={{ ...input, padding: '8px' }} />
+            </div>
+            <div style={{ gridColumn: '1 / -1' }}>
+              <label htmlFor="insurance-brochure" style={S.label}>Upload Brochure (PDF)</label>
+              <input id="insurance-brochure" type="file" accept=".pdf,application/pdf" onChange={chooseBrochure} style={{ ...input, padding: '8px' }} />
+              {brochureLabel ? (
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', marginTop: '8px', padding: '8px 12px', borderRadius: '10px', border: `1px solid ${C.border}` }}>
+                  <MdPictureAsPdf size={20} color="#EF4444" style={{ flexShrink: 0 }} />
+                  <span style={{ flex: 1, minWidth: 0, fontSize: '13px', fontWeight: 700, color: C.text, overflowWrap: 'anywhere' }}>
+                    {brochureLabel}{brochureFile ? ' (saved when you submit)' : ''}
+                  </span>
+                  {(brochureFile || form.brochure_url) && <button type="button" onClick={previewBrochure} style={{ background: 'none', border: 'none', color: C.teal, fontSize: '13px', fontWeight: 800, cursor: 'pointer' }}>Preview</button>}
+                  <button type="button" onClick={clearBrochure} style={{ background: 'none', border: 'none', color: '#EF4444', fontSize: '13px', fontWeight: 800, cursor: 'pointer' }}>Remove</button>
+                </div>
+              ) : (
+                <span style={{ fontSize: '11.5px', color: C.textLight }}>
+                  {removeBrochure ? 'The brochure is removed when you save.' : `PDF only, up to ${MAX_BROCHURE_MB} MB.`}
+                </span>
+              )}
+              {brochureError && <div role="alert" style={{ marginTop: '6px', fontSize: '12.5px', fontWeight: 700, color: '#EF4444' }}>{brochureError}</div>}
             </div>
           </div>
 

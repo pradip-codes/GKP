@@ -19,7 +19,9 @@ async function migrateInsuranceModule() {
     ADD COLUMN IF NOT EXISTS sum_insured_options JSONB,
     ADD COLUMN IF NOT EXISTS premium_amount NUMERIC(14,2),
     ADD COLUMN IF NOT EXISTS benefits_list JSONB,
-    ADD COLUMN IF NOT EXISTS fees_structure JSONB
+    ADD COLUMN IF NOT EXISTS fees_structure JSONB,
+    ADD COLUMN IF NOT EXISTS brochure_key VARCHAR(500),
+    ADD COLUMN IF NOT EXISTS brochure_name VARCHAR(255)
   `);
   // Insurance products and their applications have no bank
   await db.query(`ALTER TABLE products ALTER COLUMN bank_id DROP NOT NULL`);

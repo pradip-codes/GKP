@@ -22,6 +22,11 @@ db.query = async (sql, params = []) => {
 let client = null; // the transaction client of the test that needs one
 db.getClient = async () => client;
 
+const s3 = require('../services/aws/s3.service'); // no file leaves the test
+const uploads = [];
+s3.uploadToS3 = async (buffer, name, folder) => { uploads.push({ buffer, name, folder }); return { key: `${folder}/new.pdf`, url: 'x' }; };
+s3.getSignedDownloadUrl = async (key, seconds) => `https://signed.test/${key}?expires=${seconds}`;
+
 const ins = require('../modules/crm/insurance.service');
 const insCtrl = require('../modules/crm/insurance_application.controller');
 const products = require('../modules/products/controller');
@@ -398,6 +403,95 @@ const OPERATOR = { id: 'u-op', role: 'ADMIN', designation: 'Administrative Opera
     assert.strictEqual((await run(products.updateProduct, { user: SUPER, params: { id: 'p1' }, body })).status, 200);
     checkPlaceholders(calls.find(c => /UPDATE products SET/.test(c.sql)));
     assert.strictEqual((await run(products.updateProduct, { user: SUPER, params: { id: 'p1' }, body: { policy_type: [] } })).status, 400);
+  });
+
+  await test('brochure: a PDF sent with the form is saved, replaced and removed', async () => {
+    const express = require('express');
+    const { productUpload } = require('../modules/products/brochure.service');
+    const { errorHandler } = require('../middleware/error/error.middleware');
+    const app = express();
+    app.use(express.json(), (req, res, next) => { req.user = SUPER; next(); });
+    app.post('/products', productUpload, products.createProduct);
+    app.put('/products/:id', productUpload, products.updateProduct);
+    app.use(errorHandler);
+    const server = await new Promise((done) => { const s = app.listen(0, '127.0.0.1', () => done(s)); });
+    const bucket = process.env.AWS_S3_BUCKET;
+    process.env.AWS_S3_BUCKET = 'test-bucket';
+    const fields = { name: 'Care', category: 'insurance', sub_category: 'Health Insurance', policy_type: '["Individual"]', policy_tenure: '["1 Year"]', sum_insured_options: '[500000]' };
+    const send = async (method, url, { file, name = 'Care प्लान.pdf', type = 'application/pdf', extra = {}, json } = {}) => {
+      calls.length = 0; uploads.length = 0;
+      respond = (sql) => {
+        if (/INSERT INTO products/.test(sql)) return [{ id: 'new' }];
+        return /SELECT \* FROM products WHERE id/.test(sql) ? [{ id: 'p1', category: 'insurance', sub_category: 'Health Insurance' }] : [];
+      };
+      let options = { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(json) };
+      if (!json) {
+        const body = new FormData();
+        Object.entries({ ...fields, ...extra }).forEach(([k, v]) => body.append(k, v));
+        if (file) body.append('brochure', new Blob([file], { type }), name);
+        options = { method, body };
+      }
+      const res = await fetch(`http://127.0.0.1:${server.address().port}${url}`, options);
+      const saved = calls.find(c => /INSERT INTO products|UPDATE products SET/.test(c.sql));
+      if (saved) checkPlaceholders(saved);
+      return { status: res.status, body: await res.json(), saved };
+    };
+    const pdf = '%PDF-1.7 test';
+    try {
+      const made = await send('POST', '/products', { file: pdf });
+      assert.strictEqual(made.status, 201, JSON.stringify(made.body));
+      assert.deepStrictEqual([uploads.length, uploads[0].folder, uploads[0].buffer.toString()], [1, 'products/brochures', pdf]);
+      assert.deepStrictEqual(made.saved.params.slice(-2), ['products/brochures/new.pdf', 'Care प्लान.pdf']);
+
+      const changed = await send('PUT', '/products/p1', { file: pdf });
+      assert.strictEqual(changed.status, 200);
+      assert.match(changed.saved.sql, /brochure_key = \$\d+,\s*brochure_name = \$\d+,/);
+
+      // Saving without touching the brochure keeps it, and a key sent by the client is ignored
+      const kept = await send('PUT', '/products/p1', { json: { name: 'Care', brochure_key: 'kyc/secret.pdf', brochure_url: 'https://evil.test' } });
+      assert.strictEqual(kept.status, 200);
+      assert.doesNotMatch(kept.saved.sql, /brochure/);
+
+      for (const removed of [await send('PUT', '/products/p1', { json: { remove_brochure: true } }), await send('PUT', '/products/p1', { extra: { remove_brochure: 'true' } })]) {
+        assert.match(removed.saved.sql, /brochure_key = /);
+        assert.deepStrictEqual(removed.saved.params.slice(-2), [null, null]);
+      }
+
+      for (const bad of [{ file: 'not a pdf' }, { file: pdf, name: 'a.exe' }, { file: pdf, name: 'a.png' }, { file: pdf, type: 'text/html' }]) {
+        const r = await send('PUT', '/products/p1', bad);
+        assert.deepStrictEqual([r.status, uploads.length, r.saved], [400, 0, undefined], JSON.stringify(bad));
+      }
+      assert.strictEqual((await send('PUT', '/products/p1', { file: pdf + ' '.repeat(5 * 1024 * 1024) })).status, 413);
+
+      delete process.env.AWS_S3_BUCKET;
+      const noStorage = await send('PUT', '/products/p1', { file: pdf });
+      assert.deepStrictEqual([noStorage.status, noStorage.saved], [503, undefined]);
+    } finally {
+      if (bucket === undefined) delete process.env.AWS_S3_BUCKET; else process.env.AWS_S3_BUCKET = bucket;
+      await new Promise((done) => server.close(done));
+    }
+  });
+
+  await test('brochure: lists and details return a signed link and never the key', async () => {
+    const id = '11111111-1111-4111-8111-111111111111';
+    const row = { id, name: 'Care', category: 'insurance', brochure_key: 'products/brochures/a.pdf', brochure_name: 'a.pdf', full_count: '1' };
+    const read = async (handler, req, stored) => {
+      respond = (sql) => {
+        if (/FROM products p/.test(sql)) return /SELECT COUNT/.test(sql) ? [{ count: '1' }] : [{ ...stored }];
+        return /product_ratings/.test(sql) ? [{ avg_rating: 0, total_reviews: 0 }] : [];
+      };
+      const { status, body } = await run(handler, { socket: {}, ...req });
+      assert.strictEqual(status, 200, JSON.stringify(body));
+      return Array.isArray(body.data) ? body.data[0] : body.data;
+    };
+    for (const [handler, req] of [[products.listProducts, { user: EMPLOYEE }], [products.getInsurance, {}], [products.getProduct, { params: { id }, user: SUPER }]]) {
+      const item = await read(handler, req, row);
+      assert.strictEqual(item.brochure_url, 'https://signed.test/products/brochures/a.pdf?expires=86400');
+      assert.strictEqual(item.brochure_name, 'a.pdf');
+      assert.ok(!('brochure_key' in item));
+      assert.strictEqual((await read(handler, req, { ...row, brochure_key: null })).brochure_url, null);
+      assert.strictEqual((await read(handler, req, { ...row, brochure_key: 'kyc/secret.pdf' })).brochure_url, null);
+    }
   });
 
   await test('frontend and backend share the same rules', async () => {
