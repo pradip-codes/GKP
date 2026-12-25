@@ -138,6 +138,7 @@ const getRoleDashboard = (user) => {
   }
   if (role === "SUPER_ADMIN" || role === "SUB_ADMIN") return "/super-admin/overview";
   if (role === "ADMIN") return "/admin/dashboard";
+  if (role === "SENIOR_HR") return "/senior-hr/overview";
   if (role === "HR") return "/hr/dashboard";
   if (role === "EMPLOYEE") return "/employee/dashboard";
   return "/partner/dashboard";
@@ -170,6 +171,7 @@ const resolveDestination = (profile, rawFromPath) => {
 
   if (role === "EMPLOYEE" && rawFromPath.startsWith("/employee"))
     return rawFromPath;
+  if (role === "SENIOR_HR" && rawFromPath.startsWith("/senior-hr")) return rawFromPath;
   if (role === "HR" && rawFromPath.startsWith("/hr")) return rawFromPath;
   if (
     role === "ADMIN" &&
@@ -524,6 +526,7 @@ export default function PartnerLogin() {
           const role = profile.role?.toUpperCase();
           if (role === "SUPER_ADMIN" || role === "SUB_ADMIN") navigate(from || "/super-admin/overview");
           else if (role === "ADMIN") navigate(from || "/admin/dashboard");
+          else if (role === "SENIOR_HR") navigate(from || "/senior-hr/overview");
           else if (role === "HR") navigate(from || "/hr/dashboard");
           else navigate(from || "/partner/dashboard");
         }

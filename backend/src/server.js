@@ -706,6 +706,14 @@ const startServer = async () => {
       logger.warn(`SUB_ADMIN role boot migration note: ${subAdminErr.message}`);
     }
 
+    // SENIOR_HR role enum value — required before any Senior HR account can be created
+    try {
+      const migrateSeniorHrRole = require('./database/migrations/migrate_senior_hr_role.js');
+      await migrateSeniorHrRole();
+    } catch (seniorHrErr) {
+      logger.warn(`SENIOR_HR role boot migration note: ${seniorHrErr.message}`);
+    }
+
     // Team Hierarchy with Tasks — commitments/progress tables + hierarchy columns
     try {
       const migrateEmployeeTaskCommitments = require('./database/migrations/migrate_employee_task_commitments.js');

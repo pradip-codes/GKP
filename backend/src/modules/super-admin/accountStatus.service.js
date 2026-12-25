@@ -731,7 +731,7 @@ async function bulkUpdateAccountStatus({ action, scope = 'ALL', userIds = [], ro
       whereClauses.push(`UPPER(role::text) = 'ADMIN'`);
     } else {
       // ALL employees and admins
-      whereClauses.push(`UPPER(role::text) IN ('EMPLOYEE', 'ADMIN', 'HR', 'VIEWER', 'MODERATOR')`);
+      whereClauses.push(`UPPER(role::text) IN ('EMPLOYEE', 'ADMIN', 'HR', 'SENIOR_HR', 'VIEWER', 'MODERATOR')`);
     }
   }
 

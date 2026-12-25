@@ -39,6 +39,7 @@ const getRoleDashboard = (user) => {
   // SUB_ADMIN mirrors SUPER_ADMIN: same dashboards, minus downloads/exports.
   if (role === 'SUPER_ADMIN' || role === 'SUB_ADMIN') return '/super-admin/overview';
   if (role === 'ADMIN') return '/admin/dashboard';
+  if (role === 'SENIOR_HR') return '/senior-hr/overview';
   if (role === 'HR') return '/hr/dashboard';
   if (role === 'EMPLOYEE') return '/employee/dashboard';
   return '/partner/dashboard';

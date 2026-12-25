@@ -853,7 +853,7 @@ export default function SuperAdminDashboard() {
     setEditingAdmin(admin);
     setEditCategoryAssignments(catAssignments);
     setEditHasInsurance(admin.has_insurance === true);
-    const validRoles = ['ADMIN', 'SUPER_ADMIN', 'SUB_ADMIN', 'EMPLOYEE', 'PARTNER', 'HR'];
+    const validRoles = ['ADMIN', 'SUPER_ADMIN', 'SUB_ADMIN', 'EMPLOYEE', 'PARTNER', 'HR', 'SENIOR_HR'];
     let currentRole = String(admin.role || '').toUpperCase().trim();
     if (!validRoles.includes(currentRole)) {
       currentRole = 'ADMIN';
@@ -885,7 +885,7 @@ export default function SuperAdminDashboard() {
     if (!editForm.id) return;
     setSubmittingEdit(true);
     try {
-      const isOpHead = ['Operational Head', 'OPERATIONAL_HEAD', 'Backend', 'BACKEND', 'Administrative Operator', 'ADMINISTRATIVE OPERATOR', 'ADMINISTRATIVE_OPERATOR', 'Administrative Sales Executive', 'ADMINISTRATIVE SALES EXECUTIVE', 'ADMINISTRATIVE_SALES_EXECUTIVE', 'PAN Checker', 'PAN CHECKER', 'PAN_CHECKER', 'Remark Operator', 'REMARK OPERATOR', 'REMARK_OPERATOR', 'QD Operator', 'QD OPERATOR', 'QD_OPERATOR', 'KYC Operator', 'KYC OPERATOR', 'KYC_OPERATOR', 'Final Status Operator', 'FINAL STATUS OPERATOR', 'FINAL_STATUS_OPERATOR', 'Card Activation Operator', 'Card Activation', 'CARD_ACTIVATION', 'CARD ACTIVATION', 'CARD_ACTIVATION_OPERATOR', 'CARD ACTIVATION OPERATOR', 'Querable Operator', 'QUERABLE OPERATOR', 'QUERABLE_OPERATOR', 'Queryable Operator', 'QUERYABLE OPERATOR', 'QUERYABLE_OPERATOR', 'Physical Curable Operator', 'PHYSICAL CURABLE OPERATOR', 'PHYSICAL_CURABLE_OPERATOR', 'Digital Curable Operator', 'DIGITAL CURABLE OPERATOR', 'DIGITAL_CURABLE_OPERATOR', 'Email Curable Operator', 'EMAIL CURABLE OPERATOR', 'EMAIL_CURABLE_OPERATOR', 'Physical Curable', 'Digital Curable', 'Email Curable'].includes(editForm.designation);
+      const isOpHead = editForm.role !== 'SENIOR_HR' && ['Operational Head', 'OPERATIONAL_HEAD', 'Backend', 'BACKEND', 'Administrative Operator', 'ADMINISTRATIVE OPERATOR', 'ADMINISTRATIVE_OPERATOR', 'Administrative Sales Executive', 'ADMINISTRATIVE SALES EXECUTIVE', 'ADMINISTRATIVE_SALES_EXECUTIVE', 'PAN Checker', 'PAN CHECKER', 'PAN_CHECKER', 'Remark Operator', 'REMARK OPERATOR', 'REMARK_OPERATOR', 'QD Operator', 'QD OPERATOR', 'QD_OPERATOR', 'KYC Operator', 'KYC OPERATOR', 'KYC_OPERATOR', 'Final Status Operator', 'FINAL STATUS OPERATOR', 'FINAL_STATUS_OPERATOR', 'Card Activation Operator', 'Card Activation', 'CARD_ACTIVATION', 'CARD ACTIVATION', 'CARD_ACTIVATION_OPERATOR', 'CARD ACTIVATION OPERATOR', 'Querable Operator', 'QUERABLE OPERATOR', 'QUERABLE_OPERATOR', 'Queryable Operator', 'QUERYABLE OPERATOR', 'QUERYABLE_OPERATOR', 'Physical Curable Operator', 'PHYSICAL CURABLE OPERATOR', 'PHYSICAL_CURABLE_OPERATOR', 'Digital Curable Operator', 'DIGITAL CURABLE OPERATOR', 'DIGITAL_CURABLE_OPERATOR', 'Email Curable Operator', 'EMAIL CURABLE OPERATOR', 'EMAIL_CURABLE_OPERATOR', 'Physical Curable', 'Digital Curable', 'Email Curable'].includes(editForm.designation);
       if (isOpHead && editCategoryAssignments.length === 0 && !editHasInsurance) {
         alert('Please select at least one category and bank pair, or Insurance access, for this user');
         setSubmittingEdit(false);
@@ -1116,7 +1116,7 @@ export default function SuperAdminDashboard() {
     setFormSuccess('');
 
     // Validations
-    const isNoDesignation = ['HR', 'SUPER_ADMIN', 'SUB_ADMIN', 'PARTNER'].includes(form.role);
+    const isNoDesignation = ['HR', 'SENIOR_HR', 'SUPER_ADMIN', 'SUB_ADMIN', 'PARTNER'].includes(form.role);
     if (!form.fullName || !form.email || !form.mobile || !form.role || !form.password || !form.confirmPassword || (!isNoDesignation && !form.designation)) {
       return setFormErr('All fields marked with * are required');
     }
@@ -1129,7 +1129,7 @@ export default function SuperAdminDashboard() {
       return setFormErr('Password must be at least 8 characters long');
     }
 
-    const isOpHead = ['Operational Head', 'OPERATIONAL_HEAD', 'Backend', 'BACKEND', 'Administrative Operator', 'ADMINISTRATIVE OPERATOR', 'ADMINISTRATIVE_OPERATOR', 'Administrative Sales Executive', 'ADMINISTRATIVE SALES EXECUTIVE', 'ADMINISTRATIVE_SALES_EXECUTIVE', 'PAN Checker', 'PAN CHECKER', 'PAN_CHECKER', 'Remark Operator', 'REMARK OPERATOR', 'REMARK_OPERATOR', 'QD Operator', 'QD OPERATOR', 'QD_OPERATOR', 'KYC Operator', 'KYC OPERATOR', 'KYC_OPERATOR', 'Final Status Operator', 'FINAL STATUS OPERATOR', 'FINAL_STATUS_OPERATOR', 'Card Activation Operator', 'Card Activation', 'CARD_ACTIVATION', 'CARD ACTIVATION', 'CARD_ACTIVATION_OPERATOR', 'CARD ACTIVATION OPERATOR', 'Querable Operator', 'QUERABLE OPERATOR', 'QUERABLE_OPERATOR', 'Queryable Operator', 'QUERYABLE OPERATOR', 'QUERYABLE_OPERATOR', 'Physical Curable Operator', 'PHYSICAL CURABLE OPERATOR', 'PHYSICAL_CURABLE_OPERATOR', 'Digital Curable Operator', 'DIGITAL CURABLE OPERATOR', 'DIGITAL_CURABLE_OPERATOR', 'Email Curable Operator', 'EMAIL CURABLE OPERATOR', 'EMAIL_CURABLE_OPERATOR', 'Physical Curable', 'Digital Curable', 'Email Curable'].includes(form.designation);
+    const isOpHead = form.role !== 'SENIOR_HR' && ['Operational Head', 'OPERATIONAL_HEAD', 'Backend', 'BACKEND', 'Administrative Operator', 'ADMINISTRATIVE OPERATOR', 'ADMINISTRATIVE_OPERATOR', 'Administrative Sales Executive', 'ADMINISTRATIVE SALES EXECUTIVE', 'ADMINISTRATIVE_SALES_EXECUTIVE', 'PAN Checker', 'PAN CHECKER', 'PAN_CHECKER', 'Remark Operator', 'REMARK OPERATOR', 'REMARK_OPERATOR', 'QD Operator', 'QD OPERATOR', 'QD_OPERATOR', 'KYC Operator', 'KYC OPERATOR', 'KYC_OPERATOR', 'Final Status Operator', 'FINAL STATUS OPERATOR', 'FINAL_STATUS_OPERATOR', 'Card Activation Operator', 'Card Activation', 'CARD_ACTIVATION', 'CARD ACTIVATION', 'CARD_ACTIVATION_OPERATOR', 'CARD ACTIVATION OPERATOR', 'Querable Operator', 'QUERABLE OPERATOR', 'QUERABLE_OPERATOR', 'Queryable Operator', 'QUERYABLE OPERATOR', 'QUERYABLE_OPERATOR', 'Physical Curable Operator', 'PHYSICAL CURABLE OPERATOR', 'PHYSICAL_CURABLE_OPERATOR', 'Digital Curable Operator', 'DIGITAL CURABLE OPERATOR', 'DIGITAL_CURABLE_OPERATOR', 'Email Curable Operator', 'EMAIL CURABLE OPERATOR', 'EMAIL_CURABLE_OPERATOR', 'Physical Curable', 'Digital Curable', 'Email Curable'].includes(form.designation);
     if (isOpHead && createCategoryAssignments.length === 0 && !createHasInsurance) {
       return setFormErr('At least one category and bank pair, or Insurance access, must be selected.');
     }
@@ -1524,7 +1524,7 @@ export default function SuperAdminDashboard() {
     const r = String(admin.role || '').toUpperCase();
     const desig = String(admin.designation || '').toLowerCase();
     
-    const isAdminRoleOrDesig = ['ADMIN', 'SUPER_ADMIN', 'SUB_ADMIN', 'KYC_OPERATOR', 'HR'].includes(r) ||
+    const isAdminRoleOrDesig = ['ADMIN', 'SUPER_ADMIN', 'SUB_ADMIN', 'KYC_OPERATOR', 'HR', 'SENIOR_HR'].includes(r) ||
       ['operational head', 'backend', 'administrative operator', 'administrative sales executive', 'pan checker', 'remark operator', 'qd operator', 'kyc operator', 'final status operator', 'querable operator', 'physical curable', 'digital curable', 'email curable', 'curable operator'].some(d => desig.includes(d));
     
     if (!isAdminRoleOrDesig && r === 'EMPLOYEE') return false;
@@ -1787,6 +1787,9 @@ export default function SuperAdminDashboard() {
                       </td>
 
                       <td style={{ padding: "16px 24px" }}>
+                        {String(admin.role || '').toUpperCase() === 'SENIOR_HR' ? (
+                          <span style={{ fontSize: "12px", color: "#6B7280" }}>Not applicable</span>
+                        ) : (
                         <button
                           onClick={() => handleOpenBankModal(admin)}
                           style={{
@@ -1805,6 +1808,7 @@ export default function SuperAdminDashboard() {
                         >
                           <Building2 size={13} /> {admin.assigned_banks?.length ? `${admin.assigned_banks.length} Banks` : 'Assign Banks'}
                         </button>
+                        )}
                         {admin.assigned_banks?.length > 0 && (() => {
                           const bankList = admin.assigned_banks;
                           const adminKey = admin._id || admin.id;
@@ -2195,7 +2199,13 @@ export default function SuperAdminDashboard() {
                   <option value="EMPLOYEE">Employee</option>
                   <option value="PARTNER">Partner</option>
                   <option value="HR">HR</option>
+                  <option value="SENIOR_HR">Senior HR</option>
                 </select>
+                {form.role === 'SENIOR_HR' && (
+                  <p style={{ margin: "6px 0 0", fontSize: "12px", color: "#6B7280" }}>
+                    Opens the Senior HR Command Center only, for all branches. No bank or designation is needed.
+                  </p>
+                )}
               </div>
 
               {/* Password */}
@@ -2252,7 +2262,7 @@ export default function SuperAdminDashboard() {
               )}
 
               {/* Designation */}
-              {!['HR', 'SUPER_ADMIN', 'SUB_ADMIN', 'PARTNER'].includes(form.role) && (
+              {!['HR', 'SENIOR_HR', 'SUPER_ADMIN', 'SUB_ADMIN', 'PARTNER'].includes(form.role) && (
               <div>
                 <label style={{ display: "block", fontSize: "13px", fontWeight: 600, color: "#374151", marginBottom: "6px" }}>Designation *</label>
                 <select
@@ -2297,7 +2307,7 @@ export default function SuperAdminDashboard() {
               )}
 
               {/* Category-Wise Bank Assignment Section */}
-              {!['HR', 'SUPER_ADMIN', 'SUB_ADMIN', 'PARTNER'].includes(form.role) && (['Operational Head', 'OPERATIONAL_HEAD', 'Backend', 'BACKEND', 'Administrative Operator', 'ADMINISTRATIVE OPERATOR', 'ADMINISTRATIVE_OPERATOR', 'Administrative Sales Executive', 'ADMINISTRATIVE SALES EXECUTIVE', 'ADMINISTRATIVE_SALES_EXECUTIVE', 'PAN Checker', 'PAN CHECKER', 'PAN_CHECKER', 'Remark Operator', 'REMARK OPERATOR', 'REMARK_OPERATOR', 'QD Operator', 'QD OPERATOR', 'QD_OPERATOR', 'KYC Operator', 'KYC OPERATOR', 'KYC_OPERATOR', 'Final Status Operator', 'FINAL STATUS OPERATOR', 'FINAL_STATUS_OPERATOR', 'Card Activation Operator', 'Card Activation', 'CARD_ACTIVATION', 'CARD ACTIVATION', 'CARD_ACTIVATION_OPERATOR', 'CARD ACTIVATION OPERATOR', 'Querable Operator', 'QUERABLE OPERATOR', 'QUERABLE_OPERATOR', 'Queryable Operator', 'QUERYABLE OPERATOR', 'QUERYABLE_OPERATOR', 'Physical Curable Operator', 'PHYSICAL CURABLE OPERATOR', 'PHYSICAL_CURABLE_OPERATOR', 'Digital Curable Operator', 'DIGITAL CURABLE OPERATOR', 'DIGITAL_CURABLE_OPERATOR', 'Email Curable Operator', 'EMAIL CURABLE OPERATOR', 'EMAIL_CURABLE_OPERATOR', 'Physical Curable', 'Digital Curable', 'Email Curable'].includes(form.designation)) && (
+              {!['HR', 'SENIOR_HR', 'SUPER_ADMIN', 'SUB_ADMIN', 'PARTNER'].includes(form.role) && (['Operational Head', 'OPERATIONAL_HEAD', 'Backend', 'BACKEND', 'Administrative Operator', 'ADMINISTRATIVE OPERATOR', 'ADMINISTRATIVE_OPERATOR', 'Administrative Sales Executive', 'ADMINISTRATIVE SALES EXECUTIVE', 'ADMINISTRATIVE_SALES_EXECUTIVE', 'PAN Checker', 'PAN CHECKER', 'PAN_CHECKER', 'Remark Operator', 'REMARK OPERATOR', 'REMARK_OPERATOR', 'QD Operator', 'QD OPERATOR', 'QD_OPERATOR', 'KYC Operator', 'KYC OPERATOR', 'KYC_OPERATOR', 'Final Status Operator', 'FINAL STATUS OPERATOR', 'FINAL_STATUS_OPERATOR', 'Card Activation Operator', 'Card Activation', 'CARD_ACTIVATION', 'CARD ACTIVATION', 'CARD_ACTIVATION_OPERATOR', 'CARD ACTIVATION OPERATOR', 'Querable Operator', 'QUERABLE OPERATOR', 'QUERABLE_OPERATOR', 'Queryable Operator', 'QUERYABLE OPERATOR', 'QUERYABLE_OPERATOR', 'Physical Curable Operator', 'PHYSICAL CURABLE OPERATOR', 'PHYSICAL_CURABLE_OPERATOR', 'Digital Curable Operator', 'DIGITAL CURABLE OPERATOR', 'DIGITAL_CURABLE_OPERATOR', 'Email Curable Operator', 'EMAIL CURABLE OPERATOR', 'EMAIL_CURABLE_OPERATOR', 'Physical Curable', 'Digital Curable', 'Email Curable'].includes(form.designation)) && (
                 <div style={{ gridColumn: "span 2" }}>
                   <CategoryWiseBankSelector
                     allBanks={allBanks}
@@ -2407,7 +2417,12 @@ export default function SuperAdminDashboard() {
                   <label style={{ display: "block", fontSize: "13px", fontWeight: 600, color: "#374151", marginBottom: "6px" }}>Role *</label>
                   <select
                     value={editForm.role}
-                    onChange={e => setEditForm({ ...editForm, role: e.target.value })}
+                    onChange={e => {
+                      const role = e.target.value;
+                      // The fixed Senior HR designation does not carry over to another role
+                      const leavingSeniorHr = editForm.role === 'SENIOR_HR' && role !== 'SENIOR_HR' && editForm.designation === 'Senior HR Manager';
+                      setEditForm({ ...editForm, role, ...(leavingSeniorHr ? { designation: '' } : {}) });
+                    }}
                     style={{ width: "100%", padding: "10px 12px", border: "1px solid #D1D5DB", borderRadius: "8px", fontSize: "14px", outline: "none", boxSizing: "border-box", background: "#FFFFFF" }}
                     required
                   >
@@ -2417,7 +2432,14 @@ export default function SuperAdminDashboard() {
                     <option value="EMPLOYEE">Employee</option>
                     <option value="PARTNER">Partner</option>
                     <option value="HR">HR</option>
+                    <option value="SENIOR_HR">Senior HR</option>
                   </select>
+                  {editForm.role === 'SENIOR_HR' && String(editingAdmin?.role || '').toUpperCase() !== 'SENIOR_HR' && (
+                    <p style={{ margin: "6px 0 0", fontSize: "12px", color: "#B45309" }}>
+                      Saving removes this person's current role, bank and insurance access.
+                      {String(editingAdmin?.role || '').toUpperCase() === 'HR' && ' New candidates can no longer be assigned to them.'}
+                    </p>
+                  )}
                 </div>
 
                 {/* Branch Office (for HR Role) */}
@@ -2439,7 +2461,8 @@ export default function SuperAdminDashboard() {
                 </div>
               )}
 
-              {/* Designation */}
+              {/* Designation (fixed for Senior HR) */}
+                {editForm.role !== 'SENIOR_HR' && (
                 <div>
                   <label style={{ display: "block", fontSize: "13px", fontWeight: 600, color: "#374151", marginBottom: "6px" }}>Designation *</label>
                   <select
@@ -2482,6 +2505,7 @@ export default function SuperAdminDashboard() {
                     )}
                   </select>
                 </div>
+                )}
 
                 {/* Branch Office (for HR Role) */}
                 {editForm.role === 'HR' && (
@@ -2528,7 +2552,7 @@ export default function SuperAdminDashboard() {
                 </div>
 
                 {/* Bank Assignments (Category-Wise Access Control) */}
-                {(['Operational Head', 'OPERATIONAL_HEAD', 'Backend', 'BACKEND', 'Administrative Operator', 'ADMINISTRATIVE OPERATOR', 'ADMINISTRATIVE_OPERATOR', 'Administrative Sales Executive', 'ADMINISTRATIVE SALES EXECUTIVE', 'ADMINISTRATIVE_SALES_EXECUTIVE', 'PAN Checker', 'PAN CHECKER', 'PAN_CHECKER', 'Remark Operator', 'REMARK OPERATOR', 'REMARK_OPERATOR', 'QD Operator', 'QD OPERATOR', 'QD_OPERATOR', 'KYC Operator', 'KYC OPERATOR', 'KYC_OPERATOR', 'Final Status Operator', 'FINAL STATUS OPERATOR', 'FINAL_STATUS_OPERATOR', 'Card Activation Operator', 'Card Activation', 'CARD_ACTIVATION', 'CARD ACTIVATION', 'CARD_ACTIVATION_OPERATOR', 'CARD ACTIVATION OPERATOR', 'Querable Operator', 'QUERABLE OPERATOR', 'QUERABLE_OPERATOR', 'Queryable Operator', 'QUERYABLE OPERATOR', 'QUERYABLE_OPERATOR', 'Physical Curable Operator', 'PHYSICAL CURABLE OPERATOR', 'PHYSICAL_CURABLE_OPERATOR', 'Digital Curable Operator', 'DIGITAL CURABLE OPERATOR', 'DIGITAL_CURABLE_OPERATOR', 'Email Curable Operator', 'EMAIL CURABLE OPERATOR', 'EMAIL_CURABLE_OPERATOR', 'Physical Curable', 'Digital Curable', 'Email Curable'].includes(editForm.designation)) && (
+                {editForm.role !== 'SENIOR_HR' && (['Operational Head', 'OPERATIONAL_HEAD', 'Backend', 'BACKEND', 'Administrative Operator', 'ADMINISTRATIVE OPERATOR', 'ADMINISTRATIVE_OPERATOR', 'Administrative Sales Executive', 'ADMINISTRATIVE SALES EXECUTIVE', 'ADMINISTRATIVE_SALES_EXECUTIVE', 'PAN Checker', 'PAN CHECKER', 'PAN_CHECKER', 'Remark Operator', 'REMARK OPERATOR', 'REMARK_OPERATOR', 'QD Operator', 'QD OPERATOR', 'QD_OPERATOR', 'KYC Operator', 'KYC OPERATOR', 'KYC_OPERATOR', 'Final Status Operator', 'FINAL STATUS OPERATOR', 'FINAL_STATUS_OPERATOR', 'Card Activation Operator', 'Card Activation', 'CARD_ACTIVATION', 'CARD ACTIVATION', 'CARD_ACTIVATION_OPERATOR', 'CARD ACTIVATION OPERATOR', 'Querable Operator', 'QUERABLE OPERATOR', 'QUERABLE_OPERATOR', 'Queryable Operator', 'QUERYABLE OPERATOR', 'QUERYABLE_OPERATOR', 'Physical Curable Operator', 'PHYSICAL CURABLE OPERATOR', 'PHYSICAL_CURABLE_OPERATOR', 'Digital Curable Operator', 'DIGITAL CURABLE OPERATOR', 'DIGITAL_CURABLE_OPERATOR', 'Email Curable Operator', 'EMAIL CURABLE OPERATOR', 'EMAIL_CURABLE_OPERATOR', 'Physical Curable', 'Digital Curable', 'Email Curable'].includes(editForm.designation)) && (
                   <div style={{ gridColumn: "span 2" }}>
                     <CategoryWiseBankSelector
                       allBanks={allBanks}

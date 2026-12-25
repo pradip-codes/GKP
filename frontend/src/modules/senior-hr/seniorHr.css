@@ -1,0 +1,85 @@
+/* Senior HR Command Center. Every class starts with .shr- so nothing here reaches another panel. */
+.shr-root {
+  --shr-ink: #0f1b33;
+  --shr-muted: #56627a;
+  --shr-line: #e2e7f0;
+  --shr-surface: #ffffff;
+  --shr-page: #f4f6fb;
+  --shr-brand: #2a5bd7;
+  --shr-brand-soft: #eaf0fd;
+  --shr-good: #047857;
+  --shr-warn: #a15c07;
+  --shr-bad: #b42318;
+  position: relative;
+  z-index: 1;
+  display: flex;
+  min-height: 100vh;
+  background: var(--shr-page);
+  color: var(--shr-ink);
+  color-scheme: light;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.shr-root *, .shr-root *::before, .shr-root *::after { box-sizing: border-box; }
+.shr-root h1, .shr-root h2, .shr-root h3, .shr-root p { margin: 0; color: inherit; }
+.shr-root button { font: inherit; }
+.shr-root :focus-visible { outline: 2px solid var(--shr-brand); outline-offset: 2px; }
+.shr-main:focus { outline: none; }
+.shr-muted { color: var(--shr-muted) !important; }
+
+.shr-skip { position: absolute; left: -9999px; }
+.shr-skip:focus { left: 12px; top: 12px; z-index: 80; background: #fff; padding: 8px 12px; border-radius: 8px; }
+
+/* Sidebar */
+.shr-sidebar {
+  position: sticky; top: 0; height: 100vh; width: 240px; flex: none;
+  display: flex; flex-direction: column; padding: 20px 14px;
+  background: var(--shr-surface); border-right: 1px solid var(--shr-line);
+}
+.shr-brand { display: flex; align-items: center; justify-content: space-between; padding: 0 8px; }
+.shr-brand img { height: 30px; width: auto; }
+.shr-root .shr-brand-sub { padding: 8px 8px 20px; font-size: 12px; font-weight: 600; color: var(--shr-muted); }
+.shr-nav { display: flex; flex-direction: column; gap: 4px; flex: 1; }
+.shr-nav-link {
+  display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px;
+  border: 0; border-radius: 8px; background: none; cursor: pointer; text-align: left;
+  color: var(--shr-muted); font-weight: 600; text-decoration: none; transition: background .15s, color .15s;
+}
+.shr-nav-link:hover { background: var(--shr-page); color: var(--shr-ink); }
+.shr-nav-link.is-active { background: var(--shr-brand-soft); color: var(--shr-brand); }
+.shr-sidebar-foot { border-top: 1px solid var(--shr-line); padding-top: 12px; }
+
+/* Body */
+.shr-body { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.shr-topbar {
+  position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 12px;
+  padding: 12px 24px; background: var(--shr-surface); border-bottom: 1px solid var(--shr-line);
+}
+.shr-topbar h1 { font-size: 18px; font-weight: 700; }
+.shr-user { margin-left: auto; display: flex; align-items: center; gap: 10px; min-width: 0; }
+.shr-user-text { text-align: right; min-width: 0; }
+.shr-user-text strong { display: block; font-size: 13px; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shr-user-text span { font-size: 12px; color: var(--shr-muted); }
+.shr-avatar {
+  flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--shr-brand-soft); color: var(--shr-brand); font-size: 13px; font-weight: 700;
+}
+.shr-main { flex: 1; padding: 24px; width: 100%; max-width: 1400px; margin: 0 auto; }
+.shr-icon-btn {
+  display: inline-grid; place-items: center; width: 36px; height: 36px; border: 1px solid var(--shr-line);
+  border-radius: 8px; background: var(--shr-surface); color: var(--shr-ink); cursor: pointer;
+}
+.shr-only-small { display: none; }
+.shr-card { background: var(--shr-surface); border: 1px solid var(--shr-line); border-radius: 12px; padding: 20px; }
+.shr-card h2 { font-size: 15px; font-weight: 700; }
+
+@media (max-width: 900px) {
+  .shr-only-small { display: inline-grid; }
+  .shr-sidebar { position: fixed; left: 0; z-index: 60; transform: translateX(-100%); visibility: hidden; transition: transform .2s, visibility .2s; }
+  .shr-sidebar.is-open { transform: none; visibility: visible; }
+  .shr-scrim { position: fixed; inset: 0; z-index: 50; background: rgba(15, 27, 51, .45); }
+  .shr-main { padding: 16px; }
+  .shr-topbar { padding: 12px 16px; }
+}
+@media (max-width: 560px) { .shr-user-text { display: none; } }
+@media (prefers-reduced-motion: reduce) { .shr-root *, .shr-root *::before { transition: none !important; animation: none !important; } }
