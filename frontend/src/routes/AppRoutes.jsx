@@ -16,6 +16,7 @@ const SuperAdminLayout = lazy(() => import('../layouts/SuperAdminLayout'));
 const EmployeeLayout = lazy(() => import('../layouts/EmployeeLayout'));
 const SeniorHRLayout = lazy(() => import('../layouts/SeniorHRLayout'));
 const SeniorHROverview = lazy(() => import('../modules/senior-hr/SeniorHROverview'));
+const SeniorHREmployees = lazy(() => import('../modules/senior-hr/SeniorHREmployees'));
 
 // Public Pages
 const Home = lazy(() => import('../modules/home/Home'));
@@ -417,6 +418,7 @@ const AppRoutes = () => {
           <Route path="/senior-hr" element={<SeniorHRLayout />}>
             <Route index element={<Navigate to="/senior-hr/overview" replace />} />
             <Route path="overview" element={<SeniorHROverview />} />
+            <Route path="employees" element={<SeniorHREmployees />} />
             <Route path="*" element={<Navigate to="/senior-hr/overview" replace />} />
           </Route>
         </Route>

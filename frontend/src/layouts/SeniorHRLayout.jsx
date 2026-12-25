@@ -1,15 +1,15 @@
 import React, { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowLeft, LayoutDashboard, LogOut, Menu, X } from 'lucide-react';
+import { ArrowLeft, LayoutDashboard, LogOut, Menu, Users, X } from 'lucide-react';
 import { useAuthStore } from '../app/store/authStore';
+import { initialsOf } from '../modules/senior-hr/seniorHr.api';
 import logo from '../assets/logos/logo.webp';
 import '../modules/senior-hr/seniorHr.css';
 
 const NAV_ITEMS = [
   { path: '/senior-hr/overview', label: 'Overview', Icon: LayoutDashboard },
+  { path: '/senior-hr/employees', label: 'Employees', Icon: Users },
 ];
-
-const initialsOf = (name) => String(name || '').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || 'HR';
 
 export default function SeniorHRLayout() {
   const user = useAuthStore((state) => state.user);

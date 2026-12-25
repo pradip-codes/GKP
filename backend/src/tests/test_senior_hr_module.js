@@ -1,5 +1,5 @@
 /**
- * Senior HR: Super Admin control of the role, and protection of Senior HR accounts.
+ * Senior HR: Super Admin control of the role, protection of Senior HR accounts, and the read-only command center API.
  * The real routers and guards run; the database is a recording fake, so nothing real is reached.
  * Run: node src/tests/test_senior_hr_module.js
  */
@@ -47,6 +47,7 @@ app.use('/superadmin', require('../modules/super-admin/route').superadminRouter)
 app.use('/auth', require('../modules/auth/route'));
 app.use('/hr', require('../modules/hr/hr.routes'));
 app.use('/employees', require('../modules/employee-management/employee-management.routes'));
+app.use('/senior-hr', require('../modules/senior-hr/senior-hr.routes'));
 app.use((err, req, res, next) => res.status(500).json({ message: err.message })); // eslint-disable-line no-unused-vars
 
 let port;
@@ -158,6 +159,73 @@ const existingUser = (role) => (sql) => {
     for (const url of ['/superadmin/admins', '/hr/employees', '/hr/candidates', '/hr/payroll/records', '/employees']) {
       assert.strictEqual((await request(U.senior, 'GET', url)).status, 403, url);
     }
+  });
+
+  const COMMAND_CENTER = ['/overview', '/branches', '/employees', `/employees/${TARGET}`, `/employees/${TARGET}/attendance`, `/employees/${TARGET}/work`].map(u => `/senior-hr${u}`);
+  // Answers for the queries of the command center: one active person in a branch the code does not know
+  const staff = (sql) => {
+    if (/SELECT branch, COUNT/.test(sql)) return [{ branch: 'BHOSARI', staff: 1 }, { branch: null, staff: 2 }];
+    if (/AS kyc_incomplete/.test(sql)) return [{ kyc_incomplete: 1, kyc_review: 0, onboarding: 0, joined_this_month: 0, today: '2026-12-25' }];
+    if (/p\.today_status, COUNT/.test(sql)) return [{ branch: 'BHOSARI', department: 'Sales', today_status: 'LATE', n: 1, hr: 0 }, { branch: null, department: 'Sales', today_status: 'NOT_MARKED', n: 2, hr: 1 }];
+    if (/AS total/.test(sql) && /FROM people/.test(sql)) return [{ total: 3 }];
+    if (/AS employee_ids/.test(sql)) return [{ employee_ids: [TARGET], user_ids: [id(9)] }];
+    if (/AS pan_number/.test(sql)) return [{ id: TARGET, full_name: 'Test Person', pan: 'REJECTED', pan_reason: 'Blurred', aadhaar: 'APPROVED', aadhaar_reason: 'old reason', bank: 'APPROVED', video: 'APPROVED', overall: 'REJECTED', pan_number: 'ABCDE1234F', aadhaar_number: '1234 5678 9012', bank_number: '001122334455' }];
+    if (/::text AS today\s*$/.test(sql)) return [{ today: '2026-12-25' }];
+    return [];
+  };
+
+  await test('only Senior HR and a real Super Admin can open the command center', async () => {
+    respond = staff;
+    for (const url of COMMAND_CENTER) {
+      for (const who of ['sub', 'admin', 'operator', 'hr', 'employee', 'partner']) {
+        calls.length = 0;
+        assert.strictEqual((await request(U[who], 'GET', url)).status, 403, `${who} ${url}`);
+        assert.strictEqual(calls.length, 0, 'refused before any query');
+      }
+      for (const who of ['senior', 'super']) assert.strictEqual((await request(U[who], 'GET', url)).status, 200, `${who} ${url}`);
+    }
+  });
+
+  await test('the command center only reads', async () => {
+    respond = staff;
+    for (const url of COMMAND_CENTER) await request(U.senior, 'GET', url);
+    assert.ok(calls.length > 0);
+    for (const c of calls) assert.ok(/^\s*(SELECT|WITH)\b/.test(c.sql) && !/\b(INSERT INTO|UPDATE \w+ SET|DELETE FROM)\b/.test(c.sql), c.sql.slice(0, 80));
+    for (const method of ['POST', 'PUT', 'PATCH', 'DELETE']) assert.strictEqual((await request(U.senior, method, `/senior-hr/employees/${TARGET}`)).status, 404);
+  });
+
+  await test('branches come from staff records, with "Not set" last', async () => {
+    respond = staff;
+    const { data } = (await request(U.senior, 'GET', '/senior-hr/overview')).body;
+    assert.ok(data.branches.some(b => b.value === 'BHOSARI' && b.label === 'Bhosari'));
+    assert.deepStrictEqual(data.branches[data.branches.length - 1], { value: 'NOT_SET', label: 'Not set', staff: 2 });
+    assert.strictEqual(data.kpis.active_staff, data.branch_split.reduce((n, b) => n + b.total, 0));
+    assert.deepStrictEqual([data.today.late, data.today.not_marked, data.today.checked_in, data.kpis.hr_staff], [1, 2, 1, 1]);
+  });
+
+  await test('directory filters and search are passed as parameters', async () => {
+    respond = staff;
+    const hostile = "x'%; DROP TABLE users";
+    const res = await request(U.senior, 'GET', `/senior-hr/employees?branch=%20bhosari%20&status=ONBOARDING&attendance=LATE&team=HR&kyc=NONSENSE&search=${encodeURIComponent(hostile)}`);
+    assert.strictEqual(res.status, 200);
+    for (const c of calls) assert.ok(!/DROP TABLE|NONSENSE/.test(c.sql));
+    const count = calls.find(c => /AS total/.test(c.sql));
+    assert.deepStrictEqual(count.params.slice(0, 3), ['BHOSARI', 'ONBOARDING', 'LATE']);
+    assert.ok(count.params.includes("%x'\\%;%"), 'the percent sign is escaped');
+    calls.length = 0;
+    await request(U.senior, 'GET', '/senior-hr/employees?branch=NOT_SET');
+    assert.ok(calls.every(c => /p\.branch IS NULL/.test(c.sql)) && calls[0].params[0] === 'ACTIVE');
+  });
+
+  await test('the drawer masks identity numbers and shows a reason only when rejected', async () => {
+    respond = staff;
+    const res = await request(U.senior, 'GET', `/senior-hr/employees/${TARGET}`);
+    assert.ok(!/ABCDE1234F|1234 ?5678|001122334455|old reason/.test(JSON.stringify(res.body)));
+    assert.deepStrictEqual(res.body.data.kyc.items.map(i => i.number && i.number.slice(-4)), ['234F', '9012', '4455', null]);
+    assert.strictEqual(res.body.data.kyc.items[0].reason, 'Blurred');
+    respond = () => [];
+    assert.strictEqual((await request(U.senior, 'GET', `/senior-hr/employees/${TARGET}`)).status, 404);
+    assert.strictEqual((await request(U.senior, 'GET', '/senior-hr/employees/not-an-id')).status, 400);
   });
 
   server.close();
