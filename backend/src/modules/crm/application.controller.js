@@ -22,6 +22,7 @@ const { sbiDumpSelectSql, SBI_DUMP_PRIVATE_COLUMNS } = require('../../utils/help
 const { axisDumpSelectSql, AXIS_DUMP_PRIVATE_COLUMNS } = require('../../utils/helpers/axisDump');
 const incentiveRules = require('../../utils/helpers/employeeIncentiveRules');
 const insurance = require('./insurance.service');
+const { hasTitle, getStatusAccessLevel, SALES_EXEC_TITLES, HDFC_ONLY_TITLES } = require('../../utils/helpers/operatorAccess');
 const {
   DEFAULT_APPLICATIONS_CACHE_TTL,
   buildApplicationListCacheKey,
@@ -218,6 +219,217 @@ const buildCurableQueueFilterSQL = (effectiveCurableTeam) => {
   )`;
 
   return ` AND ${isDeclineCaseSQL} AND ${notApprovedSQL} AND ${creditCardAppSQL} AND ${hdfcBankScopeSQL} AND ${curableCondition}`;
+};
+
+// ── Which applications a staff user works with: ONE rule for the list, the CSV export and status changes ──
+const buildSingleBankMatchSQL = (b) => {
+  const bId = b.bank_id;
+  const isVirtualLocBank = (b.short_code || '').toUpperCase() === 'LOC_EOC' || /loc[\s/_]*eoc|loan\s+on\s+card/i.test(b.name || '');
+  if (isVirtualLocBank) return '1=1';
+
+  const hasTata = (b.name || '').toLowerCase().includes('tata') || (b.short_code || '').toLowerCase().includes('tata');
+  const tataClause = hasTata ? '' : ` AND NOT (LOWER(COALESCE(combined.bank_name, '')) LIKE '%tata%' OR LOWER(COALESCE(combined.bank_code, '')) LIKE '%tata%')`;
+  
+  const sCode = (b.short_code || '').trim().toLowerCase().replace(/'/g, "''");
+  const bName = (b.name || '').trim().toLowerCase().replace(/'/g, "''");
+  
+  const matchParts = [];
+  if (isUuid(bId)) {
+    matchParts.push(`combined.bank_id = '${bId}'`);
+  }
+  if (sCode) {
+    matchParts.push(`LOWER(COALESCE(combined.bank_code, '')) = '${sCode}'`);
+    matchParts.push(`LOWER(COALESCE(combined.bank_name, '')) LIKE '%${sCode}%'`);
+  }
+  if (bName && bName !== sCode) {
+    matchParts.push(`LOWER(COALESCE(combined.bank_name, '')) LIKE '%${bName}%'`);
+  }
+  // Strict: an assignment row we cannot resolve to a bank must grant NOTHING (it used to match every bank)
+  if (matchParts.length === 0) matchParts.push('1=0');
+
+  return `((${matchParts.join(' OR ')})${tataClause})`;
+};
+
+/** SQL (starting with AND, or empty) limiting a "combined" row to the user's bank assignments. */
+const buildBankAccessFilterSQL = (abRows) => {
+  if (!abRows || abRows.length === 0) return ''; // no specific assignments: all banks
+  const byCat = {};
+  for (const b of abRows) {
+    if (insurance.isInsuranceAssignment(b)) continue;
+    const cat = normalizeAssignmentCategory(b.category);
+    if (!byCat[cat]) byCat[cat] = [];
+    byCat[cat].push(buildSingleBankMatchSQL(b));
+  }
+  const pairClauses = Object.entries(byCat).map(([cat, matchArr]) => {
+    const bankMatch = matchArr.length === 1 ? matchArr[0] : `(${matchArr.join(' OR ')})`;
+    if (cat === 'loc_eoc') {
+      return `(${bankMatch} AND ${locEocAppSQL})`;
+    } else if (cat === 'credit_card') {
+      return `(${bankMatch} AND ${creditCardAppSQL})`;
+    } else if (cat === 'personal_loan' || cat === 'loan') {
+      return `(${bankMatch} AND (LOWER(COALESCE(combined.category::text, '')) LIKE '%loan%' OR LOWER(COALESCE(combined.category::text, '')) LIKE '%personal%') AND LOWER(COALESCE(combined.category::text, '')) != 'loc_eoc' AND LOWER(COALESCE(combined.sub_category, '')) NOT IN ('loc', 'eoc'))`;
+    }
+    return `(${bankMatch} AND LOWER(COALESCE(combined.category::text, '')) = '${cat.replace(/'/g, "''")}')`;
+  });
+  // Bank-independent insurance access
+  if (abRows.some(insurance.isInsuranceAssignment)) pairClauses.push(insurance.INSURANCE_APP_SQL);
+  return pairClauses.length > 0 ? ` AND (${pairClauses.join(' OR ')})` : '';
+};
+
+/** Bank assignments of a user. A failed lookup throws: it must never look like "no assignments" (= all banks). */
+const loadBankAssignments = async (runQuery, user) => {
+  const { rows } = await runQuery(`
+    SELECT aba.bank_id, COALESCE(aba.category, 'credit_card') as category, b.short_code, b.name
+    FROM admin_bank_assignments aba
+    LEFT JOIN banks b ON b.id = aba.bank_id
+    WHERE aba.admin_id = $1
+       OR aba.admin_id IN (SELECT id FROM employees WHERE user_id = $1)
+       OR aba.admin_id IN (SELECT user_id FROM employees WHERE id = $1)
+  `, [user.id]);
+  return insurance.withInsuranceAssignment(user, rows);
+};
+
+// Sales Executive sees ONLY punching-process applications — lead_punching / partner_punch / digital_punching etc.
+const punchingProcessSQL = (processBy = 'combined.process_by') => `(LOWER(COALESCE(${processBy}, '')) LIKE '%punch%' OR LOWER(COALESCE(combined.process_type, '')) LIKE '%punch%')`;
+const PAN_CHECKER_DEFAULT_BANK_SQL = `AND ((LOWER(COALESCE(combined.bank_code, '')) = 'sbi' OR LOWER(COALESCE(combined.bank_name, '')) LIKE '%sbi%') AND LOWER(COALESCE(combined.bank_name, '')) NOT LIKE '%tata%' AND LOWER(COALESCE(combined.bank_code, '')) NOT LIKE '%tata%')`;
+
+/** Bank scope of a staff user (starting with AND, or empty), with the two designations that differ when nothing is assigned. */
+const buildStaffScopeSQL = (user, abRows, processBy) => {
+  const bankSQL = buildBankAccessFilterSQL(abRows);
+  if (hasTitle(user, SALES_EXEC_TITLES)) return bankSQL ? `${bankSQL} AND ${punchingProcessSQL(processBy)}` : ' AND 1=0';
+  if (hasTitle(user, ['PAN CHECKER']) && !bankSQL) return ` ${PAN_CHECKER_DEFAULT_BANK_SQL}`;
+  return bankSQL;
+};
+
+// Queue conditions of the operator panels, without the bank scope
+const PAN_CHECKER_QUEUE_SQL = `combined.status NOT IN ('approved', 'disbursed', 'sanctioned') AND LOWER(COALESCE(combined.pan_check, 'no')) = 'no'`;
+const qdOperatorQueueSQL = (userId, processBy = 'combined.process_by') => `NOT (
+  (LOWER(COALESCE(combined.bank_name, '')) LIKE '%tata%' OR LOWER(COALESCE(combined.bank_code, '')) LIKE '%tata%')
+  AND NOT EXISTS (
+    SELECT 1 FROM admin_bank_assignments aba 
+    JOIN banks b ON b.id = aba.bank_id 
+    WHERE aba.admin_id = '${userId}' 
+    AND (LOWER(b.name) LIKE '%tata%' OR LOWER(b.short_code) LIKE '%tata%')
+  )
+) AND (LOWER(COALESCE(combined.process_type, ${processBy}, '')) LIKE '%physical%' OR LOWER(COALESCE(combined.process_type, '')) = 'physical' OR LOWER(COALESCE(combined.process_type, '')) = 'physical_process') AND (COALESCE(combined.dispatch_status, '') = '' OR LOWER(COALESCE(combined.dispatch_status, 'none')) IN ('none', 'na', 'n/a'))`;
+const REMARK_OPERATOR_QUEUE_SQL = `(LOWER(TRIM(COALESCE(combined.dispatch_status, ''))) IN ('', 'none', 'na', 'n/a')) AND LOWER(COALESCE(combined.status::text, '')) NOT IN ('rejected', 'declined', 'cancelled', 'canceled', 'cancel') AND LOWER(COALESCE(combined.bank_remark, '')) NOT LIKE '%pan%reject%'`;
+const FINAL_STATUS_QUEUE_SQL = `(
+  LOWER(COALESCE(combined.dispatch_status, '')) IN (
+    'dispatch complete', 'physical dispatch', 'digital dispatch',
+    'e-sign complete', 'e-sign pending', 'esign complete', 'esign pending',
+    'dispatch_complete', 'physical_dispatch', 'digital_dispatch',
+    'e_sign_complete', 'e_sign_pending', 'esign_complete', 'esign_pending',
+    'e-sign completed', 'esign completed', 'e_sign_completed'
+  )
+) AND (
+  COALESCE(combined.final_status, '') = ''
+  OR LOWER(combined.final_status) IN ('in process', 'in_process', 'pending', 'n/a', 'na', 'none')
+  OR (
+    LOWER(combined.final_status) NOT IN ('approved', 'decline', 'declined', 'rejected', 'sanctioned', 'disbursed', 'commission received', 'commission_received')
+    AND LOWER(combined.final_status) NOT LIKE '%approve%'
+    AND LOWER(combined.final_status) NOT LIKE '%decline%'
+    AND LOWER(combined.final_status) NOT LIKE '%reject%'
+  )
+)`;
+const QUERABLE_QUEUE_SQL = `(
+  LOWER(TRIM(COALESCE(combined.status, ''))) IN ('rejected', 'declined', 'decline', 'technical_error')
+  OR LOWER(TRIM(COALESCE(combined.status, ''))) LIKE '%reject%'
+  OR LOWER(TRIM(COALESCE(combined.status, ''))) LIKE '%decline%'
+  OR LOWER(TRIM(COALESCE(combined.final_status, ''))) IN ('rejected', 'declined', 'decline', 'technical_error')
+  OR LOWER(TRIM(COALESCE(combined.final_status, ''))) LIKE '%reject%'
+  OR LOWER(TRIM(COALESCE(combined.final_status, ''))) LIKE '%decline%'
+  OR LOWER(TRIM(COALESCE(combined.bank_current_lead_status, ''))) LIKE '%reject%'
+  OR LOWER(TRIM(COALESCE(combined.bank_current_lead_status, ''))) LIKE '%decline%'
+)`;
+
+/** Queue of the user's operator panel (starting with AND, or empty). KYC, Card Activation and Curable have their own rules. */
+const buildOperatorQueueSQL = (user, processBy) => {
+  if (hasTitle(user, ['PAN CHECKER'])) return ` AND ${PAN_CHECKER_QUEUE_SQL}`;
+  if (hasTitle(user, ['QD OPERATOR', 'QD CHECKER'])) return ` AND ${qdOperatorQueueSQL(user.id, processBy)}`;
+  if (hasTitle(user, ['REMARK OPERATOR'])) return ` AND ${REMARK_OPERATOR_QUEUE_SQL}`;
+  if (hasTitle(user, ['FINAL STATUS OPERATOR'])) return ` AND ${FINAL_STATUS_QUEUE_SQL}`;
+  if (hasTitle(user, ['QUERABLE OPERATOR', 'QUERYABLE OPERATOR'])) return ` AND ${QUERABLE_QUEUE_SQL}`;
+  return '';
+};
+
+// ── Who may change an application's status ──
+const APPLICATION_STATUSES = [
+  'draft', 'under_review', 'approved', 'rejected', 'disbursed', 'in_process', 'submitted', 'confirmed', 'pending', 'initiated', 'lead_created',
+  'application_started', 'application_submitted', 'application_number_received', 'vkyc_pending', 'vkyc_completed', 'details_submitted',
+  'operational_verified', 'correction_required', 'super_admin_approved', 'commission_processing', 'commission_released', 'commission_received',
+  'bank_form_submitted', 'sanctioned', 'cancelled', 'link_sent', 'verification_completed'
+];
+const SUPER_ADMIN_STATUSES = ['super_admin_approved', 'commission_processing', 'commission_released'];
+const FINAL_DECISION_STATUSES = [...SUPER_ADMIN_STATUSES, 'approved', 'sanctioned', 'disbursed', 'commission_received', 'rejected', 'cancelled'];
+// Partners, team members and plain employees report progress; verification and decisions belong to staff.
+const OWN_SCOPE_STATUSES = [
+  'draft', 'submitted', 'details_submitted', 'link_sent', 'application_started', 'application_submitted', 'application_number_received',
+  'bank_form_submitted', 'cancelled'
+];
+
+const normalizeApplicationStatus = (v) => {
+  const status = String(v || '').trim().toLowerCase();
+  return ['decline', 'declined'].includes(status) ? 'rejected' : status;
+};
+
+/** Reason why this user may not move an application from one status to another, or null when it is allowed. */
+const getStatusChangeError = (user, currentStatus, targetStatus) => {
+  const level = getStatusAccessLevel(user);
+  if (level === 'super') return null;
+  if (level === 'none') return 'You are not authorized to change application status.';
+  if (SUPER_ADMIN_STATUSES.includes(targetStatus)) return 'Super Admin authorization required for final approval and commission processing.';
+  if (level === 'decision') return null;
+  const isDecided = FINAL_DECISION_STATUSES.includes(normalizeApplicationStatus(currentStatus));
+  if (level === 'queue') {
+    return isDecided || FINAL_DECISION_STATUSES.includes(targetStatus)
+      ? 'Your designation is not authorized to perform or change a final approval or rejection.' : null;
+  }
+  return isDecided || !OWN_SCOPE_STATUSES.includes(targetStatus)
+    ? 'You are not authorized to verify, approve or reject applications.' : null;
+};
+
+/**
+ * Ids (of the given application ids) that the user may not change: outside their bank scope, or for partners,
+ * team members and plain employees not their own. Ids that do not exist are returned as well.
+ */
+const findInaccessibleApplicationIds = async (runQuery, user, ids) => {
+  const level = getStatusAccessLevel(user);
+  if (level === 'super') return [];
+  if (level === 'none' || !user?.id) return ids;
+  const params = [ids];
+  let scopeSQL;
+  if (level === 'own') {
+    params.push(user.id);
+    scopeSQL = ` AND (combined.submitted_by = $2::uuid
+      OR combined.partner_id IN (SELECT id FROM partner_profiles WHERE user_id = $2::uuid)
+      OR combined.employee_id IN (SELECT id FROM employees WHERE user_id = $2::uuid)
+      OR combined.assigned_to_user_id::text = $2::text
+      OR combined.assigned_to_employee_id::text IN (SELECT id::text FROM employees WHERE user_id = $2::uuid))`;
+  } else {
+    scopeSQL = buildStaffScopeSQL(user, await loadBankAssignments(runQuery, user));
+    if (hasTitle(user, HDFC_ONLY_TITLES)) {
+      scopeSQL += ` AND (combined.bank_id = 'f0b5742d-f04d-4a91-b162-6009ddf6e345'::uuid OR LOWER(COALESCE(combined.bank_name, '')) LIKE '%hdfc%')`;
+    }
+  }
+  const { rows } = await runQuery(`
+    SELECT combined.id::text AS id FROM (
+      SELECT a.id, a.submitted_by, a.partner_id, a.employee_id, a.assigned_to_user_id, a.assigned_to_employee_id, a.process_type,
+        COALESCE(a.process_type, a.source, 'lead_punching') as process_by,
+        p.name as product_name,
+        COALESCE(NULLIF(a.metadata->>'category', ''), p.category::text) as category,
+        COALESCE(p.sub_category, (a.metadata->>'product_type')) as sub_category,
+        COALESCE(a.bank_id, p.bank_id) as bank_id,
+        COALESCE(NULLIF(b.name, ''), NULLIF(a.metadata->>'bank_name', ''), NULLIF(a.metadata->>'bankName', '')) as bank_name,
+        COALESCE(NULLIF(b.short_code, ''), NULLIF(a.metadata->>'bank_code', ''), NULLIF(a.metadata->>'bankCode', '')) as bank_code
+      FROM applications a
+      LEFT JOIN products p ON p.id = a.product_id
+      LEFT JOIN banks b ON b.id = COALESCE(a.bank_id, p.bank_id)
+      WHERE a.id = ANY($1::uuid[])
+    ) combined
+    WHERE 1=1${scopeSQL}
+  `, params);
+  const accessible = new Set(rows.map(r => String(r.id).toLowerCase()));
+  return ids.filter(id => !accessible.has(String(id).toLowerCase()));
 };
 
 // Helper to determine strictly if an application belongs to HDFC Bank Credit Card (and not LOC/EOC)
@@ -1310,7 +1522,11 @@ const updateStatus = async (req, res, next) => {
     const appFileGenVal = req.body.app_file_generated !== undefined ? req.body.app_file_generated : req.body.appfile_generated;
     const isAppFileYes = appFileGenVal && String(appFileGenVal).trim().toLowerCase() === 'yes';
 
-    let targetStatus = isAppFileYes ? 'approved' : status;
+    const targetStatus = isAppFileYes ? 'approved' : normalizeApplicationStatus(status);
+    if (!APPLICATION_STATUSES.includes(targetStatus)) {
+      await client.query('ROLLBACK');
+      return error(res, 'A valid application status is required', 400);
+    }
     const isRejected = ['rejected', 'decline', 'declined', 'cancelled'].includes(String(targetStatus || '').toLowerCase());
 
     let { rows: [app] } = await client.query(
@@ -1349,25 +1565,16 @@ const updateStatus = async (req, res, next) => {
       }
     }
 
-    const restrictedForPartner = ['operational_verified', 'super_admin_approved', 'commission_processing', 'commission_released'];
-    if (['PARTNER', 'TEAM_MEMBER'].includes(userRole) && restrictedForPartner.includes(targetStatus)) {
+    // Employees: their own applications. Staff: applications of their assigned banks. (Partners are checked above.)
+    if (!['PARTNER', 'TEAM_MEMBER'].includes(userRole)
+      && (await findInaccessibleApplicationIds((q, p) => client.query(q, p), req.user, [app.id])).length > 0) {
       await client.query('ROLLBACK');
-      return forbidden(res, 'Partners are not authorized to update application to operational or admin approval statuses.');
+      return forbidden(res, 'Access denied. This application is not in your assigned scope.');
     }
-
-    const restrictedForOpHead = ['super_admin_approved', 'commission_processing', 'commission_released'];
-    if (['EMPLOYEE', 'ADMIN'].includes(userRole) && restrictedForOpHead.includes(targetStatus) && userRole !== 'SUPER_ADMIN') {
+    const statusError = getStatusChangeError(req.user, app.status, targetStatus);
+    if (statusError) {
       await client.query('ROLLBACK');
-      return forbidden(res, 'Super Admin authorization required for final approval and commission processing.');
-    }
-
-    const userDesignation = (req.user?.designation || '').toUpperCase();
-    if (['ADMINISTRATIVE SALES EXECUTIVE', 'ADMINISTRATIVE_SALES_EXECUTIVE', 'REMARK OPERATOR', 'REMARK_OPERATOR'].includes(userDesignation)) {
-      const lowerStatus = String(targetStatus).toLowerCase();
-      if (['approved', 'super_admin_approved', 'disbursed', 'sanctioned', 'commission_received', 'commission_released', 'rejected', 'declined', 'rejection', 'cancelled'].includes(lowerStatus)) {
-        await client.query('ROLLBACK');
-        return forbidden(res, 'Administrative Sales Executive is not authorized to perform final approval or rejection.');
-      }
+      return forbidden(res, statusError);
     }
 
     let approvedAt = app.approved_at;
@@ -1388,21 +1595,21 @@ const updateStatus = async (req, res, next) => {
         app_file_generated = COALESCE($6, app_file_generated),
         updated_at = NOW()
       WHERE id = $4
-    `, [targetStatus, approvedAt, historyEntry, id, isRejected, appFileGenVal || null, req.user.id]);
+    `, [targetStatus, approvedAt, historyEntry, app.id, isRejected, appFileGenVal || null, req.user.id]);
 
     // ── Employee Incentive Engine Lifecycle Sync ────────────────────────────
     await syncEmployeeIncentiveLifecycle(client, app, appFileGenVal !== null ? appFileGenVal : app.app_file_generated, targetStatus);
 
-    await logTimeline(client, id, status, `Transitioned to ${status.replace(/_/g, ' ').toUpperCase()}`, remarks, req.user.id);
+    await logTimeline(client, app.id, targetStatus, `Transitioned to ${targetStatus.replace(/_/g, ' ').toUpperCase()}`, remarks, req.user.id);
     // Click status updates omitted
 
     await client.query('COMMIT');
-    await invalidateApplicationsCache({ action: 'update_status', appId: id });
+    await invalidateApplicationsCache({ action: 'update_status', appId: app.id });
 
     // Notifications
     const { rows: [partner] } = await query(`SELECT user_id FROM partner_profiles WHERE id = $1`, [app.partner_id]);
     if (partner) {
-      if (status === 'approved') {
+      if (targetStatus === 'approved') {
         await notify.applicationApproved(partner.user_id, app.app_number, app.commission_amount);
 
         // Referral Bonus & Commission Distribution (Task 27)
@@ -1500,7 +1707,7 @@ const updateStatus = async (req, res, next) => {
           logger.error('Failed to notify parent on child sale:', err.message);
         }
       }
-      if (status === 'rejected') await notify.applicationRejected(partner.user_id, app.app_number, remarks);
+      if (targetStatus === 'rejected') await notify.applicationRejected(partner.user_id, app.app_number, remarks);
     }
 
     // Trigger DLT SMS for application_status update
@@ -1539,7 +1746,7 @@ const updateStatus = async (req, res, next) => {
           LEFT JOIN users eu ON eu.id = emp.user_id
           LEFT JOIN users su ON su.id = a.submitted_by
           WHERE a.id = $1
-        `, [app.id || id]);
+        `, [app.id]);
 
         if (partyData) {
           const partnerMobile = partyData.partner_user_mobile || (partyData.submitter_role === 'PARTNER' ? partyData.submitter_user_mobile : null);
@@ -1592,9 +1799,9 @@ const updateStatus = async (req, res, next) => {
           LEFT JOIN customers c ON c.id = a.customer_id 
           LEFT JOIN products p ON p.id = a.product_id 
           WHERE a.id = $1
-        `, [id]);
+        `, [app.id]);
         if (custData && custData.mobile) {
-          sendApplicationStatusSms(custData.mobile, custData.full_name, custData.product_name, status).catch(smsErr => {
+          sendApplicationStatusSms(custData.mobile, custData.full_name, custData.product_name, targetStatus).catch(smsErr => {
             logger.warn(`Failed to send application status SMS: ${smsErr.message}`);
           });
         }
@@ -2370,61 +2577,8 @@ const listApplications = async (req, res, next) => {
       }
       abRows = insurance.withInsuranceAssignment(req.user, abRows);
 
-      const buildSingleBankMatchSQL = (b) => {
-        const bId = b.bank_id;
-        const isVirtualLocBank = (b.short_code || '').toUpperCase() === 'LOC_EOC' || /loc[\s/_]*eoc|loan\s+on\s+card/i.test(b.name || '');
-        if (isVirtualLocBank) return '1=1';
-
-        const hasTata = (b.name || '').toLowerCase().includes('tata') || (b.short_code || '').toLowerCase().includes('tata');
-        const tataClause = hasTata ? '' : ` AND NOT (LOWER(COALESCE(combined.bank_name, '')) LIKE '%tata%' OR LOWER(COALESCE(combined.bank_code, '')) LIKE '%tata%')`;
-        
-        const sCode = (b.short_code || '').trim().toLowerCase().replace(/'/g, "''");
-        const bName = (b.name || '').trim().toLowerCase().replace(/'/g, "''");
-        
-        const matchParts = [];
-        if (isUuid(bId)) {
-          matchParts.push(`combined.bank_id = '${bId}'`);
-        }
-        if (sCode) {
-          matchParts.push(`LOWER(COALESCE(combined.bank_code, '')) = '${sCode}'`);
-          matchParts.push(`LOWER(COALESCE(combined.bank_name, '')) LIKE '%${sCode}%'`);
-        }
-        if (bName && bName !== sCode) {
-          matchParts.push(`LOWER(COALESCE(combined.bank_name, '')) LIKE '%${bName}%'`);
-        }
-        // Strict: an assignment row we cannot resolve to a bank must grant NOTHING (it used to match every bank)
-        if (matchParts.length === 0) matchParts.push('1=0');
-
-        return `((${matchParts.join(' OR ')})${tataClause})`;
-      };
-
-      if (!abRows || abRows.length === 0) {
-        // Without specific bank assignments, user has unrestricted bank access across all banks
-        baseBankAccessFilterSQL = '';
-      } else {
-        const byCat = {};
-        for (const b of abRows) {
-          if (insurance.isInsuranceAssignment(b)) continue;
-          const cat = normalizeAssignmentCategory(b.category);
-          if (!byCat[cat]) byCat[cat] = [];
-          byCat[cat].push(buildSingleBankMatchSQL(b));
-        }
-        const pairClauses = Object.entries(byCat).map(([cat, matchArr]) => {
-          const bankMatch = matchArr.length === 1 ? matchArr[0] : `(${matchArr.join(' OR ')})`;
-          if (cat === 'loc_eoc') {
-            return `(${bankMatch} AND ${locEocAppSQL})`;
-          } else if (cat === 'credit_card') {
-            return `(${bankMatch} AND ${creditCardAppSQL})`;
-          } else if (cat === 'personal_loan' || cat === 'loan') {
-            return `(${bankMatch} AND (LOWER(COALESCE(combined.category::text, '')) LIKE '%loan%' OR LOWER(COALESCE(combined.category::text, '')) LIKE '%personal%') AND LOWER(COALESCE(combined.category::text, '')) != 'loc_eoc' AND LOWER(COALESCE(combined.sub_category, '')) NOT IN ('loc', 'eoc'))`;
-          } else {
-            return `(${bankMatch} AND LOWER(COALESCE(combined.category::text, '')) = '${cat}')`;
-          }
-        });
-        // Bank-independent insurance access
-        if (abRows.some(insurance.isInsuranceAssignment)) pairClauses.push(insurance.INSURANCE_APP_SQL);
-        baseBankAccessFilterSQL = pairClauses.length > 0 ? ` AND (${pairClauses.join(' OR ')})` : '';
-      }
+      // No assignments: unrestricted across all banks
+      baseBankAccessFilterSQL = buildBankAccessFilterSQL(abRows);
     }
 
     let salesExecFilterSQL = '';
@@ -2433,9 +2587,8 @@ const listApplications = async (req, res, next) => {
       const hasValidBaseBank = baseBankAccessClean && baseBankAccessClean !== '1=0';
 
       if (hasValidBaseBank) {
-        // Sales Executive sees ONLY punching-process applications of their assigned banks —
-        // lead_punching / partner_punch / digital_punching etc. Other process types are hidden.
-        const punchingProcessFilter = ` AND (LOWER(COALESCE(combined.process_by, '')) LIKE '%punch%' OR LOWER(COALESCE(combined.process_type, '')) LIKE '%punch%')`;
+        // Only punching-process applications of the assigned banks. Other process types are hidden.
+        const punchingProcessFilter = ` AND ${punchingProcessSQL()}`;
         salesExecFilterSQL = ` AND (${baseBankAccessClean})${punchingProcessFilter}`;
       } else {
         // No banks assigned → nothing visible
@@ -2448,55 +2601,23 @@ const listApplications = async (req, res, next) => {
       const panCheckerBankScope = (baseBankAccessFilterSQL || '').trim();
       const bankFilterClause = panCheckerBankScope && panCheckerBankScope !== 'AND 1=0'
         ? panCheckerBankScope
-        : `AND ((LOWER(COALESCE(combined.bank_code, '')) = 'sbi' OR LOWER(COALESCE(combined.bank_name, '')) LIKE '%sbi%') AND LOWER(COALESCE(combined.bank_name, '')) NOT LIKE '%tata%' AND LOWER(COALESCE(combined.bank_code, '')) NOT LIKE '%tata%')`;
-      panCheckerFilterSQL = ` ${bankFilterClause} AND combined.status NOT IN ('approved', 'disbursed', 'sanctioned') AND LOWER(COALESCE(combined.pan_check, 'no')) = 'no'`;
+        : PAN_CHECKER_DEFAULT_BANK_SQL;
+      panCheckerFilterSQL = ` ${bankFilterClause} AND ${PAN_CHECKER_QUEUE_SQL}`;
     }
 
     let qdOperatorFilterSQL = '';
     if (isQdOperatorUser && req.user?.id) {
-      const tataExclusionFilter = `NOT (
-        (LOWER(COALESCE(combined.bank_name, '')) LIKE '%tata%' OR LOWER(COALESCE(combined.bank_code, '')) LIKE '%tata%')
-        AND NOT EXISTS (
-          SELECT 1 FROM admin_bank_assignments aba 
-          JOIN banks b ON b.id = aba.bank_id 
-          WHERE aba.admin_id = '${req.user.id}' 
-          AND (LOWER(b.name) LIKE '%tata%' OR LOWER(b.short_code) LIKE '%tata%')
-        )
-      )`;
-      const physicalProcessFilter = ` AND (LOWER(COALESCE(combined.process_type, combined.process_by, '')) LIKE '%physical%' OR LOWER(COALESCE(combined.process_type, '')) = 'physical' OR LOWER(COALESCE(combined.process_type, '')) = 'physical_process')`;
-      const dispatchFilter = ` AND (COALESCE(combined.dispatch_status, '') = '' OR LOWER(COALESCE(combined.dispatch_status, 'none')) IN ('none', 'na', 'n/a'))`;
-      qdOperatorFilterSQL = ` ${baseBankAccessFilterSQL} AND ${tataExclusionFilter}${physicalProcessFilter}${dispatchFilter}`;
+      qdOperatorFilterSQL = ` ${baseBankAccessFilterSQL} AND ${qdOperatorQueueSQL(req.user.id)}`;
     }
 
     let remarkOperatorFilterSQL = '';
     if (isRemarkOperatorUser && req.user?.id) {
-      remarkOperatorFilterSQL = ` ${baseBankAccessFilterSQL} AND (LOWER(TRIM(COALESCE(combined.dispatch_status, ''))) IN ('', 'none', 'na', 'n/a')) AND LOWER(COALESCE(combined.status::text, '')) NOT IN ('rejected', 'declined', 'cancelled', 'canceled', 'cancel') AND LOWER(COALESCE(combined.bank_remark, '')) NOT LIKE '%pan%reject%'`;
+      remarkOperatorFilterSQL = ` ${baseBankAccessFilterSQL} AND ${REMARK_OPERATOR_QUEUE_SQL}`;
     }
 
     let finalStatusOperatorFilterSQL = '';
     if (isFinalStatusOperatorUser && req.user?.id) {
-      const eligibleDispatchFilter = `(
-        LOWER(COALESCE(combined.dispatch_status, '')) IN (
-          'dispatch complete', 'physical dispatch', 'digital dispatch',
-          'e-sign complete', 'e-sign pending', 'esign complete', 'esign pending',
-          'dispatch_complete', 'physical_dispatch', 'digital_dispatch',
-          'e_sign_complete', 'e_sign_pending', 'esign_complete', 'esign_pending',
-          'e-sign completed', 'esign completed', 'e_sign_completed'
-        )
-      )`;
-
-      const inProcessFinalStatusFilter = `(
-        COALESCE(combined.final_status, '') = ''
-        OR LOWER(combined.final_status) IN ('in process', 'in_process', 'pending', 'n/a', 'na', 'none')
-        OR (
-          LOWER(combined.final_status) NOT IN ('approved', 'decline', 'declined', 'rejected', 'sanctioned', 'disbursed', 'commission received', 'commission_received')
-          AND LOWER(combined.final_status) NOT LIKE '%approve%'
-          AND LOWER(combined.final_status) NOT LIKE '%decline%'
-          AND LOWER(combined.final_status) NOT LIKE '%reject%'
-        )
-      )`;
-
-      finalStatusOperatorFilterSQL = ` ${baseBankAccessFilterSQL} AND ${eligibleDispatchFilter} AND ${inProcessFinalStatusFilter}`;
+      finalStatusOperatorFilterSQL = ` ${baseBankAccessFilterSQL} AND ${FINAL_STATUS_QUEUE_SQL}`;
     }
 
     // ── Card Activation: ONLY HDFC Bank (f0b5742d-f04d-4a91-b162-6009ddf6e345) applications whose
@@ -2511,17 +2632,7 @@ const listApplications = async (req, res, next) => {
 
     let querableOperatorFilterSQL = '';
     if (isQuerableOperatorUser && req.user?.id) {
-      const rejectedCondition = `(
-        LOWER(TRIM(COALESCE(combined.status, ''))) IN ('rejected', 'declined', 'decline', 'technical_error')
-        OR LOWER(TRIM(COALESCE(combined.status, ''))) LIKE '%reject%'
-        OR LOWER(TRIM(COALESCE(combined.status, ''))) LIKE '%decline%'
-        OR LOWER(TRIM(COALESCE(combined.final_status, ''))) IN ('rejected', 'declined', 'decline', 'technical_error')
-        OR LOWER(TRIM(COALESCE(combined.final_status, ''))) LIKE '%reject%'
-        OR LOWER(TRIM(COALESCE(combined.final_status, ''))) LIKE '%decline%'
-        OR LOWER(TRIM(COALESCE(combined.bank_current_lead_status, ''))) LIKE '%reject%'
-        OR LOWER(TRIM(COALESCE(combined.bank_current_lead_status, ''))) LIKE '%decline%'
-      )`;
-      querableOperatorFilterSQL = ` ${baseBankAccessFilterSQL} AND ${rejectedCondition}`;
+      querableOperatorFilterSQL = ` ${baseBankAccessFilterSQL} AND ${QUERABLE_QUEUE_SQL}`;
     }
 
     // ── Curable Operators (Physical / Digital / Email) ─────────────────────────
@@ -3872,6 +3983,11 @@ const checkIfSbiProduct = async (productId) => {
 const updateBankProcessingStatus = async (req, res, next) => {
   try {
     const { id } = req.params;
+    // Bank processing is staff work: partners, team members and plain employees never update it.
+    const statusAccess = getStatusAccessLevel(req.user);
+    if (!['super', 'decision', 'queue'].includes(statusAccess)) {
+      return forbidden(res, 'You are not authorized to update bank processing status.');
+    }
     const {
       status, bank_ref_number, bank_application_number, rejection_reason, approved_amount,
       appcode_status, soft_approval_status, vkyc_stage, iqa_stage, dispatch_status,
@@ -3908,16 +4024,6 @@ const updateBankProcessingStatus = async (req, res, next) => {
 
     const isAppFileYes = appFileGenVal && String(appFileGenVal).trim().toLowerCase() === 'yes';
 
-    const validEnumStatuses = [
-      'under_review', 'approved', 'rejected', 'disbursed', 'in_process', 
-      'submitted', 'confirmed', 'pending', 'initiated', 'lead_created', 
-      'application_started', 'application_submitted', 'application_number_received', 
-      'vkyc_pending', 'vkyc_completed', 'details_submitted', 'operational_verified', 
-      'correction_required', 'super_admin_approved', 'commission_processing', 
-      'commission_released', 'commission_received', 'bank_form_submitted', 
-      'sanctioned', 'cancelled', 'link_sent', 'verification_completed'
-    ];
-
     let currentStatus = 'under_review';
     if (status) {
       const lowerStatus = String(status).trim().toLowerCase();
@@ -3927,7 +4033,7 @@ const updateBankProcessingStatus = async (req, res, next) => {
         currentStatus = 'under_review';
       } else if (lowerStatus === 'app_file_generated') {
         currentStatus = isAppFileYes ? 'approved' : 'in_process';
-      } else if (validEnumStatuses.includes(lowerStatus)) {
+      } else if (APPLICATION_STATUSES.includes(lowerStatus)) {
         currentStatus = lowerStatus;
       }
     }
@@ -3948,6 +4054,11 @@ const updateBankProcessingStatus = async (req, res, next) => {
       return forbidden(res, 'Access denied. Only Operation Head, Admin, Super Admin, Administrative Operator, or Final Status Operator can update Final Status.');
     }
 
+    // App File Generated = No declines an SBI application, so it is a final decision too
+    if (statusAccess === 'queue' && (final_status || String(appFileGenVal || '').trim().toLowerCase() === 'no')) {
+      return forbidden(res, 'Your designation is not authorized to perform a final approval or rejection.');
+    }
+
     let appRes = await query(`
       SELECT a.*, p.category as product_category 
       FROM applications a
@@ -3962,11 +4073,29 @@ const updateBankProcessingStatus = async (req, res, next) => {
       card_approval_stage = undefined;
       if (final_status && await loadUsesFinalCardApprove(query, record)) final_status = undefined;
     };
-    if (appRes.rows.length > 0) await dropRestrictedApprovals(appRes.rows[0]);
+    if (appRes.rows.length > 0) {
+      if ((await findInaccessibleApplicationIds(query, req.user, [appRes.rows[0].id])).length > 0) {
+        return forbidden(res, 'Access denied. This application is not in your assigned scope.');
+      }
+      const statusError = getStatusChangeError(req.user, appRes.rows[0].status, currentStatus);
+      if (statusError) return forbidden(res, statusError);
+      await dropRestrictedApprovals(appRes.rows[0]);
+    }
 
     if (appRes.rows.length === 0) {
       const bankCardRes = await query(`SELECT * FROM bank_card_applications WHERE id = $1`, [id]);
-      if (bankCardRes.rows.length > 0) await dropRestrictedApprovals(bankCardRes.rows[0]);
+      if (bankCardRes.rows.length > 0) {
+        // Same access as /admin/bank-cards (Admin, Super Admin), limited to the assigned credit card banks
+        const card = bankCardRes.rows[0];
+        const assignments = statusAccess === 'super' ? [] : await loadBankAssignments(query, req.user);
+        if ((statusAccess !== 'super' && reqRoleUpper !== 'ADMIN') || (assignments.length > 0
+          && !assignments.some(b => b.bank_id && b.bank_id === card.bank_id && normalizeAssignmentCategory(b.category) === 'credit_card'))) {
+          return forbidden(res, 'Access denied. This application is not in your assigned scope.');
+        }
+        const statusError = getStatusChangeError(req.user, card.status, currentStatus);
+        if (statusError) return forbidden(res, statusError);
+        await dropRestrictedApprovals(card);
+      }
       if (bankCardRes.rows.length > 0) {
         await query(`
           UPDATE bank_card_applications 
@@ -4752,17 +4881,18 @@ const submitPartnerApplication = async (req, res, next) => {
 
 // ── PUT /applications/bulk-status — Bulk update status ────────────────
 const bulkUpdateStatus = async (req, res, next) => {
-  const userRole = (req.user?.role || '').toUpperCase();
-  if (['PARTNER', 'TEAM_MEMBER'].includes(userRole)) {
+  if (['own', 'none'].includes(getStatusAccessLevel(req.user))) {
     return error(res, 'Application status changes are reserved for Super Admin and Admin.', 403);
   }
   const { ids, status, remarks } = req.body;
   if (!ids || !Array.isArray(ids) || ids.length === 0) {
     return error(res, 'Application IDs array is required', 400);
   }
+  if (!ids.every(isUuid)) return error(res, 'Application IDs are not valid', 400);
   if (!status) return error(res, 'Status is required', 400);
 
-  const normalizedStatus = String(status).trim().toLowerCase();
+  const normalizedStatus = normalizeApplicationStatus(status);
+  if (!APPLICATION_STATUSES.includes(normalizedStatus)) return error(res, 'A valid application status is required', 400);
 
   const client = await getClient();
   try {
@@ -4771,6 +4901,17 @@ const bulkUpdateStatus = async (req, res, next) => {
     if (await insurance.hasInaccessibleInsuranceApplication((q, p) => client.query(q, p), req.user, ids)) {
       await client.query('ROLLBACK');
       return forbidden(res, 'You do not have access to some of the selected insurance applications.');
+    }
+    // All or nothing: one application outside the user's scope rejects the whole request
+    const { rows: currentApps } = await client.query(`SELECT id, status::text AS status FROM applications WHERE id = ANY($1::uuid[]) FOR UPDATE`, [ids]);
+    if ((await findInaccessibleApplicationIds((q, p) => client.query(q, p), req.user, ids)).length > 0) {
+      await client.query('ROLLBACK');
+      return forbidden(res, 'Some of the selected applications are not in your assigned scope. Nothing was changed.');
+    }
+    const statusError = currentApps.map(a => getStatusChangeError(req.user, a.status, normalizedStatus)).find(Boolean);
+    if (statusError) {
+      await client.query('ROLLBACK');
+      return forbidden(res, statusError);
     }
     // Secure Parameterized Query
     const historyEntry = JSON.stringify([{ status: normalizedStatus, updated_by: req.user?.id, updated_at: new Date().toISOString(), remarks: remarks || null }]);
@@ -4955,14 +5096,16 @@ const exportApplicationsCSV = async (req, res, next) => {
     const userDesignation = (req.user?.designation || '').toUpperCase();
     const userId = req.user?.id;
 
-    const isAdminOperator = ['ADMINISTRATIVE_OPERATOR', 'ADMINISTRATIVE OPERATOR', 'OPERATOR', 'ADMINISTRATIVE_SALES_EXECUTIVE', 'ADMINISTRATIVE SALES EXECUTIVE', 'ADMINISTRATIVE_SALES_OPERATOR', 'ADMINISTRATIVE SALES OPERATOR'].includes(userRole) || ['ADMINISTRATIVE OPERATOR', 'ADMINISTRATIVE_OPERATOR', 'ADMINISTRATIVE SALES EXECUTIVE', 'ADMINISTRATIVE_SALES_EXECUTIVE', 'ADMINISTRATIVE_SALES_OPERATOR', 'ADMINISTRATIVE SALES OPERATOR'].includes(userDesignation);
+    // Same records as GET /applications: partners, team members and plain employees export their own,
+    // staff their bank assignments and operator queue, Super Admin everything.
+    const isOwnScope = insurance.isOwnScopeUser(req.user);
+    const isSuperAdminUser = userRole === 'SUPER_ADMIN';
     let partnerId = req.partner?.id;
-    if (['PARTNER', 'TEAM_MEMBER'].includes(userRole) && !partnerId && userId) {
+    if (isOwnScope && !partnerId && userId) {
       const { rows: [p] } = await query(`SELECT id FROM partner_profiles WHERE user_id = $1`, [userId]);
       partnerId = p?.id;
     }
 
-    const isPartnerOrTeam = ['PARTNER', 'TEAM_MEMBER'].includes(userRole);
     const validPartnerId = isUuid(partnerId) ? partnerId : null;
     const validUserId = isUuid(userId) ? userId : null;
 
@@ -4970,10 +5113,11 @@ const exportApplicationsCSV = async (req, res, next) => {
     const curableExportTeam = getCurableExportTeam(userRole, userDesignation);
 
     let whereClause = '';
-    let assignedBanksExcludeTata = false; // read by the KYC Operator export only
     const params = [validPartnerId, validUserId];
 
-    if (isPartnerOrTeam) {
+    const isCardActivationExportUser = hasTitle(req.user, ['CARD ACTIVATION', 'CARD ACTIVATION OPERATOR']);
+    const isKycOperatorExportUser = hasTitle(req.user, ['KYC OPERATOR']);
+    if (isOwnScope) {
       whereClause = `
         WHERE (
           combined.partner_id IN (
@@ -4983,46 +5127,29 @@ const exportApplicationsCSV = async (req, res, next) => {
             UNION SELECT id FROM partner_profiles WHERE user_id = $2::uuid OR user_id = $1::uuid
           )
           OR combined.submitted_by = $2::uuid
+          OR combined.employee_id IN (SELECT id FROM employees WHERE user_id = $2::uuid)
+          OR combined.assigned_to_user_id = $2::text
+          OR combined.assigned_to_employee_id IN (SELECT id::text FROM employees WHERE user_id = $2::uuid)
+          OR combined.assigned_by_user_id = $2::text
+          OR combined.assigned_by_employee_id IN (SELECT id::text FROM employees WHERE user_id = $2::uuid)
           OR combined.submitted_by IN (
             SELECT user_id FROM partner_profiles WHERE parent_partner_id = $1::uuid OR referred_by_id = $1::uuid
             UNION SELECT u.id FROM users u WHERE u.created_by = $2::uuid
           )
-        )
+        )${insurance.ownInsuranceOnlySQL('$2')}
       `;
-    } else if (userRole !== 'SUPER_ADMIN' && userId && !curableExportTeam) {
-      const { rows: abRows } = await query(`
-        SELECT aba.bank_id, COALESCE(aba.category, 'credit_card') as category, b.short_code, b.name 
-        FROM admin_bank_assignments aba
-        LEFT JOIN banks b ON b.id = aba.bank_id
-        WHERE aba.admin_id = $1
-           OR aba.admin_id IN (SELECT id FROM employees WHERE user_id = $1)
-           OR aba.admin_id IN (SELECT user_id FROM employees WHERE id = $1)
-      `, [userId]).catch(() => ({ rows: [] }));
-      const exportAssignments = insurance.withInsuranceAssignment(req.user, abRows);
-
-      if (exportAssignments.length === 0) {
-        whereClause = ``;
-      } else {
-        const pairClauses = exportAssignments.map(b => {
-          if (insurance.isInsuranceAssignment(b)) return insurance.INSURANCE_APP_SQL;
-          const isVirtualLocBank = (b.short_code || '').toUpperCase() === 'LOC_EOC' || /loc[\s/_]*eoc|loan\s+on\s+card/i.test(b.name || '');
-          const bankMatch = isVirtualLocBank ? '1=1' : `(combined.bank_name ILIKE '%${(b.name || '').replace(/'/g, "''")}%' OR combined.bank_name ILIKE '%${(b.short_code || '').replace(/'/g, "''")}%')`;
-          const cat = normalizeAssignmentCategory(b.category);
-          if (cat === 'loc_eoc') {
-            return `(${bankMatch} AND (LOWER(COALESCE(combined.category::text, '')) IN ('loc_eoc', 'loceoc', 'loan_on_credit_card', 'smart_emi', 'loc', 'eoc', 'loan_on_card') OR LOWER(COALESCE(combined.product_name, '')) LIKE '%instant & jumbo loan%' OR LOWER(COALESCE(combined.product_name, '')) LIKE '%emi on credit card%' OR LOWER(COALESCE(combined.product_name, '')) LIKE '%jumbo%' OR LOWER(COALESCE(combined.product_name, '')) LIKE '%insta%'))`;
-          } else {
-            return `(${bankMatch} AND NOT (LOWER(COALESCE(combined.category::text, '')) IN ('loc_eoc', 'loceoc', 'loan_on_credit_card', 'smart_emi', 'loc', 'eoc') OR LOWER(COALESCE(combined.product_name, '')) LIKE '%instant & jumbo loan%' OR LOWER(COALESCE(combined.product_name, '')) LIKE '%emi on credit card%' OR LOWER(COALESCE(combined.product_name, '')) LIKE '%jumbo%' OR LOWER(COALESCE(combined.product_name, '')) LIKE '%insta%'))`;
-          }
-        });
-        whereClause = `WHERE (${pairClauses.join(' OR ')})`;
-        assignedBanksExcludeTata = !abRows.some(b => `${b.name || ''} ${b.short_code || ''}`.toLowerCase().includes('tata'));
+    } else if (!isSuperAdminUser) {
+      whereClause = 'WHERE 1=1';
+      // Card Activation and Curable panels have a fixed bank and queue (added below), as on screen.
+      // A failed assignment lookup throws, so the export fails instead of returning every bank.
+      if (!curableExportTeam && !isCardActivationExportUser) {
+        const assignments = await loadBankAssignments(query, req.user);
+        whereClause += buildStaffScopeSQL(req.user, assignments, 'combined.list_process_by')
+          + buildOperatorQueueSQL(req.user, 'combined.list_process_by');
       }
     }
-
-    // Partners, team members and employees export only their own sourced insurance applications
-    if (insurance.isOwnScopeUser(req.user) && validUserId) {
-      whereClause = `${whereClause || 'WHERE 1=1'}${insurance.ownInsuranceOnlySQL(`'${validUserId}'`)}`;
-    }
+    // The list shows applications only; leads without an application stay in the Super Admin export.
+    if (!isSuperAdminUser) whereClause += ' AND combined.is_application';
 
     const { type } = req.query;
     if (type === 'loan_applications' || type === 'loc_eoc') {
@@ -5036,20 +5163,6 @@ const exportApplicationsCSV = async (req, res, next) => {
       whereClause = whereClause ? `${whereClause} AND ${typeFilter}` : `WHERE ${typeFilter}`;
     }
 
-    const isSalesExecUser = ['ADMINISTRATIVE SALES EXECUTIVE', 'ADMINISTRATIVE_SALES_EXECUTIVE', 'ADMINISTRATIVE SALES OPERATOR', 'ADMINISTRATIVE_SALES_OPERATOR'].includes(userRole) || ['ADMINISTRATIVE SALES EXECUTIVE', 'ADMINISTRATIVE_SALES_EXECUTIVE', 'ADMINISTRATIVE SALES OPERATOR', 'ADMINISTRATIVE_SALES_OPERATOR'].includes(userDesignation);
-    if (isSalesExecUser && userId) {
-      const cleanWhere = (whereClause || '').replace(/^\s*WHERE\s*/i, '').trim();
-      const hasValidBase = cleanWhere && cleanWhere !== '1=0';
-      // Sales Executive sees ONLY punching-process applications of their assigned banks.
-      const punchingProcessFilter = ` AND (LOWER(COALESCE(combined.process_by, '')) LIKE '%punch%' OR ${insurance.INSURANCE_APP_SQL})`;
-      if (hasValidBase) {
-        whereClause = `WHERE (${cleanWhere})${punchingProcessFilter}`;
-      } else {
-        whereClause = `WHERE 1=0`;
-      }
-    }
-
-    const isCardActivationExportUser = ['CARD ACTIVATION', 'CARD_ACTIVATION', 'CARD ACTIVATION OPERATOR', 'CARD_ACTIVATION_OPERATOR'].includes(userRole) || ['CARD ACTIVATION', 'CARD_ACTIVATION', 'CARD ACTIVATION OPERATOR', 'CARD_ACTIVATION_OPERATOR'].includes(userDesignation);
     // Extra CSV columns, added to the query for this role only
     const cardActivationAppSQL = isCardActivationExportUser ? `,
           COALESCE(NULLIF(to_jsonb(a)->>'card_activation_stage', ''), NULLIF(to_jsonb(pad)->>'card_activation_stage', '')) as card_activation_stage,
@@ -5073,15 +5186,12 @@ const exportApplicationsCSV = async (req, res, next) => {
     // HDFC application with a valid VKYC link (export only — the on-screen KYC lists keep their own rules).
     let kycOpenLinkAppSQL = '';
     let kycOpenLinkLeadSQL = '';
-    const isKycOperatorExportUser = ['KYC OPERATOR', 'KYC_OPERATOR'].includes(userRole) || ['KYC OPERATOR', 'KYC_OPERATOR'].includes(userDesignation);
     if (isKycOperatorExportUser) {
       kycOpenLinkAppSQL = `,
           ${KYC_EXPORT_OPEN_LINK_SQL} as kyc_open_with_link`;
       kycOpenLinkLeadSQL = `,
           FALSE as kyc_open_with_link`;
-      // Like the screen: an HDFC Bank assignment does not cover Tata co-brand applications.
-      const tataClause = assignedBanksExcludeTata ? ` AND LOWER(COALESCE(combined.bank_name, '')) NOT LIKE '%tata%'` : '';
-      const kycStageExportFilter = `(combined.kyc_current_stage_key IN (${KYC_EXPORT_STAGE_KEYS.map(k => `'${k}'`).join(', ')}) OR (combined.kyc_open_with_link${tataClause}))`;
+      const kycStageExportFilter = `(combined.kyc_current_stage_key IN (${KYC_EXPORT_STAGE_KEYS.map(k => `'${k}'`).join(', ')}) OR combined.kyc_open_with_link)`;
       whereClause = whereClause ? `${whereClause} AND ${kycStageExportFilter}` : `WHERE ${kycStageExportFilter}`;
     }
 
@@ -5134,9 +5244,9 @@ const exportApplicationsCSV = async (req, res, next) => {
           COALESCE(NULLIF(a.pincode, ''), NULLIF(c.pincode, ''), NULLIF(l.pincode, '')) as pincode,
           COALESCE(NULLIF(su.full_name, ''), NULLIF(TRIM(CONCAT(ap.first_name, ' ', COALESCE(ap.last_name, ''))), ''), su.email, 'Team Member') as submitted_by_name,
           p.name as product_name,
-          p.category,
+          COALESCE(NULLIF(a.metadata->>'category', ''), p.category::text) as category,
           COALESCE(a.bank_id, p.bank_id) as bank_id,
-          b.name as bank_name,
+          COALESCE(NULLIF(b.name, ''), NULLIF(a.metadata->>'bank_name', ''), NULLIF(a.metadata->>'bankName', '')) as bank_name,
           a.status::text,
           a.commission_status::text,
           a.commission_amount,
@@ -5188,6 +5298,17 @@ const exportApplicationsCSV = async (req, res, next) => {
           a.partner_id,
           a.submitted_by,
           a.employee_id,
+          -- Scope columns, same values as in listApplications; not CSV columns
+          TRUE as is_application,
+          a.process_type::text as process_type,
+          COALESCE(a.process_type, a.source, 'lead_punching')::text as list_process_by,
+          COALESCE(p.sub_category, (a.metadata->>'product_type'))::text as sub_category,
+          COALESCE(NULLIF(b.short_code, ''), NULLIF(a.metadata->>'bank_code', ''), NULLIF(a.metadata->>'bankCode', ''))::text as bank_code,
+          COALESCE(NULLIF(a.pan_check, ''), NULLIF(pad.pan_check, ''), 'no')::text as pan_check,
+          COALESCE(a.assigned_to_user_id::text, pad.assigned_to_user_id::text) as assigned_to_user_id,
+          COALESCE(a.assigned_to_employee_id::text, pad.assigned_to_employee_id::text) as assigned_to_employee_id,
+          a.assigned_by_user_id::text as assigned_by_user_id,
+          a.assigned_by_employee_id::text as assigned_by_employee_id,
           -- CURRENT STAGE (HDFC dump current_stage, else Final form in_process_stage), letters/digits only.
           -- Filter key for the KYC Operator export; not a CSV column.
           regexp_replace(LOWER(TRIM(COALESCE(NULLIF(to_jsonb(a)->>'current_stage', ''), NULLIF(to_jsonb(a)->>'in_process_stage', ''), NULLIF(to_jsonb(pad)->>'in_process_stage', ''), ''))), '[^a-z0-9]', '', 'g') as kyc_current_stage_key${curableAppIdSQL}${kycOpenLinkAppSQL}${cardActivationAppSQL}
@@ -5215,7 +5336,7 @@ const exportApplicationsCSV = async (req, res, next) => {
           COALESCE(l.pincode, c.pincode) as pincode,
           COALESCE(NULLIF(su.full_name, ''), NULLIF(TRIM(CONCAT(ap.first_name, ' ', COALESCE(ap.last_name, ''))), ''), su.email, 'Team Member') as submitted_by_name,
           p.name as product_name,
-          p.category,
+          p.category::text as category,
           p.bank_id as bank_id,
           COALESCE(b.name, 'Bank Partner') as bank_name,
           l.status::text,
@@ -5262,6 +5383,16 @@ const exportApplicationsCSV = async (req, res, next) => {
           l.partner_id,
           COALESCE(l.created_by, c.created_by) as submitted_by,
           NULL::uuid as employee_id,
+          FALSE as is_application,
+          NULL::text as process_type,
+          NULL::text as list_process_by,
+          p.sub_category::text as sub_category,
+          b.short_code::text as bank_code,
+          NULL::text as pan_check,
+          NULL::text as assigned_to_user_id,
+          NULL::text as assigned_to_employee_id,
+          NULL::text as assigned_by_user_id,
+          NULL::text as assigned_by_employee_id,
           NULL::text as kyc_current_stage_key${curableLeadIdSQL}${kycOpenLinkLeadSQL}${cardActivationLeadSQL}
         FROM leads l
         LEFT JOIN customers c ON c.id = l.customer_id OR (l.customer_id IS NULL AND c.mobile = l.mobile)
@@ -5274,7 +5405,7 @@ const exportApplicationsCSV = async (req, res, next) => {
       ${whereClause}
       ORDER BY combined.created_at DESC
       LIMIT 10000
-    `, isPartnerOrTeam ? params : []); // only the partner scope uses $1 / $2: Postgres rejects unused parameters
+    `, isOwnScope ? params : []); // only the own-records scope uses $1 / $2: Postgres rejects unused parameters
 
     const isAuthorizedForOpCodesAndReQd = ['SUPER_ADMIN', 'ADMIN', 'OPERATIONAL_HEAD', 'OPERATIONAL HEAD', 'OPERATIONS_HEAD', 'OPERATIONS HEAD', 'ADMINISTRATIVE_OPERATOR', 'ADMINISTRATIVE OPERATOR'].includes(userRole) || ['ADMINISTRATIVE OPERATOR', 'ADMINISTRATIVE_OPERATOR', 'OPERATIONAL HEAD', 'OPERATIONAL_HEAD'].includes(userDesignation);
 

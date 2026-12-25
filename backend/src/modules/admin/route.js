@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const jwtAuth = require('../../middleware/authentication/jwtAuth.middleware.js');
 const roleCheck = require('../../middleware/authorization/role.middleware.js');
+const { denyAdministrativeOperator } = require('../../middleware/authentication/auth.middleware.js');
 const { logAdminAction } = require('../../middleware/authorization/rowLevelSecurity.middleware.js');
 
 const partnerCtrl = require('../partner/partner.controller.js');
@@ -63,7 +64,7 @@ router.post('/kyc/verify-document', roleCheck('ADMIN', 'SUPER_ADMIN'), superAdmi
 router.post('/kyc/request-changes', roleCheck('ADMIN', 'SUPER_ADMIN'), superAdminCtrl.requestChangesKYC);
 
 // ── POST /admin/update-role ──────────────────────────────────────────────────
-router.post('/update-role', roleCheck('ADMIN', 'SUPER_ADMIN'), logAdminAction('UPDATE_ROLE'), authCtrl.setRole);
+router.post('/update-role', roleCheck('ADMIN', 'SUPER_ADMIN'), denyAdministrativeOperator, logAdminAction('UPDATE_ROLE'), authCtrl.setRole);
 
 router.get('/applications', roleCheck('ADMIN', 'SUPER_ADMIN', 'EMPLOYEE', 'OPERATIONAL_HEAD', 'OPERATIONS_HEAD', 'OPERATIONAL HEAD', 'OPERATIONS HEAD', 'ADMINISTRATIVE_OPERATOR', 'ADMINISTRATIVE OPERATOR', 'PAN CHECKER', 'PAN_CHECKER', 'QD OPERATOR', 'QD_OPERATOR', 'REMARK OPERATOR', 'REMARK_OPERATOR', 'FINAL STATUS OPERATOR', 'FINAL_STATUS_OPERATOR', 'CARD_ACTIVATION', 'CARD ACTIVATION', 'CARD_ACTIVATION_OPERATOR', 'CARD ACTIVATION OPERATOR', 'QUERABLE OPERATOR', 'QUERABLE_OPERATOR', 'QUERYABLE OPERATOR', 'QUERYABLE_OPERATOR', 'PHYSICAL_CURABLE', 'PHYSICAL CURABLE', 'DIGITAL_CURABLE', 'DIGITAL CURABLE', 'EMAIL_CURABLE', 'EMAIL CURABLE', 'PHYSICAL_CURABLE_OPERATOR', 'PHYSICAL CURABLE OPERATOR', 'DIGITAL_CURABLE_OPERATOR', 'DIGITAL CURABLE OPERATOR', 'EMAIL_CURABLE_OPERATOR', 'EMAIL CURABLE OPERATOR'), appCtrl.listApplications);
 router.post('/applications/:id/claim-request', roleCheck('ADMIN', 'SUPER_ADMIN', 'EMPLOYEE', 'ADMINISTRATIVE_OPERATOR', 'ADMINISTRATIVE OPERATOR', 'ADMINISTRATIVE_SALES_EXECUTIVE', 'ADMINISTRATIVE SALES EXECUTIVE', 'ADMINISTRATIVE_SALES_OPERATOR', 'ADMINISTRATIVE SALES OPERATOR'), insuranceAccessGuard, appCtrl.claimApplicationRequest);
@@ -102,13 +103,13 @@ router.get('/commission-rules', roleCheck('SUPER_ADMIN'), productCtrl.listCommis
 router.delete('/commission-rules/:id', roleCheck('SUPER_ADMIN'), productCtrl.deleteCommissionRule);
 
 // ── POST /admin/withdrawal/approve ───────────────────────────────────────────
-router.post('/withdrawal/approve', roleCheck('ADMIN', 'SUPER_ADMIN'), logAdminAction('APPROVE_WITHDRAWAL'), walletCtrl.approveWithdrawalController);
+router.post('/withdrawal/approve', roleCheck('ADMIN', 'SUPER_ADMIN'), denyAdministrativeOperator, logAdminAction('APPROVE_WITHDRAWAL'), walletCtrl.approveWithdrawalController);
 
 // ── POST /admin/withdrawal/reject ────────────────────────────────────────────
-router.post('/withdrawal/reject', roleCheck('ADMIN', 'SUPER_ADMIN'), logAdminAction('REJECT_WITHDRAWAL'), walletCtrl.rejectWithdrawalController);
+router.post('/withdrawal/reject', roleCheck('ADMIN', 'SUPER_ADMIN'), denyAdministrativeOperator, logAdminAction('REJECT_WITHDRAWAL'), walletCtrl.rejectWithdrawalController);
 
 // ── POST /admin/wallet/adjust ────────────────────────────────────────────────
-router.post('/wallet/adjust', roleCheck('ADMIN', 'SUPER_ADMIN'), logAdminAction('ADJUST_WALLET'), walletCtrl.adminAdjustWalletController);
+router.post('/wallet/adjust', roleCheck('ADMIN', 'SUPER_ADMIN'), denyAdministrativeOperator, logAdminAction('ADJUST_WALLET'), walletCtrl.adminAdjustWalletController);
 
 // ── Bulk SMS Sub-Router Compatibility ────────────────────────────────────────
 const bulkSmsRoute = require('../bulk-sms/bulk-sms.routes.js');

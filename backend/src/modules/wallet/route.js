@@ -1,12 +1,14 @@
 const express = require('express');
 const router = express.Router();
 const walletCtrl = require('./controller.js');
-const { authenticate, syncUser, authorize, requireApprovedPartner, requireApprovedPartnerOrAdmin, selfOrAdmin } = require('../../middleware/authentication/auth.middleware.js');
+const { authenticate, syncUser, authorize, requireApprovedPartner, requireApprovedPartnerOrAdmin, ownWalletOrAdmin, denyAdministrativeOperator } = require('../../middleware/authentication/auth.middleware.js');
 const { withdrawalRules, validate } = require('../../middleware/validation/validation.middleware.js');
 const { withdrawalOtpLimiter, validateBankDetails, validateWithdrawalAmount, attachOwnWallet } = require('./middleware.js');
 const { walletWithdrawLimiter, adminActionLimiter } = require('../../middleware/rate-limit/rateLimit.middleware.js');
 
 router.use(authenticate, syncUser, attachOwnWallet);
+// No wallet administration for Administrative Operators (their account role is ADMIN)
+router.use('/admin', denyAdministrativeOperator);
 
 // Bank Details: All (Sub-routes declared first to eliminate path conflicts)
 router.get('/bank-details/all', requireApprovedPartnerOrAdmin, walletCtrl.getAllBankDetails);
@@ -43,7 +45,7 @@ router.post('/admin/withdrawals/:id/reject', authorize('ADMIN', 'SUPER_ADMIN'), 
 router.post('/admin/withdrawals/:id/process', authorize('ADMIN', 'SUPER_ADMIN'), walletCtrl.processWithdrawalRequest);
 router.get('/my-withdrawals', requireApprovedPartner, walletCtrl.listPartnerWithdrawals);
 router.get('/withdrawals', requireApprovedPartnerOrAdmin, walletCtrl.listWithdrawals);
-router.patch('/withdrawals/:id/process', authorize('ADMIN', 'SUPER_ADMIN'), walletCtrl.processWithdrawalRequest);
+router.patch('/withdrawals/:id/process', authorize('ADMIN', 'SUPER_ADMIN'), denyAdministrativeOperator, walletCtrl.processWithdrawalRequest);
 router.get('/admin/commissions/pending', authorize('ADMIN', 'SUPER_ADMIN'), walletCtrl.getPendingCommissions);
 router.get('/admin/commissions/approved', authorize('ADMIN', 'SUPER_ADMIN'), walletCtrl.getReleasedCommissions);
 router.get('/admin/team-commissions', authorize('ADMIN', 'SUPER_ADMIN'), walletCtrl.getTeamCommissionsBreakdown);
@@ -77,9 +79,9 @@ router.post('/withdraw/otp/verify', walletWithdrawLimiter, requireApprovedPartne
 router.post('/withdraw', walletWithdrawLimiter, requireApprovedPartnerOrAdmin, validateWithdrawalAmount, withdrawalRules, validate, walletCtrl.requestWithdrawal);
 
 // Parameterized Partner ID Routes (placed at the end to prevent route conflicts)
-router.get('/:PartnerId', selfOrAdmin('PartnerId'), requireApprovedPartnerOrAdmin, walletCtrl.getWallet);
-router.get('/:PartnerId/transactions', selfOrAdmin('PartnerId'), requireApprovedPartnerOrAdmin, walletCtrl.getTransactions);
-router.get('/:PartnerId/case-summary', selfOrAdmin('PartnerId'), requireApprovedPartnerOrAdmin, walletCtrl.getCaseSummary);
-router.post('/:PartnerId/withdraw', selfOrAdmin('PartnerId'), requireApprovedPartnerOrAdmin, withdrawalRules, validate, walletCtrl.requestWithdrawal);
+router.get('/:PartnerId', ownWalletOrAdmin('PartnerId'), requireApprovedPartnerOrAdmin, walletCtrl.getWallet);
+router.get('/:PartnerId/transactions', ownWalletOrAdmin('PartnerId'), requireApprovedPartnerOrAdmin, walletCtrl.getTransactions);
+router.get('/:PartnerId/case-summary', ownWalletOrAdmin('PartnerId'), requireApprovedPartnerOrAdmin, walletCtrl.getCaseSummary);
+router.post('/:PartnerId/withdraw', ownWalletOrAdmin('PartnerId'), requireApprovedPartnerOrAdmin, withdrawalRules, validate, walletCtrl.requestWithdrawal);
 
 module.exports = router;

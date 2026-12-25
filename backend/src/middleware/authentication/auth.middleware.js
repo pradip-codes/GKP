@@ -10,6 +10,7 @@ const { unauthorized, forbidden } = require('../../utils/response/response');
 const logger = require('../../config/logger');
 
 const { JWT_SECRET } = require('../../config/jwt.js');
+const { isAdministrativeOperator } = require('../../utils/helpers/operatorAccess');
 
 // ── Core: verify token ───────────────────────────────────────────────────
 const authenticate = async (req, res, next) => {
@@ -126,23 +127,43 @@ const syncUser = async (req, res, next) => {
 };
 
 // ── Role-based access control ──────────────────────────────────────────────
+// Real account roles come from users.role only. A designation is free text, so it can satisfy an operator
+// title listed on a route (e.g. 'PAN CHECKER') but never one of these, and only as a whole title:
+// "ADMINISTRATIVE OPERATOR" contains "ADMIN" and used to pass as an admin.
+const ACCOUNT_ROLES = ['SUPER_ADMIN', 'SUPER ADMIN', 'SUPERADMIN', 'SUB_ADMIN', 'SUB ADMIN', 'ADMIN', 'HR', 'EMPLOYEE', 'PARTNER', 'TEAM_MEMBER', 'TEAM MEMBER'];
+
 const authorize = (...roles) => {
   const upperRoles = roles.map(r => r.toUpperCase());
+  const designationTitles = upperRoles.filter(r => !ACCOUNT_ROLES.includes(r));
   return (req, res, next) => {
     if (!req.user) return unauthorized(res);
     const userRole = (req.user.role || '').toUpperCase();
     // SUB_ADMIN satisfies every SUPER_ADMIN permission check (mirrors Super
     // Admin). The real role remains available on req.user.actual_role.
     const effectiveRole = userRole === 'SUB_ADMIN' ? 'SUPER_ADMIN' : userRole;
-    const userDesignation = (req.user?.designation || '').toUpperCase();
+    const userDesignation = (req.user?.designation || '').trim().toUpperCase();
     const roleMatches = upperRoles.includes(userRole) || upperRoles.includes(effectiveRole);
-    const designationMatches = upperRoles.some(r => userDesignation.includes(r));
+    const designationMatches = designationTitles.includes(userDesignation);
     if (!roleMatches && !designationMatches) {
       return forbidden(res, `Role '${req.user.role}' is not allowed to access this resource`);
     }
     next();
   };
 };
+
+// Administrative Operators have role ADMIN, so a role check lets them through. They get no wallet
+// administration, payout, incentive, payroll or role-change actions.
+const denyAdministrativeOperator = (req, res, next) => {
+  if (!req.user) return unauthorized(res);
+  if (isAdministrativeOperator(req.user)) {
+    return forbidden(res, 'Administrative Operators are not allowed to perform wallet or payout actions');
+  }
+  next();
+};
+
+/** Same, but reading stays allowed. */
+const denyAdministrativeOperatorWrites = (req, res, next) =>
+  (['GET', 'HEAD', 'OPTIONS'].includes(req.method) ? next() : denyAdministrativeOperator(req, res, next));
 
 const requirePartner = async (req, res, next) => {
   try {
@@ -222,6 +243,36 @@ const requireApprovedPartnerOrAdmin = (req, res, next) => {
   return requireApprovedPartner(req, res, next);
 };
 
+/** True when targetId is the user's own users.id, partner_profiles.id or employees.id. */
+const isOwnId = async (user, targetId) => {
+  const target = String(targetId || '').toLowerCase();
+  const userId = String(user?.id || '').toLowerCase();
+  if (!target || !userId) return false;
+  if ([userId, String(user.PartnerId || user.partner_id || '').toLowerCase()].includes(target)) return true;
+  const { rows } = await query(
+    `SELECT id FROM employees WHERE user_id = $1 UNION ALL SELECT id FROM partner_profiles WHERE user_id = $1`,
+    [user.id]
+  );
+  return rows.some(r => String(r.id).toLowerCase() === target);
+};
+
+/**
+ * Wallet routes with an id: the owner, or an admin who may manage wallets. Stricter than selfOrAdmin:
+ * colleagues, parent partners and team members cannot open (or withdraw from) each other's wallet.
+ */
+const ownWalletOrAdmin = (paramName = 'PartnerId') => async (req, res, next) => {
+  try {
+    const targetId = req.params[paramName];
+    if (!targetId || targetId.toLowerCase() === 'me') return next();
+    const role = (req.user?.role || '').toUpperCase();
+    if (['ADMIN', 'SUPER_ADMIN', 'SUB_ADMIN'].includes(role) && !isAdministrativeOperator(req.user)) return next();
+    if (await isOwnId(req.user, targetId)) return next();
+    return forbidden(res, 'You can only access your own wallet');
+  } catch (err) {
+    next(err);
+  }
+};
+
 const selfOrAdmin = (paramName = 'id') => async (req, res, next) => {
   try {
     const rawTargetId = req.params[paramName];
@@ -238,17 +289,8 @@ const selfOrAdmin = (paramName = 'id') => async (req, res, next) => {
     if (userId && userId === targetId) return next();
     if (userPartnerId && userPartnerId === targetId) return next();
 
-    // Check employee profile mapping for employee user
-    const { rows: [emp] } = await query(
-      `SELECT id, user_id FROM employees WHERE id = $1 OR user_id = $1 OR user_id = $2 OR id = $2 LIMIT 1`,
-      [rawTargetId, req.user?.id]
-    );
-    if (emp) {
-      const empId = String(emp.id).toLowerCase();
-      const empUserId = String(emp.user_id).toLowerCase();
-      if (empUserId === userId && (targetId === empId || targetId === empUserId)) return next();
-      if (empId === targetId || empUserId === targetId) return next();
-    }
+    // The user's own employee or partner profile. Another employee's id must never pass here.
+    if (await isOwnId(req.user, rawTargetId)) return next();
 
     // Fetch partner profile for current user
     const { rows: [currentUserProfile] } = await query(
@@ -354,5 +396,8 @@ module.exports = {
   requireApprovedPartner,
   requireApprovedPartnerOrAdmin,
   selfOrAdmin,
+  ownWalletOrAdmin,
+  denyAdministrativeOperator,
+  denyAdministrativeOperatorWrites,
   optionalAuth
 };

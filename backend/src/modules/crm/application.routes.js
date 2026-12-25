@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const appCtrl = require('./application.controller.js');
-const { authenticate, optionalAuth, syncUser, authorize, requireApprovedPartner, requireApprovedPartnerOrAdmin } = require('../../middleware/authentication/auth.middleware.js');
+const { authenticate, optionalAuth, syncUser, authorize, requireApprovedPartner, requireApprovedPartnerOrAdmin, denyAdministrativeOperator } = require('../../middleware/authentication/auth.middleware.js');
 const { upload } = require('../../services/aws/s3.service.js');
 const { uploadCsv } = require('../../middleware/upload/csvUpload.middleware.js');
 const { query } = require('../../config/database');
@@ -65,7 +65,7 @@ router.post('/:id/bank-status', requireApprovedPartnerOrAdmin, appCtrl.updateBan
 router.put('/:id/status', requireApprovedPartnerOrAdmin, appCtrl.updateStatus);
 router.patch('/:id/status', requireApprovedPartnerOrAdmin, appCtrl.updateStatus);
 router.patch('/:id/process-type', authorize('ADMIN', 'SUPER_ADMIN'), appCtrl.updateProcessType);
-router.put('/:id/commission', authorize('ADMIN', 'SUPER_ADMIN'), appCtrl.updateCommission);
+router.put('/:id/commission', authorize('ADMIN', 'SUPER_ADMIN'), denyAdministrativeOperator, appCtrl.updateCommission);
 router.patch('/:id/vkyc', requireApprovedPartnerOrAdmin, appCtrl.updateVkyc);
 
 // Super Admin Commission Management
