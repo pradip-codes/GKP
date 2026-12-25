@@ -97,11 +97,11 @@ const defaultCreditCardBanks = [
   { name: "RBL Bank", slug: "rbl", activeCardsCount: "16", rawCount: 16, logo: rblLogo, accent: "#059669", category: "private" },
 ];
 
-// Employee Portal only: Co-Brand Cards section. Each entry deep-links into
+// Co-Brand Cards section. Each entry deep-links into
 // the same PartnerProducts catalog (Apply / Share / lead submission flow)
 // used by regular bank cards — `slug` pre-filters the bank, `query` narrows
 // to the specific card variant when needed.
-const EMPLOYEE_CO_BRAND_CARDS = [
+const CO_BRAND_CARDS = [
   { name: 'Tata Neu HDFC', slug: 'tata-neu-hdfc', query: '', accent: '#0F4C81', bankId: '1eacfa67-1187-48c7-adde-8a6edcfe9969', matchTerms: ['co-brand hdfc'] },
   { name: 'Tata Neu SBI', slug: 'tata-neu-sbi', query: '', accent: '#1B5E9E', matchTerms: ['neu sbi', 'co-brand sbi', 'tata card'] },
   { name: 'Scapia', slug: 'scapia', query: '', accent: '#6366F1', matchTerms: ['scapia'] },
@@ -126,7 +126,7 @@ const insuranceRoleCards = [
   { title: "General Insurance", sub: "Insurance Type", count: "8,900", availableCards: "15 Motor & Asset Plans", slug: "general-insurance" }
 ];
 
-const getSubModuleTabs = (t, activeCategory = 'credit_card', isEmployeePortal = false) => [
+const getSubModuleTabs = (t, activeCategory = 'credit_card') => [
   { id: 'dashboard', label: t('partnerLayout.dashboard', 'Dashboard'), icon: MdDashboard },
   { 
     id: 'cards', 
@@ -137,8 +137,8 @@ const getSubModuleTabs = (t, activeCategory = 'credit_card', isEmployeePortal = 
           : t('sections.popularCards', 'Credit Cards')), 
     icon: MdStorefront 
   },
-  // Employee Portal only: dedicated Co-Brand Cards view on the Credit Cards screen
-  ...(isEmployeePortal && activeCategory === 'credit_card'
+  // Co-Brand Cards view on the Credit Cards screen (employee and partner panels)
+  ...(activeCategory === 'credit_card'
     ? [{ id: 'cobrand', label: t('sections.coBrandCards', 'Co-Brand Cards'), icon: MdCardGiftcard }]
     : []),
   { id: 'customers', label: t('partnerLayout.customers', 'Customers'), icon: MdPeople },
@@ -419,10 +419,10 @@ export default function PartnerCategoryOverview({ defaultCategory = 'credit_card
     navigate(`${basePath}/${bank.slug}`);
   };
 
-  // Co-Brand Cards (Employee Portal): open the same products catalog used by
+  // Co-Brand Cards: open the same products catalog used by
   // bank cards, pre-filtered to the card's bank slug (+ optional name query).
   const handleCoBrandClick = (card) => {
-    const basePath = '/employee/credit-cards';
+    const basePath = location.pathname.startsWith('/employee') ? '/employee/credit-cards' : '/partner/credit-cards';
     const query = card.query ? `?q=${encodeURIComponent(card.query)}` : '';
     navigate(`${basePath}/${card.slug}${query}`);
   };
@@ -516,9 +516,9 @@ export default function PartnerCategoryOverview({ defaultCategory = 'credit_card
     return t('categoryOverview.creditCardDashboard', 'Credit Card Dashboard');
   }, [activeTab, activeCategory, t]);
 
-  // Co-Brand Cards (Employee Portal): live product counts per card
+  // Co-Brand Cards: live product counts per card
   const coBrandCardsWithCounts = useMemo(() => {
-    return EMPLOYEE_CO_BRAND_CARDS.map(card => {
+    return CO_BRAND_CARDS.map(card => {
       const terms = card.matchTerms.map(term => term.toLowerCase());
       const count = (Array.isArray(allProducts) ? allProducts : []).filter(p => {
         const pName = (p.name || '').toLowerCase();
@@ -546,7 +546,7 @@ export default function PartnerCategoryOverview({ defaultCategory = 'credit_card
         WebkitOverflowScrolling: 'touch',
         boxShadow: isDark ? 'none' : '0 2px 10px rgba(0,0,0,0.02)'
       }}>
-        {getSubModuleTabs(t, activeCategory, isEmployeePortal).map((tItem) => {
+        {getSubModuleTabs(t, activeCategory).map((tItem) => {
           const Icon = tItem.icon;
           const isActive = activeTab === tItem.id;
 
@@ -1217,8 +1217,8 @@ export default function PartnerCategoryOverview({ defaultCategory = 'credit_card
           </>
         )}
 
-        {/* TAB: CO-BRAND CARDS (Employee Portal / Credit Cards only) */}
-        {activeTab === 'cobrand' && activeCategory === 'credit_card' && isEmployeePortal && (
+        {/* TAB: CO-BRAND CARDS (Credit Cards only) */}
+        {activeTab === 'cobrand' && activeCategory === 'credit_card' && (
           <div style={{
             display: 'grid',
             gridTemplateColumns: isMobile ? 'repeat(2, 1fr)' : 'repeat(auto-fill, minmax(210px, 1fr))',

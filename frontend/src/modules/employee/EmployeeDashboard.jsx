@@ -173,21 +173,17 @@ export default function EmployeeDashboard() {
                 </div>
                 <div>
                   <h3 style={{ fontSize: '18px', fontWeight: 900, color: '#92400E', margin: 0 }}>
-                    Face Verification Required
+                    Profile Not Complete
                   </h3>
                   <span style={{ fontSize: '11px', fontWeight: 800, color: '#B45309', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                    Attendance Biometric Reference Missing
+                    Action needed before attendance
                   </span>
                 </div>
               </div>
               
               <p style={{ fontSize: '13.5px', color: '#92400E', margin: '0 0 12px 0', lineHeight: 1.5, fontWeight: 600 }}>
-                Your KYC face verification reference is missing. You must complete biometric face verification before you can mark daily attendance.
+                Please complete your profile photo before you mark daily attendance.
               </p>
-
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', color: '#78350F', fontWeight: 700 }}>
-                <FaShieldAlt color="#D97706" /> Note: This dedicated reference is securely locked for AWS Face Liveness matching.
-              </div>
             </div>
 
             <button
@@ -209,7 +205,7 @@ export default function EmployeeDashboard() {
                 flexShrink: 0
               }}
             >
-              <FaCamera /> Complete Face Verification <FaArrowRight />
+              <FaCamera /> Complete Now <FaArrowRight />
             </button>
           </div>
         )}
@@ -516,8 +512,8 @@ export default function EmployeeDashboard() {
                   <span style={{ fontSize: '11px', fontWeight: 800, color: '#D97706', background: '#FEF3C7', padding: '2px 6px', borderRadius: '6px' }}>Missing</span>
                 )}
               </div>
-              <h4 style={{ fontSize: '15px', fontWeight: 800, margin: '0 0 4px 0', color: C.text }}>4. Face Biometric</h4>
-              <p style={{ fontSize: '12px', color: C.textMid, margin: 0 }}>Attendance biometric reference</p>
+              <h4 style={{ fontSize: '15px', fontWeight: 800, margin: '0 0 4px 0', color: C.text }}>4. Profile Photo</h4>
+              <p style={{ fontSize: '12px', color: C.textMid, margin: 0 }}>Needed for attendance</p>
             </div>
 
             <div style={{ background: C.bgSecondary, border: `1px solid ${isOverallVerified ? C.teal : C.border}`, borderRadius: '16px', padding: '16px' }}>

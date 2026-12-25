@@ -11,9 +11,8 @@ import FaceVerificationModal from '../../profile/FaceVerificationModal';
  * Screen 1: Attendance Check-In Screen
  * ─────────────────────────────────────────────────────────────
  * Full-screen centered card, greeting, live clock, date,
- * big primary "Mark Attendance" button (min height 56px).
- * Tapping "Mark Attendance" verifies face biometric and location geofence
- * (same full verification modal as the employee attendance page).
+ * big primary "Start Work" button (min height 56px).
+ * Tapping it opens the same attendance modal as the employee attendance page.
  * On successful verification, transitions to Screen 2 (Today's Commitments).
  */
 export default function CheckInScreen({ onCheckInSuccess }) {
@@ -237,7 +236,7 @@ export default function CheckInScreen({ onCheckInSuccess }) {
           {greeting}, <span style={{ color: '#008A60' }}>{employeeName}</span>
         </h1>
         <p style={{ fontSize: '14px', color: '#64748B', margin: '0 0 28px 0' }}>
-          Please mark your attendance to get started with your day.
+          Press Start Work to begin your day.
         </p>
 
         {/* Live Clock & Date Box */}
@@ -331,7 +330,7 @@ export default function CheckInScreen({ onCheckInSuccess }) {
             transition: 'background-color 0.25s, box-shadow 0.25s',
             outline: 'none'
           }}
-          aria-label="Mark Attendance"
+          aria-label="Start Work"
         >
           <AnimatePresence mode="wait">
             {successPop ? (
@@ -353,7 +352,7 @@ export default function CheckInScreen({ onCheckInSuccess }) {
                 style={{ display: 'flex', alignItems: 'center', gap: '10px' }}
               >
                 <Loader2 size={22} className="spin-icon" style={{ animation: 'spin 1s linear infinite' }} />
-                <span>Verifying Biometric Status...</span>
+                <span>Please wait...</span>
               </motion.div>
             ) : (
               <motion.div
@@ -363,7 +362,7 @@ export default function CheckInScreen({ onCheckInSuccess }) {
                 style={{ display: 'flex', alignItems: 'center', gap: '10px' }}
               >
                 <CheckCircle2 size={22} />
-                <span>Mark Attendance</span>
+                <span>Start Work</span>
                 <ArrowRight size={18} style={{ opacity: 0.8 }} />
               </motion.div>
             )}
@@ -380,7 +379,7 @@ export default function CheckInScreen({ onCheckInSuccess }) {
             lineHeight: 1.5
           }}
         >
-          Dashboard unlocks after you mark attendance and add today's tasks.
+          Dashboard unlocks after you start work and add today's tasks.
         </p>
       </motion.div>
 

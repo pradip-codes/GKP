@@ -237,6 +237,7 @@ export default function PartnerRegister() {
   const [mobileVerifyLoading, setMobileVerifyLoading] = useState(false);
   const [mobileOtpRequestId, setMobileOtpRequestId] = useState("");
   const mobileVerifyPendingRef = useRef(false);
+  const emailProofRef = useRef(null);
   const mobileVerifyTimeoutRef = useRef(null);
 
   useEffect(() => {
@@ -571,7 +572,8 @@ export default function PartnerRegister() {
     setInfoMsg('');
     setEmailOtpLoading(true);
     try {
-      await verifyRegistrationOtp(form.email.trim(), String(otpToVerify).trim());
+      const verified = await verifyRegistrationOtp(form.email.trim(), String(otpToVerify).trim());
+      emailProofRef.current = verified?.email_proof || null;
       setForm(f => ({ ...f, emailPreVerified: true }));
       setEmailOtpSent(false);
       setEmailOtpTimer(0);
@@ -637,6 +639,7 @@ export default function PartnerRegister() {
         referral_code: referralCode,
         team_code: teamCode,
         role: "PARTNER",
+        email_proof: emailProofRef.current || undefined,
       };
       const res = await registerPartner(payload);
       if (res.success) {
@@ -680,6 +683,10 @@ export default function PartnerRegister() {
       }
     } catch (e) {
       const resData = e.response?.data;
+      if (resData?.errors?.some?.(x => x.code === 'EMAIL_OTP_REQUIRED')) {
+        emailProofRef.current = null;
+        setForm(f => ({ ...f, emailPreVerified: false, emailOtp: '' }));
+      }
       if (resData && resData.errors && Array.isArray(resData.errors)) {
         const errorsMap = {};
         let firstErrStep = null;
@@ -859,7 +866,7 @@ export default function PartnerRegister() {
             </div>
 
             <div id="success-team-desc" style={{ fontSize: "13px", color: C.textMid, marginBottom: "20px", lineHeight: 1.6 }}>
-              {t('partner.partnerSubmittedDesc', 'Your partner application has been submitted. Our team will review your KYC and activate your account within 24-48 hours.')}
+              {t('partner.partnerSubmittedDesc', 'Your partner application has been submitted. You can log in now to complete your KYC. Our team will review it and activate your account within 24-48 hours.')}
             </div>
 
             <button id="btn-success-login" onClick={onBack} style={{ ...S.btn("primary"), width: "100%", borderRadius: "14px" }}>

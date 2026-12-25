@@ -1725,7 +1725,7 @@ export default function EmployeeDashboardRedesigned() {
                   ? 'Attendance completed for today' 
                   : isPunchedIn 
                     ? (shouldRemindCheckout ? 'Shift ended — Please complete checkout' : `Checked in at ${checkInTime || 'Today'}`)
-                    : 'Mark your daily attendance with face scan'}
+                    : 'Mark your daily attendance'}
               </div>
             </div>
             <FaArrowRight style={{ color: C.green, fontSize: '16px', flexShrink: 0 }} />
@@ -2402,7 +2402,7 @@ export default function EmployeeDashboardRedesigned() {
                 color: '#059669', 
                 bg: '#E8F7EF', 
                 title: 'Mark Attendance', 
-                desc: 'Face recognition daily check-in',
+                desc: 'Daily check-in',
                 route: '/employee/attendance'
               },
               { 
@@ -2749,7 +2749,7 @@ export default function EmployeeDashboardRedesigned() {
                 {pendingTasksCount > 0 
                   ? 'Complete your KYC documents and teleprompter video verification to unlock full privileges and instant commission payouts.'
                   : !isPunchedIn
-                  ? 'You haven\'t punched today\'s attendance. Check in with facial biometric verification to record your working presence.'
+                  ? 'You haven\'t punched today\'s attendance. Press Start Work on the Attendance page to begin your day.'
                   : 'Pre-approved lifetime free credit cards and instant personal loans are currently offering high payout rates. Recommend them to your clients today.'
                 }
               </p>

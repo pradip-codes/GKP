@@ -6,7 +6,8 @@ Financial services platform: partners, employees and customers submit credit car
 |---|---|
 | `backend/` | Node.js + Express API, PostgreSQL, Redis, Socket.IO |
 | `frontend/` | React 19 + Vite website and all web panels |
-| `mobile/` | Native Expo 58 / React Native app (Expo Router) |
+| `mobile/` | Staff app: employee, HR, admin, super admin (Expo 58 / React Native) |
+| `partner-mobile/` | Partner app: partners and their team members (Expo 58 / React Native) |
 | `documentation/` | Architecture, process flows, roles, integrations, schema |
 | `backend/docs/` | Deployment, security, performance and SEO guides |
 

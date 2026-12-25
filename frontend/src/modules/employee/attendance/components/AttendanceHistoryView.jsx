@@ -139,7 +139,7 @@ export default function AttendanceHistoryView({
               Attendance History
             </h2>
             <p style={{ fontSize: '13px', color: '#6B7280', margin: '2px 0 0' }}>
-              Past attendance and verification records
+              Past attendance records
             </p>
           </div>
         </div>

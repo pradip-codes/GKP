@@ -193,7 +193,7 @@ export default function EmployeeAttendance() {
   const exportCSV = useCallback(() => {
     const safeHistory = Array.isArray(history) ? history : (history?.records || []);
     if (!safeHistory || safeHistory.length === 0) return;
-    const headers = ['Date', 'Status', 'Start Work Time', 'End Work Time', 'Total Duration', 'Biometric Status'];
+    const headers = ['Date', 'Status', 'Start Work Time', 'End Work Time', 'Total Duration', 'Attendance Status'];
     const rows = safeHistory.map(item => [
       item.date || item.attendance_date ? new Date(item.date || item.attendance_date).toLocaleDateString('en-US') : '--',
       item.check_in_time && item.check_out_time ? 'Work Completed' : item.check_in_time ? 'Working' : 'Not Started',
@@ -360,12 +360,12 @@ export default function EmployeeAttendance() {
                   <AlertTriangle size={24} />
                 </div>
                 <h3 style={{ fontSize: '17px', fontWeight: 700, color: '#92400E', margin: '0 0 6px' }}>
-                  Face Verification Required
+                  Profile Not Complete
                 </h3>
                 <p style={{ fontSize: '13px', color: '#78350F', margin: 0, lineHeight: 1.45 }}>
                   {['ADMIN', 'HR', 'SUPER_ADMIN', 'SUB_ADMIN'].includes(user?.role)
-                    ? 'Face verification is not enrolled for your account. Please complete face enrollment to mark attendance.'
-                    : 'KYC Step 4 face verification is not completed for your account. Please complete face verification before marking attendance.'}
+                    ? 'Please complete your profile photo before marking attendance.'
+                    : 'Please complete KYC Step 4 before marking attendance.'}
                 </p>
               </div>
 
@@ -398,7 +398,7 @@ export default function EmployeeAttendance() {
                     gap: '8px'
                   }}
                 >
-                  <ShieldCheck size={18} /> Verify
+                  <ShieldCheck size={18} /> Complete Now
                 </button>
 
                 <button
@@ -493,9 +493,9 @@ export default function EmployeeAttendance() {
                 justifyContent: 'space-between',
                 fontSize: '12.5px'
               }}>
-                <span style={{ color: '#6B7280' }}>Verification:</span>
+                <span style={{ color: '#6B7280' }}>Attendance:</span>
                 <span style={{ color: '#16A34A', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px' }}>
-                  <ShieldCheck size={14} /> Biometric Verified
+                  <ShieldCheck size={14} /> Marked
                 </span>
               </div>
             </div>
