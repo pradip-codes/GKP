@@ -48,6 +48,9 @@ export default function ManageApplications() {
   const isDigitalCurableUser = ['DIGITAL CURABLE', 'DIGITAL_CURABLE', 'DIGITAL CURABLE OPERATOR', 'DIGITAL_CURABLE_OPERATOR'].includes(userDesignation) || ['DIGITAL CURABLE', 'DIGITAL_CURABLE', 'DIGITAL CURABLE OPERATOR', 'DIGITAL_CURABLE_OPERATOR'].includes(userRole);
   const isEmailCurableUser = ['EMAIL CURABLE', 'EMAIL_CURABLE', 'EMAIL CURABLE OPERATOR', 'EMAIL_CURABLE_OPERATOR'].includes(userDesignation) || ['EMAIL CURABLE', 'EMAIL_CURABLE', 'EMAIL CURABLE OPERATOR', 'EMAIL_CURABLE_OPERATOR'].includes(userRole);
   const isCurableOperatorUser = isPhysicalCurableUser || isDigitalCurableUser || isEmailCurableUser;
+  // Insurance applications have any status and no bank: these fixed views apply without insurance access only
+  const isRejectedOnlyView = isQuerableOperatorUser && !user?.has_insurance;
+  const isApprovedHdfcOnlyView = isCardActivationUser && !user?.has_insurance;
   const isAdministrativeOperatorUser = (
     ['ADMINISTRATIVE OPERATOR', 'ADMINISTRATIVE_OPERATOR', 'OPERATOR', 'BACKEND', 'BACKEND OPERATION', 'BACKEND_OPERATION', 'BACKEND OPERATOR'].includes(userDesignation) ||
     ['ADMINISTRATIVE OPERATOR', 'ADMINISTRATIVE_OPERATOR', 'OPERATOR', 'BACKEND', 'BACKEND OPERATION', 'BACKEND_OPERATION', 'BACKEND OPERATOR'].includes(userRole)
@@ -82,7 +85,7 @@ export default function ManageApplications() {
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(25);
   const [search, setSearch] = useState("");
-  const [status, setStatus] = useState(() => isQuerableOperatorUser ? 'rejected' : "");
+  const [status, setStatus] = useState(() => isRejectedOnlyView ? 'rejected' : "");
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState("");
   const [isFilterOpen, setIsFilterOpen] = useState(false);
@@ -299,7 +302,7 @@ export default function ManageApplications() {
           status: status || undefined,
           process_by: processTypeFilter !== 'all' ? processTypeFilter : undefined,
           category: categoryFilter !== 'all' ? categoryFilter : undefined,
-          bank_id: isCardActivationUser ? 'f0b5742d-f04d-4a91-b162-6009ddf6e345' : (bankFilter !== 'all' ? bankFilter : undefined),
+          bank_id: isApprovedHdfcOnlyView ? 'f0b5742d-f04d-4a91-b162-6009ddf6e345' : (bankFilter !== 'all' ? bankFilter : undefined),
           curing_designation: curingDesignation,
         },
       });
@@ -542,9 +545,9 @@ export default function ManageApplications() {
     }
   };
 
-  const STATUS_TABS = isQuerableOperatorUser ? [
+  const STATUS_TABS = isRejectedOnlyView ? [
     { id: 'rejected', label: 'Assigned Bank Rejected Cases', color: '#ef4444', bg: '#ef444415' }
-  ] : isCardActivationUser ? [
+  ] : isApprovedHdfcOnlyView ? [
     { id: '', label: 'All Applications', color: C.primary, bg: `${C.primary}15` },
     { id: 'approved', label: 'Approved', color: '#10b981', bg: '#10b98115' },
   ] : isCurableOperatorUser ? [
@@ -843,7 +846,7 @@ export default function ManageApplications() {
 
 
       {/* ── 2. TOP KPI SUMMARY CARDS ── */}
-      {isQuerableOperatorUser ? (
+      {isRejectedOnlyView ? (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '12px', marginBottom: '20px' }}>
           <div style={{ background: C.card, borderRadius: '14px', padding: '16px 18px', border: `1px solid ${C.border}`, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -877,7 +880,7 @@ export default function ManageApplications() {
           </div>
 
           {/* Pending Review */}
-          {!isCardActivationUser && (
+          {!isApprovedHdfcOnlyView && (
           <div {...kpiCardProps('pending')} style={{ background: C.card, borderRadius: '14px', padding: '14px 16px', border: `1px solid ${status === 'pending' ? C.primary : C.border}`, cursor: 'pointer', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <span style={{ fontSize: '12px', fontWeight: 700, color: C.textLight }}>Pending Review</span>
@@ -892,7 +895,7 @@ export default function ManageApplications() {
           )}
 
           {/* Operational Verified */}
-          {!isCardActivationUser && (
+          {!isApprovedHdfcOnlyView && (
           <div {...kpiCardProps('operational_verified')} style={{ background: C.card, borderRadius: '14px', padding: '14px 16px', border: `1px solid ${status === 'operational_verified' ? C.primary : C.border}`, cursor: 'pointer', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <span style={{ fontSize: '12px', fontWeight: 700, color: C.textLight }}>Operational Verified</span>
@@ -920,7 +923,7 @@ export default function ManageApplications() {
           </div>
 
           {/* Rejected */}
-          {!isCardActivationUser && (
+          {!isApprovedHdfcOnlyView && (
           <div {...kpiCardProps('rejected')} style={{ background: C.card, borderRadius: '14px', padding: '14px 16px', border: `1px solid ${status === 'rejected' ? C.primary : C.border}`, cursor: 'pointer', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <span style={{ fontSize: '12px', fontWeight: 700, color: C.textLight }}>Rejected</span>
@@ -1346,7 +1349,7 @@ export default function ManageApplications() {
               </thead>
               <tbody style={{ fontSize: '13px', color: C.text }}>
                 {apps.map((app) => {
-                  const badge = getStatusBadgeStyle(isCardActivationUser ? 'approved' : app.status);
+                  const badge = getStatusBadgeStyle(isCardActivationUser && !isInsurance(app) ? 'approved' : app.status);
                   const formattedDate = app.created_at ? new Date(app.created_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : 'N/A';
                   const custName = app.customer_name || app.full_name || 'Customer';
                   const isClaimedByCurrentUser = Boolean(app.sales_claimed_by && String(app.sales_claimed_by) === String(user?.id));

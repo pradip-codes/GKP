@@ -19,12 +19,15 @@ db.query = async (sql, params = []) => {
   const rows = respond(sql, params) || [];
   return { rows, rowCount: rows.length };
 };
+let client = null; // the transaction client of the test that needs one
+db.getClient = async () => client;
 
 const ins = require('../modules/crm/insurance.service');
 const insCtrl = require('../modules/crm/insurance_application.controller');
 const products = require('../modules/products/controller');
 const whatsapp = require('../modules/whatsapp/whatsapp.controller');
 const applications = require('../modules/crm/application.controller');
+const superAdmin = require('../modules/super-admin/controller');
 
 let passed = 0;
 const test = async (name, fn) => { calls.length = 0; respond = () => []; await fn(); passed++; console.log(`  ok - ${name}`); };
@@ -67,6 +70,103 @@ const OPERATOR = { id: 'u-op', role: 'ADMIN', designation: 'Administrative Opera
     assert.strictEqual(ins.getInsuranceTypeSlug({ category: 'insurance', sub_category: 'Motor Car' }), 'motor-insurance');
     assert.strictEqual(ins.getInsuranceTypeSlug({ category: 'credit_card', sub_category: 'Health Insurance' }), null);
     assert.strictEqual(ins.getInsuranceTypeSlug({ category: 'personal_loan' }), null);
+  });
+
+  await test('type falls back to the policy name; web and server agree', async () => {
+    const web = await import(pathToFileURL(path.resolve(__dirname, '../../../frontend/src/utils/insuranceConfig.js')).href);
+    for (const [name, slug, sub] of [
+      ['HDFC ERGO HEALTH INSURANCE', 'health-insurance'],
+      ['HDFC ERGO HEALTH INSURANCE', 'health-insurance', 'General Insurance'], // unknown types used to be saved as General
+      ['Star Long Term Health Cover', 'health-insurance'],
+      ['Royal Lifeline Health', 'health-insurance'],
+      ['HDFC Life Click 2 Protect Term Plan', 'term-insurance'],
+      ['LIC Whole Life Policy', 'life-insurance'],
+      ['Bajaj Allianz Car Insurance', 'motor-insurance'],
+      ['Two Wheeler Cover', 'motor-insurance'],
+      ['ICICI Lombard Bike Policy', 'motor-insurance'],
+      ['Care Secure', 'general-insurance'],
+      ['Tata AIG General Insurance', 'general-insurance'],
+      ['Any Health Name', 'motor-insurance', 'Motor Insurance'] // the type field wins over the name
+    ]) {
+      for (const key of ['name', 'product_name', 'policy_name']) {
+        const row = { category: 'insurance', sub_category: sub || null, [key]: name };
+        assert.strictEqual(ins.getInsuranceTypeSlug(row), slug, `server: ${name}`);
+        assert.strictEqual(web.getInsuranceTypeSlug(row), slug, `web: ${name}`);
+      }
+    }
+    for (const [i, title] of ins.INSURANCE_TYPE_NAMES.entries()) {
+      const slug = web.getInsuranceTypeSlug({ category: 'insurance', insurance_type: title });
+      assert.strictEqual(slug, ins.INSURANCE_TYPE_SLUGS[i]);
+      assert.strictEqual(web.getInsuranceTypeTitle(slug), title);
+    }
+  });
+
+  await test('details entered while a policy was taken for General stay visible', () => {
+    assert.deepStrictEqual(ins.readRemarkDetails({ health_customer_details: null, general_customer_details: { a: '1' } }, 'health-insurance'), { a: '1' });
+    assert.deepStrictEqual(ins.readRemarkDetails({ health_customer_details: { b: '2' }, general_customer_details: { a: '1' } }, 'health-insurance'), { b: '2' });
+    assert.deepStrictEqual(ins.readRemarkDetails(undefined, 'health-insurance'), {});
+  });
+
+  await test('insurance access is saved, confirmed and returned when the modal opens again', async () => {
+    const id = '44444444-4444-4444-8444-444444444444';
+    let stored = false;
+    let ignoreWrite = false;
+    const answer = (sql, params = []) => {
+      if (/UPDATE users SET has_insurance/.test(sql)) { if (!ignoreWrite) stored = params[0]; return [{ has_insurance: stored }]; }
+      if (/has_insurance/.test(sql) && /FROM users/.test(sql)) return [{ has_insurance: stored }];
+      return /FROM users WHERE id::text/.test(sql) ? [{ id, role: 'ADMIN', designation: 'Administrative Operator' }] : [];
+    };
+    respond = answer;
+    const statements = [];
+    client = { query: async (sql, params) => { statements.push(sql); return { rows: answer(sql, params) }; }, release() {} };
+    try {
+      const save = (has_insurance) => run(superAdmin.updateAdminBanks, { user: SUPER, params: { id }, body: { category_assignments: [], bank_ids: [], has_insurance } });
+      const reopen = async () => (await run(superAdmin.getAdminBanks, { user: SUPER, params: { id } })).body;
+      for (const flag of [true, false, true]) {
+        const saved = await save(flag);
+        assert.deepStrictEqual([saved.status, saved.body.data.has_insurance], [200, flag]);
+        const opened = await reopen();
+        assert.deepStrictEqual([opened.has_insurance, opened.data], [flag, []]);
+      }
+      assert.strictEqual((await save(undefined)).status, 200); // callers that send banks only leave it unchanged
+      assert.strictEqual((await reopen()).has_insurance, true);
+      ignoreWrite = true;
+      statements.length = 0;
+      assert.strictEqual((await save(false)).status, 500); // never reported as saved when it was not
+      assert.ok(statements.includes('ROLLBACK') && !statements.includes('COMMIT'));
+    } finally { client = null; }
+  });
+
+  await test('applications list: insurance access adds all insurance applications; without a bank nothing else', async () => {
+    const id = '55555555-5555-4555-8555-555555555555';
+    const bank = { bank_id: '66666666-6666-4666-8666-666666666666', category: 'credit_card', short_code: 'SBI', name: 'SBI Card' };
+    const only = ` AND ${ins.INSURANCE_APP_SQL}`;
+    const listSQL = async (user, banks) => {
+      calls.length = 0;
+      respond = (sql) => (/FROM admin_bank_assignments aba/.test(sql) ? banks : []);
+      const out = await run(applications.listApplications, { user: { ...user, id: require('crypto').randomUUID() }, query: {} });
+      assert.strictEqual(out.status, 200);
+      return calls.filter(c => /\) combined/.test(c.sql)).map(c => c.sql);
+    };
+    for (const designation of [undefined, 'Operational Head', 'Administrative Operator', 'Administrative Sales Executive', 'PAN Checker', 'QD Operator', 'Remark Operator',
+      'KYC Operator', 'Final Status Operator', 'Card Activation Operator', 'Querable Operator', 'Physical Curable Operator', 'Digital Curable Operator']) {
+      const user = { id, role: 'ADMIN', designation, has_insurance: true };
+      const alone = await listSQL(user, []);
+      assert.ok(alone.length >= 2 && alone.every(sql => sql.includes(only)), `${designation}: insurance only`);
+      const withBank = await listSQL(user, [bank]);
+      assert.ok(withBank.length >= 2 && withBank.every(sql => sql.includes(` OR ${ins.INSURANCE_APP_SQL})`) && !sql.includes(only)), `${designation}: banks and insurance`);
+      const withoutFlag = await listSQL({ ...user, has_insurance: false }, [bank]);
+      assert.ok(withoutFlag.every(sql => !sql.includes(ins.INSURANCE_APP_SQL)), `${designation}: no flag, no change`);
+    }
+  });
+
+  await test('insurance page: a linked record is listed under its policy type', async () => {
+    const policies = [{ id: 'h1', name: 'HDFC ERGO HEALTH INSURANCE', category: 'insurance' }, { id: 'g1', name: 'Home Cover', category: 'insurance' }];
+    respond = (sql) => (/FROM products/.test(sql) ? policies : /COUNT/.test(sql) ? [{ count: '0' }] : []);
+    await run(insCtrl.listInsuranceApplications, { user: SUPER, query: { insurance_type_slug: 'health-insurance' } });
+    const list = calls.find(c => /ia\.\*/.test(c.sql));
+    checkPlaceholders(list);
+    assert.deepStrictEqual(list.params.slice(0, 3), [['h1', 'g1'], ['h1'], 'health-insurance']);
   });
 
   await test('product needs at least one known policy type', () => {

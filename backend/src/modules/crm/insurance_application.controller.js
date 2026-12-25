@@ -2,7 +2,7 @@ const { query } = require('../../config/database');
 const { success, created, error, paginate, forbidden } = require('../../utils/response/response');
 const { getPaginationParams } = require('../../utils/helpers/helpers');
 const {
-  INSURANCE_TYPE_SLUGS, POLICY_TYPES, isRealDate, getInsuranceScope, maskInsuranceMobile, maskInsurancePan
+  INSURANCE_TYPE_SLUGS, POLICY_TYPES, isRealDate, getInsuranceScope, getInsuranceTypeSlug, maskInsuranceMobile, maskInsurancePan
 } = require('./insurance.service');
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -33,7 +33,15 @@ const buildFilters = async (req) => {
         OR a.employee_id IN (SELECT id FROM employees WHERE user_id = ?))`, req.user.id);
   }
   const type = String(req.query.insurance_type_slug || '').trim().toLowerCase();
-  if (type && type !== 'all') add('LOWER(ia.insurance_type_slug) = ?', type);
+  if (type && type !== 'all') {
+    // A linked record follows its policy's type, as the remark form does: older rows may be stored as General
+    const { rows: policies } = await query(
+      `SELECT id, name, category::text AS category, sub_category FROM products WHERE LOWER(category::text) LIKE '%insurance%'`
+    );
+    values.push(policies.map(p => p.id), policies.filter(p => getInsuranceTypeSlug(p) === type).map(p => p.id), type);
+    const n = values.length;
+    conditions.push(`(CASE WHEN a.product_id = ANY($${n - 2}::uuid[]) THEN a.product_id = ANY($${n - 1}::uuid[]) ELSE LOWER(ia.insurance_type_slug) = $${n} END)`);
+  }
   return { conditions, values, add };
 };
 const whereSQL = (conditions) => (conditions.length ? `WHERE ${conditions.join(' AND ')}` : '');

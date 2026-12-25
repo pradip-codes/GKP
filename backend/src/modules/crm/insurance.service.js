@@ -18,18 +18,27 @@ const text = (v) => String(v ?? '').trim();
 
 const isInsuranceProduct = (product) => text(product?.category).toLowerCase().includes('insurance');
 
-/** Slug of one of the five types, or null when the product is not insurance. */
+// First match wins, so an insurer's own name ("HDFC Life ... Term Plan") does not hide the real type
+const INSURANCE_TYPE_RULES = [
+  ['motor-insurance', /motor|vehicle|\bcars?\b|\bbikes?\b|wheeler|scooter/],
+  ['health-insurance', /health|mediclaim|hospital|critical illness/],
+  ['term-insurance', /\bterm\b|\bterm(?:insurance|plan)/],
+  ['life-insurance', /life(?!style|line)/]
+];
+
+/**
+ * Slug of one of the five types, or null when the product is not insurance.
+ * The type fields decide first, then the policy name. "General" is also what an unknown type was saved as,
+ * so it only applies when nothing names another type.
+ */
 const getInsuranceTypeSlug = (product) => {
   if (!isInsuranceProduct(product)) return null;
-  const find = (s) => {
-    if (s.includes('term')) return 'term-insurance';
-    if (/motor|vehicle|\bcar\b|bike/.test(s)) return 'motor-insurance';
-    if (s.includes('health')) return 'health-insurance';
-    if (s.includes('life')) return 'life-insurance';
-    if (s.includes('general')) return 'general-insurance';
-    return null;
+  const find = (value) => {
+    const s = text(value).toLowerCase().replace(/[-_]+/g, ' ').replace(/\b(?:long|short|mid) ?term\b/g, ' ');
+    return INSURANCE_TYPE_RULES.find(([, pattern]) => pattern.test(s))?.[0];
   };
-  return find(text(product.sub_category).toLowerCase()) || find(text(product.category).toLowerCase()) || 'general-insurance';
+  return [product?.insurance_type, product?.insurance_type_slug, product?.sub_category, product?.category,
+    product.product_name, product.policy_name, product.name].map(find).find(Boolean) || 'general-insurance';
 };
 
 /** insurance_applications column that holds the type-specific form values. */
@@ -231,6 +240,12 @@ const validateRemarkFields = (product, body) => {
   return { data: Object.keys(data).length > 0 ? data : null };
 };
 
+/** Saved type-specific values. Those entered while the policy was still taken for General stay visible. */
+const readRemarkDetails = (policyRow, slug) => {
+  const own = policyRow?.[detailsColumnFor(slug)];
+  return own && Object.keys(own).length > 0 ? own : (policyRow?.general_customer_details || {});
+};
+
 /** Saves remark form fields; creates the row for an insurance application that has none yet. */
 const saveRemarkFields = async (client, { product, app, data, remarks }) => {
   const fields = { ...(data || {}) };
@@ -245,7 +260,7 @@ const saveRemarkFields = async (client, { product, app, data, remarks }) => {
     FROM applications a LEFT JOIN customers c ON c.id = a.customer_id
     WHERE a.id = $1
     ON CONFLICT (application_id) WHERE application_id IS NOT NULL
-    DO UPDATE SET ${columns.map((c) => `${c} = EXCLUDED.${c}`).join(', ')}, updated_at = NOW()
+    DO UPDATE SET insurance_type_slug = EXCLUDED.insurance_type_slug, ${columns.map((c) => `${c} = EXCLUDED.${c}`).join(', ')}, updated_at = NOW()
   `, params);
 };
 
@@ -276,6 +291,15 @@ const hasInsuranceFlag = (user) => user?.has_insurance === true;
 /** Adds the insurance assignment to the user's bank assignments when the flag is set. */
 const withInsuranceAssignment = (user, assignments) =>
   hasInsuranceFlag(user) ? [...(assignments || []), { ...INSURANCE_ASSIGNMENT }] : (assignments || []);
+
+/**
+ * Adds every insurance application to a condition on "combined" rows (starting with AND) when the user has the flag.
+ * An empty condition means "no restriction" and stays empty.
+ */
+const orInsuranceSQL = (user, sql) => {
+  const condition = text(sql).replace(/^AND\s+/i, '');
+  return hasInsuranceFlag(user) && condition ? ` AND ((${condition}) OR ${INSURANCE_APP_SQL})` : sql;
+};
 
 /**
  * @param {(sql: string, params: any[]) => Promise<{rows: any[]}>} q
@@ -375,7 +399,7 @@ module.exports = {
   INSURANCE_TYPE_SLUGS, INSURANCE_TYPE_NAMES, POLICY_TYPES, INSURANCE_APP_SQL,
   filterInsuranceApplications, isInsuranceProduct, getInsuranceTypeSlug, detailsColumnFor, parsePolicyTypes,
   validateProductPolicy, validateInsuranceSubmission, validateRemarkFields, isRealDate,
-  createLinkedInsuranceApplication, saveRemarkFields,
+  createLinkedInsuranceApplication, saveRemarkFields, readRemarkDetails, orInsuranceSQL,
   isSuperAdminUser, isOwnScopeUser, hasInsuranceFlag, isInsuranceAssignment, withInsuranceAssignment,
   getInsuranceScope, canAccessInsuranceApplication, hasInaccessibleInsuranceApplication, createInsuranceAccessGuard, ownInsuranceOnlySQL,
   maskInsuranceMobile, maskInsurancePan

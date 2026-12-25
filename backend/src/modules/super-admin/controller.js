@@ -833,7 +833,7 @@ const updateAdmin = async (req, res, next) => {
 const getAdminBanks = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const { rows: [userRec] } = await query(`SELECT COALESCE(has_loc_eoc, FALSE) as has_loc_eoc FROM users WHERE id::text = $1`, [id]);
+    const { rows: [userRec] } = await query(`SELECT COALESCE((to_jsonb(users)->>'has_insurance')::boolean, FALSE) as has_insurance FROM users WHERE id::text = $1`, [id]);
     let rows = [];
     try {
       const resBanks = await query(`
@@ -857,7 +857,10 @@ const getAdminBanks = async (req, res, next) => {
       category: b.category || 'credit_card',
       is_loc_eoc: b.category === 'loc_eoc' || (b.short_code || '').toUpperCase() === 'LOC_EOC' || /loc[\s/_]*eoc|loan\s+on\s+card/i.test(b.name || '')
     }));
-    return success(res, mapped);
+    // data stays the plain bank list (also read by the mobile app); insurance access has no bank
+    return res.status(200).json({
+      success: true, message: 'Success', data: mapped, has_insurance: userRec?.has_insurance === true, timestamp: new Date().toISOString()
+    });
   } catch (err) {
     next(err);
   }
@@ -944,7 +947,8 @@ const updateAdminBanks = async (req, res, next) => {
     await safeTxQuery(client, `UPDATE users SET has_loc_eoc = $1 WHERE id = $2`, [hasLocEoc, userRec.id]);
 
     if (typeof req.body.has_insurance === 'boolean') {
-      await client.query(`UPDATE users SET has_insurance = $1 WHERE id = $2`, [req.body.has_insurance, userRec.id]);
+      const { rows: [saved] } = await client.query(`UPDATE users SET has_insurance = $1 WHERE id = $2 RETURNING has_insurance`, [req.body.has_insurance, userRec.id]);
+      if (saved?.has_insurance !== req.body.has_insurance) throw new Error('Insurance access could not be saved');
     }
 
     logger.info('[BANK ASSIGNMENT] COMMIT');
@@ -955,7 +959,10 @@ const updateAdminBanks = async (req, res, next) => {
 
     logAction(req, 'UPDATE_ADMIN_BANKS', userRec.id, { assignmentPairs, has_insurance: req.body.has_insurance }).catch(() => {});
 
-    return success(res, { adminId: userRec.id, assignedPairs: assignmentPairs }, 'Bank assignments updated successfully');
+    return success(res, {
+      adminId: userRec.id, assignedPairs: assignmentPairs,
+      ...(typeof req.body.has_insurance === 'boolean' ? { has_insurance: req.body.has_insurance } : {})
+    }, 'Bank assignments updated successfully');
 
   } catch (err) {
     if (client) {

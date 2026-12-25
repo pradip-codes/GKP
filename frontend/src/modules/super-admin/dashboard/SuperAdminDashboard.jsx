@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../../../services/api';
 import { ACTIVE_BRANCHES } from '../../../constants/branches';
@@ -909,6 +909,7 @@ export default function SuperAdminDashboard() {
       const res = await api.put(`/superadmin/admins/${editForm.id}`, payload);
       if (res.data?.success) {
         alert('Admin record updated successfully!');
+        if (isOpHead) applySavedInsuranceAccess(editForm.id, editHasInsurance);
         setShowEditModal(false);
         fetchAdmins();
       }
@@ -960,7 +961,16 @@ export default function SuperAdminDashboard() {
     }
   };
 
+  // Shows a saved insurance access at once; the full list reload takes a few seconds
+  const applySavedInsuranceAccess = (adminId, hasInsurance) => {
+    setAdmins(prev => (Array.isArray(prev) ? prev : []).map(a => ((a._id || a.id) === adminId ? { ...a, has_insurance: hasInsurance } : a)));
+  };
+
+  const bankModalLoad = useRef({ id: 0, insuranceChanged: false });
+
   const handleOpenBankModal = async (admin) => {
+    const loadId = bankModalLoad.current.id + 1;
+    bankModalLoad.current = { id: loadId, insuranceChanged: false };
     setSelectedOpHead(admin);
     const assigned = admin.assigned_banks || [];
     const catAssignments = assigned.map(b => ({
@@ -978,6 +988,11 @@ export default function SuperAdminDashboard() {
       setAllBanks(banksList);
 
       const assignedRes = await api.get(`/superadmin/admins/${admin._id || admin.id}/banks`);
+      if (bankModalLoad.current.id !== loadId) return; // opened again meanwhile
+      // The database decides, not the list row, unless the box was already clicked
+      if (typeof assignedRes.data?.has_insurance === 'boolean' && !bankModalLoad.current.insuranceChanged) {
+        setOpHeadHasInsurance(assignedRes.data.has_insurance);
+      }
       if (assignedRes.data && assignedRes.data.data) {
         const fetched = assignedRes.data.data.map(b => ({
           category: (b.category || (b.is_loc_eoc ? 'loc_eoc' : 'credit_card')).toLowerCase(),
@@ -2575,7 +2590,7 @@ export default function SuperAdminDashboard() {
               onChange={setOpHeadCategoryAssignments}
               allowEmpty={opHeadHasInsurance}
             />
-            <InsuranceAccessToggle checked={opHeadHasInsurance} onChange={setOpHeadHasInsurance} hasBanks={opHeadCategoryAssignments.length > 0} />
+            <InsuranceAccessToggle checked={opHeadHasInsurance} onChange={(checked) => { bankModalLoad.current.insuranceChanged = true; setOpHeadHasInsurance(checked); }} hasBanks={opHeadCategoryAssignments.length > 0} />
 
             <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", marginTop: "20px", paddingTop: "14px", borderTop: "1px solid #F3F4F6" }}>
               <button
@@ -2589,13 +2604,16 @@ export default function SuperAdminDashboard() {
                 type="button"
                 onClick={async () => {
                   if (!selectedOpHead) return;
+                  const adminId = selectedOpHead._id || selectedOpHead.id;
                   try {
-                    await api.put(`/superadmin/admins/${selectedOpHead._id || selectedOpHead.id}/banks`, {
+                    await api.put(`/superadmin/admins/${adminId}/banks`, {
                       category_assignments: opHeadCategoryAssignments,
                       has_insurance: opHeadHasInsurance,
                       bank_ids: opHeadCategoryAssignments.map(a => a.bank_id)
                     });
+                    applySavedInsuranceAccess(adminId, opHeadHasInsurance);
                     setBankModalOpen(false);
+                    setActionToast({ type: 'success', message: 'Category access saved.' });
                     fetchAdmins();
                   } catch (err) {
                     alert(err.response?.data?.message || 'Failed to update bank assignments');

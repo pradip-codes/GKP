@@ -296,7 +296,7 @@ const PAN_CHECKER_DEFAULT_BANK_SQL = `AND ((LOWER(COALESCE(combined.bank_code, '
 /** Bank scope of a staff user (starting with AND, or empty), with the two designations that differ when nothing is assigned. */
 const buildStaffScopeSQL = (user, abRows, processBy) => {
   const bankSQL = buildBankAccessFilterSQL(abRows);
-  if (hasTitle(user, SALES_EXEC_TITLES)) return bankSQL ? `${bankSQL} AND ${punchingProcessSQL(processBy)}` : ' AND 1=0';
+  if (hasTitle(user, SALES_EXEC_TITLES)) return bankSQL ? insurance.orInsuranceSQL(user, `${bankSQL} AND ${punchingProcessSQL(processBy)}`) : ' AND 1=0';
   if (hasTitle(user, ['PAN CHECKER']) && !bankSQL) return ` ${PAN_CHECKER_DEFAULT_BANK_SQL}`;
   return bankSQL;
 };
@@ -342,14 +342,18 @@ const QUERABLE_QUEUE_SQL = `(
   OR LOWER(TRIM(COALESCE(combined.bank_current_lead_status, ''))) LIKE '%decline%'
 )`;
 
-/** Queue of the user's operator panel (starting with AND, or empty). KYC, Card Activation and Curable have their own rules. */
+/**
+ * Queue of the user's operator panel (starting with AND, or empty). KYC, Card Activation and Curable have their own rules.
+ * The queues are bank-card stages: insurance access adds every insurance application.
+ */
 const buildOperatorQueueSQL = (user, processBy) => {
-  if (hasTitle(user, ['PAN CHECKER'])) return ` AND ${PAN_CHECKER_QUEUE_SQL}`;
-  if (hasTitle(user, ['QD OPERATOR', 'QD CHECKER'])) return ` AND ${qdOperatorQueueSQL(user.id, processBy)}`;
-  if (hasTitle(user, ['REMARK OPERATOR'])) return ` AND ${REMARK_OPERATOR_QUEUE_SQL}`;
-  if (hasTitle(user, ['FINAL STATUS OPERATOR'])) return ` AND ${FINAL_STATUS_QUEUE_SQL}`;
-  if (hasTitle(user, ['QUERABLE OPERATOR', 'QUERYABLE OPERATOR'])) return ` AND ${QUERABLE_QUEUE_SQL}`;
-  return '';
+  let queue = '';
+  if (hasTitle(user, ['PAN CHECKER'])) queue = PAN_CHECKER_QUEUE_SQL;
+  else if (hasTitle(user, ['QD OPERATOR', 'QD CHECKER'])) queue = qdOperatorQueueSQL(user.id, processBy);
+  else if (hasTitle(user, ['REMARK OPERATOR'])) queue = REMARK_OPERATOR_QUEUE_SQL;
+  else if (hasTitle(user, ['FINAL STATUS OPERATOR'])) queue = FINAL_STATUS_QUEUE_SQL;
+  else if (hasTitle(user, ['QUERABLE OPERATOR', 'QUERYABLE OPERATOR'])) queue = QUERABLE_QUEUE_SQL;
+  return queue ? insurance.orInsuranceSQL(user, ` AND ${queue}`) : '';
 };
 
 // ── Who may change an application's status ──
@@ -408,7 +412,7 @@ const findInaccessibleApplicationIds = async (runQuery, user, ids) => {
   } else {
     scopeSQL = buildStaffScopeSQL(user, await loadBankAssignments(runQuery, user));
     if (hasTitle(user, HDFC_ONLY_TITLES)) {
-      scopeSQL += ` AND (combined.bank_id = 'f0b5742d-f04d-4a91-b162-6009ddf6e345'::uuid OR LOWER(COALESCE(combined.bank_name, '')) LIKE '%hdfc%')`;
+      scopeSQL += insurance.orInsuranceSQL(user, ` AND (combined.bank_id = 'f0b5742d-f04d-4a91-b162-6009ddf6e345'::uuid OR LOWER(COALESCE(combined.bank_name, '')) LIKE '%hdfc%')`);
     }
   }
   const { rows } = await runQuery(`
@@ -2706,6 +2710,21 @@ const listApplications = async (req, res, next) => {
       }
     }
 
+    // Insurance access: every insurance application, next to the user's own card queue. The queues are bank-card
+    // stages that no insurance application reaches. Without a bank the user sees insurance applications only.
+    const showsInsurance = insurance.hasInsuranceFlag(req.user) && !isPartnerOrTeam && !isSuperAdmin && (ownCurableTeam || !activeCurableTeam);
+    if (showsInsurance) {
+      const cardQueueSQL = [opHeadBankFilterSQL, salesExecFilterSQL, panCheckerFilterSQL, qdOperatorFilterSQL, remarkOperatorFilterSQL,
+        finalStatusOperatorFilterSQL, cardActivationFilterSQL, querableOperatorFilterSQL, curableOperatorFilterSQL, kycOperatorFilterSQL].join(' ');
+      const hasBanks = abRows.some(row => !insurance.isInsuranceAssignment(row));
+      opHeadBankFilterSQL = hasBanks ? insurance.orInsuranceSQL(req.user, cardQueueSQL) : ` AND ${insurance.INSURANCE_APP_SQL}`;
+      countOpHeadBankFilterSQL = opHeadBankFilterSQL;
+      salesExecFilterSQL = panCheckerFilterSQL = qdOperatorFilterSQL = remarkOperatorFilterSQL = finalStatusOperatorFilterSQL = '';
+      cardActivationFilterSQL = querableOperatorFilterSQL = curableOperatorFilterSQL = kycOperatorFilterSQL = '';
+      // Same category as the list rows, so the KPI numbers match the list
+      countCategorySQL = `COALESCE(NULLIF(a.metadata->>'category', ''), p.category::text)`;
+    }
+
     let partnerTeamScopeSQL;
     if (isPartnerOrTeam) {
       partnerTeamScopeSQL = `
@@ -2743,9 +2762,13 @@ const listApplications = async (req, res, next) => {
     const effectivePartnerTeamScopeSQL = partnerTeamScopeSQL;
 
     // Card Activation's queue only holds approved cards, so everything in it counts as approved.
-    const statusBucketSQL = isCardActivationUser ? `'approved'::text`
+    const queueStatusBucketSQL = isCardActivationUser ? `'approved'::text`
       : isCurableOperatorUser ? CURABLE_STATUS_BUCKET_SQL
       : APP_STATUS_BUCKET_SQL;
+    // Insurance applications in those queues keep their real status
+    const statusBucketSQL = showsInsurance && queueStatusBucketSQL !== APP_STATUS_BUCKET_SQL
+      ? `(CASE WHEN ${insurance.INSURANCE_APP_SQL} THEN ${APP_STATUS_BUCKET_SQL} ELSE ${queueStatusBucketSQL} END)`
+      : queueStatusBucketSQL;
     const statusFilterBlockSQL = `(
       $2::text IS NULL
       OR $2::text = ''
@@ -3492,7 +3515,7 @@ const getApplication = async (req, res, next) => {
         return forbidden(res, 'Access denied: You do not have access to this insurance application.');
       }
       const { rows: [policyProduct] } = await query(
-        `SELECT category::text AS category, sub_category, insurance_provider, policy_type, policy_tenure, sum_insured_options, premium_amount FROM products WHERE id = $1`,
+        `SELECT name, category::text AS category, sub_category, insurance_provider, policy_type, policy_tenure, sum_insured_options, premium_amount FROM products WHERE id = $1`,
         [app.product_id]
       );
       const { rows: [policyRow] } = await query(`
@@ -3505,7 +3528,7 @@ const getApplication = async (req, res, next) => {
       app.insurance_type_slug = typeSlug;
       app.insurance_product = policyProduct || {};
       app.insurance_application = policyRow || {};
-      app.insurance_details = policyRow?.[insurance.detailsColumnFor(typeSlug)] || {};
+      app.insurance_details = insurance.readRemarkDetails(policyRow, typeSlug);
     }
 
     if (req.user.role === 'PARTNER') {
@@ -5882,7 +5905,7 @@ const updateApplicationDetails = async (req, res, next) => {
 
     // Insurance fields are read and saved for insurance products only
     const { rows: [insuranceProduct] } = await client.query(
-      `SELECT category::text AS category, sub_category, to_jsonb(p)->'policy_type' AS policy_type FROM products p WHERE id = $1`, [app.product_id]
+      `SELECT name, category::text AS category, sub_category, to_jsonb(p)->'policy_type' AS policy_type FROM products p WHERE id = $1`, [app.product_id]
     );
     const isInsuranceApp = insurance.isInsuranceProduct(insuranceProduct);
     let insuranceRemark = null;

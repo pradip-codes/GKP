@@ -31,19 +31,22 @@ const text = (v) => String(v ?? '').trim();
 export const isInsurance = (row) =>
   [row?.category, row?.product_category, row?.category_slug, row?.product?.category].some(v => text(v).toLowerCase().includes('insurance'));
 
-/** Slug of one of the five types (same rules as the backend). */
+// First match wins, so an insurer's own name ("HDFC Life ... Term Plan") does not hide the real type
+const INSURANCE_TYPE_RULES = [
+  ['motor-insurance', /motor|vehicle|\bcars?\b|\bbikes?\b|wheeler|scooter/],
+  ['health-insurance', /health|mediclaim|hospital|critical illness/],
+  ['term-insurance', /\bterm\b|\bterm(?:insurance|plan)/],
+  ['life-insurance', /life(?!style|line)/]
+];
+
+/** Slug of one of the five types (same rules as the backend): type fields, then the policy name, then General. */
 export const getInsuranceTypeSlug = (row) => {
-  const find = (s) => {
-    if (s.includes('term')) return 'term-insurance';
-    if (/motor|vehicle|\bcar\b|bike/.test(s)) return 'motor-insurance';
-    if (s.includes('health')) return 'health-insurance';
-    if (s.includes('life')) return 'life-insurance';
-    if (s.includes('general')) return 'general-insurance';
-    return null;
+  const find = (value) => {
+    const s = text(value).toLowerCase().replace(/[-_]+/g, ' ').replace(/\b(?:long|short|mid) ?term\b/g, ' ');
+    return INSURANCE_TYPE_RULES.find(([, pattern]) => pattern.test(s))?.[0];
   };
-  return find(text(row?.sub_category).toLowerCase())
-    || find(text(row?.category || row?.product_category).toLowerCase())
-    || 'general-insurance';
+  return [row?.insurance_type, row?.insurance_type_slug, row?.sub_category, row?.category,
+    row?.product_category, row?.product_name, row?.policy_name, row?.name].map(find).find(Boolean) || 'general-insurance';
 };
 
 export const getInsuranceTypeTitle = (slug) => INSURANCE_TYPES.find(t => t.slug === slug)?.title || 'Insurance';

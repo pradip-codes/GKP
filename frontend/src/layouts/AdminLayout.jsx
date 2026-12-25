@@ -188,13 +188,13 @@ const AdminLayout = () => {
         navigate('/hr/dashboard', { replace: true });
       }
     } else if (isKycOperator) {
-      const allowedPaths = ['/admin/applications', '/admin/kyc', '/admin/messenger', '/admin/attendance'];
+      const allowedPaths = ['/admin/applications', '/admin/kyc', '/admin/messenger', '/admin/attendance', ...(user?.has_insurance ? ['/admin/insurance'] : [])];
       const isAllowed = allowedPaths.some(p => location.pathname.startsWith(p));
       if (!isAllowed) {
         navigate('/admin/kyc', { replace: true });
       }
     } else if (isRemarkOperator || isQdOperator || isFinalStatusOperator || isQuerableOperator || isCurableOperator) {
-      const allowedPaths = ['/admin/applications', '/admin/messenger', '/admin/attendance'];
+      const allowedPaths = ['/admin/applications', '/admin/messenger', '/admin/attendance', ...(user?.has_insurance ? ['/admin/insurance'] : [])];
       const isAllowed = allowedPaths.some(p => location.pathname.startsWith(p));
       if (!isAllowed) {
         navigate('/admin/applications', { replace: true });
@@ -383,8 +383,8 @@ const AdminLayout = () => {
               </div>
             )}
 
-            {/* INSURANCE — by type (policies have no bank); sales executives need the insurance access */}
-            {!isPanChecker && !isRemarkOperator && (!isSalesExec || user?.has_insurance) && !isQdOperator && !isKycOperator && !isFinalStatusOperator && !isQuerableOperator && !isCurableOperator && (
+            {/* INSURANCE — by type (policies have no bank); sales executives and queue operators need the insurance access */}
+            {(user?.has_insurance || (!isPanChecker && !isRemarkOperator && !isSalesExec && !isQdOperator && !isKycOperator && !isFinalStatusOperator && !isQuerableOperator && !isCurableOperator)) && (
               <div>
                 <button onClick={() => setOpenInsuranceMenu(!openInsuranceMenu)} style={menuBtnStyle(openInsuranceMenu)}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
