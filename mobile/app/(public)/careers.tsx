@@ -52,7 +52,14 @@ const JOB_OPENINGS = [
 
 // Option lists mirror the website InterviewRegistration form exactly
 // ({ label, value } pairs where the website shows a descriptive label but stores a code)
-const HR_OPTIONS = ['Hrutika', 'Nandini', 'Riya', 'Poonam', 'Riyakumari', 'Other'];
+// Shown until the live list loads; the server accepts these names
+const DEFAULT_BRANCHES = ['PUNE - MAHARASHTRA', 'PATNA - BIHAR'];
+const INDIAN_LANGUAGES = [
+  'Hindi', 'English', 'Bengali', 'Telugu', 'Marathi', 'Tamil', 'Gujarati', 'Urdu',
+  'Kannada', 'Odia', 'Malayalam', 'Punjabi', 'Assamese', 'Maithili', 'Santali',
+  'Kashmiri', 'Nepali', 'Sindhi', 'Dogri', 'Konkani', 'Bodo', 'Manipur (Meitei)',
+  'Dzongkha', 'Sanskrit', 'Konkani (Goan)', 'Tulu', 'Kodava', 'Mizo', 'Garo', 'Hmar',
+];
 const SOURCE_OPTIONS = ['Employee Reference', 'WhatsApp', 'Instagram', 'WorkIndia / Job Portal', 'College Reference', 'Other'];
 const EXPERIENCE_OPTIONS = ['Fresher', 'Experienced'];
 const QUALIFICATION_OPTIONS = ['12th', 'ITI', 'Diploma', 'Graduate', 'Post Graduate', 'Pursuing'];
@@ -211,8 +218,8 @@ export default function CareersScreen() {
   useTranslation(); // subscribe to language changes
   const { colors, isDark } = useTheme();
   const styles = React.useMemo(() => createStyles(colors, isDark), [colors, isDark]);
-  const [activeTab, setActiveTab] = useState<'openings' | 'apply' | 'status'>('openings');
   const params = useLocalSearchParams();
+  const [activeTab, setActiveTab] = useState<'openings' | 'apply' | 'status'>(params.tab === 'apply' ? 'apply' : 'openings');
 
   // Application Form State (mirrors website InterviewRegistration formData)
   const [form, setForm] = useState({
@@ -249,12 +256,39 @@ export default function CareersScreen() {
     notice_period_days: '0',
     comfortable_with_location: 'Yes',
     relevant_experience: 'Yes',
-    selected_hr: 'Riya',
+    branch_office: '',
+    selected_hr: '',
+    hr_id: '',
     hr_name: '',
     how_did_you_hear: 'WorkIndia / Job Portal',
   });
   const setField = (key: keyof typeof form, value: string) =>
     setForm((prev) => ({ ...prev, [key]: value }));
+
+  const [languages, setLanguages] = useState<string[]>([]);
+  const [branches, setBranches] = useState<string[]>(DEFAULT_BRANCHES);
+  const [hrList, setHrList] = useState<{ id: string; full_name: string }[]>([]);
+  const [hrLoading, setHrLoading] = useState(false);
+
+  useEffect(() => {
+    apiClient.get('/public/careers/branches').then((res) => {
+      const names = (res.data?.data || []).map((b: any) => b.name).filter(Boolean);
+      if (names.length) setBranches(names);
+    }).catch(() => {});
+  }, []);
+
+  // Each branch has its own HR team
+  useEffect(() => {
+    setHrList([]);
+    if (!form.branch_office) return;
+    let cancelled = false;
+    setHrLoading(true);
+    apiClient.get('/public/careers/hr-list', { params: { branch: form.branch_office } })
+      .then((res) => { if (!cancelled && Array.isArray(res.data?.data)) setHrList(res.data.data); })
+      .catch(() => {})
+      .finally(() => { if (!cancelled) setHrLoading(false); });
+    return () => { cancelled = true; };
+  }, [form.branch_office]);
 
   const [submitting, setSubmitting] = useState(false);
   const [successRefCode, setSuccessRefCode] = useState<string | null>(null);
@@ -300,7 +334,7 @@ export default function CareersScreen() {
 
   useEffect(() => {
     if (referredByCode) {
-      setForm((prev) => ({ ...prev, how_did_you_hear: 'Employee Reference' }));
+      setForm((prev) => ({ ...prev, how_did_you_hear: 'Employee Reference', hr_name: referredByCode }));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [referredByCode]);
@@ -527,6 +561,10 @@ export default function CareersScreen() {
       Alert.alert(i18n.t('app_public_careers.alert_required','Required'), i18n.t('app_public_careers.alertmsg_please_select_if_you_have_rele','Please select if you have relevant experience.'));
       return;
     }
+    if (!form.branch_office) {
+      Alert.alert(i18n.t('app_public_careers.alert_required','Required'), 'Please select a Branch Office.');
+      return;
+    }
     if (!form.selected_hr) {
       Alert.alert(i18n.t('app_public_careers.alert_required','Required'), i18n.t('app_public_careers.alertmsg_please_select_an_hr_reference','Please select an HR reference.'));
       return;
@@ -577,7 +615,10 @@ export default function CareersScreen() {
         comfortable_with_location: form.comfortable_with_location === 'Yes',
         relevant_experience: form.relevant_experience === 'Yes',
         how_did_you_hear: form.how_did_you_hear,
+        branch_office: form.branch_office,
         selected_hr: form.selected_hr,
+        hr_id: form.hr_id || null,
+        fluent_languages: languages,
         hr_name: form.hr_name.trim(),
         hr_reference: form.hr_name.trim() || null,
         referred_by_employee_id: referredByCode || null,
@@ -1009,16 +1050,50 @@ export default function CareersScreen() {
             required
           />
 
+          <Text style={styles.inputLabel}>Fluent Languages{languages.length ? ` (${languages.length} selected)` : ''}</Text>
+          <View style={styles.chipRow}>
+            {INDIAN_LANGUAGES.map((lang) => {
+              const on = languages.includes(lang);
+              return (
+                <TouchableOpacity
+                  key={lang}
+                  onPress={() => setLanguages((prev) => (on ? prev.filter((l) => l !== lang) : [...prev, lang]))}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: on }}
+                  style={[styles.chip, on && { backgroundColor: colors.teal, borderColor: colors.teal }]}
+                >
+                  <Text style={[styles.chipText, on && { color: '#fff' }]}>{lang}</Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
           {/* 5. HR & Source */}
           <Text style={styles.sectionTitle}>{i18n.t('careers.5_hr_source','5. HR & Source')} </Text>
           <FormSelect
+            label="Branch Office"
+            value={form.branch_office}
+            options={branches}
+            onSelect={(v) => setForm((prev) => ({ ...prev, branch_office: v, selected_hr: '', hr_id: '' }))}
+            placeholder="Select Branch Office"
+            required
+          />
+          <FormSelect
             label={i18n.t('careers.select_hr','Select HR')}
-            value={form.selected_hr}
-            options={HR_OPTIONS}
+            value={form.hr_id || form.selected_hr}
+            options={[...hrList.map((hr) => ({ label: hr.full_name, value: String(hr.id) })), 'Other']}
             onSelect={(v) => {
-              setField('selected_hr', v);
-              if (v !== 'Other HR / Reference' && v !== 'Other') setField('hr_name', '');
+              const hr = hrList.find((h) => String(h.id) === v);
+              setForm((prev) => ({
+                ...prev,
+                selected_hr: hr ? hr.full_name : 'Other',
+                hr_id: hr ? v : '',
+                // Keep the referring employee's name; it uses the same field
+                hr_name: prev.how_did_you_hear === 'Employee Reference' ? prev.hr_name : '',
+              }));
             }}
+            placeholder={!form.branch_office ? 'Select Branch Office first' : hrLoading ? 'Loading HR list...' : 'Select an HR'}
+            disabled={!form.branch_office || hrLoading}
             required
           />
           {(form.selected_hr === 'Other HR / Reference' || form.selected_hr === 'Other' || form.how_did_you_hear === 'Employee Reference' || form.how_did_you_hear === 'Other') && (
@@ -1127,7 +1202,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   },
   tabRow: {
     flexDirection: 'row',
-    backgroundColor: '#fff',
+    backgroundColor: colors.card,
     borderRadius: 8,
     padding: 4,
     marginBottom: spacing.md,
@@ -1155,7 +1230,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   card: {
     padding: spacing.lg,
     borderRadius: 8,
-    backgroundColor: '#fff',
+    backgroundColor: colors.card,
     borderWidth: 1,
     borderColor: colors.border,
     shadowColor: '#000',
@@ -1315,7 +1390,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     padding: spacing.lg,
   },
   modalCard: {
-    backgroundColor: '#fff',
+    backgroundColor: colors.card,
     borderRadius: 8,
     maxHeight: '60%',
     paddingVertical: spacing.sm,
@@ -1341,6 +1416,24 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     paddingVertical: 10,
     gap: spacing.sm,
   },
+  chipRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginBottom: spacing.xs,
+  },
+  chip: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 99,
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+  },
+  chipText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.text,
+  },
   searchInput: {
     flex: 1,
     fontSize: 13,
@@ -1350,7 +1443,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   jobCard: {
     padding: spacing.md,
     borderRadius: 8,
-    backgroundColor: '#fff',
+    backgroundColor: colors.card,
     borderWidth: 1,
     borderColor: colors.border,
     shadowColor: '#000',

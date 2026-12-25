@@ -18,6 +18,7 @@ import {
   saveBiometricSession,
 } from '../../services/biometric.service';
 import { useAuth } from '../../contexts/AuthContext';
+import { getRoleHome } from '../../utils/roleHome';
 import { FloatingInput } from '../../components/FloatingInput';
 import { useTranslation } from 'react-i18next';
 import i18n, { LANGUAGES, setLanguage } from '../../i18n';
@@ -117,21 +118,7 @@ export default function LoginScreen() {
   };
 
   const resolveRoleRedirect = (user: any) => {
-    const role = (user?.role || '').toUpperCase();
-    const designation = user?.designation || '';
-    if (role === 'SUPER_ADMIN' || role === 'SUB_ADMIN') {
-      router.replace('/(app)/super-admin/overview');
-    } else if (role === 'ADMIN') {
-      router.replace('/(app)/admin-dashboard');
-    } else if (role === 'HR') {
-      router.replace('/(app)/hr-dashboard');
-    } else if (role === 'EMPLOYEE') {
-      router.replace(designation ? '/(app)/dashboard' : '/(app)/employee-dashboard');
-    } else if (role === 'TEAM_MEMBER') {
-      router.replace('/(app)/partner-dashboard');
-    } else {
-      router.replace('/(app)/partner-dashboard');
-    }
+    router.replace(`/(app)${getRoleHome(user?.role, user?.designation)}` as any);
   };
 
   const handlePasswordLogin = async () => {
@@ -275,11 +262,13 @@ export default function LoginScreen() {
         {/* ── TOP NAV BAR ── */}
         <View style={[styles.navBar, { backgroundColor: colors.card, borderBottomColor: colors.border }]}>
           <TouchableOpacity
-            style={[styles.homeBackBtn, { backgroundColor: colors.bgSecondary, borderColor: colors.border }]}
+            style={[styles.langBtn, { backgroundColor: colors.bgSecondary, borderColor: colors.border }]}
             onPress={() => router.replace('/(auth)/home')}
             activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityLabel="Home"
           >
-            <Text style={{ fontSize: 13, color: colors.text }}>{i18n.t('login.home','← Home')} </Text>
+            <Icon name="home" size={16} color={colors.text} />
           </TouchableOpacity>
 
           <Image
@@ -578,17 +567,14 @@ export default function LoginScreen() {
                 </>
               )}
             </View>
-
-            {/* ── REGISTER PROMPT LINK ── */}
-            <View style={styles.signUpPromptRow}>
-              <Text style={[styles.promptText, { color: colors.textMid }]}>
-                {t('auth.dontHaveAccount')}{' '}
-              </Text>
-              <TouchableOpacity onPress={() => router.push('/(auth)/register')}>
-                <Text style={[styles.signUpLink, { color: teal }]}>{t('auth.signUpAsPartner')}</Text>
-              </TouchableOpacity>
-            </View>
           </View>
+
+          {/* New candidates: interview registration form */}
+          <TouchableOpacity onPress={() => router.push('/(auth)/register')} style={{ alignItems: 'center', marginTop: 16, padding: 6 }}>
+            <Text style={{ fontSize: 13, color: colors.textMid }}>
+              New candidate? <Text style={{ color: teal, fontWeight: '800' }}>Register for Interview</Text>
+            </Text>
+          </TouchableOpacity>
 
           {/* Trust Guarantees */}
           <View style={styles.trustRow}>
@@ -608,15 +594,6 @@ export default function LoginScreen() {
               <Text style={{ fontSize: 12, color: colors.textLight }}>{t('auth.termsConditions', 'Terms & Conditions')}</Text>
             </TouchableOpacity>
           </View>
-
-          {/* Chatbot Floating Button */}
-          <TouchableOpacity
-            style={[styles.chatbotFab, { backgroundColor: teal }]}
-            onPress={() => router.push('/(public)/chatbot')}
-            activeOpacity={0.85}
-          >
-            <Icon name="chatbubble-ellipses" size={20} color="#FFF" />
-          </TouchableOpacity>
         </ScrollView>
 
         {/* ── FORGOT PASSWORD MODAL ── */}
@@ -730,12 +707,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 16,
     borderBottomWidth: 1,
-  },
-  homeBackBtn: {
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    borderRadius: 8,
-    borderWidth: 1,
   },
   headerLogo: {
     width: 130,
@@ -976,23 +947,6 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     fontWeight: '800',
   },
-  signUpPromptRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 20,
-    paddingTop: 16,
-    borderTopWidth: 1,
-    borderTopColor: '#E2E8F0',
-  },
-  promptText: {
-    fontSize: 13,
-    fontWeight: '500',
-  },
-  signUpLink: {
-    fontSize: 13,
-    fontWeight: '800',
-  },
   trustRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1060,20 +1014,5 @@ const styles = StyleSheet.create({
     color: '#FFF',
     fontSize: 13,
     fontWeight: '800',
-  },
-  chatbotFab: {
-    position: 'absolute',
-    bottom: 24,
-    right: 16,
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 12,
-    elevation: 4,
   },
 });

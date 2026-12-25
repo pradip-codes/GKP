@@ -55,6 +55,56 @@ apiClient.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
+const endSession = async () => {
+  await removeSecureItem('auth_token');
+  await removeSecureItem('refresh_token');
+  await removeSecureItem('auth_user');
+  setAuthToken(null);
+  if (typeof onUnauthorizedCallback === 'function') {
+    onUnauthorizedCallback();
+  }
+};
+
+const renewSession = async (): Promise<string | null> => {
+  const refreshToken = await getSecureItem<string>('refresh_token');
+  if (!refreshToken) {
+    // Nothing to renew with: send the user to login instead of failing every request
+    if (await getSecureItem('auth_token')) await endSession();
+    return null;
+  }
+  try {
+    const res = await axios.post(`${API_BASE_URL}/auth/refresh`, { refreshToken }, { timeout: 15000 });
+    // Signed out, or in as someone else, while this was running: do not bring the old session back
+    if ((await getSecureItem('refresh_token')) !== refreshToken) return null;
+    if (!res.data?.token) return null;
+    if (res.data.refreshToken) await setSecureItem('refresh_token', res.data.refreshToken);
+    await setSecureItem('auth_token', res.data.token);
+    return res.data.token;
+  } catch (err: any) {
+    // Sign out only when the server rejects the session, not when the network is down
+    const status = err.response?.status;
+    if ((status === 401 || status === 403) && (await getSecureItem('refresh_token')) === refreshToken) {
+      await endSession();
+    }
+    return null;
+  }
+};
+
+let renewal: Promise<string | null> | null = null;
+
+/**
+ * Get a new access token. Each refresh token works once, so everyone who needs a renewal at the
+ * same time shares one request. Always use this instead of calling /auth/refresh directly.
+ */
+export const refreshAccessToken = (): Promise<string | null> => {
+  if (!renewal) {
+    renewal = renewSession().finally(() => {
+      renewal = null;
+    });
+  }
+  return renewal;
+};
+
 // Response Interceptor: Handles Working Hours Over and Token Refresh
 apiClient.interceptors.response.use(
   (response) => response,
@@ -95,30 +145,13 @@ apiClient.interceptors.response.use(
         return Promise.reject(error);
       }
       originalRequest._retry = true;
-      try {
-        const refreshToken = await getSecureItem('refresh_token');
-        if (refreshToken) {
-          const refreshRes = await axios.post(`${API_BASE_URL}/auth/refresh`, { refreshToken });
-          if (refreshRes.data?.token) {
-            const newToken = refreshRes.data.token;
-            await setSecureItem('auth_token', newToken);
-            // Backend rotates refresh tokens — persist the new one or the next refresh fails
-            if (refreshRes.data?.refreshToken) {
-              await setSecureItem('refresh_token', refreshRes.data.refreshToken);
-            }
-            originalRequest.headers['Authorization'] = `Bearer ${newToken}`;
-            return apiClient(originalRequest);
-          }
-        }
-      } catch (refreshErr) {
-        // Refresh token failed -> Clear session and notify app to log out
-        await removeSecureItem('auth_token');
-        await removeSecureItem('refresh_token');
-        await removeSecureItem('auth_user');
-        setAuthToken(null);
-        if (typeof onUnauthorizedCallback === 'function') {
-          onUnauthorizedCallback();
-        }
+      // Another request may have renewed the token while this one was on its way
+      const sentToken = String(originalRequest.headers?.['Authorization'] || '').replace('Bearer ', '');
+      const storedToken = await getSecureItem<string>('auth_token');
+      const newToken = storedToken && sentToken && storedToken !== sentToken ? storedToken : await refreshAccessToken();
+      if (newToken) {
+        originalRequest.headers['Authorization'] = `Bearer ${newToken}`;
+        return apiClient(originalRequest);
       }
     }
 

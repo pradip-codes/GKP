@@ -27,8 +27,6 @@ const WHITELISTED_PATHS: Record<string, string> = {
   '/profile': '/(app)/profile',
   '/security': '/(app)/security',
   '/dashboard': '/(app)/dashboard',
-  '/partner-dashboard': '/(app)/partner-dashboard',
-  '/team-dashboard': '/(app)/team-dashboard',
   '/physical-application': '/(public)/physical-application',
 };
 

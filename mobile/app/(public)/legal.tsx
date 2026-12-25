@@ -1,70 +1,132 @@
-import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator } from 'react-native';
-import { WebView } from 'react-native-webview';
+import React, { useRef, useState } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Linking } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useTheme } from '../../contexts/ThemeContext';
 import { Icon } from '../../components/Icon';
-import i18n from '../../i18n';
-import { useTranslation } from 'react-i18next';
+import { POLICIES, POLICY_CONTACT, POLICY_UPDATED } from '../../data/policies';
 
-const BASE = 'https://gharkapaisa.in';
-
-const DOCS: Record<string, { path: string; title: string }> = {
-  privacy: { path: '/privacy-policy', title: 'Privacy Policy' },
-  terms: { path: '/terms-and-conditions', title: 'Terms & Conditions' },
-  refund: { path: '/refund-policy', title: 'Refund Policy' },
-  shipping: { path: '/shipping-policy', title: 'Shipping Policy' },
-};
+const pointLetter = (i: number) => `(${String.fromCharCode(97 + i)})`;
 
 export default function LegalScreen() {
-  useTranslation(); // subscribe to language changes
   const { colors } = useTheme();
   const { doc } = useLocalSearchParams<{ doc?: string }>();
-  const key = String(doc || 'privacy');
-  const page = DOCS[key] || DOCS.privacy;
-  const [loading, setLoading] = React.useState(true);
+  const [activeKey, setActiveKey] = useState(String(doc || 'privacy'));
+  const policy = POLICIES.find((p) => p.key === activeKey) || POLICIES[0];
+
+  const pageRef = useRef<any>(null);
+  const tabsRef = useRef<any>(null);
+
+  const select = (key: string) => {
+    setActiveKey(key);
+    pageRef.current?.scrollTo({ y: 0, animated: false });
+  };
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.bg }]}>
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.card }]}>
       <View style={[styles.header, { backgroundColor: colors.card, borderBottomColor: colors.border }]}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
-          <Icon name="chevron-left" size={24} color={colors.text} />
+        <TouchableOpacity
+          onPress={() => (router.canGoBack() ? router.back() : router.replace('/' as any))}
+          style={styles.backBtn}
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
+        >
+          <Icon name="chevron-left" size={22} color={colors.text} />
         </TouchableOpacity>
-        <Text style={[styles.title, { color: colors.text }]}>{page.title}</Text>
-        <View style={{ width: 40 }} />
+        <Text style={[styles.headerTitle, { color: colors.text }]}>{policy.label}</Text>
       </View>
-      <WebView
-        source={{ uri: `${BASE}${page.path}` }}
-        style={{ flex: 1 }}
-        startInLoadingState
-        renderLoading={() => (
-          <View style={styles.loader}>
-            <ActivityIndicator size="large" color={colors.primary} />
-          </View>
-        )}
-        onLoadEnd={() => setLoading(false)}
-      />
-      {loading && (
-        <View style={[styles.loaderOverlay, { backgroundColor: colors.bg }]} pointerEvents="none">
-          <ActivityIndicator size="large" color={colors.primary} />
+
+      <View style={[styles.tabsRow, { backgroundColor: colors.card, borderBottomColor: colors.border }]}>
+        <Text style={[styles.tabsLabel, { color: colors.textMid }]}>Policies:</Text>
+        <ScrollView ref={tabsRef} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs}>
+          {POLICIES.map((p) => {
+            const active = p.key === policy.key;
+            return (
+              <TouchableOpacity
+                key={p.key}
+                onPress={() => select(p.key)}
+                // Brings the opened policy into view when it is far to the right
+                onLayout={active ? (e) => tabsRef.current?.scrollTo({ x: Math.max(0, e.nativeEvent.layout.x - 12), animated: false }) : undefined}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: active }}
+                style={[styles.tab, { backgroundColor: active ? colors.primary : colors.bgSecondary, borderColor: active ? colors.primary : colors.border }]}
+              >
+                <Text style={[styles.tabText, { color: active ? '#FFFFFF' : colors.textMid }]}>{p.label}</Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+      </View>
+
+      <ScrollView ref={pageRef} style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.page}>
+        <View style={[styles.sheet, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <Text style={[styles.issuer, { color: colors.textMid }]}>GHARKAPAISA TECHNOLOGIES</Text>
+          <Text style={[styles.title, { color: colors.text }]}>{policy.title}</Text>
+          <Text style={[styles.updated, { color: colors.textLight }]}>Last updated: {POLICY_UPDATED}</Text>
+          <View style={[styles.rule, { backgroundColor: colors.border }]} />
+
+          <Text style={[styles.body, { color: colors.textMid }]}>{policy.preamble}</Text>
+
+          {policy.sections.map((section, s) => (
+            <View key={section.title} style={styles.section}>
+              <Text style={[styles.sectionTitle, { color: colors.text }]}>{s + 1}. {section.title}</Text>
+              {section.clauses.map((clause, c) => {
+                const { text, points } = typeof clause === 'string' ? { text: clause, points: undefined } : clause;
+                return (
+                  <View key={text} style={styles.clause}>
+                    <Text style={[styles.clauseNo, { color: colors.textLight }]}>{s + 1}.{c + 1}</Text>
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.body, { color: colors.textMid }]}>{text}</Text>
+                      {points?.map((point, i) => (
+                        <View key={point} style={styles.point}>
+                          <Text style={[styles.pointNo, { color: colors.textLight }]}>{pointLetter(i)}</Text>
+                          <Text style={[styles.body, { color: colors.textMid, flex: 1 }]}>{point}</Text>
+                        </View>
+                      ))}
+                    </View>
+                  </View>
+                );
+              })}
+            </View>
+          ))}
+
+          <View style={[styles.rule, { backgroundColor: colors.border, marginTop: 18 }]} />
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>Contact and Grievance Officer</Text>
+          {POLICY_CONTACT.map(({ label, value, url }) => (
+            <Text key={label} style={[styles.body, { color: colors.textMid }]}>
+              {label}:{' '}
+              <Text style={url ? { color: colors.primary, fontWeight: '600' } : undefined} onPress={url ? () => Linking.openURL(url) : undefined}>
+                {value}
+              </Text>
+            </Text>
+          ))}
         </View>
-      )}
-    </View>
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderBottomWidth: 1,
-  },
-  backBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
-  title: { fontSize: 16, fontWeight: '700' },
-  loader: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
-  loaderOverlay: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, paddingVertical: 6, borderBottomWidth: 1 },
+  backBtn: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
+  headerTitle: { fontSize: 14, fontWeight: '700', marginLeft: 4 },
+  tabsRow: { flexDirection: 'row', alignItems: 'center', paddingLeft: 14, borderBottomWidth: 1 },
+  tabsLabel: { fontSize: 12, fontWeight: '700', marginRight: 8 },
+  tabs: { gap: 8, paddingVertical: 9, paddingRight: 14 },
+  tab: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, borderWidth: 1 },
+  tabText: { fontSize: 12, fontWeight: '600' },
+  page: { padding: 12, paddingBottom: 32 },
+  sheet: { borderWidth: 1, borderRadius: 10, padding: 16, width: '100%', maxWidth: 680, alignSelf: 'center' },
+  issuer: { fontSize: 10, fontWeight: '700', letterSpacing: 1, textAlign: 'center' },
+  title: { fontSize: 15, fontWeight: '800', textAlign: 'center', marginTop: 4 },
+  updated: { fontSize: 11, textAlign: 'center', marginTop: 4 },
+  rule: { height: 1, marginVertical: 12 },
+  section: { marginTop: 16 },
+  sectionTitle: { fontSize: 13, fontWeight: '700', marginBottom: 6 },
+  clause: { flexDirection: 'row', marginBottom: 8 },
+  clauseNo: { width: 32, fontSize: 12, lineHeight: 19, fontWeight: '600' },
+  point: { flexDirection: 'row', marginTop: 4 },
+  pointNo: { width: 24, fontSize: 12, lineHeight: 19 },
+  body: { fontSize: 12.5, lineHeight: 19 },
 });

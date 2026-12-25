@@ -22,6 +22,7 @@ import { spacing } from '../../../theme/spacing';
 import { Button, Card, LoadingState, ErrorState } from '../../../components';
 import { Icon } from '../../../components/Icon';
 import MobileAttendanceVerificationModal from '../../../components/MobileAttendanceVerificationModal';
+import { getAttendanceFailure } from '../../../utils/attendanceMessages';
 import {
   getTodayAttendance,
   getMyAttendanceHistory,
@@ -257,15 +258,16 @@ export default function AttendanceScreen() {
     setLoading(true);
     try {
       if (actionType === 'CHECK_IN') {
-        const res = await executeCheckIn(verifiedSessionId);
-        Alert.alert('Work Started', res.message || 'Check-in recorded successfully!');
+        await executeCheckIn(verifiedSessionId);
         // Schedule 6:55 PM warning notification
         await notificationService.scheduleEndAttendanceWarning(user?.id || '');
-        // Show task modal after check-in
-        setShowTaskModal(true);
+        // Today's tasks come next, once the confirmation is closed
+        Alert.alert('Attendance Marked', 'Your attendance is marked. Next, add today\'s tasks.', [
+          { text: 'Continue', onPress: () => setShowTaskModal(true) },
+        ], { cancelable: false });
       } else {
-        const res = await executeCheckOut(verifiedSessionId);
-        Alert.alert('Work Ended', res.message || 'Check-out recorded successfully!');
+        await executeCheckOut(verifiedSessionId);
+        Alert.alert('Work Ended', 'Your attendance is marked for today.');
         // Cancel the scheduled warning notification
         await notificationService.cancelEndAttendanceWarning();
         // Show reporting modal after check-out
@@ -273,7 +275,9 @@ export default function AttendanceScreen() {
       }
       await loadAllData();
     } catch (err: any) {
-      Alert.alert('Action Failed', err.message || 'Could not record attendance');
+      const alreadyMarked = /already been started/i.test(err?.message || '');
+      const failure = getAttendanceFailure(alreadyMarked ? 'ALREADY_MARKED' : err?.reason);
+      Alert.alert(failure.title, failure.message);
     } finally {
       setLoading(false);
     }
@@ -561,9 +565,9 @@ export default function AttendanceScreen() {
                 <View style={styles.warnIconCircle}>
                   <Icon name="alert-circle" size={22} color="#D97706" />
                 </View>
-                <Text style={styles.warnTitle}>{i18n.t('attendance.face_verification_required','Face Verification Required')} </Text>
+                <Text style={styles.warnTitle}>{i18n.t('attendance.profile_not_complete','Profile Not Complete')} </Text>
                 <Text style={styles.warnText}>
-                  KYC face verification is not completed for your account. Please complete face verification before marking attendance.
+                  Please complete your KYC before marking attendance.
                 </Text>
               </View>
               <TouchableOpacity
@@ -572,7 +576,7 @@ export default function AttendanceScreen() {
                 activeOpacity={0.85}
               >
                 <Icon name="shield-check" size={16} color="#fff" />
-                <Text style={styles.primaryBtnText}>{i18n.t('attendance.verify','Verify')} </Text>
+                <Text style={styles.primaryBtnText}>{i18n.t('attendance.complete_now','Complete Now')} </Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={styles.secondaryBtn}
@@ -674,10 +678,10 @@ export default function AttendanceScreen() {
                 </View>
               </View>
               <View style={styles.sessionFooter}>
-                <Text style={styles.sessionFooterLabel}>{i18n.t('attendance.verification','Verification:')} </Text>
+                <Text style={styles.sessionFooterLabel}>{i18n.t('attendance.attendance_label','Attendance:')} </Text>
                 <View style={styles.sessionFooterRight}>
                   <Icon name="shield-check" size={13} color="#16A34A" />
-                  <Text style={styles.sessionFooterValue}>{i18n.t('attendance.biometric_verified','Biometric Verified')} </Text>
+                  <Text style={styles.sessionFooterValue}>{i18n.t('attendance.marked','Marked')} </Text>
                 </View>
               </View>
             </Card>
@@ -877,7 +881,7 @@ export default function AttendanceScreen() {
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>{i18n.t('attendance.attendance_verification','Attendance Verification')} </Text>
+              <Text style={styles.modalTitle}>{i18n.t('attendance.attendance_details','Attendance Details')} </Text>
               <TouchableOpacity onPress={() => setShowDetailModal(false)}>
                 <Icon name="x" size={24} color={colors.text} />
               </TouchableOpacity>
@@ -885,9 +889,7 @@ export default function AttendanceScreen() {
             
             <View style={styles.verificationDetails}>
               {[
-                ['Face Verified', 'VERIFIED'],
-                ['Liveness Verified', 'VERIFIED'],
-                ['Office Environment Verified', 'VERIFIED'],
+                ['Attendance Marked', 'VERIFIED'],
               ].map(([label]) => {
                 const verified = (selectedRecord?.verification_status || '').toUpperCase() === 'VERIFIED';
                 return (
@@ -900,7 +902,7 @@ export default function AttendanceScreen() {
             </View>
 
             <View style={styles.detailSection}>
-              <Text style={styles.detailLabel}>{i18n.t('attendance.verification_reference','Verification Reference')} </Text>
+              <Text style={styles.detailLabel}>{i18n.t('attendance.reference','Reference')} </Text>
               <Text style={styles.detailValue}>{selectedRecord?.verification_reference || 'N/A'}</Text>
             </View>
 
@@ -927,7 +929,7 @@ export default function AttendanceScreen() {
         </View>
       </Modal>
 
-      {/* Biometric & Geofence Attendance Verification Modal */}
+      {/* Attendance scan */}
       <MobileAttendanceVerificationModal
         visible={showVerificationModal}
         actionType={actionType}

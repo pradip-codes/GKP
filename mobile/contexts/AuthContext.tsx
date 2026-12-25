@@ -5,6 +5,7 @@ import { getSecureItem, setSecureItem } from '../services/storage.service';
 import { fetchCurrentUser, logoutSession } from '../services/auth.service';
 import { registerUnauthorizedListener, setApiUser } from '../services/api';
 import { isSubAdminUser } from '../utils/subAdminUtils';
+import { WRONG_APP_MESSAGE, isRoleForThisApp } from '../utils/appAccess';
 import { disconnectMessengerSocket } from '../services/messengerSocket';
 import {
   getAndClearPendingDestination,
@@ -54,7 +55,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const storedToken = await getSecureItem<string>('auth_token');
       const storedUser = await getSecureItem<UserProfile>('auth_user');
 
-      if (storedToken && storedUser) {
+      if (storedToken && storedUser && !isRoleForThisApp(storedUser.role)) {
+        // Signed in before the app was split in two: this account now uses the other app
+        await logout();
+      } else if (storedToken && storedUser) {
         setApiUser(storedUser);
         setToken(storedToken);
         setUser(storedUser);
@@ -90,6 +94,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const loginSession = async (userData: UserProfile, authToken: string, refreshToken?: string) => {
+    if (!isRoleForThisApp(userData.role)) throw new Error(WRONG_APP_MESSAGE);
     await setSecureItem('auth_token', authToken);
     if (refreshToken) {
       await setSecureItem('refresh_token', refreshToken);

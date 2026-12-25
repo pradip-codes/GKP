@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "GharKaPaisa",
+    "name": "Yohesa",
     "slug": "GharKaPaisa",
     "scheme": "gharkapaisa",
     "version": "1.0.0",
@@ -28,21 +28,21 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "GharKaPaisa uses your location to verify attendance check-in/check-out within office premises."
+          "locationWhenInUsePermission": "Yohesa uses your location to verify attendance check-in/check-out within office premises."
         }
       ],
       [
         "expo-image-picker",
         {
-          "photosPermission": "GharKaPaisa needs access to your photos to upload KYC documents, verification selfies, and profile pictures.",
-          "cameraPermission": "GharKaPaisa requires camera access for KYC face verification, teleprompter video recording, attendance liveness checks, and Messenger video calls.",
-          "microphonePermission": "GharKaPaisa requires microphone access for teleprompter video verification and Messenger calls."
+          "photosPermission": "Yohesa needs access to your photos to upload KYC documents, verification selfies, and profile pictures.",
+          "cameraPermission": "Yohesa requires camera access for KYC face verification, teleprompter video recording, attendance liveness checks, and Messenger video calls.",
+          "microphonePermission": "Yohesa requires microphone access for teleprompter video verification and Messenger calls."
         }
       ],
       [
         "expo-local-authentication",
         {
-          "faceIDPermission": "GharKaPaisa uses Face ID / biometric authentication for secure attendance verification."
+          "faceIDPermission": "Yohesa uses Face ID / biometric authentication for secure attendance verification."
         }
       ]
     ],
@@ -50,11 +50,11 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.gharkapaisa.app",
       "infoPlist": {
-        "NSCameraUsageDescription": "GharKaPaisa requires camera access for KYC face verification, teleprompter video recording, attendance liveness checks, and Messenger video calls.",
-        "NSMicrophoneUsageDescription": "GharKaPaisa requires microphone access for teleprompter video verification and Messenger calls.",
-        "NSFaceIDUsageDescription": "GharKaPaisa uses Face ID / biometric authentication for secure attendance verification.",
-        "NSLocationWhenInUseUsageDescription": "GharKaPaisa uses your location to verify attendance check-in/check-out within office premises.",
-        "NSPhotoLibraryUsageDescription": "GharKaPaisa needs access to your photos to upload KYC documents, verification selfies, and profile pictures.",
+        "NSCameraUsageDescription": "Yohesa requires camera access for KYC face verification, teleprompter video recording, attendance liveness checks, and Messenger video calls.",
+        "NSMicrophoneUsageDescription": "Yohesa requires microphone access for teleprompter video verification and Messenger calls.",
+        "NSFaceIDUsageDescription": "Yohesa uses Face ID / biometric authentication for secure attendance verification.",
+        "NSLocationWhenInUseUsageDescription": "Yohesa uses your location to verify attendance check-in/check-out within office premises.",
+        "NSPhotoLibraryUsageDescription": "Yohesa needs access to your photos to upload KYC documents, verification selfies, and profile pictures.",
         "ITSAppUsesNonExemptEncryption": false
       }
     },

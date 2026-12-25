@@ -7,10 +7,11 @@ import {
   SecurityDashboardMetrics,
 } from '../types';
 import { setSecureItem, clearAuthStorage } from './storage.service';
+import { LOGIN_PORTAL, WRONG_APP_MESSAGE, isRoleForThisApp } from '../utils/appAccess';
 
 export const sendOtp = async (identity: string, role?: string) => {
   try {
-    const res = await apiClient.post('/auth/send-otp', { identity, role: role || undefined });
+    const res = await apiClient.post('/auth/send-otp', { identity, role: role || undefined, portal: LOGIN_PORTAL });
     return res.data;
   } catch (err: any) {
     throw err.response?.data || { success: false, message: 'Failed to send OTP' };
@@ -23,8 +24,10 @@ export const loginWithOtp = async (identity: string, otp: string, role?: string,
       identity,
       otp,
       role: role || undefined,
+      portal: LOGIN_PORTAL,
       rememberMe,
     });
+    if (res.data?.user && !isRoleForThisApp(res.data.user.role)) return { success: false, message: WRONG_APP_MESSAGE };
 
     if (res.data?.success && res.data?.token) {
       await setSecureItem('auth_token', res.data.token);
@@ -47,8 +50,10 @@ export const loginWithPassword = async (identity: string, password: string, role
       identity,
       password,
       role: role || undefined,
+      portal: LOGIN_PORTAL,
       rememberMe,
     });
+    if (res.data?.user && !isRoleForThisApp(res.data.user.role)) return { success: false, message: WRONG_APP_MESSAGE };
 
     if (res.data?.success && res.data?.token) {
       await setSecureItem('auth_token', res.data.token);
@@ -65,23 +70,6 @@ export const loginWithPassword = async (identity: string, password: string, role
   }
 };
 
-export const registerUser = async (formData: any) => {
-  try {
-    const res = await apiClient.post('/auth/register', formData);
-    if (res.data?.success && res.data?.token) {
-      await setSecureItem('auth_token', res.data.token);
-      if (res.data.refreshToken) {
-        await setSecureItem('refresh_token', res.data.refreshToken);
-      }
-      if (res.data.user) {
-        await setSecureItem('auth_user', res.data.user);
-      }
-    }
-    return res.data;
-  } catch (err: any) {
-    throw err.response?.data || { success: false, message: 'Registration failed' };
-  }
-};
 
 export const forgotPassword = async (email: string) => {
   try {

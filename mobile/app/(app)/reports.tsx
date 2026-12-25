@@ -66,15 +66,6 @@ export default function ReportsScreen() {
       .catch(() => {});
   }, []);
 
-  // Redirect Partner roles cleanly to dedicated Partner Reports screen (avoids Admin 403)
-  useEffect(() => {
-    if (userProfile?.role === 'PARTNER') {
-      router.replace('/(app)/partner-reports' as any);
-    } else if (userProfile?.role === 'TEAM_MEMBER') {
-      router.replace('/(app)/partner-dashboard' as any);
-    }
-  }, [userProfile?.role]);
-
   // Fetch Report Data when Category changes or explicitly refreshed
   const loadReport = useCallback(
     async (overrideFilters?: ReportFilterParams) => {
