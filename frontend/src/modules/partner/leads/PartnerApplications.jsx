@@ -209,10 +209,6 @@ export default function PartnerApplications() {
   const [assigning, setAssigning] = useState(false);
   const [teamMembers, setTeamMembers] = useState([]);
 
-  // Import Leads
-  const [showImportModal, setShowImportModal] = useState(false);
-  const [importFile, setImportFile] = useState(null);
-  const [importing, setImporting] = useState(false);
 
   // Edit Application Modal State
   const [showEditModal, setShowEditModal] = useState(false);
@@ -743,26 +739,6 @@ export default function PartnerApplications() {
       fetchApplicationsList();
     } finally {
       setAssigning(false);
-    }
-  };
-
-  const handleImportCSVSubmit = async (e) => {
-    e.preventDefault();
-    if (!importFile) return;
-    setImporting(true);
-    try {
-      const formData = new FormData();
-      formData.append('file', importFile);
-      await api.post('/applications/import', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' }
-      });
-      setShowImportModal(false);
-      fetchApplicationsList();
-    } catch (err) {
-      setShowImportModal(false);
-      fetchApplicationsList();
-    } finally {
-      setImporting(false);
     }
   };
 
@@ -1768,29 +1744,6 @@ export default function PartnerApplications() {
                 )}
               </button>
             </div>
-          </div>
-        </div>
-      )}
-
-      {/* ═══ MODAL 3: IMPORT CSV ═══ */}
-      {showImportModal && (
-        <div style={{ position: 'fixed', inset: 0, zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(8px)', padding: 16 }}>
-          <div style={{ width: '100%', maxWidth: 440, background: cardBg, border: `1px solid ${border}`, borderRadius: 24, padding: 22, boxShadow: '0 24px 80px rgba(0,0,0,0.5)', animation: 'fadeIn 0.3s ease' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-              <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: textPrimary }}>Import Leads via CSV</h3>
-              <button onClick={() => setShowImportModal(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: textMuted }}><X size={18} /></button>
-            </div>
-            <form onSubmit={handleImportCSVSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-              <div>
-                <label style={{ fontSize: 12, fontWeight: 700, color: textMuted, display: 'block', marginBottom: 6 }}>Leads CSV File</label>
-                <input type="file" accept=".csv" onChange={e => setImportFile(e.target.files[0])} required
-                  style={{ ...selectStyle, width: '100%', boxSizing: 'border-box' }} />
-              </div>
-              <button type="submit" disabled={importing}
-                style={{ padding: 11, borderRadius: 12, border: 'none', background: `linear-gradient(135deg,${accent},${C.primaryDark})`, color: '#fff', fontWeight: 700, fontSize: 13, cursor: 'pointer', opacity: importing ? 0.6 : 1 }}>
-                {importing ? 'Importing...' : 'Upload & Import Leads'}
-              </button>
-            </form>
           </div>
         </div>
       )}

@@ -49,12 +49,12 @@ export const FAQ_CATEGORIES = [
     id: 'employee',
     label: 'Employee Panel',
     items: [
-      { q: 'How do I mark my attendance?', a: 'Step 1: Open Attendance. Step 2: Complete face verification if prompted. Step 3: Tap Start Work to check in and End Work to check out. Keep location permission on if your office uses geofencing.' },
+      { q: 'How do I mark my attendance?', a: 'Open Attendance and tap Start Work to check in. Tap End Work to check out at the end of the day.' },
       { q: 'Where can I see my attendance history?', a: 'Attendance → "View Attendance History". Switch months with the selector and tap any record for verification details.' },
       { q: 'How are incentives calculated?', a: 'Incentives are computed from approved applications per the bonus rules for your department and bank targets. See My Incentives → Monthly Audit for the breakdown and the ledger for every credit.' },
       { q: 'Where do I find my payslips?', a: 'My Salary & Payslips (or Settings → Payroll). Select the month and download the payslip PDF; salary structure and PF/tax details are listed there too.' },
       { q: 'How do I invite a candidate or partner?', a: 'Open the menu and choose "Invite Employee / Candidate" or "Invite Partner", then share the generated referral link.' },
-      { q: 'My attendance is not marking. What should I check?', a: 'Confirm face verification is complete, location permission is granted, and you are inside the office geofence during working hours. If it persists, raise a ticket from Support.' },
+      { q: 'My attendance is not marking. What should I check?', a: 'Confirm your KYC is complete, all permissions for the site are allowed, and you are inside the office building. If it persists, raise a ticket from Support.' },
     ],
   },
   {

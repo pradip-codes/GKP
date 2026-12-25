@@ -1,15 +1,16 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowLeft, ArrowRight, Camera, ScanFace, ZoomIn } from 'lucide-react';
+import { ArrowLeft, ArrowRight, User, ZoomIn } from 'lucide-react';
 
 // Shown in a mirrored preview, so the person's own left is on the left of the screen
 const GUIDE = {
-  CENTER: { text: 'Look straight at the screen', Icon: ScanFace },
+  CENTER: { text: 'Look straight at the screen', Icon: User },
   LEFT: { text: 'Slowly turn your head to your left', Icon: ArrowLeft },
   RIGHT: { text: 'Slowly turn your head to your right', Icon: ArrowRight },
   CLOSER: { text: 'Look straight and move closer', Icon: ZoomIn },
 };
 
+const GET_READY_MS = 1500; // time to fit the face in the oval before the first instruction
 const REACTION_MS = 1100; // time to read the instruction and start moving
 const FRAMES_PER_STEP = 5;
 const FRAME_GAP_MS = 350;
@@ -24,26 +25,46 @@ const grabFrame = (video) => new Promise((resolve, reject) => {
   canvas.height = Math.round(video.videoHeight * scale);
   // Not mirrored: the server needs the true left and right
   canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
-  canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Could not read a camera frame'))), 'image/jpeg', 0.85);
+  canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Could not read a frame'))), 'image/jpeg', 0.85);
 });
 
 /**
  * Records the head movements chosen by the server and hands the frames to onComplete.
- * It makes no decision itself; the backend checks everything.
+ * Starts by itself when the camera is ready. It makes no decision itself; the backend checks everything.
  */
 export default function LocalLivenessState({ steps, onComplete, onError, onUserCancel, isMobile }) {
   const videoRef = useRef(null);
-  const aliveRef = useRef(true);
   const [ready, setReady] = useState(false);
-  const [stepIndex, setStepIndex] = useState(-1); // -1 = not started
+  const [stepIndex, setStepIndex] = useState(-1); // -1 = getting ready
 
-  // The callbacks change identity when the parent renders; the camera must not restart because of that
+  // The callbacks change identity when the parent renders; the camera and recording must not restart because of that
   const onErrorRef = useRef(onError);
-  useEffect(() => { onErrorRef.current = onError; }, [onError]);
+  const onCompleteRef = useRef(onComplete);
+  useEffect(() => {
+    onErrorRef.current = onError;
+    onCompleteRef.current = onComplete;
+  }, [onError, onComplete]);
 
   useEffect(() => {
+    let alive = true;
     let stream = null;
-    aliveRef.current = true;
+
+    const record = async () => {
+      const frames = [];
+      await wait(GET_READY_MS);
+      for (let step = 0; step < steps.length; step++) {
+        if (!alive) return;
+        setStepIndex(step);
+        await wait(REACTION_MS);
+        for (let i = 0; i < FRAMES_PER_STEP; i++) {
+          if (!alive) return;
+          frames.push({ step, blob: await grabFrame(videoRef.current) });
+          await wait(FRAME_GAP_MS);
+        }
+      }
+      if (alive) onCompleteRef.current(frames);
+    };
+
     const start = async () => {
       try {
         if (!navigator.mediaDevices?.getUserMedia) throw new Error('Camera is not available in this browser');
@@ -51,45 +72,35 @@ export default function LocalLivenessState({ steps, onComplete, onError, onUserC
           audio: false,
           video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } },
         });
-        if (!aliveRef.current) {
+        if (!alive) {
           opened.getTracks().forEach((track) => track.stop());
           return;
         }
         stream = opened;
         videoRef.current.srcObject = stream;
         await videoRef.current.play();
-        if (aliveRef.current) setReady(true);
       } catch (err) {
-        if (aliveRef.current) onErrorRef.current(new Error(`Camera could not start: ${err.message}`));
+        if (alive) onErrorRef.current(new Error(`Camera could not start: ${err.message}`));
+        return;
+      }
+      if (!alive) return;
+      setReady(true);
+      try {
+        await record();
+      } catch (err) {
+        if (alive) onErrorRef.current(new Error(`Recording failed: ${err.message}`));
       }
     };
     start();
+
     return () => {
-      aliveRef.current = false;
+      alive = false;
       stream?.getTracks().forEach((track) => track.stop());
     };
-  }, []);
-
-  const record = useCallback(async () => {
-    try {
-      const frames = [];
-      for (let step = 0; step < steps.length; step++) {
-        setStepIndex(step);
-        await wait(REACTION_MS);
-        for (let i = 0; i < FRAMES_PER_STEP; i++) {
-          if (!aliveRef.current) return;
-          frames.push({ step, blob: await grabFrame(videoRef.current) });
-          await wait(FRAME_GAP_MS);
-        }
-      }
-      if (aliveRef.current) onComplete(frames);
-    } catch (err) {
-      if (aliveRef.current) onErrorRef.current(err);
-    }
-  }, [steps, onComplete]);
+  }, [steps]);
 
   const running = stepIndex >= 0;
-  const guide = running ? GUIDE[steps[stepIndex]] : null;
+  const guide = ready ? GUIDE[running ? steps[stepIndex] : 'CENTER'] : null;
 
   return (
     <motion.div
@@ -102,14 +113,6 @@ export default function LocalLivenessState({ steps, onComplete, onError, onUserC
         maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)', border: '1px solid #E5E7EB',
       }}
     >
-      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '14px' }}>
-        <div style={{ width: '32px', height: '32px', borderRadius: '10px', background: '#ecfdf5', color: '#10b981', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <Camera size={18} />
-        </div>
-        <h2 style={{ margin: 0, fontSize: '18px', fontWeight: 800, color: '#111827', flex: 1 }}>Face Liveness Check</h2>
-        <span style={{ fontSize: '12px', fontWeight: 800, color: '#10b981', background: '#ecfdf5', border: '1px solid #d1fae5', padding: '3px 10px', borderRadius: '12px' }}>1 of 4</span>
-      </div>
-
       <div style={{ position: 'relative', width: '100%', aspectRatio: isMobile ? '3 / 4' : '4 / 3', maxHeight: '58vh', borderRadius: '16px', overflow: 'hidden', background: '#0F172A' }}>
         <video ref={videoRef} playsInline muted style={{ width: '100%', height: '100%', objectFit: 'cover', transform: 'scaleX(-1)' }} />
         <div style={{
@@ -133,24 +136,6 @@ export default function LocalLivenessState({ steps, onComplete, onError, onUserC
         ))}
       </div>
 
-      {!running && (
-        <>
-          <p style={{ margin: '0 0 14px', fontSize: '13.5px', color: '#475569', lineHeight: 1.5 }}>
-            Fit your face inside the oval in good light, then press Start. Follow each instruction on the screen. It takes about 12 seconds.
-          </p>
-          <button
-            type="button"
-            onClick={record}
-            disabled={!ready}
-            style={{
-              width: '100%', padding: '14px 20px', border: 'none', borderRadius: '14px', fontSize: '15px', fontWeight: 700, color: '#FFFFFF',
-              background: ready ? '#059669' : '#94A3B8', cursor: ready ? 'pointer' : 'wait',
-            }}
-          >
-            {ready ? 'Start' : 'Starting camera...'}
-          </button>
-        </>
-      )}
       <button
         type="button"
         onClick={onUserCancel}

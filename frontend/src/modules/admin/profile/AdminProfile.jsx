@@ -121,7 +121,7 @@ export default function AdminProfile() {
         <div>
           <h1 style={{ fontSize: '20px', fontWeight: 900, color: textPrimary, margin: 0 }}>My Profile</h1>
           <p style={{ fontSize: '13px', color: textMuted, margin: '4px 0 0' }}>
-            {profile?.designation || profile?.role || 'Admin'} account details, biometrics &amp; security settings
+            {profile?.designation || profile?.role || 'Admin'} account details &amp; security settings
           </p>
         </div>
         <button onClick={() => { fetchProfile(); fetchBiometric(); }} style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 14px', borderRadius: '10px', border: `1px solid ${borderCol}`, background: cardBg, color: textPrimary, fontWeight: 700, fontSize: '13px', cursor: 'pointer' }}>
@@ -160,14 +160,14 @@ export default function AdminProfile() {
       {/* Face Verification / Biometrics */}
       <div style={cardStyle}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px', marginBottom: '14px' }}>
-          <h3 style={{ ...sectionTitle, margin: 0 }}><MdFace style={{ color: '#10B981' }} /> Face Verification (Biometric)</h3>
+          <h3 style={{ ...sectionTitle, margin: 0 }}><MdFace style={{ color: '#10B981' }} /> Attendance Profile</h3>
           <button onClick={fetchBiometric} disabled={bioLoading} style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '7px 12px', borderRadius: '8px', border: `1px solid ${borderCol}`, background: 'transparent', color: textMuted, fontWeight: 700, fontSize: '12px', cursor: 'pointer' }}>
             <MdRefresh size={14} /> {bioLoading ? 'Checking…' : 'Recheck'}
           </button>
         </div>
 
         {bioLoading && !bio ? (
-          <div style={{ color: textMuted, fontSize: '13px' }}>Checking biometric status…</div>
+          <div style={{ color: textMuted, fontSize: '13px' }}>Checking status…</div>
         ) : (
           <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap' }}>
             <div style={{
@@ -179,7 +179,7 @@ export default function AdminProfile() {
             <div style={{ flex: 1, minWidth: '200px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <span style={{ fontSize: '15px', fontWeight: 800, color: textPrimary }}>
-                  {bioVerified ? 'Face Verified' : 'Not Enrolled'}
+                  {bioVerified ? 'Ready' : 'Not Complete'}
                 </span>
                 <span style={{
                   padding: '3px 10px', borderRadius: '12px', fontSize: '11px', fontWeight: 800,
@@ -189,13 +189,11 @@ export default function AdminProfile() {
                 </span>
               </div>
               <p style={{ margin: '6px 0 0', fontSize: '12.5px', color: textMuted, lineHeight: 1.5 }}>
-                {bio?.message || (bioVerified
-                  ? `Biometric reference enrolled${bio?.active_template_version ? ` (v${bio.active_template_version})` : ''}${bio?.enrolled_at ? ` on ${new Date(bio.enrolled_at).toLocaleDateString()}` : ''}. Used for attendance face verification.`
-                  : 'Complete face enrollment to enable biometric attendance verification. Contact HR or Super Admin to schedule enrollment.')}
+                {bioVerified ? 'You can mark your attendance.' : 'Attendance profile is not complete. Please contact HR or Super Admin.'}
               </p>
             </div>
             {bio?.face_image_url && (
-              <img src={bio.face_image_url} alt="Enrolled face" style={{ width: '56px', height: '56px', borderRadius: '12px', objectFit: 'cover', border: `1px solid ${borderCol}` }} />
+              <img src={bio.face_image_url} alt="Attendance profile" style={{ width: '56px', height: '56px', borderRadius: '12px', objectFit: 'cover', border: `1px solid ${borderCol}` }} />
             )}
           </div>
         )}
