@@ -66,20 +66,6 @@ const comparePortalRole = (portal) => {
   return (a, b) => rank(a) - rank(b);
 };
 
-// Which account to prefer when one email or mobile number belongs to several.
-// 'admin' = admin website and staff app, 'partner' = partner app.
-const PORTAL_ROLE_PRIORITY = {
-  admin: ADMIN_PORTAL_ROLE_PRIORITY,
-  partner: { PARTNER: 0, TEAM_MEMBER: 1 },
-};
-
-const comparePortalRole = (portal) => {
-  const key = String(portal || '').toLowerCase();
-  const priority = Object.hasOwn(PORTAL_ROLE_PRIORITY, key) ? PORTAL_ROLE_PRIORITY[key] : {};
-  const rank = (user) => priority[String(user.role || '').toUpperCase()] ?? 99;
-  return (a, b) => rank(a) - rank(b);
-};
-
 /**
  * Shared flexible user lookup for sendOtp, login (OTP), loginWithMsg91, and loginPassword.
  * Supports email, employee_id, 10-digit mobile, +91..., 91..., and normalized 10-digit mobile.
