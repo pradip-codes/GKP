@@ -37,6 +37,7 @@ export default function CustomerApplyStep1() {
   const [aadhaar, setAadhaar] = useState('');
   const [city, setCity] = useState('');
   const [state, setState] = useState('');
+  const [pincode, setPincode] = useState('');
   const [homeAddress, setHomeAddress] = useState('');
   const [companyAddress, setCompanyAddress] = useState('');
   const [motherName, setMotherName] = useState('');
@@ -88,7 +89,7 @@ export default function CustomerApplyStep1() {
             setAadhaar(data.customer.aadhaar_number || '');
             setCity(data.customer.city || '');
             setState(data.customer.state || '');
-            setPincode(data.customer.pincode || '');
+            setPincode(String(data.customer.pincode || ''));
             setHomeAddress(data.customer.address || data.customer.address1 || data.customer.landmark || '');
             setCompanyAddress(data.customer.company_address || data.customer.office_address || '');
             setMotherName(data.customer.mother_name || '');

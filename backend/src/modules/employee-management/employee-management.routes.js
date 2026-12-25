@@ -3,6 +3,7 @@ const router = express.Router();
 const { query, getClient } = require('../../config/database');
 const jwtAuth = require('../../middleware/authentication/jwtAuth.middleware');
 const roleCheck = require('../../middleware/authorization/role.middleware');
+const { denyAdministrativeOperatorWrites } = require('../../middleware/authentication/auth.middleware');
 const logger = require('../../config/logger');
 const { getSignedDownloadUrl } = require('../../services/aws/s3.service');
 const { 
@@ -55,6 +56,8 @@ const resolveS3Url = async (urlOrKey) => {
 // Protect routes: Super Admin and Admin only
 router.use(jwtAuth);
 router.use(roleCheck('SUPER_ADMIN', 'ADMIN'));
+// Releasing an incentive credits a wallet, and bonus rules decide its amount
+router.use(['/incentives', '/bonus-rules', '/bank-incentive-rules'], denyAdministrativeOperatorWrites);
 
 // In-memory verification state cache (60s TTL) to prevent N+1 query storms during search & pagination
 const verificationStateCache = new Map();

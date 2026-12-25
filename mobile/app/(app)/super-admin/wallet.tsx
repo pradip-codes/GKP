@@ -28,7 +28,7 @@ import apiClient from '../../../services/api';
 import i18n from '../../../i18n';
 import { useTranslation } from 'react-i18next';
 import WalletReconciliation from '../../../components/WalletReconciliation';
-import { buildCsvString, exportCsvFile } from '../../../utils/csvExport';
+import { buildCsvString, exportCsvFile, isInsuranceRow, maskMobileLast4 } from '../../../utils/csvExport';
 import { SearchPickerModal, searchPartners, type PickerItem } from '../../../components/admin/SearchPickerModal';
 import { PaymentDetailModal, commissionDetail, incentiveDetail, money, type PaymentDetail } from '../../../components/admin/PaymentDetailModal';
 
@@ -332,10 +332,10 @@ export default function SuperAdminWalletScreen() {
       data = filteredWithdrawals.map((w) => [personName(w), w.partner_code, w.amount, w.tds_amount, w.net_amount, w.status, shortDate(w.requested_at || w.created_at), w.utr, w.rejection_reason || w.admin_note]);
     } else if (activeTab === 'commissions' || activeTab === 'team') {
       headers = ['Beneficiary', 'Code', 'Product ID', 'Product', 'Bank', 'Application', 'Customer', 'Mobile', 'Type', 'Amount', 'Status', 'Date'];
-      data = rows.map((c) => [c.user_name || c.child_partner_name, c.partner_code || c.child_partner_code, c.product_id, c.product_name, c.bank_name, c.app_number, c.customer_name, c.customer_mobile, c.transaction_type, c.amount, c.status, shortDate(c.created_at)]);
+      data = rows.map((c) => [c.user_name || c.child_partner_name, c.partner_code || c.child_partner_code, c.product_id, c.product_name, c.bank_name, c.app_number, c.customer_name, isInsuranceRow(c) ? maskMobileLast4(c.customer_mobile) : c.customer_mobile, c.transaction_type, c.amount, c.status, shortDate(c.created_at)]);
     } else if (activeTab === 'incentives') {
       headers = ['Employee', 'Code', 'Product ID', 'Product', 'Bank', 'Application', 'Customer', 'Mobile', 'Amount', 'Status', 'Payment Reference', 'Date'];
-      data = rows.map((r) => [r.employee_name, r.emp_code, r.product_id, r.product_name, r.bank_name, r.app_number, r.customer_name, r.customer_mobile, r.incentive_earned, r.status, r.payment_reference, shortDate(r.created_at)]);
+      data = rows.map((r) => [r.employee_name, r.emp_code, r.product_id, r.product_name, r.bank_name, r.app_number, r.customer_name, isInsuranceRow(r) ? maskMobileLast4(r.customer_mobile) : r.customer_mobile, r.incentive_earned, r.status, r.payment_reference, shortDate(r.created_at)]);
     } else if (activeTab === 'partners') {
       headers = ['Partner', 'Code', 'Status', 'Balance'];
       data = rows.map((p) => [p.name, p.partner_code, p.status, p.balance]);

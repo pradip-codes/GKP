@@ -572,6 +572,7 @@ require.cache[authMiddlewarePath] = {
     syncUser: syncUserMock,
     optionalAuth: optionalAuthMock,
     authorize: authorizeMock,
+    denyAdministrativeOperator: syncUserMock,
     requireApprovedPartner: authenticateMock,
     requireApprovedPartnerOrAdmin: authenticateMock
   }

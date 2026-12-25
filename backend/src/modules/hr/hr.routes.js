@@ -3,6 +3,7 @@ const router = express.Router();
 const { query } = require('../../config/database');
 const jwtAuth = require('../../middleware/authentication/jwtAuth.middleware');
 const roleCheck = require('../../middleware/authorization/role.middleware');
+const { denyAdministrativeOperatorWrites } = require('../../middleware/authentication/auth.middleware');
 const bcrypt = require('bcryptjs');
 const { sendEmployeeInvitationEmail, sendCandidateAssignedToHrEmail, sendCandidateSelectedEmail, sendCandidateRejectionEmail } = require('../../services/email/email.service');
 const { sendSms, sendEmployeeInviteSms } = require('../../services/sms/sms.service');
@@ -752,8 +753,30 @@ router.post('/candidates/:id/select', async (req, res, next) => {
     }
     const candidate = candRes.rows[0];
 
-    // Check if user already exists
-    let userRes = await query(`SELECT id FROM users WHERE mobile = $1 OR email = $2`, [candidate.mobile_number, candidate.email_id]);
+    // Selection resets the password and role of a matching login, so the match must be the candidate's own
+    // EMPLOYEE login. Mobile and email can belong to two different accounts: every match is checked.
+    // (An "EMPW" partner profile is only the wallet of an employee, not a partner account.)
+    const userRes = await query(
+      `SELECT u.id, u.role::text AS role,
+              EXISTS (SELECT 1 FROM partner_profiles pp WHERE pp.user_id = u.id AND COALESCE(pp.partner_code, '') NOT LIKE 'EMPW%') AS is_partner
+         FROM users u
+        WHERE u.mobile = $1 OR LOWER(u.email) = LOWER($2)`,
+      [candidate.mobile_number, candidate.email_id]
+    );
+    if (userRes.rows.some(u => String(u.role || '').toUpperCase() !== 'EMPLOYEE' || u.is_partner)) {
+      return res.status(409).json({
+        success: false,
+        code: 'ACCOUNT_CONFLICT',
+        message: 'This mobile number or email already belongs to a Partner, Admin or other non-employee account. That account was not changed. Correct the candidate\'s mobile number or email before selecting.'
+      });
+    }
+    if (userRes.rows.length > 1) {
+      return res.status(409).json({
+        success: false,
+        code: 'ACCOUNT_CONFLICT',
+        message: 'This mobile number and email belong to two different employee accounts. No account was changed. Correct the candidate\'s mobile number or email before selecting.'
+      });
+    }
     let userId = userRes.rows[0]?.id || null;
 
     let employee_id = (candidate.reference_code && /^CAND\d+$/.test(candidate.reference_code))
@@ -776,11 +799,14 @@ router.post('/candidates/:id/select', async (req, res, next) => {
     const hashedPassword = await bcrypt.hash(tempPassword, salt);
 
     if (userRes.rows.length > 0) {
-      userId = userRes.rows[0].id;
-      await query(
-        `UPDATE users SET role = 'EMPLOYEE', status = 'active', password_hash = $1, designation = $2, department = $3, employee_id = $4, must_change_password = true WHERE id = $5`,
+      // The role is checked again in the UPDATE, in case it changed after the lookup
+      const updated = await query(
+        `UPDATE users SET status = 'active', password_hash = $1, designation = $2, department = $3, employee_id = $4, must_change_password = true WHERE id = $5 AND role = 'EMPLOYEE' RETURNING id`,
         [hashedPassword, offered_designation, offered_department, employee_id, userId]
       );
+      if (updated.rows.length === 0) {
+        return res.status(409).json({ success: false, code: 'ACCOUNT_CONFLICT', message: 'This account is no longer an employee account. It was not changed.' });
+      }
     } else {
       const newUser = await query(
         `INSERT INTO users (full_name, mobile, email, role, status, employee_id, designation, department, password_hash, must_change_password)
@@ -790,10 +816,7 @@ router.post('/candidates/:id/select', async (req, res, next) => {
       userId = newUser.rows[0].id;
     }
 
-    // Ensure employee is NOT present in partner_profiles table
-    if (userId) {
-      await query(`DELETE FROM partner_profiles WHERE user_id = $1`, [userId]).catch(() => {});
-    }
+    // Partner profiles are never deleted here: the only one possible at this point is the employee's own wallet.
 
     // Check if employee_id already belongs to another employee row before INSERT INTO employees
     const { rows: existingEmpOwner } = await query(
@@ -1181,6 +1204,6 @@ router.use('/', hrPayslipsAttendanceRouter);
 
 // ── Payroll Management (salary structures, payroll generation, approvals, documents) ──
 const hrPayrollRouter = require('../payroll/payroll.hr.routes.js');
-router.use('/payroll', hrPayrollRouter);
+router.use('/payroll', denyAdministrativeOperatorWrites, hrPayrollRouter);
 
 module.exports = router;

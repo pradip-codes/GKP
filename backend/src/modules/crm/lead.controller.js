@@ -5,6 +5,7 @@ const logger = require('../../config/logger');
 const { sendLeadApplicationCreatedEmail } = require('../../services/email/email.service');
 const { notifyLeadCreated } = require('../whatsapp/whatsapp.automation.service');
 const { calculatePartnerCommission } = require('../partner/commission.service.js');
+const { isInsuranceProduct } = require('./insurance.service');
 const { ensureBankDirectProcessLinksTable } = require('../../database/migrations/migrate_bank_direct_process_links');
 const { resolveDirectProcessLinkForProductRow, getBankApplyLinkBackend } = require('../../services/bankLink.service');
 
@@ -320,6 +321,9 @@ const createLead = async (req, res, next) => {
     `, [targetProductId]);
     if (!product || !product.is_active) {
       return error(res, 'Selected product is inactive or unavailable', 400);
+    }
+    if (isInsuranceProduct(product)) {
+      return error(res, 'Please use the insurance application form for this policy', 400);
     }
 
     const { isSbiPincodeValid, isSbiProductOrBank } = require('../../utils/sbiPincodeChecker');

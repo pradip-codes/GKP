@@ -13,6 +13,7 @@ import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip, CartesianG
 import api from '../../../services/api';
 import { useAuthStore } from '../../../app/store/authStore';
 import { canExportData } from '../../../utils/subAdminUtils';
+import { isInsurance, maskInsuranceMobile } from '../../../utils/insuranceConfig';
 import SuperAdminIncentiveHistory from '../../employee-management/SuperAdminIncentiveHistory';
 
 function generateReleaseRef(id) {
@@ -364,7 +365,7 @@ export default function ManageEmployeeIncentives() {
       `"${r.product_name || ''}"`,
       `"${r.app_number || ''}"`,
       `"${r.customer_name || ''}"`,
-      `"${r.customer_mobile || ''}"`,
+      `"${isInsurance(r) ? maskInsuranceMobile(r.customer_mobile) : (r.customer_mobile || '')}"`,
       r.incentive_earned || 0,
       r.incentive_paid || 0,
       r.status || '',

@@ -8,6 +8,7 @@ router.use(authenticate, syncUser);
 router.post('/', requireApprovedPartnerOrAdmin, insCtrl.submitInsuranceApplication);
 router.get('/', requireApprovedPartnerOrAdmin, insCtrl.listInsuranceApplications);
 router.get('/reports', requireApprovedPartnerOrAdmin, insCtrl.getInsuranceReports);
+router.put('/:id', authorize('ADMIN', 'SUPER_ADMIN'), insCtrl.updateInsurancePolicy);
 router.put('/:id/status', authorize('ADMIN', 'SUPER_ADMIN'), insCtrl.updateInsuranceStatus);
 
 module.exports = router;

@@ -14,11 +14,13 @@ import {
   MdFilterList, MdSearch, MdCheckCircle, MdLocalOffer, 
   MdAccessTime, MdInfoOutline, MdClose, MdShare, MdChevronRight,
   MdCreditCard, MdAccountBalance, MdShield, MdDirectionsCar, MdTrendingUp,
-  MdAccountBalanceWallet
+  MdAccountBalanceWallet, MdPictureAsPdf
 } from 'react-icons/md';
 import { FaBalanceScale } from 'react-icons/fa';
 import { getCardDetails } from '../../home/components/CreditCards/CardDetailsData';
 import { getBankApplyLink, getDirectProcessLink } from '../../home/components/CreditCards/cardLinkHelper';
+import InsuranceApplyFields from '../../../components/insurance/InsuranceApplyFields';
+import { EMPTY_POLICY_FORM, buildPolicyPayload, createPolicyForm, formatRupees, getAllowedPolicyTypes, getTenureOptions, isInsurance, validatePolicyForm } from '../../../utils/insuranceConfig';
 import PincodeAutoComplete, { isSbiPincodeValid, isS8Pincode, getS8PincodeDetails, getAllS8Cities } from '../../../components/PincodeAutoComplete';
 
 const CATEGORIES = [
@@ -334,6 +336,7 @@ export default function PartnerProducts({
   const [processType, setProcessType] = useState("lead_punching"); // 'lead_punching', 'linked_share', 'direct_bank'
   const [submitting, setSubmitting] = useState(false);
   const [formErrors, setFormErrors] = useState({});
+  const [policyForm, setPolicyForm] = useState(EMPTY_POLICY_FORM); // insurance only
 
   // Physical Process Detail Sheet Modal state
   const [showPhysicalSheetModal, setShowPhysicalSheetModal] = useState(false);
@@ -417,12 +420,16 @@ export default function PartnerProducts({
     setNegativeArea("No");
     setProcessType("lead_punching");
     setFormErrors({});
+    setPolicyForm(isInsurance(product) ? createPolicyForm(product) : EMPTY_POLICY_FORM);
   };
 
-  const isSbiProduct = selectedProduct?.bank_id === 'e7c2c604-139d-4fcf-a87c-695633535a02' ||
+  // Insurance: lead punching only, with Name, Mobile and the policy fields (no PAN, pincode or bank rules)
+  const isInsuranceProduct = isInsurance(selectedProduct);
+
+  const isSbiProduct = !isInsuranceProduct && (selectedProduct?.bank_id === 'e7c2c604-139d-4fcf-a87c-695633535a02' ||
                        String(selectedProduct?.bank_code || '').toLowerCase() === 'sbi' ||
                        String(selectedProduct?.bank_name || '').toLowerCase().includes('sbi') ||
-                       String(selectedProduct?.bank_slug || '').toLowerCase() === 'sbi';
+                       String(selectedProduct?.bank_slug || '').toLowerCase() === 'sbi');
 
   const isHdfcBankProduct = selectedProduct?.bank_id === 'f0b5742d-f04d-4a91-b162-6009ddf6e345' ||
     (String(selectedProduct?.bank_name || selectedProduct?.bank_code || '').toUpperCase() === 'HDFC' &&
@@ -477,6 +484,10 @@ export default function PartnerProducts({
       }
     }
 
+    if (isInsuranceProduct) {
+      Object.assign(errors, validatePolicyForm(selectedProduct, policyForm));
+    }
+
     if (isHdfcCreditCard && processType === 'lead_punching') {
       const cleanPan = panNumber.trim().toUpperCase();
       if (!cleanPan || !/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/.test(cleanPan)) {
@@ -496,7 +507,15 @@ export default function PartnerProducts({
       const directProcessUrl = getDirectProcessLink(selectedProduct, selectedProduct.name, selectedProduct.bank_code || selectedProduct.bank_name);
       const directBankUrl = getBankApplyLink(selectedProduct.name, selectedProduct.bank_code || selectedProduct.bank_name, selectedProduct) || selectedProduct.partner_url || selectedProduct.application_url || selectedProduct.public_url || selectedProduct.apply_url || selectedProduct.redirect_url || selectedProduct.bank_link || selectedProduct.tracking_url || `${window.location.origin}/redirect/${selectedProduct.category}?id=${selectedProduct.id}&partner=${code}`;
 
-      const payload = {
+      const payload = isInsuranceProduct ? {
+        product_id: selectedProduct.id,
+        full_name: customerName.trim(),
+        country_code: countryCode || '+91',
+        mobile: mobile.trim(),
+        process_type: 'lead_punching',
+        agree_terms: true,
+        ...buildPolicyPayload(policyForm)
+      } : {
         product_id: selectedProduct.id,
         full_name: customerName.trim(),
         country_code: countryCode || '+91',
@@ -704,6 +723,7 @@ export default function PartnerProducts({
                         p.name.toLowerCase().includes(query) || 
                         p.bank_code?.toLowerCase().includes(query) ||
                         p.bank_name?.toLowerCase().includes(query) ||
+                        p.insurance_provider?.toLowerCase().includes(query) ||
                         p.category?.toLowerCase().includes(query) ||
                         p.commission_value?.toString().includes(query) ||
                         eligibilityText.toLowerCase().includes(query);
@@ -1645,7 +1665,7 @@ export default function PartnerProducts({
                   keyFeatures = product.features_list;
                 } else if (product.description && typeof product.description === 'string' && product.description.includes('•')) {
                   keyFeatures = product.description.split('•').map(s => s.trim()).filter(Boolean);
-                } else if (cardDetails.features && cardDetails.features.length > 0) {
+                } else if (!isInsurance(product) && cardDetails.features && cardDetails.features.length > 0) {
                   keyFeatures = cardDetails.features;
                 } else if (product.description) {
                   keyFeatures = [product.description];
@@ -1713,7 +1733,7 @@ export default function PartnerProducts({
                           textTransform: 'uppercase', letterSpacing: '0.5px',
                           border: `1px solid ${C.border}`
                         }}>
-                          {product.bank_code || 'BANK'}
+                          {isInsurance(product) ? (product.insurance_provider || 'INSURANCE') : (product.bank_code || 'BANK')}
                         </span>
                       </div>
 
@@ -1808,7 +1828,8 @@ export default function PartnerProducts({
 
                       {/* Buttons Row 1 */}
                       <div style={{ display: 'flex', gap: '6px', width: '100%' }}>
-                        <button
+                        {/* Share links skip the policy checks, so they are not offered for insurance */}
+                        {!isInsurance(product) && <button
                           onClick={() => handleCopyLink(product)}
                           type="button"
                           style={{
@@ -1826,7 +1847,7 @@ export default function PartnerProducts({
                           }}
                         >
                           <MdShare size={isMobile ? 13 : 14} /> {t("Share")}
-                        </button>
+                        </button>}
                         
                         <button
                           onClick={() => handleToggleCompare(product)}
@@ -2015,7 +2036,7 @@ export default function PartnerProducts({
                   {selectedProduct.category?.replace(/_/g, ' ')}
                 </span>
                 <span style={{ fontSize: '11px', fontWeight: 700, color: C.textLight }}>
-                  Bank: {selectedProduct.bank_code || 'Partner Bank'}
+                  {isInsuranceProduct ? `Provider: ${selectedProduct.insurance_provider || 'N/A'}` : `Bank: ${selectedProduct.bank_code || 'Partner Bank'}`}
                 </span>
               </div>
               <h3 style={{ fontSize: '20px', fontWeight: 800, color: C.text, margin: '6px 0 2px' }}>
@@ -2026,7 +2047,7 @@ export default function PartnerProducts({
                   {isEmployee ? "Incentive: " : "Payout: "}<strong style={{ color: C.green }}>₹{getDisplayPayoutValue(selectedProduct, isEmployee).toLocaleString('en-IN')}</strong>
                 </p>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                  {isTataCobrandHdfcProduct ? (
+                  {isInsuranceProduct ? null : isTataCobrandHdfcProduct ? (
                     <>
                       <a
                         href={adobeSupportLinks.hdfc_tata_neu_adobe_support_link}
@@ -2253,8 +2274,20 @@ export default function PartnerProducts({
                   </>
                 )}
 
+                {isInsuranceProduct && (
+                  <InsuranceApplyFields
+                    product={selectedProduct}
+                    value={policyForm}
+                    onChange={(next) => { setPolicyForm(next); setFormErrors({}); }}
+                    errors={formErrors}
+                    C={C}
+                    S={S}
+                    isMobile={isMobile}
+                  />
+                )}
+
                 {/* 3. Process By (3 Modes) */}
-                {(() => {
+                {!isInsuranceProduct && (() => {
                   const userDesig = String(user?.designation || user?.hierarchy_level || '').trim().toUpperCase();
                   const userRole = String(user?.role || '').trim().toUpperCase();
                   const isSalesExec = userDesig === 'ADMINISTRATIVE SALES EXECUTIVE' || userDesig === 'ADMINISTRATIVE_SALES_EXECUTIVE' || userRole === 'ADMINISTRATIVE_SALES_EXECUTIVE';
@@ -2464,7 +2497,20 @@ export default function PartnerProducts({
           showBenefitsProduct.id || showBenefitsProduct.name.toLowerCase().replace(/[^a-z0-9]/g, '-'),
           showBenefitsProduct.name
         );
-        const { features, eligibility, howItWorks, termsAndConditions } = cardDetails;
+        const p = showBenefitsProduct;
+        const { features, eligibility, howItWorks, termsAndConditions } = isInsurance(p) ? {
+          features: [...(Array.isArray(p.features) ? p.features : []), ...(Array.isArray(p.benefits_list) ? p.benefits_list : [])]
+            .map(f => (typeof f === 'string' ? f : f?.title || f?.description || '')).filter(Boolean),
+          eligibility: {
+            criteria: [
+              (p.min_age || p.max_age) && `Entry age: ${p.min_age || 0} to ${p.max_age || 'any'} years`,
+              `Policy Type: ${getAllowedPolicyTypes(p).join(' / ') || 'N/A'}`,
+              getTenureOptions(p).length > 0 && `Tenure: ${getTenureOptions(p).join(', ')}`,
+              Number(p.premium_amount) > 0 && `Premium from ${formatRupees(p.premium_amount)}`
+            ].filter(Boolean).join(' | '),
+            documentsRequired: String(p.documents_required || '').split('\n').map(d => d.trim()).filter(Boolean)
+          }
+        } : cardDetails;
         
         return (
           <div style={{
@@ -2490,12 +2536,26 @@ export default function PartnerProducts({
                 ✕
               </button>
 
-              <div style={{ padding: '20px 24px', borderBottom: `1px solid ${C.border}` }}>
+              {isInsurance(p) && p.brochure_url && (
+                <button
+                  type="button"
+                  onClick={() => window.open(p.brochure_url, '_blank', 'noopener,noreferrer')}
+                  style={{
+                    position: 'absolute', top: '16px', right: '58px', zIndex: 10, height: '32px', padding: '0 12px',
+                    borderRadius: '16px', border: `1px solid ${C.primary}`, background: `${C.primary}15`, color: C.primary,
+                    display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '12.5px', fontWeight: 800, cursor: 'pointer', whiteSpace: 'nowrap'
+                  }}
+                >
+                  <MdPictureAsPdf size={16} /> View Brochure
+                </button>
+              )}
+
+              <div style={{ padding: `20px ${isInsurance(p) && p.brochure_url ? 208 : 56}px 20px 24px`, borderBottom: `1px solid ${C.border}` }}>
                 <h3 style={{ fontSize: '18px', fontWeight: 800, color: C.text, margin: '0 0 4px' }}>
                   {showBenefitsProduct.name} Benefits
                 </h3>
                 <p style={{ fontSize: '13px', color: C.textLight, margin: 0 }}>
-                  Bank: <strong style={{ color: C.text }}>{showBenefitsProduct.bank_code}</strong> | Category: <strong style={{ color: C.text }}>{showBenefitsProduct.category?.replace(/_/g, ' ')}</strong>
+                  {isInsurance(p) ? 'Provider' : 'Bank'}: <strong style={{ color: C.text }}>{isInsurance(p) ? p.insurance_provider : p.bank_code}</strong> | Category: <strong style={{ color: C.text }}>{showBenefitsProduct.category?.replace(/_/g, ' ')}</strong>
                 </p>
               </div>
 
@@ -2779,8 +2839,8 @@ export default function PartnerProducts({
                       {/* Bank Code */}
                       <tr>
                         <td style={{ padding: '14px 12px', borderBottom: `1px solid ${C.border}`, fontWeight: 700, color: C.textLight }}>Partner Bank</td>
-                        <td style={{ padding: '14px 12px', borderBottom: `1px solid ${C.border}`, fontWeight: 700 }}>{p1.bank_code || 'BANK'}</td>
-                        <td style={{ padding: '14px 12px', borderBottom: `1px solid ${C.border}`, fontWeight: 700 }}>{p2.bank_code || 'BANK'}</td>
+                        <td style={{ padding: '14px 12px', borderBottom: `1px solid ${C.border}`, fontWeight: 700 }}>{p1.insurance_provider || p1.bank_code || 'BANK'}</td>
+                        <td style={{ padding: '14px 12px', borderBottom: `1px solid ${C.border}`, fontWeight: 700 }}>{p2.insurance_provider || p2.bank_code || 'BANK'}</td>
                       </tr>
                       {/* Category */}
                       <tr>

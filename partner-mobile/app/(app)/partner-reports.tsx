@@ -18,7 +18,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useTheme } from '../../contexts/ThemeContext';
 import { colors as lightThemeColors, darkColors, ThemeColors } from '../../theme/colors';
 import { spacing } from '../../theme/spacing';
-import { buildCsvString, exportCsvFile, maskMobileLast4, maskPanLast4 } from '../../utils/csvExport';
+import { buildCsvString, exportCsvFile, isInsuranceRow, maskMobileLast4, maskPanLast4 } from '../../utils/csvExport';
 
 type ReportTabId =
   | 'dashboard'
@@ -145,13 +145,13 @@ export default function PartnerReportsScreen() {
       }).catch(() => {});
 
       const isSuperAdmin = ['SUPER_ADMIN', 'SUPERADMIN'].includes(String(user?.role || '').toUpperCase());
-      const keys = Object.keys(list[0] || {});
+      const keys = Object.keys(list[0] || {}).filter((k) => k !== 'is_insurance'); // only used for masking
       const headers = keys.map((k) => k.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()));
       const rows = list.map((row: any) =>
         keys.map((k) => {
           const kl = k.toLowerCase();
-          if (kl.includes('mobile') || kl === 'phone') return maskMobileLast4(row[k], isSuperAdmin);
-          if (kl.includes('pan')) return maskPanLast4(row[k], isSuperAdmin);
+          if (kl.includes('mobile') || kl === 'phone') return maskMobileLast4(row[k], isSuperAdmin && !isInsuranceRow(row));
+          if (kl.includes('pan')) return maskPanLast4(row[k], isSuperAdmin && !isInsuranceRow(row));
           return row[k] ?? '';
         })
       );

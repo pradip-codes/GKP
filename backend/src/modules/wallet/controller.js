@@ -4,6 +4,7 @@ const { getPaginationParams } = require('../../utils/helpers/helpers');
 const { success, error, notFound, paginate } = require('../../utils/response/response');
 const { logAction } = require('../admin/audit.service.js');
 const { encrypt, decrypt } = require('../../utils/helpers/crypto');
+const { isAdministrativeOperator } = require('../../utils/helpers/operatorAccess');
 const logger = require('../../config/logger');
 const crypto = require('crypto');
 const {
@@ -14,7 +15,8 @@ const {
   WITHDRAWAL_DUPLICATE_WINDOW_MINUTES
 } = require('./constants.js');
 
-const isWalletAdmin = (req) => ['ADMIN', 'SUPER_ADMIN'].includes(String(req.user?.role || '').toUpperCase());
+// Administrative Operators have role ADMIN but no wallet administration: they are treated like any other user
+const isWalletAdmin = (req) => ['ADMIN', 'SUPER_ADMIN'].includes(String(req.user?.role || '').toUpperCase()) && !isAdministrativeOperator(req.user);
 
 // Adds "one of these columns contains the search text" to a query, or nothing when there is no search
 const addSearch = (search, values, columns) => {
@@ -1008,7 +1010,8 @@ const getWalletLedger = async (req, res, next) => {
                COALESCE(a.status::text, a2.status::text) as application_status,
                COALESCE(a.process_type::text, a2.process_type::text) as process_type,
                c.full_name as customer_name,
-               COALESCE(c.mobile, a.customer_mobile, a2.customer_mobile) as customer_mobile
+               COALESCE(c.mobile, a.customer_mobile, a2.customer_mobile) as customer_mobile,
+               COALESCE(p.category::text, p2.category::text) as product_category
         ${from}
         ${where}
         ORDER BY wl.created_at DESC
@@ -1413,7 +1416,7 @@ const cancelWithdrawal = async (req, res, next) => {
 // ── Retry Failed Withdrawal ──────────────────────────────────────────
 const retryWithdrawal = async (req, res, next) => {
   // Admins retry on behalf of the partner who owns the withdrawal; everyone else only their own.
-  const isAdminRetry = ['ADMIN', 'SUPER_ADMIN'].includes((req.user?.role || '').toUpperCase());
+  const isAdminRetry = isWalletAdmin(req);
   let partnerId = isAdminRetry ? null : req.partner?.id;
   if (!isAdminRetry && !partnerId) return error(res, 'Partner profile not found');
 
@@ -1520,7 +1523,7 @@ const getWithdrawalDetail = async (req, res, next) => {
       LEFT JOIN partner_bank_details pbd ON pbd.id = wr.bank_account_id
       LEFT JOIN partner_profiles ap ON ap.id = wr.partner_id
       WHERE wr.id = $1 AND (wr.partner_id = $2 OR $3::boolean)
-    `, [id, partnerId, req.user?.role === 'SUPER_ADMIN' || req.user?.role === 'ADMIN']);
+    `, [id, partnerId, isWalletAdmin(req)]);
 
     if (!wr) return notFound(res, 'Withdrawal request not found');
 
@@ -1538,9 +1541,7 @@ const getWithdrawalDetail = async (req, res, next) => {
 // ── Bank Details: Get All Bank Accounts (Universal Admin & Partner Handler) ──
 const getAllBankDetails = async (req, res, next) => {
   try {
-    const role = (req.user?.role || '').toUpperCase();
-
-    if (role === 'ADMIN' || role === 'SUPER_ADMIN') {
+    if (isWalletAdmin(req)) {
       const { rows } = await query(`
         SELECT
           pp.id as partner_id,
@@ -1971,7 +1972,8 @@ const getPendingCommissions = async (req, res, next) => {
                COALESCE(p.name, 'N/A') as product_name,
                b.name as bank_name,
                c.full_name as customer_name,
-               COALESCE(c.mobile, a.customer_mobile) as customer_mobile
+               COALESCE(c.mobile, a.customer_mobile) as customer_mobile,
+               p.category::text as product_category
         ${from}
         ORDER BY wl.created_at DESC
         LIMIT $${values.length + 1} OFFSET $${values.length + 2}
@@ -2043,7 +2045,8 @@ const getReleasedCommissions = async (req, res, next) => {
                COALESCE(p.name, 'N/A') as product_name,
                b.name as bank_name,
                c.full_name as customer_name,
-               COALESCE(c.mobile, a.customer_mobile) as customer_mobile
+               COALESCE(c.mobile, a.customer_mobile) as customer_mobile,
+               p.category::text as product_category
         ${from}
         ${where}
         ORDER BY wl.created_at DESC
@@ -2085,7 +2088,8 @@ const getTeamCommissionsBreakdown = async (req, res, next) => {
         COALESCE(p.name, 'N/A') as product_name,
         b.name as bank_name,
         c.full_name as customer_name,
-        COALESCE(c.mobile, a.customer_mobile) as customer_mobile
+        COALESCE(c.mobile, a.customer_mobile) as customer_mobile,
+        p.category::text as product_category
       FROM wallet_ledger wl
       JOIN partner_profiles ap_child ON ap_child.id = wl.partner_id
       LEFT JOIN partner_profiles ap_parent ON ap_parent.id = ap_child.parent_partner_id

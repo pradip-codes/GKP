@@ -2,6 +2,7 @@ import React, { useEffect, Suspense, lazy } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import ProtectedRoute from './ProtectedRoute';
 import RoleRoute from './RoleRoute';
+import SeniorHRRoute from './SeniorHRRoute';
 import AttendanceGate from '../modules/employee/attendance/AttendanceGate';
 import { useAuthStore } from '../app/store/authStore';
 import logo from '../assets/logos/logo.webp';
@@ -13,6 +14,11 @@ const AdminLayout = lazy(() => import('../layouts/AdminLayout'));
 const PartnerLayout = lazy(() => import('../layouts/PartnerLayout'));
 const SuperAdminLayout = lazy(() => import('../layouts/SuperAdminLayout'));
 const EmployeeLayout = lazy(() => import('../layouts/EmployeeLayout'));
+const SeniorHRLayout = lazy(() => import('../layouts/SeniorHRLayout'));
+const SeniorHROverview = lazy(() => import('../modules/senior-hr/SeniorHROverview'));
+const SeniorHREmployees = lazy(() => import('../modules/senior-hr/SeniorHREmployees'));
+const SeniorHRAttendance = lazy(() => import('../modules/senior-hr/SeniorHRAttendance'));
+const SeniorHRPayroll = lazy(() => import('../modules/senior-hr/SeniorHRPayroll'));
 
 // Public Pages
 const Home = lazy(() => import('../modules/home/Home'));
@@ -404,6 +410,20 @@ const AppRoutes = () => {
             <Route path="/admin/profile" element={<AdminProfile />} />
             <Route path="/hr/profile" element={<AdminProfile />} />
             <Route path="/hr/help" element={<HRHelp />} />
+          </Route>
+        </Route>
+      </Route>
+
+      {/* Senior HR Command Center: separate from the Admin and HR panels, no attendance gate */}
+      <Route element={<ProtectedRoute />}>
+        <Route element={<SeniorHRRoute />}>
+          <Route path="/senior-hr" element={<SeniorHRLayout />}>
+            <Route index element={<Navigate to="/senior-hr/overview" replace />} />
+            <Route path="overview" element={<SeniorHROverview />} />
+            <Route path="employees" element={<SeniorHREmployees />} />
+            <Route path="attendance" element={<SeniorHRAttendance />} />
+            <Route path="payroll" element={<SeniorHRPayroll />} />
+            <Route path="*" element={<Navigate to="/senior-hr/overview" replace />} />
           </Route>
         </Route>
       </Route>

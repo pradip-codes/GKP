@@ -205,6 +205,7 @@ async function getEmployeeCustomerDetailedReportData(filters = {}) {
       c.id AS customer_id,
       c.full_name AS customer_name,
       c.mobile AS customer_mobile,
+      (COALESCE(p.category::text, '') LIKE '%insurance%') AS is_insurance,
       a.app_number AS application_id,
       COALESCE(p.name, 'N/A') AS product_name,
       COALESCE(b.name, 'N/A') AS bank_name,
@@ -228,6 +229,7 @@ async function getEmployeeCustomerDetailedReportData(filters = {}) {
     customer_id: r.customer_id || 'N/A',
     customer_name: r.customer_name || 'N/A',
     customer_mobile: r.customer_mobile || 'N/A',
+    is_insurance: r.is_insurance === true,
     application_id: r.application_id || 'N/A',
     product_name: r.product_name,
     bank_name: r.bank_name,
@@ -289,7 +291,8 @@ async function getCustomerReportData(filters = {}, maskSensitive = true) {
       COUNT(DISTINCT CASE WHEN a.status::text = 'disbursed' THEN a.id END) AS disbursed_applications,
       COALESCE(SUM(CASE WHEN a.status::text IN ('approved', 'disbursed') THEN COALESCE(NULLIF(a.approved_amount::text, '')::numeric, NULLIF(a.loan_amount::text, '')::numeric, 0) ELSE 0 END), 0) AS total_loan_amount,
       MAX(a.status::text) AS latest_application_status,
-      MAX(p.name) AS product_name
+      MAX(p.name) AS product_name,
+      BOOL_AND(COALESCE(p.category::text, '') LIKE '%insurance%') AS is_insurance -- insurance is all this customer applied for
     FROM customers c
     LEFT JOIN users u ON c.created_by = u.id AND u.role = 'EMPLOYEE'
     LEFT JOIN partner_profiles part ON c.created_by = part.user_id
@@ -306,6 +309,7 @@ async function getCustomerReportData(filters = {}, maskSensitive = true) {
     customer_id: r.customer_id,
     customer_name: r.customer_name || 'N/A',
     mobile_number: r.mobile || 'N/A',
+    is_insurance: r.is_insurance === true,
     email: r.email,
     dob: r.dob ? new Date(r.dob).toLocaleDateString() : 'N/A',
     pan: maskSensitive ? maskValue(r.pan, 'pan') : r.pan,
@@ -530,6 +534,7 @@ async function getApplicationReportData(filters = {}) {
       a.app_number AS application_number,
       c.full_name AS customer_name,
       c.mobile AS customer_mobile,
+      (COALESCE(p.category::text, '') LIKE '%insurance%') AS is_insurance,
       COALESCE(p.name, 'N/A') AS product,
       COALESCE(b.name, 'N/A') AS bank,
       COALESCE(u.full_name, 'N/A') AS employee_name,
@@ -563,6 +568,7 @@ async function getApplicationReportData(filters = {}) {
     application_number: r.application_number || 'N/A',
     customer_name: r.customer_name || 'N/A',
     customer_mobile: r.customer_mobile || 'N/A',
+    is_insurance: r.is_insurance === true,
     product: r.product,
     bank: r.bank,
     employee: r.employee_name,

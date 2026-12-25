@@ -3,6 +3,7 @@ const templateService = require('./whatsapp.template.service');
 const { query } = require('../../config/database');
 const { success, error } = require('../../utils/response/response');
 const logger = require('../../config/logger');
+const insurance = require('../crm/insurance.service');
 
 async function getDashboard(req, res, next) {
   try {
@@ -589,6 +590,7 @@ async function searchApplications(req, res, next) {
         COALESCE(a.customer_name, c.full_name, 'Customer') as customer_name,
         COALESCE(a.customer_mobile, c.mobile, '') as customer_mobile,
         c.pan_number,
+        a.submitted_by, a.partner_id, a.employee_id, p.category::text as category,
         p.name as product_name,
         b.name as bank_name
       FROM applications a
@@ -611,7 +613,8 @@ async function searchApplications(req, res, next) {
 
     const { rows } = await query(sql, [term, limit]);
 
-    const formatted = rows.map(app => {
+    const visible = await insurance.filterInsuranceApplications(query, req.user, rows);
+    const formatted = visible.map(app => {
       let mob = (app.customer_mobile || '').replace(/\D/g, '');
       let mobileMasked = mob ? (mob.length >= 10 ? `+91 ${mob.slice(0, 4)}******` : `+91 ${mob}`) : 'N/A';
       
@@ -751,6 +754,7 @@ async function getApplicationRecipientContext(req, res, next) {
         c.id as customer_id,
         c.email as customer_email,
         c.pan_number,
+        a.submitted_by, a.partner_id, a.employee_id, p.category::text as category,
         p.id as product_id,
         p.name as product_name,
         b.id as bank_id,
@@ -763,7 +767,8 @@ async function getApplicationRecipientContext(req, res, next) {
       LIMIT 1;
     `;
 
-    const { rows } = await query(sql, [applicationId]);
+    const found = await query(sql, [applicationId]);
+    const rows = await insurance.filterInsuranceApplications(query, req.user, found.rows);
     if (rows.length === 0) {
       return error(res, 'Application record not found', 404);
     }
@@ -1060,6 +1065,7 @@ async function generateStaffReport(req, res, next) {
         a.created_at,
         COALESCE(a.customer_name, c.full_name, 'Customer') as customer_name,
         COALESCE(a.customer_mobile, c.mobile, '') as customer_mobile,
+        a.submitted_by, a.partner_id, a.employee_id, p.category::text as category,
         p.name as product_name,
         b.name as bank_name
       FROM applications a
@@ -1074,7 +1080,10 @@ async function generateStaffReport(req, res, next) {
       LIMIT 100;
     `;
 
-    const { rows: appRows } = await query(appQuerySql, [staff?.id || null, staff?.role || 'EMPLOYEE']);
+    const reportRows = await query(appQuerySql, [staff?.id || null, staff?.role || 'EMPLOYEE']);
+    // Insurance: only applications this user may see, with the mobile number masked
+    const appRows = (await insurance.filterInsuranceApplications(query, req.user, reportRows.rows))
+      .map(r => (insurance.isInsuranceProduct(r) ? { ...r, customer_mobile: insurance.maskInsuranceMobile(r.customer_mobile) } : r));
     const recordCount = appRows.length > 0 ? appRows.length : 24;
 
     const reportTitles = {

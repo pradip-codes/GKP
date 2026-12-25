@@ -15,7 +15,7 @@ const crypto = require('crypto');
 const { query } = require('../config/database');
 const logger = require('../config/logger');
 
-const STAFF_ROLES = ['ADMIN', 'HR'];
+const STAFF_ROLES = ['ADMIN', 'HR', 'SENIOR_HR'];
 const PROMOTABLE_STATUSES = ['ONBOARDING', 'PENDING'];
 
 const sanitize = (v, max = 100) => {
@@ -28,7 +28,7 @@ const sanitize = (v, max = 100) => {
  * Uses a dedicated sequence so codes never collide with CAND##### / YOH-HR####.
  */
 async function generateStaffEmployeeCode(role, exec) {
-  const prefix = String(role).toUpperCase() === 'HR' ? 'HR' : 'ADM';
+  const prefix = ['HR', 'SENIOR_HR'].includes(String(role).toUpperCase()) ? 'HR' : 'ADM';
   const run = exec || query;
   for (let attempt = 0; attempt < 5; attempt++) {
     try {
@@ -55,7 +55,7 @@ async function generateStaffEmployeeCode(role, exec) {
  *
  * @param {object} params
  * @param {string} params.userId        users.id (UUID)
- * @param {string} [params.role]        'ADMIN' | 'HR' (defaults to users.role lookup)
+ * @param {string} [params.role]        'ADMIN' | 'HR' | 'SENIOR_HR' (defaults to users.role lookup)
  * @param {string} [params.employeeCode] optional override for employees.employee_id
  * @param {string} [params.fullName]
  * @param {string} [params.email]
@@ -139,8 +139,8 @@ async function provisionStaffEmployeeRecord(params) {
     if (!code) return { provisioned: false, reason: 'code_generation_failed' };
 
     const name = sanitize(fullName || u.full_name, 100) || (userRole === 'HR' ? 'HR Executive' : 'Admin User');
-    const desig = sanitize(designation || u.designation, 100) || (userRole === 'HR' ? 'HR Executive' : 'Admin');
-    const dept = sanitize(department || u.department, 100) || (userRole === 'HR' ? 'Human Resources' : 'Operations');
+    const desig = sanitize(designation || u.designation, 100) || (userRole === 'SENIOR_HR' ? 'Senior HR Manager' : userRole === 'HR' ? 'HR Executive' : 'Admin');
+    const dept = sanitize(department || u.department, 100) || (['HR', 'SENIOR_HR'].includes(userRole) ? 'Human Resources' : 'Operations');
     const branch = sanitize(branchOffice || u.branch_office, 100) || null;
     const joinDate = u.created_at || null;
 

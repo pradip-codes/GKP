@@ -551,6 +551,14 @@ const startServer = async () => {
       logger.error(`Incentive wallet release auto migration failed: ${incentiveErr.message}`);
     }
 
+    // Always ensure the insurance policy columns and the insurance access flag exist on boot
+    try {
+      const { migrateInsuranceModule } = require('./database/migrations/migrate_insurance_module.js');
+      await migrateInsuranceModule();
+    } catch (insuranceErr) {
+      logger.error(`Insurance module auto migration failed: ${insuranceErr.message}`);
+    }
+
     // Always ensure Bulk SMS tables exist on boot
     try {
       const migrateBulkSms = require('./database/migrations/migrate_bulk_sms.js');
@@ -696,6 +704,14 @@ const startServer = async () => {
       await migrateSubAdminRole();
     } catch (subAdminErr) {
       logger.warn(`SUB_ADMIN role boot migration note: ${subAdminErr.message}`);
+    }
+
+    // SENIOR_HR role enum value — required before any Senior HR account can be created
+    try {
+      const migrateSeniorHrRole = require('./database/migrations/migrate_senior_hr_role.js');
+      await migrateSeniorHrRole();
+    } catch (seniorHrErr) {
+      logger.warn(`SENIOR_HR role boot migration note: ${seniorHrErr.message}`);
     }
 
     // Team Hierarchy with Tasks — commitments/progress tables + hierarchy columns

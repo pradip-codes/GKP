@@ -55,6 +55,7 @@ router.use('/settings',         catalogCacheMiddleware(300, 600), settingsRouter
 router.use('/customer-portal',  customerPortalRoute);
 router.use('/public/careers',   publicCareersRoute);
 router.use('/hr',               hrRoute);
+router.use('/senior-hr',        require('../modules/senior-hr/senior-hr.routes.js'));
 router.use('/employees',        employeeManagementRoute);
 router.use('/employee',         employeeRoute);
 router.use('/chatbot',          chatbotRoute);

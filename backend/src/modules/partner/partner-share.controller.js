@@ -2,6 +2,7 @@ const { query } = require('../../config/database');
 const { success, created, error, notFound } = require('../../utils/response/response');
 const crypto = require('crypto');
 const { getBankApplyLinkBackend } = require('../crm/lead.controller');
+const { isInsuranceProduct } = require('../crm/insurance.service');
 const logger = require('../../config/logger');
 const { loadUsesFinalCardApprove } = require('../../utils/helpers/cardApprovalAccess');
 
@@ -76,6 +77,9 @@ const generateShareLink = async (req, res, next) => {
 
     if (!product) {
       return error(res, 'Product not found', 404);
+    }
+    if (isInsuranceProduct(product)) {
+      return error(res, 'Insurance applications support Lead Punching only', 400);
     }
 
     // Check for employee assigned custom bank URL
@@ -739,6 +743,9 @@ const updateApplyTokenDetails = async (req, res, next) => {
 
     // Fetch Product for target redirect URL
     const { rows: [product] } = await query(`SELECT * FROM products WHERE id = $1`, [shareData.product_id]);
+    if (isInsuranceProduct(product)) {
+      return error(res, 'Insurance applications support Lead Punching only', 400);
+    }
     const targetRedirectUrl = product?.partner_url || product?.public_url || product?.application_url || product?.apply_url || product?.redirect_url || 'https://gharkapaisa.in';
 
     // Find customer ID to update

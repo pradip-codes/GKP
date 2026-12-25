@@ -15,6 +15,7 @@ const {
   EMPLOYEE_MONTH_APPS_SQL
 } = require('../../utils/helpers/employeeIncentiveRules');
 const { uploadToS3 } = require('../../services/aws/s3.service');
+const { isInsuranceProduct } = require('../crm/insurance.service');
 const multer = require('multer');
 
 // Allowed MIME types for file uploads
@@ -1497,6 +1498,10 @@ router.post('/leads', async (req, res, next) => {
       } else {
         return res.status(400).json({ success: false, message: 'No active product found for lead mapping' });
       }
+    }
+    const { rows: [leadProduct] } = await query(`SELECT category::text AS category FROM products WHERE id = $1`, [matchedProductId]);
+    if (isInsuranceProduct(leadProduct)) {
+      return res.status(400).json({ success: false, message: 'Please use the insurance application form for this policy' });
     }
 
     // 2. Create or get customer

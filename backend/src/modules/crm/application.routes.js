@@ -1,10 +1,12 @@
 const express = require('express');
 const router = express.Router();
 const appCtrl = require('./application.controller.js');
-const { authenticate, optionalAuth, syncUser, authorize, requireApprovedPartner, requireApprovedPartnerOrAdmin } = require('../../middleware/authentication/auth.middleware.js');
+const { authenticate, optionalAuth, syncUser, authorize, requireApprovedPartner, requireApprovedPartnerOrAdmin, denyAdministrativeOperator } = require('../../middleware/authentication/auth.middleware.js');
 const { upload } = require('../../services/aws/s3.service.js');
 const bulkUploadGuard = require('../../middleware/authorization/bulkUploadGuard.middleware.js');
 const { uploadCsv } = require('../../middleware/upload/csvUpload.middleware.js');
+const { query } = require('../../config/database');
+const { createInsuranceAccessGuard } = require('./insurance.service.js');
 const { applicationRules, validate } = require('../../middleware/validation/validation.middleware.js');
 
 // Public routes for homepage lead generation & public customer token completion
@@ -21,6 +23,10 @@ router.get('/physical-application/:token', appCtrl.getPhysicalApplicationByToken
 router.post('/physical-application/:token/submit', optionalAuth, appCtrl.submitPhysicalApplicationByToken);
 
 router.use(authenticate, syncUser);
+
+// Insurance applications: every /:id endpoint below checks the insurance access of the user
+const insuranceAccessGuard = createInsuranceAccessGuard(query);
+router.param('id', (req, res, next) => insuranceAccessGuard(req, res, next));
 
 // Configurable Bank Requirements & Customer Share Link
 router.get('/bank-requirements', requireApprovedPartnerOrAdmin, appCtrl.getBankRequirements);
@@ -60,7 +66,7 @@ router.post('/:id/bank-status', requireApprovedPartnerOrAdmin, appCtrl.updateBan
 router.put('/:id/status', requireApprovedPartnerOrAdmin, appCtrl.updateStatus);
 router.patch('/:id/status', requireApprovedPartnerOrAdmin, appCtrl.updateStatus);
 router.patch('/:id/process-type', authorize('ADMIN', 'SUPER_ADMIN'), appCtrl.updateProcessType);
-router.put('/:id/commission', authorize('ADMIN', 'SUPER_ADMIN'), appCtrl.updateCommission);
+router.put('/:id/commission', authorize('ADMIN', 'SUPER_ADMIN'), denyAdministrativeOperator, appCtrl.updateCommission);
 router.patch('/:id/vkyc', requireApprovedPartnerOrAdmin, appCtrl.updateVkyc);
 
 // Super Admin Commission Management

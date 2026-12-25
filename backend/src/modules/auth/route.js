@@ -9,6 +9,7 @@ const { query } = require('../../config/database');
 const { startTechnicalAssessment, submitTechnicalAssessment, saveTechnicalAssessmentAnswer, ASSESSMENT_PENDING_CUTOFF } = require('../public/candidate-assessment.service');
 const jwtAuth = require('../../middleware/authentication/jwtAuth.middleware.js');
 const roleCheck = require('../../middleware/authorization/role.middleware.js');
+const { denyAdministrativeOperator } = require('../../middleware/authentication/auth.middleware.js');
 const {
   loginLimiter,
   refreshLimiter,
@@ -53,7 +54,7 @@ router.post('/change-mobile/request', jwtAuth, ctrl.changeMobileRequest);
 router.post('/change-mobile', jwtAuth, ctrl.changeMobile);
 
 // Admin-only route to set role
-router.put('/admin/set-role', loginLimiter, jwtAuth, roleCheck('ADMIN', 'SUPER_ADMIN'), ctrl.setRole);
+router.put('/admin/set-role', loginLimiter, jwtAuth, roleCheck('ADMIN', 'SUPER_ADMIN'), denyAdministrativeOperator, ctrl.setRole);
 
 // Password update with OTP (Requires JWT Auth)
 router.post('/update-password-with-otp', verifyOtpLimiter, jwtAuth, ctrl.updatePasswordWithOtp);

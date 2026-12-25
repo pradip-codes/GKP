@@ -22,7 +22,7 @@ import { PickerItem, SearchPickerModal, searchPartners } from '../../components/
 import apiClient from '../../services/api';
 import { fetchLeads, LeadQueryParams } from '../../services/lead.service';
 import { LeadItem } from '../../types';
-import { buildCsvString, exportCsvFile, maskMobileLast4 } from '../../utils/csvExport';
+import { buildCsvString, exportCsvFile, isInsuranceRow, maskMobileLast4 } from '../../utils/csvExport';
 import { canExportData } from '../../utils/subAdminUtils';
 import i18n from '../../i18n';
 import { useTranslation } from 'react-i18next';
@@ -62,7 +62,7 @@ export default function LeadsScreen() {
       const rows = list.map((l: any) => [
         l.lead_number || l.id || '',
         l.customer_name || 'N/A',
-        maskMobileLast4(l.mobile || l.customer_mobile, isSuperAdmin),
+        maskMobileLast4(l.mobile || l.customer_mobile, isSuperAdmin && !isInsuranceRow(l)),
         l.product_name || 'N/A',
         l.city || 'N/A',
         (l.process_type || 'N/A').replace(/_/g, ' '),

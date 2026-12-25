@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../../../services/api';
 import { ACTIVE_BRANCHES } from '../../../constants/branches';
@@ -137,7 +137,8 @@ const PL_SUBCATEGORY_CONFIGS = {
 const CategoryWiseBankSelector = ({
   allBanks = [],
   categoryAssignments = [],
-  onChange = () => {}
+  onChange = () => {},
+  allowEmpty = false
 }) => {
   const [activeTab, setActiveTab] = useState('credit_card');
   const [searchQuery, setSearchQuery] = useState('');
@@ -715,7 +716,7 @@ const CategoryWiseBankSelector = ({
         )}
       </div>
 
-      {(Array.isArray(categoryAssignments) ? categoryAssignments : []).length === 0 && (
+      {!allowEmpty && (Array.isArray(categoryAssignments) ? categoryAssignments : []).length === 0 && (
         <div style={{ fontSize: "12px", color: "#EF4444", marginTop: "10px", fontWeight: 500, display: "flex", alignItems: "center", gap: "4px" }}>
           <AlertTriangle size={14} /> At least one institution must be selected under a product category.
         </div>
@@ -723,6 +724,21 @@ const CategoryWiseBankSelector = ({
     </div>
   );
 };
+
+/** Bank-independent insurance assignment (insurance policies have no bank). */
+const InsuranceAccessToggle = ({ checked, onChange, hasBanks }) => (
+  <label style={{ display: "flex", gap: "10px", alignItems: "flex-start", marginTop: "12px", padding: "12px 14px", borderRadius: "10px", border: `1px solid ${checked ? "#0F766E" : "#E5E7EB"}`, background: checked ? "#F0FDFA" : "#FFFFFF", cursor: "pointer" }}>
+    <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} style={{ marginTop: "3px", accentColor: "#0F766E" }} />
+    <span>
+      <span style={{ display: "block", fontSize: "13.5px", fontWeight: 700, color: "#111827" }}>Insurance access</span>
+      <span style={{ fontSize: "12px", color: "#6B7280" }}>
+        {checked && !hasBanks
+          ? 'No bank is selected, so this user will see insurance applications only.'
+          : 'Lets this user work on insurance applications. No bank is needed.'}
+      </span>
+    </span>
+  </label>
+);
 
 export default function SuperAdminDashboard() {
   const { C, isDark } = useTheme();
@@ -806,6 +822,9 @@ export default function SuperAdminDashboard() {
   const [createCategoryAssignments, setCreateCategoryAssignments] = useState([]);
   const [editCategoryAssignments, setEditCategoryAssignments] = useState([]);
   const [opHeadCategoryAssignments, setOpHeadCategoryAssignments] = useState([]);
+  const [createHasInsurance, setCreateHasInsurance] = useState(false);
+  const [editHasInsurance, setEditHasInsurance] = useState(false);
+  const [opHeadHasInsurance, setOpHeadHasInsurance] = useState(false);
 
   // ── Edit Admin State ──
   const [showEditModal, setShowEditModal] = useState(false);
@@ -833,7 +852,8 @@ export default function SuperAdminDashboard() {
     }));
     setEditingAdmin(admin);
     setEditCategoryAssignments(catAssignments);
-    const validRoles = ['ADMIN', 'SUPER_ADMIN', 'SUB_ADMIN', 'EMPLOYEE', 'PARTNER', 'HR'];
+    setEditHasInsurance(admin.has_insurance === true);
+    const validRoles = ['ADMIN', 'SUPER_ADMIN', 'SUB_ADMIN', 'EMPLOYEE', 'PARTNER', 'HR', 'SENIOR_HR'];
     let currentRole = String(admin.role || '').toUpperCase().trim();
     if (!validRoles.includes(currentRole)) {
       currentRole = 'ADMIN';
@@ -865,9 +885,9 @@ export default function SuperAdminDashboard() {
     if (!editForm.id) return;
     setSubmittingEdit(true);
     try {
-      const isOpHead = ['Operational Head', 'OPERATIONAL_HEAD', 'Backend', 'BACKEND', 'Administrative Operator', 'ADMINISTRATIVE OPERATOR', 'ADMINISTRATIVE_OPERATOR', 'Administrative Sales Executive', 'ADMINISTRATIVE SALES EXECUTIVE', 'ADMINISTRATIVE_SALES_EXECUTIVE', 'PAN Checker', 'PAN CHECKER', 'PAN_CHECKER', 'Remark Operator', 'REMARK OPERATOR', 'REMARK_OPERATOR', 'QD Operator', 'QD OPERATOR', 'QD_OPERATOR', 'KYC Operator', 'KYC OPERATOR', 'KYC_OPERATOR', 'Final Status Operator', 'FINAL STATUS OPERATOR', 'FINAL_STATUS_OPERATOR', 'Card Activation Operator', 'Card Activation', 'CARD_ACTIVATION', 'CARD ACTIVATION', 'CARD_ACTIVATION_OPERATOR', 'CARD ACTIVATION OPERATOR', 'Querable Operator', 'QUERABLE OPERATOR', 'QUERABLE_OPERATOR', 'Queryable Operator', 'QUERYABLE OPERATOR', 'QUERYABLE_OPERATOR', 'Physical Curable Operator', 'PHYSICAL CURABLE OPERATOR', 'PHYSICAL_CURABLE_OPERATOR', 'Digital Curable Operator', 'DIGITAL CURABLE OPERATOR', 'DIGITAL_CURABLE_OPERATOR', 'Email Curable Operator', 'EMAIL CURABLE OPERATOR', 'EMAIL_CURABLE_OPERATOR', 'Physical Curable', 'Digital Curable', 'Email Curable'].includes(editForm.designation);
-      if (isOpHead && editCategoryAssignments.length === 0) {
-        alert('Please select at least one category and bank pair for this user');
+      const isOpHead = editForm.role !== 'SENIOR_HR' && ['Operational Head', 'OPERATIONAL_HEAD', 'Backend', 'BACKEND', 'Administrative Operator', 'ADMINISTRATIVE OPERATOR', 'ADMINISTRATIVE_OPERATOR', 'Administrative Sales Executive', 'ADMINISTRATIVE SALES EXECUTIVE', 'ADMINISTRATIVE_SALES_EXECUTIVE', 'PAN Checker', 'PAN CHECKER', 'PAN_CHECKER', 'Remark Operator', 'REMARK OPERATOR', 'REMARK_OPERATOR', 'QD Operator', 'QD OPERATOR', 'QD_OPERATOR', 'KYC Operator', 'KYC OPERATOR', 'KYC_OPERATOR', 'Final Status Operator', 'FINAL STATUS OPERATOR', 'FINAL_STATUS_OPERATOR', 'Card Activation Operator', 'Card Activation', 'CARD_ACTIVATION', 'CARD ACTIVATION', 'CARD_ACTIVATION_OPERATOR', 'CARD ACTIVATION OPERATOR', 'Querable Operator', 'QUERABLE OPERATOR', 'QUERABLE_OPERATOR', 'Queryable Operator', 'QUERYABLE OPERATOR', 'QUERYABLE_OPERATOR', 'Physical Curable Operator', 'PHYSICAL CURABLE OPERATOR', 'PHYSICAL_CURABLE_OPERATOR', 'Digital Curable Operator', 'DIGITAL CURABLE OPERATOR', 'DIGITAL_CURABLE_OPERATOR', 'Email Curable Operator', 'EMAIL CURABLE OPERATOR', 'EMAIL_CURABLE_OPERATOR', 'Physical Curable', 'Digital Curable', 'Email Curable'].includes(editForm.designation);
+      if (isOpHead && editCategoryAssignments.length === 0 && !editHasInsurance) {
+        alert('Please select at least one category and bank pair, or Insurance access, for this user');
         setSubmittingEdit(false);
         return;
       }
@@ -880,6 +900,7 @@ export default function SuperAdminDashboard() {
         ...(editForm.role === 'HR' ? { branch_office: editForm.branch_office || '' } : {}),
         status: String(editForm.status || 'active').toLowerCase(),
         category_assignments: editCategoryAssignments,
+        ...(isOpHead ? { has_insurance: editHasInsurance } : {}),
         bank_ids: editCategoryAssignments.map(a => a.bank_id)
       };
       if (editForm.password) {
@@ -888,6 +909,7 @@ export default function SuperAdminDashboard() {
       const res = await api.put(`/superadmin/admins/${editForm.id}`, payload);
       if (res.data?.success) {
         alert('Admin record updated successfully!');
+        if (isOpHead) applySavedInsuranceAccess(editForm.id, editHasInsurance);
         setShowEditModal(false);
         fetchAdmins();
       }
@@ -939,7 +961,16 @@ export default function SuperAdminDashboard() {
     }
   };
 
+  // Shows a saved insurance access at once; the full list reload takes a few seconds
+  const applySavedInsuranceAccess = (adminId, hasInsurance) => {
+    setAdmins(prev => (Array.isArray(prev) ? prev : []).map(a => ((a._id || a.id) === adminId ? { ...a, has_insurance: hasInsurance } : a)));
+  };
+
+  const bankModalLoad = useRef({ id: 0, insuranceChanged: false });
+
   const handleOpenBankModal = async (admin) => {
+    const loadId = bankModalLoad.current.id + 1;
+    bankModalLoad.current = { id: loadId, insuranceChanged: false };
     setSelectedOpHead(admin);
     const assigned = admin.assigned_banks || [];
     const catAssignments = assigned.map(b => ({
@@ -947,6 +978,7 @@ export default function SuperAdminDashboard() {
       bank_id: b.id || b._id || b.bank_id
     }));
     setOpHeadCategoryAssignments(catAssignments);
+    setOpHeadHasInsurance(admin.has_insurance === true);
     setBankSearchQuery('');
     setBankModalOpen(true);
 
@@ -956,6 +988,11 @@ export default function SuperAdminDashboard() {
       setAllBanks(banksList);
 
       const assignedRes = await api.get(`/superadmin/admins/${admin._id || admin.id}/banks`);
+      if (bankModalLoad.current.id !== loadId) return; // opened again meanwhile
+      // The database decides, not the list row, unless the box was already clicked
+      if (typeof assignedRes.data?.has_insurance === 'boolean' && !bankModalLoad.current.insuranceChanged) {
+        setOpHeadHasInsurance(assignedRes.data.has_insurance);
+      }
       if (assignedRes.data && assignedRes.data.data) {
         const fetched = assignedRes.data.data.map(b => ({
           category: (b.category || (b.is_loc_eoc ? 'loc_eoc' : 'credit_card')).toLowerCase(),
@@ -1079,7 +1116,7 @@ export default function SuperAdminDashboard() {
     setFormSuccess('');
 
     // Validations
-    const isNoDesignation = ['HR', 'SUPER_ADMIN', 'SUB_ADMIN', 'PARTNER'].includes(form.role);
+    const isNoDesignation = ['HR', 'SENIOR_HR', 'SUPER_ADMIN', 'SUB_ADMIN', 'PARTNER'].includes(form.role);
     if (!form.fullName || !form.email || !form.mobile || !form.role || !form.password || !form.confirmPassword || (!isNoDesignation && !form.designation)) {
       return setFormErr('All fields marked with * are required');
     }
@@ -1092,9 +1129,9 @@ export default function SuperAdminDashboard() {
       return setFormErr('Password must be at least 8 characters long');
     }
 
-    const isOpHead = ['Operational Head', 'OPERATIONAL_HEAD', 'Backend', 'BACKEND', 'Administrative Operator', 'ADMINISTRATIVE OPERATOR', 'ADMINISTRATIVE_OPERATOR', 'Administrative Sales Executive', 'ADMINISTRATIVE SALES EXECUTIVE', 'ADMINISTRATIVE_SALES_EXECUTIVE', 'PAN Checker', 'PAN CHECKER', 'PAN_CHECKER', 'Remark Operator', 'REMARK OPERATOR', 'REMARK_OPERATOR', 'QD Operator', 'QD OPERATOR', 'QD_OPERATOR', 'KYC Operator', 'KYC OPERATOR', 'KYC_OPERATOR', 'Final Status Operator', 'FINAL STATUS OPERATOR', 'FINAL_STATUS_OPERATOR', 'Card Activation Operator', 'Card Activation', 'CARD_ACTIVATION', 'CARD ACTIVATION', 'CARD_ACTIVATION_OPERATOR', 'CARD ACTIVATION OPERATOR', 'Querable Operator', 'QUERABLE OPERATOR', 'QUERABLE_OPERATOR', 'Queryable Operator', 'QUERYABLE OPERATOR', 'QUERYABLE_OPERATOR', 'Physical Curable Operator', 'PHYSICAL CURABLE OPERATOR', 'PHYSICAL_CURABLE_OPERATOR', 'Digital Curable Operator', 'DIGITAL CURABLE OPERATOR', 'DIGITAL_CURABLE_OPERATOR', 'Email Curable Operator', 'EMAIL CURABLE OPERATOR', 'EMAIL_CURABLE_OPERATOR', 'Physical Curable', 'Digital Curable', 'Email Curable'].includes(form.designation);
-    if (isOpHead && createCategoryAssignments.length === 0) {
-      return setFormErr('At least one category and bank pair must be selected.');
+    const isOpHead = form.role !== 'SENIOR_HR' && ['Operational Head', 'OPERATIONAL_HEAD', 'Backend', 'BACKEND', 'Administrative Operator', 'ADMINISTRATIVE OPERATOR', 'ADMINISTRATIVE_OPERATOR', 'Administrative Sales Executive', 'ADMINISTRATIVE SALES EXECUTIVE', 'ADMINISTRATIVE_SALES_EXECUTIVE', 'PAN Checker', 'PAN CHECKER', 'PAN_CHECKER', 'Remark Operator', 'REMARK OPERATOR', 'REMARK_OPERATOR', 'QD Operator', 'QD OPERATOR', 'QD_OPERATOR', 'KYC Operator', 'KYC OPERATOR', 'KYC_OPERATOR', 'Final Status Operator', 'FINAL STATUS OPERATOR', 'FINAL_STATUS_OPERATOR', 'Card Activation Operator', 'Card Activation', 'CARD_ACTIVATION', 'CARD ACTIVATION', 'CARD_ACTIVATION_OPERATOR', 'CARD ACTIVATION OPERATOR', 'Querable Operator', 'QUERABLE OPERATOR', 'QUERABLE_OPERATOR', 'Queryable Operator', 'QUERYABLE OPERATOR', 'QUERYABLE_OPERATOR', 'Physical Curable Operator', 'PHYSICAL CURABLE OPERATOR', 'PHYSICAL_CURABLE_OPERATOR', 'Digital Curable Operator', 'DIGITAL CURABLE OPERATOR', 'DIGITAL_CURABLE_OPERATOR', 'Email Curable Operator', 'EMAIL CURABLE OPERATOR', 'EMAIL_CURABLE_OPERATOR', 'Physical Curable', 'Digital Curable', 'Email Curable'].includes(form.designation);
+    if (isOpHead && createCategoryAssignments.length === 0 && !createHasInsurance) {
+      return setFormErr('At least one category and bank pair, or Insurance access, must be selected.');
     }
 
     setFormLoading(true);
@@ -1102,6 +1139,7 @@ export default function SuperAdminDashboard() {
       const payload = {
         ...form,
         category_assignments: createCategoryAssignments,
+        has_insurance: Boolean(isOpHead && !isNoDesignation && createHasInsurance),
         bank_ids: createCategoryAssignments.map(a => a.bank_id)
       };
       const res = await api.post('/superadmin/create-admin', payload);
@@ -1118,6 +1156,7 @@ export default function SuperAdminDashboard() {
           branch_office: ''
         });
         setCreateCategoryAssignments([]);
+        setCreateHasInsurance(false);
         fetchAdmins(); // Refresh
         setTimeout(() => setShowCreateModal(false), 1500);
       }
@@ -1485,7 +1524,7 @@ export default function SuperAdminDashboard() {
     const r = String(admin.role || '').toUpperCase();
     const desig = String(admin.designation || '').toLowerCase();
     
-    const isAdminRoleOrDesig = ['ADMIN', 'SUPER_ADMIN', 'SUB_ADMIN', 'KYC_OPERATOR', 'HR'].includes(r) ||
+    const isAdminRoleOrDesig = ['ADMIN', 'SUPER_ADMIN', 'SUB_ADMIN', 'KYC_OPERATOR', 'HR', 'SENIOR_HR'].includes(r) ||
       ['operational head', 'backend', 'administrative operator', 'administrative sales executive', 'pan checker', 'remark operator', 'qd operator', 'kyc operator', 'final status operator', 'querable operator', 'physical curable', 'digital curable', 'email curable', 'curable operator'].some(d => desig.includes(d));
     
     if (!isAdminRoleOrDesig && r === 'EMPLOYEE') return false;
@@ -1748,6 +1787,9 @@ export default function SuperAdminDashboard() {
                       </td>
 
                       <td style={{ padding: "16px 24px" }}>
+                        {String(admin.role || '').toUpperCase() === 'SENIOR_HR' ? (
+                          <span style={{ fontSize: "12px", color: "#6B7280" }}>Not applicable</span>
+                        ) : (
                         <button
                           onClick={() => handleOpenBankModal(admin)}
                           style={{
@@ -1766,6 +1808,7 @@ export default function SuperAdminDashboard() {
                         >
                           <Building2 size={13} /> {admin.assigned_banks?.length ? `${admin.assigned_banks.length} Banks` : 'Assign Banks'}
                         </button>
+                        )}
                         {admin.assigned_banks?.length > 0 && (() => {
                           const bankList = admin.assigned_banks;
                           const adminKey = admin._id || admin.id;
@@ -2156,7 +2199,13 @@ export default function SuperAdminDashboard() {
                   <option value="EMPLOYEE">Employee</option>
                   <option value="PARTNER">Partner</option>
                   <option value="HR">HR</option>
+                  <option value="SENIOR_HR">Senior HR</option>
                 </select>
+                {form.role === 'SENIOR_HR' && (
+                  <p style={{ margin: "6px 0 0", fontSize: "12px", color: "#6B7280" }}>
+                    Opens the Senior HR Command Center only, for all branches. No bank or designation is needed.
+                  </p>
+                )}
               </div>
 
               {/* Password */}
@@ -2213,7 +2262,7 @@ export default function SuperAdminDashboard() {
               )}
 
               {/* Designation */}
-              {!['HR', 'SUPER_ADMIN', 'SUB_ADMIN', 'PARTNER'].includes(form.role) && (
+              {!['HR', 'SENIOR_HR', 'SUPER_ADMIN', 'SUB_ADMIN', 'PARTNER'].includes(form.role) && (
               <div>
                 <label style={{ display: "block", fontSize: "13px", fontWeight: 600, color: "#374151", marginBottom: "6px" }}>Designation *</label>
                 <select
@@ -2258,13 +2307,15 @@ export default function SuperAdminDashboard() {
               )}
 
               {/* Category-Wise Bank Assignment Section */}
-              {!['HR', 'SUPER_ADMIN', 'SUB_ADMIN', 'PARTNER'].includes(form.role) && (['Operational Head', 'OPERATIONAL_HEAD', 'Backend', 'BACKEND', 'Administrative Operator', 'ADMINISTRATIVE OPERATOR', 'ADMINISTRATIVE_OPERATOR', 'Administrative Sales Executive', 'ADMINISTRATIVE SALES EXECUTIVE', 'ADMINISTRATIVE_SALES_EXECUTIVE', 'PAN Checker', 'PAN CHECKER', 'PAN_CHECKER', 'Remark Operator', 'REMARK OPERATOR', 'REMARK_OPERATOR', 'QD Operator', 'QD OPERATOR', 'QD_OPERATOR', 'KYC Operator', 'KYC OPERATOR', 'KYC_OPERATOR', 'Final Status Operator', 'FINAL STATUS OPERATOR', 'FINAL_STATUS_OPERATOR', 'Card Activation Operator', 'Card Activation', 'CARD_ACTIVATION', 'CARD ACTIVATION', 'CARD_ACTIVATION_OPERATOR', 'CARD ACTIVATION OPERATOR', 'Querable Operator', 'QUERABLE OPERATOR', 'QUERABLE_OPERATOR', 'Queryable Operator', 'QUERYABLE OPERATOR', 'QUERYABLE_OPERATOR', 'Physical Curable Operator', 'PHYSICAL CURABLE OPERATOR', 'PHYSICAL_CURABLE_OPERATOR', 'Digital Curable Operator', 'DIGITAL CURABLE OPERATOR', 'DIGITAL_CURABLE_OPERATOR', 'Email Curable Operator', 'EMAIL CURABLE OPERATOR', 'EMAIL_CURABLE_OPERATOR', 'Physical Curable', 'Digital Curable', 'Email Curable'].includes(form.designation)) && (
+              {!['HR', 'SENIOR_HR', 'SUPER_ADMIN', 'SUB_ADMIN', 'PARTNER'].includes(form.role) && (['Operational Head', 'OPERATIONAL_HEAD', 'Backend', 'BACKEND', 'Administrative Operator', 'ADMINISTRATIVE OPERATOR', 'ADMINISTRATIVE_OPERATOR', 'Administrative Sales Executive', 'ADMINISTRATIVE SALES EXECUTIVE', 'ADMINISTRATIVE_SALES_EXECUTIVE', 'PAN Checker', 'PAN CHECKER', 'PAN_CHECKER', 'Remark Operator', 'REMARK OPERATOR', 'REMARK_OPERATOR', 'QD Operator', 'QD OPERATOR', 'QD_OPERATOR', 'KYC Operator', 'KYC OPERATOR', 'KYC_OPERATOR', 'Final Status Operator', 'FINAL STATUS OPERATOR', 'FINAL_STATUS_OPERATOR', 'Card Activation Operator', 'Card Activation', 'CARD_ACTIVATION', 'CARD ACTIVATION', 'CARD_ACTIVATION_OPERATOR', 'CARD ACTIVATION OPERATOR', 'Querable Operator', 'QUERABLE OPERATOR', 'QUERABLE_OPERATOR', 'Queryable Operator', 'QUERYABLE OPERATOR', 'QUERYABLE_OPERATOR', 'Physical Curable Operator', 'PHYSICAL CURABLE OPERATOR', 'PHYSICAL_CURABLE_OPERATOR', 'Digital Curable Operator', 'DIGITAL CURABLE OPERATOR', 'DIGITAL_CURABLE_OPERATOR', 'Email Curable Operator', 'EMAIL CURABLE OPERATOR', 'EMAIL_CURABLE_OPERATOR', 'Physical Curable', 'Digital Curable', 'Email Curable'].includes(form.designation)) && (
                 <div style={{ gridColumn: "span 2" }}>
                   <CategoryWiseBankSelector
                     allBanks={allBanks}
                     categoryAssignments={createCategoryAssignments}
                     onChange={setCreateCategoryAssignments}
+                    allowEmpty={createHasInsurance}
                   />
+                  <InsuranceAccessToggle checked={createHasInsurance} onChange={setCreateHasInsurance} hasBanks={createCategoryAssignments.length > 0} />
                 </div>
               )}
             </div>
@@ -2366,7 +2417,12 @@ export default function SuperAdminDashboard() {
                   <label style={{ display: "block", fontSize: "13px", fontWeight: 600, color: "#374151", marginBottom: "6px" }}>Role *</label>
                   <select
                     value={editForm.role}
-                    onChange={e => setEditForm({ ...editForm, role: e.target.value })}
+                    onChange={e => {
+                      const role = e.target.value;
+                      // The fixed Senior HR designation does not carry over to another role
+                      const leavingSeniorHr = editForm.role === 'SENIOR_HR' && role !== 'SENIOR_HR' && editForm.designation === 'Senior HR Manager';
+                      setEditForm({ ...editForm, role, ...(leavingSeniorHr ? { designation: '' } : {}) });
+                    }}
                     style={{ width: "100%", padding: "10px 12px", border: "1px solid #D1D5DB", borderRadius: "8px", fontSize: "14px", outline: "none", boxSizing: "border-box", background: "#FFFFFF" }}
                     required
                   >
@@ -2376,7 +2432,14 @@ export default function SuperAdminDashboard() {
                     <option value="EMPLOYEE">Employee</option>
                     <option value="PARTNER">Partner</option>
                     <option value="HR">HR</option>
+                    <option value="SENIOR_HR">Senior HR</option>
                   </select>
+                  {editForm.role === 'SENIOR_HR' && String(editingAdmin?.role || '').toUpperCase() !== 'SENIOR_HR' && (
+                    <p style={{ margin: "6px 0 0", fontSize: "12px", color: "#B45309" }}>
+                      Saving removes this person's current role, bank and insurance access.
+                      {String(editingAdmin?.role || '').toUpperCase() === 'HR' && ' New candidates can no longer be assigned to them.'}
+                    </p>
+                  )}
                 </div>
 
                 {/* Branch Office (for HR Role) */}
@@ -2398,7 +2461,8 @@ export default function SuperAdminDashboard() {
                 </div>
               )}
 
-              {/* Designation */}
+              {/* Designation (fixed for Senior HR) */}
+                {editForm.role !== 'SENIOR_HR' && (
                 <div>
                   <label style={{ display: "block", fontSize: "13px", fontWeight: 600, color: "#374151", marginBottom: "6px" }}>Designation *</label>
                   <select
@@ -2441,6 +2505,7 @@ export default function SuperAdminDashboard() {
                     )}
                   </select>
                 </div>
+                )}
 
                 {/* Branch Office (for HR Role) */}
                 {editForm.role === 'HR' && (
@@ -2487,13 +2552,15 @@ export default function SuperAdminDashboard() {
                 </div>
 
                 {/* Bank Assignments (Category-Wise Access Control) */}
-                {(['Operational Head', 'OPERATIONAL_HEAD', 'Backend', 'BACKEND', 'Administrative Operator', 'ADMINISTRATIVE OPERATOR', 'ADMINISTRATIVE_OPERATOR', 'Administrative Sales Executive', 'ADMINISTRATIVE SALES EXECUTIVE', 'ADMINISTRATIVE_SALES_EXECUTIVE', 'PAN Checker', 'PAN CHECKER', 'PAN_CHECKER', 'Remark Operator', 'REMARK OPERATOR', 'REMARK_OPERATOR', 'QD Operator', 'QD OPERATOR', 'QD_OPERATOR', 'KYC Operator', 'KYC OPERATOR', 'KYC_OPERATOR', 'Final Status Operator', 'FINAL STATUS OPERATOR', 'FINAL_STATUS_OPERATOR', 'Card Activation Operator', 'Card Activation', 'CARD_ACTIVATION', 'CARD ACTIVATION', 'CARD_ACTIVATION_OPERATOR', 'CARD ACTIVATION OPERATOR', 'Querable Operator', 'QUERABLE OPERATOR', 'QUERABLE_OPERATOR', 'Queryable Operator', 'QUERYABLE OPERATOR', 'QUERYABLE_OPERATOR', 'Physical Curable Operator', 'PHYSICAL CURABLE OPERATOR', 'PHYSICAL_CURABLE_OPERATOR', 'Digital Curable Operator', 'DIGITAL CURABLE OPERATOR', 'DIGITAL_CURABLE_OPERATOR', 'Email Curable Operator', 'EMAIL CURABLE OPERATOR', 'EMAIL_CURABLE_OPERATOR', 'Physical Curable', 'Digital Curable', 'Email Curable'].includes(editForm.designation)) && (
+                {editForm.role !== 'SENIOR_HR' && (['Operational Head', 'OPERATIONAL_HEAD', 'Backend', 'BACKEND', 'Administrative Operator', 'ADMINISTRATIVE OPERATOR', 'ADMINISTRATIVE_OPERATOR', 'Administrative Sales Executive', 'ADMINISTRATIVE SALES EXECUTIVE', 'ADMINISTRATIVE_SALES_EXECUTIVE', 'PAN Checker', 'PAN CHECKER', 'PAN_CHECKER', 'Remark Operator', 'REMARK OPERATOR', 'REMARK_OPERATOR', 'QD Operator', 'QD OPERATOR', 'QD_OPERATOR', 'KYC Operator', 'KYC OPERATOR', 'KYC_OPERATOR', 'Final Status Operator', 'FINAL STATUS OPERATOR', 'FINAL_STATUS_OPERATOR', 'Card Activation Operator', 'Card Activation', 'CARD_ACTIVATION', 'CARD ACTIVATION', 'CARD_ACTIVATION_OPERATOR', 'CARD ACTIVATION OPERATOR', 'Querable Operator', 'QUERABLE OPERATOR', 'QUERABLE_OPERATOR', 'Queryable Operator', 'QUERYABLE OPERATOR', 'QUERYABLE_OPERATOR', 'Physical Curable Operator', 'PHYSICAL CURABLE OPERATOR', 'PHYSICAL_CURABLE_OPERATOR', 'Digital Curable Operator', 'DIGITAL CURABLE OPERATOR', 'DIGITAL_CURABLE_OPERATOR', 'Email Curable Operator', 'EMAIL CURABLE OPERATOR', 'EMAIL_CURABLE_OPERATOR', 'Physical Curable', 'Digital Curable', 'Email Curable'].includes(editForm.designation)) && (
                   <div style={{ gridColumn: "span 2" }}>
                     <CategoryWiseBankSelector
                       allBanks={allBanks}
                       categoryAssignments={editCategoryAssignments}
                       onChange={setEditCategoryAssignments}
+                      allowEmpty={editHasInsurance}
                     />
+                    <InsuranceAccessToggle checked={editHasInsurance} onChange={setEditHasInsurance} hasBanks={editCategoryAssignments.length > 0} />
                   </div>
                 )}
               </div>
@@ -2545,7 +2612,9 @@ export default function SuperAdminDashboard() {
               allBanks={allBanks}
               categoryAssignments={opHeadCategoryAssignments}
               onChange={setOpHeadCategoryAssignments}
+              allowEmpty={opHeadHasInsurance}
             />
+            <InsuranceAccessToggle checked={opHeadHasInsurance} onChange={(checked) => { bankModalLoad.current.insuranceChanged = true; setOpHeadHasInsurance(checked); }} hasBanks={opHeadCategoryAssignments.length > 0} />
 
             <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", marginTop: "20px", paddingTop: "14px", borderTop: "1px solid #F3F4F6" }}>
               <button
@@ -2559,12 +2628,16 @@ export default function SuperAdminDashboard() {
                 type="button"
                 onClick={async () => {
                   if (!selectedOpHead) return;
+                  const adminId = selectedOpHead._id || selectedOpHead.id;
                   try {
-                    await api.put(`/superadmin/admins/${selectedOpHead._id || selectedOpHead.id}/banks`, {
+                    await api.put(`/superadmin/admins/${adminId}/banks`, {
                       category_assignments: opHeadCategoryAssignments,
+                      has_insurance: opHeadHasInsurance,
                       bank_ids: opHeadCategoryAssignments.map(a => a.bank_id)
                     });
+                    applySavedInsuranceAccess(adminId, opHeadHasInsurance);
                     setBankModalOpen(false);
+                    setActionToast({ type: 'success', message: 'Category access saved.' });
                     fetchAdmins();
                   } catch (err) {
                     alert(err.response?.data?.message || 'Failed to update bank assignments');

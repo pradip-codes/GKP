@@ -123,7 +123,9 @@ const getCustomersReport = async (partnerId, filters) => {
       c.pan_number, c.dob, c.monthly_income, c.employment_type, c.company_name, c.created_at,
       COUNT(a.id) as total_applications,
       COUNT(a.id) FILTER (WHERE a.status::text = 'approved') as approved_cards,
-      COALESCE(SUM(a.commission_amount) FILTER (WHERE a.status::text = 'approved'), 0) as total_commission
+      COALESCE(SUM(a.commission_amount) FILTER (WHERE a.status::text = 'approved'), 0) as total_commission,
+      -- insurance is all this customer applied for: exports mask the contact details
+      COALESCE(BOOL_AND(a.product_id IN (SELECT id FROM products WHERE LOWER(category::text) LIKE '%insurance%')) FILTER (WHERE a.id IS NOT NULL), FALSE) as is_insurance
     FROM customers c
     LEFT JOIN applications a ON a.customer_id = c.id
     ${where}

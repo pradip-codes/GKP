@@ -12,6 +12,7 @@ const reportCtrl = require('../reports/controller.js');
 const workingHoursCtrl = require('./workingHours.controller.js');
 const accountCtrl = require('./accountStatus.controller.js');
 const { upload } = require('../../services/aws/s3.service.js');
+const { productUpload } = require('../products/brochure.service.js');
 const candidateAssessmentCtrl = require('./candidateAssessment.controller.js');
 
 // Require authentication and super_admin authorization globally for this router
@@ -121,10 +122,10 @@ router.post('/notification/broadcast', notifCtrl.broadcastNotification);
 router.get('/notification/reports', notifCtrl.getNotificationReports);
 
 // Product Management System (Task 7)
-router.post('/products', upload.single('image'), productCtrl.createProduct);
+router.post('/products', productUpload, productCtrl.createProduct);
 router.put('/products/status', productCtrl.updateStatus);
 router.put('/products/featured', productCtrl.updateFeatured);
-router.put('/products/:id', upload.single('image'), productCtrl.updateProduct);
+router.put('/products/:id', productUpload, productCtrl.updateProduct);
 router.delete('/products/:id', productCtrl.deleteProduct);
 
 // CRM Bulk Export

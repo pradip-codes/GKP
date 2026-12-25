@@ -10,6 +10,19 @@ const cache = require('../../services/cache.service');
 const { provisionStaffEmployeeRecord } = require('../../services/staffEmployeeProvision.service');
 const isUuid = (str) => typeof str === 'string' && /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(str.trim());
 
+// Senior HR has one fixed designation: designations grant operator access, so it is never taken from the form.
+const SENIOR_HR_DESIGNATION = 'Senior HR Manager';
+const SENIOR_HR_DEPARTMENT = 'Human Resources';
+
+const isSubAdminRequest = (req) => req.user?.is_sub_admin === true ||
+  String(req.user?.actual_role || '').toUpperCase() === 'SUB_ADMIN';
+
+/** Request body with bank, LOC/EOC and insurance access removed. */
+const withoutOperatorAccess = (body) => {
+  const { bank_id, bank_ids, bankIds, assignments, categoryAssignments, hasLocEoc, ...rest } = body || {};
+  return { ...rest, category_assignments: [], has_loc_eoc: false, has_insurance: false };
+};
+
 const resolveBankId = async (bId, client = null) => {
   if (!bId) return null;
   const str = String(bId).trim();
@@ -194,11 +207,16 @@ const createAdmin = async (req, res, next) => {
     role = role || 'ADMIN';
     department = department || 'Operations';
 
-    logger.info("CREATE ADMIN REQUEST:", req.body);
-    logger.info("ROLE:", role);
+    // Never log req.body here: it holds the new account's password
+    logger.info('Create staff account requested', { role, requested_by: req.user?.id });
 
     const normRole = String(role).trim().toUpperCase();
-    const isNoDesignationRole = ['HR', 'SUPER_ADMIN', 'SUPER ADMIN', 'SUB_ADMIN', 'PARTNER'].includes(normRole);
+    const isNoDesignationRole = ['HR', 'SENIOR_HR', 'SUPER_ADMIN', 'SUPER ADMIN', 'SUB_ADMIN', 'PARTNER'].includes(normRole);
+    if (normRole === 'SENIOR_HR') {
+      designation = SENIOR_HR_DESIGNATION;
+      department = SENIOR_HR_DEPARTMENT;
+      req.body = withoutOperatorAccess(req.body);
+    }
 
     if (!fullName || !email || !mobile || !password || !confirmPassword || (!isNoDesignationRole && !designation)) {
       logger.info("FAILED: Missing required fields");
@@ -209,8 +227,8 @@ const createAdmin = async (req, res, next) => {
       role = 'KYC_OPERATOR';
     }
 
-    if (!['ADMIN', 'EMPLOYEE', 'HR', 'KYC_OPERATOR', 'SUPER_ADMIN', 'SUB_ADMIN', 'PARTNER'].includes(normRole)) {
-      return error(res, 'Role must be either ADMIN, SUPER_ADMIN, SUB_ADMIN, HR, PARTNER, EMPLOYEE, or KYC_OPERATOR', 400);
+    if (!['ADMIN', 'EMPLOYEE', 'HR', 'SENIOR_HR', 'KYC_OPERATOR', 'SUPER_ADMIN', 'SUB_ADMIN', 'PARTNER'].includes(normRole)) {
+      return error(res, 'Role must be either ADMIN, SUPER_ADMIN, SUB_ADMIN, HR, SENIOR_HR, PARTNER, EMPLOYEE, or KYC_OPERATOR', 400);
     }
 
     // RBAC: Sub Admin may manage SUB_ADMIN accounts but can never create or
@@ -219,6 +237,10 @@ const createAdmin = async (req, res, next) => {
       String(req.user?.actual_role || '').toUpperCase() === 'SUB_ADMIN';
     if (creatorIsSubAdmin && normRole === 'SUPER_ADMIN') {
       return error(res, 'Sub Admin is not allowed to create or assign the Super Admin role', 403);
+    }
+    // Senior HR can export payroll and attendance, which a Sub Admin cannot
+    if (creatorIsSubAdmin && normRole === 'SENIOR_HR') {
+      return error(res, 'Only Super Admin can create a Senior HR account', 403);
     }
 
     if (password !== confirmPassword) {
@@ -244,18 +266,19 @@ const createAdmin = async (req, res, next) => {
     const bankIds = Array.isArray(req.body.bank_ids) ? req.body.bank_ids : (req.body.bank_id ? [req.body.bank_id] : []);
     const desigUpper = String(designation || '').toUpperCase();
     const isOpHead = !isNoDesignationRole && ['OPERATIONAL_HEAD', 'OPERATIONAL HEAD', 'BACKEND', 'BACKEND OPERATION', 'BACKEND_OPERATION', 'ADMINISTRATIVE_OPERATOR', 'ADMINISTRATIVE OPERATOR', 'ADMINISTRATIVE_SALES_EXECUTIVE', 'ADMINISTRATIVE SALES EXECUTIVE', 'PAN_CHECKER', 'PAN CHECKER', 'REMARK_OPERATOR', 'REMARK OPERATOR', 'QD_OPERATOR', 'QD OPERATOR', 'FINAL_STATUS_OPERATOR', 'FINAL STATUS OPERATOR', 'CARD_ACTIVATION', 'CARD ACTIVATION', 'CARD_ACTIVATION_OPERATOR', 'CARD ACTIVATION OPERATOR', 'QUERABLE_OPERATOR', 'QUERABLE OPERATOR', 'QUERYABLE_OPERATOR', 'QUERYABLE OPERATOR', 'PHYSICAL_CURABLE', 'PHYSICAL CURABLE', 'DIGITAL_CURABLE', 'DIGITAL CURABLE', 'EMAIL_CURABLE', 'EMAIL CURABLE', 'PHYSICAL_CURABLE_OPERATOR', 'PHYSICAL CURABLE OPERATOR', 'DIGITAL_CURABLE_OPERATOR', 'DIGITAL CURABLE OPERATOR', 'EMAIL_CURABLE_OPERATOR', 'EMAIL CURABLE OPERATOR'].includes(desigUpper);
-    if (isOpHead && bankIds.length === 0) {
+    if (isOpHead && bankIds.length === 0 && req.body.has_insurance !== true) {
       return error(res, 'At least one assigned bank is required for Operational Head, Administrative Operator, Administrative Sales Executive, PAN Checker, Remark Operator, QD Operator, Final Status Operator, Card Activation Operator, Querable Operator, or Curable Operator designation', 400);
     }
 
     let uniqueEmployeeId = req.body.employeeId || req.body.employee_id || '';
-    if (normRole === 'HR') {
-      // HR accounts get employee_id in YOH-HR#### format
-      if (!/^YOH-HR\d{4}$/.test(uniqueEmployeeId)) {
+    if (normRole === 'HR' || normRole === 'SENIOR_HR') {
+      // HR accounts get employee_id in YOH-HR#### format, Senior HR in YOH-SHR####
+      const idPrefix = normRole === 'HR' ? 'YOH-HR' : 'YOH-SHR';
+      if (!new RegExp(`^${idPrefix}\\d{4}$`).test(uniqueEmployeeId)) {
         let isUnique = false;
         while (!isUnique) {
           const num = String(Math.floor(1000 + Math.random() * 9000));
-          uniqueEmployeeId = `YOH-HR${num}`;
+          uniqueEmployeeId = `${idPrefix}${num}`;
           const { rows: [existingEmployee] } = await query(`SELECT id FROM users WHERE employee_id = $1`, [uniqueEmployeeId]);
           if (!existingEmployee) isUnique = true;
         }
@@ -367,10 +390,11 @@ const createAdmin = async (req, res, next) => {
     // Safety net: guarantee an ACTIVE employees record for staff roles so they
     // appear in Employee Attendance / Manual Mark and cannot bypass the gate.
     // Idempotent — skips when a record already exists for this user.
-    if (['ADMIN', 'HR'].includes(normRole)) {
+    if (['ADMIN', 'HR', 'SENIOR_HR'].includes(normRole)) {
       await provisionStaffEmployeeRecord({
         userId: dbUser.id,
         role: normRole,
+        ...(normRole === 'SENIOR_HR' ? { employeeCode: uniqueEmployeeId } : {}),
         fullName,
         email,
         mobile: formattedMobile,
@@ -433,7 +457,11 @@ const createAdmin = async (req, res, next) => {
     if (hasLocEocInput) {
       await query(`UPDATE users SET has_loc_eoc = TRUE WHERE id = $1`, [dbUser.id]);
     }
-    await logAction(req, 'CREATE_USER', dbUser.id, { email, role: dbUser.role, bankIds, assignmentPairs });
+    // Bank-independent access to insurance applications
+    if (req.body.has_insurance === true) {
+      await query(`UPDATE users SET has_insurance = TRUE WHERE id = $1`, [dbUser.id]);
+    }
+    await logAction(req, 'CREATE_USER', dbUser.id, { email, role: dbUser.role, bankIds, assignmentPairs, has_insurance: req.body.has_insurance === true });
 
     return created(res, {
       userId: dbUser.id,
@@ -449,7 +477,7 @@ const createAdmin = async (req, res, next) => {
 const listAdmins = async (req, res, next) => {
   try {
     const roleFilter = req.query.role ? String(req.query.role).trim().toUpperCase() : null;
-    let whereClause = `WHERE role::text IN ('ADMIN', 'SUPER_ADMIN', 'SUB_ADMIN', 'KYC_OPERATOR', 'HR') OR designation IN ('Operational Head', 'Administrative Operator', 'Administrative Sales Executive', 'PAN Checker', 'Remark Operator', 'QD Operator', 'KYC Operator', 'Final Status Operator', 'Card Activation Operator', 'Querable Operator', 'Queryable Operator', 'Physical Curable Operator', 'Digital Curable Operator', 'Email Curable Operator', 'Physical Curable', 'Digital Curable', 'Email Curable', 'Backend', 'Super Admin')`;
+    let whereClause = `WHERE role::text IN ('ADMIN', 'SUPER_ADMIN', 'SUB_ADMIN', 'KYC_OPERATOR', 'HR', 'SENIOR_HR') OR designation IN ('Operational Head', 'Administrative Operator', 'Administrative Sales Executive', 'PAN Checker', 'Remark Operator', 'QD Operator', 'KYC Operator', 'Final Status Operator', 'Card Activation Operator', 'Querable Operator', 'Queryable Operator', 'Physical Curable Operator', 'Digital Curable Operator', 'Email Curable Operator', 'Physical Curable', 'Digital Curable', 'Email Curable', 'Backend', 'Super Admin')`;
     const params = [];
     if (roleFilter && roleFilter !== 'ALL' && roleFilter !== 'ADMIN') {
       whereClause = `WHERE role::text = $1`;
@@ -486,6 +514,7 @@ const listAdmins = async (req, res, next) => {
         scheduled_by,
         scheduled_reason,
         COALESCE((to_jsonb(users)->>'has_loc_eoc')::boolean, FALSE) as has_loc_eoc,
+        COALESCE((to_jsonb(users)->>'has_insurance')::boolean, FALSE) as has_insurance,
         created_by as "createdBy", 
         created_at as "createdAt"
       FROM users 
@@ -597,6 +626,18 @@ const updateAdmin = async (req, res, next) => {
       if (role !== undefined && String(role).trim().toUpperCase() === 'SUPER_ADMIN') {
         return error(res, 'Sub Admin is not allowed to assign the Super Admin role', 403);
       }
+    }
+
+    const currentRoleName = String(existing.role || '').toUpperCase();
+    const targetRoleName = role !== undefined && role.trim() ? role.trim().toUpperCase() : currentRoleName;
+    const willBeSeniorHr = targetRoleName === 'SENIOR_HR';
+    // Covers password resets too: otherwise a Sub Admin could sign in as Senior HR
+    if (isSubAdminRequest(req) && (willBeSeniorHr || currentRoleName === 'SENIOR_HR')) {
+      return error(res, 'Only Super Admin can edit or assign a Senior HR account', 403);
+    }
+    if (willBeSeniorHr) {
+      designation = SENIOR_HR_DESIGNATION;
+      req.body = withoutOperatorAccess(req.body);
     }
 
     await ensureAdminSchemaOnce();
@@ -717,8 +758,23 @@ const updateAdmin = async (req, res, next) => {
         `, [existing.id, existing.employee_id || `HR-${Date.now()}`, fullNameVal, emailVal, mobileVal, designationVal, normBranchUpdate !== undefined ? normBranchUpdate : null]).catch(() => {});
       }
     }
+    if (willBeSeniorHr) {
+      // The employee record lets the panel recognise (and block) actions on the person's own attendance and payroll
+      await query(`UPDATE users SET department = $1 WHERE id = $2`, [SENIOR_HR_DEPARTMENT, existing.id]);
+      await provisionStaffEmployeeRecord({
+        userId: existing.id, role: 'SENIOR_HR', designation: SENIOR_HR_DESIGNATION, department: SENIOR_HR_DEPARTMENT
+      });
+      await query(
+        `UPDATE employees SET designation = $1, department = $2, updated_at = NOW() WHERE user_id = $3`,
+        [SENIOR_HR_DESIGNATION, SENIOR_HR_DEPARTMENT, existing.id]
+      );
+    }
     if (normBranchUpdate !== undefined && ((normRole || existing.role || '').toUpperCase() === 'HR')) {
       await query(`UPDATE hr_profiles SET branch_office = $1 WHERE user_id = $2`, [normBranchUpdate, existing.id]).catch(() => {});
+    }
+
+    if (typeof req.body.has_insurance === 'boolean') {
+      await query(`UPDATE users SET has_insurance = $1 WHERE id = $2`, [req.body.has_insurance, existing.id]);
     }
 
     // Handle bank assignments
@@ -803,7 +859,7 @@ const updateAdmin = async (req, res, next) => {
       }
     }
 
-    await logAction(req, 'UPDATE_USER', existing.id, { email, designation, role, assignmentPairs }).catch(() => {});
+    await logAction(req, 'UPDATE_USER', existing.id, { email, designation, role, assignmentPairs, has_insurance: req.body.has_insurance }).catch(() => {});
 
     return success(res, { id: existing.id }, 'Administrator updated successfully.');
   } catch (err) {
@@ -824,7 +880,7 @@ const updateAdmin = async (req, res, next) => {
 const getAdminBanks = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const { rows: [userRec] } = await query(`SELECT COALESCE(has_loc_eoc, FALSE) as has_loc_eoc FROM users WHERE id::text = $1`, [id]);
+    const { rows: [userRec] } = await query(`SELECT COALESCE((to_jsonb(users)->>'has_insurance')::boolean, FALSE) as has_insurance FROM users WHERE id::text = $1`, [id]);
     let rows = [];
     try {
       const resBanks = await query(`
@@ -848,7 +904,10 @@ const getAdminBanks = async (req, res, next) => {
       category: b.category || 'credit_card',
       is_loc_eoc: b.category === 'loc_eoc' || (b.short_code || '').toUpperCase() === 'LOC_EOC' || /loc[\s/_]*eoc|loan\s+on\s+card/i.test(b.name || '')
     }));
-    return success(res, mapped);
+    // data stays the plain bank list (also read by the mobile app); insurance access has no bank
+    return res.status(200).json({
+      success: true, message: 'Success', data: mapped, has_insurance: userRec?.has_insurance === true, timestamp: new Date().toISOString()
+    });
   } catch (err) {
     next(err);
   }
@@ -934,15 +993,23 @@ const updateAdminBanks = async (req, res, next) => {
     const hasLocEoc = assignmentPairs.some(pair => normalizeAssignmentCategory(pair.category) === 'loc_eoc');
     await safeTxQuery(client, `UPDATE users SET has_loc_eoc = $1 WHERE id = $2`, [hasLocEoc, userRec.id]);
 
+    if (typeof req.body.has_insurance === 'boolean') {
+      const { rows: [saved] } = await client.query(`UPDATE users SET has_insurance = $1 WHERE id = $2 RETURNING has_insurance`, [req.body.has_insurance, userRec.id]);
+      if (saved?.has_insurance !== req.body.has_insurance) throw new Error('Insurance access could not be saved');
+    }
+
     logger.info('[BANK ASSIGNMENT] COMMIT');
     await client.query('COMMIT');
 
     // Assignments changed: drop the cached copy so the new bank scope applies immediately (cache TTL is 5 min)
     await cache.del(`admin_bank_assignments:${userRec.id}`).catch(() => {});
 
-    logAction(req, 'UPDATE_ADMIN_BANKS', userRec.id, { assignmentPairs }).catch(() => {});
+    logAction(req, 'UPDATE_ADMIN_BANKS', userRec.id, { assignmentPairs, has_insurance: req.body.has_insurance }).catch(() => {});
 
-    return success(res, { adminId: userRec.id, assignedPairs: assignmentPairs }, 'Bank assignments updated successfully');
+    return success(res, {
+      adminId: userRec.id, assignedPairs: assignmentPairs,
+      ...(typeof req.body.has_insurance === 'boolean' ? { has_insurance: req.body.has_insurance } : {})
+    }, 'Bank assignments updated successfully');
 
   } catch (err) {
     if (client) {
@@ -1371,7 +1438,7 @@ const updatePartnerStatus = async (req, res, next) => {
 
     return success(res, {}, `Partner status updated from ${oldStatus} to ${newStatus} successfully.`);
   } catch (err) {
-    logger.error('updatePartnerStatus failed:', { error: err.message, stack: err.stack, body: req.body });
+    logger.error('updatePartnerStatus failed:', { error: err.message, stack: err.stack });
     next(err);
   }
 };

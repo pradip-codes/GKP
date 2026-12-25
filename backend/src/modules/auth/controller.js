@@ -47,8 +47,23 @@ const ADMIN_PORTAL_ROLE_PRIORITY = {
   SUPER_ADMIN: 0,
   SUB_ADMIN: 1,
   ADMIN: 2,
-  HR: 3,
-  EMPLOYEE: 4,
+  SENIOR_HR: 3,
+  HR: 4,
+  EMPLOYEE: 5,
+};
+
+// Which account to prefer when one email or mobile number belongs to several.
+// 'admin' = admin website and staff app, 'partner' = partner app.
+const PORTAL_ROLE_PRIORITY = {
+  admin: ADMIN_PORTAL_ROLE_PRIORITY,
+  partner: { PARTNER: 0, TEAM_MEMBER: 1 },
+};
+
+const comparePortalRole = (portal) => {
+  const key = String(portal || '').toLowerCase();
+  const priority = Object.hasOwn(PORTAL_ROLE_PRIORITY, key) ? PORTAL_ROLE_PRIORITY[key] : {};
+  const rank = (user) => priority[String(user.role || '').toUpperCase()] ?? 99;
+  return (a, b) => rank(a) - rank(b);
 };
 
 // Which account to prefer when one email or mobile number belongs to several.
@@ -150,6 +165,7 @@ const getMe = async (req, res, next) => {
         SELECT u.id, u.email, u.mobile, u.role, u.status, u.last_login, u.must_change_password,
           u.full_name,
           COALESCE(NULLIF(e.department, ''), u.department) AS department, u.designation, COALESCE((to_jsonb(u)->>'has_loc_eoc')::boolean, FALSE) as has_loc_eoc,
+          COALESCE((to_jsonb(u)->>'has_insurance')::boolean, FALSE) as has_insurance,
           COALESCE(e.employee_id, u.employee_id) as employee_id,
           COALESCE(e.employee_id, u.employee_id) as employee_code,
           e.id as employee_uuid,
@@ -184,7 +200,7 @@ const getMe = async (req, res, next) => {
 
     const userRole = (user.role || '').toUpperCase();
     const userDesignation = (user.designation || '').toUpperCase();
-    const isStaffOrOperator = ['ADMIN', 'SUPER_ADMIN', 'SUB_ADMIN', 'EMPLOYEE', 'HR', 'OPERATIONAL_HEAD', 'OPERATIONS_HEAD', 'ADMINISTRATIVE_OPERATOR', 'PAN_CHECKER', 'QD_OPERATOR', 'REMARK_OPERATOR', 'FINAL_STATUS_OPERATOR', 'CARD_ACTIVATION', 'CARD_ACTIVATION_OPERATOR', 'QUERABLE_OPERATOR', 'QUERYABLE_OPERATOR', 'PHYSICAL_CURABLE', 'DIGITAL_CURABLE', 'EMAIL_CURABLE', 'PHYSICAL_CURABLE_OPERATOR', 'DIGITAL_CURABLE_OPERATOR', 'EMAIL_CURABLE_OPERATOR'].includes(userRole)
+    const isStaffOrOperator = ['ADMIN', 'SUPER_ADMIN', 'SUB_ADMIN', 'EMPLOYEE', 'HR', 'SENIOR_HR', 'OPERATIONAL_HEAD', 'OPERATIONS_HEAD', 'ADMINISTRATIVE_OPERATOR', 'PAN_CHECKER', 'QD_OPERATOR', 'REMARK_OPERATOR', 'FINAL_STATUS_OPERATOR', 'CARD_ACTIVATION', 'CARD_ACTIVATION_OPERATOR', 'QUERABLE_OPERATOR', 'QUERYABLE_OPERATOR', 'PHYSICAL_CURABLE', 'DIGITAL_CURABLE', 'EMAIL_CURABLE', 'PHYSICAL_CURABLE_OPERATOR', 'DIGITAL_CURABLE_OPERATOR', 'EMAIL_CURABLE_OPERATOR'].includes(userRole)
       || ['OPERATIONAL HEAD', 'OPERATIONS HEAD', 'ADMINISTRATIVE OPERATOR', 'ADMINISTRATIVE SALES EXECUTIVE', 'PAN CHECKER', 'QD OPERATOR', 'REMARK OPERATOR', 'FINAL STATUS OPERATOR', 'CARD ACTIVATION', 'CARD ACTIVATION OPERATOR', 'QUERABLE OPERATOR', 'QUERYABLE OPERATOR', 'PHYSICAL CURABLE', 'DIGITAL CURABLE', 'EMAIL CURABLE', 'PHYSICAL CURABLE OPERATOR', 'DIGITAL CURABLE OPERATOR', 'EMAIL CURABLE OPERATOR', 'BACKEND', 'BACKEND OPERATION'].includes(userDesignation);
 
     if (isStaffOrOperator) {
@@ -213,7 +229,8 @@ const getMe = async (req, res, next) => {
         bank_codes: assignedBanks.map(b => b.code || b.short_code || b.name),
         assigned_banks: assignedBanks,
         category_assignments: categoryAssignments,
-        has_loc_eoc: hasLocEoc
+        has_loc_eoc: hasLocEoc,
+        has_insurance: user.has_insurance === true
       };
       user.permissions = permissions;
       user.assigned_banks = assignedBanks;
@@ -707,6 +724,7 @@ const login = async (req, res, next) => {
       ? '/my-assessment'
       : (user.role === 'SUPER_ADMIN' || user.role === 'SUB_ADMIN') ? '/super-admin/overview' :
       user.role === 'ADMIN' ? '/admin/dashboard' :
+        user.role === 'SENIOR_HR' ? '/senior-hr/overview' :
         user.role === 'HR' ? '/hr/dashboard' :
           user.role === 'EMPLOYEE' ? '/employee/dashboard' :
             user.role === 'CANDIDATE' ? '/my-assessment' :
@@ -714,7 +732,7 @@ const login = async (req, res, next) => {
 
     const loginUserRole = (user.role || '').toUpperCase();
     const loginUserDesignation = (user.designation || '').toUpperCase();
-    const isStaffOrOperatorLogin = ['ADMIN', 'SUPER_ADMIN', 'SUB_ADMIN', 'EMPLOYEE', 'HR', 'OPERATIONAL_HEAD', 'OPERATIONS_HEAD', 'ADMINISTRATIVE_OPERATOR', 'PAN_CHECKER', 'QD_OPERATOR', 'REMARK_OPERATOR', 'FINAL_STATUS_OPERATOR', 'CARD_ACTIVATION', 'CARD_ACTIVATION_OPERATOR', 'QUERABLE_OPERATOR', 'QUERYABLE_OPERATOR', 'PHYSICAL_CURABLE', 'DIGITAL_CURABLE', 'EMAIL_CURABLE', 'PHYSICAL_CURABLE_OPERATOR', 'DIGITAL_CURABLE_OPERATOR', 'EMAIL_CURABLE_OPERATOR'].includes(loginUserRole)
+    const isStaffOrOperatorLogin = ['ADMIN', 'SUPER_ADMIN', 'SUB_ADMIN', 'EMPLOYEE', 'HR', 'SENIOR_HR', 'OPERATIONAL_HEAD', 'OPERATIONS_HEAD', 'ADMINISTRATIVE_OPERATOR', 'PAN_CHECKER', 'QD_OPERATOR', 'REMARK_OPERATOR', 'FINAL_STATUS_OPERATOR', 'CARD_ACTIVATION', 'CARD_ACTIVATION_OPERATOR', 'QUERABLE_OPERATOR', 'QUERYABLE_OPERATOR', 'PHYSICAL_CURABLE', 'DIGITAL_CURABLE', 'EMAIL_CURABLE', 'PHYSICAL_CURABLE_OPERATOR', 'DIGITAL_CURABLE_OPERATOR', 'EMAIL_CURABLE_OPERATOR'].includes(loginUserRole)
       || ['OPERATIONAL HEAD', 'OPERATIONS HEAD', 'ADMINISTRATIVE OPERATOR', 'ADMINISTRATIVE SALES EXECUTIVE', 'PAN CHECKER', 'QD OPERATOR', 'REMARK OPERATOR', 'FINAL STATUS OPERATOR', 'CARD ACTIVATION', 'CARD ACTIVATION OPERATOR', 'QUERABLE OPERATOR', 'QUERYABLE OPERATOR', 'PHYSICAL CURABLE', 'DIGITAL CURABLE', 'EMAIL CURABLE', 'PHYSICAL CURABLE OPERATOR', 'DIGITAL CURABLE OPERATOR', 'EMAIL CURABLE OPERATOR', 'BACKEND', 'BACKEND OPERATION'].includes(loginUserDesignation);
 
     let permissions = null;
@@ -742,7 +760,8 @@ const login = async (req, res, next) => {
         bank_codes: assignedBanks.map(b => b.code || b.short_code || b.name),
         assigned_banks: assignedBanks,
         category_assignments: categoryAssignments,
-        has_loc_eoc: hasLocEoc
+        has_loc_eoc: hasLocEoc,
+        has_insurance: user.has_insurance === true
       };
       user.has_loc_eoc = hasLocEoc;
       user.assigned_banks = assignedBanks;
@@ -768,6 +787,7 @@ const login = async (req, res, next) => {
         status: user.status,
         assigned_banks: assignedBanks,
         has_loc_eoc: permissions?.has_loc_eoc || false,
+        has_insurance: user.has_insurance === true,
         permissions: permissions,
         candidate_id: candidateOnboarding?.candidate_id || null,
         employee_status: candidateOnboarding?.employee_status || null,
@@ -884,6 +904,7 @@ const loginWithMsg91 = async (req, res, next) => {
 
     const redirectUrl = (user.role === 'SUPER_ADMIN' || user.role === 'SUB_ADMIN') ? '/super-admin/overview' :
       user.role === 'ADMIN' ? '/admin/dashboard' :
+        user.role === 'SENIOR_HR' ? '/senior-hr/overview' :
         user.role === 'HR' ? '/hr/dashboard' :
           user.role === 'EMPLOYEE' ? '/employee/dashboard' :
             '/partner/dashboard';
@@ -1561,6 +1582,7 @@ const loginPassword = async (req, res, next) => {
 
     const redirectUrl = (user.role === 'SUPER_ADMIN' || user.role === 'SUB_ADMIN') ? '/super-admin/overview' :
       user.role === 'ADMIN' ? '/admin/dashboard' :
+        user.role === 'SENIOR_HR' ? '/senior-hr/overview' :
         user.role === 'HR' ? '/hr/dashboard' :
           user.role === 'EMPLOYEE' ? '/employee/dashboard' :
             '/partner/dashboard';
@@ -1837,6 +1859,11 @@ const setRole = async (req, res, next) => {
     // Admin cannot demote or modify other admin/super_admin accounts
     if (req.user.role === 'ADMIN' && (targetUser.role === 'SUPER_ADMIN' || targetUser.role === 'ADMIN')) {
       return error(res, 'Admins are not allowed to modify administrative accounts', 403);
+    }
+
+    // Senior HR accounts are managed only by a real Super Admin, in the staff management screen
+    if (String(targetUser.role || '').toUpperCase() === 'SENIOR_HR' && (actorIsSubAdmin || req.user.role !== 'SUPER_ADMIN')) {
+      return error(res, 'Only Super Admin can change a Senior HR account', 403);
     }
 
     await query(`UPDATE users SET role = $1::user_role WHERE id = $2`, [newRole, userId]);
