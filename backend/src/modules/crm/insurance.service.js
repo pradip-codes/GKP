@@ -160,8 +160,9 @@ const validatePolicyChoice = (product, body) => {
 const validateInsuranceSubmission = (product, body) => {
   if (product.is_active === false) return { error: 'This policy is not active' };
   if (text(body.process_type) !== 'lead_punching') return { error: 'Insurance applications can only be submitted through Lead Punching' };
-  const pan = text(body.pan_number || body.pan).toUpperCase();
-  if (!PAN_REGEX.test(pan)) return { error: 'Please enter a valid 10-character PAN Card number (e.g. ABCDE1234F)' };
+  // The apply form does not ask for a PAN; one that is sent anyway must still be valid
+  const pan = text(body.pan_number || body.pan).toUpperCase() || null;
+  if (pan && !PAN_REGEX.test(pan)) return { error: 'Please enter a valid 10-character PAN Card number (e.g. ABCDE1234F)' };
 
   const choice = validatePolicyChoice(product, body);
   if (choice.error) return choice;

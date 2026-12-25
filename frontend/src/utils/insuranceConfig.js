@@ -23,8 +23,6 @@ export const SUM_INSURED_AMOUNTS = [
   5000000, 7500000, 10000000, 15000000, 20000000, 30000000, 50000000, 100000000
 ];
 
-export const PAN_REGEX = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
-
 const text = (v) => String(v ?? '').trim();
 
 /** True for a product, application, lead or wallet row that belongs to insurance. */

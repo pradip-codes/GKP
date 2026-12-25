@@ -628,6 +628,7 @@ const submitApplication = async (req, res, next) => {
       }
       insurancePolicy = checked.data;
     }
+    const customerPan = insurancePolicy ? insurancePolicy.pan_number : customer?.pan_number;
 
     // Fetch Partner Parent ID
     const { rows: [partnerProfile] } = await client.query(`
@@ -662,17 +663,18 @@ const submitApplication = async (req, res, next) => {
     );
     if (existingCust) {
       customerId = existingCust.id;
+      // An insurance lead has no PAN: keep the one saved earlier, for example with a card
       await client.query(`
-        UPDATE customers SET full_name=$1, email=$2, pan_number=$3, monthly_income=$4,
+        UPDATE customers SET full_name=$1, email=$2, pan_number=${insurancePolicy ? 'COALESCE($3, pan_number)' : '$3'}, monthly_income=$4,
           employment_type=$5, city=$6, updated_at=NOW() WHERE id=$7
-      `, [customer.full_name, customer.email, customer.pan_number,
+      `, [customer.full_name, customer.email, customerPan,
       customer.monthly_income, customer.employment_type, customer.city, customerId]);
     } else {
       const { rows: [newCust] } = await client.query(`
         INSERT INTO customers (full_name, mobile, email, dob, pan_number, monthly_income, employment_type, city, state, pincode, employer, created_by)
         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING id
       `, [customer.full_name, customer.mobile, customer.email, customer.dob,
-      customer.pan_number, customer.monthly_income, customer.employment_type,
+      customerPan, customer.monthly_income, customer.employment_type,
       customer.city, customer.state || null, customer.pincode || null, customer.employer || null, req.user.id]);
       customerId = newCust.id;
     }
@@ -4493,7 +4495,7 @@ const submitPartnerApplication = async (req, res, next) => {
       }
     }
 
-    // Insurance: Lead Punching only, PAN required, and only the policy options the Super Admin configured
+    // Insurance: Lead Punching only, PAN optional, and only the policy options the Super Admin configured
     let insurancePolicy = null;
     if (insurance.isInsuranceProduct(product)) {
       const checked = is_draft

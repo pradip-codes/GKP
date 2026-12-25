@@ -188,13 +188,68 @@ const OPERATOR = { id: 'u-op', role: 'ADMIN', designation: 'Administrative Opera
     assert.deepStrictEqual(submit({ ...floater, family_members: { spouse: { name: 'Asha', age: 30 } } }).data.family_members.children, []);
   });
 
+  await test('apply form: PAN is not required', () => {
+    for (const pan_number of [undefined, null, '', '  ']) {
+      const { data, error } = submit({ ...floater, pan_number });
+      assert.strictEqual(error, undefined);
+      assert.strictEqual(data.pan_number, null);
+    }
+  });
+
+  // Runs a submit handler up to the end of its transaction and returns the statements it sent
+  const submitLead = async (handler, body, productRow) => {
+    const sent = [];
+    const answer = (sql) => {
+      if (/FROM products p/.test(sql)) return [productRow];
+      if (/^\s*SELECT id FROM customers WHERE mobile/.test(sql)) return [{ id: 'c1' }];
+      if (/nextval/.test(sql)) return [{ nextval: 1 }];
+      if (/INSERT INTO (leads|applications)/.test(sql)) return [{ id: 'new1', app_number: 'APP1' }];
+      if (/partner_profiles/.test(sql)) return [{ id: 'pp1', partner_code: 'P1' }];
+      return [];
+    };
+    respond = answer;
+    client = { query: async (sql, params = []) => { sent.push({ sql, params }); const rows = answer(sql); return { rows, rowCount: rows.length }; }, release() {} };
+    const out = await run(handler, { user: { ...PARTNER, mobile: '9000000000' }, partner: { id: 'pp1' }, body });
+    client = null;
+    return { ...out, sent, find: (re) => sent.find(c => re.test(c.sql)) };
+  };
+  const { pan_number: _pan, ...noPan } = base;
+
+  await test('partner-apply: an insurance lead without PAN is saved with NULL and keeps the PAN of the customer', async () => {
+    const body = { product_id: 'p1', full_name: 'Amit Rao', mobile: '9876543210', agree_terms: true, ...noPan };
+    const r = await submitLead(applications.submitPartnerApplication, body, product);
+    assert.ok(r.find(/^COMMIT/), JSON.stringify(r.body));
+    assert.strictEqual(r.find(/INSERT INTO insurance_applications/).params[5], null);
+    assert.strictEqual(r.find(/INSERT INTO applications/).params[23], null);
+    assert.match(r.find(/UPDATE customers SET/).sql, /pan_number = COALESCE\(\$11, pan_number\)/);
+  });
+
+  await test('partner-apply: an HDFC card still needs a PAN', async () => {
+    const card = { id: 'p2', category: 'credit_card', name: 'HDFC Regalia', bank_name: 'HDFC Bank', is_active: true };
+    const r = await submitLead(applications.submitPartnerApplication, { product_id: 'p2', full_name: 'Amit Rao', mobile: '9876543210', agree_terms: true, process_type: 'lead_punching' }, card);
+    assert.strictEqual(r.status, 400);
+    assert.match(r.body.message, /PAN Card/);
+    assert.ok(!r.find(/INSERT INTO applications/));
+  });
+
+  await test('applications: an insurance lead without PAN keeps the PAN of the customer; cards are saved as before', async () => {
+    const customer = { full_name: 'Amit Rao', mobile: '9876543210' };
+    const r = await submitLead(applications.submitApplication, { product_id: 'p1', partner_id: 'pp1', customer, ...noPan }, product);
+    const update = r.find(/UPDATE customers SET/);
+    assert.ok(update, JSON.stringify(r.body));
+    assert.match(update.sql, /pan_number=COALESCE\(\$3, pan_number\)/);
+    assert.strictEqual(update.params[2], null);
+    const card = await submitLead(applications.submitApplication, { product_id: 'p2', partner_id: 'pp1', customer: { ...customer, pan_number: 'ABCDE1234F' } }, { id: 'p2', category: 'credit_card', name: 'Card' });
+    assert.match(card.find(/UPDATE customers SET/).sql, /pan_number=\$3,/);
+    assert.strictEqual(card.find(/UPDATE customers SET/).params[2], 'ABCDE1234F');
+  });
+
   await test('apply form: every rule is enforced on the server', () => {
     const child = { type: 'Son', name: 'Ravi', age: 3 };
     const family = (extra) => ({ ...floater, family_members: { ...floater.family_members, ...extra } });
     for (const [label, body, p] of [
       ['other process type', { ...base, process_type: 'linked_share' }],
       ['missing process type', { ...base, process_type: undefined }],
-      ['missing PAN', { ...base, pan_number: '' }],
       ['bad PAN', { ...base, pan_number: 'ABC1234567' }],
       ['sum assured not offered', { ...base, sum_insured: 999 }],
       ['tenure not offered', { ...base, policy_tenure: '9 Years' }],
@@ -362,7 +417,7 @@ const OPERATOR = { id: 'u-op', role: 'ADMIN', designation: 'Administrative Opera
       marital_status: 'Married', spouse_name: 'Ajay', spouse_age: '40', children: [{ type: 'Daughter', name: 'Mira', age: '5' }]
     };
     assert.deepStrictEqual(web.validatePolicyForm(product, form), {});
-    assert.ok(!submit({ process_type: 'lead_punching', pan_number: 'ABCDE1234F', ...web.buildPolicyPayload(form) }).error);
+    assert.ok(!submit({ process_type: 'lead_punching', ...web.buildPolicyPayload(form) }).error);
     assert.deepStrictEqual(web.getAllowedPolicyTypes({ policy_type: ['Individual'] }), ['Individual']);
     assert.ok(web.validatePolicyForm({ ...product, policy_type: ['Individual'] }, form).policy_type);
     // Every name the list endpoints use for the product category must trigger the masking

@@ -20,7 +20,7 @@ import { FaBalanceScale } from 'react-icons/fa';
 import { getCardDetails } from '../../home/components/CreditCards/CardDetailsData';
 import { getBankApplyLink, getDirectProcessLink } from '../../home/components/CreditCards/cardLinkHelper';
 import InsuranceApplyFields from '../../../components/insurance/InsuranceApplyFields';
-import { EMPTY_POLICY_FORM, PAN_REGEX, buildPolicyPayload, createPolicyForm, formatRupees, getAllowedPolicyTypes, getTenureOptions, isInsurance, validatePolicyForm } from '../../../utils/insuranceConfig';
+import { EMPTY_POLICY_FORM, buildPolicyPayload, createPolicyForm, formatRupees, getAllowedPolicyTypes, getTenureOptions, isInsurance, validatePolicyForm } from '../../../utils/insuranceConfig';
 import PincodeAutoComplete, { isSbiPincodeValid, isS8Pincode, getS8PincodeDetails, getAllS8Cities } from '../../../components/PincodeAutoComplete';
 
 const CATEGORIES = [
@@ -423,7 +423,7 @@ export default function PartnerProducts({
     setPolicyForm(isInsurance(product) ? createPolicyForm(product) : EMPTY_POLICY_FORM);
   };
 
-  // Insurance: lead punching only, with Name, Mobile, PAN and the policy fields (no pincode or bank rules)
+  // Insurance: lead punching only, with Name, Mobile and the policy fields (no PAN, pincode or bank rules)
   const isInsuranceProduct = isInsurance(selectedProduct);
 
   const isSbiProduct = !isInsuranceProduct && (selectedProduct?.bank_id === 'e7c2c604-139d-4fcf-a87c-695633535a02' ||
@@ -485,9 +485,6 @@ export default function PartnerProducts({
     }
 
     if (isInsuranceProduct) {
-      if (!PAN_REGEX.test(panNumber.trim().toUpperCase())) {
-        errors.panNumber = "Please enter a valid 10-character PAN Card number (e.g. ABCDE1234F).";
-      }
       Object.assign(errors, validatePolicyForm(selectedProduct, policyForm));
     }
 
@@ -515,7 +512,6 @@ export default function PartnerProducts({
         full_name: customerName.trim(),
         country_code: countryCode || '+91',
         mobile: mobile.trim(),
-        pan_number: panNumber.trim().toUpperCase(),
         process_type: 'lead_punching',
         agree_terms: true,
         ...buildPolicyPayload(policyForm)
@@ -1832,7 +1828,7 @@ export default function PartnerProducts({
 
                       {/* Buttons Row 1 */}
                       <div style={{ display: 'flex', gap: '6px', width: '100%' }}>
-                        {/* Share links skip the PAN and policy checks, so they are not offered for insurance */}
+                        {/* Share links skip the policy checks, so they are not offered for insurance */}
                         {!isInsurance(product) && <button
                           onClick={() => handleCopyLink(product)}
                           type="button"
@@ -2168,9 +2164,9 @@ export default function PartnerProducts({
                 </div>
 
                 {/* Pan Card Field (Shown below Mobile Number ONLY when product is HDFC in Credit Card category AND process by is lead punching only) */}
-                {((isHdfcCreditCard && processType === 'lead_punching') || isInsuranceProduct) && (
+                {isHdfcCreditCard && processType === 'lead_punching' && (
                   <div>
-                    <label style={S.label}>{isInsuranceProduct ? '3. PAN Card Number *' : 'Pan Card *'}</label>
+                    <label style={S.label}>Pan Card *</label>
                     <input
                       type="text"
                       placeholder="Enter 10-digit PAN (e.g. ABCDE1234F)"
