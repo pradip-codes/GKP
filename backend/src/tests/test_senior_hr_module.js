@@ -48,7 +48,7 @@ app.use('/auth', require('../modules/auth/route'));
 app.use('/hr', require('../modules/hr/hr.routes'));
 app.use('/employees', require('../modules/employee-management/employee-management.routes'));
 app.use('/senior-hr', require('../modules/senior-hr/senior-hr.routes'));
-app.use((err, req, res, next) => res.status(500).json({ message: err.message })); // eslint-disable-line no-unused-vars
+app.use((err, req, res, next) => res.status(err.statusCode || 500).json({ message: err.message })); // eslint-disable-line no-unused-vars
 
 let port;
 const request = (user, method, url, body = {}) => new Promise((resolve, reject) => {
@@ -226,6 +226,59 @@ const existingUser = (role) => (sql) => {
     respond = () => [];
     assert.strictEqual((await request(U.senior, 'GET', `/senior-hr/employees/${TARGET}`)).status, 404);
     assert.strictEqual((await request(U.senior, 'GET', '/senior-hr/employees/not-an-id')).status, 400);
+  });
+
+  const ATTENDANCE_READS = ['/today', '/history', '/history/export', '/exemptions'];
+  const ATTENDANCE_WRITES = ['/mark', '/re-attendance', '/exemptions', `/exemptions/${TARGET}/revoke`];
+  const markBody = { employee_id: TARGET, date: '2026-01-05', status: 'PRESENT', check_in: '09:30', reason: 'System was down' };
+  // own: the target belongs to the caller
+  const attendance = (own) => (sql) => {
+    if (/AS employee_ids/.test(sql)) return [{ employee_ids: [TARGET], user_ids: [] }];
+    if (/WITH me AS/.test(sql)) return own ? [{ id: TARGET }] : [];
+    if (/AS joining_date/.test(sql)) return [{ id: TARGET, code: 'T1', full_name: 'Test Person', joining_date: '2025-01-01' }];
+    if (/SELECT employee_id, is_active FROM environment_bypass_approvals/.test(sql)) return [{ employee_id: TARGET, is_active: true }];
+    if (/AS today_date/.test(sql)) return [{ today_date: '2026-12-25' }];
+    if (/INSERT INTO employee_attendance/.test(sql)) return [{ id: id(9), employee_id: TARGET }];
+    return [];
+  };
+  const wrote = () => calls.filter(c => /\b(INSERT INTO|UPDATE)\s+(employee_attendance|environment_bypass_approvals)\b/.test(c.sql));
+
+  await test('attendance: every other role is refused before any query', async () => {
+    for (const who of ['sub', 'admin', 'operator', 'hr', 'employee', 'partner']) {
+      for (const url of ATTENDANCE_READS) assert.strictEqual((await request(U[who], 'GET', `/senior-hr/attendance${url}`)).status, 403, `${who} ${url}`);
+      for (const url of ATTENDANCE_WRITES) assert.strictEqual((await request(U[who], 'POST', `/senior-hr/attendance${url}`, markBody)).status, 403, `${who} ${url}`);
+    }
+    assert.strictEqual(calls.length, 0);
+  });
+
+  await test('attendance: nobody can change their own record', async () => {
+    respond = attendance(true);
+    for (const who of ['senior', 'super']) {
+      for (const url of ATTENDANCE_WRITES) assert.strictEqual((await request(U[who], 'POST', `/senior-hr/attendance${url}`, markBody)).status, 403, `${who} ${url}`);
+    }
+    assert.deepStrictEqual(wrote(), []);
+  });
+
+  await test('attendance: a valid mark is saved in Indian time, an invalid one is refused', async () => {
+    respond = attendance(false);
+    const res = await request(U.senior, 'POST', '/senior-hr/attendance/mark', markBody);
+    assert.strictEqual(res.status, 200, JSON.stringify(res.body));
+    assert.strictEqual(wrote()[0].params[2].toISOString(), '2026-01-05T04:00:00.000Z');
+    calls.length = 0;
+    for (const wrong of [{ date: '2999-01-01' }, { date: '2026-02-31' }, { date: '2024-12-31' }, { status: 'PAID' }, { reason: '' }, { check_in: '' }, { check_out: '09:00' }, { employee_id: 'x' }]) {
+      assert.strictEqual((await request(U.senior, 'POST', '/senior-hr/attendance/mark', { ...markBody, ...wrong })).status, 400, JSON.stringify(wrong));
+    }
+    assert.deepStrictEqual(wrote(), []);
+  });
+
+  await test('attendance reports without a branch run the same filter as before', async () => {
+    const reports = require('../modules/attendance-reports/attendance-reports.service');
+    respond = () => [{}];
+    await reports.getAttendanceReports({ startDate: '2026-01-01', endDate: '2026-01-02' });
+    assert.ok(calls.every(c => !/e\.branch_key (=|IS)/.test(c.sql)));
+    calls.length = 0;
+    await reports.getAttendanceReports({ startDate: '2026-01-01', endDate: '2026-01-02', branch: 'BHOSARI' });
+    assert.ok(calls.some(c => /e\.branch_key = \$/.test(c.sql) && c.params.includes('BHOSARI')));
   });
 
   server.close();

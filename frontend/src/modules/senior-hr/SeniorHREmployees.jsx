@@ -1,12 +1,10 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
-import { ATTENDANCE, KYC, STAFF_STATUS, formatNumber, initialsOf, toQuery, useSeniorHr } from './seniorHr.api';
-import { LoadError, Select, StatusChip } from './SeniorHrParts';
+import { ATTENDANCE, KYC, STAFF_STATUS, branchLabel, initialsOf, toQuery, useSeniorHr } from './seniorHr.api';
+import { LoadError, Pager, SearchField, Select, StatusChip } from './SeniorHrParts';
 import EmployeeDrawer from './EmployeeDrawer';
 
 const PAGE_SIZE = 25;
-const SEARCH_DELAY_MS = 300;
 const optionsOf = (map, first) => [{ value: '', label: first }, ...Object.entries(map).map(([value, { label }]) => ({ value, label }))];
 
 const TEAMS = [{ value: '', label: 'Everyone' }, { value: 'HR', label: 'HR staff' }, { value: 'EMPLOYEE', label: 'Employees' }, { value: 'ADMIN', label: 'Admins and operators' }];
@@ -15,15 +13,13 @@ const ATTENDANCE_OPTIONS = [{ value: '', label: 'Any' }, { value: 'IN', label: '
 const KYC_OPTIONS = [{ value: '', label: 'Any' }, { value: 'INCOMPLETE', label: 'Incomplete' }, { value: 'UNDER_REVIEW', label: 'Under review' }, { value: 'REJECTED', label: 'Rejected' }, { value: 'COMPLETE', label: 'Complete' }];
 const FILTERS = ['search', 'branch', 'team', 'status', 'attendance', 'kyc'];
 
-const branchLabel = (branches, value) => branches?.find((b) => b.value === (value || 'NOT_SET'))?.label || value || 'Not set';
-
 export default function SeniorHREmployees() {
   const [params, setParams] = useSearchParams();
   const filters = Object.fromEntries(FILTERS.map((k) => [k, params.get(k) || '']));
   const page = Math.max(1, Number(params.get('page')) || 1);
   const openId = params.get('id');
 
-  const [term, setTerm] = useState(filters.search);
+  const [searchKey, setSearchKey] = useState(0);
   const { data: branches } = useSeniorHr('/branches');
   const { data, error, loading, reload } = useSeniorHr(`/employees${toQuery({ ...filters, page, limit: PAGE_SIZE })}`);
 
@@ -35,24 +31,16 @@ export default function SeniorHREmployees() {
   }, options), [setParams]);
   const setFilter = (key) => (value) => update({ [key]: value, page: '' }, { replace: true });
 
-  useEffect(() => {
-    if (term.trim() === filters.search) return undefined;
-    const timer = setTimeout(() => update({ search: term.trim(), page: '' }, { replace: true }), SEARCH_DELAY_MS);
-    return () => clearTimeout(timer);
-  }, [term, filters.search, update]);
+  const setSearch = useCallback((search) => update({ search, page: '' }, { replace: true }), [update]);
 
-  const clear = () => { setTerm(''); setParams({}, { replace: true }); };
+  // The new key empties the search box
+  const clear = () => { setSearchKey((n) => n + 1); setParams({}, { replace: true }); };
   const hasFilters = FILTERS.some((k) => filters[k]);
-  const first = data ? (data.page - 1) * data.limit + 1 : 0;
 
   return (
     <>
       <div className="shr-toolbar">
-        <label className="shr-field shr-search">
-          <span>Search</span>
-          <Search size={16} aria-hidden="true" />
-          <input type="search" value={term} onChange={(e) => setTerm(e.target.value)} placeholder="Name, code, branch, mobile or email" maxLength={80} />
-        </label>
+        <SearchField key={searchKey} value={searchKey ? '' : filters.search} onSearch={setSearch} placeholder="Name, code, branch, mobile or email" />
         <Select label="Branch" value={filters.branch} onChange={setFilter('branch')} options={[{ value: '', label: 'All branches' }, ...(branches || [])]} />
         <Select label="Team" value={filters.team} onChange={setFilter('team')} options={TEAMS} />
         <Select label="Status" value={filters.status} onChange={setFilter('status')} options={STATUSES} />
@@ -99,13 +87,7 @@ export default function SeniorHREmployees() {
               </table>
             </div>
           )}
-          <div className="shr-pager">
-            <span className="shr-muted" role="status">
-              {data.rows.length > 0 ? `${formatNumber(first)}–${formatNumber(first + data.rows.length - 1)} of ${formatNumber(data.total)}` : `${formatNumber(data.total)} found`}
-            </span>
-            <button type="button" className="shr-icon-btn" disabled={page <= 1} onClick={() => update({ page: page > 2 ? String(page - 1) : '' })} aria-label="Previous page"><ChevronLeft size={16} /></button>
-            <button type="button" className="shr-icon-btn" disabled={page >= data.total_pages} onClick={() => update({ page: String(page + 1) })} aria-label="Next page"><ChevronRight size={16} /></button>
-          </div>
+          <Pager data={data} page={page} onPage={(n) => update({ page: n > 1 ? String(n) : '' })} />
         </section>
       )}
 

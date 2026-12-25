@@ -29,7 +29,43 @@ export function useSeniorHr(path, refreshMs = 0) {
     return () => clearInterval(timer);
   }, [refreshMs, reload]);
 
-  return { data: state.data, error: state.error, loading: state.path !== path, reload };
+  return { data: state.data, error: state.error, loading: state.path !== path, loadedPath: state.path, reload };
+}
+
+const messageOf = async (err) => {
+  let body = err.response?.data;
+  // A failed download carries its JSON error inside a Blob
+  if (body instanceof Blob) { try { body = JSON.parse(await body.text()); } catch { body = null; } }
+  return body?.message || err.message || 'Something went wrong. Please try again.';
+};
+
+/** Sends a change and returns the server's confirmation text. Throws an Error with a readable message. */
+export async function sendSeniorHr(path, body = {}) {
+  try {
+    const res = await api.post(`/senior-hr${path}`, body, { skipLoader: true });
+    return res.data.message || 'Saved';
+  } catch (err) {
+    throw new Error(await messageOf(err), { cause: err });
+  }
+}
+
+/** The file of a Senior HR endpoint as a Blob. */
+export async function fetchSeniorHrFile(path) {
+  try {
+    const res = await api.get(`/senior-hr${path}`, { responseType: 'blob', skipLoader: true });
+    return res.data;
+  } catch (err) {
+    throw new Error(await messageOf(err), { cause: err });
+  }
+}
+
+export async function downloadSeniorHr(path, filename) {
+  const url = URL.createObjectURL(await fetchSeniorHrFile(path));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 /** '?a=1&b=2' without the empty values. */
@@ -63,6 +99,9 @@ export const STAFF_STATUS = {
   TERMINATED: { label: 'Left', tone: 'none' },
 };
 
+export const branchLabel = (branches, value) => branches?.find((b) => b.value === (value || 'NOT_SET'))?.label || value || 'Not set';
+/** Today in India as 'YYYY-MM-DD'. */
+export const istToday = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 export const formatNumber = (n) => Number(n || 0).toLocaleString('en-IN');
 export const formatTime = (v) => (v ? new Date(v).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' }) : '');
 /** date: 'YYYY-MM-DD'. Read as UTC so the day never shifts with the viewer's time zone. */

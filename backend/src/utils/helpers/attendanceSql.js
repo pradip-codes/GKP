@@ -22,4 +22,8 @@ const awaitingFreshCheckInSql = (alias = 'att') => `(
   AND COALESCE(${alias}.is_re_attendance, FALSE)
 )`;
 
-module.exports = { PERSON_KEY_SQL, awaitingFreshCheckInSql };
+// Same result as normalizeBranchOffice(): trimmed, single spaces, upper case; NULL when empty.
+// Needs employees as e and users as u.
+const BRANCH_SQL = `NULLIF(UPPER(REGEXP_REPLACE(TRIM(COALESCE(NULLIF(TRIM(e.branch_office), ''), u.branch_office, '')), '\\s+', ' ', 'g')), '')`;
+
+module.exports = { PERSON_KEY_SQL, awaitingFreshCheckInSql, BRANCH_SQL };

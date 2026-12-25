@@ -4,7 +4,7 @@
  * because both change employee records when read.
  */
 const { query } = require('../../config/database');
-const { PERSON_KEY_SQL, awaitingFreshCheckInSql } = require('../../utils/helpers/attendanceSql');
+const { PERSON_KEY_SQL, BRANCH_SQL, awaitingFreshCheckInSql } = require('../../utils/helpers/attendanceSql');
 const { normalizeBranchOffice, getActiveBranches } = require('../../constants/branches');
 const {
   PAN_DOCUMENT_TYPES, AADHAAR_DOCUMENT_TYPES, BANK_DOCUMENT_TYPES, VIDEO_DOCUMENT_TYPES
@@ -18,9 +18,6 @@ const PRESENT_STATUSES = ['PRESENT', 'PART_TIME', 'FULL_TIME'];
 const APPROVED_STATUSES = ['approved', 'super_admin_approved', 'sanctioned', 'disbursed', 'commission_released', 'commission_received', 'released'];
 const EMPLOYEE_STATUSES = ['ACTIVE', 'ONBOARDING', 'INACTIVE', 'TERMINATED'];
 const ATTENDANCE_FILTERS = ['IN', 'PRESENT', 'LATE', 'HALF_DAY', 'LEAVE', 'ABSENT', 'NOT_MARKED'];
-
-// Same result as normalizeBranchOffice(): trimmed, single spaces, upper case; NULL when empty
-const BRANCH_SQL = `NULLIF(UPPER(REGEXP_REPLACE(TRIM(COALESCE(NULLIF(TRIM(e.branch_office), ''), u.branch_office, '')), '\\s+', ' ', 'g')), '')`;
 
 const sqlList = (values) => values.map(v => `'${v}'`).join(', ');
 
@@ -38,7 +35,7 @@ const PEOPLE_CTE = `
         UPPER(COALESCE(u.role::text, 'EMPLOYEE')) AS role, u.employee_id AS login_code, u.is_active AS login_active,
         ${BRANCH_SQL} AS branch,
         CASE WHEN att.status IN (${sqlList(PRESENT_STATUSES)}) THEN 'PRESENT' ELSE COALESCE(att.status, 'NOT_MARKED') END AS today_status,
-        att.check_in_time, att.check_out_time, att.id AS attendance_id
+        att.check_in_time, att.check_out_time, att.attendance_type, att.is_re_attendance, att.source, att.id AS attendance_id
       FROM employees e
       LEFT JOIN users u ON u.id = e.user_id
       LEFT JOIN employee_attendance att
@@ -118,14 +115,30 @@ const branchLabels = (names) => {
   return new Map(names.map((n, i) => [n, seen.filter(s => s === seen[i]).length > 1 ? full(n) : seen[i]]));
 };
 
-/** Adds the filter value to params and returns the SQL condition, or '' when no branch is chosen. */
-const branchCondition = (branch, params) => {
+/** The branch filter as stored: '' for all, NOT_SET, or the normalised name. */
+const branchValue = (branch) => {
   const value = upper(branch);
   if (!value || value === 'ALL') return '';
-  if (value === NOT_SET) return ' AND p.branch IS NULL';
-  params.push(normalizeBranchOffice(value));
-  return ` AND p.branch = $${params.length}`;
+  return value === NOT_SET ? NOT_SET : normalizeBranchOffice(value);
 };
+
+/** Adds the filter value to params and returns the SQL condition, or '' when no branch is chosen. */
+const branchCondition = (branch, params, column = 'p.branch') => {
+  const value = branchValue(branch);
+  if (!value) return '';
+  if (value === NOT_SET) return ` AND ${column} IS NULL`;
+  params.push(value);
+  return ` AND ${column} = $${params.length}`;
+};
+
+/** Every word must match, so "pune amit" finds Amit in Pune. Needs people as p. */
+const searchWords = (search) => text(search).slice(0, 80).split(/\s+/).filter(Boolean).slice(0, 6);
+const searchCondition = (words, params) => words.map((word) => {
+  params.push(`%${word.replace(/[\\%_]/g, '\\$&')}%`);
+  const n = `$${params.length}`;
+  return ` AND (p.full_name ILIKE ${n} OR p.code ILIKE ${n} OR p.login_code ILIKE ${n} OR COALESCE(p.branch, 'NOT SET') ILIKE ${n}
+      OR p.mobile_number ILIKE ${n} OR p.email_id ILIKE ${n} OR p.designation ILIKE ${n} OR p.department ILIKE ${n})`;
+}).join('');
 
 /** Branches stored on staff, plus the active branches of the system, plus "Not set" when it is in use. */
 const listBranches = async () => {
@@ -256,14 +269,8 @@ const listEmployees = async (filters = {}) => {
   if (kycFilter) where += ` AND ${kycFilter}`;
 
   let order = `p.full_name ASC, p.code ASC`;
-  // Every word must match, so "pune amit" finds Amit in Pune
-  const words = text(filters.search).slice(0, 80).split(/\s+/).filter(Boolean).slice(0, 6);
-  for (const word of words) {
-    params.push(`%${word.replace(/[\\%_]/g, '\\$&')}%`);
-    const n = `$${params.length}`;
-    where += ` AND (p.full_name ILIKE ${n} OR p.code ILIKE ${n} OR p.login_code ILIKE ${n} OR COALESCE(p.branch, 'NOT SET') ILIKE ${n}
-      OR p.mobile_number ILIKE ${n} OR p.email_id ILIKE ${n} OR p.designation ILIKE ${n} OR p.department ILIKE ${n})`;
-  }
+  const words = searchWords(filters.search);
+  where += searchCondition(words, params);
   if (words.length) {
     params.push(words.join(' ').toLowerCase());
     const n = `$${params.length}`;
@@ -297,6 +304,25 @@ const findPerson = async (employeeId) => {
     WHERE ${PERSON_KEY_SQL} = (SELECT person FROM target)
   `, [employeeId]);
   return row?.employee_ids ? row : null;
+};
+
+const last10 = (column) => `NULLIF(CASE WHEN LENGTH(REGEXP_REPLACE(COALESCE(${column}, ''), '[^0-9]', '', 'g')) >= 10 THEN RIGHT(REGEXP_REPLACE(${column}, '[^0-9]', '', 'g'), 10) END, '')`;
+const cleanEmail = (column) => `NULLIF(LOWER(TRIM(${column})), '')`;
+
+/** Every employee profile that belongs to this login: linked to it, or with the same mobile or email. */
+const getOwnEmployeeIds = async (userId) => {
+  const { rows } = await query(`
+    WITH me AS (
+      SELECT mobile, email FROM users WHERE id = $1
+      UNION ALL SELECT mobile_number, email_id FROM employees WHERE user_id = $1
+    )
+    SELECT e.id FROM employees e LEFT JOIN users u ON u.id = e.user_id
+    WHERE e.user_id = $1 OR EXISTS (
+      SELECT 1 FROM me WHERE ${last10('me.mobile')} IN (${last10('e.mobile_number')}, ${last10('u.mobile')})
+        OR ${cleanEmail('me.email')} IN (${cleanEmail('e.email_id')}, ${cleanEmail('u.email')})
+    )
+  `, [userId]);
+  return new Set(rows.map(r => r.id));
 };
 
 const maskTail = (value, visible = 4) => {
@@ -406,4 +432,7 @@ const getEmployeeWork = async (employeeId) => {
   return { total: sum('total'), approved: sum('approved'), this_month: sum('this_month'), categories };
 };
 
-module.exports = { NOT_SET, listBranches, getOverview, listEmployees, getEmployee, getEmployeeAttendance, getEmployeeWork, branchLabels, maskTail };
+module.exports = {
+  PEOPLE_CTE, PRESENT_STATUSES, IST_TODAY, branchValue, branchCondition, searchWords, searchCondition, upper, text, findPerson, getOwnEmployeeIds,
+  NOT_SET, listBranches, getOverview, listEmployees, getEmployee, getEmployeeAttendance, getEmployeeWork, branchLabels, maskTail
+};

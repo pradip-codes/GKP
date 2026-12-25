@@ -3,7 +3,7 @@ const logger = require('../../config/logger');
 const security = require('../auth/security.service');
 const { PassThrough } = require('stream');
 const ExcelJS = require('exceljs');
-const { awaitingFreshCheckInSql } = require('../../utils/helpers/attendanceSql');
+const { awaitingFreshCheckInSql, BRANCH_SQL } = require('../../utils/helpers/attendanceSql');
 
 // Most attendance rows, and most task rows, in one export; a larger range is refused with a clear message
 const EXPORT_MAX_ROWS = 20000;
@@ -79,7 +79,7 @@ const formatKolkataTime = (isoString) => {
  * where an ACTIVE employee has no attendance record, and computes daily Active/Present/Absent counts.
  * includeDaysOff also returns WEEKEND / HOLIDAY rows (used by the export only).
  */
-function buildAttendanceReportCte({ validStartDate, validEndDate, kolkataToday, search, department, status, source, employeeId, includeDaysOff = false }) {
+function buildAttendanceReportCte({ validStartDate, validEndDate, kolkataToday, search, department, status, source, employeeId, branch, includeDaysOff = false }) {
   const params = [validStartDate, validEndDate, kolkataToday];
   let paramIdx = 4;
 
@@ -103,6 +103,15 @@ function buildAttendanceReportCte({ validStartDate, validEndDate, kolkataToday, 
   if (employeeId && employeeId.trim()) {
     empFilter += ` AND (e.id::text = $${paramIdx} OR e.employee_id = $${paramIdx} OR e.user_id::text = $${paramIdx} OR e.mobile_number = $${paramIdx})`;
     params.push(employeeId.trim());
+    paramIdx++;
+  }
+
+  // Used by the Senior HR panel: a normalised branch name, or NOT_SET for staff without one
+  if (branch === 'NOT_SET') {
+    empFilter += ' AND e.branch_key IS NULL';
+  } else if (branch) {
+    empFilter += ` AND e.branch_key = $${paramIdx}`;
+    params.push(branch);
     paramIdx++;
   }
 
@@ -176,6 +185,7 @@ function buildAttendanceReportCte({ validStartDate, validEndDate, kolkataToday, 
         UPPER(COALESCE(u.role::text, 'EMPLOYEE')) AS user_role,
         e.work_location,
         COALESCE(NULLIF(TRIM(e.branch_office), ''), NULLIF(TRIM(u.branch_office), '')) AS branch_office,
+        ${BRANCH_SQL} AS branch_key,
         e.joining_date,
         COALESCE(
           NULLIF(CASE WHEN LENGTH(REGEXP_REPLACE(COALESCE(u.mobile, e.mobile_number, ''), '[^0-9]', '', 'g')) >= 10
@@ -339,6 +349,7 @@ const getAttendanceReports = async ({
   status,
   source,
   search,
+  branch,
   sortBy = 'attendance_date',
   sortOrder = 'DESC',
   page = 1,
@@ -359,7 +370,7 @@ const getAttendanceReports = async ({
   const offset = (pageNum - 1) * limitNum;
 
   const { cte, params, nextParamIdx } = buildAttendanceReportCte({
-    validStartDate, validEndDate, kolkataToday, search, department, status, source, employeeId
+    validStartDate, validEndDate, kolkataToday, search, department, status, source, employeeId, branch
   });
 
   // Count total filtered records
@@ -422,6 +433,7 @@ const getAttendanceReports = async ({
       department: r.department,
       designation: r.designation,
       work_location: r.work_location,
+      branch_office: r.branch_office,
       check_in_time: r.check_in_time,
       check_out_time: r.check_out_time,
       duration_minutes: r.duration_minutes,
@@ -456,7 +468,7 @@ const getAttendanceReports = async ({
   // Summary aggregated stats + daily active/present/absent breakdown
   // (the status filter is left out so clicking one card does not zero the others)
   const { cte: summaryCte, params: summaryParams } = buildAttendanceReportCte({
-    validStartDate, validEndDate, kolkataToday, search, department, source, employeeId
+    validStartDate, validEndDate, kolkataToday, search, department, source, employeeId, branch
   });
   const summaryQuery = `
     ${summaryCte}
@@ -701,7 +713,7 @@ const buildExcelBuffer = async (records, dailyCounts, tasks) => {
 };
 
 /** Individual tasks for the Excel task sheet */
-const getExportTasks = async ({ startDate, endDate, search, department, employeeId }) => {
+const getExportTasks = async ({ startDate, endDate, search, department, employeeId, branch }) => {
   const params = [startDate, endDate];
   let where = `et.task_date >= $1 AND et.task_date <= $2 AND e.employee_status = 'ACTIVE'`;
 
@@ -718,6 +730,11 @@ const getExportTasks = async ({ startDate, endDate, search, department, employee
     params.push(employeeId.trim());
     const p = `$${params.length}`;
     where += ` AND (e.id::text = ${p} OR e.employee_id = ${p} OR e.user_id::text = ${p} OR e.mobile_number = ${p})`;
+  }
+
+  if (branch) {
+    const matches = branch === 'NOT_SET' ? 'IS NULL' : `= $${params.push(branch)}`;
+    where += ` AND et.employee_id IN (SELECT e.id FROM employees e LEFT JOIN users u ON u.id = e.user_id WHERE ${BRANCH_SQL} ${matches})`;
   }
 
   const { rows } = await query(`
@@ -764,6 +781,7 @@ const exportAttendanceReports = async ({
   status,
   source,
   search,
+  branch,
   reqUser,
   req,
 }) => {
@@ -784,7 +802,7 @@ const exportAttendanceReports = async ({
   // so every employee has a row for every past date
   const isAll = (value) => !value || !value.trim() || value.trim().toUpperCase() === 'ALL';
   const { cte, params } = buildAttendanceReportCte({
-    validStartDate, validEndDate, kolkataToday, search, department, status, source, employeeId,
+    validStartDate, validEndDate, kolkataToday, search, department, status, source, employeeId, branch,
     includeDaysOff: isAll(status) && isAll(source)
   });
 
@@ -821,7 +839,7 @@ const exportAttendanceReports = async ({
   if (format === 'xlsx') {
     const [{ rows: dailyCounts }, tasks] = await Promise.all([
       query(`${cte} SELECT * FROM daily_counts ORDER BY attendance_date DESC`, params),
-      getExportTasks({ startDate: validStartDate, endDate: validEndDate, search, department, employeeId })
+      getExportTasks({ startDate: validStartDate, endDate: validEndDate, search, department, employeeId, branch })
     ]);
     assertExportSize(tasks, 'task rows');
     buffer = await buildExcelBuffer(records, dailyCounts, tasks);
@@ -841,6 +859,7 @@ const exportAttendanceReports = async ({
         status: status || 'ALL',
         source: source || 'ALL',
         search: search || null,
+        ...(branch && { branch }),
       },
       timestamp: new Date().toISOString()
     }).catch(err => logger.error('Export audit error:', err.message));
