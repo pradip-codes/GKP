@@ -207,8 +207,8 @@ const createAdmin = async (req, res, next) => {
     role = role || 'ADMIN';
     department = department || 'Operations';
 
-    logger.info("CREATE ADMIN REQUEST:", req.body);
-    logger.info("ROLE:", role);
+    // Never log req.body here: it holds the new account's password
+    logger.info('Create staff account requested', { role, requested_by: req.user?.id });
 
     const normRole = String(role).trim().toUpperCase();
     const isNoDesignationRole = ['HR', 'SENIOR_HR', 'SUPER_ADMIN', 'SUPER ADMIN', 'SUB_ADMIN', 'PARTNER'].includes(normRole);
@@ -1438,7 +1438,7 @@ const updatePartnerStatus = async (req, res, next) => {
 
     return success(res, {}, `Partner status updated from ${oldStatus} to ${newStatus} successfully.`);
   } catch (err) {
-    logger.error('updatePartnerStatus failed:', { error: err.message, stack: err.stack, body: req.body });
+    logger.error('updatePartnerStatus failed:', { error: err.message, stack: err.stack });
     next(err);
   }
 };

@@ -2,10 +2,12 @@ const express = require('express');
 const router = express.Router();
 const jwtAuth = require('../../middleware/authentication/jwtAuth.middleware.js');
 const ctrl = require('./customer.controller.js');
+const { requireCustomerAccess, checkCustomerId } = require('./customer.access.js');
 const { upload } = require('../../services/aws/s3.service.js');
 
 // Require authentication for all customer routes
-router.use(jwtAuth);
+router.use(jwtAuth, requireCustomerAccess);
+router.param('id', checkCustomerId);
 
 // Core Customer List & Dashboard Metrics
 router.get('/', ctrl.listCustomers);

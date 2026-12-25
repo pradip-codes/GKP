@@ -15,6 +15,7 @@ const {
   get360CustomerProfile,
   mergeCustomers
 } = require('./customer.service');
+const { canOpen, visibleCustomerIds } = require('./customer.access');
 
 /**
  * 360 Customer Profile Controller
@@ -36,8 +37,9 @@ const listCustomers = async (req, res, next) => {
       whereClause += ` AND c.is_archived = false`;
     }
 
-    if (req.user.role === 'PARTNER') {
-      const partnerId = req.partner?.id;
+    // customerScope is set for partners and team members (customer.access.js)
+    if (req.customerScope) {
+      const { partnerId } = req.customerScope;
       whereClause += ` AND (c.created_by = $${idx} OR c.id IN (SELECT customer_id FROM applications WHERE partner_id = $${idx + 1}) OR c.id IN (SELECT customer_id FROM leads WHERE partner_id = $${idx + 1}))`;
       values.push(req.user.id, partnerId);
       idx += 2;
@@ -110,8 +112,7 @@ const listCustomers = async (req, res, next) => {
 // GET /customers/dashboard/metrics — CRM Summary Dashboard Metrics
 const getDashboardMetrics = async (req, res, next) => {
   try {
-    const partnerId = req.partner?.id || null;
-    const metrics = await getCustomerDashboardMetrics(partnerId, req.user?.id);
+    const metrics = await getCustomerDashboardMetrics(req.customerScope?.partnerId || null, req.user?.id);
     return success(res, metrics, 'Customer CRM Dashboard metrics loaded successfully');
   } catch (err) {
     next(err);
@@ -137,11 +138,14 @@ const createCustomer = async (req, res, next) => {
     // Check duplicates
     const duplicates = await checkDuplicateCustomer(trimmedMobile, email, pan_number);
     if (duplicates.length > 0 && req.body.force_create !== true) {
+      // A partner learns that the customer exists, but sees the record only when it is their own
+      const visible = await visibleCustomerIds(req.customerScope, duplicates.map(d => d.id));
+      const records = duplicates.filter(d => visible.has(String(d.id).toLowerCase()));
       return res.status(409).json({
         success: false,
         is_duplicate: true,
-        message: `⚠️ Customer Already Exists (${duplicates[0].full_name} - ${duplicates[0].mobile})`,
-        duplicate_records: duplicates
+        message: records.length ? `⚠️ Customer Already Exists (${records[0].full_name} - ${records[0].mobile})` : '⚠️ Customer Already Exists',
+        duplicate_records: records
       });
     }
 
@@ -312,6 +316,7 @@ const processMergeCustomers = async (req, res, next) => {
   try {
     const { primary_id, duplicate_id } = req.body;
     if (!primary_id || !duplicate_id) return error(res, 'Primary customer ID and Duplicate customer ID are required', 400);
+    if (!(await canOpen(req, primary_id, duplicate_id))) return notFound(res, 'Customer not found');
 
     await mergeCustomers(primary_id, duplicate_id, req.user.id);
     return success(res, {}, 'Customer records merged successfully');

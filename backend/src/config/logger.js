@@ -3,6 +3,20 @@ const path = require('path');
 
 const { combine, timestamp, printf, colorize, errors, splat } = winston.format;
 
+// Passwords, OTPs and tokens never reach a log file, whatever object a caller passes
+const SECRET_KEY_RE = /^(new|old|current|confirm|temp|temporary|user|admin)?[_-]?(password|passwd|pwd|passcode|pin|mpin|otp|secret|token)([_-]?hash)?$|^(access|refresh|reset|auth|verification|id)[_-]?token$|^authorization$|^(api|private|secret)[_-]?key$/i;
+const redactValue = (value, depth = 0) => {
+  if (!value || typeof value !== 'object' || depth > 5) return value;
+  if (Array.isArray(value)) return value.map(v => redactValue(v, depth + 1));
+  const proto = Object.getPrototypeOf(value);
+  if (proto !== Object.prototype && proto !== null) return value; // Date, Error, Buffer and so on
+  return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, v && SECRET_KEY_RE.test(k) ? '[hidden]' : redactValue(v, depth + 1)]));
+};
+const redactSecrets = winston.format((info) => {
+  for (const key of Object.keys(info)) info[key] = info[key] && SECRET_KEY_RE.test(key) ? '[hidden]' : redactValue(info[key]);
+  return info;
+});
+
 const logFormat = printf(({ level, message, timestamp, stack, ...meta }) => {
   let log = `${timestamp} [${level.toUpperCase()}]: ${stack || message}`;
   if (Object.keys(meta).length) log += ` ${JSON.stringify(meta)}`;
@@ -14,6 +28,7 @@ const logger = winston.createLogger({
   format: combine(
     errors({ stack: true }),
     splat(),
+    redactSecrets(),
     timestamp({ format: 'YYYY-MM-DD HH:mm:ss' }),
     logFormat
   ),
