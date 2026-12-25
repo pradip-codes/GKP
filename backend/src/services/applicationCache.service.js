@@ -69,6 +69,9 @@ function buildApplicationListCacheKey(req, queryParams = {}) {
   // Insurance access changes what the user sees; its own key makes a change apply at once
   if (req.user?.has_insurance === true) canonicalParams.ins = 1;
 
+  // Partner list that also returns leads without an application
+  if (queryParams.include_leads) canonicalParams.il = 1;
+
   const paramHash = crypto
     .createHash('sha256')
     .update(JSON.stringify(canonicalParams))

@@ -191,6 +191,9 @@ const migrateWhatsApp = async () => {
       );
     `);
 
+    // The delivery webhook writes updated_at; without it every status update fails
+    await query(`ALTER TABLE whatsapp_messages ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW()`);
+
     // 5. WhatsApp Delivery Events Table
     await query(`
       CREATE TABLE IF NOT EXISTS whatsapp_delivery_events (
@@ -324,6 +327,39 @@ const migrateWhatsApp = async () => {
         sample_values: { customer_name: 'Rahul Patil', document_type: 'Sanction Letter', application_id: 'APP-10291' },
         allowed_roles: ['SUPER_ADMIN', 'ADMIN', 'EMPLOYEE', 'PARTNER'],
         allowed_designations: ['OPERATIONAL_HEAD', 'ADMINISTRATIVE_OPERATOR', 'ADMINISTRATIVE_SALES_EXECUTIVE', 'BRANCH_HEAD', 'MANAGER']
+      },
+
+      // Automatic partner panel messages. Each must also be approved in Meta WhatsApp Manager under
+      // the same name, language "en", with {{1}}, {{2}}... in the order listed in variables.
+      {
+        template_name: 'partner_lead_created',
+        meta_template_name: 'partner_lead_created',
+        template_category: 'lead',
+        body: 'Hello {{customer_name}}, your request for {{product_name}} has been registered with GharKaPaisa. Your application number is {{application_id}}. Our team will contact you about the next steps.',
+        variables: ['customer_name', 'product_name', 'application_id'],
+        sample_values: { customer_name: 'Rahul Patil', product_name: 'HDFC Credit Card', application_id: 'APP202612251234' },
+        allowed_roles: ['SUPER_ADMIN', 'ADMIN', 'EMPLOYEE', 'PARTNER', 'TEAM_MEMBER'],
+        allowed_designations: []
+      },
+      {
+        template_name: 'partner_invitation',
+        meta_template_name: 'partner_invitation',
+        template_category: 'partner',
+        body: 'Hello {{customer_name}}, {{inviter_name}} has invited you to join their team on GharKaPaisa. Open this link to get started: {{invite_link}} . If you did not expect this invitation, please ignore this message.',
+        variables: ['customer_name', 'inviter_name', 'invite_link'],
+        sample_values: { customer_name: 'Amit Sharma', inviter_name: 'Pooja Verma', invite_link: 'https://gharkapaisa.in/register' },
+        allowed_roles: ['SUPER_ADMIN', 'ADMIN'],
+        allowed_designations: []
+      },
+      {
+        template_name: 'partner_registration_welcome',
+        meta_template_name: 'partner_registration_welcome',
+        template_category: 'partner',
+        body: 'Hello {{customer_name}}, your GharKaPaisa partner registration has been received. Your partner code is {{partner_code}}. Please log in and complete your KYC to activate your account.',
+        variables: ['customer_name', 'partner_code'],
+        sample_values: { customer_name: 'Amit Sharma', partner_code: 'AG10025' },
+        allowed_roles: ['SUPER_ADMIN', 'ADMIN'],
+        allowed_designations: []
       }
     ];
 
@@ -331,8 +367,8 @@ const migrateWhatsApp = async () => {
       await query(`
         INSERT INTO whatsapp_templates (
           template_name, template_category, body, variables, sample_values, 
-          status, allowed_roles, allowed_designations
-        ) VALUES ($1, $2, $3, $4, $5, 'APPROVED', $6, $7)
+          status, allowed_roles, allowed_designations, meta_template_name
+        ) VALUES ($1, $2, $3, $4, $5, 'APPROVED', $6, $7, $8)
         ON CONFLICT (template_name) DO UPDATE SET
           template_category = $2,
           body = $3,
@@ -340,6 +376,7 @@ const migrateWhatsApp = async () => {
           sample_values = $5,
           allowed_roles = $6,
           allowed_designations = $7,
+          meta_template_name = COALESCE(whatsapp_templates.meta_template_name, $8),
           updated_at = NOW();
       `, [
         tpl.template_name,
@@ -348,7 +385,8 @@ const migrateWhatsApp = async () => {
         JSON.stringify(tpl.variables),
         JSON.stringify(tpl.sample_values),
         JSON.stringify(tpl.allowed_roles),
-        JSON.stringify(tpl.allowed_designations)
+        JSON.stringify(tpl.allowed_designations),
+        tpl.meta_template_name || null
       ]);
     }
 

@@ -3,6 +3,7 @@ const router = express.Router();
 const appCtrl = require('./application.controller.js');
 const { authenticate, optionalAuth, syncUser, authorize, requireApprovedPartner, requireApprovedPartnerOrAdmin, denyAdministrativeOperator } = require('../../middleware/authentication/auth.middleware.js');
 const { upload } = require('../../services/aws/s3.service.js');
+const bulkUploadGuard = require('../../middleware/authorization/bulkUploadGuard.middleware.js');
 const { uploadCsv } = require('../../middleware/upload/csvUpload.middleware.js');
 const { query } = require('../../config/database');
 const { createInsuranceAccessGuard } = require('./insurance.service.js');
@@ -48,7 +49,7 @@ router.get('/super-admin/applications', authorize('SUPER_ADMIN', 'ADMIN', 'OPERA
 // Bulk Operations & Export (must be before /:id routes)
 router.put('/bulk-status', requireApprovedPartnerOrAdmin, appCtrl.bulkUpdateStatus);
 router.patch('/bulk-status', requireApprovedPartnerOrAdmin, appCtrl.bulkUpdateStatus);
-router.post('/import', requireApprovedPartnerOrAdmin, uploadCsv('file'), appCtrl.importApplications);
+router.post('/import', bulkUploadGuard, uploadCsv('file'), appCtrl.importApplications);
 router.get('/export/csv', requireApprovedPartnerOrAdmin, appCtrl.exportApplicationsCSV);
 
 // Sub-resource & lifecycle endpoints (MUST be defined before generic /:id)

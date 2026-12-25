@@ -590,7 +590,7 @@ const addTeamMember = async (req, res, next) => {
 
     // Check if parent exists and allows team creation
     const { rows: [parentPartner] } = await client.query(`
-      SELECT id, partner_code, allow_team_creation, team_status FROM partner_profiles WHERE id = $1
+      SELECT id, partner_code, first_name, last_name, allow_team_creation, team_status FROM partner_profiles WHERE id = $1
     `, [partnerId]);
     if (!parentPartner) return error(res, 'Parent partner not found', 404);
     if (parentPartner.allow_team_creation === false) {
@@ -680,6 +680,16 @@ const addTeamMember = async (req, res, next) => {
     } catch (smsErr) {
       console.warn('[addTeamMember] SMS send error:', smsErr.message);
     }
+
+    // Send automated WhatsApp message to the invitee (login password goes by email only)
+    const { notifyPartnerInvited } = require('../whatsapp/whatsapp.automation.service');
+    notifyPartnerInvited(req.user, {
+      name: `${memberFirstName} ${memberLastName}`.trim(),
+      mobile,
+      inviterName: [parentPartner.first_name, parentPartner.last_name].filter(Boolean).join(' ') || 'A GharKaPaisa partner',
+      inviteLink,
+      partnerId: insertedProfile.id
+    });
 
     // Send automated Email to the invitee's email address with temporary password and login email
     try {

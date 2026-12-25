@@ -3,6 +3,7 @@ const router = express.Router();
 const jwtAuth = require('../../middleware/authentication/jwtAuth.middleware.js');
 const roleCheck = require('../../middleware/authorization/role.middleware.js');
 const { denyAdministrativeOperator } = require('../../middleware/authentication/auth.middleware.js');
+const bulkUploadGuard = require('../../middleware/authorization/bulkUploadGuard.middleware.js');
 const { logAdminAction } = require('../../middleware/authorization/rowLevelSecurity.middleware.js');
 
 const partnerCtrl = require('../partner/partner.controller.js');
@@ -24,27 +25,6 @@ const hdfcMisUpload = multer({
 });
 
 const { validate, commissionRules } = require('../../middleware/validation/validation.middleware.js');
-
-// HDFC MIS bulk upload is restricted to SUPER_ADMIN (strictly — SUB_ADMIN is
-// normalized to SUPER_ADMIN on req.user.role by syncUser, so the real DB role
-// on actual_role/dbUser must be checked) or users whose designation is exactly
-// ADMINISTRATIVE OPERATOR. Everyone else gets 403.
-const hdfcMisUploadGuard = (req, res, next) => {
-  if (!req.user) {
-    return res.status(401).json({ success: false, message: 'Authentication required' });
-  }
-  const realRole = String(req.user.actual_role || req.dbUser?.role || req.user.role || '').toUpperCase();
-  const designation = String(req.user.designation || req.dbUser?.designation || '')
-    .trim().toUpperCase().replace(/_/g, ' ').replace(/\s+/g, ' ');
-  if (realRole === 'SUPER_ADMIN' || designation === 'ADMINISTRATIVE OPERATOR') {
-    return next();
-  }
-  return res.status(403).json({
-    success: false,
-    code: 'HDFC_MIS_UPLOAD_FORBIDDEN',
-    message: 'HDFC MIS bulk upload is restricted to Super Admin and Administrative Operator.'
-  });
-};
 
 // All admin routes require authenticated Firebase token
 router.use(jwtAuth);
@@ -75,7 +55,7 @@ router.get('/assignable-employees', roleCheck('ADMIN', 'SUPER_ADMIN', 'EMPLOYEE'
 
 // ── POST /admin/applications/bulk-upload-hdfc (HDFC Bank MIS Excel/CSV upload) ──
 router.post('/applications/bulk-upload-hdfc',
-  hdfcMisUploadGuard,
+  bulkUploadGuard,
   hdfcMisUpload.single('file'),
   bulkUploadHdfcMis
 );
@@ -83,14 +63,14 @@ router.post('/applications/bulk-upload-hdfc',
 // ── POST /admin/applications/bulk-upload (update applications by Application ID) ──
 // mode=preview (default) returns old → new per field without saving; mode=apply saves.
 router.post('/applications/bulk-upload',
-  hdfcMisUploadGuard,
+  bulkUploadGuard,
   hdfcMisUpload.single('file'),
   bulkUploadApplications
 );
 
 // ── GET /admin/applications/bulk-uploads[/:id] (audit log of the bulk uploads) ──
-router.get('/applications/bulk-uploads', hdfcMisUploadGuard, listBulkUploads);
-router.get('/applications/bulk-uploads/:id', hdfcMisUploadGuard, getBulkUpload);
+router.get('/applications/bulk-uploads', bulkUploadGuard, listBulkUploads);
+router.get('/applications/bulk-uploads/:id', bulkUploadGuard, getBulkUpload);
 
 // ── POST /admin/commission-rule ──────────────────────────────────────────────
 router.post('/commission-rule', roleCheck('SUPER_ADMIN'), commissionRules, validate, productCtrl.setCommission);

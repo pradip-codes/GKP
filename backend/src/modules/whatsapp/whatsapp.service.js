@@ -45,7 +45,7 @@ async function getWhatsAppConfig() {
 /**
  * Dispatch message to Meta WhatsApp Cloud API or simulate via Mock Engine
  */
-async function dispatchMetaMessage({ recipientMobile, messagePayload }) {
+async function dispatchMetaMessage({ recipientMobile, messagePayload, mockOnAuthError = true }) {
   const config = await getWhatsAppConfig();
 
   if (config.isLive && config.apiToken && config.phoneNumberId) {
@@ -67,7 +67,7 @@ async function dispatchMetaMessage({ recipientMobile, messagePayload }) {
 
       logger.error('[WhatsApp Service] Meta API dispatch error:', err.response?.data || err.message);
 
-      if (isAuthErr) {
+      if (isAuthErr && mockOnAuthError) {
         logger.warn('[WhatsApp Service] Meta Access Token is invalid/expired (Code 190). Gracefully falling back to Mock Engine for seamless application testing.');
         const mockMetaId = `wamid.mock.${Date.now()}.${Math.floor(Math.random() * 100000)}`;
         return {
@@ -102,7 +102,33 @@ async function dispatchMetaMessage({ recipientMobile, messagePayload }) {
 }
 
 /**
+ * Build a Meta template payload. Meta fills {{1}}, {{2}}... in the order of template.variables,
+ * and rejects parameters that are empty or contain line breaks, tabs or long runs of spaces.
+ */
+function buildMetaTemplatePayload(template, to, values) {
+  const names = Array.isArray(template.variables) ? template.variables : [];
+  const parameters = names.map(name => ({
+    type: 'text',
+    text: String(values[name] ?? '').replace(/\s+/g, ' ').trim() || '-'
+  }));
+  return {
+    messaging_product: 'whatsapp',
+    recipient_type: 'individual',
+    to,
+    type: 'template',
+    template: {
+      name: template.meta_template_name,
+      language: { code: template.language || 'en' },
+      ...(parameters.length ? { components: [{ type: 'body', parameters }] } : {})
+    }
+  };
+}
+
+/**
  * Send WhatsApp Template Message
+ *
+ * systemTriggered is for automatic messages raised by our own code (never set it from request
+ * input): it skips the sender permission checks and reports an expired token as a failure.
  */
 async function sendTemplateMessage(senderUser, {
   templateName,
@@ -117,9 +143,10 @@ async function sendTemplateMessage(senderUser, {
   employeeId = null,
   documentId = null,
   documentName = null,
-  documentUrl = null
+  documentUrl = null,
+  systemTriggered = false
 }) {
-  if (!canUserSendWhatsApp(senderUser)) {
+  if (!systemTriggered && !canUserSendWhatsApp(senderUser)) {
     throw new Error('Access denied: You do not have permission to send WhatsApp messages.');
   }
 
@@ -129,13 +156,13 @@ async function sendTemplateMessage(senderUser, {
   }
 
   // RBAC Category check
-  const isCategoryAllowed = canDesignationSendCategory(senderUser.designation, senderUser.role, template.template_category);
+  const isCategoryAllowed = systemTriggered || canDesignationSendCategory(senderUser.designation, senderUser.role, template.template_category);
   if (!isCategoryAllowed) {
     throw new Error(`Access denied: Your designation (${senderUser.designation || senderUser.role}) cannot send "${template.template_category}" templates.`);
   }
 
   // Scope validation
-  const isScopeValid = await validateDataScope(senderUser, { customerId, applicationId, leadId, recipientMobile });
+  const isScopeValid = systemTriggered || await validateDataScope(senderUser, { customerId, applicationId, leadId, recipientMobile });
   if (!isScopeValid) {
     throw new Error('Access denied: You do not have permission to communicate with this recipient record.');
   }
@@ -146,24 +173,31 @@ async function sendTemplateMessage(senderUser, {
   }
 
   // Populate dynamic variables into message body
-  const renderedText = interpolateTemplate(template.body, {
+  const templateValues = {
     ...variables,
     customer_name: recipientName || variables.customer_name || 'Customer'
-  });
+  };
+  const renderedText = interpolateTemplate(template.body, templateValues);
 
   const messageUuid = `WA-${Date.now().toString().slice(-6)}-${Math.floor(Math.random() * 900 + 100)}`;
 
-  // Meta Cloud API Payload structure
-  const metaPayload = {
+  // Meta only delivers free-form text within 24 hours of the recipient's last message to us.
+  // Templates registered with Meta can be sent at any time.
+  const to = formattedMobile.replace('+', '');
+  const metaPayload = template.meta_template_name ? buildMetaTemplatePayload(template, to, templateValues) : {
     messaging_product: 'whatsapp',
     recipient_type: 'individual',
-    to: formattedMobile.replace('+', ''),
+    to,
     type: 'text',
     text: { preview_url: true, body: renderedText }
   };
 
   // Dispatch
-  const dispatchResult = await dispatchMetaMessage({ recipientMobile: formattedMobile, messagePayload: metaPayload });
+  const dispatchResult = await dispatchMetaMessage({
+    recipientMobile: formattedMobile,
+    messagePayload: metaPayload,
+    mockOnAuthError: !systemTriggered
+  });
 
   const status = dispatchResult.success ? 'SENT' : 'FAILED';
   const failureReason = dispatchResult.error || null;
@@ -194,8 +228,8 @@ async function sendTemplateMessage(senderUser, {
 
   const { rows: [createdMsg] } = await query(insertSql, [
     messageUuid,
-    senderUser.id,
-    senderUser.role,
+    senderUser.id || null,
+    senderUser.role || null,
     senderUser.designation || null,
     recipientType,
     recipientName || 'Customer',
