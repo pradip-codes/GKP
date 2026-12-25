@@ -878,4 +878,5 @@ module.exports = {
   getKolkataTodayDate,
   getAttendanceReports,
   exportAttendanceReports,
+  sanitizeCsvField,
 };

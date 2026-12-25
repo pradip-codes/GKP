@@ -281,6 +281,64 @@ const existingUser = (role) => (sql) => {
     assert.ok(calls.some(c => /e\.branch_key = \$/.test(c.sql) && c.params.includes('BHOSARI')));
   });
 
+  const PAYROLL_READS = ['/records?month=2026-01', '/plan?month=2026-01', '/export?month=2026-01', `/records/${TARGET}/pdf`, '/requests'];
+  const PAYROLL_WRITES = ['/generate', '/records/approve', `/records/${TARGET}/approve`, `/records/${TARGET}/reject`, `/records/${TARGET}/recalculate`, `/requests/${TARGET}/review`];
+  // own: the payroll belongs to the caller. record: changes to the saved payroll
+  const payrollDb = (own, record = {}) => (sql) => {
+    if (/AS today_date/.test(sql)) return [{ today_date: '2026-12-25' }];
+    if (/AS employee_ids/.test(sql)) return [{ employee_ids: [TARGET], user_ids: [] }];
+    if (/WITH me AS/.test(sql)) return own ? [{ id: TARGET }] : [];
+    if (/SELECT pr\.\*, e\.full_name/.test(sql)) return [{ id: TARGET, employee_id: TARGET, full_name: 'Test Person', year: 2026, month: 1, status: 'PENDING_APPROVAL', gross_earnings: '0', total_deductions: '0', net_pay: '0', ...record }];
+    if (/SELECT employee_id, year, month FROM payslip_requests/.test(sql)) return [{ employee_id: TARGET, year: 2026, month: 1 }];
+    if (/UPDATE payroll_records SET status = 'APPROVED'/.test(sql)) return [{ id: TARGET }];
+    return [];
+  };
+  const payrollWrites = () => calls.filter(c => /\b(INSERT INTO|UPDATE)\s+(payroll_records|payslip_requests|employee_salary_structures|employees)\b/.test(c.sql));
+  const payrollBody = { action: 'APPROVE', reason: 'Checked by hand' };
+
+  await test('payroll: every other role is refused before any query', async () => {
+    for (const who of ['sub', 'admin', 'operator', 'hr', 'employee', 'partner']) {
+      for (const url of PAYROLL_READS) assert.strictEqual((await request(U[who], 'GET', `/senior-hr/payroll${url}`)).status, 403, `${who} ${url}`);
+      for (const url of PAYROLL_WRITES) assert.strictEqual((await request(U[who], 'POST', `/senior-hr/payroll${url}`)).status, 403, `${who} ${url}`);
+    }
+    assert.strictEqual(calls.length, 0);
+  });
+
+  await test('payroll: nobody can approve, reject or recalculate their own', async () => {
+    respond = payrollDb(true);
+    for (const who of ['senior', 'super']) {
+      for (const url of PAYROLL_WRITES.slice(2)) assert.strictEqual((await request(U[who], 'POST', `/senior-hr/payroll${url}`, payrollBody)).status, 403, `${who} ${url}`);
+      const batch = await request(U[who], 'POST', '/senior-hr/payroll/records/approve', { record_ids: [TARGET] });
+      assert.deepStrictEqual([batch.body.data.approved, batch.body.data.failed.length], [0, 1]);
+    }
+    assert.deepStrictEqual(payrollWrites(), []);
+  });
+
+  await test('payroll: approval waits for the end of the month and for unchanged amounts', async () => {
+    const approve = () => request(U.senior, 'POST', `/senior-hr/payroll/records/${TARGET}/approve`);
+    respond = payrollDb(false, { month: 12 });
+    assert.strictEqual((await approve()).status, 409, 'running month');
+    respond = payrollDb(false, { net_pay: '500' });
+    assert.strictEqual((await approve()).status, 409, 'saved amount differs from the calculation');
+    for (const status of ['REJECTED', 'APPROVED', 'PAID']) { respond = payrollDb(false, { status }); assert.strictEqual((await approve()).status, 409, status); }
+    assert.deepStrictEqual(payrollWrites(), []);
+    respond = payrollDb(false);
+    const res = await approve();
+    assert.strictEqual(res.status, 200, JSON.stringify(res.body));
+    assert.strictEqual(payrollWrites().length, 1);
+  });
+
+  await test('payroll: no route marks a salary as paid or edits it, and an empty list is not everyone', async () => {
+    respond = payrollDb(false);
+    for (const url of [`/records/${TARGET}/mark-paid`, `/records/${TARGET}/paid`, `/salary-structure/${TARGET}`]) {
+      for (const method of ['POST', 'PUT', 'PATCH']) assert.strictEqual((await request(U.senior, method, `/senior-hr/payroll${url}`)).status, 404, `${method} ${url}`);
+    }
+    for (const ids of [undefined, [], ['x'], Array(51).fill(TARGET)]) assert.strictEqual((await request(U.senior, 'POST', '/senior-hr/payroll/generate', { month: '2026-01', employee_ids: ids })).status, 400);
+    // The only id given is not due, so nothing may be generated
+    assert.strictEqual((await request(U.senior, 'POST', '/senior-hr/payroll/generate', { month: '2026-01', employee_ids: [TARGET] })).body.data.generated, 0);
+    assert.deepStrictEqual(payrollWrites(), []);
+  });
+
   server.close();
   console.log(`\n${passed} passed, ${failures.length} failed`);
   process.exit(failures.length ? 1 : 0);

@@ -39,28 +39,40 @@ const messageOf = async (err) => {
   return body?.message || err.message || 'Something went wrong. Please try again.';
 };
 
-/** Sends a change and returns the server's confirmation text. Throws an Error with a readable message. */
-export async function sendSeniorHr(path, body = {}) {
+const request = async (config) => {
   try {
-    const res = await api.post(`/senior-hr${path}`, body, { skipLoader: true });
-    return res.data.message || 'Saved';
+    return (await api.request({ ...config, url: `/senior-hr${config.url}`, skipLoader: true })).data;
   } catch (err) {
     throw new Error(await messageOf(err), { cause: err });
   }
-}
+};
 
-/** The file of a Senior HR endpoint as a Blob. */
-export async function fetchSeniorHrFile(path) {
+// All of these throw an Error with a readable message
+/** Sends a change and returns the server's confirmation text. */
+export const sendSeniorHr = async (path, body = {}) => (await request({ url: path, method: 'post', data: body })).message || 'Saved';
+/** Sends a change and returns the data of the answer. */
+export const sendSeniorHrData = async (path, body) => (await request({ url: path, method: 'post', data: body })).data;
+/** Loads data once, for example just before a dialog opens. */
+export const loadSeniorHr = async (path) => (await request({ url: path, method: 'get' })).data;
+
+const fileUrl = async (path) => URL.createObjectURL(await request({ url: path, method: 'get', responseType: 'blob' }));
+
+/** Opens a PDF in a new tab. The tab is opened first, because browsers block one that opens after a wait. */
+export async function openSeniorHrPdf(path) {
+  const tab = window.open('', '_blank');
+  if (!tab) throw new Error('The browser blocked the new tab. Use Download instead.');
   try {
-    const res = await api.get(`/senior-hr${path}`, { responseType: 'blob', skipLoader: true });
-    return res.data;
+    const url = await fileUrl(path);
+    tab.location.href = url;
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
   } catch (err) {
-    throw new Error(await messageOf(err), { cause: err });
+    tab.close();
+    throw err;
   }
 }
 
 export async function downloadSeniorHr(path, filename) {
-  const url = URL.createObjectURL(await fetchSeniorHrFile(path));
+  const url = await fileUrl(path);
   const link = document.createElement('a');
   link.href = url;
   link.download = filename;

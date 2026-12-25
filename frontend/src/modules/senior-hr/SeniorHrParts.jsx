@@ -84,17 +84,33 @@ export function Tabs({ label, tabs, value, onChange }) {
   );
 }
 
-/** Modal form. onSubmit may throw an Error; its message is shown and the form stays open. */
-export function FormDialog({ title, subtitle, submitLabel, danger = false, onSubmit, onClose, children }) {
+/** Native modal dialog: keeps the focus inside, closes with Escape unless busy. */
+export function Modal({ title, subtitle, busy = false, onClose, onSubmit, footer, children }) {
   const dialog = useRef(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-
   useEffect(() => {
     const el = dialog.current;
     if (!el.open) el.showModal();
     return () => el.close();
   }, []);
+  const Body = onSubmit ? 'form' : 'div';
+  return (
+    <dialog ref={dialog} className="shr-dialog" aria-label={title} onCancel={(e) => { e.preventDefault(); if (!busy) onClose(); }}>
+      <Body onSubmit={onSubmit}>
+        <header className="shr-drawer-head">
+          <div><h2>{title}</h2>{subtitle && <p className="shr-muted">{subtitle}</p>}</div>
+          <button type="button" className="shr-icon-btn" onClick={onClose} disabled={busy} aria-label="Close"><X size={18} /></button>
+        </header>
+        <div className="shr-dialog-body">{children}</div>
+        {footer && <footer className="shr-dialog-foot">{footer}</footer>}
+      </Body>
+    </dialog>
+  );
+}
+
+/** Modal form. onSubmit may throw an Error; its message is shown and the form stays open. */
+export function FormDialog({ title, subtitle, submitLabel, busyLabel = 'Saving…', danger = false, onSubmit, onClose, children }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
 
   const submit = async (e) => {
     e.preventDefault();
@@ -110,21 +126,17 @@ export function FormDialog({ title, subtitle, submitLabel, danger = false, onSub
   };
 
   return (
-    <dialog ref={dialog} className="shr-dialog" aria-label={title} onCancel={(e) => { e.preventDefault(); if (!busy) onClose(); }}>
-      <form onSubmit={submit}>
-        <header className="shr-drawer-head">
-          <div><h2>{title}</h2>{subtitle && <p className="shr-muted">{subtitle}</p>}</div>
-          <button type="button" className="shr-icon-btn" onClick={onClose} disabled={busy} aria-label="Close"><X size={18} /></button>
-        </header>
-        <div className="shr-dialog-body">
-          {children}
-          {error && <p className="shr-form-error" role="alert">{error}</p>}
-        </div>
-        <footer className="shr-dialog-foot">
+    <Modal
+      title={title} subtitle={subtitle} busy={busy} onClose={onClose} onSubmit={submit}
+      footer={(
+        <>
           <button type="button" className="shr-btn" onClick={onClose} disabled={busy}>Cancel</button>
-          <button type="submit" className={`shr-btn ${danger ? 'is-danger' : 'is-primary'}`} disabled={busy}>{busy ? 'Saving…' : submitLabel}</button>
-        </footer>
-      </form>
-    </dialog>
+          <button type="submit" className={`shr-btn ${danger ? 'is-danger' : 'is-primary'}`} disabled={busy}>{busy ? busyLabel : submitLabel}</button>
+        </>
+      )}
+    >
+      {children}
+      {error && <p className="shr-form-error" role="alert">{error}</p>}
+    </Modal>
   );
 }

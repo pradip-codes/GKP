@@ -140,6 +140,12 @@ const searchCondition = (words, params) => words.map((word) => {
       OR p.mobile_number ILIKE ${n} OR p.email_id ILIKE ${n} OR p.designation ILIKE ${n} OR p.department ILIKE ${n})`;
 }).join('');
 
+/** The same for lists that only show the name and code. Needs the rows as x. */
+const nameCondition = (search, params) => searchWords(search).map((word) => {
+  const n = `$${params.push(`%${word.replace(/[\\%_]/g, '\\$&')}%`)}`;
+  return ` AND (x.full_name ILIKE ${n} OR x.code ILIKE ${n})`;
+}).join('');
+
 /** Branches stored on staff, plus the active branches of the system, plus "Not set" when it is in use. */
 const listBranches = async () => {
   const { rows } = await query(`
@@ -433,6 +439,6 @@ const getEmployeeWork = async (employeeId) => {
 };
 
 module.exports = {
-  PEOPLE_CTE, PRESENT_STATUSES, IST_TODAY, branchValue, branchCondition, searchWords, searchCondition, upper, text, findPerson, getOwnEmployeeIds,
+  PEOPLE_CTE, PRESENT_STATUSES, IST_TODAY, branchValue, branchCondition, searchWords, searchCondition, nameCondition, upper, text, findPerson, getOwnEmployeeIds,
   NOT_SET, listBranches, getOverview, listEmployees, getEmployee, getEmployeeAttendance, getEmployeeWork, branchLabels, maskTail
 };

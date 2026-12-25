@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowLeft, CalendarCheck, LayoutDashboard, LogOut, Menu, Users, X } from 'lucide-react';
+import { ArrowLeft, CalendarCheck, IndianRupee, LayoutDashboard, LogOut, Menu, Users, X } from 'lucide-react';
 import { useAuthStore } from '../app/store/authStore';
 import { initialsOf } from '../modules/senior-hr/seniorHr.api';
 import logo from '../assets/logos/logo.webp';
@@ -10,6 +10,7 @@ const NAV_ITEMS = [
   { path: '/senior-hr/overview', label: 'Overview', Icon: LayoutDashboard },
   { path: '/senior-hr/employees', label: 'Employees', Icon: Users },
   { path: '/senior-hr/attendance', label: 'Attendance', Icon: CalendarCheck },
+  { path: '/senior-hr/payroll', label: 'Payroll', Icon: IndianRupee },
 ];
 
 export default function SeniorHRLayout() {

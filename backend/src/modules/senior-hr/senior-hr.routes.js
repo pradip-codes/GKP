@@ -35,5 +35,6 @@ router.get('/employees/:id/attendance', send(req => service.getEmployeeAttendanc
 router.get('/employees/:id/work', send(req => service.getEmployeeWork(req.params.id)));
 
 router.use('/attendance', require('./senior-hr.attendance.routes'));
+router.use('/payroll', require('./senior-hr.payroll.routes'));
 
 module.exports = router;

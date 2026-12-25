@@ -10,7 +10,7 @@ const attendanceAdmin = require('../attendance-admin/attendance-admin.service');
 const environmentBypass = require('../attendance-admin/environmentBypass.service');
 const reports = require('../attendance-reports/attendance-reports.service');
 const {
-  PEOPLE_CTE, IST_TODAY, branchValue, branchCondition, searchWords, searchCondition, upper, text, findPerson, getOwnEmployeeIds
+  PEOPLE_CTE, IST_TODAY, branchValue, branchCondition, searchWords, searchCondition, nameCondition, upper, text, findPerson, getOwnEmployeeIds
 } = require('./senior-hr.service');
 
 const MARK_STATUSES = ['PRESENT', 'LATE', 'HALF_DAY', 'LEAVE', 'ABSENT'];
@@ -222,13 +222,9 @@ const listExemptions = async (actor, filters = {}) => {
   const page = Math.max(1, parseInt(filters.page, 10) || 1);
   const limit = 25;
   const params = [];
-  let where = `WHERE TRUE${branchCondition(filters.branch, params, 'x.branch')}`;
+  let where = `WHERE TRUE${branchCondition(filters.branch, params, 'x.branch')}${nameCondition(filters.search, params)}`;
   const state = upper(filters.state);
   if (['ACTIVE', 'UPCOMING', 'ENDED', 'REVOKED'].includes(state)) { params.push(state); where += ` AND x.state = $${params.length}`; }
-  for (const word of searchWords(filters.search)) {
-    params.push(`%${word.replace(/[\\%_]/g, '\\$&')}%`);
-    where += ` AND (x.full_name ILIKE $${params.length} OR x.code ILIKE $${params.length})`;
-  }
   const from = `FROM (
       SELECT b.id, b.employee_id, e.full_name, e.employee_id AS code, ${BRANCH_SQL} AS branch, b.start_date::text AS start_date, b.end_date::text AS end_date,
         b.bypass_location IS NOT FALSE AS location, b.bypass_face IS TRUE AS face, b.bypass_reason AS reason, a.full_name AS approved_by, b.created_at, ${EXEMPTION_STATE} AS state
