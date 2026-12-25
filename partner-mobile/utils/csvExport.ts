@@ -113,6 +113,10 @@ export async function exportCsvFile(
   return fileUri;
 }
 
+/** Insurance rows are masked for every role, Super Admin included. */
+export const isInsuranceRow = (row: any): boolean =>
+  row?.is_insurance === true || String(row?.category || row?.product_category || row?.category_slug || '').toLowerCase().includes('insurance');
+
 export const maskMobileLast4 = (mobile: any, isSuperAdmin = false): string => {
   if (isSuperAdmin) return mobile ? String(mobile).trim() : 'N/A';
   if (!mobile) return 'N/A';
@@ -311,9 +315,9 @@ export function buildApplicationsExportCsv(
   const colDefs: Array<{ header: string; getVal: (a: any) => any }> = [
     { header: 'Application No', getVal: (a) => a.app_number || a.application_no || a.id || '' },
     { header: 'Customer Name', getVal: (a) => a.customer_name || a.full_name || 'N/A' },
-    { header: 'Mobile Number', getVal: (a) => maskMobileLast4(a.customer_mobile || a.mobile || a.phone || '', isSuperAdminExport) },
+    { header: 'Mobile Number', getVal: (a) => maskMobileLast4(a.customer_mobile || a.mobile || a.phone || '', isSuperAdminExport && !isInsuranceRow(a)) },
     { header: 'Email', getVal: (a) => a.customer_email || a.email || 'N/A' },
-    { header: 'PAN Number', getVal: (a) => maskPanLast4(a.pan_number || a.pan || '', isSuperAdminExport) },
+    { header: 'PAN Number', getVal: (a) => maskPanLast4(a.pan_number || a.pan || '', isSuperAdminExport && !isInsuranceRow(a)) },
     { header: 'City', getVal: (a) => a.city || 'N/A' },
     { header: 'State', getVal: (a) => a.state || 'N/A' },
     { header: 'Pincode', getVal: (a) => a.pincode || 'N/A' },
@@ -410,9 +414,9 @@ export function buildApplicationsExportCsv(
   const HDFC_COL_DEFS: Array<{ header: string; getVal: (a: any) => any }> = [
     { header: 'Application no', getVal: (a) => a.app_number || a.application_no || a.id || '' },
     { header: 'Customer name', getVal: (a) => a.customer_name || a.full_name || a.pan_name || 'N/A' },
-    { header: 'Mobile number', getVal: (a) => maskMobileLast4(a.customer_mobile || a.mobile || a.phone || '', isSuperAdminExport) },
+    { header: 'Mobile number', getVal: (a) => maskMobileLast4(a.customer_mobile || a.mobile || a.phone || '', isSuperAdminExport && !isInsuranceRow(a)) },
     { header: 'Email ID', getVal: (a) => a.customer_email || a.email || a.personal_email || 'N/A' },
-    { header: 'Pan no', getVal: (a) => maskPanLast4(a.pan_number || a.pan || '', isSuperAdminExport) },
+    { header: 'Pan no', getVal: (a) => maskPanLast4(a.pan_number || a.pan || '', isSuperAdminExport && !isInsuranceRow(a)) },
     { header: 'City', getVal: (a) => a.city || a.physical_details?.city || 'N/A' },
     { header: 'State', getVal: (a) => a.state || a.physical_details?.state || 'N/A' },
     { header: 'Pincode', getVal: (a) => a.pincode || a.physical_details?.pincode || 'N/A' },
