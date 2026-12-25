@@ -16,24 +16,22 @@ import { useTranslation } from 'react-i18next';
 const ITEM_ROLES: Record<string, string[]> = {
   // Core operations
   'op-queue': ['EMPLOYEE', 'ADMIN'],
-  'leads': ['PARTNER', 'TEAM_MEMBER', 'EMPLOYEE', 'ADMIN'],
-  'team': ['PARTNER', 'TEAM_MEMBER', 'ADMIN'],
+  'leads': ['EMPLOYEE', 'ADMIN'],
+  'team': ['ADMIN'],
   // Financials & products
   'employee-credit-cards': ['EMPLOYEE', 'ADMIN'],
   'employee-loan-on-card': ['EMPLOYEE', 'ADMIN'],
   'employee-smart-emi': ['EMPLOYEE', 'ADMIN'],
   'referrals': ['EMPLOYEE', 'HR', 'ADMIN'],
-  'wallet': ['PARTNER', 'TEAM_MEMBER', 'EMPLOYEE', 'ADMIN'],
+  'wallet': ['EMPLOYEE', 'ADMIN'],
   'incentives': ['EMPLOYEE', 'ADMIN'],
   'employee-incentives': ['EMPLOYEE', 'ADMIN'],
   'reports': ['EMPLOYEE', 'ADMIN'],
   'whatsapp': ['EMPLOYEE', 'ADMIN'],
   // Account & support
-  'share-tracking': ['PARTNER', 'TEAM_MEMBER', 'EMPLOYEE', 'ADMIN'],
-  'partner-referrals': ['PARTNER', 'TEAM_MEMBER'],
-  'notifications': ['PARTNER', 'TEAM_MEMBER', 'EMPLOYEE', 'ADMIN'],
-  'vault': ['PARTNER', 'TEAM_MEMBER', 'ADMIN'],
-  'partner-kyc': ['PARTNER', 'TEAM_MEMBER', 'ADMIN'],
+  'share-tracking': ['EMPLOYEE', 'ADMIN'],
+  'notifications': ['EMPLOYEE', 'ADMIN'],
+  'vault': ['ADMIN'],
   'employee-sales-report': ['EMPLOYEE', 'ADMIN'],
   'employee-onboarding': ['EMPLOYEE', 'HR', 'ADMIN'],
   'hr-dashboard': ['HR', 'ADMIN'],
@@ -53,8 +51,6 @@ const ITEM_ROLES: Record<string, string[]> = {
   'attendance': ['EMPLOYEE', 'HR', 'ADMIN'],
   'employee-dashboard': ['EMPLOYEE'],
   'employee-payroll': ['EMPLOYEE', 'HR', 'ADMIN'],
-  'partner-dashboard': ['PARTNER', 'TEAM_MEMBER'],
-  'team-dashboard': ['TEAM_MEMBER'],
   'super-admin-hub': ['SUPER_ADMIN'],
   // Super Admin CMS & operations (restricted to SUPER_ADMIN matching website SuperAdminLayout)
   'admin-banks': ['SUPER_ADMIN'],
@@ -192,7 +188,7 @@ export default function MoreScreen() {
       title: 'Operational Reports',
       subtitle: 'Analytical summaries & daily performance breakdown',
       icon: 'analytics',
-      route: role === 'PARTNER' ? '/(app)/partner-reports' : '/(app)/reports'
+      route: '/(app)/reports'
     },
     {
       id: 'whatsapp',
@@ -233,13 +229,6 @@ export default function MoreScreen() {
       route: '/(app)/share-tracking'
     },
     {
-      id: 'partner-referrals',
-      title: 'Refers',
-      subtitle: 'Invite partners & track referral signups',
-      icon: 'people',
-      route: '/(app)/partner-referrals'
-    },
-    {
       id: 'notifications',
       title: 'Notifications',
       subtitle: 'Alerts, updates & approval notices',
@@ -252,13 +241,6 @@ export default function MoreScreen() {
       subtitle: 'Secure encrypted compliance & agreement storage',
       icon: 'archive',
       route: '/(app)/vault'
-    },
-    {
-      id: 'partner-kyc',
-      title: 'Partner KYC Centre',
-      subtitle: 'Verify PAN & bank details for instant payouts',
-      icon: 'shield',
-      route: '/(app)/partner-kyc'
     },
     {
       id: 'employee-incentives',
@@ -335,7 +317,7 @@ export default function MoreScreen() {
       title: 'App Settings',
       subtitle: 'Customize notification preferences & theme',
       icon: 'settings',
-      route: ['PARTNER', 'TEAM_MEMBER'].includes(role) ? '/(app)/partner-settings' : '/(app)/settings'
+      route: '/(app)/settings'
     },
     {
       id: 'profile',
@@ -431,20 +413,6 @@ export default function MoreScreen() {
       subtitle: 'Personal workspace & earnings overview',
       icon: 'person',
       route: '/(app)/employee-dashboard'
-    },
-    {
-      id: 'partner-dashboard',
-      title: 'Partner Dashboard',
-      subtitle: 'Referral business & commission overview',
-      icon: 'storefront',
-      route: '/(app)/partner-dashboard'
-    },
-    {
-      id: 'team-dashboard',
-      title: 'Team Dashboard',
-      subtitle: 'Downline team performance',
-      icon: 'people',
-      route: '/(app)/team-dashboard'
     },
     {
       id: 'attendance',

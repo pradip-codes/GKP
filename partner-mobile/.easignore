@@ -1,0 +1,13 @@
+node_modules/
+.expo/
+android/
+ios/
+dist/
+web-build/
+android/.gradle/
+android/app/build/
+android/build/
+.gradle/
+**/.gradle/
+*.lock
+

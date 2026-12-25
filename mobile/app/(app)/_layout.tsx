@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { Tabs, Redirect, useRouter, usePathname, useGlobalSearchParams } from 'expo-router';
+import { Tabs, Redirect, useRouter, usePathname } from 'expo-router';
 import { Text, View, StyleSheet, AppState, Modal, TouchableOpacity, ScrollView, Image, BackHandler, Alert, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -10,7 +10,6 @@ import ThemeContext from '../../contexts/ThemeContext';
 import { LoadingState } from '../../components/LoadingState';
 import { MinimalDock } from '../../components/MinimalDock';
 import { PartnerDock } from '../../components/PartnerDock';
-import { PartnerTopBar } from '../../components/PartnerTopBar';
 import { EmployeeTopBar } from '../../components/EmployeeTopBar';
 import { SuperAdminTopBar, SuperAdminNavDrawer } from '../../components/SuperAdminTopBar';
 import { PanelTopBar, PanelNavDrawer, ADMIN_NAV_SECTIONS, HR_NAV_SECTIONS, OPERATOR_NAV_SECTIONS, isOperatorDesignation, getAdminNavSections, getOperatorNavSections } from '../../components/PanelChrome';
@@ -22,6 +21,7 @@ import { registerDayLockedListener } from '../../services/api';
 import { getEmployeeDayStatus, subscribeDayStatusRefresh, CheckpointLockPayload } from '../../services/employee.service';
 import CallManager from '../../components/CallManager';
 import { isSubAdminUser, isSubAdminBlockedRoute, isSuperAdminPanelRole } from '../../utils/subAdminUtils';
+import { getRoleHome } from '../../utils/roleHome';
 
 const TabIcon = ({ label, focused, badgeCount }: { label: string; focused: boolean; badgeCount?: number }) => {
   const { colors } = useTheme();
@@ -56,24 +56,12 @@ export default function AppLayout() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
 
-  const routeParams = useGlobalSearchParams<{ category?: string }>();
   const [unreadCount, setUnreadCount] = useState<number>(0);
   const [notificationUnread, setNotificationUnread] = useState<number>(0);
-  const [partnerMenuOpen, setPartnerMenuOpen] = useState(false);
   const [employeeMenuOpen, setEmployeeMenuOpen] = useState(false);
   const [superAdminMenuOpen, setSuperAdminMenuOpen] = useState(false);
   const [panelMenuOpen, setPanelMenuOpen] = useState(false);
   const [checkpointLock, setCheckpointLock] = useState<CheckpointLockPayload | null>(null);
-
-  useEffect(() => {
-    if (!partnerMenuOpen) return;
-    const backAction = () => {
-      setPartnerMenuOpen(false);
-      return true;
-    };
-    const handler = BackHandler.addEventListener('hardwareBackPress', backAction);
-    return () => handler.remove();
-  }, [partnerMenuOpen]);
 
   useEffect(() => {
     if (!employeeMenuOpen) return;
@@ -254,40 +242,13 @@ export default function AppLayout() {
 
   const isCheckpointLocked = Boolean(checkpointLock?.locked && role === 'EMPLOYEE' && !isOperatorUser);
 
-  const roleHome = (() => {
-    if (isSaPanel) return '/super-admin/overview';
-    if (isOperatorUser) {
-      const d = String(userDesignation || '').toUpperCase();
-      return /BACKEND|ADMINISTRATIVE[\s_]*OPERATOR|SALES[\s_]*EXECUTIVE/i.test(d) ? '/admin-dashboard' : '/op-queue';
-    }
-    if (role === 'ADMIN') return '/admin-dashboard';
-    if (role === 'HR') return '/hr-dashboard';
-    if (role === 'EMPLOYEE') return hasDesignation ? '/dashboard' : '/employee-dashboard';
-    // Website PartnerLogin routes TEAM_MEMBER to /partner/dashboard
-    if (role === 'TEAM_MEMBER') return '/partner-dashboard';
-    if (role === 'PARTNER') return '/partner-dashboard';
-    return '/dashboard';
-  })();
+  const roleHome = getRoleHome(role, userDesignation);
 
   // Super admin has no "Workspace Features" page — More opens the nav drawer instead
   const superAdminOnMore = isSaPanel && pathname === '/more';
 
   // Role guard redirect target — resolved via effect below (render-time <Redirect>
   // here unmounts the Tabs navigator and loops forever)
-  const partnerAccountStatus = String(user?.status || 'active').toLowerCase();
-  const isPartnerRestrictedStatus =
-    (role === 'PARTNER' || role === 'TEAM_MEMBER') &&
-    ['pending', 'inactive', 'rejected'].includes(partnerAccountStatus);
-  const isPartnerBlocked =
-    (role === 'PARTNER' || role === 'TEAM_MEMBER') &&
-    ['blocked', 'suspended'].includes(partnerAccountStatus);
-
-  useEffect(() => {
-    if (isAuthenticated && !isLoading && isPartnerBlocked) {
-      logout().finally(() => router.replace('/(auth)/login' as any));
-    }
-  }, [isAuthenticated, isLoading, isPartnerBlocked, logout, router]);
-
   const redirectTarget = (() => {
     if (pathname === '/dashboard' && ['SUPER_ADMIN', 'SUB_ADMIN', 'ADMIN', 'HR'].includes(role)) return roleHome;
     if (superAdminOnMore) return roleHome;
@@ -327,7 +288,6 @@ export default function AppLayout() {
           return roleHome;
         }
       } else if (role === 'ADMIN') {
-        if (pathname.startsWith('/partner-') || pathname.startsWith('/team-dashboard')) return roleHome;
         if (isOpHead && ['/admin-withdrawals', '/admin-designation-rules'].some((p) => pathname.startsWith(p))) {
           return roleHome;
         }
@@ -336,8 +296,6 @@ export default function AppLayout() {
           pathname.startsWith('/admin-') ||
           pathname.startsWith('/op-queue') ||
           pathname.startsWith('/work') ||
-          pathname.startsWith('/partner-') ||
-          pathname.startsWith('/team-dashboard') ||
           pathname.startsWith('/bulk-sms-dashboard') ||
           pathname.startsWith('/commission-rules') ||
           pathname.startsWith('/referral-analytics') ||
@@ -353,7 +311,6 @@ export default function AppLayout() {
           pathname.startsWith('/op-queue') ||
           pathname.startsWith('/work') ||
           pathname.startsWith('/hr-') ||
-          pathname.startsWith('/partner-') ||
           pathname.startsWith('/bulk-sms-dashboard') ||
           pathname.startsWith('/commission-rules') ||
           pathname.startsWith('/referral-analytics') ||
@@ -361,40 +318,9 @@ export default function AppLayout() {
         ) {
           return roleHome;
         }
-      } else if (role === 'PARTNER' || role === 'TEAM_MEMBER') {
-        if (
-          pathname.startsWith('/admin-') ||
-          pathname.startsWith('/op-queue') ||
-          pathname.startsWith('/work') ||
-          pathname.startsWith('/hr-') ||
-          pathname.startsWith('/employee-') ||
-          pathname.startsWith('/bulk-sms-dashboard') ||
-          pathname.startsWith('/commission-rules') ||
-          pathname.startsWith('/referral-analytics') ||
-          pathname.startsWith('/view-messages')
-        ) {
-          return '/partner-dashboard';
-        }
       }
     }
 
-    // Website PartnerLayout restricts pending/inactive/rejected partners to self-service routes
-    if (isPartnerRestrictedStatus) {
-      const allowedPartnerPaths = [
-        '/partner-dashboard',
-        '/partner-kyc',
-        '/profile',
-        '/training',
-        '/notifications',
-        '/partner-settings',
-        '/settings',
-      ];
-      if (!allowedPartnerPaths.some((p) => pathname.startsWith(p))) {
-        return '/partner-dashboard';
-      }
-    }
-    // Website PartnerLayout blocks TEAM_MEMBER from Manage Team and Reports
-    if (role === 'TEAM_MEMBER' && (pathname === '/team' || pathname === '/reports' || pathname === '/partner-reports' || pathname.startsWith('/team/') || pathname.startsWith('/reports/') || pathname.startsWith('/partner-reports/'))) return '/partner-dashboard';
     return null;
   })();
 
@@ -513,33 +439,13 @@ export default function AppLayout() {
             onPress: () => setEmployeeMenuOpen(true),
           },
         ];
-      // TEAM_MEMBER uses the same partner dock as PARTNER (website parity)
-      default: // PARTNER, TEAM_MEMBER & others — custom dock: Dashboard, Applications, +Add Lead, More (no Messenger per request)
-        return [
-          dockItem('panel', 'Dashboard', 'home', '/(app)/partner-dashboard', '/partner-dashboard'),
-          dockItem('apps', 'Applications', 'document-text', '/(app)/partner-applications', '/partner-applications'),
-          {
-            id: 'add',
-            label: 'Add Lead',
-            icon: 'add',
-            active: false,
-            isCenter: true,
-            onPress: () => router.push('/(app)/add-lead' as any),
-          },
-          {
-            id: 'menu',
-            label: 'More',
-            icon: 'menu',
-            active: false,
-            onPress: () => setPartnerMenuOpen(true),
-          },
-        ];
+      default: // standalone operator roles
+        return [dockItem('panel', 'Dashboard', 'home', roleHome, roleHome), chatItem, moreItem];
     }
   })();
 
   // Bottom clearance so the floating dock never covers screen content
 
-  const showPartnerNav = role === 'PARTNER' || role === 'TEAM_MEMBER';
   const showEmployeeNav = role === 'EMPLOYEE';
 
   // Employee approval state + manager/TL — mirrors website EmployeeLayout
@@ -589,12 +495,6 @@ export default function AppLayout() {
   return (
     <ThemeContext.Provider value={themeValue}>
     <View style={{ flex: 1, backgroundColor: panelColors.bg, paddingBottom: dockClearance }}>
-      {/* Partner navbar — shown on every partner panel page */}
-      {showPartnerNav && (
-        <View style={{ paddingHorizontal: 16, paddingTop: 8, backgroundColor: colors.bg }}>
-          <PartnerTopBar notificationUnread={notificationUnread} onMenuPress={() => setPartnerMenuOpen(true)} />
-        </View>
-      )}
       {/* Employee navbar — shown on every employee panel page */}
       {showEmployeeNav && (
         <View style={{ paddingHorizontal: 16, paddingTop: 8, backgroundColor: colors.bg }}>
@@ -720,8 +620,6 @@ export default function AppLayout() {
       <Tabs.Screen name="lead-details" />
       <Tabs.Screen name="customer-details" />
       <Tabs.Screen name="op-queue" />
-      <Tabs.Screen name="partner-dashboard" />
-      <Tabs.Screen name="team-dashboard" />
       <Tabs.Screen name="add-lead" />
       <Tabs.Screen name="products" />
       <Tabs.Screen name="team" />
@@ -730,7 +628,6 @@ export default function AppLayout() {
       <Tabs.Screen name="whatsapp" />
       <Tabs.Screen name="reports" />
       <Tabs.Screen name="travel-utilities" />
-      <Tabs.Screen name="partner-kyc" />
       <Tabs.Screen name="marketing" />
       <Tabs.Screen name="training" />
       <Tabs.Screen name="vault" />
@@ -765,7 +662,6 @@ export default function AppLayout() {
       <Tabs.Screen name="bulk-sms-dashboard" />
       <Tabs.Screen name="commission-rules" />
       <Tabs.Screen name="hr-candidates" />
-      <Tabs.Screen name="partner-referrals" />
       <Tabs.Screen name="employee-credit-cards" />
       <Tabs.Screen name="employee-loans" />
       <Tabs.Screen name="employee-insurance" />
@@ -780,9 +676,6 @@ export default function AppLayout() {
       <Tabs.Screen name="employee-profile" />
       <Tabs.Screen name="employee-payroll" />
       <Tabs.Screen name="loan-calculator" />
-      <Tabs.Screen name="partner-settings" />
-      <Tabs.Screen name="partner-reports" />
-      <Tabs.Screen name="partner-applications" />
       <Tabs.Screen name="hr-attendance" />
       <Tabs.Screen name="my-assessment" />
       <Tabs.Screen name="admin-banners" />
@@ -795,59 +688,6 @@ export default function AppLayout() {
         <MinimalDock items={dockItems} />
       ) : (
         <PartnerDock items={dockItems as any} />
-      )}
-
-      {/* Partner feature sidebar — hamburger menu, labels only */}
-      {partnerMenuOpen && (
-        <View style={[StyleSheet.absoluteFill, { zIndex: 10000 }]}>
-          <View style={sidebarStyles.overlay}>
-            <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={() => setPartnerMenuOpen(false)} />
-            <View style={[sidebarStyles.drawer, { backgroundColor: isDark ? colors.card : '#FFFFFF', borderColor: colors.border }]}>
-              <View style={[sidebarStyles.drawerHeader, { borderBottomColor: colors.border }]}>
-                <Image source={require('../../assets/images/logo.png')} style={sidebarStyles.drawerLogo} resizeMode="contain" />
-                <Text style={[sidebarStyles.drawerTitle, { color: isDark ? colors.text : '#111827' }]}>GharKaPaisa</Text>
-                <TouchableOpacity onPress={() => setPartnerMenuOpen(false)} style={sidebarStyles.closeBtn}>
-                  <Ionicons name="close" size={22} color={isDark ? colors.text : '#111827'} />
-                </TouchableOpacity>
-              </View>
-              <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 }}>
-                {PARTNER_SIDEBAR_ITEMS.filter((item) => {
-                  if (isPartnerRestrictedStatus) {
-                    return ['panel', 'training', 'kyc', 'settings'].includes(item.id);
-                  }
-                  if (role === 'TEAM_MEMBER' && ['team', 'reports'].includes(item.id)) {
-                    return false;
-                  }
-                  return true;
-                }).map((item) => {
-                  const itemCategory = item.route.includes('category=')
-                    ? item.route.split('category=')[1]
-                    : null;
-                  const isActive = itemCategory
-                    ? pathname.includes('/products') && routeParams.category === itemCategory
-                    : pathname.includes(item.match);
-                  return (
-                    <TouchableOpacity
-                      key={item.id}
-                      style={[sidebarStyles.item, isActive && { backgroundColor: colors.primarySoft }]}
-                      onPress={() => {
-                        setPartnerMenuOpen(false);
-                        router.push(item.route as any);
-                      }}
-                      activeOpacity={0.7}
-                    >
-                      <Ionicons name={item.icon} size={20} color={isActive ? colors.primary : (colors.textMid || colors.textLight)} />
-                      <Text style={[sidebarStyles.itemLabel, { color: isActive ? colors.primary : colors.text }]}>
-                        {item.label}
-                      </Text>
-                      <Ionicons name="chevron-forward" size={16} color={colors.textLight} />
-                    </TouchableOpacity>
-                  );
-                })}
-              </ScrollView>
-            </View>
-          </View>
-        </View>
       )}
 
       {/* Super Admin navigation drawer — mirrors website sidebar categories */}
@@ -934,32 +774,6 @@ export default function AppLayout() {
     </ThemeContext.Provider>
   );
 }
-
-// Partner sidebar — mirrors the website PartnerLayout sidebar exactly
-const PARTNER_SIDEBAR_ITEMS: { id: string; label: string; icon: keyof typeof Ionicons.glyphMap; route: string; match: string }[] = [
-  { id: 'panel', label: 'Dashboard', icon: 'home', route: '/(app)/partner-dashboard', match: '/partner-dashboard' },
-  { id: 'credit-cards', label: 'Credit Cards', icon: 'card', route: '/(app)/products?category=credit_card', match: '/products' },
-  { id: 'loan-on-card', label: 'Loan on Credit Card', icon: 'cash', route: '/(app)/products?category=loan_on_credit_card', match: '/products' },
-  { id: 'smart-emi', label: 'Smart EMI', icon: 'phone-portrait', route: '/(app)/products?category=smart_emi', match: '/products' },
-  { id: 'loans', label: 'Loans', icon: 'business', route: '/(app)/products?category=loans', match: '/products' },
-  { id: 'insurance', label: 'Insurance', icon: 'shield', route: '/(app)/products?category=insurance', match: '/products' },
-  { id: 'applications', label: 'Applications', icon: 'document-text', route: '/(app)/partner-applications', match: '/partner-applications' },
-  { id: 'customers', label: 'Customers', icon: 'people', route: '/(app)/customers', match: '/customers' },
-  { id: 'wallet', label: 'Wallet & Payouts', icon: 'wallet', route: '/(app)/wallet', match: '/wallet' },
-  { id: 'team', label: 'Manage Team', icon: 'people-circle', route: '/(app)/team', match: '/team' },
-  { id: 'referrals', label: 'Refers & Rewards', icon: 'person-add', route: '/(app)/partner-referrals', match: '/partner-referrals' },
-  { id: 'share-tracking', label: 'Share Link Tracking', icon: 'trending-up', route: '/(app)/share-tracking', match: '/share-tracking' },
-  { id: 'reports', label: 'Reports', icon: 'stats-chart', route: '/(app)/partner-reports', match: '/partner-reports' },
-  { id: 'kyc', label: 'KYC Centre', icon: 'shield-checkmark', route: '/(app)/partner-kyc', match: '/partner-kyc' },
-  { id: 'vault', label: 'Document Vault', icon: 'archive', route: '/(app)/vault', match: '/vault' },
-  { id: 'marketing', label: 'Marketing & Creatives', icon: 'megaphone', route: '/(app)/marketing', match: '/marketing' },
-  { id: 'training', label: 'Training Academy', icon: 'school', route: '/(app)/training', match: '/training' },
-  { id: 'travel-utilities', label: 'Travel & Utilities', icon: 'flash', route: '/(app)/travel-utilities', match: '/travel-utilities' },
-  { id: 'messenger', label: 'Messenger', icon: 'chatbubbles', route: '/(app)/messenger', match: '/messenger' },
-  { id: 'profile', label: 'Profile', icon: 'person', route: '/(app)/profile', match: '/profile' },
-  { id: 'support', label: 'Support', icon: 'headset', route: '/(app)/support', match: '/support' },
-  { id: 'settings', label: 'Settings', icon: 'settings', route: '/(app)/partner-settings', match: '/partner-settings' },
-];
 
 const sidebarStyles = StyleSheet.create({
   overlay: {

@@ -63,12 +63,12 @@ export const FAQ_CATEGORIES: FaqCategory[] = [
     label: 'Employee Panel',
     icon: 'person',
     items: [
-      { q: 'How do I mark my attendance?', a: 'Step 1: Open Attendance from the bottom navigation. Step 2: Complete face verification when prompted. Step 3: Tap Start Work to check in and End Work to check out. Make sure location permission is enabled if your office uses geofencing.' },
-      { q: 'Where can I see my attendance history?', a: 'In the Attendance screen tap "View Attendance History". You can switch months using the month/year selector and tap any record for verification details.' },
+      { q: 'How do I mark my attendance?', a: 'Open Attendance from the bottom navigation and tap Start Work to check in. Tap End Work to check out at the end of the day.' },
+      { q: 'Where can I see my attendance history?', a: 'In the Attendance screen tap "View Attendance History". You can switch months using the month/year selector and tap any record for details.' },
       { q: 'How are incentives calculated?', a: 'Incentives are computed from approved applications as per the bonus rules assigned to your department and bank targets. Check My Incentives → Monthly Audit for the bank-wise breakdown and ledger for every credit.' },
       { q: 'Where do I find my payslips?', a: 'Go to My Salary & Payslips (or Settings → Payroll). Select the month and download the payslip PDF. Your salary structure and PF/tax details are also listed there.' },
       { q: 'How do I invite a candidate or partner?', a: 'Open the menu (☰) in the top bar and choose "Invite Employee / Candidate" or "Invite Partner". Share the generated referral link with your contact.' },
-      { q: 'My attendance is not marking. What should I check?', a: 'Ensure face verification is completed in onboarding, location permission is granted, and you are inside the office geofence during working hours. If the issue persists, raise a ticket from Support.' },
+      { q: 'My attendance is not marking. What should I check?', a: 'Ensure your KYC is complete, all permissions for the app are allowed, and you are inside the office building. If the issue persists, raise a ticket from Support.' },
     ],
   },
   {

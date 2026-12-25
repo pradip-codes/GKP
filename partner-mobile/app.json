@@ -1,0 +1,74 @@
+{
+  "expo": {
+    "name": "GharKaPaisa",
+    "slug": "gharkapaisa-partner",
+    "scheme": "gharkapaisapartner",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/app-icon.png",
+    "userInterfaceStyle": "dark",
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-sharing",
+      "expo-status-bar",
+      "expo-video",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#ffffff"
+        }
+      ],
+      "expo-font",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "GharKaPaisa needs access to your photos to upload KYC documents, verification selfies, and profile pictures.",
+          "cameraPermission": "GharKaPaisa requires camera access for KYC face verification, teleprompter video recording, and Messenger video calls.",
+          "microphonePermission": "GharKaPaisa requires microphone access for teleprompter video verification and Messenger calls."
+        }
+      ],
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "GharKaPaisa uses Face ID / biometric authentication for secure sign-in."
+        }
+      ]
+    ],
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.gharkapaisa.partner",
+      "infoPlist": {
+        "NSCameraUsageDescription": "GharKaPaisa requires camera access for KYC face verification, teleprompter video recording, and Messenger video calls.",
+        "NSMicrophoneUsageDescription": "GharKaPaisa requires microphone access for teleprompter video verification and Messenger calls.",
+        "NSFaceIDUsageDescription": "GharKaPaisa uses Face ID / biometric authentication for secure sign-in.",
+        "NSPhotoLibraryUsageDescription": "GharKaPaisa needs access to your photos to upload KYC documents, verification selfies, and profile pictures.",
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "com.gharkapaisa.partner",
+      "permissions": [
+        "CAMERA",
+        "RECORD_AUDIO",
+        "MODIFY_AUDIO_SETTINGS",
+        "USE_BIOMETRIC",
+        "USE_FINGERPRINT",
+        "POST_NOTIFICATIONS"
+      ],
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ],
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/app-icon-foreground.png",
+        "backgroundColor": "#ffffff"
+      }
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    }
+  }
+}

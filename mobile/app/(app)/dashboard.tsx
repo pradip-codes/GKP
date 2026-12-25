@@ -1,7 +1,5 @@
 import React from 'react';
 import { useAuth } from '../../contexts/AuthContext';
-import PartnerDashboardScreen from './partner-dashboard';
-import TeamDashboardScreen from './team-dashboard';
 import EmployeeDashboardScreen from './employee-dashboard';
 import SuperAdminOverviewScreen from './super-admin/overview';
 import AdminDashboardScreen from './admin-dashboard';
@@ -21,13 +19,7 @@ export default function DashboardScreen() {
       return <AdminDashboardScreen />;
     case 'HR':
       return <HRDashboardScreen />;
-    case 'EMPLOYEE':
-      return <EmployeeDashboardScreen />;
-    case 'TEAM_MEMBER':
-      // Website PartnerLogin routes all TEAM_MEMBER users to the Partner Dashboard workspace
-      return <PartnerDashboardScreen />;
-    case 'PARTNER':
     default:
-      return <PartnerDashboardScreen />;
+      return <EmployeeDashboardScreen />;
   }
 }

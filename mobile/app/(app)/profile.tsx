@@ -18,7 +18,6 @@ import { spacing } from '../../theme/spacing';
 import { Card, Button, StatusBadge, ErrorState } from '../../components';
 import { Icon } from '../../components/Icon';
 import SuperAdminProfileView from '../../components/SuperAdminProfileView';
-import PartnerProfileView from '../../components/PartnerProfileView';
 import {
   updateProfile,
   requestEmailChange,
@@ -32,12 +31,9 @@ import i18n from '../../i18n';
 import { useTranslation } from 'react-i18next';
 
 export default function ProfileScreen() {
-  const { userRole, isSuperAdmin, isPartner } = useAuth();
+  const { userRole, isSuperAdmin } = useAuth();
   if (isSuperAdmin || userRole === 'SUPER_ADMIN') {
     return <SuperAdminProfileView defaultTab="profile" />;
-  }
-  if (isPartner || userRole === 'PARTNER' || userRole === 'TEAM_MEMBER') {
-    return <PartnerProfileView />;
   }
   return <StandardProfileScreen />;
 }
@@ -396,7 +392,7 @@ function StandardProfileScreen() {
       {!isPartnerRole && (
         <Card style={styles.card}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: spacing.xs }}>
-            <Text style={styles.sectionTitle}>Face Verification (Biometric)</Text>
+            <Text style={styles.sectionTitle}>Attendance Profile</Text>
             <TouchableOpacity style={styles.changeBtn} onPress={loadBiometricStatus} disabled={bioLoading}>
               <Text style={styles.changeBtnText}>{bioLoading ? 'Checking...' : 'Recheck'}</Text>
             </TouchableOpacity>
@@ -407,18 +403,18 @@ function StandardProfileScreen() {
             return (
               <View style={{ gap: 6 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                  <Icon name={bioVerified ? 'checkmark-circle' : 'finger-print'} size={20} color={bioVerified ? '#10B981' : '#F59E0B'} />
+                  <Icon name={bioVerified ? 'checkmark-circle' : 'alert-circle'} size={20} color={bioVerified ? '#10B981' : '#F59E0B'} />
                   <Text style={{ fontSize: 13.5, fontWeight: '800', color: colors.text }}>
-                    {bioVerified ? 'Face Verified' : 'Not Enrolled'}
+                    {bioVerified ? 'Ready' : 'Not Complete'}
                   </Text>
                   <View style={{ backgroundColor: bioVerified ? '#10B98122' : '#F59E0B22', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999 }}>
                     <Text style={{ fontSize: 10, fontWeight: '800', color: bioVerified ? '#10B981' : '#F59E0B' }}>{bioStatus}</Text>
                   </View>
                 </View>
                 <Text style={{ fontSize: 12, color: colors.textMid, lineHeight: 17 }}>
-                  {bio?.message || (bioVerified
-                    ? 'Biometric reference enrolled for attendance verification.'
-                    : 'Complete face enrollment to enable biometric attendance verification.')}
+                  {bioVerified
+                    ? 'You can mark your attendance.'
+                    : 'Please complete your profile photo to mark attendance.'}
                 </Text>
               </View>
             );

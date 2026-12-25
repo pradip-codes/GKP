@@ -46,7 +46,7 @@ const resolveBannerRoute = (clickUrl: any): { route?: any; external?: string } =
   let r = clickUrl
     .replace('/partner/credit-cards', '/(auth)/bank-cards')
     .replace('/partner/products', '/(auth)/products')
-    .replace('/partner/team-network', '/(app)/partner-dashboard')
+    .replace('/partner/team-network', '/(auth)/products')
     .replace('/credit-cards', '/(auth)/bank-cards')
     .replace('/loans', '/(auth)/products?category=personal_loan')
     .replace('/partner/', '/');
@@ -883,7 +883,7 @@ export default function HomeScreen() {
             key: 'login',
             label: 'Login',
             icon: 'log-in',
-            color: '#7C3AED',
+            color: colors.primary,
             active: false,
             onPress: () => router.push('/(auth)/login' as any),
           },
@@ -917,7 +917,7 @@ export default function HomeScreen() {
                   styles.bottomNavIconBadge,
                   isLogin && styles.bottomNavLoginBadge,
                   {
-                    backgroundColor: item.active ? item.color : isLogin ? '#7C3AED' : `${item.color}14`,
+                    backgroundColor: item.active ? item.color : isLogin ? colors.primary : `${item.color}14`,
                     shadowColor: item.color,
                     shadowOpacity: item.active || isLogin ? 0.45 : 0,
                     shadowRadius: isLogin ? 12 : 8,
@@ -933,7 +933,7 @@ export default function HomeScreen() {
                 style={[
                   styles.bottomNavLabel,
                   {
-                    color: isLogin ? '#7C3AED' : item.active ? item.color : colors.textLight,
+                    color: isLogin ? colors.primary : item.active ? item.color : colors.textLight,
                     fontWeight: item.active || isLogin ? '800' : '500',
                   },
                 ]}
@@ -1527,6 +1527,6 @@ const styles = StyleSheet.create({
     bottom: -5,
     borderRadius: 29,
     borderWidth: 2,
-    borderColor: 'rgba(124, 58, 237, 0.35)',
+    borderColor: 'rgba(0, 138, 96, 0.35)',
   },
 });

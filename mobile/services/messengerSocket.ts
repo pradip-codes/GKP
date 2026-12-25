@@ -1,23 +1,9 @@
 import { io, Socket } from 'socket.io-client';
-import axios from 'axios';
-import { getSecureItem, setSecureItem, removeSecureItem } from './storage.service';
-import { API_BASE_URL } from './api';
+import { getSecureItem } from './storage.service';
+import { API_BASE_URL, refreshAccessToken } from './api';
 
 let socket: Socket | null = null;
 let isRefreshingMobileSocket = false;
-
-async function refreshMobileToken(): Promise<string | null> {
-  const refreshToken = await getSecureItem<string>('refresh_token');
-  if (!refreshToken) return null;
-
-  const res = await axios.post(`${API_BASE_URL}/auth/refresh`, { refreshToken });
-  if (res.data?.token) {
-    const newToken = res.data.token;
-    await setSecureItem('auth_token', newToken);
-    return newToken;
-  }
-  return null;
-}
 
 export const getMessengerSocket = async (): Promise<Socket | null> => {
   const currentToken = await getSecureItem<string>('auth_token');
@@ -77,7 +63,7 @@ export const getMessengerSocket = async (): Promise<Socket | null> => {
       isRefreshingMobileSocket = true;
 
       try {
-        const newToken = await refreshMobileToken();
+        const newToken = await refreshAccessToken();
         if (newToken && socket) {
           console.log('[MessengerSocket] Reconnecting with refreshed token...');
           socket.auth = { token: newToken };
