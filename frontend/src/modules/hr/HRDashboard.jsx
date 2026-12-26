@@ -18,6 +18,7 @@ export default function HRDashboard() {
   const { C } = useTheme();
   const user = useAuthStore((state) => state.user);
   const isSuperAdmin = ['SUPER_ADMIN', 'SUB_ADMIN'].includes(user?.role);
+  const canReassignTest = ['SUPER_ADMIN', 'SUB_ADMIN', 'SENIOR_HR'].includes(String(user?.role || '').toUpperCase());
   const canExport = canExportData(user);
   
   // Tab state: 'candidates' or 'hr_team'
@@ -962,27 +963,29 @@ export default function HRDashboard() {
                               >
                                 <FaFileAlt style={{ fontSize: '11px', color: C.textMid }} /> Test
                               </button>
-                              <button
-                                onClick={() => handleReAssignAssessment(cand)}
-                                disabled={reAssigningId === cand.id}
-                                title="Re-assign a fresh shuffled technical test"
-                                style={{
-                                  background: C.card,
-                                  color: '#1D4ED8',
-                                  border: '1px solid #BFDBFE',
-                                  padding: '5px 9px',
-                                  borderRadius: '4px',
-                                  fontSize: '12px',
-                                  fontWeight: 600,
-                                  cursor: reAssigningId === cand.id ? 'wait' : 'pointer',
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  gap: '4px',
-                                  opacity: reAssigningId === cand.id ? 0.6 : 1
-                                }}
-                              >
-                                <FaSync style={{ fontSize: '11px' }} /> {reAssigningId === cand.id ? '...' : 'Re-Assign'}
-                              </button>
+                              {canReassignTest && (
+                                <button
+                                  onClick={() => handleReAssignAssessment(cand)}
+                                  disabled={reAssigningId === cand.id}
+                                  title="Re-assign a fresh shuffled technical test"
+                                  style={{
+                                    background: C.card,
+                                    color: '#1D4ED8',
+                                    border: '1px solid #BFDBFE',
+                                    padding: '5px 9px',
+                                    borderRadius: '4px',
+                                    fontSize: '12px',
+                                    fontWeight: 600,
+                                    cursor: reAssigningId === cand.id ? 'wait' : 'pointer',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '4px',
+                                    opacity: reAssigningId === cand.id ? 0.6 : 1
+                                  }}
+                                >
+                                  <FaSync style={{ fontSize: '11px' }} /> {reAssigningId === cand.id ? '...' : 'Re-Assign'}
+                                </button>
+                              )}
                               {cand.resume_url && (
                                 <button
                                   onClick={() => setResumePreview({ name: `${cand.full_name} — Resume`, url: cand.resume_url })}
@@ -1383,13 +1386,15 @@ export default function HRDashboard() {
                     >
                       View Test Paper / Q&amp;A
                     </button>
-                    <button
-                      onClick={() => { setViewCandModal(null); handleReAssignAssessment(viewCandModal); }}
-                      disabled={reAssigningId === viewCandModal.id}
-                      style={{ background: '#EFF6FF', color: '#1D4ED8', border: '1px solid #BFDBFE', padding: '6px 12px', borderRadius: '6px', fontSize: '12px', fontWeight: 700, cursor: reAssigningId === viewCandModal.id ? 'wait' : 'pointer' }}
-                    >
-                      {reAssigningId === viewCandModal.id ? 'Re-assigning...' : 'Re-Assign Test'}
-                    </button>
+                    {canReassignTest && (
+                      <button
+                        onClick={() => { setViewCandModal(null); handleReAssignAssessment(viewCandModal); }}
+                        disabled={reAssigningId === viewCandModal.id}
+                        style={{ background: '#EFF6FF', color: '#1D4ED8', border: '1px solid #BFDBFE', padding: '6px 12px', borderRadius: '6px', fontSize: '12px', fontWeight: 700, cursor: reAssigningId === viewCandModal.id ? 'wait' : 'pointer' }}
+                      >
+                        {reAssigningId === viewCandModal.id ? 'Re-assigning...' : 'Re-Assign Test'}
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>
@@ -1939,7 +1944,7 @@ export default function HRDashboard() {
         )}
 
         {/* Modal: Re-assign Assessment Round (Technical or HR) */}
-        {reAssignModal && (
+        {canReassignTest && reAssignModal && (
           <div style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.55)', backdropFilter: 'blur(2px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1200, padding: '16px' }}>
             <div style={{ background: C.card, borderRadius: '12px', width: '100%', maxWidth: '440px', border: `1px solid ${C.border}`, boxShadow: '0 8px 30px rgba(0,0,0,0.2)' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', padding: '16px 20px', borderBottom: `1px solid ${C.border}` }}>

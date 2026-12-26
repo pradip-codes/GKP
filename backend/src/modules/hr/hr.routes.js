@@ -652,8 +652,8 @@ router.get('/candidates/:id/assessment-review', async (req, res, next) => {
   }
 });
 
-// POST /api/v1/hr/candidates/:id/re-assign-assessment — Fresh shuffled Technical or HR Round test
-router.post('/candidates/:id/re-assign-assessment', async (req, res, next) => {
+// POST /api/v1/hr/candidates/:id/re-assign-assessment — Fresh shuffled Technical or HR Round test (Super Admin & Senior HR only)
+router.post('/candidates/:id/re-assign-assessment', roleCheck('SUPER_ADMIN', 'SENIOR_HR'), async (req, res, next) => {
   try {
     const { id } = req.params;
     const assessmentType = String(req.body?.assessment_type || 'TECHNICAL').toUpperCase();
