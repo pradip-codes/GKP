@@ -322,7 +322,7 @@ export default function SuperAdminAnnouncementsScreen() {
       audience_type: (ann.audience_type || ann.target_role || 'ALL_USERS').toUpperCase(),
       target_designations: desigArr,
       priority: (ann.priority || 'MEDIUM').toUpperCase(),
-      delivery_channels: Array.isArray(ann.delivery_channels) ? ann.delivery_channels : ['in-app'],
+      delivery_channels: (Array.isArray(ann.delivery_channels) ? ann.delivery_channels : ['in-app']).filter((c: string) => c !== 'sms'),
       schedule_option: ann.status === 'SCHEDULED' ? 'schedule' : 'now',
       scheduled_at: toLocalText(ann.scheduled_at),
       expiry_option: ann.expires_at ? 'date' : 'never',
@@ -1147,7 +1147,7 @@ export default function SuperAdminAnnouncementsScreen() {
               {/* DELIVERY CHANNELS */}
               <Text style={styles.inputLabel}>Delivery Channels</Text>
               <View style={styles.chipWrap}>
-                {['in-app', 'email', 'sms'].map((ch) => {
+                {['in-app', 'email'].map((ch) => {
                   const checked = formData.delivery_channels.includes(ch);
                   return (
                     <TouchableOpacity key={ch} style={[styles.chip, checked && styles.chipActive]} onPress={() => toggleChannel(ch)}>

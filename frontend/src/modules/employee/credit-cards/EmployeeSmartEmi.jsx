@@ -12,6 +12,7 @@ import hdfcLogo from '../../home/components/banks/hdfc_bank.webp';
 import sbiLogo from '../../home/components/banks/sbi_card.webp';
 import iciciLogo from '../../home/components/banks/icici_bank.webp';
 import axisLogo from '../../home/components/banks/axis_bank.webp';
+import idfcLogo from '../../home/components/banks/idfc_first_bank.webp';
 import rblLogo from '../../home/components/banks/rbl_bank.webp';
 import kotakLogo from '../../home/components/banks/kotak_bank.webp';
 import LoadingLogo from '../../../components/Loader/LoadingLogo';

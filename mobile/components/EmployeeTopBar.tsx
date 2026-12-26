@@ -68,7 +68,7 @@ export function EmployeeTopBar({ onMenuPress, unreadCount = 0, isManager = false
           </TouchableOpacity>
           <Image source={require('../assets/images/logo.png')} style={styles.navbarLogo} resizeMode="contain" />
           <View>
-            <Text style={[styles.navbarBrand, { color: isDark ? themeColors.text : '#111827' }]}>{i18n.t('employeetopbar.gharkapaisa','GharKaPaisa')} </Text>
+            <Text style={[styles.navbarBrand, { color: isDark ? themeColors.text : '#111827' }]}>{i18n.t('employeetopbar.gharkapaisa','Yohesa')} </Text>
             <Text style={[styles.navbarSub, { color: themeColors.textLight }]}>{i18n.t('employeetopbar.employee_portal','Employee Portal')} </Text>
           </View>
         </View>

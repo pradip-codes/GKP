@@ -44,7 +44,7 @@ export default function Chatbot() {
   const [messages, setMessages] = useState<Message[]>([
     {
       id: '1',
-      text: 'Hi! I\'m GharKaPaisa Assistant. How can I help you today?',
+      text: 'Hi! I\'m Yohesa Assistant. How can I help you today?',
       sender: 'bot',
       timestamp: new Date(),
     },
@@ -132,7 +132,7 @@ export default function Chatbot() {
             <Icon name="bot" size={24} color="#fff" />
           </View>
           <View>
-            <Text style={styles.headerTitle}>{i18n.t('chatbot.gharkapaisa_assistant','GharKaPaisa Assistant')} </Text>
+            <Text style={styles.headerTitle}>{i18n.t('chatbot.gharkapaisa_assistant','Yohesa Assistant')} </Text>
             <Text style={styles.headerSubtitle}>{i18n.t('chatbot.online_replying_instantly','Online • Replying instantly')} </Text>
           </View>
         </View>

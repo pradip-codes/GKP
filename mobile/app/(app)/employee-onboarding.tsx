@@ -642,7 +642,7 @@ export default function EmployeeOnboardingScreen() {
           <View style={{ flex: 1, marginLeft: spacing.sm }}>
             <Text style={styles.headerSubtitle}>{i18n.t('employee_onboarding.employee_onboarding','EMPLOYEE ONBOARDING')} </Text>
             <Text style={styles.headerTitle}>{i18n.t('employee_onboarding.complete_your_profile','Complete Your Profile')} </Text>
-            <Text style={styles.headerDesc}>{i18n.t('employee_onboarding.join_gharkapaisa_in_4_simple_steps','Join GharKaPaisa in 4 simple steps')} </Text>
+            <Text style={styles.headerDesc}>{i18n.t('employee_onboarding.join_gharkapaisa_in_4_simple_steps','Join Yohesa in 4 simple steps')} </Text>
           </View>
         </View>
 

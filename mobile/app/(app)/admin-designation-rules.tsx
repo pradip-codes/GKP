@@ -280,7 +280,7 @@ export default function AdminDesignationRulesScreen() {
             </View>
           </View>
           <Text style={{ fontSize: 13, color: textMuted }}>
-            Evidence-based audit of all designations, operational roles, route guards, API permissions, data visibility scopes, and architectural discrepancies across GharKaPaisa.
+            Evidence-based audit of all designations, operational roles, route guards, API permissions, data visibility scopes, and architectural discrepancies across Yohesa.
           </Text>
         </View>
 

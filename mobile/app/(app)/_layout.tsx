@@ -723,7 +723,7 @@ export default function AppLayout() {
               <View style={[sidebarStyles.drawerHeader, { borderBottomColor: panelColors.border }]}>
                 <Image source={require('../../assets/images/logo.png')} style={sidebarStyles.drawerLogo} resizeMode="contain" />
                 <View style={{ flex: 1 }}>
-                  <Text style={[sidebarStyles.drawerTitle, { color: isDark ? panelColors.text : '#111827' }]}>GharKaPaisa</Text>
+                  <Text style={[sidebarStyles.drawerTitle, { color: isDark ? panelColors.text : '#111827' }]}>Yohesa</Text>
                   <Text style={{ fontSize: 10, fontWeight: '700', color: panelColors.textLight, textTransform: 'uppercase', letterSpacing: 0.5 }}>Employee Portal</Text>
                 </View>
                 <TouchableOpacity onPress={() => setEmployeeMenuOpen(false)} style={sidebarStyles.closeBtn}>

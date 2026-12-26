@@ -4,6 +4,8 @@ const { query } = require('../../config/database');
 const logger = require('../../config/logger');
 const { formatIndianMobile, interpolateTemplate, getTemplateByNameOrId } = require('./whatsapp.template.service');
 const { canUserSendWhatsApp, canDesignationSendCategory, validateDataScope } = require('./whatsapp.permission.service');
+const { resolveAttachment } = require('./whatsapp.share.service');
+const { httpError, assertSendAllowed } = require('./whatsapp.compliance.service');
 
 /**
  * Fetch WhatsApp Configuration
@@ -26,6 +28,22 @@ async function getWhatsAppConfig() {
   const appSecret = process.env.WHATSAPP_APP_SECRET || process.env.META_APP_SECRET || dbConfig.app_secret || null;
   const phoneNumber = process.env.WHATSAPP_PHONE_NUMBER || process.env.META_PHONE_NUMBER || dbConfig.phone_number || '+1 555-888-9619';
 
+  // Values set in the server's .env win over the ones saved in the panel
+  const fromEnv = (...names) => names.some(name => process.env[name]);
+  const envManaged = Object.entries({
+    phone_number_id: ['WHATSAPP_PHONE_NUMBER_ID', 'META_PHONE_NUMBER_ID'],
+    waba_id: ['WHATSAPP_BUSINESS_ACCOUNT_ID', 'META_WHATSAPP_BUSINESS_ACCOUNT_ID'],
+    meta_app_id: ['WHATSAPP_APP_ID', 'META_APP_ID'],
+    access_token: ['WHATSAPP_ACCESS_TOKEN', 'META_WHATSAPP_TOKEN'],
+    app_secret: ['WHATSAPP_APP_SECRET', 'META_APP_SECRET'],
+    webhook_verify_token: ['WHATSAPP_VERIFY_TOKEN', 'META_WEBHOOK_VERIFY_TOKEN'],
+    api_version: ['WHATSAPP_API_VERSION', 'META_API_VERSION'],
+    phone_number: ['WHATSAPP_PHONE_NUMBER', 'META_PHONE_NUMBER'],
+    business_name: ['META_BUSINESS_NAME']
+  }).filter(([, names]) => fromEnv(...names)).map(([field]) => field);
+  const testMode = dbConfig.test_mode === true;
+  const isLive = Boolean(apiToken) && Boolean(phoneNumberId) && !testMode;
+
   return {
     businessName: process.env.META_BUSINESS_NAME || dbConfig.business_name || 'GharKaPaisa',
     phoneNumber,
@@ -36,8 +54,10 @@ async function getWhatsAppConfig() {
     appSecret,
     verifyToken,
     apiVersion,
-    isLive: Boolean(apiToken) && Boolean(phoneNumberId),
-    mockMode: !Boolean(apiToken) || !Boolean(phoneNumberId),
+    isLive,
+    mockMode: !isLive,
+    testMode,
+    envManaged,
     lastWebhookAt: dbConfig.last_webhook_at
   };
 }
@@ -63,11 +83,13 @@ async function dispatchMetaMessage({ recipientMobile, messagePayload, mockOnAuth
       return { success: true, metaMessageId, responseData: res.data };
     } catch (err) {
       const metaErr = err.response?.data?.error;
-      const isAuthErr = metaErr?.code === 190 || metaErr?.type === 'OAuthException';
+      // Meta labels almost every error OAuthException, so only code 190 means a bad token.
+      const isAuthErr = metaErr?.code === 190;
 
       logger.error('[WhatsApp Service] Meta API dispatch error:', err.response?.data || err.message);
 
-      if (isAuthErr && mockOnAuthError) {
+      // Never in production: the sender would be told a message went out when it did not.
+      if (isAuthErr && mockOnAuthError && process.env.NODE_ENV !== 'production') {
         logger.warn('[WhatsApp Service] Meta Access Token is invalid/expired (Code 190). Gracefully falling back to Mock Engine for seamless application testing.');
         const mockMetaId = `wamid.mock.${Date.now()}.${Math.floor(Math.random() * 100000)}`;
         return {
@@ -101,16 +123,26 @@ async function dispatchMetaMessage({ recipientMobile, messagePayload, mockOnAuth
   };
 }
 
+// A document or image, in the shape used both as a message and as a template header.
+function buildMedia({ media, link, name }) {
+  return media === 'image'
+    ? { type: 'image', image: { link } }
+    : { type: 'document', document: { link, filename: name } };
+}
+
 /**
  * Build a Meta template payload. Meta fills {{1}}, {{2}}... in the order of template.variables,
  * and rejects parameters that are empty or contain line breaks, tabs or long runs of spaces.
  */
-function buildMetaTemplatePayload(template, to, values) {
+function buildMetaTemplatePayload(template, to, values, attachment = null) {
   const names = Array.isArray(template.variables) ? template.variables : [];
   const parameters = names.map(name => ({
     type: 'text',
     text: String(values[name] ?? '').replace(/\s+/g, ' ').trim() || '-'
   }));
+  const components = [];
+  if (attachment) components.push({ type: 'header', parameters: [buildMedia(attachment)] });
+  if (parameters.length) components.push({ type: 'body', parameters });
   return {
     messaging_product: 'whatsapp',
     recipient_type: 'individual',
@@ -119,7 +151,7 @@ function buildMetaTemplatePayload(template, to, values) {
     template: {
       name: template.meta_template_name,
       language: { code: template.language || 'en' },
-      ...(parameters.length ? { components: [{ type: 'body', parameters }] } : {})
+      ...(components.length ? { components } : {})
     }
   };
 }
@@ -144,32 +176,42 @@ async function sendTemplateMessage(senderUser, {
   documentId = null,
   documentName = null,
   documentUrl = null,
+  documentKey = null,
   systemTriggered = false
 }) {
   if (!systemTriggered && !canUserSendWhatsApp(senderUser)) {
-    throw new Error('Access denied: You do not have permission to send WhatsApp messages.');
+    throw httpError('Access denied: You do not have permission to send WhatsApp messages.', 403);
   }
 
   const template = await getTemplateByNameOrId(templateName);
   if (!template) {
-    throw new Error(`Template "${templateName}" not found or not approved.`);
+    throw httpError(`Template "${templateName}" not found or not approved.`, 404);
   }
 
   // RBAC Category check
   const isCategoryAllowed = systemTriggered || canDesignationSendCategory(senderUser.designation, senderUser.role, template.template_category);
   if (!isCategoryAllowed) {
-    throw new Error(`Access denied: Your designation (${senderUser.designation || senderUser.role}) cannot send "${template.template_category}" templates.`);
+    throw httpError(`Access denied: Your designation (${senderUser.designation || senderUser.role}) cannot send "${template.template_category}" templates.`, 403);
   }
 
   // Scope validation
   const isScopeValid = systemTriggered || await validateDataScope(senderUser, { customerId, applicationId, leadId, recipientMobile });
   if (!isScopeValid) {
-    throw new Error('Access denied: You do not have permission to communicate with this recipient record.');
+    throw httpError('Access denied: You do not have permission to communicate with this recipient record.', 403);
   }
 
   const formattedMobile = formatIndianMobile(recipientMobile);
-  if (!formattedMobile || formattedMobile.length < 10) {
-    throw new Error('Invalid Indian mobile number provided.');
+  if (!/^\+91[6-9]\d{9}$/.test(formattedMobile)) {
+    throw httpError('Enter a valid 10-digit Indian mobile number.');
+  }
+
+  await assertSendAllowed(template, { recipientMobile: formattedMobile, recipientType, systemTriggered });
+
+  const attachment = await resolveAttachment(senderUser, { documentKey, documentUrl, documentName });
+  // A Meta template with a document header carries the file itself; otherwise it follows as its own message.
+  const needsHeaderFile = Boolean(template.meta_template_name) && template.header_type === 'DOCUMENT';
+  if (needsHeaderFile && attachment?.media !== 'document') {
+    throw httpError('This template needs a document. Please attach one before sending.');
   }
 
   // Populate dynamic variables into message body
@@ -184,7 +226,7 @@ async function sendTemplateMessage(senderUser, {
   // Meta only delivers free-form text within 24 hours of the recipient's last message to us.
   // Templates registered with Meta can be sent at any time.
   const to = formattedMobile.replace('+', '');
-  const metaPayload = template.meta_template_name ? buildMetaTemplatePayload(template, to, templateValues) : {
+  const metaPayload = template.meta_template_name ? buildMetaTemplatePayload(template, to, templateValues, needsHeaderFile ? attachment : null) : {
     messaging_product: 'whatsapp',
     recipient_type: 'individual',
     to,
@@ -200,7 +242,24 @@ async function sendTemplateMessage(senderUser, {
   });
 
   const status = dispatchResult.success ? 'SENT' : 'FAILED';
-  const failureReason = dispatchResult.error || null;
+  let failureReason = dispatchResult.error || null;
+  let attachmentError = null;
+
+  if (attachment && !needsHeaderFile && dispatchResult.success) {
+    const fileResult = await dispatchMetaMessage({
+      recipientMobile: formattedMobile,
+      messagePayload: { messaging_product: 'whatsapp', recipient_type: 'individual', to, ...buildMedia(attachment) },
+      mockOnAuthError: !systemTriggered
+    });
+    dispatchResult.responseData = {
+      ...dispatchResult.responseData,
+      attachment: { meta_message_id: fileResult.metaMessageId, error: fileResult.error || null }
+    };
+    if (!fileResult.success) {
+      attachmentError = fileResult.error || 'Unknown error';
+      failureReason = `Attachment not sent: ${attachmentError}`;
+    }
+  }
   const metaMessageId = dispatchResult.metaMessageId || null;
 
   // Record in PostgreSQL `whatsapp_messages`
@@ -239,13 +298,14 @@ async function sendTemplateMessage(senderUser, {
     employeeId || null,
     applicationId || null,
     leadId || null,
-    documentUrl ? 'DOCUMENT' : 'TEMPLATE',
+    attachment ? 'DOCUMENT' : 'TEMPLATE',
     template.id,
     template.template_name,
-    documentId || null,
-    documentName || null,
-    documentUrl || null,
-    documentUrl ? 'PDF' : null,
+    attachment?.key || documentId || null,
+    attachment?.name || null,
+    // Signed links expire, so stored files keep only their key in document_id
+    attachment ? (attachment.key ? `s3:${attachment.key}` : attachment.link) : null,
+    attachment?.type || null,
     renderedText,
     JSON.stringify(variables),
     metaMessageId,
@@ -262,7 +322,7 @@ async function sendTemplateMessage(senderUser, {
     `, [createdMsg.id, metaMessageId, status, JSON.stringify(dispatchResult.responseData || {})]);
   }
 
-  return createdMsg;
+  return { ...createdMsg, attachment_error: attachmentError, simulated: Boolean(metaMessageId?.startsWith('wamid.mock.')) };
 }
 
 /**
@@ -300,15 +360,16 @@ async function sendDocumentMessage(senderUser, {
 /**
  * Fetch WhatsApp Audit Messages with advanced search and filters
  */
-async function getWhatsAppMessages(user, { search = '', status = 'ALL', category = 'ALL', page = 1, limit = 50 }) {
-  const role = (user?.role || '').toUpperCase();
-  const isSuperAdmin = role === 'SUPER_ADMIN';
-  const desig = (user?.designation || '').toUpperCase();
+function canSeeAllMessages(user) {
+  return String(user?.role || '').toUpperCase() === 'SUPER_ADMIN'
+    || String(user?.designation || '').toUpperCase().replace(/[\s-]+/g, '_').includes('OPERATIONAL_HEAD');
+}
 
+async function getWhatsAppMessages(user, { search = '', status = 'ALL', category = 'ALL', page = 1, limit = 50 }) {
   const conditions = [];
   const params = [];
 
-  if (!isSuperAdmin && !desig.includes('OPERATIONAL_HEAD')) {
+  if (!canSeeAllMessages(user)) {
     // Regular users see only their own sent messages or assigned scope
     params.push(user.id);
     conditions.push(`m.sender_user_id = $${params.length}`);
@@ -374,15 +435,15 @@ async function getDashboardMetrics() {
     SELECT 
       COUNT(*)::INT AS total_messages,
       COUNT(*) FILTER (WHERE status = 'SENT')::INT AS sent_count,
-      COUNT(*) FILTER (WHERE status = 'DELIVERED')::INT AS delivered_count,
+      COUNT(*) FILTER (WHERE status IN ('DELIVERED', 'READ'))::INT AS delivered_count,
       COUNT(*) FILTER (WHERE status = 'READ')::INT AS read_count,
       COUNT(*) FILTER (WHERE status = 'FAILED')::INT AS failed_count,
-      COUNT(*) FILTER (WHERE created_at >= CURRENT_DATE)::INT AS today_total,
-      COUNT(*) FILTER (WHERE created_at >= CURRENT_DATE AND status = 'SENT')::INT AS today_sent,
-      COUNT(*) FILTER (WHERE created_at >= CURRENT_DATE AND status = 'DELIVERED')::INT AS today_delivered,
-      COUNT(*) FILTER (WHERE created_at >= CURRENT_DATE AND status = 'READ')::INT AS today_read,
-      COUNT(*) FILTER (WHERE created_at >= CURRENT_DATE AND status = 'FAILED')::INT AS today_failed,
-      COUNT(*) FILTER (WHERE document_url IS NOT NULL AND created_at >= CURRENT_DATE)::INT AS today_documents_sent,
+      COUNT(*) FILTER (WHERE created_at >= (date_trunc('day', NOW() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata'))::INT AS today_total,
+      COUNT(*) FILTER (WHERE created_at >= (date_trunc('day', NOW() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata') AND status = 'SENT')::INT AS today_sent,
+      COUNT(*) FILTER (WHERE created_at >= (date_trunc('day', NOW() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata') AND status IN ('DELIVERED', 'READ'))::INT AS today_delivered,
+      COUNT(*) FILTER (WHERE created_at >= (date_trunc('day', NOW() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata') AND status = 'READ')::INT AS today_read,
+      COUNT(*) FILTER (WHERE created_at >= (date_trunc('day', NOW() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata') AND status = 'FAILED')::INT AS today_failed,
+      COUNT(*) FILTER (WHERE document_url IS NOT NULL AND created_at >= (date_trunc('day', NOW() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata'))::INT AS today_documents_sent,
       COUNT(*) FILTER (WHERE document_url IS NOT NULL)::INT AS total_documents_sent
     FROM whatsapp_messages;
   `);
@@ -484,6 +545,7 @@ async function processMetaStatusEvent(st) {
   );
 
   let messageId = null;
+  let eventType = eventStatus;
   if (msgRows.length > 0) {
     messageId = msgRows[0].id;
 
@@ -537,21 +599,34 @@ async function processMetaStatusEvent(st) {
       logger.info(`[WhatsApp Webhook] Message updated successfully | meta_message_id=${metaMessageId} | status=${updatedRows[0].status}`);
     }
   } else {
-    logger.info(`[WhatsApp Webhook] Received webhook for unlinked meta_message_id: ${metaMessageId}`);
+    // A file sent after the text has its own Meta id, kept with the message it belongs to
+    const { rows: attachmentRows } = await query(`
+      UPDATE whatsapp_messages
+      SET failure_reason = CASE WHEN $2 = 'FAILED' THEN 'Attachment not delivered: ' || COALESCE($3, 'unknown reason') ELSE failure_reason END,
+          updated_at = NOW()
+      WHERE created_at > NOW() - INTERVAL '30 days' AND meta_response->'attachment'->>'meta_message_id' = $1
+      RETURNING id
+    `, [metaMessageId, eventStatus, failureReasonText]);
+    if (attachmentRows.length > 0) {
+      messageId = attachmentRows[0].id;
+      eventType = `ATTACHMENT_${eventStatus}`;
+    } else {
+      logger.info(`[WhatsApp Webhook] Received webhook for unlinked meta_message_id: ${metaMessageId}`);
+    }
   }
 
   // 5. Idempotent Audit Event Logging in `whatsapp_delivery_events`
   try {
     const { rows: existingEvents } = await query(
       `SELECT id FROM whatsapp_delivery_events WHERE meta_message_id = $1 AND event_type = $2 AND event_time = $3 LIMIT 1`,
-      [metaMessageId, eventStatus, eventTimestamp]
+      [metaMessageId, eventType, eventTimestamp]
     );
 
     if (existingEvents.length === 0) {
       await query(
         `INSERT INTO whatsapp_delivery_events (message_id, meta_message_id, event_type, event_payload, event_time)
          VALUES ($1, $2, $3, $4, $5)`,
-        [messageId, metaMessageId, eventStatus, JSON.stringify(st), eventTimestamp]
+        [messageId, metaMessageId, eventType, JSON.stringify(st), eventTimestamp]
       );
     }
   } catch (auditErr) {
@@ -561,102 +636,14 @@ async function processMetaStatusEvent(st) {
   return { metaMessageId, status: eventStatus, messageId };
 }
 
-/**
- * Fetch WhatsApp Sender Configurations
- */
-async function getSenderConfigs() {
-  try {
-    const { rows } = await query(`SELECT * FROM whatsapp_sender_configs ORDER BY created_at ASC`);
-    if (rows.length > 0) return rows;
-  } catch (err) {
-    logger.warn('[WhatsApp Service] Sender configs query note:', err.message);
-  }
-  return [
-    {
-      id: 'default-config-01',
-      business_name: 'GharKaPaisa',
-      display_name: 'GharKaPaisa Official',
-      phone_number: '+1 555-888-9619',
-      phone_number_id: '1479811178545953',
-      waba_id: '1152896627449094',
-      meta_app_id: '38773576468924779',
-      status: 'LIVE',
-      is_default: true,
-      purpose: 'ALL'
-    }
-  ];
-}
-
-/**
- * Fetch WhatsApp Message Identity Policies
- */
-async function getMessagePolicies() {
-  try {
-    const { rows } = await query(`SELECT * FROM whatsapp_message_policies ORDER BY category ASC`);
-    if (rows.length > 0) return rows;
-  } catch (err) {
-    logger.warn('[WhatsApp Service] Message policies query note:', err.message);
-  }
-  return [
-    { id: 'pol-1', category: 'KYC / Application', sender_presentation: 'GharKaPaisa Official', template_header: 'GharKaPaisa', is_enabled: true },
-    { id: 'pol-2', category: 'Application Status', sender_presentation: 'GharKaPaisa Official', template_header: 'GharKaPaisa', is_enabled: true },
-    { id: 'pol-3', category: 'Document Required', sender_presentation: 'GharKaPaisa Official', template_header: 'GharKaPaisa', is_enabled: true },
-    { id: 'pol-4', category: 'Approval / Decline', sender_presentation: 'GharKaPaisa Official', template_header: 'GharKaPaisa', is_enabled: true },
-    { id: 'pol-5', category: 'Marketing', sender_presentation: 'GharKaPaisa Official', template_header: 'GharKaPaisa', is_enabled: true },
-    { id: 'pol-6', category: 'Product Promotion', sender_presentation: 'GharKaPaisa Official', template_header: 'GharKaPaisa', is_enabled: true },
-    { id: 'pol-7', category: 'Staff Communication', sender_presentation: 'GharKaPaisa Official', template_header: 'GharKaPaisa', is_enabled: true }
-  ];
-}
-
-/**
- * Update Message Policy
- */
-async function updateMessagePolicy({ category, is_enabled }) {
-  try {
-    const { rows } = await query(
-      `UPDATE whatsapp_message_policies SET is_enabled = $2, updated_at = NOW() WHERE category = $1 RETURNING *`,
-      [category, is_enabled]
-    );
-    if (rows.length > 0) return rows[0];
-  } catch (err) {
-    logger.warn('[WhatsApp Service] Update message policy note:', err.message);
-  }
-  return { category, is_enabled };
-}
-
-/**
- * Fetch Marketing Consents Audit
- */
-async function getConsents() {
-  try {
-    const { rows } = await query(`
-      SELECT 
-        c.*,
-        cust.full_name AS customer_name,
-        cust.email AS customer_email
-      FROM whatsapp_consents c
-      LEFT JOIN customers cust ON cust.id = c.customer_id
-      ORDER BY c.created_at DESC
-      LIMIT 100;
-    `);
-    if (rows.length > 0) return rows;
-  } catch (err) {
-    logger.warn('[WhatsApp Service] Consents query note:', err.message);
-  }
-  return [];
-}
-
 module.exports = {
   getWhatsAppConfig,
   dispatchMetaMessage,
   sendTemplateMessage,
   sendDocumentMessage,
   processMetaStatusEvent,
+  canSeeAllMessages,
   getWhatsAppMessages,
-  getDashboardMetrics,
-  getSenderConfigs,
-  getMessagePolicies,
-  updateMessagePolicy,
-  getConsents
+  getDashboardMetrics
 };
 

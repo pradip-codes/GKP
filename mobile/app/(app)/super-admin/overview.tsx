@@ -528,7 +528,7 @@ export default function SuperAdminOverviewScreen() {
         {/* ── EMPLOYEES ── */}
         {activeTab === 'employees' && (
           <View style={[styles.card, { backgroundColor: cardBg, borderColor }]}>
-            {renderListHeader('Employees Directory', 'All registered employees, sales executives, and internal team staff across GharKaPaisa.',
+            {renderListHeader('Employees Directory', 'All registered employees, sales executives, and internal team staff across Yohesa.',
               searchBox('Search name, employee ID, email...', searchQuery, setSearchQuery))}
             {filteredEmployees.length === 0 && <Text style={{ color: textMuted, fontSize: 12, textAlign: 'center', paddingVertical: 20 }}>{i18n.t('overview.no_employees_found','No employees found.')} </Text>}
             {filteredEmployees.map((e: any, i: number) => (

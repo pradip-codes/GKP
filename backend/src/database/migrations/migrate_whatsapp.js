@@ -65,6 +65,10 @@ const migrateWhatsApp = async () => {
     await query(`ALTER TABLE whatsapp_settings ADD COLUMN IF NOT EXISTS app_secret TEXT`);
     await query(`ALTER TABLE whatsapp_settings ADD COLUMN IF NOT EXISTS api_version VARCHAR(20) DEFAULT 'v19.0'`);
 
+    // Panel switch that stops real sending. Separate from the old mock_mode column, which never had
+    // an effect and may hold TRUE on live servers.
+    await query(`ALTER TABLE whatsapp_settings ADD COLUMN IF NOT EXISTS test_mode BOOLEAN DEFAULT FALSE`);
+
     // Ensure default row exists
     const { rows: settingRows } = await query(`SELECT id FROM whatsapp_settings LIMIT 1`);
     if (settingRows.length === 0) {
@@ -152,6 +156,10 @@ const migrateWhatsApp = async () => {
         updated_at TIMESTAMPTZ DEFAULT NOW()
       );
     `);
+
+    // Approval state copied from Meta by "Sync from Meta"
+    await query(`ALTER TABLE whatsapp_templates ADD COLUMN IF NOT EXISTS meta_status VARCHAR(30)`);
+    await query(`ALTER TABLE whatsapp_templates ADD COLUMN IF NOT EXISTS meta_reason TEXT`);
 
     // 4. WhatsApp Messages Table
     await query(`
@@ -329,15 +337,26 @@ const migrateWhatsApp = async () => {
         allowed_designations: ['OPERATIONAL_HEAD', 'ADMINISTRATIVE_OPERATOR', 'ADMINISTRATIVE_SALES_EXECUTIVE', 'BRANCH_HEAD', 'MANAGER']
       },
 
-      // Automatic partner panel messages. Each must also be approved in Meta WhatsApp Manager under
-      // the same name, language "en", with {{1}}, {{2}}... in the order listed in variables.
+      // Broadcast reports to staff (Delivery Reports tab)
+      {
+        template_name: 'staff_report',
+        template_category: 'application',
+        body: 'Hello {{customer_name}}, the {{report_name}} for {{report_period}} is ready. Total applications: {{total_applications}}. Approved: {{approved_applications}}. Please see the PDF for details.',
+        variables: ['customer_name', 'report_name', 'report_period', 'total_applications', 'approved_applications'],
+        sample_values: { customer_name: 'Amit Sharma', report_name: 'Approved Cards Report', report_period: '28 September 2026', total_applications: '120', approved_applications: '24' },
+        allowed_roles: ['SUPER_ADMIN', 'ADMIN'],
+        allowed_designations: []
+      },
+
+      // Automatic partner panel messages. Each must also be approved in Meta WhatsApp Manager under its
+      // meta_template_name, language "en", with {{1}}, {{2}}... in the order listed in variables.
       {
         template_name: 'partner_lead_created',
         meta_template_name: 'partner_lead_created',
         template_category: 'lead',
-        body: 'Hello {{customer_name}}, your request for {{product_name}} has been registered with GharKaPaisa. Your application number is {{application_id}}. Our team will contact you about the next steps.',
-        variables: ['customer_name', 'product_name', 'application_id'],
-        sample_values: { customer_name: 'Rahul Patil', product_name: 'HDFC Credit Card', application_id: 'APP202612251234' },
+        body: 'Hello {{customer_name}}, your request for {{product_name}} has been registered with GharKaPaisa. Your application number is {{application_id}}. Track your application here: {{track_link}} . Our team will contact you about the next steps.',
+        variables: ['customer_name', 'product_name', 'application_id', 'track_link'],
+        sample_values: { customer_name: 'Rahul Patil', product_name: 'HDFC Credit Card', application_id: 'APP202612251234', track_link: 'https://gharkapaisa.in/track?app_number=APP202612251234' },
         allowed_roles: ['SUPER_ADMIN', 'ADMIN', 'EMPLOYEE', 'PARTNER', 'TEAM_MEMBER'],
         allowed_designations: []
       },
@@ -355,7 +374,7 @@ const migrateWhatsApp = async () => {
         template_name: 'partner_registration_welcome',
         meta_template_name: 'partner_registration_welcome',
         template_category: 'partner',
-        body: 'Hello {{customer_name}}, your GharKaPaisa partner registration has been received. Your partner code is {{partner_code}}. Please log in and complete your KYC to activate your account.',
+        body: 'Hello {{customer_name}}, we have received your GharKaPaisa partner registration. Your partner ID is {{partner_code}}. Please submit your KYC documents so our team can review your registration.',
         variables: ['customer_name', 'partner_code'],
         sample_values: { customer_name: 'Amit Sharma', partner_code: 'AG10025' },
         allowed_roles: ['SUPER_ADMIN', 'ADMIN'],
@@ -376,7 +395,7 @@ const migrateWhatsApp = async () => {
           sample_values = $5,
           allowed_roles = $6,
           allowed_designations = $7,
-          meta_template_name = COALESCE(whatsapp_templates.meta_template_name, $8),
+          meta_template_name = COALESCE($8, whatsapp_templates.meta_template_name),
           updated_at = NOW();
       `, [
         tpl.template_name,

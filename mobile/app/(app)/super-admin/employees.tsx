@@ -166,7 +166,7 @@ export default function SuperAdminEmployeesScreen() {
   // Send Reminder Modal State
   const [reminderModalVisible, setReminderModalVisible] = useState(false);
   const [reminderMessage, setReminderMessage] = useState(
-    'Please complete your Face Verification photograph in the GharKaPaisa KYC module to activate daily biometric attendance.'
+    'Please complete your Face Verification photograph in the Yohesa KYC module to activate daily biometric attendance.'
   );
   const [sendingReminder, setSendingReminder] = useState(false);
 

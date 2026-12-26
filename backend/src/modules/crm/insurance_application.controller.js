@@ -2,7 +2,7 @@ const { query } = require('../../config/database');
 const { success, created, error, paginate, forbidden } = require('../../utils/response/response');
 const { getPaginationParams } = require('../../utils/helpers/helpers');
 const {
-  INSURANCE_TYPE_SLUGS, POLICY_TYPES, isRealDate, getInsuranceScope, getInsuranceTypeSlug, maskInsuranceMobile, maskInsurancePan
+  INSURANCE_TYPE_SLUGS, POLICY_TYPES, isSuperAdminUser, isRealDate, getInsuranceScope, getInsuranceTypeSlug, getAllowedInsuranceTypes, maskInsuranceMobile, maskInsurancePan
 } = require('./insurance.service');
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -19,6 +19,9 @@ const FROM_SQL = `FROM insurance_applications ia
       LEFT JOIN applications a ON a.id = ia.application_id
       LEFT JOIN partner_profiles pp ON pp.id = ia.partner_id`;
 
+/** Insurance types an operator is limited to, or null. */
+const limitedTypes = (user, scope) => (scope === 'all' && user?.has_insurance === true && !isSuperAdminUser(user) ? getAllowedInsuranceTypes(user) : null);
+
 /** WHERE conditions shared by the list and the reports; partners and employees only get their own records. */
 const buildFilters = async (req) => {
   const scope = await getInsuranceScope(query, req.user);
@@ -32,17 +35,28 @@ const buildFilters = async (req) => {
         OR ia.partner_id IN (SELECT id FROM partner_profiles WHERE user_id = ?)
         OR a.employee_id IN (SELECT id FROM employees WHERE user_id = ?))`, req.user.id);
   }
-  const type = String(req.query.insurance_type_slug || '').trim().toLowerCase();
-  if (type && type !== 'all') {
+  const requested = String(req.query?.insurance_type_slug || '').trim().toLowerCase();
+  const allowed = limitedTypes(req.user, scope);
+  const wanted = requested && requested !== 'all' ? [requested] : null;
+  const types = wanted && allowed ? wanted.filter((t) => allowed.includes(t)) : wanted || allowed;
+  if (types) {
     // A linked record follows its policy's type, as the remark form does: older rows may be stored as General
     const { rows: policies } = await query(
       `SELECT id, name, category::text AS category, sub_category FROM products WHERE LOWER(category::text) LIKE '%insurance%'`
     );
-    values.push(policies.map(p => p.id), policies.filter(p => getInsuranceTypeSlug(p) === type).map(p => p.id), type);
+    values.push(policies.map(p => p.id), policies.filter(p => types.includes(getInsuranceTypeSlug(p))).map(p => p.id), types);
     const n = values.length;
-    conditions.push(`(CASE WHEN a.product_id = ANY($${n - 2}::uuid[]) THEN a.product_id = ANY($${n - 1}::uuid[]) ELSE LOWER(ia.insurance_type_slug) = $${n} END)`);
+    conditions.push(`(CASE WHEN a.product_id = ANY($${n - 2}::uuid[]) THEN a.product_id = ANY($${n - 1}::uuid[]) ELSE LOWER(ia.insurance_type_slug) = ANY($${n}::text[]) END)`);
   }
   return { conditions, values, add };
+};
+/** Changing a record: the user needs access to all records, or to this record's insurance type. */
+const isOutsideTypes = async (req, id) => {
+  if (!limitedTypes(req.user, 'all')) return false;
+  const { conditions, values, add } = await buildFilters({ user: req.user, query: {} });
+  add('ia.id = ?', id);
+  const { rows } = await query(`SELECT 1 ${FROM_SQL} ${whereSQL(conditions)}`, values);
+  return rows.length === 0;
 };
 const whereSQL = (conditions) => (conditions.length ? `WHERE ${conditions.join(' AND ')}` : '');
 
@@ -84,7 +98,10 @@ const submitInsuranceApplication = async (req, res, next) => {
     if (!/^[6-9]\d{9}$/.test(String(mobile).trim())) {
       return error(res, 'Please provide a valid 10-digit Indian mobile number', 400);
     }
-    if (await getInsuranceScope(query, req.user) === 'none') return forbidden(res, 'You do not have access to insurance applications.');
+    const scope = await getInsuranceScope(query, req.user);
+    if (scope === 'none') return forbidden(res, 'You do not have access to insurance applications.');
+    const allowedTypes = limitedTypes(req.user, scope);
+    if (allowedTypes && !allowedTypes.includes(typeSlug)) return forbidden(res, 'You do not have access to this type of insurance.');
     const policy = readPolicyFields(req.body);
     if (policy.error) return error(res, policy.error, 400);
     const p = policy.data;
@@ -158,6 +175,7 @@ const updateInsurancePolicy = async (req, res, next) => {
     const { id } = req.params;
     if (!UUID_REGEX.test(id)) return error(res, 'Insurance application not found', 404);
     if (await getInsuranceScope(query, req.user) !== 'all') return forbidden(res, 'You do not have access to insurance applications.');
+    if (await isOutsideTypes(req, id)) return forbidden(res, 'You do not have access to this type of insurance.');
     const policy = readPolicyFields(req.body);
     if (policy.error) return error(res, policy.error, 400);
     const sent = Object.keys(policy.data).filter((key) => req.body[key] !== undefined); // fixed column names from readPolicyFields
@@ -185,6 +203,7 @@ const updateInsuranceStatus = async (req, res, next) => {
     if (!STATUSES.includes(status)) return error(res, `Status must be one of: ${STATUSES.join(', ')}`, 400);
     if (!UUID_REGEX.test(id)) return error(res, 'Insurance application not found', 404);
     if (await getInsuranceScope(query, req.user) !== 'all') return forbidden(res, 'You do not have access to insurance applications.');
+    if (await isOutsideTypes(req, id)) return forbidden(res, 'You do not have access to this type of insurance.');
 
     const { rows: [existing] } = await query(`SELECT application_id FROM insurance_applications WHERE id = $1`, [id]);
     if (!existing) return error(res, 'Insurance application not found', 404);

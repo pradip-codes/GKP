@@ -12,6 +12,11 @@ export default function ForcePasswordChangeModal({ isOpen, onClose }) {
 
   const user = useAuthStore((state) => state.user);
   const updateUser = useAuthStore((state) => state.updateUser);
+  const [step, setStep] = useState(1); // 1: send code, 2: enter code and password, 3: done
+  const [otp, setOtp] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
 
   if (!isOpen) return null;
 
@@ -38,9 +43,8 @@ export default function ForcePasswordChangeModal({ isOpen, onClose }) {
     setLoading(true);
     setError('');
     try {
-      await api.post('/auth/update-password-with-otp', { otp, newPassword });
+      await api.post('/auth/update-password-with-otp', { otp: otp.trim(), newPassword });
       setStep(3);
-      updateUser({ must_change_password: false });
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to update password');
     } finally {
@@ -161,11 +165,9 @@ export default function ForcePasswordChangeModal({ isOpen, onClose }) {
                 Your password has been successfully secured. You can now access your partner portal.
               </p>
               <button
-                onClick={async () => {
-                  try {
-                    await fetchProfile();
-                  } catch (e) {}
-                  onClose();
+                onClick={() => {
+                  updateUser({ must_change_password: false }); // closes the window opened by the layout
+                  onClose?.();
                 }}
                 style={{
                   ...S.btn('primary'), width: '100%', padding: '14px',

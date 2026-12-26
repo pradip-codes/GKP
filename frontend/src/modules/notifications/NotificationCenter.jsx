@@ -73,6 +73,9 @@ export default function NotificationCenter() {
       const res = await api.get('/notifications/announcements');
       if (res.data?.success) {
         setAnnouncements(res.data.data);
+        res.data.data.filter(a => !a.is_read).forEach(a => {
+          api.post(`/notifications/announcements/${a.id}/read`).catch(() => {});
+        });
       }
     } catch (e) {
       console.error(e);
@@ -376,18 +379,18 @@ export default function NotificationCenter() {
                     <div>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '10px' }}>
                         <h3 style={{ fontSize: '18px', fontWeight: 800, color: C.text, margin: 0 }}>{ann.title}</h3>
-                        {ann.priority === 'urgent' && (
+                        {String(ann.priority).toUpperCase() === 'URGENT' && (
                           <span style={{ fontSize: '10px', fontWeight: 900, background: `${C.red}15`, color: C.red, padding: '2px 8px', borderRadius: '4px', textTransform: 'uppercase' }}>
                             Urgent Announcement
                           </span>
                         )}
                       </div>
-                      <p style={{ fontSize: '13.5px', color: C.textMid, marginTop: '8px', lineHeight: 1.5 }}>{ann.description}</p>
+                      <p style={{ fontSize: '13.5px', color: C.textMid, marginTop: '8px', lineHeight: 1.5, whiteSpace: 'pre-line' }}>{ann.message || ann.description}</p>
                     </div>
                     
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '16px', borderTop: `1px solid ${C.border}60`, paddingTop: '12px' }}>
                       <span style={{ fontSize: '11px', color: C.textLight }}>
-                        Posted: {new Date(ann.created_at).toLocaleDateString()}
+                        Posted: {new Date(ann.published_at || ann.created_at).toLocaleDateString()}
                       </span>
                       {ann.redirect_url && (
                         <a href={ann.redirect_url} target="_blank" rel="noreferrer" style={{ ...S.btn('primary'), padding: '6px 14px', fontSize: '12.5px', textDecoration: 'none' }}>

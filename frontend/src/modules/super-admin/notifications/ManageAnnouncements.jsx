@@ -3,12 +3,9 @@ import api from '../../../services/api';
 import { useAuthStore } from '../../../app/store/authStore';
 import { canExportData } from '../../../utils/subAdminUtils';
 import { useTheme, makeS } from '../../../contexts/ThemeContext';
-import { 
-  MdAnnouncement, MdDrafts, MdSend, MdHistory, 
-  MdClose, MdDelete, MdModeEdit, MdFilterList, MdSearch,
-  MdVisibility, MdCheckCircle, MdSchedule, MdWarning, MdPeople,
-  MdAnalytics, MdTune, MdFileDownload, MdLayers, MdCheck, MdEmail, MdMessage,
-  MdNotificationsActive, MdArrowForward, MdInfo, MdRefresh
+import {
+  MdAnnouncement, MdDrafts, MdSend, MdHistory, MdClose, MdDelete, MdModeEdit, MdFilterList, MdSearch,
+  MdVisibility, MdCheckCircle, MdSchedule, MdPeople, MdAnalytics, MdFileDownload, MdRefresh, MdBlock
 } from 'react-icons/md';
 
 const ADMIN_DESIGNATIONS = [
@@ -22,6 +19,10 @@ const ADMIN_DESIGNATIONS = [
   { value: 'Administrative Operator', label: 'Administrative Operator' },
   { value: 'Administrative Sales Executive', label: 'Administrative Sales Executive' },
   { value: 'Verification Officer', label: 'Verification Officer' },
+  { value: 'Querable Operator', label: 'Querable Operator' },
+  { value: 'Physical Curable Operator', label: 'Physical Curable Operator' },
+  { value: 'Digital Curable Operator', label: 'Digital Curable Operator' },
+  { value: 'Email Curable Operator', label: 'Email Curable Operator' },
   { value: 'Super Admin', label: 'Super Admin' },
   { value: 'Backend', label: 'Backend Operator' }
 ];
@@ -33,6 +34,54 @@ const EMPLOYEE_DESIGNATIONS = [
   { value: 'Team Leader', label: 'Team Leader' },
   { value: 'Telecaller', label: 'Telecaller' }
 ];
+
+const EMPTY_FORM = {
+  title: '',
+  short_description: '',
+  message: '',
+  audience_type: 'ALL_USERS',
+  target_designations: [],
+  priority: 'MEDIUM',
+  delivery_channels: ['in-app'],
+  schedule_option: 'now',
+  scheduled_at: '',
+  expiry_option: 'never',
+  expires_at: '',
+  banner_image: '',
+  redirect_url: ''
+};
+
+const errorText = (err, fallback) => err.response?.data?.message || fallback;
+
+// Date pickers work in local time while the server stores UTC
+const toPickerValue = (iso) => {
+  if (!iso) return '';
+  const date = new Date(iso);
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+};
+
+const audienceOf = (ann) => {
+  const type = (ann.audience_type || ann.target_role || 'ALL_USERS').toUpperCase();
+  return { ALL: 'ALL_USERS', ADMIN: 'ADMINS', EMPLOYEE: 'EMPLOYEES', PARTNER: 'PARTNERS' }[type] || type;
+};
+
+const designationsOf = (ann) => {
+  if (Array.isArray(ann.target_designations)) return ann.target_designations;
+  try { return JSON.parse(ann.target_designations || '[]'); } catch { return []; }
+};
+
+const audienceLabel = (ann) => {
+  const type = audienceOf(ann);
+  const names = designationsOf(ann);
+  if (type.endsWith('_DESIGNATION') && names.length) return `${type.startsWith('ADMIN') ? 'Admin' : 'Employee'}: ${names.join(', ')}`;
+  return type.replace(/_/g, ' ');
+};
+
+// Quoted for CSV, and never read as a formula by a spreadsheet
+const csvCell = (value) => {
+  const text = String(value ?? '');
+  return `"${(/^[=+\-@\t\r]/.test(text) ? `'${text}` : text).replace(/"/g, '""')}"`;
+};
 
 export default function ManageAnnouncements() {
   const { C } = useTheme();
@@ -47,11 +96,11 @@ export default function ManageAnnouncements() {
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
-  const [activeTab, setActiveTab] = useState('announcements'); // announcements, analytics, broadcast, templates
+  const [activeTab, setActiveTab] = useState('announcements'); // announcements, analytics, history, broadcast
   const [loading, setLoading] = useState(true);
   const [announcements, setAnnouncements] = useState([]);
   const [stats, setStats] = useState(null);
-  const [templates, setTemplates] = useState([]);
+  const [loadError, setLoadError] = useState('');
 
   // Filters & Search State
   const [searchQuery, setSearchQuery] = useState('');
@@ -65,27 +114,15 @@ export default function ManageAnnouncements() {
   const [formMode, setFormMode] = useState('create'); // 'create', 'edit'
   const [editingId, setEditingId] = useState(null);
   const [saving, setSaving] = useState(false);
-  const [formData, setFormData] = useState({
-    title: '',
-    short_description: '',
-    message: '',
-    audience_type: 'ALL_USERS',
-    target_designations: [],
-    priority: 'MEDIUM',
-    delivery_channels: ['in-app'],
-    schedule_option: 'now',
-    scheduled_at: '',
-    expiry_option: 'never',
-    expires_at: '',
-    banner_image: '',
-    redirect_url: '',
-    status: 'PUBLISHED'
-  });
+  const [formData, setFormData] = useState(EMPTY_FORM);
+  const [editingStatus, setEditingStatus] = useState(null);
+  const alreadySent = ['PUBLISHED', 'EXPIRED'].includes(editingStatus); // audience, channels and timing are final
 
   // 360° View Modal State
   const [detailModalOpen, setDetailModalOpen] = useState(false);
   const [selectedAnnouncement, setSelectedAnnouncement] = useState(null);
   const [analyticsData, setAnalyticsData] = useState(null);
+  const [analyticsError, setAnalyticsError] = useState('');
   const [loadingAnalytics, setLoadingAnalytics] = useState(false);
 
   // Broadcast Message Form State
@@ -108,24 +145,16 @@ export default function ManageAnnouncements() {
   // Load All Dynamic Data from Database REST APIs
   const loadAnnouncementsData = async () => {
     setLoading(true);
+    setLoadError('');
     try {
-      const [annRes, statsRes, tplRes] = await Promise.all([
+      const [annRes, statsRes] = await Promise.all([
         api.get('/superadmin/announcements', { params: { admin: 'true' } }),
-        api.get('/superadmin/announcements/stats'),
-        api.get('/superadmin/notification/reports').catch(() => null)
+        api.get('/superadmin/announcements/stats')
       ]);
-
-      if (annRes.data?.success && Array.isArray(annRes.data.data)) {
-        setAnnouncements(annRes.data.data);
-      }
-      if (statsRes.data?.success && statsRes.data.data) {
-        setStats(statsRes.data.data);
-      }
-      if (tplRes?.data?.data?.templates) {
-        setTemplates(tplRes.data.data.templates);
-      }
-    } catch (e) {
-      console.error('Error fetching dynamic announcement data:', e);
+      setAnnouncements(annRes.data.data || []);
+      setStats(statsRes.data.data);
+    } catch (err) {
+      setLoadError(errorText(err, 'Could not load the announcements. Please try again.'));
     } finally {
       setLoading(false);
     }
@@ -133,78 +162,59 @@ export default function ManageAnnouncements() {
 
   const loadHistoryData = async () => {
     setLoadingHistory(true);
+    setLoadError('');
     try {
       const res = await api.get('/superadmin/announcements/history');
       if (res.data?.success && Array.isArray(res.data.data)) {
         setHistoryData(res.data.data);
       }
     } catch (e) {
-      console.error('Error fetching announcement history:', e);
+      setLoadError(errorText(e, 'Could not load the history. Please try again.'));
     } finally {
       setLoadingHistory(false);
     }
   };
 
-  useEffect(() => {
+  useEffect(() => { loadAnnouncementsData(); }, []);
+  useEffect(() => { if (activeTab === 'history') loadHistoryData(); }, [activeTab]);
+
+  const refresh = () => {
     loadAnnouncementsData();
-    if (activeTab === 'history') {
-      loadHistoryData();
-    }
-  }, [activeTab]);
+    if (activeTab === 'history') loadHistoryData();
+  };
 
   const openCreateModal = () => {
     setFormMode('create');
     setEditingId(null);
-    setFormData({
-      title: '',
-      short_description: '',
-      message: '',
-      audience_type: 'ALL_USERS',
-      target_designations: [],
-      priority: 'MEDIUM',
-      delivery_channels: ['in-app'],
-      schedule_option: 'now',
-      scheduled_at: '',
-      expiry_option: 'never',
-      expires_at: '',
-      banner_image: '',
-      redirect_url: '',
-      status: 'PUBLISHED'
-    });
+    setEditingStatus(null);
+    setFormData(EMPTY_FORM);
     setFormOpen(true);
   };
 
   const openEditModal = (ann) => {
     setFormMode('edit');
     setEditingId(ann.id);
-    let desigArr = [];
-    if (Array.isArray(ann.target_designations)) {
-      desigArr = ann.target_designations;
-    } else if (typeof ann.target_designations === 'string') {
-      try { desigArr = JSON.parse(ann.target_designations); } catch (e) { desigArr = []; }
-    }
-
+    setEditingStatus((ann.status || '').toUpperCase());
     setFormData({
       title: ann.title || '',
       short_description: ann.short_description || '',
       message: ann.message || ann.description || '',
-      audience_type: (ann.audience_type || ann.target_role || 'ALL_USERS').toUpperCase(),
-      target_designations: desigArr,
+      audience_type: audienceOf(ann),
+      target_designations: designationsOf(ann),
       priority: (ann.priority || 'MEDIUM').toUpperCase(),
-      delivery_channels: Array.isArray(ann.delivery_channels) ? ann.delivery_channels : ['in-app'],
-      schedule_option: ann.status === 'SCHEDULED' ? 'schedule' : 'now',
-      scheduled_at: ann.scheduled_at ? ann.scheduled_at.substring(0, 16) : '',
+      delivery_channels: (Array.isArray(ann.delivery_channels) ? ann.delivery_channels : ['in-app']).filter(c => c !== 'sms'),
+      schedule_option: ann.scheduled_at && ['SCHEDULED', 'DRAFT'].includes(ann.status) ? 'schedule' : 'now',
+      scheduled_at: toPickerValue(ann.scheduled_at),
       expiry_option: ann.expires_at ? 'date' : 'never',
-      expires_at: ann.expires_at ? ann.expires_at.substring(0, 16) : '',
+      expires_at: toPickerValue(ann.expires_at),
       banner_image: ann.banner_image || '',
-      redirect_url: ann.redirect_url || '',
-      status: (ann.status || 'PUBLISHED').toUpperCase()
+      redirect_url: ann.redirect_url || ''
     });
     setFormOpen(true);
   };
 
   const handleSaveAnnouncement = async (actionType = 'save') => {
-    if (!formData.title || !formData.message) {
+    if (!formData.title.trim() || !formData.message.trim()) {
       alert('Please fill in the announcement title and message content.');
       return;
     }
@@ -212,14 +222,28 @@ export default function ManageAnnouncements() {
       alert('Please select at least one target designation.');
       return;
     }
+    const isDraft = actionType === 'draft';
+    const isScheduled = formData.schedule_option === 'schedule';
+    if (formData.delivery_channels.length === 0) return alert('Choose at least one delivery channel.');
+    if (formData.expiry_option === 'date' && !formData.expires_at) return alert('Choose the expiry date and time.');
+    if (!alreadySent && !isDraft && isScheduled) {
+      if (!formData.scheduled_at) return alert('Choose the date and time to publish.');
+      if (new Date(formData.scheduled_at) <= new Date()) return alert('The publish time has already passed. Choose a later time.');
+    }
+    if (!alreadySent && !isDraft && !isScheduled && !window.confirm('Send this announcement now? The audience cannot be changed afterwards.')) return;
     setSaving(true);
     try {
+      const { schedule_option, expiry_option, ...fields } = formData;
       const payload = {
-        ...formData,
-        status: actionType === 'draft' ? 'DRAFT' : (formData.schedule_option === 'schedule' ? 'SCHEDULED' : 'PUBLISHED'),
-        scheduled_at: formData.schedule_option === 'schedule' ? formData.scheduled_at : null,
-        expires_at: formData.expiry_option === 'date' ? formData.expires_at : null
+        ...fields,
+        status: isDraft ? 'DRAFT' : isScheduled ? 'SCHEDULED' : 'PUBLISHED',
+        scheduled_at: isScheduled && formData.scheduled_at ? new Date(formData.scheduled_at).toISOString() : null,
+        expires_at: expiry_option === 'date' ? new Date(formData.expires_at).toISOString() : null
       };
+      if (alreadySent) {
+        payload.status = 'PUBLISHED';
+        ['scheduled_at', 'audience_type', 'target_designations', 'delivery_channels'].forEach(key => delete payload[key]);
+      }
 
       let res;
       if (formMode === 'create') {
@@ -229,7 +253,7 @@ export default function ManageAnnouncements() {
       }
 
       if (res.data?.success) {
-        alert(`Announcement ${formMode === 'create' ? 'created' : 'updated'} successfully!`);
+        alert(res.data.message);
         setFormOpen(false);
         loadAnnouncementsData();
       }
@@ -240,8 +264,19 @@ export default function ManageAnnouncements() {
     }
   };
 
+  const handleWithdraw = async (ann) => {
+    const sent = ann.status === 'PUBLISHED';
+    if (!window.confirm(sent ? 'Withdraw this announcement? Users will stop seeing it.' : 'Cancel this scheduled announcement?')) return;
+    try {
+      await api.post(`/superadmin/announcement/${ann.id}/cancel`);
+      loadAnnouncementsData();
+    } catch (err) {
+      alert(errorText(err, 'Could not withdraw the announcement.'));
+    }
+  };
+
   const handleDeleteAnnouncement = async (id) => {
-    if (!window.confirm('Are you sure you want to delete this announcement permanently?')) return;
+    if (!window.confirm('Delete this announcement? Users will stop seeing it. This cannot be undone.')) return;
     try {
       const res = await api.delete(`/superadmin/announcement/${id}`);
       if (res.data?.success) {
@@ -255,6 +290,8 @@ export default function ManageAnnouncements() {
 
   const open360DetailView = async (ann) => {
     setSelectedAnnouncement(ann);
+    setAnalyticsData(null);
+    setAnalyticsError('');
     setDetailModalOpen(true);
     setLoadingAnalytics(true);
     try {
@@ -263,7 +300,7 @@ export default function ManageAnnouncements() {
         setAnalyticsData(res.data.data);
       }
     } catch (e) {
-      console.error(e);
+      setAnalyticsError(errorText(e, 'Could not load the full report.'));
     } finally {
       setLoadingAnalytics(false);
     }
@@ -271,6 +308,8 @@ export default function ManageAnnouncements() {
 
   const handleBroadcastSubmit = async (e) => {
     e.preventDefault();
+    const audience = { all: 'every active user', partner: 'all partners', employee: 'all employees', admin: 'all admins' }[broadcastForm.target_role];
+    if (!window.confirm(`Send this alert now to ${audience}?`)) return;
     setBroadcasting(true);
     try {
       const res = await api.post('/superadmin/notification/broadcast', broadcastForm);
@@ -280,23 +319,26 @@ export default function ManageAnnouncements() {
         loadAnnouncementsData();
       }
     } catch (err) {
-      alert(err.response?.data?.message || 'Broadcast submitted!');
+      alert(errorText(err, 'The alert was not sent. Please try again.'));
     } finally {
       setBroadcasting(false);
     }
   };
 
   const exportReport = () => {
-    const headers = ['Announcement ID,Title,Audience,Priority,Status,Reach,Views,Acknowledgements,Engagement Rate %,Published Date'];
-    const rows = filteredAnnouncements.map(a => 
-      `"${a.announcement_id || a.id}","${a.title.replace(/"/g, '""')}","${a.audience_type || a.target_role}","${a.priority}","${a.status}",${a.reach || 0},${a.views || 0},${a.acknowledgements || 0},${a.engagement_rate || 0}%,"${a.published_at || a.created_at || ''}"`
-    );
-    const blob = new Blob([[headers, ...rows].join('\n')], { type: 'text/csv' });
+    const headers = ['Announcement ID', 'Title', 'Audience', 'Priority', 'Status', 'Reach', 'Views', 'Acknowledgements', 'Engagement Rate %', 'Published Date'];
+    const rows = filteredAnnouncements.map(a => [
+      a.announcement_id || a.id, a.title, audienceLabel(a), a.priority, a.status, a.reach || 0, a.views || 0, a.acknowledgements || 0,
+      a.engagement_rate || 0, a.published_at && ['PUBLISHED', 'EXPIRED', 'CANCELLED'].includes(a.status) ? new Date(a.published_at).toLocaleString('en-IN') : ''
+    ]);
+    const csv = [headers, ...rows].map(row => row.map(csvCell).join(',')).join('\r\n');
+    const blob = new Blob(['\ufeff', csv], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
     a.download = `GKP_Announcements_Report_${new Date().toISOString().slice(0,10)}.csv`;
     a.click();
+    URL.revokeObjectURL(url);
   };
 
   // Filtered Dynamic Announcements List
@@ -306,11 +348,10 @@ export default function ManageAnnouncements() {
       ann.title?.toLowerCase().includes(q) || 
       ann.announcement_id?.toLowerCase().includes(q) ||
       ann.short_description?.toLowerCase().includes(q) ||
-      ann.audience_type?.toLowerCase().includes(q) ||
-      ann.target_role?.toLowerCase().includes(q)
+      audienceLabel(ann).toLowerCase().includes(q)
     );
     const matchesStatus = filterStatus === 'all' || (ann.status || '').toLowerCase() === filterStatus.toLowerCase();
-    const matchesAudience = filterAudience === 'all' || (ann.audience_type || ann.target_role || '').toLowerCase().includes(filterAudience.toLowerCase());
+    const matchesAudience = filterAudience === 'all' || audienceOf(ann) === filterAudience;
     const matchesPriority = filterPriority === 'all' || (ann.priority || '').toLowerCase() === filterPriority.toLowerCase();
     return matchesSearch && matchesStatus && matchesAudience && matchesPriority;
   });
@@ -324,9 +365,7 @@ export default function ManageAnnouncements() {
   const totalReachSum = stats?.kpis?.total_reach ?? safeAnnouncements.reduce((sum, a) => sum + (parseInt(a?.reach) || 0), 0);
 
   // Highest performing announcement calculated dynamically
-  const topPerformingAnn = (stats?.top_performing && stats.top_performing.length > 0)
-    ? stats.top_performing[0]
-    : [...safeAnnouncements].sort((a, b) => (b?.engagement_rate || 0) - (a?.engagement_rate || 0))[0];
+  const topPerformingAnn = stats?.top_performing?.[0];
 
   const getPriorityBadge = (pri) => {
     const p = (pri || 'MEDIUM').toUpperCase();
@@ -347,7 +386,7 @@ export default function ManageAnnouncements() {
       SCHEDULED: { bg: '#fef3c7', color: '#d97706', label: 'Scheduled' },
       DRAFT: { bg: '#f1f5f9', color: '#64748b', label: 'Draft' },
       EXPIRED: { bg: '#fee2e2', color: '#991b1b', label: 'Expired' },
-      CANCELLED: { bg: '#f1f5f9', color: '#94a3b8', label: 'Cancelled' }
+      CANCELLED: { bg: '#f1f5f9', color: '#94a3b8', label: 'Withdrawn' }
     };
     const conf = styles[s] || styles.DRAFT;
     return <span style={{ fontSize: '11px', fontWeight: 700, padding: '3px 9px', borderRadius: '12px', background: conf.bg, color: conf.color }}>{conf.label}</span>;
@@ -364,7 +403,7 @@ export default function ManageAnnouncements() {
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
           <button 
-            onClick={loadAnnouncementsData}
+            onClick={refresh}
             title="Refresh Data"
             style={{ ...S.btn('outline'), display: 'flex', alignItems: 'center', gap: '6px', background: C.cardBg }}
           >
@@ -375,7 +414,7 @@ export default function ManageAnnouncements() {
             onClick={() => setShowFilterDrawer(!showFilterDrawer)}
             style={{ ...S.btn('outline'), display: 'flex', alignItems: 'center', gap: '6px', background: showFilterDrawer ? `${C.primary}10` : C.cardBg }}
           >
-            <MdFilterList size={18} /> Filters {showFilterDrawer && '(Active)'}
+            <MdFilterList size={18} /> Filters {[filterStatus, filterAudience, filterPriority].some(v => v !== 'all') && '(Active)'}
           </button>
 
           <button 
@@ -386,6 +425,10 @@ export default function ManageAnnouncements() {
           </button>
         </div>
       </div>
+
+      {loadError && (
+        <div role="alert" style={{ background: '#fef2f2', border: '1px solid #fecaca', color: '#b91c1c', padding: '12px 16px', borderRadius: '10px', marginBottom: '20px', fontSize: '13px' }}>{loadError}</div>
+      )}
 
       {/* FILTER DRAWER */}
       {showFilterDrawer && (
@@ -399,6 +442,7 @@ export default function ManageAnnouncements() {
                 <option value="scheduled">Scheduled</option>
                 <option value="draft">Drafts</option>
                 <option value="expired">Expired</option>
+                <option value="cancelled">Withdrawn</option>
               </select>
             </div>
 
@@ -406,11 +450,15 @@ export default function ManageAnnouncements() {
               <label style={S.label}>Target Audience</label>
               <select style={S.input} value={filterAudience} onChange={e => setFilterAudience(e.target.value)}>
                 <option value="all">All Audiences</option>
-                <option value="all_users">All Users</option>
-                <option value="employees">Employees</option>
-                <option value="partners">Partners</option>
-                <option value="telecallers">Telecallers</option>
-                <option value="managers">Managers</option>
+                <option value="ALL_USERS">All Users</option>
+                <option value="ADMINS">All Admins</option>
+                <option value="ADMIN_DESIGNATION">Admin Designations</option>
+                <option value="EMPLOYEES">All Employees</option>
+                <option value="EMPLOYEE_DESIGNATION">Employee Designations</option>
+                <option value="MANAGERS">Managers</option>
+                <option value="TEAM_LEADERS">Team Leaders</option>
+                <option value="TELECALLERS">Telecallers</option>
+                <option value="PARTNERS">Partners</option>
               </select>
             </div>
 
@@ -448,7 +496,7 @@ export default function ManageAnnouncements() {
         ].map((kpi, idx) => (
           <div 
             key={idx} 
-            onClick={() => setFilterStatus(kpi.filterKey)}
+            onClick={() => { setFilterStatus(kpi.filterKey); setActiveTab('announcements'); }}
             style={{
               ...S.card,
               padding: isMobile ? '12px' : '18px',
@@ -458,7 +506,7 @@ export default function ManageAnnouncements() {
               transition: 'transform 0.2s',
               display: 'flex',
               alignItems: 'center',
-              justify: 'space-between'
+              justifyContent: 'space-between'
             }}
           >
             <div>
@@ -478,6 +526,7 @@ export default function ManageAnnouncements() {
       <div style={{ display: 'flex', borderBottom: `1px solid ${C.border}`, gap: '20px', marginBottom: '24px', flexWrap: 'wrap' }}>
         {[
           { id: 'announcements', label: 'Announcements', icon: <MdAnnouncement size={18} /> },
+          { id: 'analytics', label: 'Analytics', icon: <MdAnalytics size={18} /> },
           { id: 'history', label: 'History & Audit Logs', icon: <MdHistory size={18} /> },
           { id: 'broadcast', label: 'Direct Broadcast Alert', icon: <MdSend size={18} /> }
         ].map(tab => {
@@ -569,20 +618,7 @@ export default function ManageAnnouncements() {
                         {/* Audience */}
                         <td style={{ padding: '14px 12px' }}>
                           <span style={{ fontSize: '12px', fontWeight: 700, background: C.bgSecondary, padding: '4px 10px', borderRadius: '8px', color: C.text }}>
-                            {(() => {
-                              const aud = (ann.audience_type || ann.target_role || 'ALL_USERS').toUpperCase();
-                              if (aud === 'ADMIN_DESIGNATION' || aud === 'EMPLOYEE_DESIGNATION') {
-                                let desigArr = [];
-                                if (Array.isArray(ann.target_designations)) {
-                                  desigArr = ann.target_designations;
-                                } else if (typeof ann.target_designations === 'string') {
-                                  try { desigArr = JSON.parse(ann.target_designations); } catch (e) { desigArr = []; }
-                                }
-                                const prefix = aud === 'ADMIN_DESIGNATION' ? 'Admin' : 'Emp';
-                                return desigArr.length > 0 ? `${prefix}: ${desigArr.join(', ')}` : aud.replace('_', ' ');
-                              }
-                              return aud.replace('_', ' ');
-                            })()}
+                            {audienceLabel(ann)}
                           </span>
                         </td>
 
@@ -594,6 +630,9 @@ export default function ManageAnnouncements() {
                         {/* Status */}
                         <td style={{ padding: '14px 12px' }}>
                           {getStatusBadge(ann.status)}
+                          {ann.status === 'SCHEDULED' && ann.scheduled_at && (
+                            <div style={{ fontSize: '11px', color: C.textLight, marginTop: '4px' }}>{new Date(ann.scheduled_at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</div>
+                          )}
                         </td>
 
                         {/* Reach & Engagement */}
@@ -623,6 +662,15 @@ export default function ManageAnnouncements() {
                             >
                               <MdModeEdit />
                             </button>
+                            {['PUBLISHED', 'SCHEDULED'].includes(ann.status) && (
+                              <button
+                                onClick={() => handleWithdraw(ann)}
+                                title={ann.status === 'SCHEDULED' ? 'Cancel Schedule' : 'Withdraw Announcement'}
+                                style={{ border: `1px solid ${C.border}`, background: C.bgSecondary, color: '#d97706', padding: '6px 10px', borderRadius: '8px', cursor: 'pointer', fontSize: '12px', display: 'flex', alignItems: 'center' }}
+                              >
+                                <MdBlock />
+                              </button>
+                            )}
                             <button 
                               onClick={() => handleDeleteAnnouncement(ann.id)} 
                               title="Delete Announcement"
@@ -720,7 +768,7 @@ export default function ManageAnnouncements() {
                   return (
                     <div key={i}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', fontWeight: 700, marginBottom: '6px' }}>
-                        <span>{(aud.audience || 'ALL_USERS').replace('_', ' ')}</span>
+                        <span>{audienceLabel({ audience_type: aud.audience })}</span>
                         <span>{aud.count} broadcasts ({pct}%)</span>
                       </div>
                       <div style={{ height: '10px', background: C.bgSecondary, borderRadius: '6px', overflow: 'hidden' }}>
@@ -803,7 +851,7 @@ export default function ManageAnnouncements() {
         <div style={{ ...S.card, padding: '28px', maxWidth: '640px', margin: '0 auto', borderRadius: '16px' }}>
           <h3 style={{ fontSize: '18px', fontWeight: 800, color: C.text, margin: '0 0 8px' }}>Send Direct Broadcast Alert</h3>
           <p style={{ fontSize: '13px', color: C.textLight, marginBottom: '20px' }}>
-            Instantly dispatch an emergency system notification to specific user roles or targeted partner codes.
+            Instantly dispatch an emergency system notification to a whole group of users.
           </p>
 
           <form onSubmit={handleBroadcastSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
@@ -899,6 +947,8 @@ export default function ManageAnnouncements() {
                   <option value="updated">Updated</option>
                   <option value="deleted">Deleted</option>
                   <option value="broadcast">Broadcast</option>
+                  <option value="cancelled">Cancelled</option>
+                  <option value="withdrawn">Withdrawn</option>
                 </select>
 
                 <button 
@@ -1003,29 +1053,6 @@ export default function ManageAnnouncements() {
         </div>
       )}
 
-      {/* TAB 4: TEMPLATES & SYSTEM REPORTS */}
-      {activeTab === 'templates' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-          <div style={{ ...S.card, padding: '24px', borderRadius: '16px' }}>
-            <h3 style={{ fontSize: '16px', fontWeight: 800, margin: '0 0 16px', color: C.text }}>Configured Broadcast Templates</h3>
-            
-            {templates.length === 0 ? (
-              <div style={{ textAlign: 'center', padding: '24px', color: C.textLight }}>Loading dynamic system templates...</div>
-            ) : (
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '16px' }}>
-                {templates.map((tpl, idx) => (
-                  <div key={idx} style={{ background: C.bgSecondary, border: `1px solid ${C.border}`, padding: '16px', borderRadius: '12px' }}>
-                    <div style={{ fontWeight: 800, fontSize: '14px', color: C.text }}>{tpl.template_name}</div>
-                    <div style={{ fontSize: '11px', color: C.primary, fontWeight: 700, marginTop: '2px' }}>Channel: {tpl.channel}</div>
-                    <p style={{ fontSize: '12px', color: C.textLight, marginTop: '8px' }}>{tpl.message}</p>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
       {/* MODAL 1: CREATE / EDIT ANNOUNCEMENT FORM */}
       {formOpen && (
         <div style={{ position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: isMobile ? '8px' : '16px' }}>
@@ -1082,77 +1109,45 @@ export default function ManageAnnouncements() {
                 />
               </div>
 
+              <div>
+                <label style={S.label} htmlFor="ann-link">Link (optional)</label>
+                <input
+                  id="ann-link"
+                  type="text"
+                  placeholder="https://... or /partner/products"
+                  style={S.input}
+                  value={formData.redirect_url}
+                  onChange={e => setFormData({ ...formData, redirect_url: e.target.value })}
+                />
+              </div>
+
+              {alreadySent && (
+                <div style={{ background: C.bgSecondary, padding: '10px 14px', borderRadius: '10px', fontSize: '12.5px', color: C.textLight }}>
+                  This announcement has been sent, so its audience, channels and timing are fixed. Your changes show to users without a new notification.
+                </div>
+              )}
+
               {/* Audience & Priority */}
               <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: '14px' }}>
                 <div>
                   <label style={S.label}>Target Audience *</label>
                   <select 
                     style={S.input} 
-                    value={
-                      formData.audience_type === 'ADMIN_DESIGNATION' && formData.target_designations?.length === 1
-                        ? ({
-                            'KYC Operator': 'PRESET_ADMIN_KYC',
-                            'PAN Checker': 'PRESET_ADMIN_PAN',
-                            'Remark Operator': 'PRESET_ADMIN_REMARK',
-                            'QD Operator': 'PRESET_ADMIN_QD',
-                            'Final Status Operator': 'PRESET_ADMIN_FINAL',
-                            'Card Activation Operator': 'PRESET_ADMIN_CARD_ACTIVATION',
-                            'Operational Head': 'PRESET_ADMIN_OPS_HEAD',
-                            'Administrative Operator': 'PRESET_ADMIN_ADMIN_OP',
-                            'Administrative Sales Executive': 'PRESET_ADMIN_SALES_EXEC',
-                            'Verification Officer': 'PRESET_ADMIN_VERIFICATION',
-                            'Super Admin': 'PRESET_ADMIN_SUPER',
-                            'Backend': 'PRESET_ADMIN_BACKEND'
-                          }[formData.target_designations[0]] || 'ADMIN_DESIGNATION')
-                        : formData.audience_type
-                    } 
+                    disabled={alreadySent}
+                    value={formData.audience_type === 'ADMIN_DESIGNATION' && formData.target_designations.length === 1 && ADMIN_DESIGNATIONS.some(d => d.value === formData.target_designations[0])
+                      ? `ONE:${formData.target_designations[0]}`
+                      : formData.audience_type}
                     onChange={e => {
                       const val = e.target.value;
-                      if (val.startsWith('PRESET_ADMIN_')) {
-                        const desigMap = {
-                          PRESET_ADMIN_KYC: 'KYC Operator',
-                          PRESET_ADMIN_PAN: 'PAN Checker',
-                          PRESET_ADMIN_REMARK: 'Remark Operator',
-                          PRESET_ADMIN_QD: 'QD Operator',
-                          PRESET_ADMIN_FINAL: 'Final Status Operator',
-                          PRESET_ADMIN_CARD_ACTIVATION: 'Card Activation Operator',
-                          PRESET_ADMIN_OPS_HEAD: 'Operational Head',
-                          PRESET_ADMIN_ADMIN_OP: 'Administrative Operator',
-                          PRESET_ADMIN_SALES_EXEC: 'Administrative Sales Executive',
-                          PRESET_ADMIN_VERIFICATION: 'Verification Officer',
-                          PRESET_ADMIN_SUPER: 'Super Admin',
-                          PRESET_ADMIN_BACKEND: 'Backend'
-                        };
-                        setFormData({
-                          ...formData,
-                          audience_type: 'ADMIN_DESIGNATION',
-                          target_designations: [desigMap[val]]
-                        });
-                      } else {
-                        setFormData({
-                          ...formData,
-                          audience_type: val,
-                          target_designations: []
-                        });
-                      }
+                      const one = val.startsWith('ONE:');
+                      setFormData({ ...formData, audience_type: one ? 'ADMIN_DESIGNATION' : val, target_designations: one ? [val.slice(4)] : [] });
                     }}
                   >
                     <option value="ALL_USERS">All System Users (Employees, Partners, Admins)</option>
                     <optgroup label="Admin Roles & Designations">
                       <option value="ADMINS">All Admin Staff</option>
                       <option value="ADMIN_DESIGNATION">Custom Admin Designations (Multi-Select)</option>
-                      <option value="PRESET_ADMIN_KYC">KYC Operator</option>
-                      <option value="PRESET_ADMIN_PAN">PAN Checker</option>
-                      <option value="PRESET_ADMIN_REMARK">Remark Operator</option>
-                      <option value="PRESET_ADMIN_QD">QD Operator</option>
-                      <option value="PRESET_ADMIN_FINAL">Final Status Operator</option>
-                      <option value="PRESET_ADMIN_CARD_ACTIVATION">Card Activation Operator</option>
-                      <option value="PRESET_ADMIN_OPS_HEAD">Operational Head</option>
-                      <option value="PRESET_ADMIN_ADMIN_OP">Administrative Operator</option>
-                      <option value="PRESET_ADMIN_SALES_EXEC">Administrative Sales Executive</option>
-                      <option value="PRESET_ADMIN_VERIFICATION">Verification Officer</option>
-                      <option value="PRESET_ADMIN_SUPER">Super Admin</option>
-                      <option value="PRESET_ADMIN_BACKEND">Backend Operator</option>
+                      {ADMIN_DESIGNATIONS.map(d => <option key={d.value} value={`ONE:${d.value}`}>{d.label}</option>)}
                     </optgroup>
                     <optgroup label="Employee Roles & Designations">
                       <option value="EMPLOYEES">All Employees</option>
@@ -1179,7 +1174,7 @@ export default function ManageAnnouncements() {
               </div>
 
               {/* ADMIN DESIGNATIONS MULTI-SELECT */}
-              {formData.audience_type === 'ADMIN_DESIGNATION' && (
+              {!alreadySent && formData.audience_type === 'ADMIN_DESIGNATION' && (
                 <div style={{ background: C.bgSecondary, padding: '14px 16px', borderRadius: '12px', border: `1px solid ${C.primary}40` }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
                     <label style={{ ...S.label, margin: 0, fontWeight: 750, color: C.primary }}>
@@ -1244,7 +1239,7 @@ export default function ManageAnnouncements() {
               )}
 
               {/* EMPLOYEE DESIGNATIONS MULTI-SELECT */}
-              {formData.audience_type === 'EMPLOYEE_DESIGNATION' && (
+              {!alreadySent && formData.audience_type === 'EMPLOYEE_DESIGNATION' && (
                 <div style={{ background: C.bgSecondary, padding: '14px 16px', borderRadius: '12px', border: `1px solid ${C.primary}40` }}>
                   <label style={{ ...S.label, marginBottom: '8px', display: 'block', fontWeight: 750, color: C.primary }}>
                     Select Target Employee Designations *
@@ -1294,12 +1289,13 @@ export default function ManageAnnouncements() {
               <div>
                 <label style={S.label}>Delivery Channels</label>
                 <div style={{ display: 'flex', gap: '16px', marginTop: '6px', flexWrap: 'wrap' }}>
-                  {['in-app', 'email', 'sms'].map(ch => {
+                  {['in-app', 'email'].map(ch => {
                     const checked = formData.delivery_channels.includes(ch);
                     return (
                       <label key={ch} style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer', fontSize: '13px', fontWeight: 600 }}>
                         <input 
                           type="checkbox"
+                          disabled={alreadySent}
                           checked={checked}
                           onChange={e => {
                             if (e.target.checked) {
@@ -1309,7 +1305,7 @@ export default function ManageAnnouncements() {
                             }
                           }}
                         />
-                        {ch === 'in-app' ? 'In-App Notification' : ch.toUpperCase()}
+                        {ch === 'in-app' ? 'In-app (banner, notification and phone push)' : 'Email'}
                       </label>
                     );
                   })}
@@ -1317,7 +1313,7 @@ export default function ManageAnnouncements() {
               </div>
 
               {/* Schedule Options */}
-              <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: '14px' }}>
+              {!alreadySent && <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: '14px' }}>
                 <div>
                   <label style={S.label}>Publish Timing</label>
                   <select style={S.input} value={formData.schedule_option} onChange={e => setFormData({ ...formData, schedule_option: e.target.value })}>
@@ -1337,7 +1333,7 @@ export default function ManageAnnouncements() {
                     />
                   </div>
                 )}
-              </div>
+              </div>}
 
               {/* Expiry Options */}
               <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: '14px' }}>
@@ -1367,11 +1363,13 @@ export default function ManageAnnouncements() {
                 <button type="button" onClick={() => setFormOpen(false)} style={S.btn('outline')}>
                   Cancel
                 </button>
-                <button type="button" onClick={() => handleSaveAnnouncement('draft')} style={S.btn('outline')}>
-                  Save Draft
-                </button>
+                {!alreadySent && (
+                  <button type="button" onClick={() => handleSaveAnnouncement('draft')} disabled={saving} style={S.btn('outline')}>
+                    Save Draft
+                  </button>
+                )}
                 <button type="button" onClick={() => handleSaveAnnouncement('publish')} disabled={saving} style={{ ...S.btn('primary'), padding: '10px 22px', fontWeight: 700 }}>
-                  {saving ? 'Processing...' : (formData.schedule_option === 'schedule' ? 'Schedule Broadcast' : 'Publish Live Now')}
+                  {saving ? 'Saving...' : alreadySent ? 'Save Changes' : (formData.schedule_option === 'schedule' ? 'Schedule Announcement' : 'Publish Live Now')}
                 </button>
               </div>
 
@@ -1408,6 +1406,8 @@ export default function ManageAnnouncements() {
             <div style={{ background: C.bgSecondary, padding: '16px', borderRadius: '12px', marginBottom: '20px', fontSize: '13.5px', color: C.text, wordBreak: 'break-word' }}>
               {selectedAnnouncement.message || selectedAnnouncement.description}
             </div>
+
+            {analyticsError && <div role="alert" style={{ color: '#b91c1c', fontSize: '13px', marginBottom: '16px' }}>{analyticsError}</div>}
 
             {/* PERFORMANCE METRICS */}
             <h4 style={{ fontSize: '14px', fontWeight: 800, margin: '0 0 12px', color: C.text }}>Performance & Reach</h4>
@@ -1449,7 +1449,7 @@ export default function ManageAnnouncements() {
                     <div style={{ position: 'absolute', left: '-22px', top: '2px', width: '10px', height: '10px', borderRadius: '50%', background: C.primary }}></div>
                     <div style={{ fontSize: '13px', fontWeight: 750, color: C.text }}>{step.action}</div>
                     <div style={{ fontSize: '11px', color: C.textLight }}>
-                      Performed by {step.performed_by_name || 'Super Admin'} at {new Date(step.created_at || Date.now()).toLocaleString()}
+                      Performed by {step.performed_by_name || 'Super Admin'} at {new Date(step.created_at).toLocaleString()}
                     </div>
                   </div>
                 ))}

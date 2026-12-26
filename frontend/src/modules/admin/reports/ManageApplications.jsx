@@ -11,7 +11,7 @@ import {
 } from 'react-icons/md';
 import { FaFileAlt, FaSlidersH } from 'react-icons/fa';
 import AdminDocumentVerificationModal from './AdminDocumentVerificationModal';
-import { isInsurance } from '../../../utils/insuranceConfig';
+import { INSURANCE_TYPES, getAssignedInsuranceTypes, getInsuranceTypeLabel, getInsuranceTypeTitle, isInsurance } from '../../../utils/insuranceConfig';
 import AssignSalesExecutiveModal from './AssignSalesExecutiveModal';
 import ExportApplicationsModal from '../../../components/Admin/ExportApplicationsModal';
 import BulkApplicationUploadModal from '../../../components/Admin/BulkApplicationUploadModal';
@@ -99,6 +99,12 @@ export default function ManageApplications() {
   const assignedList = user?.assigned_banks?.length ? user.assigned_banks : (user?.permissions?.assigned_banks || []);
   const hasLocEocAssigned = !!user?.has_loc_eoc || assignedList.some(b => (b.short_code || '').toUpperCase() === 'LOC_EOC' || b.is_loc_eoc || /loc[\s/_]*eoc|loan\s+on\s+card/i.test(b.name || ''));
   const isOnlyLocEocAssigned = hasLocEocAssigned && !assignedList.some(b => (b.short_code || '').toUpperCase() !== 'LOC_EOC' && !b.is_loc_eoc && !/loc[\s/_]*eoc|loan\s+on\s+card/i.test(b.name || ''));
+
+  const showLocEocPill = hasLocEocAssigned || isSuperAdmin || isQuerableOperatorUser;
+  const assignedInsuranceTypes = getAssignedInsuranceTypes(user);
+  const insuranceAccessLabel = assignedInsuranceTypes.length === INSURANCE_TYPES.length
+    ? 'All insurance types' : assignedInsuranceTypes.map(getInsuranceTypeTitle).join(', ');
+  const showInsurancePill = isSuperAdmin || !!user?.has_insurance;
 
   const [partnerFilter, setPartnerFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -342,7 +348,7 @@ export default function ManageApplications() {
 
   useEffect(() => {
     fetchApplications();
-  }, [page, limit, status, processTypeFilter, categoryFilter, bankFilter, isPhysicalCurableUser, isDigitalCurableUser, isEmailCurableUser]);
+  }, [page, limit, status, processTypeFilter, categoryFilter, bankFilter, isPhysicalCurableUser, isDigitalCurableUser, isEmailCurableUser, user?.has_insurance, String(user?.insurance_types || '')]);
 
   useEffect(() => {
     const cat = searchParams.get('category');
@@ -723,7 +729,7 @@ export default function ManageApplications() {
           <p style={{ fontSize: '13px', color: C.textLight, margin: '4px 0 0 0' }}>
             {isKycOperatorUser ? 'Showing only HDFC Bank applications whose Final Card Approve is In Process and Current Stage is Pending for Bio KYC or Pending for VKYC/SVKYC.' : isPhysicalCurableUser ? 'Review and cure HDFC physical curable declined applications (Document pickups, physical verifications).' : isDigitalCurableUser ? 'Review and cure HDFC digital curable declined applications (VKYC, customer link re-trigger).' : isEmailCurableUser ? 'Review and cure HDFC email curable declined applications (Bank underwriting appeals).' : isQuerableOperatorUser ? 'Review and manage assigned bank rejected applications.' : isPanCheckerUser ? 'Review and verify customer PAN details for assigned applications.' : isRemarkOperatorUser ? 'Review and update remarks for assigned bank applications.' : isQdOperatorUser ? 'Review assigned bank applications for QD form and remark details.' : isCardActivationUser ? 'View HDFC Bank applications whose Final Card Approve is approve.' : isFinalStatusOperatorUser ? 'Review dispatched applications and record bank final approval or rejection status.' : 'Track, verify, update and manage operations for all submitted customer applications.'}
           </p>
-          {(isQuerableOperatorUser || isCurableOperatorUser) && (
+          {(isQuerableOperatorUser || isCurableOperatorUser || isAdministrativeOperatorUser) && (
             <div style={{ marginTop: '12px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
                 <span style={{ fontSize: '12px', fontWeight: 800, color: C.textLight }}>
@@ -766,13 +772,18 @@ export default function ManageApplications() {
                       </span>
                     );
                   })
-                ) : isAdministrativeOperatorUser ? (
+                ) : user?.has_insurance ? null : isAdministrativeOperatorUser ? (
                   <span style={{ fontSize: '11.5px', color: '#10B981', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
                     🌐 All Banks Operational Access
                   </span>
                 ) : (
                   <span style={{ fontSize: '11.5px', color: '#EF4444', fontWeight: 700 }}>
                     No banks/categories assigned
+                  </span>
+                )}
+                {user?.has_insurance && (
+                  <span style={{ padding: '4px 10px', borderRadius: '8px', background: '#F0FDFA', color: '#0F766E', fontSize: '11.5px', fontWeight: 700, border: '1px solid #99F6E4' }}>
+                    🛡️ {insuranceAccessLabel}{assignedList.length > 0 ? '' : ' only'}
                   </span>
                 )}
               </div>
@@ -941,7 +952,7 @@ export default function ManageApplications() {
       )}
 
       {/* ── 2.5 CATEGORY QUICK TOGGLE PILLS (LOC & EOC SUPPORT) ── */}
-      {(hasLocEocAssigned || isSuperAdmin || isQuerableOperatorUser) && (
+      {(showLocEocPill || showInsurancePill) && (
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '14px', flexWrap: 'wrap' }}>
           <span style={{ fontSize: '12px', fontWeight: 800, color: C.textLight, marginRight: '4px' }}>
             Category Scope:
@@ -958,7 +969,19 @@ export default function ManageApplications() {
           >
             All Products
           </button>
-          <button
+          {showInsurancePill && <button
+            type="button"
+            onClick={() => { setCategoryFilter('insurance'); setPage(1); }}
+            style={{
+              padding: '6px 14px', borderRadius: '8px', fontSize: '12px', fontWeight: 800, cursor: 'pointer',
+              border: `1.5px solid ${categoryFilter === 'insurance' ? '#0F766E' : C.border}`,
+              background: categoryFilter === 'insurance' ? '#F0FDFA' : C.card,
+              color: categoryFilter === 'insurance' ? '#0F766E' : C.text
+            }}
+          >
+            🛡️ Insurance Applications
+          </button>}
+          {showLocEocPill && <button
             type="button"
             onClick={() => { setCategoryFilter('loc_eoc'); setPage(1); }}
             style={{
@@ -973,7 +996,7 @@ export default function ManageApplications() {
             <span style={{ fontSize: '10px', background: '#10B981', color: '#FFFFFF', padding: '1px 6px', borderRadius: '10px' }}>
               LOC/EOC
             </span>
-          </button>
+          </button>}
           {['loc_eoc', 'loan_on_credit_card', 'smart_emi'].includes(categoryFilter) && (
             <div style={{ display: 'inline-flex', gap: '6px', marginLeft: '6px' }}>
               <button
@@ -1343,7 +1366,7 @@ export default function ManageApplications() {
                   {!isPanCheckerUser && !isRemarkOperatorUser && !isQdOperatorUser && <th style={{ padding: '14px 16px' }}>Customer</th>}
                   {!isPanCheckerUser && !isQdOperatorUser && <th style={{ padding: '14px 16px' }}>Source &amp; Process</th>}
                   {!isPanCheckerUser && !isRemarkOperatorUser && !isQdOperatorUser && <th style={{ padding: '14px 16px' }}>Product &amp; Bank</th>}
-                  {!isPanCheckerUser && !isRemarkOperatorUser && !isQdOperatorUser && <th style={{ padding: '14px 16px' }}>Status &amp; Commission</th>}
+                  {!isPanCheckerUser && !isRemarkOperatorUser && !isQdOperatorUser && <th style={{ padding: '14px 16px' }}>Status &amp; Incentive</th>}
                   <th style={{ padding: '14px 16px', textAlign: 'right' }}>Actions</th>
                 </tr>
               </thead>
@@ -1426,8 +1449,8 @@ export default function ManageApplications() {
                       {!isPanCheckerUser && !isRemarkOperatorUser && !isQdOperatorUser && (
                         <td style={{ padding: '14px 16px' }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                            <span style={{ fontWeight: 800, color: C.text }}>{app.bank_name || app.bank_code || 'Bank Partner'}</span>
-                            {isLocEocApp(app) ? (
+                            <span style={{ fontWeight: 800, color: C.text }}>{isInsurance(app) ? getInsuranceTypeLabel(app) : (app.bank_name || app.bank_code || 'Bank Partner')}</span>
+                            {isInsurance(app) ? null : isLocEocApp(app) ? (
                               <span style={{
                                 fontSize: '10px', fontWeight: 800, background: '#ECFDF5', color: '#047857',
                                 border: '1px solid #A7F3D0', padding: '1px 6px', borderRadius: '4px', whiteSpace: 'nowrap'
@@ -1447,7 +1470,7 @@ export default function ManageApplications() {
                         </td>
                       )}
 
-                      {/* Status & Commission */}
+                      {/* Status & Incentive */}
                       {!isPanCheckerUser && !isRemarkOperatorUser && !isQdOperatorUser && (
                         <td style={{ padding: '14px 16px' }}>
                           <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
@@ -1479,7 +1502,7 @@ export default function ManageApplications() {
                               </div>
                             )}
                             <div style={{ fontSize: '11px', color: C.textLight, fontWeight: 700 }}>
-                              Comm: <span style={{ color: app.commission_released || app.commission_status === 'processed' ? '#059669' : C.textMid }}>₹{parseFloat(app.commission_amount || 0).toLocaleString('en-IN')} ({app.commission_released || app.commission_status === 'processed' ? 'Released' : 'Pending'})</span>
+                              Incentive: <span style={{ color: app.commission_released || app.commission_status === 'processed' ? '#059669' : C.textMid }}>₹{parseFloat(app.commission_amount || 0).toLocaleString('en-IN')} ({app.commission_released || app.commission_status === 'processed' ? 'Released' : 'Pending'})</span>
                             </div>
                           </div>
                         </td>

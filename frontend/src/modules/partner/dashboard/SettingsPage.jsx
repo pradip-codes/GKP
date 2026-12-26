@@ -48,14 +48,6 @@ function generateSessions() {
   };
 }
 
-function generateBackupCodes() {
-  return [
-    { code: '8A3F-92BX', used: false }, { code: 'K7R2-4PLQ', used: false },
-    { code: 'M5WN-T8DC', used: true },  { code: 'J1HG-6YVE', used: false },
-    { code: 'Q9SZ-3KAW', used: false }, { code: 'B4XU-7RCF', used: true },
-    { code: 'N2LP-5MTJ', used: false }, { code: 'V6DH-1GYS', used: false },
-  ];
-}
 
 // ── Utilities ────────────────────────────────────────────────────────────────────
 
@@ -205,15 +197,7 @@ export default function SettingsPage() {
   const [loginHistory, setLoginHistory] = useState([]);
   const [devices, setDevices] = useState([]);
   const [sessions, setSessions] = useState({ active: [], expired: [] });
-  const [backupCodes, setBackupCodes] = useState(generateBackupCodes);
-  const [twoFaOtp, setTwoFaOtp] = useState(false);
-  const [twoFaTotp, setTwoFaTotp] = useState(false);
   const [showLogoutModal, setShowLogoutModal] = useState(false);
-  const [copiedCode, setCopiedCode] = useState(null);
-  const [showSecret, setShowSecret] = useState(false);
-
-  const totpSecret = 'JBSWY3DPEHPK3PXP';
-
   const loadSecurityData = async () => {
     try {
       const [historyResponse, devicesResponse] = await Promise.all([api.get('/auth/login-history'), api.get('/auth/devices')]);
@@ -367,12 +351,6 @@ export default function SettingsPage() {
     }
   };
 
-  const toggleKycBypass = () => {
-    const nextStatus = user.kyc_status === 'approved' ? 'pending' : 'approved';
-    updateUser({ kyc_status: nextStatus });
-    alert(`[Developer Bypass] KYC Status locally overridden to: ${nextStatus.toUpperCase()}. All sections are now ${nextStatus === 'approved' ? 'UNLOCKED' : 'LOCKED'}.`);
-  };
-
   const handleLogoutOthers = async () => {
     try { await api.post('/auth/logout-all'); await loadSecurityData(); alert('All other devices have been logged out successfully.'); }
     catch (err) { alert(err.response?.data?.message || 'Unable to log out other devices.'); }
@@ -384,30 +362,12 @@ export default function SettingsPage() {
     try { await api.delete(`/auth/device/${deviceId}`); await loadSecurityData(); } catch (err) { alert(err.response?.data?.message || 'Unable to log out device.'); }
   };
 
-  const copyCode = (code) => {
-    navigator.clipboard?.writeText(code);
-    setCopiedCode(code);
-    setTimeout(() => setCopiedCode(null), 1800);
-  };
-
-  const regenerateBackupCodes = () => {
-    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-    const newCodes = Array.from({ length: 8 }, () => {
-      const a = Array.from({ length: 4 }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
-      const b = Array.from({ length: 4 }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
-      return { code: `${a}-${b}`, used: false };
-    });
-    setBackupCodes(newCodes);
-    alert('Backup codes regenerated. Previous codes are now invalid.');
-  };
-
   // ── Tab definitions ──────────────────────────────────────────────────────────
   const tabs = [
     { id: 'security', label: t('settings.credentialsKeys', 'Credentials & Keys'), icon: MdSecurity },
     { id: 'loginHistory', label: t('settings.loginHistory', 'Login History'), icon: MdHistory },
     { id: 'devices', label: t('settings.deviceManagement', 'Device Management'), icon: MdDevices },
     { id: 'sessions', label: t('settings.sessions', 'Sessions'), icon: MdVpnLock },
-    { id: 'twoFa', label: t('settings.twoFa', 'Two-Factor Auth'), icon: MdShield },
     { id: 'preferences', label: t('settings.preferences', 'Preferences'), icon: MdSettings },
     { id: 'help', label: t('settings.help', 'Help & FAQ'), icon: MdQuiz },
   ];
@@ -427,20 +387,8 @@ export default function SettingsPage() {
       }}>
         <div>
           <h2 style={{ fontSize: '22px', fontWeight: 800, color: C.text, margin: 0 }}>{t('settings.title', 'Settings & Security Suite')}</h2>
-          <p style={{ fontSize: '14px', color: C.textMid, margin: '4px 0 0' }}>{t('settings.subtitle', 'Manage primary credentials, phone/email updates, two-factor auth, devices & active sessions.')}</p>
+          <p style={{ fontSize: '14px', color: C.textMid, margin: '4px 0 0' }}>{t('settings.subtitle', 'Manage primary credentials, phone/email updates, devices & active sessions.')}</p>
         </div>
-        
-        {/* Developer Bypass Toggle */}
-        <button 
-          onClick={toggleKycBypass}
-          style={{
-            ...S.tag(user.kyc_status === 'approved' ? C.green : C.gold),
-            display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 16px',
-            border: 'none', cursor: 'pointer', borderRadius: '10px'
-          }}
-        >
-          <MdCheckCircle /> Bypass KYC: {user.kyc_status === 'approved' ? 'ON' : 'OFF'}
-        </button>
       </div>
 
       <div style={{ display: 'flex', flexDirection: isMobile ? 'column' : 'row', gap: '24px' }}>
@@ -771,54 +719,6 @@ export default function SettingsPage() {
                     </div>
                   </div>
                 ))}
-              </div>
-            </div>
-          )}
-
-          {/* ═══════════ TAB 5: TWO-FACTOR AUTHENTICATION ═══════════ */}
-          {activeTab === 'twoFa' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-              <div style={{ ...S.card, padding: '24px', borderRadius: '16px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div>
-                    <h3 style={{ fontSize: '15px', fontWeight: 800, color: C.text, margin: 0 }}>OTP Verification</h3>
-                    <p style={{ fontSize: '12px', color: C.textLight, margin: '4px 0 0' }}>Receive SMS or WhatsApp OTP on each login</p>
-                  </div>
-                  <ToggleSwitch on={twoFaOtp} onToggle={() => setTwoFaOtp(!twoFaOtp)} C={C} />
-                </div>
-              </div>
-
-              <div style={{ ...S.card, padding: '24px', borderRadius: '16px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-                  <div>
-                    <h3 style={{ fontSize: '15px', fontWeight: 800, color: C.text, margin: 0 }}>Authenticator App (TOTP)</h3>
-                    <p style={{ fontSize: '12px', color: C.textLight, margin: '4px 0 0' }}>Use Google Authenticator or Authy</p>
-                  </div>
-                  <ToggleSwitch on={twoFaTotp} onToggle={() => setTwoFaTotp(!twoFaTotp)} C={C} />
-                </div>
-                {twoFaTotp && (
-                  <div style={{ padding: '16px', background: C.bgSecondary, borderRadius: '12px', display: 'flex', gap: '16px', alignItems: 'center' }}>
-                    <MdQrCode2 size={64} />
-                    <div>
-                      <p style={{ fontSize: '13px', fontWeight: 700, margin: 0 }}>Secret Key: {totpSecret}</p>
-                      <p style={{ fontSize: '12px', color: C.textLight, margin: '4px 0 0' }}>Enter secret key in your authenticator app.</p>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              <div style={{ ...S.card, padding: '24px', borderRadius: '16px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-                  <h3 style={{ fontSize: '15px', fontWeight: 800, color: C.text, margin: 0 }}>Backup Recovery Codes</h3>
-                  <button onClick={regenerateBackupCodes} style={{ ...S.btn('outline'), fontSize: '12px', padding: '6px 12px' }}>Regenerate</button>
-                </div>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: '10px' }}>
-                  {backupCodes.map(item => (
-                    <div key={item.code} style={{ padding: '10px', background: C.bgSecondary, borderRadius: '8px', fontSize: '13px', fontFamily: 'monospace', textAlign: 'center' }}>
-                      {item.code}
-                    </div>
-                  ))}
-                </div>
               </div>
             </div>
           )}

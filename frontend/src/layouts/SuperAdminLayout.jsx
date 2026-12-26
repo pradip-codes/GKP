@@ -122,7 +122,7 @@ const SuperAdminLayout = () => {
             setNotifications(prev => [message.data, ...prev.slice(0, 4)]);
             setUnreadCount(message.unread_count);
           } else if (message.type === 'announcement') {
-            alert(`📢 Announcement: ${message.data.title}\n\n${message.data.description}`);
+            window.dispatchEvent(new Event('announcement:new')); // the banner loads and shows it
           }
         } catch (err) {
           console.error('SSE Message parsing failed', err);

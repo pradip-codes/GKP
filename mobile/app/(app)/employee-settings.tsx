@@ -429,7 +429,7 @@ export default function EmployeeSettingsScreen() {
             <View style={[styles.infoBox, { backgroundColor: `${ACCENT}10`, borderColor: `${ACCENT}30` }]}>
               <Text style={{ fontSize: 13, fontWeight: '800', color: colors.text, marginBottom: 6 }}>{i18n.t('employee_settings.strict_data_masking_enforced','🔒 Strict Data Masking Enforced')} </Text>
               <Text style={{ fontSize: 12.5, color: colors.text, lineHeight: 19 }}>
-                Customer PII (Personal Identifiable Information) including full mobile numbers and financial account numbers are masked per GharKaPaisa security guidelines.
+                Customer PII (Personal Identifiable Information) including full mobile numbers and financial account numbers are masked per Yohesa security guidelines.
               </Text>
             </View>
           </View>
@@ -661,7 +661,7 @@ export default function EmployeeSettingsScreen() {
               ))}
               <View style={[styles.infoBox, { backgroundColor: `${ACCENT}10`, borderColor: `${ACCENT}30`, marginTop: 4 }]}>
                 <Text style={{ fontSize: 11.5, color: colors.text }}>
-                  <Text style={{ fontWeight: '800' }}>{i18n.t('employee_settings.gharkapaisa_enterprise_platform_version','GharKaPaisa Enterprise Platform Version:')} </Text> v2.4.0 (Production Release)
+                  <Text style={{ fontWeight: '800' }}>{i18n.t('employee_settings.gharkapaisa_enterprise_platform_version','Yohesa Enterprise Platform Version:')} </Text> v2.4.0 (Production Release)
                 </Text>
               </View>
             </View>

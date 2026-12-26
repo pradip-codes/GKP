@@ -4,7 +4,7 @@ import { useTheme, makeS } from '../../../contexts/ThemeContext';
 import { Icons } from '../../../components/Icon/PartnerIcons';
 import AdminDocumentVerificationModal from '../../admin/reports/AdminDocumentVerificationModal';
 import AssignSalesExecutiveModal from '../../admin/reports/AssignSalesExecutiveModal';
-import { isInsurance } from '../../../utils/insuranceConfig';
+import { getInsuranceTypeLabel, isInsurance } from '../../../utils/insuranceConfig';
 import ExportApplicationsModal from '../../../components/Admin/ExportApplicationsModal';
 import HdfcMisUploadModal from '../../../components/Admin/HdfcMisUploadModal';
 import BulkApplicationUploadModal from '../../../components/Admin/BulkApplicationUploadModal';
@@ -1337,7 +1337,7 @@ export default function ManageApplications() {
                             {app.pan_number || app.pan || 'N/A'}
                           </td>
                           <td style={{ padding: '14px 16px', fontWeight: 700 }}>
-                            {app.bank_name || 'Bank Partner'}
+                            {isInsurance(app) ? getInsuranceTypeLabel(app) : (app.bank_name || 'Bank Partner')}
                           </td>
                         </>
                       ) : (
@@ -1368,8 +1368,8 @@ export default function ManageApplications() {
                           {!isPanCheckerUser && (
                             <td style={{ padding: '14px 16px' }}>
                               <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                                <span style={{ fontWeight: 800, color: C.text }}>{app.bank_name || 'Bank Partner'}</span>
-                                {String(app.category || '').toLowerCase() === 'loc_eoc' || String(app.sub_category || '').toLowerCase() === 'loc' || String(app.sub_category || '').toLowerCase() === 'eoc' ? (
+                                <span style={{ fontWeight: 800, color: C.text }}>{isInsurance(app) ? getInsuranceTypeLabel(app) : (app.bank_name || 'Bank Partner')}</span>
+                                {isInsurance(app) ? null : String(app.category || '').toLowerCase() === 'loc_eoc' || String(app.sub_category || '').toLowerCase() === 'loc' || String(app.sub_category || '').toLowerCase() === 'eoc' ? (
                                   <span style={{ fontSize: '10px', fontWeight: 800, background: '#eff6ff', color: '#1d4ed8', border: '1px solid #bfdbfe', padding: '1px 6px', borderRadius: '4px' }}>
                                     LOC/EOC
                                   </span>
@@ -1640,7 +1640,7 @@ export default function ManageApplications() {
                   <div style={{ background: C.bgSecondary, padding: '14px', borderRadius: '12px', border: `1px solid ${C.border}` }}>
                     <h4 style={{ margin: '0 0 10px 0', fontSize: '12px', fontWeight: 800, color: C.textLight, textTransform: 'uppercase' }}>Product &amp; Source Attribution</h4>
                     <div style={{ display: 'grid', gridTemplateColumns: isMobile ? 'repeat(1, 1fr)' : 'repeat(2, 1fr)', gap: '10px', fontSize: '12.5px' }}>
-                      <div><span style={{ color: C.textLight }}>Bank:</span> <strong style={{ color: C.text }}>{selectedApp.bank_name || 'Bank Partner'}</strong></div>
+                      <div><span style={{ color: C.textLight }}>{isInsurance(selectedApp) ? 'Insurance Type:' : 'Bank:'}</span> <strong style={{ color: C.text }}>{isInsurance(selectedApp) ? getInsuranceTypeLabel(selectedApp) : (selectedApp.bank_name || 'Bank Partner')}</strong></div>
                       <div><span style={{ color: C.textLight }}>Product:</span> <strong style={{ color: C.text }}>{selectedApp.product_name || 'Financial Product'}</strong></div>
                       <div><span style={{ color: C.textLight }}>Process:</span> <strong style={{ color: C.text }}>{selectedApp.process_by || 'Direct Link'}</strong></div>
                       <div><span style={{ color: C.textLight }}>Assigned Agent:</span> <strong style={{ color: C.teal }}>{getAgentLabel(selectedApp)}</strong></div>

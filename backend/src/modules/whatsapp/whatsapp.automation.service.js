@@ -1,4 +1,3 @@
-const { query } = require('../../config/database');
 const logger = require('../../config/logger');
 const { sendTemplateMessage } = require('./whatsapp.service');
 
@@ -16,26 +15,11 @@ function toIndianMobile(raw) {
   return /^[6-9]\d{9}$/.test(digits) ? digits : null;
 }
 
-async function hasOptedOut(mobile) {
-  const { rows } = await query(
-    `SELECT 1 FROM whatsapp_consents
-     WHERE RIGHT(regexp_replace(mobile, '\\D', '', 'g'), 10) = $1
-       AND (utility_opt_in = FALSE OR opted_out_at IS NOT NULL)
-     LIMIT 1`,
-    [mobile]
-  );
-  return rows.length > 0;
-}
-
 async function sendAutomated(sender, { mobile, ...message }) {
   try {
     const recipientMobile = toIndianMobile(mobile);
     if (!recipientMobile) {
       logger.info(`[WhatsApp Automation] ${message.templateName} skipped: no valid mobile number`);
-      return null;
-    }
-    if (await hasOptedOut(recipientMobile)) {
-      logger.info(`[WhatsApp Automation] ${message.templateName} skipped: recipient opted out`);
       return null;
     }
     const sent = await sendTemplateMessage(sender || {}, { ...message, recipientMobile, systemTriggered: true });
@@ -49,6 +33,13 @@ async function sendAutomated(sender, { mobile, ...message }) {
   }
 }
 
+// Opens the tracking page with the application number filled in. The customer still enters their
+// mobile number there, so a forwarded link does not reveal their application.
+function buildTrackLink(appNumber) {
+  const baseUrl = (process.env.FRONTEND_URL || 'https://gharkapaisa.in').replace(/\/$/, '');
+  return `${baseUrl}/track?app_number=${encodeURIComponent(appNumber)}`;
+}
+
 // Customer: a partner or team member has added them as a lead.
 function notifyLeadCreated(sender, { name, mobile, productName, appNumber, leadId, applicationId, customerId, partnerId }) {
   const role = String(sender?.role || '').toUpperCase();
@@ -58,7 +49,12 @@ function notifyLeadCreated(sender, { name, mobile, productName, appNumber, leadI
     mobile,
     recipientName: name,
     recipientType: 'CUSTOMER',
-    variables: { customer_name: name, product_name: productName, application_id: appNumber },
+    variables: {
+      customer_name: name,
+      product_name: productName,
+      application_id: appNumber,
+      track_link: buildTrackLink(appNumber)
+    },
     leadId,
     applicationId,
     customerId,

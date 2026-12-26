@@ -282,7 +282,7 @@ export default function PartnerProfile() {
           {/* Name & badges */}
           <div style={isMobile ? {
             display: 'flex', flexDirection: 'column', alignItems: 'center', width: '100%', paddingBottom: 4
-          } : { flex: 1, minWidth: 200, paddingBottom: 4 }}>
+          } : { flex: 1, minWidth: 200, paddingBottom: 4, paddingTop: 56 }}>
             <h2 style={{ fontSize: '22px', fontWeight: 800, color: C.text, margin: '0 0 8px' }}>
               {profile.first_name} {profile.last_name}
             </h2>

@@ -67,7 +67,7 @@ export function BiometricManagementModal({
 
   // Reminder state
   const [reminderMessage, setReminderMessage] = useState(
-    'Please complete your Face Verification photograph in the GharKaPaisa KYC module to activate daily biometric attendance.'
+    'Please complete your Face Verification photograph in the Yohesa KYC module to activate daily biometric attendance.'
   );
   const [reminderHistory, setReminderHistory] = useState<BiometricReminder[]>([]);
   const [loadingReminders, setLoadingReminders] = useState(false);

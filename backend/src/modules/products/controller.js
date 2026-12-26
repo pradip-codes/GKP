@@ -9,7 +9,7 @@ const getCloudFrontUrl = typeof s3Service.getCloudFrontUrl === 'function' ? s3Se
 const appSettingsService = require('./application-settings.service');
 const { ensureBankDirectProcessLinksTable } = require('../../database/migrations/migrate_bank_direct_process_links');
 const logger = require('../../config/logger');
-const { isInsuranceProduct, hasInsuranceFlag, validateProductPolicy, INSURANCE_TYPE_NAMES } = require('../crm/insurance.service');
+const { isInsuranceProduct, hasInsuranceFlag, insuranceProductSQL, validateProductPolicy, INSURANCE_TYPE_NAMES } = require('../crm/insurance.service');
 const { brochureColumns, withBrochureUrl } = require('./brochure.service');
 
 /** Policy columns to save for an insurance product: [column, value, cast]. Null values are left out. */
@@ -45,7 +45,7 @@ const listProducts = async (req, res, next) => {
     const isSalesExecUser = ['ADMINISTRATIVE SALES EXECUTIVE', 'ADMINISTRATIVE_SALES_EXECUTIVE', 'ADMINISTRATIVE SALES OPERATOR', 'ADMINISTRATIVE_SALES_OPERATOR'].includes(userDesignation) || ['ADMINISTRATIVE SALES EXECUTIVE', 'ADMINISTRATIVE_SALES_EXECUTIVE', 'ADMINISTRATIVE SALES OPERATOR', 'ADMINISTRATIVE_SALES_OPERATOR'].includes(userRole);
     if (isSalesExecUser && req.user?.id) {
       // Insurance policies have no bank: shown with the insurance assignment
-      const insuranceAccess = hasInsuranceFlag(req.user) ? ` OR p.category::text ILIKE '%insurance%'` : '';
+      const insuranceAccess = hasInsuranceFlag(req.user) ? ` OR ${insuranceProductSQL(req.user)}` : '';
       where += ` AND (p.bank_id IN (SELECT bank_id FROM admin_bank_assignments WHERE admin_id = $${idx}) OR (EXISTS (SELECT 1 FROM admin_bank_assignments aba JOIN banks b ON b.id = aba.bank_id WHERE aba.admin_id = $${idx} AND (UPPER(b.short_code) = 'LOC_EOC' OR b.name ILIKE '%loc/eoc%' OR b.name ILIKE '%loan on card%')) AND p.category::text IN ('loc_eoc', 'loan_on_credit_card', 'smart_emi'))${insuranceAccess})`;
       values.push(req.user.id);
       idx++;

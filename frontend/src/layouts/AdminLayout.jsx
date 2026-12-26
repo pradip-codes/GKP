@@ -10,11 +10,12 @@ import Chatbot from '../components/Chatbot/Chatbot';
 import AnnouncementBanner from '../components/AnnouncementBanner';
 import SEO from '../components/SEO';
 import api from '../services/api';
+import { getMe } from '../services/auth.api';
 import useNotificationPolling from '../hooks/useNotificationPolling';
 import { MdExpandMore, MdChevronRight, MdAccountBalance, MdShoppingBag, MdSettings, MdMenu, MdClose, MdNotifications, MdSmartToy } from 'react-icons/md';
 import { FaComments } from 'react-icons/fa';
 import AdminMobileBottomNav from '../components/AdminMobileBottomNav';
-import { INSURANCE_TYPES } from '../utils/insuranceConfig';
+import { INSURANCE_TYPES, getAssignedInsuranceTypes } from '../utils/insuranceConfig';
 
 const DEFAULT_BANKS = [
   { id: 'hdfc', name: 'HDFC Bank', short_code: 'HDFC' },
@@ -121,6 +122,31 @@ const AdminLayout = () => {
   } else if (isOpHead || isBackend || isRemarkOperator || isSalesExec || isPanChecker || isQdOperator || isKycOperator || isFinalStatusOperator || isQuerableOperator || isCurableOperator) {
     banks = [];
   }
+
+  // Super Admin may change this user's access while the panel is open: read it again when the tab is used again
+  const updateUser = useAuthStore((state) => state.updateUser);
+  const userId = user?.id;
+  useEffect(() => {
+    if (!userId) return undefined;
+    let lastCheck = Date.now();
+    const refreshAccess = async () => {
+      if (document.visibilityState !== 'visible' || Date.now() - lastCheck < 30000) return;
+      lastCheck = Date.now();
+      try {
+        const me = await getMe();
+        if (me.id !== userId || useAuthStore.getState().user?.id !== userId) return;
+        updateUser({ has_insurance: me.has_insurance, insurance_types: me.insurance_types || null, has_loc_eoc: me.has_loc_eoc, assigned_banks: me.assigned_banks, category_assignments: me.category_assignments, permissions: me.permissions });
+      } catch {
+        // Keep the current access; the server checks every request anyway
+      }
+    };
+    window.addEventListener('focus', refreshAccess);
+    document.addEventListener('visibilitychange', refreshAccess);
+    return () => {
+      window.removeEventListener('focus', refreshAccess);
+      document.removeEventListener('visibilitychange', refreshAccess);
+    };
+  }, [userId, updateUser]);
 
   const [openCcMenu, setOpenCcMenu] = useState(false);
   const [openLoansMenu, setOpenLoansMenu] = useState(false);
@@ -383,8 +409,8 @@ const AdminLayout = () => {
               </div>
             )}
 
-            {/* INSURANCE — by type (policies have no bank); sales executives and queue operators need the insurance access */}
-            {(user?.has_insurance || (!isPanChecker && !isRemarkOperator && !isSalesExec && !isQdOperator && !isKycOperator && !isFinalStatusOperator && !isQuerableOperator && !isCurableOperator)) && (
+            {/* INSURANCE — by type (policies have no bank); needs the insurance access, except for users without any assignment (unrestricted) */}
+            {(user?.has_insurance || (assignedList.length === 0 && !isPanChecker && !isRemarkOperator && !isSalesExec && !isQdOperator && !isKycOperator && !isFinalStatusOperator && !isQuerableOperator && !isCurableOperator)) && (
               <div>
                 <button onClick={() => setOpenInsuranceMenu(!openInsuranceMenu)} style={menuBtnStyle(openInsuranceMenu)}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
@@ -396,7 +422,7 @@ const AdminLayout = () => {
 
                 {openInsuranceMenu && (
                   <div style={{ paddingLeft: '28px', display: 'flex', flexDirection: 'column', gap: '2px', marginTop: '4px' }}>
-                    {INSURANCE_TYPES.map((type) => (
+                    {INSURANCE_TYPES.filter((type) => !user?.has_insurance || getAssignedInsuranceTypes(user).includes(type.slug)).map((type) => (
                       <NavLink key={type.slug} to={`/admin/insurance/${type.slug}`} style={subLinkStyle}>
                         {type.title}
                       </NavLink>

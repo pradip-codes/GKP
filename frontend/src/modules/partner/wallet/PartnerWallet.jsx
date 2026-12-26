@@ -303,7 +303,7 @@ export default function PartnerWallet() {
 
   const totalWdrCount = safeWithdrawals.length;
   const approvedWdrCount = safeWithdrawals.filter(w => ['approved', 'completed', 'paid', 'processed', 'transferred', 'released'].includes(String(w?.status).toLowerCase())).length;
-  const successRate = totalWdrCount > 0 ? ((approvedWdrCount / totalWdrCount) * 100).toFixed(1) : '100.0';
+  const successRate = totalWdrCount > 0 ? `${((approvedWdrCount / totalWdrCount) * 100).toFixed(1)}%` : '—';
 
   // Donut Dynamic Breakdown Data
   const totalSum = (availableBal + pendingWithdrawalAmt + settledPayouts + holdBal) || 1;
@@ -441,7 +441,7 @@ export default function PartnerWallet() {
             </div>
             <div>
               <span style={{ fontSize: isMobile ? '9px' : '10px', fontWeight: 800, color: C.textLight, textTransform: 'uppercase', letterSpacing: '0.3px', display: 'block', lineHeight: 1.1 }}>Success Rate</span>
-              <div style={{ fontSize: isMobile ? '15px' : '19px', fontWeight: 900, color: C.text, marginTop: '1px' }}>{successRate}%</div>
+              <div style={{ fontSize: isMobile ? '15px' : '19px', fontWeight: 900, color: C.text, marginTop: '1px' }}>{successRate}</div>
               {!isMobile && <span style={{ fontSize: '10px', color: C.textLight }}>Payout Success Rate</span>}
             </div>
           </div>

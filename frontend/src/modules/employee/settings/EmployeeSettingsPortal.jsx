@@ -689,7 +689,7 @@ export default function EmployeeSettingsPortal() {
                       <button onClick={() => setShowDeleteModal(false)} style={{ padding: '10px 20px', borderRadius: '8px', border: `1px solid ${C.border}`, background: C.card, fontWeight: 700, cursor: 'pointer', fontSize: '12px' }}>
                         Cancel
                       </button>
-                      <button onClick={handleAccountDeletionSubmit} disabled={!deleteAcknowledged || deleteLoading} style={{ padding: '10px 20px', borderRadius: '8px', border: 'none', background: '#EF4444', color: '#fff', fontWeight: 800, cursor: pointer, fontSize: '12px', opacity: (!deleteAcknowledged || deleteLoading) ? 0.5 : 1 }}>
+                      <button onClick={handleAccountDeletionSubmit} disabled={!deleteAcknowledged || deleteLoading} style={{ padding: '10px 20px', borderRadius: '8px', border: 'none', background: '#EF4444', color: '#fff', fontWeight: 800, cursor: 'pointer', fontSize: '12px', opacity: (!deleteAcknowledged || deleteLoading) ? 0.5 : 1 }}>
                         {deleteLoading ? 'Processing...' : 'Confirm Deletion'}
                       </button>
                     </div>

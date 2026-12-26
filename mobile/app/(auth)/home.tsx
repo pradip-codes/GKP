@@ -739,7 +739,7 @@ export default function HomeScreen() {
         {/* ── MODERN BRANDED FOOTER ── */}
         <View style={[styles.footerContainer, { backgroundColor: isDark ? '#063F38' : '#E8F7EF', borderColor }]}>
           {/* Brand Column */}
-          <Text style={[styles.footerBrand, { color: isDark ? '#FFFFFF' : colors.text }]}>{i18n.t('home.gharkapaisa','GharKaPaisa')} </Text>
+          <Text style={[styles.footerBrand, { color: isDark ? '#FFFFFF' : colors.text }]}>{i18n.t('home.gharkapaisa','Yohesa')} </Text>
           <Text style={[styles.footerTagline, { color: colors.teal || colors.primary }]}>{t('home.financial_product_discovery_application_','Financial Product Discovery & Application Platform')}</Text>
           <Text style={[styles.footerDesc, { color: isDark ? 'rgba(255,255,255,0.85)' : (colors.textMid || '#475569') }]}>
             India's trusted platform for Credit Cards, Loans, Insurance & Financial Services.

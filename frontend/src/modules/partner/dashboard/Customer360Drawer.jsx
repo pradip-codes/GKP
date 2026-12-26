@@ -6,7 +6,7 @@ import {
   MdFolder, MdAssignment, MdSend, MdUploadFile, MdCheckCircle, MdHourglassEmpty
 } from 'react-icons/md';
 
-export default function Customer360Drawer({ customer, allLeads = [], onClose }) {
+export default function Customer360Drawer({ customer, allLeads = [], isEmployee = false, onClose }) {
   const { t } = useTranslation();
   const { C, isDark } = useTheme();
   const [activeTab, setActiveTab] = useState('pipeline'); // 'pipeline' | 'documents' | 'history' | 'communication'

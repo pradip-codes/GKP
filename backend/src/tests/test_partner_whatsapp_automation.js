@@ -2,6 +2,7 @@
  * Automatic WhatsApp messages for partner leads, invitations and registrations.
  * Database and Meta API are mocked: nothing is written or sent.
  */
+process.env.FRONTEND_URL = 'https://gharkapaisa.in';
 process.env.WHATSAPP_ACCESS_TOKEN = 'test-token';
 process.env.WHATSAPP_PHONE_NUMBER_ID = '12345';
 const assert = require('assert');
@@ -75,7 +76,7 @@ const params = () => posts[0].template.components[0].parameters.map(p => p.text)
     assert.strictEqual(posts[0].type, 'template');
     assert.strictEqual(posts[0].template.name, 'partner_lead_created');
     assert.strictEqual(posts[0].to, '919876543210');
-    assert.deepStrictEqual(params(), ['Rahul Patil', 'Axis Card', 'APP1']);
+    assert.deepStrictEqual(params(), ['Rahul Patil', 'Axis Card', 'APP1', 'https://gharkapaisa.in/track?app_number=APP1']);
     assert.strictEqual(saved[0].status, 'SENT');
   }
   console.log('PASS - every lead process type messages the customer once');
@@ -85,7 +86,7 @@ const params = () => posts[0].template.components[0].parameters.map(p => p.text)
   const applied = await call(submitPartnerApplication, productsPageLead, partner);
   assert.strictEqual(applied.code, 200, JSON.stringify(applied.body));
   assert.strictEqual(posts.length, 1);
-  assert.deepStrictEqual(params(), ['Rahul Patil', 'Axis Card', 'APP1']);
+  assert.deepStrictEqual(params(), ['Rahul Patil', 'Axis Card', 'APP1', 'https://gharkapaisa.in/track?app_number=APP1']);
   await call(submitPartnerApplication, { ...productsPageLead, is_draft: true }, partner);
   assert.strictEqual(posts.length, 0);
   console.log('PASS - Products page leads message the customer, drafts do not');

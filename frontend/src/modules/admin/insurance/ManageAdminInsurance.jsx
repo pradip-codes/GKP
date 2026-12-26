@@ -7,7 +7,7 @@ import { canExportData } from '../../../utils/subAdminUtils';
 import { 
   MdAdd, MdList, MdAssignment, MdBarChart, MdSearch, MdFileDownload, MdEdit
 } from 'react-icons/md';
-import { INSURANCE_TYPES, POLICY_TENURES, POLICY_TYPES, maskInsuranceMobile, maskInsurancePan } from '../../../utils/insuranceConfig';
+import { INSURANCE_TYPES, getAssignedInsuranceTypes, POLICY_TENURES, POLICY_TYPES, maskInsuranceMobile, maskInsurancePan } from '../../../utils/insuranceConfig';
 
 const EMPTY_FORM = {
   customer_name: '', mobile: '', email: '', policy_type: 'Individual', sum_insured: '', premium_amount: '', policy_tenure: '',
@@ -31,9 +31,12 @@ export default function ManageAdminInsurance() {
   const navigate = useNavigate();
   const { C, isDark } = useTheme();
   const S = makeS(C);
-  const canExport = canExportData(useAuthStore(state => state.user));
+  const user = useAuthStore(state => state.user);
+  const canExport = canExportData(user);
 
-  const activeInsuranceType = INSURANCE_TYPES.some(i => i.slug === insuranceType) ? insuranceType : 'health-insurance';
+  // Without the insurance access flag the server decides (unrestricted accounts see every type)
+  const allowedTypes = INSURANCE_TYPES.filter(i => !user?.has_insurance || getAssignedInsuranceTypes(user).includes(i.slug));
+  const activeInsuranceType = allowedTypes.some(i => i.slug === insuranceType) ? insuranceType : (allowedTypes[0]?.slug || 'health-insurance');
   const activeTab = tab || 'list';
 
   const [applications, setApplications] = useState([]);
@@ -224,7 +227,7 @@ export default function ManageAdminInsurance() {
           onChange={(e) => navigate(`/admin/insurance/${e.target.value}/${activeTab}`)}
           style={{ ...S.input, width: '220px', height: '42px', fontSize: '13px', fontWeight: 800, color: '#F59E0B' }}
         >
-          {INSURANCE_TYPES.map(ins => (
+          {allowedTypes.map(ins => (
             <option key={ins.slug} value={ins.slug}>{ins.title}</option>
           ))}
         </select>

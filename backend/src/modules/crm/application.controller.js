@@ -347,7 +347,8 @@ const buildBankAccessFilterSQL = (abRows) => {
     return `(${bankMatch} AND LOWER(COALESCE(combined.category::text, '')) = '${cat.replace(/'/g, "''")}')`;
   });
   // Bank-independent insurance access
-  if (abRows.some(insurance.isInsuranceAssignment)) pairClauses.push(insurance.INSURANCE_APP_SQL);
+  const insuranceRow = abRows.find(insurance.isInsuranceAssignment);
+  if (insuranceRow) pairClauses.push(insurance.insuranceAccessSQL(insuranceRow));
   return pairClauses.length > 0 ? ` AND (${pairClauses.join(' OR ')})` : '';
 };
 
@@ -492,7 +493,7 @@ const findInaccessibleApplicationIds = async (runQuery, user, ids) => {
   }
   const { rows } = await runQuery(`
     SELECT combined.id::text AS id FROM (
-      SELECT a.id, a.submitted_by, a.partner_id, a.employee_id, a.assigned_to_user_id, a.assigned_to_employee_id, a.process_type,
+      SELECT a.id, a.product_id, a.submitted_by, a.partner_id, a.employee_id, a.assigned_to_user_id, a.assigned_to_employee_id, a.process_type,
         COALESCE(a.process_type, a.source, 'lead_punching') as process_by,
         p.name as product_name,
         COALESCE(NULLIF(a.metadata->>'category', ''), p.category::text) as category,
@@ -2805,7 +2806,7 @@ const listApplications = async (req, res, next) => {
       const cardQueueSQL = [opHeadBankFilterSQL, salesExecFilterSQL, panCheckerFilterSQL, qdOperatorFilterSQL, remarkOperatorFilterSQL,
         finalStatusOperatorFilterSQL, cardActivationFilterSQL, querableOperatorFilterSQL, curableOperatorFilterSQL, kycOperatorFilterSQL].join(' ');
       const hasBanks = abRows.some(row => !insurance.isInsuranceAssignment(row));
-      opHeadBankFilterSQL = hasBanks ? insurance.orInsuranceSQL(req.user, cardQueueSQL) : ` AND ${insurance.INSURANCE_APP_SQL}`;
+      opHeadBankFilterSQL = hasBanks ? insurance.orInsuranceSQL(req.user, cardQueueSQL) : ` AND ${insurance.insuranceAccessSQL(req.user)}`;
       countOpHeadBankFilterSQL = opHeadBankFilterSQL;
       salesExecFilterSQL = panCheckerFilterSQL = qdOperatorFilterSQL = remarkOperatorFilterSQL = finalStatusOperatorFilterSQL = '';
       cardActivationFilterSQL = querableOperatorFilterSQL = curableOperatorFilterSQL = kycOperatorFilterSQL = '';
@@ -5291,11 +5292,13 @@ const exportApplicationsCSV = async (req, res, next) => {
       whereClause = whereClause ? `${whereClause} AND ${typeFilter}` : `WHERE ${typeFilter}`;
     }
 
-    // Extra CSV columns, added to the query for this role only
+    // Extra CSV columns and the id the queue filter below needs, added to the query for this role only
     const cardActivationAppSQL = isCardActivationExportUser ? `,
+          a.id as id,
           COALESCE(NULLIF(to_jsonb(a)->>'card_activation_stage', ''), NULLIF(to_jsonb(pad)->>'card_activation_stage', '')) as card_activation_stage,
           COALESCE(NULLIF(to_jsonb(a)->>'calling_stage_remark', ''), NULLIF(to_jsonb(pad)->>'calling_stage_remark', '')) as calling_stage_remark` : '';
     const cardActivationLeadSQL = isCardActivationExportUser ? `,
+          l.id as id,
           NULL::text as card_activation_stage,
           NULL::text as calling_stage_remark` : '';
     if (isCardActivationExportUser && userId) {
@@ -5307,7 +5310,12 @@ const exportApplicationsCSV = async (req, res, next) => {
           AND LOWER(REGEXP_REPLACE(COALESCE(NULLIF(to_jsonb(ca)->>'card_activation_stage', ''), NULLIF(to_jsonb(cpad)->>'card_activation_stage', ''), ''), '\\s+', '', 'g')) IN ('v+active', 'inactive', '#n/a')
       )`;
       const hdfcBankIdFilter = `combined.bank_id = 'f0b5742d-f04d-4a91-b162-6009ddf6e345'::uuid AND ${FINAL_CARD_APPROVED_SQL} AND ${cardActivationStatusExistsSQL}`;
-      whereClause = whereClause ? `${whereClause} AND ${hdfcBankIdFilter}` : `WHERE ${hdfcBankIdFilter}`;
+      // As on screen: insurance access adds its applications; without a bank they are the only ones
+      const hasBanks = (await loadBankAssignments(query, req.user)).some(row => !insurance.isInsuranceAssignment(row));
+      whereClause = whereClause || 'WHERE 1=1';
+      whereClause += insurance.hasInsuranceFlag(req.user) && !hasBanks
+        ? ` AND ${insurance.insuranceAccessSQL(req.user)}`
+        : insurance.orInsuranceSQL(req.user, ` AND ${hdfcBankIdFilter}`);
     }
 
     // KYC Operator export: CURRENT STAGE Pending for Bio KYC / Pending for VKYC/SVKYC / EMAIL_VAL, or an open
@@ -5334,7 +5342,7 @@ const exportApplicationsCSV = async (req, res, next) => {
           NULL::uuid as curable_app_id`;
       const curableExportFilter = `combined.curable_app_id IN (
         SELECT combined.id FROM (
-          SELECT a.id, a.status::text as status, p.name as product_name,
+          SELECT a.id, a.product_id, a.status::text as status, p.name as product_name,
             COALESCE(NULLIF(a.final_status, ''), NULLIF(pad.final_status, '')) as final_status,
             CASE WHEN LOWER(TRIM(COALESCE(pad.final_status, ''))) NOT IN ('', 'none', 'na', 'n/a', 'null') THEN pad.final_status WHEN LOWER(TRIM(COALESCE(a.final_status, ''))) NOT IN ('', 'none', 'na', 'n/a', 'null') THEN a.final_status ELSE '' END as final_card_approve_status,
             COALESCE(NULLIF(a.bank_current_lead_status, ''), NULLIF(pad.bank_current_lead_status, ''), 'None') as bank_current_lead_status,
@@ -5428,6 +5436,7 @@ const exportApplicationsCSV = async (req, res, next) => {
           a.employee_id,
           -- Scope columns, same values as in listApplications; not CSV columns
           TRUE as is_application,
+          a.product_id,
           a.process_type::text as process_type,
           COALESCE(a.process_type, a.source, 'lead_punching')::text as list_process_by,
           COALESCE(p.sub_category, (a.metadata->>'product_type'))::text as sub_category,
@@ -5512,6 +5521,7 @@ const exportApplicationsCSV = async (req, res, next) => {
           COALESCE(l.created_by, c.created_by) as submitted_by,
           NULL::uuid as employee_id,
           FALSE as is_application,
+          l.product_id,
           NULL::text as process_type,
           NULL::text as list_process_by,
           p.sub_category::text as sub_category,
@@ -8165,7 +8175,7 @@ const updateRemarkOperatorApplication = async (req, res, next) => {
       const effectiveBankId = app.bank_id || pRow?.bank_id;
 
       const isInsuranceApp = insurance.isInsuranceProduct(pRow);
-      const isAuthorizedPair = isInsuranceApp ? insurance.hasInsuranceFlag(req.user) : userAssignments.some(assignment => {
+      const isAuthorizedPair = isInsuranceApp ? insurance.hasInsuranceTypeAccess(req.user, pRow) : userAssignments.some(assignment => {
         const assignCat = normalizeAssignmentCategory(assignment.category);
         const catMatch = assignCat === appCategory;
         const bankMatch = assignment.bank_id === effectiveBankId || 
@@ -8411,7 +8421,7 @@ const getRemarkOperatorDashboard = async (req, res, next) => {
       return success(res, { pending_count: 0, completed_today_count: 0, assigned_banks_count: 0 });
     }
 
-    const bankCondition = req.user.role === 'SUPER_ADMIN' ? '1=1' : `(p.bank_id IN (SELECT bank_id FROM admin_bank_assignments WHERE admin_id = $1)${hasInsurance ? " OR LOWER(p.category::text) LIKE '%insurance%'" : ''})`;
+    const bankCondition = req.user.role === 'SUPER_ADMIN' ? '1=1' : `(p.bank_id IN (SELECT bank_id FROM admin_bank_assignments WHERE admin_id = $1)${hasInsurance ? ` OR ${insurance.insuranceProductSQL(req.user)}` : ''})`;
     const params = req.user.role === 'SUPER_ADMIN' ? [] : [userId];
 
     const { rows: [pendingRes] } = await query(`
@@ -8627,8 +8637,8 @@ const claimApplicationRequest = async (req, res, next) => {
       }
 
       // Insurance has no bank: access comes from the insurance assignment only
-      const { rows: [claimProduct] } = await client.query(`SELECT category::text AS category FROM products WHERE id = $1`, [app.product_id]);
-      if (insurance.isInsuranceProduct(claimProduct)) hasBankAccess = insurance.hasInsuranceFlag(req.user);
+      const { rows: [claimProduct] } = await client.query(`SELECT name, category::text AS category, sub_category FROM products WHERE id = $1`, [app.product_id]);
+      if (insurance.isInsuranceProduct(claimProduct)) hasBankAccess = insurance.hasInsuranceTypeAccess(req.user, claimProduct);
 
       if (!hasBankAccess) {
         await client.query('ROLLBACK');

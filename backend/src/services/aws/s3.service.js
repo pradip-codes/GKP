@@ -37,6 +37,8 @@ const MIME_MAP = {
   '.txt': 'text/plain',
   '.doc': 'application/msword',
   '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  '.csv': 'text/csv',
   '.3gp': 'video/3gpp',
   '.mkv': 'video/x-matroska',
 };
@@ -134,8 +136,8 @@ const uploadToS3 = async (buffer, originalName, folder = 'kyc') => {
 };
 
 // Generate a temporary signed URL (for secure document viewing)
-const getSignedDownloadUrl = async (key, expiresInSeconds = 3600) => {
-  const command = new GetObjectCommand({ Bucket: BUCKET, Key: key });
+const getSignedDownloadUrl = async (key, expiresInSeconds = 3600, responseOverrides = {}) => {
+  const command = new GetObjectCommand({ Bucket: BUCKET, Key: key, ...responseOverrides });
   return getSignedUrl(s3Client, command, { expiresIn: expiresInSeconds });
 };
 

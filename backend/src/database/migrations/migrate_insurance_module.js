@@ -10,6 +10,8 @@ const logger = require('../../config/logger');
 async function migrateInsuranceModule() {
   // Operators / sales executives: insurance policies belong to no bank, so access is a flag, not a bank assignment
   await db.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS has_insurance BOOLEAN DEFAULT FALSE`);
+  // Types that access covers, e.g. ["health-insurance"]; NULL = every type
+  await db.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS insurance_types JSONB`);
 
   await db.query(`
     ALTER TABLE products

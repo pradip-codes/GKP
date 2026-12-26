@@ -347,7 +347,7 @@ export const isHdfcBankItem = (item) => {
 };
 
 // ── CategoryPage Component ──────────────────────────────────────────
-function CategoryPage({ category, onBack, C, onItemClick, breadcrumbs, dynamicBanks }) {
+function CategoryPage({ category, onBack, C, onItemClick, breadcrumbs, dynamicBanks, ltfCards = [] }) {
   const isMobile = useIsMobile();
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -391,17 +391,6 @@ function CategoryPage({ category, onBack, C, onItemClick, breadcrumbs, dynamicBa
       return "Business";
     }
     return "Rewards";
-  };
-
-  const getCardFee = (card) => {
-    if (!card) return "";
-    const dbProduct = dbProducts.find(p => p.name.toLowerCase().replace(/[^a-z0-9]/g, '') === card.name.toLowerCase().replace(/[^a-z0-9]/g, ''));
-    if (dbProduct && dbProduct.annual_fee) {
-      return `Annual Fee: ${dbProduct.annual_fee}`;
-    }
-    const isCardLTF = ltfCards.some(lc => lc.name.toLowerCase().replace(/[^a-z0-9]/g, '').includes(card.name.toLowerCase().replace(/[^a-z0-9]/g, ''))) ||
-                      (card.desc && (card.desc.toLowerCase().includes('lifetime free') || card.desc.toLowerCase().includes('ltf') || card.desc.toLowerCase().includes('no annual fee')));
-    return isCardLTF ? "Annual Fee: Zero" : "Annual Fee: ₹499 (Waived on milestone spend)";
   };
 
   const getCardHighlights = (card) => {
@@ -1114,7 +1103,7 @@ function CategoryPage({ category, onBack, C, onItemClick, breadcrumbs, dynamicBa
                                     (selectedDetailCard.desc && (selectedDetailCard.desc.toLowerCase().includes('lifetime free') || selectedDetailCard.desc.toLowerCase().includes('ltf') || selectedDetailCard.desc.toLowerCase().includes('no annual fee')));
                   if (isCardLTF) {
                     showBanner = true;
-                    bannerText = "Offer till 30 June";
+                    bannerText = "Lifetime Free";
                   }
                 }
                 
@@ -2268,8 +2257,7 @@ export default function Home({ onNavigate }) {
     }
 
     if (activeCategory?.id === "ltf-detail-page") {
-      const displayLtf = dynamicLtfCards.length > 0 ? dynamicLtfCards : ltfCards;
-      const matchedLtf = displayLtf.find(c => c.name === item.label);
+      const matchedLtf = dynamicLtfCards.find(c => c.name === item.label);
       if (matchedLtf) {
         const nameLower = matchedLtf.name.toLowerCase();
         let bankId = matchedLtf.bankId || "unknown";
@@ -2441,7 +2429,7 @@ export default function Home({ onNavigate }) {
   if (activeCategory) {
     return (
       <>
-        <CategoryPage category={activeCategory} onBack={handleBack} onItemClick={handleItemClick} C={C} breadcrumbs={getBreadcrumbs(activeCategory)} dynamicBanks={dynamicBanks} />
+        <CategoryPage ltfCards={dynamicLtfCards} category={activeCategory} onBack={handleBack} onItemClick={handleItemClick} C={C} breadcrumbs={getBreadcrumbs(activeCategory)} dynamicBanks={dynamicBanks} />
         {verifyCard && (
           <React.Suspense fallback={null}>
             <CardApplyVerificationModal

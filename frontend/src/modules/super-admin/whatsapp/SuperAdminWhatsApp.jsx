@@ -1,16 +1,67 @@
-import React, { useState, useEffect } from 'react';
-import { 
-  FaWhatsapp, FaChartLine, FaEnvelopeOpenText, FaFileAlt, FaCheckDouble, 
-  FaExclamationCircle, FaSearch, FaFilter, FaSync, FaCog, FaPlus, 
-  FaShieldAlt, FaPaperPlane, FaTimes, FaGlobe, FaServer, FaCheckCircle, 
-  FaTimesCircle, FaClock, FaEye, FaUserCheck
+import React, { useState, useEffect, useRef } from 'react';
+import {
+  FaWhatsapp, FaChartLine, FaEnvelopeOpenText, FaFileAlt, FaCheckDouble,
+  FaSearch, FaSync, FaCog, FaPlus, FaShieldAlt, FaPaperPlane, FaTimes, FaServer, FaUserCheck
 } from 'react-icons/fa';
 import api from '../../../services/api';
-import { useAuthStore } from '../../../app/store/authStore';
+import { getApiV1Url } from '../../../config/api';
 import SendWhatsAppModal from '../../../components/whatsapp/SendWhatsAppModal';
+import { ConnectionCheck, ConsentsPanel, MetaBadge, Notice, SenderPolicyPanel, SyncTemplatesButton, TemplateActions } from './WhatsAppPanels';
+
+const EMPTY_TEMPLATE = { template_name: '', template_category: 'kyc', body: '', samples: {}, footer: 'GharKaPaisa' };
+const variablesIn = (body) => [...new Set([...body.matchAll(/{{\s*(\w+)\s*}}/g)].map(m => m[1]))];
+const errorText = (err, fallback) => err.response?.data?.message || fallback;
+const percentOf = (part, whole) => (whole ? Math.round(((part || 0) / whole) * 100) : 0);
+
+// Links one of our templates to the template approved in Meta WhatsApp Manager.
+function MetaLinkForm({ template, onSaved }) {
+  const [form, setForm] = useState({
+    meta_template_name: template.meta_template_name || '',
+    language: template.language || 'en',
+    header_type: template.header_type === 'DOCUMENT' ? 'DOCUMENT' : 'TEXT'
+  });
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState('');
+  const field = { padding: '8px 10px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '13px', boxSizing: 'border-box', minWidth: 0 };
+  const change = (key) => (e) => setForm(prev => ({ ...prev, [key]: e.target.value }));
+
+  const save = async (e) => {
+    e.preventDefault();
+    setSaving(true);
+    setMessage('');
+    try {
+      const res = await api.patch(`/whatsapp/templates/${template.id}/meta`, form);
+      setMessage(res.data.message);
+      onSaved(res.data.data);
+    } catch (err) {
+      setMessage(err.response?.data?.message || 'Could not save the Meta link.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <form onSubmit={save} style={{ border: '1px solid #E2E8F0', borderRadius: '10px', padding: '12px 14px' }}>
+      <div style={{ fontWeight: 700, marginBottom: '4px' }}>Link to Meta WhatsApp Manager</div>
+      <p style={{ margin: '0 0 10px', fontSize: '12px', color: '#64748B' }}>
+        Enter the name of the approved Meta template. Its variables must be in this order: {(template.variables || []).join(', ') || 'none'}.
+        Without a link, messages only reach people who messaged you in the last 24 hours.
+      </p>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+        <input aria-label="Meta template name" value={form.meta_template_name} onChange={change('meta_template_name')} placeholder="Meta template name" style={{ ...field, flex: '1 1 180px' }} />
+        <input aria-label="Language code" value={form.language} onChange={change('language')} placeholder="en" style={{ ...field, width: '80px' }} />
+        <select aria-label="Header type" value={form.header_type} onChange={change('header_type')} style={field}>
+          <option value="TEXT">No document header</option>
+          <option value="DOCUMENT">Document header</option>
+        </select>
+        <button type="submit" disabled={saving} style={{ ...field, background: '#2563eb', color: '#FFFFFF', border: 'none', fontWeight: 700, cursor: 'pointer' }}>{saving ? 'Saving...' : 'Save'}</button>
+      </div>
+      {message && <div role="status" style={{ marginTop: '8px', fontSize: '12px', color: '#334155' }}>{message}</div>}
+    </form>
+  );
+}
 
 export default function SuperAdminWhatsApp() {
-  const user = useAuthStore(state => state.user);
   const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
 
   useEffect(() => {
@@ -19,6 +70,8 @@ export default function SuperAdminWhatsApp() {
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
+  const [loadError, setLoadError] = useState('');
+  const failed = (fallback) => (err) => setLoadError(errorText(err, fallback));
   const [activeTab, setActiveTab] = useState('dashboard'); // dashboard | messages | templates | reports | webhooks | settings
 
   // Dashboard Data
@@ -37,23 +90,7 @@ export default function SuperAdminWhatsApp() {
   const [templates, setTemplates] = useState([]);
   const [loadingTemplates, setLoadingTemplates] = useState(false);
   const [showCreateTemplateModal, setShowCreateTemplateModal] = useState(false);
-  const [newTemplateForm, setNewTemplateForm] = useState({
-    template_name: '',
-    template_category: 'kyc',
-    body: '',
-    variables: '',
-    footer: 'GharKaPaisa'
-  });
-
-  // Sender Configuration & Policy Data
-  const [senderConfigs, setSenderConfigs] = useState([]);
-  const [loadingSenderConfigs, setLoadingSenderConfigs] = useState(false);
-  const [messagePolicies, setMessagePolicies] = useState([]);
-  const [loadingPolicies, setLoadingPolicies] = useState(false);
-
-  // Marketing Consents Data
-  const [consents, setConsents] = useState([]);
-  const [loadingConsents, setLoadingConsents] = useState(false);
+  const [newTemplateForm, setNewTemplateForm] = useState(EMPTY_TEMPLATE);
 
   // Template Inspector State
   const [selectedTemplateInspection, setSelectedTemplateInspection] = useState(null);
@@ -66,15 +103,15 @@ export default function SuperAdminWhatsApp() {
   const [savingSettings, setSavingSettings] = useState(false);
   const [settingsForm, setSettingsForm] = useState({
     business_name: 'GharKaPaisa',
-    phone_number: '+1 555-888-9619',
-    phone_number_id: '1479811178545953',
-    waba_id: '1152896627449094',
-    meta_app_id: '38773576468924779',
-    webhook_verify_token: 'gharkapaisa_meta_webhook_secret_2026',
-    mock_mode: false,
+    phone_number: '',
+    phone_number_id: '',
+    waba_id: '',
+    meta_app_id: '',
+    webhook_verify_token: '',
+    test_mode: false,
     access_token: '',
     app_secret: '',
-    api_version: 'v19.0'
+    api_version: ''
   });
 
   // Webhook Logs
@@ -101,7 +138,7 @@ export default function SuperAdminWhatsApp() {
       customerId: data.customer_id || null,
       documentName: data.document_name || '',
       documentUrl: data.document_url || '',
-      initialVariables: data.initial_variables || {}
+      initialVariables: data.template_variables || {}
     });
     setShowSendModal(true);
   };
@@ -114,6 +151,7 @@ export default function SuperAdminWhatsApp() {
   const [customEndDate, setCustomEndDate] = useState('');
   const [reportData, setReportData] = useState(null);
   const [loadingReportData, setLoadingReportData] = useState(false);
+  const [reportResult, setReportResult] = useState(null);
   const [dispatchingReport, setDispatchingReport] = useState(false);
 
   useEffect(() => {
@@ -121,99 +159,59 @@ export default function SuperAdminWhatsApp() {
   }, []);
 
   useEffect(() => {
+    setLoadError('');
     if (activeTab === 'messages') fetchMessages(1);
-    else if (activeTab === 'sender_policy') { fetchSenderConfigs(); fetchMessagePolicies(); }
     else if (activeTab === 'templates') fetchTemplates();
-    else if (activeTab === 'consents') fetchConsents();
-    else if (activeTab === 'reports') fetchDesignationReport();
     else if (activeTab === 'settings') fetchSettings();
-    else if (activeTab === 'webhooks') fetchWebhookLogs();
+    else if (activeTab === 'webhooks') { fetchWebhookLogs(); fetchSettings(); }
   }, [activeTab]);
 
-  const fetchSenderConfigs = async () => {
-    setLoadingSenderConfigs(true);
-    try {
-      const res = await api.get('/whatsapp/sender-configs');
-      if (res.data?.success) setSenderConfigs(res.data.data || []);
-    } catch (err) {
-      console.error('Failed to load sender configs:', err);
-    } finally {
-      setLoadingSenderConfigs(false);
-    }
-  };
-
-  const fetchMessagePolicies = async () => {
-    setLoadingPolicies(true);
-    try {
-      const res = await api.get('/whatsapp/message-policies');
-      if (res.data?.success) setMessagePolicies(res.data.data || []);
-    } catch (err) {
-      console.error('Failed to load message policies:', err);
-    } finally {
-      setLoadingPolicies(false);
-    }
-  };
-
-  const fetchConsents = async () => {
-    setLoadingConsents(true);
-    try {
-      const res = await api.get('/whatsapp/consents');
-      if (res.data?.success) setConsents(res.data.data || []);
-    } catch (err) {
-      console.error('Failed to load consents:', err);
-    } finally {
-      setLoadingConsents(false);
-    }
-  };
-
-
   useEffect(() => {
-    if (activeTab === 'reports') {
-      fetchDesignationReport();
-    }
-  }, [reportType, reportPeriod, reportDesignation, customStartDate, customEndDate]);
+    if (activeTab !== 'reports') return;
+    setReportResult(null);
+    if (reportPeriod === 'CUSTOM' && !(customStartDate && customEndDate)) {
+      latestReportRequest.current += 1; // drop any answer still on its way
+      setLoadingReportData(false);
+      setReportData(null);
+    } else fetchDesignationReport();
+  }, [activeTab, reportType, reportPeriod, reportDesignation, customStartDate, customEndDate]);
+
+  const reportOptions = {
+    report_type: reportType,
+    period: reportPeriod,
+    start_date: customStartDate,
+    end_date: customEndDate,
+    designation: reportDesignation
+  };
+  const latestReportRequest = useRef(0);
 
   const fetchDesignationReport = async () => {
+    const request = ++latestReportRequest.current; // a slow answer to earlier filters must not replace a newer one
     setLoadingReportData(true);
+    setReportData(null);
+    setLoadError('');
     try {
-      const res = await api.get('/whatsapp/designation-report', {
-        params: {
-          report_type: reportType,
-          period: reportPeriod,
-          start_date: customStartDate,
-          end_date: customEndDate,
-          designation: reportDesignation
-        }
-      });
-      if (res.data?.success) {
-        setReportData(res.data.data);
-      }
+      const res = await api.get('/whatsapp/designation-report', { params: reportOptions });
+      if (request === latestReportRequest.current) setReportData(res.data.data);
     } catch (err) {
-      console.error('Failed to load designation report:', err);
+      if (request === latestReportRequest.current) failed('Could not load the report.')(err);
     } finally {
-      setLoadingReportData(false);
+      if (request === latestReportRequest.current) setLoadingReportData(false);
     }
   };
 
   const handleDispatchDesignationReport = async () => {
-    if (!reportData) return;
+    const count = reportData?.targetStaff?.length;
+    if (!count || !window.confirm(`Send "${reportData.title}" as a PDF to ${count} staff on WhatsApp?`)) return;
     setDispatchingReport(true);
+    setReportResult(null);
     try {
-      const res = await api.post('/whatsapp/send-designation-report', {
-        report_type: reportType,
-        period: reportPeriod,
-        start_date: customStartDate,
-        end_date: customEndDate,
-        designation: reportDesignation,
-        summary_text: reportData.summaryText,
-        document_url: 'https://gharkapaisa.in/api/v1/whatsapp/delivery-report-download'
-      });
-      if (res.data?.success) {
-        alert(res.data.message || `Report successfully sent via WhatsApp!`);
-        fetchDashboardMetrics();
-      }
+      const res = await api.post('/whatsapp/send-designation-report', reportOptions, { timeout: 300000 });
+      const notSent = res.data.data.details.filter(d => !d.success).map(d => `${d.recipient.name}: ${d.error || 'not sent'}`);
+      setReportResult({ error: notSent.length > 0, text: [res.data.message, ...notSent].join('\n') });
+      fetchDashboardMetrics();
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to dispatch report via WhatsApp.');
+      setReportResult({ error: true, text: errorText(err, 'Could not send the report.') });
     } finally {
       setDispatchingReport(false);
     }
@@ -225,26 +223,36 @@ export default function SuperAdminWhatsApp() {
       const res = await api.get('/whatsapp/dashboard');
       if (res.data?.success) setMetrics(res.data.data);
     } catch (err) {
-      console.error('Failed to load WhatsApp metrics:', err);
+      failed('Could not load the dashboard.')(err);
     } finally {
       setLoadingMetrics(false);
     }
   };
 
-  const fetchMessages = async (page = 1) => {
+  const fetchMessages = async (page = 1, status = msgStatusFilter) => {
     setLoadingMessages(true);
     try {
       const res = await api.get('/whatsapp/messages', {
-        params: { page, limit: 25, search: msgSearch, status: msgStatusFilter }
+        params: { page, limit: 25, search: msgSearch.trim(), status }
       });
       if (res.data?.success) {
         setMessages(res.data.data?.messages || []);
         setMessagesPagination(res.data.data?.pagination || { page: 1, pages: 1, total: 0 });
       }
     } catch (err) {
-      console.error('Failed to load messages:', err);
+      failed('Could not load the messages.')(err);
     } finally {
       setLoadingMessages(false);
+    }
+  };
+
+  const openMessageDetails = async (message) => {
+    setSelectedMessageDetails(message);
+    try {
+      const res = await api.get(`/whatsapp/messages/${message.id}`);
+      setSelectedMessageDetails(prev => (prev?.id === message.id ? { ...message, ...res.data.data } : prev));
+    } catch (err) {
+      failed('Could not load the delivery history.')(err);
     }
   };
 
@@ -254,7 +262,7 @@ export default function SuperAdminWhatsApp() {
       const res = await api.get('/whatsapp/templates');
       if (res.data?.success) setTemplates(res.data.data || []);
     } catch (err) {
-      console.error('Failed to load templates:', err);
+      failed('Could not load the templates.')(err);
     } finally {
       setLoadingTemplates(false);
     }
@@ -268,19 +276,19 @@ export default function SuperAdminWhatsApp() {
         setSettings(res.data.data);
         setSettingsForm({
           business_name: res.data.data.businessName || 'GharKaPaisa',
-          phone_number: res.data.data.phoneNumber || '+91 99999 99999',
+          phone_number: res.data.data.phoneNumber || '',
           phone_number_id: res.data.data.phoneNumberId || '',
           waba_id: res.data.data.wabaId || '',
           meta_app_id: res.data.data.appId || '',
-          webhook_verify_token: res.data.data.verifyToken || 'gharkapaisa_meta_webhook_secret_2026',
-          mock_mode: res.data.data.mockMode ?? true,
-          api_version: res.data.data.apiVersion || 'v19.0',
+          webhook_verify_token: res.data.data.verifyToken || '',
+          test_mode: Boolean(res.data.data.testMode),
+          api_version: res.data.data.apiVersion || '',
           access_token: '',
           app_secret: ''
         });
       }
     } catch (err) {
-      console.error('Failed to load WhatsApp settings:', err);
+      failed('Could not load the settings.')(err);
     } finally {
       setLoadingSettings(false);
     }
@@ -292,7 +300,7 @@ export default function SuperAdminWhatsApp() {
       const res = await api.get('/whatsapp/webhook-logs');
       if (res.data?.success) setWebhookLogs(res.data.data || []);
     } catch (err) {
-      console.error('Failed to load webhook logs:', err);
+      failed('Could not load the webhook events.')(err);
     } finally {
       setLoadingLogs(false);
     }
@@ -302,7 +310,9 @@ export default function SuperAdminWhatsApp() {
     e?.preventDefault();
     setSavingSettings(true);
     try {
-      const res = await api.put('/whatsapp/settings', settingsForm);
+      const res = await api.put('/whatsapp/settings', Object.fromEntries(
+        Object.entries(settingsForm).filter(([key]) => !settings?.envManaged?.includes(key))
+      ));
       if (res.data?.success) {
         alert('WhatsApp settings saved successfully!');
         fetchSettings();
@@ -321,23 +331,17 @@ export default function SuperAdminWhatsApp() {
       return alert('Please fill in template name and body text.');
     }
     try {
-      const varsArray = newTemplateForm.variables
-        ? newTemplateForm.variables.split(',').map(v => v.trim()).filter(Boolean)
-        : [];
-      
-      const payload = {
-        template_name: newTemplateForm.template_name,
-        template_category: newTemplateForm.template_category,
-        body: newTemplateForm.body,
-        variables: varsArray,
-        footer: newTemplateForm.footer
-      };
-
-      const res = await api.post('/whatsapp/templates', payload);
+      const variables = variablesIn(newTemplateForm.body);
+      const { samples, ...fields } = newTemplateForm;
+      const res = await api.post('/whatsapp/templates', {
+        ...fields,
+        variables,
+        sample_values: Object.fromEntries(variables.filter(v => samples[v]).map(v => [v, samples[v]]))
+      });
       if (res.data?.success) {
-        alert('Template created successfully!');
         setShowCreateTemplateModal(false);
-        setNewTemplateForm({ template_name: '', template_category: 'kyc', body: '', variables: '', footer: 'GharKaPaisa' });
+        setNewTemplateForm(EMPTY_TEMPLATE);
+        setSelectedTemplateInspection(res.data.data);
         fetchTemplates();
       }
     } catch (err) {
@@ -346,7 +350,7 @@ export default function SuperAdminWhatsApp() {
   };
 
   const getStatusBadge = (st) => {
-    const status = (st || '').toUpperCase();
+    const status = (st || '').toUpperCase().replace('_', ' ');
     if (status === 'SENT') return <span style={{ background: '#EFF6FF', color: '#1D4ED8', padding: '3px 8px', borderRadius: '6px', fontSize: '11px', fontWeight: 800 }}>✓ Sent</span>;
     if (status === 'DELIVERED') return <span style={{ background: '#eff6ff', color: '#1d4ed8', padding: '3px 8px', borderRadius: '6px', fontSize: '11px', fontWeight: 800 }}>✓✓ Delivered</span>;
     if (status === 'READ') return <span style={{ background: '#eff6ff', color: '#1d4ed8', padding: '3px 8px', borderRadius: '6px', fontSize: '11px', fontWeight: 800 }}>✓✓ Read</span>;
@@ -477,6 +481,8 @@ export default function SuperAdminWhatsApp() {
         ))}
       </div>
 
+      {loadError && <Notice notice={{ error: true, text: loadError }} />}
+
       {/* ── TAB 1: DASHBOARD ── */}
       {activeTab === 'dashboard' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
@@ -540,11 +546,13 @@ export default function SuperAdminWhatsApp() {
             border: '1px solid #E2E8F0',
             padding: '24px',
             display: 'flex',
+            flexWrap: 'wrap',
+            gap: '14px',
             alignItems: 'center',
             justifyContent: 'space-between'
           }}>
             <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
                 <h4 style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: '#0F172A' }}>
                   Official WhatsApp Business Channel Status
                 </h4>
@@ -553,11 +561,11 @@ export default function SuperAdminWhatsApp() {
                   color: metrics?.config?.isLive ? '#1d4ed8' : '#D97706',
                   padding: '2px 8px', borderRadius: '6px', fontSize: '11px', fontWeight: 800
                 }}>
-                  {metrics?.config?.isLive ? '● Live Meta Gateway' : '● Simulated / Mock Mode'}
+                  {!metrics ? '...' : metrics.config?.isLive ? '● Live' : '● Test mode, nothing is sent'}
                 </span>
               </div>
               <p style={{ margin: 0, fontSize: '13px', color: '#64748B' }}>
-                Business Number: <strong>{metrics?.config?.phoneNumber || '+91 99999 99999'}</strong> • Name: <strong>{metrics?.config?.businessName || 'GharKaPaisa'}</strong>
+                Business Number: <strong>{metrics?.config?.phoneNumber || 'Not set'}</strong> • Name: <strong>{metrics?.config?.businessName || 'GharKaPaisa'}</strong>
               </p>
             </div>
 
@@ -632,7 +640,7 @@ export default function SuperAdminWhatsApp() {
               <label style={{ fontSize: '12.5px', fontWeight: 700, color: '#64748B' }}>Status:</label>
               <select
                 value={msgStatusFilter}
-                onChange={(e) => { setMsgStatusFilter(e.target.value); setTimeout(() => fetchMessages(1), 50); }}
+                onChange={(e) => { setMsgStatusFilter(e.target.value); fetchMessages(1, e.target.value); }}
                 style={{
                   padding: '8px 12px',
                   borderRadius: '8px',
@@ -714,7 +722,7 @@ export default function SuperAdminWhatsApp() {
                       <td style={{ padding: '12px 14px', textAlign: 'center' }}>
                         <div style={{ display: 'flex', gap: '6px', justifyContent: 'center' }}>
                           <button
-                            onClick={() => setSelectedMessageDetails(m)}
+                            onClick={() => openMessageDetails(m)}
                             style={{
                               padding: '4px 10px',
                               borderRadius: '6px',
@@ -784,113 +792,7 @@ export default function SuperAdminWhatsApp() {
       )}
 
       {/* ── TAB: SENDER & MESSAGE POLICY ── */}
-      {activeTab === 'sender_policy' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-          {/* Sender Configuration Card */}
-          <div style={{ background: '#FFFFFF', borderRadius: '16px', border: '1px solid #E2E8F0', padding: '24px' }}>
-            <div style={{ borderBottom: '1px solid #F1F5F9', paddingBottom: '14px', marginBottom: '16px' }}>
-              <h3 style={{ margin: 0, fontSize: '17px', fontWeight: 800, color: '#0F172A' }}>
-                WhatsApp Sender Configuration
-              </h3>
-              <p style={{ margin: '2px 0 0', fontSize: '12.5px', color: '#64748B' }}>
-                Authoritative business channel identity tied to WhatsApp Business API setup
-              </p>
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px', background: '#F8FAFC', padding: '16px', borderRadius: '12px', border: '1px solid #E2E8F0' }}>
-              <div>
-                <span style={{ fontSize: '11px', fontWeight: 800, color: '#64748B', textTransform: 'uppercase' }}>Official Business Name</span>
-                <h4 style={{ margin: '4px 0 0', fontSize: '16px', fontWeight: 800, color: '#0F172A' }}>GharKaPaisa</h4>
-              </div>
-
-              <div>
-                <span style={{ fontSize: '11px', fontWeight: 800, color: '#64748B', textTransform: 'uppercase' }}>Official WhatsApp Number</span>
-                <h4 style={{ margin: '4px 0 0', fontSize: '16px', fontWeight: 800, color: '#0F172A', fontFamily: 'monospace' }}>+1 555-888-9619</h4>
-              </div>
-
-              <div>
-                <span style={{ fontSize: '11px', fontWeight: 800, color: '#64748B', textTransform: 'uppercase' }}>Phone Number ID</span>
-                <h4 style={{ margin: '4px 0 0', fontSize: '14px', fontWeight: 700, color: '#334155', fontFamily: 'monospace' }}>1479811178545953</h4>
-              </div>
-
-              <div>
-                <span style={{ fontSize: '11px', fontWeight: 800, color: '#64748B', textTransform: 'uppercase' }}>WABA Account ID</span>
-                <h4 style={{ margin: '4px 0 0', fontSize: '14px', fontWeight: 700, color: '#334155', fontFamily: 'monospace' }}>1152896627449094</h4>
-              </div>
-
-              <div>
-                <span style={{ fontSize: '11px', fontWeight: 800, color: '#64748B', textTransform: 'uppercase' }}>Gateway Status</span>
-                <div style={{ marginTop: '4px' }}>
-                  <span style={{ background: '#dbeafe', color: '#1d4ed8', padding: '4px 10px', borderRadius: '6px', fontSize: '12px', fontWeight: 800 }}>
-                    ● LIVE Meta Gateway
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Message Identity Rules Card */}
-          <div style={{ background: '#FFFFFF', borderRadius: '16px', border: '1px solid #E2E8F0', padding: '24px' }}>
-            <div style={{ borderBottom: '1px solid #F1F5F9', paddingBottom: '14px', marginBottom: '16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <div>
-                <h3 style={{ margin: 0, fontSize: '17px', fontWeight: 800, color: '#0F172A' }}>
-                  Message Identity Rules & Presentation Policy
-                </h3>
-                <p style={{ margin: '2px 0 0', fontSize: '12.5px', color: '#64748B' }}>
-                  Super Admin defined mapping for WhatsApp message presentation headers across categories
-                </p>
-              </div>
-
-              <span style={{ fontSize: '12px', color: '#2563eb', background: '#eff6ff', border: '1px solid #bfdbfe', padding: '4px 10px', borderRadius: '6px', fontWeight: 700 }}>
-                ✓ Official Channel Active
-              </span>
-            </div>
-
-            <div style={{ overflowX: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
-                <thead>
-                  <tr style={{ background: '#F8FAFC', borderBottom: '1px solid #E2E8F0', textAlign: 'left', color: '#475569' }}>
-                    <th style={{ padding: '12px 14px', fontWeight: 800 }}>Message Category</th>
-                    <th style={{ padding: '12px 14px', fontWeight: 800 }}>Sender / Presentation Channel</th>
-                    <th style={{ padding: '12px 14px', fontWeight: 800 }}>Template Header</th>
-                    <th style={{ padding: '12px 14px', fontWeight: 800 }}>Policy Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {[
-                    { category: 'KYC / Application', sender: 'GharKaPaisa Official', header: 'GharKaPaisa' },
-                    { category: 'Application Status', sender: 'GharKaPaisa Official', header: 'GharKaPaisa' },
-                    { category: 'Document Required', sender: 'GharKaPaisa Official', header: 'GharKaPaisa' },
-                    { category: 'Approval / Decline', sender: 'GharKaPaisa Official', header: 'GharKaPaisa' },
-                    { category: 'Marketing', sender: 'GharKaPaisa Official', header: 'GharKaPaisa' },
-                    { category: 'Product Promotion', sender: 'GharKaPaisa Official', header: 'GharKaPaisa' },
-                    { category: 'Staff Communication', sender: 'GharKaPaisa Official', header: 'GharKaPaisa' }
-                  ].map((row, idx) => (
-                    <tr key={idx} style={{ borderBottom: '1px solid #F1F5F9' }}>
-                      <td style={{ padding: '12px 14px', fontWeight: 800, color: '#0F172A' }}>{row.category}</td>
-                      <td style={{ padding: '12px 14px', fontWeight: 700, color: '#2563EB' }}>{row.sender}</td>
-                      <td style={{ padding: '12px 14px' }}>
-                        <span style={{ background: '#F1F5F9', border: '1px solid #CBD5E1', padding: '3px 8px', borderRadius: '4px', fontSize: '12px', fontWeight: 700, color: '#334155' }}>
-                          {row.header}
-                        </span>
-                      </td>
-                      <td style={{ padding: '12px 14px' }}>
-                        <span style={{ background: '#dbeafe', color: '#1e40af', padding: '3px 8px', borderRadius: '6px', fontSize: '11px', fontWeight: 800 }}>
-                          ● Active & Permitted
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            <div style={{ marginTop: '16px', padding: '12px 16px', background: '#EFF6FF', border: '1px solid #BFDBFE', borderRadius: '10px', fontSize: '12.5px', color: '#1E40AF', lineHeight: '1.5' }}>
-              <strong>Note on WhatsApp Business Architecture:</strong> The sender identity is tied to the official WhatsApp Business phone number (+1 555-888-9619). The template header ("GharKaPaisa") represents the visually rendered header element inside Meta-approved templates.
-            </div>
-          </div>
-        </div>
-      )}
+      {activeTab === 'sender_policy' && <SenderPolicyPanel />}
 
       {/* ── TAB: APPROVED TEMPLATES & INSPECTOR ── */}
       {activeTab === 'templates' && (
@@ -909,11 +811,12 @@ export default function SuperAdminWhatsApp() {
                 WhatsApp Templates Manager
               </h3>
               <p style={{ margin: '2px 0 0', fontSize: '12.5px', color: '#64748B' }}>
-                Manage approved Meta Cloud API templates, header parameters, and category policies
+                Linked templates reach anyone. The others only reach people who messaged you in the last 24 hours.
               </p>
             </div>
 
-            <div style={{ display: 'flex', gap: '10px' }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
+              <SyncTemplatesButton onSynced={fetchTemplates} />
               <button
                 onClick={() => setShowCreateTemplateModal(true)}
                 style={{
@@ -954,16 +857,15 @@ export default function SuperAdminWhatsApp() {
               style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid #CBD5E1', background: '#FFFFFF', fontSize: '12.5px', fontWeight: 700, outline: 'none' }}
             >
               <option value="ALL">All Categories</option>
-              <option value="utility">Utility</option>
-              <option value="marketing">Marketing</option>
-              <option value="kyc">KYC</option>
-              <option value="application">Application</option>
-              <option value="final_status">Final Status</option>
+              {[...new Set(templates.map(t => t.template_category))].map(c => (
+                <option key={c} value={c}>{c.replace(/_/g, ' ')}</option>
+              ))}
             </select>
           </div>
 
           {/* Templates Grid */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '16px' }}>
+          {loadingTemplates && !templates.length && <div style={{ color: '#64748B', fontSize: '13px' }}>Loading templates...</div>}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(320px, 100%), 1fr))', gap: '16px' }}>
             {(Array.isArray(templates) ? templates : []).filter(t => {
                 const matchSearch = t.template_name.toLowerCase().includes(templateSearchFilter.toLowerCase());
                 const matchCat = templateCategoryFilter === 'ALL' || t.template_category.toLowerCase() === templateCategoryFilter.toLowerCase();
@@ -996,9 +898,7 @@ export default function SuperAdminWhatsApp() {
                       }}>
                         {tpl.template_category}
                       </span>
-                      <span style={{ fontSize: '11px', color: '#1d4ed8', fontWeight: 800 }}>
-                        ● {tpl.status || 'Approved'}
-                      </span>
+                      <MetaBadge template={tpl} />
                     </div>
 
                     <h4 style={{ margin: '0 0 6px', fontSize: '14.5px', fontWeight: 800, color: '#0F172A' }}>
@@ -1021,99 +921,7 @@ export default function SuperAdminWhatsApp() {
       )}
 
       {/* ── TAB: MARKETING CONSENT & POLICY ── */}
-      {activeTab === 'consents' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-          {/* Compliance Card */}
-          <div style={{ background: '#FFFFFF', borderRadius: '16px', border: '1px solid #E2E8F0', padding: '24px' }}>
-            <div style={{ borderBottom: '1px solid #F1F5F9', paddingBottom: '14px', marginBottom: '16px' }}>
-              <h3 style={{ margin: 0, fontSize: '17px', fontWeight: 800, color: '#0F172A' }}>
-                WhatsApp Marketing Consent & Compliance
-              </h3>
-              <p style={{ margin: '2px 0 0', fontSize: '12.5px', color: '#64748B' }}>
-                Meta policy enforced opt-in verification and consent ledger tracking
-              </p>
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '14px' }}>
-              {[
-                { title: 'Recipient Opt-In', status: '✓ Verified Active', desc: 'Customer phone number opted-in for WhatsApp' },
-                { title: 'Marketing Category', status: '✓ Category Permitted', desc: 'Marketing messages restricted to opted-in users' },
-                { title: 'Approved Template', status: '✓ Meta Template Checked', desc: 'Only approved Meta templates dispatched' },
-                { title: 'Opt-Out Mechanism', status: '✓ STOP Mechanism Available', desc: 'Instant unsubscribe option provided' }
-              ].map((item, idx) => (
-                <div key={idx} style={{ background: '#F8FAFC', padding: '16px', borderRadius: '12px', border: '1px solid #E2E8F0' }}>
-                  <span style={{ fontSize: '11px', fontWeight: 800, color: '#2563eb', textTransform: 'uppercase' }}>{item.status}</span>
-                  <h4 style={{ margin: '4px 0 2px', fontSize: '15px', fontWeight: 800, color: '#0F172A' }}>{item.title}</h4>
-                  <p style={{ margin: 0, fontSize: '12px', color: '#64748B' }}>{item.desc}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Consents Table */}
-          <div style={{ background: '#FFFFFF', borderRadius: '16px', border: '1px solid #E2E8F0', padding: '24px' }}>
-            <h3 style={{ margin: '0 0 14px', fontSize: '16px', fontWeight: 800, color: '#0F172A' }}>
-              Customer Marketing Consent Audit Table
-            </h3>
-
-            <div style={{ overflowX: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
-                <thead>
-                  <tr style={{ background: '#F8FAFC', borderBottom: '1px solid #E2E8F0', textAlign: 'left', color: '#475569' }}>
-                    <th style={{ padding: '12px 14px', fontWeight: 800 }}>Customer Mobile</th>
-                    <th style={{ padding: '12px 14px', fontWeight: 800 }}>Customer Name</th>
-                    <th style={{ padding: '12px 14px', fontWeight: 800 }}>Utility Opt-In</th>
-                    <th style={{ padding: '12px 14px', fontWeight: 800 }}>Marketing Opt-In</th>
-                    <th style={{ padding: '12px 14px', fontWeight: 800 }}>Consent Source</th>
-                    <th style={{ padding: '12px 14px', fontWeight: 800 }}>Consent Date</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {consents.length === 0 ? (
-                    [
-                      { mobile: '9370470692', name: 'Rahul Sharma', utility: true, marketing: true, source: 'APPLICATION_FORM', date: '2026-09-28' },
-                      { mobile: '9822019283', name: 'Pooja Verma', utility: true, marketing: true, source: 'WEBSITE_OPTIN', date: '2026-09-27' },
-                      { mobile: '9158203948', name: 'Suresh Raina', utility: true, marketing: false, source: 'SUPPORT_CHAT', date: '2026-09-25' }
-                    ].map((c, i) => (
-                      <tr key={i} style={{ borderBottom: '1px solid #F1F5F9' }}>
-                        <td style={{ padding: '12px 14px', fontWeight: 800, fontFamily: 'monospace' }}>{c.mobile}</td>
-                        <td style={{ padding: '12px 14px', fontWeight: 700 }}>{c.name}</td>
-                        <td style={{ padding: '12px 14px' }}>
-                          <span style={{ background: '#dbeafe', color: '#1d4ed8', padding: '2px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: 800 }}>✓ Granted</span>
-                        </td>
-                        <td style={{ padding: '12px 14px' }}>
-                          <span style={{ background: c.marketing ? '#dbeafe' : '#FEF2F2', color: c.marketing ? '#1d4ed8' : '#DC2626', padding: '2px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: 800 }}>
-                            {c.marketing ? '✓ Granted' : '✕ Opted Out'}
-                          </span>
-                        </td>
-                        <td style={{ padding: '12px 14px', color: '#64748B' }}>{c.source}</td>
-                        <td style={{ padding: '12px 14px', color: '#64748B' }}>{c.date}</td>
-                      </tr>
-                    ))
-                  ) : (
-                    consents.map(c => (
-                      <tr key={c.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
-                        <td style={{ padding: '12px 14px', fontWeight: 800, fontFamily: 'monospace' }}>{c.mobile}</td>
-                        <td style={{ padding: '12px 14px', fontWeight: 700 }}>{c.customer_name || 'Customer'}</td>
-                        <td style={{ padding: '12px 14px' }}>
-                          <span style={{ background: '#dbeafe', color: '#1d4ed8', padding: '2px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: 800 }}>✓ Granted</span>
-                        </td>
-                        <td style={{ padding: '12px 14px' }}>
-                          <span style={{ background: c.marketing_opt_in ? '#dbeafe' : '#FEF2F2', color: c.marketing_opt_in ? '#1d4ed8' : '#DC2626', padding: '2px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: 800 }}>
-                            {c.marketing_opt_in ? '✓ Granted' : '✕ Opted Out'}
-                          </span>
-                        </td>
-                        <td style={{ padding: '12px 14px', color: '#64748B' }}>{c.consent_source || 'APPLICATION_FORM'}</td>
-                        <td style={{ padding: '12px 14px', color: '#64748B' }}>{new Date(c.consent_at || c.created_at).toLocaleDateString()}</td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      )}
+      {activeTab === 'consents' && <ConsentsPanel />}
 
       {/* Template Details Inspector Modal */}
       {selectedTemplateInspection && (
@@ -1154,11 +962,23 @@ export default function SuperAdminWhatsApp() {
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', fontSize: '13px' }}>
               <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: '12px', background: '#F8FAFC', padding: '14px', borderRadius: '10px', border: '1px solid #E2E8F0' }}>
-                <div><span style={{ color: '#64748B', fontSize: '11px', textTransform: 'uppercase', fontWeight: 700 }}>Meta Template Name</span><div style={{ fontWeight: 800, color: '#0F172A', wordBreak: 'break-all' }}>{selectedTemplateInspection.template_name}</div></div>
-                <div><span style={{ color: '#64748B', fontSize: '11px', textTransform: 'uppercase', fontWeight: 700 }}>Language</span><div style={{ fontWeight: 800, color: '#0F172A' }}>English (en)</div></div>
-                <div><span style={{ color: '#64748B', fontSize: '11px', textTransform: 'uppercase', fontWeight: 700 }}>Header Type</span><div style={{ fontWeight: 800, color: '#2563eb' }}>● Text Header</div></div>
+                <div><span style={{ color: '#64748B', fontSize: '11px', textTransform: 'uppercase', fontWeight: 700 }}>Meta Template Name</span><div style={{ fontWeight: 800, color: '#0F172A', wordBreak: 'break-all' }}>{selectedTemplateInspection.meta_template_name || 'Not linked'}</div></div>
+                <div><span style={{ color: '#64748B', fontSize: '11px', textTransform: 'uppercase', fontWeight: 700 }}>Language</span><div style={{ fontWeight: 800, color: '#0F172A' }}>{selectedTemplateInspection.language || 'en'}</div></div>
+                <div><span style={{ color: '#64748B', fontSize: '11px', textTransform: 'uppercase', fontWeight: 700 }}>Header Type</span><div style={{ fontWeight: 800, color: '#2563eb' }}>● {selectedTemplateInspection.header_type === 'DOCUMENT' ? 'Document Header' : 'Text Header'}</div></div>
                 <div><span style={{ color: '#64748B', fontSize: '11px', textTransform: 'uppercase', fontWeight: 700 }}>Header Text</span><div style={{ fontWeight: 800, color: '#0F172A' }}>{selectedTemplateInspection.header_content || 'GharKaPaisa'}</div></div>
               </div>
+
+              <TemplateActions
+                key={`actions-${selectedTemplateInspection.id}`}
+                template={selectedTemplateInspection}
+                onSaved={(updated) => { setSelectedTemplateInspection(updated); fetchTemplates(); }}
+              />
+
+              <MetaLinkForm
+                key={selectedTemplateInspection.id}
+                template={selectedTemplateInspection}
+                onSaved={(updated) => { setSelectedTemplateInspection(updated); fetchTemplates(); }}
+              />
 
               <div>
                 <span style={{ color: '#64748B', fontWeight: 700, display: 'block', marginBottom: '6px' }}>Message Body Text</span>
@@ -1199,7 +1019,7 @@ export default function SuperAdminWhatsApp() {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
               <div>
                 <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 800, color: '#0F172A' }}>
-                  Admin Designation Reports & WhatsApp Broadcast Hub
+                  Staff Reports & WhatsApp Broadcast Hub
                 </h3>
                 <p style={{ margin: '3px 0 0', fontSize: '13px', color: '#64748B' }}>
                   Generate periodic reports (Approved Cards, KYC Queue, Operator Summaries) and share directly with target admin staff via WhatsApp
@@ -1208,7 +1028,7 @@ export default function SuperAdminWhatsApp() {
 
               <div style={{ display: 'flex', gap: '10px' }}>
                 <button
-                  disabled={dispatchingReport || !reportData}
+                  disabled={dispatchingReport || !reportData?.targetStaff?.length}
                   onClick={handleDispatchDesignationReport}
                   style={{
                     padding: '10px 18px',
@@ -1218,7 +1038,8 @@ export default function SuperAdminWhatsApp() {
                     fontWeight: 800,
                     fontSize: '13px',
                     border: 'none',
-                    cursor: dispatchingReport ? 'not-allowed' : 'pointer',
+                    cursor: dispatchingReport || !reportData?.targetStaff?.length ? 'not-allowed' : 'pointer',
+                    opacity: reportData?.targetStaff?.length ? 1 : 0.6,
                     display: 'flex',
                     alignItems: 'center',
                     gap: '8px',
@@ -1294,7 +1115,15 @@ export default function SuperAdminWhatsApp() {
                   <option value="YESTERDAY">Yesterday</option>
                   <option value="THIS_WEEK">This Week</option>
                   <option value="THIS_MONTH">This Month</option>
+                  <option value="LAST_MONTH">Last Month</option>
+                  <option value="CUSTOM">Custom Dates</option>
                 </select>
+                {reportPeriod === 'CUSTOM' && (
+                  <div style={{ display: 'flex', gap: '8px', marginTop: '8px' }}>
+                    <input type="date" aria-label="From date" value={customStartDate} max={customEndDate || undefined} onChange={(e) => setCustomStartDate(e.target.value)} style={{ flex: 1, minWidth: 0, padding: '8px', borderRadius: '8px', border: '1px solid #CBD5E1' }} />
+                    <input type="date" aria-label="To date" value={customEndDate} min={customStartDate || undefined} onChange={(e) => setCustomEndDate(e.target.value)} style={{ flex: 1, minWidth: 0, padding: '8px', borderRadius: '8px', border: '1px solid #CBD5E1' }} />
+                  </div>
+                )}
               </div>
 
               {/* Target Admin Designation Selector */}
@@ -1317,7 +1146,7 @@ export default function SuperAdminWhatsApp() {
                     outline: 'none'
                   }}
                 >
-                  <option value="ALL">All Admin & Operations Staff</option>
+                  <option value="ALL">All Admins</option>
                   <option value="KYC Operator">KYC Operator</option>
                   <option value="PAN Checker">PAN Checker</option>
                   <option value="Remark Operator">Remark Operator</option>
@@ -1334,32 +1163,37 @@ export default function SuperAdminWhatsApp() {
               </div>
             </div>
 
+            <Notice notice={reportResult} />
+            {reportPeriod === 'CUSTOM' && !(customStartDate && customEndDate) && (
+              <div style={{ color: '#64748B', fontSize: '13px' }}>Choose both dates to see the report.</div>
+            )}
+
             {/* Generated Report KPI Summary Grid */}
             {loadingReportData ? (
               <div style={{ padding: '30px', textAlign: 'center', color: '#64748B', fontWeight: 600 }}>
-                Computing real-time analytics for {reportType}...
+                Loading report...
               </div>
             ) : reportData ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '14px' }}>
                   <div style={{ background: '#eff6ff', padding: '16px', borderRadius: '12px', border: '1px solid #bfdbfe' }}>
-                    <span style={{ fontSize: '11.5px', fontWeight: 800, color: '#1e40af', textTransform: 'uppercase' }}>Total Volume</span>
+                    <span style={{ fontSize: '11.5px', fontWeight: 800, color: '#1e40af', textTransform: 'uppercase' }}>Applications</span>
                     <h3 style={{ margin: '4px 0 0', fontSize: '24px', fontWeight: 900, color: '#1d4ed8' }}>
-                      {reportData.metrics?.total_applications || reportData.metrics?.total_processed || reportData.metrics?.total_checked || 0}
+                      {reportData.metrics.total_applications}
                     </h3>
                   </div>
 
                   <div style={{ background: '#EFF6FF', padding: '16px', borderRadius: '12px', border: '1px solid #BFDBFE' }}>
-                    <span style={{ fontSize: '11.5px', fontWeight: 800, color: '#1E40AF', textTransform: 'uppercase' }}>Approved / Cleared</span>
+                    <span style={{ fontSize: '11.5px', fontWeight: 800, color: '#1E40AF', textTransform: 'uppercase' }}>Approved</span>
                     <h3 style={{ margin: '4px 0 0', fontSize: '24px', fontWeight: 900, color: '#1D4ED8' }}>
-                      {reportData.metrics?.approved_cards || reportData.metrics?.final_approved || reportData.metrics?.approved_count || reportData.metrics?.pan_verified || 0}
+                      {reportData.metrics.approved_count}
                     </h3>
                   </div>
 
                   <div style={{ background: '#FEF3C7', padding: '16px', borderRadius: '12px', border: '1px solid #FDE68A' }}>
                     <span style={{ fontSize: '11.5px', fontWeight: 800, color: '#92400E', textTransform: 'uppercase' }}>Approved Amount</span>
                     <h3 style={{ margin: '4px 0 0', fontSize: '24px', fontWeight: 900, color: '#B45309' }}>
-                      ₹{Number(reportData.metrics?.approved_amount_sum || reportData.metrics?.total_loan_amount || 0).toLocaleString('en-IN')}
+                      ₹{Number(reportData.metrics.approved_amount_sum).toLocaleString('en-IN')}
                     </h3>
                   </div>
 
@@ -1370,6 +1204,36 @@ export default function SuperAdminWhatsApp() {
                     </h3>
                   </div>
                 </div>
+
+                {reportData.breakdown.length > 0 && (
+                  <div style={{ overflowX: 'auto' }}>
+                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+                      <thead>
+                        <tr style={{ background: '#F8FAFC', borderBottom: '1px solid #E2E8F0', color: '#475569' }}>
+                          {[reportData.heading, 'Total', 'Approved', 'Declined', 'Open'].map((h, i) => (
+                            <th key={h} style={{ padding: '10px 14px', textAlign: i ? 'right' : 'left' }}>{h}</th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {reportData.breakdown.map(row => (
+                          <tr key={row.label} style={{ borderBottom: '1px solid #F1F5F9' }}>
+                            {[row.label, row.total, row.approved, row.declined, row.open].map((value, i) => (
+                              <td key={i} style={{ padding: '10px 14px', textAlign: i ? 'right' : 'left' }}>{value}</td>
+                            ))}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+
+                {!reportData.templateLinked && (
+                  <Notice notice={{ error: true, text: 'The PDF only reaches staff who messaged your number in the last 24 hours. To reach everyone, create "staff_report" in WhatsApp Manager with a Document header and the same text, then press "Sync from Meta" in Templates.' }} />
+                )}
+                {reportData.staffWithoutMobile.length > 0 && (
+                  <div style={{ fontSize: '12.5px', color: '#B45309' }}>No valid mobile number, will be skipped: {reportData.staffWithoutMobile.join(', ')}</div>
+                )}
 
                 {/* Target Staff Chips */}
                 {reportData.targetStaff && reportData.targetStaff.length > 0 && (
@@ -1413,7 +1277,7 @@ export default function SuperAdminWhatsApp() {
           </div>
 
           {/* Delivery Stats & Compliance Breakdown */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: '20px' }}>
             <div style={{ background: '#FFFFFF', padding: '20px', borderRadius: '14px', border: '1px solid #E2E8F0' }}>
               <h4 style={{ margin: '0 0 12px', fontSize: '14px', fontWeight: 800, color: '#334155' }}>
                 WhatsApp Delivery Performance
@@ -1422,20 +1286,20 @@ export default function SuperAdminWhatsApp() {
                 <div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', fontWeight: 700, marginBottom: '4px' }}>
                     <span>Delivered ({metrics?.lifetime?.delivered || 0})</span>
-                    <span>{metrics?.lifetime?.total ? Math.round(((metrics?.lifetime?.delivered || 0) / metrics?.lifetime?.total) * 100) : 100}%</span>
+                    <span>{percentOf(metrics?.lifetime?.delivered, metrics?.lifetime?.total)}%</span>
                   </div>
                   <div style={{ width: '100%', height: '8px', background: '#E2E8F0', borderRadius: '4px', overflow: 'hidden' }}>
-                    <div style={{ width: `${metrics?.lifetime?.total ? Math.round(((metrics?.lifetime?.delivered || 0) / metrics?.lifetime?.total) * 100) : 100}%`, height: '100%', background: '#2563eb' }} />
+                    <div style={{ width: `${percentOf(metrics?.lifetime?.delivered, metrics?.lifetime?.total)}%`, height: '100%', background: '#2563eb' }} />
                   </div>
                 </div>
 
                 <div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', fontWeight: 700, marginBottom: '4px' }}>
                     <span>Read ({metrics?.lifetime?.read || 0})</span>
-                    <span>{metrics?.lifetime?.total ? Math.round(((metrics?.lifetime?.read || 0) / metrics?.lifetime?.total) * 100) : 80}%</span>
+                    <span>{percentOf(metrics?.lifetime?.read, metrics?.lifetime?.total)}%</span>
                   </div>
                   <div style={{ width: '100%', height: '8px', background: '#E2E8F0', borderRadius: '4px', overflow: 'hidden' }}>
-                    <div style={{ width: `${metrics?.lifetime?.total ? Math.round(((metrics?.lifetime?.read || 0) / metrics?.lifetime?.total) * 100) : 80}%`, height: '100%', background: '#3b82f6' }} />
+                    <div style={{ width: `${percentOf(metrics?.lifetime?.read, metrics?.lifetime?.total)}%`, height: '100%', background: '#3b82f6' }} />
                   </div>
                 </div>
               </div>
@@ -1443,10 +1307,10 @@ export default function SuperAdminWhatsApp() {
 
             <div style={{ background: '#FFFFFF', padding: '20px', borderRadius: '14px', border: '1px solid #E2E8F0' }}>
               <h4 style={{ margin: '0 0 12px', fontSize: '14px', fontWeight: 800, color: '#334155' }}>
-                Meta WhatsApp Compliance & Verification
+                What staff receive
               </h4>
               <p style={{ margin: 0, fontSize: '13px', color: '#64748B', lineHeight: '1.6' }}>
-                All periodic designation reports and operational summaries are dispatched via official Meta WhatsApp Business API channels. Comprehensive delivery logs and audit records are maintained centrally for compliance and administrative tracking.
+                Each person gets a short message followed by the report as a PDF. Every message is recorded in the Audit Log with its delivery status.
               </p>
             </div>
           </div>
@@ -1474,10 +1338,12 @@ export default function SuperAdminWhatsApp() {
           </div>
 
           <div style={{ background: '#0F172A', color: '#F8FAFC', padding: '16px 20px', borderRadius: '12px', fontFamily: 'monospace', fontSize: '12.5px' }}>
-            <div style={{ color: '#3b82f6', fontWeight: 700, marginBottom: '6px' }}>✓ Webhook Endpoint Configuration</div>
-            <div>Webhook URL: https://api.gharkapaisa.in/api/v1/whatsapp/webhook</div>
-            <div>Verify Token: {settingsForm.webhook_verify_token}</div>
-            <div>Last Inbound Webhook: {metrics?.config?.lastWebhookAt ? new Date(metrics?.config?.lastWebhookAt).toLocaleString() : 'Ready / Listening'}</div>
+            <div style={{ color: '#3b82f6', fontWeight: 700, marginBottom: '6px' }}>Enter these in Meta App Dashboard → WhatsApp → Configuration</div>
+            <div>Webhook URL: {getApiV1Url()}/whatsapp/webhook</div>
+            <div>Verify Token: {settings?.verifyToken || '...'}</div>
+            <div>Subscribe to: messages</div>
+            {settings && !settings.has_app_secret && <div style={{ color: '#FCA5A5' }}>No App Secret is saved, so delivery updates are refused. Add it in Settings.</div>}
+            <div>Last Inbound Webhook: {metrics?.config?.lastWebhookAt ? new Date(metrics?.config?.lastWebhookAt).toLocaleString() : 'None received yet'}</div>
           </div>
 
           {/* Recent Webhook Events */}
@@ -1504,7 +1370,7 @@ export default function SuperAdminWhatsApp() {
                       <span style={{ color: '#64748B' }}>• {log.template_name}</span>
                     </div>
                     <span style={{ color: '#94A3B8', fontSize: '11.5px' }}>
-                      {log.created_at ? new Date(log.created_at).toLocaleTimeString() : ''}
+                      {log.created_at ? new Date(log.created_at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' }) : ''}
                     </span>
                   </div>
                 ))}
@@ -1534,6 +1400,11 @@ export default function SuperAdminWhatsApp() {
             </p>
           </div>
 
+          {settings?.envManaged?.length > 0 && (
+            <Notice notice={{ text: `Set on the server and not editable here: ${settings.envManaged.map(k => k.replace(/_/g, ' ')).join(', ')}.` }} />
+          )}
+          {loadingSettings && !settings && <div style={{ color: '#64748B', fontSize: '13px' }}>Loading settings...</div>}
+
           <form onSubmit={handleSaveSettings} style={{ display: 'flex', flexDirection: 'column', gap: '16px', maxWidth: '650px', width: '100%' }}>
             <div>
               <label style={{ display: 'block', fontSize: '12.5px', fontWeight: 700, color: '#334155', marginBottom: '6px' }}>
@@ -1541,6 +1412,7 @@ export default function SuperAdminWhatsApp() {
               </label>
               <input
                 type="text"
+                disabled={settings?.envManaged?.includes('business_name')}
                 value={settingsForm.business_name}
                 onChange={(e) => setSettingsForm({ ...settingsForm, business_name: e.target.value })}
                 style={{ width: '100%', padding: '10px 14px', borderRadius: '10px', border: '1px solid #CBD5E1', fontSize: '13.5px', boxSizing: 'border-box' }}
@@ -1554,7 +1426,8 @@ export default function SuperAdminWhatsApp() {
                 </label>
                 <input
                   type="text"
-                  value={settingsForm.phone_number}
+                  disabled={settings?.envManaged?.includes('phone_number')}
+                value={settingsForm.phone_number}
                   onChange={(e) => setSettingsForm({ ...settingsForm, phone_number: e.target.value })}
                   style={{ width: '100%', padding: '10px 14px', borderRadius: '10px', border: '1px solid #CBD5E1', fontSize: '13.5px', boxSizing: 'border-box' }}
                 />
@@ -1566,7 +1439,8 @@ export default function SuperAdminWhatsApp() {
                 </label>
                 <input
                   type="text"
-                  value={settingsForm.phone_number_id}
+                  disabled={settings?.envManaged?.includes('phone_number_id')}
+                value={settingsForm.phone_number_id}
                   onChange={(e) => setSettingsForm({ ...settingsForm, phone_number_id: e.target.value })}
                   placeholder="e.g. 109283746592817"
                   style={{ width: '100%', padding: '10px 14px', borderRadius: '10px', border: '1px solid #CBD5E1', fontSize: '13.5px', boxSizing: 'border-box' }}
@@ -1581,7 +1455,8 @@ export default function SuperAdminWhatsApp() {
                 </label>
                 <input
                   type="text"
-                  value={settingsForm.waba_id}
+                  disabled={settings?.envManaged?.includes('waba_id')}
+                value={settingsForm.waba_id}
                   onChange={(e) => setSettingsForm({ ...settingsForm, waba_id: e.target.value })}
                   placeholder="e.g. 293847561029384"
                   style={{ width: '100%', padding: '10px 14px', borderRadius: '10px', border: '1px solid #CBD5E1', fontSize: '13.5px', boxSizing: 'border-box' }}
@@ -1594,7 +1469,8 @@ export default function SuperAdminWhatsApp() {
                 </label>
                 <input
                   type="text"
-                  value={settingsForm.meta_app_id}
+                  disabled={settings?.envManaged?.includes('meta_app_id')}
+                value={settingsForm.meta_app_id}
                   onChange={(e) => setSettingsForm({ ...settingsForm, meta_app_id: e.target.value })}
                   placeholder="e.g. 987654321098765"
                   style={{ width: '100%', padding: '10px 14px', borderRadius: '10px', border: '1px solid #CBD5E1', fontSize: '13.5px', boxSizing: 'border-box' }}
@@ -1602,7 +1478,7 @@ export default function SuperAdminWhatsApp() {
               </div>
             </div>
 
-            {/* Meta Credentials — stored encrypted-at-rest in DB, masked on read */}
+            {/* Meta credentials: masked on read */}
             <div style={{
               background: '#eff6ff',
               border: '1px solid #bfdbfe',
@@ -1616,7 +1492,7 @@ export default function SuperAdminWhatsApp() {
                 <div>
                   <div style={{ fontWeight: 800, fontSize: '13.5px', color: '#1e3a8a' }}>Meta Access Credentials</div>
                   <div style={{ fontSize: '12px', color: '#1d4ed8' }}>
-                    Paste your Meta access token to switch from Mock Mode to the live WhatsApp Business API.
+                    Paste your Meta access token to send real messages.
                     {settings?.has_access_token && (
                       <span> Saved token ends in <strong>••••{settings.access_token_last4}</strong> — leave blank to keep it.</span>
                     )}
@@ -1627,7 +1503,7 @@ export default function SuperAdminWhatsApp() {
                   color: settings?.isLive ? '#1d4ed8' : '#D97706',
                   padding: '3px 10px', borderRadius: '20px', fontSize: '11px', fontWeight: 800, whiteSpace: 'nowrap'
                 }}>
-                  {settings?.isLive ? '● Live' : '● Mock Mode'}
+                  {settings?.isLive ? '● Live' : '● Not live'}
                 </span>
               </div>
 
@@ -1638,7 +1514,8 @@ export default function SuperAdminWhatsApp() {
                 <input
                   type="password"
                   autoComplete="new-password"
-                  value={settingsForm.access_token}
+                  disabled={settings?.envManaged?.includes('access_token')}
+                value={settingsForm.access_token}
                   onChange={(e) => setSettingsForm({ ...settingsForm, access_token: e.target.value })}
                   placeholder={settings?.has_access_token ? `Saved ••••${settings.access_token_last4} — enter new to replace` : 'EAAxxxxx...'}
                   style={{ width: '100%', padding: '10px 14px', borderRadius: '10px', border: '1px solid #CBD5E1', fontSize: '13.5px', boxSizing: 'border-box' }}
@@ -1653,7 +1530,8 @@ export default function SuperAdminWhatsApp() {
                   <input
                     type="password"
                     autoComplete="new-password"
-                    value={settingsForm.app_secret}
+                    disabled={settings?.envManaged?.includes('app_secret')}
+                value={settingsForm.app_secret}
                     onChange={(e) => setSettingsForm({ ...settingsForm, app_secret: e.target.value })}
                     placeholder="Used to verify webhook signatures"
                     style={{ width: '100%', padding: '10px 14px', borderRadius: '10px', border: '1px solid #CBD5E1', fontSize: '13.5px', boxSizing: 'border-box' }}
@@ -1666,7 +1544,8 @@ export default function SuperAdminWhatsApp() {
                   </label>
                   <input
                     type="text"
-                    value={settingsForm.api_version}
+                    disabled={settings?.envManaged?.includes('api_version')}
+                value={settingsForm.api_version}
                     onChange={(e) => setSettingsForm({ ...settingsForm, api_version: e.target.value })}
                     placeholder="e.g. v19.0"
                     style={{ width: '100%', padding: '10px 14px', borderRadius: '10px', border: '1px solid #CBD5E1', fontSize: '13.5px', boxSizing: 'border-box' }}
@@ -1681,6 +1560,7 @@ export default function SuperAdminWhatsApp() {
               </label>
               <input
                 type="text"
+                disabled={settings?.envManaged?.includes('webhook_verify_token')}
                 value={settingsForm.webhook_verify_token}
                 onChange={(e) => setSettingsForm({ ...settingsForm, webhook_verify_token: e.target.value })}
                 style={{ width: '100%', padding: '10px 14px', borderRadius: '10px', border: '1px solid #CBD5E1', fontSize: '13.5px', boxSizing: 'border-box' }}
@@ -1698,22 +1578,23 @@ export default function SuperAdminWhatsApp() {
               justifyContent: 'space-between'
             }}>
               <div>
-                <div style={{ fontWeight: 700, fontSize: '13px', color: '#0F172A' }}>Mock Mode (Simulation Engine)</div>
+                <div style={{ fontWeight: 700, fontSize: '13px', color: '#0F172A' }}>Test Mode</div>
                 <div style={{ fontSize: '12px', color: '#64748B' }}>
-                  When enabled, WhatsApp messages and webhook events are simulated safely without requiring live Meta Cloud API billing.
+                  When on, messages are recorded in the Audit Log but nothing is sent to anyone.
                 </div>
               </div>
               <input
                 type="checkbox"
-                checked={settingsForm.mock_mode}
-                onChange={(e) => setSettingsForm({ ...settingsForm, mock_mode: e.target.checked })}
+                aria-label="Test Mode"
+                checked={settingsForm.test_mode}
+                onChange={(e) => setSettingsForm({ ...settingsForm, test_mode: e.target.checked })}
                 style={{ width: '18px', height: '18px', cursor: 'pointer' }}
               />
             </div>
 
             <button
               type="submit"
-              disabled={savingSettings}
+              disabled={savingSettings || !settings}
               style={{
                 padding: '12px 24px',
                 borderRadius: '10px',
@@ -1729,6 +1610,7 @@ export default function SuperAdminWhatsApp() {
               {savingSettings ? 'Saving...' : 'Save WhatsApp Settings'}
             </button>
           </form>
+          <ConnectionCheck />
         </div>
       )}
 
@@ -1793,6 +1675,27 @@ export default function SuperAdminWhatsApp() {
                 <span>{getStatusBadge(selectedMessageDetails.status)}</span>
               </div>
 
+              {selectedMessageDetails.failure_reason && (
+                <Notice notice={{ error: true, text: selectedMessageDetails.failure_reason }} />
+              )}
+              {selectedMessageDetails.document_name && (
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', borderBottom: '1px solid #F1F5F9', paddingBottom: '6px' }}>
+                  <span style={{ color: '#64748B' }}>Attachment</span>
+                  <span style={{ fontWeight: 700, overflowWrap: 'anywhere' }}>{selectedMessageDetails.document_name}</span>
+                </div>
+              )}
+              {selectedMessageDetails.delivery_events?.length > 0 && (
+                <div>
+                  <span style={{ color: '#64748B', display: 'block', marginBottom: '6px' }}>Delivery History</span>
+                  {selectedMessageDetails.delivery_events.map(ev => (
+                    <div key={ev.id} style={{ display: 'flex', justifyContent: 'space-between', padding: '3px 0' }}>
+                      {getStatusBadge(ev.event_type)}
+                      <span style={{ color: '#64748B' }}>{new Date(ev.event_time || ev.created_at).toLocaleString()}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
               <div>
                 <span style={{ color: '#64748B', display: 'block', marginBottom: '4px' }}>Message Body Sent</span>
                 <div style={{ background: '#ECE5DD', padding: '12px', borderRadius: '8px', border: '1px solid #D1D5DB', whiteSpace: 'pre-line', wordBreak: 'break-word' }}>
@@ -1827,7 +1730,7 @@ export default function SuperAdminWhatsApp() {
             boxSizing: 'border-box'
           }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-              <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 800 }}>Create Approved WhatsApp Template</h3>
+              <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 800 }}>Create WhatsApp Template</h3>
               <button onClick={() => setShowCreateTemplateModal(false)} style={{ background: 'transparent', border: 'none', cursor: 'pointer' }}>
                 <FaTimes />
               </button>
@@ -1859,6 +1762,7 @@ export default function SuperAdminWhatsApp() {
                   <option value="qd">Quick Decision (QD)</option>
                   <option value="final_status">Final Status (Approval/Rejection)</option>
                   <option value="payment">Payment & Wallet</option>
+                  <option value="marketing">Marketing</option>
                 </select>
               </div>
 
@@ -1874,16 +1778,19 @@ export default function SuperAdminWhatsApp() {
                 />
               </div>
 
-              <div>
-                <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '4px' }}>Variables (comma separated)</label>
-                <input
-                  type="text"
-                  placeholder="e.g. customer_name, application_id"
-                  value={newTemplateForm.variables}
-                  onChange={(e) => setNewTemplateForm({ ...newTemplateForm, variables: e.target.value })}
-                  style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid #CBD5E1', boxSizing: 'border-box' }}
-                />
-              </div>
+              {variablesIn(newTemplateForm.body).map(name => (
+                <div key={name}>
+                  <label htmlFor={`sample-${name}`} style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '4px' }}>Example for {name}</label>
+                  <input
+                    id={`sample-${name}`}
+                    type="text"
+                    value={newTemplateForm.samples[name] || ''}
+                    onChange={(e) => setNewTemplateForm({ ...newTemplateForm, samples: { ...newTemplateForm.samples, [name]: e.target.value } })}
+                    placeholder="Shown to Meta's reviewers"
+                    style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid #CBD5E1', boxSizing: 'border-box' }}
+                  />
+                </div>
+              ))}
 
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '10px' }}>
                 <button

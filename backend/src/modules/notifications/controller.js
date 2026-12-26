@@ -1,7 +1,8 @@
-const { query, getClient } = require('../../config/database');
+const { query } = require('../../config/database');
 const { getPaginationParams } = require('../../utils/helpers/helpers');
 const { success, paginate, error, notFound } = require('../../utils/response/response');
-const { registerClient, unregisterClient, createNotification, bulkNotify, broadcastLiveUpdate } = require('./service');
+const { registerClient, unregisterClient } = require('./service');
+const announcements = require('./announcement.service');
 
 // GET /notifications/stream (SSE Stream link)
 const handleSSEStream = (req, res) => {
@@ -339,193 +340,35 @@ const unregisterDeviceToken = async (req, res, next) => {
   }
 };
 
-// Helper to resolve user IDs based on audience selection, target role, user IDs, and team IDs
-async function resolveAnnouncementTargetUsers(audienceType, targetRole, targetUserIds = [], targetTeamIds = [], targetDesignations = []) {
-  try {
-    let specificUserIds = [];
-
-    // 1. Resolve explicit targetUserIds
-    if (Array.isArray(targetUserIds) && targetUserIds.length > 0) {
-      const { rows } = await query(`SELECT id FROM users WHERE id = ANY($1::uuid[]) AND is_active = true`, [targetUserIds]);
-      specificUserIds.push(...rows.map(r => r.id));
-    }
-
-    // 2. Resolve targetTeamIds if passed
-    if (Array.isArray(targetTeamIds) && targetTeamIds.length > 0) {
-      try {
-        const { rows } = await query(`
-          SELECT DISTINCT u.id 
-          FROM users u
-          LEFT JOIN partner_profiles pp ON pp.user_id = u.id
-          WHERE u.is_active = true 
-            AND (
-              u.id = ANY($1::uuid[])
-              OR pp.id = ANY($1::uuid[])
-              OR (u.team_id IS NOT NULL AND u.team_id = ANY($1::uuid[]))
-            )
-        `, [targetTeamIds]);
-        specificUserIds.push(...rows.map(r => r.id));
-      } catch (e) {
-        const { rows } = await query(`
-          SELECT u.id FROM users u 
-          LEFT JOIN partner_profiles pp ON pp.user_id = u.id 
-          WHERE u.is_active = true AND (pp.id = ANY($1::uuid[]) OR u.id = ANY($1::uuid[]))
-        `, [targetTeamIds]);
-        specificUserIds.push(...rows.map(r => r.id));
-      }
-    }
-
-    if (specificUserIds.length > 0) {
-      return Array.from(new Set(specificUserIds));
-    }
-
-    const type = (audienceType || targetRole || 'ALL_USERS').toUpperCase();
-
-    // Parse target designations array if passed
-    const rawDesigs = Array.isArray(targetDesignations)
-      ? targetDesignations
-      : (typeof targetDesignations === 'string' ? JSON.parse(targetDesignations || '[]') : []);
-
-    // Without its designations the audience is unknown: send to nobody rather than to every user
-    if ((type === 'ADMIN_DESIGNATION' || type === 'EMPLOYEE_DESIGNATION') && rawDesigs.length === 0) return [];
-
-    if (type === 'ADMIN_DESIGNATION' || (rawDesigs.length > 0 && (type === 'ADMIN' || type === 'ADMINS'))) {
-      if (rawDesigs.length > 0) {
-        const uppercaseDesigs = rawDesigs.map(d => String(d).toUpperCase());
-        const spaceDesigs = rawDesigs.map(d => String(d).replace(/_/g, ' '));
-        const spaceUpperDesigs = spaceDesigs.map(d => d.toUpperCase());
-        const underscoreDesigs = rawDesigs.map(d => String(d).replace(/\s+/g, '_'));
-        const underscoreUpperDesigs = underscoreDesigs.map(d => d.toUpperCase());
-
-        const allVariants = Array.from(new Set([
-          ...rawDesigs, ...uppercaseDesigs, ...spaceDesigs, ...spaceUpperDesigs, ...underscoreDesigs, ...underscoreUpperDesigs
-        ]));
-
-        const { rows } = await query(`
-          SELECT DISTINCT u.id 
-          FROM users u
-          LEFT JOIN employees e ON e.user_id = u.id OR e.employee_id = u.employee_id
-          WHERE u.is_active = true
-            AND (
-              u.designation = ANY($1::text[])
-              OR e.designation = ANY($1::text[])
-              OR UPPER(COALESCE(u.designation::text, '')) = ANY($1::text[])
-              OR UPPER(COALESCE(e.designation::text, '')) = ANY($1::text[])
-              OR REPLACE(UPPER(COALESCE(u.designation::text, '')), '_', ' ') = ANY($1::text[])
-              OR REPLACE(UPPER(COALESCE(e.designation::text, '')), '_', ' ') = ANY($1::text[])
-              OR REPLACE(UPPER(COALESCE(u.designation::text, '')), ' ', '_') = ANY($1::text[])
-              OR REPLACE(UPPER(COALESCE(e.designation::text, '')), ' ', '_') = ANY($1::text[])
-            )
-        `, [allVariants]);
-        return rows.map(r => r.id);
-      }
-    }
-
-    if (type === 'EMPLOYEE_DESIGNATION' && rawDesigs.length > 0) {
-      const uppercaseDesigs = rawDesigs.map(d => String(d).toUpperCase());
-      const spaceDesigs = rawDesigs.map(d => String(d).replace(/_/g, ' '));
-      const spaceUpperDesigs = spaceDesigs.map(d => d.toUpperCase());
-      const underscoreDesigs = rawDesigs.map(d => String(d).replace(/\s+/g, '_'));
-      const underscoreUpperDesigs = underscoreDesigs.map(d => d.toUpperCase());
-
-      const allVariants = Array.from(new Set([
-        ...rawDesigs, ...uppercaseDesigs, ...spaceDesigs, ...spaceUpperDesigs, ...underscoreDesigs, ...underscoreUpperDesigs
-      ]));
-
-      const { rows } = await query(`
-        SELECT id FROM users 
-        WHERE UPPER(role::text) = 'EMPLOYEE'
-          AND is_active = true
-          AND (
-            designation = ANY($1::text[])
-            OR UPPER(COALESCE(designation::text, '')) = ANY($1::text[])
-            OR REPLACE(UPPER(COALESCE(designation::text, '')), '_', ' ') = ANY($1::text[])
-            OR REPLACE(UPPER(COALESCE(designation::text, '')), ' ', '_') = ANY($1::text[])
-          )
-      `, [allVariants]);
-      return rows.map(r => r.id);
-    }
-    
-    if (type === 'ALL_USERS' || type === 'ALL') {
-      const { rows } = await query(`SELECT id FROM users WHERE is_active = true`);
-      return rows.map(r => r.id);
-    } else if (type === 'PARTNERS' || type === 'PARTNER') {
-      const { rows } = await query(`SELECT id FROM users WHERE UPPER(role::text) = 'PARTNER' AND is_active = true`);
-      return rows.map(r => r.id);
-    } else if (type === 'EMPLOYEES' || type === 'EMPLOYEE') {
-      const { rows } = await query(`SELECT id FROM users WHERE UPPER(role::text) = 'EMPLOYEE' AND is_active = true`);
-      return rows.map(r => r.id);
-    } else if (type === 'ADMIN' || type === 'ADMINS') {
-      const { rows } = await query(`SELECT id FROM users WHERE UPPER(role::text) IN ('ADMIN','SUPER_ADMIN','SUB_ADMIN') AND is_active = true`);
-      return rows.map(r => r.id);
-    } else if (type === 'MANAGERS' || type === 'MANAGER') {
-      const { rows } = await query(`
-        SELECT id FROM users 
-        WHERE (
-          UPPER(COALESCE(designation::text, '')) ~* '\\m(MANAGER|MANAGERS)\\M' 
-          OR UPPER(role::text) IN ('ADMIN', 'SUPER_ADMIN', 'SUB_ADMIN', 'MANAGER')
-        ) AND is_active = true
-      `);
-      return rows.map(r => r.id);
-    } else if (type === 'TEAM_LEADERS' || type === 'TL' || type === 'TEAM_LEADER') {
-      const { rows } = await query(`
-        SELECT id FROM users 
-        WHERE (
-          UPPER(COALESCE(designation::text, '')) ~* '\\m(TL|LEADER|TEAM LEADER)\\M' 
-          OR UPPER(role::text) IN ('TEAM_LEADER', 'TL')
-        ) AND is_active = true
-      `);
-      return rows.map(r => r.id);
-    } else if (type === 'TELECALLERS' || type === 'TC' || type === 'TELECALLER') {
-      const { rows } = await query(`
-        SELECT id FROM users 
-        WHERE (
-          UPPER(COALESCE(designation::text, '')) ~* '\\m(TC|TELECALLER)\\M' 
-          OR UPPER(role::text) IN ('TELECALLER', 'TC')
-        ) AND is_active = true
-      `);
-      return rows.map(r => r.id);
-    } else {
-      const { rows } = await query(`SELECT id FROM users WHERE is_active = true`);
-      return rows.map(r => r.id);
-    }
-  } catch (err) {
-    console.error('Error resolving announcement target users:', err);
-    return [];
-  }
-}
-
-// Helper to log announcement audit events
-async function logAnnouncementAudit(announcementId, action, userId, userName, oldVal = {}, newVal = {}) {
-  try {
-    await query(`
-      INSERT INTO announcement_audit_logs (announcement_id, action, performed_by, performed_by_name, old_value, new_value)
-      VALUES ($1, $2, $3, $4, $5, $6)
-    `, [announcementId, action, userId || null, userName || 'Super Admin', JSON.stringify(oldVal), JSON.stringify(newVal)]);
-  } catch (err) {
-    console.error('Failed to log announcement audit:', err);
-  }
-}
-
-// Purge static mock seed announcements safely without deleting real user announcements
-async function ensureSeedAnnouncements() {
-  try {
-    // No-op: Do not automatically delete user announcements
-  } catch (err) {
-    // Ignore error
-  }
-}
+// Reach and engagement per announcement. The counters on the row are the fallback for announcements
+// whose recipient rows were removed by the old 48-hour clean-up.
+const ENGAGEMENT_JOIN = `
+  LEFT JOIN LATERAL (
+    SELECT
+      GREATEST(COUNT(*), COALESCE(a.reach_count, 0))::int AS reach,
+      GREATEST(COUNT(ar.read_at), COALESCE(a.views_count, 0))::int AS views,
+      GREATEST(COUNT(ar.acknowledged_at), COALESCE(a.acknowledgements_count, 0))::int AS acknowledgements
+    FROM announcement_recipients ar WHERE ar.announcement_id = a.id
+  ) e ON TRUE`;
+const ENGAGEMENT_COLUMNS = `
+  e.reach, e.views, e.acknowledgements,
+  CASE WHEN e.reach > 0 THEN ROUND(LEAST(e.views::numeric / e.reach, 1) * 100, 1)::float ELSE 0 END AS engagement_rate`;
+// A published announcement past its expiry is shown as expired
+const CURRENT_STATUS = `(CASE
+  WHEN UPPER(a.status) IN ('PUBLISHED', 'PUBLISH') AND a.expires_at <= NOW() THEN 'EXPIRED'
+  WHEN UPPER(a.status) = 'PUBLISH' THEN 'PUBLISHED'
+  ELSE UPPER(a.status)
+END)`;
 
 // GET /announcements (list active matching user role OR full Super Admin console)
 const getAnnouncements = async (req, res, next) => {
   try {
-    await ensureSeedAnnouncements();
     const currentRole = (req.user?.role || 'CUSTOMER').toLowerCase();
 
     // If superadmin requesting all announcements for management
-    if (['super_admin', 'admin'].includes(currentRole) && (req.query.admin === 'true' || req.originalUrl?.includes('/superadmin'))) {
+    if (currentRole === 'super_admin' && (req.query.admin === 'true' || req.originalUrl?.includes('/superadmin'))) {
       const { search, status, audience, priority, date_from, date_to } = req.query;
-      let where = `WHERE 1=1`;
+      let where = `WHERE a.status <> 'DELETED'`;
       const values = [];
       let idx = 1;
 
@@ -535,7 +378,7 @@ const getAnnouncements = async (req, res, next) => {
         idx++;
       }
       if (status && status !== 'all') {
-        where += ` AND LOWER(a.status) = LOWER($${idx})`;
+        where += ` AND LOWER(${CURRENT_STATUS}) = LOWER($${idx})`;
         values.push(status);
         idx++;
       }
@@ -563,26 +406,12 @@ const getAnnouncements = async (req, res, next) => {
       const { rows } = await query(`
         SELECT 
           a.*,
+          ${CURRENT_STATUS} AS status,
           COALESCE(u.full_name, 'Super Admin') as creator_name,
-          COALESCE(r.recipient_count, 0) as reach,
-          COALESCE(r.read_count, 0) as views,
-          COALESCE(r.ack_count, 0) as acknowledgements,
-          CASE 
-            WHEN COALESCE(r.recipient_count, 0) > 0 
-            THEN ROUND((COALESCE(r.read_count, 0)::numeric / COALESCE(r.recipient_count, 1)::numeric) * 100, 1)
-            ELSE 0 
-          END as engagement_rate
+          ${ENGAGEMENT_COLUMNS}
         FROM announcements a
         LEFT JOIN users u ON u.id = a.created_by
-        LEFT JOIN (
-          SELECT 
-            announcement_id,
-            COUNT(*) as recipient_count,
-            COUNT(read_at) as read_count,
-            COUNT(acknowledged_at) as ack_count
-          FROM announcement_recipients
-          GROUP BY announcement_id
-        ) r ON r.announcement_id = a.id
+        ${ENGAGEMENT_JOIN}
         ${where}
         ORDER BY a.created_at DESC
       `, values);
@@ -590,32 +419,7 @@ const getAnnouncements = async (req, res, next) => {
       return success(res, rows);
     }
 
-    // User-facing announcements feed
-    const userRole = (req.user?.role || '').toUpperCase();
-    const userDesignation = (req.user?.designation || '').toUpperCase();
-
-    const { rows } = await query(`
-      SELECT DISTINCT a.*, 
-        (ar.read_at IS NOT NULL) as is_read,
-        (ar.acknowledged_at IS NOT NULL) as is_acknowledged
-      FROM announcements a
-      LEFT JOIN announcement_recipients ar ON ar.announcement_id = a.id AND ar.user_id = $1
-      WHERE (LOWER(a.status) IN ('publish', 'published'))
-        AND (a.expires_at IS NULL OR a.expires_at >= NOW())
-        AND (
-          ar.user_id = $1
-          OR UPPER(COALESCE(a.audience_type, a.target_role, 'ALL_USERS')) IN ('ALL_USERS', 'ALL')
-          OR ($2 = 'PARTNER' AND UPPER(COALESCE(a.audience_type, a.target_role, '')) IN ('PARTNERS', 'PARTNER'))
-          OR ($2 = 'EMPLOYEE' AND UPPER(COALESCE(a.audience_type, a.target_role, '')) IN ('EMPLOYEES', 'EMPLOYEE'))
-          OR ($2 IN ('ADMIN', 'SUPER_ADMIN', 'ADMINISTRATIVE_OPERATOR', 'QD_OPERATOR', 'PAN_CHECKER', 'REMARK_OPERATOR') AND UPPER(COALESCE(a.audience_type, a.target_role, '')) IN ('ADMIN', 'ADMINS', 'ADMINISTRATIVE_OPERATOR', 'QD_OPERATOR', 'PAN_CHECKER', 'REMARK_OPERATOR'))
-          OR ($3 ~* '\\m(MANAGER|MANAGERS)\\M' AND UPPER(COALESCE(a.audience_type, a.target_role, '')) IN ('MANAGERS', 'MANAGER'))
-          OR ($3 ~* '\\m(TL|LEADER|TEAM LEADER)\\M' AND UPPER(COALESCE(a.audience_type, a.target_role, '')) IN ('TEAM_LEADERS', 'TL', 'TEAM_LEADER'))
-          OR ($3 ~* '\\m(TC|TELECALLER)\\M' AND UPPER(COALESCE(a.audience_type, a.target_role, '')) IN ('TELECALLERS', 'TC', 'TELECALLER'))
-        )
-      ORDER BY a.created_at DESC
-    `, [req.user.id, userRole, userDesignation]);
-
-    return success(res, rows);
+    return success(res, await announcements.listForUser(req.user));
   } catch (err) {
     next(err);
   }
@@ -624,23 +428,27 @@ const getAnnouncements = async (req, res, next) => {
 // GET /superadmin/announcements/stats
 const getAnnouncementStats = async (req, res, next) => {
   try {
-    await ensureSeedAnnouncements();
     const [counts, reach, audience, priority, top, trend] = await Promise.all([
       query(`
         SELECT 
           COUNT(*) as total,
-          COUNT(*) FILTER (WHERE LOWER(status) IN ('publish','published')) as published,
-          COUNT(*) FILTER (WHERE LOWER(status) IN ('schedule','scheduled')) as scheduled,
-          COUNT(*) FILTER (WHERE LOWER(status) IN ('draft')) as drafts,
-          COUNT(*) FILTER (WHERE LOWER(status) IN ('expired') OR (expires_at IS NOT NULL AND expires_at < NOW())) as expired
-        FROM announcements
+          COUNT(*) FILTER (WHERE status = 'PUBLISHED') as published,
+          COUNT(*) FILTER (WHERE status = 'SCHEDULED') as scheduled,
+          COUNT(*) FILTER (WHERE status = 'DRAFT') as drafts,
+          COUNT(*) FILTER (WHERE status = 'EXPIRED') as expired
+        FROM (SELECT ${CURRENT_STATUS} AS status FROM announcements a WHERE a.status <> 'DELETED') current
       `),
-      query(`SELECT COUNT(DISTINCT user_id) as total_reach FROM announcement_recipients`),
+      query(`
+        SELECT COUNT(DISTINCT ar.user_id) as total_reach
+        FROM announcement_recipients ar JOIN announcements a ON a.id = ar.announcement_id
+        WHERE a.status <> 'DELETED'
+      `),
       query(`
         SELECT 
           COALESCE(NULLIF(audience_type, ''), target_role, 'ALL_USERS') as audience,
           COUNT(*) as count
         FROM announcements
+        WHERE status <> 'DELETED'
         GROUP BY 1
       `),
       query(`
@@ -648,40 +456,27 @@ const getAnnouncementStats = async (req, res, next) => {
           UPPER(priority) as priority,
           COUNT(*) as count
         FROM announcements
+        WHERE status <> 'DELETED'
         GROUP BY 1
       `),
       query(`
         SELECT 
-          a.id, a.announcement_id, a.title, a.status, a.priority, a.created_at,
-          COALESCE(r.recipient_count, 0) as reach,
-          COALESCE(r.read_count, 0) as views,
-          COALESCE(r.ack_count, 0) as acknowledgements,
-          CASE 
-            WHEN COALESCE(r.recipient_count, 0) > 0 
-            THEN ROUND((COALESCE(r.read_count, 0)::numeric / COALESCE(r.recipient_count, 1)::numeric) * 100, 1)
-            ELSE 0 
-          END as engagement_rate
+          a.id, a.announcement_id, a.title, a.message, ${CURRENT_STATUS} AS status, a.priority, a.created_at,
+          ${ENGAGEMENT_COLUMNS}
         FROM announcements a
-        LEFT JOIN (
-          SELECT 
-            announcement_id,
-            COUNT(*) as recipient_count,
-            COUNT(read_at) as read_count,
-            COUNT(acknowledged_at) as ack_count
-          FROM announcement_recipients
-          GROUP BY announcement_id
-        ) r ON r.announcement_id = a.id
+        ${ENGAGEMENT_JOIN}
+        WHERE a.status <> 'DELETED' AND e.views > 0
         ORDER BY engagement_rate DESC, reach DESC
         LIMIT 5
       `),
       query(`
         SELECT 
-          TO_CHAR(created_at, 'YYYY-MM-DD') as date,
+          TO_CHAR(created_at AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM-DD') as date,
           COUNT(*) FILTER (WHERE LOWER(status) IN ('publish','published')) as published,
           COUNT(*) FILTER (WHERE LOWER(status) IN ('schedule','scheduled')) as scheduled,
           COUNT(*) FILTER (WHERE LOWER(status) IN ('draft')) as drafts
         FROM announcements
-        WHERE created_at >= NOW() - INTERVAL '30 days'
+        WHERE created_at >= NOW() - INTERVAL '30 days' AND status <> 'DELETED'
         GROUP BY 1
         ORDER BY 1 ASC
       `)
@@ -726,7 +521,8 @@ const getAnnouncementAnalytics = async (req, res, next) => {
 
     if (!ann) return notFound(res, 'Announcement not found');
 
-    const [aggregates, recipients, auditLogs] = await Promise.all([
+    const [totals, aggregates, recipients, auditLogs] = await Promise.all([
+      query(`SELECT ${ENGAGEMENT_COLUMNS} FROM announcements a ${ENGAGEMENT_JOIN} WHERE a.id = $1`, [ann.id]),
       query(`
         SELECT 
           COUNT(*) as total_targeted,
@@ -757,13 +553,9 @@ const getAnnouncementAnalytics = async (req, res, next) => {
     ]);
 
     const agg = aggregates.rows[0] || {};
-    const totalTargeted = parseInt(agg.total_targeted || 0);
+    const { reach: totalTargeted = 0, views: viewed = 0, acknowledgements: acknowledged = 0, engagement_rate = 0 } = totals.rows[0] || {};
     const delivered = parseInt(agg.delivered || 0);
-    const viewed = parseInt(agg.viewed || 0);
     const clicked = parseInt(agg.clicked || 0);
-    const acknowledged = parseInt(agg.acknowledged || 0);
-
-    const engagementRate = totalTargeted > 0 ? ((viewed / totalTargeted) * 100).toFixed(1) : 0;
 
     return success(res, {
       announcement: ann,
@@ -773,7 +565,7 @@ const getAnnouncementAnalytics = async (req, res, next) => {
         viewed,
         clicked,
         acknowledged,
-        engagement_rate: parseFloat(engagementRate)
+        engagement_rate
       },
       recipients: recipients.rows,
       audit_timeline: auditLogs.rows
@@ -797,8 +589,8 @@ const getAnnouncementHistoryController = async (req, res, next) => {
         l.new_value,
         l.created_at,
         COALESCE(a.title, l.new_value->>'title', l.old_value->>'title', 'Announcement Event') as announcement_title,
-        COALESCE(a.announcement_id, l.new_value->>'announcement_id', 'ANN-EVENT') as announcement_code,
-        COALESCE(a.status, l.new_value->>'status', 'PUBLISHED') as announcement_status
+        COALESCE(a.announcement_id, l.new_value->>'announcement_id', l.old_value->>'announcement_id') as announcement_code,
+        COALESCE(a.status, l.new_value->>'status') as announcement_status
       FROM announcement_audit_logs l
       LEFT JOIN announcements a ON a.id = l.announcement_id
       LEFT JOIN users u ON u.id = l.performed_by
@@ -813,445 +605,48 @@ const getAnnouncementHistoryController = async (req, res, next) => {
 };
 
 // SUPER ADMIN announcement methods
-const createAnnouncement = async (req, res, next) => {
-  const client = await getClient();
+const handle = (work) => async (req, res, next) => {
   try {
-    await client.query('BEGIN');
-
-    const { 
-      title, short_description, message, description, banner_image, 
-      audience_type, target_role, priority, delivery_channels, 
-      target_user_ids, target_team_ids, target_designations, scheduled_at, published_at, 
-      expires_at, start_date, end_date, redirect_url, status 
-    } = req.body;
-
-    if (!title || (!message && !description)) {
-      await client.query('ROLLBACK');
-      return error(res, 'Title and message/description are required', 400);
-    }
-
-    const nextSeqRes = await client.query(`SELECT nextval('announcement_seq') as seq`);
-    const annCode = `ANN-${nextSeqRes.rows[0].seq}`;
-
-    const finalMessage = message || description;
-    const finalShortDesc = short_description || (finalMessage ? finalMessage.substring(0, 150) : '');
-    const finalStatus = (status || 'PUBLISHED').toUpperCase();
-    const finalAudience = (audience_type || target_role || 'ALL_USERS').toUpperCase();
-    const finalPriority = (priority || 'MEDIUM').toUpperCase();
-    const finalChannels = JSON.stringify(delivery_channels || ['in-app']);
-
-    let finalPublishedAt = null;
-    if (finalStatus === 'PUBLISHED' || finalStatus === 'PUBLISH') {
-      finalPublishedAt = published_at ? new Date(published_at) : new Date();
-    } else if (published_at) {
-      finalPublishedAt = new Date(published_at);
-    }
-
-    const { rows: [item] } = await client.query(`
-      INSERT INTO announcements (
-        announcement_id, title, short_description, message, description, banner_image, 
-        audience_type, target_role, priority, status, delivery_channels, target_user_ids, 
-        target_team_ids, target_designations, scheduled_at, published_at, expires_at, start_date, end_date, redirect_url, created_by
-      )
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21) 
-      RETURNING *
-    `, [
-      annCode, title, finalShortDesc, finalMessage, finalMessage, banner_image || null, 
-      finalAudience, finalAudience.toLowerCase(), finalPriority, finalStatus, finalChannels, 
-      JSON.stringify(target_user_ids || []), JSON.stringify(target_team_ids || []), 
-      JSON.stringify(target_designations || []), scheduled_at || null, finalPublishedAt, expires_at || null, 
-      start_date || null, end_date || null, redirect_url || null, req.user.id
-    ]);
-
-    // Audit Log
-    await client.query(`
-      INSERT INTO announcement_audit_logs (announcement_id, action, performed_by, performed_by_name, old_value, new_value)
-      VALUES ($1, $2, $3, $4, $5, $6)
-    `, [item.id, 'Created Announcement', req.user.id, req.user.full_name || 'Super Admin', '{}', JSON.stringify(item)]);
-
-    let targetUsers = [];
-    if (finalStatus === 'PUBLISHED' || finalStatus === 'PUBLISH') {
-      targetUsers = await resolveAnnouncementTargetUsers(finalAudience, target_role, target_user_ids, target_team_ids, target_designations);
-      if (targetUsers.length > 0) {
-        const chunkSize = 500;
-        for (let i = 0; i < targetUsers.length; i += chunkSize) {
-          const chunk = targetUsers.slice(i, i + chunkSize);
-          const insertValues = [];
-          const valueTuples = [];
-          let paramIdx = 1;
-
-          for (const uid of chunk) {
-            valueTuples.push(`($${paramIdx++}, $${paramIdx++}, 'DELIVERED', NOW())`);
-            insertValues.push(item.id, uid);
-          }
-
-          await client.query(`
-            INSERT INTO announcement_recipients (announcement_id, user_id, delivery_status, delivered_at)
-            VALUES ${valueTuples.join(', ')}
-            ON CONFLICT (announcement_id, user_id) DO NOTHING
-          `, insertValues);
-        }
-
-        await client.query(`UPDATE announcements SET reach_count = $1 WHERE id = $2`, [targetUsers.length, item.id]);
-      }
-
-      await client.query(`
-        INSERT INTO announcement_audit_logs (announcement_id, action, performed_by, performed_by_name, old_value, new_value)
-        VALUES ($1, $2, $3, $4, $5, $6)
-      `, [item.id, 'Published Announcement', req.user.id, req.user.full_name || 'Super Admin', '{}', JSON.stringify({ reach: targetUsers.length })]);
-    }
-
-    await client.query('COMMIT');
-
-    if ((finalStatus === 'PUBLISHED' || finalStatus === 'PUBLISH') && targetUsers.length > 0) {
-      bulkNotify(targetUsers, title, finalShortDesc, 'info', { 
-        category: 'announcement', 
-        priority: finalPriority, 
-        announcement_id: item.id 
-      }).catch(err => console.error('Error sending bulk notifications:', err));
-      broadcastLiveUpdate({ type: 'announcement', data: item });
-    }
-
-    return success(res, item, 'Announcement created successfully');
-  } catch (err) {
-    await client.query('ROLLBACK');
-    next(err);
-  } finally {
-    client.release();
-  }
-};
-
-const updateAnnouncement = async (req, res, next) => {
-  const client = await getClient();
-  try {
-    await client.query('BEGIN');
-
-    const { id } = req.params;
-    const body = req.body || {};
-    const { 
-      title, short_description, message, description, banner_image, 
-      audience_type, target_role, priority, delivery_channels, 
-      target_user_ids, target_team_ids, target_designations, scheduled_at, published_at, 
-      expires_at, start_date, end_date, redirect_url, status 
-    } = body;
-
-    const existing = await getAnnouncementByIdOrCode(id);
-    if (!existing) {
-      await client.query('ROLLBACK');
-      return notFound(res, 'Announcement not found');
-    }
-
-    const finalStatus = status ? status.toUpperCase() : existing.status;
-    const finalAudience = audience_type || target_role || existing.audience_type;
-    const transitionToPublished = finalStatus === 'PUBLISHED' && existing.status !== 'PUBLISHED';
-
-    const updates = [];
-    const values = [];
-    let idx = 1;
-
-    const addField = (colName, val) => {
-      updates.push(`${colName} = $${idx++}`);
-      values.push(val);
-    };
-
-    if (body.hasOwnProperty('title')) addField('title', title);
-    if (body.hasOwnProperty('short_description')) addField('short_description', short_description);
-    if (body.hasOwnProperty('message') || body.hasOwnProperty('description')) {
-      const msgVal = message || description;
-      addField('message', msgVal);
-      addField('description', msgVal);
-    }
-    if (body.hasOwnProperty('banner_image')) addField('banner_image', banner_image);
-    if (body.hasOwnProperty('audience_type') || body.hasOwnProperty('target_role')) {
-      addField('audience_type', finalAudience ? finalAudience.toUpperCase() : null);
-      addField('target_role', finalAudience ? finalAudience.toLowerCase() : null);
-    }
-    if (body.hasOwnProperty('priority')) addField('priority', priority ? priority.toUpperCase() : null);
-    if (body.hasOwnProperty('status')) addField('status', finalStatus);
-    if (body.hasOwnProperty('delivery_channels')) addField('delivery_channels', delivery_channels ? JSON.stringify(delivery_channels) : null);
-    if (body.hasOwnProperty('target_user_ids')) addField('target_user_ids', target_user_ids ? JSON.stringify(target_user_ids) : null);
-    if (body.hasOwnProperty('target_team_ids')) addField('target_team_ids', target_team_ids ? JSON.stringify(target_team_ids) : null);
-    if (body.hasOwnProperty('target_designations')) addField('target_designations', target_designations ? JSON.stringify(target_designations) : null);
-    if (body.hasOwnProperty('scheduled_at')) addField('scheduled_at', scheduled_at);
-    if (body.hasOwnProperty('expires_at')) addField('expires_at', expires_at);
-    if (body.hasOwnProperty('start_date')) addField('start_date', start_date);
-    if (body.hasOwnProperty('end_date')) addField('end_date', end_date);
-    if (body.hasOwnProperty('redirect_url')) addField('redirect_url', redirect_url);
-    
-    if (body.hasOwnProperty('published_at')) {
-      addField('published_at', published_at);
-    } else if (transitionToPublished) {
-      updates.push(`published_at = NOW()`);
-    }
-
-    updates.push(`updated_at = NOW()`);
-    values.push(existing.id);
-
-    const updateQuery = `
-      UPDATE announcements SET
-        ${updates.join(',\n        ')}
-      WHERE id = $${idx} RETURNING *
-    `;
-
-    const { rows: [updated] } = await client.query(updateQuery, values);
-
-    // Audit Log
-    await client.query(`
-      INSERT INTO announcement_audit_logs (announcement_id, action, performed_by, performed_by_name, old_value, new_value)
-      VALUES ($1, $2, $3, $4, $5, $6)
-    `, [existing.id, 'Updated Announcement', req.user.id, req.user.full_name || 'Super Admin', JSON.stringify(existing), JSON.stringify(updated)]);
-
-    let targetUsers = [];
-    if (transitionToPublished) {
-      targetUsers = await resolveAnnouncementTargetUsers(
-        updated.audience_type, 
-        updated.target_role, 
-        target_user_ids || (typeof updated.target_user_ids === 'string' ? JSON.parse(updated.target_user_ids) : updated.target_user_ids), 
-        target_team_ids || (typeof updated.target_team_ids === 'string' ? JSON.parse(updated.target_team_ids) : updated.target_team_ids),
-        target_designations || (typeof updated.target_designations === 'string' ? JSON.parse(updated.target_designations) : updated.target_designations)
-      );
-
-      if (targetUsers.length > 0) {
-        const chunkSize = 500;
-        for (let i = 0; i < targetUsers.length; i += chunkSize) {
-          const chunk = targetUsers.slice(i, i + chunkSize);
-          const insertValues = [];
-          const valueTuples = [];
-          let paramIdx = 1;
-
-          for (const uid of chunk) {
-            valueTuples.push(`($${paramIdx++}, $${paramIdx++}, 'DELIVERED', NOW())`);
-            insertValues.push(existing.id, uid);
-          }
-
-          await client.query(`
-            INSERT INTO announcement_recipients (announcement_id, user_id, delivery_status, delivered_at)
-            VALUES ${valueTuples.join(', ')}
-            ON CONFLICT (announcement_id, user_id) DO NOTHING
-          `, insertValues);
-        }
-
-        await client.query(`UPDATE announcements SET reach_count = $1 WHERE id = $2`, [targetUsers.length, existing.id]);
-      }
-
-      await client.query(`
-        INSERT INTO announcement_audit_logs (announcement_id, action, performed_by, performed_by_name, old_value, new_value)
-        VALUES ($1, $2, $3, $4, $5, $6)
-      `, [existing.id, 'Published Announcement', req.user.id, req.user.full_name || 'Super Admin', '{}', JSON.stringify({ reach: targetUsers.length })]);
-    }
-
-    await client.query('COMMIT');
-
-    if (transitionToPublished && targetUsers.length > 0) {
-      bulkNotify(targetUsers, updated.title, updated.short_description || updated.message, 'info', { 
-        category: 'announcement', 
-        priority: updated.priority, 
-        announcement_id: existing.id 
-      }).catch(err => console.error('Error sending bulk notifications:', err));
-      broadcastLiveUpdate({ type: 'announcement', data: updated });
-    }
-
-    return success(res, updated, 'Announcement updated successfully');
-  } catch (err) {
-    await client.query('ROLLBACK');
-    next(err);
-  } finally {
-    client.release();
-  }
-};
-
-const publishAnnouncement = async (req, res, next) => {
-  try {
-    const { id } = req.params;
-    return updateAnnouncement({ ...req, params: { id }, body: { status: 'PUBLISHED' } }, res, next);
+    await work(req, res);
   } catch (err) {
     next(err);
   }
 };
 
-const scheduleAnnouncement = async (req, res, next) => {
-  try {
-    const { id } = req.params;
-    const { scheduled_at } = req.body;
-    return updateAnnouncement({ ...req, params: { id }, body: { status: 'SCHEDULED', scheduled_at } }, res, next);
-  } catch (err) {
-    next(err);
-  }
-};
+const createAnnouncement = handle(async (req, res) => {
+  const { announcement, userIds } = await announcements.createAnnouncement(req.user, req.body || {});
+  const done = { PUBLISHED: `Announcement sent to ${userIds.length} users`, SCHEDULED: 'Announcement scheduled', DRAFT: 'Draft saved' };
+  return success(res, announcement, done[announcement.status]);
+});
+const updateWith = (toBody, message) => handle(async (req, res) =>
+  success(res, await announcements.updateAnnouncement(req.user, req.params.id, toBody(req.body || {})), message));
 
-const cancelAnnouncement = async (req, res, next) => {
-  try {
-    const { id } = req.params;
-    return updateAnnouncement({ ...req, params: { id }, body: { status: 'CANCELLED' } }, res, next);
-  } catch (err) {
-    next(err);
-  }
-};
+const updateAnnouncement = updateWith(body => body, 'Announcement updated successfully');
+const publishAnnouncement = updateWith(() => ({ status: 'PUBLISHED' }), 'Announcement published');
+const scheduleAnnouncement = updateWith(body => ({ status: 'SCHEDULED', scheduled_at: body.scheduled_at }), 'Announcement scheduled');
+const cancelAnnouncement = updateWith(() => ({ status: 'CANCELLED' }), 'Announcement withdrawn');
 
-const deleteAnnouncement = async (req, res, next) => {
-  try {
-    const { id } = req.params;
-    const existing = await getAnnouncementByIdOrCode(id);
-    if (!existing) return notFound(res, 'Announcement not found');
+const deleteAnnouncement = handle(async (req, res) => {
+  await announcements.deleteAnnouncement(req.user, req.params.id);
+  return success(res, {}, 'Announcement deleted successfully');
+});
+const recordAnnouncementRead = handle(async (req, res) => {
+  await announcements.recordEngagement(req.user, req.params.id);
+  return success(res, {}, 'Announcement read recorded');
+});
+const recordAnnouncementAck = handle(async (req, res) => {
+  await announcements.recordEngagement(req.user, req.params.id, { acknowledge: true });
+  return success(res, {}, 'Announcement acknowledged successfully');
+});
 
-    await logAnnouncementAudit(existing.id, 'Deleted Announcement', req.user.id, req.user.full_name || 'Super Admin', existing, {});
-    await query(`DELETE FROM announcements WHERE id = $1`, [existing.id]);
-    return success(res, {}, 'Announcement deleted successfully');
-  } catch (err) {
-    next(err);
-  }
-};
-
-const recordAnnouncementRead = async (req, res, next) => {
-  try {
-    const { id } = req.params;
-    const userId = req.user.id;
-    const ann = await getAnnouncementByIdOrCode(id);
-    const annUuid = ann ? ann.id : id;
-
-    const existingRec = await query(`SELECT read_at FROM announcement_recipients WHERE announcement_id = $1 AND user_id = $2`, [annUuid, userId]);
-    const isNewRead = existingRec.rows.length === 0 || existingRec.rows[0].read_at === null;
-
-    await query(`
-      INSERT INTO announcement_recipients (announcement_id, user_id, read_at)
-      VALUES ($1, $2, NOW())
-      ON CONFLICT (announcement_id, user_id) 
-      DO UPDATE SET read_at = COALESCE(announcement_recipients.read_at, NOW())
-    `, [annUuid, userId]);
-
-    await query(`
-      INSERT INTO announcement_reads (announcement_id, user_id, read_at)
-      VALUES ($1, $2, NOW())
-      ON CONFLICT (announcement_id, user_id) DO NOTHING
-    `, [annUuid, userId]);
-
-    if (isNewRead) {
-      await query(`UPDATE announcements SET views_count = views_count + 1 WHERE id = $1`, [annUuid]);
-    }
-
-    return success(res, {}, 'Announcement read recorded');
-  } catch (err) {
-    next(err);
-  }
-};
-
-const recordAnnouncementAck = async (req, res, next) => {
-  try {
-    const { id } = req.params;
-    const userId = req.user.id;
-    const ann = await getAnnouncementByIdOrCode(id);
-    const annUuid = ann ? ann.id : id;
-
-    const existingRec = await query(`SELECT acknowledged_at FROM announcement_recipients WHERE announcement_id = $1 AND user_id = $2`, [annUuid, userId]);
-    const isNewAck = existingRec.rows.length === 0 || existingRec.rows[0].acknowledged_at === null;
-
-    await query(`
-      UPDATE announcement_recipients 
-      SET acknowledged_at = NOW(), read_at = COALESCE(read_at, NOW()) 
-      WHERE announcement_id = $1 AND user_id = $2
-    `, [annUuid, userId]);
-
-    await query(`
-      UPDATE announcement_reads 
-      SET acknowledged_at = NOW() 
-      WHERE announcement_id = $1 AND user_id = $2
-    `, [annUuid, userId]);
-
-    if (isNewAck) {
-      await query(`UPDATE announcements SET acknowledgements_count = acknowledgements_count + 1 WHERE id = $1`, [annUuid]);
-    }
-
-    return success(res, {}, 'Announcement acknowledged successfully');
-  } catch (err) {
-    next(err);
-  }
-};
-
-const broadcastNotification = async (req, res, next) => {
-  const client = await getClient();
-  try {
-    await client.query('BEGIN');
-
-    const { target_role, partner_ids, title, message, priority = 'MEDIUM', category = 'system' } = req.body;
-    if (!title || !message) {
-      await client.query('ROLLBACK');
-      return error(res, 'Title and message are required', 400);
-    }
-
-    let targetUserIds = [];
-
-    if (partner_ids && partner_ids.length > 0) {
-      const { rows } = await client.query(`SELECT user_id FROM partner_profiles WHERE id = ANY($1::uuid[])`, [partner_ids]);
-      targetUserIds = rows.map(r => r.user_id);
-    } else if (target_role && target_role !== 'all') {
-      const { rows } = await client.query(`SELECT id FROM users WHERE UPPER(role::text) = UPPER($1)`, [target_role]);
-      targetUserIds = rows.map(r => r.id);
-    } else {
-      const { rows } = await client.query(`SELECT id FROM users WHERE is_active = true`);
-      targetUserIds = rows.map(r => r.id);
-    }
-
-    const nextSeqRes = await client.query(`SELECT nextval('announcement_seq') as seq`);
-    const annCode = `ANN-BCAST-${nextSeqRes.rows[0].seq}`;
-    const finalAudience = (target_role && target_role !== 'all') ? target_role.toUpperCase() : 'ALL_USERS';
-    const finalPriority = (priority || 'MEDIUM').toUpperCase();
-
-    const { rows: [item] } = await client.query(`
-      INSERT INTO announcements (
-        announcement_id, title, short_description, message, description, 
-        audience_type, target_role, priority, status, delivery_channels, 
-        published_at, created_by, reach_count
-      )
-      VALUES ($1, $2, $3, $4, $4, $5, $6, $7, 'PUBLISHED', $8, NOW(), $9, $10)
-      RETURNING *
-    `, [
-      annCode, title, message.substring(0, 150), message, 
-      finalAudience, finalAudience.toLowerCase(), finalPriority, JSON.stringify(['in-app']), 
-      req.user?.id || null, targetUserIds.length
-    ]);
-
-    if (targetUserIds.length > 0) {
-      const chunkSize = 500;
-      for (let i = 0; i < targetUserIds.length; i += chunkSize) {
-        const chunk = targetUserIds.slice(i, i + chunkSize);
-        const insertValues = [];
-        const valueTuples = [];
-        let paramIdx = 1;
-
-        for (const uid of chunk) {
-          valueTuples.push(`($${paramIdx++}, $${paramIdx++}, 'DELIVERED', NOW())`);
-          insertValues.push(item.id, uid);
-        }
-
-        await client.query(`
-          INSERT INTO announcement_recipients (announcement_id, user_id, delivery_status, delivered_at)
-          VALUES ${valueTuples.join(', ')}
-          ON CONFLICT (announcement_id, user_id) DO NOTHING
-        `, insertValues);
-      }
-    }
-
-    await client.query(`
-      INSERT INTO announcement_audit_logs (announcement_id, action, performed_by, performed_by_name, old_value, new_value)
-      VALUES ($1, $2, $3, $4, $5, $6)
-    `, [item.id, 'Direct Broadcast Alert', req.user?.id, req.user?.full_name || 'Super Admin', '{}', JSON.stringify({ reach: targetUserIds.length })]);
-
-    await client.query('COMMIT');
-
-    if (targetUserIds.length > 0) {
-      bulkNotify(targetUserIds, title, message, 'info', { category: category || 'announcement', priority: finalPriority, announcement_id: item.id })
-        .catch(err => console.error('Error sending broadcast notifications:', err));
-    }
-    broadcastLiveUpdate({ type: 'announcement', data: item });
-
-    return success(res, item, `Successfully broadcasted to ${targetUserIds.length} users.`);
-  } catch (err) {
-    await client.query('ROLLBACK');
-    next(err);
-  } finally {
-    client.release();
-  }
-};
+// A direct alert is an announcement that is published at once
+const broadcastNotification = handle(async (req, res) => {
+  const { target_role, partner_ids, title, message, priority } = req.body || {};
+  const { announcement, userIds } = await announcements.createAnnouncement(req.user, {
+    title, message, priority, audience_type: target_role, target_team_ids: partner_ids
+  }, { codePrefix: 'ANN-BCAST-', action: 'Direct Broadcast Alert' });
+  return success(res, announcement, `Alert sent to ${userIds.length} users.`);
+});
 
 const getNotificationReports = async (req, res, next) => {
   try {
@@ -1309,7 +704,6 @@ const getAuditLogsController = async (req, res, next) => {
 };
 
 module.exports = {
-  resolveAnnouncementTargetUsers,
   handleSSEStream,
   getNotifications,
   getUnreadNotifications,

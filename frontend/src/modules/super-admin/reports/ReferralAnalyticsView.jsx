@@ -8,7 +8,6 @@ import {
 
 export default function ReferralAnalyticsView() {
   const { C } = useTheme();
-  const S = makeS(C);
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState('');
@@ -39,6 +38,13 @@ export default function ReferralAnalyticsView() {
   if (err || !data) {
     return <div style={{ padding: '20px', color: C.red }}>{err || 'No referral data available.'}</div>;
   }
+
+  return <ReferralAnalyticsContent data={data} />;
+}
+
+function ReferralAnalyticsContent({ data }) {
+  const { C } = useTheme();
+  const S = makeS(C);
 
   const {
     total_partners = 0,

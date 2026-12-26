@@ -776,7 +776,36 @@ const listPartnerCustomers = async (req, res, next) => {
 
     const queryParams = isTeamMember ? [partnerId, req.user.id] : [partnerId];
 
+    // Customers this account can see (a superset; custWhere below decides), so that only they are joined.
+    const teamIds = `SELECT id FROM partner_profiles WHERE parent_partner_id = $1 OR referred_by_id = $1 UNION SELECT child_partner_id FROM partner_team_relationships WHERE parent_partner_id = $1 OR sponsor_id = $1`;
+    const scopeSQL = isTeamMember
+      ? `scope_partners AS (SELECT $1::uuid AS id), scope_users AS (SELECT $2::uuid AS id)`
+      : `scope_partners AS (SELECT $1::uuid AS id${view === 'my' ? '' : ` UNION ${teamIds}`}),
+      scope_users AS (SELECT $1::uuid AS id UNION SELECT user_id FROM partner_profiles WHERE id IN (SELECT id FROM scope_partners))`;
+
+    // The lead of a customer is matched by id or mobile with two plain joins: one OR join compared every customer with every lead.
     const { rows } = await query(`
+      WITH ${scopeSQL},
+      scope_leads AS (
+        SELECT customer_id, mobile FROM leads WHERE partner_id IN (SELECT id FROM scope_partners) OR created_by IN (SELECT id FROM scope_users)
+      ),
+      candidates AS MATERIALIZED (
+        SELECT id, mobile FROM customers WHERE created_by IN (SELECT id FROM scope_users)
+        UNION SELECT c0.id, c0.mobile FROM applications a0 JOIN customers c0 ON c0.id = a0.customer_id
+          WHERE a0.partner_id IN (SELECT id FROM scope_partners) OR a0.submitted_by IN (SELECT id FROM scope_users)
+        UNION SELECT c0.id, c0.mobile FROM scope_leads sl JOIN customers c0 ON c0.id = sl.customer_id
+        UNION SELECT c0.id, c0.mobile FROM scope_leads sl JOIN customers c0 ON c0.mobile = sl.mobile
+      ),
+      customer_leads AS MATERIALIZED (
+        SELECT cd.id AS customer_id, l0.id AS lead_id, l0.product_id FROM candidates cd JOIN leads l0 ON l0.customer_id = cd.id
+        UNION SELECT cd.id, l0.id, l0.product_id FROM candidates cd JOIN leads l0 ON l0.mobile = cd.mobile
+      ),
+      customer_interests AS (
+        SELECT customer_id, jsonb_agg(DISTINCT name) AS names FROM (
+          SELECT a2.customer_id, p2.name FROM candidates cd JOIN applications a2 ON a2.customer_id = cd.id JOIN products p2 ON p2.id = a2.product_id
+          UNION SELECT l2.customer_id, p2.name FROM customer_leads l2 JOIN products p2 ON p2.id = l2.product_id
+        ) interests GROUP BY customer_id
+      )
       SELECT * FROM (
         SELECT
           c.id,
@@ -791,16 +820,7 @@ const listPartnerCustomers = async (req, res, next) => {
           c.monthly_income AS monthly_income,
           c.employer AS employer,
           COALESCE(NULLIF(c.pipeline_status, ''), MAX(a.status::text), MAX(l.status::text), 'new') AS pipeline_status,
-          COALESCE(
-            (
-              SELECT json_agg(DISTINCT p_name) FROM (
-                SELECT pa2.name as p_name FROM applications a2 JOIN products pa2 ON pa2.id = a2.product_id WHERE a2.customer_id = c.id
-                UNION
-                SELECT pl2.name as p_name FROM leads l2 JOIN products pl2 ON pl2.id = l2.product_id WHERE l2.customer_id = c.id OR l2.mobile = c.mobile
-              ) sub
-            ),
-            '[]'::json
-          ) AS product_interests,
+          COALESCE(ci.names::json, '[]'::json) AS product_interests,
           COALESCE(MAX(ap.first_name), MAX(lap.first_name)) AS partner_first_name,
           COALESCE(MAX(ap.last_name), MAX(lap.last_name)) AS partner_last_name,
           MIN(COALESCE(a.created_at, l.created_at, c.created_at)) AS first_application_at,
@@ -821,17 +841,20 @@ const listPartnerCustomers = async (req, res, next) => {
             ) FILTER (WHERE a.id IS NOT NULL OR l.id IS NOT NULL),
             '[]'::json
           ) AS applications
-        FROM customers c
+        FROM candidates cand
+        JOIN customers c ON c.id = cand.id
         LEFT JOIN applications a ON a.customer_id = c.id
         LEFT JOIN products pa ON pa.id = a.product_id
         LEFT JOIN banks ba ON ba.id = pa.bank_id
         LEFT JOIN partner_profiles ap ON ap.id = a.partner_id
-        LEFT JOIN leads l ON (l.customer_id = c.id OR l.mobile = c.mobile)
+        LEFT JOIN customer_interests ci ON ci.customer_id = c.id
+        LEFT JOIN customer_leads cl ON cl.customer_id = c.id
+        LEFT JOIN leads l ON l.id = cl.lead_id
         LEFT JOIN products pl ON pl.id = l.product_id
         LEFT JOIN banks bl ON bl.id = pl.bank_id
         LEFT JOIN partner_profiles lap ON lap.id = l.partner_id
         WHERE ${custWhere}
-        GROUP BY c.id
+        GROUP BY c.id, ci.names
 
         UNION ALL
 

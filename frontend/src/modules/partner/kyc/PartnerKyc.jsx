@@ -172,6 +172,7 @@ export default function PartnerKyc() {
   const isAllUploaded = hasPan && hasCheque && hasVideo;
 
   const getProgress = () => {
+    if (isApproved) return 100;
     let count = 0;
     if (hasPan) count++;
     if (hasCheque) count++;
@@ -560,7 +561,7 @@ export default function PartnerKyc() {
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', gap: '8px', flexWrap: 'wrap' }}>
               <h3 style={{ margin: 0, fontSize: isMobile ? '15px' : '16px', fontWeight: 800 }}>1. PAN Card</h3>
-              {isDocApproved('pan') ? (
+              {isApproved || isDocApproved('pan') ? (
                 <span style={{ color: '#10B981', fontWeight: 700, fontSize: '12px', background: '#ECFDF5', padding: '4px 8px', borderRadius: '6px' }}>Verified</span>
               ) : getDoc('pan') ? (
                 <span style={{ color: isDocRejected('pan') ? '#EF4444' : '#F59E0B', fontWeight: 700, fontSize: '12px', background: isDocRejected('pan') ? '#FEF2F2' : '#FFFBEB', padding: '4px 8px', borderRadius: '6px' }}>
@@ -693,7 +694,7 @@ export default function PartnerKyc() {
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', gap: '8px', flexWrap: 'wrap' }}>
               <h3 style={{ margin: 0, fontSize: isMobile ? '15px' : '16px', fontWeight: 800 }}>2. Bank Account Proof</h3>
-              {isDocApproved('cancelled_cheque') ? (
+              {isApproved || isDocApproved('cancelled_cheque') ? (
                 <span style={{ color: '#10B981', fontWeight: 700, fontSize: '12px', background: '#ECFDF5', padding: '4px 8px', borderRadius: '6px' }}>Verified</span>
               ) : getDoc('cancelled_cheque') ? (
                 <span style={{ color: isDocRejected('cancelled_cheque') ? '#EF4444' : '#F59E0B', fontWeight: 700, fontSize: '12px', background: isDocRejected('cancelled_cheque') ? '#FEF2F2' : '#FFFBEB', padding: '4px 8px', borderRadius: '6px' }}>
@@ -803,7 +804,7 @@ export default function PartnerKyc() {
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', gap: '8px', flexWrap: 'wrap' }}>
               <h3 style={{ margin: 0, fontSize: isMobile ? '15px' : '16px', fontWeight: 800 }}>3. Video Verification</h3>
-              {isVideoApproved() ? (
+              {isApproved || isVideoApproved() ? (
                 <span style={{ color: '#10B981', fontWeight: 700, fontSize: '12px', background: '#ECFDF5', padding: '4px 8px', borderRadius: '6px' }}>Verified</span>
               ) : kycData.video ? (
                 <span style={{ color: isVideoRejected() ? '#EF4444' : '#F59E0B', fontWeight: 700, fontSize: '12px', background: isVideoRejected() ? '#FEF2F2' : '#FFFBEB', padding: '4px 8px', borderRadius: '6px' }}>

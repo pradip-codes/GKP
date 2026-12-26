@@ -172,7 +172,7 @@ export default function EmployeeProfileScreen() {
                 <Icon name="person-circle" size={15} color={ACCENT} />  About Employee & Skills
               </Text>
               <Text style={{ fontSize: 13, color: colors.textMid, lineHeight: 20, marginBottom: 14 }}>
-                Dedicated {designation} specializing in financial lead generation, customer outreach, and credit product conversions under the GharKaPaisa network.
+                Dedicated {designation} specializing in financial lead generation, customer outreach, and credit product conversions under the Yohesa network.
               </Text>
               <Text style={[styles.qualLabel, { color: colors.text }]}>{i18n.t('employee_profile.qualifications_experience','QUALIFICATIONS & EXPERIENCE:')} </Text>
               <View style={styles.chipRow}>

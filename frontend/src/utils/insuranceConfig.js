@@ -49,6 +49,16 @@ export const getInsuranceTypeSlug = (row) => {
 
 export const getInsuranceTypeTitle = (slug) => INSURANCE_TYPES.find(t => t.slug === slug)?.title || 'Insurance';
 
+/** Label of an insurance application row, e.g. "Health Insurance". */
+export const getInsuranceTypeLabel = (row) => getInsuranceTypeTitle(getInsuranceTypeSlug(row));
+
+/** Type slugs an account may work on. insurance_types empty with has_insurance set = every type. */
+export const getAssignedInsuranceTypes = (account) => {
+  if (!account?.has_insurance) return [];
+  const all = INSURANCE_TYPES.map(t => t.slug);
+  return account.insurance_types ? all.filter(slug => account.insurance_types.includes(slug)) : all;
+};
+
 /** Accepts an array, a JSON array string or a comma separated string. */
 export const parseList = (value) => {
   let list = value;

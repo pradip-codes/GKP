@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useTheme, makeS } from '../../../contexts/ThemeContext';
 import {
   MdPlayCircleOutline, MdOutlineMenuBook, MdCheckCircle,
-  MdAccessTime, MdStar, MdPlayArrow
+  MdAccessTime, MdPlayArrow
 } from 'react-icons/md';
 import api from '../../../services/api';
 
@@ -130,9 +130,6 @@ export default function PartnerTraining() {
           }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: C.textMid, fontSize: '14px', fontWeight: 600 }}>
               <MdAccessTime size={18} /> {activeModule.duration}
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: C.textMid, fontSize: '14px', fontWeight: 600 }}>
-              <MdStar size={18} style={{ color: '#F59E0B' }} /> 4.8 {t('training.rating', 'Rating')}
             </div>
             {activeModule.status === 'completed' && (
               <div style={{

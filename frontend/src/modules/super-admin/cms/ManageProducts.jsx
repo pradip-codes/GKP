@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import api from "../../../services/api";
 import { useTheme, makeS } from "../../../contexts/ThemeContext";
 import { useActiveBanks } from "../../../contexts/BanksContext";
+import { getCleanImageUrl } from "../../../utils/urlHelper";
 import { 
   MdSearch, MdFilterList, MdAdd, MdModeEdit, MdDelete,
   MdStar, MdVisibility, MdAttachMoney, MdSettings, MdCheck, MdClose,

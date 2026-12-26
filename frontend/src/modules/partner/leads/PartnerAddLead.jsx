@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useAuthStore } from '../../../app/store/authStore';
 import { useTheme, makeS } from '../../../contexts/ThemeContext';
 import { useTranslation } from 'react-i18next';
 import api from '../../../services/api';
@@ -68,9 +69,11 @@ export default function PartnerAddLead() {
   const { C, isDark } = useTheme();
   const S = makeS(C);
   const { t } = useTranslation();
+  const user = useAuthStore((state) => state.user);
 
   const [products, setProducts] = useState([]);
   const [selectedProductId, setSelectedProductId] = useState('');
+  const selectedProduct = products.find(p => String(p.id) === String(selectedProductId));
   const [customerName, setCustomerName] = useState('');
   const [countryCode, setCountryCode] = useState('+91');
   const [mobile, setMobile] = useState('');
@@ -409,7 +412,8 @@ export default function PartnerAddLead() {
             window.open(appData.whatsapp_url, '_blank');
           }
         } else if (processType === 'direct_bank') {
-          const targetBankUrl = appData?.bank_url || appData?.redirect_url || directProcessUrl;
+          const targetBankUrl = appData?.bank_url || appData?.redirect_url
+            || getDirectProcessLink(selectedProduct, selectedProduct?.name, selectedProduct?.bank_code || selectedProduct?.bank_name);
           if (targetBankUrl) {
             window.open(targetBankUrl, '_blank', 'noopener,noreferrer');
           }

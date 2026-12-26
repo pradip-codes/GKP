@@ -103,44 +103,6 @@ export default function TeamMembersTab({ onSelectMember, onOpenInvite }) {
     }
   };
 
-  const handleSendInvite = async (e) => {
-    e.preventDefault();
-    if (!inviteForm.mobile && !inviteForm.email) { setInviteError('Provide mobile or email.'); return; }
-    setInviting(true); setInviteError(null);
-    try {
-      const res = await api.post('/team/invite', inviteForm);
-      if (res.data?.success) { setInviteResult(res.data.data); fetchMembers(1); }
-      else setInviteError(res.data?.message || 'Failed to send invitation');
-    } catch (err) { setInviteError(err.response?.data?.message || 'Error creating invitation'); }
-    finally { setInviting(false); }
-  };
-
-  const resetInviteModal = () => {
-    setShowInviteModal(false);
-    setInviteForm({ name: '', mobile: '', email: '' });
-    setInviteResult(null); setInviteError(null); setCopiedLink(false);
-  };
-
-  const copyLink = (text) => {
-    navigator.clipboard.writeText(text);
-    setCopiedLink(true);
-    setTimeout(() => setCopiedLink(false), 2500);
-  };
-
-  const handleNativeShare = async () => {
-    if (inviteResult?.invite_link && navigator.share) {
-      try {
-        await navigator.share({
-          title: 'Join GharKaPaisa Team',
-          text: `Hi! Join my team on GharKaPaisa using this referral link. Partner Code: ${inviteResult.partner_code}`,
-          url: inviteResult.invite_link,
-        });
-      } catch (err) { /* silent cancel */ }
-    } else if (inviteResult?.invite_link) {
-      copyLink(inviteResult.invite_link);
-    }
-  };
-
   const handleToggleMemberStatus = async (memberId, currentStatus) => {
     const isCurrentlyActive = currentStatus === 'active';
     const newStatus = isCurrentlyActive ? 'inactive' : 'active';

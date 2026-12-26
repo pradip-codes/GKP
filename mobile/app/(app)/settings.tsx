@@ -277,7 +277,7 @@ export default function SettingsScreen() {
 
         {/* App Version Info */}
         <View style={styles.infoBox}>
-          <Text style={[styles.infoTitle, { color: colors.text }]}>GharKaPaisa Mobile</Text>
+          <Text style={[styles.infoTitle, { color: colors.text }]}>Yohesa Mobile</Text>
           <Text style={[styles.infoText, { color: colors.textLight }]}>Version 2.4.0 • Enterprise Workspace</Text>
         </View>
       </ScrollView>

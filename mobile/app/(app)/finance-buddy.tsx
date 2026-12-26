@@ -70,7 +70,7 @@ export default function FinanceBuddyScreen() {
     const welcomeMsg: ChatMessage = {
       id: 'welcome_msg_01',
       sender: 'assistant',
-      text: `${greeting} Welcome to GharKaPaisa Finance Buddy (${roleName}).\n\nI am your AI assistant for credit cards, loans, payouts, and lead management. How can I assist you today?`,
+      text: `${greeting} Welcome to Yohesa Finance Buddy (${roleName}).\n\nI am your AI assistant for credit cards, loans, payouts, and lead management. How can I assist you today?`,
       timestamp: formatTime(new Date()),
       chips: initialChips,
     };

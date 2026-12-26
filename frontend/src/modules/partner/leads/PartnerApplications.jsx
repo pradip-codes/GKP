@@ -239,6 +239,7 @@ export default function PartnerApplications() {
   const [showShareModal, setShowShareModal] = useState(false);
   const [shareData, setShareData] = useState(null);
   const [generatingShare, setGeneratingShare] = useState(false);
+  const [savingShareForm, setSavingShareForm] = useState(false);
   const [shareForm, setShareForm] = useState({
     bank_application_number: '',
     vkyc_status: 'Pending',
@@ -352,7 +353,7 @@ export default function PartnerApplications() {
 
         setTimeout(() => {
           setShowEmployeeAssignModal(false);
-          fetchApplications();
+          fetchApplicationsList();
         }, 800);
       } else {
         setEmployeeAssignMsg({
@@ -966,7 +967,7 @@ export default function PartnerApplications() {
             <FileText size={20} color={accent} />
           </div>
           <div>
-            <h1 style={{ fontSize: 'clamp(15px, 2.5vw, 18px)', fontWeight: 900, color: textPrimary, margin: 0 }}>My Applications</h1>
+            <h1 style={{ fontSize: 'clamp(15px, 2.5vw, 18px)', fontWeight: 900, color: textPrimary, margin: 0 }}>{{ team: 'Team Applications', my: 'My Applications' }[searchParams.get('scope')] || 'Applications'}</h1>
           </div>
         </div>
 

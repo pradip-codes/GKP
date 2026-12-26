@@ -31,17 +31,12 @@ const purgeExpiredNotifications = async () => {
       logger.info(`[Notification Purge] Deleted ${deleted48hCount || 0} notifications older than 48 hours and ${deleted2hReadCount || 0} read notifications older than 2 hours.`);
     }
 
-    // 3. Clean up any read team/broadcast notification recipient logs older than 48 hours
+    // 3. Clean up read team notification logs older than 48 hours. Announcement recipients are kept:
+    // they decide who still sees an announcement and are its reach and engagement figures.
     try {
       await query(`
         DO $$ 
         BEGIN
-          IF EXISTS (SELECT 1 FROM pg_tables WHERE tablename = 'announcement_recipients') THEN
-            DELETE FROM announcement_recipients WHERE created_at < NOW() - INTERVAL '48 hours';
-          END IF;
-          IF EXISTS (SELECT 1 FROM pg_tables WHERE tablename = 'announcement_reads') THEN
-            DELETE FROM announcement_reads WHERE read_at < NOW() - INTERVAL '48 hours';
-          END IF;
           IF EXISTS (SELECT 1 FROM pg_tables WHERE tablename = 'team_notification_reads') THEN
             DELETE FROM team_notification_reads WHERE read_at < NOW() - INTERVAL '48 hours';
           END IF;

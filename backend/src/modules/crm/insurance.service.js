@@ -41,6 +41,13 @@ const getInsuranceTypeSlug = (product) => {
     product.product_name, product.policy_name, product.name].map(find).find(Boolean) || 'general-insurance';
 };
 
+/** The same rules in SQL for a products alias; keep in step with getInsuranceTypeSlug. */
+const typeRulesSQL = (column) => {
+  const value = `regexp_replace(regexp_replace(LOWER(COALESCE(${column}::text, '')), '[-_]+', ' ', 'g'), '\\y(long|short|mid) ?term\\y', ' ', 'g')`;
+  return `CASE ${INSURANCE_TYPE_RULES.map(([slug, pattern]) => `WHEN ${value} ~ '${pattern.source.replace(/\\b/g, '\\y')}' THEN '${slug}'`).join(' ')} END`;
+};
+const insuranceTypeSQL = (alias) => `COALESCE(${['sub_category', 'category', 'name'].map((c) => typeRulesSQL(`${alias}.${c}`)).join(', ')}, 'general-insurance')`;
+
 /** insurance_applications column that holds the type-specific form values. */
 const detailsColumnFor = (slug) => `${INSURANCE_TYPE_SLUGS.includes(slug) ? slug.split('-')[0] : 'general'}_customer_details`;
 
@@ -289,17 +296,67 @@ const isInsuranceAssignment = (row) => row?.category === 'insurance' && !row.ban
 /** users.has_insurance; req.user is read from the database on every request (syncUser). */
 const hasInsuranceFlag = (user) => user?.has_insurance === true;
 
-/** Adds the insurance assignment to the user's bank assignments when the flag is set. */
-const withInsuranceAssignment = (user, assignments) =>
-  hasInsuranceFlag(user) ? [...(assignments || []), { ...INSURANCE_ASSIGNMENT }] : (assignments || []);
+/**
+ * users.insurance_types: the types an operator with insurance access may see.
+ * @returns {string[]|null} null = every type (also accounts saved before types could be chosen)
+ */
+const getAllowedInsuranceTypes = (user) => {
+  const saved = user?.insurance_types;
+  return saved === null || saved === undefined ? null : parseList(saved).filter((t) => INSURANCE_TYPE_SLUGS.includes(t));
+};
+
+/** Condition on a products alias: the insurance policies this user's access covers. */
+const insuranceProductSQL = (user, alias = 'p') => {
+  const types = getAllowedInsuranceTypes(user);
+  const base = `LOWER(${alias}.category::text) LIKE '%insurance%'`;
+  if (!types) return base;
+  return types.length > 0 ? `(${base} AND ${insuranceTypeSQL(alias)} IN (${types.map((t) => `'${t}'`).join(', ')}))` : '1=0';
+};
+
+/** Condition on a "combined" row (with product_id when types are limited): the insurance applications this user's access covers. */
+const insuranceAccessSQL = (user) => (getAllowedInsuranceTypes(user)
+  ? `(${INSURANCE_APP_SQL} AND combined.product_id IN (SELECT ip.id FROM products ip WHERE ${insuranceProductSQL(user, 'ip')}))`
+  : INSURANCE_APP_SQL);
+
+/** Insurance access that covers the type of this product (a products row with category, sub_category and name). */
+const hasInsuranceTypeAccess = (user, product) => {
+  const types = getAllowedInsuranceTypes(user);
+  return hasInsuranceFlag(user) && (!types || types.includes(getInsuranceTypeSlug(product)));
+};
 
 /**
- * Adds every insurance application to a condition on "combined" rows (starting with AND) when the user has the flag.
+ * Insurance access in a Super Admin request.
+ * @returns {{error?: string, has?: boolean, types?: string[]|null}} has undefined: not sent; types undefined: not sent, null: every type
+ */
+const readInsuranceAccess = (body) => {
+  if (body?.has_insurance === false) return { has: false, types: null };
+  if (body?.insurance_types === undefined || body?.insurance_types === null) return { has: body?.has_insurance === true ? true : undefined };
+  const sent = parseList(body.insurance_types);
+  if (sent.some((t) => !INSURANCE_TYPE_SLUGS.includes(t))) return { error: 'Unknown insurance type' };
+  if (sent.length === 0) return body.has_insurance === true ? { error: 'Select at least one insurance type' } : { has: false, types: null };
+  return { has: true, types: sent.length === INSURANCE_TYPE_SLUGS.length ? null : sent };
+};
+
+/** Saves the result of readInsuranceAccess. @returns the stored row, or null when nothing was sent */
+const saveInsuranceAccess = async (q, userId, { has, types }) => {
+  if (has === undefined) return null;
+  const { rows: [saved] } = types === undefined
+    ? await q(`UPDATE users SET has_insurance = $1 WHERE id = $2 RETURNING has_insurance`, [has, userId])
+    : await q(`UPDATE users SET has_insurance = $1, insurance_types = $3::jsonb WHERE id = $2 RETURNING has_insurance, insurance_types`, [has, userId, types && JSON.stringify(types)]);
+  return saved || {};
+};
+
+/** Adds the insurance assignment to the user's bank assignments when the flag is set. */
+const withInsuranceAssignment = (user, assignments) =>
+  hasInsuranceFlag(user) ? [...(assignments || []), { ...INSURANCE_ASSIGNMENT, insurance_types: getAllowedInsuranceTypes(user) }] : (assignments || []);
+
+/**
+ * Adds the insurance applications of the user's access to a condition on "combined" rows (starting with AND) when the user has the flag.
  * An empty condition means "no restriction" and stays empty.
  */
 const orInsuranceSQL = (user, sql) => {
   const condition = text(sql).replace(/^AND\s+/i, '');
-  return hasInsuranceFlag(user) && condition ? ` AND ((${condition}) OR ${INSURANCE_APP_SQL})` : sql;
+  return hasInsuranceFlag(user) && condition ? ` AND ((${condition}) OR ${insuranceAccessSQL(user)})` : sql;
 };
 
 /**
@@ -323,7 +380,15 @@ const getInsuranceScope = async (q, user) => {
 /** May this user open or change this insurance application (a row of applications)? */
 const canAccessInsuranceApplication = async (q, user, app) => {
   const scope = await getInsuranceScope(q, user);
-  if (scope !== 'own') return scope === 'all';
+  if (scope === 'none') return false;
+  if (scope === 'all') {
+    if (isSuperAdminUser(user) || !hasInsuranceFlag(user) || !getAllowedInsuranceTypes(user)) return true;
+    const { rows: [product] } = await q(`
+      SELECT name, category::text AS category, sub_category FROM products
+      WHERE id::text = COALESCE(NULLIF($1, ''), (SELECT product_id::text FROM applications WHERE id::text = $2))
+    `, [text(app.product_id), text(app.id)]);
+    return hasInsuranceTypeAccess(user, product);
+  }
   if (app.submitted_by && app.submitted_by === user.id) return true;
   const { rows } = await q(`
     SELECT 1 WHERE EXISTS (SELECT 1 FROM partner_profiles WHERE user_id = $1 AND id::text = $2)
@@ -359,7 +424,7 @@ const createInsuranceAccessGuard = (q) => async (req, res, next) => {
   try {
     const id = text(req.params.id);
     if (!id || isSuperAdminUser(req.user)) return next();
-    if (!isOwnScopeUser(req.user) && hasInsuranceFlag(req.user)) return next();
+    if (!isOwnScopeUser(req.user) && hasInsuranceFlag(req.user) && !getAllowedInsuranceTypes(req.user)) return next();
     // Use indexed branches instead of `a.id IN (SELECT ... UNION ...)` which forces a full table scan.
     const { rows } = UUID_REGEX.test(id)
       ? await q(`
@@ -416,6 +481,7 @@ module.exports = {
   filterInsuranceApplications, isInsuranceProduct, getInsuranceTypeSlug, detailsColumnFor, parsePolicyTypes,
   validateProductPolicy, validateInsuranceSubmission, validateRemarkFields, isRealDate,
   createLinkedInsuranceApplication, saveRemarkFields, readRemarkDetails, orInsuranceSQL,
+  getAllowedInsuranceTypes, insuranceProductSQL, insuranceAccessSQL, hasInsuranceTypeAccess, readInsuranceAccess, saveInsuranceAccess,
   isSuperAdminUser, isOwnScopeUser, hasInsuranceFlag, isInsuranceAssignment, withInsuranceAssignment,
   getInsuranceScope, canAccessInsuranceApplication, hasInaccessibleInsuranceApplication, createInsuranceAccessGuard, ownInsuranceOnlySQL,
   maskInsuranceMobile, maskInsurancePan

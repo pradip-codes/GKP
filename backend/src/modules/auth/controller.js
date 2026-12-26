@@ -152,6 +152,7 @@ const getMe = async (req, res, next) => {
           u.full_name,
           COALESCE(NULLIF(e.department, ''), u.department) AS department, u.designation, COALESCE((to_jsonb(u)->>'has_loc_eoc')::boolean, FALSE) as has_loc_eoc,
           COALESCE((to_jsonb(u)->>'has_insurance')::boolean, FALSE) as has_insurance,
+          NULLIF(to_jsonb(u)->'insurance_types', 'null'::jsonb) as insurance_types,
           COALESCE(e.employee_id, u.employee_id) as employee_id,
           COALESCE(e.employee_id, u.employee_id) as employee_code,
           e.id as employee_uuid,
@@ -216,7 +217,8 @@ const getMe = async (req, res, next) => {
         assigned_banks: assignedBanks,
         category_assignments: categoryAssignments,
         has_loc_eoc: hasLocEoc,
-        has_insurance: user.has_insurance === true
+        has_insurance: user.has_insurance === true,
+        insurance_types: user.insurance_types || null
       };
       user.permissions = permissions;
       user.assigned_banks = assignedBanks;
@@ -747,7 +749,8 @@ const login = async (req, res, next) => {
         assigned_banks: assignedBanks,
         category_assignments: categoryAssignments,
         has_loc_eoc: hasLocEoc,
-        has_insurance: user.has_insurance === true
+        has_insurance: user.has_insurance === true,
+        insurance_types: user.insurance_types || null
       };
       user.has_loc_eoc = hasLocEoc;
       user.assigned_banks = assignedBanks;
@@ -774,6 +777,7 @@ const login = async (req, res, next) => {
         assigned_banks: assignedBanks,
         has_loc_eoc: permissions?.has_loc_eoc || false,
         has_insurance: user.has_insurance === true,
+        insurance_types: user.insurance_types || null,
         permissions: permissions,
         candidate_id: candidateOnboarding?.candidate_id || null,
         employee_status: candidateOnboarding?.employee_status || null,

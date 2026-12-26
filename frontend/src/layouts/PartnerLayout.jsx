@@ -7,6 +7,7 @@ import { useTheme } from '../contexts/ThemeContext';
 import LanguageSwitcher from '../components/LanguageSwitcher/LanguageSwitcher';
 import PartnerMobileBottomNav from '../components/PartnerMobileBottomNav';
 import Chatbot from '../components/Chatbot/Chatbot';
+import ErrorBoundary from '../components/ErrorBoundary';
 import {
   MdDashboard, MdStorefront, MdCreditCard, MdLeaderboard,
   MdPeople, MdVerifiedUser, MdAccountCircle, MdFolder,
@@ -859,7 +860,8 @@ export default function PartnerLayout() {
               overflow: isMessenger ? 'hidden' : 'visible'
             }}>
               {!isMessenger && <AnnouncementBanner />}
-              <Outlet />
+              {/* A page that fails keeps the menu usable */}
+              <ErrorBoundary key={location.pathname}><Outlet /></ErrorBoundary>
               {!isMessenger && <Chatbot />}
             </div>
           );

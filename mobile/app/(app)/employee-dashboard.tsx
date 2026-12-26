@@ -826,7 +826,7 @@ export default function EmployeeDashboardScreen() {
             <Text style={[styles.tipTitle, { color: colors.text }]}>
               {pendingTasksCount > 0 ? 'Action Required' : !isPunchedIn ? 'Daily Reminder' : 'Performance Tip'}
             </Text>
-            <Text style={[styles.tipSub, { color: colors.textMid }]}>{i18n.t('employee_dashboard.gharkapaisa_employee_portal','GharKaPaisa Employee Portal')} </Text>
+            <Text style={[styles.tipSub, { color: colors.textMid }]}>{i18n.t('employee_dashboard.gharkapaisa_employee_portal','Yohesa Employee Portal')} </Text>
           </View>
         </View>
         <Text style={[styles.tipBody, { color: colors.textMid }]}>

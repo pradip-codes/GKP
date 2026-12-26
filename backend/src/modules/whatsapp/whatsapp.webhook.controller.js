@@ -1,6 +1,7 @@
 const { query } = require('../../config/database');
 const logger = require('../../config/logger');
 const { processMetaStatusEvent } = require('./whatsapp.service');
+const { handleInboundMessage } = require('./whatsapp.compliance.service');
 
 /**
  * WhatsApp Webhook Controller
@@ -25,14 +26,6 @@ async function verifyWebhook(req, res) {
     }
 
     const configuredToken = process.env.WHATSAPP_VERIFY_TOKEN || process.env.META_WEBHOOK_VERIFY_TOKEN || settings?.webhook_verify_token || 'gharkapaisa_meta_webhook_secret_2026';
-    const tokenMatchesEnv = token === configuredToken;
-
-    logger.info('[WhatsApp Webhook DEBUG] Query received:', JSON.stringify({
-      query: req.query,
-      tokenExists: Boolean(token),
-      tokenLength: token ? token.length : 0,
-      tokenMatchesEnv
-    }));
 
     if (mode === 'subscribe' && token === configuredToken) {
       logger.info('[WhatsApp Webhook] Meta challenge verification successful.');
@@ -42,7 +35,7 @@ async function verifyWebhook(req, res) {
       return res.status(200).send(challenge);
     }
 
-    logger.warn('[WhatsApp Webhook] Verification token mismatch. Provided:', token);
+    logger.warn('[WhatsApp Webhook] Verification token mismatch.');
     return res.status(403).json({ success: false, message: 'Verification failed. Invalid token.' });
   } catch (err) {
     logger.error('[WhatsApp Webhook] Verification error:', err);
@@ -56,7 +49,6 @@ async function verifyWebhook(req, res) {
 async function handleWebhookEvent(req, res) {
   try {
     const body = req.body;
-    logger.info('[WhatsApp Webhook] Received Meta payload:', JSON.stringify(body));
 
     // Verify webhook signature for security (env first, then panel-configured app secret)
     let webhookSecret = process.env.WHATSAPP_APP_SECRET || process.env.META_APP_SECRET;
@@ -97,6 +89,9 @@ async function handleWebhookEvent(req, res) {
 
           for (const st of statuses) {
             await processMetaStatusEvent(st);
+          }
+          for (const message of value.messages || []) {
+            await handleInboundMessage(message).catch(err => logger.warn(`[WhatsApp Webhook] Reply not processed: ${err.message}`));
           }
         }
       }

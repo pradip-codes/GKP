@@ -5,6 +5,19 @@ const requireSuperAdmin = require('../../middleware/authentication/requireSuperA
 const { globalLimiter } = require('../../middleware/rate-limit/rateLimit.middleware');
 const controller = require('./whatsapp.controller');
 const webhookCtrl = require('./whatsapp.webhook.controller');
+const path = require('path');
+const multer = require('multer');
+const { SHAREABLE_EXTENSIONS } = require('./whatsapp.share.service');
+const { httpError } = require('./whatsapp.compliance.service');
+
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 10 * 1024 * 1024, files: 1 },
+  fileFilter: (req, file, cb) => {
+    if (SHAREABLE_EXTENSIONS.includes(path.extname(file.originalname).toLowerCase())) return cb(null, true);
+    return cb(httpError('Only PDF, Word, Excel, CSV, JPG and PNG files can be shared.'));
+  }
+});
 
 // Webhook rate limiter - 1000 per minute to prevent abuse while allowing legitimate webhook delivery
 const webhookLimiter = require('../../middleware/rate-limit/rateLimit.middleware').globalLimiter;
@@ -33,6 +46,9 @@ router.post('/send-designation-report', globalLimiter, controller.sendDesignatio
 router.get('/templates', controller.getTemplates);
 router.post('/templates', requireSuperAdmin, controller.createTemplate);
 router.patch('/templates/:id/status', requireSuperAdmin, controller.updateTemplateStatus);
+router.post('/templates/sync', requireSuperAdmin, globalLimiter, controller.syncMetaTemplates);
+router.post('/templates/:id/submit', requireSuperAdmin, globalLimiter, controller.submitMetaTemplate);
+router.patch('/templates/:id/meta', requireSuperAdmin, controller.linkMetaTemplate);
 
 // Auto-Fetch & Search Helpers for WhatsApp Modal
 router.get('/search/applications', controller.searchApplications);
@@ -50,6 +66,9 @@ router.get('/product-context/:productId', controller.getProductContext);
 router.get('/staff-reports/available/:staffId', controller.getAvailableStaffReports);
 router.post('/staff-reports/generate', globalLimiter, controller.generateStaffReport);
 router.post('/generate-product-info-doc', globalLimiter, controller.generateProductInfoDoc);
+router.post('/generate-application-info-doc', globalLimiter, controller.generateApplicationInfoDoc);
+router.post('/upload-attachment', globalLimiter, upload.single('file'), controller.uploadAttachment);
+router.get('/sender-info', controller.getSenderInfo);
 
 // Super Admin Settings, Policy & Webhook Diagnostics
 router.get('/settings', requireSuperAdmin, controller.getSettings);
@@ -58,6 +77,8 @@ router.get('/sender-configs', requireSuperAdmin, controller.getSenderConfigs);
 router.get('/message-policies', requireSuperAdmin, controller.getMessagePolicies);
 router.post('/message-policies', requireSuperAdmin, controller.updateMessagePolicy);
 router.get('/consents', requireSuperAdmin, controller.getConsents);
+router.post('/consents', requireSuperAdmin, controller.saveConsent);
+router.get('/connection-check', requireSuperAdmin, globalLimiter, controller.checkConnection);
 router.get('/webhook-logs', requireSuperAdmin, webhookCtrl.getWebhookLogs);
 
 module.exports = router;

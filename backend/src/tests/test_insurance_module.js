@@ -142,6 +142,22 @@ const OPERATOR = { id: 'u-op', role: 'ADMIN', designation: 'Administrative Opera
     } finally { client = null; }
   });
 
+  await test('edit form keeps the category of every bank and saves insurance access', async () => {
+    const id = '44444444-4444-4444-8444-444444444444';
+    const bankId = '66666666-6666-4666-8666-666666666666';
+    respond = (sql) => {
+      if (/FROM banks WHERE id/.test(sql)) return [{ id: bankId }];
+      return /FROM users WHERE id::text/.test(sql) ? [{ id, role: 'ADMIN', designation: 'Administrative Operator' }] : [];
+    };
+    for (const category of ['personal_loan', 'business_loan', 'loc_eoc', 'credit_card']) {
+      calls.length = 0;
+      const out = await run(superAdmin.updateAdmin, { user: SUPER, params: { id }, body: { category_assignments: [{ category, bank_id: bankId }], has_insurance: true } });
+      assert.strictEqual(out.status, 200);
+      assert.strictEqual(calls.find(c => /INSERT INTO admin_bank_assignments/.test(c.sql)).params[2], category);
+      assert.deepStrictEqual(calls.find(c => /UPDATE users SET has_insurance/.test(c.sql)).params, [true, id]);
+    }
+  });
+
   await test('applications list: insurance access adds all insurance applications; without a bank nothing else', async () => {
     const id = '55555555-5555-4555-8555-555555555555';
     const bank = { bank_id: '66666666-6666-4666-8666-666666666666', category: 'credit_card', short_code: 'SBI', name: 'SBI Card' };
@@ -171,7 +187,37 @@ const OPERATOR = { id: 'u-op', role: 'ADMIN', designation: 'Administrative Opera
     await run(insCtrl.listInsuranceApplications, { user: SUPER, query: { insurance_type_slug: 'health-insurance' } });
     const list = calls.find(c => /ia\.\*/.test(c.sql));
     checkPlaceholders(list);
-    assert.deepStrictEqual(list.params.slice(0, 3), [['h1', 'g1'], ['h1'], 'health-insurance']);
+    assert.deepStrictEqual(list.params.slice(0, 3), [['h1', 'g1'], ['h1'], ['health-insurance']]);
+
+    // An operator limited to types: the page and changes to a record stay inside them
+    const motorOnly = { ...SALES, has_insurance: true, insurance_types: ['motor-insurance'] };
+    calls.length = 0;
+    await run(insCtrl.listInsuranceApplications, { user: motorOnly, query: { insurance_type_slug: 'health-insurance' } });
+    assert.deepStrictEqual(calls.find(c => /ia\.\*/.test(c.sql)).params.slice(1, 3), [[], []]);
+    calls.length = 0;
+    const id = '11111111-1111-4111-8111-111111111111';
+    respond = (sql) => (/FROM products/.test(sql) ? policies : []);
+    assert.strictEqual((await run(insCtrl.updateInsurancePolicy, { user: motorOnly, params: { id }, body: { remarks: 'x' } })).status, 403);
+    assert.ok(!calls.some(c => /UPDATE insurance_applications/.test(c.sql)));
+  });
+
+  await test('insurance access can be limited to types', async () => {
+    const health = { ...SALES, has_insurance: true, insurance_types: ['health-insurance'] };
+    assert.deepStrictEqual([ins.getAllowedInsuranceTypes(health), ins.getAllowedInsuranceTypes({ has_insurance: true })], [['health-insurance'], null]);
+    assert.strictEqual(ins.insuranceProductSQL({ insurance_types: [] }), '1=0'); // never "every type"
+    assert.strictEqual(ins.insuranceAccessSQL({ has_insurance: true }), ins.INSURANCE_APP_SQL);
+    assert.ok(ins.insuranceAccessSQL(health).includes("IN ('health-insurance')"));
+    for (const [category, sub_category, expected] of [['insurance', 'Health Insurance', true], ['insurance', 'Motor Insurance', false]]) {
+      respond = (sql) => (/FROM products/.test(sql) ? [{ name: 'Plan', category, sub_category }] : []);
+      assert.strictEqual(await ins.canAccessInsuranceApplication(db.query, health, { id: 'a1', product_id: 'p1' }), expected);
+    }
+    respond = () => [];
+    assert.deepStrictEqual(ins.readInsuranceAccess({ has_insurance: true, insurance_types: ['motor-insurance'] }), { has: true, types: ['motor-insurance'] });
+    assert.deepStrictEqual(ins.readInsuranceAccess({ has_insurance: true, insurance_types: ins.INSURANCE_TYPE_SLUGS }), { has: true, types: null });
+    assert.deepStrictEqual(ins.readInsuranceAccess({ has_insurance: false, insurance_types: ['motor-insurance'] }), { has: false, types: null });
+    assert.deepStrictEqual(ins.readInsuranceAccess({}), { has: undefined });
+    assert.ok(ins.readInsuranceAccess({ has_insurance: true, insurance_types: [] }).error);
+    assert.ok(ins.readInsuranceAccess({ insurance_types: ["x' OR 1=1"] }).error);
   });
 
   await test('product needs at least one known policy type', () => {

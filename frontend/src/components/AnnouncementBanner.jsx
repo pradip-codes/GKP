@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import api from '../services/api';
 import { useTheme } from '../contexts/ThemeContext';
 import { MdCampaign, MdClose, MdLaunch, MdPriorityHigh } from 'react-icons/md';
@@ -14,6 +14,8 @@ export default function AnnouncementBanner() {
     }
   });
 
+  const seenIds = useRef(new Set());
+
   useEffect(() => {
     const fetchAnnouncements = async () => {
       try {
@@ -26,24 +28,40 @@ export default function AnnouncementBanner() {
       }
     };
     fetchAnnouncements();
+    // New ones appear without a reload: at once through the live stream, otherwise within a minute
+    window.addEventListener('announcement:new', fetchAnnouncements);
+    const timer = setInterval(fetchAnnouncements, 60000);
+    return () => {
+      window.removeEventListener('announcement:new', fetchAnnouncements);
+      clearInterval(timer);
+    };
   }, []);
 
   const handleDismiss = (id) => {
     const updated = [...dismissedIds, id];
     setDismissedIds(updated);
+    api.post(`/notifications/announcements/${id}/acknowledge`).catch(() => {});
     try {
       localStorage.setItem('dismissed_announcements', JSON.stringify(updated));
     } catch (e) {}
   };
 
-  const activeAnnouncements = (Array.isArray(announcements) ? announcements : []).filter(a => !dismissedIds.includes(a.id));
+  const activeAnnouncements = (Array.isArray(announcements) ? announcements : []).filter(a => !a.is_acknowledged && !dismissedIds.includes(a.id));
+
+  // Being shown counts as a view
+  useEffect(() => {
+    activeAnnouncements.filter(a => !a.is_read && !seenIds.current.has(a.id)).forEach(a => {
+      seenIds.current.add(a.id);
+      api.post(`/notifications/announcements/${a.id}/read`).catch(() => seenIds.current.delete(a.id));
+    });
+  });
 
   if (activeAnnouncements.length === 0) return null;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '16px' }}>
       {activeAnnouncements.map((ann) => {
-        const isUrgent = ann.priority === 'urgent' || ann.priority === 'high';
+        const isUrgent = ['URGENT', 'HIGH'].includes(String(ann.priority).toUpperCase());
         const bg = isUrgent
           ? (isDark ? 'rgba(220, 38, 38, 0.15)' : '#FEF2F2')
           : (isDark ? 'rgba(37, 99, 235, 0.15)' : '#EFF6FF');
@@ -88,7 +106,7 @@ export default function AnnouncementBanner() {
                       borderRadius: '4px', background: '#EF4444', color: '#FFFFFF',
                       textTransform: 'uppercase'
                     }}>
-                      Urgent Announcement
+                      {String(ann.priority).toUpperCase() === 'URGENT' ? 'Urgent' : 'Important'}
                     </span>
                   )}
                 </div>
@@ -97,9 +115,11 @@ export default function AnnouncementBanner() {
                   fontSize: '12.5px',
                   color: isDark ? '#D1D5DB' : '#374151',
                   margin: '2px 0 0 0',
-                  lineHeight: 1.4
+                  lineHeight: 1.4,
+                  whiteSpace: 'pre-line',
+                  overflowWrap: 'anywhere'
                 }}>
-                  {ann.description}
+                  {ann.message || ann.description}
                 </p>
               </div>
             </div>
@@ -140,7 +160,8 @@ export default function AnnouncementBanner() {
                   alignItems: 'center',
                   justifyContent: 'center'
                 }}
-                title="Dismiss announcement"
+                title="Got it, hide this announcement"
+                aria-label="Got it, hide this announcement"
               >
                 <MdClose size={18} />
               </button>

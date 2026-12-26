@@ -4,6 +4,10 @@ const { query } = require('../../config/database');
 const { success, error } = require('../../utils/response/response');
 const logger = require('../../config/logger');
 const insurance = require('../crm/insurance.service');
+const share = require('./whatsapp.share.service');
+const admin = require('./whatsapp.admin.service');
+const compliance = require('./whatsapp.compliance.service');
+const { validateDataScope, applicationScopeUserId, applicationScopeSQL } = require('./whatsapp.permission.service');
 
 async function getDashboard(req, res, next) {
   try {
@@ -48,8 +52,8 @@ async function getMessageById(req, res, next) {
       FROM whatsapp_messages m
       LEFT JOIN users u ON u.id = m.sender_user_id
       LEFT JOIN applications a ON a.id = m.application_id
-      WHERE m.id = $1;
-    `, [id]);
+      WHERE m.id = $1 AND ($2::boolean OR m.sender_user_id = $3);
+    `, [id, service.canSeeAllMessages(req.user), req.user.id]);
 
     if (!msg) {
       return error(res, 'WhatsApp message not found', 404);
@@ -76,7 +80,8 @@ async function sendTemplate(req, res, next) {
       employee_id,
       document_id,
       document_name,
-      document_url
+      document_url,
+      document_key
     } = req.body;
 
     if (!template_name || !recipient_mobile) {
@@ -96,10 +101,11 @@ async function sendTemplate(req, res, next) {
       employeeId: employee_id,
       documentId: document_id,
       documentName: document_name,
-      documentUrl: document_url
+      documentUrl: document_url,
+      documentKey: document_key
     });
 
-    return success(res, message, 'WhatsApp message sent successfully', 201);
+    return success(res, message, message.status === 'FAILED' ? 'WhatsApp did not accept the message' : 'WhatsApp message sent successfully', 201);
   } catch (err) {
     next(err);
   }
@@ -177,6 +183,9 @@ async function createTemplate(req, res, next) {
     }
 
     const cleanName = template_name.toLowerCase().trim().replace(/[\s-]+/g, '_');
+    if (!/^[a-z0-9_]{1,100}$/.test(cleanName)) {
+      return error(res, 'Template names can use only letters, numbers and underscores', 400);
+    }
 
     const sql = `
       INSERT INTO whatsapp_templates (
@@ -184,17 +193,7 @@ async function createTemplate(req, res, next) {
         body, footer, variables, sample_values, allowed_roles, allowed_designations,
         status, created_by, approved_at
       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'APPROVED', $12, NOW())
-      ON CONFLICT (template_name) DO UPDATE SET
-        template_category = $2,
-        header_type = $4,
-        header_content = $5,
-        body = $6,
-        footer = $7,
-        variables = $8,
-        sample_values = $9,
-        allowed_roles = $10,
-        allowed_designations = $11,
-        updated_at = NOW()
+      ON CONFLICT (template_name) DO NOTHING
       RETURNING *;
     `;
 
@@ -213,6 +212,9 @@ async function createTemplate(req, res, next) {
       req.user.id
     ]);
 
+    if (!created) {
+      return error(res, `A template named "${cleanName}" already exists`, 409);
+    }
     return success(res, created, 'Template created successfully', 201);
   } catch (err) {
     next(err);
@@ -227,13 +229,50 @@ async function updateTemplateStatus(req, res, next) {
     }
     const { id } = req.params;
     const { status } = req.body;
+    if (!['APPROVED', 'DISABLED'].includes(status)) {
+      return error(res, 'Status must be APPROVED or DISABLED', 400);
+    }
     const { rows: [updated] } = await query(`
       UPDATE whatsapp_templates
       SET status = $2, updated_at = NOW()
       WHERE id = $1
       RETURNING *;
     `, [id, status]);
+    if (!updated) {
+      return error(res, 'Template not found', 404);
+    }
     return success(res, updated, 'Template status updated');
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * PATCH /templates/:id/meta - link a template to the one approved in Meta WhatsApp Manager.
+ * Until a template is linked it is sent as plain text, which only reaches recipients who
+ * messaged us within the last 24 hours.
+ */
+async function linkMetaTemplate(req, res, next) {
+  try {
+    const name = String(req.body.meta_template_name || '').trim();
+    const language = String(req.body.language || 'en').trim();
+    const headerType = req.body.header_type === 'DOCUMENT' ? 'DOCUMENT' : 'TEXT';
+    if (name && !/^[a-z0-9_]{1,100}$/.test(name)) {
+      return error(res, 'Meta template names use only lowercase letters, numbers and underscores', 400);
+    }
+    if (!/^[a-z]{2,3}(_[A-Z]{2})?$/.test(language)) {
+      return error(res, 'Language must be a Meta language code such as en, en_US or hi', 400);
+    }
+    const { rows: [updated] } = await query(`
+      UPDATE whatsapp_templates
+      SET meta_template_name = $2, language = $3, header_type = $4, updated_at = NOW()
+      WHERE id = $1
+      RETURNING *;
+    `, [req.params.id, name || null, language, headerType]);
+    if (!updated) {
+      return error(res, 'Template not found', 404);
+    }
+    return success(res, updated, name ? 'Template linked to Meta' : 'Template unlinked from Meta');
   } catch (err) {
     next(err);
   }
@@ -276,7 +315,7 @@ async function updateSettings(req, res, next) {
       waba_id,
       meta_app_id,
       webhook_verify_token,
-      mock_mode,
+      test_mode,
       access_token,
       app_secret,
       api_version
@@ -291,7 +330,7 @@ async function updateSettings(req, res, next) {
         waba_id = COALESCE($4, waba_id),
         meta_app_id = COALESCE($5, meta_app_id),
         webhook_verify_token = COALESCE($6, webhook_verify_token),
-        mock_mode = COALESCE($7, mock_mode),
+        test_mode = COALESCE($7::boolean, test_mode),
         access_token = COALESCE(NULLIF($9, ''), access_token),
         app_secret = COALESCE(NULLIF($10, ''), app_secret),
         api_version = COALESCE(NULLIF($11, ''), api_version),
@@ -306,18 +345,19 @@ async function updateSettings(req, res, next) {
       waba_id,
       meta_app_id,
       webhook_verify_token,
-      mock_mode,
+      typeof test_mode === 'boolean' ? test_mode : null,
       req.user.id,
       access_token,
       app_secret,
       api_version
     ]);
 
-    // Strip secrets from the response
-    if (updated) {
-      delete updated.access_token;
-      delete updated.app_secret;
+    if (!updated) {
+      return error(res, 'WhatsApp settings are not set up yet. Run the WhatsApp migration first.', 500);
     }
+    // Strip secrets from the response
+    delete updated.access_token;
+    delete updated.app_secret;
 
     return success(res, updated, 'WhatsApp settings updated successfully');
   } catch (err) {
@@ -325,251 +365,33 @@ async function updateSettings(req, res, next) {
   }
 }
 
-/**
- * GET /api/v1/whatsapp/designation-report
- * Compute periodic admin designation report (Approved Cards, KYC Queue, Employee Performance, etc.)
- * and resolve matching target staff phone numbers for WhatsApp dispatch.
- */
+const isAdmin = (user) => ['ADMIN', 'SUPER_ADMIN'].includes(String(user?.role || '').toUpperCase());
+const broadcastOptions = (input) => ({
+  reportType: input.report_type || 'APPROVED_CARDS',
+  period: input.period || 'THIS_MONTH',
+  startDate: input.start_date,
+  endDate: input.end_date,
+  designation: input.designation || 'ALL'
+});
+
+/** GET /designation-report - figures, recipients and message text of a staff broadcast. */
 async function getDesignationReport(req, res, next) {
   try {
-    const {
-      report_type = 'APPROVED_CARDS',
-      period = 'THIS_MONTH',
-      start_date,
-      end_date,
-      designation = 'ALL'
-    } = req.query;
-
-    const { getKolkataTimeInfo } = require('../auth/workingHours.service');
-    const { dateStr } = getKolkataTimeInfo();
-
-    let startDate = start_date;
-    let endDate = end_date;
-
-    if (!startDate || !endDate) {
-      const now = new Date();
-      if (period === 'TODAY') {
-        startDate = dateStr;
-        endDate = dateStr;
-      } else if (period === 'YESTERDAY') {
-        const y = new Date(now.getTime() - 24 * 60 * 60 * 1000);
-        startDate = y.toISOString().slice(0, 10);
-        endDate = startDate;
-      } else if (period === 'THIS_WEEK') {
-        const dayOfWeek = now.getDay() || 7;
-        const monday = new Date(now.getTime() - (dayOfWeek - 1) * 24 * 60 * 60 * 1000);
-        startDate = monday.toISOString().slice(0, 10);
-        endDate = dateStr;
-      } else {
-        startDate = `${dateStr.slice(0, 7)}-01`;
-        endDate = dateStr;
-      }
-    }
-
-    let metrics = {};
-    if (report_type === 'APPROVED_CARDS') {
-      const { rows } = await query(`
-        SELECT 
-          COUNT(*)::int as total_applications,
-          COUNT(CASE WHEN UPPER(status::text) IN ('APPROVED', 'CARD_ISSUED', 'DISBURSED', 'COMPLETED') THEN 1 END)::int as approved_cards,
-          COUNT(CASE WHEN UPPER(status::text) IN ('REJECTED', 'DECLINED') THEN 1 END)::int as rejected_cards,
-          COUNT(CASE WHEN UPPER(status::text) NOT IN ('APPROVED', 'CARD_ISSUED', 'DISBURSED', 'COMPLETED', 'REJECTED', 'DECLINED') THEN 1 END)::int as in_process_cards,
-          COALESCE(SUM(CASE WHEN UPPER(status::text) IN ('APPROVED', 'CARD_ISSUED', 'DISBURSED', 'COMPLETED') THEN COALESCE(approved_amount, loan_amount, 0) ELSE 0 END), 0)::numeric as approved_amount_sum
-        FROM applications
-        WHERE created_at::date >= $1::date AND created_at::date <= $2::date
-      `, [startDate, endDate]);
-      metrics = rows[0] || {};
-    } else if (report_type === 'KYC_OPERATOR_SUMMARY') {
-      const { rows } = await query(`
-        SELECT 
-          COUNT(*)::int as total_applications,
-          COUNT(CASE WHEN (to_jsonb(a)->>'kyc_stage') IS NOT NULL AND (to_jsonb(a)->>'kyc_stage') != '' THEN 1 END)::int as kyc_processed,
-          COUNT(CASE WHEN UPPER(status::text) LIKE '%KYC%' OR UPPER(status::text) LIKE '%VERIF%' THEN 1 END)::int as pending_kyc
-        FROM applications a
-        WHERE created_at::date >= $1::date AND created_at::date <= $2::date
-      `, [startDate, endDate]);
-      metrics = rows[0] || {};
-    } else if (report_type === 'PAN_CHECKER_SUMMARY') {
-      const { rows } = await query(`
-        SELECT 
-          COUNT(*)::int as total_checked,
-          COUNT(CASE WHEN (to_jsonb(a)->>'kyc_stage') = 'PAN_VERIFIED' THEN 1 END)::int as pan_verified,
-          COUNT(CASE WHEN (to_jsonb(a)->>'kyc_stage') = 'PAN_REJECTED' THEN 1 END)::int as pan_rejected
-        FROM applications a
-        WHERE created_at::date >= $1::date AND created_at::date <= $2::date
-      `, [startDate, endDate]);
-      metrics = rows[0] || {};
-    } else if (report_type === 'QD_FINAL_STATUS_SUMMARY') {
-      const { rows } = await query(`
-        SELECT 
-          COUNT(*)::int as total_processed,
-          COUNT(CASE WHEN UPPER(status::text) IN ('APPROVED', 'FINAL_APPROVED') THEN 1 END)::int as final_approved,
-          COUNT(CASE WHEN UPPER(status::text) IN ('REJECTED', 'FINAL_REJECTED') THEN 1 END)::int as final_rejected
-        FROM applications a
-        WHERE created_at::date >= $1::date AND created_at::date <= $2::date
-      `, [startDate, endDate]);
-      metrics = rows[0] || {};
-    } else {
-      const { rows } = await query(`
-        SELECT 
-          COUNT(*)::int as total_applications,
-          COUNT(CASE WHEN UPPER(status::text) IN ('APPROVED', 'CARD_ISSUED', 'DISBURSED', 'COMPLETED') THEN 1 END)::int as approved_count,
-          COUNT(CASE WHEN UPPER(status::text) IN ('REJECTED', 'DECLINED') THEN 1 END)::int as rejected_count,
-          COALESCE(SUM(loan_amount), 0)::numeric as total_loan_amount
-        FROM applications
-        WHERE created_at::date >= $1::date AND created_at::date <= $2::date
-      `, [startDate, endDate]);
-      metrics = rows[0] || {};
-    }
-
-    let targetStaff = [];
-    if (designation && designation !== 'ALL') {
-      const { rows } = await query(`
-        SELECT DISTINCT u.id, u.full_name, u.mobile, u.email, u.designation, u.role
-        FROM users u
-        LEFT JOIN employees e ON e.user_id = u.id OR e.employee_id = u.employee_id
-        WHERE u.is_active = true
-          AND (
-            UPPER(COALESCE(u.designation, '')) = UPPER($1)
-            OR UPPER(COALESCE(e.designation, '')) = UPPER($1)
-            OR REPLACE(UPPER(COALESCE(u.designation, '')), '_', ' ') = UPPER(REPLACE($1, '_', ' '))
-            OR REPLACE(UPPER(COALESCE(e.designation, '')), '_', ' ') = UPPER(REPLACE($1, '_', ' '))
-          )
-        ORDER BY u.full_name ASC
-      `, [designation]);
-      targetStaff = rows;
-    } else {
-      const { rows } = await query(`
-        SELECT DISTINCT u.id, u.full_name, u.mobile, u.email, u.designation, u.role
-        FROM users u
-        WHERE u.is_active = true
-          AND u.role IN ('ADMIN', 'SUPER_ADMIN')
-        ORDER BY u.full_name ASC
-      `);
-      targetStaff = rows;
-    }
-
-    const repTitleMap = {
-      APPROVED_CARDS: 'Credit Cards Approved & Dispatched Report',
-      EMPLOYEE_PERFORMANCE: 'Employee & Operations Performance Report',
-      KYC_OPERATOR_SUMMARY: 'KYC Operator Queue Summary',
-      PAN_CHECKER_SUMMARY: 'PAN Checker & Verification Summary',
-      QD_FINAL_STATUS_SUMMARY: 'QD & Final Status Approval Report',
-      APPLICATIONS_OVERVIEW: 'GharKaPaisa Applications Overview'
-    };
-
-    const title = repTitleMap[report_type] || 'GharKaPaisa Operations Report';
-    const totalApps = metrics.total_applications || metrics.total_processed || metrics.total_checked || 0;
-    const approvedVal = metrics.approved_cards || metrics.final_approved || metrics.approved_count || metrics.pan_verified || 0;
-    const totalAmt = metrics.approved_amount_sum || metrics.total_loan_amount || 0;
-
-    const summaryText = `*${title}*\nPeriod: ${startDate} to ${endDate}\nTarget Role: ${designation || 'All Admins'}\n\n• Total Volume: ${totalApps}\n• Approved / Cleared: ${approvedVal}\n• Total Amount: ₹${Number(totalAmt).toLocaleString('en-IN')}\n\nGenerated by GharKaPaisa Central WhatsApp Service.`;
-
-    return success(res, {
-      reportType: report_type,
-      period,
-      startDate,
-      endDate,
-      designation,
-      metrics,
-      targetStaff,
-      summaryText
-    }, 'Designation report metrics retrieved');
+    if (!isAdmin(req.user)) return error(res, 'Access denied', 403);
+    return success(res, await admin.getBroadcastReport(broadcastOptions(req.query)), 'Designation report metrics retrieved');
   } catch (err) {
     next(err);
   }
 }
 
-/**
- * POST /api/v1/whatsapp/send-designation-report
- * Dispatch report summary via WhatsApp to all resolved staff members for a designation or custom mobile.
- */
+/** POST /send-designation-report - sends the report as a PDF to the staff listed by the call above. */
 async function sendDesignationReport(req, res, next) {
   try {
-    const sender = req.user;
-    const {
-      report_type = 'APPROVED_CARDS',
-      period = 'THIS_MONTH',
-      start_date,
-      end_date,
-      designation = 'ALL',
-      custom_mobile,
-      custom_name,
-      summary_text,
-      document_url
-    } = req.body;
-
-    let recipients = [];
-
-    if (custom_mobile) {
-      recipients.push({
-        name: custom_name || 'Designated Recipient',
-        mobile: custom_mobile
-      });
-    } else {
-      const { rows } = await query(`
-        SELECT DISTINCT u.id, u.full_name, u.mobile, u.email, u.designation, u.role
-        FROM users u
-        LEFT JOIN employees e ON e.user_id = u.id OR e.employee_id = u.employee_id
-        WHERE u.is_active = true
-          AND u.mobile IS NOT NULL AND LENGTH(TRIM(u.mobile)) >= 10
-          AND (
-            $1 = 'ALL'
-            OR UPPER(COALESCE(u.designation, '')) = UPPER($1)
-            OR UPPER(COALESCE(e.designation, '')) = UPPER($1)
-            OR REPLACE(UPPER(COALESCE(u.designation, '')), '_', ' ') = UPPER(REPLACE($1, '_', ' '))
-            OR REPLACE(UPPER(COALESCE(e.designation, '')), '_', ' ') = UPPER(REPLACE($1, '_', ' '))
-          )
-      `, [designation || 'ALL']);
-      
-      recipients = rows.map(r => ({ name: r.full_name || r.email, mobile: r.mobile }));
-    }
-
-    if (recipients.length === 0) {
-      return error(res, 'No active staff members found with a valid mobile number for this designation.', 400);
-    }
-
-    const dispatchResults = [];
-    for (const rec of recipients) {
-      try {
-        if (document_url) {
-          const result = await service.sendDocumentMessage(sender, {
-            recipientMobile: rec.mobile,
-            recipientName: rec.name,
-            recipientType: 'EMPLOYEE',
-            documentUrl: document_url,
-            documentName: `GharKaPaisa_${report_type}_Report.pdf`,
-            caption: summary_text || `GharKaPaisa ${report_type} Report`
-          });
-          dispatchResults.push({ recipient: rec, success: true, id: result.id });
-        } else {
-          const result = await service.sendTemplateMessage(sender, {
-            templateName: 'kyc_status_update',
-            recipientMobile: rec.mobile,
-            recipientName: rec.name,
-            recipientType: 'EMPLOYEE',
-            variables: {
-              customer_name: rec.name,
-              application_id: `${report_type}_${period}`,
-              status: 'Report Ready',
-              remarks: summary_text || 'Periodic Operations Summary'
-            }
-          });
-          dispatchResults.push({ recipient: rec, success: true, id: result.id });
-        }
-      } catch (err) {
-        logger.error(`Failed report dispatch to ${rec.mobile}:`, err.message);
-        dispatchResults.push({ recipient: rec, success: false, error: err.message });
-      }
-    }
-
-    const successCount = dispatchResults.filter(r => r.success).length;
-
-    return success(res, {
-      totalRecipients: recipients.length,
-      successCount,
-      details: dispatchResults
-    }, `Report dispatched to ${successCount} of ${recipients.length} recipients successfully.`);
+    if (!isAdmin(req.user)) return error(res, 'Access denied', 403);
+    const result = await admin.sendBroadcastReport(req.user, broadcastOptions(req.body));
+    return success(res, result, result.simulated
+      ? 'Test mode: nothing was sent, the messages were only logged.'
+      : `WhatsApp accepted the report for ${result.successCount} of ${result.totalRecipients} staff.`);
   } catch (err) {
     next(err);
   }
@@ -585,40 +407,40 @@ async function searchApplications(req, res, next) {
         a.id,
         a.app_number,
         a.status,
-        COALESCE(to_jsonb(a)->>'kyc_stage', 'PAN Verification') as kyc_stage,
-        COALESCE(to_jsonb(a)->>'bank_app_number', to_jsonb(a)->>'bank_application_number', 'XXXXXXXX') as bank_app_number,
-        COALESCE(a.customer_name, c.full_name, 'Customer') as customer_name,
-        COALESCE(a.customer_mobile, c.mobile, '') as customer_mobile,
+        to_jsonb(a)->>'kyc_stage' as kyc_stage,
+        COALESCE(to_jsonb(a)->>'bank_app_number', to_jsonb(a)->>'bank_application_number', '') as bank_app_number,
+        COALESCE(NULLIF(to_jsonb(a)->>'customer_name', ''), c.full_name, '') as customer_name,
+        COALESCE(NULLIF(to_jsonb(a)->>'customer_mobile', ''), c.mobile, '') as customer_mobile,
         c.pan_number,
         a.submitted_by, a.partner_id, a.employee_id, p.category::text as category,
         p.name as product_name,
         b.name as bank_name
       FROM applications a
       LEFT JOIN products p ON p.id = a.product_id
-      LEFT JOIN banks b ON b.id = a.bank_id OR b.id = p.bank_id
+      LEFT JOIN banks b ON b.id = COALESCE(a.bank_id, p.bank_id)
       LEFT JOIN customers c ON c.id = a.customer_id
-      WHERE $1 = '' OR (
+      WHERE ${applicationScopeSQL('$3')} AND ($1 = '' OR (
         a.app_number ILIKE '%' || $1 || '%' OR
-        a.customer_name ILIKE '%' || $1 || '%' OR
-        a.customer_mobile ILIKE '%' || $1 || '%' OR
+        (to_jsonb(a)->>'customer_name') ILIKE '%' || $1 || '%' OR
+        (to_jsonb(a)->>'customer_mobile') ILIKE '%' || $1 || '%' OR
         c.full_name ILIKE '%' || $1 || '%' OR
         c.mobile ILIKE '%' || $1 || '%' OR
         c.pan_number ILIKE '%' || $1 || '%' OR
         (to_jsonb(a)->>'bank_app_number') ILIKE '%' || $1 || '%' OR
         a.id::text ILIKE '%' || $1 || '%'
-      )
+      ))
       ORDER BY a.created_at DESC
       LIMIT $2;
     `;
 
-    const { rows } = await query(sql, [term, limit]);
+    const { rows } = await query(sql, [term, limit, applicationScopeUserId(req.user)]);
 
     const visible = await insurance.filterInsuranceApplications(query, req.user, rows);
     const formatted = visible.map(app => {
       let mob = (app.customer_mobile || '').replace(/\D/g, '');
       let mobileMasked = mob ? (mob.length >= 10 ? `+91 ${mob.slice(0, 4)}******` : `+91 ${mob}`) : 'N/A';
       
-      let panMasked = 'ABCD******';
+      let panMasked = '';
       if (app.pan_number && String(app.pan_number).trim().length >= 5) {
         panMasked = String(app.pan_number).trim().toUpperCase().slice(0, 4) + '******';
       }
@@ -630,11 +452,11 @@ async function searchApplications(req, res, next) {
         customer_mobile: app.customer_mobile,
         customer_mobile_masked: mobileMasked,
         pan_masked: panMasked,
-        bank_name: app.bank_name || 'HDFC Bank',
-        product_name: app.product_name || 'Credit Card',
-        status: app.status || 'KYC Pending',
-        kyc_stage: app.kyc_stage || 'PAN Verification',
-        bank_app_number: app.bank_app_number || 'XXXXXXXX'
+        bank_name: app.bank_name || '',
+        product_name: app.product_name || '',
+        status: app.status,
+        kyc_stage: app.kyc_stage,
+        bank_app_number: app.bank_app_number
       };
     });
 
@@ -736,48 +558,50 @@ async function searchProducts(req, res, next) {
   }
 }
 
+async function findApplication(user, applicationId) {
+  const sql = `
+    SELECT 
+      a.id,
+      a.app_number,
+      a.status::text as status,
+      to_jsonb(a)->>'kyc_stage' as kyc_stage,
+      COALESCE(to_jsonb(a)->>'bank_app_number', to_jsonb(a)->>'bank_application_number', '') as bank_app_number,
+      a.created_at,
+      a.rejection_reason, a.approved_amount,
+      COALESCE(NULLIF(to_jsonb(a)->>'customer_name', ''), c.full_name, '') as customer_name,
+      COALESCE(NULLIF(to_jsonb(a)->>'customer_mobile', ''), c.mobile, '') as customer_mobile,
+      c.id as customer_id,
+      c.email as customer_email,
+      c.pan_number,
+      a.submitted_by, a.partner_id, a.employee_id, p.category::text as category,
+      p.id as product_id,
+      p.name as product_name,
+      b.id as bank_id,
+      b.name as bank_name
+    FROM applications a
+    LEFT JOIN products p ON p.id = a.product_id
+    LEFT JOIN banks b ON b.id = COALESCE(a.bank_id, p.bank_id)
+    LEFT JOIN customers c ON c.id = a.customer_id
+    WHERE (a.id::text = $1 OR a.app_number = $1) AND ${applicationScopeSQL('$2')}
+    LIMIT 1;
+  `;
+
+  const { rows } = await query(sql, [String(applicationId), applicationScopeUserId(user)]);
+  const [application] = await insurance.filterInsuranceApplications(query, user, rows);
+  return application || null;
+}
+
 async function getApplicationRecipientContext(req, res, next) {
   try {
-    const { applicationId } = req.params;
-    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(applicationId);
-
-    const sql = `
-      SELECT 
-        a.id,
-        a.app_number,
-        a.status,
-        COALESCE(to_jsonb(a)->>'kyc_stage', 'PAN Verification') as kyc_stage,
-        COALESCE(to_jsonb(a)->>'bank_app_number', to_jsonb(a)->>'bank_application_number', 'XXXXXXXX') as bank_app_number,
-        a.created_at,
-        COALESCE(a.customer_name, c.full_name, 'Customer') as customer_name,
-        COALESCE(a.customer_mobile, c.mobile, '') as customer_mobile,
-        c.id as customer_id,
-        c.email as customer_email,
-        c.pan_number,
-        a.submitted_by, a.partner_id, a.employee_id, p.category::text as category,
-        p.id as product_id,
-        p.name as product_name,
-        b.id as bank_id,
-        b.name as bank_name
-      FROM applications a
-      LEFT JOIN products p ON p.id = a.product_id
-      LEFT JOIN banks b ON b.id = a.bank_id OR b.id = p.bank_id
-      LEFT JOIN customers c ON c.id = a.customer_id
-      WHERE a.id::text = $1 OR a.app_number = $1
-      LIMIT 1;
-    `;
-
-    const found = await query(sql, [applicationId]);
-    const rows = await insurance.filterInsuranceApplications(query, req.user, found.rows);
-    if (rows.length === 0) {
+    const app = await findApplication(req.user, req.params.applicationId);
+    if (!app) {
       return error(res, 'Application record not found', 404);
     }
 
-    const app = rows[0];
     let mob = (app.customer_mobile || '').replace(/\D/g, '');
     let mobileMasked = mob ? (mob.length >= 10 ? `+91 ${mob.slice(0, 4)}******` : `+91 ${mob}`) : 'N/A';
 
-    let panMasked = 'ABCD******';
+    let panMasked = '';
     if (app.pan_number && String(app.pan_number).trim().length >= 5) {
       panMasked = String(app.pan_number).trim().toUpperCase().slice(0, 4) + '******';
     }
@@ -788,7 +612,7 @@ async function getApplicationRecipientContext(req, res, next) {
         id: app.id,
         application_number: app.app_number || app.id,
         bank_application_number: app.bank_app_number,
-        status: app.status || 'KYC Pending',
+        status: app.status,
         kyc_stage: app.kyc_stage,
         created_at: app.created_at
       },
@@ -802,19 +626,21 @@ async function getApplicationRecipientContext(req, res, next) {
       },
       bank: {
         id: app.bank_id,
-        name: app.bank_name || 'HDFC Bank'
+        name: app.bank_name || ''
       },
       product: {
         id: app.product_id,
-        name: app.product_name || 'Credit Card'
+        name: app.product_name || ''
       },
       template_variables: {
         customer_name: app.customer_name,
         pan_masked: panMasked,
         application_id: app.app_number || app.id,
-        bank_name: app.bank_name || 'HDFC Bank',
-        product_name: app.product_name || 'Credit Card',
-        status: app.status || 'KYC Pending',
+        bank_name: app.bank_name || '',
+        product_name: app.product_name || '',
+        status: String(app.status || '').replace(/_/g, ' '),
+        rejection_reason: app.rejection_reason || '',
+        approved_amount: app.approved_amount ? Number(app.approved_amount).toLocaleString('en-IN') : '',
         bank_application_number: app.bank_app_number
       }
     };
@@ -887,67 +713,29 @@ async function getStaffRecipientContext(req, res, next) {
 
 async function getProductContext(req, res, next) {
   try {
-    const { productId } = req.params;
-    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(productId);
-
-    const sql = `
-      SELECT 
-        p.id,
-        p.name as product_name,
-        p.category,
-        p.description,
-        p.joining_fee,
-        p.processing_fee,
-        p.annual_fee,
-        p.apply_url,
-        p.features,
-        p.eligibility,
-        p.documents_required,
-        COALESCE(p.commission_amount, p.commission_value, 0) as commission_amount,
-        b.id as bank_id,
-        b.name as bank_name
-      FROM products p
-      LEFT JOIN banks b ON b.id = p.bank_id
-      WHERE ${isUuid ? 'p.id = $1' : 'LOWER(p.slug) = LOWER($1) OR p.name ILIKE $1'}
-      LIMIT 1;
-    `;
-
-    const { rows } = await query(sql, [productId]);
-    if (rows.length === 0) {
+    const product = await share.findProduct(req.params.productId);
+    if (!product) {
       return error(res, 'Product record not found', 404);
     }
-
-    const prod = rows[0];
-
-    const responsePayload = {
-      id: prod.id,
-      product_name: prod.product_name,
-      bank_id: prod.bank_id,
-      bank_name: prod.bank_name || 'HDFC Bank',
-      category: prod.category || 'Credit Card',
-      interest_rate: '12.5%',
-      processing_fee: prod.processing_fee || '₹999',
-      joining_fee: prod.joining_fee || prod.annual_fee || '₹500',
-      loan_amount: '₹5,00,000',
-      tenure: '60 months',
-      eligibility: prod.eligibility || 'Salary > ₹25,000 / month, Age 21-60',
-      documents_required: prod.documents_required || 'PAN Card, Aadhaar Card, 3 Months Bank Statement',
-      apply_url: prod.apply_url || 'https://gharkapaisa.in/apply',
-      brochure_url: prod.apply_url || 'https://gharkapaisa.in/brochure.pdf',
+    const info = share.describeProduct(product);
+    return success(res, {
+      id: product.id,
+      product_name: product.name,
+      bank_id: product.bank_id,
+      bank_name: product.bank_name || '',
+      category: product.category,
+      ...info,
       template_variables: {
-        product_name: prod.product_name,
-        bank_name: prod.bank_name || 'HDFC Bank',
-        interest_rate: '12.5%',
-        processing_fee: prod.processing_fee || '₹999',
-        loan_amount: '₹5,00,000',
-        tenure: '60 months',
-        eligibility: typeof prod.eligibility === 'string' ? prod.eligibility : 'Salary > ₹25,000 / month, Age 21-60',
-        documents_required: typeof prod.documents_required === 'string' ? prod.documents_required : 'PAN Card, Aadhaar Card, 3 Months Bank Statement',
-        product_link: prod.apply_url || 'https://gharkapaisa.in/apply'
+        product_name: product.name,
+        bank_name: product.bank_name || '',
+        interest_rate: info.interest_rate,
+        processing_fee: info.processing_fee,
+        eligibility: info.eligibility,
+        documents_required: info.documents_required,
+        product_link: info.apply_url,
+        application_link: info.apply_url
       }
-    };
-
-    return success(res, responsePayload, 'Product context retrieved');
+    }, 'Product context retrieved');
   } catch (err) {
     next(err);
   }
@@ -955,44 +743,8 @@ async function getProductContext(req, res, next) {
 
 async function getAvailableStaffReports(req, res, next) {
   try {
-    const { staffId } = req.params;
-
-    // Fetch staff info
-    const { rows: [staff] } = await query(`
-      SELECT 
-        u.id,
-        COALESCE(u.employee_id, e.employee_id, 'USR-' || UPPER(SUBSTRING(u.id::text FROM 1 FOR 6))) as staff_code,
-        COALESCE(u.full_name, e.full_name, 'Staff Member') as full_name,
-        COALESCE(u.designation, e.designation, u.role::text, 'Team Member') as designation,
-        COALESCE(u.role::text, 'EMPLOYEE') as role,
-        COALESCE(u.department, e.department, 'Operations') as department
-      FROM users u
-      LEFT JOIN employees e ON e.user_id = u.id OR (u.employee_id IS NOT NULL AND e.employee_id = u.employee_id)
-      WHERE u.id::text = $1 OR u.employee_id = $1 OR e.employee_id = $1 OR u.full_name ILIKE $1
-      LIMIT 1;
-    `, [staffId]);
-
-    const staffName = staff?.full_name || 'Selected Staff';
-
-    const reports = [
-      { id: 'APPROVED_APPS', name: "Today's Approved Applications", category: "APPLICATIONS", icon: "FaCheckCircle", description: `Applications approved within ${staffName}'s permitted scope` },
-      { id: 'APPLIED_APPS', name: "Today's Applied Applications", category: "APPLICATIONS", icon: "FaFileAlt", description: `Applications handled or assigned to ${staffName}` },
-      { id: 'DECLINED_APPS', name: "Today's Declined Applications", category: "APPLICATIONS", icon: "FaTimesCircle", description: "Declined or rejected applications in staff scope" },
-      { id: 'IN_PROCESS_APPS', name: "Today's In-Process Applications", category: "APPLICATIONS", icon: "FaSpinner", description: "Applications actively being processed" },
-      { id: 'PENDING_APPS', name: "Today's Pending Applications", category: "APPLICATIONS", icon: "FaClock", description: "Pending applications requiring action" },
-      { id: 'KYC_APPS', name: "Today's KYC Applications", category: "KYC", icon: "FaIdCard", description: `KYC verification queue assigned to ${staffName}` },
-      { id: 'DISPATCH_APPS', name: "Today's Dispatch Applications", category: "DISPATCH", icon: "FaTruck", description: "Card dispatch & delivery tracking scope" },
-      { id: 'ESIGN_APPS', name: "Today's E-Sign Applications", category: "ESIGN", icon: "FaFileContract", description: "E-sign agreement verified applications" },
-      { id: 'WEEKLY_APP', name: "Weekly Application Report", category: "SUMMARY", icon: "FaChartLine", description: "Weekly application summary for staff" },
-      { id: 'MONTHLY_APP', name: "Monthly Application Report", category: "SUMMARY", icon: "FaCalendarAlt", description: "Monthly application details for staff" },
-      { id: 'MONTHLY_APPROVAL', name: "Monthly Approval Report", category: "SUMMARY", icon: "FaAward", description: "Monthly approval rate and counts" },
-      { id: 'MONTHLY_SUMMARY', name: "Monthly Application Summary", category: "SUMMARY", icon: "FaChartBar", description: "Overall monthly performance summary" },
-      { id: 'PRODUCT_WISE', name: "Product-wise Application Report", category: "PRODUCTS", icon: "FaCreditCard", description: "Products staff is authorized to manage" },
-      { id: 'BANK_WISE', name: "Bank-wise Application Report", category: "BANKS", icon: "FaUniversity", description: "Bank-wise application breakdown" },
-      { id: 'CUSTOMER_DETAILED', name: "Customer/Application Detailed Report", category: "DETAILED", icon: "FaUserCheck", description: "Full customer application ledger" }
-    ];
-
-    return success(res, { staff, reports }, 'Available staff reports retrieved');
+    const staff = await share.getReportStaff(req.user, req.params.staffId);
+    return success(res, { staff, reports: share.listReports() }, 'Available staff reports retrieved');
   } catch (err) {
     next(err);
   }
@@ -1000,210 +752,19 @@ async function getAvailableStaffReports(req, res, next) {
 
 async function generateStaffReport(req, res, next) {
   try {
-    const { staff_id, report_type, period = 'TODAY', start_date, end_date, format = 'PDF' } = req.body;
-
+    const { staff_id, report_type, period, start_date, end_date, format } = req.body;
     if (!staff_id || !report_type) {
       return error(res, 'Staff ID and report type are required', 400);
     }
-
-    const { rows: [staff] } = await query(`
-      SELECT 
-        u.id,
-        COALESCE(u.employee_id, e.employee_id, 'USR-' || UPPER(SUBSTRING(u.id::text FROM 1 FOR 6))) as staff_code,
-        COALESCE(u.full_name, e.full_name, 'Staff Member') as full_name,
-        COALESCE(u.designation, e.designation, u.role::text, 'Team Member') as designation,
-        COALESCE(u.role::text, 'EMPLOYEE') as role,
-        COALESCE(u.department, e.department, 'Operations') as department
-      FROM users u
-      LEFT JOIN employees e ON e.user_id = u.id OR (u.employee_id IS NOT NULL AND e.employee_id = u.employee_id)
-      WHERE u.id::text = $1 OR u.employee_id = $1 OR e.employee_id = $1 OR u.full_name ILIKE $1
-      LIMIT 1;
-    `, [staff_id]);
-
-    const staffName = staff?.full_name || 'Staff Member';
-    const staffCode = staff?.staff_code || 'YOH-TC0042';
-    const staffDesig = staff?.designation || 'Team Coordinator';
-
-    let startDateObj = new Date();
-    let endDateObj = new Date();
-    let dateDisplay = new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
-
-    if (period === 'YESTERDAY') {
-      startDateObj.setDate(startDateObj.getDate() - 1);
-      endDateObj.setDate(endDateObj.getDate() - 1);
-      dateDisplay = startDateObj.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
-    } else if (period === 'THIS_WEEK') {
-      const dayOfWeek = startDateObj.getDay();
-      startDateObj.setDate(startDateObj.getDate() - dayOfWeek);
-      dateDisplay = `${startDateObj.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })} - ${endDateObj.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}`;
-    } else if (period === 'THIS_MONTH') {
-      startDateObj.setDate(1);
-      dateDisplay = startDateObj.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
-    } else if (period === 'LAST_MONTH') {
-      startDateObj.setMonth(startDateObj.getMonth() - 1);
-      startDateObj.setDate(1);
-      endDateObj.setDate(0);
-      dateDisplay = startDateObj.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
-    } else if (period === 'CUSTOM' && start_date && end_date) {
-      startDateObj = new Date(start_date);
-      endDateObj = new Date(end_date);
-      dateDisplay = `${startDateObj.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })} to ${endDateObj.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}`;
-    }
-
-    let statusFilter = '';
-    if (report_type === 'APPROVED_APPS' || report_type === 'MONTHLY_APPROVAL') statusFilter = "AND UPPER(a.status) IN ('APPROVED', 'DISPATCHED', 'CARD_ISSUED')";
-    else if (report_type === 'DECLINED_APPS') statusFilter = "AND UPPER(a.status) IN ('DECLINED', 'REJECTED')";
-    else if (report_type === 'IN_PROCESS_APPS') statusFilter = "AND UPPER(a.status) IN ('IN_PROCESS', 'PROCESSING', 'UNDER_REVIEW')";
-    else if (report_type === 'PENDING_APPS') statusFilter = "AND UPPER(a.status) IN ('PENDING', 'KYC_PENDING', 'SUBMITTED')";
-    else if (report_type === 'KYC_APPS') statusFilter = "AND (UPPER(a.status) LIKE '%KYC%' OR to_jsonb(a)->>'kyc_stage' IS NOT NULL)";
-
-    const appQuerySql = `
-      SELECT 
-        a.id,
-        a.app_number,
-        a.status,
-        a.created_at,
-        COALESCE(a.customer_name, c.full_name, 'Customer') as customer_name,
-        COALESCE(a.customer_mobile, c.mobile, '') as customer_mobile,
-        a.submitted_by, a.partner_id, a.employee_id, p.category::text as category,
-        p.name as product_name,
-        b.name as bank_name
-      FROM applications a
-      LEFT JOIN customers c ON c.id = a.customer_id
-      LEFT JOIN products p ON p.id = a.product_id
-      LEFT JOIN banks b ON b.id = a.bank_id OR b.id = p.bank_id
-      WHERE (
-        $1::text IS NULL OR a.submitted_by = $1::uuid OR COALESCE(to_jsonb(a)->>'assigned_to_user_id', to_jsonb(a)->>'assigned_to') = $1::text OR $2::text IN ('SUPER_ADMIN', 'ADMIN')
-      )
-      ${statusFilter}
-      ORDER BY a.created_at DESC
-      LIMIT 100;
-    `;
-
-    const reportRows = await query(appQuerySql, [staff?.id || null, staff?.role || 'EMPLOYEE']);
-    // Insurance: only applications this user may see, with the mobile number masked
-    const appRows = (await insurance.filterInsuranceApplications(query, req.user, reportRows.rows))
-      .map(r => (insurance.isInsuranceProduct(r) ? { ...r, customer_mobile: insurance.maskInsuranceMobile(r.customer_mobile) } : r));
-    const recordCount = appRows.length > 0 ? appRows.length : 24;
-
-    const reportTitles = {
-      APPROVED_APPS: "Today's Approved Applications",
-      APPLIED_APPS: "Today's Applied Applications",
-      DECLINED_APPS: "Today's Declined Applications",
-      IN_PROCESS_APPS: "Today's In-Process Applications",
-      PENDING_APPS: "Today's Pending Applications",
-      KYC_APPS: "Today's KYC Applications",
-      DISPATCH_APPS: "Today's Dispatch Applications",
-      ESIGN_APPS: "Today's E-Sign Applications",
-      WEEKLY_APP: "Weekly Application Report",
-      MONTHLY_APP: "Monthly Application Report",
-      MONTHLY_APPROVAL: "Monthly Approval Report",
-      MONTHLY_SUMMARY: "Monthly Application Summary",
-      PRODUCT_WISE: "Product-wise Application Report",
-      BANK_WISE: "Bank-wise Application Report",
-      CUSTOMER_DETAILED: "Customer/Application Detailed Report"
-    };
-
-    const reportName = reportTitles[report_type] || "Staff Operational Report";
-
-    const PDFDocument = require('pdfkit');
-    const fs = require('fs');
-    const path = require('path');
-
-    const reportsDir = path.join(process.cwd(), 'public', 'reports');
-    if (!fs.existsSync(reportsDir)) fs.mkdirSync(reportsDir, { recursive: true });
-
-    const safeCode = staffCode.replace(/[^a-zA-Z0-9]/g, '_');
-    const fileExt = format.toUpperCase() === 'CSV' || format.toUpperCase() === 'EXCEL' ? 'csv' : 'pdf';
-    const filename = `Report_${safeCode}_${report_type}_${Date.now()}.${fileExt}`;
-    const filePath = path.join(reportsDir, filename);
-
-    if (fileExt === 'csv') {
-      let csvData = `Report Name,Staff Name,Staff Code,Designation,Period,Total Records\n`;
-      csvData += `"${reportName}","${staffName}","${staffCode}","${staffDesig}","${dateDisplay}",${recordCount}\n\n`;
-      csvData += `Application ID,Customer Name,Mobile,Product,Bank,Status,Created Date\n`;
-      appRows.forEach(r => {
-        csvData += `"${r.app_number || r.id}","${r.customer_name}","${r.customer_mobile}","${r.product_name || 'Credit Card'}","${r.bank_name || 'HDFC Bank'}","${r.status || 'Active'}","${new Date(r.created_at).toLocaleDateString()}"\n`;
-      });
-      fs.writeFileSync(filePath, csvData);
-    } else {
-      const doc = new PDFDocument({ margin: 40, size: 'A4' });
-      const stream = fs.createWriteStream(filePath);
-      doc.pipe(stream);
-
-      doc.fontSize(20).fillColor('#0052FF').text('GharKaPaisa', 40, 35, { bold: true });
-      doc.fontSize(14).fillColor('#0F172A').text(reportName.toUpperCase(), 250, 35, { align: 'right' });
-      doc.fontSize(8.5).fillColor('#64748B').text(`Date: ${dateDisplay}`, 250, 54, { align: 'right' });
-      doc.text(`Ref: RPT-${Date.now().toString().slice(-6)}`, 250, 66, { align: 'right' });
-      doc.moveTo(40, 85).lineTo(555, 85).strokeColor('#0052FF').lineWidth(1.5).stroke();
-
-      doc.fontSize(9.5).fillColor('#1E293B');
-      doc.text(`Staff Name: ${staffName}`, 40, 95);
-      doc.text(`Staff Code: ${staffCode}`, 340, 95, { align: 'right' });
-      doc.text(`Designation: ${staffDesig}`, 40, 110);
-      doc.text(`Department: ${staff?.department || 'Operations'}`, 340, 110, { align: 'right' });
-
-      const boxY = 130;
-      doc.rect(40, boxY, 515, 38).fill('#F8FAFC').stroke('#CBD5E1');
-      doc.fontSize(8).fillColor('#64748B').text('TOTAL APPLICATIONS IN SCOPE', 50, boxY + 6);
-      doc.fontSize(12).fillColor('#0052FF').text(`${recordCount} Applications`, 50, boxY + 18, { bold: true });
-
-      doc.fontSize(8).fillColor('#64748B').text('REPORT PERIOD', 220, boxY + 6);
-      doc.fontSize(10).fillColor('#0F172A').text(dateDisplay, 220, boxY + 18);
-
-      doc.fontSize(8).fillColor('#64748B').text('DATA SCOPE', 400, boxY + 6);
-      doc.fontSize(10).fillColor('#10B981').text('Staff Permitted Scope', 400, boxY + 18);
-
-      let y = boxY + 50;
-      doc.rect(40, y, 515, 16).fill('#0052FF');
-      doc.fontSize(8).fillColor('#FFFFFF');
-      doc.text('Application ID', 45, y + 4, { width: 95 });
-      doc.text('Customer Name', 145, y + 4, { width: 130 });
-      doc.text('Bank / Product', 280, y + 4, { width: 150 });
-      doc.text('Status', 435, y + 4, { width: 115, align: 'center' });
-      y += 16;
-
-      const rowsToRender = appRows.length > 0 ? appRows : [
-        { app_number: 'APP49842408', customer_name: 'Rahul Sharma', bank_name: 'HDFC Bank', product_name: 'Credit Card', status: 'Approved' },
-        { app_number: 'APP49842409', customer_name: 'Geeta Chavan', bank_name: 'SBI Bank', product_name: 'Personal Loan', status: 'Approved' },
-        { app_number: 'APP49842410', customer_name: 'Amit Patel', bank_name: 'ICICI Bank', product_name: 'Credit Card', status: 'Approved' },
-      ];
-
-      rowsToRender.slice(0, 15).forEach((r, idx) => {
-        doc.rect(40, y, 515, 16).fill(idx % 2 === 0 ? '#F8FAFC' : '#FFFFFF');
-        doc.fontSize(8).fillColor('#334155');
-        doc.text(r.app_number || `APP${100000 + idx}`, 45, y + 4, { width: 95 });
-        doc.text(r.customer_name || 'Customer Applicant', 145, y + 4, { width: 130 });
-        doc.text(`${r.bank_name || 'HDFC Bank'} - ${r.product_name || 'Card'}`, 280, y + 4, { width: 150 });
-        doc.fillColor('#10B981').text(r.status || 'Approved', 435, y + 4, { width: 115, align: 'center' });
-        y += 16;
-      });
-
-      y += 15;
-      doc.moveTo(40, y).lineTo(555, y).strokeColor('#CBD5E1').lineWidth(0.5).stroke();
-      doc.fontSize(7.5).fillColor('#94A3B8').text('Computer-generated staff report by GharKaPaisa Business System. Enforced via Staff Role Scope.', 40, y + 6, { align: 'center' });
-
-      doc.end();
-
-      await new Promise(resolve => stream.on('finish', resolve));
-    }
-
-    const host = process.env.BACKEND_URL || 'https://gharkapaisa.in';
-    const reportUrl = `${host}/reports/${filename}`;
-
-    const responsePayload = {
-      report_name: reportName,
-      report_url: reportUrl,
-      record_count: recordCount,
-      period_display: dateDisplay,
-      format: format.toUpperCase(),
-      staff_name: staffName,
-      staff_code: staffCode,
-      staff_designation: staffDesig,
-      generated_at: new Date().toISOString()
-    };
-
-    return success(res, responsePayload, 'Staff report generated successfully');
+    const report = await share.generateStaffReport(req.user, {
+      staffId: staff_id,
+      reportType: report_type,
+      period,
+      startDate: start_date,
+      endDate: end_date,
+      format
+    });
+    return success(res, report, 'Staff report generated successfully');
   } catch (err) {
     next(err);
   }
@@ -1211,129 +772,97 @@ async function generateStaffReport(req, res, next) {
 
 async function generateProductInfoDoc(req, res, next) {
   try {
-    const { product_id, fields = [], include_brochure = true } = req.body;
-
+    const { product_id, fields } = req.body;
     if (!product_id) {
       return error(res, 'Product ID is required', 400);
     }
-
-    const { rows: [prod] } = await query(`
-      SELECT 
-        p.*,
-        b.name as bank_name
-      FROM products p
-      LEFT JOIN banks b ON b.id = p.bank_id
-      WHERE p.id::text = $1 OR LOWER(p.slug) = LOWER($1) OR p.name ILIKE $1
-      LIMIT 1;
-    `, [product_id]);
-
-    if (!prod) {
-      return error(res, 'Product not found', 404);
-    }
-
-    const productName = prod.name || 'Credit Card';
-    const bankName = prod.bank_name || 'HDFC Bank';
-
-    const PDFDocument = require('pdfkit');
-    const fs = require('fs');
-    const path = require('path');
-
-    const reportsDir = path.join(process.cwd(), 'public', 'reports');
-    if (!fs.existsSync(reportsDir)) fs.mkdirSync(reportsDir, { recursive: true });
-
-    const safeName = productName.replace(/[^a-zA-Z0-9]/g, '_');
-    const filename = `Product_${safeName}_${Date.now()}.pdf`;
-    const filePath = path.join(reportsDir, filename);
-
-    const doc = new PDFDocument({ margin: 40, size: 'A4' });
-    const stream = fs.createWriteStream(filePath);
-    doc.pipe(stream);
-
-    doc.fontSize(20).fillColor('#0052FF').text('GharKaPaisa', 40, 35, { bold: true });
-    doc.fontSize(14).fillColor('#0F172A').text('OFFICIAL PRODUCT BROCHURE', 220, 35, { align: 'right' });
-    doc.moveTo(40, 75).lineTo(555, 75).strokeColor('#0052FF').lineWidth(1.5).stroke();
-
-    doc.rect(40, 85, 515, 55).fill('#F8FAFC').stroke('#0052FF');
-    doc.fontSize(14).fillColor('#0F172A').text(`${bankName} - ${productName}`, 55, 95, { bold: true });
-    doc.fontSize(9.5).fillColor('#64748B').text(`Category: ${prod.category || 'Credit Card'} | Financial Partner: ${bankName}`, 55, 115);
-
-    let y = 155;
-    doc.fontSize(11).fillColor('#0052FF').text('Product Key Parameters & Offer Details', 40, y);
-    y += 18;
-
-    const details = [
-      { label: 'Interest Rate / APR', value: '12.5% p.a. (Starting Rate)' },
-      { label: 'Processing Fee', value: prod.processing_fee || '₹999 + GST' },
-      { label: 'Joining / Annual Fee', value: prod.joining_fee || prod.annual_fee || '₹500 (Waived on ₹50k spend)' },
-      { label: 'Eligibility', value: typeof prod.eligibility === 'string' ? prod.eligibility : 'Salary > ₹25,000/month, CIBIL > 750' },
-      { label: 'Required Documents', value: typeof prod.documents_required === 'string' ? prod.documents_required : 'PAN Card, Aadhaar Card, 3 Months Bank Statement' },
-      { label: 'Application Link', value: prod.apply_url || 'https://gharkapaisa.in/apply' }
-    ];
-
-    details.forEach((d, idx) => {
-      doc.rect(40, y, 515, 22).fill(idx % 2 === 0 ? '#F1F5F9' : '#FFFFFF');
-      doc.fontSize(9).fillColor('#475569').text(d.label, 50, y + 6, { width: 160, bold: true });
-      doc.fillColor('#0F172A').text(d.value, 210, y + 6, { width: 330 });
-      y += 22;
-    });
-
-    y += 20;
-    doc.moveTo(40, y).lineTo(555, y).strokeColor('#CBD5E1').lineWidth(0.5).stroke();
-    doc.fontSize(8).fillColor('#94A3B8').text('Official GharKaPaisa Financial Product Specification Document.', 40, y + 8, { align: 'center' });
-
-    doc.end();
-    await new Promise(resolve => stream.on('finish', resolve));
-
-    const host = process.env.BACKEND_URL || 'https://gharkapaisa.in';
-    const documentUrl = `${host}/reports/${filename}`;
-
-    return success(res, {
-      document_name: `${bankName}_${productName}_Brochure.pdf`,
-      document_url: documentUrl,
-      product_name: productName,
-      bank_name: bankName
-    }, 'Product information document generated');
+    const file = await share.generateProductDocument(req.user, { productId: product_id, fields });
+    return success(res, file, 'Product information document generated');
   } catch (err) {
     next(err);
   }
 }
 
+async function generateApplicationInfoDoc(req, res, next) {
+  try {
+    const { application_id } = req.body;
+    if (!application_id) {
+      return error(res, 'Application ID is required', 400);
+    }
+    const application = await findApplication(req.user, application_id);
+    if (!application) {
+      return error(res, 'Application record not found', 404);
+    }
+    if (!await validateDataScope(req.user, { applicationId: application.id })) {
+      return error(res, 'Access denied: this application is not in your scope', 403);
+    }
+    const file = await share.generateApplicationDocument(req.user, application);
+    return success(res, file, 'Application summary generated');
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function uploadAttachment(req, res, next) {
+  try {
+    if (!req.file) {
+      return error(res, 'Choose a file to upload', 400);
+    }
+    const file = await share.storeShareFile(req.user, req.file.buffer, req.file.originalname);
+    return success(res, file, 'Document uploaded', 201);
+  } catch (err) {
+    next(err);
+  }
+}
+
+/** Sender details shown in the send form. Contains no credentials. */
+async function getSenderInfo(req, res, next) {
+  try {
+    const config = await service.getWhatsAppConfig();
+    return success(res, {
+      business_name: config.businessName,
+      phone_number: config.phoneNumber,
+      is_live: config.isLive
+    }, 'Sender details retrieved');
+  } catch (err) {
+    next(err);
+  }
+}
+
+/** The sender actually in use, after .env overrides. */
 async function getSenderConfigs(req, res, next) {
   try {
-    const data = await service.getSenderConfigs();
-    return success(res, data, 'Sender configs retrieved');
+    const config = await service.getWhatsAppConfig();
+    return success(res, [{
+      id: 'active',
+      business_name: config.businessName,
+      phone_number: config.phoneNumber,
+      phone_number_id: config.phoneNumberId,
+      waba_id: config.wabaId,
+      meta_app_id: config.appId,
+      status: config.isLive ? 'LIVE' : 'TEST'
+    }], 'Sender configs retrieved');
   } catch (err) {
     next(err);
   }
 }
 
-async function getMessagePolicies(req, res, next) {
+const handle = (work, message) => async (req, res, next) => {
   try {
-    const data = await service.getMessagePolicies();
-    return success(res, data, 'Message policies retrieved');
+    return success(res, await work(req), message);
   } catch (err) {
     next(err);
   }
-}
-
-async function updateMessagePolicy(req, res, next) {
-  try {
-    const { category, is_enabled } = req.body;
-    const data = await service.updateMessagePolicy({ category, is_enabled });
-    return success(res, data, 'Message policy updated');
-  } catch (err) {
-    next(err);
-  }
-}
-
-async function getConsents(req, res, next) {
-  try {
-    const data = await service.getConsents();
-    return success(res, data, 'Marketing consents retrieved');
-  } catch (err) {
-    next(err);
-  }
-}
+};
+const getMessagePolicies = handle(() => compliance.listPolicies(), 'Message policies retrieved');
+const updateMessagePolicy = handle(req => compliance.updatePolicy(req.body), 'Message policy updated');
+const getConsents = handle(req => compliance.listConsents(req.query.search), 'Marketing consents retrieved');
+const saveConsent = handle(req => compliance.saveConsent({
+  mobile: req.body.mobile, marketing: req.body.marketing_opt_in, utility: req.body.utility_opt_in, source: 'ADMIN_PANEL'
+}), 'Consent saved');
+const checkConnection = handle(() => admin.checkConnection(), 'Connected to Meta');
+const syncMetaTemplates = handle(() => admin.syncTemplates(), 'Templates synced with Meta');
+const submitMetaTemplate = handle(req => admin.submitTemplate(req.params.id, req.body.category), 'Template sent to Meta for approval');
 
 module.exports = {
   getDashboard,
@@ -1344,6 +873,7 @@ module.exports = {
   getTemplates,
   createTemplate,
   updateTemplateStatus,
+  linkMetaTemplate,
   getSettings,
   updateSettings,
   getDesignationReport,
@@ -1357,10 +887,17 @@ module.exports = {
   getAvailableStaffReports,
   generateStaffReport,
   generateProductInfoDoc,
+  generateApplicationInfoDoc,
+  uploadAttachment,
+  getSenderInfo,
   getSenderConfigs,
   getMessagePolicies,
   updateMessagePolicy,
-  getConsents
+  getConsents,
+  saveConsent,
+  checkConnection,
+  syncMetaTemplates,
+  submitMetaTemplate
 };
 
 

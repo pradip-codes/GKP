@@ -88,6 +88,21 @@ function canDesignationSendCategory(designation, role, category) {
 }
 
 /**
+ * SQL condition for the applications (alias "a") a user may use in WhatsApp. Admins may use all;
+ * everyone else only their own: submitted by them, under their own partner or employee profile, or
+ * assigned to them. Same rule as "own" in the CRM's findInaccessibleApplicationIds.
+ * `param` is the placeholder that holds applicationScopeUserId(user); NULL there means no limit.
+ */
+const applicationScopeUserId = (user) =>
+  (['SUPER_ADMIN', 'ADMIN', 'SUB_ADMIN'].includes(normalizeRole(user.role)) ? null : String(user.id));
+const applicationScopeSQL = (param) => `(${param}::text IS NULL
+  OR a.submitted_by::text = ${param}::text
+  OR a.partner_id IN (SELECT id FROM partner_profiles WHERE user_id::text = ${param}::text)
+  OR a.employee_id IN (SELECT id FROM employees WHERE user_id::text = ${param}::text)
+  OR to_jsonb(a)->>'assigned_to_user_id' = ${param}::text
+  OR to_jsonb(a)->>'assigned_to_employee_id' IN (SELECT id::text FROM employees WHERE user_id::text = ${param}::text))`;
+
+/**
  * Validate that the sender has ownership or assignment scope over the recipient data
  */
 async function validateDataScope(user, { customerId, applicationId, leadId, recipientMobile }) {
@@ -100,6 +115,16 @@ async function validateDataScope(user, { customerId, applicationId, leadId, reci
     return true;
   }
 
+  // An application named in the message must be the sender's own, whatever else is passed with it
+  const scopeUserId = applicationScopeUserId(user);
+  if (applicationId && scopeUserId) {
+    const { rows } = await query(
+      `SELECT 1 FROM applications a WHERE (a.id::text = $1 OR a.app_number = $1) AND ${applicationScopeSQL('$2')}`,
+      [String(applicationId), scopeUserId]
+    );
+    return rows.length > 0;
+  }
+
   // Partner Scope Validation: Must own the application/lead or customer
   if (role === 'PARTNER' || role === 'TEAM_MEMBER') {
     const { rows: [partner] } = await query(
@@ -107,14 +132,6 @@ async function validateDataScope(user, { customerId, applicationId, leadId, reci
       [user.id]
     );
     if (!partner) return false;
-
-    if (applicationId) {
-      const { rows } = await query(
-        `SELECT 1 FROM applications WHERE (id = $1 OR app_number = $1) AND (partner_id = $2 OR partner_id = $3)`,
-        [applicationId, partner.id, partner.parent_partner_id || partner.id]
-      );
-      if (rows.length > 0) return true;
-    }
 
     if (leadId) {
       const { rows } = await query(
@@ -137,16 +154,9 @@ async function validateDataScope(user, { customerId, applicationId, leadId, reci
 
   // Employee Scope Validation
   if (role === 'EMPLOYEE') {
-    if (applicationId) {
-      const { rows } = await query(
-        `SELECT 1 FROM applications WHERE (id = $1 OR app_number = $1) AND (submitted_by = $2 OR created_by = $2 OR employee_id = $2)`,
-        [applicationId, user.id]
-      );
-      if (rows.length > 0) return true;
-    }
     if (leadId) {
       const { rows } = await query(
-        `SELECT 1 FROM leads WHERE id = $1 AND (assigned_to = $2 OR created_by = $2)`,
+        `SELECT 1 FROM leads l WHERE l.id = $1 AND (l.created_by = $2 OR to_jsonb(l)->>'assigned_to' = $2::text)`,
         [leadId, user.id]
       );
       if (rows.length > 0) return true;
@@ -166,5 +176,7 @@ module.exports = {
   normalizeDesignation,
   canUserSendWhatsApp,
   canDesignationSendCategory,
+  applicationScopeUserId,
+  applicationScopeSQL,
   validateDataScope
 };

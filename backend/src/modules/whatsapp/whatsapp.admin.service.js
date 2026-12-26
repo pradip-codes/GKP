@@ -1,0 +1,276 @@
+const axios = require('axios');
+const { query } = require('../../config/database');
+const logger = require('../../config/logger');
+const { getWhatsAppConfig, sendTemplateMessage } = require('./whatsapp.service');
+const { getTemplateByNameOrId, interpolateTemplate } = require('./whatsapp.template.service');
+const { httpError, getPolicyCategory, MARKETING_POLICIES } = require('./whatsapp.compliance.service');
+const { resolvePeriod, renderTablePdf, storeShareFile, STATUS_BUCKET_SQL, readable } = require('./whatsapp.share.service');
+
+/** Super Admin tools: Meta connection and templates, and reports broadcast to staff. */
+
+// ── Meta ───────────────────────────────────────────────────────────────────
+
+async function callMeta(method, path, { params, data } = {}) {
+  const config = await getWhatsAppConfig();
+  if (!config.apiToken) throw httpError('No Meta access token is saved. Add it in Settings first.');
+  try {
+    const res = await axios.request({
+      method, url: `https://graph.facebook.com/${config.apiVersion}/${path}`, params, data,
+      headers: { Authorization: `Bearer ${config.apiToken}` }, timeout: 20000
+    });
+    return res.data;
+  } catch (err) {
+    const meta = err.response?.data?.error;
+    logger.error('[WhatsApp Admin] Meta API error:', meta || err.message);
+    throw httpError(`Meta: ${meta?.error_user_msg || meta?.message || 'could not be reached. Please try again.'}`);
+  }
+}
+
+async function checkConnection() {
+  const { phoneNumberId } = await getWhatsAppConfig();
+  if (!phoneNumberId) throw httpError('No Phone Number ID is saved. Add it in Settings first.');
+  const data = await callMeta('get', phoneNumberId, { params: { fields: 'display_phone_number,verified_name,quality_rating' } });
+  return { phone_number: data.display_phone_number, verified_name: data.verified_name, quality_rating: data.quality_rating };
+}
+
+async function requireWabaId() {
+  const { wabaId } = await getWhatsAppConfig();
+  if (!wabaId) throw httpError('No WhatsApp Business Account ID is saved. Add it in Settings first.');
+  return wabaId;
+}
+
+async function fetchMetaTemplates() {
+  const wabaId = await requireWabaId();
+  const all = [];
+  let after;
+  do {
+    const page = await callMeta('get', `${wabaId}/message_templates`, {
+      params: { fields: 'id,name,status,language,components,rejected_reason', limit: 100, ...(after ? { after } : {}) }
+    });
+    all.push(...(page.data || []));
+    after = page.paging?.next ? page.paging.cursors?.after : null;
+  } while (after);
+  return all;
+}
+
+const placeholders = (text) => [...new Set([...String(text || '').matchAll(/{{\s*(\w+)\s*}}/g)].map(m => m[1]))];
+
+/** Why an approved Meta template cannot be filled by ours, or null when it fits. */
+function findMismatch(template, meta) {
+  const part = (type) => (meta.components || []).find(c => String(c.type).toUpperCase() === type);
+  const header = part('HEADER');
+  const inBody = placeholders(part('BODY')?.text);
+  const expected = (template.variables || []).length;
+  if (inBody.some(p => !/^\d+$/.test(p))) return 'uses named variables; numbered ones ({{1}}, {{2}}) are needed';
+  if (inBody.length !== expected) return `has ${inBody.length} variables in Meta but ${expected} here`;
+  if (header && !['TEXT', 'DOCUMENT'].includes(header.format)) return `has a ${String(header.format).toLowerCase()} header, which is not supported`;
+  if (header?.format === 'TEXT' && placeholders(header.text).length) return 'has a variable in its header, which is not supported';
+  return null;
+}
+
+/** Copies approval status from Meta and links every approved template that fits ours. */
+async function syncTemplates() {
+  const metaTemplates = await fetchMetaTemplates();
+  const { rows: ours } = await query(`SELECT * FROM whatsapp_templates`);
+  const result = { linked: 0, waiting: 0, not_in_meta: 0, problems: [] };
+
+  for (const template of ours) {
+    const name = template.meta_template_name || template.template_name;
+    const matches = metaTemplates.filter(m => m.name === name);
+    const approved = matches.filter(m => m.status === 'APPROVED');
+    const meta = approved.find(m => m.language === template.language) || approved[0] || matches[0];
+    if (!meta) {
+      result.not_in_meta += 1;
+      await query(`UPDATE whatsapp_templates SET meta_status = NULL, meta_reason = NULL WHERE id = $1`, [template.id]);
+      continue;
+    }
+    const mismatch = meta.status === 'APPROVED' ? findMismatch(template, meta) : null;
+    const reason = mismatch || (meta.rejected_reason && meta.rejected_reason !== 'NONE' ? meta.rejected_reason : null);
+    const link = meta.status === 'APPROVED' && !mismatch;
+    if (link) result.linked += 1;
+    else if (meta.status === 'PENDING') result.waiting += 1;
+    else result.problems.push(`${template.template_name}: ${reason || meta.status.toLowerCase()}`);
+
+    const isDocument = (meta.components || []).some(c => String(c.type).toUpperCase() === 'HEADER' && c.format === 'DOCUMENT');
+    await query(`
+      UPDATE whatsapp_templates
+      SET meta_status = $2, meta_reason = $3, meta_template_id = $4,
+          meta_template_name = CASE WHEN $5::boolean THEN $6 ELSE meta_template_name END,
+          language = CASE WHEN $5::boolean THEN $7 ELSE language END,
+          header_type = CASE WHEN $5::boolean THEN $8 ELSE header_type END,
+          updated_at = NOW()
+      WHERE id = $1
+    `, [template.id, meta.status, reason, String(meta.id), link, meta.name, meta.language, isDocument ? 'DOCUMENT' : 'TEXT']);
+  }
+  return result;
+}
+
+/** Sends one of our templates to Meta for approval. It is linked by the next sync, once approved. */
+async function submitTemplate(id, category) {
+  const { rows: [template] } = await query(`SELECT * FROM whatsapp_templates WHERE id = $1`, [id]);
+  if (!template) throw httpError('Template not found', 404);
+  if (template.header_type === 'DOCUMENT') {
+    throw httpError('Meta needs a sample file for document headers. Create this template in WhatsApp Manager, then press "Sync from Meta".');
+  }
+  const names = template.variables || [];
+  const used = placeholders(template.body);
+  if (used.length !== names.length || used.some(v => !names.includes(v))) {
+    throw httpError('The variable list does not match the variables used in the message body.');
+  }
+  if (template.body.length > 1024) throw httpError('Meta allows at most 1024 characters in the message body.');
+
+  const text = template.body.replace(/{{\s*(\w+)\s*}}/g, (_, name) => `{{${names.indexOf(name) + 1}}}`);
+  const samples = names.map(name => String(template.sample_values?.[name] || readable(name)));
+  const components = [{ type: 'BODY', text, ...(samples.length ? { example: { body_text: [samples] } } : {}) }];
+  if (template.header_type === 'TEXT' && template.header_content) {
+    components.unshift({ type: 'HEADER', format: 'TEXT', text: template.header_content.slice(0, 60) });
+  }
+  if (template.footer) components.push({ type: 'FOOTER', text: template.footer.slice(0, 60) });
+
+  const isMarketing = category ? category === 'MARKETING' : MARKETING_POLICIES.includes(getPolicyCategory(template));
+  const wabaId = await requireWabaId();
+  const created = await callMeta('post', `${wabaId}/message_templates`, {
+    data: { name: template.meta_template_name || template.template_name, language: template.language || 'en', category: isMarketing ? 'MARKETING' : 'UTILITY', components }
+  });
+  const { rows: [updated] } = await query(`
+    UPDATE whatsapp_templates SET meta_status = $2, meta_reason = NULL, meta_template_id = $3, updated_at = NOW() WHERE id = $1 RETURNING *
+  `, [id, created.status || 'PENDING', String(created.id || '')]);
+  return updated;
+}
+
+// ── Broadcast reports ──────────────────────────────────────────────────────
+
+const KYC_STAGE = `NULLIF(to_jsonb(a)->>'kyc_stage', '')`;
+const BROADCAST_REPORTS = {
+  APPROVED_CARDS: { title: 'Approved Cards Report', heading: 'Bank', group: 'b.name', filter: `p.category::text ILIKE '%card%'` },
+  EMPLOYEE_PERFORMANCE: { title: 'Employee Performance Report', heading: 'Submitted By', group: 'u.full_name' },
+  KYC_OPERATOR_SUMMARY: { title: 'KYC Queue Summary', heading: 'KYC Stage', group: KYC_STAGE },
+  PAN_CHECKER_SUMMARY: { title: 'PAN Verification Summary', heading: 'KYC Stage', group: KYC_STAGE, filter: `${KYC_STAGE} ILIKE '%pan%'` },
+  QD_FINAL_STATUS_SUMMARY: { title: 'QD & Final Status Report', heading: 'Final Status', group: `NULLIF(to_jsonb(a)->>'final_status', '')` },
+  APPLICATIONS_OVERVIEW: { title: 'Applications Overview', heading: 'Status', group: 'bucket.value' }
+};
+
+async function computeBroadcastReport({ reportType, period, startDate, endDate }) {
+  const report = Object.hasOwn(BROADCAST_REPORTS, reportType) ? BROADCAST_REPORTS[reportType] : null;
+  if (!report) throw httpError('Unknown report type.');
+  const range = resolvePeriod(period, startDate, endDate);
+  const { rows } = await query(`
+    SELECT
+      ${report.group} AS label,
+      COUNT(*)::int AS total,
+      COUNT(*) FILTER (WHERE bucket.value IN ('approved', 'commission_received'))::int AS approved,
+      COUNT(*) FILTER (WHERE bucket.value IN ('rejected', 'cancelled'))::int AS declined,
+      COALESCE(SUM(COALESCE(a.approved_amount, a.loan_amount, 0)) FILTER (WHERE bucket.value IN ('approved', 'commission_received')), 0)::float AS amount
+    FROM applications a
+    CROSS JOIN LATERAL (SELECT ${STATUS_BUCKET_SQL} AS value) bucket
+    LEFT JOIN products p ON p.id = a.product_id
+    LEFT JOIN banks b ON b.id = COALESCE(a.bank_id, p.bank_id)
+    LEFT JOIN users u ON u.id = a.submitted_by
+    WHERE (a.created_at AT TIME ZONE 'Asia/Kolkata')::date BETWEEN $1::date AND $2::date
+      ${report.filter ? `AND ${report.filter}` : ''}
+    GROUP BY 1
+    ORDER BY 2 DESC, 1
+  `, [range.start, range.end]);
+
+  const sum = (key) => rows.reduce((total, row) => total + row[key], 0);
+  const metrics = { total_applications: sum('total'), approved_count: sum('approved'), rejected_count: sum('declined'), approved_amount_sum: sum('amount') };
+  metrics.open_count = metrics.total_applications - metrics.approved_count - metrics.rejected_count;
+  return { ...report, range, metrics, rows: rows.map(r => ({ ...r, label: readable(r.label) || 'Not specified', open: r.total - r.approved - r.declined })) };
+}
+
+/** Active staff only. "ALL" means admins, never partners or customers. */
+async function findBroadcastStaff(designation = 'ALL') {
+  const { rows } = await query(`
+    SELECT DISTINCT u.id, u.full_name, u.mobile, u.email, u.designation, u.role::text AS role
+    FROM users u
+    LEFT JOIN employees e ON e.user_id = u.id OR (u.employee_id IS NOT NULL AND e.employee_id = u.employee_id)
+    WHERE u.is_active = TRUE
+      AND u.role::text IN ('SUPER_ADMIN', 'SUB_ADMIN', 'ADMIN', 'EMPLOYEE', 'HR')
+      AND (
+        ($1 = 'ALL' AND u.role::text IN ('SUPER_ADMIN', 'SUB_ADMIN', 'ADMIN'))
+        OR REPLACE(UPPER($1), '_', ' ') IN (
+          REPLACE(UPPER(COALESCE(u.designation, '')), '_', ' '),
+          REPLACE(UPPER(COALESCE(to_jsonb(e)->>'designation', '')), '_', ' '),
+          REPLACE(u.role::text, '_', ' ')
+        )
+      )
+    ORDER BY u.full_name ASC
+  `, [String(designation)]);
+  return rows.map(row => ({ ...row, has_mobile: /^(\+?91|0)?[6-9]\d{9}$/.test(String(row.mobile || '').replace(/[\s-]/g, '')) }));
+}
+
+const BROADCAST_TEMPLATE = 'staff_report';
+const messageValues = (report, name) => ({
+  customer_name: name,
+  report_name: report.title,
+  report_period: report.range.display,
+  total_applications: String(report.metrics.total_applications),
+  approved_applications: String(report.metrics.approved_count)
+});
+
+async function getBroadcastReport(options) {
+  const [report, staff, template] = await Promise.all([
+    computeBroadcastReport(options), findBroadcastStaff(options.designation), getTemplateByNameOrId(BROADCAST_TEMPLATE)
+  ]);
+  return {
+    reportType: options.reportType,
+    period: options.period,
+    startDate: report.range.start,
+    endDate: report.range.end,
+    designation: options.designation,
+    title: report.title,
+    heading: report.heading,
+    metrics: report.metrics,
+    breakdown: report.rows,
+    targetStaff: staff.filter(s => s.has_mobile),
+    staffWithoutMobile: staff.filter(s => !s.has_mobile).map(s => s.full_name || s.email),
+    // Only a document-header template can carry the PDF to staff outside the 24-hour window
+    templateLinked: Boolean(template?.meta_template_name) && template.header_type === 'DOCUMENT',
+    summaryText: interpolateTemplate(template?.body, messageValues(report, '[Staff name]'))
+  };
+}
+
+async function sendBroadcastReport(sender, options) {
+  const report = await computeBroadcastReport(options);
+  const recipients = (await findBroadcastStaff(options.designation)).filter(s => s.has_mobile);
+  if (!recipients.length) throw httpError('No active staff with a valid mobile number match this designation.');
+
+  const pdf = await renderTablePdf(report.title, report.range.display, [
+    ['Period', report.range.display],
+    ['Applications', report.metrics.total_applications],
+    ['Approved', report.metrics.approved_count],
+    ['Declined / Cancelled', report.metrics.rejected_count],
+    ['Approved Amount', `₹${report.metrics.approved_amount_sum.toLocaleString('en-IN')}`]
+  ], {
+    columns: [[report.heading, 0.4], ['Total', 0.15], ['Approved', 0.15], ['Declined', 0.15], ['Open', 0.15]],
+    rows: report.rows.map(r => [r.label, r.total, r.approved, r.declined, r.open])
+  });
+  const file = await storeShareFile(sender, pdf, `${report.title}.pdf`);
+
+  const details = [];
+  for (const staff of recipients) {
+    const recipient = { name: staff.full_name || staff.email, mobile: staff.mobile };
+    try {
+      const sent = await sendTemplateMessage(sender, {
+        templateName: BROADCAST_TEMPLATE,
+        recipientMobile: staff.mobile,
+        recipientName: recipient.name,
+        recipientType: 'EMPLOYEE',
+        variables: messageValues(report, recipient.name),
+        documentKey: file.document_key,
+        documentName: file.document_name
+      });
+      details.push({
+        recipient,
+        success: sent.status !== 'FAILED' && !sent.attachment_error,
+        simulated: sent.simulated,
+        error: sent.failure_reason || null
+      });
+    } catch (err) {
+      details.push({ recipient, success: false, error: err.message });
+    }
+  }
+  return { totalRecipients: recipients.length, successCount: details.filter(d => d.success).length, simulated: details.some(d => d.simulated), details };
+}
+
+module.exports = { checkConnection, syncTemplates, submitTemplate, getBroadcastReport, sendBroadcastReport };

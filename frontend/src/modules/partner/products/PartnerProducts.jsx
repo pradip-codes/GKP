@@ -71,6 +71,11 @@ const getDisplayPayoutValue = (p, isEmployeeView) => {
   return parseFloat(p?.commission_value || 0);
 };
 
+const formatPayout = (p, isEmployeeView) => {
+  const value = getDisplayPayoutValue(p, isEmployeeView);
+  return value > 0 ? `₹${value.toLocaleString('en-IN')}` : 'Not announced yet';
+};
+
 const getMarketingBadges = (p, isEmployee = false) => {
   const val = parseFloat(p.commission_value || 0);
   const cat = p.category?.toLowerCase() || '';
@@ -969,7 +974,7 @@ export default function PartnerProducts({
             </select>
           </div>
 
-          {((activeCategory && (activeCategory.includes('loan') || activeCategory === 'loans')) || Boolean(activeSubCategory)) && (
+          {((activeCategory && (activeCategory.includes('loan') || activeCategory === 'loans')) || (Boolean(activeSubCategory) && !activeCategory.includes('insurance'))) && (
             <div>
               <label style={{ fontSize: '11px', fontWeight: 700, color: C.textLight, textTransform: 'uppercase', letterSpacing: '0.6px', marginBottom: '6px', display: 'block' }}>
                 {t("Loan Subcategory")}
@@ -1014,6 +1019,7 @@ export default function PartnerProducts({
         <div style={{ height: 1, background: C.border, margin: '0 0 20px' }} />
 
         {/* Card Features */}
+        {!/insurance|loan/.test(activeCategory) && <>
         <p style={sectionLabel}>{t("Card Features")}</p>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginBottom: '20px' }}>
           {[
@@ -1042,6 +1048,7 @@ export default function PartnerProducts({
             );
           })}
         </div>
+        </>}
 
         {/* Commission / Incentives */}
         <p style={sectionLabel}>{isEmployee ? t("Incentives") : t("Commission")}</p>
@@ -1375,6 +1382,7 @@ export default function PartnerProducts({
                     onChange={(e) => setActiveCategory(e.target.value)}
                     style={{
                       flex: 1,
+                      minWidth: 0,
                       padding: '10px 12px',
                       borderRadius: '12px',
                       fontSize: '12.5px',
@@ -1401,6 +1409,7 @@ export default function PartnerProducts({
                   onChange={(e) => setActiveBank(e.target.value)}
                   style={{
                     flex: 1,
+                    minWidth: 0,
                     padding: '10px 12px',
                     borderRadius: '12px',
                     fontSize: '12.5px',
@@ -1429,6 +1438,7 @@ export default function PartnerProducts({
                   style={{
                     ...S.input,
                     flex: 1,
+                    minWidth: 0,
                     height: '42px',
                     fontSize: '12px',
                     fontWeight: 700,
@@ -1822,7 +1832,9 @@ export default function PartnerProducts({
                           {isEmployee ? t("Incentives") : t("Partner Payout")}
                         </span>
                         <span style={{ fontSize: isMobile ? '22px' : '28px', fontWeight: 800, color: C.green }}>
-                          ₹{getDisplayPayoutValue(product, isEmployee).toLocaleString('en-IN')}
+                          {getDisplayPayoutValue(product, isEmployee) > 0
+                            ? formatPayout(product, isEmployee)
+                            : <span style={{ fontSize: '13px', fontWeight: 700, color: C.textMid }}>{t("Not announced yet")}</span>}
                         </span>
                       </div>
 
@@ -2044,7 +2056,7 @@ export default function PartnerProducts({
               </h3>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: '4px' }}>
                 <p style={{ fontSize: '12px', color: C.textMid, margin: 0 }}>
-                  {isEmployee ? "Incentive: " : "Payout: "}<strong style={{ color: C.green }}>₹{getDisplayPayoutValue(selectedProduct, isEmployee).toLocaleString('en-IN')}</strong>
+                  {isEmployee ? "Incentive: " : "Payout: "}<strong style={{ color: C.green }}>{formatPayout(selectedProduct, isEmployee)}</strong>
                 </p>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                   {isInsuranceProduct ? null : isTataCobrandHdfcProduct ? (
@@ -2830,10 +2842,10 @@ export default function PartnerProducts({
                       <tr>
                         <td style={{ padding: '14px 12px', borderBottom: `1px solid ${C.border}`, fontWeight: 800, color: C.textLight }}>Your Payout</td>
                         <td style={{ padding: '14px 12px', borderBottom: `1px solid ${C.border}`, fontWeight: 800, color: C.green, fontSize: '15px' }}>
-                          ₹{getDisplayPayoutValue(p1, isEmployee).toLocaleString('en-IN')}
+                          {formatPayout(p1, isEmployee)}
                         </td>
                         <td style={{ padding: '14px 12px', borderBottom: `1px solid ${C.border}`, fontWeight: 800, color: C.green, fontSize: '15px' }}>
-                          ₹{getDisplayPayoutValue(p2, isEmployee).toLocaleString('en-IN')}
+                          {formatPayout(p2, isEmployee)}
                         </td>
                       </tr>
                       {/* Bank Code */}

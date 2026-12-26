@@ -141,7 +141,6 @@ const PartnerWallet = lazy(() => import('../modules/partner/wallet/PartnerWallet
 const PartnerProfile = lazy(() => import('../modules/partner/profile/PartnerProfile'));
 const PartnerProducts = lazy(() => import('../modules/partner/products/PartnerProducts'));
 const SettingsPage = lazy(() => import('../modules/partner/dashboard/SettingsPage'));
-const TravelUtilitiesPage = lazy(() => import('../modules/partner/products/TravelUtilitiesPage'));
 const PartnerTeam = lazy(() => import('../modules/partner/dashboard/PartnerTeam'));
 const PartnerKyc = lazy(() => import('../modules/partner/kyc/PartnerKyc'));
 const PartnerCrm = lazy(() => import('../modules/partner/leads/PartnerCrm'));
@@ -317,7 +316,7 @@ const AppRoutes = () => {
             <Route path="/partner/profile" element={<PartnerProfile />} />
             <Route path="/partner/products" element={<PartnerProducts />} />
             <Route path="/partner/sell-and-earn" element={<PartnerProducts />} />
-            <Route path="/partner/travel-utilities" element={<TravelUtilitiesPage />} />
+            <Route path="/partner/travel-utilities" element={<Navigate to="/partner/dashboard" replace />} /> {/* the page only simulated transactions */}
             <Route path="/partner/kyc" element={<PartnerKyc />} />
             <Route path="/partner/kyc-centre" element={<PartnerKyc />} />
             <Route path="/partner/team" element={<PartnerTeam />} />
