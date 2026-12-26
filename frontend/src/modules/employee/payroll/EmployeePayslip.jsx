@@ -3,7 +3,7 @@ import { useTheme } from '../../../contexts/ThemeContext';
 import { useAuthStore } from '../../../app/store/authStore';
 import { canExportData } from '../../../utils/subAdminUtils';
 import api from '../../../services/api';
-import yohesaLogo from '../../../assets/yohesa-logo.png';
+import yohesaLogo from '../../../assets/yohesa-logo.webp';
 import {
   FaPrint, FaDownload, FaChevronDown,
   FaCheckCircle, FaTimesCircle, FaHourglassHalf, FaPaperPlane

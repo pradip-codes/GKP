@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, RefreshControl, ScrollView, Share, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTheme } from '../../contexts/ThemeContext';
 import apiClient from '../../services/api';
@@ -8,6 +8,7 @@ import { apiError, BarRow, KitButton, ListState } from '../../components/ScreenK
 import { TeamTreeTab, TeamAnalyticsTab, TeamGoalsTab, TeamActivityTab, TeamSettingsTab } from '../../components/team/TeamTabs';
 import { InviteSheet, MemberSheet } from '../../components/team/TeamSheets';
 import { buildCsvString, exportCsvFile } from '../../utils/csvExport';
+import { shareInvite } from '../../utils/shareInvite';
 import { inr, memberState, num } from '../../utils/team';
 
 const TABS = [
@@ -125,7 +126,7 @@ function LeaderView() {
     try {
       const { data } = (await apiClient.get('/team/settings')).data;
       if (data?.referral_enabled === false) { setTab('settings'); setMessage('Turn on your referral link first.'); return; }
-      await Share.share({ message: [data.referral_message, data.referral_link].filter(Boolean).join('\n\n') });
+      await shareInvite([data.referral_message, data.referral_link].filter(Boolean).join('\n\n'));
     } catch (e) { setMessage(apiError(e, 'Could not get your link.')); }
   };
 

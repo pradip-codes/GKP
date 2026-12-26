@@ -2102,7 +2102,7 @@ const getDashboardStats = async (req, res, next) => {
       query(`SELECT COUNT(*) as count FROM partner_profiles WHERE status = 'active'`),
       query(`SELECT COUNT(*) as count FROM partner_profiles`),
       query(`SELECT COUNT(*) as count FROM applications`),
-      query(`SELECT COUNT(*) as count FROM applications WHERE LOWER(status) LIKE '%approved%'`),
+      query(`SELECT COUNT(*) as count FROM applications WHERE LOWER(status::text) LIKE '%approved%'`),
       query(`SELECT COUNT(*) as count FROM leads`),
       query(`SELECT COALESCE(SUM(commission_amount), 0) as total FROM partner_commission`),
       query(`SELECT COUNT(*) as count FROM wallet_withdrawals WHERE status = 'pending'`),

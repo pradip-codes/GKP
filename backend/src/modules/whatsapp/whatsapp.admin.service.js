@@ -10,13 +10,13 @@ const { resolvePeriod, renderTablePdf, storeShareFile, STATUS_BUCKET_SQL, readab
 
 // ── Meta ───────────────────────────────────────────────────────────────────
 
-async function callMeta(method, path, { params, data } = {}) {
+async function callMeta(method, path, { params, data, headers } = {}) {
   const config = await getWhatsAppConfig();
   if (!config.apiToken) throw httpError('No Meta access token is saved. Add it in Settings first.');
   try {
     const res = await axios.request({
       method, url: `https://graph.facebook.com/${config.apiVersion}/${path}`, params, data,
-      headers: { Authorization: `Bearer ${config.apiToken}` }, timeout: 20000
+      headers: { Authorization: `Bearer ${config.apiToken}`, ...headers }, timeout: 20000
     });
     return res.data;
   } catch (err) {
@@ -105,13 +105,32 @@ async function syncTemplates() {
   return result;
 }
 
-/** Sends one of our templates to Meta for approval. It is linked by the next sync, once approved. */
-async function submitTemplate(id, category) {
+/** Meta reviews a document header with a sample file. Uploads a made-up PDF and returns its handle. */
+async function uploadSamplePdf() {
+  const { appId, apiToken } = await getWhatsAppConfig();
+  if (!appId) throw httpError('No Meta App ID is saved. Add it in Settings first; PDF templates need it.');
+  const pdf = await renderTablePdf('Sample Report', 'Sample for template review', [['Period', 'Sample period'], ['Applications', 10]], {
+    columns: [['Bank', 0.6], ['Total', 0.4]], rows: [['Sample Bank', 10]]
+  });
+  const session = await callMeta('post', `${appId}/uploads`, {
+    params: { file_name: 'sample.pdf', file_length: pdf.length, file_type: 'application/pdf' }
+  });
+  // This endpoint takes "OAuth" instead of "Bearer"
+  const uploaded = await callMeta('post', session.id, {
+    data: pdf, headers: { Authorization: `OAuth ${apiToken}`, file_offset: '0', 'Content-Type': 'application/octet-stream' }
+  });
+  if (!uploaded.h) throw httpError('Meta did not accept the sample PDF. Please try again.');
+  return uploaded.h;
+}
+
+/**
+ * Sends one of our templates to Meta for approval. It is linked by the next sync, once approved.
+ * withDocument: the template carries a PDF. bodyOnly: leave out the text header and the footer.
+ */
+async function submitTemplate(id, category, { withDocument, bodyOnly = false } = {}) {
   const { rows: [template] } = await query(`SELECT * FROM whatsapp_templates WHERE id = $1`, [id]);
   if (!template) throw httpError('Template not found', 404);
-  if (template.header_type === 'DOCUMENT') {
-    throw httpError('Meta needs a sample file for document headers. Create this template in WhatsApp Manager, then press "Sync from Meta".');
-  }
+  const hasDocument = withDocument ?? template.header_type === 'DOCUMENT';
   const names = template.variables || [];
   const used = placeholders(template.body);
   if (used.length !== names.length || used.some(v => !names.includes(v))) {
@@ -122,10 +141,12 @@ async function submitTemplate(id, category) {
   const text = template.body.replace(/{{\s*(\w+)\s*}}/g, (_, name) => `{{${names.indexOf(name) + 1}}}`);
   const samples = names.map(name => String(template.sample_values?.[name] || readable(name)));
   const components = [{ type: 'BODY', text, ...(samples.length ? { example: { body_text: [samples] } } : {}) }];
-  if (template.header_type === 'TEXT' && template.header_content) {
+  if (hasDocument) {
+    components.unshift({ type: 'HEADER', format: 'DOCUMENT', example: { header_handle: [await uploadSamplePdf()] } });
+  } else if (!bodyOnly && template.header_type === 'TEXT' && template.header_content) {
     components.unshift({ type: 'HEADER', format: 'TEXT', text: template.header_content.slice(0, 60) });
   }
-  if (template.footer) components.push({ type: 'FOOTER', text: template.footer.slice(0, 60) });
+  if (!bodyOnly && template.footer) components.push({ type: 'FOOTER', text: template.footer.slice(0, 60) });
 
   const isMarketing = category ? category === 'MARKETING' : MARKETING_POLICIES.includes(getPolicyCategory(template));
   const wabaId = await requireWabaId();
@@ -136,6 +157,110 @@ async function submitTemplate(id, category) {
     UPDATE whatsapp_templates SET meta_status = $2, meta_reason = NULL, meta_template_id = $3, updated_at = NOW() WHERE id = $1 RETURNING *
   `, [id, created.status || 'PENDING', String(created.id || '')]);
   return updated;
+}
+
+// ── Account setup ──────────────────────────────────────────────────────────
+
+// Every template staff or our own code can send. Without an approved copy in the WhatsApp account,
+// a message only reaches people who wrote to us in the last 24 hours.
+const REQUIRED_TEMPLATES = [
+  { name: 'staff_report', purpose: 'Reports to staff (PDF)', category: 'UTILITY', withDocument: true },
+  { name: 'document_shared', purpose: 'Documents to one person (PDF)', category: 'UTILITY', withDocument: true },
+  { name: 'partner_lead_created', purpose: 'New lead, to the customer', category: 'UTILITY', withDocument: false },
+  { name: 'partner_invitation', purpose: 'Partner invitation', category: 'MARKETING', withDocument: false },
+  { name: 'partner_registration_welcome', purpose: 'New partner welcome', category: 'UTILITY', withDocument: false },
+  { name: 'kyc_document_required', purpose: 'KYC document needed', category: 'UTILITY', withDocument: false },
+  { name: 'kyc_reminder', purpose: 'KYC reminder', category: 'UTILITY', withDocument: false },
+  { name: 'kyc_verified', purpose: 'KYC verified', category: 'UTILITY', withDocument: false },
+  { name: 'pan_verification_failed', purpose: 'PAN could not be verified', category: 'UTILITY', withDocument: false },
+  { name: 'qd_requirement', purpose: 'Quick Decision requirement', category: 'UTILITY', withDocument: false },
+  { name: 'application_received', purpose: 'Application received', category: 'UTILITY', withDocument: false },
+  { name: 'application_status_update', purpose: 'Application status update', category: 'UTILITY', withDocument: false },
+  { name: 'application_approved', purpose: 'Application approved', category: 'UTILITY', withDocument: false },
+  { name: 'application_rejected', purpose: 'Application not approved', category: 'UTILITY', withDocument: false },
+  { name: 'lead_followup', purpose: 'Lead follow-up', category: 'MARKETING', withDocument: false }
+];
+// WhatsApp calling is not used, so its setup errors do not matter
+const CALLING_ERRORS = [138024, 138025];
+
+async function getRequiredTemplates() {
+  const { rows } = await query(`SELECT * FROM whatsapp_templates WHERE template_name = ANY($1)`, [REQUIRED_TEMPLATES.map(t => t.name)]);
+  return REQUIRED_TEMPLATES.map(t => ({ ...t, template: rows.find(r => r.template_name === t.name) || null }));
+}
+
+/** Read-only: what still stops messages from being sent or tracked. */
+async function getSetupStatus() {
+  const config = await getWhatsAppConfig();
+  const checks = [];
+  const add = (label, ok, detail) => { checks.push({ label, ok, detail }); return ok; };
+  const attempt = async (work) => { try { return { data: await work() }; } catch (err) { return { error: err.message }; } };
+
+  add('Sending', !config.testMode, config.testMode ? 'Test mode is on, so nothing is really sent. Turn it off in Settings.' : 'Real sending is on.');
+  if (!add('Access token', Boolean(config.apiToken), config.apiToken ? 'Saved.' : 'Missing. Add it in Settings.')) return { ready: false, connected: false, checks, templates: [] };
+  const token = await attempt(() => callMeta('get', 'me', { params: { fields: 'id' } }));
+  Object.assign(checks[1], token.error
+    ? { ok: false, detail: `${token.error}${/[^\w-]/.test(config.apiToken) ? ' The saved token contains characters that do not belong in it, so it was probably cut off when it was copied.' : ''}` }
+    : { detail: 'Accepted by Meta.' });
+  if (token.error) return { ready: false, connected: false, checks, templates: [] };
+
+  add('App ID', Boolean(config.appId), config.appId || 'Missing. PDF templates need it.');
+  const numbers = config.wabaId ? await attempt(() => callMeta('get', `${config.wabaId}/phone_numbers`, { params: { fields: 'id,display_phone_number' } })) : { error: 'Missing. Add it in Settings.' };
+  const accountOk = add('WhatsApp Business Account ID', !numbers.error, numbers.error
+    ? `${numbers.error} Check the ID: it is not the Meta Business (company) ID.` : config.wabaId);
+  if (!accountOk) return { ready: false, connected: false, checks, templates: [] };
+
+  const number = (numbers.data.data || []).find(n => String(n.id) === String(config.phoneNumberId));
+  const known = (numbers.data.data || []).map(n => `${n.display_phone_number} has ID ${n.id}`).join(', ');
+  const connected = add('Phone Number ID', Boolean(number), number ? `${number.display_phone_number} (${number.id})`
+    : `${config.phoneNumberId || 'Nothing'} is saved, but it is not a number in this account. ${known || 'This account has no numbers'}.`);
+
+  if (connected) {
+    const phone = await attempt(() => callMeta('get', config.phoneNumberId, { params: { fields: 'health_status,name_status' } }));
+    const health = phone.data?.health_status;
+    const errors = (health?.entities || []).flatMap(e => e.errors || []).filter(e => !CALLING_ERRORS.includes(e.error_code));
+    add('Meta allows sending', !phone.error && health?.can_send_message !== 'BLOCKED',
+      phone.error || errors.map(e => e.error_description).join(' ')
+      || (phone.data.name_status === 'APPROVED' ? 'Yes.' : 'Yes, with a lower limit until Meta approves the display name.'));
+  }
+  const apps = await attempt(() => callMeta('get', `${config.wabaId}/subscribed_apps`));
+  const appIds = (apps.data?.data || []).map(a => String(a.whatsapp_business_api_data?.id));
+  add('Delivery updates and replies', config.appId ? appIds.includes(String(config.appId)) : appIds.length > 0,
+    apps.error || (appIds.length ? 'The app is connected to this account.' : 'The app is not connected to this account yet.'));
+
+  const inMeta = await fetchMetaTemplates();
+  const templates = (await getRequiredTemplates()).map(({ template, name, purpose }) => {
+    const found = inMeta.filter(m => m.name === (template?.meta_template_name || name));
+    const meta = found.find(m => m.status === 'APPROVED') || found[0];
+    const mismatch = template && meta?.status === 'APPROVED' ? findMismatch(template, meta) : null;
+    return {
+      name, purpose, exists: Boolean(template), status: meta?.status || 'MISSING',
+      reason: mismatch || (meta?.rejected_reason && meta.rejected_reason !== 'NONE' ? meta.rejected_reason : null)
+    };
+  });
+  return { ready: checks.every(c => c.ok) && templates.every(t => t.status === 'APPROVED' && !t.reason), connected, checks, templates };
+}
+
+/** Connects the app to the saved account and submits the required templates it does not have yet. */
+async function setupAccount() {
+  const before = await getSetupStatus();
+  if (!before.connected) throw httpError(before.checks.filter(c => !c.ok).map(c => `${c.label}: ${c.detail}`).join('\n'));
+  const { wabaId } = await getWhatsAppConfig();
+  const done = [];
+  const problems = [];
+  const step = async (label, work) => {
+    try { await work(); done.push(label); } catch (err) { problems.push(`${label}: ${err.message}`); }
+  };
+
+  if (!before.checks.find(c => c.label === 'Delivery updates and replies').ok) {
+    await step('App connected', () => callMeta('post', `${wabaId}/subscribed_apps`));
+  }
+  for (const { name, category, withDocument, template } of await getRequiredTemplates()) {
+    if (before.templates.find(t => t.name === name).status !== 'MISSING') continue;
+    if (!template) { problems.push(`${name}: not found here. Restart the server to add it.`); continue; }
+    await step(`${name} submitted`, () => submitTemplate(template.id, category, { withDocument, bodyOnly: true }));
+  }
+  await step('Templates synced', syncTemplates);
+  return { done, problems, status: await getSetupStatus() };
 }
 
 // ── Broadcast reports ──────────────────────────────────────────────────────
@@ -273,4 +398,4 @@ async function sendBroadcastReport(sender, options) {
   return { totalRecipients: recipients.length, successCount: details.filter(d => d.success).length, simulated: details.some(d => d.simulated), details };
 }
 
-module.exports = { checkConnection, syncTemplates, submitTemplate, getBroadcastReport, sendBroadcastReport };
+module.exports = { checkConnection, getSetupStatus, setupAccount, syncTemplates, submitTemplate, getBroadcastReport, sendBroadcastReport };

@@ -28,7 +28,7 @@ export function SuperAdminTopBar({ onMenuPress, messengerUnread = 0, notificatio
   return (
     <View style={[styles.navbar, { backgroundColor: isDark ? themeColors.card : '#FFFFFF', borderColor: themeColors.border }]}>
       <View style={styles.navbarLeft}>
-        <Image source={require('../assets/images/logo.png')} style={styles.navbarLogo} resizeMode="contain" />
+        <Image source={require('../assets/images/logo.webp')} style={styles.navbarLogo} resizeMode="contain" />
         <View>
           <Text style={[styles.navbarBrand, { color: isDark ? themeColors.text : '#111827' }]}>{t('panels.superAdmin')}</Text>
           <Text style={[styles.navbarSub, { color: themeColors.textLight }]}>{t('panels.superAdminSubtitle')}</Text>
@@ -196,7 +196,7 @@ export function SuperAdminNavDrawer({ visible, onClose }: SuperAdminNavDrawerPro
         <View style={[styles.drawer, { backgroundColor: isDark ? themeColors.card : '#FFFFFF', borderColor: themeColors.border }]}>
           {/* Header — mirrors website sidebar logo block */}
           <View style={[styles.drawerHeader, { borderBottomColor: themeColors.border }]}>
-            <Image source={require('../assets/images/logo.png')} style={styles.drawerLogo} resizeMode="contain" />
+            <Image source={require('../assets/images/logo.webp')} style={styles.drawerLogo} resizeMode="contain" />
             <View style={{ flex: 1 }}>
               <Text style={[styles.drawerTitle, { color: isDark ? themeColors.text : '#111827' }]}>{t('panels.superAdmin')}</Text>
               <Text style={[styles.drawerSub, { color: themeColors.primary }]}>{t('panels.superAdminSubtitle')}</Text>

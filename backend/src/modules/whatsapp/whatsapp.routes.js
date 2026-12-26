@@ -79,6 +79,8 @@ router.post('/message-policies', requireSuperAdmin, controller.updateMessagePoli
 router.get('/consents', requireSuperAdmin, controller.getConsents);
 router.post('/consents', requireSuperAdmin, controller.saveConsent);
 router.get('/connection-check', requireSuperAdmin, globalLimiter, controller.checkConnection);
+router.get('/meta-setup', requireSuperAdmin, globalLimiter, controller.getMetaSetup);
+router.post('/meta-setup', requireSuperAdmin, globalLimiter, controller.runMetaSetup);
 router.get('/webhook-logs', requireSuperAdmin, webhookCtrl.getWebhookLogs);
 
 module.exports = router;

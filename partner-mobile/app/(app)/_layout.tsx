@@ -151,7 +151,7 @@ export default function PartnerLayout() {
             <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={() => setMenuOpen(false)} />
             <View style={[sidebarStyles.drawer, { backgroundColor: isDark ? colors.card : '#FFFFFF', borderColor: colors.border, paddingTop: Math.max(insets.top, 10) }]}>
               <View style={[sidebarStyles.drawerHeader, { borderBottomColor: colors.border }]}>
-                <Image source={require('../../assets/images/logo.png')} style={sidebarStyles.drawerLogo} resizeMode="contain" />
+                <Image source={require('../../assets/images/logo.webp')} style={sidebarStyles.drawerLogo} resizeMode="contain" />
                 <Text style={[sidebarStyles.drawerTitle, { color: isDark ? colors.text : '#111827' }]}>GharKaPaisa</Text>
                 <TouchableOpacity onPress={() => setMenuOpen(false)} style={sidebarStyles.closeBtn}>
                   <Ionicons name="close" size={22} color={isDark ? colors.text : '#111827'} />

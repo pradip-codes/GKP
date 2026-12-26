@@ -109,7 +109,7 @@ export function PartnerTopBar({
             <Ionicons name="menu-outline" size={20} color={themeColors.primary} />
           </TouchableOpacity>
           <Image
-            source={require('../assets/images/logo.png')}
+            source={require('../assets/images/logo.webp')}
             style={styles.navbarLogo}
             resizeMode="contain"
           />

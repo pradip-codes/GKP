@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { View, Text, ScrollView, RefreshControl, TouchableOpacity, Image, Switch, Share, Alert, ActivityIndicator } from 'react-native';
+import { View, Text, ScrollView, RefreshControl, TouchableOpacity, Image, Switch, Alert, ActivityIndicator } from 'react-native';
 import apiClient from '../../services/api';
 import { useTheme } from '../../contexts/ThemeContext';
 import { spacing } from '../../theme/spacing';
+import { shareInvite } from '../../utils/shareInvite';
 import { Card } from '../Card';
 import { Icon } from '../Icon';
 import { apiError, BarRow, Field, KitButton, ListState, Pills } from '../ScreenKit';
@@ -339,7 +340,7 @@ export function TeamSettingsTab() {
               <Image source={{ uri: data.qr_code_data_url }} style={{ width: 180, height: 180, alignSelf: 'center', marginBottom: 12, backgroundColor: '#fff' }} resizeMode="contain" accessibilityLabel="Referral QR code" />
             )}
             {!!data.referral_link && (
-              <KitButton title="Share link" icon="share" outline onPress={() => { Share.share({ message: [data.referral_message, data.referral_link].filter(Boolean).join('\n\n') }).catch(() => {}); }} />
+              <KitButton title="Share link" icon="share" outline onPress={() => { shareInvite([data.referral_message, data.referral_link].filter(Boolean).join('\n\n')).catch(() => {}); }} />
             )}
           </Card>
         </>

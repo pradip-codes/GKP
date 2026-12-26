@@ -5457,9 +5457,9 @@ Source: `backend/src/database/migrations/migrate_whatsapp.js`
 | `id` | UUID PRIMARY KEY DEFAULT uuid_generate_v4() |
 | `business_name` | VARCHAR(100) DEFAULT 'GharKaPaisa' |
 | `display_name` | VARCHAR(100) DEFAULT 'GharKaPaisa Official' |
-| `phone_number` | VARCHAR(50) DEFAULT '+1 555-888-9619' |
-| `phone_number_id` | VARCHAR(100) DEFAULT '1479811178545953' |
-| `waba_id` | VARCHAR(100) DEFAULT '1152896627449094' |
+| `phone_number` | VARCHAR(50) DEFAULT '+91 92703 19438' |
+| `phone_number_id` | VARCHAR(100) DEFAULT '1431699100036968' |
+| `waba_id` | VARCHAR(100) DEFAULT '1188738597238565' |
 | `meta_app_id` | VARCHAR(100) DEFAULT '38773576468924779' |
 | `status` | VARCHAR(20) DEFAULT 'LIVE' |
 | `is_default` | BOOLEAN DEFAULT TRUE |

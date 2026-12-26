@@ -4843,20 +4843,8 @@ const migrate = async () => {
     logger.error('Failed to run Task 30 migration:', task30Err.message);
   }
 
-  // Cleanup orphan partner profiles for non-partner roles (EMPLOYEE, HR, ADMIN, SUPER_ADMIN)
-  try {
-    const { rowCount } = await query(`
-      DELETE FROM partner_profiles 
-      WHERE user_id IN (
-        SELECT id FROM users WHERE role IN ('EMPLOYEE', 'HR', 'ADMIN', 'SUPER_ADMIN')
-      )
-    `);
-    if (rowCount > 0) {
-      logger.info(`[Migration Cleanup] Removed ${rowCount} invalid partner_profiles associated with employee/admin users.`);
-    }
-  } catch (cleanupErr) {
-    logger.warn('Partner profiles cleanup note:', cleanupErr.message);
-  }
+  // Staff partner_profiles are kept: overtime pay is stored in the wallet attached to them,
+  // and deleting the profile deletes the wallet with it.
 
   // ── Make partner_id NULLABLE in applications, leads, partner_share_links ──
   // Allows direct employee, customer, and admin applications to be processed without errors

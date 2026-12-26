@@ -8,7 +8,8 @@ const deployYmlPath = path.join(__dirname, '../../../.github/workflows/deploy.ym
 
 const empSrc = fs.readFileSync(empRoutesPath, 'utf8');
 const hrSrc = fs.readFileSync(hrRoutesPath, 'utf8');
-const deploySrc = fs.readFileSync(deployYmlPath, 'utf8');
+const deploySrc = fs.readFileSync(deployYmlPath, 'utf8')
+  + fs.readFileSync(path.join(__dirname, '../../../.github/scripts/deploy-backend.sh'), 'utf8');
 
 // Extract syncAndSeedEmployees body
 const syncStart = empSrc.indexOf('async function syncAndSeedEmployees()');

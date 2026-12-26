@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Settings, Copy, Check, QrCode, Download, Share2, MessageSquare, Save, RefreshCw } from 'lucide-react';
 import { useTheme } from '../../../../contexts/ThemeContext';
 import api from '../../../../services/api';
+import { isPhone, preloadInviteImage, shareInvite } from '../../../../utils/shareInvite';
 
 function Toggle({ value, onChange, accent, label }) {
   return (
@@ -41,7 +42,7 @@ export default function TeamSettingsTab() {
   const [referralEnabled, setReferralEnabled] = useState(true);
   const [referralMessage, setReferralMessage] = useState('');
 
-  useEffect(() => { fetchSettings(); }, []);
+  useEffect(() => { fetchSettings(); preloadInviteImage(); }, []);
 
   const fetchSettings = async () => {
     setLoading(true); setLoadError('');
@@ -69,6 +70,17 @@ export default function TeamSettingsTab() {
     if (!settings?.referral_link) return;
     navigator.clipboard.writeText(settings.referral_link);
     setCopied(true); setTimeout(() => setCopied(false), 2500);
+  };
+
+  const handleShare = async () => {
+    const shared = await shareInvite({ title: 'Join my GharKaPaisa Team', message: settings.referral_message, link: settings.referral_link });
+    if (!shared) handleCopy();
+  };
+
+  const handleWhatsApp = (e) => {
+    if (!isPhone() || !navigator.share) return; // open the wa.me link
+    e.preventDefault();
+    handleShare();
   };
 
   const handleDownloadQR = () => {
@@ -157,13 +169,18 @@ export default function TeamSettingsTab() {
             <div style={{ fontSize: 13, fontWeight: 800, color: textPrimary, marginBottom: 12, display: 'flex', alignItems: 'center', gap: 6 }}>
               <Share2 size={14} color={accent} /> Share Options
             </div>
+            <img src="/team-invite.jpg" alt="Invite image sent with your link" style={{ display: 'block', width: '100%', aspectRatio: '3 / 2', objectFit: 'cover', borderRadius: 10, marginBottom: 12 }} />
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              <button onClick={handleShare}
+                style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '7px 14px', borderRadius: 10, border: 'none', background: accent, color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
+                <Share2 size={12} /> Share image & link
+              </button>
               {[
-                { href: `https://wa.me/?text=${shareText}`, label: 'WhatsApp', color: '#10b981' },
+                { href: `https://wa.me/?text=${shareText}`, label: 'WhatsApp', color: '#10b981', onClick: handleWhatsApp },
                 { href: `https://t.me/share/url?url=${encodeURIComponent(settings.referral_link)}&text=${encodeURIComponent(settings.referral_message)}`, label: 'Telegram', color: '#10b981' },
                 { href: `mailto:?subject=Join my GharKaPaisa Team&body=${shareText}`, label: 'Email', color: '#ef4444' },
-              ].map(({ href, label, color }) => (
-                <a key={label} href={href} target="_blank" rel="noreferrer"
+              ].map(({ href, label, color, onClick }) => (
+                <a key={label} href={href} onClick={onClick} target="_blank" rel="noreferrer"
                   style={{ padding: '7px 14px', borderRadius: 10, background: color + '15', color, border: `1px solid ${color}30`, fontSize: 12, fontWeight: 700, textDecoration: 'none', transition: 'all 0.2s' }}>
                   {label}
                 </a>

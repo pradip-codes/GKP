@@ -53,7 +53,8 @@ const cache = require('../services/cache.service');
   assert(serverSrc.includes('migrate_vkyc_executive_code'), 'server.js must run migrateVkycExecutiveCode on boot');
   assert(serverSrc.includes('await migrateVkycExecutiveCode()'), 'server.js must await migrateVkycExecutiveCode()');
 
-  const deploySrc = fs.readFileSync(path.join(__dirname, '../../../.github/workflows/deploy.yml'), 'utf8');
+  const deploySrc = fs.readFileSync(path.join(__dirname, '../../../.github/workflows/deploy.yml'), 'utf8')
+  + fs.readFileSync(path.join(__dirname, '../../../.github/scripts/deploy-backend.sh'), 'utf8');
   assert(deploySrc.includes('migrate_vkyc_executive_code.js'), 'deploy.yml must execute migrate_vkyc_executive_code.js');
   console.log('✓ server.js boot and deploy.yml run migrate_vkyc_executive_code');
 

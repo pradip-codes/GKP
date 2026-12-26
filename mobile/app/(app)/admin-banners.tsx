@@ -17,13 +17,13 @@ type Panel = (typeof PANELS)[number]['value'];
 type Links = Record<Panel, string>;
 
 const LOCAL_IMAGES: Record<string, any> = {
-  'lifetimefree card.png': require('../../assets/images/lifetimefree card.png'),
-  'loan.png': require('../../assets/images/loan.png'),
-  'insurance.png': require('../../assets/images/insurance.png'),
-  'smart emi.png': require('../../assets/images/smart emi.png'),
-  'emi.jpeg': require('../../assets/images/emi.jpeg'),
-  'hdfc pixel card.png': require('../../assets/images/hdfc pixel card.png'),
-  'offerbanner.png': require('../../assets/images/offerbanner.png'),
+  'lifetimefree card.png': require('../../assets/images/lifetimefree card.webp'),
+  'loan.png': require('../../assets/images/loan.webp'),
+  'insurance.png': require('../../assets/images/insurance.webp'),
+  'smart emi.png': require('../../assets/images/smart emi.webp'),
+  'emi.jpeg': require('../../assets/images/emi.webp'),
+  'hdfc pixel card.png': require('../../assets/images/hdfc pixel card.webp'),
+  'offerbanner.png': require('../../assets/images/offerbanner.webp'),
 };
 const imageSource = (url?: string) => {
   if (!url) return null;

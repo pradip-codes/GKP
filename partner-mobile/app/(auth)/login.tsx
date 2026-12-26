@@ -272,7 +272,7 @@ export default function LoginScreen() {
           </View>
 
           <Image
-            source={require('../../assets/images/logo.png')}
+            source={require('../../assets/images/logo.webp')}
             style={styles.headerLogo}
             resizeMode="contain"
           />

@@ -28,7 +28,7 @@ export function PanelTopBar({ brand, subtitle, onMenuPress, messengerUnread = 0,
   return (
     <View style={[styles.navbar, { backgroundColor: themeColors.card, borderColor: themeColors.border }]}>
       <View style={styles.navbarLeft}>
-        <Image source={require('../assets/images/logo.png')} style={styles.navbarLogo} resizeMode="contain" />
+        <Image source={require('../assets/images/logo.webp')} style={styles.navbarLogo} resizeMode="contain" />
         <View style={{ flex: 1 }}>
           <Text numberOfLines={1} style={[styles.navbarBrand, { color: themeColors.text }]}>{brand}</Text>
           <Text numberOfLines={1} style={[styles.navbarSub, { color: themeColors.textLight }]}>{subtitle}</Text>
@@ -110,7 +110,7 @@ export function PanelNavDrawer({ visible, onClose, sections, brand, subtitle }: 
         <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={onClose} />
         <View style={[styles.drawer, { backgroundColor: themeColors.card, borderColor: themeColors.border }]}>
           <View style={[styles.drawerHeader, { borderBottomColor: themeColors.border }]}>
-            <Image source={require('../assets/images/logo.png')} style={styles.drawerLogo} resizeMode="contain" />
+            <Image source={require('../assets/images/logo.webp')} style={styles.drawerLogo} resizeMode="contain" />
             <View style={{ flex: 1 }}>
               <Text numberOfLines={1} style={[styles.drawerTitle, { color: themeColors.text }]}>{brand.toUpperCase()}</Text>
               <Text numberOfLines={1} style={[styles.drawerSub, { color: themeColors.primary }]}>{subtitle}</Text>

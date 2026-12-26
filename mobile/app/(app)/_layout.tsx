@@ -721,7 +721,7 @@ export default function AppLayout() {
             <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={() => setEmployeeMenuOpen(false)} />
             <View style={[sidebarStyles.drawer, { backgroundColor: isDark ? panelColors.card : '#FFFFFF', borderColor: panelColors.border }]}>
               <View style={[sidebarStyles.drawerHeader, { borderBottomColor: panelColors.border }]}>
-                <Image source={require('../../assets/images/logo.png')} style={sidebarStyles.drawerLogo} resizeMode="contain" />
+                <Image source={require('../../assets/images/logo.webp')} style={sidebarStyles.drawerLogo} resizeMode="contain" />
                 <View style={{ flex: 1 }}>
                   <Text style={[sidebarStyles.drawerTitle, { color: isDark ? panelColors.text : '#111827' }]}>Yohesa</Text>
                   <Text style={{ fontSize: 10, fontWeight: '700', color: panelColors.textLight, textTransform: 'uppercase', letterSpacing: 0.5 }}>Employee Portal</Text>

@@ -26,7 +26,7 @@ async function getWhatsAppConfig() {
   const verifyToken = process.env.WHATSAPP_VERIFY_TOKEN || process.env.META_WEBHOOK_VERIFY_TOKEN || dbConfig.webhook_verify_token || 'gharkapaisa_meta_webhook_secret_2026';
   const apiVersion = process.env.WHATSAPP_API_VERSION || process.env.META_API_VERSION || dbConfig.api_version || 'v19.0';
   const appSecret = process.env.WHATSAPP_APP_SECRET || process.env.META_APP_SECRET || dbConfig.app_secret || null;
-  const phoneNumber = process.env.WHATSAPP_PHONE_NUMBER || process.env.META_PHONE_NUMBER || dbConfig.phone_number || '+1 555-888-9619';
+  const phoneNumber = process.env.WHATSAPP_PHONE_NUMBER || process.env.META_PHONE_NUMBER || dbConfig.phone_number || '+91 92703 19438';
 
   // Values set in the server's .env win over the ones saved in the panel
   const fromEnv = (...names) => names.some(name => process.env[name]);

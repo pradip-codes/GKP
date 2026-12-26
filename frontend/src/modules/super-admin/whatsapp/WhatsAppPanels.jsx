@@ -230,8 +230,10 @@ export function ConsentsPanel() {
 
 // What a recipient outside the 24-hour window will get, in one line.
 function metaState(t) {
-  if (t.meta_template_name) return { good: true, text: 'Linked to Meta' };
   if (t.meta_status === 'PENDING') return { good: false, text: 'Waiting for Meta' };
+  if (t.meta_template_name && t.meta_status === 'APPROVED') return { good: true, text: 'Linked to Meta' };
+  // A link can be left over from another WhatsApp account
+  if (t.meta_template_name && !t.meta_status) return { good: false, text: 'Not confirmed by Meta' };
   if (t.meta_status) return { good: false, text: `Meta: ${t.meta_status.toLowerCase()}` };
   return { good: false, text: 'Not in Meta' };
 }
@@ -260,14 +262,77 @@ export function SyncTemplatesButton({ onSynced }) {
   );
 }
 
+const TEMPLATE_STATES = { APPROVED: 'Approved', PENDING: 'Waiting for Meta', MISSING: 'Not submitted', REJECTED: 'Rejected' };
+
+/** Checks the saved WhatsApp account, connects the app and submits the templates the system needs. */
+export function MetaSetupPanel({ onChanged }) {
+  const [status, setStatus] = useState(null);
+  const { busy, notice, run } = useAction();
+
+  const check = () => run('check', async () => {
+    setStatus((await api.get('/whatsapp/meta-setup')).data.data);
+  }, 'Could not check the WhatsApp setup.');
+  const setUp = () => run('setup', async () => {
+    const { data } = (await api.post('/whatsapp/meta-setup', {}, { timeout: 120000 })).data;
+    setStatus(data.status);
+    onChanged();
+    if (data.problems.length) throw { response: { data: { message: [...data.done.map(d => `✓ ${d}`), ...data.problems.map(p => `✕ ${p}`)].join('\n') } } };
+    return `${data.done.join('\n')}\nMeta reviews new templates before they can be used. Check again later.`;
+  }, 'Could not finish the WhatsApp setup.');
+
+  const missing = status?.templates.filter(t => t.status === 'MISSING') || [];
+  const appMissing = status?.checks.some(c => c.label === 'Delivery updates and replies' && !c.ok);
+  const canSetUp = status?.connected && (missing.length > 0 || appMissing);
+
+  return (
+    <div style={{ border: '1px solid #BFDBFE', background: '#F8FAFC', borderRadius: '12px', padding: '16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div>
+          <h4 style={{ ...heading, fontSize: '15px' }}>WhatsApp account setup</h4>
+          <p style={hint}>Checks the account and its templates. A template is approved once, then used for every report or document.</p>
+        </div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+          <button type="button" onClick={check} disabled={Boolean(busy)} style={button(!canSetUp)}>{busy === 'check' ? 'Checking...' : status ? 'Check again' : 'Check setup'}</button>
+          {canSetUp && (
+            <button type="button" onClick={setUp} disabled={Boolean(busy)} style={button(true)}>
+              {busy === 'setup' ? 'Setting up...' : missing.length ? `${appMissing ? 'Connect app and submit' : 'Submit'} ${missing.length} template${missing.length > 1 ? 's' : ''} to Meta` : 'Connect app'}
+            </button>
+          )}
+        </div>
+      </div>
+      <Notice notice={notice} />
+      {status?.ready && <Notice notice={{ text: 'Everything is ready. Reports and documents can be sent to anyone.' }} />}
+      {status && (
+        <Table columns={['Check', 'Result', 'Details']}>
+          {status.checks.map(c => (
+            <tr key={c.label} style={{ borderBottom: '1px solid #F1F5F9' }}>
+              <td style={{ ...cell, fontWeight: 700 }}>{c.label}</td>
+              <td style={cell}><span style={pill(c.ok)}>{c.ok ? '✓ OK' : '✕ Fix'}</span></td>
+              <td style={{ ...cell, color: '#475569', overflowWrap: 'anywhere' }}>{c.detail}</td>
+            </tr>
+          ))}
+          {status.templates.map(t => (
+            <tr key={t.name} style={{ borderBottom: '1px solid #F1F5F9' }}>
+              <td style={{ ...cell, fontWeight: 700 }}>{t.name}</td>
+              <td style={cell}><span style={pill(t.status === 'APPROVED' && !t.reason)}>{TEMPLATE_STATES[t.status] || t.status.toLowerCase()}</span></td>
+              <td style={{ ...cell, color: '#475569' }}>{t.purpose}{t.reason ? `. Meta: ${t.reason}` : ''}</td>
+            </tr>
+          ))}
+        </Table>
+      )}
+    </div>
+  );
+}
+
 /** Submit for approval, and turn a template on or off. */
 export function TemplateActions({ template, onSaved }) {
   const [category, setCategory] = useState(['marketing', 'lead'].includes(template.template_category) ? 'MARKETING' : 'UTILITY');
+  const [withDocument, setWithDocument] = useState(template.header_type === 'DOCUMENT' || ['staff_report', 'document_shared'].includes(template.template_name));
   const { busy, notice, run } = useAction();
   const active = template.status === 'APPROVED';
 
   const submit = () => run('submit', async () => {
-    const res = await api.post(`/whatsapp/templates/${template.id}/submit`, { category });
+    const res = await api.post(`/whatsapp/templates/${template.id}/submit`, { category, with_document: withDocument });
     onSaved(res.data.data);
     return 'Sent to Meta for approval. Press "Sync from Meta" later to link it once approved.';
   }, 'Could not submit the template.');
@@ -281,12 +346,13 @@ export function TemplateActions({ template, onSaved }) {
     <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
         <MetaBadge template={template} />
-        {!template.meta_template_name && template.meta_status !== 'PENDING' && (
+        {!['PENDING', 'APPROVED'].includes(template.meta_status) && (
           <>
             <select aria-label="Meta category" value={category} onChange={e => setCategory(e.target.value)} style={field}>
               <option value="UTILITY">Utility</option>
               <option value="MARKETING">Marketing</option>
             </select>
+            <label style={{ fontSize: '13px' }}><input type="checkbox" checked={withDocument} onChange={e => setWithDocument(e.target.checked)} /> Carries a PDF</label>
             <button type="button" onClick={submit} disabled={Boolean(busy)} style={button(true)}>{busy === 'submit' ? 'Submitting...' : 'Submit to Meta'}</button>
           </>
         )}

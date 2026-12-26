@@ -66,7 +66,7 @@ export function EmployeeTopBar({ onMenuPress, unreadCount = 0, isManager = false
           <TouchableOpacity onPress={onMenuPress} style={styles.iconBtn} activeOpacity={0.7}>
             <Icon name="menu" size={20} color={isDark ? themeColors.text : '#111827'} />
           </TouchableOpacity>
-          <Image source={require('../assets/images/logo.png')} style={styles.navbarLogo} resizeMode="contain" />
+          <Image source={require('../assets/images/logo.webp')} style={styles.navbarLogo} resizeMode="contain" />
           <View>
             <Text style={[styles.navbarBrand, { color: isDark ? themeColors.text : '#111827' }]}>{i18n.t('employeetopbar.gharkapaisa','Yohesa')} </Text>
             <Text style={[styles.navbarSub, { color: themeColors.textLight }]}>{i18n.t('employeetopbar.employee_portal','Employee Portal')} </Text>

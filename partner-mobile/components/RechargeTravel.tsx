@@ -6,20 +6,20 @@ const SECTIONS = [
   {
     title: 'Recharge & Bills',
     items: [
-      { label: 'To Mobile', img: require('../assets/images/tomobile.png') },
-      { label: 'Recharge', img: require('../assets/images/recharge.png') },
-      { label: 'Electricity', img: require('../assets/images/electricitybill.png') },
-      { label: 'Loan Repay', img: require('../assets/images/loan.png') },
-      { label: 'FASTag', img: require('../assets/images/fastag.png') },
+      { label: 'To Mobile', img: require('../assets/images/tomobile.webp') },
+      { label: 'Recharge', img: require('../assets/images/recharge.webp') },
+      { label: 'Electricity', img: require('../assets/images/electricitybill.webp') },
+      { label: 'Loan Repay', img: require('../assets/images/loan.webp') },
+      { label: 'FASTag', img: require('../assets/images/fastag.webp') },
     ],
   },
   {
     title: 'Travel & Transit',
     items: [
-      { label: 'Flight Booking', img: require('../assets/images/flight.png') },
-      { label: 'Train Ticket', img: require('../assets/images/train.png') },
-      { label: 'Bus Booking', img: require('../assets/images/bus.png') },
-      { label: 'Hotel Stay', img: require('../assets/images/hotel.png') },
+      { label: 'Flight Booking', img: require('../assets/images/flight.webp') },
+      { label: 'Train Ticket', img: require('../assets/images/train.webp') },
+      { label: 'Bus Booking', img: require('../assets/images/bus.webp') },
+      { label: 'Hotel Stay', img: require('../assets/images/hotel.webp') },
     ],
   },
 ];

@@ -12,13 +12,13 @@ const { width } = Dimensions.get('window');
 
 // ── BANNER ASSETS ──
 const bannerImages: Record<string, any> = {
-  offer: require('../../assets/images/offerbanner.png'),
-  ltf: require('../../assets/images/lifetimefree card.png'),
-  loan: require('../../assets/images/loan.png'),
-  emi: require('../../assets/images/smart emi.png'),
-  insurance: require('../../assets/images/insurance.png'),
-  'hdfc pixel card.png': require('../../assets/images/hdfc pixel card.png'),
-  'emi.jpeg': require('../../assets/images/emi.jpeg'),
+  offer: require('../../assets/images/offerbanner.webp'),
+  ltf: require('../../assets/images/lifetimefree card.webp'),
+  loan: require('../../assets/images/loan.webp'),
+  emi: require('../../assets/images/smart emi.webp'),
+  insurance: require('../../assets/images/insurance.webp'),
+  'hdfc pixel card.png': require('../../assets/images/hdfc pixel card.webp'),
+  'emi.jpeg': require('../../assets/images/emi.webp'),
 };
 
 const API_ORIGIN = API_BASE_URL.replace(/\/api\/v1\/?$/, '');
@@ -58,26 +58,26 @@ const resolveBannerRoute = (clickUrl: any): { route?: any; external?: string } =
 
 // ── ATTRACTIVE CARDS ASSETS ──
 const attractiveImages: Record<string, any> = {
-  personalLoan: require('../../assets/images/personal-loan.png'),
-  ltf: require('../../assets/images/lifetimefree.png'),
-  cibil: require('../../assets/images/cibilbased.png'),
-  loanOnCard: require('../../assets/images/loan on credit card.png'),
-  smartEmi: require('../../assets/images/smart emi.png'),
-  fdBacked: require('../../assets/images/fd backed.png'),
-  upi: require('../../assets/images/upi.png'),
+  personalLoan: require('../../assets/images/personal-loan.webp'),
+  ltf: require('../../assets/images/lifetimefree.webp'),
+  cibil: require('../../assets/images/cibilbased.webp'),
+  loanOnCard: require('../../assets/images/loan on credit card.webp'),
+  smartEmi: require('../../assets/images/smart emi.webp'),
+  fdBacked: require('../../assets/images/fd backed.webp'),
+  upi: require('../../assets/images/upi.webp'),
 };
 
 // ── UTILITY & TRAVEL ASSETS ──
 const utilityImages: Record<string, any> = {
-  recharge: require('../../assets/images/recharge.png'),
-  electricity: require('../../assets/images/electricitybill.png'),
-  loanRepay: require('../../assets/images/loan.png'),
-  fastag: require('../../assets/images/fastag.png'),
-  upiTransfer: require('../../assets/images/tomobile.png'),
-  flight: require('../../assets/images/flight.png'),
-  train: require('../../assets/images/train.png'),
-  bus: require('../../assets/images/bus.png'),
-  hotel: require('../../assets/images/hotel.png'),
+  recharge: require('../../assets/images/recharge.webp'),
+  electricity: require('../../assets/images/electricitybill.webp'),
+  loanRepay: require('../../assets/images/loan.webp'),
+  fastag: require('../../assets/images/fastag.webp'),
+  upiTransfer: require('../../assets/images/tomobile.webp'),
+  flight: require('../../assets/images/flight.webp'),
+  train: require('../../assets/images/train.webp'),
+  bus: require('../../assets/images/bus.webp'),
+  hotel: require('../../assets/images/hotel.webp'),
 };
 
 // ── BANK LOGOS ASSETS ──
@@ -298,7 +298,7 @@ export default function HomeScreen() {
       <View style={[styles.headerBar, { backgroundColor: colors.card, borderBottomColor: borderColor }]}>
         <View style={styles.headerLeft}>
           <Image
-            source={require('../../assets/images/logo.png')}
+            source={require('../../assets/images/logo.webp')}
             style={styles.logoImage}
             resizeMode="contain"
           />

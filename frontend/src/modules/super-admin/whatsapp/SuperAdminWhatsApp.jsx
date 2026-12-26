@@ -6,7 +6,7 @@ import {
 import api from '../../../services/api';
 import { getApiV1Url } from '../../../config/api';
 import SendWhatsAppModal from '../../../components/whatsapp/SendWhatsAppModal';
-import { ConnectionCheck, ConsentsPanel, MetaBadge, Notice, SenderPolicyPanel, SyncTemplatesButton, TemplateActions } from './WhatsAppPanels';
+import { ConnectionCheck, ConsentsPanel, MetaBadge, MetaSetupPanel, Notice, SenderPolicyPanel, SyncTemplatesButton, TemplateActions } from './WhatsAppPanels';
 
 const EMPTY_TEMPLATE = { template_name: '', template_category: 'kyc', body: '', samples: {}, footer: 'GharKaPaisa' };
 const variablesIn = (body) => [...new Set([...body.matchAll(/{{\s*(\w+)\s*}}/g)].map(m => m[1]))];
@@ -838,6 +838,8 @@ export default function SuperAdminWhatsApp() {
             </div>
           </div>
 
+          <MetaSetupPanel onChanged={fetchTemplates} />
+
           {/* Search & Category Filter Bar */}
           <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', alignItems: 'center', background: '#F8FAFC', padding: '12px 16px', borderRadius: '10px', border: '1px solid #E2E8F0' }}>
             <div style={{ display: 'flex', alignItems: 'center', background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '8px', padding: '6px 12px', flex: 1, minWidth: '220px' }}>
@@ -1229,7 +1231,7 @@ export default function SuperAdminWhatsApp() {
                 )}
 
                 {!reportData.templateLinked && (
-                  <Notice notice={{ error: true, text: 'The PDF only reaches staff who messaged your number in the last 24 hours. To reach everyone, create "staff_report" in WhatsApp Manager with a Document header and the same text, then press "Sync from Meta" in Templates.' }} />
+                  <Notice notice={{ error: true, text: 'The PDF only reaches staff who messaged your number in the last 24 hours. To reach everyone, open Templates, press "Check setup" and submit "staff_report" to Meta. Once it is approved, press "Sync from Meta".' }} />
                 )}
                 {reportData.staffWithoutMobile.length > 0 && (
                   <div style={{ fontSize: '12.5px', color: '#B45309' }}>No valid mobile number, will be skipped: {reportData.staffWithoutMobile.join(', ')}</div>

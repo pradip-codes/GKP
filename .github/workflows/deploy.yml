@@ -9,6 +9,12 @@ on:
 env:
   AWS_REGION: ap-south-1
   ASG_NAME: gharkapaisa-asg
+  TG_ARN: arn:aws:elasticloadbalancing:ap-south-1:537124932736:targetgroup/gkp-backend-tg/065557a60e0d51af
+
+# Two pushes close together must not deploy at the same time
+concurrency:
+  group: deploy-backend
+  cancel-in-progress: false
 
 jobs:
   deploy:
@@ -29,8 +35,6 @@ jobs:
       - name: Get Instance IDs from Target Group, ASG and SSM
         id: get-instances
         run: |
-          TG_ARN="arn:aws:elasticloadbalancing:ap-south-1:537124932736:targetgroup/gkp-backend-tg/065557a60e0d51af"
-          
           TG_INSTANCES=$(aws elbv2 describe-target-health \
             --region $AWS_REGION \
             --target-group-arn "$TG_ARN" \
@@ -68,91 +72,58 @@ jobs:
           echo "Found instances: $INSTANCE_IDS"
           echo "INSTANCE_IDS=$INSTANCE_IDS" >> $GITHUB_ENV
       
-      - name: Deploy to Instances via SSM
+      # One server at a time, so the others keep serving. A failure stops the rollout.
+      - name: Deploy to Instances one by one
         run: |
-          echo "Deploying to instances: $INSTANCE_IDS"
+          jq -n --rawfile script .github/scripts/deploy-backend.sh '{commands: [$script]}' > /tmp/params.json
           
-          COMMAND_ID=$(aws ssm send-command \
-            --document-name "AWS-RunShellScript" \
-            --instance-ids $(echo $INSTANCE_IDS | tr ',' ' ') \
-            --parameters 'commands=[
-              "set -e",
-              "echo \"=== Deploying on $(hostname) ===\"",
-              "ss -tulpn | grep :5000 || true",
-              "for DIR in /home/ubuntu/GKP/backend /home/ubuntu/GharKaPaisa/backend /home/ubuntu/GKP /home/ubuntu/gharkapaisa/backend; do",
-              "  if [ -d \"$DIR\" ] && [ -f \"$DIR/src/server.js\" ]; then",
-              "    echo \"Updating backend at $DIR\"",
-              "    cd \"$DIR\"",
-              "    sudo -u ubuntu git fetch origin main 2>/dev/null || sudo -u ubuntu git fetch origin master 2>/dev/null || sudo -u ubuntu git fetch origin || true",
-              "    sudo -u ubuntu git reset --hard origin/main 2>/dev/null || sudo -u ubuntu git reset --hard origin/master 2>/dev/null || true",
-              "    sudo -u ubuntu npm install --prefer-offline --no-audit || true",
-              "    sudo -u ubuntu node src/database/migrations/migrate_bulk_sms.js || true",
-              "    sudo -u ubuntu node -e '\''require(\"./src/database/migrations/migrate_sales_operator_claim\").migrateSalesOperatorClaim().then(() => process.exit(0)).catch(() => process.exit(0))'\'' || true",
-              "    sudo -u ubuntu node -e '\''require(\"./src/database/migrations/migrate_attendance_environment_bypass\").migrateAttendanceEnvironmentBypass().then(() => process.exit(0)).catch(() => process.exit(0))'\'' || true",
-              "    sudo -u ubuntu node src/database/migrations/migrate_hdfc_curing_designations.js || true",
-              "    sudo -u ubuntu node src/database/migrations/migrate_application_performance_optimization.js || true",
-              "    sudo -u ubuntu node src/database/migrations/migrate_vkyc_executive_code.js || true",
-              "    sudo -u ubuntu node -e '\''require(\"./src/database/migrations/migrate_employee_referral_code\").migrateEmployeeReferralCode().then(() => process.exit(0)).catch(() => process.exit(0))'\'' || true",
-              "    sudo -u ubuntu node src/database/migrations/migrate_deduplicate_employees.js || true",
-              "  fi",
-              "done",
-              "sudo -u ubuntu pm2 reload all --update-env || sudo -u ubuntu pm2 restart all --update-env || true",
-              "sudo -u ubuntu pm2 save || true",
-              "if pm2 list 2>/dev/null | grep -q online; then",
-              "  pm2 restart all --update-env && pm2 save || true",
-              "fi",
-              "for i in 1 2 3 4 5 6 7 8 9 10; do",
-              "  if curl -sf http://127.0.0.1:5000/health >/dev/null; then",
-              "    echo \"Healthy on port 5000:\"",
-              "    curl -s http://127.0.0.1:5000/health",
-              "    break",
-              "  fi",
-              "  sleep 2",
-              "done",
-              "echo \"\""
-            ]' \
-            --region $AWS_REGION \
-            --query 'Command.CommandId' \
-            --output text)
+          IN_TG=$(aws elbv2 describe-target-health --region $AWS_REGION --target-group-arn "$TG_ARN" \
+            --query "TargetHealthDescriptions[*].Target.Id" --output text || echo "")
+          HEALTHY=$(aws elbv2 describe-target-health --region $AWS_REGION --target-group-arn "$TG_ARN" \
+            --query "TargetHealthDescriptions[?TargetHealth.State=='healthy'].Target.Id" --output text || echo "")
           
-          echo "Command ID: $COMMAND_ID"
-          echo "COMMAND_ID=$COMMAND_ID" >> $GITHUB_ENV
-      
-      - name: Wait for Command Completion
-        run: |
-          echo "Waiting for deployment to complete..."
-          
-          for INSTANCE_ID in $(echo $INSTANCE_IDS | tr ',' ' '); do
-            echo "Checking instance: $INSTANCE_ID"
-            
-            for attempt in $(seq 1 30); do
-              STATUS=$(aws ssm get-command-invocation \
-                --command-id $COMMAND_ID \
-                --instance-id $INSTANCE_ID \
-                --region $AWS_REGION \
-                --query 'Status' \
-                --output text 2>/dev/null || echo "Pending")
-              
-              echo "  Attempt $attempt: $STATUS"
-              
-              if [ "$STATUS" = "Success" ]; then
-                break
-              elif [ "$STATUS" = "Failed" ] || [ "$STATUS" = "Cancelled" ] || [ "$STATUS" = "TimedOut" ]; then
-                echo "❌ Deployment failed on instance $INSTANCE_ID"
-                aws ssm get-command-invocation \
-                  --command-id $COMMAND_ID \
-                  --instance-id $INSTANCE_ID \
-                  --region $AWS_REGION \
-                  --query 'StandardErrorContent' \
-                  --output text || true
-                exit 1
-              fi
-              
-              sleep 5
-            done
+          # Servers that are already down go first, working ones last
+          FIRST=""
+          LAST=""
+          for ID in $(echo $INSTANCE_IDS | tr ',' ' '); do
+            if echo "$HEALTHY" | grep -qw "$ID"; then LAST="$LAST $ID"; else FIRST="$FIRST $ID"; fi
           done
           
-          echo "✅ Deployment completed successfully on all instances!"
+          is_online() {
+            [ "$(aws ssm describe-instance-information --region $AWS_REGION --filters "Key=InstanceIds,Values=$1" \
+              --query 'InstanceInformationList[0].PingStatus' --output text)" = "Online" ]
+          }
+          
+          for ID in $FIRST $LAST; do
+            if ! is_online $ID; then echo "Skipping $ID: not online"; continue; fi
+            
+            echo "=== $ID ==="
+            COMMAND_ID=$(aws ssm send-command --region $AWS_REGION --document-name "AWS-RunShellScript" \
+              --instance-ids $ID --parameters file:///tmp/params.json --query 'Command.CommandId' --output text)
+            
+            STATUS=Pending
+            for attempt in $(seq 1 90); do
+              sleep 10
+              STATUS=$(aws ssm get-command-invocation --region $AWS_REGION --command-id $COMMAND_ID --instance-id $ID \
+                --query 'Status' --output text 2>/dev/null || echo "Pending")
+              case "$STATUS" in Pending|InProgress|Delayed) ;; *) break ;; esac
+            done
+            
+            aws ssm get-command-invocation --region $AWS_REGION --command-id $COMMAND_ID --instance-id $ID \
+              --query '[StandardOutputContent,StandardErrorContent]' --output text | tail -30 || true
+            if [ "$STATUS" != "Success" ]; then
+              if ! is_online $ID; then echo "$ID was removed during the deployment, continuing"; continue; fi
+              echo "❌ Deployment failed on $ID ($STATUS). The remaining servers were not touched."
+              exit 1
+            fi
+            
+            if echo "$IN_TG" | grep -qw "$ID"; then
+              echo "Waiting for the load balancer to use $ID again..."
+              aws elbv2 wait target-in-service --region $AWS_REGION --target-group-arn "$TG_ARN" --targets Id=$ID
+            fi
+          done
+          
+          echo "✅ Deployment completed on all servers"
       
       - name: Deployment Summary
         if: success()

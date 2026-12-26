@@ -7,6 +7,7 @@ import {
 import { useAuthStore } from '../../../app/store/authStore';
 import { useTheme } from '../../../contexts/ThemeContext';
 import api from '../../../services/api';
+import { isPhone, preloadInviteImage, shareInvite } from '../../../utils/shareInvite';
 import PartnerBannerCarousel from '../../../components/PartnerBannerCarousel';
 
 export default function PartnerRefers() {
@@ -84,6 +85,8 @@ export default function PartnerRefers() {
     }
   };
 
+  useEffect(() => { preloadInviteImage(); }, []);
+
   const copyLink = () => {
     if (!refersData?.referral_link) return;
     navigator.clipboard.writeText(refersData.referral_link);
@@ -93,24 +96,17 @@ export default function PartnerRefers() {
 
   const handleNativeShare = async () => {
     if (!refersData?.referral_link) return;
-    const shareData = {
+    const shared = await shareInvite({
       title: 'Join GharKaPaisa Partner Network',
-      text: 'Join GharKaPaisa and earn commissions on every approved credit card & loan application!',
-      url: refersData.referral_link,
-    };
-    if (navigator.share) {
-      try {
-        await navigator.share(shareData);
-      } catch (err) {
-        console.log('Share dismissed', err);
-      }
-    } else {
-      copyLink();
-    }
+      message: 'Join GharKaPaisa and earn commissions on every approved credit card & loan application!',
+      link: refersData.referral_link,
+    });
+    if (!shared) copyLink();
   };
 
   const shareWhatsApp = () => {
     if (!refersData?.referral_link) return;
+    if (isPhone() && navigator.share) { handleNativeShare(); return; }
     const msg = `Hello! Join GharKaPaisa partner network and earn guaranteed commissions on every approved credit card & loan application. Register now using my link: ${refersData.referral_link}`;
     window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
   };

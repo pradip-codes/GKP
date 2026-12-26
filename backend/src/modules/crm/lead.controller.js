@@ -67,7 +67,7 @@ const listLeads = async (req, res, next) => {
           OR EXISTS (
             SELECT 1 FROM applications a 
             WHERE a.lead_id = l.id 
-              AND (LOWER(a.status) IN ('approved', 'operational_verified', 'app file generated (approved)', 'disbursed')
+              AND (LOWER(a.status::text) IN ('approved', 'operational_verified', 'app file generated (approved)', 'disbursed')
                    OR LOWER(a.final_status) LIKE '%approve%' OR LOWER(a.final_status) LIKE '%generated%')
           )
         )`;

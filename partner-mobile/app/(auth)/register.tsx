@@ -300,7 +300,7 @@ export default function RegisterScreen() {
           {/* Logo */}
           <View style={styles.welcomeLogoWrap}>
             <Image
-              source={require('../../assets/images/logo.png')}
+              source={require('../../assets/images/logo.webp')}
               style={styles.welcomeLogo}
               resizeMode="contain"
             />
@@ -406,7 +406,7 @@ export default function RegisterScreen() {
           </TouchableOpacity>
 
           <Image
-            source={require('../../assets/images/logo.png')}
+            source={require('../../assets/images/logo.webp')}
             style={styles.headerLogo}
             resizeMode="contain"
           />

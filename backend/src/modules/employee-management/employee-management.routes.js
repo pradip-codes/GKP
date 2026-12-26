@@ -344,11 +344,8 @@ async function syncAndSeedEmployees() {
         AND NOT EXISTS (SELECT 1 FROM users x WHERE x.employee_id = e.employee_id AND x.id <> u.id)
     `).catch(e => logger.warn(`Refcode sync note: ${e.message}`));
 
-    // Delete any partner_profiles for users with EMPLOYEE role
-    await query(`
-      DELETE FROM partner_profiles 
-      WHERE user_id IN (SELECT id FROM users WHERE role = 'EMPLOYEE')
-    `).catch(e => logger.warn(`Partner profile employee cleanup note: ${e.message}`));
+    // Never delete partner_profiles of employees: overtime pay is stored in the wallet
+    // attached to that profile, and deleting the profile deletes the wallet with it.
 
     // 3. Sync HR users into hr_profiles
     await query(`

@@ -862,7 +862,11 @@ const saveConsent = handle(req => compliance.saveConsent({
 }), 'Consent saved');
 const checkConnection = handle(() => admin.checkConnection(), 'Connected to Meta');
 const syncMetaTemplates = handle(() => admin.syncTemplates(), 'Templates synced with Meta');
-const submitMetaTemplate = handle(req => admin.submitTemplate(req.params.id, req.body.category), 'Template sent to Meta for approval');
+const getMetaSetup = handle(() => admin.getSetupStatus(), 'WhatsApp setup checked');
+const runMetaSetup = handle(() => admin.setupAccount(), 'WhatsApp setup finished');
+const submitMetaTemplate = handle(req => admin.submitTemplate(req.params.id, req.body.category, {
+  withDocument: typeof req.body.with_document === 'boolean' ? req.body.with_document : undefined
+}), 'Template sent to Meta for approval');
 
 module.exports = {
   getDashboard,
@@ -897,6 +901,8 @@ module.exports = {
   saveConsent,
   checkConnection,
   syncMetaTemplates,
+  getMetaSetup,
+  runMetaSetup,
   submitMetaTemplate
 };
 

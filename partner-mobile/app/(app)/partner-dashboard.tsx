@@ -33,13 +33,13 @@ const GRID_GAP = 12;
 
 // Local banner assets (same images the website maps by filename)
 const localBannerMap: Record<string, any> = {
-  'lifetimefree card.png': require('../../assets/images/lifetimefree card.png'),
-  'loan.png': require('../../assets/images/loan.png'),
-  'insurance.png': require('../../assets/images/insurance.png'),
-  'smart emi.png': require('../../assets/images/smart emi.png'),
-  'emi.jpeg': require('../../assets/images/emi.jpeg'),
-  'hdfc pixel card.png': require('../../assets/images/hdfc pixel card.png'),
-  'offerbanner.png': require('../../assets/images/offerbanner.png'),
+  'lifetimefree card.png': require('../../assets/images/lifetimefree card.webp'),
+  'loan.png': require('../../assets/images/loan.webp'),
+  'insurance.png': require('../../assets/images/insurance.webp'),
+  'smart emi.png': require('../../assets/images/smart emi.webp'),
+  'emi.jpeg': require('../../assets/images/emi.webp'),
+  'hdfc pixel card.png': require('../../assets/images/hdfc pixel card.webp'),
+  'offerbanner.png': require('../../assets/images/offerbanner.webp'),
 };
 
 const offerFallbackBanners = [

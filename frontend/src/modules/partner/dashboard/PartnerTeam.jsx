@@ -14,6 +14,7 @@ import TeamMemberDrawer from './team/TeamMemberDrawer';
 import { useAuthStore } from '../../../app/store/authStore';
 import { useTheme } from '../../../contexts/ThemeContext';
 import api from '../../../services/api';
+import { preloadInviteImage, shareInvite } from '../../../utils/shareInvite';
 
 const tabs = [
   { id: 'dashboard', label: 'Dashboard', icon: Users },
@@ -47,7 +48,7 @@ export default function PartnerTeam() {
   const [mounted, setMounted] = useState(false);
   const [membersVersion, setMembersVersion] = useState(0); // reloads the list after someone is added
 
-  useEffect(() => { setMounted(true); }, []);
+  useEffect(() => { setMounted(true); preloadInviteImage(); }, []);
 
   useEffect(() => {
     if (isTeamMember) checkUpgradeStatus();
@@ -93,17 +94,13 @@ export default function PartnerTeam() {
   };
 
   const handleNativeShare = async () => {
-    if (inviteResult?.invite_link && navigator.share) {
-      try {
-        await navigator.share({
-          title: 'Join GharKaPaisa Team',
-          text: `Hi! Join my team on GharKaPaisa using this referral link. Partner Code: ${inviteResult.partner_code}`,
-          url: inviteResult.invite_link,
-        });
-      } catch (err) { /* silent cancel */ }
-    } else if (inviteResult?.invite_link) {
-      copyLink(inviteResult.invite_link);
-    }
+    if (!inviteResult?.invite_link) return;
+    const shared = await shareInvite({
+      title: 'Join GharKaPaisa Team',
+      message: `Hi! Join my team on GharKaPaisa using this referral link. Partner Code: ${inviteResult.partner_code}`,
+      link: inviteResult.invite_link,
+    });
+    if (!shared) copyLink(inviteResult.invite_link);
   };
 
   const resetInviteModal = () => {

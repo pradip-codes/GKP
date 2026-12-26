@@ -17,6 +17,7 @@ import {
 import { useTheme } from '../../contexts/ThemeContext';
 import { useAuth } from '../../contexts/AuthContext';
 import apiClient from '../../services/api';
+import { shareInvite } from '../../utils/shareInvite';
 import { typography } from '../../theme/typography';
 import i18n from '../../i18n';
 import { useTranslation } from 'react-i18next';
@@ -107,7 +108,8 @@ export default function PartnerReferralsScreen() {
   const shareWhatsApp = () => {
     if (!referralLink) return;
     const msg = `Hello! Join GharKaPaisa partner network and earn guaranteed commissions on every approved credit card & loan application. Register now using my link: ${referralLink}`;
-    Linking.openURL(`https://wa.me/?text=${encodeURIComponent(msg)}`).catch(() => {});
+    // A wa.me link cannot carry the image, so WhatsApp is picked from the share sheet
+    shareInvite(msg).catch(() => {});
   };
 
   const shareTelegram = () => {

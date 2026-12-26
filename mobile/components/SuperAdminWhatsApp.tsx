@@ -276,9 +276,9 @@ export default function SuperAdminWhatsApp() {
   const [savingSettings, setSavingSettings] = useState(false);
   const [settingsForm, setSettingsForm] = useState({
     business_name: 'GharKaPaisa',
-    phone_number: '+1 555-888-9619',
-    phone_number_id: '1479811178545953',
-    waba_id: '1152896627449094',
+    phone_number: '+91 92703 19438',
+    phone_number_id: '1431699100036968',
+    waba_id: '1188738597238565',
     meta_app_id: '38773576468924779',
     webhook_verify_token: 'gharkapaisa_meta_webhook_secret_2026',
     mock_mode: false,
@@ -694,15 +694,15 @@ export default function SuperAdminWhatsApp() {
                 </View>
                 <View style={styles.kpiCard}>
                   <Text style={styles.kpiLabel}>Official WhatsApp Number</Text>
-                  <Text style={[styles.statValue, styles.mono]}>+1 555-888-9619</Text>
+                  <Text style={[styles.statValue, styles.mono]}>+91 92703 19438</Text>
                 </View>
                 <View style={styles.kpiCard}>
                   <Text style={styles.kpiLabel}>Phone Number ID</Text>
-                  <Text style={[styles.statValueSm, styles.mono]}>1479811178545953</Text>
+                  <Text style={[styles.statValueSm, styles.mono]}>1431699100036968</Text>
                 </View>
                 <View style={styles.kpiCard}>
                   <Text style={styles.kpiLabel}>WABA Account ID</Text>
-                  <Text style={[styles.statValueSm, styles.mono]}>1152896627449094</Text>
+                  <Text style={[styles.statValueSm, styles.mono]}>1188738597238565</Text>
                 </View>
                 <View style={styles.kpiCard}>
                   <Text style={styles.kpiLabel}>Gateway Status</Text>
@@ -756,7 +756,7 @@ export default function SuperAdminWhatsApp() {
               <View style={styles.infoBox}>
                 <Text style={styles.infoBoxText}>
                   <Text style={{ fontWeight: '800' }}>Note on WhatsApp Business Architecture:</Text> The sender identity is tied
-                  to the official WhatsApp Business phone number (+1 555-888-9619). The template header ("GharKaPaisa")
+                  to the official WhatsApp Business phone number (+91 92703 19438). The template header ("GharKaPaisa")
                   represents the visually rendered header element inside Meta-approved templates.
                 </Text>
               </View>

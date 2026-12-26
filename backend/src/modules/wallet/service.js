@@ -2,6 +2,12 @@ const { query, getClient } = require('../../config/database');
 const { notify } = require('../notifications/service.js');
 const logger = require('../../config/logger');
 
+// users only has full_name; partner_profiles needs a first and a last name (both NOT NULL)
+const splitFullName = (fullName, defaultFirst, defaultLast) => {
+  const [first, ...rest] = String(fullName || '').trim().split(/\s+/);
+  return [(first || defaultFirst).slice(0, 100), (rest.join(' ') || defaultLast).slice(0, 100)];
+};
+
 // Helper to resolve canonical partner_profiles.id safely from partnerId, user_id, partner_code, email, or mobile
 const resolvePartnerProfileId = async (dbOrClient, partnerId) => {
   if (!partnerId) return null;
@@ -23,7 +29,7 @@ const resolvePartnerProfileId = async (dbOrClient, partnerId) => {
 
     // 2. Search users table by id, email, or mobile
     const { rows: [uRec] } = await db.query(
-      `SELECT id, first_name, last_name FROM users 
+      `SELECT id, full_name FROM users 
        WHERE id::text = $1 
           OR email ILIKE $1 
           OR mobile = $1 
@@ -45,11 +51,11 @@ const resolvePartnerProfileId = async (dbOrClient, partnerId) => {
         VALUES ($1, $2, $3, $4, 'active', 'approved')
         ON CONFLICT (user_id) DO UPDATE SET updated_at = NOW()
         RETURNING id
-      `, [uRec.id, partnerCode, uRec.first_name || 'Partner', uRec.last_name || 'User']);
+      `, [uRec.id, partnerCode, ...splitFullName(uRec.full_name, 'Partner', 'User')]);
       if (newP) return newP.id;
     }
   } catch (err) {
-    logger.warn('[resolvePartnerProfileId] resolution error:', err.message);
+    logger.warn(`[resolvePartnerProfileId] resolution error: ${err.message}`);
   }
 
   return null;
@@ -1230,9 +1236,9 @@ const adminAdjustWallet = async (partnerId, amount, txnType, description, proces
     } else {
       // Search users table by full name, email, mobile, or ID
       const { rows: [uRec] } = await client.query(
-        `SELECT id, first_name, last_name FROM users 
+        `SELECT id, full_name FROM users 
          WHERE id::text = $1 
-            OR TRIM(CONCAT(first_name, ' ', last_name)) ILIKE $1 
+            OR TRIM(full_name) ILIKE $1 
             OR email ILIKE $1 
             OR mobile = $1 
          LIMIT 1`,
@@ -1252,7 +1258,7 @@ const adminAdjustWallet = async (partnerId, amount, txnType, description, proces
             INSERT INTO partner_profiles (user_id, partner_code, first_name, last_name, status, kyc_status)
             VALUES ($1, $2, $3, $4, 'active', 'approved')
             RETURNING id
-          `, [uRec.id, partnerCode, uRec.first_name || 'Admin', uRec.last_name || 'System']);
+          `, [uRec.id, partnerCode, ...splitFullName(uRec.full_name, 'Admin', 'System')]);
           resolvedPartnerId = newP.id;
         }
       } else {
