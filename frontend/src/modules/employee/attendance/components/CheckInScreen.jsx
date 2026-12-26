@@ -352,7 +352,7 @@ export default function CheckInScreen({ onCheckInSuccess }) {
                 style={{ display: 'flex', alignItems: 'center', gap: '10px' }}
               >
                 <Loader2 size={22} className="spin-icon" style={{ animation: 'spin 1s linear infinite' }} />
-                <span>Please wait...</span>
+                <span>Verifying...</span>
               </motion.div>
             ) : (
               <motion.div

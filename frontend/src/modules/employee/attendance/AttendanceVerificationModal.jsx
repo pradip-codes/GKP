@@ -11,12 +11,24 @@ import AttendanceFailure from './components/AttendanceFailure';
 const LivenessState = React.lazy(() => import('./components/LivenessState'));
 
 const failureCodeOf = (err) => {
-  const { reason, message } = err?.response?.data || {};
+  const { reason, message, code } = err?.response?.data || {};
   if (reason) return reason;
+  if (code) return code;
   if (/already been started/i.test(message || '')) return 'ALREADY_MARKED';
+  if (/not checked in/i.test(message || '')) return 'CHECK_IN_REQUIRED';
+  if (/outside/i.test(message || '')) return 'OUTSIDE_BUILDING';
+  if (/no face/i.test(message || '')) return 'NO_FACE_DETECTED';
+  if (/multiple face/i.test(message || '')) return 'MULTIPLE_FACES';
+  if (/spoof|live face/i.test(message || '')) return 'SPOOF_DETECTED';
+  if (/network|unreachable/i.test(err?.message || '') || err?.isNetworkError) return 'NETWORK_ERROR';
   if (err?.response?.status === 410) return 'SESSION_EXPIRED';
   if (err?.response?.status === 503) return 'LIVENESS_PROVIDER_ERROR';
   return err?.code || 'GENERAL';
+};
+
+const failureDetailOf = (err) => {
+  const data = err?.response?.data || {};
+  return data.message || data.detail || data.error || err?.message || '';
 };
 
 /**
@@ -32,6 +44,7 @@ export default function AttendanceVerificationModal({
 }) {
   const [view, setView] = useState('WAITING'); // 'WAITING' | 'SCANNING' | 'SUCCESS' | 'FAILURE'
   const [failureCode, setFailureCode] = useState('GENERAL');
+  const [failureDetail, setFailureDetail] = useState('');
   const [scan, setScan] = useState(null); // { providerSessionId, region, steps }; steps is null when the server uses AWS
   const [verificationResult, setVerificationResult] = useState(null);
   const [isMobile, setIsMobile] = useState(typeof window !== 'undefined' ? window.innerWidth < 768 : false);
@@ -55,6 +68,7 @@ export default function AttendanceVerificationModal({
     console.error('Attendance failed:', err);
     stopAttempt();
     setFailureCode(failureCodeOf(err));
+    setFailureDetail(failureDetailOf(err));
     setView('FAILURE');
   }, [stopAttempt]);
 
@@ -219,7 +233,7 @@ export default function AttendanceVerificationModal({
         )}
 
         {view === 'FAILURE' && (
-          <AttendanceFailure key="failure" code={failureCode} onRetry={startAttempt} onClose={handleModalClose} />
+          <AttendanceFailure key="failure" code={failureCode} detail={failureDetail} onRetry={startAttempt} onClose={handleModalClose} />
         )}
       </AnimatePresence>
     </div>
