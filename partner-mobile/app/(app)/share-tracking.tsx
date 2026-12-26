@@ -52,8 +52,8 @@ export default function ShareTrackingScreen() {
       setLoading(true);
       const params: Record<string, string> = { limit: '100' };
       if (statusFilter !== 'all') params.status = statusFilter;
-      const response = await apiClient.get('/leads/tracking', { params });
-      setTrackingData(response.data?.data || []);
+      const response = await apiClient.get('/partner/share-tracking', { params });
+      setTrackingData(Array.isArray(response.data?.data) ? response.data.data : []);
     } catch (error) {
       console.error('Failed to fetch share tracking:', error);
       Alert.alert(i18n.t('app_app_share_tracking.alert_error','Error'), i18n.t('app_app_share_tracking.alertmsg_failed_to_load_share_tracking','Failed to load share tracking data'));

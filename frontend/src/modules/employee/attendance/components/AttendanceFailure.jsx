@@ -1,9 +1,10 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { AlertCircle, Lightbulb, RefreshCw } from 'lucide-react';
-import { getAttendanceFailure } from '../attendanceMessages';
+import { AlertCircle, Camera, Lightbulb, RefreshCw } from 'lucide-react';
+import { getAttendanceFailure, needsFacePhoto } from '../attendanceMessages';
 
-export default function AttendanceFailure({ code, detail, onRetry, onClose }) {
+export default function AttendanceFailure({ code, detail, onRetry, onEnroll, onClose }) {
+  const addPhoto = onEnroll && needsFacePhoto(code);
   const { title, message, tip, detail: safeDetail } = getAttendanceFailure(code, detail);
 
   return (
@@ -74,14 +75,14 @@ export default function AttendanceFailure({ code, detail, onRetry, onClose }) {
 
       <button
         type="button"
-        onClick={onRetry}
+        onClick={addPhoto ? onEnroll : onRetry}
         style={{
           width: '100%', height: '50px', borderRadius: '14px', border: 'none', background: '#059669', color: '#FFFFFF', fontSize: '15px',
           fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', marginBottom: '10px',
           boxShadow: '0 8px 16px -6px rgba(5, 150, 105, 0.4)'
         }}
       >
-        <RefreshCw size={18} /> Try Again
+        {addPhoto ? <><Camera size={18} /> Add Face Photo</> : <><RefreshCw size={18} /> Try Again</>}
       </button>
       <button
         type="button"

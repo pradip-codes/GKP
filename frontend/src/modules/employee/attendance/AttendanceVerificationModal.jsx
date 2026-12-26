@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import { AnimatePresence } from 'framer-motion';
 import attendanceService from '../../../services/attendance.service';
 import acquireLocation from './acquireLocation';
+import { scanErrorCode } from './attendanceMessages';
 
 import AttendanceProgress from './components/AttendanceProgress';
 import LocalLivenessState from './components/LocalLivenessState';
@@ -11,9 +12,10 @@ import AttendanceFailure from './components/AttendanceFailure';
 const LivenessState = React.lazy(() => import('./components/LivenessState'));
 
 const failureCodeOf = (err) => {
-  const { reason, message, code } = err?.response?.data || {};
+  const { reason, message, code, errors } = err?.response?.data || {};
   if (reason) return reason;
   if (code) return code;
+  if (typeof errors === 'string') return errors; // check-in and check-out send their code here
   if (/already been started/i.test(message || '')) return 'ALREADY_MARKED';
   if (/not checked in/i.test(message || '')) return 'CHECK_IN_REQUIRED';
   if (/outside/i.test(message || '')) return 'OUTSIDE_BUILDING';
@@ -33,12 +35,13 @@ const failureDetailOf = (err) => {
 
 /**
  * Opens straight into the scan. The location is read in the background at the same time.
- * The employee sees only: scan -> please wait -> marked / a short reason. Keep internal steps out of this UI.
+ * The employee sees only: scan -> animated wait -> marked / why it failed. Keep technical details out of this UI.
  */
 export default function AttendanceVerificationModal({
   isOpen,
   onClose,
   onSuccess,
+  onEnroll, // opens the face photo step when the employee has no face photo yet
   actionType = 'CHECK_IN', // 'CHECK_IN' | 'CHECK_OUT' | 'VERIFY_CHECK_OUT'
   user
 }) {
@@ -175,8 +178,7 @@ export default function AttendanceVerificationModal({
 
   const handleScanError = useCallback((scanError) => {
     const message = scanError?.error?.message || scanError?.message || '';
-    const isCamera = /camera|permission|notallowed/i.test(message);
-    failAttempt(attemptRef.current, Object.assign(new Error(message), { code: isCamera ? 'PERMISSION_DENIED' : 'LIVENESS_FAILED' }));
+    failAttempt(attemptRef.current, Object.assign(new Error(message), { code: scanErrorCode(scanError?.state, message) }));
   }, [failAttempt]);
 
   const handleModalClose = useCallback(() => {
@@ -202,7 +204,7 @@ export default function AttendanceVerificationModal({
       aria-live="polite"
     >
       <AnimatePresence mode="wait">
-        {view === 'WAITING' && <AttendanceProgress key="waiting" />}
+        {view === 'WAITING' && <AttendanceProgress key="waiting" checking={!!scan} />}
 
         {view === 'SCANNING' && scan?.steps && (
           <LocalLivenessState
@@ -233,7 +235,7 @@ export default function AttendanceVerificationModal({
         )}
 
         {view === 'FAILURE' && (
-          <AttendanceFailure key="failure" code={failureCode} detail={failureDetail} onRetry={startAttempt} onClose={handleModalClose} />
+          <AttendanceFailure key="failure" code={failureCode} detail={failureDetail} onRetry={startAttempt} onEnroll={onEnroll} onClose={handleModalClose} />
         )}
       </AnimatePresence>
     </div>

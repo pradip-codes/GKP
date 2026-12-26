@@ -253,14 +253,19 @@ export default function EmployeePayrollScreen() {
                 </ScrollView>
 
                 {/* Net pay hero */}
-                <View style={[styles.cardBox, card, { backgroundColor: colors.primary, borderColor: colors.primary }]}>
+                <View style={[styles.cardBox, card, { padding: 16, backgroundColor: colors.primary, borderColor: colors.primary }]}>
                   <Text style={{ color: '#D1FAE5', fontSize: 11, fontWeight: '700', textTransform: 'uppercase' }}>Net Pay — {MONTHS[selMonth - 1]} {selYear}</Text>
-                  <Text style={{ color: '#FFF', fontSize: 30, fontWeight: '900', marginTop: 4 }}>{fmt(record?.net_pay ?? computed?.netPay)}</Text>
+                  <Text style={{ color: '#FFF', fontSize: 30, fontWeight: '900', marginTop: 4 }}>{fmt(computed?.netPay ?? record?.net_pay)}</Text>
                   <View style={{ flexDirection: 'row', gap: 14, marginTop: 8 }}>
-                    <Text style={{ color: '#A7F3D0', fontSize: 11 }}>Gross: {fmt(record?.gross_earnings ?? computed?.grossEarnings)}</Text>
-                    <Text style={{ color: '#FECACA', fontSize: 11 }}>Deductions: -{fmt(record?.total_deductions ?? computed?.totalDeductions)}</Text>
+                    <Text style={{ color: '#A7F3D0', fontSize: 11 }}>Gross: {fmt(computed?.grossEarnings ?? record?.gross_earnings)}</Text>
+                    <Text style={{ color: '#FECACA', fontSize: 11 }}>Deductions: -{fmt(computed?.totalDeductions ?? record?.total_deductions)}</Text>
                   </View>
-                  {record && <View style={{ marginTop: 8 }}>{statusChip(record.status)}</View>}
+                  {computed?.isEstimate && (
+                    <Text style={{ color: '#FFF', fontSize: 12, marginTop: 8 }}>
+                      {computed.remainingDays > 0 ? `Estimate, if you attend the ${computed.remainingDays} working day${computed.remainingDays === 1 ? '' : 's'} left` : 'Estimate'}
+                    </Text>
+                  )}
+                  {record && <View style={{ marginTop: 8, alignItems: 'flex-start' }}>{statusChip(record.status)}</View>}
                 </View>
 
                 {/* Earnings */}
@@ -291,9 +296,9 @@ export default function EmployeePayrollScreen() {
                 {computed && (
                   <View style={[styles.cardBox, card, { padding: 14 }]}>
                     <Text style={[styles.cardTitle, { color: colors.text }]}>{i18n.t('employee_payroll.attendance_this_month','Attendance This Month')} </Text>
-                    <View style={styles.statRow}>
-                      {[['Working Days', computed.workingDays], ['Present', computed.presentDays], ['LOP', computed.lopDays], ['Late', computed.lateCount]].map(([l, v]) => (
-                        <View key={l as string} style={styles.statBox}>
+                    <View style={[styles.statRow, { flexWrap: 'wrap', rowGap: 10 }]}>
+                      {[['Working Days', computed.workingDays], ['Present', computed.presentDays], ['Paid Leave', computed.leaveDays], ['Unpaid', computed.lopDays], ...(computed.halfDays > 0 ? [['Half Days', computed.halfDays]] : []), ['Late', computed.lateCount], ...(computed.remainingDays > 0 ? [['Days Left', computed.remainingDays]] : [])].map(([l, v]) => (
+                        <View key={l as string} style={[styles.statBox, { flexGrow: 1, flexShrink: 1, flexBasis: '28%' }]}>
                           <Text style={[styles.statVal, { color: colors.text }]}>{v ?? '—'}</Text>
                           <Text style={[styles.muted, { color: colors.textLight, fontSize: 10 }]}>{l}</Text>
                         </View>

@@ -11,8 +11,10 @@ import {
 
 const fmt = (n) => '₹' + Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
 
-function currentMonthValue() {
-  const now = new Date();
+// A payslip can be requested once the month is over
+function lastMonthValue() {
+  const today = new Date();
+  const now = new Date(today.getFullYear(), today.getMonth() - 1, 1);
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
 }
 
@@ -46,7 +48,7 @@ export default function EmployeePayslip() {
   const [actionMsg, setActionMsg] = useState('');
 
   const [requests, setRequests] = useState([]);
-  const [salaryMonth, setSalaryMonth] = useState(currentMonthValue);
+  const [salaryMonth, setSalaryMonth] = useState(lastMonthValue);
   const [reqLoading, setReqLoading] = useState(true);
   const [reqSubmitting, setReqSubmitting] = useState(false);
   const [reqDownloadingId, setReqDownloadingId] = useState('');
@@ -262,7 +264,7 @@ export default function EmployeePayslip() {
             <input
               type="month"
               required
-              max={currentMonthValue()}
+              max={lastMonthValue()}
               value={salaryMonth}
               onChange={(event) => setSalaryMonth(event.target.value)}
               style={{ minHeight: '40px', padding: '8px 10px', border: `1px solid ${C.border}`, borderRadius: '10px', background: C.bgSecondary, color: C.text, fontWeight: 700 }}

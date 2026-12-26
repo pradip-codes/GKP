@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { useTheme } from '../../../contexts/ThemeContext';
+import { useActiveBanks } from '../../../contexts/BanksContext';
 import { useTranslation } from 'react-i18next';
 import { MdArrowBack } from 'react-icons/md';
 import PartnerProducts from '../products/PartnerProducts';
@@ -39,6 +40,10 @@ export default function PartnerEntityDetail() {
   const location = useLocation();
   const { C, isDark } = useTheme();
   const { t } = useTranslation();
+  const { activeBanks } = useActiveBanks();
+  // Set when a bank box was clicked: show that bank's own products only
+  const bankId = new URLSearchParams(location.search).get('bank_id') || '';
+  const clickedBank = bankId && (activeBanks || []).find(b => String(b.id) === bankId);
 
   const [isMobile, setIsMobile] = useState(typeof window !== 'undefined' ? window.innerWidth < 768 : false);
 
@@ -57,7 +62,7 @@ export default function PartnerEntityDetail() {
   let backPath = `${baseRoute}/credit-cards`;
   let backLabel = 'All Banks';
   let badgeLabel = 'Bank Credit Cards';
-  let pageTitle = `🏦 ${getBankName(entitySlug)} Cards`;
+  let pageTitle = `🏦 ${clickedBank?.name || getBankName(entitySlug)} Cards`;
 
   if (location.pathname.includes('/loans')) {
     targetCategory = 'loans';
@@ -130,6 +135,7 @@ export default function PartnerEntityDetail() {
       <main style={{ width: '100%' }}>
         <PartnerProducts 
           initialBank={targetCategory === 'credit_card' ? entitySlug : 'All Banks'} 
+          initialBankId={targetCategory === 'credit_card' ? bankId : ''}
           initialCategory={targetCategory} 
           initialSubCategory={targetCategory !== 'credit_card' ? entitySlug : ''}
         />

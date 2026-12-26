@@ -388,6 +388,7 @@ export default function CheckInScreen({ onCheckInSuccess }) {
         <AttendanceVerificationModal
           isOpen={isModalOpen}
           onClose={handleModalClose}
+          onEnroll={() => { setIsModalOpen(false); setFaceEnrollModalOpen(true); }}
           onSuccess={handleVerificationSuccess}
           actionType="CHECK_IN"
           user={user}

@@ -14,7 +14,7 @@ import {
   MdAccountBalanceWallet, MdDeviceHub, MdSchool, MdCampaign,
   MdFlight, MdSupportAgent, MdSettings, MdMenu, MdClose, MdLogout,
   MdNotifications, MdBarChart, MdSearch, MdShield, MdExpandMore, MdExpandLess, MdAdd, MdArrowForward,
-  MdPerson, MdAssignmentInd, MdGroup, MdAnalytics, MdFileDownload, MdPendingActions, MdCheckCircle, MdCancel, MdReceipt
+  MdPerson, MdAssignmentInd, MdGroup, MdAnalytics, MdFileDownload, MdPendingActions, MdCheckCircle, MdCancel, MdReceipt, MdLink
 } from 'react-icons/md';
 import { FaComments } from 'react-icons/fa';
 import logo from '../assets/logos/logo.webp';
@@ -45,7 +45,6 @@ const NAV_ITEMS = [
       { id: 'app_export', label: 'Export Applications', path: '/partner/applications?action=export', icon: MdFileDownload, partnerOnly: true }
     ]
   },
-  { id: 'customers', path: '/partner/customers?view=my', label: 'Customers', icon: MdPeople },
   { id: 'team-network', path: '/partner/team', label: 'Manage Team', icon: MdGroup, partnerOnly: true },
   { id: 'reports', path: '/partner/reports', label: 'Reports', icon: MdBarChart, partnerOnly: true },
   { id: 'support', path: '/partner/support', label: 'Support', icon: MdSupportAgent },
@@ -55,7 +54,7 @@ const NAV_ITEMS = [
 const MOBILE_BOTTOM_NAV = [
   { id: 'dashboard', path: '/partner/dashboard', label: 'Dashboard', icon: MdDashboard },
   { id: 'credit_card', path: '/partner/credit-cards', label: 'Credit Card', icon: MdCreditCard },
-  { id: 'lead', path: '/partner/sell-and-earn', label: 'Add Lead', icon: MdAdd, isCenter: true },
+  { id: 'lead', path: '/partner/credit-cards', label: 'Add Lead', icon: MdAdd, isCenter: true },
   { id: 'applications', path: '/partner/applications?scope=my', label: 'Applications', icon: MdLeaderboard },
   { id: 'team', path: '/partner/team', label: 'Team', icon: MdGroup },
 ];
@@ -81,7 +80,6 @@ export default function PartnerLayout() {
     loans: false,
     insurance: false,
     applications: false,
-    customers: false,
   });
 
   useEffect(() => {
@@ -93,8 +91,6 @@ export default function PartnerLayout() {
       setOpenModules(prev => ({ ...prev, insurance: true }));
     } else if (location.pathname.startsWith('/partner/applications')) {
       setOpenModules(prev => ({ ...prev, applications: true }));
-    } else if (location.pathname.startsWith('/partner/customers')) {
-      setOpenModules(prev => ({ ...prev, customers: true }));
     }
   }, [location.pathname, location.search]);
 
@@ -112,20 +108,13 @@ export default function PartnerLayout() {
   }, []);
 
   const [unreadNotifCount, setUnreadNotifCount] = useState(0);
-  const [messengerUnread, setMessengerUnread] = useState(0);
   const [showForcePasswordModal, setShowForcePasswordModal] = useState(false);
 
   const fetchUnreadCounts = async () => {
     try {
-      const [notifRes, msgRes] = await Promise.all([
-        api.get('/notifications', { params: { unread_only: 'true' } }).catch(() => null),
-        api.get('/messenger/unread-count').catch(() => null)
-      ]);
+      const notifRes = await api.get('/notifications', { params: { unread_only: 'true' } });
       if (notifRes?.data?.success) {
         setUnreadNotifCount(notifRes.data.data?.unread_count ?? (notifRes.data.data?.notifications?.length || 0));
-      }
-      if (msgRes?.data?.success && typeof msgRes.data?.data?.unread_count === 'number') {
-        setMessengerUnread(msgRes.data.data.unread_count);
       }
     } catch (e) {
       /* silent */
@@ -157,17 +146,9 @@ export default function PartnerLayout() {
     if (!user?.id) return;
     fetchUnreadCounts();
 
-    const handleUnreadUpdate = () => {
-      fetchUnreadCounts();
-    };
-
-    window.addEventListener('messenger:unread_updated', handleUnreadUpdate);
     // Refresh unread counts every 60s
     const interval = setInterval(fetchUnreadCounts, 60000);
-    return () => {
-      window.removeEventListener('messenger:unread_updated', handleUnreadUpdate);
-      clearInterval(interval);
-    };
+    return () => clearInterval(interval);
   }, [user?.id, location.pathname]);
   const accountStatus = (user?.status || 'active').toLowerCase();
   const kycStatus = user?.kyc_status || 'pending';
@@ -386,8 +367,8 @@ export default function PartnerLayout() {
       );
     }
 
-    const isActive = item.id === 'customers'
-      ? location.pathname.startsWith('/partner/customers')
+    const isActive = item.id === 'team-network'
+      ? location.pathname.startsWith('/partner/team')
       : item.path.includes('?')
         ? currentPathAndQuery === item.path
         : location.pathname === item.path || (item.path === '/partner/team' && location.pathname === '/partner/team-network') || (item.id === 'smart_emi' && location.pathname === '/partner/smart-emi-on-credit-card');
@@ -420,19 +401,6 @@ export default function PartnerLayout() {
       >
         <Icon size={isMobileNav ? 22 : 20} style={{ color: isActive ? '#fff' : SIDEBAR_TEXT }} />
         <span>{t('partnerLayout.' + item.id.replace(/-/g, ''), { defaultValue: item.label }) || item.label}</span>
-        {item.id === 'messenger' && messengerUnread > 0 && (
-          <span style={{
-            marginLeft: 'auto',
-            background: '#EF4444',
-            color: '#FFFFFF',
-            fontSize: '11px',
-            fontWeight: 700,
-            borderRadius: '10px',
-            padding: '2px 7px'
-          }}>
-            {messengerUnread > 99 ? '99+' : messengerUnread}
-          </span>
-        )}
       </NavLink>
     );
   };
@@ -745,7 +713,7 @@ export default function PartnerLayout() {
         flexDirection: 'column',
         paddingTop: isMobile ? '56px' : 0,
         paddingBottom: isMobile ? 'calc(74px + env(safe-area-inset-bottom, 0px))' : 0,
-        overflowY: location.pathname.includes('/messenger') ? 'hidden' : 'auto',
+        overflowY: 'auto',
         background: MAIN_BG,
         position: 'relative',
       }}>
@@ -763,7 +731,6 @@ export default function PartnerLayout() {
           profileDropdownOpen={profileDropdownOpen}
           setProfileDropdownOpen={setProfileDropdownOpen}
           unreadNotifCount={unreadNotifCount}
-          messengerUnread={messengerUnread}
         />
         {/* Status Banners */}
         {accountStatus === 'inactive' && (
@@ -844,28 +811,20 @@ export default function PartnerLayout() {
 
         {/* Main Content Body */}
 
-        {(() => {
-          const isMessenger = location.pathname.includes('/messenger');
-          return (
-            <div style={{
-              flex: 1,
-              padding: isMessenger ? 0 : (isMobile ? '12px 12px 16px 12px' : '24px 32px'),
-              maxWidth: isMessenger ? '100%' : '1280px',
-              margin: '0 auto',
-              width: '100%',
-              position: 'relative',
-              boxSizing: 'border-box',
-              display: isMessenger ? 'flex' : 'block',
-              flexDirection: 'column',
-              overflow: isMessenger ? 'hidden' : 'visible'
-            }}>
-              {!isMessenger && <AnnouncementBanner />}
-              {/* A page that fails keeps the menu usable */}
-              <ErrorBoundary key={location.pathname}><Outlet /></ErrorBoundary>
-              {!isMessenger && <Chatbot />}
-            </div>
-          );
-        })()}
+        <div style={{
+          flex: 1,
+          padding: isMobile ? '12px 12px 16px 12px' : '24px 32px',
+          maxWidth: '1280px',
+          margin: '0 auto',
+          width: '100%',
+          position: 'relative',
+          boxSizing: 'border-box'
+        }}>
+          <AnnouncementBanner />
+          {/* A page that fails keeps the menu usable */}
+          <ErrorBoundary key={location.pathname}><Outlet /></ErrorBoundary>
+          <Chatbot />
+        </div>
       </main>
 
       {/* ──── MOBILE BOTTOM NAVIGATION ──── */}
@@ -883,7 +842,7 @@ export default function PartnerLayout() {
 }
 
 // ── RESPONSIVE NAV BAR HEADER COMPONENT ──────────────────────
-function PartnerHeader({ C, user, navigate, t, isMobile, sidebarOpen, setSidebarOpen, setMobileMenuOpen, handleLogout, walletBalance, profileDropdownOpen, setProfileDropdownOpen, unreadNotifCount, messengerUnread }) {
+function PartnerHeader({ C, user, navigate, t, isMobile, sidebarOpen, setSidebarOpen, setMobileMenuOpen, handleLogout, walletBalance, profileDropdownOpen, setProfileDropdownOpen, unreadNotifCount }) {
   const location = useLocation();
   const dropdownRef = useRef(null);
   const { isDark } = useTheme();

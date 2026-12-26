@@ -38,7 +38,7 @@ const STATIC_CATALOG = [
   { id: 'demat-account', title: 'Demat & Trading Accounts', category: 'Investments', sub: 'Free stock trading accounts', icon: <MdTrendingUp size={22} color="#14B8A6" />, route: '/partner/products?category=demat', tags: ['demat', 'trading', 'stocks'] },
 
   // ── PARTNER NAVIGATION & TOOLS ──
-  { id: 'add-lead', title: 'Submit New Product Lead', category: 'Quick Action', sub: 'Apply product for customer', icon: <MdAddCircle size={22} color="#10B981" />, route: '/partner/leads/add', tags: ['lead', 'apply', 'submit', 'customer'] },
+  { id: 'add-lead', title: 'Submit New Product Lead', category: 'Quick Action', sub: 'Apply product for customer', icon: <MdAddCircle size={22} color="#10B981" />, route: '/partner/credit-cards', tags: ['lead', 'apply', 'submit', 'customer'] },
   { id: 'crm-customers', title: 'Customer Management (CRM)', category: 'Partner Portal', sub: 'View customer profiles & leads', icon: <MdPeople size={22} color="#10b981" />, route: '/partner/customers', tags: ['customer', 'crm', 'client'] },
   { id: 'partner-wallet', title: 'Wallet & Payouts', category: 'Partner Portal', sub: 'Check balance & withdraw earnings', icon: <MdAccountBalanceWallet size={22} color="#8B5CF6" />, route: '/partner/wallet', tags: ['wallet', 'payout', 'commission', 'balance'] },
   { id: 'kyc-centre', title: 'KYC Centre', category: 'Partner Portal', sub: 'Upload & verify PAN, Aadhaar, Bank', icon: <MdAssignment size={22} color="#F59E0B" />, route: '/partner/kyc-centre', tags: ['kyc', 'pan', 'aadhaar', 'verification'] },

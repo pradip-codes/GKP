@@ -51,6 +51,18 @@
     },
     "android": {
       "package": "com.gharkapaisa.partner",
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            { "scheme": "https", "host": "gharkapaisa.in", "pathPrefix": "/apply/" },
+            { "scheme": "https", "host": "gharkapaisa.in", "pathPrefix": "/share/" },
+            { "scheme": "https", "host": "gharkapaisa.in", "pathPrefix": "/physical-application/" }
+          ],
+          "category": ["BROWSABLE", "DEFAULT"]
+        }
+      ],
       "permissions": [
         "CAMERA",
         "RECORD_AUDIO",

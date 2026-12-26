@@ -4,9 +4,10 @@ const logger = require('../../config/logger');
 /**
  * Resolve target partner ID: if Admin and ?partner_id is specified, use that; otherwise use logged-in user's partner ID.
  */
+const isAdminUser = (req) => ['ADMIN', 'SUPER_ADMIN'].includes((req.user?.role || '').toUpperCase());
+
 async function resolvePartnerId(req) {
-  const isElevated = ['ADMIN', 'SUPER_ADMIN'].includes((req.user?.role || '').toUpperCase());
-  if (isElevated) {
+  if (isAdminUser(req)) {
     return req.query.partner_id || null;
   }
   const partnerId = await teamService.getPartnerProfileIdByUserId(req.user.id);
@@ -63,6 +64,7 @@ async function getMembersList(req, res, next) {
       ...req.query, 
       viewerRole: req.user?.role 
     };
+    if (options.hide_removed !== '1') delete options.hide_removed;
     
     // If CSV export is requested
     if (req.query.export === 'csv' || req.query.format === 'csv') {
@@ -265,6 +267,15 @@ async function updateMemberStatus(req, res, next) {
     const { id } = req.params;
     const { status } = req.body;
     const newStatus = status || 'inactive';
+    if (!isAdminUser(req)) {
+      if (!['active', 'inactive'].includes(newStatus)) {
+        return res.status(400).json({ success: false, message: 'A member can only be removed or reactivated.' });
+      }
+      const changed = newStatus === 'active'
+        ? await teamService.reactivateTeamMember(partnerId, id)
+        : await teamService.removeTeamMember(partnerId, id);
+      return res.json({ success: true, message: newStatus === 'active' ? 'Member reactivated' : 'Member removed from your team', data: changed });
+    }
     const data = await teamService.updateTeamMemberStatus(partnerId, id, newStatus);
     return res.json({
       success: true,
@@ -284,6 +295,11 @@ async function updateMemberStatus(req, res, next) {
 async function deleteMember(req, res, next) {
   try {
     const { id } = req.params;
+    // Only an admin can delete an account; a partner takes their own member off the team
+    if (!isAdminUser(req)) {
+      const removed = await teamService.removeTeamMember(await resolvePartnerId(req), id);
+      return res.json({ success: true, message: 'Member removed from your team', data: removed });
+    }
     const mode = req.query.mode || req.body?.mode || 'permanent';
     const { softDeleteUserAccount, deleteUserAccount } = require('../auth/user-deletion.service.js');
 
@@ -317,14 +333,8 @@ async function updateMemberCommissionRate(req, res, next) {
       return res.status(400).json({ success: false, message: 'Commission rate must be between 0 and 100%' });
     }
 
-    const isElevated = ['ADMIN', 'SUPER_ADMIN'].includes((req.user?.role || '').toUpperCase());
-    if (!isElevated) {
-      const partnerId = await resolvePartnerId(req);
-      const allowed = await teamService.isPartnerInDownline(partnerId, id);
-      if (!allowed) {
-        return res.status(403).json({ success: false, message: 'Access denied: Target member is not in your downline team.' });
-      }
-    }
+    // The split is between a member and the partner who added them, so nobody sets their own
+    if (!isAdminUser(req)) await teamService.getDirectMember(await resolvePartnerId(req), id);
 
     const { query } = require('../../config/database');
     await query(`

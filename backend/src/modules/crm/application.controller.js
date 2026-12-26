@@ -1136,6 +1136,9 @@ const getApplicationsDashboard = async (req, res, next) => {
         COUNT(*) FILTER (WHERE commission_status = 'pending') as comm_pending,
         COUNT(*) FILTER (WHERE commission_status = 'approved') as comm_approved,
         COUNT(*) FILTER (WHERE commission_status = 'processed') as comm_paid,
+        -- same groups as the list's commission_status filter, so each total matches the list it opens
+        COUNT(*) FILTER (WHERE commission_status IN ('pending', 'unpaid', 'due', 'initiated')) as commission_pending,
+        COUNT(*) FILTER (WHERE commission_status IN ('released', 'credited', 'paid', 'approved', 'commission_released')) as commission_received,
         COALESCE(SUM(commission_amount) FILTER (WHERE commission_status = 'processed'), 0) as total_earnings
       FROM (
         SELECT a.id, a.partner_id, a.submitted_by, a.employee_id, a.status::text, a.commission_status::text, a.commission_amount, a.created_at FROM applications a
@@ -1186,6 +1189,8 @@ const getApplicationsDashboard = async (req, res, next) => {
         comm_pending: parseInt(stats?.comm_pending || 0),
         comm_approved: parseInt(stats?.comm_approved || 0),
         comm_paid: parseInt(stats?.comm_paid || 0),
+        commission_pending: parseInt(stats?.commission_pending || 0),
+        commission_received: parseInt(stats?.commission_received || 0),
         total_earnings: parseFloat(stats?.total_earnings || 0),
         conversion_rate: conversionRate
       },

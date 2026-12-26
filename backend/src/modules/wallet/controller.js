@@ -18,6 +18,17 @@ const {
 // Administrative Operators have role ADMIN but no wallet administration: they are treated like any other user
 const isWalletAdmin = (req) => ['ADMIN', 'SUPER_ADMIN'].includes(String(req.user?.role || '').toUpperCase()) && !isAdministrativeOperator(req.user);
 
+// Ledger rows (alias wl) that are earnings, each counted once. The types match total_earned in syncWalletBalance.
+// A released commission has two rows: its original ('Hold Released') and a COMMISSION_RELEASE pointing back to it.
+const NOT_EARNINGS = `('WITHDRAWAL','WITHDRAWAL_SETTLED','WITHDRAWAL_CANCELLED','WITHDRAWAL_REJECTED','ADJUSTMENT','PENALTY_DEDUCTION','REVERSAL','COMMISSION_REJECTED')`;
+const EARNING_ROWS = `wl.transaction_type::text NOT IN ${NOT_EARNINGS} AND NOT (
+        wl.transaction_type::text = 'COMMISSION_RELEASE' AND EXISTS (
+          SELECT 1 FROM wallet_ledger h
+          WHERE h.partner_id = wl.partner_id AND h.id <> wl.id AND LOWER(h.status) = 'hold released'
+            AND (h.id::text = wl.reference_number OR h.reference_number = wl.reference_number OR h.application_id = wl.application_id)
+        ))`;
+const EARNED = `LOWER(wl.status) IN ('released','approved','completed','hold released')`;
+
 // Adds "one of these columns contains the search text" to a query, or nothing when there is no search
 const addSearch = (search, values, columns) => {
   const text = String(search || '').trim();
@@ -176,14 +187,15 @@ const getWalletDashboard = async (req, res, next) => {
     const wallet = await getWalletSummary(partnerId);
     if (!wallet) return notFound(res, 'Wallet not found');
 
-    // Past 6 months chart data aggregation from completed credits
+    // Past 6 months: money that reached the wallet, by the month it was released
     const { rows: history } = await query(`
       SELECT 
         TO_CHAR(created_at, 'Mon YYYY') as month_label,
         TO_CHAR(created_at, 'YYYY-MM') as month_val,
         SUM(credit) as total_credited
       FROM wallet_ledger
-      WHERE (partner_id = $1 OR partner_id = $2::uuid) AND status = 'completed' AND credit > 0
+      WHERE (partner_id = $1 OR partner_id = $2::uuid) AND LOWER(status) IN ('released', 'approved', 'completed') AND credit > 0
+        AND transaction_type::text NOT IN ${NOT_EARNINGS}
         AND created_at >= NOW() - INTERVAL '6 months'
       GROUP BY TO_CHAR(created_at, 'Mon YYYY'), TO_CHAR(created_at, 'YYYY-MM')
       ORDER BY month_val ASC
@@ -197,7 +209,7 @@ const getWalletDashboard = async (req, res, next) => {
       FROM wallet_ledger wl
       LEFT JOIN applications a ON a.id = wl.application_id OR a.id::text = wl.reference_number
       LEFT JOIN products p ON p.id = a.product_id
-      WHERE (wl.partner_id = $1 OR wl.partner_id = $2::uuid) AND wl.credit > 0
+      WHERE (wl.partner_id = $1 OR wl.partner_id = $2::uuid) AND wl.credit > 0 AND ${EARNED} AND ${EARNING_ROWS}
       GROUP BY COALESCE(p.category::text, 'General Commission')
     `, [partnerId, userId]);
 
@@ -236,7 +248,8 @@ const getCommissionSummary = async (req, res, next) => {
         COUNT(DISTINCT a.id) as total_cases,
         COUNT(DISTINCT a.id) FILTER (WHERE a.status::text IN ('approved','disbursed','completed')) as approved_cases,
         COUNT(DISTINCT a.id) FILTER (WHERE a.status::text = 'rejected') as rejected_cases,
-        COALESCE(SUM(wl.credit) FILTER (WHERE wl.credit > 0), 0) as commission_earned
+        COALESCE(SUM(wl.credit) FILTER (WHERE ${EARNED}), 0) as commission_earned,
+        COALESCE(SUM(wl.credit) FILTER (WHERE LOWER(wl.status) IN ('pending approval', 'pending')), 0) as commission_pending
       FROM wallet_ledger wl
       LEFT JOIN applications a ON a.id = wl.application_id OR a.id::text = wl.reference_number OR a.app_number = wl.reference_number
       LEFT JOIN leads ld ON ld.id = wl.application_id OR ld.id::text = wl.reference_number
@@ -244,7 +257,7 @@ const getCommissionSummary = async (req, res, next) => {
       LEFT JOIN products p2 ON p2.id = ld.product_id
       LEFT JOIN banks b ON b.id = p.bank_id
       LEFT JOIN banks b2 ON b2.id = p2.bank_id
-      WHERE (wl.partner_id = $1 OR wl.partner_id = $2::uuid) ${isTeamMember ? 'AND a.submitted_by = $2' : ''}
+      WHERE (wl.partner_id = $1 OR wl.partner_id = $2::uuid) AND ${EARNING_ROWS} ${isTeamMember ? 'AND a.submitted_by = $2' : ''}
       GROUP BY COALESCE(p.name, p2.name, 'General Financial Product'), COALESCE(b.short_code, b2.short_code, 'GKP')
       ORDER BY commission_earned DESC, total_cases DESC
     `, [PartnerId, userId]);

@@ -59,7 +59,8 @@ const REDIRECT_ACTIONS = {
   go_careers: '/careers',
   go_interview: '/careers/register',
   go_partner_products: '/partner/products',
-  go_partner_add_lead: '/partner/leads/add',
+  go_partner_add_lead: '/partner/credit-cards',
+  go_partner_continue_lead: '/partner/leads/add',
   go_partner_applications: '/partner/applications',
   go_employee_cards: '/employee/credit-cards',
   go_employee_loans: '/employee/loans',
@@ -162,7 +163,7 @@ function ChatbotAssistant({ hideLauncher = false, isOpen: controlledIsOpen, onOp
             chips: [
               {
                 label: 'Continue Application',
-                action: userRole === 'EMPLOYEE' ? 'go_employee_cards' : 'go_partner_add_lead'
+                action: userRole === 'EMPLOYEE' ? 'go_employee_cards' : 'go_partner_continue_lead'
               },
               { label: 'View Card Details', action: `go_prod_${parsed.productSlug || ''}` },
               { label: 'Main Menu', action: 'main_menu' }

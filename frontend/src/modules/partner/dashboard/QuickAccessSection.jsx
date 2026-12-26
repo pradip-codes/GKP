@@ -432,6 +432,10 @@ export default function QuickAccessSection() {
   }, []);
 
   const useLocationObj = useLocation();
+  // The partner dashboard shows recharge and travel in their own section
+  const categories = useLocationObj.pathname.startsWith('/partner')
+    ? serviceCatalog.categories.filter((c) => c.id !== 'money' && c.id !== 'travel')
+    : serviceCatalog.categories;
 
   const handleServiceClick = useCallback((service) => {
     if (service.route) {
@@ -492,7 +496,7 @@ export default function QuickAccessSection() {
         <SkeletonGrid C={C} />
       ) : isMobile ? (
         <div style={{ display: 'flex', flexDirection: 'column' }}>
-          {serviceCatalog.categories.map((category) => {
+          {categories.map((category) => {
             const catServices = groupedServices[category.id] || [];
             if (catServices.length === 0) return null;
             return (
@@ -511,7 +515,7 @@ export default function QuickAccessSection() {
       ) : (
         <AnimatePresence mode="wait">
           <div>
-            {serviceCatalog.categories.map((category) => {
+            {categories.map((category) => {
               const catServices = groupedServices[category.id] || [];
               if (catServices.length === 0) return null;
               return (

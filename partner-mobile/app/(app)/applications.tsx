@@ -179,6 +179,8 @@ export default function ApplicationsScreen() {
   const [expBank, setExpBank] = useState('all');
 
   // Assign-to-employee (website parity: Assign is the first action button)
+  // Partners and their team members cannot assign applications to staff
+  const canAssign = !['PARTNER', 'TEAM_MEMBER'].includes(String(user?.role || '').toUpperCase());
   const [assignModalVisible, setAssignModalVisible] = useState(false);
   const [assignTargetApp, setAssignTargetApp] = useState<any>(null);
   const [assignableEmployees, setAssignableEmployees] = useState<any[]>([]);
@@ -672,7 +674,7 @@ export default function ApplicationsScreen() {
         {/* Row 5: actions — website parity order & styling: Assign → Share → View → Track → Remark (wrapping cleanly on all screen sizes) */}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 10, paddingTop: 8, borderTopWidth: 1, borderTopColor: C.border, gap: 6 }}>
           {[
-            { icon: 'user-plus', color: '#6366F1', bg: '#6366F115', label: 'Assign', fn: () => handleOpenAssignModal(item) },
+            ...(canAssign ? [{ icon: 'user-plus', color: '#6366F1', bg: '#6366F115', label: 'Assign', fn: () => handleOpenAssignModal(item) }] : []),
             { icon: sharingId === key ? 'time' : 'share-2', color: '#10B981', bg: '#10B98115', label: 'Share', fn: () => handleShare(item), disabled: sharingId === key },
             { icon: 'eye', color: '#10B981', bg: '#10B98115', label: 'View', fn: () => openDrawer(item, 'overview') },
             { icon: 'time', color: '#8B5CF6', bg: '#8B5CF615', label: 'Track', fn: () => openDrawer(item, 'timeline') },

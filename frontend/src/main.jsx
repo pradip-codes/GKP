@@ -73,45 +73,7 @@ console.timeEnd = function (label) {
   if (typeof origTimeEnd === 'function') origTimeEnd.call(console, label);
 };
 
-// Auto-reload guard: chunk/module load failures after a new deployment may
-// require ONE reload to fetch the latest build — but a persistently failing
-// asset must NEVER trigger an infinite reload loop. The guard flag lives in
-// sessionStorage (survives reloads) and is cleared on each successful window
-// 'load', so at most one auto-reload can happen per page load.
-const AUTO_RELOAD_GUARD_KEY = 'gkp_auto_reload_guard';
-const tryAutoReloadOnce = (reason) => {
-  try {
-    if (sessionStorage.getItem(AUTO_RELOAD_GUARD_KEY)) {
-      console.error(`[AutoReload] Blocked repeated reload (${reason}) — already reloaded once for this page load.`);
-      return;
-    }
-    sessionStorage.setItem(AUTO_RELOAD_GUARD_KEY, String(Date.now()));
-    console.warn(`[AutoReload] ${reason}. Reloading once to fetch latest build bundle...`);
-    window.location.reload();
-  } catch (e) {
-    // sessionStorage unavailable — skip reload entirely to guarantee no loop.
-    console.error('[AutoReload] sessionStorage unavailable; skipping reload to prevent loop.');
-  }
-};
-
-window.addEventListener('load', () => {
-  try { sessionStorage.removeItem(AUTO_RELOAD_GUARD_KEY); } catch (e) {}
-});
-
-// Automatically reload page when a Vite module preload or chunk hash error occurs due to new build deployments
-window.addEventListener('vite:preload-error', (event) => {
-  event.preventDefault();
-  tryAutoReloadOnce('Vite module preload error detected');
-});
-
-window.addEventListener('error', (event) => {
-  if (event.target && (event.target.tagName === 'SCRIPT' || event.target.tagName === 'LINK')) {
-    const src = event.target.src || event.target.href;
-    if (src && (src.includes('/assets/') || src.includes('.js'))) {
-      tryAutoReloadOnce('Script chunk load error detected');
-    }
-  }
-}, true);
+// App files that fail to load are handled by gkpRecoverAssets in index.html
 
 import React from 'react'
 import ReactDOM from 'react-dom/client'

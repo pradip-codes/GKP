@@ -25,6 +25,7 @@ export default function PublicLayout() {
       <Stack.Screen name="physical-application" />
       <Stack.Screen name="policy" />
       <Stack.Screen name="track-application" />
+      <Stack.Screen name="web-form" />
     </Stack>
   );
 }

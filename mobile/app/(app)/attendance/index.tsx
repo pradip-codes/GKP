@@ -22,7 +22,7 @@ import { spacing } from '../../../theme/spacing';
 import { Button, Card, LoadingState, ErrorState } from '../../../components';
 import { Icon } from '../../../components/Icon';
 import MobileAttendanceVerificationModal from '../../../components/MobileAttendanceVerificationModal';
-import { getAttendanceFailure } from '../../../utils/attendanceMessages';
+import { FaceEnrollmentModal } from '../../../components/FaceEnrollmentModal';
 import {
   getTodayAttendance,
   getMyAttendanceHistory,
@@ -98,6 +98,7 @@ export default function AttendanceScreen() {
   const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth() + 1);
   const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
   const [showVerificationModal, setShowVerificationModal] = useState(false);
+  const [showFaceModal, setShowFaceModal] = useState(false);
   const [actionType, setActionType] = useState<'CHECK_IN' | 'CHECK_OUT'>('CHECK_IN');
   const [error, setError] = useState<string | null>(null);
   const [selectedRecord, setSelectedRecord] = useState<AttendanceRecord | null>(null);
@@ -241,7 +242,7 @@ export default function AttendanceScreen() {
 
   const handleCheckIn = async () => {
     if (isFaceEnrolled === false) {
-      router.push('/(app)/employee-onboarding' as any);
+      setShowFaceModal(true);
       return;
     }
     setActionType('CHECK_IN');
@@ -254,32 +255,30 @@ export default function AttendanceScreen() {
   };
 
   const handleVerificationSuccess = async (verifiedSessionId: string) => {
+    // The modal keeps its animation until the attendance is saved, and shows the reason if this throws
+    if (actionType === 'CHECK_IN') await executeCheckIn(verifiedSessionId);
+    else await executeCheckOut(verifiedSessionId);
     setShowVerificationModal(false);
-    setLoading(true);
+
+    // The attendance is saved. A problem with the steps below must not look like a failed attendance.
     try {
       if (actionType === 'CHECK_IN') {
-        await executeCheckIn(verifiedSessionId);
         // Schedule 6:55 PM warning notification
-        await notificationService.scheduleEndAttendanceWarning(user?.id || '');
+        notificationService.scheduleEndAttendanceWarning(user?.id || '').catch((err: any) => console.warn('Reminder not scheduled:', err?.message));
         // Today's tasks come next, once the confirmation is closed
         Alert.alert('Attendance Marked', 'Your attendance is marked. Next, add today\'s tasks.', [
           { text: 'Continue', onPress: () => setShowTaskModal(true) },
         ], { cancelable: false });
       } else {
-        await executeCheckOut(verifiedSessionId);
         Alert.alert('Work Ended', 'Your attendance is marked for today.');
         // Cancel the scheduled warning notification
-        await notificationService.cancelEndAttendanceWarning();
+        notificationService.cancelEndAttendanceWarning().catch((err: any) => console.warn('Reminder not cancelled:', err?.message));
         // Show reporting modal after check-out
         setShowReportingModal(true);
       }
       await loadAllData();
     } catch (err: any) {
-      const alreadyMarked = /already been started/i.test(err?.message || '');
-      const failure = getAttendanceFailure(alreadyMarked ? 'ALREADY_MARKED' : err?.reason);
-      Alert.alert(failure.title, failure.message);
-    } finally {
-      setLoading(false);
+      console.warn('Attendance saved, but the page did not refresh:', err?.message);
     }
   };
 
@@ -565,18 +564,18 @@ export default function AttendanceScreen() {
                 <View style={styles.warnIconCircle}>
                   <Icon name="alert-circle" size={22} color="#D97706" />
                 </View>
-                <Text style={styles.warnTitle}>{i18n.t('attendance.profile_not_complete','Profile Not Complete')} </Text>
+                <Text style={styles.warnTitle}>Face Photo Needed</Text>
                 <Text style={styles.warnText}>
-                  Please complete your KYC before marking attendance.
+                  Add your face photo once. Every attendance scan is matched with it.
                 </Text>
               </View>
               <TouchableOpacity
                 style={styles.primaryBtn}
-                onPress={() => router.push('/(app)/employee-onboarding' as any)}
+                onPress={() => setShowFaceModal(true)}
                 activeOpacity={0.85}
               >
-                <Icon name="shield-check" size={16} color="#fff" />
-                <Text style={styles.primaryBtnText}>{i18n.t('attendance.complete_now','Complete Now')} </Text>
+                <Icon name="camera" size={16} color="#fff" />
+                <Text style={styles.primaryBtnText}>Add Face Photo</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={styles.secondaryBtn}
@@ -934,7 +933,14 @@ export default function AttendanceScreen() {
         visible={showVerificationModal}
         actionType={actionType}
         onClose={() => setShowVerificationModal(false)}
+        onEnroll={() => { setShowVerificationModal(false); setShowFaceModal(true); }}
         onSuccess={handleVerificationSuccess}
+      />
+
+      <FaceEnrollmentModal
+        visible={showFaceModal}
+        onClose={() => setShowFaceModal(false)}
+        onEnrolled={() => { setShowFaceModal(false); setIsFaceEnrolled(true); }}
       />
 
       {/* Task Entry Modal */}

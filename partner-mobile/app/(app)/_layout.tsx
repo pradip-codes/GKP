@@ -10,8 +10,6 @@ import { LoadingState } from '../../components/LoadingState';
 import { PartnerDock, PartnerDockItem } from '../../components/PartnerDock';
 import { PartnerTopBar } from '../../components/PartnerTopBar';
 import { notificationService } from '../../services/notification.service';
-import { getMessengerSocket } from '../../services/messengerSocket';
-import CallManager from '../../components/CallManager';
 import { PARTNER_HOME } from '../../utils/appAccess';
 
 // Pages open to a partner whose account is not active yet (same list as the website PartnerLayout)
@@ -19,6 +17,9 @@ const RESTRICTED_PATHS = ['/partner-dashboard', '/partner-kyc', '/profile', '/tr
 
 // Pages a team member may not open (same list as the website PartnerLayout)
 const TEAM_MEMBER_BLOCKED_PATHS = ['/team', '/partner-reports'];
+
+// Not offered to partners: old links to these pages go to the dashboard
+const REMOVED_PATHS = ['/messenger', '/travel-utilities'];
 
 const isUnder = (pathname: string, path: string) => pathname === path || pathname.startsWith(`${path}/`);
 
@@ -47,61 +48,18 @@ export default function PartnerLayout() {
     if (!isAuthenticated) return;
     
     let isMounted = true;
-    let socketInstance: any = null;
-
     const fetchUnread = async () => {
       try {
         const notif = await notificationService.fetchUnreadCount();
-        if (isMounted) {
-          setNotificationUnread(notif.unread_count || 0);
-        }
+        if (isMounted) setNotificationUnread(notif.unread_count || 0);
       } catch (_) {}
     };
-
-    // Initial fetch
     fetchUnread();
-
-    // Subscribe to Socket.IO real-time updates (no polling loop)
-    const initSocketListener = async () => {
-      const socket = await getMessengerSocket();
-      if (!socket || !isMounted) return;
-      socketInstance = socket;
-
-      const handleRealtimeUpdate = () => {
-        fetchUnread();
-      };
-
-      socket.on('message:new', handleRealtimeUpdate);
-      socket.on('message:read', handleRealtimeUpdate);
-      socket.on('conversation:update', handleRealtimeUpdate);
-      socket.on('connect', handleRealtimeUpdate);
-
-      const appStateSub = AppState.addEventListener('change', (nextState) => {
-        if (nextState === 'active') {
-          fetchUnread();
-          if (!socket.connected) {
-            socket.connect();
-          }
-        }
-      });
-
-      return () => {
-        appStateSub.remove();
-        socket.off('message:new', handleRealtimeUpdate);
-        socket.off('message:read', handleRealtimeUpdate);
-        socket.off('conversation:update', handleRealtimeUpdate);
-        socket.off('connect', handleRealtimeUpdate);
-      };
-    };
-
-    let cleanupFn: (() => void) | undefined;
-    initSocketListener().then((cleanup) => {
-      cleanupFn = cleanup;
-    });
-
+    // Again whenever the partner comes back to the app
+    const appStateSub = AppState.addEventListener('change', (nextState) => { if (nextState === 'active') fetchUnread(); });
     return () => {
       isMounted = false;
-      if (cleanupFn) cleanupFn();
+      appStateSub.remove();
     };
   }, [isAuthenticated]);
 
@@ -117,6 +75,7 @@ export default function PartnerLayout() {
   }, [isAuthenticated, isLoading, isBlocked, logout, router]);
 
   const mustGoHome =
+    REMOVED_PATHS.some((path) => isUnder(pathname, path)) ||
     (isRestricted && !RESTRICTED_PATHS.some((path) => isUnder(pathname, path))) ||
     (isTeamMember && TEAM_MEMBER_BLOCKED_PATHS.some((path) => isUnder(pathname, path)));
 
@@ -134,11 +93,14 @@ export default function PartnerLayout() {
   if (isLoading) return <LoadingState message="Loading your workspace..." />;
   if (!isAuthenticated) return <Redirect href="/(auth)/login" />;
 
+  // Always the bank boxes, even when one bank's cards were left open
+  const openCreditCards = () => router.navigate({ pathname: '/(app)/products', params: { category: 'credit_card', company: '', type: '' } } as any);
+
   const dockItems: PartnerDockItem[] = [
     { id: 'panel', label: 'Dashboard', icon: 'home', active: pathname.includes('/partner-dashboard'), onPress: () => router.navigate(PARTNER_HOME as any) },
     { id: 'apps', label: 'Applications', icon: 'document-text', active: pathname.includes('/partner-applications'), onPress: () => router.navigate('/(app)/partner-applications' as any) },
-    { id: 'add', label: 'Add Lead', icon: 'add', isCenter: true, onPress: () => router.push('/(app)/add-lead' as any) },
-    { id: 'credit-card', label: 'Credit Card', icon: 'card', active: pathname.includes('/products') && routeParams.category === 'credit_card', onPress: () => router.navigate('/(app)/products?category=credit_card' as any) },
+    { id: 'add', label: 'Add Lead', icon: 'add', isCenter: true, onPress: openCreditCards },
+    { id: 'credit-card', label: 'Credit Card', icon: 'card', active: pathname.includes('/products') && routeParams.category === 'credit_card', onPress: openCreditCards },
     { id: 'menu', label: 'More', icon: 'menu', onPress: () => setMenuOpen(true) },
   ];
 
@@ -180,7 +142,6 @@ export default function PartnerLayout() {
         <Tabs.Screen name="vault" />
         <Tabs.Screen name="wallet" />
       </Tabs>
-      <CallManager key={user?.id} />
       <PartnerDock items={dockItems} />
 
       {/* Side menu */}
@@ -188,7 +149,7 @@ export default function PartnerLayout() {
         <View style={[StyleSheet.absoluteFill, { zIndex: 10000 }]}>
           <View style={sidebarStyles.overlay}>
             <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={() => setMenuOpen(false)} />
-            <View style={[sidebarStyles.drawer, { backgroundColor: isDark ? colors.card : '#FFFFFF', borderColor: colors.border }]}>
+            <View style={[sidebarStyles.drawer, { backgroundColor: isDark ? colors.card : '#FFFFFF', borderColor: colors.border, paddingTop: Math.max(insets.top, 10) }]}>
               <View style={[sidebarStyles.drawerHeader, { borderBottomColor: colors.border }]}>
                 <Image source={require('../../assets/images/logo.png')} style={sidebarStyles.drawerLogo} resizeMode="contain" />
                 <Text style={[sidebarStyles.drawerTitle, { color: isDark ? colors.text : '#111827' }]}>GharKaPaisa</Text>
@@ -201,7 +162,7 @@ export default function PartnerLayout() {
                   if (isRestricted) {
                     return item.id === 'panel';
                   }
-                  if (isTeamMember && item.id === 'reports') {
+                  if (isTeamMember && (item.id === 'reports' || item.id === 'team')) {
                     return false;
                   }
                   return true;
@@ -248,12 +209,8 @@ const SIDEBAR_ITEMS: { id: string; label: string; icon: keyof typeof Ionicons.gl
   { id: 'loans', label: 'Loans', icon: 'business', route: '/(app)/products?category=loans', match: '/products' },
   { id: 'insurance', label: 'Insurance', icon: 'shield', route: '/(app)/products?category=insurance', match: '/products' },
   { id: 'applications', label: 'Applications', icon: 'document-text', route: '/(app)/partner-applications', match: '/partner-applications' },
-  { id: 'customers', label: 'Customers', icon: 'people', route: '/(app)/customers', match: '/customers' },
-  { id: 'share-tracking', label: 'Share Link Tracking', icon: 'trending-up', route: '/(app)/share-tracking', match: '/share-tracking' },
+  { id: 'team', label: 'My Team', icon: 'people', route: '/(app)/team', match: '/team' },
   { id: 'reports', label: 'Reports', icon: 'stats-chart', route: '/(app)/partner-reports', match: '/partner-reports' },
-  { id: 'vault', label: 'Document Vault', icon: 'archive', route: '/(app)/vault', match: '/vault' },
-  { id: 'travel-utilities', label: 'Travel & Utilities', icon: 'flash', route: '/(app)/travel-utilities', match: '/travel-utilities' },
-  { id: 'messenger', label: 'Messenger', icon: 'chatbubbles', route: '/(app)/messenger', match: '/messenger' },
 ];
 
 const sidebarStyles = StyleSheet.create({
@@ -267,17 +224,16 @@ const sidebarStyles = StyleSheet.create({
     maxWidth: 320,
     height: '100%',
     borderRightWidth: 1,
-    paddingTop: 56,
   },
   drawerHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
     paddingHorizontal: 18,
-    paddingVertical: 14,
+    paddingVertical: 12,
     borderBottomWidth: 1,
   },
-  drawerLogo: { width: 30, height: 30 },
+  drawerLogo: { width: 34, height: 34 },
   drawerTitle: { flex: 1, fontSize: 17, fontWeight: '800' },
   closeBtn: { padding: 4 },
   item: {

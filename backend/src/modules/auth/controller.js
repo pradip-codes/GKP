@@ -1152,15 +1152,16 @@ const register = async (req, res, next) => {
       // 1. Resolve Team Code (used ONLY for joining teams)
       if (team_code) {
         const { rows: [teamMatch] } = await client.query(`
-          SELECT pt.partner_id, pp.team_status, pp.allow_team_creation, pp.can_create_team
-          FROM partner_teams pt
-          JOIN partner_profiles pp ON pp.id = pt.partner_id
-          WHERE pt.team_code = $1
+          SELECT pp.id AS partner_id, pp.team_status, pp.allow_team_creation, pp.can_create_team, pp.team_enabled
+          FROM partner_profiles pp
+          LEFT JOIN partner_teams pt ON pt.partner_id = pp.id
+          WHERE pt.team_code = $1 OR pp.partner_code = $1
+          ORDER BY (pt.team_code = $1) DESC NULLS LAST
           LIMIT 1
         `, [team_code]);
 
         if (teamMatch) {
-          if (teamMatch.team_status !== 'ACTIVE' || teamMatch.allow_team_creation === false || teamMatch.can_create_team === false) {
+          if (teamMatch.team_status !== 'ACTIVE' || teamMatch.allow_team_creation === false || teamMatch.can_create_team === false || teamMatch.team_enabled === false) {
             await client.query('ROLLBACK');
             const reason = 'This team is currently not accepting new members.';
             await logRegistrationAttempt('FAILED', reason);
@@ -1176,14 +1177,17 @@ const register = async (req, res, next) => {
       // 2. Resolve Referral Code (used ONLY for referral links)
       if (raw_referral_code) {
         const { rows: [refMatch] } = await client.query(`
-          SELECT pr.partner_id, pp.team_level
-          FROM partner_referrals pr
-          JOIN partner_profiles pp ON pp.id = pr.partner_id
-          WHERE pr.referral_code = $1
+          SELECT pp.id AS partner_id, pp.team_level, pp.referral_enabled
+          FROM partner_profiles pp
+          LEFT JOIN partner_referrals pr ON pr.partner_id = pp.id
+          WHERE pr.referral_code = $1 OR pp.partner_code = $1
+          ORDER BY (pr.referral_code = $1) DESC NULLS LAST
           LIMIT 1
         `, [raw_referral_code]);
 
-        if (refMatch) {
+        if (refMatch && refMatch.referral_enabled === false) {
+          logger.info('Registration used a referral link its partner has switched off; not linked.');
+        } else if (refMatch) {
           referredById = refMatch.partner_id;
           if (!parentPartnerId && targetRole === 'PARTNER') {
             parentPartnerId = referredById;

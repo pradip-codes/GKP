@@ -7,6 +7,7 @@ import {
   isDuplicateLinkEvent,
   savePendingDestination,
 } from '../services/deeplink.service';
+import { isWebsiteLink } from '../services/sharedLink.service';
 
 export const useDeepLinking = () => {
   const { isAuthenticated, isLoading } = useAuth();
@@ -17,6 +18,8 @@ export const useDeepLinking = () => {
     // Handle incoming URL event (warm start / app running in background)
     const handleUrlEvent = async (event: { url: string }) => {
       if (!event.url) return;
+      // Website links are opened by app/+native-intent.tsx
+      if (isWebsiteLink(event.url)) return;
       if (isDuplicateLinkEvent(event.url)) return;
 
       const parsed = parseDeepLinkUrl(event.url);

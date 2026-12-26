@@ -547,19 +547,6 @@ export default function NotificationsScreen() {
 
                 <View style={styles.prefRow}>
                   <View style={styles.prefTextGroup}>
-                    <Text style={styles.prefLabel}>Messenger</Text>
-                    <Text style={styles.prefDesc}>New chat messages</Text>
-                  </View>
-                  <Switch
-                    value={preferences.messenger_enabled !== false}
-                    onValueChange={(val) => setPreferences({ ...preferences, messenger_enabled: val })}
-                    trackColor={{ false: colors.border, true: colors.primaryLight }}
-                    thumbColor={preferences.messenger_enabled !== false ? colors.primary : '#F4F3F4'}
-                  />
-                </View>
-
-                <View style={styles.prefRow}>
-                  <View style={styles.prefTextGroup}>
                     <Text style={styles.prefLabel}>Sound</Text>
                     <Text style={styles.prefDesc}>Play a sound with notifications</Text>
                   </View>

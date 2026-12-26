@@ -535,6 +535,7 @@ export default function EmployeeAttendance() {
         <AttendanceVerificationModal
           isOpen={isModalOpen}
           onClose={() => setIsModalOpen(false)}
+          onEnroll={() => { setIsModalOpen(false); setFaceEnrollModalOpen(true); }}
           onSuccess={handleVerificationSuccess}
           actionType={actionType}
           user={user}

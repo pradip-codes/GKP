@@ -132,6 +132,53 @@
   }
   </script>
   
+  <!-- Recover when an app file cannot be loaded (a new version going live, or a bad copy kept by the browser):
+       download the app files again past the browser's cache and reload once, else say so instead of a blank page. -->
+  <script>
+    (function() {
+      var KEY = 'gkp_asset_recovery', running = false;
+      // Only this site's own files: a blocked outside script (ads, OTP widget) must never reload the page
+      var isAsset = function(url) {
+        return String(url || '').indexOf(location.origin + '/assets/') === 0 && /\.(js|css)(\?|$)/.test(url);
+      };
+      window.gkpRecoverAssets = function(failedUrl) {
+        if (running) return;
+        running = true;
+        var last = 0;
+        try { last = Number(sessionStorage.getItem(KEY)) || 0; } catch (e) {}
+        if (Date.now() - last < 60000) {
+          var root = document.getElementById('root');
+          if (root && !root.querySelector(':scope > :not(noscript)')) {
+            root.innerHTML = '<div role="alert" style="min-height:70vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center;font-family:sans-serif">' +
+              '<h2 style="margin:0">GharKaPaisa is being updated</h2><p style="margin:0">Please try again in a minute.</p>' +
+              '<button type="button" onclick="sessionStorage.removeItem(\'' + KEY + '\');location.reload()" style="background:#007A55;color:#fff;border:0;border-radius:10px;padding:12px 24px;font-weight:700;cursor:pointer">Try again</button></div>';
+          }
+          running = false;
+          return;
+        }
+        // Without storage the reload could repeat for ever, so do not start it
+        try { sessionStorage.setItem(KEY, String(Date.now())); } catch (e) { running = false; return; }
+        var urls = {};
+        if (isAsset(failedUrl)) urls[failedUrl] = 1;
+        performance.getEntriesByType('resource').forEach(function(r) { if (isAsset(r.name)) urls[r.name] = 1; });
+        var reload = function() { location.reload(); };
+        setTimeout(reload, 10000);
+        Promise.all(Object.keys(urls).map(function(url) {
+          return fetch(url, { cache: 'reload' }).catch(function() {});
+        })).then(reload);
+      };
+      window.addEventListener('error', function(e) {
+        var el = e.target;
+        var url = el && (el.tagName === 'SCRIPT' ? el.src : el.tagName === 'LINK' ? el.href : '');
+        if (isAsset(url)) window.gkpRecoverAssets(url);
+      }, true);
+      window.addEventListener('vite:preloadError', function(e) {
+        var url = String((e.payload && e.payload.message) || '').match(/https?:\/\/\S+/);
+        window.gkpRecoverAssets(url && url[0]);
+      });
+    })();
+  </script>
+
   <!-- Prevent flash of wrong theme -->
   <script>
     (function() {

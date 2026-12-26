@@ -163,7 +163,7 @@ export default function FinanceBuddyScreen() {
       router.push('/(app)/partner-applications');
       handledNavigation = true;
     } else if (actionKey === 'go_partner_add_lead' || actionKey === 'go_add_lead') {
-      router.push('/add-lead');
+      router.push({ pathname: '/products', params: { category: 'credit_card', company: '', type: '' } } as any);
       handledNavigation = true;
     } else if (actionKey === 'go_partner_products' || actionKey === 'go_employee_cards' || actionKey === 'go_cards') {
       router.push('/products');

@@ -5,6 +5,9 @@ const { generateInviteToken } = require('../../utils/helpers/inviteToken.js');
 
 // Schema is permanently provisioned via database migrations (migrate_runtime_ddl_cleanup.js).
 // Runtime DDL eliminated to prevent AccessExclusiveLock contention and connection pool exhaustion.
+// Older rows fill commission_amount, newer ones fill amount (commission_amount then defaults to 0)
+const teamCommission = (alias = '') => `GREATEST(COALESCE(${alias}commission_amount, 0), COALESCE(${alias}amount, 0))`;
+
 async function ensureTeamCommissionsColumns() {
   return;
 }
@@ -99,9 +102,9 @@ async function getTeamDashboard(partnerId) {
   // Commissions Metrics (10% override earnings for team)
   const { rows: [{ today_commission, monthly_commission, lifetime_commission }] } = await query(
     `SELECT 
-       COALESCE(SUM(CASE WHEN created_at >= CURRENT_DATE THEN COALESCE(commission_amount, amount, 0) ELSE 0 END), 0)::numeric AS today_commission,
-       COALESCE(SUM(CASE WHEN created_at >= DATE_TRUNC('month', CURRENT_DATE) THEN COALESCE(commission_amount, amount, 0) ELSE 0 END), 0)::numeric AS monthly_commission,
-       COALESCE(SUM(COALESCE(commission_amount, amount, 0)), 0)::numeric AS lifetime_commission
+       COALESCE(SUM(CASE WHEN created_at >= CURRENT_DATE THEN ${teamCommission()} ELSE 0 END), 0)::numeric AS today_commission,
+       COALESCE(SUM(CASE WHEN created_at >= DATE_TRUNC('month', CURRENT_DATE) THEN ${teamCommission()} ELSE 0 END), 0)::numeric AS monthly_commission,
+       COALESCE(SUM(${teamCommission()}), 0)::numeric AS lifetime_commission
      FROM team_commissions
      WHERE parent_partner_id = $1`,
     [partnerId]
@@ -128,6 +131,7 @@ async function getTeamDashboard(partnerId) {
      LIMIT 1`,
     [partnerId]
   );
+  const hasTop = !!topPerformerRow && (parseFloat(topPerformerRow.business) > 0 || parseInt(topPerformerRow.approved_count) > 0);
 
   // Lowest Performer (Downline member with lowest business)
   const { rows: [lowestPerformerRow] } = await query(
@@ -178,7 +182,8 @@ async function getTeamDashboard(partnerId) {
     monthly_commission: parseFloat(monthly_commission) || 0,
     lifetime_commission: parseFloat(lifetime_commission) || 0,
     average_conversion_rate,
-    top_performer: topPerformerRow ? {
+    // Nobody is "top" before a first approval, and one person is never both top and lowest
+    top_performer: hasTop ? {
       id: topPerformerRow.id,
       name: `${topPerformerRow.first_name || ''} ${topPerformerRow.last_name || ''}`.trim(),
       code: topPerformerRow.partner_code,
@@ -187,7 +192,7 @@ async function getTeamDashboard(partnerId) {
       business: parseFloat(topPerformerRow.business),
       apps: parseInt(topPerformerRow.approved_count)
     } : null,
-    lowest_performer: lowestPerformerRow ? {
+    lowest_performer: hasTop && lowestPerformerRow && lowestPerformerRow.id !== topPerformerRow.id ? {
       id: lowestPerformerRow.id,
       name: `${lowestPerformerRow.first_name || ''} ${lowestPerformerRow.last_name || ''}`.trim(),
       code: lowestPerformerRow.partner_code,
@@ -320,7 +325,7 @@ async function getTeamMembersList(partnerId, options = {}) {
   const offset = (page - 1) * limit;
   
   // Check if viewer is a partner (not admin/super_admin)
-  const isPartner = options.viewerRole === 'PARTNER';
+  const isPartner = ['PARTNER', 'TEAM_MEMBER'].includes(String(options.viewerRole || '').toUpperCase());
 
   let whereClauses = [];
   let params = [];
@@ -364,6 +369,9 @@ async function getTeamMembersList(partnerId, options = {}) {
     params.push(options.status);
     paramIdx++;
   }
+
+  // Removed members have their own list
+  if (options.hide_removed && !options.status) whereClauses.push(`u.status <> 'inactive'`);
 
   if (options.rank) {
     whereClauses.push(`cp.rank = $${paramIdx}`);
@@ -410,7 +418,7 @@ async function getTeamMembersList(partnerId, options = {}) {
       (SELECT COUNT(*)::int FROM applications WHERE partner_id = cp.id) AS applications_count,
       (SELECT COALESCE(SUM(COALESCE(approved_amount, loan_amount, credit_limit, 0)), 0)::numeric 
        FROM applications WHERE partner_id = cp.id AND status IN ('approved', 'disbursed', 'confirmed')) AS total_business,
-      (SELECT COALESCE(SUM(amount), 0)::numeric FROM team_commissions WHERE child_partner_id = cp.id) AS total_commission
+      (SELECT COALESCE(SUM(${teamCommission()}), 0)::numeric FROM team_commissions WHERE child_partner_id = cp.id${partnerId ? ' AND parent_partner_id = $1' : ''}) AS total_commission
     ${fromClause}
     WHERE ${whereStr}
     ORDER BY cp.created_at DESC, cp.id
@@ -512,7 +520,7 @@ async function getTeamAnalytics(partnerId, period = '30d') {
   const { rows: commissionTrend } = await query(
     `SELECT 
        TO_CHAR(d.month, 'Mon YYYY') AS month,
-       COALESCE(SUM(COALESCE(tc.commission_amount, 0)), 0)::numeric AS commission
+       COALESCE(SUM(${teamCommission('tc.')}), 0)::numeric AS commission
      FROM GENERATE_SERIES(DATE_TRUNC('month', CURRENT_DATE - INTERVAL '11 months'), DATE_TRUNC('month', CURRENT_DATE), '1 month'::interval) d(month)
      LEFT JOIN team_commissions tc ON tc.parent_partner_id = $1 AND DATE_TRUNC('month', tc.created_at) = d.month
      GROUP BY d.month
@@ -551,11 +559,10 @@ async function getTeamAnalytics(partnerId, period = '30d') {
        COUNT(DISTINCT CASE WHEN cp.kyc_status = 'approved' THEN cp.id END)::int AS kyc_approved_count,
        COUNT(DISTINCT a.id)::int AS apps_submitted_count,
        COUNT(DISTINCT CASE WHEN a.status IN ('approved', 'disbursed', 'confirmed') THEN a.id END)::int AS apps_approved_count,
-       COALESCE(SUM(COALESCE(tc.commission_amount, 0)), 0)::numeric AS total_commission_earned
+       (SELECT COALESCE(SUM(${teamCommission()}), 0) FROM team_commissions WHERE parent_partner_id = $1)::numeric AS total_commission_earned
      FROM partner_team_relationships r
      JOIN partner_profiles cp ON cp.id = r.child_partner_id
      LEFT JOIN applications a ON a.partner_id = cp.id
-     LEFT JOIN team_commissions tc ON tc.parent_partner_id = $1 AND tc.child_partner_id = cp.id
      WHERE r.parent_partner_id = $1`,
     [partnerId]
   );
@@ -662,18 +669,18 @@ async function getTeamGoals(partnerId) {
   const commissionTarget = parseFloat(goalsRow?.monthly_commission_target) || 25000;
   const appTarget = goalsRow?.monthly_app_target || 20;
 
-  // Actual current month metrics
+  // Actual current month metrics. Counted separately: joining them would multiply the sums.
   const { rows: [{ current_month_members, current_month_business, current_month_commission, current_month_apps }] } = await query(
-    `SELECT 
-       COUNT(DISTINCT cp.id)::int AS current_month_members,
-       COALESCE(SUM(CASE WHEN a.status IN ('approved', 'disbursed', 'confirmed') 
-         THEN COALESCE(a.approved_amount, a.loan_amount, a.credit_limit, 0) ELSE 0 END), 0)::numeric AS current_month_business,
-       COALESCE(SUM(COALESCE(tc.commission_amount, 0)), 0)::numeric AS current_month_commission,
-       COUNT(DISTINCT a.id)::int AS current_month_apps
-     FROM partner_team_relationships r
-     JOIN partner_profiles cp ON cp.id = r.child_partner_id AND cp.created_at >= DATE_TRUNC('month', CURRENT_DATE)
-     LEFT JOIN applications a ON a.partner_id = cp.id AND a.created_at >= DATE_TRUNC('month', CURRENT_DATE)
-     LEFT JOIN team_commissions tc ON tc.parent_partner_id = $1 AND tc.created_at >= DATE_TRUNC('month', CURRENT_DATE)`,
+    `WITH team AS (
+       SELECT DISTINCT child_partner_id AS id FROM partner_team_relationships WHERE parent_partner_id = $1
+     ), apps AS (
+       SELECT a.* FROM applications a JOIN team t ON t.id = a.partner_id WHERE a.created_at >= DATE_TRUNC('month', CURRENT_DATE)
+     )
+     SELECT
+       (SELECT COUNT(*) FROM team t JOIN partner_profiles cp ON cp.id = t.id WHERE cp.created_at >= DATE_TRUNC('month', CURRENT_DATE))::int AS current_month_members,
+       (SELECT COALESCE(SUM(COALESCE(approved_amount, loan_amount, credit_limit, 0)), 0) FROM apps WHERE status IN ('approved', 'disbursed', 'confirmed'))::numeric AS current_month_business,
+       (SELECT COALESCE(SUM(${teamCommission()}), 0) FROM team_commissions WHERE parent_partner_id = $1 AND created_at >= DATE_TRUNC('month', CURRENT_DATE))::numeric AS current_month_commission,
+       (SELECT COUNT(*) FROM apps)::int AS current_month_apps`,
     [partnerId]
   );
 
@@ -684,11 +691,10 @@ async function getTeamGoals(partnerId) {
        COUNT(CASE WHEN a.status IN ('approved', 'disbursed', 'confirmed') THEN 1 END)::int AS approved_apps,
        COALESCE(SUM(CASE WHEN a.status IN ('approved', 'disbursed', 'confirmed') 
          THEN COALESCE(a.approved_amount, a.loan_amount, a.credit_limit, 0) ELSE 0 END), 0)::numeric AS total_business,
-       COALESCE(SUM(COALESCE(tc.commission_amount, 0)), 0)::numeric AS total_commission
+       (SELECT COALESCE(SUM(${teamCommission()}), 0) FROM team_commissions WHERE child_partner_id = cp.id AND parent_partner_id = $1)::numeric AS total_commission
      FROM partner_team_relationships r
      JOIN partner_profiles cp ON cp.id = r.child_partner_id
      LEFT JOIN applications a ON a.partner_id = cp.id
-     LEFT JOIN team_commissions tc ON tc.child_partner_id = cp.id
      WHERE r.parent_partner_id = $1
      GROUP BY cp.id, cp.partner_code, cp.first_name, cp.last_name, cp.profile_photo_url, cp.rank
      ORDER BY total_business DESC, approved_apps DESC
@@ -833,8 +839,9 @@ async function getTeamMemberById(rootPartnerId, targetMemberId, isAdmin = false)
 
   // Commissions
   const { rows: commissions } = await query(
-    `SELECT amount, level, status, created_at FROM team_commissions WHERE child_partner_id = $1 ORDER BY created_at DESC`,
-    [targetMemberId]
+    `SELECT ${teamCommission()} AS amount, level, status, created_at FROM team_commissions
+     WHERE child_partner_id = $1 ${isAdmin ? '' : 'AND parent_partner_id = $2'} ORDER BY created_at DESC`,
+    isAdmin ? [targetMemberId] : [targetMemberId, rootPartnerId]
   );
 
   // Wallet
@@ -885,7 +892,8 @@ async function getTeamMemberById(rootPartnerId, targetMemberId, isAdmin = false)
       account_holder_name: bank.account_holder_name,
       is_verified: bank.is_verified
     } : null,
-    kyc_docs: kycDocs,
+    // A team leader sees which documents are done, never the numbers or files
+    kyc_docs: isAdmin ? kycDocs : kycDocs.map(({ doc_type, verified }) => ({ doc_type, verified })),
     applications: apps,
     commissions: commissions.map(c => ({ ...c, amount: parseFloat(c.amount) })),
     wallet: wallet ? {
@@ -1239,6 +1247,61 @@ async function rejectUpgradeRequest(requestId, adminUserId, reason) {
   return { success: true, message: 'Upgrade request rejected' };
 }
 
+/** The member's profile and account when parentPartnerId added them directly; otherwise a 403. */
+async function getDirectMember(parentPartnerId, memberId) {
+  const { rows: [member] } = await query(
+    `SELECT p.id, p.user_id, p.first_name, p.kyc_status, u.status, u.role
+     FROM partner_profiles p
+     JOIN users u ON u.id = p.user_id
+     JOIN partner_team_relationships r ON r.child_partner_id = p.id AND r.level = 1
+     WHERE r.parent_partner_id::text = $1::text AND (p.id::text = $2::text OR p.user_id::text = $2::text) AND p.id::text <> $1::text`,
+    [parentPartnerId, memberId]
+  );
+  if (!member) throw Object.assign(new Error('Only a member you added directly can be changed.'), { statusCode: 403, status: 403 });
+  return member;
+}
+
+const refuse = (message) => Object.assign(new Error(message), { statusCode: 400, status: 400 });
+
+async function logMemberChange(parentPartnerId, memberId, type, description) {
+  const values = [parentPartnerId, memberId, type, description];
+  // team_activity was created with partner_id and title on some databases and without them on others
+  await query(
+    `INSERT INTO team_activity (partner_id, parent_partner_id, child_partner_id, activity_type, title, description) VALUES ($1, $1, $2, $3, $4, $4)`, values
+  ).catch(() => query(
+    `INSERT INTO team_activity (parent_partner_id, child_partner_id, activity_type, description) VALUES ($1, $2, $3, $4)`, values
+  ));
+}
+
+/** A partner removes someone from their team: the account is switched off, nothing is deleted. */
+async function removeTeamMember(parentPartnerId, memberId) {
+  const member = await getDirectMember(parentPartnerId, memberId);
+  if (!['active', 'pending'].includes(member.status)) throw refuse('This account is already off. Please contact support.');
+  await logMemberChange(parentPartnerId, member.id, 'MEMBER_REMOVED', `${member.first_name || 'A member'} was removed from your team`);
+  await query(`UPDATE users SET status = 'inactive'::user_status WHERE id = $1`, [member.user_id]);
+  return { id: member.id, user_id: member.user_id, status: 'inactive' };
+}
+
+/** Undoes the partner's own removal. An account the company switched off stays off. */
+async function reactivateTeamMember(parentPartnerId, memberId) {
+  const member = await getDirectMember(parentPartnerId, memberId);
+  const { rows: [last] } = await query(
+    `SELECT activity_type FROM team_activity
+     WHERE parent_partner_id = $1 AND child_partner_id = $2 AND activity_type IN ('MEMBER_REMOVED', 'MEMBER_REACTIVATED')
+     ORDER BY created_at DESC LIMIT 1`,
+    [parentPartnerId, member.id]
+  );
+  if (member.status !== 'inactive' || last?.activity_type !== 'MEMBER_REMOVED') {
+    throw refuse('This account was not removed by you. Please contact support.');
+  }
+  // Never skips the company's approval: only someone already approved comes back active
+  const approved = member.kyc_status === 'approved' || (String(member.role) === 'TEAM_MEMBER' && member.kyc_status !== 'draft');
+  const status = approved ? 'active' : 'pending';
+  await query(`UPDATE users SET status = $1::user_status WHERE id = $2`, [status, member.user_id]);
+  await logMemberChange(parentPartnerId, member.id, 'MEMBER_REACTIVATED', `${member.first_name || 'A member'} is back in your team`);
+  return { id: member.id, user_id: member.user_id, status };
+}
+
 async function updateTeamMemberStatus(parentPartnerId, memberId, status) {
   const allowedStatuses = ['active', 'inactive', 'suspended', 'blocked', 'pending'];
   if (!allowedStatuses.includes(status)) {
@@ -1377,6 +1440,9 @@ module.exports = {
   rejectUpgradeRequest,
   sendTeamInvitation,
   getRefersList,
-  updateTeamMemberStatus
+  updateTeamMemberStatus,
+  getDirectMember,
+  removeTeamMember,
+  reactivateTeamMember
 };
 

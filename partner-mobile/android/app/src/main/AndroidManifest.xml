@@ -32,6 +32,14 @@
         <category android:name="android.intent.category.BROWSABLE"/>
         <data android:scheme="gharkapaisapartner"/>
       </intent-filter>
+      <intent-filter android:autoVerify="true">
+        <action android:name="android.intent.action.VIEW"/>
+        <category android:name="android.intent.category.DEFAULT"/>
+        <category android:name="android.intent.category.BROWSABLE"/>
+        <data android:scheme="https" android:host="gharkapaisa.in" android:pathPrefix="/apply/"/>
+        <data android:scheme="https" android:host="gharkapaisa.in" android:pathPrefix="/share/"/>
+        <data android:scheme="https" android:host="gharkapaisa.in" android:pathPrefix="/physical-application/"/>
+      </intent-filter>
     </activity>
   </application>
 </manifest>

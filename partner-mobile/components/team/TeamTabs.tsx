@@ -261,6 +261,7 @@ const activityIcon = (type: string) => {
   if (t.includes('COMMISSION')) return 'cash';
   if (t.includes('APPROVED')) return 'check-circle';
   if (t.includes('APPLICATION')) return 'file-text';
+  if (t.includes('REMOVED')) return 'user-times';
   return 'user-plus';
 };
 

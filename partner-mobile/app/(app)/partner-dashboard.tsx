@@ -15,6 +15,7 @@ import { useRouter } from 'expo-router';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTheme } from '../../contexts/ThemeContext';
 import { Icon } from '../../components/Icon';
+import { RechargeTravel } from '../../components/RechargeTravel';
 import {
   fetchPartnerDashboard,
   fetchPartnerWallet,
@@ -209,13 +210,11 @@ function QuickAccessItem({ icon, label, bg, color, onPress }: any) {
 }
 
 const QUICK_ACCESS = [
-  { id: 'recharge', label: 'Recharge & Bills', icon: 'phone-portrait', bg: '#EEF2FF', color: '#4F46E5', route: '/(app)/travel-utilities' },
   { id: 'banks', label: 'Credit Card Banks', icon: 'business', bg: '#E0F2FE', color: '#0EA5E9', route: '/(auth)/bank-cards?bank=ALL' },
   { id: 'loans', label: 'Loans', icon: 'cash', bg: '#ECFDF5', color: '#10B981', route: '/(app)/products?category=personal_loan' },
   { id: 'insurance', label: 'Insurance', icon: 'shield', bg: '#FEF3C7', color: '#F59E0B', route: '/(app)/products?category=insurance' },
   { id: 'invest', label: 'Accounts & Investments', icon: 'pie-chart', bg: '#F5F3FF', color: '#8B5CF6', route: '/(app)/products?category=bank_account' },
   { id: 'other', label: 'Other Services', icon: 'ellipsis-h', bg: '#FDF2F8', color: '#EC4899', route: '/(app)/products?category=all' },
-  { id: 'travel', label: 'Travel & Bookings', icon: 'airplane', bg: '#FFF1F2', color: '#F43F5E', route: '/(app)/travel-utilities' },
 ];
 
 const SELL_EARN_CARDS = [
@@ -496,6 +495,8 @@ export default function PartnerDashboardScreen() {
 
       {/* Offer Banners — auto-rotating hero */}
       <BannerSlider slides={offerSlides} />
+
+      <RechargeTravel />
 
       {/* SELL & EARN grid */}
       <SectionHeader title={i18n.t('partner_dashboard.sell_earn','SELL & EARN')} actionLabel="View All" onAction={() => router.push('/(app)/products?category=all' as any)} />

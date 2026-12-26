@@ -517,7 +517,7 @@ const submitShareLead = async (req, res, next) => {
 const getPartnerShareTracking = async (req, res, next) => {
   try {
     const { page, limit, offset } = require('../../utils/helpers/helpers').getPaginationParams(req.query);
-    const { status, from_date, to_date } = req.query;
+    const { status, search, from_date, to_date } = req.query;
 
     // Get partner profile
     const { rows: [partner] } = await query(
@@ -539,6 +539,11 @@ const getPartnerShareTracking = async (req, res, next) => {
     if (status) {
       where += ` AND l.status = $${idx++}`;
       values.push(status);
+    }
+    if (search && String(search).trim()) {
+      where += ` AND (l.customer_name ILIKE $${idx} OR l.customer_mobile ILIKE $${idx} OR l.mobile ILIKE $${idx} OR l.lead_number ILIKE $${idx} OR l.tracking_token ILIKE $${idx})`;
+      values.push(`%${String(search).trim()}%`);
+      idx++;
     }
     if (from_date) {
       where += ` AND l.created_at >= $${idx++}`;

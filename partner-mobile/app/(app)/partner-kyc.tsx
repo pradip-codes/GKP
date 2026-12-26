@@ -224,81 +224,161 @@ export default function PartnerKycScreen() {
   const videoStatus = kycData?.video?.verification_status || (videoUploaded ? 'pending' : 'missing');
   const uploadedCount = [docStatus('pan'), docStatus('cancelled_cheque'), videoStatus].filter((s) => s !== 'missing').length;
 
-  const statusMeta: Record<string, { label: string; bg: string; fg: string }> = {
-    approved: { label: 'Approved', bg: '#DCFCE7', fg: colors.primary },
-    pending: { label: 'Pending Review', bg: '#FEF3C7', fg: '#D97706' },
-    rejected: { label: 'Rejected', bg: '#FEE2E2', fg: '#DC2626' },
-    missing: { label: 'Not Uploaded', bg: '#F1F5F9', fg: '#94A3B8' },
+  const progressPct = Math.round((uploadedCount / 3) * 100);
+  const steps = [
+    { key: 'pan', num: 1, label: 'PAN Card', status: docStatus('pan'), icon: 'credit-card' },
+    { key: 'bank', num: 2, label: 'Bank Proof', status: docStatus('cancelled_cheque'), icon: 'building' },
+    { key: 'video', num: 3, label: 'Video KYC', status: videoStatus, icon: 'video' },
+  ];
+
+  const statusMeta: Record<string, { label: string; bg: string; fg: string; border: string }> = {
+    approved: { label: 'Approved', bg: isDark ? 'rgba(16,185,129,0.18)' : '#DCFCE7', fg: isDark ? '#34D399' : '#047857', border: isDark ? 'rgba(16,185,129,0.35)' : '#86EFAC' },
+    pending: { label: 'Under Review', bg: isDark ? 'rgba(245,158,11,0.18)' : '#FEF3C7', fg: isDark ? '#FBBF24' : '#B45309', border: isDark ? 'rgba(245,158,11,0.35)' : '#FCD34D' },
+    rejected: { label: 'Rejected', bg: isDark ? 'rgba(239,68,68,0.18)' : '#FEE2E2', fg: isDark ? '#F87171' : '#B91C1C', border: isDark ? 'rgba(239,68,68,0.35)' : '#FCA5A5' },
+    missing: { label: 'Required', bg: isDark ? 'rgba(148,163,184,0.14)' : '#F1F5F9', fg: isDark ? '#94A3B8' : '#475569', border: isDark ? 'rgba(148,163,184,0.25)' : '#CBD5E1' },
   };
   const StatusChip = ({ status }: { status: string }) => {
     const meta = statusMeta[status] || statusMeta.missing;
     return (
-      <View style={{ backgroundColor: meta.bg, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 }}>
-        <Text style={{ fontSize: 10, fontWeight: '700', color: meta.fg }}>{meta.label}</Text>
+      <View style={[styles.chip, { backgroundColor: meta.bg, borderColor: meta.border }]}>
+        <View style={[styles.chipDot, { backgroundColor: meta.fg }]} />
+        <Text style={[styles.chipText, { color: meta.fg }]}>{meta.label}</Text>
       </View>
     );
   };
 
+  if (loading && !kycData) {
+    return (
+      <View style={styles.safe}>
+        <View style={styles.loadingWrap}>
+          <View style={styles.loadingIconCircle}>
+            <ActivityIndicator size="large" color="#FFFFFF" />
+          </View>
+          <Text style={styles.loadingTitle}>Loading KYC Centre...</Text>
+          <Text style={styles.loadingSub}>Fetching your verification status</Text>
+        </View>
+      </View>
+    );
+  }
+
   return (
-    <SafeAreaView style={styles.safe}>
+    <View style={styles.safe}>
       <ScrollView
         style={styles.container}
         contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={() => loadKyc(true)} colors={[colors.primary]} />
+          <RefreshControl refreshing={refreshing} onRefresh={() => loadKyc(true)} colors={[colors.primary]} tintColor={colors.primary} />
         }
       >
-        {/* Header */}
+        {/* Top Bar */}
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
-            <Icon name="arrow-left" size={20} color={colors.text} />
+          <TouchableOpacity onPress={() => router.back()} style={styles.backBtn} activeOpacity={0.75}>
+            <Icon name="arrow-left" size={18} color={colors.text} />
           </TouchableOpacity>
           <View style={styles.headerTextCol}>
-            <Text style={styles.title}>{i18n.t('partner_kyc.partner_kyc_centre','Partner KYC Centre')} </Text>
-            <Text style={styles.subtitle}>{i18n.t('partner_kyc.verify_identity_for_instant_commission_settlemen','Verify identity for instant commission settlements')} </Text>
+            <Text style={styles.title}>{i18n.t('partner_kyc.partner_kyc_centre', 'Partner KYC Centre')}</Text>
+            <Text style={styles.subtitle}>{i18n.t('partner_kyc.verify_identity_for_instant_commission_settlemen', 'Verify identity for instant commission settlements')}</Text>
+          </View>
+          <View style={styles.secureBadge}>
+            <Icon name="shield" size={14} color="#0D5CAB" />
+            <Text style={styles.secureBadgeText}>SSL</Text>
           </View>
         </View>
 
-        {/* Status Card - Website Style */}
-        <View style={[styles.statusCard, isApproved ? styles.statusCardApproved : isRejected ? styles.statusCardRejected : styles.statusCardPending]}>
-          <View style={styles.statusRow}>
-            <View style={[styles.statusIconBg, { backgroundColor: isApproved ? '#DCFCE7' : isRejected ? '#FEE2E2' : '#FEF3C7' }]}>
-              <Icon name={isApproved ? 'check-circle' : isRejected ? 'alert-circle' : 'clock'} size={20} color={isApproved ? colors.primary : isRejected ? '#DC2626' : '#D97706'} />
+        {/* Hero Status & Progress Card */}
+        <View
+          style={[
+            styles.heroCard,
+            isApproved ? styles.heroApproved : isRejected ? styles.heroRejected : styles.heroDefault,
+          ]}
+        >
+          <View style={styles.heroTopRow}>
+            <View style={styles.heroIconWrap}>
+              <Icon
+                name={isApproved ? 'check-circle' : isRejected ? 'alert-circle' : 'shield'}
+                size={24}
+                color="#FFFFFF"
+              />
             </View>
             <View style={{ flex: 1, marginLeft: 12 }}>
-              <Text style={styles.statusHeading}>
-                {isApproved ? 'KYC Approved' : isUnderReview ? 'KYC Under Review' : isRejected ? 'KYC Rejected' : 'KYC Pending'}
-              </Text>
-              <Text style={styles.statusDescription}>
+              <View style={styles.heroTitleRow}>
+                <Text style={styles.heroTitle}>
+                  {isApproved ? 'KYC Verified & Active' : isUnderReview ? 'KYC Under Review' : isRejected ? 'Action Required' : 'Complete Your KYC'}
+                </Text>
+                <View style={styles.heroPctBadge}>
+                  <Text style={styles.heroPctText}>{progressPct}%</Text>
+                </View>
+              </View>
+              <Text style={styles.heroDesc}>
                 {isApproved
-                  ? 'Your account is verified. You have full access to withdrawals & payouts.'
+                  ? 'Full access enabled for instant withdrawals & commission payouts.'
                   : isUnderReview
-                  ? 'Your documents have been submitted and are pending compliance team approval.'
+                  ? 'Our compliance team is reviewing your uploaded documents.'
                   : isRejected
-                  ? `Reason: ${rejectionReason || 'Document needs correction'}. Please re-upload the rejected items below.`
-                  : `Submit your PAN card, bank details and verification video — ${uploadedCount} of 3 items uploaded.`}
+                  ? `Reason: ${rejectionReason || 'Please correct and re-upload rejected documents.'}`
+                  : `${uploadedCount} of 3 verification steps completed. Finish all to unlock payouts.`}
               </Text>
             </View>
           </View>
+
+          {/* Progress Track */}
+          <View style={styles.progressTrack}>
+            <View style={[styles.progressFill, { width: `${progressPct}%` }]} />
+          </View>
+
+          {/* 3-Step Mini Indicator Row */}
+          <View style={styles.stepPillRow}>
+            {steps.map((st) => {
+              const done = st.status !== 'missing';
+              const ok = st.status === 'approved';
+              const bad = st.status === 'rejected';
+              return (
+                <View
+                  key={st.key}
+                  style={[
+                    styles.stepPill,
+                    ok ? styles.stepPillDone : bad ? styles.stepPillBad : done ? styles.stepPillUploaded : styles.stepPillIdle,
+                  ]}
+                >
+                  <Icon
+                    name={ok ? 'check-circle' : bad ? 'alert-circle' : done ? 'clock' : (st.icon as any)}
+                    size={13}
+                    color="#FFFFFF"
+                  />
+                  <Text style={styles.stepPillText} numberOfLines={1}>{st.label}</Text>
+                </View>
+              );
+            })}
+          </View>
         </View>
 
-        {/* Step 1: PAN Card - Website Style */}
-        <View style={styles.sectionCard}>
+        {/* Step 1: PAN Card */}
+        <View style={[styles.sectionCard, docStatus('pan') === 'approved' && styles.cardDoneBorder]}>
           <View style={styles.sectionHeader}>
-            <View style={[styles.stepNum, { backgroundColor: colors.primary }]}>
-              <Text style={styles.stepNumText}>1</Text>
+            <View style={[styles.stepNum, docStatus('pan') === 'approved' && styles.stepNumDone]}>
+              {docStatus('pan') === 'approved' ? (
+                <Icon name="check" size={13} color="#FFFFFF" />
+              ) : (
+                <Text style={styles.stepNumText}>1</Text>
+              )}
             </View>
-            <Text style={styles.sectionTitle}>{i18n.t('partner_kyc.pan_card_verification','PAN Card Verification')} </Text>
-            <View style={{ flex: 1 }} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.sectionTitle}>{i18n.t('partner_kyc.pan_card_verification', 'PAN Card Verification')}</Text>
+              <Text style={styles.sectionSub}>Government ID & TDS payout verification</Text>
+            </View>
             <StatusChip status={docStatus('pan')} />
           </View>
 
           <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>{i18n.t('partner_kyc.10_digit_pan_number','10-Digit PAN Number *')} </Text>
+            <View style={styles.labelRow}>
+              <Text style={styles.inputLabel}>{i18n.t('partner_kyc.10_digit_pan_number', '10-Digit PAN Number *')}</Text>
+              <Text style={styles.charCount}>{panNumber.trim().length}/10</Text>
+            </View>
             <TextInput
-              style={styles.input}
-              placeholder={i18n.t('partner_kyc.e_g_abcde1234f','e.g. ABCDE1234F')}
-              placeholderTextColor="#94A3B8"
+              style={[styles.input, styles.monoInput]}
+              placeholder={i18n.t('partner_kyc.e_g_abcde1234f', 'e.g. ABCDE1234F')}
+              placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
               autoCapitalize="characters"
               maxLength={10}
               value={panNumber}
@@ -306,125 +386,200 @@ export default function PartnerKycScreen() {
             />
           </View>
 
-          <TouchableOpacity style={styles.uploadBtn} onPress={() => handlePickImage('pan')}>
-            <Icon name="camera" size={16} color={colors.primary} />
-            <Text style={styles.uploadBtnText}>
-              {panImageUri ? 'PAN Image Attached ✓' : 'Upload PAN Document Photo'}
-            </Text>
+          <TouchableOpacity
+            style={[styles.uploadBox, panImageUri && styles.uploadBoxActive]}
+            onPress={() => handlePickImage('pan')}
+            activeOpacity={0.8}
+          >
+            {panImageUri ? (
+              <View style={styles.previewRow}>
+                <Image source={{ uri: panImageUri }} style={styles.thumbPreview} />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.previewTitle}>PAN Card Photo Attached</Text>
+                  <Text style={styles.previewSub}>Tap to replace image</Text>
+                </View>
+                <Icon name="check-circle" size={20} color="#0D5CAB" />
+              </View>
+            ) : (
+              <View style={styles.uploadEmptyRow}>
+                <View style={styles.uploadIconCircle}>
+                  <Icon name="camera" size={18} color="#0D5CAB" />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.uploadTitle}>Upload PAN Card Photo</Text>
+                  <Text style={styles.uploadSub}>Clear JPG or PNG showing name & PAN number</Text>
+                </View>
+                <Icon name="upload" size={16} color="#0D5CAB" />
+              </View>
+            )}
           </TouchableOpacity>
 
           <TouchableOpacity
             style={[styles.saveBtn, submitting && styles.btnDisabled]}
             onPress={handleSavePan}
             disabled={submitting}
+            activeOpacity={0.85}
           >
-            <Text style={styles.saveBtnText}>{i18n.t('partner_kyc.save_pan_details','Save PAN Details')} </Text>
+            <Icon name="check" size={15} color="#FFFFFF" />
+            <Text style={styles.saveBtnText}>{i18n.t('partner_kyc.save_pan_details', 'Save PAN Details')}</Text>
           </TouchableOpacity>
         </View>
 
         {/* Step 2: Bank Account & Cancelled Cheque */}
-        <View style={styles.sectionCard}>
+        <View style={[styles.sectionCard, docStatus('cancelled_cheque') === 'approved' && styles.cardDoneBorder]}>
           <View style={styles.sectionHeader}>
-            <View style={styles.stepNum}>
-              <Text style={styles.stepNumText}>2</Text>
+            <View style={[styles.stepNum, docStatus('cancelled_cheque') === 'approved' && styles.stepNumDone]}>
+              {docStatus('cancelled_cheque') === 'approved' ? (
+                <Icon name="check" size={13} color="#FFFFFF" />
+              ) : (
+                <Text style={styles.stepNumText}>2</Text>
+              )}
             </View>
-            <Text style={styles.sectionTitle}>{i18n.t('partner_kyc.bank_account_payout_details','Bank Account & Payout Details')} </Text>
-            <View style={{ flex: 1 }} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.sectionTitle}>{i18n.t('partner_kyc.bank_account_payout_details', 'Bank Account & Payout Details')}</Text>
+              <Text style={styles.sectionSub}>Where your commissions will be settled</Text>
+            </View>
             <StatusChip status={docStatus('cancelled_cheque')} />
           </View>
 
           <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>{i18n.t('partner_kyc.account_holder_name','Account Holder Name')} </Text>
+            <Text style={styles.inputLabel}>{i18n.t('partner_kyc.account_holder_name', 'Account Holder Name')}</Text>
             <TextInput
               style={styles.input}
-              placeholder={i18n.t('partner_kyc.name_as_per_bank_passbook','Name as per bank passbook')}
-              placeholderTextColor="#94A3B8"
+              placeholder={i18n.t('partner_kyc.name_as_per_bank_passbook', 'Name as per bank passbook')}
+              placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
               value={accountHolderName}
               onChangeText={setAccountHolderName}
             />
           </View>
 
           <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>{i18n.t('partner_kyc.bank_account_number','Bank Account Number *')} </Text>
+            <Text style={styles.inputLabel}>{i18n.t('partner_kyc.bank_account_number', 'Bank Account Number *')}</Text>
             <TextInput
-              style={styles.input}
-              placeholder={i18n.t('partner_kyc.enter_account_number','Enter account number')}
-              placeholderTextColor="#94A3B8"
+              style={[styles.input, styles.monoInput]}
+              placeholder={i18n.t('partner_kyc.enter_account_number', 'Enter account number')}
+              placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
               keyboardType="numeric"
               value={accountNumber}
               onChangeText={setAccountNumber}
             />
           </View>
 
-          <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>{i18n.t('partner_kyc.ifsc_code','IFSC Code *')} </Text>
-            <TextInput
-              style={styles.input}
-              placeholder={i18n.t('partner_kyc.e_g_hdfc0000123','e.g. HDFC0000123')}
-              placeholderTextColor="#94A3B8"
-              autoCapitalize="characters"
-              maxLength={11}
-              value={ifscCode}
-              onChangeText={setIfscCode}
-            />
+          <View style={styles.twoColRow}>
+            <View style={[styles.inputGroup, { flex: 1 }]}>
+              <Text style={styles.inputLabel}>{i18n.t('partner_kyc.ifsc_code', 'IFSC Code *')}</Text>
+              <TextInput
+                style={[styles.input, styles.monoInput]}
+                placeholder={i18n.t('partner_kyc.e_g_hdfc0000123', 'HDFC0000123')}
+                placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
+                autoCapitalize="characters"
+                maxLength={11}
+                value={ifscCode}
+                onChangeText={setIfscCode}
+              />
+            </View>
+            <View style={[styles.inputGroup, { flex: 1 }]}>
+              <Text style={styles.inputLabel}>{i18n.t('partner_kyc.bank_name', 'Bank Name')}</Text>
+              <TextInput
+                style={styles.input}
+                placeholder={i18n.t('partner_kyc.e_g_hdfc_bank', 'e.g. HDFC Bank')}
+                placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
+                value={bankName}
+                onChangeText={setBankName}
+              />
+            </View>
           </View>
 
-          <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>{i18n.t('partner_kyc.bank_name','Bank Name')} </Text>
-            <TextInput
-              style={styles.input}
-              placeholder={i18n.t('partner_kyc.e_g_hdfc_bank','e.g. HDFC Bank')}
-              placeholderTextColor="#94A3B8"
-              value={bankName}
-              onChangeText={setBankName}
-            />
-          </View>
-
-          <TouchableOpacity style={styles.uploadBtn} onPress={() => handlePickImage('cheque')}>
-            <Icon name="file-text" size={16} color={colors.primary} />
-            <Text style={styles.uploadBtnText}>
-              {chequeImageUri ? 'Cheque / Passbook Attached ✓' : 'Upload Cancelled Cheque / Passbook'}
-            </Text>
+          <TouchableOpacity
+            style={[styles.uploadBox, chequeImageUri && styles.uploadBoxActive]}
+            onPress={() => handlePickImage('cheque')}
+            activeOpacity={0.8}
+          >
+            {chequeImageUri ? (
+              <View style={styles.previewRow}>
+                <Image source={{ uri: chequeImageUri }} style={styles.thumbPreview} />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.previewTitle}>Bank Proof Attached</Text>
+                  <Text style={styles.previewSub}>Tap to replace cheque/passbook</Text>
+                </View>
+                <Icon name="check-circle" size={20} color="#0D5CAB" />
+              </View>
+            ) : (
+              <View style={styles.uploadEmptyRow}>
+                <View style={styles.uploadIconCircle}>
+                  <Icon name="file-text" size={18} color="#0D5CAB" />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.uploadTitle}>Upload Cancelled Cheque / Passbook</Text>
+                  <Text style={styles.uploadSub}>Account number & IFSC must be clearly visible</Text>
+                </View>
+                <Icon name="upload" size={16} color="#0D5CAB" />
+              </View>
+            )}
           </TouchableOpacity>
 
           <TouchableOpacity
             style={[styles.saveBtn, submitting && styles.btnDisabled]}
             onPress={handleSaveBank}
             disabled={submitting}
+            activeOpacity={0.85}
           >
-            <Text style={styles.saveBtnText}>{i18n.t('partner_kyc.save_bank_details','Save Bank Details')} </Text>
+            <Icon name="check" size={15} color="#FFFFFF" />
+            <Text style={styles.saveBtnText}>{i18n.t('partner_kyc.save_bank_details', 'Save Bank Details')}</Text>
           </TouchableOpacity>
         </View>
 
         {/* Step 3: Face Verification Video */}
-        <View style={styles.sectionCard}>
+        <View style={[styles.sectionCard, videoStatus === 'approved' && styles.cardDoneBorder]}>
           <View style={styles.sectionHeader}>
-            <View style={styles.stepNum}>
-              <Text style={styles.stepNumText}>3</Text>
+            <View style={[styles.stepNum, videoStatus === 'approved' && styles.stepNumDone]}>
+              {videoStatus === 'approved' ? (
+                <Icon name="check" size={13} color="#FFFFFF" />
+              ) : (
+                <Text style={styles.stepNumText}>3</Text>
+              )}
             </View>
-            <Text style={styles.sectionTitle}>{i18n.t('partner_kyc.face_verification_video','Face Verification Video')} </Text>
-            <View style={{ flex: 1 }} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.sectionTitle}>{i18n.t('partner_kyc.face_verification_video', 'Face Verification Video')}</Text>
+              <Text style={styles.sectionSub}>Short selfie clip holding your PAN card</Text>
+            </View>
             <StatusChip status={videoStatus} />
           </View>
 
-          <Text style={styles.inputDescription}>
-            Upload a short video (max 30 seconds) of yourself holding your PAN card for identity verification.
-          </Text>
+          <View style={styles.tipsChipRow}>
+            <View style={styles.tipPill}><Text style={styles.tipPillText}>Good Light</Text></View>
+            <View style={styles.tipPill}><Text style={styles.tipPillText}>Hold PAN</Text></View>
+            <View style={styles.tipPill}><Text style={styles.tipPillText}>Max 30 sec</Text></View>
+          </View>
 
           {videoUploaded && !videoUri && (
             <View style={styles.videoUploadedNote}>
-              <Icon name="check-circle" size={16} color={colors.primary} />
+              <Icon name="check-circle" size={16} color="#059669" />
               <Text style={styles.videoUploadedText}>
-                Verification video already uploaded{kycData?.video?.video_duration ? ` (${kycData.video.video_duration}s)` : ''} — status: {videoStatus}
+                Video uploaded{kycData?.video?.video_duration ? ` (${kycData.video.video_duration}s)` : ''} • Status: {videoStatus}
               </Text>
             </View>
           )}
 
-          <TouchableOpacity style={styles.uploadBtn} onPress={handlePickVideo}>
-            <Icon name="video" size={16} color={colors.primary} />
-            <Text style={styles.uploadBtnText}>
-              {videoUri ? 'Video Selected ✓' : 'Select Verification Video'}
-            </Text>
+          <TouchableOpacity
+            style={[styles.uploadBox, videoUri && styles.uploadBoxActive]}
+            onPress={handlePickVideo}
+            activeOpacity={0.8}
+          >
+            <View style={styles.uploadEmptyRow}>
+              <View style={[styles.uploadIconCircle, videoUri && { backgroundColor: '#0D5CAB' }]}>
+                <Icon name="video" size={18} color={videoUri ? '#FFFFFF' : '#0D5CAB'} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.uploadTitle}>
+                  {videoUri ? 'Verification Video Selected' : 'Select Verification Video'}
+                </Text>
+                <Text style={styles.uploadSub}>
+                  {videoUri ? 'Tap Save below to upload your clip' : 'MP4 / MOV format, clear face & voice'}
+                </Text>
+              </View>
+              <Icon name={videoUri ? 'check-circle' : 'upload'} size={18} color="#0D5CAB" />
+            </View>
           </TouchableOpacity>
 
           {videoUri && (
@@ -432,233 +587,508 @@ export default function PartnerKycScreen() {
               style={[styles.saveBtn, uploadingVideo && styles.btnDisabled]}
               onPress={handleUploadVideo}
               disabled={uploadingVideo}
+              activeOpacity={0.85}
             >
               {uploadingVideo ? (
-                <ActivityIndicator color="#FFFFFF" />
+                <ActivityIndicator color="#FFFFFF" size="small" />
               ) : (
-                <Text style={styles.saveBtnText}>{i18n.t('partner_kyc.upload_video','Upload Video')} </Text>
+                <>
+                  <Icon name="upload" size={15} color="#FFFFFF" />
+                  <Text style={styles.saveBtnText}>{i18n.t('partner_kyc.upload_video', 'Upload Video')}</Text>
+                </>
               )}
             </TouchableOpacity>
           )}
         </View>
 
-        {/* Final Submit for Review */}
+        {/* Final Submit Card */}
         {!isApproved && (
-          <TouchableOpacity
-            style={[styles.finalSubmitBtn, submitting && styles.btnDisabled]}
-            onPress={handleFinalSubmit}
-            disabled={submitting}
-          >
-            {submitting ? (
-              <ActivityIndicator color="#FFFFFF" />
-            ) : (
-              <Text style={styles.finalSubmitBtnText}>{i18n.t('partner_kyc.submit_complete_kyc_for_approval','Submit Complete KYC for Approval 🚀')} </Text>
+          <View style={styles.submitCard}>
+            <View style={styles.submitMetaRow}>
+              <Text style={styles.submitMetaTitle}>Ready to Submit?</Text>
+              <Text style={styles.submitMetaCount}>{uploadedCount}/3 Completed</Text>
+            </View>
+            <TouchableOpacity
+              style={[
+                styles.finalSubmitBtn,
+                (submitting || uploadedCount < 3) && styles.finalSubmitMuted,
+              ]}
+              onPress={handleFinalSubmit}
+              disabled={submitting}
+              activeOpacity={0.88}
+            >
+              {submitting ? (
+                <ActivityIndicator color="#FFFFFF" />
+              ) : (
+                <>
+                  <Icon name="send" size={16} color="#FFFFFF" />
+                  <Text style={styles.finalSubmitBtnText}>
+                    {i18n.t('partner_kyc.submit_complete_kyc_for_approval', 'Submit Complete KYC for Approval')}
+                  </Text>
+                </>
+              )}
+            </TouchableOpacity>
+            {uploadedCount < 3 && (
+              <Text style={styles.submitHint}>
+                Complete all 3 steps above to unlock instant review submission.
+              </Text>
             )}
-          </TouchableOpacity>
+          </View>
         )}
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }
 
 const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   safe: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: isDark ? '#0B1220' : '#F4F7FB',
   },
   container: {
     flex: 1,
   },
   content: {
-    padding: spacing.md,
-    paddingBottom: spacing.xxl,
+    paddingHorizontal: 14,
+    paddingTop: 6,
+    paddingBottom: 28,
+    gap: 12,
+  },
+  loadingWrap: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 10,
+    padding: 24,
+  },
+  loadingIconCircle: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: '#0D5CAB',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  loadingTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: colors.text,
+  },
+  loadingSub: {
+    fontSize: 12.5,
+    color: colors.textLight,
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: spacing.md,
+    gap: 10,
   },
   backBtn: {
-    padding: 8,
-    marginRight: 8,
-    borderRadius: 8,
-    backgroundColor: '#FFFFFF',
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    backgroundColor: colors.card,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   headerTextCol: {
     flex: 1,
   },
   title: {
-    fontSize: typography.sizes.lg,
+    fontSize: 18,
     fontWeight: '800',
     color: colors.text,
+    letterSpacing: -0.2,
   },
   subtitle: {
-    fontSize: typography.sizes.xs,
+    fontSize: 11.5,
     color: colors.textLight,
-    marginTop: 2,
+    marginTop: 1,
   },
-  statusCard: {
-    borderRadius: 14,
-    padding: spacing.md,
-    marginBottom: spacing.md,
+  secureBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: isDark ? 'rgba(13,92,171,0.22)' : '#EFF6FF',
     borderWidth: 1,
+    borderColor: isDark ? 'rgba(96,165,250,0.38)' : '#BFDBFE',
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: 999,
   },
-  statusCardApproved: {
-    backgroundColor: '#ECFDF5',
-    borderColor: '#A7F3D0',
+  secureBadgeText: {
+    fontSize: 10.5,
+    fontWeight: '800',
+    color: '#0D5CAB',
   },
-  statusCardPending: {
-    backgroundColor: '#FFFBEB',
-    borderColor: '#FDE68A',
+  heroCard: {
+    borderRadius: 18,
+    padding: 16,
+    shadowColor: '#083E7A',
+    shadowOpacity: 0.22,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 4,
   },
-  statusCardRejected: {
-    backgroundColor: '#FEF2F2',
-    borderColor: '#FECACA',
+  heroDefault: {
+    backgroundColor: '#0D5CAB',
   },
-  statusRow: {
+  heroApproved: {
+    backgroundColor: '#0D5CAB',
+  },
+  heroRejected: {
+    backgroundColor: '#991B1B',
+  },
+  heroTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
   },
-  statusIconBg: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    justifyContent: 'center',
+  heroIconWrap: {
+    width: 46,
+    height: 46,
+    borderRadius: 14,
+    backgroundColor: 'rgba(255,255,255,0.18)',
     alignItems: 'center',
+    justifyContent: 'center',
   },
-  statusHeading: {
-    fontSize: typography.sizes.sm,
+  heroTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  heroTitle: {
+    fontSize: 15.5,
     fontWeight: '800',
-    color: colors.text,
+    color: '#FFFFFF',
+    flex: 1,
   },
-  statusDescription: {
-    fontSize: typography.sizes.xs,
-    color: colors.textLight,
-    marginTop: 2,
+  heroPctBadge: {
+    backgroundColor: 'rgba(255,255,255,0.22)',
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  heroPctText: {
+    color: '#FFFFFF',
+    fontSize: 11.5,
+    fontWeight: '800',
+  },
+  heroDesc: {
+    fontSize: 12,
+    color: 'rgba(255,255,255,0.88)',
+    marginTop: 3,
+    lineHeight: 16,
+  },
+  progressTrack: {
+    height: 7,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255,255,255,0.22)',
+    overflow: 'hidden',
+    marginTop: 14,
+    marginBottom: 12,
+  },
+  progressFill: {
+    height: '100%',
+    borderRadius: 999,
+    backgroundColor: '#93C5FD',
+  },
+  stepPillRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  stepPill: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    paddingVertical: 7,
+    paddingHorizontal: 6,
+    borderRadius: 10,
+  },
+  stepPillIdle: {
+    backgroundColor: 'rgba(255,255,255,0.14)',
+  },
+  stepPillUploaded: {
+    backgroundColor: 'rgba(251,191,36,0.32)',
+  },
+  stepPillDone: {
+    backgroundColor: 'rgba(52,211,153,0.35)',
+  },
+  stepPillBad: {
+    backgroundColor: 'rgba(248,113,113,0.4)',
+  },
+  stepPillText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#FFFFFF',
   },
   sectionCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 14,
+    backgroundColor: colors.card,
+    borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-    padding: spacing.md,
-    marginBottom: spacing.md,
+    borderColor: colors.border,
+    padding: 14,
+    shadowColor: '#0F172A',
+    shadowOpacity: isDark ? 0 : 0.04,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: isDark ? 0 : 1,
+  },
+  cardDoneBorder: {
+    borderColor: isDark ? 'rgba(16,185,129,0.5)' : '#86EFAC',
   },
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: spacing.md,
-    gap: 8,
+    marginBottom: 12,
+    gap: 10,
   },
   stepNum: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: colors.primary,
+    width: 28,
+    height: 28,
+    borderRadius: 10,
+    backgroundColor: '#0D5CAB',
     alignItems: 'center',
     justifyContent: 'center',
   },
+  stepNumDone: {
+    backgroundColor: '#047857',
+  },
   stepNumText: {
     color: '#FFFFFF',
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '800',
   },
   sectionTitle: {
-    fontSize: typography.sizes.sm,
+    fontSize: 14,
     fontWeight: '800',
     color: colors.text,
   },
+  sectionSub: {
+    fontSize: 11,
+    color: colors.textLight,
+    marginTop: 1,
+  },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  chipDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  chipText: {
+    fontSize: 10,
+    fontWeight: '800',
+  },
   inputGroup: {
-    marginBottom: spacing.sm,
+    marginBottom: 10,
+  },
+  labelRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  charCount: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: colors.textLight,
+  },
+  twoColRow: {
+    flexDirection: 'row',
+    gap: 10,
   },
   inputLabel: {
-    fontSize: 12,
+    fontSize: 11.5,
     fontWeight: '700',
     color: colors.text,
     marginBottom: 4,
   },
-  inputDescription: {
-    fontSize: 12,
-    color: colors.textLight,
-    marginBottom: spacing.sm,
-    lineHeight: 18,
-  },
   input: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
     borderWidth: 1,
-    borderColor: '#CBD5E1',
+    borderColor: isDark ? '#1E3A5F' : '#CBD5E1',
     borderRadius: 10,
     paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: typography.sizes.sm,
+    paddingVertical: 9,
+    fontSize: 13.5,
     color: colors.text,
   },
-  uploadBtn: {
+  monoInput: {
+    fontWeight: '700',
+    letterSpacing: 0.5,
+  },
+  uploadBox: {
+    borderWidth: 1.5,
+    borderColor: isDark ? '#3B82F6' : '#93C5FD',
+    borderStyle: 'dashed',
+    borderRadius: 12,
+    padding: 11,
+    backgroundColor: isDark ? 'rgba(13,92,171,0.12)' : '#EFF6FF',
+    marginTop: 2,
+    marginBottom: 10,
+  },
+  uploadBoxActive: {
+    borderStyle: 'solid',
+    borderColor: '#0D5CAB',
+    backgroundColor: isDark ? 'rgba(13,92,171,0.22)' : '#DBEAFE',
+  },
+  uploadEmptyRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  uploadIconCircle: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: isDark ? 'rgba(59,130,246,0.22)' : '#DBEAFE',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  uploadTitle: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    color: colors.text,
+  },
+  uploadSub: {
+    fontSize: 11,
+    color: colors.textLight,
+    marginTop: 1,
+  },
+  previewRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  thumbPreview: {
+    width: 52,
+    height: 38,
+    borderRadius: 8,
+    backgroundColor: '#E2E8F0',
+  },
+  previewTitle: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    color: '#0D5CAB',
+  },
+  previewSub: {
+    fontSize: 11,
+    color: colors.textLight,
+    marginTop: 1,
+  },
+  tipsChipRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginBottom: 10,
+  },
+  tipPill: {
+    backgroundColor: isDark ? 'rgba(13,92,171,0.2)' : '#EFF6FF',
+    borderWidth: 1,
+    borderColor: isDark ? 'rgba(96,165,250,0.35)' : '#BFDBFE',
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  tipPillText: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: isDark ? '#93C5FD' : '#0D5CAB',
+  },
+  saveBtn: {
+    backgroundColor: '#0D5CAB',
+    borderRadius: 11,
+    paddingVertical: 11,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  saveBtnText: {
+    color: '#FFFFFF',
+    fontSize: 12.5,
+    fontWeight: '800',
+  },
+  submitCard: {
+    backgroundColor: colors.card,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: 14,
+  },
+  submitMetaRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 10,
+  },
+  submitMetaTitle: {
+    fontSize: 13.5,
+    fontWeight: '800',
+    color: colors.text,
+  },
+  submitMetaCount: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#0D5CAB',
+  },
+  finalSubmitBtn: {
+    backgroundColor: '#0D5CAB',
+    borderRadius: 12,
+    paddingVertical: 14,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    borderWidth: 1,
-    borderColor: colors.primary,
-    borderStyle: 'dashed',
-    borderRadius: 10,
-    paddingVertical: 12,
-    backgroundColor: '#EEF2FF',
-    marginVertical: spacing.xs,
-  },
-  uploadBtnText: {
-    fontSize: typography.sizes.xs,
-    fontWeight: '700',
-    color: colors.primary,
-  },
-  saveBtn: {
-    backgroundColor: '#1E293B',
-    borderRadius: 10,
-    paddingVertical: 10,
-    alignItems: 'center',
-    marginTop: spacing.xs,
-  },
-  saveBtnText: {
-    color: '#FFFFFF',
-    fontSize: typography.sizes.xs,
-    fontWeight: '700',
-  },
-  finalSubmitBtn: {
-    backgroundColor: colors.primary,
-    borderRadius: 14,
-    paddingVertical: 15,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: spacing.xs,
     elevation: 3,
-    shadowColor: colors.primary,
+    shadowColor: '#083E7A',
     shadowOpacity: 0.3,
     shadowRadius: 8,
-    shadowOffset: { width: 0, height: 3 },
+    shadowOffset: { width: 0, height: 4 },
+  },
+  finalSubmitMuted: {
+    backgroundColor: isDark ? '#334155' : '#94A3B8',
+    shadowOpacity: 0,
+    elevation: 0,
   },
   finalSubmitBtnText: {
     color: '#FFFFFF',
-    fontSize: typography.sizes.sm,
+    fontSize: 13.5,
     fontWeight: '800',
+  },
+  submitHint: {
+    fontSize: 11,
+    color: colors.textLight,
+    textAlign: 'center',
+    marginTop: 8,
   },
   videoUploadedNote: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: '#ECFDF5',
+    backgroundColor: isDark ? 'rgba(5,150,105,0.16)' : '#ECFDF5',
     borderWidth: 1,
-    borderColor: '#A7F3D0',
+    borderColor: isDark ? 'rgba(5,150,105,0.35)' : '#A7F3D0',
     borderRadius: 10,
     padding: 10,
-    marginBottom: spacing.xs,
+    marginBottom: 10,
   },
   videoUploadedText: {
     flex: 1,
     fontSize: 12,
-    color: colors.primary,
-    fontWeight: '600',
+    color: isDark ? '#34D399' : '#047857',
+    fontWeight: '700',
   },
   btnDisabled: {
     opacity: 0.6,

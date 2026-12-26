@@ -7,7 +7,7 @@ const ICON_MAP = {
   MEMBER_JOINED: { icon: UserPlus, color: '#10b981' },
   APPLICATION_SUBMITTED: { icon: FileCheck, color: '#f59e0b' },
   APPLICATION_APPROVED: { icon: CheckCircle2, color: '#10b981' },
-  COMMISSION_EARNED: { icon: DollarSign, color: '#f59e0b' },
+  OVERRIDE_COMMISSION_EARNED: { icon: DollarSign, color: '#f59e0b' },
 };
 
 export default function TeamActivityTab({ onSelectMember }) {
@@ -20,16 +20,24 @@ export default function TeamActivityTab({ onSelectMember }) {
 
   const [activities, setActivities] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
 
   useEffect(() => { fetchActivity(); }, []);
 
   const fetchActivity = async () => {
-    setLoading(true);
+    setLoading(true); setLoadError('');
     try {
       const res = await api.get('/team/activity');
       if (res.data?.success) setActivities(res.data.data || []);
-    } catch { /* silent */ } finally { setLoading(false); }
+    } catch (err) { setLoadError(err.response?.data?.message || 'Could not load activity.'); } finally { setLoading(false); }
   };
+
+  if (loadError) return (
+    <div role="alert" style={{ padding: '36px 20px', borderRadius: 18, textAlign: 'center', background: cardBg, border: `1px solid ${border}`, color: textPrimary, fontSize: 14 }}>
+      <p style={{ margin: '0 0 14px' }}>{loadError}</p>
+      <button onClick={fetchActivity} style={{ minHeight: 40, padding: '0 20px', borderRadius: 10, border: `1px solid ${accent}`, background: 'transparent', color: accent, fontWeight: 700, cursor: 'pointer' }}>Try again</button>
+    </div>
+  );
 
   return (
     <div style={{ padding: '20px', borderRadius: 18, background: cardBg, border: `1px solid ${border}`, boxShadow: isDark ? '0 4px 24px rgba(0,0,0,0.3)' : '0 4px 20px rgba(0,0,0,0.06)' }}>
@@ -41,9 +49,8 @@ export default function TeamActivityTab({ onSelectMember }) {
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 24, paddingBottom: 16, borderBottom: `1px solid ${border}` }}>
         <div>
           <h3 style={{ fontSize: 14, fontWeight: 800, color: textPrimary, margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
-            <Activity size={16} color={accent} /> Live Activity Stream
+            <Activity size={16} color={accent} /> Activity
           </h3>
-          <p style={{ fontSize: 12, color: textMuted, margin: '3px 0 0' }}>Real-time team recruitments, sales & milestone approvals</p>
         </div>
       </div>
 

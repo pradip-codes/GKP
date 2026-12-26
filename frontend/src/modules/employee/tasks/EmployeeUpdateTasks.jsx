@@ -79,8 +79,8 @@ function DepartmentProgressCard({ task, onChange, onChangeData }) {
   const data = task.progressData || {};
   const morningData = task.commitment_data || {};
   const history = Array.isArray(task.progress_history) ? task.progress_history : [];
-  const inputClass = 'w-full rounded-lg border p-2';
-  const labelClass = 'mb-1 block text-sm font-medium';
+  const inputClass = 'w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-sm outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100';
+  const labelClass = 'mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600';
 
   const completedQuantity = (label, optional = false) => (
     <div>
@@ -111,37 +111,45 @@ function DepartmentProgressCard({ task, onChange, onChangeData }) {
   );
 
   return (
-    <div className="mb-4 rounded-xl border bg-white p-4">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h3 className="font-bold text-gray-800">{dept}</h3>
-        <span className="rounded-full bg-green-50 px-3 py-1 text-xs font-semibold text-green-800">
+    <div className="mb-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-emerald-200 sm:p-5">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+        <div className="flex items-center gap-2.5">
+          <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-50 text-sm font-bold text-emerald-700">
+            {String(dept || 'T').slice(0, 1).toUpperCase()}
+          </span>
+          <h3 className="text-base font-bold text-slate-900">{dept}</h3>
+        </div>
+        <span className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-800">
           {task.bankInput || dept}
         </span>
       </div>
 
-      <div className="mb-3 rounded-lg bg-gray-50 p-3 text-sm">
+      <div className="mb-4 rounded-xl border border-slate-100 bg-slate-50 p-3.5 text-sm">
         {dept === 'HR' ? (
           <>
-            <div className="text-gray-500">Morning Commitments</div>
-            <div>Interviews: {morningData.interview_count ?? 0} · Joinings: {morningData.joining_count ?? 0}</div>
+            <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Morning Commitments</div>
+            <div className="mt-1 font-medium text-slate-800">Interviews: {morningData.interview_count ?? 0} · Joinings: {morningData.joining_count ?? 0}</div>
           </>
         ) : (
           <>
             {!['MIS', 'Accounts'].includes(dept) && (
-              <div><span className="text-gray-500">Total Tasks (Morning Target): </span><strong>{task.targetInput}</strong></div>
+              <div className="flex flex-wrap items-center gap-1.5 text-slate-700">
+                <span className="font-medium text-slate-500">Total Tasks (Morning Target):</span>
+                <span className="inline-flex items-center rounded-md bg-white px-2 py-0.5 font-bold text-emerald-700 ring-1 ring-emerald-200">{task.targetInput}</span>
+              </div>
             )}
             {dept === 'Backend' && (
-              <div className="mt-1 text-gray-600">
+              <div className="mt-1.5 text-slate-600">
                 {BACKEND_COUNT_FIELDS.filter(f => morningData[f.key] !== undefined)
                   .map(f => `${f.label}: ${morningData[f.key]}`).join(' · ') || 'No process counts committed'}
               </div>
             )}
-            <div className="mt-1 text-gray-600">{task.task_description || 'No description provided'}</div>
+            <div className="mt-1.5 text-slate-500">{task.task_description || 'No description provided'}</div>
           </>
         )}
       </div>
 
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {dept === 'Sales' && completedQuantity('Completed Tasks')}
 
         {dept === 'Backend' && (
@@ -211,8 +219,8 @@ function DepartmentProgressCard({ task, onChange, onChangeData }) {
       </div>
 
       {history.length > 0 && (
-        <div className="mt-4 border-t pt-3">
-          <div className="mb-2 text-sm font-semibold">Submission history</div>
+        <div className="mt-4 border-t border-slate-100 pt-3">
+          <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Submission history</div>
           <div className="flex flex-wrap gap-2">
             {history.map((entry, index) => (
               <span
@@ -450,38 +458,73 @@ export default function EmployeeUpdateTasks() {
     }
   };
 
-  if (loading) return <div className="p-4">Loading tasks...</div>;
+  if (loading) {
+    return (
+      <div className="mx-auto max-w-4xl px-3 py-8 sm:px-6">
+        <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center text-sm font-medium text-slate-600 shadow-sm">
+          Loading tasks...
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div className="p-4">
-      <h2 className="mb-1 text-2xl font-bold">Update Tasks</h2>
-      <p className="mb-5 text-sm text-gray-500">
-        Update completed tasks against your morning targets.
-      </p>
+    <div className="mx-auto w-full max-w-4xl px-3 py-4 sm:px-6 sm:py-6">
+      {/* Page Header */}
+      <div className="mb-5 rounded-2xl border border-emerald-200/70 bg-gradient-to-r from-emerald-700 to-teal-700 p-4 text-white shadow-sm sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-xl font-extrabold tracking-tight sm:text-2xl">Update Tasks</h2>
+            <p className="mt-1 text-xs text-emerald-50 sm:text-sm">
+              Update completed tasks against your morning targets.
+            </p>
+          </div>
+          <span
+            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ${
+              activeCheckpoint
+                ? 'bg-white/20 text-white ring-1 ring-white/30'
+                : 'bg-amber-400/25 text-amber-100 ring-1 ring-amber-200/40'
+            }`}
+          >
+            <span className={`h-2 w-2 rounded-full ${activeCheckpoint ? 'bg-emerald-300' : 'bg-amber-300'}`} />
+            {activeCheckpoint ? `${CHECKPOINT_LABELS[activeCheckpoint]} Open Now` : 'Checkpoints Locked'}
+          </span>
+        </div>
+      </div>
 
-      {error && <div className="mb-4 rounded-lg bg-red-50 p-3 text-red-700">{error}</div>}
-      {message && <div className="mb-4 rounded-lg bg-green-50 p-3 text-green-700">{message}</div>}
+      {error && (
+        <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
+          {error}
+        </div>
+      )}
+      {message && (
+        <div className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
+          {message}
+        </div>
+      )}
 
       {!activeCheckpoint && (
-        <div className="mb-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-amber-800">
+        <div className="mb-4 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
           Updates are locked right now ({istTimeLabel()}). The next checkpoint opens at{' '}
           {nowMins < CHECKPOINT_STARTS['12PM'] ? '12:00 PM' : nowMins < CHECKPOINT_STARTS['4PM'] ? '4:00 PM' : '6:00 PM'} IST.
         </div>
       )}
 
       {tasks.length === 0 ? (
-        <div className="rounded-lg border p-5">
+        <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm font-medium text-slate-500 shadow-sm">
           No morning task targets found for today.
         </div>
       ) : (
-        <form onSubmit={submit}>
-          <div className="mb-5">
-            <label className="mb-1 block font-medium">Update Checkpoint</label>
+        <form onSubmit={submit} className="space-y-4">
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+            <label className="mb-2 block text-xs font-semibold uppercase tracking-wide text-slate-600">
+              Update Checkpoint
+            </label>
             <select
               value={checkpoint}
               onChange={e => setCheckpoint(e.target.value)}
               disabled={!activeCheckpoint}
-              className="w-full max-w-xs rounded-lg border p-2 disabled:bg-gray-100"
+              className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-900 shadow-sm outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 disabled:bg-slate-100 disabled:text-slate-500 sm:max-w-xs"
             >
               {CHECKPOINTS.map(cp => (
                 <option key={cp} value={cp}>
@@ -490,7 +533,7 @@ export default function EmployeeUpdateTasks() {
               ))}
             </select>
             {activeCheckpoint && checkpoint !== activeCheckpoint && (
-              <p className="mt-1 text-xs text-amber-600">
+              <p className="mt-2 text-xs font-medium text-amber-700">
                 Only the {CHECKPOINT_LABELS[activeCheckpoint]} checkpoint is open right now ({istTimeLabel()}).
               </p>
             )}
@@ -504,14 +547,14 @@ export default function EmployeeUpdateTasks() {
               onChangeData={updateProgressData}
             />
           ) : (
-            <div key={task.id} className="mb-4 rounded-xl border p-4">
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            <div key={task.id} className="mb-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-sm font-medium">Bank Name</label>
+                  <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600">Bank Name</label>
                   <select
                     value={task.bankInput}
                     onChange={e => updateTask(task.id, 'bankInput', e.target.value)}
-                    className="w-full rounded-lg border p-2"
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-sm outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
                   >
                     <option value="">Select Bank</option>
                     {banks.map(bank => (
@@ -529,11 +572,11 @@ export default function EmployeeUpdateTasks() {
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-sm font-medium">Process Type</label>
+                  <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600">Process Type</label>
                   <select
                     value={task.processInput}
                     onChange={e => updateTask(task.id, 'processInput', e.target.value)}
-                    className="w-full rounded-lg border p-2"
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-sm outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
                   >
                     <option value="">Select Process Type</option>
                     {PROCESS_TYPES.map(pt => (
@@ -546,35 +589,35 @@ export default function EmployeeUpdateTasks() {
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-sm font-medium">Process Details (optional)</label>
+                  <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600">Process Details (optional)</label>
                   <input
                     type="text"
                     value={task.processDetail}
                     onChange={e => updateTask(task.id, 'processDetail', e.target.value)}
                     placeholder="Enter process details"
-                    className="w-full rounded-lg border p-2"
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-sm outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
                   />
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-sm font-medium">Total Tasks (Morning Target)</label>
+                  <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600">Total Tasks (Morning Target)</label>
                   <input
                     value={task.targetInput}
                     readOnly
                     disabled
-                    className="w-full rounded-lg border bg-gray-100 p-2 text-gray-600"
+                    className="w-full rounded-xl border border-slate-200 bg-slate-100 px-3.5 py-2.5 text-sm font-semibold text-slate-600"
                   />
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-sm font-medium">Completed Tasks</label>
+                  <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600">Completed Tasks</label>
                   <input
                     type="number"
                     min="0"
                     step="1"
                     value={task.completedInput}
                     onChange={e => updateTask(task.id, 'completedInput', e.target.value)}
-                    className="w-full rounded-lg border p-2"
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-sm outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
                   />
                   <ExtraTaskBadge
                     targetInput={task.targetInput}
@@ -585,13 +628,15 @@ export default function EmployeeUpdateTasks() {
             </div>
           ))}
 
-          <button
-            type="submit"
-            disabled={saving || !activeCheckpoint || (activeCheckpoint && checkpoint !== activeCheckpoint)}
-            className="rounded-lg bg-green-700 px-6 py-3 font-semibold text-white disabled:opacity-50"
-          >
-            {saving ? 'Submitting...' : `Submit ${CHECKPOINT_LABELS[checkpoint] || checkpoint} Progress`}
-          </button>
+          <div className="pt-1">
+            <button
+              type="submit"
+              disabled={saving || !activeCheckpoint || (activeCheckpoint && checkpoint !== activeCheckpoint)}
+              className="w-full rounded-xl bg-emerald-700 px-6 py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-800 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+            >
+              {saving ? 'Submitting...' : `Submit ${CHECKPOINT_LABELS[checkpoint] || checkpoint} Progress`}
+            </button>
+          </div>
         </form>
       )}
     </div>

@@ -79,8 +79,9 @@ export class NotificationService {
         };
       }
       return { unread_count: 0, notifications: [] };
-    } catch (error) {
-      console.error('Error fetching unread notification count:', error);
+    } catch (error: any) {
+      // 401 means the login ended: api.ts has already tried to renew it and handles the sign-out
+      if (error?.response?.status !== 401) console.error('Error fetching unread notification count:', error);
       throw error;
     }
   }

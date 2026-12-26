@@ -797,6 +797,16 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
   const [sbiDump, setSbiDump] = useState(null);
   // Axis Bank dump fields (sent by the server only for Axis Bank applications)
   const [axisDump, setAxisDump] = useState(null);
+  // The bank's own final decision, as saved: HDFC FINAL_DECISION, SBI Final Bank Stage
+  const readBankFinalStatus = (app) => [app?.hdfc_dump?.final_decision, app?.final_status, app?.physical_details?.final_status]
+    .map((v) => String(sanitizeVal(v) || '').trim())
+    .find((v) => v && !/^(none|na|n\/a|#n\/a)$/i.test(v)) || '';
+  const [bankFinalStatus, setBankFinalStatus] = useState(() => readBankFinalStatus(application));
+  // Header badge: HDFC and SBI show the bank's decision, other banks (or no decision yet) our own status
+  const headerStatus = ((isHdfcBank || isTataCobrandHdfc || isSbi) && bankFinalStatus) || currentStatus || application?.status || 'details_submitted';
+  const headerStatusColors = /declin|reject|cancel|technical error|not approv/i.test(headerStatus)
+    ? ['#fee2e2', '#b91c1c']
+    : /approv|operational_verified/i.test(headerStatus) ? ['#dcfce7', '#15803d'] : ['#ffedd5', '#c2410c'];
 
   const fetchData = useCallback(async () => {
     if (!application?.id) return;
@@ -817,6 +827,7 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
         setHdfcDump(app.hdfc_dump || null);
         setSbiDump(app.sbi_dump || null);
         setAxisDump(app.axis_dump || null);
+        setBankFinalStatus(readBankFinalStatus(app));
         const cust = app.customer || {};
         const pd = app.physical_details || {};
 
@@ -1326,10 +1337,10 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
                 fontWeight: 800,
                 padding: '4px 10px',
                 borderRadius: '12px',
-                background: (currentStatus === 'operational_verified' || currentStatus === 'approved') ? '#dcfce7' : (currentStatus === 'rejected') ? '#fee2e2' : '#ffedd5',
-                color: (currentStatus === 'operational_verified' || currentStatus === 'approved') ? '#15803d' : (currentStatus === 'rejected') ? '#b91c1c' : '#c2410c'
+                background: headerStatusColors[0],
+                color: headerStatusColors[1]
               }}>
-                {(currentStatus || application?.status || 'details_submitted').replace(/_/g, ' ').toUpperCase()}
+                {headerStatus.replace(/_/g, ' ').toUpperCase()}
               </span>
               {(application.curing_designation || declineCode) && (() => {
                 const desig = application.curing_designation || getHdfcCuringDesignation(declineCode);

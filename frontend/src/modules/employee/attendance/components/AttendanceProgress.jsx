@@ -2,24 +2,29 @@ import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ScanFace, ShieldCheck, MapPin, Sparkles } from 'lucide-react';
 
-const STATUS_STEPS = [
+const PREPARING_STEPS = [
   { label: 'Preparing face scan', sub: 'Setting up a secure check', Icon: ScanFace },
+  { label: 'Finding your location', sub: 'Please allow camera and location', Icon: MapPin },
+];
+const CHECKING_STEPS = [
   { label: 'Verifying your identity', sub: 'Matching your live photo', Icon: ShieldCheck },
   { label: 'Confirming your location', sub: 'Checking office zone', Icon: MapPin },
   { label: 'Almost done', sub: 'Finalizing your attendance', Icon: Sparkles },
 ];
 
-export default function AttendanceProgress() {
+/** checking = the scan is done and the server is judging it. */
+export default function AttendanceProgress({ checking = false }) {
+  const steps = checking ? CHECKING_STEPS : PREPARING_STEPS;
   const [stepIdx, setStepIdx] = useState(0);
 
   useEffect(() => {
     const timer = setInterval(() => {
-      setStepIdx((prev) => (prev + 1) % STATUS_STEPS.length);
+      setStepIdx((prev) => Math.min(prev + 1, steps.length - 1));
     }, 1800);
     return () => clearInterval(timer);
-  }, []);
+  }, [steps]);
 
-  const current = STATUS_STEPS[stepIdx];
+  const current = steps[stepIdx];
   const StepIcon = current.Icon;
 
   return (

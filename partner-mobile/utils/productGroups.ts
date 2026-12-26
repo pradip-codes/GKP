@@ -7,7 +7,6 @@ export interface ProductTile {
   count: number;
   logo?: string;
   accent: string;
-  isPsu?: boolean;
   icon?: string;
 }
 
@@ -28,8 +27,6 @@ const companyName = (group: string, p: any): string => {
 
 export const companyKey = (group: string, p: any) =>
   group === 'insurance' ? companyName(group, p).toLowerCase() : String(p.bank_id || p.bank_name || p.bank_code || 'other');
-
-const PSU_BANKS = /state bank|\bsbi\b|baroda|\bbob\b|punjab national|canara|union bank of india|bank of india|indian bank|central bank|uco bank|maharashtra/i;
 
 const ACCENTS: [RegExp, string][] = [
   [/hdfc/i, '#0F4C81'], [/state bank|sbi/i, '#0284C7'], [/icici/i, '#EA580C'], [/axis/i, '#BE123C'],
@@ -56,7 +53,6 @@ export const groupByCompany = (group: string, products: any[], banks: any[] = []
       key, name, count: 1,
       logo: info.get(key)?.logo_url || p.bank_logo || (group === 'insurance' ? p.logo || p.image_url : undefined) || undefined,
       accent: accentOf(name),
-      isPsu: PSU_BANKS.test(name),
     });
   });
   const at = (t: ProductTile) => position.get(t.key) ?? Number.MAX_SAFE_INTEGER;
@@ -110,12 +106,12 @@ const CO_BRANDS: ProductType[] = [
 
 /** The words and types each page uses. Only these categories open with tiles. */
 export const GROUP_PAGES: Record<string, {
-  title: string; hint: string; companies: string; types: string; unit: string; explore: string;
-  typeList: ProductType[]; bankFilter?: boolean;
+  title: string; companies: string; types: string; unit: string; explore: string;
+  typeList: ProductType[];
 }> = {
-  credit_card: { title: 'Credit Cards', hint: 'Choose a bank to see its cards', companies: 'Banks', types: 'Co-Brand Cards', unit: 'Card Variant', explore: 'Explore Cards', typeList: CO_BRANDS, bankFilter: true },
-  loans: { title: 'Loans', hint: 'Choose a lender or loan type', companies: 'Banks & Lenders', types: 'Loan Types', unit: 'Loan Offer', explore: 'Explore Offers', typeList: [PERSONAL_LOAN, ...LOAN_TYPES] },
-  insurance: { title: 'Insurance', hint: 'Choose a company or insurance type', companies: 'Companies', types: 'Insurance Types', unit: 'Plan', explore: 'Explore Plans', typeList: INSURANCE_TYPES },
+  credit_card: { title: 'Credit Cards', companies: 'Banks', types: 'Co-Brand Cards', unit: 'Card Variant', explore: 'Explore Cards', typeList: CO_BRANDS },
+  loans: { title: 'Loans', companies: 'Banks & Lenders', types: 'Loan Types', unit: 'Loan Offer', explore: 'Explore Offers', typeList: [PERSONAL_LOAN, ...LOAN_TYPES] },
+  insurance: { title: 'Insurance', companies: 'Companies', types: 'Insurance Types', unit: 'Plan', explore: 'Explore Plans', typeList: INSURANCE_TYPES },
 };
 
 /** Types without products stay visible, as in the employee panel, but the page shows them as coming soon. */

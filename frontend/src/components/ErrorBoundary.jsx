@@ -22,21 +22,18 @@ export default class ErrorBoundary extends React.Component {
     const isChunkError = 
       error?.name === 'ChunkLoadError' ||
       error?.message?.includes('dynamically imported module') ||
-      error?.message?.includes('Failed to fetch') ||
+      error?.message?.includes('Importing a module script failed') ||
       error?.message?.includes('Loading chunk');
 
     if (isChunkError && typeof window !== 'undefined') {
-      const alreadyRetried = sessionStorage.getItem('gkp_chunk_retry');
-      if (!alreadyRetried) {
-        sessionStorage.setItem('gkp_chunk_retry', 'true');
-        window.location.reload();
-      }
+      // Defined in index.html: refreshes the app files and reloads, at most once a minute
+      window.gkpRecoverAssets?.(error.message.match(/https?:\/\/\S+/)?.[0]);
     }
   }
 
   handleReload = () => {
     if (typeof window !== 'undefined') {
-      sessionStorage.removeItem('gkp_chunk_retry');
+      sessionStorage.removeItem('gkp_asset_recovery');
       window.location.reload();
     }
   };

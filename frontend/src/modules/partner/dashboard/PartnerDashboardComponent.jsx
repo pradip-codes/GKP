@@ -5,6 +5,7 @@ import { useTheme, makeS } from '../../../contexts/ThemeContext';
 import api from '../../../services/api';
 import { getApiV1Url } from '../../../config/api';
 import QuickAccessSection from './QuickAccessSection';
+import RechargeTravelSection from './RechargeTravelSection';
 import PartnerActionableQueues from './PartnerActionableQueues';
 import Customer360Drawer from './Customer360Drawer';
 import PartnerBannerCarousel from '../../../components/PartnerBannerCarousel';
@@ -664,6 +665,8 @@ export default function PartnerDashboardComponent({ partner }) {
 
 
 
+
+        {!isEmployee && <RechargeTravelSection C={C} isMobile={isMobile} />}
 
         {/* ──── SELL & EARN / PRODUCTS HEADER & GRID ──── */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingLeft: '0', paddingRight: '0', marginTop: '28px', marginBottom: '12px' }}>

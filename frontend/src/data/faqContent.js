@@ -61,7 +61,7 @@ export const FAQ_CATEGORIES = [
     id: 'partner',
     label: 'Partner Panel',
     items: [
-      { q: 'How do I add a lead?', a: 'Tap the "+" button in the bottom navigation (Add Lead), fill the customer\'s details, select the product and submit. The lead appears in your Applications/Leads list immediately.' },
+      { q: 'How do I add a lead?', a: 'Tap the "+" button in the bottom navigation (Add Lead), choose the bank, tap Apply on a card, fill the customer\'s details and submit. The lead appears in your Applications/Leads list immediately.' },
       { q: 'How do I track my commissions?', a: 'Open Reports or Wallet from the More menu. Commissions appear once the bank approves the application; pending amounts show under hold and release per the commission cycle.' },
       { q: 'How do I withdraw my earnings?', a: 'Go to Wallet → Withdraw. Add/verify your bank account first, then request a payout. Withdrawals process after the standard holding period.' },
       { q: 'Why is my lead not showing?', a: 'Check the application was submitted with the correct product and your partner account is active. Leads created under a different role appear in that role\'s queue.' },

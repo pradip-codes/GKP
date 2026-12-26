@@ -97,6 +97,8 @@ export default function PartnerApplicationsScreen() {
   const [drawerLoading, setDrawerLoading] = useState(false);
 
   // Assign-to-employee modal (Website order: Assign is the first button)
+  // Partners and their team members cannot assign applications to staff
+  const canAssign = !['PARTNER', 'TEAM_MEMBER'].includes(String(user?.role || '').toUpperCase());
   const [assignModalVisible, setAssignModalVisible] = useState(false);
   const [assignTargetApp, setAssignTargetApp] = useState<any>(null);
   const [assignableEmployees, setAssignableEmployees] = useState<any[]>([]);
@@ -385,12 +387,13 @@ export default function PartnerApplicationsScreen() {
 
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
-  // KPI cards (tap to filter)
+  // Totals in the blue box (tap to filter)
+  const money = isEmployeeRole ? 'Incentive' : 'Commission';
+  const totalKpi = { label: 'Total Leads', val: counts.total, commKey: '', statusKey: '' };
   const kpis = [
-    { label: 'Total Leads', val: counts.total, color: '#0D5CAB', commKey: '', statusKey: '' },
-    { label: isEmployeeRole ? 'Incentive Pending' : 'Commission Pending', val: counts.pending, color: '#F59E0B', commKey: 'pending', statusKey: '' },
-    { label: isEmployeeRole ? 'Incentive Received' : 'Commission Received', val: counts.released, color: '#06B6D4', commKey: 'released', statusKey: '' },
-    { label: 'Rejected', val: counts.rejected, color: '#EF4444', commKey: '', statusKey: 'rejected' },
+    { label: `${money} Pending`, val: counts.pending, color: '#FCD34D', commKey: 'pending', statusKey: '' },
+    { label: `${money} Received`, val: counts.released, color: '#6EE7B7', commKey: 'released', statusKey: '' },
+    { label: 'Rejected', val: counts.rejected, color: '#FCA5A5', commKey: '', statusKey: 'rejected' },
   ];
   const kpiActive = (k: any) => k.commKey ? commFilter === k.commKey : (statusFilter === k.statusKey && !commFilter);
   const tapKpi = (k: any) => {
@@ -425,6 +428,42 @@ export default function PartnerApplicationsScreen() {
         contentContainerStyle={{ paddingBottom: 24 }}
       >
 
+      {/* Totals, in the same style as the wallet's balance box */}
+      <View style={{ margin: spacing.md, marginBottom: 4, backgroundColor: '#0D5CAB', borderRadius: 24, padding: 18, overflow: 'hidden' }}>
+        <View style={{ position: 'absolute', width: 220, height: 220, borderRadius: 110, right: -70, top: -100, backgroundColor: 'rgba(255,255,255,0.09)' }} />
+        <View style={{ position: 'absolute', width: 120, height: 120, borderRadius: 60, right: 70, top: 40, backgroundColor: 'rgba(255,255,255,0.06)' }} />
+        <TouchableOpacity onPress={() => tapKpi(totalKpi)} activeOpacity={0.8} accessibilityRole="button" accessibilityLabel={`Total leads: ${counts.total ?? 'loading'}. Show all`} accessibilityState={{ selected: kpiActive(totalKpi) }} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <View>
+            <Text style={{ fontSize: 13.5, fontWeight: '600', color: '#E3EEF9' }}>{totalKpi.label}</Text>
+            <Text style={{ fontSize: 38, lineHeight: 46, fontWeight: '800', color: '#FFFFFF' }}>{totalKpi.val?.toLocaleString('en-IN') ?? '–'}</Text>
+          </View>
+          <View style={{ width: 52, height: 52, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.18)' }}>
+            <Icon name="document-text" size={25} color="#FFFFFF" />
+          </View>
+        </TouchableOpacity>
+        <View style={{ flexDirection: 'row', gap: 6, marginTop: 10 }}>
+          {kpis.map((k) => {
+            const active = kpiActive(k);
+            return (
+              <TouchableOpacity
+                key={k.label}
+                onPress={() => tapKpi(k)}
+                activeOpacity={0.8}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                style={{ flex: 1, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 5, borderWidth: 1, borderColor: active ? '#FFFFFF' : 'transparent', backgroundColor: active ? '#083E7A' : 'rgba(8,62,122,0.55)' }}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: k.color }} />
+                  <Text style={{ flexShrink: 1, fontSize: 15, fontWeight: '800', color: '#FFFFFF' }} numberOfLines={1} adjustsFontSizeToFit>{k.val?.toLocaleString('en-IN') ?? '–'}</Text>
+                </View>
+                <Text style={{ fontSize: 11, lineHeight: 13, color: '#E3EEF9', marginTop: 1 }}>{k.label}</Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      </View>
+
       {/* Category pills — same as website */}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ paddingHorizontal: spacing.md, gap: 8, paddingVertical: 10 }}>
         {CATEGORY_PILLS.map(cat => {
@@ -440,23 +479,6 @@ export default function PartnerApplicationsScreen() {
           );
         })}
       </ScrollView>
-
-      {/* KPI funnel cards — clickable, same as website */}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: spacing.md, gap: 8, marginBottom: 4 }}>
-        {kpis.map(k => {
-          const active = kpiActive(k);
-          return (
-            <TouchableOpacity
-              key={k.label}
-              onPress={() => tapKpi(k)}
-              style={{ flexBasis: isTablet ? '22%' : '47%', flexGrow: 1, alignItems: 'center', backgroundColor: C.card, borderRadius: 12, borderWidth: 1.5, borderColor: active ? k.color : C.border, borderLeftWidth: 4, borderLeftColor: k.color, paddingVertical: 10, paddingHorizontal: 6 }}
-            >
-              <Text style={{ fontSize: 9, fontWeight: '800', color: C.textLight, textTransform: 'uppercase', letterSpacing: 0.4 }} numberOfLines={1}>{k.label}</Text>
-              <Text style={{ fontSize: 17, fontWeight: '900', color: k.color, marginTop: 2 }}>{k.val ?? '–'}</Text>
-            </TouchableOpacity>
-          );
-        })}
-      </View>
 
       {/* Persistent search — same as website search bar */}
       <View style={{ paddingHorizontal: spacing.md, paddingVertical: 8 }}>
@@ -532,7 +554,7 @@ export default function PartnerApplicationsScreen() {
                       {(a.is_lead ? [
                         { icon: 'eye', color: '#10B981', bg: '#10B98115', label: 'View Lead', fn: () => openLead(a), disabled: false },
                       ] : [
-                        { icon: 'user-plus', color: '#6366F1', bg: '#6366F115', label: 'Assign', fn: () => handleOpenAssignModal(a) },
+                        ...(canAssign ? [{ icon: 'user-plus', color: '#6366F1', bg: '#6366F115', label: 'Assign', fn: () => handleOpenAssignModal(a) }] : []),
                         { icon: sharingId === String(appId) ? 'time' : 'share-2', color: '#10B981', bg: '#10B98115', label: 'Share', fn: () => handleShare(a), disabled: sharingId === String(appId) },
                         { icon: 'eye', color: '#10B981', bg: '#10B98115', label: 'View', fn: () => openDrawer(a, 'overview') },
                         { icon: 'time', color: '#8B5CF6', bg: '#8B5CF615', label: 'Track', fn: () => openDrawer(a, 'timeline') },
@@ -613,7 +635,7 @@ export default function PartnerApplicationsScreen() {
                       {(a.is_lead ? [
                         { icon: 'eye', color: '#10B981', bg: '#10B98115', label: 'View Lead', fn: () => openLead(a), disabled: false },
                       ] : [
-                        { icon: 'user-plus', color: '#6366F1', bg: '#6366F115', label: 'Assign', fn: () => handleOpenAssignModal(a) },
+                        ...(canAssign ? [{ icon: 'user-plus', color: '#6366F1', bg: '#6366F115', label: 'Assign', fn: () => handleOpenAssignModal(a) }] : []),
                         { icon: sharingId === String(appId) ? 'time' : 'share-2', color: '#10B981', bg: '#10B98115', label: 'Share', fn: () => handleShare(a), disabled: sharingId === String(appId) },
                         { icon: 'eye', color: '#10B981', bg: '#10B98115', label: 'View', fn: () => openDrawer(a, 'overview') },
                         { icon: 'time', color: '#8B5CF6', bg: '#8B5CF615', label: 'Track', fn: () => openDrawer(a, 'timeline') },

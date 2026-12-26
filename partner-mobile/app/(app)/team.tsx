@@ -1,817 +1,389 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  FlatList,
-  RefreshControl,
-  ActivityIndicator,
-  TouchableOpacity,
-  TextInput,
-  Modal,
-  ScrollView,
-  Alert,
-  Linking,
-} from 'react-native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, FlatList, RefreshControl, ScrollView, Share, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useAuth } from '../../contexts/AuthContext';
-import { Icon } from '../../components/Icon';
-import { fetchPartnerTeamMembers, fetchPartnerTeamDashboard } from '../../services/partner.service';
-import apiClient from '../../services/api';
 import { useTheme } from '../../contexts/ThemeContext';
-import { typography } from '../../theme/typography';
-import { spacing } from '../../theme/spacing';
-import { buildCsvString, exportCsvFile } from '../../utils/csvExport';
-import { Pills } from '../../components/ScreenKit';
+import apiClient from '../../services/api';
+import { Icon } from '../../components/Icon';
+import { apiError, BarRow, KitButton, ListState } from '../../components/ScreenKit';
 import { TeamTreeTab, TeamAnalyticsTab, TeamGoalsTab, TeamActivityTab, TeamSettingsTab } from '../../components/team/TeamTabs';
-import i18n from '../../i18n';
-import { useTranslation } from 'react-i18next';
+import { InviteSheet, MemberSheet } from '../../components/team/TeamSheets';
+import { buildCsvString, exportCsvFile } from '../../utils/csvExport';
+import { inr, memberState, num } from '../../utils/team';
 
-const TEAM_TABS = [
+const TABS = [
+  { value: 'overview', label: 'Overview' },
   { value: 'members', label: 'Members' },
   { value: 'tree', label: 'Tree' },
-  { value: 'analytics', label: 'Analytics' },
   { value: 'goals', label: 'Goals' },
+  { value: 'analytics', label: 'Analytics' },
   { value: 'activity', label: 'Activity' },
   { value: 'settings', label: 'Settings' },
 ] as const;
-type TeamTab = (typeof TEAM_TABS)[number]['value'];
-const EXTRA_TABS: Record<Exclude<TeamTab, 'members'>, React.ComponentType> = {
+type Tab = (typeof TABS)[number]['value'];
+const EXTRA_TABS: Partial<Record<Tab, React.ComponentType>> = {
   tree: TeamTreeTab, analytics: TeamAnalyticsTab, goals: TeamGoalsTab, activity: TeamActivityTab, settings: TeamSettingsTab,
 };
 
+const FILTERS = [
+  { value: '', label: 'All' },
+  { value: 'active', label: 'Active' },
+  { value: 'pending', label: 'Pending' },
+  { value: 'inactive', label: 'Removed' },
+] as const;
+type Filter = (typeof FILTERS)[number]['value'];
+
+const joined = (d: any) => (d ? new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
+
 export default function TeamScreen() {
-  const { colors, isDark } = useTheme();
-  const styles = React.useMemo(() => createStyles(colors, isDark), [colors, isDark]);
-  useTranslation(); // subscribe to language changes
   const { user } = useAuth();
-  const isTeamMember = (user?.role || '').toUpperCase() === 'TEAM_MEMBER';
+  return String(user?.role || '').toUpperCase() === 'TEAM_MEMBER' ? <UpgradeView /> : <LeaderView />;
+}
 
-  // Team Member upgrade flow — mirrors website PartnerTeam.jsx isTeamMember view
-  const [upgradeStatus, setUpgradeStatus] = useState<string | null>(null);
-  const [upgradeLoading, setUpgradeLoading] = useState(false);
-  const [upgradeMsg, setUpgradeMsg] = useState('');
-
-  const [tab, setTab] = useState<TeamTab>('members');
-  const [teamMembers, setTeamMembers] = useState<any[]>([]);
-  const [teamSummary, setTeamSummary] = useState<any>(null);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [refreshing, setRefreshing] = useState<boolean>(false);
-  const [error, setError] = useState<string | null>(null);
-  
-  // Add Member Modal State
-  const [showAddMemberModal, setShowAddMemberModal] = useState<boolean>(false);
-  const [submittingInvite, setSubmittingInvite] = useState<boolean>(false);
-  const [inviteForm, setInviteForm] = useState({
-    first_name: '',
-    last_name: '',
-    email: '',
-    mobile: '',
-  });
-  const [inviteResult, setInviteResult] = useState<any>(null);
-
-  const loadTeamData = useCallback(async (isRefresh = false) => {
-    try {
-      if (isRefresh) setRefreshing(true);
-      else setLoading(true);
-      setError(null);
-
-      const [membersRes, dashRes] = await Promise.allSettled([
-        fetchPartnerTeamMembers(),
-        fetchPartnerTeamDashboard(),
-      ]);
-
-      if (membersRes.status === 'fulfilled' && membersRes.value.success) {
-        setTeamMembers(membersRes.value.data || membersRes.value.members || []);
-      }
-      if (dashRes.status === 'fulfilled' && dashRes.value.success) {
-        setTeamSummary(dashRes.value.data || dashRes.value);
-      }
-    } catch (err: any) {
-      setError(err.message || 'Failed to load team details');
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, []);
-
-  const checkUpgradeStatus = useCallback(async () => {
-    try {
-      const res = await apiClient.get('/team/upgrade-status');
-      const status = res.data?.data?.status || res.data?.data || res.data?.status || null;
-      setUpgradeStatus(typeof status === 'string' ? status.toUpperCase() : status?.upgrade_status?.toUpperCase?.() || null);
-    } catch {
-      setUpgradeStatus(null);
-    }
-  }, []);
-
-  const handleRequestUpgrade = async () => {
-    try {
-      setUpgradeLoading(true);
-      setUpgradeMsg('');
-      await apiClient.post('/team/upgrade-request', {});
-      setUpgradeStatus('PENDING');
-      setUpgradeMsg('Upgrade request submitted successfully.');
-    } catch (err: any) {
-      setUpgradeMsg(err.response?.data?.message || 'Failed to submit upgrade request');
-    } finally {
-      setUpgradeLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    if (isTeamMember) {
-      checkUpgradeStatus();
-      return;
-    }
-    loadTeamData();
-  }, [loadTeamData, isTeamMember, checkUpgradeStatus]);
-
-  const handleAddMember = async () => {
-    // Validation
-    if (!inviteForm.first_name.trim()) {
-      Alert.alert(i18n.t('app_app_team.alert_validation_error','Validation Error'), i18n.t('app_app_team.alertmsg_first_name_is_required','First name is required'));
-      return;
-    }
-    if (!inviteForm.email.trim()) {
-      Alert.alert(i18n.t('app_app_team.alert_validation_error','Validation Error'), i18n.t('app_app_team.alertmsg_email_is_required','Email is required'));
-      return;
-    }
-    if (!inviteForm.mobile.trim()) {
-      Alert.alert(i18n.t('app_app_team.alert_validation_error','Validation Error'), i18n.t('app_app_team.alertmsg_mobile_number_is_required','Mobile number is required'));
-      return;
-    }
-    if (!/^[6-9]\d{9}$/.test(inviteForm.mobile.trim())) {
-      Alert.alert(i18n.t('app_app_team.alert_validation_error','Validation Error'), i18n.t('app_app_team.alertmsg_please_enter_a_valid_10_digit','Please enter a valid 10-digit Indian mobile number'));
-      return;
-    }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(inviteForm.email.trim())) {
-      Alert.alert(i18n.t('app_app_team.alert_validation_error','Validation Error'), i18n.t('app_app_team.alertmsg_please_enter_a_valid_email_add','Please enter a valid email address'));
-      return;
-    }
-
-    try {
-      setSubmittingInvite(true);
-      const response = await apiClient.post('/partner/team/invite', {
-        first_name: inviteForm.first_name.trim(),
-        last_name: inviteForm.last_name.trim(),
-        email: inviteForm.email.trim(),
-        mobile: inviteForm.mobile.trim(),
-      });
-
-      if (response.data?.success) {
-        setInviteResult(response.data);
-        Alert.alert(
-          'Invitation Sent!',
-          'Team member has been invited successfully. You can share the invite link via WhatsApp.',
-          [
-            { text: 'OK', onPress: () => {
-              setShowAddMemberModal(false);
-              setInviteForm({ first_name: '', last_name: '', email: '', mobile: '' });
-              setInviteResult(null);
-              loadTeamData(true);
-            }},
-            { text: 'Share WhatsApp', onPress: () => {
-              if (response.data?.whatsapp_link) {
-                Linking.openURL(response.data.whatsapp_link);
-              }
-            }},
-          ]
-        );
-      }
-    } catch (err: any) {
-      Alert.alert(
-        'Error',
-        err.response?.data?.message || 'Failed to send invitation. Please try again.'
-      );
-    } finally {
-      setSubmittingInvite(false);
-    }
-  };
-
-  const renderMemberCard = ({ item }: { item: any }) => {
-    const name = item.full_name || item.name || 'Team Member';
-    const role = item.role || item.designation || 'Member';
-    const code = item.employee_code || item.partner_code || item.code || 'N/A';
-    const status = item.status || (item.is_active ? 'ACTIVE' : 'INACTIVE');
-
-    return (
-      <View style={styles.card}>
-        <View style={styles.avatarRow}>
-          <View style={styles.avatarBg}>
-            <Text style={styles.avatarText}>{name.charAt(0).toUpperCase()}</Text>
-          </View>
-          <View style={styles.memberInfo}>
-            <Text style={styles.memberName}>{name}</Text>
-            <Text style={styles.memberMeta}>Code: {code} • {role}</Text>
-          </View>
-          <View style={[styles.statusBadge, status === 'ACTIVE' ? styles.statusActive : styles.statusInactive]}>
-            <Text style={[styles.statusText, status === 'ACTIVE' ? styles.statusTextActive : styles.statusTextInactive]}>
-              {status}
-            </Text>
-          </View>
-        </View>
-      </View>
-    );
-  };
-
-  // ── Team Member view — mirrors website PartnerTeam.jsx isTeamMember branch ──
-  if (isTeamMember) {
-    return (
-      <ScrollView style={styles.container} contentContainerStyle={{ padding: spacing.md }}>
-        <View style={styles.tmCard}>
-          <View style={styles.tmHeaderRow}>
-            <View style={styles.tmIconWrap}>
-              <Text style={{ fontSize: 24 }}>⭐</Text>
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.tmTitle}>{i18n.t('team.team_member_portal','Team Member Portal')} </Text>
-              <Text style={styles.tmSubtitle}>{i18n.t('team.you_are_registered_as_a_team_member','You are registered as a Team Member')} </Text>
-            </View>
-          </View>
-
-          <View style={styles.tmInfoCard}>
-            <Text style={styles.tmInfoTitle}>{i18n.t('team.what_you_can_do','What you can do:')} </Text>
-            <Text style={styles.tmInfoLine}>{i18n.t('team.sell_products_directly_and_earn_product_commissi','• Sell products directly and earn product commissions.')} </Text>
-            <Text style={styles.tmInfoLine}>
-              • Refer new partners and earn <Text style={{ color: '#10B981', fontWeight: '700' }}>{i18n.t('team.500_bonus','₹500 bonus')} </Text> after 3 approvals.
-            </Text>
-            <Text style={styles.tmInfoLine}>{i18n.t('team.track_applications_and_wallet_earnings_in_real_t','• Track applications and wallet earnings in real time.')} </Text>
-          </View>
-
-          <View style={styles.tmUpgradeCard}>
-            <Text style={styles.tmUpgradeTitle}>{i18n.t('team.upgrade_to_partner','Upgrade to Partner')} </Text>
-            <Text style={styles.tmUpgradeText}>
-              Build your own team network, manage downline partners, and earn multi-tier override commissions.
-            </Text>
-            {upgradeStatus === 'PENDING' ? (
-              <View style={styles.tmPendingBox}>
-                <Text style={styles.tmPendingText}>{i18n.t('team.upgrade_request_is_under_review_by_super_admin','⏳ Upgrade request is under review by Super Admin.')} </Text>
-              </View>
-            ) : upgradeStatus === 'APPROVED' ? (
-              <View style={styles.tmApprovedBox}>
-                <Text style={styles.tmApprovedText}>{i18n.t('team.upgrade_approved_please_refresh_your_session','✅ Upgrade approved! Please refresh your session.')} </Text>
-              </View>
-            ) : (
-              <>
-                <TouchableOpacity
-                  style={[styles.tmUpgradeBtn, upgradeLoading && { opacity: 0.6 }]}
-                  onPress={handleRequestUpgrade}
-                  disabled={upgradeLoading}
-                  activeOpacity={0.8}
-                >
-                  {upgradeLoading ? (
-                    <ActivityIndicator size="small" color="#FFFFFF" />
-                  ) : (
-                    <Text style={styles.tmUpgradeBtnText}>{i18n.t('team.request_partner_upgrade','🚀 Request Partner Upgrade')} </Text>
-                  )}
-                </TouchableOpacity>
-                {!!upgradeMsg && <Text style={styles.tmUpgradeMsg}>{upgradeMsg}</Text>}
-              </>
-            )}
-          </View>
-        </View>
-      </ScrollView>
-    );
-  }
-
+function Avatar({ name }: { name?: string }) {
+  const { colors } = useTheme();
+  const initials = String(name || 'M').trim().split(/\s+/).slice(0, 2).map((w) => w.charAt(0)).join('').toUpperCase();
   return (
-    <View style={styles.container}>
-      {/* Top Header */}
-      <View style={styles.header}>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.title}>{i18n.t('team.my_team','My Team')} </Text>
-          <Text style={styles.subtitle}>{i18n.t('team.direct_network_team_members','Direct Network & Team Members')} </Text>
-        </View>
-        {teamMembers.length > 0 && (
-          <TouchableOpacity
-            style={[styles.addButton, { backgroundColor: isDark ? '#1E293B' : '#F1F5F9', borderWidth: 1, borderColor: colors.border }]}
-            onPress={async () => {
-              try {
-                const headers = ['Member Name', 'Partner Code', 'Mobile', 'Email', 'Status', 'Joined Date'];
-                const rows = teamMembers.map((m: any) => [
-                  m.full_name || `${m.first_name || ''} ${m.last_name || ''}`.trim() || 'Member',
-                  m.partner_code || m.employee_code || 'N/A',
-                  m.mobile || m.phone || 'N/A',
-                  m.email || 'N/A',
-                  m.status || (m.is_active ? 'ACTIVE' : 'INACTIVE'),
-                  m.created_at ? new Date(m.created_at).toLocaleDateString('en-IN') : '',
-                ]);
-                await exportCsvFile(
-                  `team_members_${new Date().toISOString().slice(0, 10)}.csv`,
-                  buildCsvString(headers, rows),
-                  'Export Team Members CSV'
-                );
-              } catch (e: any) {
-                Alert.alert('Export Failed', e?.message || 'Could not export team members');
-              }
-            }}
-          >
-            <Icon name="download" size={18} color={colors.primary} />
-          </TouchableOpacity>
-        )}
-        <TouchableOpacity 
-          style={styles.addButton}
-          onPress={() => setShowAddMemberModal(true)}
-        >
-          <Icon name="user-plus" size={20} color="#FFFFFF" />
-        </TouchableOpacity>
-      </View>
-
-      <View style={{ paddingHorizontal: spacing.md, paddingTop: spacing.sm }}>
-        <Pills options={TEAM_TABS} selected={tab} onPress={setTab} />
-      </View>
-
-      {/* Summary Banner if available */}
-      {tab === 'members' && teamSummary ? (
-        <View style={styles.summaryBar}>
-          <View style={styles.summaryCol}>
-            <Text style={styles.summaryLabel}>{i18n.t('team.total_members','Total Members')} </Text>
-            <Text style={styles.summaryValue}>{teamSummary.total_members || teamMembers.length}</Text>
-          </View>
-          <View style={styles.summaryCol}>
-            <Text style={styles.summaryLabel}>{i18n.t('team.active','Active')} </Text>
-            <Text style={[styles.summaryValue, { color: colors.primary }]}>
-              {teamSummary.active_members || teamMembers.filter((m: any) => m.is_active || m.status === 'ACTIVE').length}
-            </Text>
-          </View>
-        </View>
-      ) : null}
-
-      {tab !== 'members' ? (
-        React.createElement(EXTRA_TABS[tab])
-      ) : loading ? (
-        <View style={styles.centerContainer}>
-          <ActivityIndicator size="large" color={colors.primary} />
-        </View>
-      ) : error ? (
-        <View style={styles.centerContainer}>
-          <Text style={styles.errorText}>{error}</Text>
-        </View>
-      ) : (
-        <FlatList
-          data={teamMembers}
-          keyExtractor={(item, idx) => item.id || String(idx)}
-          renderItem={renderMemberCard}
-          contentContainerStyle={styles.listContent}
-          refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={() => loadTeamData(true)} colors={[colors.primary]} />
-          }
-          ListEmptyComponent={
-            <View style={styles.emptyBox}>
-              <Icon name="users" size={32} color="#94A3B8" />
-              <Text style={styles.emptyText}>{i18n.t('team.no_team_members_found','No team members found.')} </Text>
-              <TouchableOpacity 
-                style={styles.emptyButton}
-                onPress={() => setShowAddMemberModal(true)}
-              >
-                <Text style={styles.emptyButtonText}>{i18n.t('team.add_your_first_team_member','Add Your First Team Member')} </Text>
-              </TouchableOpacity>
-            </View>
-          }
-        />
-      )}
-
-      {/* Add Member Modal */}
-      <Modal
-        visible={showAddMemberModal}
-        animationType="slide"
-        transparent
-        onRequestClose={() => setShowAddMemberModal(false)}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>{i18n.t('team.add_team_member','Add Team Member')} </Text>
-              <TouchableOpacity onPress={() => setShowAddMemberModal(false)}>
-                <Icon name="x" size={20} color="#64748B" />
-              </TouchableOpacity>
-            </View>
-
-            <ScrollView style={styles.modalBody}>
-              <Text style={styles.formLabel}>{i18n.t('team.first_name','First Name *')} </Text>
-              <TextInput
-                style={styles.formInput}
-                placeholder={i18n.t('team.enter_first_name','Enter first name')}
-                value={inviteForm.first_name}
-                onChangeText={(text) => setInviteForm({ ...inviteForm, first_name: text })}
-              />
-
-              <Text style={styles.formLabel}>{i18n.t('team.last_name','Last Name')} </Text>
-              <TextInput
-                style={styles.formInput}
-                placeholder={i18n.t('team.enter_last_name_optional','Enter last name (optional)')}
-                value={inviteForm.last_name}
-                onChangeText={(text) => setInviteForm({ ...inviteForm, last_name: text })}
-              />
-
-              <Text style={styles.formLabel}>{i18n.t('team.email','Email *')} </Text>
-              <TextInput
-                style={styles.formInput}
-                placeholder={i18n.t('team.enter_email_address','Enter email address')}
-                keyboardType="email-address"
-                autoCapitalize="none"
-                value={inviteForm.email}
-                onChangeText={(text) => setInviteForm({ ...inviteForm, email: text })}
-              />
-
-              <Text style={styles.formLabel}>{i18n.t('team.mobile_number','Mobile Number *')} </Text>
-              <TextInput
-                style={styles.formInput}
-                placeholder={i18n.t('team.enter_10_digit_mobile_number','Enter 10-digit mobile number')}
-                keyboardType="phone-pad"
-                maxLength={10}
-                value={inviteForm.mobile}
-                onChangeText={(text) => setInviteForm({ ...inviteForm, mobile: text.replace(/\D/g, '') })}
-              />
-
-              <View style={styles.infoBox}>
-                <Icon name="info" size={16} color={colors.primary} />
-                <Text style={styles.infoText}>
-                  An invitation with login credentials will be sent to the team member via SMS and email.
-                </Text>
-              </View>
-            </ScrollView>
-
-            <View style={styles.modalFooter}>
-              <TouchableOpacity
-                style={[styles.modalButton, styles.cancelButton]}
-                onPress={() => setShowAddMemberModal(false)}
-              >
-                <Text style={styles.cancelButtonText}>{i18n.t('team.cancel','Cancel')} </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.modalButton, styles.submitButton]}
-                onPress={handleAddMember}
-                disabled={submittingInvite}
-              >
-                {submittingInvite ? (
-                  <ActivityIndicator color="#FFFFFF" size="small" />
-                ) : (
-                  <Text style={styles.submitButtonText}>{i18n.t('team.send_invitation','Send Invitation')} </Text>
-                )}
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
+    <View style={[styles.avatar, { backgroundColor: colors.primarySoft }]}>
+      <Text style={{ fontSize: 14, fontWeight: '800', color: colors.primary }}>{initials}</Text>
     </View>
   );
 }
 
-const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#F9FAFB',
-  },
-  header: {
-    backgroundColor: '#FFFFFF',
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.md,
-    borderBottomWidth: 1,
-    borderColor: colors.border,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  title: {
-    fontSize: typography.sizes.lg,
-    fontWeight: '700',
-    color: colors.text,
-  },
-  subtitle: {
-    fontSize: typography.sizes.xs,
-    color: '#64748B',
-    marginTop: 2,
-  },
-  addButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: colors.primary,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginLeft: spacing.sm,
-  },
-  summaryBar: {
-    flexDirection: 'row',
-    backgroundColor: '#FFFFFF',
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderBottomWidth: 1,
-    borderColor: colors.border,
-  },
-  summaryCol: {
-    marginRight: spacing.xl,
-  },
-  summaryLabel: {
-    fontSize: 11,
-    color: '#64748B',
-  },
-  summaryValue: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: colors.text,
-  },
-  centerContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: spacing.md,
-  },
-  errorText: {
-    fontSize: typography.sizes.sm,
-    color: colors.error,
-    textAlign: 'center',
-  },
-  listContent: {
-    padding: spacing.md,
-  },
-  card: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-    padding: spacing.md,
-    marginBottom: spacing.sm,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  avatarRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  avatarBg: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: '#EEF2FF',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: spacing.sm,
-  },
-  avatarText: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#4F46E5',
-  },
-  memberInfo: {
-    flex: 1,
-  },
-  memberName: {
-    fontSize: typography.sizes.sm,
-    fontWeight: '700',
-    color: colors.text,
-  },
-  memberMeta: {
-    fontSize: 11,
-    color: '#64748B',
-    marginTop: 2,
-  },
-  statusBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 12,
-  },
-  statusActive: {
-    backgroundColor: '#D1FAE5',
-  },
-  statusInactive: {
-    backgroundColor: '#F3F4F6',
-  },
-  statusText: {
-    fontSize: 10,
-    fontWeight: '700',
-  },
-  statusTextActive: {
-    color: colors.primary,
-  },
-  statusTextInactive: {
-    color: '#4B5563',
-  },
-  emptyBox: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 40,
-  },
-  emptyText: {
-    marginTop: spacing.xs,
-    fontSize: typography.sizes.sm,
-    color: '#64748B',
-  },
-  emptyButton: {
-    marginTop: spacing.md,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
-    backgroundColor: colors.primary,
-    borderRadius: 8,
-  },
-  emptyButtonText: {
-    color: '#FFFFFF',
-    fontSize: typography.sizes.sm,
-    fontWeight: '700',
-  },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
-    justifyContent: 'flex-end',
-  },
-  modalContent: {
-    backgroundColor: '#FFFFFF',
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    maxHeight: '90%',
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.lg,
-    borderBottomWidth: 1,
-    borderColor: colors.border,
-  },
-  modalTitle: {
-    fontSize: typography.sizes.lg,
-    fontWeight: '700',
-    color: colors.text,
-  },
-  modalBody: {
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.lg,
-  },
-  formLabel: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#475569',
-    marginBottom: 6,
-  },
-  formInput: {
-    backgroundColor: '#F8FAFC',
-    borderWidth: 1,
-    borderColor: '#CBD5E1',
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 12,
-    fontSize: typography.sizes.sm,
-    color: colors.text,
-    marginBottom: spacing.md,
-  },
-  infoBox: {
-    flexDirection: 'row',
-    backgroundColor: '#EFF6FF',
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: 8,
-    marginTop: spacing.sm,
-  },
-  infoText: {
-    flex: 1,
-    fontSize: 11,
-    color: '#1E40AF',
-    marginLeft: 8,
-  },
-  modalFooter: {
-    flexDirection: 'row',
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.lg,
-    borderTopWidth: 1,
-    borderColor: colors.border,
-    gap: spacing.sm,
-  },
-  modalButton: {
-    flex: 1,
-    paddingVertical: 14,
-    borderRadius: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  cancelButton: {
-    backgroundColor: '#F1F5F9',
-  },
-  cancelButtonText: {
-    fontSize: typography.sizes.sm,
-    fontWeight: '700',
-    color: '#64748B',
-  },
-  submitButton: {
-    backgroundColor: colors.primary,
-  },
-  submitButtonText: {
-    fontSize: typography.sizes.sm,
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
-  // Team Member portal styles (website PartnerTeam.jsx isTeamMember view)
-  tmCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 24,
-    padding: 24,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  tmHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 16,
-    marginBottom: 24,
-  },
-  tmIconWrap: {
-    width: 56,
-    height: 56,
-    borderRadius: 16,
-    backgroundColor: colors.primary + '20',
-    borderWidth: 1,
-    borderColor: colors.primary + '40',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  tmTitle: {
-    fontSize: 22,
-    fontWeight: '800',
-    color: colors.text,
-  },
-  tmSubtitle: {
-    fontSize: 13,
-    color: colors.textLight,
-    marginTop: 4,
-  },
-  tmInfoCard: {
-    backgroundColor: '#F8FAFF',
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 16,
-    padding: 20,
-    marginBottom: 20,
-  },
-  tmInfoTitle: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: colors.text,
-    marginBottom: 12,
-  },
-  tmInfoLine: {
-    fontSize: 13,
-    color: colors.textLight,
-    lineHeight: 22,
-  },
-  tmUpgradeCard: {
-    backgroundColor: '#F0F4FF',
-    borderWidth: 1,
-    borderColor: colors.primary + '30',
-    borderRadius: 16,
-    padding: 24,
-  },
-  tmUpgradeTitle: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: colors.primary,
-    marginBottom: 8,
-  },
-  tmUpgradeText: {
-    fontSize: 13,
-    color: colors.textLight,
-    lineHeight: 22,
-    marginBottom: 20,
-  },
-  tmUpgradeBtn: {
-    backgroundColor: colors.primary,
-    borderRadius: 12,
-    paddingVertical: 12,
-    paddingHorizontal: 24,
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-  },
-  tmUpgradeBtnText: {
-    color: '#FFFFFF',
-    fontWeight: '700',
-    fontSize: 14,
-  },
-  tmUpgradeMsg: {
-    fontSize: 12,
-    color: colors.textLight,
-    marginTop: 8,
-  },
-  tmPendingBox: {
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderRadius: 12,
-    backgroundColor: '#F59E0B15',
-    borderWidth: 1,
-    borderColor: '#F59E0B40',
-  },
-  tmPendingText: {
-    color: '#F59E0B',
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  tmApprovedBox: {
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderRadius: 12,
-    backgroundColor: '#10B98115',
-    borderWidth: 1,
-    borderColor: '#10B98140',
-  },
-  tmApprovedText: {
-    color: '#10B981',
-    fontSize: 13,
-    fontWeight: '600',
-  },
+function StateTag({ status }: { status: any }) {
+  const { colors, isDark } = useTheme();
+  const state = memberState(status);
+  const [bg, fg] = state === 'Active'
+    ? [colors.successSoft, isDark ? colors.success : '#00694A']
+    : state === 'Pending' ? [colors.warningSoft, isDark ? colors.warning : '#8A5200'] : [colors.errorSoft, isDark ? colors.error : '#B42318'];
+  return <View style={[styles.tag, { backgroundColor: bg }]}><Text style={{ fontSize: 11, fontWeight: '800', color: fg }}>{state}</Text></View>;
+}
+
+function LeaderView() {
+  const { colors } = useTheme();
+  const [tab, setTab] = useState<Tab>('overview');
+  const [inviting, setInviting] = useState(false);
+  const [member, setMember] = useState<any>(null);
+  const [message, setMessage] = useState('');
+
+  const [team, setTeam] = useState<any>(null);
+  const [teamError, setTeamError] = useState('');
+  const [refreshing, setRefreshing] = useState(false);
+
+  const [list, setList] = useState<any[]>([]);
+  const [pages, setPages] = useState({ page: 1, last: 1, total: 0 });
+  const [listError, setListError] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [text, setText] = useState('');
+  const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState<Filter>('');
+  const [exporting, setExporting] = useState(false);
+  const request = useRef(0); // only the newest list request may fill the list
+
+  const loadTeam = useCallback(async () => {
+    try {
+      const res = await apiClient.get('/team/dashboard');
+      setTeam(res.data?.data || {}); setTeamError('');
+    } catch (e) { setTeamError(apiError(e, 'Could not load your team.')); }
+  }, []);
+
+  const loadMembers = useCallback(async (page = 1) => {
+    const mine = ++request.current;
+    if (page > 1) setLoadingMore(true);
+    try {
+      const params: any = { page, limit: 20 };
+      if (search) params.search = search;
+      if (filter) params.status = filter; else params.hide_removed = '1';
+      const res = await apiClient.get('/team/members', { params });
+      if (mine !== request.current) return;
+      const rows: any[] = Array.isArray(res.data?.data) ? res.data.data : [];
+      setList((old) => (page > 1 ? [...old, ...rows.filter((r) => !old.some((o) => o.id === r.id))] : rows));
+      setPages({ page, last: num(res.data?.pagination?.total_pages) || 1, total: num(res.data?.pagination?.total) });
+      setListError('');
+    } catch (e) {
+      if (mine !== request.current) return;
+      if (page === 1) { setList([]); setListError(apiError(e, 'Could not load your members.')); }
+      else setMessage('Could not load more members.');
+    } finally {
+      if (mine === request.current) { setLoading(false); setLoadingMore(false); }
+    }
+  }, [search, filter]);
+
+  useEffect(() => { loadTeam(); }, [loadTeam]);
+  useEffect(() => { setLoading(true); loadMembers(); }, [loadMembers]);
+  useEffect(() => { const t = setTimeout(() => setSearch(text.trim()), 350); return () => clearTimeout(t); }, [text]);
+  useEffect(() => {
+    if (!message) return undefined;
+    const t = setTimeout(() => setMessage(''), 3500);
+    return () => clearTimeout(t);
+  }, [message]);
+
+  const refresh = async () => { setRefreshing(true); await Promise.all([loadTeam(), loadMembers()]); setRefreshing(false); };
+  const reloadAll = () => { loadTeam(); loadMembers(); };
+
+  const shareLink = async () => {
+    try {
+      const { data } = (await apiClient.get('/team/settings')).data;
+      if (data?.referral_enabled === false) { setTab('settings'); setMessage('Turn on your referral link first.'); return; }
+      await Share.share({ message: [data.referral_message, data.referral_link].filter(Boolean).join('\n\n') });
+    } catch (e) { setMessage(apiError(e, 'Could not get your link.')); }
+  };
+
+  const exportList = async () => {
+    setExporting(true);
+    try {
+      const rows: any[] = [];
+      for (let page = 1, last = 1; page <= last; page += 1) {
+        const res = await apiClient.get('/team/members', { params: { page, limit: 100 } });
+        rows.push(...(res.data?.data || []));
+        last = num(res.data?.pagination?.total_pages) || 1;
+      }
+      await exportCsvFile(
+        `team_members_${new Date().toISOString().slice(0, 10)}.csv`,
+        buildCsvString(
+          ['Name', 'Code', 'Level', 'Status', 'Applications', 'Business', 'You Earned', 'Joined'],
+          rows.map((m) => [m.full_name, m.partner_code, m.level, memberState(m.status), m.applications_count, m.total_business, m.total_commission, joined(m.joined_at)]),
+        ),
+        'Team members',
+      );
+    } catch (e) { Alert.alert('Not exported', apiError(e, 'Please try again.')); } finally { setExporting(false); }
+  };
+
+  const card = [styles.card, { backgroundColor: colors.card, borderColor: colors.border }];
+  const control = <RefreshControl refreshing={refreshing} onRefresh={refresh} colors={[colors.primary]} tintColor={colors.primary} />;
+  const chip = (label: string, on: boolean, onPress: () => void) => (
+    <TouchableOpacity key={label} onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }} style={[styles.chip, { borderColor: on ? colors.primary : colors.border, backgroundColor: on ? colors.primary : colors.card }]}>
+      <Text style={{ fontSize: 13, fontWeight: '700', color: on ? '#FFFFFF' : colors.textMid }}>{label}</Text>
+    </TouchableOpacity>
+  );
+
+  const renderOverview = () => {
+    if (!team) return <View style={styles.center}><ListState loading={!teamError} error={teamError} onRetry={loadTeam} /></View>;
+    const total = num(team.total_members);
+    const tiles = [
+      { label: 'Active', value: String(num(team.active_members)), icon: 'check-circle' },
+      { label: 'Joined this month', value: String(num(team.this_month_joinings)), icon: 'user-plus' },
+      { label: 'Team business', value: inr(team.team_business), icon: 'trending-up' },
+      { label: 'You earned', value: inr(team.lifetime_commission), icon: 'cash' },
+    ];
+    const top = team.top_performer;
+    const recent: any[] = team.recent_joinings || [];
+    return (
+      <ScrollView contentContainerStyle={styles.content} refreshControl={control}>
+        <View style={styles.hero}>
+          <View style={styles.circleBig} /><View style={styles.circleSmall} />
+          <Text style={styles.heroLabel}>My Team</Text>
+          <Text style={styles.heroAmount}>{total} {total === 1 ? 'member' : 'members'}</Text>
+          {total > 0 && <Text style={styles.heroLabel}>{num(team.direct_members)} added by you, {num(team.indirect_members)} by your team</Text>}
+          <View style={styles.heroButtons}>
+            <TouchableOpacity accessibilityRole="button" onPress={() => setInviting(true)} style={[styles.heroButton, { backgroundColor: '#FFFFFF' }]}>
+              <Icon name="user-plus" size={17} color="#0D5CAB" /><Text style={[styles.heroButtonText, { color: '#0D5CAB' }]}>Add Member</Text>
+            </TouchableOpacity>
+            <TouchableOpacity accessibilityRole="button" onPress={shareLink} style={[styles.heroButton, styles.heroButtonLine]}>
+              <Icon name="share" size={17} color="#FFFFFF" /><Text style={[styles.heroButtonText, { color: '#FFFFFF' }]}>Share Link</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {!!teamError && <Text style={{ color: colors.error, fontSize: 13 }}>{teamError}</Text>}
+        {!total && <View style={[card, { alignItems: 'center' }]}><Text style={{ fontSize: 14, lineHeight: 20, textAlign: 'center', color: colors.textMid }}>Add your first member, or share your link so they can join by themselves.</Text></View>}
+
+        {total > 0 && (
+          <>
+            <View style={styles.tiles}>
+              {tiles.map((t) => (
+                <View key={t.label} style={[card, styles.tile]}>
+                  <Icon name={t.icon} size={18} color={colors.primary} />
+                  <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: 20, fontWeight: '800', color: colors.text, marginTop: 8 }}>{t.value}</Text>
+                  <Text numberOfLines={1} style={{ fontSize: 12.5, color: colors.textMid, marginTop: 2 }}>{t.label}</Text>
+                </View>
+              ))}
+            </View>
+
+            <View style={card}>
+              <Text style={[styles.cardTitle, { color: colors.text }]}>Progress</Text>
+              <BarRow label="KYC approved" value={num(team.verified_members)} max={total} display={`${num(team.verified_members)} of ${total}`} />
+              <BarRow label="Applications approved" value={num(team.applications_approved)} max={num(team.applications_submitted)} display={`${num(team.applications_approved)} of ${num(team.applications_submitted)}`} />
+            </View>
+
+            {!!top && (
+              <TouchableOpacity accessibilityRole="button" style={[card, styles.row]} onPress={() => openById(top.id)}>
+                <View style={[styles.avatar, { backgroundColor: colors.warningSoft }]}><Icon name="trophy" size={19} color={colors.warning} /></View>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontSize: 12.5, color: colors.textMid }}>Top performer</Text>
+                  <Text numberOfLines={1} style={{ fontSize: 15, fontWeight: '800', color: colors.text }}>{top.name || top.code}</Text>
+                </View>
+                <View style={{ alignItems: 'flex-end' }}>
+                  <Text style={{ fontSize: 14, fontWeight: '800', color: colors.text }}>{inr(top.business)}</Text>
+                  <Text style={{ fontSize: 12, color: colors.textMid }}>{num(top.apps)} approved</Text>
+                </View>
+              </TouchableOpacity>
+            )}
+
+            <View style={card}>
+              <View style={[styles.row, { justifyContent: 'space-between', marginBottom: 4 }]}>
+                <Text style={[styles.cardTitle, { color: colors.text, marginBottom: 0 }]}>New Members</Text>
+                <Text accessibilityRole="button" onPress={() => setTab('members')} style={{ fontSize: 13.5, fontWeight: '700', color: colors.primary, padding: 6 }}>See all</Text>
+              </View>
+              {recent.map((m, i) => (
+                <TouchableOpacity key={m.id} accessibilityRole="button" onPress={() => openById(m.id)} style={[styles.row, { paddingVertical: 10, borderTopWidth: i ? 1 : 0, borderTopColor: colors.border }]}>
+                  <Avatar name={m.name} />
+                  <View style={{ flex: 1 }}>
+                    <Text numberOfLines={1} style={{ fontSize: 14, fontWeight: '700', color: colors.text }}>{m.name || m.code}</Text>
+                    <Text style={{ fontSize: 12, color: colors.textMid, marginTop: 1 }}>{joined(m.joined_at)}</Text>
+                  </View>
+                  <StateTag status={m.status} />
+                </TouchableOpacity>
+              ))}
+            </View>
+          </>
+        )}
+      </ScrollView>
+    );
+  };
+
+  // The overview has only a name and code; the sheet needs the full list row
+  const openById = async (id: string) => {
+    const known = list.find((m) => m.id === id);
+    if (known) { setMember(known); return; }
+    const code = [team?.top_performer, ...(team?.recent_joinings || [])].find((m: any) => m?.id === id)?.code;
+    try {
+      const res = await apiClient.get('/team/members', { params: { search: code, limit: 20 } });
+      const row = (res.data?.data || []).find((m: any) => m.id === id);
+      if (row) setMember(row); else setMessage('Could not open this member.');
+    } catch (e) { setMessage(apiError(e, 'Could not open this member.')); }
+  };
+
+  const renderMember = ({ item: m }: { item: any }) => (
+    <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Open ${m.full_name}`} activeOpacity={0.75} onPress={() => setMember(m)} style={card}>
+      <View style={styles.row}>
+        <Avatar name={m.full_name} />
+        <View style={{ flex: 1 }}>
+          <Text numberOfLines={1} style={{ fontSize: 15, fontWeight: '800', color: colors.text }}>{m.full_name || m.partner_code}</Text>
+          <Text numberOfLines={1} style={{ fontSize: 12, color: colors.textMid, marginTop: 2 }}>{m.partner_code}{num(m.level) > 1 ? `, added by ${m.parent_name}` : ''}</Text>
+        </View>
+        <StateTag status={m.status} />
+      </View>
+      <View style={[styles.numbers, { borderTopColor: colors.border }]}>
+        {([['Applications', String(num(m.applications_count))], ['Business', inr(m.total_business)], ['You earned', inr(m.total_commission)]] as const).map(([label, value]) => (
+          <View key={label} style={{ flex: 1 }}>
+            <Text numberOfLines={1} style={{ fontSize: 14, fontWeight: '800', color: colors.text }}>{value}</Text>
+            <Text style={{ fontSize: 11.5, color: colors.textMid, marginTop: 1 }}>{label}</Text>
+          </View>
+        ))}
+      </View>
+    </TouchableOpacity>
+  );
+
+  const renderMembers = () => (
+    <FlatList
+      data={loading ? [] : list}
+      keyExtractor={(m) => String(m.id)}
+      renderItem={renderMember}
+      contentContainerStyle={styles.content}
+      keyboardShouldPersistTaps="handled"
+      refreshControl={control}
+      ListHeaderComponent={(
+        <View style={{ gap: 12 }}>
+          <View style={[styles.row, { gap: 8 }]}>
+            <View style={[styles.search, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              <Icon name="search" size={16} color={colors.textMid} />
+              <TextInput value={text} onChangeText={setText} placeholder="Name or code" placeholderTextColor={colors.textMid} accessibilityLabel="Search members" autoCorrect={false} style={{ flex: 1, minWidth: 0, fontSize: 14, color: colors.text, paddingVertical: 10 }} />
+            </View>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Download list" disabled={exporting || !list.length} onPress={exportList} style={[styles.square, { backgroundColor: colors.card, borderColor: colors.border, opacity: list.length ? 1 : 0.5 }]}>
+              {exporting ? <ActivityIndicator size="small" color={colors.primary} /> : <Icon name="download" size={18} color={colors.primary} />}
+            </TouchableOpacity>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Add member" onPress={() => setInviting(true)} style={[styles.square, { backgroundColor: colors.primary, borderColor: colors.primary }]}>
+              <Icon name="user-plus" size={18} color="#FFFFFF" />
+            </TouchableOpacity>
+          </View>
+          <View style={[styles.row, { gap: 8, flexWrap: 'wrap' }]}>{FILTERS.map((f) => chip(f.label, filter === f.value, () => setFilter(f.value)))}</View>
+        </View>
+      )}
+      ListEmptyComponent={<ListState loading={loading} error={listError} empty={!loading} emptyText={search || filter ? 'No member matches.' : 'No members yet. Tap the add button to start.'} onRetry={() => { setLoading(true); loadMembers(); }} />}
+      ListFooterComponent={!loading && pages.page < pages.last ? <KitButton title="Show More" outline busy={loadingMore} onPress={() => loadMembers(pages.page + 1)} /> : undefined}
+    />
+  );
+
+  const Extra = EXTRA_TABS[tab];
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <View>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs}>
+          {TABS.map((t) => chip(t.label, tab === t.value, () => setTab(t.value)))}
+        </ScrollView>
+      </View>
+      <View style={{ flex: 1 }}>
+        {tab === 'overview' ? renderOverview() : tab === 'members' ? renderMembers() : Extra ? <Extra /> : null}
+      </View>
+      <InviteSheet visible={inviting} onClose={() => setInviting(false)} onAdded={reloadAll} />
+      <MemberSheet member={member} onClose={() => setMember(null)} onChanged={(t) => { setMember(null); setMessage(t); reloadAll(); }} />
+      {!!message && <View style={styles.toast} accessibilityLiveRegion="polite"><Text style={{ color: '#FFFFFF', fontSize: 13.5, fontWeight: '600', textAlign: 'center' }}>{message}</Text></View>}
+    </View>
+  );
+}
+
+/** A team member has no team of their own yet and can ask to become a partner. */
+function UpgradeView() {
+  const { colors } = useTheme();
+  const [status, setStatus] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    apiClient.get('/team/upgrade-status')
+      .then((res) => setStatus(res.data?.data?.status ? String(res.data.data.status).toUpperCase() : null))
+      .catch((e) => setError(apiError(e, 'Could not check your request.')))
+      .finally(() => setLoading(false));
+  }, []);
+
+  const ask = async () => {
+    setBusy(true); setError('');
+    try { await apiClient.post('/team/upgrade-request', {}); setStatus('PENDING'); }
+    catch (e) { setError(apiError(e, 'Could not send your request.')); }
+    finally { setBusy(false); }
+  };
+
+  return (
+    <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.content}>
+      <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border, gap: 12 }]}>
+        <Text style={{ fontSize: 19, fontWeight: '800', color: colors.text }}>Build your own team</Text>
+        <Text style={{ fontSize: 14, lineHeight: 21, color: colors.textMid }}>Become a partner to add your own members and earn a share of their commission.</Text>
+        {status === 'REJECTED' && <Text style={{ fontSize: 13.5, color: colors.error }}>Your last request was not approved. You can ask again.</Text>}
+        {!!error && <Text style={{ fontSize: 13.5, color: colors.error }}>{error}</Text>}
+        {loading ? <ActivityIndicator color={colors.primary} />
+          : status === 'PENDING' ? <Text style={{ fontSize: 14, fontWeight: '700', color: colors.text }}>Your request is being reviewed.</Text>
+          : status === 'APPROVED' ? <Text style={{ fontSize: 14, fontWeight: '700', color: colors.success }}>Approved. Log out and log in again to start.</Text>
+          : <KitButton title="Ask to Become a Partner" onPress={ask} busy={busy} />}
+      </View>
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  center: { flex: 1, justifyContent: 'center' },
+  content: { padding: 16, paddingTop: 4, paddingBottom: 32, gap: 12 },
+  tabs: { paddingHorizontal: 16, paddingVertical: 12, gap: 8 },
+  chip: { minHeight: 38, paddingHorizontal: 15, borderRadius: 19, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  hero: { backgroundColor: '#0D5CAB', borderRadius: 24, padding: 20, overflow: 'hidden' },
+  circleBig: { position: 'absolute', width: 220, height: 220, borderRadius: 110, right: -70, top: -90, backgroundColor: 'rgba(255,255,255,0.09)' },
+  circleSmall: { position: 'absolute', width: 120, height: 120, borderRadius: 60, right: 60, top: 60, backgroundColor: 'rgba(255,255,255,0.06)' },
+  heroLabel: { fontSize: 13.5, fontWeight: '600', color: '#E3EEF9' },
+  heroAmount: { fontSize: 32, lineHeight: 40, fontWeight: '800', color: '#FFFFFF', marginVertical: 2 },
+  heroButtons: { flexDirection: 'row', gap: 10, marginTop: 16 },
+  heroButton: { flex: 1, minHeight: 46, borderRadius: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  heroButtonLine: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.55)' },
+  heroButtonText: { fontSize: 14, fontWeight: '800' },
+  card: { borderRadius: 16, borderWidth: 1, padding: 14 },
+  cardTitle: { fontSize: 15.5, fontWeight: '800', marginBottom: 12 },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  tile: { flexGrow: 1, flexBasis: '45%' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  numbers: { flexDirection: 'row', gap: 8, marginTop: 12, paddingTop: 10, borderTopWidth: 1 },
+  avatar: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
+  tag: { paddingHorizontal: 9, paddingVertical: 4, borderRadius: 10 },
+  search: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, minHeight: 44, borderRadius: 12, borderWidth: 1 },
+  square: { width: 44, height: 44, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  toast: { position: 'absolute', left: 16, right: 16, bottom: 16, borderRadius: 12, padding: 14, backgroundColor: '#1F2937' },
 });

@@ -45,6 +45,7 @@ export default function PartnerTeam() {
   const [upgradeLoading, setUpgradeLoading] = useState(false);
   const [upgradeMsg, setUpgradeMsg] = useState('');
   const [mounted, setMounted] = useState(false);
+  const [membersVersion, setMembersVersion] = useState(0); // reloads the list after someone is added
 
   useEffect(() => { setMounted(true); }, []);
 
@@ -74,8 +75,8 @@ export default function PartnerTeam() {
     } finally { setUpgradeLoading(false); }
   };
 
-  const fetchDashboard = async () => {
-    setLoadingDashboard(true);
+  const fetchDashboard = async (quiet) => {
+    if (quiet !== true) setLoadingDashboard(true);
     setError(null);
     try {
       const res = await api.get('/team/dashboard');
@@ -124,10 +125,11 @@ export default function PartnerTeam() {
         setInviteResult(res.data.data);
         setInviteMessage('✅ Team member created successfully!');
         setInviteForm({ fullName: '', email: '', mobile: '' });
-        fetchDashboard();
+        fetchDashboard(true);
+        setMembersVersion((v) => v + 1);
       }
     } catch (err) {
-      setInviteMessage(err.response?.data?.message || '❌ Failed to send invite');
+      setInviteMessage(err.response?.data?.message || 'Could not add the member. Please try again.');
     } finally { setInviteLoading(false); }
   };
 
@@ -207,52 +209,27 @@ export default function PartnerTeam() {
   }
 
   return (
-    <div style={{ minHeight: '100vh', background: bg, padding: '12px' }}
+    <div style={{ minHeight: '100vh', background: bg }}
       className="transition-all duration-500">
 
       {/* Header */}
-      <div style={{
-        background: isDark
-          ? 'linear-gradient(135deg,#0f0f0f 0%,#0d0d1a 100%)'
-          : 'linear-gradient(135deg,#f0f4ff 0%,#fff 100%)',
-        border: `1px solid ${border}`,
-        borderRadius: 20, padding: '20px 24px', marginBottom: 16,
-        display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 16,
-        boxShadow: isDark ? '0 8px 40px rgba(0,0,0,0.5)' : '0 4px 24px rgba(79,70,229,0.08)',
-        opacity: mounted ? 1 : 0, transform: mounted ? 'translateY(0)' : 'translateY(-16px)',
-        transition: 'opacity 0.4s ease, transform 0.4s ease'
-      }}>
-        <div>
-          <h1 style={{ fontSize: 'clamp(18px,4vw,26px)', fontWeight: 900, color: textPrimary, margin: 0, display: 'flex', alignItems: 'center', gap: 10 }}>
-            <Users size={26} color={accent} />
-            Team Management
-          </h1>
-          <p style={{ fontSize: 13, color: textMuted, margin: '4px 0 0' }}>
-            Real-time downline metrics, team tree, analytics & member management
-          </p>
+      <div style={{ position: 'relative', overflow: 'hidden', background: '#0D5CAB', borderRadius: 24, padding: 'clamp(18px,3vw,28px)', marginBottom: 16, display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 16, color: '#fff' }}>
+        <div aria-hidden="true" style={{ position: 'absolute', width: 240, height: 240, borderRadius: '50%', right: -70, top: -110, background: 'rgba(255,255,255,0.09)' }} />
+        <div style={{ position: 'relative' }}>
+          <h1 style={{ fontSize: 14, fontWeight: 600, color: '#E3EEF9', margin: 0 }}>My Team</h1>
+          <div style={{ fontSize: 'clamp(26px,4vw,36px)', fontWeight: 800, lineHeight: 1.25 }}>
+            {dashboardData ? `${dashboardData.total_members} ${dashboardData.total_members === 1 ? 'member' : 'members'}` : loadingDashboard ? 'Loading...' : 'Team'}
+          </div>
+          {dashboardData?.total_members > 0 && (
+            <div style={{ fontSize: 13.5, color: '#E3EEF9' }}>{dashboardData.direct_members} added by you, {dashboardData.indirect_members} by your team</div>
+          )}
         </div>
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-          <button onClick={() => setInviteModalOpen(true)}
-            style={{
-              display: 'flex', alignItems: 'center', gap: 8,
-              padding: '10px 18px', borderRadius: 12, border: 'none', cursor: 'pointer',
-              background: `linear-gradient(135deg, ${accent}, ${C.primaryDark})`,
-              color: '#fff', fontWeight: 700, fontSize: 13,
-              boxShadow: `0 4px 16px ${accent}40`,
-              transition: 'all 0.2s'
-            }}>
-            <UserPlus size={15} /> Invite Member
+        <div style={{ position: 'relative', display: 'flex', gap: 10, flex: '0 1 340px' }}>
+          <button onClick={() => setInviteModalOpen(true)} style={{ display: 'flex', flex: 1, justifyContent: 'center', whiteSpace: 'nowrap', alignItems: 'center', gap: 8, minHeight: 44, padding: '0 10px', borderRadius: 14, border: 'none', cursor: 'pointer', background: '#fff', color: '#0D5CAB', fontWeight: 800, fontSize: 14 }}>
+            <UserPlus size={17} /> Add Member
           </button>
-          <button onClick={fetchDashboard}
-            style={{
-              display: 'flex', alignItems: 'center', gap: 8,
-              padding: '10px 16px', borderRadius: 12, border: `1px solid ${border}`, cursor: 'pointer',
-              background: isDark ? '#1a1a1a' : '#f8faff',
-              color: textPrimary, fontWeight: 700, fontSize: 13,
-              transition: 'all 0.2s'
-            }}>
-            <RefreshCw size={14} className={loadingDashboard ? 'animate-spin' : ''} style={{ color: accent }} />
-            Refresh
+          <button onClick={() => setActiveTab('settings')} style={{ display: 'flex', flex: 1, justifyContent: 'center', whiteSpace: 'nowrap', alignItems: 'center', gap: 8, minHeight: 44, padding: '0 10px', borderRadius: 14, border: '1px solid rgba(255,255,255,0.55)', cursor: 'pointer', background: 'transparent', color: '#fff', fontWeight: 800, fontSize: 14 }}>
+            <Share2 size={17} /> Share Link
           </button>
         </div>
       </div>
@@ -264,6 +241,7 @@ export default function PartnerTeam() {
           background: '#ef444415', border: '1px solid #ef444440', color: '#ef4444', fontSize: 13, fontWeight: 600
         }}>
           <AlertCircle size={16} /> {error}
+          <button onClick={fetchDashboard} style={{ marginLeft: 'auto', padding: '6px 14px', borderRadius: 10, border: '1px solid #ef444460', background: 'transparent', color: '#ef4444', fontWeight: 700, cursor: 'pointer' }}>Try again</button>
         </div>
       )}
 
@@ -291,7 +269,7 @@ export default function PartnerTeam() {
                 animationDelay: `${i * 50}ms`
               }}>
               <Icon size={14} />
-              <span className="hidden sm:inline">{tab.label}</span>
+              <span>{tab.label}</span>
             </button>
           );
         })}
@@ -309,7 +287,7 @@ export default function PartnerTeam() {
         `}</style>
         {activeTab === 'dashboard' && <TeamDashboardTab data={dashboardData} loading={loadingDashboard} onSelectMember={setSelectedMemberId} />}
         {activeTab === 'tree' && <TeamTreeTab onSelectMember={setSelectedMemberId} />}
-        {activeTab === 'members' && <TeamMembersTab onSelectMember={setSelectedMemberId} onOpenInvite={() => setInviteModalOpen(true)} />}
+        {activeTab === 'members' && <TeamMembersTab key={membersVersion} onSelectMember={setSelectedMemberId} onChanged={() => fetchDashboard(true)} />}
         {activeTab === 'analytics' && <TeamAnalyticsTab />}
         {activeTab === 'activity' && <TeamActivityTab onSelectMember={setSelectedMemberId} />}
         {activeTab === 'goals' && <TeamGoalsTab onSelectMember={setSelectedMemberId} />}
@@ -323,7 +301,7 @@ export default function PartnerTeam() {
       {/* Invite Modal */}
       {inviteModalOpen && (
         <div style={{
-          position: 'fixed', inset: 0, zIndex: 50,
+          position: 'fixed', inset: 0, zIndex: 1000,
           display: 'flex', alignItems: 'center', justifyContent: 'center',
           background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(8px)', padding: 16
         }}>
@@ -331,7 +309,7 @@ export default function PartnerTeam() {
             width: '100%', maxWidth: 460,
             background: isDark ? '#0f0f0f' : '#fff',
             border: `1px solid ${border}`, borderRadius: 24,
-            overflow: 'hidden', boxShadow: '0 24px 80px rgba(0,0,0,0.5)',
+            maxHeight: '100%', overflowY: 'auto', boxShadow: '0 24px 80px rgba(0,0,0,0.5)',
             animation: 'fadeSlideUp 0.3s ease'
           }}>
             <div style={{ padding: '20px 24px', background: `linear-gradient(135deg, ${accent}, ${C.primaryDark})` }}>
@@ -340,8 +318,7 @@ export default function PartnerTeam() {
                   <UserPlus size={18} color="#fff" />
                 </div>
                 <div>
-                  <h2 style={{ fontSize: 16, fontWeight: 800, color: '#fff', margin: 0 }}>Invite Team Member</h2>
-                  <p style={{ fontSize: 12, color: 'rgba(255,255,255,0.8)', margin: '2px 0 0' }}>Add a new partner to your network</p>
+                  <h2 style={{ fontSize: 16, fontWeight: 800, color: '#fff', margin: 0 }}>Add Member</h2>
                 </div>
               </div>
             </div>
@@ -349,13 +326,14 @@ export default function PartnerTeam() {
             {!inviteResult ? (
               <form onSubmit={handleInviteSubmit} style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 16 }}>
                 {[
-                  { label: 'Full Name *', name: 'fullName', type: 'text', placeholder: 'E.g., Pratap Sanap' },
+                  { label: 'Full Name *', name: 'fullName', type: 'text', placeholder: 'Rahul Sharma' },
                   { label: 'Email Address *', name: 'email', type: 'email', placeholder: 'team@example.com' },
                   { label: 'Mobile Number *', name: 'mobile', type: 'tel', placeholder: '9876543210' },
                 ].map(f => (
                   <div key={f.name}>
                     <label style={{ fontSize: 12, fontWeight: 700, color: textMuted, display: 'block', marginBottom: 6 }}>{f.label}</label>
-                    <input type={f.type} name={f.name} required placeholder={f.placeholder}
+                    <input type={f.type} name={f.name} aria-label={f.label} required placeholder={f.placeholder}
+                      {...(f.name === 'mobile' ? { pattern: '[6-9][0-9]{9}', maxLength: 10, inputMode: 'numeric', title: 'Enter a 10-digit mobile number' } : {})}
                       value={inviteForm[f.name]}
                       onChange={e => setInviteForm(p => ({ ...p, [f.name]: e.target.value }))}
                       style={{
@@ -392,7 +370,7 @@ export default function PartnerTeam() {
                       opacity: inviteLoading ? 0.6 : 1, boxShadow: `0 4px 16px ${accent}40`
                     }}>
                     {inviteLoading ? <RefreshCw size={14} className="animate-spin" /> : <Send size={14} />}
-                    {inviteLoading ? 'Sending...' : 'Send Invite'}
+                    {inviteLoading ? 'Adding...' : 'Add Member'}
                   </button>
                 </div>
               </form>
@@ -400,7 +378,7 @@ export default function PartnerTeam() {
               <div style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 16 }}>
                 <div style={{ padding: '14px 16px', borderRadius: 14, background: '#10b98115', border: '1px solid #10b98130', color: '#10b981' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 800, fontSize: 14, marginBottom: 4 }}>
-                    <CheckCircle size={16} /> Team Member Created Successfully!
+                    <CheckCircle size={16} /> Member added
                   </div>
                   <p style={{ fontSize: 12, color: textMuted, margin: 0 }}>
                     Partner Code: <strong style={{ color: textPrimary, fontFamily: 'monospace' }}>{inviteResult.partner_code}</strong>
@@ -447,9 +425,6 @@ export default function PartnerTeam() {
               </div>
             )}
 
-            <div style={{ padding: '12px 24px', background: isDark ? '#0a0a0a' : '#f8faff', borderTop: `1px solid ${border}`, fontSize: 11, color: textMuted }}>
-              Instant invitation links generated for WhatsApp, Mobile SMS, and Email.
-            </div>
           </div>
         </div>
       )}

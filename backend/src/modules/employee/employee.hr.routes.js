@@ -205,6 +205,10 @@ router.post('/payslip-requests', roleCheck('EMPLOYEE'), async (req, res, next) =
     if (year * 12 + month > nowYm.year * 12 + nowYm.month) {
       return error(res, 'Cannot request a payslip for a future month', 400);
     }
+    // Approving it now would fix the salary with the remaining days as unpaid
+    if (year === nowYm.year && month === nowYm.month) {
+      return error(res, 'You can request this payslip after the month ends', 400);
+    }
 
     const empId = req.employee.id;
 

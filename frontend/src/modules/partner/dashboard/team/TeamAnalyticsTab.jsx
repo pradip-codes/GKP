@@ -29,15 +29,16 @@ export default function TeamAnalyticsTab() {
   const [analytics, setAnalytics] = useState(null);
   const [period, setPeriod] = useState('30d');
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
 
   useEffect(() => { fetchAnalytics(); }, [period]);
 
   const fetchAnalytics = async () => {
-    setLoading(true);
+    setLoading(true); setLoadError('');
     try {
       const res = await api.get(`/team/analytics?period=${period}`);
       if (res.data?.success) setAnalytics(res.data.data);
-    } catch { /* silent */ } finally { setLoading(false); }
+    } catch (err) { setLoadError(err.response?.data?.message || 'Could not load analytics.'); } finally { setLoading(false); }
   };
 
   const fmt = (v) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(v || 0);
@@ -56,6 +57,13 @@ export default function TeamAnalyticsTab() {
       </div>
     );
   }
+
+  if (loadError) return (
+    <div role="alert" style={{ padding: '36px 20px', borderRadius: 18, textAlign: 'center', background: cardBg, border: `1px solid ${border}`, color: textPrimary, fontSize: 14 }}>
+      <p style={{ margin: '0 0 14px' }}>{loadError}</p>
+      <button onClick={fetchAnalytics} style={{ minHeight: 40, padding: '0 20px', borderRadius: 10, border: `1px solid ${accent}`, background: 'transparent', color: accent, fontWeight: 700, cursor: 'pointer' }}>Try again</button>
+    </div>
+  );
 
   if (!analytics) return null;
 
@@ -79,7 +87,6 @@ export default function TeamAnalyticsTab() {
           <h3 style={{ fontSize: 14, fontWeight: 800, color: textPrimary, margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
             <TrendingUp size={16} color={accent} /> Team Performance Analytics
           </h3>
-          <p style={{ fontSize: 12, color: textMuted, margin: '3px 0 0' }}>Recruitment velocity, business sales & commission growth</p>
         </div>
         <div style={{ display: 'flex', gap: 4, padding: 4, background: isDark ? '#111' : '#f1f5f9', borderRadius: 12, border: `1px solid ${border}` }}>
           {PERIODS.map(p => (

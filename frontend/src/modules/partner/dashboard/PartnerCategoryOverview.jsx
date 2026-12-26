@@ -416,7 +416,8 @@ export default function PartnerCategoryOverview({ defaultCategory = 'credit_card
       localStorage.setItem('gkp_partner_recent_banks', JSON.stringify(updated));
     } catch (e) {}
     const basePath = location.pathname.startsWith('/employee') ? '/employee/credit-cards' : '/partner/credit-cards';
-    navigate(`${basePath}/${bank.slug}`);
+    // The id opens exactly this bank's products; bank names alone overlap (SBI / Tata SBI, AU / Aura)
+    navigate(`${basePath}/${encodeURIComponent(bank.slug)}${bank.id ? `?bank_id=${bank.id}` : ''}`);
   };
 
   // Co-Brand Cards: open the same products catalog used by

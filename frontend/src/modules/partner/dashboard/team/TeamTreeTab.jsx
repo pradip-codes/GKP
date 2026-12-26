@@ -159,9 +159,8 @@ export default function TeamTreeTab({ onSelectMember }) {
       <div style={{ padding: '16px 20px', borderRadius: 18, marginBottom: 14, background: cardBg, border: `1px solid ${border}`, display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12, boxShadow: isDark ? '0 4px 24px rgba(0,0,0,0.3)' : '0 4px 20px rgba(0,0,0,0.06)' }}>
         <div>
           <h3 style={{ fontSize: 14, fontWeight: 800, color: textPrimary, margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
-            <Layers size={16} color={accent} /> Interactive Team Tree
+            <Layers size={16} color={accent} /> Team Tree
           </h3>
-          <p style={{ fontSize: 12, color: textMuted, margin: '3px 0 0' }}>Expand nodes to inspect downline teams lazily</p>
         </div>
         <button onClick={fetchRootTree}
           style={{ display: 'flex', alignItems: 'center', gap: 7, padding: '8px 14px', borderRadius: 10, border: `1px solid ${border}`, background: isDark ? '#1a1a1a' : '#f8faff', color: textPrimary, fontWeight: 700, fontSize: 12, cursor: 'pointer' }}>

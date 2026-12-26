@@ -54,9 +54,9 @@ export const getBankApplyLink = (cardName, bankId, productObj = null) => {
 
     // Guard against cross-bank link contamination (e.g. non-SBI bank with SBI domain)
     const isSbiUrl = cleanUrl.toLowerCase().includes('sbicard.com') || cleanUrl.toLowerCase().includes('sbi.co.in');
-    const isNonSbiBank = (bankLower && !bankLower.includes('sbi')) || (nameLower && !nameLower.includes('sbi') && !nameLower.includes('state bank'));
-    
-    if (isSbiUrl && isNonSbiBank) {
+    const isSbiCard = [bankLower, nameLower].some((v) => v.includes('sbi') || v.includes('state bank'));
+
+    if (isSbiUrl && !isSbiCard) {
       console.warn(`[URL_RESOLVER_GUARD] Rejected cross-bank SBI URL on non-SBI product '${product?.name || cardName}'`);
       return null;
     }
@@ -71,6 +71,9 @@ export const getBankApplyLink = (cardName, bankId, productObj = null) => {
   if (nameLower.includes('floater') || (nameLower.includes('adobe') && (bankLower.includes('tata') || bankLower.includes('hdfc')))) {
     return 'https://applyonline.hdfc.bank.in/cards/credit-cards.html?CHANNELSOURCE=TDCC&DEDUPE=N&DSACode=XYOH&LGcode=PTN01&LCcode=PTN01&LC2=A089&SMcode=A31964#nbb';
   }
+
+  // A card without a link must never open a loan page, e.g. "Tata Card Select SBI" -> Tata Capital loan
+  if (/^(?!.*loan).*card$/i.test(String(product?.category || ''))) return null;
 
   // Fallback: Resolve canonical direct UTM link for personal loan finance partners
   const financeUtmUrl = getFinanceDirectUrl(product || cardName);

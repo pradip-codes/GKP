@@ -23,7 +23,7 @@ export const fetchWalletTransactions = async (params: Record<string, any> = {}) 
 
 export const fetchMyWithdrawals = async () => {
   try {
-    return unwrap(await apiClient.get('/wallet/my-withdrawals'));
+    return unwrap(await apiClient.get('/wallet/my-withdrawals', { params: { limit: 100 } }));
   } catch (err: any) {
     throw err.response?.data || { success: false, message: 'Failed to fetch withdrawals' };
   }
@@ -37,19 +37,21 @@ export const fetchCommissionSummary = async () => {
   }
 };
 
-export const fetchBankDetails = async () => {
+/** Saved accounts, the primary one first. */
+export const fetchBankAccounts = async () => {
   try {
-    return unwrap(await apiClient.get('/wallet/bank-details'));
+    return unwrap(await apiClient.get('/wallet/bank-details/all'));
   } catch (err: any) {
     throw err.response?.data || { success: false, message: 'Failed to fetch bank details' };
   }
 };
 
 export const saveBankDetails = async (details: {
-  bank_name: string;
-  account_number: string;
-  ifsc_code: string;
-  account_holder_name: string;
+  bank_name?: string;
+  account_number?: string;
+  ifsc_code?: string;
+  account_holder_name?: string;
+  upi_id?: string;
 }) => {
   try {
     return unwrap(await apiClient.post('/wallet/bank-details', details));
@@ -66,13 +68,14 @@ export const sendWithdrawalOtp = async (amount: number) => {
   }
 };
 
-export const verifyWithdrawalOtp = async (otp: string, amount: number, bankAccountId?: string) => {
+/** requestKey stays the same when a request is sent again, so a lost reply cannot create a second withdrawal. */
+export const verifyWithdrawalOtp = async (otp: string, amount: number, bankAccountId?: string, requestKey?: string) => {
   try {
     return unwrap(await apiClient.post('/wallet/withdraw/otp/verify', {
       otp,
       amount,
       bank_account_id: bankAccountId || undefined,
-    }));
+    }, requestKey ? { headers: { 'Idempotency-Key': requestKey } } : undefined));
   } catch (err: any) {
     throw err.response?.data || { success: false, message: 'Failed to verify withdrawal OTP' };
   }

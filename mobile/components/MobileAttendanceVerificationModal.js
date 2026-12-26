@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Modal, ActivityIndicator, Linking } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Modal, Linking } from 'react-native';
 import { WebView } from 'react-native-webview';
 import * as Location from 'expo-location';
 import * as ImagePicker from 'expo-image-picker';
@@ -10,7 +10,9 @@ import {
   createLivenessSession,
   validateLivenessResult
 } from '../services/attendance.service';
-import { getAttendanceFailure } from '../utils/attendanceMessages';
+import { getAttendanceFailure, needsFacePhoto, scanErrorCode } from '../utils/attendanceMessages';
+import AttendanceAnimation from './AttendanceAnimation';
+import { Icon } from './Icon';
 
 const MAX_ACCURACY_METERS = 50; // same limit as the server
 const MAX_READINGS = 5;
@@ -38,16 +40,18 @@ const acquireLocation = async (isCurrent) => {
 
 /**
  * Opens straight into the scan. The location is read in the background at the same time.
- * The employee sees only: scan -> please wait -> marked / a short reason. Keep internal steps out of this UI.
+ * The employee sees only: scan -> animated wait -> marked / why it failed. Keep technical details out of this UI.
  */
 export default function MobileAttendanceVerificationModal({
   visible,
   actionType, // 'CHECK_IN' | 'CHECK_OUT'
   onClose,
-  onSuccess
+  onEnroll, // opens the face photo step when the employee has no face photo yet
+  onSuccess // marks the attendance; an error it throws is shown here
 }) {
   const [step, setStep] = useState('WAITING'); // 'WAITING' | 'SCANNING' | 'FAILED'
   const [failureCode, setFailureCode] = useState('GENERAL');
+  const [failureDetail, setFailureDetail] = useState('');
   const [scan, setScan] = useState(null); // { providerSessionId, region, credentials }
 
   // The attempt in progress: { sessionId, location }. Results of older attempts are ignored.
@@ -57,7 +61,9 @@ export default function MobileAttendanceVerificationModal({
     if (!attempt || attemptRef.current !== attempt) return;
     console.warn('[ATTENDANCE] Failed:', err?.message);
     attemptRef.current = null;
-    setFailureCode(err?.reason || err?.code || 'GENERAL');
+    // Check-in and check-out send their code as `errors`
+    setFailureCode(err?.reason || err?.code || (typeof err?.errors === 'string' ? err.errors : '') || 'GENERAL');
+    setFailureDetail(err?.reason === 'NETWORK_ERROR' ? '' : err?.message || '');
     setStep('FAILED');
   }, []);
 
@@ -123,7 +129,7 @@ export default function MobileAttendanceVerificationModal({
 
       await validateLivenessResult(attempt.sessionId, scan.providerSessionId, location);
       if (attemptRef.current !== attempt) return;
-      onSuccess?.(attempt.sessionId);
+      await onSuccess?.(attempt.sessionId);
     } catch (err) {
       failAttempt(attempt, err);
     }
@@ -141,7 +147,7 @@ export default function MobileAttendanceVerificationModal({
       handleScanComplete();
     } else if (data.type === 'LIVENESS_ERROR') {
       const err = new Error(data.message);
-      err.code = /camera|permission|notallowed/i.test(data.message || '') ? 'PERMISSION_DENIED' : 'LIVENESS_FAILED';
+      err.code = scanErrorCode(data.state, data.message);
       failAttempt(attemptRef.current, err);
     } else if (data.type === 'LIVENESS_LOG') {
       console.log('[LIVENESS WEBVIEW]', data.message);
@@ -174,22 +180,24 @@ export default function MobileAttendanceVerificationModal({
           <style>
             * { box-sizing: border-box; margin: 0; padding: 0; }
             body { background-color: #0F172A; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
-            #loading { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; color: #94A3B8; font-size: 14px; font-weight: 600; z-index: 10; background: #0F172A; }
-            .spin { width: 34px; height: 34px; border: 3px solid rgba(56,189,248,0.25); border-top-color: #38BDF8; border-radius: 50%; animation: r 0.8s linear infinite; }
-            @keyframes r { to { transform: rotate(360deg); } }
+            #loading { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 40px; color: #D1FAE5; font-size: 16px; font-weight: 600; z-index: 10; background: #0F172A; }
+            .scan { position: relative; width: 84px; height: 84px; border-radius: 50%; background: #059669; overflow: hidden; animation: p 1.6s ease-out infinite; }
+            .scan::after { content: ''; position: absolute; left: 0; right: 0; height: 3px; background: rgba(255,255,255,0.9); animation: b 1.8s ease-in-out infinite; }
+            @keyframes p { from { box-shadow: 0 0 0 0 rgba(16,185,129,0.55); } to { box-shadow: 0 0 0 34px rgba(16,185,129,0); } }
+            @keyframes b { 0%, 100% { top: 0; } 50% { top: 81px; } }
             html, body { height: 100%; width: 100%; }
             #root { width: 100%; height: 100%; min-height: 100vh; }
           </style>
         </head>
         <body>
-          <div id="loading"><div class="spin"></div><div>Please wait…</div></div>
+          <div id="loading"><div class="scan"></div><div>Opening the camera</div></div>
           <div id="root"></div>
           <script type="module">
             (async () => {
             const post = (obj) => {
               try { if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(JSON.stringify(obj)); } catch (e) {}
             };
-            const fail = (msg) => post({ type: 'LIVENESS_ERROR', message: String(msg || 'Liveness error') });
+            const fail = (msg, state) => post({ type: 'LIVENESS_ERROR', state, message: String(msg || 'Liveness error') });
             window.addEventListener('error', (e) => {
               if (e && e.message && e.message.includes('ResizeObserver')) return;
               fail((e && e.error && e.error.message) || (e && e.message) || 'Unknown error');
@@ -242,7 +250,7 @@ export default function MobileAttendanceVerificationModal({
                 // Our own "Start Work" button is the start screen — open the camera immediately.
                 disableStartScreen: true,
                 onAnalysisComplete: () => post({ type: 'LIVENESS_COMPLETE', providerSessionId: "${pSessionId}" }),
-                onError: (e) => { log('onError ' + JSON.stringify({ state: e && e.state, msg: e && e.error && e.error.message })); fail((e && e.error && e.error.message) || (e && e.message) || 'Face liveness error'); },
+                onError: (e) => { log('onError ' + JSON.stringify({ state: e && e.state, msg: e && e.error && e.error.message })); fail((e && e.error && e.error.message) || (e && e.message) || 'Face liveness error', e && e.state); },
                 onUserCancel: () => post({ type: 'LIVENESS_CANCEL' }),
               });
 
@@ -314,9 +322,8 @@ export default function MobileAttendanceVerificationModal({
               androidLayerType="hardware"
               startInLoadingState={true}
               renderLoading={() => (
-                <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#0F172A' }}>
-                  <ActivityIndicator size="large" color="#38BDF8" />
-                  <Text style={{ color: '#94A3B8', marginTop: 10, fontWeight: '600' }}>Please wait…</Text>
+                <View style={styles.scanLoading}>
+                  <AttendanceAnimation />
                 </View>
               )}
               onError={() => failAttempt(attemptRef.current, fail('GENERAL'))}
@@ -327,7 +334,8 @@ export default function MobileAttendanceVerificationModal({
     );
   }
 
-  const failure = step === 'FAILED' ? getAttendanceFailure(failureCode) : null;
+  const failure = step === 'FAILED' ? getAttendanceFailure(failureCode, failureDetail) : null;
+  const addPhoto = onEnroll && needsFacePhoto(failureCode);
 
   return (
     <Modal visible={visible} animationType="fade" transparent={true} onRequestClose={failure ? onClose : () => {}}>
@@ -335,10 +343,23 @@ export default function MobileAttendanceVerificationModal({
         <View style={styles.container}>
           {failure ? (
             <>
+              <View style={styles.failureIcon}>
+                <Icon name="alert-circle" size={36} color="#DC2626" />
+              </View>
               <Text style={styles.failureTitle}>{failure.title}</Text>
               <Text style={styles.failureText}>{failure.message}</Text>
-              <TouchableOpacity style={styles.primaryBtn} onPress={startAttempt}>
-                <Text style={styles.primaryBtnText}>Try Again</Text>
+              {!!failure.detail && (
+                <View style={[styles.note, { backgroundColor: '#FEF2F2', borderColor: '#FECACA' }]}>
+                  <Text style={[styles.noteText, { color: '#991B1B' }]}><Text style={{ fontWeight: '800' }}>Reason: </Text>{failure.detail}</Text>
+                </View>
+              )}
+              {!!failure.tip && (
+                <View style={styles.note}>
+                  <Text style={styles.noteText}><Text style={{ fontWeight: '800' }}>What to do: </Text>{failure.tip}</Text>
+                </View>
+              )}
+              <TouchableOpacity style={styles.primaryBtn} onPress={addPhoto ? onEnroll : startAttempt}>
+                <Text style={styles.primaryBtnText}>{addPhoto ? 'Add Face Photo' : 'Try Again'}</Text>
               </TouchableOpacity>
               {['PERMISSION_DENIED', 'LOCATION_REQUIRED', 'POSITION_UNAVAILABLE'].includes(failureCode) && (
                 <TouchableOpacity style={[styles.primaryBtn, { backgroundColor: '#334155' }]} onPress={() => Linking.openSettings()}>
@@ -350,10 +371,7 @@ export default function MobileAttendanceVerificationModal({
               </TouchableOpacity>
             </>
           ) : (
-            <>
-              <ActivityIndicator size="large" color="#0284C7" />
-              <Text style={styles.waitText}>Please wait...</Text>
-            </>
+            <AttendanceAnimation key={scan ? 'checking' : 'preparing'} checking={!!scan} />
           )}
         </View>
       </SafeAreaView>
@@ -369,10 +387,13 @@ const styles = StyleSheet.create({
   scanHint: { color: '#94A3B8', fontSize: 12.5, paddingHorizontal: 16, paddingBottom: 8 },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.75)', justifyContent: 'center', padding: 24 },
   container: { backgroundColor: '#FFFFFF', borderRadius: 20, padding: 24, gap: 10, elevation: 5 },
-  waitText: { textAlign: 'center', fontSize: 15, fontWeight: '700', color: '#0F172A', marginTop: 6 },
+  scanLoading: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: '#F0FDF4' },
+  failureIcon: { alignSelf: 'center', width: 68, height: 68, borderRadius: 34, backgroundColor: '#FEE2E2', alignItems: 'center', justifyContent: 'center' },
+  note: { borderWidth: 1, borderColor: '#BBF7D0', backgroundColor: '#F0FDF4', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10 },
+  noteText: { fontSize: 13, lineHeight: 19, color: '#166534' },
   failureTitle: { textAlign: 'center', fontSize: 18, fontWeight: '800', color: '#DC2626' },
-  failureText: { textAlign: 'center', fontSize: 14, lineHeight: 20, color: '#475569', marginBottom: 8 },
-  primaryBtn: { backgroundColor: '#0284C7', paddingVertical: 13, borderRadius: 10, alignItems: 'center' },
+  failureText: { textAlign: 'center', fontSize: 14, lineHeight: 20, color: '#475569' },
+  primaryBtn: { backgroundColor: '#059669', paddingVertical: 13, borderRadius: 10, alignItems: 'center' },
   primaryBtnText: { color: '#FFFFFF', fontSize: 14, fontWeight: '800' },
   cancelBtn: { paddingVertical: 10, alignItems: 'center' },
   cancelBtnText: { color: '#64748B', fontSize: 13, fontWeight: '700' }

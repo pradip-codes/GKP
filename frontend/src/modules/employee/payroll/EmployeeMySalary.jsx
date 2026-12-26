@@ -68,7 +68,7 @@ export default function EmployeeMySalary() {
 
   const employeePF = deductions.find((d) => /provident/i.test(d.label))?.amount || 0;
   const employeeESI = deductions.find((d) => /esi/i.test(d.label))?.amount || 0;
-  const employerPF = (comp?.employerContributions || []).find((e) => /pf/i.test(e.label))?.amount || 0;
+  const employerPF = (comp?.employerContributions || []).filter((e) => /epf|eps/i.test(e.label)).reduce((sum, e) => sum + Number(e.amount || 0), 0);
   const employerESI = (comp?.employerContributions || []).find((e) => /esi/i.test(e.label))?.amount || 0;
 
   const summaryCards = [
@@ -102,7 +102,7 @@ export default function EmployeeMySalary() {
               <h1 style={{ fontSize: isMobile ? '20px' : '24px', fontWeight: 900, margin: '0 0 4px', color: C.text }}>My Salary</h1>
               <p style={{ fontSize: '13px', color: C.textMid, margin: 0 }}>
                 {comp?.monthName || `${MONTH_NAMES[month - 1]} ${year}`}
-                {record?.status ? ` • Payroll: ${record.status}` : ' • Live estimate (payroll not generated)'}
+                {record?.status ? ` • Payroll: ${record.status}` : ' • Estimate'}
               </p>
             </div>
           </div>
@@ -139,9 +139,11 @@ export default function EmployeeMySalary() {
             {[
               ['Working Days', comp.workingDays],
               ['Present', comp.presentDays],
-              ['Leave', comp.leaveDays],
-              ['LOP', comp.lopDays],
-              ['Late Marks', comp.lateCount]
+              ['Paid Leave', comp.leaveDays],
+              ['Unpaid Days', comp.lopDays],
+              ...(comp.halfDays > 0 ? [['Half Days', comp.halfDays]] : []),
+              ['Late Marks', comp.lateCount],
+              ...(comp.remainingDays > 0 ? [['Days Left', comp.remainingDays]] : [])
             ].map(([label, val]) => (
               <div key={label} style={{ ...cardStyle, padding: '10px 16px', flex: '1 1 100px', textAlign: 'center' }}>
                 <p style={{ margin: 0, fontSize: '11px', color: C.textMid, fontWeight: 600 }}>{label}</p>
@@ -200,10 +202,10 @@ export default function EmployeeMySalary() {
           <div style={{ background: 'rgba(0,138,96,0.09)', border: '1px solid rgba(0,138,96,0.25)', borderRadius: '18px', padding: isMobile ? '20px' : '24px', marginBottom: '18px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
               <div>
-                <p style={{ margin: '0 0 7px', color: '#008A60', fontSize: '13px', fontWeight: 700 }}>Net Salary Payable{record?.status === 'APPROVED' || record?.status === 'PAID' ? '' : ' (estimated)'}</p>
+                <p style={{ margin: '0 0 7px', color: '#008A60', fontSize: '13px', fontWeight: 700 }}>Net Salary Payable{comp.isEstimate ? ' (estimated)' : ''}</p>
                 <h1 style={{ margin: 0, fontSize: isMobile ? '27px' : '34px', fontWeight: 900, color: '#008A60' }}>{formatCurrency(netSalary)}</h1>
                 <p style={{ margin: '8px 0 0', fontSize: '11px', color: C.textMid }}>
-                  {comp.salarySource === 'offered_salary' ? 'Based on offered salary (no salary structure set)' : 'Based on approved salary structure'} · Gross earnings minus deductions
+                  {comp.remainingDays > 0 ? `If you attend the ${comp.remainingDays} working day${comp.remainingDays === 1 ? '' : 's'} left this month` : 'Gross earnings minus deductions'}
                 </p>
               </div>
               <div style={{ width: '50px', height: '50px', borderRadius: '15px', background: 'rgba(0,138,96,0.13)', color: '#008A60', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '23px', flexShrink: 0 }}><FaWallet /></div>
@@ -220,8 +222,8 @@ export default function EmployeeMySalary() {
               <div><p style={{ ...mutedText, margin: '0 0 7px' }}>Employer ESI</p><strong>{fmtNum(employerESI)}</strong></div>
             </div>
             <p style={{ margin: '14px 0 0', fontSize: '11px', lineHeight: 1.7, color: C.textMid }}>
-              PF: 12% of (Basic + DA) up to ₹15,000 wage ceiling. ESI: 0.75% employee / 3.25% employer on gross up to ₹21,000.
-              Statutory deductions apply when gross salary ≥ ₹16,000. Employer contributions are not deducted from take-home pay.
+              PF: 12% of (Basic + DA) up to ₹15,000 wage ceiling. ESI: 0.75% employee / 3.25% employer, for salaries up to ₹21,000.
+              PF applies when gross salary is ₹16,000 or more. Employer contributions are not deducted from take-home pay.
             </p>
           </div>
 

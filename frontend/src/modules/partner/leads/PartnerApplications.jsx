@@ -1018,55 +1018,52 @@ export default function PartnerApplications() {
         })}
       </div>
 
-      {/* ── Analytics Funnel Grid (Max 4 Cards per row) ── */}
-      <div style={{ display: 'grid', gridTemplateColumns: isMobile ? 'repeat(2, 1fr)' : 'repeat(4, 1fr)', gap: isMobile ? 6 : 12, marginBottom: 14 }}>
+      {/* ── Totals, in the same style as the wallet's balance box: each one filters the list ── */}
+      <div style={{ position: 'relative', overflow: 'hidden', borderRadius: 24, padding: isMobile ? 18 : 24, marginBottom: 14, background: isEmployeeRole ? '#047857' : '#0D5CAB', color: '#fff', display: 'grid', gridTemplateColumns: isMobile ? 'repeat(3, minmax(0, 1fr))' : 'minmax(220px, 1fr) repeat(3, minmax(0, 165px))', alignItems: isMobile ? 'stretch' : 'center', gap: isMobile ? 6 : 10 }}>
+        <div style={{ position: 'absolute', width: 260, height: 260, borderRadius: '50%', right: -80, top: -130, background: 'rgba(255,255,255,0.09)' }} />
+        <div style={{ position: 'absolute', width: 130, height: 130, borderRadius: '50%', right: 120, top: 30, background: 'rgba(255,255,255,0.06)' }} />
         {[
-          { key: '', commKey: '', label: 'Total Leads', val: dashboardStats?.total ?? dashboardStats?.total_applications ?? applications.length, color: accent, icon: FileText },
-          { key: '', commKey: 'pending', label: isEmployeeRole ? 'Incentive Pending' : 'Commission Pending', val: dashboardStats?.commission_pending ?? (Array.isArray(applications) ? applications : []).filter(a => ['pending', 'unpaid', 'initiated', 'due'].includes(String(a.commission_status || '').toLowerCase()) || a.commission_status === 'pending').length, color: '#f59e0b', icon: Clock },
-          { key: '', commKey: 'released', label: isEmployeeRole ? 'Incentive Received' : 'Commission Received', val: dashboardStats?.commission_received ?? dashboardStats?.commission_approved ?? dashboardStats?.commission_released ?? (Array.isArray(applications) ? applications : []).filter(a => ['released', 'paid', 'received', 'credited', 'commission_released', 'commission_received'].includes(String(a.commission_status || '').toLowerCase()) || a.commission_status === 'released' || a.commission_status === 'credited').length, color: '#06b6d4', icon: CheckCircle2 },
-          { key: 'rejected', commKey: '', label: 'Rejected', val: dashboardStats?.rejected ?? (Array.isArray(applications) ? applications : []).filter(a => a.status === 'rejected').length, color: '#ef4444', icon: XCircle },
-        ].map((stat) => {
+          { key: '', commKey: '', label: 'Total Leads', val: dashboardStats?.total ?? dashboardStats?.total_applications ?? applications.length, color: '#fff', icon: FileText },
+          { key: '', commKey: 'pending', label: isEmployeeRole ? 'Incentive Pending' : 'Commission Pending', val: dashboardStats?.commission_pending ?? (Array.isArray(applications) ? applications : []).filter(a => ['pending', 'unpaid', 'initiated', 'due'].includes(String(a.commission_status || '').toLowerCase()) || a.commission_status === 'pending').length, color: '#FCD34D', icon: Clock },
+          { key: '', commKey: 'released', label: isEmployeeRole ? 'Incentive Received' : 'Commission Received', val: dashboardStats?.commission_received ?? dashboardStats?.commission_approved ?? dashboardStats?.commission_released ?? (Array.isArray(applications) ? applications : []).filter(a => ['released', 'paid', 'received', 'credited', 'commission_released', 'commission_received'].includes(String(a.commission_status || '').toLowerCase()) || a.commission_status === 'released' || a.commission_status === 'credited').length, color: '#6EE7B7', icon: CheckCircle2 },
+          { key: 'rejected', commKey: '', label: 'Rejected', val: dashboardStats?.rejected ?? (Array.isArray(applications) ? applications : []).filter(a => a.status === 'rejected').length, color: '#FCA5A5', icon: XCircle },
+        ].map((stat, i) => {
           const Icon = stat.icon;
           const isSelected = stat.commKey
             ? commFilter === stat.commKey
             : (statusFilter === stat.key && !commFilter);
-          return (
-            <div key={stat.label}
-              onClick={() => {
-                if (stat.commKey) {
-                  setCommFilter(stat.commKey);
-                  setStatusFilter('');
-                } else {
-                  setStatusFilter(stat.key);
-                  setCommFilter('');
-                }
-                setSearchParams(prev => {
-                  if (stat.key) prev.set('status', stat.key);
-                  else prev.delete('status');
-                  if (stat.commKey) prev.set('commission_status', stat.commKey);
-                  else prev.delete('commission_status');
-                  return prev;
-                });
-              }}
-              style={{
-                padding: isMobile ? '8px 6px' : '14px 16px', borderRadius: isMobile ? 12 : 16, background: cardBg,
-                border: `1.5px solid ${isSelected ? stat.color : border}`,
-                borderLeft: `${isMobile ? 3 : 4}px solid ${stat.color}`,
-                boxShadow: isSelected ? `0 4px 18px ${stat.color}30` : (isDark ? '0 4px 20px rgba(0,0,0,0.3)' : '0 4px 18px rgba(0,0,0,0.04)'),
-                textAlign: isMobile ? 'center' : 'left', cursor: 'pointer', transition: 'all 0.2s'
-              }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: isMobile ? 'center' : 'space-between', marginBottom: isMobile ? 2 : 4 }}>
-                <span style={{ fontSize: isMobile ? 8.5 : 11, fontWeight: 800, color: textMuted, textTransform: 'uppercase', letterSpacing: isMobile ? 0 : '0.05em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                  {isMobile && stat.label === 'Approved & Disbursed' ? 'Approved' : stat.label}
-                </span>
-                {!isMobile && (
-                  <div style={{ width: 26, height: 26, borderRadius: 8, background: stat.color + '15', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    <Icon size={13} color={stat.color} />
-                  </div>
-                )}
-              </div>
-              <div style={{ fontSize: isMobile ? 16 : 22, fontWeight: 900, color: textPrimary }}>{stat.val}</div>
-            </div>
+          const select = () => {
+            if (stat.commKey) {
+              setCommFilter(stat.commKey);
+              setStatusFilter('');
+            } else {
+              setStatusFilter(stat.key);
+              setCommFilter('');
+            }
+            setSearchParams(prev => {
+              if (stat.key) prev.set('status', stat.key);
+              else prev.delete('status');
+              if (stat.commKey) prev.set('commission_status', stat.commKey);
+              else prev.delete('commission_status');
+              return prev;
+            });
+          };
+          const button = { position: 'relative', textAlign: 'left', cursor: 'pointer', color: '#fff', fontFamily: 'inherit' };
+          return i === 0 ? (
+            <button key={stat.label} type="button" aria-pressed={isSelected} onClick={select} style={{ ...button, border: 'none', background: 'none', padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 20, gridColumn: isMobile ? '1 / -1' : 'auto', marginBottom: isMobile ? 6 : 0, paddingRight: isMobile ? 0 : 14 }}>
+              <span>
+                <span style={{ display: 'block', fontSize: 14, fontWeight: 600, color: '#E8F3FC' }}>{stat.label}</span>
+                <span style={{ display: 'block', fontSize: isMobile ? 38 : 44, lineHeight: 1.2, fontWeight: 800 }}>{Number(stat.val || 0).toLocaleString('en-IN')}</span>
+              </span>
+              <span style={{ width: 52, height: 52, borderRadius: 17, background: 'rgba(255,255,255,0.18)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Icon size={25} /></span>
+            </button>
+          ) : (
+            <button key={stat.label} type="button" aria-pressed={isSelected} onClick={select} style={{ ...button, minWidth: 0, borderRadius: 10, padding: isMobile ? '5px 8px' : '8px 12px', border: `1px solid ${isSelected ? '#fff' : 'transparent'}`, background: isSelected ? 'rgba(0,0,0,0.42)' : 'rgba(0,0,0,0.2)', transition: 'background 0.2s' }}>
+              <span style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: isMobile ? 15 : 18, fontWeight: 800 }}>
+                <Icon size={isMobile ? 12 : 15} color={stat.color} style={{ flexShrink: 0 }} />{Number(stat.val || 0).toLocaleString('en-IN')}
+              </span>
+              <span style={{ display: 'block', fontSize: isMobile ? 11 : 12, lineHeight: 1.2, color: '#E8F3FC', marginTop: 1 }}>{stat.label}</span>
+            </button>
           );
         })}
       </div>
@@ -1210,11 +1207,13 @@ export default function PartnerApplications() {
                         </div>
 
                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-start', gap: 6, borderTop: `1px solid ${border}`, paddingTop: 8, flexWrap: 'wrap' }}>
-                          <button onClick={() => handleOpenEmployeeAssignModal(app)}
-                            title="Assign application to another employee"
-                            style={{ padding: '6px 10px', borderRadius: 8, border: `1px solid #6366f140`, background: '#6366f115', color: '#6366f1', fontWeight: 700, fontSize: 11, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4 }}>
-                            <UserPlus size={12} /> Assign
-                          </button>
+                          {!isPartnerRole && (
+                            <button onClick={() => handleOpenEmployeeAssignModal(app)}
+                              title="Assign application to another employee"
+                              style={{ padding: '6px 10px', borderRadius: 8, border: `1px solid #6366f140`, background: '#6366f115', color: '#6366f1', fontWeight: 700, fontSize: 11, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4 }}>
+                              <UserPlus size={12} /> Assign
+                            </button>
+                          )}
                           <button onClick={() => handleGenerateShareLink(app)} disabled={generatingShare}
                             style={{ padding: '6px 10px', borderRadius: 8, border: `1px solid #10b98140`, background: '#10b98115', color: '#10b981', fontWeight: 700, fontSize: 11, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4 }}>
                             <Share2 size={12} /> Share
@@ -1314,11 +1313,13 @@ export default function PartnerApplications() {
                             </td>
                             <td style={{ padding: '12px 14px', textAlign: 'right' }}>
                               <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
-                                <button onClick={() => handleOpenEmployeeAssignModal(app)}
-                                  title="Assign application to another employee"
-                                  style={{ padding: '6px 10px', borderRadius: 8, border: `1px solid #6366f140`, background: '#6366f115', color: '#6366f1', fontWeight: 700, fontSize: 11, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                                  <UserPlus size={13} /> Assign
-                                </button>
+                                {!isPartnerRole && (
+                                  <button onClick={() => handleOpenEmployeeAssignModal(app)}
+                                    title="Assign application to another employee"
+                                    style={{ padding: '6px 10px', borderRadius: 8, border: `1px solid #6366f140`, background: '#6366f115', color: '#6366f1', fontWeight: 700, fontSize: 11, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                                    <UserPlus size={13} /> Assign
+                                  </button>
+                                )}
                                 <button onClick={() => handleGenerateShareLink(app)} disabled={generatingShare}
                                   style={{ padding: '6px 10px', borderRadius: 8, border: `1px solid #10b98140`, background: '#10b98115', color: '#10b981', fontWeight: 700, fontSize: 11, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                                   <Share2 size={13} /> Share

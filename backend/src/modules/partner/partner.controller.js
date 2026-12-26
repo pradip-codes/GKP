@@ -590,11 +590,14 @@ const addTeamMember = async (req, res, next) => {
 
     // Check if parent exists and allows team creation
     const { rows: [parentPartner] } = await client.query(`
-      SELECT id, partner_code, first_name, last_name, allow_team_creation, team_status FROM partner_profiles WHERE id = $1
+      SELECT id, partner_code, first_name, last_name, allow_team_creation, team_status, team_enabled FROM partner_profiles WHERE id = $1
     `, [partnerId]);
     if (!parentPartner) return error(res, 'Parent partner not found', 404);
     if (parentPartner.allow_team_creation === false) {
       return error(res, 'Your profile does not allow team creation. Please contact support.', 403);
+    }
+    if (parentPartner.team_enabled === false) {
+      return error(res, 'Team building is switched off. Turn it on in Team > Settings to add members.', 403);
     }
     // Check if user with email or mobile already exists
     const { rows: existingUsers } = await client.query(`

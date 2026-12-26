@@ -105,7 +105,7 @@ export default function PartnerMobileBottomNav() {
 
         {/* 3. CENTER ELEVATED CIRCLE BUTTON: Add Lead */}
         <div
-          onClick={() => navigate('/partner/sell-and-earn')}
+          onClick={() => navigate('/partner/credit-cards')}
           style={{
             display: 'flex',
             flexDirection: 'column',

@@ -108,7 +108,7 @@ export const getTodayAttendance = async (): Promise<AttendanceRecord | null> => 
     const response = await apiClient.get('/attendance/today');
     return response.data?.data !== undefined ? response.data.data : response.data;
   } catch (error: any) {
-    throw error.response?.data || { success: false, message: 'Failed to load today\'s attendance' };
+    throw error.response?.data || { success: false, reason: 'NETWORK_ERROR', message: 'Failed to load today\'s attendance' };
   }
 };
 
@@ -124,7 +124,7 @@ export const getMyAttendanceHistory = async (params: {
     const response = await apiClient.get('/attendance/my-attendance', { params });
     return response.data?.data !== undefined ? response.data.data : response.data;
   } catch (error: any) {
-    throw error.response?.data || { success: false, message: 'Failed to load attendance history' };
+    throw error.response?.data || { success: false, reason: 'NETWORK_ERROR', message: 'Failed to load attendance history' };
   }
 };
 
@@ -139,7 +139,7 @@ export const getMyAttendanceSummary = async (params: {
     const response = await apiClient.get('/attendance/my-summary', { params });
     return response.data?.data !== undefined ? response.data.data : response.data;
   } catch (error: any) {
-    throw error.response?.data || { success: false, message: 'Failed to load attendance summary' };
+    throw error.response?.data || { success: false, reason: 'NETWORK_ERROR', message: 'Failed to load attendance summary' };
   }
 };
 
@@ -175,7 +175,7 @@ export const createVerificationSession = async (): Promise<VerificationSession> 
         }
       }
     }
-    throw error.response?.data || { success: false, message: 'Failed to create verification session' };
+    throw error.response?.data || { success: false, reason: 'NETWORK_ERROR', message: 'Failed to create verification session' };
   }
 };
 
@@ -199,7 +199,7 @@ export const createLivenessSession = async (sessionId: string): Promise<Liveness
         }
       }
     }
-    throw error.response?.data || { success: false, message: 'Failed to create liveness session' };
+    throw error.response?.data || { success: false, reason: 'NETWORK_ERROR', message: 'Failed to create liveness session' };
   }
 };
 
@@ -223,7 +223,7 @@ export const getLivenessCredentials = async (sessionId: string): Promise<Livenes
         }
       }
     }
-    throw error.response?.data || { success: false, message: 'Failed to fetch liveness credentials' };
+    throw error.response?.data || { success: false, reason: 'NETWORK_ERROR', message: 'Failed to fetch liveness credentials' };
   }
 };
 
@@ -267,7 +267,7 @@ export const validateLivenessResult = async (
         }
       }
     }
-    throw error.response?.data || { success: false, message: 'Failed to validate liveness result' };
+    throw error.response?.data || { success: false, reason: 'NETWORK_ERROR', message: 'Failed to validate liveness result' };
   }
 };
 
@@ -312,7 +312,7 @@ export const completeVerificationPipeline = async (
         }
       }
     }
-    throw error.response?.data || { success: false, message: 'Failed to complete verification' };
+    throw error.response?.data || { success: false, reason: 'NETWORK_ERROR', message: 'Failed to complete verification' };
   }
 };
 
@@ -327,7 +327,7 @@ export const executeCheckIn = async (verificationSessionId: string): Promise<Att
     });
     return response.data?.data !== undefined ? response.data.data : response.data;
   } catch (error: any) {
-    throw error.response?.data || { success: false, message: 'Failed to mark check-in' };
+    throw error.response?.data || { success: false, reason: 'NETWORK_ERROR', message: 'Failed to mark check-in' };
   }
 };
 
@@ -342,7 +342,7 @@ export const executeCheckOut = async (verificationSessionId: string): Promise<At
     });
     return response.data?.data !== undefined ? response.data.data : response.data;
   } catch (error: any) {
-    throw error.response?.data || { success: false, message: 'Failed to mark check-out' };
+    throw error.response?.data || { success: false, reason: 'NETWORK_ERROR', message: 'Failed to mark check-out' };
   }
 };
 
@@ -354,7 +354,7 @@ export const saveTodayTasks = async (tasks: AttendanceTask[]): Promise<{ success
     const response = await apiClient.post('/attendance/tasks', { tasks });
     return response.data?.data !== undefined ? response.data.data : response.data;
   } catch (error: any) {
-    throw error.response?.data || { success: false, message: 'Failed to save tasks' };
+    throw error.response?.data || { success: false, reason: 'NETWORK_ERROR', message: 'Failed to save tasks' };
   }
 };
 
@@ -366,7 +366,7 @@ export const getTodayTasks = async (): Promise<{ tasks: AttendanceTask[] }> => {
     const response = await apiClient.get('/attendance/tasks/today');
     return response.data?.data !== undefined ? response.data.data : response.data;
   } catch (error: any) {
-    throw error.response?.data || { success: false, message: 'Failed to fetch tasks' };
+    throw error.response?.data || { success: false, reason: 'NETWORK_ERROR', message: 'Failed to fetch tasks' };
   }
 };
 
@@ -378,6 +378,6 @@ export const markTaskComplete = async (taskId: string): Promise<{ success: boole
     const response = await apiClient.patch(`/attendance/tasks/${taskId}`, { status: 'COMPLETED' });
     return response.data?.data !== undefined ? response.data.data : response.data;
   } catch (error: any) {
-    throw error.response?.data || { success: false, message: 'Failed to mark task complete' };
+    throw error.response?.data || { success: false, reason: 'NETWORK_ERROR', message: 'Failed to mark task complete' };
   }
 };

@@ -60,7 +60,17 @@ export default function PartnerReportsScreen() {
   const insets = useSafeAreaInsets();
   const { user, userRole } = useAuth();
   const { isDark } = useTheme();
-  const C = isDark ? darkColors : lightThemeColors;
+  const baseC = isDark ? darkColors : lightThemeColors;
+  const C = useMemo(
+    () => ({
+      ...baseC,
+      primary: '#0D5CAB',
+      bg: isDark ? '#0B1220' : '#F4F7FB',
+      bgSecondary: isDark ? '#152238' : '#EFF6FF',
+      border: isDark ? '#1E3A5F' : '#DCE6F2',
+    }),
+    [baseC, isDark]
+  );
   const styles = useMemo(() => createThemedStyles(isDark, C), [isDark, C]);
 
   const [activeTab, setActiveTab] = useState<ReportTabId>('dashboard');
@@ -177,33 +187,7 @@ export default function PartnerReportsScreen() {
   const columnKeys = rowsList.length > 0 ? Object.keys(rowsList[0] || {}).slice(0, 7) : [];
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top }]}>
-      {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity
-          onPress={() => router.back()}
-          style={styles.iconBtn}
-          accessibilityLabel="Go back"
-        >
-          <Ionicons name="arrow-back" size={22} color={C.text} />
-        </TouchableOpacity>
-        <View style={styles.headerTextWrap}>
-          <Text style={styles.headerTitle} numberOfLines={1}>
-            Partner Reports
-          </Text>
-          <Text style={styles.headerSubtitle} numberOfLines={1}>
-            Applications, commission, wallet &amp; team analytics
-          </Text>
-        </View>
-        <TouchableOpacity
-          onPress={() => fetchReport(true)}
-          style={styles.iconBtn}
-          accessibilityLabel="Refresh report"
-        >
-          <Ionicons name="refresh-outline" size={20} color={C.primary} />
-        </TouchableOpacity>
-      </View>
-
+    <View style={styles.container}>
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
@@ -434,16 +418,16 @@ const createThemedStyles = (isDark: boolean, C: ThemeColors) =>
       flexDirection: 'row',
       alignItems: 'center',
       backgroundColor: C.card,
-      paddingHorizontal: spacing.md,
-      paddingVertical: 12,
+      paddingHorizontal: 12,
+      paddingVertical: 8,
       borderBottomWidth: 1,
       borderBottomColor: C.border,
-      gap: 10,
+      gap: 8,
     },
     iconBtn: {
-      width: 38,
-      height: 38,
-      borderRadius: 10,
+      width: 34,
+      height: 34,
+      borderRadius: 9,
       backgroundColor: C.bgSecondary,
       borderWidth: 1,
       borderColor: C.border,
@@ -451,10 +435,10 @@ const createThemedStyles = (isDark: boolean, C: ThemeColors) =>
       justifyContent: 'center',
     },
     headerTextWrap: { flex: 1 },
-    headerTitle: { fontSize: 17, fontWeight: '700', color: C.text },
-    headerSubtitle: { fontSize: 12, color: C.textMid, marginTop: 1 },
+    headerTitle: { fontSize: 15.5, fontWeight: '800', color: C.text },
+    headerSubtitle: { fontSize: 11, color: C.textMid, marginTop: 1 },
     scroll: { flex: 1 },
-    scrollContent: { padding: spacing.md, paddingBottom: 40, gap: 14 },
+    scrollContent: { padding: 12, paddingBottom: 28, gap: 10 },
     exportRow: {
       flexDirection: 'row',
       justifyContent: 'flex-end',
@@ -463,147 +447,147 @@ const createThemedStyles = (isDark: boolean, C: ThemeColors) =>
     exportOutlineBtn: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 6,
+      gap: 5,
       backgroundColor: C.card,
       borderWidth: 1,
       borderColor: C.primary,
-      borderRadius: 10,
-      paddingHorizontal: 13,
-      paddingVertical: 9,
+      borderRadius: 8,
+      paddingHorizontal: 11,
+      paddingVertical: 6.5,
     },
-    exportOutlineText: { fontSize: 12.5, fontWeight: '700', color: C.primary },
+    exportOutlineText: { fontSize: 11.5, fontWeight: '700', color: C.primary },
     exportPrimaryBtn: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 6,
+      gap: 5,
       backgroundColor: C.primary,
-      borderRadius: 10,
-      paddingHorizontal: 14,
-      paddingVertical: 9,
+      borderRadius: 8,
+      paddingHorizontal: 12,
+      paddingVertical: 7,
     },
-    exportPrimaryText: { fontSize: 12.5, fontWeight: '700', color: '#FFFFFF' },
+    exportPrimaryText: { fontSize: 11.5, fontWeight: '700', color: '#FFFFFF' },
     filterCard: {
       backgroundColor: C.card,
-      borderRadius: 16,
+      borderRadius: 12,
       borderWidth: 1,
       borderColor: C.border,
-      padding: 13,
-      gap: 10,
+      padding: 10,
+      gap: 8,
     },
     presetRow: { gap: 6 },
     presetBtn: {
-      paddingHorizontal: 12,
-      paddingVertical: 7,
-      borderRadius: 8,
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+      borderRadius: 7,
       backgroundColor: C.bgSecondary,
       borderWidth: 1,
       borderColor: C.border,
     },
     presetBtnActive: { backgroundColor: C.primary, borderColor: C.primary },
-    presetText: { fontSize: 12, fontWeight: '700', color: C.text },
+    presetText: { fontSize: 11, fontWeight: '700', color: C.text },
     presetTextActive: { color: '#FFFFFF' },
-    customDatesRow: { flexDirection: 'row', gap: 8 },
+    customDatesRow: { flexDirection: 'row', gap: 6 },
     input: {
       backgroundColor: C.inputBg,
       borderWidth: 1,
       borderColor: C.inputBorder,
-      borderRadius: 10,
-      paddingHorizontal: 11,
-      paddingVertical: 8,
-      fontSize: 13,
+      borderRadius: 8,
+      paddingHorizontal: 9,
+      paddingVertical: 6,
+      fontSize: 12,
       color: C.text,
     },
     searchWrap: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 8,
+      gap: 6,
       backgroundColor: C.inputBg,
       borderWidth: 1,
       borderColor: C.inputBorder,
-      borderRadius: 10,
-      paddingHorizontal: 11,
-      paddingVertical: 4,
+      borderRadius: 8,
+      paddingHorizontal: 9,
+      paddingVertical: 2,
     },
-    searchInput: { flex: 1, fontSize: 13, color: C.text, paddingVertical: 6 },
+    searchInput: { flex: 1, fontSize: 12, color: C.text, paddingVertical: 5 },
     tabsRow: {
-      gap: 4,
+      gap: 2,
       borderBottomWidth: 1,
       borderBottomColor: C.border,
-      paddingBottom: 2,
+      paddingBottom: 1,
     },
     tabBtn: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 6,
-      paddingHorizontal: 13,
-      paddingVertical: 10,
-      borderBottomWidth: 3,
+      gap: 5,
+      paddingHorizontal: 10,
+      paddingVertical: 8,
+      borderBottomWidth: 2.5,
       borderBottomColor: 'transparent',
     },
     tabBtnActive: { borderBottomColor: C.primary },
-    tabText: { fontSize: 12.5, fontWeight: '700', color: C.textLight },
+    tabText: { fontSize: 11.5, fontWeight: '700', color: C.textLight },
     tabTextActive: { color: C.primary },
     errorBanner: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 8,
+      gap: 6,
       backgroundColor: C.errorSoft,
       borderWidth: 1,
       borderColor: isDark ? 'rgba(248,113,113,0.35)' : '#FECACA',
-      borderRadius: 10,
-      padding: 12,
+      borderRadius: 8,
+      padding: 10,
     },
-    errorText: { flex: 1, fontSize: 13, color: C.error, fontWeight: '600' },
+    errorText: { flex: 1, fontSize: 12, color: C.error, fontWeight: '600' },
     loadingCard: {
       backgroundColor: C.card,
-      borderRadius: 16,
+      borderRadius: 12,
       borderWidth: 1,
       borderColor: C.border,
-      padding: 36,
+      padding: 24,
       alignItems: 'center',
-      gap: 10,
+      gap: 8,
     },
-    loadingText: { fontSize: 13, color: C.textLight },
+    loadingText: { fontSize: 12, color: C.textLight },
     kpiGrid: {
       flexDirection: 'row',
       flexWrap: 'wrap',
-      gap: 10,
+      gap: 8,
     },
     kpiCard: {
       width: '48.5%',
       flexGrow: 1,
-      minWidth: 150,
+      minWidth: 138,
       backgroundColor: C.card,
-      borderRadius: 16,
+      borderRadius: 12,
       borderWidth: 1,
       borderColor: C.border,
-      padding: 16,
+      padding: 12,
     },
     kpiLabel: {
-      fontSize: 10.5,
+      fontSize: 9.5,
       fontWeight: '800',
       color: C.textLight,
-      letterSpacing: 0.4,
+      letterSpacing: 0.3,
     },
     kpiValue: {
-      fontSize: 26,
+      fontSize: 20,
       fontWeight: '800',
       color: C.text,
-      marginTop: 6,
+      marginTop: 4,
     },
     emptyCard: {
       backgroundColor: C.card,
-      borderRadius: 16,
+      borderRadius: 12,
       borderWidth: 1,
       borderColor: C.border,
-      padding: 36,
+      padding: 26,
       alignItems: 'center',
-      gap: 8,
+      gap: 6,
     },
-    emptyText: { fontSize: 13, color: C.textLight, textAlign: 'center' },
+    emptyText: { fontSize: 12, color: C.textLight, textAlign: 'center' },
     tableCard: {
       backgroundColor: C.card,
-      borderRadius: 16,
+      borderRadius: 12,
       borderWidth: 1,
       borderColor: C.border,
       overflow: 'hidden',
@@ -613,31 +597,31 @@ const createThemedStyles = (isDark: boolean, C: ThemeColors) =>
       backgroundColor: C.bgSecondary,
       borderBottomWidth: 1,
       borderBottomColor: C.border,
-      paddingHorizontal: 12,
-      paddingVertical: 11,
+      paddingHorizontal: 10,
+      paddingVertical: 8,
     },
     thCell: {
-      width: 130,
-      fontSize: 11,
+      width: 112,
+      fontSize: 10.5,
       fontWeight: '700',
-      color: C.textLight,
-      paddingRight: 10,
+      color: C.primary,
+      paddingRight: 8,
     },
     tableDataRow: {
       flexDirection: 'row',
       backgroundColor: C.card,
       borderBottomWidth: 1,
       borderBottomColor: C.borderLight,
-      paddingHorizontal: 12,
-      paddingVertical: 11,
+      paddingHorizontal: 10,
+      paddingVertical: 8,
     },
     tableDataRowAlt: {
       backgroundColor: isDark ? C.bgTertiary : '#F8FAFC',
     },
     tdCell: {
-      width: 130,
-      fontSize: 12.5,
+      width: 112,
+      fontSize: 11.5,
       color: C.text,
-      paddingRight: 10,
+      paddingRight: 8,
     },
   });

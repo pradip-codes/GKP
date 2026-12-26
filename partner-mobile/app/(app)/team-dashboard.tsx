@@ -109,7 +109,7 @@ export default function TeamDashboardScreen() {
       {/* Quick Actions */}
       <Text style={styles.sectionTitle}>{i18n.t('team_dashboard.quick_actions','Quick Actions')} </Text>
       <View style={styles.quickActionGrid}>
-        <TouchableOpacity style={styles.actionTile} onPress={() => router.push('/add-lead')}>
+        <TouchableOpacity style={styles.actionTile} onPress={() => router.push({ pathname: '/products', params: { category: 'credit_card', company: '', type: '' } } as any)}>
           <View style={[styles.actionIconBg, { backgroundColor: '#EEF2FF' }]}>
             <Icon name="user-plus" size={20} color="#4F46E5" />
           </View>

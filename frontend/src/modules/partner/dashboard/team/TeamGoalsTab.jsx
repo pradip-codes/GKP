@@ -25,15 +25,16 @@ export default function TeamGoalsTab({ onSelectMember }) {
 
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
 
   useEffect(() => { fetchGoals(); }, []);
 
   const fetchGoals = async () => {
-    setLoading(true);
+    setLoading(true); setLoadError('');
     try {
       const res = await api.get('/team/goals');
       if (res.data?.success) setData(res.data.data);
-    } catch { /* silent */ } finally { setLoading(false); }
+    } catch (err) { setLoadError(err.response?.data?.message || 'Could not load goals.'); } finally { setLoading(false); }
   };
 
   const fmt = (v) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(v || 0);
@@ -48,6 +49,13 @@ export default function TeamGoalsTab({ onSelectMember }) {
       </div>
     );
   }
+
+  if (loadError) return (
+    <div role="alert" style={{ padding: '36px 20px', borderRadius: 18, textAlign: 'center', background: cardBg, border: `1px solid ${border}`, color: textPrimary, fontSize: 14 }}>
+      <p style={{ margin: '0 0 14px' }}>{loadError}</p>
+      <button onClick={fetchGoals} style={{ minHeight: 40, padding: '0 20px', borderRadius: 10, border: `1px solid ${accent}`, background: 'transparent', color: accent, fontWeight: 700, cursor: 'pointer' }}>Try again</button>
+    </div>
+  );
 
   if (!data) return null;
   const { goals, leaderboard, badges } = data;

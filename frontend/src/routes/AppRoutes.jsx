@@ -163,7 +163,7 @@ const SmartMessengerRedirect = () => {
   const user = useAuthStore((state) => state.user);
   const role = (user?.role || '').toUpperCase();
   if (role === 'SUPER_ADMIN' || role === 'SUB_ADMIN') return <Navigate to="/super-admin/messenger" replace />;
-  if (['PARTNER', 'TEAM_MEMBER'].includes(role)) return <Navigate to="/partner/messenger" replace />;
+  if (['PARTNER', 'TEAM_MEMBER'].includes(role)) return <Navigate to="/partner/dashboard" replace />; // partners have no messenger
   if (['EMPLOYEE', 'TELECALLER', 'TEAM_LEADER'].includes(role)) return <Navigate to="/employee/messenger" replace />;
   return <Navigate to="/admin/messenger" replace />;
 };
@@ -334,7 +334,7 @@ const AppRoutes = () => {
             <Route path="/partner/training" element={<PartnerTraining />} />
             <Route path="/partner/reports" element={<PartnerReports />} />
             <Route path="/partner/notifications" element={<PartnerNotifications />} />
-            <Route path="/partner/messenger" element={<MessengerView />} />
+            <Route path="/partner/messenger" element={<Navigate to="/partner/dashboard" replace />} /> {/* removed: old links go to the dashboard */}
             <Route path="/partner/settings" element={<SettingsPage />} />
           </Route>
         </Route>

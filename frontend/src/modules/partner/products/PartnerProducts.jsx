@@ -96,6 +96,7 @@ const getMarketingBadges = (p, isEmployee = false) => {
 export default function PartnerProducts({ 
   initialSearch = '', 
   initialBank = '', 
+  initialBankId = '', // exact bank; used until another bank is chosen in the filter
   initialCategory = '',
   initialSubCategory = '',
   // Safe optional props for specialized flows
@@ -252,7 +253,12 @@ export default function PartnerProducts({
   const [search, setSearch] = useState(() => initialSearch || searchParams.get('q') || searchParams.get('search') || "");
   const [activeCategory, setActiveCategory] = useState(() => initialCategory || searchParams.get('category') || "all");
   const [activeSubCategory, setActiveSubCategory] = useState(getSubCategoryFromParams);
-  const [activeBank, setActiveBank] = useState(() => getNormalizedBank(initialBank || searchParams.get('bank') || allDefaultBankValue));
+  const [exactBankId, setExactBankId] = useState(initialBankId);
+  const [activeBank, setActiveBankName] = useState(() => getNormalizedBank(initialBank || searchParams.get('bank') || allDefaultBankValue));
+  const setActiveBank = (bank) => {
+    setExactBankId('');
+    setActiveBankName(bank);
+  };
   const [featureFilter, setFeatureFilter] = useState("all"); // 'all', 'ltf', 'high_payout', 'high_approval'
   const [filterTab, setFilterTab] = useState("products"); // 'products' or 'banks'
   const [sortBy, setSortBy] = useState("featured");
@@ -264,9 +270,11 @@ export default function PartnerProducts({
   // Sync initialBank, initialCategory, or initialSearch props
   useEffect(() => {
     if (initialBank !== undefined && initialBank !== null) {
-      setActiveBank(getNormalizedBank(initialBank));
+      const exactBank = initialBankId && (activeBanks || []).find(b => String(b.id) === initialBankId);
+      setExactBankId(initialBankId);
+      setActiveBankName(exactBank?.name || getNormalizedBank(initialBank));
     }
-  }, [initialBank, activeBanks, allDefaultBankValue]);
+  }, [initialBank, initialBankId, activeBanks, allDefaultBankValue]);
 
   useEffect(() => {
     if (initialCategory) setActiveCategory(initialCategory);
@@ -707,13 +715,13 @@ export default function PartnerProducts({
 
   // Reset bank filter ONLY if products are loaded and no product matches selected bank (bypassed if allowEmptyFilterSelection is true)
   useEffect(() => {
-    if (!allowEmptyFilterSelection && activeBank !== allDefaultBankValue && products.length > 0) {
+    if (!allowEmptyFilterSelection && !exactBankId && activeBank !== allDefaultBankValue && products.length > 0) {
       const hasMatchingProduct = products.some(p => isProductOfBank(p, activeBank));
       if (!hasMatchingProduct) {
         setActiveBank(allDefaultBankValue);
       }
     }
-  }, [activeBank, products, allowEmptyFilterSelection, allDefaultBankValue]);
+  }, [activeBank, exactBankId, products, allowEmptyFilterSelection, allDefaultBankValue]);
 
   // Filter Logic
   const filteredProducts = (Array.isArray(products) ? products : []).filter(p => {
@@ -751,7 +759,7 @@ export default function PartnerProducts({
       matchCategory = pCat === activeCategory || pCat.includes(activeCategory);
     }
 
-    const matchBank = isProductOfBank(p, activeBank);
+    const matchBank = exactBankId ? String(p.bank_id) === exactBankId : isProductOfBank(p, activeBank);
 
     // Subcategory Filter (Home Loan, Business Loan, Personal Loan, etc.)
     const matchSubCategory = !activeSubCategory || activeSubCategory === 'all' || isProductOfSubCategory(p, activeSubCategory);

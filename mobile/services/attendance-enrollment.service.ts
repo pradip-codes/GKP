@@ -173,3 +173,22 @@ export const getMissingBiometricEnrollments = async (
     throw err.response?.data || { success: false, message: 'Failed to fetch missing enrollments' };
   }
 };
+
+/**
+ * First face photo of the signed-in employee. The server locks it: later changes need a Super Admin.
+ */
+export const enrollMyFace = async (image: LocalImageFile): Promise<any> => {
+  try {
+    const session = await apiClient.post('/attendance/enrollment/session', {});
+    const { sessionToken } = session.data?.data || session.data;
+    const formData = new FormData();
+    formData.append('session_token', sessionToken);
+    formData.append('face_image', { uri: image.uri, name: image.name, type: image.type } as any);
+    const res = await apiClient.post('/attendance/enrollment/commit', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return res.data;
+  } catch (err: any) {
+    throw err.response?.data || { success: false, message: 'Could not reach the server. Check your internet connection and try again.' };
+  }
+};

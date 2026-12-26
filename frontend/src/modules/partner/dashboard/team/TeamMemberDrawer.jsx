@@ -58,7 +58,7 @@ export default function TeamMemberDrawer({ memberId, onClose, onSelectSubMember 
   const sectionTitle = { fontSize: 11, fontWeight: 800, color: accent, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 14 };
 
   return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 50, display: 'flex', justifyContent: 'flex-end', background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(8px)' }}>
+    <div style={{ position: 'fixed', inset: 0, zIndex: 1000, display: 'flex', justifyContent: 'flex-end', background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(8px)' }}>
       <style>{`
         @keyframes slideInRight { from{opacity:0;transform:translateX(40px)} to{opacity:1;transform:translateX(0)} }
         @keyframes fadeIn { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:translateY(0)} }
@@ -90,7 +90,7 @@ export default function TeamMemberDrawer({ memberId, onClose, onSelectSubMember 
               <div style={{ fontSize: 12, color: textMuted }}>Code: {memberData?.profile?.partner_code || memberId}</div>
             </div>
           </div>
-          <button onClick={onClose}
+          <button onClick={onClose} aria-label="Close"
             style={{ padding: 8, borderRadius: 10, border: `1px solid ${border}`, background: isDark ? '#1a1a1a' : '#f1f5f9', cursor: 'pointer', color: textMuted, transition: 'all 0.2s' }}>
             <X size={16} />
           </button>

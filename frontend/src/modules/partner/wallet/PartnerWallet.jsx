@@ -4,6 +4,7 @@ import { useTheme, makeS } from '../../../contexts/ThemeContext';
 import { useAuthStore } from '../../../app/store/authStore';
 import { canExportData } from '../../../utils/subAdminUtils';
 import api from '../../../services/api';
+import WalletTransactions from './WalletTransactions';
 import {
   MdAccountBalanceWallet,
   MdHistory,
@@ -18,13 +19,12 @@ import {
   MdArrowForward,
   MdContentCopy,
   MdCheck,
-  MdHelpOutline,
   MdPieChart,
   MdAccountBalance as MdBankIcon,
   MdNotifications,
   MdMenu
 } from 'react-icons/md';
-import { FaClock, FaPercent, FaUniversity, FaShieldAlt } from 'react-icons/fa';
+import { FaClock, FaUniversity, FaShieldAlt } from 'react-icons/fa';
 import {
   AreaChart,
   Area,
@@ -66,6 +66,8 @@ export default function PartnerWallet() {
   // Ledger & Withdrawals Data States
   const [transactions, setTransactions] = useState([]);
   const [loadingTx, setLoadingTx] = useState(true);
+  const [txPage, setTxPage] = useState({ page: 1, totalPages: 1 });
+  const [txError, setTxError] = useState('');
   const [withdrawals, setWithdrawals] = useState([]);
   const [loadingWithdrawals, setLoadingWithdrawals] = useState(false);
   const [commissionSummary, setCommissionSummary] = useState([]);
@@ -105,7 +107,7 @@ export default function PartnerWallet() {
   }, []);
 
   useEffect(() => {
-    if (activeTab === 'ledger') fetchTransactions();
+    if (activeTab === 'ledger' || activeTab === 'transactions') fetchTransactions();
     if (activeTab === 'withdrawals') fetchWithdrawals();
     if (activeTab === 'breakup') fetchCommissionSummary();
   }, [activeTab]);
@@ -183,16 +185,19 @@ export default function PartnerWallet() {
     }
   };
 
-  const fetchTransactions = async () => {
+  const fetchTransactions = async (page = 1) => {
     setLoadingTx(true);
+    setTxError('');
     try {
-      const res = await api.get('/wallet/transactions');
+      const res = await api.get('/wallet/transactions', { params: { page, limit: 50 } });
       if (res.data?.success) {
         const txList = Array.isArray(res.data.data) ? res.data.data : (res.data.data?.items || []);
-        setTransactions(txList);
+        setTransactions(prev => page === 1 ? txList : [...prev, ...txList.filter(tx => !prev.some(p => p.id === tx.id))]);
+        setTxPage({ page, totalPages: res.data.pagination?.totalPages || 1 });
       }
     } catch (e) {
       console.error('Failed to fetch transactions:', e);
+      setTxError(e.response?.data?.message || 'Could not load transactions.');
     } finally {
       setLoadingTx(false);
     }
@@ -301,9 +306,6 @@ export default function PartnerWallet() {
   const pendingWithdrawalAmt = pendingWithdrawalList.reduce((acc, w) => acc + parseFloat(w?.amount || 0), 0);
   const pendingWithdrawalCount = pendingWithdrawalList.length;
 
-  const totalWdrCount = safeWithdrawals.length;
-  const approvedWdrCount = safeWithdrawals.filter(w => ['approved', 'completed', 'paid', 'processed', 'transferred', 'released'].includes(String(w?.status).toLowerCase())).length;
-  const successRate = totalWdrCount > 0 ? `${((approvedWdrCount / totalWdrCount) * 100).toFixed(1)}%` : '—';
 
   // Donut Dynamic Breakdown Data
   const totalSum = (availableBal + pendingWithdrawalAmt + settledPayouts + holdBal) || 1;
@@ -338,6 +340,12 @@ export default function PartnerWallet() {
   // Dynamic Recent Payouts List
   const displayPayouts = safeWithdrawals.filter(w => ['processed', 'transferred', 'completed', 'paid', 'released'].includes(String(w?.status).toLowerCase()))
     .slice(0, 5);
+
+  const showMoreButton = txPage.page < txPage.totalPages && (
+    <button type="button" disabled={loadingTx} onClick={() => fetchTransactions(txPage.page + 1)} style={{ display: 'block', margin: '14px auto 0', padding: '9px 20px', borderRadius: '8px', border: '1px solid #0052FF', background: 'transparent', color: '#0052FF', fontSize: '12.5px', fontWeight: 700, cursor: 'pointer', opacity: loadingTx ? 0.6 : 1 }}>
+      {loadingTx ? 'Loading...' : 'Show More'}
+    </button>
+  );
 
   const renderStatusBadge = (status) => {
     const s = String(status || '').toLowerCase().trim();
@@ -374,7 +382,7 @@ export default function PartnerWallet() {
         </div>
       </div>
 
-      {/* ── 5 Dynamic KPI Metric Cards Row (Scaled 90% & Grid Optimized: 2 per row on mobile) ── */}
+      {/* ── 4 Dynamic KPI Metric Cards Row (Scaled 90% & Grid Optimized: 2 per row on mobile) ── */}
       <div style={{ display: 'grid', gridTemplateColumns: isMobile ? 'repeat(2, 1fr)' : 'repeat(auto-fit, minmax(200px, 1fr))', gap: isMobile ? '8px' : '12px' }}>
         
         {/* Card 1: Available Balance */}
@@ -433,30 +441,17 @@ export default function PartnerWallet() {
           </div>
         </div>
 
-        {/* Card 5: Success Rate */}
-        <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '12px', padding: isMobile ? '10px 12px' : '14px 16px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', borderBottom: '3px solid #06B6D4', boxShadow: '0 2px 6px rgba(0,0,0,0.02)', gridColumn: isMobile ? 'span 2' : 'auto' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: isMobile ? '8px' : '10px' }}>
-            <div style={{ width: isMobile ? '32px' : '38px', height: isMobile ? '32px' : '38px', borderRadius: '50%', background: '#06B6D4', color: '#FFF', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: isMobile ? '13px' : '15px', flexShrink: 0 }}>
-              <FaPercent />
-            </div>
-            <div>
-              <span style={{ fontSize: isMobile ? '9px' : '10px', fontWeight: 800, color: C.textLight, textTransform: 'uppercase', letterSpacing: '0.3px', display: 'block', lineHeight: 1.1 }}>Success Rate</span>
-              <div style={{ fontSize: isMobile ? '15px' : '19px', fontWeight: 900, color: C.text, marginTop: '1px' }}>{successRate}</div>
-              {!isMobile && <span style={{ fontSize: '10px', color: C.textLight }}>Payout Success Rate</span>}
-            </div>
-          </div>
-        </div>
-
       </div>
 
       {/* ── Tab Navigation (90% Scaled) ── */}
       <div style={{ display: 'flex', gap: '8px', borderBottom: `1px solid ${C.border}`, paddingBottom: '3px', overflowX: 'auto' }}>
         {[
           { id: 'overview', label: 'Overview', icon: MdAccountBalanceWallet },
-          { id: 'ledger', label: 'Ledger & Transactions', icon: MdHistory },
-          { id: 'withdrawals', label: 'Withdrawal History', icon: MdPayments },
+          { id: 'transactions', label: 'Transactions', icon: MdHistory },
+          { id: 'ledger', label: 'Ledger', icon: MdReceipt },
+          { id: 'withdrawals', label: 'Withdrawals', icon: MdPayments },
           { id: 'bank', label: 'Bank Setup', icon: MdBankIcon },
-          { id: 'breakup', label: 'Commission Breakup', icon: MdReceipt }
+          { id: 'breakup', label: 'Commission Breakup', icon: MdPieChart }
         ].map((t) => (
           <button
             key={t.id}
@@ -753,63 +748,33 @@ export default function PartnerWallet() {
 
           </div>
 
-          {/* ── ROW 3: Quick Actions Footer Bar ── */}
-          <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '12px', padding: '12px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
-            <span style={{ fontSize: '12px', fontWeight: 800, color: C.text }}>Quick Actions</span>
-            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', width: isMobile ? '100%' : 'auto' }}>
-              {[
-                { label: 'Request Settlement', icon: MdAccountBalanceWallet, action: () => handleSendWithdrawalOTP() },
-                { label: 'Add Bank Account', icon: MdBankIcon, action: () => setActiveTab('bank') },
-                { label: 'View Ledger', icon: MdHistory, action: () => setActiveTab('ledger') },
-                { label: 'Withdrawal History', icon: MdPayments, action: () => setActiveTab('withdrawals') },
-                { label: 'Commission Breakup', icon: MdReceipt, action: () => setActiveTab('breakup') },
-                ...(canExport ? [{ label: 'Download Statement', icon: MdFileDownload, action: () => handleDownloadStatement('pdf') }] : []),
-                ...(isPartnerAccount ? [{ label: 'Help & Support', icon: MdHelpOutline, action: () => window.location.href = '/partner/support' }] : [])
-              ].map((act, i) => (
-                <button
-                  key={i}
-                  onClick={act.action}
-                  style={{
-                    flex: isMobile ? '1 1 calc(50% - 6px)' : 'none',
-                    background: C.bgSecondary,
-                    border: `1px solid ${C.border}`,
-                    borderRadius: '7px',
-                    padding: '7px 11px',
-                    fontSize: '11px',
-                    fontWeight: 700,
-                    color: C.text,
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '5px'
-                  }}
-                >
-                  <act.icon size={13} color="#0052FF" /> {act.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
         </div>
       )}
 
-      {/* ═══════════ TAB 2: LEDGER & TRANSACTIONS ═══════════ */}
+      {/* ═══════════ TRANSACTIONS ═══════════ */}
+      {activeTab === 'transactions' && (
+        <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '12px', padding: '16px' }}>
+          <WalletTransactions transactions={transactions} loading={loadingTx} error={txError} onRetry={() => fetchTransactions()} hasMore={txPage.page < txPage.totalPages} C={C} isDark={isDark} />
+          {showMoreButton}
+        </div>
+      )}
+
+      {/* ═══════════ LEDGER: every entry ═══════════ */}
       {activeTab === 'ledger' && (
         <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '12px', padding: '16px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
             <div>
-              <h3 style={{ fontSize: '14px', fontWeight: 800, color: C.text, margin: 0 }}>Ledger & Transaction Logs</h3>
+              <h3 style={{ fontSize: '14px', fontWeight: 800, color: C.text, margin: 0 }}>Ledger</h3>
               <span style={{ fontSize: '11px', color: C.textLight }}>Real-time statement of credits, debits and payouts</span>
             </div>
-            <button onClick={fetchTransactions} style={{ background: 'none', border: `1px solid ${C.border}`, padding: '5px 10px', borderRadius: '7px', fontSize: '11px', cursor: 'pointer', color: C.text, display: 'flex', alignItems: 'center', gap: '4px' }}>
+            <button onClick={() => fetchTransactions()} style={{ background: 'none', border: `1px solid ${C.border}`, padding: '5px 10px', borderRadius: '7px', fontSize: '11px', cursor: 'pointer', color: C.text, display: 'flex', alignItems: 'center', gap: '4px' }}>
               <MdRefresh size={14} /> Refresh Ledger
             </button>
           </div>
-          {loadingTx ? (
+          {loadingTx && transactions.length === 0 ? (
             <div style={{ padding: '30px', textAlign: 'center', color: C.textLight, fontSize: '12px' }}>Loading transaction logs...</div>
           ) : transactions.length === 0 ? (
-            <div style={{ padding: '30px', textAlign: 'center', color: C.textLight, fontSize: '12px' }}>No transaction logs recorded yet.</div>
+            <div style={{ padding: '30px', textAlign: 'center', color: C.textLight, fontSize: '12px' }}>{txError || 'No transaction logs recorded yet.'}</div>
           ) : (
             <div style={{ overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '11.5px' }}>
@@ -849,6 +814,7 @@ export default function PartnerWallet() {
               </table>
             </div>
           )}
+          {showMoreButton}
         </div>
       )}
 

@@ -51,7 +51,7 @@ export default function TeamDashboardTab({ data, loading, onSelectMember }) {
             50% { opacity: 0.4; }
           }
         `}</style>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(220px,1fr))', gap: 14, marginBottom: 20 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', gap: 14, marginBottom: 20 }}>
           {[...Array(8)].map((_, i) => <SkeletonCard key={i} isDark={isDark} border={border} />)}
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(300px,1fr))', gap: 14 }}>
@@ -158,20 +158,20 @@ export default function TeamDashboardTab({ data, loading, onSelectMember }) {
               animation: `countUp 0.4s ease ${i * 80}ms both`
             }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-                <span style={{ fontSize: 'clamp(8px,1.2vw,11px)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: k.color }}>{k.label}</span>
+                <span style={{ fontSize: 12, fontWeight: 700, color: k.color }}>{k.label}</span>
                 <div style={{ padding: 'clamp(4px,1vw,8px)', borderRadius: 8, background: k.color + '15', border: `1px solid ${k.color}25` }}>
                   <Icon size={14} color={k.color} />
                 </div>
               </div>
-              <div style={{ fontSize: 'clamp(14px,3vw,26px)', fontWeight: 900, color: textPrimary, marginBottom: 4 }}>{k.value}</div>
-              <div style={{ fontSize: 'clamp(8px,1.1vw,10px)', fontWeight: 700, padding: '2px 6px', borderRadius: 99, background: k.color + '15', color: k.color, border: `1px solid ${k.color}25`, display: 'inline-block' }}>{k.badge}</div>
+              <div style={{ fontSize: 'clamp(18px,3vw,26px)', fontWeight: 900, color: textPrimary, marginBottom: 4 }}>{k.value}</div>
+              <div style={{ fontSize: 11, fontWeight: 700, padding: '2px 6px', borderRadius: 99, background: k.color + '15', color: k.color, border: `1px solid ${k.color}25`, display: 'inline-block' }}>{k.badge}</div>
             </div>
           );
         })}
       </div>
 
       {/* Stat Cards */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(220px,1fr))', gap: 14, marginBottom: 20 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', gap: 14, marginBottom: 20 }}>
         {statCards.map((s, i) => {
           const Icon = s.icon;
           return (
@@ -204,7 +204,7 @@ export default function TeamDashboardTab({ data, loading, onSelectMember }) {
       </div>
 
       {/* Performers + Recent Joinings */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(280px,1fr))', gap: 16 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(280px,1fr))', gap: 16 }}>
         {/* Performers */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           {data.top_performer && (

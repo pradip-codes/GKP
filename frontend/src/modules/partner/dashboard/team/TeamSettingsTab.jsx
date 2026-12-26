@@ -3,9 +3,10 @@ import { Settings, Copy, Check, QrCode, Download, Share2, MessageSquare, Save, R
 import { useTheme } from '../../../../contexts/ThemeContext';
 import api from '../../../../services/api';
 
-function Toggle({ value, onChange, accent }) {
+function Toggle({ value, onChange, accent, label }) {
   return (
-    <div onClick={onChange} style={{
+    <button type="button" role="switch" aria-checked={value} aria-label={label} onClick={onChange} style={{
+      border: 'none', padding: 0, flexShrink: 0,
       width: 48, height: 26, borderRadius: 99, cursor: 'pointer', position: 'relative',
       background: value ? `linear-gradient(135deg,${accent},${accent}cc)` : '#374151',
       transition: 'background 0.3s', boxShadow: value ? `0 0 12px ${accent}40` : 'none'
@@ -16,7 +17,7 @@ function Toggle({ value, onChange, accent }) {
         boxShadow: '0 2px 6px rgba(0,0,0,0.3)',
         transition: 'left 0.3s cubic-bezier(0.4,0,0.2,1)'
       }} />
-    </div>
+    </button>
   );
 }
 
@@ -31,7 +32,9 @@ export default function TeamSettingsTab() {
 
   const [settings, setSettings] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState('');
   const [copied, setCopied] = useState(false);
   const [msgSuccess, setMsgSuccess] = useState(null);
   const [teamEnabled, setTeamEnabled] = useState(true);
@@ -41,7 +44,7 @@ export default function TeamSettingsTab() {
   useEffect(() => { fetchSettings(); }, []);
 
   const fetchSettings = async () => {
-    setLoading(true);
+    setLoading(true); setLoadError('');
     try {
       const res = await api.get('/team/settings');
       if (res.data?.success) {
@@ -51,15 +54,15 @@ export default function TeamSettingsTab() {
         setReferralEnabled(d.referral_enabled);
         setReferralMessage(d.referral_message || '');
       }
-    } catch { /* silent */ } finally { setLoading(false); }
+    } catch (err) { setLoadError(err.response?.data?.message || 'Could not load settings.'); } finally { setLoading(false); }
   };
 
   const handleSave = async () => {
-    setSaving(true); setMsgSuccess(null);
+    setSaving(true); setMsgSuccess(null); setSaveError('');
     try {
       const res = await api.patch('/team/settings', { team_enabled: teamEnabled, referral_enabled: referralEnabled, referral_message: referralMessage });
       if (res.data?.success) { setMsgSuccess('Settings saved successfully!'); setTimeout(() => setMsgSuccess(null), 3000); }
-    } catch { /* silent */ } finally { setSaving(false); }
+    } catch (err) { setSaveError(err.response?.data?.message || 'Could not save. Please try again.'); } finally { setSaving(false); }
   };
 
   const handleCopy = () => {
@@ -87,6 +90,13 @@ export default function TeamSettingsTab() {
     );
   }
 
+  if (loadError) return (
+    <div role="alert" style={{ padding: '36px 20px', borderRadius: 18, textAlign: 'center', background: cardBg, border: `1px solid ${border}`, color: textPrimary, fontSize: 14 }}>
+      <p style={{ margin: '0 0 14px' }}>{loadError}</p>
+      <button onClick={fetchSettings} style={{ minHeight: 40, padding: '0 20px', borderRadius: 10, border: `1px solid ${accent}`, background: 'transparent', color: accent, fontWeight: 700, cursor: 'pointer' }}>Try again</button>
+    </div>
+  );
+
   if (!settings) return null;
 
   const shareText = encodeURIComponent(`${settings.referral_message}\nRegister here: ${settings.referral_link}`);
@@ -106,7 +116,6 @@ export default function TeamSettingsTab() {
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 20 }}>
           <div>
             <h3 style={{ fontSize: 15, fontWeight: 900, color: textPrimary, margin: 0 }}>Your Referral Link & QR Code</h3>
-            <p style={{ fontSize: 12, color: textMuted, margin: '4px 0 0' }}>Share to automatically register partners into your downline</p>
           </div>
           <span style={{ fontSize: 11, padding: '4px 12px', borderRadius: 99, background: accent + '15', color: accent, border: `1px solid ${accent}25`, fontWeight: 700 }}>
             Code: {settings.referral_code}
@@ -170,23 +179,24 @@ export default function TeamSettingsTab() {
           <Settings size={16} color={accent} /> Team Preferences
         </h3>
 
+        {saveError && <div role="alert" style={{ color: '#ef4444', fontSize: 13, fontWeight: 600, marginBottom: 12 }}>{saveError}</div>}
         {msgSuccess && (
           <div style={{ padding: '10px 16px', borderRadius: 12, background: '#10b98115', border: '1px solid #10b98130', color: '#10b981', fontSize: 13, fontWeight: 600, marginBottom: 16 }}>
-            ✅ {msgSuccess}
+            {msgSuccess}
           </div>
         )}
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 0 }}>
           {[
-            { label: 'Enable Team Management', desc: 'Allow team overriding earnings and downline metrics', value: teamEnabled, onChange: () => setTeamEnabled(v => !v) },
-            { label: 'Allow Referral Registrations', desc: 'Permit new partner registrations via your referral code', value: referralEnabled, onChange: () => setReferralEnabled(v => !v) },
+            { label: 'Team building', desc: 'Let new members join under you', value: teamEnabled, onChange: () => setTeamEnabled(v => !v) },
+            { label: 'Referral link', desc: 'People who join with your link are added to your team', value: referralEnabled, onChange: () => setReferralEnabled(v => !v) },
           ].map((item, i) => (
             <div key={i} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px 0', borderBottom: `1px solid ${border}` }}>
               <div>
                 <div style={{ fontSize: 13, fontWeight: 700, color: textPrimary }}>{item.label}</div>
                 <div style={{ fontSize: 11, color: textMuted, marginTop: 2 }}>{item.desc}</div>
               </div>
-              <Toggle value={item.value} onChange={item.onChange} accent={accent} />
+              <Toggle value={item.value} onChange={item.onChange} accent={accent} label={item.label} />
             </div>
           ))}
 

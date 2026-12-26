@@ -70,15 +70,6 @@ function countWorkingDays(year, month, joiningDate = null, policy = 'MON_SAT') {
   return count;
 }
 
-function countWeekOffs(year, month) {
-  const { lastDay } = monthRange(year, month);
-  let sundays = 0;
-  for (let d = 1; d <= lastDay; d++) {
-    if (new Date(year, month - 1, d).getDay() === 0) sundays++;
-  }
-  return sundays;
-}
-
 // Maharashtra Professional Tax slabs (including February ₹300)
 function computeProfessionalTax(grossEarnings, month, cfg) {
   if (grossEarnings <= 0) return 0;
@@ -173,10 +164,13 @@ async function resolveSalaryStructure(employeeId) {
   };
 }
 
-// ── Company holidays applicable to an employee for the month ─────────────────
-// Scoped exactly like working-hours resolution: GLOBAL / ROLE / DESIGNATION / USER.
-async function getHolidayDatesForEmployee(employeeId, year, month) {
+// ── Employee context: schedule and company holidays ─────────────────────────
+// Same weekly-off schedule and holidays as the employee's attendance page.
+const DAY_KEYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+
+async function getWorkCalendar(employeeId, year, month) {
   const { start, end } = monthRange(year, month);
+  const sundayOff = (dayKey) => dayKey !== 'sunday';
   try {
     const { rows: empRows } = await query(
       `SELECT e.user_id, e.designation, u.role::text AS role
@@ -184,7 +178,13 @@ async function getHolidayDatesForEmployee(employeeId, year, month) {
       [employeeId]
     );
     const emp = empRows[0];
-    if (!emp) return new Set();
+    if (!emp) return { isWorkday: sundayOff, holidays: new Set() };
+
+    const { resolvePolicyForUser } = require('../auth/workingHours.service');
+    const policy = await resolvePolicyForUser({ id: emp.user_id, role: emp.role || 'EMPLOYEE', designation: emp.designation || '' }, 'MONDAY');
+    const schedule = policy?.scheduleConfig || {};
+    const isWorkday = (dayKey) => (schedule[dayKey] ? schedule[dayKey].is_working !== false : sundayOff(dayKey));
+
     const { rows } = await query(
       `SELECT holiday_date::text AS d FROM admin_working_hour_holidays
        WHERE is_active = TRUE AND holiday_date BETWEEN $1::date AND $2::date
@@ -195,108 +195,116 @@ async function getHolidayDatesForEmployee(employeeId, year, month) {
            OR (scope_type = 'ROLE' AND $5 = ANY(roles))
          )`,
       [start, end, emp.user_id || null, emp.designation || '', emp.role || '']
-    );
-    return new Set(rows.map((r) => String(r.d).slice(0, 10)));
+    ).catch((e) => {
+      if (e.code !== '42P01' && e.code !== '42703') logger.warn(`[PAYROLL] holiday lookup failed for employee ${employeeId}: ${e.message}`);
+      return { rows: [] };
+    });
+    return { isWorkday, holidays: new Set(rows.map((r) => String(r.d).slice(0, 10))) };
   } catch (e) {
-    if (e.code === '42P01' || e.code === '42703') return new Set();
-    logger.warn(`[PAYROLL] holiday lookup failed for employee ${employeeId}: ${e.message}`);
-    return new Set();
+    logger.warn(`[PAYROLL] work calendar lookup failed for employee ${employeeId}: ${e.message}`);
+    return { isWorkday: sundayOff, holidays: new Set() };
   }
 }
 
+// 'YYYY-MM-DD' of a DATE column (pg returns local midnight) or a date string
+function dateKey(value) {
+  if (!value) return null;
+  if (typeof value === 'string') return /^\d{4}-\d{2}-\d{2}/.test(value) ? value.slice(0, 10) : null;
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return null;
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+const todayIst = () => new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit'
+}).format(new Date());
+
+// Part of a day's salary each attendance status earns.
+// An evening shift is stored as PART_TIME and counts as present, like in every attendance report.
+const DAY_CREDIT = { PRESENT: 1, LATE: 1, FULL_TIME: 1, PART_TIME: 1, HOLIDAY: 1, LEAVE: 1, HALF_DAY: 0.5, ABSENT: 0 };
+
 // ── Attendance summary for the month ──────────────────────────────────────────
-async function getAttendanceSummary(employeeId, year, month, joiningDate = null, workingDaysType = 'MON_SAT') {
-  const { start, end } = monthRange(year, month);
+// Goes through the month day by day. Company holidays and weekly offs are paid and are not working days.
+// estimate: today and later days are not counted as unpaid yet (what the employee sees during the month).
+// Otherwise they are, so a payroll approved before the month ends never pays for days not worked.
+async function getAttendanceSummary(employeeId, year, month, joiningDate = null, workingDaysType = 'MON_SAT', { estimate = false } = {}) {
+  const { start, end, lastDay } = monthRange(year, month);
   const { rows } = await query(
-    `SELECT status, COUNT(*)::int AS cnt
+    `SELECT attendance_date::text AS d, status
      FROM employee_attendance
-     WHERE employee_id = $1 AND attendance_date BETWEEN $2::date AND $3::date
-     GROUP BY status`,
+     WHERE employee_id = $1 AND attendance_date BETWEEN $2::date AND $3::date`,
     [employeeId, start, end]
   ).catch((e) => {
     if (e.code === '42P01') return { rows: [] };
     throw e;
   });
-  const summary = { PRESENT: 0, LATE: 0, HALF_DAY: 0, LEAVE: 0, ABSENT: 0, HOLIDAY: 0 };
-  rows.forEach((r) => { summary[r.status] = (summary[r.status] || 0) + r.cnt; });
-  const hasAttendanceData = rows.length > 0;
+  const raw = { PRESENT: 0, LATE: 0, HALF_DAY: 0, LEAVE: 0, ABSENT: 0, HOLIDAY: 0 };
+  const statusOn = new Map();
+  rows.forEach((r) => {
+    const status = String(r.status || 'PRESENT').toUpperCase();
+    raw[status] = (raw[status] || 0) + 1;
+    statusOn.set(String(r.d).slice(0, 10), status);
+  });
 
-  // Company holidays reduce working days (they are paid, never LOP).
-  const holidayDates = await getHolidayDatesForEmployee(employeeId, year, month);
-  let workingDays = countWorkingDays(year, month, joiningDate, workingDaysType);
-  if (holidayDates.size > 0) {
-    const joinDt = joiningDate ? new Date(joiningDate) : null;
-    const joinMid = joinDt && !Number.isNaN(joinDt.getTime())
-      ? new Date(joinDt.getFullYear(), joinDt.getMonth(), joinDt.getDate())
-      : null;
-    let holidayWorkingDays = 0;
-    for (const dstr of holidayDates) {
-      const dt = new Date(`${dstr}T00:00:00`);
-      if (Number.isNaN(dt.getTime())) continue;
-      if (joinMid && dt < joinMid) continue;
-      if (workingDaysType === 'CALENDAR' || workingDaysType === 'FIXED_30' || dt.getDay() !== 0) {
-        holidayWorkingDays++;
-      }
-    }
-    workingDays = Math.max(0, workingDays - holidayWorkingDays);
-  }
-  const presentDays = summary.PRESENT + summary.LATE + summary.HALF_DAY * 0.5;
-  const leaveDays = summary.LEAVE;
-  // Marked HOLIDAY rows already excluded via calendar holidays when present;
-  // credit only marked holidays beyond the calendar count (ad-hoc holidays).
-  const holidayCredit = holidayDates.size > 0
-    ? Math.max(0, (summary.HOLIDAY || 0) - holidayDates.size)
-    : (summary.HOLIDAY || 0);
-  const paidDays = presentDays + leaveDays + holidayCredit;
+  const { isWorkday, holidays } = await getWorkCalendar(employeeId, year, month);
+  const joined = dateKey(joiningDate);
+  const today = todayIst();
 
-  // Elapsed past working days (< today IST) so zero-attendance past months deduct accurately
-  const todayIstStr = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit'
-  }).format(new Date());
-  const [curY, curM, curD] = todayIstStr.split('-').map(Number);
-  const ymVal = year * 12 + month;
-  const curYmVal = curY * 12 + curM;
-  let elapsedWorkingDays = 0;
-  if (ymVal < curYmVal) {
-    elapsedWorkingDays = workingDays;
-  } else if (ymVal === curYmVal) {
-    const joinMid = joiningDate ? new Date(joiningDate) : null;
-    const joinValid = joinMid && !Number.isNaN(joinMid.getTime())
-      ? new Date(joinMid.getFullYear(), joinMid.getMonth(), joinMid.getDate()) : null;
-    const { lastDay } = monthRange(year, month);
-    for (let d = 1; d < Math.min(curD, lastDay + 1); d++) {
-      const dt = new Date(year, month - 1, d);
-      if (joinValid && dt < joinValid) continue;
-      const iso = `${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-      if (holidayDates.has(iso)) continue;
-      if (workingDaysType === 'CALENDAR' || workingDaysType === 'FIXED_30' || dt.getDay() !== 0) {
-        elapsedWorkingDays++;
-      }
+  let workingDays = 0; // since joining
+  let preJoiningDays = 0;
+  let presentDays = 0;
+  let leaveDays = 0;
+  let halfDays = 0;
+  let absentDays = 0;
+  let remainingDays = 0;
+  let unpaid = 0;
+  let extraWorked = 0; // worked on a weekly off or holiday: makes up for an unpaid day
+  let weekOffDays = 0;
+
+  for (let d = 1; d <= lastDay; d++) {
+    const iso = `${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    const status = statusOn.get(iso);
+    const credit = status ? (DAY_CREDIT[status] ?? 0) : 0;
+    const worked = credit > 0 && status !== 'LEAVE' && status !== 'HOLIDAY';
+    if (worked) presentDays += credit;
+
+    const weeklyOff = !isWorkday(DAY_KEYS[new Date(Date.UTC(year, month - 1, d)).getUTCDay()]);
+    if (weeklyOff) weekOffDays++;
+    if (weeklyOff || holidays.has(iso)) {
+      if (worked) extraWorked += credit;
+      continue;
     }
-    elapsedWorkingDays = Math.min(workingDays, elapsedWorkingDays);
+    if (joined && iso < joined && !worked) { preJoiningDays++; continue; }
+
+    workingDays++;
+    if (status === 'LEAVE') leaveDays++;
+    if (status === 'HALF_DAY') halfDays++;
+    if (estimate && iso >= today && credit === 0) { remainingDays++; continue; }
+    if (credit === 0) absentDays++;
+    unpaid += 1 - credit;
   }
 
-  const lopDays = hasAttendanceData
-    ? Math.max(0, workingDays - paidDays)
-    : elapsedWorkingDays;
-  const markedTotalDays = summary.PRESENT + summary.LATE + summary.HALF_DAY + summary.LEAVE + summary.ABSENT + (summary.HOLIDAY || 0);
-  const unmarkedAbsentDays = hasAttendanceData
-    ? Math.max(0, workingDays - markedTotalDays)
-    : elapsedWorkingDays;
-
+  const lopDays = Math.max(0, unpaid - extraWorked);
+  const monthWorkingDays = workingDays + preJoiningDays;
   return {
     workingDays,
+    monthWorkingDays,
+    preJoiningDays,
+    // A day's salary is the monthly salary divided by this
+    salaryDays: workingDaysType === 'FIXED_30' ? 30 : (workingDaysType === 'CALENDAR' ? lastDay : monthWorkingDays),
     presentDays,
     leaveDays,
     lopDays,
-    lateCount: summary.LATE,
-    halfDays: summary.HALF_DAY,
-    absentDays: summary.ABSENT + unmarkedAbsentDays,
-    holidays: holidayDates.size || summary.HOLIDAY || 0,
-    weekOffDays: countWeekOffs(year, month),
+    lateCount: raw.LATE,
+    halfDays,
+    absentDays,
+    remainingDays,
+    monthEnded: end < today,
+    holidays: holidays.size || raw.HOLIDAY || 0,
+    weekOffDays,
     payableDays: Math.max(0, workingDays - lopDays),
-    hasAttendanceData,
-    raw: summary
+    hasAttendanceData: rows.length > 0,
+    raw
   };
 }
 
@@ -399,7 +407,7 @@ async function computePayroll(employeeId, year, month, opts = {}) {
     || findCompany(empRows[0]?.company_name)
     || companyForDesignation(empRows[0]?.designation);
   const statutoryCompany = company.statutoryApplicable !== false;
-  const attendance = await getAttendanceSummary(employeeId, year, month, empRows[0]?.joining_date || null, cfg.workingDaysType);
+  const attendance = await getAttendanceSummary(employeeId, year, month, empRows[0]?.joining_date || null, cfg.workingDaysType, { estimate: opts.estimate === true });
   const incentive = await getMonthIncentive(employeeId, year, month);
   const overtime = await getMonthOvertime(employeeId, year, month);
   const adjustments = await getMonthAdjustments(employeeId, year, month);
@@ -430,8 +438,16 @@ async function computePayroll(employeeId, year, month, opts = {}) {
   const grossEarnings = round2(fixedEarnings + incentives + overtimeAmount + bonusAmount + otherEarningsAmount);
   const statutoryApplies = statutoryCompany && grossEarnings >= cfg.minSalary;
 
+  // A day's salary is the monthly salary over the whole month's working days, so somebody who
+  // joined mid-month is paid from the joining date only.
+  const perDaySalary = attendance.salaryDays > 0 ? fixedEarnings / attendance.salaryDays : 0;
+  const preJoiningAmount = attendance.workingDays > 0
+    ? Math.min(fixedEarnings, round2(perDaySalary * attendance.preJoiningDays))
+    : (attendance.preJoiningDays > 0 ? fixedEarnings : 0);
+  const employedShare = fixedEarnings > 0 ? 1 - preJoiningAmount / fixedEarnings : 1;
+
   // Employee PF: 12% of (Basic + DA) capped at ₹15,000 wage ceiling
-  const pfBase = Math.min(basic + da, cfg.pfCeiling);
+  const pfBase = Math.min((basic + da) * employedShare, cfg.pfCeiling);
   const employeePF = statutoryApplies ? round2(pfBase * cfg.pfRate) : 0;
 
   // Employer PF split: EPF 3.67% + EPS 8.33% (never deducted from take-home)
@@ -439,8 +455,7 @@ async function computePayroll(employeeId, year, month, opts = {}) {
   const employerEPS = statutoryApplies ? round2(pfBase * cfg.epsEmployerRate) : 0;
 
   // LOP: proportional per-day fixed salary × unpaid days (split cleanly into Absent/Unpaid & Half-Day)
-  const perDaySalary = attendance.workingDays > 0 ? fixedEarnings / attendance.workingDays : 0;
-  const halfDayLopDays = round2((attendance.halfDays || 0) * 0.5);
+  const halfDayLopDays = round2(Math.min((attendance.halfDays || 0) * 0.5, attendance.lopDays));
   const absentLopDays = round2(Math.max(0, attendance.lopDays - halfDayLopDays));
   const halfDayDeduction = round2(perDaySalary * halfDayLopDays);
   const absentDeduction = round2(perDaySalary * absentLopDays);
@@ -451,13 +466,13 @@ async function computePayroll(employeeId, year, month, opts = {}) {
   // (no ₹16,000 minimum floor; annual_ctc is never re-divided here).
   const fixedBaseForEsi = structure.offeredSalary > 0 ? structure.offeredSalary : 0;
   // Overtime is excluded from ESI wages (statutory definition).
-  const esiWageBase = Math.max(0, round2(grossEarnings - lopAmount - overtimeAmount));
+  const esiWageBase = Math.max(0, round2(grossEarnings - preJoiningAmount - lopAmount - overtimeAmount));
   const esiEligible = statutoryCompany && fixedBaseForEsi > 0 && fixedBaseForEsi <= cfg.esiCeiling && esiWageBase > 0;
   const employeeESI = esiEligible ? round2(esiWageBase * cfg.esiEmployeeRate) : 0;
   const employerESI = esiEligible ? round2(esiWageBase * cfg.esiEmployerRate) : 0;
 
   // Professional tax (Maharashtra slabs including February ₹300) — statutory companies only
-  const professionalTax = statutoryCompany ? computeProfessionalTax(grossEarnings, month, cfg) : 0;
+  const professionalTax = statutoryCompany ? computeProfessionalTax(round2(grossEarnings - preJoiningAmount), month, cfg) : 0;
 
   // Late fine: ₹50 per qualifying late mark, excluding marks already deducted from wallet
   const payrollLateCount = Math.max(0, attendance.lateCount - (walletLate.count || 0));
@@ -489,6 +504,7 @@ async function computePayroll(employeeId, year, month, opts = {}) {
     { label: 'Employee Provident Fund (PF)', amount: employeePF, note: statutoryApplies ? '12% of Basic+DA (ceiling ₹15,000)' : 'Below statutory threshold' },
     { label: 'Employee ESI', amount: employeeESI, note: esiEligible ? '0.75% of earned gross wages' : (fixedBaseForEsi > cfg.esiCeiling ? 'Above ESI wage ceiling' : 'Not applicable') },
     ...(professionalTax > 0 ? [{ label: 'Professional Tax', amount: professionalTax, note: month === 2 && cfg.ptPolicy === 'MAHARASHTRA' ? 'Maharashtra PT (Feb slab)' : 'Maharashtra PT' }] : []),
+    ...(preJoiningAmount > 0 ? [{ label: `Days Before Joining (${attendance.preJoiningDays} day${attendance.preJoiningDays > 1 ? 's' : ''})`, amount: preJoiningAmount }] : []),
     ...(absentLopDays > 0 ? [{ label: `Absent / Unpaid Leave (${absentLopDays} day${absentLopDays > 1 ? 's' : ''})`, amount: absentDeduction }] : []),
     ...(halfDayLopDays > 0 ? [{ label: `Half-Day Deduction (${attendance.halfDays} half day${attendance.halfDays > 1 ? 's' : ''})`, amount: halfDayDeduction }] : []),
     ...(payrollLateCount > 0 ? [{ label: `Late Arrival Fine (${payrollLateCount} mark${payrollLateCount > 1 ? 's' : ''})`, amount: lateFine }] : []),
@@ -511,6 +527,9 @@ async function computePayroll(employeeId, year, month, opts = {}) {
   if (!attendance.hasAttendanceData) {
     warnings.push('Zero attendance records found for this month — verify attendance before approving.');
   }
+  if (!attendance.monthEnded && !opts.estimate) {
+    warnings.push('The month is not over: the remaining days count as unpaid. Calculate again after the month ends.');
+  }
   if (netPay < 0) {
     warnings.push(`Deductions exceed gross earnings by ₹${Math.abs(netPay).toFixed(2)} — net pay floored at ₹0; recover the excess next month.`);
     netPay = 0;
@@ -525,6 +544,8 @@ async function computePayroll(employeeId, year, month, opts = {}) {
     walletLatePenaltyCount: walletLate.count || 0,
     halfDays: attendance.halfDays,
     absentDays: attendance.absentDays,
+    preJoiningDays: attendance.preJoiningDays,
+    remainingDays: attendance.remainingDays,
     holidays: attendance.holidays,
     weekOffDays: attendance.weekOffDays,
     payableDays: round2(attendance.payableDays),
@@ -695,9 +716,10 @@ async function generateMonthlyPayroll(year, month, employeeIds = null, generated
   return results;
 }
 
-// Employee-facing: latest approved/paid record or live computation
+// Employee-facing: latest approved/paid record or live computation.
+// The live one is an estimate: days still to come are not unpaid leave.
 async function getEmployeeMonthView(employeeId, year, month) {
-  const comp = await computePayroll(employeeId, year, month);
+  const comp = { ...await computePayroll(employeeId, year, month, { estimate: true }), isEstimate: true };
   const { rows } = await query(
     `SELECT * FROM payroll_records WHERE employee_id = $1 AND year = $2 AND month = $3`,
     [employeeId, year, month]
@@ -714,6 +736,9 @@ async function getEmployeeMonthView(employeeId, year, month) {
   if (record && ['APPROVED', 'PAID'].includes(String(record.status || '').toUpperCase())) {
     computed = {
       ...comp,
+      isEstimate: false,
+      remainingDays: 0,
+      halfDays: record.attendance_summary?.halfDays ?? comp.halfDays,
       earnings: record.earnings || comp.earnings,
       deductions: record.deductions || comp.deductions,
       employerContributions: record.employer_contributions || comp.employerContributions,

@@ -125,7 +125,7 @@ export default function HomeMobileBottomNav() {
           </span>
         </div>
 
-        {/* 3. CENTER ELEVATED CIRCLE BUTTON: Apply / Credit Cards */}
+        {/* 3. CENTER ELEVATED CIRCLE BUTTON: Add Lead */}
         <div
           onClick={() => navigate('/credit-cards')}
           style={{
@@ -142,18 +142,18 @@ export default function HomeMobileBottomNav() {
               width: '50px',
               height: '50px',
               borderRadius: '50%',
-              background: 'linear-gradient(135deg, #2563EB, #1D4ED8)',
+              background: 'linear-gradient(135deg, #008A60, #006644)',
               border: `3px solid ${isDark ? '#1E293B' : '#FFFFFF'}`,
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              boxShadow: '0 6px 18px rgba(37,99,235,0.45)'
+              boxShadow: '0 6px 18px rgba(0,138,96,0.45)'
             }}
           >
             <HiOutlinePlus size={24} color="#FFFFFF" />
           </div>
           <span style={{ fontSize: '11px', fontWeight: 700, marginTop: '2px', color: isDark ? '#F8FAFC' : '#1E293B' }}>
-            Apply
+            Add Lead
           </span>
         </div>
 

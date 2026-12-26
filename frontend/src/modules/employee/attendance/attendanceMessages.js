@@ -7,6 +7,8 @@ const UNAVAILABLE = { title: 'Service Unavailable', message: 'The verification s
 const EXPIRED = { title: 'Session Timed Out', message: 'Verification took too long and expired.', tip: 'Tap Try Again to start a fresh scan.' };
 const PROFILE_INCOMPLETE = { title: 'Profile Not Complete', message: 'Your face reference or KYC is not completed yet.', tip: 'Complete your KYC/face enrollment first, then mark your attendance.' };
 const GENERAL = { title: 'Attendance Not Marked', message: 'Verification could not be completed.', tip: 'Check your internet connection, camera, and location, then try again.' };
+const ALREADY_MARKED = { title: 'Already Marked', message: 'Your attendance is already marked for today.', tip: 'No further check-in is needed today.' };
+const CHECK_IN_REQUIRED = { title: 'Check-In Required', message: 'You have not checked in today yet.', tip: 'Please complete Check-In before trying to Check-Out.' };
 
 const FAILURES = {
   OUTSIDE_BUILDING: OUTSIDE,
@@ -31,21 +33,55 @@ const FAILURES = {
   LIVENESS_EXPIRED: EXPIRED,
   BIOMETRIC_REFERENCE_NOT_FOUND: PROFILE_INCOMPLETE,
   BIOMETRIC_ENROLLMENT_REQUIRED: PROFILE_INCOMPLETE,
+  SCAN_TIMEOUT: { title: 'Scan Timed Out', message: 'Your face did not fill the oval in time.', tip: 'Hold the camera at eye level and move closer until your face fills the oval.' },
+  FACE_TOO_CLOSE: { title: 'Too Close to the Camera', message: 'Your face was too close when the scan started.', tip: 'Start at arm\'s length, then move closer when asked.' },
+  PHONE_SIDEWAYS: { title: 'Hold the Phone Upright', message: 'The scan does not work while the phone is sideways.', tip: 'Turn the phone upright and try again.' },
+  SESSION_ALREADY_CONSUMED: EXPIRED,
+  SESSION_NOT_FOUND: EXPIRED,
+  VERIFICATION_SESSION_ALREADY_USED: EXPIRED,
+  LIVENESS_PROCESSING: UNAVAILABLE,
   TOO_MANY_ATTEMPTS: { title: 'Too Many Attempts', message: 'Too many failed verification attempts in a short time.', tip: 'Please wait 15 minutes before trying again.' },
   LIVENESS_PROVIDER_NOT_CONFIGURED: UNAVAILABLE,
   LIVENESS_PROVIDER_ERROR: UNAVAILABLE,
   AWS_LIVENESS_ERROR: UNAVAILABLE,
   FACE_ENGINE_ERROR: UNAVAILABLE,
   NETWORK_ERROR: { title: 'Network Error', message: 'Could not reach the server to verify attendance.', tip: 'Check your mobile data or Wi-Fi connection and tap Try Again.' },
-  ALREADY_MARKED: { title: 'Already Marked', message: 'Your attendance is already marked for today.', tip: 'No further check-in is needed today.' },
-  CHECK_IN_REQUIRED: { title: 'Check-In Required', message: 'You have not checked in today yet.', tip: 'Please complete Check-In before trying to Check-Out.' },
+  ATTENDANCE_ALREADY_CHECKED_IN: ALREADY_MARKED,
+  ALREADY_MARKED,
+  ATTENDANCE_NOT_STARTED: CHECK_IN_REQUIRED,
+  CHECK_IN_REQUIRED,
+};
+
+/** True when the employee must add a face photo before attendance can work. */
+export const needsFacePhoto = (code) => FAILURES[code] === PROFILE_INCOMPLETE;
+
+// Error states of the AWS face scan -> our codes
+const SCAN_ERRORS = {
+  TIMEOUT: 'SCAN_TIMEOUT',
+  FACE_DISTANCE_ERROR: 'FACE_TOO_CLOSE',
+  MULTIPLE_FACES_ERROR: 'MULTIPLE_FACES',
+  MOBILE_LANDSCAPE_ERROR: 'PHONE_SIDEWAYS',
+  CAMERA_ACCESS_ERROR: 'PERMISSION_DENIED',
+  CAMERA_FRAMERATE_ERROR: 'CAMERA_NOT_FOUND',
+  DEFAULT_CAMERA_NOT_FOUND_ERROR: 'CAMERA_NOT_FOUND',
+  CONNECTION_TIMEOUT: 'NETWORK_ERROR',
+  SERVER_ERROR: 'LIVENESS_PROVIDER_ERROR',
+};
+
+export const scanErrorCode = (state, message = '') => {
+  if (SCAN_ERRORS[state]) return SCAN_ERRORS[state];
+  if (/notfound|no camera|not available in this view/i.test(message)) return 'CAMERA_NOT_FOUND';
+  if (/camera|permission|notallowed/i.test(message)) return 'PERMISSION_DENIED';
+  if (/failed to load|failed to fetch|network|import/i.test(message)) return 'NETWORK_ERROR';
+  return 'LIVENESS_FAILED';
 };
 
 const INTERNAL_ERROR_RE = /sql|postgres|syntax|stack|exception|econn|axios|undefined|null|internal server|token|secret|aws|arn:|status code/i;
 
 export const sanitizeFailureReason = (raw) => {
   const txt = String(raw || '').trim();
-  if (!txt || txt.length > 160 || INTERNAL_ERROR_RE.test(txt)) return '';
+  // Bare codes such as LOW_ACCURACY are for us, not for the employee
+  if (!txt || txt.length > 160 || /^[A-Z_]+$/.test(txt) || INTERNAL_ERROR_RE.test(txt)) return '';
   return txt;
 };
 
