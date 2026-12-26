@@ -26,10 +26,10 @@ export const LIGHT = {
   text:        "#101828",   // Main heading text
   textMid:     "#475569",   // Secondary text
   textLight:   "#64748B",   // Muted text
-  primary:     "#008A60",   // Primary brand green
-  primaryDark: "#007F5B",   // Hover green
-  primaryLight: "#009B70",  // Light green variant
-  primaryButton: "#009B70", // Button green
+  primary:     "#007552",   // Primary brand green (WCAG AA contrast >= 4.5:1 on white)
+  primaryDark: "#005E42",   // Hover green
+  primaryLight: "#008A60",  // Light green variant
+  primaryButton: "#007552", // Button green
   accent:      "#8DC22F",   // Parrot green accent
   accentDark:  "#7BC32E",   // Darker green
   accentLight: "#DDF8EA",   // Light green background
@@ -54,8 +54,8 @@ export const LIGHT = {
   borderLight: "#F1F5F9",
   inputBg:     "#FFFFFF",
   inputBorder: "#CBD5E1",
-  teal:        "#008A60",
-  tealDim:     "#007F5B",
+  teal:        "#007552",
+  tealDim:     "#005E42",
   navy:        "#063F38",
   navyMid:     "#087F6B",   // Active nav background
   tealGlow:    "rgba(0, 138, 96, 0.15)",
@@ -387,7 +387,6 @@ export function ThemeToggle({ style = {}, onChange }) {
           ? "0 2px 4px rgba(0,0,0,0.1)"
           : "0 2px 4px rgba(0,0,0,0.3)",
         transition: "transform 0.3s ease",
-        transform: isLight ? "translateX(0)" : "translateX(40px)",
       }}>
         {isLight ? (
           <Sun size={14} color="#008A60" />

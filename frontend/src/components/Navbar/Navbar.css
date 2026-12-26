@@ -14,8 +14,8 @@
 }
 
 .logo {
-  width: 44px;
-  height: 44px;
+  width: 52px;
+  height: 52px;
   object-fit: contain;
 }
 
@@ -204,45 +204,51 @@ body.no-scroll {
   overflow: hidden;
 }
 
-/* Premium Auth Buttons in Navbar — icon-only circular buttons, animated */
+/* Auth Buttons in Navbar — clear labeled pill buttons */
 .nav-auth-btn {
   border: none;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 6px;
   position: relative;
-  width: 40px;
-  height: 40px;
-  padding: 0;
-  border-radius: 50%;
-  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  height: 38px;
+  padding: 0 14px !important;
+  margin: 0 !important;
+  border-radius: 10px;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  white-space: nowrap;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   box-sizing: border-box;
   overflow: hidden;
   flex: 0 0 auto;
 }
 
-/* Login — ghost circle with border that fills on hover */
+.nav-auth-btn::after {
+  display: none !important;
+}
+
+/* Login — bordered pill with high-contrast text */
 .nav-login-btn {
   background: transparent;
-  color: inherit;
-  border: 1.5px solid rgba(128, 128, 128, 0.35);
+  color: #101828;
+  border: 1.5px solid #CBD5E1 !important;
 }
 
 .nav-login-btn:hover {
-  border-color: #059669;
-  color: #059669;
-  background: rgba(13, 110, 253, 0.08);
-  transform: translateY(-2px);
-  box-shadow: 0 6px 16px rgba(13, 110, 253, 0.22);
+  border-color: #007552 !important;
+  color: #007552 !important;
+  background: #E8F7EF !important;
 }
 
-/* Register — gradient circle with subtle shine sweep */
+/* Register — brand green pill */
 .nav-register-btn {
-  background: linear-gradient(135deg, #059669 0%, #047857 100%);
-  color: #ffffff;
+  background: linear-gradient(135deg, #007552 0%, #005E42 100%) !important;
+  color: #ffffff !important;
   border: none;
-  box-shadow: 0 4px 14px rgba(5, 150, 105, 0.35);
+  box-shadow: 0 4px 12px rgba(0, 117, 82, 0.28);
 }
 
 .nav-register-btn::before {

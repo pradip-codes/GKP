@@ -119,6 +119,7 @@ const uploadToS3 = async (buffer, originalName, folder = 'kyc') => {
     Key: key,
     Body: buffer,
     ContentType: MIME_MAP[ext] || 'video/mp4',
+    CacheControl: 'public, max-age=31536000, immutable',
     ServerSideEncryption: 'AES256',
     Metadata: {
       'original-filename': sanitizedOriginalName

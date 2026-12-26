@@ -132,16 +132,6 @@
   }
   </script>
   
-  <script>
-    const origWarn = console.warn;
-    console.warn = function(...args) {
-      if (args[0] && typeof args[0] === 'string' && args[0].includes('cdn.tailwindcss.com should not be used in production')) {
-        return;
-      }
-      origWarn.apply(console, args);
-    };
-  </script>
-  
   <!-- Prevent flash of wrong theme -->
   <script>
     (function() {
@@ -160,7 +150,6 @@
     })();
   </script>
   
-  <script src="https://cdn.tailwindcss.com"></script>
 </head>
 
 <body>

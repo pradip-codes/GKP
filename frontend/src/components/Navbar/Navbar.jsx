@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { FaSearch, FaSignInAlt, FaUserPlus } from 'react-icons/fa';
 import './Navbar.css';
 import logo from '../../assets/logos/logo.webp';
-import { useTheme, ThemeToggle } from '../../contexts/ThemeContext';
+import { useTheme } from '../../contexts/ThemeContext';
 import { useSearchStore } from '../../app/store/searchStore';
 import LanguageSwitcher from '../LanguageSwitcher/LanguageSwitcher';
 import { getApiV1Url } from '../../config/api';
@@ -175,9 +175,9 @@ const Navbar = () => {
             <span></span>
             <span></span>
           </button>
-          <div onClick={() => navigate('/')} style={{ display: "flex", alignItems: "center", gap: "12px", cursor: "pointer" }}>
-            <img src={logo} alt="GharKaPaisa Logo" className="logo" width="44" height="44" loading="eager" decoding="async" />
-            <h1 style={{ color: C.text, margin: 0, fontSize: "22px", fontWeight: "bold" }}>GharKaPaisa</h1>
+          <div onClick={() => navigate('/')} style={{ display: "flex", alignItems: "center", gap: "10px", cursor: "pointer" }}>
+            <img src={logo} alt="GharKaPaisa Logo" className="logo" width="52" height="52" loading="eager" decoding="async" />
+            <h1 style={{ color: C.text, margin: 0, fontSize: "23px", fontWeight: "bold", letterSpacing: "-0.3px" }}>GharKaPaisa</h1>
           </div>
         </div>
 
@@ -255,29 +255,25 @@ const Navbar = () => {
                 id="nav-login-button"
                 onClick={() => navigate('/login')}
                 className="nav-auth-btn nav-login-btn"
-                onMouseEnter={(e) => e.currentTarget.style.background = C.bgSecondary}
-                onMouseLeave={(e) => e.currentTarget.style.background = "transparent"}
-                data-tooltip={t('nav.login', 'Login')}
+                style={{ color: C.text, borderColor: C.border }}
                 aria-label={t('nav.login', 'Login')}
-                title={t('nav.login', 'Login')}
               >
-                <FaSignInAlt className="nav-btn-icon" />
+                <FaSignInAlt className="nav-btn-icon" aria-hidden="true" />
+                <span>{t('nav.login', 'Login')}</span>
               </button>
               <button 
                 id="nav-register-button"
                 onClick={() => navigate('/register')}
                 className="nav-auth-btn nav-register-btn"
-                data-tooltip={t('nav.register', 'Register')}
                 aria-label={t('nav.register', 'Register')}
-                title={t('nav.register', 'Register')}
               >
-                <FaUserPlus className="nav-btn-icon" />
+                <FaUserPlus className="nav-btn-icon" aria-hidden="true" />
+                <span>{t('nav.register', 'Register')}</span>
               </button>
             </>
           )}
           <div className="desktop-widgets" style={{ display: "flex", alignItems: "center", gap: "10px" }}>
             <LanguageSwitcher />
-            <ThemeToggle />
           </div>
         </div>
       </nav>

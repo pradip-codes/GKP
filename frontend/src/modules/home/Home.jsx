@@ -2789,23 +2789,25 @@ export default function Home({ onNavigate }) {
                     padding: "4px",
                     flexShrink: 0
                   }}>
-                    <span style={{
-                      position: "absolute",
-                      top: "4px",
-                      left: "4px",
-                      background: "linear-gradient(135deg, #EF4444 0%, #DC2626 100%)",
-                      color: "#FFFFFF",
-                      fontSize: "8.5px",
-                      fontWeight: 800,
-                      padding: "2px 6px",
-                      borderRadius: "6px",
-                      boxShadow: "0 2px 4px rgba(220, 38, 38, 0.3)",
-                      zIndex: 2,
-                      letterSpacing: "0.2px",
-                      textTransform: "uppercase"
-                    }}>
-                      🔥 Most Selling
-                    </span>
+                    {idx < 2 && (
+                      <span style={{
+                        position: "absolute",
+                        top: "4px",
+                        left: "4px",
+                        background: "linear-gradient(135deg, #EF4444 0%, #DC2626 100%)",
+                        color: "#FFFFFF",
+                        fontSize: "8.5px",
+                        fontWeight: 800,
+                        padding: "2px 6px",
+                        borderRadius: "6px",
+                        boxShadow: "0 2px 4px rgba(220, 38, 38, 0.3)",
+                        zIndex: 2,
+                        letterSpacing: "0.2px",
+                        textTransform: "uppercase"
+                      }}>
+                        Most Selling
+                      </span>
+                    )}
                     <img 
                       src={card.image} 
                       alt={card.name} 

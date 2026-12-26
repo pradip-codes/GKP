@@ -1,18 +1,20 @@
 import { useState, useEffect } from 'react';
-import { initMsg91Widget, onSdkChange, offSdkChange, isSdkReady } from '../app/msg91Init';
+import { preloadMsg91SDK, initMsg91Widget, onSdkChange, offSdkChange, isSdkReady } from '../app/msg91Init';
 
 /**
- * Shared React hook for MSG91 OTP integration (captcha-free).
+ * Shared React hook for MSG91 OTP integration.
  *
- * Initialises the MSG91 widget once and subscribes to SDK-readiness state.
+ * Lazily loads the MSG91 SDK script (and its hCaptcha dependency) only when
+ * an OTP flow (Login, Register, Apply, Interview) actually mounts.
  *
  * @returns {{ sdkReady: boolean }}
  */
 export function useMsg91OTP() {
   const [sdkReady, setSdkReady] = useState(isSdkReady());
 
-  // Initialise widget once
+  // Lazily load SDK script and initialise widget once on demand
   useEffect(() => {
+    preloadMsg91SDK();
     initMsg91Widget();
   }, []);
 

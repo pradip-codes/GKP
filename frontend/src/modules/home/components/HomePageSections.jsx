@@ -247,13 +247,18 @@ export function HeroBannerCarousel({ C, navigate }) {
     return offerBanner;
   };
 
-  const activeBannerList = (dynamicBanners && dynamicBanners.length > 0) ? dynamicBanners : defaultHomeBanners;
+  const activeBannerList = ((dynamicBanners && dynamicBanners.length > 0) ? dynamicBanners : defaultHomeBanners).slice(0, 4);
+
+  const sanitizeBtnText = (txt) => {
+    if (!txt) return '';
+    return String(txt).replace(/let[`'’]s\s+started/i, 'Get Started');
+  };
 
   const bannerSlides = activeBannerList.map((b, idx) => ({
     id: b.id || idx,
     title: b.title,
     subtitle: b.subtitle,
-    btnText: b.btn_text,
+    btnText: sanitizeBtnText(b.btn_text),
     image: resolveBannerImage(b),
     link: b.click_url || "/credit-cards"
   }));

@@ -29,8 +29,7 @@ const SPAM_PATTERNS = [
   'TraceIQ is not defined',
   'TraceIQ',
   'Data size is large for RSA encryption',
-  'hybrid encryption',
-  'cdn.tailwindcss.com'
+  'hybrid encryption'
 ];
 
 const shouldSuppress = (args) => {
@@ -118,11 +117,7 @@ import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './app/App.jsx'
 import './app/i18n';
-import { preloadMsg91SDK } from './app/msg91Init';
 import { initGlobalFormPersistence } from './utils/formPersist';
-
-// Load MSG91 SDK script once at app startup
-preloadMsg91SDK();
 
 // Initialize automatic page reload form persistence for all input fields across the website
 initGlobalFormPersistence();
