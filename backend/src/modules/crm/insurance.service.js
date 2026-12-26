@@ -359,16 +359,31 @@ const createInsuranceAccessGuard = (q) => async (req, res, next) => {
   try {
     const id = text(req.params.id);
     if (!id || isSuperAdminUser(req.user)) return next();
-    const match = UUID_REGEX.test(id)
-      ? `a.id IN (SELECT $1::uuid
-          UNION SELECT id FROM applications WHERE lead_id = $1::uuid
-          UNION SELECT application_id FROM physical_application_details WHERE id = $1::uuid)`
-      : `(LOWER(a.app_number) = LOWER($1) OR a.tracking_token = $1 OR a.bank_application_number = $1 OR a.bank_ref_number = $1)`;
-    const { rows } = await q(`
-      SELECT a.id, a.submitted_by, a.partner_id, a.employee_id FROM applications a JOIN products p ON p.id = a.product_id
-      WHERE LOWER(p.category::text) LIKE '%insurance%' AND ${match}
-      LIMIT 5
-    `, [id]);
+    if (!isOwnScopeUser(req.user) && hasInsuranceFlag(req.user)) return next();
+    // Use indexed branches instead of `a.id IN (SELECT ... UNION ...)` which forces a full table scan.
+    const { rows } = UUID_REGEX.test(id)
+      ? await q(`
+          SELECT a.id, a.submitted_by, a.partner_id, a.employee_id
+          FROM applications a JOIN products p ON p.id = a.product_id
+          WHERE a.id = $1::uuid AND LOWER(p.category::text) LIKE '%insurance%'
+          UNION
+          SELECT a.id, a.submitted_by, a.partner_id, a.employee_id
+          FROM applications a JOIN products p ON p.id = a.product_id
+          WHERE a.lead_id = $1::uuid AND LOWER(p.category::text) LIKE '%insurance%'
+          UNION
+          SELECT a.id, a.submitted_by, a.partner_id, a.employee_id
+          FROM physical_application_details pd
+          JOIN applications a ON a.id = pd.application_id
+          JOIN products p ON p.id = a.product_id
+          WHERE pd.id = $1::uuid AND LOWER(p.category::text) LIKE '%insurance%'
+          LIMIT 5
+        `, [id])
+      : await q(`
+          SELECT a.id, a.submitted_by, a.partner_id, a.employee_id FROM applications a JOIN products p ON p.id = a.product_id
+          WHERE LOWER(p.category::text) LIKE '%insurance%'
+            AND (LOWER(a.app_number) = LOWER($1) OR a.tracking_token = $1 OR a.bank_application_number = $1 OR a.bank_ref_number = $1)
+          LIMIT 5
+        `, [id]);
     for (const app of rows) {
       if (!await canAccessInsuranceApplication(q, req.user, app)) {
         return res.status(403).json({ success: false, message: 'Access denied: You do not have access to this insurance application.' });

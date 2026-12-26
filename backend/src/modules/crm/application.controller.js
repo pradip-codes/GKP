@@ -3753,7 +3753,9 @@ const getApplication = async (req, res, next) => {
     const notes = await getFilteredNotes(app.id, req.user.role);
     app.notes_list = notes;
 
-    const { rows: [pd] } = await query(`SELECT * FROM physical_application_details WHERE application_id = $1 OR application_id::text = $2`, [app.id, id]);
+    const isValidIdUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(id || ''));
+    const pdIds = (isValidIdUuid && String(id).toLowerCase() !== String(app.id).toLowerCase()) ? [app.id, id] : [app.id];
+    const { rows: [pd] } = await query(`SELECT * FROM physical_application_details WHERE application_id = ANY($1::uuid[]) LIMIT 1`, [pdIds]);
     app.physical_details = pd || {};
 
     // VKYC Link (Remark form) and Capture Link (bulk upload) are one link: same
