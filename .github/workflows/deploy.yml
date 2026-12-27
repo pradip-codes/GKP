@@ -48,6 +48,14 @@ jobs:
           echo "Found instances: $IDS"
           echo "INSTANCE_IDS=$(echo $IDS | tr ' ' ',')" >> "$GITHUB_ENV"
 
+      # The app is down for a while during a restart. Without this, the ASG sees
+      # failed health checks and terminates the server in the middle of the deploy.
+      - name: Pause automatic server replacement
+        run: |
+          aws autoscaling suspend-processes --region "$AWS_REGION" \
+            --auto-scaling-group-name "$ASG_NAME" \
+            --scaling-processes HealthCheck ReplaceUnhealthy
+
       # One server at a time, so the others keep serving. A failure stops the rollout.
       - name: Deploy to Instances one by one
         run: |
@@ -110,6 +118,14 @@ jobs:
           fi
           echo "✅ Deployment completed on all servers"
       
+      # Always runs, even when the deploy failed or was cancelled
+      - name: Resume automatic server replacement
+        if: always()
+        run: |
+          aws autoscaling resume-processes --region "$AWS_REGION" \
+            --auto-scaling-group-name "$ASG_NAME" \
+            --scaling-processes HealthCheck ReplaceUnhealthy
+
       - name: Deployment Summary
         if: success()
         run: |
