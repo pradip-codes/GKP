@@ -32,55 +32,31 @@ jobs:
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-region: ${{ env.AWS_REGION }}
       
-      - name: Get Instance IDs from Target Group, ASG and SSM
-        id: get-instances
+      # AWS errors are NOT hidden here: a missing permission must fail the run.
+      - name: Get running instances from the ASG
         run: |
-          TG_INSTANCES=$(aws elbv2 describe-target-health \
-            --region $AWS_REGION \
-            --target-group-arn "$TG_ARN" \
-            --query "TargetHealthDescriptions[*].Target.Id" \
-            --output text 2>/dev/null || echo "")
-
-          ASG_INSTANCES=$(aws autoscaling describe-auto-scaling-groups \
-            --auto-scaling-group-names $ASG_NAME \
-            --region $AWS_REGION \
-            --query 'AutoScalingGroups[0].Instances[?HealthStatus==`Healthy`].InstanceId' \
-            --output text 2>/dev/null || echo "")
-
-          ONLINE_SSM=$(aws ssm describe-instance-information \
-            --region $AWS_REGION \
-            --query "InstanceInformationList[?PingStatus=='Online'].InstanceId" \
-            --output text 2>/dev/null || echo "")
-
-          ALL_INSTANCES=$(echo "$TG_INSTANCES $ASG_INSTANCES $ONLINE_SSM i-07600948e01bb2aa3" | tr '\t' '\n' | tr ' ' '\n' | grep -E '^i-[a-z0-9]+' | sort -u || true)
-
-          TARGETS=""
-          if [ -n "$ONLINE_SSM" ]; then
-            for id in $ALL_INSTANCES; do
-              if echo "$ONLINE_SSM" | grep -qw "$id"; then
-                TARGETS="$TARGETS $id"
-              fi
-            done
+          set -euo pipefail
+          aws sts get-caller-identity --query Arn --output text
+          IDS=$(aws autoscaling describe-auto-scaling-groups \
+            --auto-scaling-group-names "$ASG_NAME" --region "$AWS_REGION" \
+            --query 'AutoScalingGroups[0].Instances[?LifecycleState==`InService`].InstanceId' \
+            --output text | tr '\t' ' ')
+          if [ -z "$IDS" ] || [ "$IDS" = "None" ]; then
+            echo "❌ No InService instances found in $ASG_NAME"
+            exit 1
           fi
+          echo "Found instances: $IDS"
+          echo "INSTANCE_IDS=$(echo $IDS | tr ' ' ',')" >> "$GITHUB_ENV"
 
-          TARGETS=$(echo "$TARGETS" | xargs)
-          if [ -z "$TARGETS" ]; then
-            TARGETS=$(echo "$ALL_INSTANCES" | xargs)
-          fi
-
-          INSTANCE_IDS=$(echo "$TARGETS" | tr ' ' ',')
-          echo "Found instances: $INSTANCE_IDS"
-          echo "INSTANCE_IDS=$INSTANCE_IDS" >> $GITHUB_ENV
-      
       # One server at a time, so the others keep serving. A failure stops the rollout.
       - name: Deploy to Instances one by one
         run: |
           jq -n --rawfile script .github/scripts/deploy-backend.sh '{commands: [$script]}' > /tmp/params.json
           
           IN_TG=$(aws elbv2 describe-target-health --region $AWS_REGION --target-group-arn "$TG_ARN" \
-            --query "TargetHealthDescriptions[*].Target.Id" --output text || echo "")
+            --query "TargetHealthDescriptions[*].Target.Id" --output text)
           HEALTHY=$(aws elbv2 describe-target-health --region $AWS_REGION --target-group-arn "$TG_ARN" \
-            --query "TargetHealthDescriptions[?TargetHealth.State=='healthy'].Target.Id" --output text || echo "")
+            --query "TargetHealthDescriptions[?TargetHealth.State=='healthy'].Target.Id" --output text)
           
           # Servers that are already down go first, working ones last
           FIRST=""
@@ -94,8 +70,10 @@ jobs:
               --query 'InstanceInformationList[0].PingStatus' --output text)" = "Online" ]
           }
           
+          DEPLOYED=""
+          SKIPPED=""
           for ID in $FIRST $LAST; do
-            if ! is_online $ID; then echo "Skipping $ID: not online"; continue; fi
+            if ! is_online $ID; then echo "⚠️ $ID is not online in SSM"; SKIPPED="$SKIPPED $ID"; continue; fi
             
             echo "=== $ID ==="
             COMMAND_ID=$(aws ssm send-command --region $AWS_REGION --document-name "AWS-RunShellScript" \
@@ -121,14 +99,21 @@ jobs:
               echo "Waiting for the load balancer to use $ID again..."
               aws elbv2 wait target-in-service --region $AWS_REGION --target-group-arn "$TG_ARN" --targets Id=$ID
             fi
+            DEPLOYED="$DEPLOYED $ID"
           done
           
+          echo "Deployed:${DEPLOYED:- none}"
+          echo "Skipped:${SKIPPED:- none}"
+          if [ -z "$DEPLOYED" ] || [ -n "$SKIPPED" ]; then
+            echo "❌ Not every server was updated"
+            exit 1
+          fi
           echo "✅ Deployment completed on all servers"
       
       - name: Deployment Summary
         if: success()
         run: |
           echo "🚀 Deployment completed successfully!"
-          echo "Repository: github.com/pradip-codes/GKP.git"
+          echo "Repository: $GITHUB_REPOSITORY @ $GITHUB_SHA"
           echo "Branch: main"
           echo "Instances updated: $INSTANCE_IDS"
