@@ -65,16 +65,17 @@ function useAction() {
   return { busy, notice, setNotice, run };
 }
 
-/** Asks Meta whether the saved phone number and token work. */
+/** Asks Meta, or MSG91, whether the saved number works. */
 export function ConnectionCheck() {
   const { busy, notice, run } = useAction();
   const check = () => run('check', async () => {
     const { data } = (await api.get('/whatsapp/connection-check')).data;
+    if (data.provider === 'msg91') return `Connected to MSG91: ${data.phone_number}.`;
     return `Connected to Meta: ${data.verified_name || 'unnamed'} (${data.phone_number || 'no number'}), quality ${data.quality_rating || 'unknown'}.`;
   }, 'Could not check the connection.');
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', alignItems: 'flex-start' }}>
-      <button type="button" onClick={check} disabled={Boolean(busy)} style={button(false)}>{busy ? 'Checking...' : 'Check Meta connection'}</button>
+      <button type="button" onClick={check} disabled={Boolean(busy)} style={button(false)}>{busy ? 'Checking...' : 'Check connection'}</button>
       <Notice notice={notice} />
     </div>
   );

@@ -6,6 +6,7 @@ const { formatIndianMobile, interpolateTemplate, getTemplateByNameOrId } = requi
 const { canUserSendWhatsApp, canDesignationSendCategory, validateDataScope } = require('./whatsapp.permission.service');
 const { resolveAttachment } = require('./whatsapp.share.service');
 const { httpError, assertSendAllowed } = require('./whatsapp.compliance.service');
+const msg91 = require('./whatsapp.msg91');
 
 /**
  * Fetch WhatsApp Configuration
@@ -42,9 +43,11 @@ async function getWhatsAppConfig() {
     business_name: ['META_BUSINESS_NAME']
   }).filter(([, names]) => fromEnv(...names)).map(([field]) => field);
   const testMode = dbConfig.test_mode === true;
-  const isLive = Boolean(apiToken) && Boolean(phoneNumberId) && !testMode;
+  const viaMsg91 = msg91.isEnabled();
+  const isLive = (viaMsg91 ? Boolean(msg91.authKey()) : Boolean(apiToken) && Boolean(phoneNumberId)) && !testMode;
 
   return {
+    provider: viaMsg91 ? 'msg91' : 'meta',
     businessName: process.env.META_BUSINESS_NAME || dbConfig.business_name || 'GharKaPaisa',
     phoneNumber,
     phoneNumberId,
@@ -67,6 +70,8 @@ async function getWhatsAppConfig() {
  */
 async function dispatchMetaMessage({ recipientMobile, messagePayload, mockOnAuthError = true }) {
   const config = await getWhatsAppConfig();
+
+  if (config.isLive && config.provider === 'msg91') return msg91.sendMessage(config.phoneNumber, messagePayload);
 
   if (config.isLive && config.apiToken && config.phoneNumberId) {
     try {
@@ -212,6 +217,10 @@ async function sendTemplateMessage(senderUser, {
   const needsHeaderFile = Boolean(template.meta_template_name) && template.header_type === 'DOCUMENT';
   if (needsHeaderFile && attachment?.media !== 'document') {
     throw httpError('This template needs a document. Please attach one before sending.');
+  }
+  // MSG91 has no separate file message, so the text would arrive without its file
+  if (attachment && !needsHeaderFile && msg91.isEnabled()) {
+    throw httpError(`Files cannot be sent with "${template.template_name}" yet. In MSG91, create the template "${template.template_name}_pdf" with a document header, then press "Sync from Meta".`);
   }
 
   // Populate dynamic variables into message body

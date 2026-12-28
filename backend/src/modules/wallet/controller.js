@@ -317,7 +317,7 @@ const checkBankAccount = async ({ accountNumber, ifsc, holder, fundAccountId, pa
     let confirmed;
     let nameAtBank;
     if (canVerifyBank()) {
-      const check = await verifyBank(accountNumber, ifsc);
+      const check = await verifyBank(accountNumber, ifsc, holder);
       confirmed = check.verified;
       nameAtBank = check.details.name;
     } else {
@@ -1718,7 +1718,7 @@ const verifyBankPennyDrop = async (req, res, next) => {
     if (!bank.account_number || !bank.ifsc_code) return error(res, 'Add the account number and IFSC first');
 
     // An unclear reply throws, and leaves the account as it is
-    const check = await verifyBank(decrypt(bank.account_number), bank.ifsc_code);
+    const check = await verifyBank(decrypt(bank.account_number), bank.ifsc_code, bank.account_holder_name);
     const nameMatches = check.verified && namesMatch(check.details.name, bank.account_holder_name);
     const verified = check.verified && nameMatches;
     await query(

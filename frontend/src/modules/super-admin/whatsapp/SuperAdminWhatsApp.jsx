@@ -1335,16 +1335,24 @@ export default function SuperAdminWhatsApp() {
               Meta Webhook Connectivity & Inbound Event Stream
             </h3>
             <p style={{ margin: '2px 0 0', fontSize: '12.5px', color: '#64748B' }}>
-              Real-time delivery status notifications from Meta WhatsApp Cloud API
+              Real-time delivery status notifications from {settings?.provider === 'msg91' ? 'MSG91' : 'Meta WhatsApp Cloud API'}
             </p>
           </div>
 
           <div style={{ background: '#0F172A', color: '#F8FAFC', padding: '16px 20px', borderRadius: '12px', fontFamily: 'monospace', fontSize: '12.5px' }}>
+            {settings?.provider === 'msg91' ? <>
+              <div style={{ color: '#3b82f6', fontWeight: 700, marginBottom: '6px' }}>Enter these in MSG91 → WhatsApp → Webhook (New) → Create Webhook</div>
+              <div>Webhook URL: {getApiV1Url()}/whatsapp/msg91-webhook</div>
+              <div>Content type: JSON</div>
+              <div>Custom header: x-webhook-secret = the MSG91_WEBHOOK_SECRET value set on the server</div>
+              <div>Events: sent, delivered, read, failed, and inbound messages</div>
+            </> : <>
             <div style={{ color: '#3b82f6', fontWeight: 700, marginBottom: '6px' }}>Enter these in Meta App Dashboard → WhatsApp → Configuration</div>
             <div>Webhook URL: {getApiV1Url()}/whatsapp/webhook</div>
             <div>Verify Token: {settings?.verifyToken || '...'}</div>
             <div>Subscribe to: messages</div>
             {settings && !settings.has_app_secret && <div style={{ color: '#FCA5A5' }}>No App Secret is saved, so delivery updates are refused. Add it in Settings.</div>}
+            </>}
             <div>Last Inbound Webhook: {metrics?.config?.lastWebhookAt ? new Date(metrics?.config?.lastWebhookAt).toLocaleString() : 'None received yet'}</div>
           </div>
 
@@ -1402,6 +1410,9 @@ export default function SuperAdminWhatsApp() {
             </p>
           </div>
 
+          {settings?.provider === 'msg91' && (
+            <Notice notice={{ text: 'Messages are sent through MSG91. The Meta IDs, tokens and verify token below are not used.' }} />
+          )}
           {settings?.envManaged?.length > 0 && (
             <Notice notice={{ text: `Set on the server and not editable here: ${settings.envManaged.map(k => k.replace(/_/g, ' ')).join(', ')}.` }} />
           )}

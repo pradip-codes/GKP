@@ -47,11 +47,24 @@ const verifyPan = async (pan) => {
   return result(reply, isTrue(reply.card.valid), { name: text(reply.card.registered_name), type: text(reply.card.type) });
 };
 
-const verifyBank = async (accountNumber, ifsc) => {
-  const reply = await call('/verifyBankRequest', { bank_account: accountNumber, ifsc_code: ifsc, partner_request_id: newRequestId() });
-  const bank = reply.card.Data || {};
-  return result(reply, String(reply.card.accountStatus).toUpperCase() === 'VALID',
-    { name: text(bank.nameAtBank), bank: text(bank.bankName), branch: text(bank.branch), city: text(bank.city) });
+/**
+ * Checks a bank account and returns the holder's name at the bank. pennyDrop deposits a small amount in the
+ * account; without it the account is checked with no deposit. Both reply in the same format.
+ */
+const verifyBank = async (accountNumber, ifsc, holder, { pennyDrop = false } = {}) => {
+  const reply = await call(pennyDrop ? '/penny-drop' : '/verifyBankRequest', {
+    bank_account: accountNumber, ifsc_code: ifsc, ...(pennyDrop ? { payment_mode: 1 } : {}),
+    benificiary_name: holder, partner_request_id: newRequestId(), // their spelling
+  });
+  const account = reply.card.response?.account_details;
+  const old = reply.card.Data || {}; // the format of their earlier documentation
+  const status = text(account?.account_status || reply.card.accountStatus).toUpperCase();
+  // An answer without a status is not proof that the account is wrong
+  if (reply.accepted && !status) throw fail('The bank gave no clear answer. Please try again.', 502);
+  return result(reply, ['ACTIVE', 'VALID'].includes(status), {
+    name: text(account?.beneficiary_name || old.nameAtBank), bank: text(account?.bank_name || old.bankName),
+    branch: text(account?.branch_name || old.branch), city: text(old.city),
+  });
 };
 
 const verifyGst = async (gstin) => {

@@ -103,6 +103,26 @@ const provider = http.createServer((req, res) => {
   reply = { error: 0, status: '1', cardData: [{ status: 'completed', result: { source_output: { status: 'id_found', name: 'AJIT', dl_status: 'Active' } } }] };
   assert.equal((await post('licence', { ...licence, request_no: 'r-1' })).data.details.status, 'Active');
 
+  // Bank: the documented reply, with and without a deposit
+  const account1 = { account_number: '3307 0150 2062', ifsc: 'icic0003307', holder: 'Wasim Reja', consent: true };
+  const documented = (accountStatus) => ({ error: 0, status: 1, msg: 'ok', cardData: { code: 200, status: 'success', response: {
+    account_details: { beneficiary_name: 'WASIM REJA', beneficiary_account: '330701XXXXXX', bank_name: 'ICICI Bank', branch_name: 'CUTTACK', account_status: accountStatus } } } });
+  reply = documented('ACTIVE');
+  for (const [type, path] of [['bank', 'verifyBankRequest'], ['bank-penny-drop', 'penny-drop']]) {
+    out = await post(type, account1);
+    assert.deepEqual(out.data, { verified: true, message: 'ok', details: { name: 'WASIM REJA', bank: 'ICICI Bank', branch: 'CUTTACK', city: '' } });
+    assert.equal(received.at(-1).url, `/validation/${path}`);
+    const { partner_request_id: id, ...body } = received.at(-1).body;
+    assert.match(id, /^GKV/);
+    assert.deepEqual(body, { bank_account: '330701502062', ifsc_code: 'ICIC0003307', benificiary_name: 'Wasim Reja', ...(type === 'bank' ? {} : { payment_mode: 1 }) });
+  }
+  reply = documented('CLOSED');
+  assert.equal((await post('bank', account1)).data.verified, false);
+  reply = { error: 0, status: 1, cardData: {} };
+  assert.equal((await post('bank', account1)).status, 502, 'no account status is not a failed check');
+  assert.equal((await post('bank', { ...account1, holder: '' })).status, 400);
+  assert.ok(!JSON.stringify(audit).includes('330701502062'));
+
   // Partner bank check
   const check = async () => {
     updates.length = 0;
@@ -115,6 +135,8 @@ const provider = http.createServer((req, res) => {
   reply = bank('MR WASIM REJA');
   assert.equal((await check()).data.verified, true);
   assert.equal(updates[0].params[0], true);
+  reply = documented('ACTIVE');
+  assert.equal((await check()).data.verified, true);
   reply = bank('SOMEONE ELSE');
   out = await check();
   assert.equal(out.success, false);

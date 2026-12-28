@@ -6,12 +6,15 @@ import { useTheme } from '../../../contexts/ThemeContext';
 import apiClient from '../../../services/api';
 
 interface CheckField { name: string; label: string; number?: boolean; hint?: string }
-interface Check { value: string; label: string; fields: CheckField[]; first?: string; firstLabel?: string; key?: string; second?: CheckField }
+interface Check { value: string; label: string; fields: CheckField[]; first?: string; firstLabel?: string; key?: string; second?: CheckField; note?: string }
+
+const BANK_FIELDS: CheckField[] = [{ name: 'account_number', label: 'Account number' }, { name: 'ifsc', label: 'IFSC' }, { name: 'holder', label: 'Account holder name' }];
 
 // The same checks as the website's Verification page. Aadhaar and driving licence take two steps.
 const CHECKS: Check[] = [
   { value: 'pan', label: 'PAN', fields: [{ name: 'pan', label: 'PAN number' }] },
-  { value: 'bank', label: 'Bank Account', fields: [{ name: 'account_number', label: 'Account number' }, { name: 'ifsc', label: 'IFSC' }] },
+  { value: 'bank', label: 'Bank Account', fields: BANK_FIELDS },
+  { value: 'bank-penny-drop', label: 'Bank (Penny Drop)', fields: BANK_FIELDS, note: 'This deposits a small amount in the account to confirm it.' },
   { value: 'aadhaar', label: 'Aadhaar', fields: [{ name: 'aadhaar', label: 'Aadhaar number', number: true }], first: 'aadhaar-otp', firstLabel: 'Send OTP', key: 'ref_id', second: { name: 'otp', label: 'OTP received by the person', number: true } },
   { value: 'gst', label: 'GST', fields: [{ name: 'gstin', label: 'GSTIN' }] },
   { value: 'licence', label: 'Driving Licence', fields: [{ name: 'licence', label: 'Licence number' }, { name: 'birth_date', label: 'Date of birth', hint: 'Year-month-day, for example 1995-08-21' }], first: 'licence-request', firstLabel: 'Start check', key: 'request_no' },
@@ -50,6 +53,7 @@ export default function VerificationScreen() {
       <ScreenHeader title="Verification" />
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16 }}>
         <Pills options={CHECKS} selected={active.value} onPress={(value) => { if (!busy) open(CHECKS.find((c) => c.value === value)!); }} />
+        {!!active.note && <Text style={{ color: colors.textMid, fontSize: 13, marginBottom: 12 }}>{active.note}</Text>}
         {fields.map((field) => (
           <Field key={`${active.value}-${field.name}`} label={field.label} hint={field.hint} value={form[field.name] || ''} caps="characters" keyboard={field.number ? 'number-pad' : undefined}
             editable={!busy && !(reference && field !== active.second)} onChange={(v) => { setForm((f) => ({ ...f, [field.name]: v })); setResult(null); }} />

@@ -11,6 +11,7 @@ const FORMATS = {
   pan: [/^[A-Z]{5}\d{4}[A-Z]$/, 'Enter a valid PAN'],
   account_number: [/^[A-Z0-9]{6,20}$/, 'Enter a valid account number'],
   ifsc: [/^[A-Z]{4}0[A-Z0-9]{6}$/, 'Enter a valid IFSC'],
+  holder: [/^[A-Z][A-Z .'-]{1,99}$/i, 'Enter the account holder name'],
   gstin: [/^\d{2}[A-Z]{5}\d{4}[A-Z][A-Z0-9]Z[A-Z0-9]$/, 'Enter a valid GSTIN'],
   aadhaar: [/^[2-9]\d{11}$/, 'Enter a valid 12-digit Aadhaar number'],
   otp: [/^\d{4,8}$/, 'Enter the OTP'],
@@ -19,12 +20,15 @@ const FORMATS = {
   birth_date: [/^\d{4}-\d{2}-\d{2}$/, 'Enter the date of birth'],
   request_no: [/^[A-Z0-9-]{1,64}$/i, 'Start the licence check again'],
 };
-const KEEP_CASE = ['ref_id', 'request_no'];
+const KEEP_CASE = ['ref_id', 'request_no', 'holder'];
 
 // field order: the first field is the number that is masked in the audit log
 const CHECKS = {
   pan: { fields: ['pan'], run: (v) => client.verifyPan(v.pan) },
-  bank: { fields: ['account_number', 'ifsc'], run: (v) => client.verifyBank(v.account_number, v.ifsc) },
+  bank: { fields: ['account_number', 'ifsc', 'holder'], run: (v) => client.verifyBank(v.account_number, v.ifsc, v.holder) },
+  'bank-penny-drop': {
+    fields: ['account_number', 'ifsc', 'holder'], run: (v) => client.verifyBank(v.account_number, v.ifsc, v.holder, { pennyDrop: true }),
+  },
   gst: { fields: ['gstin'], run: (v) => client.verifyGst(v.gstin) },
   'aadhaar-otp': { fields: ['aadhaar'], run: (v) => client.sendAadhaarOtp(v.aadhaar) },
   aadhaar: { fields: ['aadhaar', 'ref_id', 'otp'], run: (v) => client.verifyAadhaar(v.aadhaar, v.ref_id, v.otp) },

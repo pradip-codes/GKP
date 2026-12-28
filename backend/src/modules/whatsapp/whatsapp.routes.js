@@ -25,6 +25,7 @@ const webhookLimiter = require('../../middleware/rate-limit/rateLimit.middleware
 // ── Meta Webhook Endpoints (Public — No JWT required) ────────
 router.get('/webhook', webhookLimiter, webhookCtrl.verifyWebhook);
 router.post('/webhook', webhookLimiter, webhookCtrl.handleWebhookEvent);
+router.post('/msg91-webhook', webhookLimiter, webhookCtrl.handleMsg91Webhook);
 
 // ── Protected WhatsApp Endpoints (Requires User Authentication) ─
 router.use(jwtAuth);

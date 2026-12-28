@@ -2,6 +2,8 @@ const { query } = require('../../config/database');
 const logger = require('../../config/logger');
 const { processMetaStatusEvent } = require('./whatsapp.service');
 const { handleInboundMessage } = require('./whatsapp.compliance.service');
+const { readWebhook } = require('./whatsapp.msg91');
+const crypto = require('crypto');
 
 /**
  * WhatsApp Webhook Controller
@@ -105,6 +107,33 @@ async function handleWebhookEvent(req, res) {
 }
 
 /**
+ * MSG91 delivery reports and replies (POST /api/v1/whatsapp/msg91-webhook).
+ * MSG91 does not sign its calls, so it must send our secret in the x-webhook-secret header.
+ */
+async function handleMsg91Webhook(req, res) {
+  const hash = (value) => crypto.createHash('sha256').update(String(value || '')).digest();
+  const secret = process.env.MSG91_WEBHOOK_SECRET;
+  if (!secret || !crypto.timingSafeEqual(hash(secret), hash(req.headers['x-webhook-secret']))) {
+    logger.warn('[WhatsApp MSG91] Webhook refused: missing or wrong secret');
+    return res.status(403).json({ success: false, message: 'Invalid webhook secret' });
+  }
+  try {
+    await query(`UPDATE whatsapp_settings SET last_webhook_at = NOW()`);
+    for (const event of [].concat(req.body || [])) {
+      const { status, message } = readWebhook(event);
+      if (status) await processMetaStatusEvent(status);
+      else if (message) await handleInboundMessage(message);
+      else logger.info(`[WhatsApp MSG91] Event not used: ${String(event?.eventName || 'unnamed').slice(0, 40)}`);
+    }
+    return res.status(200).json({ success: true, message: 'EVENT_RECEIVED' });
+  } catch (err) {
+    // MSG91 tries again after a 5xx, so a STOP reply is not lost
+    logger.error('[WhatsApp MSG91] Webhook error:', err);
+    return res.status(500).json({ success: false, message: 'Please retry' });
+  }
+}
+
+/**
  * Fetch Webhook Events Log for Diagnostics
  */
 async function getWebhookLogs(req, res, next) {
@@ -125,5 +154,6 @@ async function getWebhookLogs(req, res, next) {
 module.exports = {
   verifyWebhook,
   handleWebhookEvent,
+  handleMsg91Webhook,
   getWebhookLogs
 };

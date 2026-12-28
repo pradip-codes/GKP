@@ -860,7 +860,7 @@ const getConsents = handle(req => compliance.listConsents(req.query.search), 'Ma
 const saveConsent = handle(req => compliance.saveConsent({
   mobile: req.body.mobile, marketing: req.body.marketing_opt_in, utility: req.body.utility_opt_in, source: 'ADMIN_PANEL'
 }), 'Consent saved');
-const checkConnection = handle(() => admin.checkConnection(), 'Connected to Meta');
+const checkConnection = handle(() => admin.checkConnection(), 'Connected');
 const syncMetaTemplates = handle(() => admin.syncTemplates(), 'Templates synced with Meta');
 const getMetaSetup = handle(() => admin.getSetupStatus(), 'WhatsApp setup checked');
 const runMetaSetup = handle(() => admin.setupAccount(), 'WhatsApp setup finished');

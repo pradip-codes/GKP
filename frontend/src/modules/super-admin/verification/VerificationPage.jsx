@@ -2,9 +2,11 @@ import React, { useState } from 'react';
 import api from '../../../services/api';
 import { useTheme, makeS } from '../../../contexts/ThemeContext';
 
+const BANK_FIELDS = [['account_number', 'Account number'], ['ifsc', 'IFSC'], ['holder', 'Account holder name']];
 const CHECKS = [
   { id: 'pan', label: 'PAN', fields: [['pan', 'PAN number']] },
-  { id: 'bank', label: 'Bank Account', fields: [['account_number', 'Account number'], ['ifsc', 'IFSC']] },
+  { id: 'bank', label: 'Bank Account', fields: BANK_FIELDS },
+  { id: 'bank-penny-drop', label: 'Bank (Penny Drop)', fields: BANK_FIELDS, note: 'This deposits a small amount in the account to confirm it.' },
   { id: 'aadhaar', label: 'Aadhaar', fields: [['aadhaar', 'Aadhaar number']], first: 'aadhaar-otp', firstLabel: 'Send OTP', key: 'ref_id', second: ['otp', 'OTP received by the person'] },
   { id: 'gst', label: 'GST', fields: [['gstin', 'GSTIN']] },
   { id: 'licence', label: 'Driving Licence', fields: [['licence', 'Licence number'], ['birth_date', 'Date of birth', 'date']], first: 'licence-request', firstLabel: 'Start check', key: 'request_no' },
@@ -61,6 +63,7 @@ export default function VerificationPage() {
         ))}
       </div>
       <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+        {active.note && <p style={{ margin: 0, fontSize: '13px', color: C.textMid }}>{active.note}</p>}
         {active.fields.map((field) => input(field, Boolean(reference)))}
         {reference && active.second && input(active.second)}
         <label style={{ display: 'flex', gap: '8px', alignItems: 'flex-start', fontSize: '13px', color: C.text }}>

@@ -15,6 +15,7 @@ const SERVICES: { value: RechargeServiceId; label: string }[] = [
 const EMPTY = { number: '', operator: '', circle: '', email: '', amount: '', planId: '' };
 const STATUS_COLOR = { SUCCESS: '#059669', PENDING: '#D97706', FAILED: '#DC2626' };
 const NUMBER_LABEL: Partial<Record<RechargeServiceId, string>> = { dth: 'Customer ID / smart card number', electricity: 'Consumer number' };
+const MAX_PILLS = 12; // longer operator lists open in a searchable sheet
 const newKey = () => `app-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
 
 export default function RechargeScreen() {
@@ -25,6 +26,8 @@ export default function RechargeScreen() {
   const [active, setActive] = useState<RechargeServiceId>('prepaid');
   const [form, setForm] = useState(EMPTY);
   const [plans, setPlans] = useState<RechargePlan[] | null>(null);
+  const [picking, setPicking] = useState(false);
+  const [search, setSearch] = useState('');
   const [plansBusy, setPlansBusy] = useState(false);
   const [bill, setBill] = useState<RechargeBill | null>(null);
   const [billBusy, setBillBusy] = useState(false);
@@ -125,6 +128,9 @@ export default function RechargeScreen() {
     { text: 'Cancel', style: 'cancel' }, { text: 'Pay', onPress: pay },
   ]);
 
+  const chooseOperator = (operator: string) => { change({ operator, amount: '', planId: '' }); setBill(null); setPicking(false); };
+  const foundOperators = operators.filter((o) => o.name.toLowerCase().includes(search.trim().toLowerCase()));
+
   const options = (list: { code: number; name: string }[]) => list.map((o) => ({ value: String(o.code), label: o.name }));
 
   return (
@@ -137,7 +143,12 @@ export default function RechargeScreen() {
         {!!service?.available && (
           <View pointerEvents={busy || billBusy ? 'none' : 'auto'}>
             <Field label={NUMBER_LABEL[active] || 'Mobile number'} value={form.number} keyboard="number-pad" maxLength={NUMBER_LABEL[active] ? 20 : 10} onChange={(v) => { change({ number: v.replace(/\D/g, ''), ...(hasBill ? { amount: '' } : {}) }); setBill(null); }} />
-            <Pills label="Operator" options={options(operators)} selected={form.operator} onPress={(operator) => { change({ operator, amount: '', planId: '' }); setBill(null); }} />
+            {operators.length > MAX_PILLS ? (
+              <View style={{ marginBottom: 12 }}>
+                <Text style={{ fontSize: 12, fontWeight: '700', color: colors.textMid, marginBottom: 5 }}>Operator</Text>
+                <KitButton title={operatorName || 'Select operator'} outline onPress={() => { setSearch(''); setPicking(true); }} />
+              </View>
+            ) : <Pills label="Operator" options={options(operators)} selected={form.operator} onPress={chooseOperator} />}
             {hasCircle && <Pills label="Circle" options={options(config!.circles)} selected={form.circle} onPress={(circle) => { change({ circle, amount: '', planId: '' }); setBill(null); }} />}
             {hasEmail && <Field label="Customer email" value={form.email} keyboard="email-address" caps="none" onChange={(email) => change({ email })} />}
             {hasBill && <View style={{ marginBottom: 12 }}><KitButton title="Fetch bill" outline onPress={loadBill} busy={billBusy} disabled={!numberOk || !form.operator} /></View>}
@@ -169,6 +180,16 @@ export default function RechargeScreen() {
           </View>
         ))}
       </ScrollView>
+
+      <Sheet visible={picking} title="Select operator" onClose={() => setPicking(false)}>
+        <Field label="Search" value={search} onChange={setSearch} placeholder="Name or state" />
+        <ListState empty={foundOperators.length === 0} emptyText="No operator found." />
+        {foundOperators.map((o) => (
+          <TouchableOpacity key={o.code} accessibilityRole="button" onPress={() => chooseOperator(String(o.code))} style={{ paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.border }}>
+            <Text style={{ color: String(o.code) === form.operator ? colors.primary : colors.text, fontWeight: '700', fontSize: 14 }}>{o.name}</Text>
+          </TouchableOpacity>
+        ))}
+      </Sheet>
 
       <Sheet visible={plans !== null} title={`${operatorName} plans`} onClose={() => setPlans(null)}>
         <ListState empty={plans?.length === 0} emptyText="No plans found." />

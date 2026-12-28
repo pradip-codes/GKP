@@ -3,6 +3,7 @@ const { query } = require('../../config/database');
 const logger = require('../../config/logger');
 const { getWhatsAppConfig, sendTemplateMessage } = require('./whatsapp.service');
 const { getTemplateByNameOrId, interpolateTemplate } = require('./whatsapp.template.service');
+const msg91 = require('./whatsapp.msg91');
 const { httpError, getPolicyCategory, MARKETING_POLICIES } = require('./whatsapp.compliance.service');
 const { resolvePeriod, renderTablePdf, storeShareFile, STATUS_BUCKET_SQL, readable } = require('./whatsapp.share.service');
 
@@ -26,7 +27,22 @@ async function callMeta(method, path, { params, data, headers } = {}) {
   }
 }
 
+/** Runs an MSG91 request and shows its error to the Super Admin. */
+async function askMsg91(work) {
+  try { return await work((await getWhatsAppConfig()).phoneNumber); } catch (err) { throw httpError(err.message); }
+}
+
+/** The connected number, or an error naming the ones MSG91 does have. */
+const findMsg91Number = () => askMsg91(async (phoneNumber) => {
+  const numbers = await msg91.listNumbers();
+  if (!numbers.includes(msg91.digits(phoneNumber))) {
+    throw new Error(`${phoneNumber} is not connected to this MSG91 account. ${numbers.length ? `Connected: ${numbers.join(', ')}.` : 'It has no WhatsApp numbers.'}`);
+  }
+  return phoneNumber;
+});
+
 async function checkConnection() {
+  if (msg91.isEnabled()) return { provider: 'msg91', phone_number: await findMsg91Number() };
   const { phoneNumberId } = await getWhatsAppConfig();
   if (!phoneNumberId) throw httpError('No Phone Number ID is saved. Add it in Settings first.');
   const data = await callMeta('get', phoneNumberId, { params: { fields: 'display_phone_number,verified_name,quality_rating' } });
@@ -40,6 +56,7 @@ async function requireWabaId() {
 }
 
 async function fetchMetaTemplates() {
+  if (msg91.isEnabled()) return askMsg91(phoneNumber => msg91.listTemplates(phoneNumber));
   const wabaId = await requireWabaId();
   const all = [];
   let after;
@@ -52,6 +69,13 @@ async function fetchMetaTemplates() {
   } while (after);
   return all;
 }
+
+/** Copies of one of our templates. An approved "<name>_pdf", which carries a file, is preferred. */
+const findCopies = (metaTemplates, templateName, linkedName) => {
+  const withPdf = metaTemplates.filter(m => m.name === `${templateName}_pdf` && m.status === 'APPROVED');
+  return withPdf.length ? withPdf : metaTemplates.filter(m => m.name === (linkedName || templateName));
+};
+const hasDocumentHeader = (meta) => (meta.components || []).some(c => String(c.type).toUpperCase() === 'HEADER' && c.format === 'DOCUMENT');
 
 const placeholders = (text) => [...new Set([...String(text || '').matchAll(/{{\s*(\w+)\s*}}/g)].map(m => m[1]))];
 
@@ -75,8 +99,7 @@ async function syncTemplates() {
   const result = { linked: 0, waiting: 0, not_in_meta: 0, problems: [] };
 
   for (const template of ours) {
-    const name = template.meta_template_name || template.template_name;
-    const matches = metaTemplates.filter(m => m.name === name);
+    const matches = findCopies(metaTemplates, template.template_name, template.meta_template_name);
     const approved = matches.filter(m => m.status === 'APPROVED');
     const meta = approved.find(m => m.language === template.language) || approved[0] || matches[0];
     if (!meta) {
@@ -91,7 +114,7 @@ async function syncTemplates() {
     else if (meta.status === 'PENDING') result.waiting += 1;
     else result.problems.push(`${template.template_name}: ${reason || meta.status.toLowerCase()}`);
 
-    const isDocument = (meta.components || []).some(c => String(c.type).toUpperCase() === 'HEADER' && c.format === 'DOCUMENT');
+    const isDocument = hasDocumentHeader(meta);
     await query(`
       UPDATE whatsapp_templates
       SET meta_status = $2, meta_reason = $3, meta_template_id = $4,
@@ -131,6 +154,7 @@ async function submitTemplate(id, category, { withDocument, bodyOnly = false } =
   const { rows: [template] } = await query(`SELECT * FROM whatsapp_templates WHERE id = $1`, [id]);
   if (!template) throw httpError('Template not found', 404);
   const hasDocument = withDocument ?? template.header_type === 'DOCUMENT';
+  if (hasDocument && msg91.isEnabled()) throw httpError(`Create "${template.template_name}_pdf" with a document header in the MSG91 panel. PDF templates cannot be submitted from here.`);
   const names = template.variables || [];
   const used = placeholders(template.body);
   if (used.length !== names.length || used.some(v => !names.includes(v))) {
@@ -149,10 +173,10 @@ async function submitTemplate(id, category, { withDocument, bodyOnly = false } =
   if (!bodyOnly && template.footer) components.push({ type: 'FOOTER', text: template.footer.slice(0, 60) });
 
   const isMarketing = category ? category === 'MARKETING' : MARKETING_POLICIES.includes(getPolicyCategory(template));
-  const wabaId = await requireWabaId();
-  const created = await callMeta('post', `${wabaId}/message_templates`, {
-    data: { name: template.meta_template_name || template.template_name, language: template.language || 'en', category: isMarketing ? 'MARKETING' : 'UTILITY', components }
-  });
+  const request = { name: template.meta_template_name || template.template_name, language: template.language || 'en', category: isMarketing ? 'MARKETING' : 'UTILITY', components };
+  const created = msg91.isEnabled()
+    ? await askMsg91(phoneNumber => msg91.createTemplate(phoneNumber, request))
+    : await callMeta('post', `${await requireWabaId()}/message_templates`, { data: request });
   const { rows: [updated] } = await query(`
     UPDATE whatsapp_templates SET meta_status = $2, meta_reason = NULL, meta_template_id = $3, updated_at = NOW() WHERE id = $1 RETURNING *
   `, [id, created.status || 'PENDING', String(created.id || '')]);
@@ -197,12 +221,37 @@ async function getRequiredTemplates() {
   return REQUIRED_TEMPLATES.map(t => ({ ...t, template: rows.find(r => r.template_name === t.name) || null }));
 }
 
+async function getTemplateStatus() {
+  const inMeta = await fetchMetaTemplates();
+  return (await getRequiredTemplates()).map(({ template, name, purpose, withDocument }) => {
+    const found = findCopies(inMeta, name, template?.meta_template_name);
+    const meta = found.find(m => m.status === 'APPROVED') || found[0];
+    const mismatch = template && meta?.status === 'APPROVED' ? findMismatch(template, meta) : null;
+    const noFile = msg91.isEnabled() && withDocument && meta?.status === 'APPROVED' && !hasDocumentHeader(meta)
+      ? `has no document header, so files cannot be sent. Create "${name}_pdf" with one in MSG91` : null;
+    return {
+      name, purpose, exists: Boolean(template), status: meta?.status || 'MISSING',
+      reason: mismatch || noFile || (meta?.rejected_reason && meta.rejected_reason !== 'NONE' ? meta.rejected_reason : null)
+    };
+  });
+}
+
 /** Read-only: what still stops messages from being sent or tracked. */
 async function getSetupStatus() {
   const config = await getWhatsAppConfig();
   const checks = [];
   const add = (label, ok, detail) => { checks.push({ label, ok, detail }); return ok; };
   const attempt = async (work) => { try { return { data: await work() }; } catch (err) { return { error: err.message }; } };
+
+  if (config.provider === 'msg91') {
+    add('Sending', !config.testMode, config.testMode ? 'Test mode is on, so nothing is really sent. Turn it off in Settings.' : 'Real sending is on, through MSG91.');
+    const number = await attempt(findMsg91Number);
+    const connected = add('MSG91 number', !number.error, number.error || `${number.data} is connected.`);
+    add('Delivery updates and STOP replies', Boolean(process.env.MSG91_WEBHOOK_SECRET), process.env.MSG91_WEBHOOK_SECRET
+      ? 'The secret is set. Add the webhook in MSG91 as shown in the Webhooks tab.' : 'MSG91_WEBHOOK_SECRET is not set on the server, so they are refused.');
+    const templates = connected ? await getTemplateStatus() : [];
+    return { ready: checks.every(c => c.ok) && templates.every(t => t.status === 'APPROVED' && !t.reason), connected, checks, templates };
+  }
 
   add('Sending', !config.testMode, config.testMode ? 'Test mode is on, so nothing is really sent. Turn it off in Settings.' : 'Real sending is on.');
   if (!add('Access token', Boolean(config.apiToken), config.apiToken ? 'Saved.' : 'Missing. Add it in Settings.')) return { ready: false, connected: false, checks, templates: [] };
@@ -236,16 +285,7 @@ async function getSetupStatus() {
   add('Delivery updates and replies', config.appId ? appIds.includes(String(config.appId)) : appIds.length > 0,
     apps.error || (appIds.length ? 'The app is connected to this account.' : 'The app is not connected to this account yet.'));
 
-  const inMeta = await fetchMetaTemplates();
-  const templates = (await getRequiredTemplates()).map(({ template, name, purpose }) => {
-    const found = inMeta.filter(m => m.name === (template?.meta_template_name || name));
-    const meta = found.find(m => m.status === 'APPROVED') || found[0];
-    const mismatch = template && meta?.status === 'APPROVED' ? findMismatch(template, meta) : null;
-    return {
-      name, purpose, exists: Boolean(template), status: meta?.status || 'MISSING',
-      reason: mismatch || (meta?.rejected_reason && meta.rejected_reason !== 'NONE' ? meta.rejected_reason : null)
-    };
-  });
+  const templates = await getTemplateStatus();
   return { ready: checks.every(c => c.ok) && templates.every(t => t.status === 'APPROVED' && !t.reason), connected, checks, templates };
 }
 
@@ -260,7 +300,7 @@ async function setupAccount() {
     try { await work(); done.push(label); } catch (err) { problems.push(`${label}: ${err.message}`); }
   };
 
-  if (!before.checks.find(c => c.label === 'Delivery updates and replies').ok) {
+  if (!msg91.isEnabled() && !before.checks.find(c => c.label === 'Delivery updates and replies').ok) {
     await step('App connected', () => callMeta('post', `${wabaId}/subscribed_apps`));
   }
   for (const { name, category, withDocument, template } of await getRequiredTemplates()) {
