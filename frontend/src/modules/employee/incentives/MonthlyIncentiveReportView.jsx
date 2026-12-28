@@ -5,8 +5,10 @@ import {
   FaCoins, FaClock, FaCheck, FaExclamationTriangle, FaChevronDown, FaLayerGroup, FaCreditCard
 } from 'react-icons/fa';
 import api from '../../../services/api';
+import SalaryIncentiveBreakdown from './SalaryIncentiveBreakdown';
 
-export default function MonthlyIncentiveReportView({ employeeId = null }) {
+/** `initialMonth` ('YYYY-MM'): month shown first, else the current one. */
+export default function MonthlyIncentiveReportView({ employeeId = null, initialMonth = null }) {
   const { C } = useTheme();
 
   const [isMobile, setIsMobile] = useState(typeof window !== 'undefined' ? window.innerWidth < 768 : false);
@@ -19,11 +21,14 @@ export default function MonthlyIncentiveReportView({ employeeId = null }) {
 
   const [loading, setLoading] = useState(true);
   const [report, setReport] = useState(null);
-  const [selectedMonth, setSelectedMonth] = useState('');
-  const [selectedYear, setSelectedYear] = useState('');
+  const [loadError, setLoadError] = useState(false);
+  const [startYear, startMonth] = /^20\d{2}-(0[1-9]|1[0-2])$/.test(initialMonth || '') ? initialMonth.split('-').map(Number) : ['', ''];
+  const [selectedMonth, setSelectedMonth] = useState(startMonth);
+  const [selectedYear, setSelectedYear] = useState(startYear);
 
   const fetchReport = async (m, y) => {
     setLoading(true);
+    setLoadError(false);
     try {
       let endpoint = '/employee/monthly-incentive-report';
       if (employeeId) {
@@ -44,6 +49,7 @@ export default function MonthlyIncentiveReportView({ employeeId = null }) {
       }
     } catch (err) {
       console.error('Failed to load monthly incentive report:', err);
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
@@ -156,8 +162,14 @@ export default function MonthlyIncentiveReportView({ employeeId = null }) {
         <div style={{ padding: '50px', textAlign: 'center', color: C.textMid, background: C.card, borderRadius: '16px', border: `1px solid ${C.border}` }}>
           Loading historical incentive audit data for {period.month_name || 'selected month'}...
         </div>
+      ) : loadError ? (
+        <div role="alert" style={{ padding: '30px', textAlign: 'center', color: C.textMid, background: C.card, borderRadius: '16px', border: `1px solid ${C.border}` }}>
+          The incentive report could not be loaded. Please try again.
+        </div>
       ) : (
         <>
+          {/* Months paid through salary have their own layout; earlier months stay as they were */}
+          {summary.paid_through_salary ? <SalaryIncentiveBreakdown report={report} ownReport={!employeeId} /> : (<>
           {/* ── Summary KPI Cards for Selected Month ── */}
           <div style={{ display: 'grid', gridTemplateColumns: isMobile ? 'repeat(2, 1fr)' : 'repeat(auto-fit, minmax(200px, 1fr))', gap: '14px' }}>
             <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '14px', padding: '16px', display: 'flex', alignItems: 'center', gap: '14px' }}>
@@ -328,6 +340,8 @@ export default function MonthlyIncentiveReportView({ employeeId = null }) {
             )}
           </div>
 
+          </>)}
+
           {/* ── Applications & Incentive Ledger for Selected Month ── */}
           <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '18px', overflow: 'hidden', boxShadow: '0 4px 16px rgba(0,0,0,0.02)' }}>
             <div style={{ padding: '18px 22px', borderBottom: `1px solid ${C.border}`, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -380,7 +394,10 @@ export default function MonthlyIncentiveReportView({ employeeId = null }) {
                           </td>
                           <td style={{ padding: '10px 16px' }}>
                             <span style={{ fontWeight: 700, color: C.text, display: 'block' }}>{app.product_name}</span>
-                            <span style={{ fontSize: '11px', color: C.textMid }}>{app.bank_name}</span>
+                            <span style={{ fontSize: '11px', color: C.textMid }}>{app.bank_name}{app.card_category ? ` · ${app.card_category}` : ''}</span>
+                            {app.card_category && app.category_matched === false && (
+                              <span title="The card's category is not known, so it counts as the priority category" style={{ display: 'block', fontSize: '10.5px', fontWeight: 700, color: '#D97706' }}>Category assumed</span>
+                            )}
                           </td>
                           <td style={{ padding: '10px 16px', textAlign: 'center' }}>
                             <span style={{

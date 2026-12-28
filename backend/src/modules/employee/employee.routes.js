@@ -3384,11 +3384,14 @@ router.get('/incentives', resolveEmployee, async (req, res, next) => {
     const { rows } = await query(`
       SELECT 
         it.*,
+        TO_CHAR((to_jsonb(it)->>'incentive_month')::date, 'YYYY-MM') as incentive_month_key,
         p.name as product_name,
+        b.name as bank_name,
         a.app_number
       FROM employee_incentive_transactions it
       LEFT JOIN products p ON p.id = it.product_id
       LEFT JOIN applications a ON a.id = it.application_id
+      LEFT JOIN banks b ON b.id = COALESCE((to_jsonb(it)->>'bank_id')::uuid, p.bank_id)
       WHERE it.employee_id = $1
       ORDER BY it.created_at DESC
     `, [empId]);
@@ -3418,10 +3421,23 @@ router.get('/monthly-incentive-report', resolveEmployee, async (req, res, next) 
     const empId = req.employee.id;
     const { year, month } = req.query;
     const report = await getMonthlyIncentiveReportData(empId, year, month);
+    if (req.query.summary === '1') delete report.applications; // dashboard: targets only
     res.json({
       success: true,
       ...report
     });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// GET /api/v1/employee/incentive-recovery-estimate — TL / Manager / Senior Manager: possible deduction of a running month
+router.get('/incentive-recovery-estimate', resolveEmployee, async (req, res, next) => {
+  try {
+    const key = `${req.query.year}-${String(req.query.month || '').padStart(2, '0')}`;
+    if (!/^20\d{2}-(0[1-9]|1[0-2])$/.test(key)) return res.status(400).json({ success: false, message: 'year and month are required' });
+    const [year, month] = key.split('-').map(Number);
+    res.json({ success: true, data: await designationIncentives.getRecoveryEstimate(req.employee.id, year, month) });
   } catch (err) {
     next(err);
   }

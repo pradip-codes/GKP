@@ -829,7 +829,8 @@ Generated On  : ${new Date().toLocaleString()}
 
       {/* TAB 8: INCENTIVES */}
       {activeTab === 'incentives' && (
-        <MonthlyIncentiveReportView employeeId={profileData?.employee?.id || employeeId} />
+        // The address with an employee id is for admins only; employees load their own report
+        <MonthlyIncentiveReportView employeeId={isSuperAdmin ? (profileData?.employee?.id || employeeId) : null} />
       )}
 
       {/* TAB 9: ACTIVITY LOG */}

@@ -19,6 +19,7 @@ import LoadingLogo from '../../components/Loader/LoadingLogo';
 import { useLocalStorageCache } from '../../hooks/useLocalStorageCache';
 import { useAttendanceGate } from './attendance/AttendanceGate';
 import ApplicationDetailsModal from '../partner/leads/ApplicationDetailsModal';
+import MyTargetsThisMonth from './incentives/MyTargetsThisMonth';
 
 // Static Banner Image Assets
 import offerBanner from '../home/components/banner/offerbanner.webp';
@@ -1871,6 +1872,8 @@ export default function EmployeeDashboardRedesigned() {
             <FaArrowRight style={{ color: C.gold, fontSize: '16px', flexShrink: 0 }} />
           </div>
         </div>
+
+        <MyTargetsThisMonth />
 
         {/* Monthly Performance & Recharts Trend */}
         <div style={{ marginBottom: '28px' }}>

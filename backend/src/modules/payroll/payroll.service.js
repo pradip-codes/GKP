@@ -595,6 +595,9 @@ async function computePayroll(employeeId, year, month, opts = {}) {
     otherEarningsAmount,
     advanceRecoveryAmount,
     incentiveCount: incentive.count,
+    // Shown to the employee on My Salary; not part of any total
+    ...(incentive.pending > 0 ? { incentivePending: round2(incentive.pending) } : {}),
+    ...(incentive.on_hold > 0 ? { incentiveOnHold: round2(incentive.on_hold) } : {}),
     earnings,
     deductions,
     employerContributions,
