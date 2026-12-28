@@ -1,10 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import api from '../../../services/api';
+import { useLocation } from 'react-router-dom';
 import { useTheme } from '../../../contexts/ThemeContext';
+import AssignCommission from './AssignCommission';
 import { DollarSign, CheckCircle2, PauseCircle, RefreshCw, Search, Filter, ShieldAlert } from 'lucide-react';
 
 export default function SuperAdminCommission() {
   const { C, isDark } = useTheme();
+  // Only the Super Admin panel may set rates; the Admin panel keeps release / hold
+  const canAssign = useLocation().pathname.startsWith('/super-admin');
+  const [tab, setTab] = useState(canAssign ? 'assign' : 'release');
   const [applications, setApplications] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -45,7 +50,7 @@ export default function SuperAdminCommission() {
           if (statusFilter) {
             return isPartnerApp && isApprovedStatus && cst === statusFilter.toLowerCase();
           }
-          return isPartnerApp && isApprovedStatus && ['pending', 'on_hold', 'held', 'released', 'processing'].includes(cst);
+          return isPartnerApp && isApprovedStatus && ['pending', 'approved', 'on_hold', 'held', 'released', 'processing'].includes(cst);
         });
         setApplications(approvedOnly);
       }
@@ -105,16 +110,37 @@ export default function SuperAdminCommission() {
             <DollarSign size={28} color="#10b981" /> Partner Commission Manager
           </h1>
           <p style={{ fontSize: 13, color: textMuted, margin: 0 }}>
-            Manage & authorize partner commission payouts. Releasing commission credits the Partner's Available Wallet balance.
+            {tab === 'assign'
+              ? 'Set how much each partner earns per product. Partners see this amount as Partner Payout; without one they see ₹0.'
+              : "Manage & authorize partner commission payouts. Releasing commission credits the Partner's Available Wallet balance."}
           </p>
         </div>
-        <button
+        {tab === 'release' && <button
           onClick={fetchCommissionApps}
           style={{ padding: '10px 18px', borderRadius: 12, border: `1px solid ${border}`, background: cardBg, color: textPrimary, fontWeight: 700, fontSize: 13, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8 }}
         >
           <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Refresh
-        </button>
+        </button>}
       </div>
+
+      {canAssign && (
+        <div role="tablist" style={{ display: 'flex', gap: 8, marginBottom: 20 }}>
+          {[['assign', 'Assign Commission'], ['release', 'Release / Hold']].map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              aria-selected={tab === key}
+              onClick={() => setTab(key)}
+              style={{ padding: '10px 18px', borderRadius: 12, border: `1px solid ${tab === key ? accent : border}`, background: tab === key ? accent : cardBg, color: tab === key ? '#fff' : textPrimary, fontWeight: 800, fontSize: 13, cursor: 'pointer' }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {tab === 'assign' ? <AssignCommission /> : <>
 
       {message && (
         <div style={{ background: '#10b98115', border: '1px solid #10b98140', color: '#10b981', padding: '12px 16px', borderRadius: 12, marginBottom: 20, fontSize: 13, fontWeight: 700 }}>
@@ -246,6 +272,7 @@ export default function SuperAdminCommission() {
           </div>
         )}
       </div>
+      </>}
     </div>
   );
 }

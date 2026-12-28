@@ -119,6 +119,7 @@ const ManageCommissions = lazy(() => import('../modules/super-admin/settings/Man
 const SuperAdminCommission = lazy(() => import('../modules/admin/dashboard/SuperAdminCommission'));
 const ManageEmployeeIncentives = lazy(() => import('../modules/super-admin/incentives/ManageEmployeeIncentives'));
 const ManageCommissionRules = lazy(() => import('../modules/super-admin/settings/ManageCommissionRules'));
+const VerificationPage = lazy(() => import('../modules/super-admin/verification/VerificationPage'));
 const ManageWallet = lazy(() => import('../modules/super-admin/wallet/ManageWallet'));
 const SuperAdminManageApplications = lazy(() => import('../modules/super-admin/crm/ManageApplications'));
 const BulkUploadAuditLog = lazy(() => import('../modules/super-admin/crm/BulkUploadAuditLog'));
@@ -137,6 +138,7 @@ const PartnerCategoryOverview = lazy(() => import('../modules/partner/dashboard/
 const PartnerEntityDetail = lazy(() => import('../modules/partner/dashboard/PartnerEntityDetail'));
 const PartnerAddLead = lazy(() => import('../modules/partner/leads/PartnerAddLead'));
 const PartnerApplications = lazy(() => import('../modules/partner/leads/PartnerApplications'));
+const RechargePage = lazy(() => import('../modules/partner/products/RechargePage'));
 const PartnerWallet = lazy(() => import('../modules/partner/wallet/PartnerWallet'));
 const PartnerProfile = lazy(() => import('../modules/partner/profile/PartnerProfile'));
 const PartnerProducts = lazy(() => import('../modules/partner/products/PartnerProducts'));
@@ -316,6 +318,7 @@ const AppRoutes = () => {
             <Route path="/partner/profile" element={<PartnerProfile />} />
             <Route path="/partner/products" element={<PartnerProducts />} />
             <Route path="/partner/sell-and-earn" element={<PartnerProducts />} />
+            <Route path="/partner/recharge" element={<RechargePage />} />
             <Route path="/partner/travel-utilities" element={<Navigate to="/partner/dashboard" replace />} /> {/* the page only simulated transactions */}
             <Route path="/partner/kyc" element={<PartnerKyc />} />
             <Route path="/partner/kyc-centre" element={<PartnerKyc />} />
@@ -516,6 +519,7 @@ const AppRoutes = () => {
             <Route path="/super-admin/incentives" element={<ManageEmployeeIncentives />} />
             <Route path="/super-admin/commission-rules" element={<Navigate to="/super-admin/commissions" replace />} />
 
+            <Route path="/super-admin/verification" element={<VerificationPage />} />
             <Route path="/super-admin/wallet" element={<ManageWallet />} />
             <Route path="/super-admin/wallet-settlement" element={<ManageWallet />} />
             <Route path="/super-admin/notifications" element={<NotificationCenter />} />

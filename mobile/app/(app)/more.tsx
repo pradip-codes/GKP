@@ -59,6 +59,8 @@ const ITEM_ROLES: Record<string, string[]> = {
   'admin-commission-rules': ['SUPER_ADMIN'],
   'admin-contests': ['SUPER_ADMIN'],
   'admin-wallet': ['SUPER_ADMIN'],
+  'admin-recharges': ['SUPER_ADMIN'],
+  'admin-verification': ['SUPER_ADMIN'],
   'admin-reports': ['SUPER_ADMIN'],
   'admin-bulk-sms': ['ADMIN', 'SUPER_ADMIN'],
   'admin-whatsapp': ['ADMIN', 'SUPER_ADMIN'],
@@ -200,13 +202,6 @@ export default function MoreScreen() {
   ];
 
   const accountSupport: MenuItem[] = [
-    {
-      id: 'travel-utilities',
-      title: 'Travel & Utilities',
-      subtitle: 'Process bill payments, recharges, tickets & earn margin',
-      icon: 'flash',
-      route: '/(app)/travel-utilities'
-    },
     {
       id: 'marketing',
       title: 'Marketing & Creatives',
@@ -430,6 +425,8 @@ export default function MoreScreen() {
     { id: 'admin-product-links', title: 'Product & Employee Links', subtitle: 'Direct links assigned to employees & partners', icon: 'link', route: '/(app)/product-links' },
     { id: 'admin-commission-rules', title: 'Commission Rules', subtitle: 'Rule engine for payout calculations', icon: 'options', route: '/(app)/commission-rules' },
     { id: 'admin-wallet', title: 'Wallet & Settlements', subtitle: 'Platform wallet, ledger & withdrawals', icon: 'wallet', route: '/(app)/super-admin/wallet' },
+    { id: 'admin-recharges', title: 'Recharges', subtitle: 'Partner recharges, bills & RechargKit balance', icon: 'phone-portrait', route: '/(app)/super-admin/recharges' },
+    { id: 'admin-verification', title: 'Verification', subtitle: 'PAN, bank, Aadhaar, GST & driving licence', icon: 'shield', route: '/(app)/super-admin/verification' },
     { id: 'admin-reports', title: 'Reports', subtitle: 'Operational & financial report exports', icon: 'stats-chart', route: '/(app)/super-admin/reports' },
     { id: 'admin-contests', title: 'Contest Manager', subtitle: 'Sales contests, targets & rewards', icon: 'trophy', route: '/(app)/super-admin/contests' },
     { id: 'admin-bulk-sms', title: 'Bulk SMS', subtitle: 'Campaign SMS dispatch & delivery logs', icon: 'chatbox', route: '/(app)/bulk-sms-dashboard' },

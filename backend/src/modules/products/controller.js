@@ -1,4 +1,4 @@
-const { query } = require('../../config/database');
+const { query, getClient } = require('../../config/database');
 const { getPaginationParams } = require('../../utils/helpers/helpers');
 const { success, created, error, notFound, paginate, forbidden } = require('../../utils/response/response');
 const { logAction } = require('../admin/audit.service.js');
@@ -814,10 +814,17 @@ const setCommission = async (req, res, next) => {
 // POST /admin/commission-rules/bulk (Super Admin — set bulk commissions)
 const bulkSetCommission = async (req, res, next) => {
   try {
-    const { product_ids, partner_ids, commission_type, commission_value, effective_from, effective_to } = req.body;
+    const { product_id, partner_ids, commission_type, commission_value, effective_from, effective_to } = req.body;
+    const product_ids = req.body.product_ids ?? product_id; // the mobile app sends one product_id
 
     if (commission_value === undefined || commission_value === null) {
       return error(res, 'commission_value is required', 400);
+    }
+    if (!Number.isFinite(Number(commission_value)) || Number(commission_value) < 0) {
+      return error(res, 'Commission must be 0 or more', 400);
+    }
+    if ((Array.isArray(product_ids) && !product_ids.length) || (Array.isArray(partner_ids) && !partner_ids.length)) {
+      return error(res, 'Select at least one partner and one product', 400);
     }
 
     let targetProductIds = [];
@@ -848,19 +855,26 @@ const bulkSetCommission = async (req, res, next) => {
     const toDate = effective_to || null;
     const userId = req.user.id;
 
-    for (const pId of targetProductIds) {
-      for (const partnerId of targetPartnerIds) {
-        if (partnerId) {
-          await query(`DELETE FROM commission_structures WHERE product_id = $1 AND partner_id = $2`, [pId, partnerId]);
-        } else {
-          await query(`DELETE FROM commission_structures WHERE product_id = $1 AND partner_id IS NULL`, [pId]);
-        }
-
-        await query(`
-          INSERT INTO commission_structures (product_id, partner_id, commission_type, commission_value, effective_from, effective_to, created_by)
-          VALUES ($1, $2, $3, $4, $5, $6, $7)
-        `, [pId, partnerId, type, val, fromDate, toDate, userId]);
-      }
+    // One transaction, so a failure never leaves some partners without their old rate
+    const client = await getClient();
+    try {
+      await client.query('BEGIN');
+      await client.query(`
+        DELETE FROM commission_structures
+        WHERE product_id = ANY($1::uuid[])
+          AND (partner_id = ANY($2::uuid[]) OR (partner_id IS NULL AND $3::boolean))
+      `, [targetProductIds, targetPartnerIds.filter(Boolean), targetPartnerIds.includes(null)]);
+      await client.query(`
+        INSERT INTO commission_structures (product_id, partner_id, commission_type, commission_value, effective_from, effective_to, created_by)
+        SELECT DISTINCT product.id, partner.id, $3::varchar, $4::numeric, $5::date, $6::date, $7::uuid
+        FROM unnest($1::uuid[]) AS product(id) CROSS JOIN unnest($2::uuid[]) AS partner(id)
+      `, [targetProductIds, targetPartnerIds, type, val, fromDate, toDate, userId]);
+      await client.query('COMMIT');
+    } catch (txErr) {
+      await client.query('ROLLBACK').catch(() => { });
+      throw txErr;
+    } finally {
+      client.release();
     }
 
     await logAction(req, 'BULK_SET_COMMISSION_RULE', targetProductIds[0] || null, {
@@ -1048,11 +1062,14 @@ const listCommissionRules = async (req, res, next) => {
         cs.*, 
         p.name as product_name,
         p.category as product_category,
+        p.bank_id,
+        b.name as bank_name,
         ap.first_name, 
         ap.last_name, 
         ap.partner_code
       FROM commission_structures cs
       JOIN products p ON p.id = cs.product_id
+      LEFT JOIN banks b ON b.id = p.bank_id
       LEFT JOIN partner_profiles ap ON ap.id = cs.partner_id
       ORDER BY cs.created_at DESC
     `);

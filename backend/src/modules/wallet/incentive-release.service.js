@@ -4,6 +4,7 @@ const { syncWalletBalance, syncTransactionTable } = require('./service.js');
 const { INCENTIVE_MONTH_TS_SQL, IST } = require('../../utils/helpers/employeeIncentiveRules');
 const { isGoLiveMonth } = require('../../utils/helpers/designationIncentiveCalc');
 const { isReady, refreshPendingPayrolls } = require('../incentives/designation-incentive.service.js');
+const { notifyLedgerEntry } = require('../whatsapp/whatsapp.payment.service');
 
 const RELEASED_STATUSES = ['RELEASE', 'RELEASED', 'PAID', 'COMPLETED'];
 const CLOSED_STATUSES = ['REJECTED', 'REVERSED', 'CANCELLED', 'FAILED'];
@@ -159,6 +160,7 @@ const releaseIncentivesToWallet = async ({ incentiveIds, processedBy = null, pay
   // Only after the money is safely stored
   const { createNotification } = require('../notifications/service.js');
   for (const row of released) {
+    if (row.wallet_ledger_id) notifyLedgerEntry('incentive_credited', row.wallet_ledger_id);
     if (!row.user_id) continue; // a salary release needs no login account
     const amount = `₹${Number(row.amount).toLocaleString('en-IN')}`;
     Promise.resolve(createNotification(

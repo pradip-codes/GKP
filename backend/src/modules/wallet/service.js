@@ -1,6 +1,7 @@
 const { query, getClient } = require('../../config/database');
 const { notify } = require('../notifications/service.js');
 const logger = require('../../config/logger');
+const { notifyLedgerEntry, notifyWithdrawal } = require('../whatsapp/whatsapp.payment.service');
 
 // users only has full_name; partner_profiles needs a first and a last name (both NOT NULL)
 const splitFullName = (fullName, defaultFirst, defaultLast) => {
@@ -428,6 +429,7 @@ const creditHold = async (partnerId, amount, meta = {}, existingClient = null) =
 
     if (isInternalTxn) await client.query('COMMIT');
     logger.info(`creditHold ₹${amount} (pending approval) for partner ${resolvedPartnerId}, txn: ${txn.id}`);
+    notifyLedgerEntry('commission_on_hold', txn.id);
     return txn;
   } catch (err) {
     if (isInternalTxn) await client.query('ROLLBACK');
@@ -752,6 +754,7 @@ const releaseHold = async (partnerId, amount, meta = {}, existingClient = null) 
 
     if (isInternalTxn) await client.query('COMMIT');
     logger.info(`releaseHold: Released ₹${numAmount} to available balance for partner ${resolvedPartnerId}`);
+    notifyLedgerEntry('commission_credited', txn.id);
     return { id: txnIdToReturn, net_amount: numAmount, tds: 0 };
   } catch (err) {
     if (isInternalTxn) await client.query('ROLLBACK');
@@ -1069,11 +1072,15 @@ const payWithdrawal = async (withdrawalId, processedBy, adminNote, payoutOptions
       await addWithdrawalEvent(client, wr.id, 'RAZORPAY_PAYOUT_FAILED', `Payout failed: ${payout.failure_reason || 'Processing failed'}`, processedBy);
     }
     await syncWalletBalance(wr.partner_id, client);
-    return { wr: current, status, utr: reference };
+    return { wr: current, status, utr: reference, decidedByWebhook: decided };
   });
 };
 
-const notifyWithdrawalOutcome = async ({ wr, status, utr }, rejectionReason) => {
+const WITHDRAWAL_MESSAGES = { approved: 'withdrawal_approved', transferred: 'withdrawal_paid', rejected: 'withdrawal_rejected', failed: 'withdrawal_failed' };
+
+const notifyWithdrawalOutcome = async ({ wr, status, utr, decidedByWebhook }, rejectionReason) => {
+  // The bank's webhook sends its own message when it settles the request first
+  if (WITHDRAWAL_MESSAGES[status] && !decidedByWebhook) notifyWithdrawal(WITHDRAWAL_MESSAGES[status], wr.id);
   if (!['approved', 'rejected', 'transferred'].includes(status)) return;
   try {
     const { rows: [owner] } = await query(
@@ -1647,6 +1654,7 @@ const manualReleaseCommission = async (transactionId, processedBy, remarks = nul
 
     await client.query('COMMIT');
     logger.info(`Commission transaction ${transactionId} manually released by admin ${processedBy}`);
+    notifyLedgerEntry('commission_credited', ledgerTxn.id);
   } catch (err) {
     await client.query('ROLLBACK');
     logger.error('manualReleaseCommission failed:', err.message);
@@ -1778,6 +1786,7 @@ const manualRejectCommission = async (transactionId, processedBy, remarks = null
 
     await client.query('COMMIT');
     logger.info(`Commission transaction ${transactionId} manually rejected by admin ${processedBy}`);
+    notifyLedgerEntry('commission_rejected', ledgerTxn.id, { reason: remarks });
   } catch (err) {
     await client.query('ROLLBACK');
     logger.error('manualRejectCommission failed:', err.message);

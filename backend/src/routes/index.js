@@ -150,4 +150,10 @@ router.use('/attendance', attendanceRoute);
 // ── Travel & Utilities (Partner margin services) ────────────────
 router.use('/travel-utilities', travelUtilitiesRoute);
 
+// ── Recharge (RechargKit: mobile, DTH, OTT) ─────────────────────
+router.use('/recharge', require('../modules/recharge/routes.js'));
+
+// ── Identity checks (RechargKit: PAN, bank, Aadhaar, GST, driving licence) ──
+router.use('/verification', require('../modules/verification/verification.routes.js'));
+
 module.exports = router;

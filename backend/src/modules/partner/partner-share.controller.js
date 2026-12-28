@@ -3,6 +3,7 @@ const { success, created, error, notFound } = require('../../utils/response/resp
 const crypto = require('crypto');
 const { getBankApplyLinkBackend } = require('../crm/lead.controller');
 const { isInsuranceProduct } = require('../crm/insurance.service');
+const { ensureApplicationCommission } = require('./commission.service');
 const logger = require('../../config/logger');
 const { loadUsesFinalCardApprove } = require('../../utils/helpers/cardApprovalAccess');
 
@@ -981,6 +982,7 @@ const updateApplyTokenDetails = async (req, res, next) => {
         partnerUserId, numIncome || 0, token, cleanPan || null
       ]);
       targetAppId = newApp.id;
+      await ensureApplicationCommission(newApp);
     }
 
     const host = req.get('host') || 'gharkapaisa.in';

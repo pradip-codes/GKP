@@ -132,6 +132,7 @@ export default function PartnerLayout() {
         <Tabs.Screen name="partner-settings" />
         <Tabs.Screen name="products" />
         <Tabs.Screen name="profile" />
+        <Tabs.Screen name="recharge" />
         <Tabs.Screen name="security" />
         <Tabs.Screen name="share-tracking" />
         <Tabs.Screen name="support" />
@@ -208,6 +209,7 @@ const SIDEBAR_ITEMS: { id: string; label: string; icon: keyof typeof Ionicons.gl
   { id: 'smart-emi', label: 'Smart EMI', icon: 'phone-portrait', route: '/(app)/products?category=smart_emi', match: '/products' },
   { id: 'loans', label: 'Loans', icon: 'business', route: '/(app)/products?category=loans', match: '/products' },
   { id: 'insurance', label: 'Insurance', icon: 'shield', route: '/(app)/products?category=insurance', match: '/products' },
+  { id: 'recharge', label: 'Recharge & Bills', icon: 'flash', route: '/(app)/recharge', match: '/recharge' },
   { id: 'applications', label: 'Applications', icon: 'document-text', route: '/(app)/partner-applications', match: '/partner-applications' },
   { id: 'team', label: 'My Team', icon: 'people', route: '/(app)/team', match: '/team' },
   { id: 'reports', label: 'Reports', icon: 'stats-chart', route: '/(app)/partner-reports', match: '/partner-reports' },

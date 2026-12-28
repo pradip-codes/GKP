@@ -14,7 +14,8 @@ function httpError(message, statusCode = 400) {
 
 const POLICY_SCOPE = {
   'KYC / Application': 'KYC and Quick Decision templates',
-  'Application Status': 'Application, payment and automatic lead confirmation templates',
+  'Application Status': 'Application and automatic lead confirmation templates',
+  'Payment & Wallet': 'Commission, incentive and withdrawal templates',
   'Document Required': 'Document request and document sharing templates',
   'Approval / Decline': 'Final status templates',
   Marketing: 'Marketing templates',
@@ -24,8 +25,9 @@ const POLICY_SCOPE = {
 const MARKETING_POLICIES = ['Marketing', 'Product Promotion'];
 
 function getPolicyCategory(template, { recipientType, systemTriggered } = {}) {
-  if (['STAFF', 'EMPLOYEE'].includes(recipientType)) return 'Staff Communication';
   const category = String(template.template_category || '').toLowerCase();
+  if (category === 'payment') return 'Payment & Wallet'; // one switch for partners and employees
+  if (['STAFF', 'EMPLOYEE'].includes(recipientType)) return 'Staff Communication';
   if (String(template.template_name).includes('document')) return 'Document Required';
   if (category === 'lead') return systemTriggered ? 'Application Status' : 'Product Promotion';
   return {
@@ -34,7 +36,6 @@ function getPolicyCategory(template, { recipientType, systemTriggered } = {}) {
     final_status: 'Approval / Decline',
     marketing: 'Marketing',
     application: 'Application Status',
-    payment: 'Application Status',
     utility: 'Application Status'
   }[category] || null;
 }

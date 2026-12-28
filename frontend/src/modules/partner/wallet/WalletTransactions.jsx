@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 const TITLES = {
   PERSONAL_COMMISSION: 'Commission', TEAM_COMMISSION: 'Team commission', REFERRAL_BONUS: 'Referral bonus',
   OVERRIDE_COMMISSION: 'Override commission', COMMISSION_RELEASE: 'Commission released', INCENTIVE_RELEASE: 'Incentive',
-  OVERTIME_BONUS: 'Overtime pay', WITHDRAWAL_SETTLED: 'Paid to bank', WITHDRAWAL: 'Withdrawal', REVERSAL: 'Money returned',
+  OVERTIME_BONUS: 'Overtime pay', WITHDRAWAL_SETTLED: 'Paid to bank', WITHDRAWAL: 'Withdrawal', REVERSAL: 'Money returned', RECHARGE: 'Recharge',
   ADJUSTMENT: 'Adjustment', PENALTY_DEDUCTION: 'Deduction'
 };
 const FILTERS = [['all', 'All'], ['in', 'Money In'], ['out', 'Money Out'], ['hold', 'On Hold']];

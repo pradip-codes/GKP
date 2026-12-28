@@ -142,7 +142,7 @@ function ApplySheet({ product, payout, incentive, onClose, onPhysical }: {
           {rules.insurance ? `Provider: ${product.insurance_provider || 'N/A'}` : `Bank: ${product.bank_name || product.bank_code || 'Partner Bank'}`}
         </Text>
         <Text style={{ fontSize: 12, color: colors.textMid }}>
-          {incentive ? 'Incentive' : 'Payout'}: <Text style={{ fontWeight: '800', color: colors.success }}>{payout > 0 ? `₹${payout.toLocaleString('en-IN')}` : 'Not announced yet'}</Text>
+          {incentive ? 'Incentive' : 'Payout'}: <Text style={{ fontWeight: '800', color: colors.success }}>{payout > 0 || !incentive ? `₹${payout.toLocaleString('en-IN')}` : 'Not announced yet'}</Text>
         </Text>
       </View>
 

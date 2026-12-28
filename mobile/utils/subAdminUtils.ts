@@ -47,6 +47,7 @@ export const SUB_ADMIN_BLOCKED_ROUTES = [
   '/admin-partners',
   // 5. Wallet & Settlement
   '/super-admin/wallet',
+  '/super-admin/recharges',
   '/admin-withdrawals',
   '/wallet',
   // 6. Partner Commissions / Commission Rules

@@ -223,6 +223,42 @@ const walletWithdrawLimiter = rateLimit({
   message: { success: false, message: 'Too many withdrawal requests. Please wait 15 minutes.' }
 });
 
+// Recharge - 30 per 15 min per user
+const rechargeLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  skip: skipOptions,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: userOrIpKey,
+  validate: { trustProxy: false },
+  message: { success: false, message: 'Too many recharge requests. Please wait 15 minutes.' }
+});
+
+// Bill lookup - 60 per 15 min per user, since a bill shows the customer's name
+const billFetchLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 60,
+  skip: skipOptions,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: userOrIpKey,
+  validate: { trustProxy: false },
+  message: { success: false, message: 'Too many bill requests. Please wait 15 minutes.' }
+});
+
+// Identity checks - 30 per 15 min per user, since each check is charged
+const verificationLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  skip: skipOptions,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: userOrIpKey,
+  validate: { trustProxy: false },
+  message: { success: false, message: 'Too many verification requests. Please wait 15 minutes.' }
+});
+
 // Application submission limiter - 30 per 15 min per user
 const applicationSubmitLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -262,6 +298,9 @@ module.exports = {
   uploadLimiter,
   messengerLimiter,
   walletWithdrawLimiter,
+  rechargeLimiter,
+  billFetchLimiter,
+  verificationLimiter,
   applicationSubmitLimiter,
   adminActionLimiter,
   // legacy aliases

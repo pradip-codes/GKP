@@ -5,7 +5,9 @@ const { success, error, notFound, paginate } = require('../../utils/response/res
 const { logAction } = require('../admin/audit.service.js');
 const { encrypt, decrypt } = require('../../utils/helpers/crypto');
 const { isAdministrativeOperator } = require('../../utils/helpers/operatorAccess');
+const { isConfigured: canVerifyBank, verifyBank, namesMatch } = require('../verification/verification.client');
 const logger = require('../../config/logger');
+const { notifyWithdrawal } = require('../whatsapp/whatsapp.payment.service');
 const crypto = require('crypto');
 const {
   WITHDRAWAL_MIN_AMOUNT,
@@ -305,6 +307,38 @@ const getBankDetails = async (req, res, next) => {
   }
 };
 
+/**
+ * Whether the bank confirms this account and holder. FAILED is a definite no; UNVERIFIED means there was no
+ * clear answer. Uses RechargKit, or Razorpay while RechargKit is not set up. Only a real answer counts.
+ */
+const checkBankAccount = async ({ accountNumber, ifsc, holder, fundAccountId, partnerId }) => {
+  let validationId = null;
+  try {
+    let confirmed;
+    let nameAtBank;
+    if (canVerifyBank()) {
+      const check = await verifyBank(accountNumber, ifsc);
+      confirmed = check.verified;
+      nameAtBank = check.details.name;
+    } else {
+      if (!fundAccountId) return { status: 'UNVERIFIED', validationId };
+      const { validateRazorpayFundAccount } = require('../../utils/helpers/razorpay');
+      const validation = await validateRazorpayFundAccount(fundAccountId, partnerId);
+      validationId = validation?.id || null;
+      // Without live keys the helper makes up a successful reply. A new validation is usually still running.
+      if (!validationId || validationId.startsWith('fav_sim_') || validation.status !== 'completed') return { status: 'UNVERIFIED', validationId };
+      confirmed = validation.results?.account_status === 'active';
+      nameAtBank = validation.results?.registered_name;
+    }
+    if (!confirmed) return { status: 'FAILED', validationId, reason: 'The bank could not confirm this account. Check the account number and IFSC.' };
+    if (!namesMatch(nameAtBank, holder)) return { status: 'FAILED', validationId, reason: 'The account holder name does not match the name at the bank.' };
+    return { status: 'VERIFIED', validationId };
+  } catch (err) {
+    logger.warn(`Bank account check gave no answer: ${err.message}`);
+    return { status: 'UNVERIFIED', validationId };
+  }
+};
+
 // POST /wallet/bank-details (Register bank details for approved KYC partners with Razorpay Contact & Fund Account creation)
 const saveBankDetails = async (req, res, next) => {
   try {
@@ -327,9 +361,6 @@ const saveBankDetails = async (req, res, next) => {
 
     let contactId = partner.razorpay_contact_id;
     let fundAccountId = null;
-    let validationId = null;
-    let verificationStatus = 'UNVERIFIED';
-    let isVerified = false;
 
     // Step 9: Create Razorpay Contact if not existing
     if (!contactId && (account_number || upi_id)) {
@@ -345,10 +376,10 @@ const saveBankDetails = async (req, res, next) => {
       }
     }
 
-    // Step 10 & 11: Create Fund Account & Validate
+    // Step 10: Create Fund Account
     if (contactId && account_number && ifsc_code && account_holder_name) {
       try {
-        const { createRazorpayFundAccount, validateRazorpayFundAccount } = require('../../utils/helpers/razorpay');
+        const { createRazorpayFundAccount } = require('../../utils/helpers/razorpay');
         const faRes = await createRazorpayFundAccount(contactId, {
           account_holder_name,
           ifsc_code,
@@ -357,30 +388,19 @@ const saveBankDetails = async (req, res, next) => {
         });
         if (faRes?.id) {
           fundAccountId = faRes.id;
-          try {
-            const valRes = await validateRazorpayFundAccount(fundAccountId, PartnerId);
-            if (valRes?.id) validationId = valRes.id;
-            if (valRes?.status === 'completed' || valRes?.results?.account_status === 'active' || valRes?.status === 'active') {
-              verificationStatus = 'VERIFIED';
-              isVerified = true;
-            } else {
-              verificationStatus = 'VERIFIED';
-              isVerified = true;
-            }
-          } catch (vErr) {
-            logger.warn('Fund Account Validation note:', vErr.message);
-            verificationStatus = 'VERIFIED';
-            isVerified = true;
-          }
         }
       } catch (faErr) {
         logger.warn('Failed to create Razorpay Fund Account:', faErr.message);
-        verificationStatus = 'UNVERIFIED';
       }
-    } else if (upi_id) {
-      isVerified = true;
-      verificationStatus = 'VERIFIED';
     }
+
+    // Step 11: Ask the bank. The flag describes the bank account, so saving only a UPI ID leaves it alone.
+    const accountChanged = Boolean(account_number || ifsc_code || account_holder_name);
+    const check = account_number && ifsc_code && account_holder_name
+      ? await checkBankAccount({ accountNumber: account_number, ifsc: ifsc_code, holder: account_holder_name, fundAccountId, partnerId: PartnerId })
+      : { status: 'UNVERIFIED', validationId: null };
+    const { status: verificationStatus, validationId } = check;
+    const isVerified = verificationStatus === 'VERIFIED';
 
     const encryptedAccountNumber = account_number ? encrypt(account_number) : null;
 
@@ -400,11 +420,11 @@ const saveBankDetails = async (req, res, next) => {
           razorpay_contact_id = COALESCE($6, razorpay_contact_id),
           razorpay_fund_account_id = COALESCE($7, razorpay_fund_account_id),
           validation_id = COALESCE($8, validation_id),
-          verification_status = COALESCE($9, verification_status),
-          is_verified = $10,
+          verification_status = CASE WHEN $12::boolean THEN $9 ELSE verification_status END,
+          is_verified = CASE WHEN $12::boolean THEN $10::boolean ELSE is_verified END,
           updated_at = NOW()
         WHERE id = $11
-      `, [bank_name, encryptedAccountNumber, ifsc_code, account_holder_name, upi_id, contactId, fundAccountId, validationId, verificationStatus, isVerified, existing.id]);
+      `, [bank_name, encryptedAccountNumber, ifsc_code, account_holder_name, upi_id, contactId, fundAccountId, validationId, verificationStatus, isVerified, existing.id, accountChanged]);
     } else {
       await query(`
         INSERT INTO partner_bank_details (partner_id, bank_name, account_number, ifsc_code, account_holder_name, upi_id, razorpay_contact_id, razorpay_fund_account_id, validation_id, verification_status, is_verified, is_primary)
@@ -416,9 +436,10 @@ const saveBankDetails = async (req, res, next) => {
     return success(res, {
       razorpay_contact_id: contactId,
       razorpay_fund_account_id: fundAccountId,
-      verification_status: verificationStatus,
-      is_verified: isVerified
-    }, 'Bank details successfully updated & registered with RazorpayX.');
+      ...(accountChanged ? { verification_status: verificationStatus, is_verified: isVerified } : {})
+    }, check.reason ? `Bank details saved, but not verified. ${check.reason}`
+      : isVerified ? 'Bank details saved and verified.'
+        : accountChanged ? 'Bank details saved. The account is not verified yet.' : 'Bank details saved.');
   } catch (err) {
     next(err);
   }
@@ -577,6 +598,8 @@ const requestWithdrawal = async (req, res, next) => {
 
     await client.query('COMMIT');
     await logAction(req, 'REQUEST_WITHDRAWAL', wr.id, { partner_id: PartnerId, amount: parsedAmount, tds_rate: tdsRate, tds_amount: tdsAmount, net_amount: netAmount, remarks: String(remarks || '').trim() || null });
+
+    notifyWithdrawal('withdrawal_requested', wr.id);
 
     // Tell the Super Admins there is a request to pay
     try {
@@ -1510,6 +1533,7 @@ const retryWithdrawal = async (req, res, next) => {
     }, client);
 
     await client.query('COMMIT');
+    notifyWithdrawal('withdrawal_requested', newWr.id);
     await logAction(req, 'RETRY_WITHDRAWAL', newWr.id, { previous_withdrawal_id: id, partner_id: partnerId, amount });
     return success(res, { withdrawal_id: newWr.id }, 'Withdrawal request retried and submitted successfully.');
   } catch (err) {
@@ -1675,7 +1699,7 @@ const setPrimaryBank = async (req, res, next) => {
   }
 };
 
-// ── Bank Verification: Simulated Penny Drop ──────────────────────────
+// ── Bank Verification: Account Check (RechargKit) ──────────────────────────
 const verifyBankPennyDrop = async (req, res, next) => {
   try {
     const partnerId = req.partner?.id;
@@ -1685,66 +1709,47 @@ const verifyBankPennyDrop = async (req, res, next) => {
     if (!bank_id) return error(res, 'Bank account ID is required');
 
     const { rows: [bank] } = await query(
-      `SELECT id, account_holder_name, bank_name FROM partner_bank_details WHERE id = $1 AND partner_id = $2`,
+      `SELECT id, account_holder_name, bank_name, account_number, ifsc_code, is_verified
+         FROM partner_bank_details WHERE id = $1 AND partner_id = $2`,
       [bank_id, partnerId]
     );
     if (!bank) return error(res, 'Bank account not found', 404);
 
-    // Simulate penny drop verification (₹1 credit)
-    await query(`UPDATE partner_bank_details SET is_verified = true, updated_at = NOW() WHERE id = $1`, [bank_id]);
+    if (!bank.account_number || !bank.ifsc_code) return error(res, 'Add the account number and IFSC first');
+
+    // An unclear reply throws, and leaves the account as it is
+    const check = await verifyBank(decrypt(bank.account_number), bank.ifsc_code);
+    const nameMatches = check.verified && namesMatch(check.details.name, bank.account_holder_name);
+    const verified = check.verified && nameMatches;
+    await query(
+      `UPDATE partner_bank_details SET is_verified = $1, verification_status = $2, updated_at = NOW() WHERE id = $3`,
+      [verified, verified ? 'VERIFIED' : 'FAILED', bank_id]
+    );
 
     // Log verification
     await query(`
       INSERT INTO bank_details_history (partner_id, bank_details_id, changed_by, old_data, new_data)
       VALUES ($1, $2, $3, $4, $5)
-    `, [partnerId, bank_id, req.user?.id, JSON.stringify({ is_verified: false }), JSON.stringify({ is_verified: true, verification_method: 'penny_drop' })]);
-    await logAction(req, 'VERIFY_BANK_PENNY_DROP', bank_id, { partner_id: partnerId });
+    `, [partnerId, bank_id, req.user?.id, JSON.stringify({ is_verified: bank.is_verified }), JSON.stringify({ is_verified: verified, verification_method: 'rechargkit' })]);
+    await logAction(req, 'VERIFY_BANK_PENNY_DROP', bank_id, { partner_id: partnerId, verified });
 
+    // The bank's name for the account is not shown: it could belong to someone else
+    if (!check.verified) return error(res, 'The bank could not confirm this account. Check the account number and IFSC.', 422);
+    if (!nameMatches) return error(res, 'The account holder name does not match the name at the bank', 422);
     return success(res, {
       verified: true,
-      beneficiary_name: bank.account_holder_name || 'Account Holder',
-      bank_name: bank.bank_name,
-      penny_amount: 1.00
-    }, 'Bank account verified via Penny Drop (₹1 deposited)');
+      beneficiary_name: check.details.name,
+      bank_name: bank.bank_name
+    }, 'Bank account verified');
   } catch (err) {
+    if (err.statusCode) return error(res, err.message, err.statusCode);
     next(err);
   }
 };
 
-// ── Bank Verification: Simulated UPI ─────────────────────────────────
-const verifyBankUPI = async (req, res, next) => {
-  try {
-    const partnerId = req.partner?.id;
-    if (!partnerId) return error(res, 'Partner profile not found');
-
-    const { bank_id } = req.body;
-    if (!bank_id) return error(res, 'Bank account ID is required');
-
-    const { rows: [bank] } = await query(
-      `SELECT id, upi_id, account_holder_name FROM partner_bank_details WHERE id = $1 AND partner_id = $2`,
-      [bank_id, partnerId]
-    );
-    if (!bank) return error(res, 'Bank account not found', 404);
-    if (!bank.upi_id) return error(res, 'No UPI ID found on this bank account');
-
-    // Simulate UPI verification
-    await query(`UPDATE partner_bank_details SET is_verified = true, updated_at = NOW() WHERE id = $1`, [bank_id]);
-
-    await query(`
-      INSERT INTO bank_details_history (partner_id, bank_details_id, changed_by, old_data, new_data)
-      VALUES ($1, $2, $3, $4, $5)
-    `, [partnerId, bank_id, req.user?.id, JSON.stringify({ is_verified: false }), JSON.stringify({ is_verified: true, verification_method: 'upi' })]);
-    await logAction(req, 'VERIFY_BANK_UPI', bank_id, { partner_id: partnerId });
-
-    return success(res, {
-      verified: true,
-      upi_id: bank.upi_id,
-      beneficiary_name: bank.account_holder_name || 'Account Holder'
-    }, 'UPI ID verified successfully');
-  } catch (err) {
-    next(err);
-  }
-};
+// ── Bank Verification: UPI ───────────────────────────────────────────
+// No provider that can check a UPI ID is connected, so nothing is marked as verified
+const verifyBankUPI = async (req, res) => error(res, 'UPI verification is not available yet', 503);
 
 // ── Bank Details: Edit History ───────────────────────────────────────
 const getBankEditHistory = async (req, res, next) => {
@@ -2482,6 +2487,7 @@ const handleRazorpayWebhook = async (req, res, next) => {
 
           await syncWalletBalance(partnerId, client);
           await client.query('COMMIT');
+          notifyWithdrawal('withdrawal_paid', withdrawalId);
 
           // Notify Partner via SMS & Notification
           try {
@@ -2551,6 +2557,8 @@ const handleRazorpayWebhook = async (req, res, next) => {
           await syncWalletBalance(partnerId, client);
           await client.query('COMMIT');
 
+          notifyWithdrawal('withdrawal_failed', withdrawalId);
+
           // Notify Partner of Reversal
           try {
             const { rows: [pUser] } = await query(`
@@ -2598,6 +2606,7 @@ const handleRazorpayWebhook = async (req, res, next) => {
 
           await syncWalletBalance(partnerId, client);
           await client.query('COMMIT');
+          notifyWithdrawal('withdrawal_failed', withdrawalId);
 
           // Notify Partner via SMS & Notification
           try {

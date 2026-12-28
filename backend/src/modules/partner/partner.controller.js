@@ -1774,6 +1774,8 @@ const uploadCheque = async (req, res, next) => {
       if (ifsc_code) { sets.push(`ifsc_code = $${idx++}`); vals.push(String(ifsc_code).trim().toUpperCase()); }
       if (bank_name) { sets.push(`bank_name = $${idx++}`); vals.push(String(bank_name).trim()); }
       if (account_holder_name) { sets.push(`account_holder_name = $${idx++}`); vals.push(String(account_holder_name).trim()); }
+      // A changed account has to be verified again
+      if (sets.length) sets.push(`is_verified = false`, `verification_status = 'UNVERIFIED'`);
       sets.push(`updated_at = NOW()`);
 
       if (existingBank) {
@@ -2218,6 +2220,8 @@ const completeTeamOnboarding = async (req, res, next) => {
             account_number = $2,
             ifsc_code = $3,
             account_holder_name = $4,
+            is_verified = false,
+            verification_status = 'UNVERIFIED',
             updated_at = NOW()
           WHERE id = $5
         `, [bank_name, encryptedAccountNumber, ifsc_code.toUpperCase(), account_holder_name || `${first_name} ${last_name}`, existingBank.id]);

@@ -92,6 +92,7 @@ export const SUPER_ADMIN_NAV_SECTIONS: { title: string; titleKey: string; items:
       { label: 'Employees', k: 'drawer.employees', icon: 'person', route: '/(app)/super-admin/employees' },
       { label: 'Employee Referrals', k: 'drawer.employeeReferrals', icon: 'person-add', route: '/(app)/employee-referrals' },
       { label: 'Employee Attendance', k: 'drawer.employeeAttendance', icon: 'calendar', route: '/(app)/super-admin/attendance' },
+      { label: 'Verification', k: 'drawer.verification', icon: 'shield', route: '/(app)/super-admin/verification' },
       { label: 'HR', k: 'drawer.hr', icon: 'briefcase', route: '/(app)/hr-dashboard' },
     ],
   },
@@ -116,6 +117,7 @@ export const SUPER_ADMIN_NAV_SECTIONS: { title: string; titleKey: string; items:
     title: 'FINANCE', titleKey: 'drawer.secFinance',
     items: [
       { label: 'Wallet & Settlements', k: 'drawer.walletSettlements', icon: 'wallet', route: '/(app)/super-admin/wallet' },
+      { label: 'Recharges', k: 'drawer.recharges', icon: 'phone-portrait', route: '/(app)/super-admin/recharges' },
       { label: 'Employee Incentives', k: 'drawer.employeeIncentives', icon: 'gift', route: '/(app)/super-admin/incentives' },
       { label: 'Partner Commissions', k: 'drawer.partnerCommissions', icon: 'cash', route: '/(app)/super-admin/commissions' },
       { label: 'Commission Rules', k: 'drawer.commissionRules', icon: 'options', route: '/(app)/commission-rules' },
@@ -252,7 +254,7 @@ export function SuperAdminNavDrawer({ visible, onClose }: SuperAdminNavDrawerPro
                       activeOpacity={0.7}
                     >
                       <Icon name={item.icon} size={18} color={isActive ? themeColors.primary : (themeColors.textMid || themeColors.textLight)} />
-                      <Text style={[styles.navItemText, { color: isActive ? themeColors.primary : (isDark ? themeColors.text : '#1F2937'), fontWeight: isActive ? '700' : '600' }]}>{t(item.k)}</Text>
+                      <Text style={[styles.navItemText, { color: isActive ? themeColors.primary : (isDark ? themeColors.text : '#1F2937'), fontWeight: isActive ? '700' : '600' }]}>{t(item.k, item.label)}</Text>
                       <Icon name="chevron-right" size={16} color={isActive ? themeColors.primary : themeColors.textLight} />
                     </TouchableOpacity>
                   );

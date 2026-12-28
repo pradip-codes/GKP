@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router-dom';
 import { FaChevronRight } from 'react-icons/fa';
 import { moneyTransfer } from '../../home/components/MoneyTransfer/index';
 import { travelTransitData } from '../../home/components/TravelTransit/index';
@@ -9,9 +10,12 @@ const SECTIONS = [
   { titleKey: 'sections.travelTransit', title: 'Travel & Transit', labels: 'travel-transitList', items: travelTransitData }
 ];
 
-/** The home page's recharge and travel tiles, for the partner dashboard. None of these services is live yet. */
+const PAGES = { Recharge: '/partner/recharge', Electricity: '/partner/recharge?service=electricity' };
+
+/** The home page's recharge and travel tiles, for the partner dashboard. Only Recharge and Electricity open a page: the others are not live yet. */
 export default function RechargeTravelSection({ C, isMobile }) {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const [chosen, setChosen] = useState(null); // { section, label }
 
   return SECTIONS.map(({ titleKey, title, labels, items }) => (
@@ -24,7 +28,7 @@ export default function RechargeTravelSection({ C, isMobile }) {
             <button
               key={item.label}
               type="button"
-              onClick={() => setChosen({ section: titleKey, label })}
+              onClick={() => (PAGES[item.label] ? navigate(PAGES[item.label]) : setChosen({ section: titleKey, label }))}
               onMouseEnter={(e) => { e.currentTarget.style.borderColor = C.teal; }}
               onMouseLeave={(e) => { e.currentTarget.style.borderColor = C.border; }}
               style={{ minWidth: 0, display: 'flex', flexDirection: isMobile ? 'column' : 'row', alignItems: 'center', gap: isMobile ? '6px' : '12px', background: C.bgSecondary, padding: isMobile ? '8px 4px' : '14px 16px', borderRadius: isMobile ? '10px' : '14px', cursor: 'pointer', border: `1px solid ${C.border}`, transition: 'all 0.2s ease', fontFamily: 'inherit' }}

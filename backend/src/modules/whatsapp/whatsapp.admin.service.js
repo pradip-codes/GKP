@@ -178,7 +178,16 @@ const REQUIRED_TEMPLATES = [
   { name: 'application_status_update', purpose: 'Application status update', category: 'UTILITY', withDocument: false },
   { name: 'application_approved', purpose: 'Application approved', category: 'UTILITY', withDocument: false },
   { name: 'application_rejected', purpose: 'Application not approved', category: 'UTILITY', withDocument: false },
-  { name: 'lead_followup', purpose: 'Lead follow-up', category: 'MARKETING', withDocument: false }
+  { name: 'lead_followup', purpose: 'Lead follow-up', category: 'MARKETING', withDocument: false },
+  { name: 'commission_on_hold', purpose: 'Commission added, on hold', category: 'UTILITY', withDocument: false },
+  { name: 'commission_credited', purpose: 'Commission credited to the wallet', category: 'UTILITY', withDocument: false },
+  { name: 'commission_rejected', purpose: 'Commission not approved', category: 'UTILITY', withDocument: false },
+  { name: 'incentive_credited', purpose: 'Employee incentive credited', category: 'UTILITY', withDocument: false },
+  { name: 'withdrawal_requested', purpose: 'Withdrawal request received', category: 'UTILITY', withDocument: false },
+  { name: 'withdrawal_approved', purpose: 'Withdrawal approved', category: 'UTILITY', withDocument: false },
+  { name: 'withdrawal_paid', purpose: 'Withdrawal paid, with UTR', category: 'UTILITY', withDocument: false },
+  { name: 'withdrawal_rejected', purpose: 'Withdrawal rejected', category: 'UTILITY', withDocument: false },
+  { name: 'withdrawal_failed', purpose: 'Bank transfer failed', category: 'UTILITY', withDocument: false }
 ];
 // WhatsApp calling is not used, so its setup errors do not matter
 const CALLING_ERRORS = [138024, 138025];

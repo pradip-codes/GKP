@@ -339,7 +339,7 @@ export default function ProductsScreen() {
             {isEmployee ? 'INCENTIVES' : 'PARTNER PAYOUT'}
           </Text>
           <Text style={[styles.payoutValue, { color: '#059669' }]}>
-            {payout > 0 ? `₹${payout.toLocaleString('en-IN')}` : 'Not announced yet'}
+            {payout > 0 || !isEmployee ? `₹${payout.toLocaleString('en-IN')}` : 'Not announced yet'}
           </Text>
         </View>
 
@@ -406,7 +406,7 @@ export default function ProductsScreen() {
     bank: getBank(p),
     image: getImage(p),
     rows: [
-      { label: isEmployee ? 'Incentive' : 'Your payout', value: payoutOf(p) > 0 ? `₹${payoutOf(p).toLocaleString('en-IN')}` : 'Not announced yet', strong: true },
+      { label: isEmployee ? 'Incentive' : 'Your payout', value: payoutOf(p) > 0 || !isEmployee ? `₹${payoutOf(p).toLocaleString('en-IN')}` : 'Not announced yet', strong: true },
       { label: 'Joining fee', value: String(p.joining_fee || '') },
       { label: 'Annual fee', value: String(p.annual_fee || '') },
       { label: 'Interest rate', value: compareNoun === 'card' ? '' : String(p.interest_rate || '') },

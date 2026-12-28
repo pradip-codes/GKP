@@ -83,7 +83,7 @@ export default function PartnerEntityDetail() {
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: isMobile ? '12px' : '20px', paddingBottom: isMobile ? '40px' : '60px' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', paddingBottom: isMobile ? '40px' : '60px' }}>
       
       {/* ── TOP BREADCRUMB / BANK HEADER ── */}
       <div style={{
@@ -134,6 +134,7 @@ export default function PartnerEntityDetail() {
       {/* ── WORKSPACE CONTENT AREA: FULL PARTNER PRODUCTS CATALOG WITH PRE-APPLIED BANK & SUBCATEGORY FILTER ── */}
       <main style={{ width: '100%' }}>
         <PartnerProducts 
+          embedded
           initialBank={targetCategory === 'credit_card' ? entitySlug : 'All Banks'} 
           initialBankId={targetCategory === 'credit_card' ? bankId : ''}
           initialCategory={targetCategory} 

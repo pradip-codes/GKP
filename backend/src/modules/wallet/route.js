@@ -4,7 +4,7 @@ const walletCtrl = require('./controller.js');
 const { authenticate, syncUser, authorize, requireApprovedPartner, requireApprovedPartnerOrAdmin, ownWalletOrAdmin, denyAdministrativeOperator } = require('../../middleware/authentication/auth.middleware.js');
 const { withdrawalRules, validate } = require('../../middleware/validation/validation.middleware.js');
 const { withdrawalOtpLimiter, validateBankDetails, validateWithdrawalAmount, attachOwnWallet } = require('./middleware.js');
-const { walletWithdrawLimiter, adminActionLimiter } = require('../../middleware/rate-limit/rateLimit.middleware.js');
+const { walletWithdrawLimiter, adminActionLimiter, verificationLimiter } = require('../../middleware/rate-limit/rateLimit.middleware.js');
 
 router.use(authenticate, syncUser, attachOwnWallet);
 // No wallet administration for Administrative Operators (their account role is ADMIN)
@@ -15,11 +15,11 @@ router.get('/bank-details/all', requireApprovedPartnerOrAdmin, walletCtrl.getAll
 router.get('/bank-details/history', requireApprovedPartnerOrAdmin, walletCtrl.getBankEditHistory);
 router.post('/bank-details/secondary', requireApprovedPartner, validateBankDetails, walletCtrl.addSecondaryBankDetail);
 router.post('/bank-details/primary', requireApprovedPartner, walletCtrl.setPrimaryBank);
-router.post('/bank-details/verify/penny-drop', requireApprovedPartner, walletCtrl.verifyBankPennyDrop);
+router.post('/bank-details/verify/penny-drop', verificationLimiter, requireApprovedPartner, walletCtrl.verifyBankPennyDrop);
 router.post('/bank-details/verify/upi', requireApprovedPartner, walletCtrl.verifyBankUPI);
 router.get('/bank-details', requireApprovedPartnerOrAdmin, walletCtrl.getBankDetails);
-router.post('/bank-details', requireApprovedPartnerOrAdmin, validateBankDetails, walletCtrl.saveBankDetails);
-router.put('/bank-details', requireApprovedPartnerOrAdmin, validateBankDetails, walletCtrl.saveBankDetails);
+router.post('/bank-details', verificationLimiter, requireApprovedPartnerOrAdmin, validateBankDetails, walletCtrl.saveBankDetails);
+router.put('/bank-details', verificationLimiter, requireApprovedPartnerOrAdmin, validateBankDetails, walletCtrl.saveBankDetails);
 
 // Withdrawals Routing (Admin & Polymorphic Partner Handlers)
 router.get('/admin/overview', authorize('ADMIN', 'SUPER_ADMIN'), walletCtrl.getWalletOverview);

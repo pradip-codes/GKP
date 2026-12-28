@@ -73,7 +73,8 @@ const getDisplayPayoutValue = (p, isEmployeeView) => {
 
 const formatPayout = (p, isEmployeeView) => {
   const value = getDisplayPayoutValue(p, isEmployeeView);
-  return value > 0 ? `₹${value.toLocaleString('en-IN')}` : 'Not announced yet';
+  // Partners see ₹0 until a commission is assigned to them on the Partner Commissions page
+  return value > 0 || !isEmployeeView ? `₹${value.toLocaleString('en-IN')}` : 'Not announced yet';
 };
 
 const getMarketingBadges = (p, isEmployee = false) => {
@@ -109,6 +110,7 @@ export default function PartnerProducts({
   emptyStateSubtitle = null,
   hideCategoryFilter = false,
   allowEmptyFilterSelection = false,
+  embedded = false, // shown inside another page: no outer padding or width limit
   onBankChange = null
 }) {
   const { t } = useTranslation();
@@ -1193,11 +1195,12 @@ export default function PartnerProducts({
 
   return (
     <div style={{
-      padding: isMobile ? '16px 12px' : '24px 20px',
+      // Embedded pages already have their own spacing and width
+      padding: embedded ? 0 : (isMobile ? '16px 12px' : '24px 20px'),
       display: 'flex',
       flexDirection: 'column',
-      gap: '24px',
-      maxWidth: '1280px',
+      gap: '10px',
+      maxWidth: embedded ? 'none' : '1280px',
       margin: '0 auto',
       boxSizing: 'border-box'
     }}>
@@ -1241,7 +1244,7 @@ export default function PartnerProducts({
       <div style={{
         display: 'flex',
         flexDirection: isMobile ? 'column' : 'row',
-        gap: '24px',
+        gap: '10px',
         width: '100%'
       }}>
         
@@ -1272,7 +1275,7 @@ export default function PartnerProducts({
         )}
 
       {/* ═══ MAIN CONTENT ═══ */}
-      <main style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '16px' }}>
+      <main style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '10px' }}>
 
         {/* Smart & User-Friendly Filter Controls Header */}
         <div style={{
@@ -1597,18 +1600,18 @@ export default function PartnerProducts({
           <div style={{
             display: 'grid',
             gridTemplateColumns: isMobile ? '1fr' : 'repeat(3, 1fr)',
-            gap: isMobile ? '10px' : '20px'
+            gap: '10px'
           }}>
             {[1, 2, 3, 4, 5, 6].map(idx => (
               <div key={idx} style={{
                 ...S.card,
-                padding: '24px',
+                padding: '14px',
                 borderRadius: '16px',
                 border: `1.5px solid ${C.border}`,
                 display: 'flex',
                 flexDirection: 'column',
-                gap: '16px',
-                minHeight: '280px'
+                gap: '10px',
+                minHeight: '230px'
               }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                   <div style={{ width: '60px', height: '18px', borderRadius: '4px', background: C.border, opacity: 0.5 }} />
@@ -1662,11 +1665,11 @@ export default function PartnerProducts({
             </button>
           </div>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
             <div style={{
               display: 'grid',
               gridTemplateColumns: isMobile ? '1fr' : 'repeat(3, 1fr)',
-              gap: isMobile ? '10px' : '20px'
+              gap: '10px'
             }}>
               {currentCards.map((product) => {
                 const isSelectedForCompare = compareList.some(p => p.id === product.id);
@@ -1695,12 +1698,12 @@ export default function PartnerProducts({
                     className="gkp-product-card"
                     style={{
                       ...S.card,
-                      padding: isMobile ? '14px 12px' : '20px',
-                      borderRadius: '18px',
+                      padding: isMobile ? '12px' : '14px',
+                      borderRadius: '16px',
                       display: 'flex',
                       flexDirection: 'column',
                       justifyContent: 'space-between',
-                      gap: isMobile ? '12px' : '14px',
+                      gap: '8px',
                       transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
                       border: isSelectedForCompare ? `2.5px solid ${C.primary}` : `1.5px solid ${C.border}`,
                       boxShadow: isSelectedForCompare ? `0 12px 28px ${C.primary}20` : (isDark ? 'none' : '0 4px 15px rgba(0,0,0,0.02)'),
@@ -1709,7 +1712,7 @@ export default function PartnerProducts({
                   >
                     <div>
                       {/* Top Badges Row */}
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', gap: '4px', flexWrap: 'wrap' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', gap: '4px', flexWrap: 'wrap' }}>
                         <div style={{ display: 'flex', gap: '4px', alignItems: 'center', flexWrap: 'wrap' }}>
                           <span style={{
                             ...S.tag(C.primary),
@@ -1756,7 +1759,7 @@ export default function PartnerProducts({
                       </div>
 
                       {/* Product Logo & Info Header */}
-                      <div style={{ display: 'flex', gap: isMobile ? '10px' : '12px', alignItems: 'center', marginBottom: '10px' }}>
+                      <div style={{ display: 'flex', gap: '10px', alignItems: 'center', marginBottom: '8px' }}>
                         <div style={{
                           width: isMobile ? 44 : 52,
                           height: isMobile ? 44 : 52,
@@ -1810,7 +1813,7 @@ export default function PartnerProducts({
                       </div>
 
                       {/* Key Features */}
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', marginTop: '6px' }}>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                         {keyFeatures.slice(0, 3).map((feat, idx) => {
                           const featStr = typeof feat === 'string' ? feat : (feat.title || feat.label || feat.description || '');
                           return featStr ? (
@@ -1828,10 +1831,10 @@ export default function PartnerProducts({
                     {/* Footer Action Bar */}
                     <div style={{
                       borderTop: `1px solid ${C.border}`,
-                      paddingTop: '12px',
+                      paddingTop: '8px',
                       display: 'flex',
                       flexDirection: 'column',
-                      gap: '10px',
+                      gap: '6px',
                       marginTop: 'auto'
                     }}>
                       {/* Payout & Commission Row */}
@@ -1839,8 +1842,8 @@ export default function PartnerProducts({
                         <span style={{ fontSize: isMobile ? '11px' : '12.5px', color: C.textLight, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.5px' }}>
                           {isEmployee ? t("Incentives") : t("Partner Payout")}
                         </span>
-                        <span style={{ fontSize: isMobile ? '22px' : '28px', fontWeight: 800, color: C.green }}>
-                          {getDisplayPayoutValue(product, isEmployee) > 0
+                        <span style={{ fontSize: isMobile ? '20px' : '22px', lineHeight: 1.2, fontWeight: 800, color: C.green }}>
+                          {!isEmployee || getDisplayPayoutValue(product, isEmployee) > 0
                             ? formatPayout(product, isEmployee)
                             : <span style={{ fontSize: '13px', fontWeight: 700, color: C.textMid }}>{t("Not announced yet")}</span>}
                         </span>
@@ -1855,7 +1858,7 @@ export default function PartnerProducts({
                           style={{
                             ...S.btn('outline'),
                             flex: 1,
-                            padding: isMobile ? '9px 6px' : '10px 8px',
+                            padding: '8px 6px',
                             fontSize: isMobile ? '12px' : '12.5px',
                             borderRadius: '10px',
                             cursor: 'pointer',
@@ -1875,7 +1878,7 @@ export default function PartnerProducts({
                           style={{
                             ...S.btn(isSelectedForCompare ? 'primary' : 'outline'),
                             flex: 1,
-                            padding: isMobile ? '9px 6px' : '10px 8px',
+                            padding: '8px 6px',
                             fontSize: isMobile ? '12px' : '12.5px',
                             borderRadius: '10px',
                             cursor: 'pointer',
@@ -1903,7 +1906,7 @@ export default function PartnerProducts({
                             borderColor: C.border,
                             color: C.textMid,
                             flex: 1,
-                            padding: isMobile ? '9px 6px' : '11px 12px',
+                            padding: '8px 10px',
                             fontSize: isMobile ? '12px' : '13px',
                             borderRadius: '10px',
                             cursor: 'pointer',
@@ -1925,7 +1928,7 @@ export default function PartnerProducts({
                             color: '#fff',
                             border: 'none',
                             flex: 1.5,
-                            padding: isMobile ? '9px 6px' : '11px 12px',
+                            padding: '8px 10px',
                             fontSize: isMobile ? '12px' : '13px',
                             borderRadius: '10px',
                             cursor: 'pointer',
@@ -1955,8 +1958,8 @@ export default function PartnerProducts({
                 justifyContent: 'center',
                 alignItems: 'center',
                 gap: '8px',
-                marginTop: '24px',
-                paddingBottom: '20px'
+                marginTop: '6px',
+                paddingBottom: '10px'
               }}>
                 <button
                   onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}

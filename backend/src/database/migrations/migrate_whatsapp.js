@@ -116,6 +116,7 @@ const migrateWhatsApp = async () => {
     const defaultPolicies = [
       { category: 'KYC / Application', sender_presentation: 'GharKaPaisa Official', template_header: 'GharKaPaisa' },
       { category: 'Application Status', sender_presentation: 'GharKaPaisa Official', template_header: 'GharKaPaisa' },
+      { category: 'Payment & Wallet', sender_presentation: 'GharKaPaisa Official', template_header: 'GharKaPaisa' },
       { category: 'Document Required', sender_presentation: 'GharKaPaisa Official', template_header: 'GharKaPaisa' },
       { category: 'Approval / Decline', sender_presentation: 'GharKaPaisa Official', template_header: 'GharKaPaisa' },
       { category: 'Marketing', sender_presentation: 'GharKaPaisa Official', template_header: 'GharKaPaisa' },
@@ -157,6 +158,10 @@ const migrateWhatsApp = async () => {
       );
     `);
 
+    // Tables created before these columns existed do not get them from CREATE TABLE IF NOT EXISTS
+    await query(`ALTER TABLE whatsapp_templates ADD COLUMN IF NOT EXISTS meta_template_name VARCHAR(100)`);
+    await query(`ALTER TABLE whatsapp_templates ADD COLUMN IF NOT EXISTS language VARCHAR(10) DEFAULT 'en'`);
+    await query(`ALTER TABLE whatsapp_templates ADD COLUMN IF NOT EXISTS header_type VARCHAR(20) DEFAULT 'TEXT'`);
     // Approval state copied from Meta by "Sync from Meta"
     await query(`ALTER TABLE whatsapp_templates ADD COLUMN IF NOT EXISTS meta_status VARCHAR(30)`);
     await query(`ALTER TABLE whatsapp_templates ADD COLUMN IF NOT EXISTS meta_reason TEXT`);
@@ -268,7 +273,7 @@ const migrateWhatsApp = async () => {
       {
         template_name: 'application_status_update',
         template_category: 'application',
-        body: 'Dear {{customer_name}}, your Application #{{application_id}} for {{product_name}} status is now updated to: {{status}}. Remarks: {{remarks}}.',
+        body: 'Dear {{customer_name}}, your Application #{{application_id}} for {{product_name}} status is now updated to: {{status}}. Remarks: {{remarks}}. Thank you for choosing GharKaPaisa.',
         variables: ['customer_name', 'application_id', 'product_name', 'status', 'remarks'],
         sample_values: { customer_name: 'Amit Sharma', application_id: 'APP-10025', product_name: 'Personal Loan', status: 'In Review', remarks: 'Bank executive assigned' },
         allowed_roles: ['SUPER_ADMIN', 'ADMIN', 'EMPLOYEE', 'PARTNER'],
@@ -377,6 +382,90 @@ const migrateWhatsApp = async () => {
         body: 'Hello {{customer_name}}, we have received your GharKaPaisa partner registration. Your partner ID is {{partner_code}}. Please submit your KYC documents so our team can review your registration.',
         variables: ['customer_name', 'partner_code'],
         sample_values: { customer_name: 'Amit Sharma', partner_code: 'AG10025' },
+        allowed_roles: ['SUPER_ADMIN', 'ADMIN'],
+        allowed_designations: []
+      },
+
+      // Automatic wallet messages (whatsapp.payment.service.js). They are sent only once Meta has approved
+      // them and "Sync from Meta" has linked them. Keep the variable order: Meta numbers them this way.
+      {
+        template_name: 'commission_on_hold',
+        template_category: 'payment',
+        body: 'Hello {{customer_name}}, a commission of ₹{{amount}} for {{product_name}} (Application #{{application_id}}) has been added to your GharKaPaisa wallet and is on hold. You can withdraw it once it is released.',
+        variables: ['customer_name', 'amount', 'product_name', 'application_id'],
+        sample_values: { customer_name: 'Amit Sharma', amount: '1,500', product_name: 'HDFC Credit Card', application_id: 'APP-10025' },
+        allowed_roles: ['SUPER_ADMIN', 'ADMIN'],
+        allowed_designations: []
+      },
+      {
+        template_name: 'commission_credited',
+        template_category: 'payment',
+        body: 'Hello {{customer_name}}, your commission of ₹{{amount}} for {{product_name}} (Application #{{application_id}}) has been credited to your GharKaPaisa wallet. Your available balance is ₹{{wallet_balance}}. You can view the details in the Wallet section of your account.',
+        variables: ['customer_name', 'amount', 'product_name', 'application_id', 'wallet_balance'],
+        sample_values: { customer_name: 'Amit Sharma', amount: '1,500', product_name: 'HDFC Credit Card', application_id: 'APP-10025', wallet_balance: '8,250' },
+        allowed_roles: ['SUPER_ADMIN', 'ADMIN'],
+        allowed_designations: []
+      },
+      {
+        template_name: 'commission_rejected',
+        template_category: 'payment',
+        body: 'Hello {{customer_name}}, the commission of ₹{{amount}} for Application #{{application_id}} was not approved. Reason: {{reason}}. Please contact our support team if you have any questions.',
+        variables: ['customer_name', 'amount', 'application_id', 'reason'],
+        sample_values: { customer_name: 'Amit Sharma', amount: '1,500', application_id: 'APP-10025', reason: 'Application cancelled by the bank' },
+        allowed_roles: ['SUPER_ADMIN', 'ADMIN'],
+        allowed_designations: []
+      },
+      {
+        template_name: 'incentive_credited',
+        template_category: 'payment',
+        body: 'Hello {{customer_name}}, your incentive of ₹{{amount}} for {{product_name}} (Application #{{application_id}}) has been credited to your GharKaPaisa wallet. Your available balance is ₹{{wallet_balance}}. You can view the details in the Wallet section of your account.',
+        variables: ['customer_name', 'amount', 'product_name', 'application_id', 'wallet_balance'],
+        sample_values: { customer_name: 'Pooja Verma', amount: '500', product_name: 'HDFC Credit Card', application_id: 'APP-10025', wallet_balance: '3,000' },
+        allowed_roles: ['SUPER_ADMIN', 'ADMIN'],
+        allowed_designations: []
+      },
+      {
+        template_name: 'withdrawal_requested',
+        template_category: 'payment',
+        body: 'Hello {{customer_name}}, we have received your withdrawal request of ₹{{amount}}. TDS deducted: ₹{{tds_amount}}. Amount payable to your bank account: ₹{{net_amount}}. We will notify you once it is reviewed.',
+        variables: ['customer_name', 'amount', 'tds_amount', 'net_amount'],
+        sample_values: { customer_name: 'Amit Sharma', amount: '5,000', tds_amount: '100', net_amount: '4,900' },
+        allowed_roles: ['SUPER_ADMIN', 'ADMIN'],
+        allowed_designations: []
+      },
+      {
+        template_name: 'withdrawal_approved',
+        template_category: 'payment',
+        body: 'Hello {{customer_name}}, your withdrawal request of ₹{{amount}} has been approved. An amount of ₹{{net_amount}} will be transferred to your bank account ending {{account_last4}}. We will notify you once the payment is complete.',
+        variables: ['customer_name', 'amount', 'net_amount', 'account_last4'],
+        sample_values: { customer_name: 'Amit Sharma', amount: '5,000', net_amount: '4,900', account_last4: '4321' },
+        allowed_roles: ['SUPER_ADMIN', 'ADMIN'],
+        allowed_designations: []
+      },
+      {
+        template_name: 'withdrawal_paid',
+        template_category: 'payment',
+        body: 'Hello {{customer_name}}, your withdrawal of ₹{{amount}} has been paid. An amount of ₹{{net_amount}} was transferred to your bank account ending {{account_last4}}. The UTR number is {{utr_number}}. Please keep it for your records.',
+        variables: ['customer_name', 'amount', 'net_amount', 'account_last4', 'utr_number'],
+        sample_values: { customer_name: 'Amit Sharma', amount: '5,000', net_amount: '4,900', account_last4: '4321', utr_number: 'UTR123456789012' },
+        allowed_roles: ['SUPER_ADMIN', 'ADMIN'],
+        allowed_designations: []
+      },
+      {
+        template_name: 'withdrawal_rejected',
+        template_category: 'payment',
+        body: 'Hello {{customer_name}}, your withdrawal request of ₹{{amount}} was rejected. Reason: {{reason}}. The amount has been returned to your GharKaPaisa wallet.',
+        variables: ['customer_name', 'amount', 'reason'],
+        sample_values: { customer_name: 'Amit Sharma', amount: '5,000', reason: 'Bank account details do not match' },
+        allowed_roles: ['SUPER_ADMIN', 'ADMIN'],
+        allowed_designations: []
+      },
+      {
+        template_name: 'withdrawal_failed',
+        template_category: 'payment',
+        body: 'Hello {{customer_name}}, the bank transfer for your withdrawal of ₹{{amount}} could not be completed. Reason: {{reason}}. Our team will review it and update you. Please check that your bank details are correct.',
+        variables: ['customer_name', 'amount', 'reason'],
+        sample_values: { customer_name: 'Amit Sharma', amount: '5,000', reason: 'Bank account is not active' },
         allowed_roles: ['SUPER_ADMIN', 'ADMIN'],
         allowed_designations: []
       }

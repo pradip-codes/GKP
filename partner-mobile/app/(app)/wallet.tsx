@@ -9,7 +9,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useTheme } from '../../contexts/ThemeContext';
 import { fetchPartnerKycStatus } from '../../services/partner.service';
 import {
-  cancelWithdrawal, downloadWalletStatement, fetchBankAccounts, fetchCommissionSummary, fetchMyWithdrawals, fetchWalletDashboard, fetchWalletTransactions,
+  cancelWithdrawal, downloadWalletStatement, fetchBankAccounts, fetchCommissionSummary, fetchMyWithdrawals, fetchWalletDashboard, fetchWalletTransactions, verifyBankAccount,
 } from '../../services/wallet.service';
 import { Tone, WITHDRAW_MIN, inr, isRepeatRow, maskAccount, num, shortDate, toActivity, toLedgerEntry, withdrawalStatus } from '../../utils/wallet';
 
@@ -44,6 +44,7 @@ export default function WalletScreen() {
   const [downloading, setDownloading] = useState(false);
   const [sheet, setSheet] = useState<'withdraw' | 'bank' | null>(null);
   const [message, setMessage] = useState('');
+  const [verifying, setVerifying] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const say = (text: string) => {
@@ -155,6 +156,18 @@ export default function WalletScreen() {
       },
     },
   ]);
+
+  const verify = async () => {
+    setVerifying(true);
+    try {
+      const res = await verifyBankAccount(bank.id);
+      if (!res?.success) throw res;
+      say('Bank account verified.');
+    } catch (e: any) {
+      Alert.alert('Not Verified', e?.message || 'The account could not be checked. Please try again.');
+    } finally { setVerifying(false); }
+    load(true);
+  };
 
   const done = (text: string) => { setSheet(null); say(text); load(true); };
 
@@ -333,6 +346,7 @@ export default function WalletScreen() {
                 <Text style={{ flexShrink: 1, fontSize: 13.5, fontWeight: '700', color: colors.text }}>{value}</Text>
               </View>
             ))}
+            {!bank.is_verified && !!bank.account_number && <View style={{ marginTop: 12 }}><KitButton title="Verify Account" onPress={verify} busy={verifying} /></View>}
             <View style={{ marginTop: 12 }}><KitButton title="Edit Account" outline onPress={() => setSheet('bank')} /></View>
           </View>
         ) : (

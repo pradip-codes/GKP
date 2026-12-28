@@ -2,65 +2,73 @@ const { query, getClient } = require('../../config/database');
 const { logAction } = require('../admin/audit.service.js');
 const { creditHold, releaseHold } = require('../wallet/service.js');
 
-const calculatePartnerCommission = async (productId, partnerId, loanAmount, client = null) => {
-  const queryFn = (client && typeof client.query === 'function')
-    ? (text, params) => client.query(text, params)
-    : query;
+const EMPLOYEE_PARTNER_ID = '00000000-0000-0000-0000-000000000000';
 
-  // Check if there is a global commission rule for this product
-  let { rows: [rule] } = await queryFn(`
-    SELECT id, partner_percentage, parent_percentage
-    FROM commission_rules
-    WHERE product_id = $1 AND status = 'active'
-    AND (effective_to IS NULL OR effective_to >= NOW())
-    ORDER BY created_at DESC LIMIT 1
-  `, [productId]);
+const runner = (client) => (client && typeof client.query === 'function')
+  ? (text, params) => client.query(text, params)
+  : query;
 
-  // Fallback to legacy structure if no rule found
-  if (!rule) {
-    let { rows: [structure] } = await queryFn(`
-      SELECT commission_type, commission_value 
-      FROM commission_structures 
-      WHERE product_id = $1 AND partner_id = $2 AND effective_to IS NULL
-    `, [productId, partnerId]);
+const toAmount = (type, value, baseAmount) => {
+  const rate = parseFloat(value) || 0;
+  if (type !== 'percentage') return rate;
+  return Math.round((parseFloat(baseAmount) || 0) * rate) / 100;
+};
 
-    if (!structure) {
-      const { rows: [product] } = await queryFn(`
-        SELECT commission_type, commission_value FROM products WHERE id = $1
-      `, [productId]);
-      structure = product;
-    }
+/**
+ * Commission the Super Admin assigned on the Partner Commissions page: the partner's own
+ * rate first, then the all-partners rate. Returns null when nothing is assigned.
+ * Same lookup as resolvePartnerCommissions, so the partner is paid the amount they see.
+ */
+const getAssignedCommission = async (productId, partnerId, baseAmount = 0, client = null) => {
+  if (!productId || !partnerId || partnerId === EMPLOYEE_PARTNER_ID) return null;
+  const { rows: [rule] } = await runner(client)(`
+    SELECT commission_type, commission_value
+    FROM commission_structures
+    WHERE product_id = $1 AND (partner_id = $2 OR partner_id IS NULL)
+      AND (effective_from IS NULL OR effective_from <= CURRENT_DATE)
+      AND (effective_to IS NULL OR effective_to >= CURRENT_DATE)
+    ORDER BY (partner_id IS NULL), created_at DESC
+    LIMIT 1
+  `, [productId, partnerId]);
+  return rule ? toAmount(rule.commission_type, rule.commission_value, baseAmount) : null;
+};
 
-    if (!structure) return 0;
-
-    const value = structure.commission_value || 0;
-    if (structure.commission_type === 'percentage') {
-      const { rows: [calc] } = await queryFn(`
-        SELECT ROUND(($1::numeric * $2::numeric / 100.0), 2)::numeric(15,2) as val
-      `, [loanAmount, value]);
-      return calc ? calc.val : '0.00';
-    }
-    return value; // flat
+/**
+ * Commission for a new application. Partners earn what is assigned to them and 0 otherwise.
+ * Insurance policies (payout set on the policy) and staff applications keep the product's amount.
+ */
+const calculatePartnerCommission = async (productId, partnerId, loanAmount, client = null, { isStaff = false } = {}) => {
+  if (!isStaff) {
+    const assigned = await getAssignedCommission(productId, partnerId, loanAmount, client);
+    if (assigned !== null) return assigned;
   }
 
-  // If using commission_rules, we calculate the TOTAL commission pool based on the product's base commission structure.
-  const { rows: [product] } = await queryFn(`
-    SELECT commission_type, commission_value FROM products WHERE id = $1
-  `, [productId]);
-  
-  if (!product) return '0.00';
+  const { rows: [product] } = await runner(client)(
+    `SELECT category::text AS category, commission_type, commission_value FROM products WHERE id = $1`,
+    [productId]
+  );
+  if (!product) return 0;
 
-  const value = product.commission_value || 0;
-  let totalPool = value;
-  if (product.commission_type === 'percentage') {
-    const { rows: [calc] } = await queryFn(`
-      SELECT ROUND(($1::numeric * $2::numeric / 100.0), 2)::numeric(15,2) as val
-    `, [loanAmount, value]);
-    totalPool = calc ? calc.val : '0.00';
-  }
+  const keepsProductAmount = isStaff || !partnerId || partnerId === EMPLOYEE_PARTNER_ID
+    || String(product.category || '').includes('insurance');
+  return keepsProductAmount ? toAmount(product.commission_type, product.commission_value, loanAmount) : 0;
+};
 
-  // The actual split is done during creditCommission, so calculatePartnerCommission returns the totalPool.
-  return totalPool;
+/**
+ * Fills in the assigned commission on an application that has none yet and returns the amount.
+ * Applications approved earlier are left alone, so a later edit never pays them retroactively.
+ * `app` is the row as it was before the approval; its commission_amount is updated in place.
+ */
+const ensureApplicationCommission = async (app, client = null) => {
+  const current = parseFloat(app.commission_amount || 0);
+  if (current > 0 || app.employee_id || app.approved_at) return current;
+
+  const assigned = await getAssignedCommission(app.product_id, app.partner_id, app.loan_amount, client);
+  if (!(assigned > 0)) return current;
+
+  await runner(client)(`UPDATE applications SET commission_amount = $1 WHERE id = $2`, [assigned, app.id]);
+  app.commission_amount = assigned;
+  return assigned;
 };
 
 const releaseCommission = async (applicationId, adminUserId) => {
@@ -210,7 +218,9 @@ const reverseCommission = async (applicationId, adminUserId, reason) => {
 };
 
 module.exports = {
+  getAssignedCommission,
   calculatePartnerCommission,
+  ensureApplicationCommission,
   releaseCommission,
   reverseCommission
 };

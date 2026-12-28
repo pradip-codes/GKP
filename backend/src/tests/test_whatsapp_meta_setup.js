@@ -12,7 +12,9 @@ const db = require('../config/database');
 
 const names = { staff_report: 5, document_shared: 3, partner_lead_created: 4, partner_invitation: 3, partner_registration_welcome: 2,
   kyc_document_required: 3, kyc_reminder: 2, kyc_verified: 2, pan_verification_failed: 3, qd_requirement: 3, application_received: 3,
-  application_status_update: 5, application_approved: 4, application_rejected: 3, lead_followup: 3
+  application_status_update: 5, application_approved: 4, application_rejected: 3, lead_followup: 3,
+  commission_on_hold: 4, commission_credited: 5, commission_rejected: 4, incentive_credited: 5, withdrawal_requested: 4,
+  withdrawal_approved: 4, withdrawal_paid: 5, withdrawal_rejected: 3, withdrawal_failed: 3
 };
 const ours = Object.entries(names).map(([name, count]) => {
   const variables = Array.from({ length: count }, (_, i) => `v${i}`);

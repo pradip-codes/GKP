@@ -149,7 +149,7 @@ export function BankSheet({ visible, bank, onClose, onDone }: { visible: boolean
         ifsc_code: form.ifsc_code, upi_id: form.upi_id.trim() || undefined,
       });
       if (!res?.success) throw res;
-      onDone('Bank account saved.');
+      onDone(res.message || 'Bank account saved.');
     } catch (e: any) {
       setErrors({ all: e?.message || 'Could not save. Please try again.' });
     } finally { setBusy(false); }

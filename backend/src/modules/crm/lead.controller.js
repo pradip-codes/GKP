@@ -4,7 +4,7 @@ const { getPaginationParams, isEmployeeOrStaffUser } = require('../../utils/help
 const logger = require('../../config/logger');
 const { sendLeadApplicationCreatedEmail } = require('../../services/email/email.service');
 const { notifyLeadCreated } = require('../whatsapp/whatsapp.automation.service');
-const { calculatePartnerCommission } = require('../partner/commission.service.js');
+const { calculatePartnerCommission, ensureApplicationCommission } = require('../partner/commission.service.js');
 const { isInsuranceProduct } = require('./insurance.service');
 const { ensureBankDirectProcessLinksTable } = require('../../database/migrations/migrate_bank_direct_process_links');
 const { resolveDirectProcessLinkForProductRow, getBankApplyLinkBackend } = require('../../services/bankLink.service');
@@ -509,6 +509,7 @@ const createLead = async (req, res, next) => {
           RETURNING *
         `, [appNum, lead.id, customer.id, targetProductId, partner.id, product.bank_id || null, req.user.id, incomeVal || 0, trackingToken]);
 
+        await ensureApplicationCommission(app, client);
         await initializeLeadPipeline(lead.id, req.user.id, 'share_link', priority || 'medium', client);
 
         await client.query('COMMIT');
@@ -583,6 +584,7 @@ const createLead = async (req, res, next) => {
           RETURNING *
         `, [appNum, lead.id, customer.id, targetProductId, partner.id, product.bank_id || null, req.user.id, incomeVal || 0, bankUrl]);
 
+        await ensureApplicationCommission(app, client);
         await initializeLeadPipeline(lead.id, req.user.id, source || 'partner', priority || 'medium', client);
 
         await client.query('COMMIT');
@@ -623,6 +625,7 @@ const createLead = async (req, res, next) => {
           RETURNING *
         `, [appNum, lead.id, customer.id, targetProductId, partner.id, product.bank_id || null, req.user.id, incomeVal || 0]);
 
+        await ensureApplicationCommission(app, client);
         await initializeLeadPipeline(lead.id, req.user.id, source || 'partner', priority || 'medium', client);
 
         const { v4: uuidv4 } = require('uuid');
@@ -677,6 +680,7 @@ const createLead = async (req, res, next) => {
           RETURNING *
         `, [appNum, lead.id, customer.id, targetProductId, partner.id, product.bank_id || null, req.user.id, incomeVal || 0, cobrowsingUrl]);
 
+        await ensureApplicationCommission(app, client);
         await initializeLeadPipeline(lead.id, req.user.id, source || 'partner', priority || 'medium', client);
 
         await client.query('COMMIT');
@@ -728,6 +732,7 @@ const createLead = async (req, res, next) => {
         `, [app.id, targetName.trim(), trimmedMobile, trimmedEmail || null, cleanPan]).catch(() => {});
       }
 
+      await ensureApplicationCommission(app, client);
       await initializeLeadPipeline(lead.id, req.user.id, source || 'partner', priority || 'medium', client);
 
       await client.query('COMMIT');
@@ -929,7 +934,8 @@ const verifyLeadOtp = async (req, res, next) => {
       RETURNING *
     `, [
       appNumber, lead.id, targetCustomerId, lead.product_id, lead.partner_id, lead.parent_partner_id,
-      lead.created_by, initialStatus, lead.process_type || 'lead_punching', processByRoute, product?.commission_value || 0
+      lead.created_by, initialStatus, lead.process_type || 'lead_punching', processByRoute,
+      await calculatePartnerCommission(lead.product_id, lead.partner_id, 0, client)
     ]);
 
     // 5. Generate Process-Specific Metadata Response

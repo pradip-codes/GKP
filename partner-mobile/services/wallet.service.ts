@@ -46,6 +46,15 @@ export const fetchBankAccounts = async () => {
   }
 };
 
+/** Asks the bank whether the saved account and holder name are right. */
+export const verifyBankAccount = async (bankId: string) => {
+  try {
+    return unwrap(await apiClient.post('/wallet/bank-details/verify/penny-drop', { bank_id: bankId }, { timeout: 90000 }));
+  } catch (err: any) {
+    throw err.response?.data || { success: false, message: 'The account could not be checked. Please try again.' };
+  }
+};
+
 export const saveBankDetails = async (details: {
   bank_name?: string;
   account_number?: string;
@@ -54,7 +63,7 @@ export const saveBankDetails = async (details: {
   upi_id?: string;
 }) => {
   try {
-    return unwrap(await apiClient.post('/wallet/bank-details', details));
+    return unwrap(await apiClient.post('/wallet/bank-details', details, { timeout: 90000 }));
   } catch (err: any) {
     throw err.response?.data || { success: false, message: 'Failed to save bank details' };
   }

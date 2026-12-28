@@ -3,7 +3,7 @@ const { query, getClient } = require('../../config/database');
 // Note: No duplicate database imports - removed redundant require at line 1029
 const { generateAppNumber, getPaginationParams, normalizeAssignmentCategory, isEmployeeOrStaffUser } = require('../../utils/helpers/helpers');
 const { creditCommission, releaseHold } = require('../wallet/service.js');
-const { calculatePartnerCommission } = require('../partner/commission.service.js');
+const { calculatePartnerCommission, ensureApplicationCommission } = require('../partner/commission.service.js');
 const { notify } = require('../notifications/service.js');
 const { uploadToS3 } = require('../../services/aws/s3.service.js');
 const { success, created, error, notFound, forbidden, paginate } = require('../../utils/response/response');
@@ -1606,6 +1606,16 @@ const syncEmployeeIncentiveLifecycle = async (dbOrClient, application, appFileGe
   }
 };
 
+// Products whose commission is earned on approval; loans earn it on disbursal
+const APPROVAL_PAID_CATEGORIES = ['credit_card', 'co_branded_card', 'fd_card', 'insurance'];
+
+// SBI also needs its App File Generated = Yes
+const paysCommissionOnApproval = async (productId, isAppFileYes) => {
+  const { rows: [product] } = await query(`SELECT category::text AS category FROM products WHERE id = $1`, [productId]);
+  if (!APPROVAL_PAID_CATEGORIES.includes(product?.category)) return false;
+  return isAppFileYes || !(await checkIfSbiProduct(productId));
+};
+
 // PUT /applications/:id/status (transition logic)
 const updateStatus = async (req, res, next) => {
   const client = await getClient();
@@ -1671,6 +1681,9 @@ const updateStatus = async (req, res, next) => {
       return forbidden(res, statusError);
     }
 
+    const isNewApproval = targetStatus === 'approved' && !app.approved_at;
+    if (isNewApproval) await ensureApplicationCommission(app, client);
+
     let approvedAt = app.approved_at;
     let approvedBy = app.approved_by;
     if ((targetStatus === 'approved' || targetStatus === 'super_admin_approved') && !app.approved_at) {
@@ -1690,6 +1703,24 @@ const updateStatus = async (req, res, next) => {
         updated_at = NOW()
       WHERE id = $4
     `, [targetStatus, approvedAt, historyEntry, app.id, isRejected, appFileGenVal || null, req.user.id]);
+
+    // Add the partner's commission to their wallet (on hold until it is released)
+    if (isNewApproval && app.partner_id && !app.employee_id && parseFloat(app.commission_amount || 0) > 0
+      && await paysCommissionOnApproval(app.product_id, isAppFileYes)) {
+      try {
+        await client.query('SAVEPOINT comm_sp');
+        await creditCommission(
+          app.partner_id, app.id, app.commission_amount,
+          `Approved commission for application ${app.app_number || app.id}`, req.user.id, client
+        );
+        await client.query(`UPDATE applications SET commission_status = 'approved' WHERE id = $1`, [app.id]);
+        await client.query('RELEASE SAVEPOINT comm_sp');
+      } catch (commErr) {
+        // The approval stands; the commission stays pending and can be released from Partner Commissions
+        await client.query('ROLLBACK TO SAVEPOINT comm_sp');
+        logger.error('Failed to credit commission on approval:', commErr.message || commErr);
+      }
+    }
 
     // ── Employee Incentive Engine Lifecycle Sync ────────────────────────────
     await syncEmployeeIncentiveLifecycle(client, app, appFileGenVal !== null ? appFileGenVal : app.app_file_generated, targetStatus);
@@ -2046,6 +2077,8 @@ const approveApplication = async (req, res, next) => {
       return notFound(res, 'Application or Lead record not found');
     }
 
+    await ensureApplicationCommission(app, client);
+
     await client.query(`
       UPDATE applications SET 
         status='approved', 
@@ -2061,21 +2094,15 @@ const approveApplication = async (req, res, next) => {
 
     // Split payout trigger
     const commValue = app.commission_amount || 0;
-    await creditCommission(app.partner_id, id, commValue, `Admin approved commission app ${app.app_number}`, req.user.id);
+    // Same client: this transaction holds the application row lock, another connection would wait forever
+    await creditCommission(app.partner_id, app.id, commValue, `Admin approved commission app ${app.app_number}`, req.user.id, client);
 
     await client.query(`
       INSERT INTO commission_ledger (application_id, partner_id, parent_partner_id, commission_amount, override_amount, status)
       VALUES ($1, $2, $3, $4, $5, 'approved')
-    `, [id, app.partner_id, app.parent_partner_id, commValue, commValue * 0.15]);
+    `, [app.id, app.partner_id, app.parent_partner_id, commValue, commValue * 0.15]);
 
-    // Trigger team override payouts for direct and indirect sponsor partners
-    try {
-      await processTeamOverrideCommission(id, app.partner_id, commValue);
-    } catch (teamErr) {
-      logger.error(`Failed to process team override commission for app ${id}:`, teamErr.message);
-    }
-
-    await logTimeline(client, id, 'approved', 'Application Approved', 'Approved by Super Admin override.', req.user.id);
+    await logTimeline(client, app.id, 'approved', 'Application Approved', 'Approved by Super Admin override.', req.user.id);
     await logAction(req, 'SUPER_ADMIN_APPROVE_APPLICATION', id, { approved_amount });
 
     // Sync Employee Incentive Lifecycle
@@ -2085,6 +2112,10 @@ const approveApplication = async (req, res, next) => {
     }
 
     await client.query('COMMIT');
+
+    // After COMMIT: it uses its own connection and updates the parent wallet locked above
+    await processTeamOverrideCommission(app.id, app.partner_id, commValue);
+
     return success(res, {}, 'Application approved and commission split processed successfully.');
   } catch (err) {
     await client.query('ROLLBACK');
@@ -4477,6 +4508,10 @@ const updateBankProcessingStatus = async (req, res, next) => {
       }
     }
     
+    if (['approved', 'app_file_generated', 'disbursed'].includes(currentStatus)) {
+      await ensureApplicationCommission(app);
+    }
+
     // SBI-specific commission logic: only credit commission if app_file_generated is 'Yes'
     let shouldCreditCommission = false;
     if (isSbiProduct) {
@@ -4485,7 +4520,7 @@ const updateBankProcessingStatus = async (req, res, next) => {
     } else {
       // Non-SBI logic: commission on approved or app_file_generated for credit cards/insurance
       const isApprovedForNonLoan = (currentStatus === 'approved' || currentStatus === 'app_file_generated') && 
-                                   ['credit_card', 'insurance'].includes(category);
+                                   APPROVAL_PAID_CATEGORIES.includes(category);
       shouldCreditCommission = (isDisbursed || isApprovedForNonLoan) && app.commission_amount > 0 && app.partner_id;
     }
 
@@ -4817,7 +4852,7 @@ const submitPartnerApplication = async (req, res, next) => {
       product.public_url = empAssignedUrl;
     }
 
-    const commission = empAssignedIncentive !== null ? empAssignedIncentive : await calculatePartnerCommission(product_id, partnerId, monthly_salary || 0, client);
+    const commission = empAssignedIncentive !== null ? empAssignedIncentive : await calculatePartnerCommission(product_id, partnerId, monthly_salary || 0, client, { isStaff: Boolean(empId) });
 
     const { rows: [{ nextval }] } = await client.query(`SELECT nextval('app_number_seq')`);
     const date = new Date();
@@ -7096,6 +7131,12 @@ const updateApplicationDetails = async (req, res, next) => {
     const isAppFileNo = appFileGenVal && appFileGenVal.toLowerCase() === 'no';
     const finalTargetStatus = status || targetStatus || app.status;
 
+    let creditedCommission = 0;
+    if (!isLeadOnly && !isCardActivationUserLocal
+      && (isAppFileYes || ['approved', 'super_admin_approved'].includes(String(finalTargetStatus).toLowerCase()))) {
+      await ensureApplicationCommission(app, client);
+    }
+
     if (isCardActivationUserLocal) {
       // This role cannot change the status (checked above), so its saves never touch commission or incentive
     } else if ((isAppFileYes || ['approved', 'super_admin_approved'].includes(String(finalTargetStatus).toLowerCase())) && app.commission_amount > 0 && app.partner_id) {
@@ -7110,9 +7151,9 @@ const updateApplicationDetails = async (req, res, next) => {
             req.user ? req.user.id : null,
             client
           );
-          await processTeamOverrideCommission(app.id, app.partner_id, app.commission_amount);
           await client.query(`UPDATE applications SET commission_status = 'approved', approved_at = COALESCE(approved_at, NOW()) WHERE id = $1`, [app.id]);
           await client.query('RELEASE SAVEPOINT comm_sp');
+          creditedCommission = app.commission_amount;
         } catch (commErr) {
           await client.query('ROLLBACK TO SAVEPOINT comm_sp').catch(err => logger.warn('Silent catch warning:', err.message));
           logger.error('Failed to credit commission on status update:', commErr.message || commErr);
@@ -7138,6 +7179,8 @@ const updateApplicationDetails = async (req, res, next) => {
     }
 
     await client.query('COMMIT');
+    // After COMMIT: it uses its own connection and updates the parent wallet locked above
+    if (creditedCommission) await processTeamOverrideCommission(app.id, app.partner_id, creditedCommission);
     await invalidateApplicationsCache({ action: 'update_application_details', appId: updatedApp?.id || app?.id });
     return success(res, updatedApp, 'Application details updated successfully');
   } catch (err) {

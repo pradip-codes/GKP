@@ -49,6 +49,9 @@ const processCommissionHoldReleases = async () => {
           reference_type: 'automated_hold_release',
           description: `Automated ${hold.release_days || 7}-day hold release for ${hold.product_category || 'commission'}`
         });
+        if (hold.transaction_type === 'PERSONAL_COMMISSION' && hold.application_id) {
+          await query(`UPDATE applications SET commission_status = 'released' WHERE id = $1`, [hold.application_id]);
+        }
         successCount++;
       } catch (err) {
         failCount++;

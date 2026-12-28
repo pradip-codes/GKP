@@ -52,7 +52,7 @@ export const saveBankDetails = async (details: {
   account_holder_name: string;
 }) => {
   try {
-    return unwrap(await apiClient.post('/wallet/bank-details', details));
+    return unwrap(await apiClient.post('/wallet/bank-details', details, { timeout: 90000 }));
   } catch (err: any) {
     throw err.response?.data || { success: false, message: 'Failed to save bank details' };
   }

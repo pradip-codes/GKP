@@ -13,6 +13,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../contexts/ThemeContext';
 import apiClient from '../services/api';
+import { MetaBadge, MetaSetupCard, TemplateActions } from './WhatsAppTemplateTools';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Super Admin palette — mirrors the website Super Admin WhatsApp page
@@ -61,6 +62,7 @@ interface Option {
 const IDENTITY_RULES = [
   { category: 'KYC / Application', sender: 'GharKaPaisa Official', header: 'GharKaPaisa' },
   { category: 'Application Status', sender: 'GharKaPaisa Official', header: 'GharKaPaisa' },
+  { category: 'Payment & Wallet', sender: 'GharKaPaisa Official', header: 'GharKaPaisa' },
   { category: 'Document Required', sender: 'GharKaPaisa Official', header: 'GharKaPaisa' },
   { category: 'Approval / Decline', sender: 'GharKaPaisa Official', header: 'GharKaPaisa' },
   { category: 'Marketing', sender: 'GharKaPaisa Official', header: 'GharKaPaisa' },
@@ -115,9 +117,13 @@ const DESIGNATION_OPTIONS: Option[] = [
 
 const TEMPLATE_CATEGORY_FILTERS: Option[] = [
   { value: 'ALL', label: 'All Categories' },
+  { value: 'payment', label: 'Payment & Wallet' },
   { value: 'utility', label: 'Utility' },
   { value: 'marketing', label: 'Marketing' },
   { value: 'kyc', label: 'KYC' },
+  { value: 'qd', label: 'Quick Decision (QD)' },
+  { value: 'lead', label: 'Lead' },
+  { value: 'partner', label: 'Partner' },
   { value: 'application', label: 'Application' },
   { value: 'final_status', label: 'Final Status' },
 ];
@@ -785,6 +791,8 @@ export default function SuperAdminWhatsApp() {
               <Text style={styles.primaryBtnText}>Create Template</Text>
             </TouchableOpacity>
 
+            <MetaSetupCard onChanged={fetchTemplates} C={C} styles={styles} />
+
             {/* Search + category filter */}
             <View style={styles.filterBar}>
               <View style={styles.searchBox}>
@@ -810,7 +818,7 @@ export default function SuperAdminWhatsApp() {
               </TouchableOpacity>
             </View>
 
-            {loadingTemplates ? (
+            {loadingTemplates && !templates.length ? (
               <View style={styles.loadingBox}>
                 <ActivityIndicator color={C.green} />
                 <Text style={styles.mutedText}>Loading templates...</Text>
@@ -835,9 +843,7 @@ export default function SuperAdminWhatsApp() {
                           {tpl.template_category}
                         </Text>
                       </View>
-                      <Text style={[styles.tinyText, { color: C.greenText, fontWeight: '800' }]}>
-                        ● {tpl.status || 'Approved'}
-                      </Text>
+                      <MetaBadge template={tpl} C={C} styles={styles} />
                     </View>
                     <Text style={styles.templateName}>{tpl.template_name}</Text>
                     <Text style={styles.templateBody} numberOfLines={4}>
@@ -1481,21 +1487,34 @@ export default function SuperAdminWhatsApp() {
               <View style={styles.inspectGrid}>
                 <View style={styles.inspectItem}>
                   <Text style={styles.kpiLabel}>Meta Template Name</Text>
-                  <Text style={styles.strong}>{selectedTemplateInspection?.template_name}</Text>
+                  <Text style={styles.strong}>{selectedTemplateInspection?.meta_template_name || 'Not linked'}</Text>
                 </View>
                 <View style={styles.inspectItem}>
                   <Text style={styles.kpiLabel}>Language</Text>
-                  <Text style={styles.strong}>English (en)</Text>
+                  <Text style={styles.strong}>{selectedTemplateInspection?.language || 'en'}</Text>
                 </View>
                 <View style={styles.inspectItem}>
                   <Text style={styles.kpiLabel}>Header Type</Text>
-                  <Text style={[styles.strong, { color: C.green }]}>● Text Header</Text>
+                  <Text style={[styles.strong, { color: C.green }]}>● {selectedTemplateInspection?.header_type === 'DOCUMENT' ? 'PDF Header' : 'Text Header'}</Text>
                 </View>
                 <View style={styles.inspectItem}>
                   <Text style={styles.kpiLabel}>Header Text</Text>
                   <Text style={styles.strong}>{selectedTemplateInspection?.header_content || 'GharKaPaisa'}</Text>
                 </View>
               </View>
+
+              {selectedTemplateInspection ? (
+                <TemplateActions
+                  key={selectedTemplateInspection.id}
+                  template={selectedTemplateInspection}
+                  onSaved={(updated) => {
+                    setSelectedTemplateInspection(updated);
+                    fetchTemplates();
+                  }}
+                  C={C}
+                  styles={styles}
+                />
+              ) : null}
 
               <Text style={styles.label}>Message Body Text</Text>
               <View style={styles.bodyBox}>

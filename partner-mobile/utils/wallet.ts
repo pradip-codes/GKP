@@ -41,7 +41,7 @@ export const withdrawalStatus = (status: any): { label: string; tone: Tone; open
 const TITLES: Record<string, string> = {
   PERSONAL_COMMISSION: 'Commission', TEAM_COMMISSION: 'Team commission', REFERRAL_BONUS: 'Referral bonus',
   OVERRIDE_COMMISSION: 'Override commission', COMMISSION_RELEASE: 'Commission released', INCENTIVE_RELEASE: 'Incentive',
-  OVERTIME_BONUS: 'Overtime pay', WITHDRAWAL_SETTLED: 'Paid to bank', WITHDRAWAL: 'Withdrawal', REVERSAL: 'Money returned',
+  OVERTIME_BONUS: 'Overtime pay', WITHDRAWAL_SETTLED: 'Paid to bank', WITHDRAWAL: 'Withdrawal', REVERSAL: 'Money returned', RECHARGE: 'Recharge',
   ADJUSTMENT: 'Adjustment', COMMISSION_REJECTED: 'Commission rejected', PENALTY_DEDUCTION: 'Deduction',
 };
 
