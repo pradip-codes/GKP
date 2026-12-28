@@ -86,6 +86,61 @@ async function migrateBankDesignationIncentives() {
   // Normally there already; the calculation cannot run without it
   await query(`ALTER TABLE employee_hierarchy ADD COLUMN IF NOT EXISTS senior_manager_id UUID REFERENCES employees(id)`);
 
+  // Incentive plans: up to 3 main products and any number of cross-sale products, for selected employees or a whole designation
+  await query(`
+    CREATE TABLE IF NOT EXISTS incentive_plans (
+      id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+      designation VARCHAR(30) NOT NULL CHECK (designation IN ('TC', 'TL', 'MANAGER', 'SENIOR_MANAGER')),
+      applies_to VARCHAR(20) NOT NULL DEFAULT 'SELECTED' CHECK (applies_to IN ('SELECTED', 'ALL')),
+      effective_from DATE NOT NULL,
+      effective_to DATE NOT NULL,
+      status VARCHAR(20) NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE', 'INACTIVE')),
+      created_by UUID REFERENCES users(id) ON DELETE SET NULL,
+      created_at TIMESTAMPTZ DEFAULT NOW(),
+      updated_at TIMESTAMPTZ DEFAULT NOW(),
+      CONSTRAINT chk_incentive_plan_dates CHECK (effective_to >= effective_from)
+    )
+  `);
+  await query(`
+    CREATE INDEX IF NOT EXISTS idx_incentive_plans_lookup
+    ON incentive_plans (designation, status, effective_from, effective_to)
+  `);
+  await query(`
+    CREATE TABLE IF NOT EXISTS incentive_plan_products (
+      id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+      plan_id UUID NOT NULL REFERENCES incentive_plans(id) ON DELETE CASCADE,
+      bank_id UUID NOT NULL REFERENCES banks(id) ON DELETE CASCADE,
+      priority_order SMALLINT NOT NULL CHECK (priority_order BETWEEN 1 AND 3),
+      target_type VARCHAR(20) NOT NULL DEFAULT 'FIXED' CHECK (target_type IN ('FIXED', 'SALARY_BASED')),
+      fixed_target INTEGER NOT NULL DEFAULT 0 CHECK (fixed_target >= 0),
+      salary_divisor NUMERIC(12,2) NOT NULL DEFAULT 1000 CHECK (salary_divisor > 0),
+      card_categories JSONB NOT NULL DEFAULT '[]'::jsonb,
+      priority_category VARCHAR(100),
+      target_slabs JSONB NOT NULL DEFAULT '[]'::jsonb,
+      CONSTRAINT uq_incentive_plan_product UNIQUE (plan_id, bank_id),
+      CONSTRAINT uq_incentive_plan_priority UNIQUE (plan_id, priority_order)
+    )
+  `);
+  await query(`
+    CREATE TABLE IF NOT EXISTS incentive_plan_cross_sales (
+      id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+      plan_id UUID NOT NULL REFERENCES incentive_plans(id) ON DELETE CASCADE,
+      bank_id UUID NOT NULL REFERENCES banks(id) ON DELETE CASCADE,
+      card_categories JSONB NOT NULL DEFAULT '[]'::jsonb,
+      sort_order SMALLINT NOT NULL DEFAULT 1,
+      CONSTRAINT uq_incentive_plan_cross_sale UNIQUE (plan_id, bank_id)
+    )
+  `);
+  // Last of the plan tables: when it exists, the others do too (see loadPlan in the service)
+  await query(`
+    CREATE TABLE IF NOT EXISTS incentive_plan_employees (
+      plan_id UUID NOT NULL REFERENCES incentive_plans(id) ON DELETE CASCADE,
+      employee_id UUID NOT NULL REFERENCES employees(id) ON DELETE CASCADE,
+      PRIMARY KEY (plan_id, employee_id)
+    )
+  `);
+  await query(`CREATE INDEX IF NOT EXISTS idx_incentive_plan_employees_employee ON incentive_plan_employees (employee_id)`);
+
   // Created last: when this table exists, everything above does too (see isReady in the service)
   await query(`
     CREATE TABLE IF NOT EXISTS incentive_month_settlements (

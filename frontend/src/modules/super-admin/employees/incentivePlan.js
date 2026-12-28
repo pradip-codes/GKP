@@ -1,0 +1,35 @@
+// Shared by the incentive plan list (IncentivePlansTab) and its form (DesignationIncentiveModal).
+export const PLANS_URL = '/employees/designation-incentive-rules/plans';
+export const OPTIONS_URL = '/employees/designation-incentive-rules/plan-options';
+export const OLDER_RULES_URL = '/employees/designation-incentive-rules';
+
+export const MAX_PRODUCTS = 3;
+export const DESIGNATIONS = [['TC', 'TC'], ['TL', 'TL'], ['MANAGER', 'Manager'], ['SENIOR_MANAGER', 'Senior Manager']];
+export const designationLabel = (code) => DESIGNATIONS.find(([value]) => value === code)?.[1] || code;
+export const formatINR = (value) => `₹${Number(value || 0).toLocaleString('en-IN')}`;
+
+export const GOLD = '#D9A441';
+export const HEADER_BACKGROUND = 'linear-gradient(120deg, #0B2239 0%, #0F3E63 60%, #166397 100%)';
+
+// Months are handled as 'YYYY-MM' text. toISOString() would move the 1st to the previous day in India.
+export const currentMonth = () => {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+};
+export const lastDay = (month) => {
+  const [year, number] = month.split('-').map(Number);
+  return `${month}-${String(new Date(year, number, 0).getDate()).padStart(2, '0')}`;
+};
+export const formatMonth = (date) => new Date(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, 1)
+  .toLocaleDateString('en-IN', { month: 'short', year: 'numeric' });
+export const formatPeriod = ({ effective_from: from, effective_to: to }) => (from.slice(0, 7) === to.slice(0, 7) ? formatMonth(from) : `${formatMonth(from)} – ${formatMonth(to)}`);
+
+export const isDirectRate = (categories) => categories.length === 1;
+export const targetText = (product) => (product.target_type === 'SALARY_BASED'
+  ? `Salary ÷ ${Number(product.salary_divisor).toLocaleString('en-IN')}` : `${product.fixed_target} cards`);
+/** "NTB ₹500 · ETB ₹300", the slabs when they pay instead, or "₹400 per card" */
+export const ratesText = ({ card_categories: categories = [], target_slabs: slabs = [] }) => {
+  if (slabs.length) return slabs.map((s) => `Cards ${s.min_target + 1}${s.max_target === null ? '+' : `–${s.max_target}`}: ${formatINR(s.incentive)}`).join(' · ');
+  if (isDirectRate(categories)) return `${formatINR(categories[0].incentive_rate)} per card`;
+  return categories.map((c) => `${c.category} ${formatINR(c.incentive_rate)}`).join(' · ');
+};

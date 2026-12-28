@@ -3,7 +3,10 @@
  *
  * One calculation (calculateEmployeeMonth) feeds the monthly report, the stored transactions and the salary:
  *  - TC: one transaction per card. TL / Manager / Senior Manager: own + team cards, one TEAM transaction per bank.
- *  - A bank without a designation rule for the person pays ₹0. Older bank, employee and product rates are not used.
+ *  - Rules come from one place, never mixed: the person's own incentive plan, else the plan for the whole designation,
+ *    else the older bank + designation rules. A bank outside them pays ₹0; bank, employee and product rates are not used.
+ *  - Plan: up to 3 main products, each with its own target. Reaching the target of the first one (First Priority)
+ *    unlocks all cross-sale products of the plan. The plan's banks count without a bank assignment.
  *  - Reports only read. Team rows and shortfall recoveries are written by settleIncentiveMonth after the month ends.
  *  - An approved or paid payroll freezes that person's incentives and deductions of the month.
  */
@@ -20,6 +23,7 @@ const RELEASED = `('RELEASE', 'RELEASED', 'PAID', 'COMPLETED')`;
 const SUPERVISOR_COLUMNS = [['TL', 'team_leader_id'], ['MANAGER', 'manager_id'], ['SENIOR_MANAGER', 'senior_manager_id']];
 const ABSCONDED = /^ABSCOND/;
 const NO_RULE_REASON = 'No designation rule';
+const NOT_IN_PLAN_REASON = 'Not in your incentive plan';
 
 /** SQL: the payroll of `employee` for the incentive month `month` is approved or paid. */
 const payrollLocked = (employee, month) => `EXISTS (
@@ -98,6 +102,36 @@ const loadDesignationRules = async (start, end, db) => {
   return (bankId, designation) => map.get(`${bankId}:${designation}`) || null;
 };
 
+/** SQL: the main products of the plan `p` (first priority first) and its cross-sale products, as JSON. */
+const PLAN_ITEMS_SQL = `
+  (SELECT COALESCE(json_agg(json_build_object('bank_id', pp.bank_id, 'bank_name', b.name, 'priority_order', pp.priority_order,
+      'target_type', pp.target_type, 'fixed_target', pp.fixed_target, 'salary_divisor', pp.salary_divisor::float, 'card_categories', pp.card_categories,
+      'priority_category', pp.priority_category, 'target_slabs', pp.target_slabs) ORDER BY pp.priority_order), '[]'::json)
+    FROM incentive_plan_products pp JOIN banks b ON b.id = pp.bank_id WHERE pp.plan_id = p.id) AS products,
+  (SELECT COALESCE(json_agg(json_build_object('bank_id', pc.bank_id, 'bank_name', b.name, 'card_categories', pc.card_categories,
+      'sort_order', pc.sort_order) ORDER BY pc.sort_order), '[]'::json)
+    FROM incentive_plan_cross_sales pc JOIN banks b ON b.id = pc.bank_id WHERE pc.plan_id = p.id) AS cross_sales`;
+
+let plansReady = false;
+/** The plan of a person for a month: the one that names the person, else the one for the whole designation, else null. */
+const loadPlan = async (linkedIds, designation, start, end, db) => {
+  if (!plansReady) {
+    const { rows: [r] } = await db(`SELECT to_regclass('public.incentive_plan_employees') IS NOT NULL AS ok`);
+    plansReady = r?.ok === true;
+    if (!plansReady) return null;
+  }
+  const { rows: [plan] } = await db(`
+    SELECT p.id, p.applies_to, ${PLAN_ITEMS_SQL}
+    FROM incentive_plans p
+    WHERE p.status = 'ACTIVE' AND p.designation = $2 AND p.effective_from <= $4::date AND p.effective_to >= $3::date
+      AND (p.applies_to = 'ALL' OR EXISTS (SELECT 1 FROM incentive_plan_employees pe WHERE pe.plan_id = p.id AND pe.employee_id = ANY($1::uuid[])))
+    ORDER BY (p.applies_to = 'SELECTED') DESC, p.effective_from DESC, p.updated_at DESC
+    LIMIT 1
+  `, [linkedIds, designation, start, end]);
+  return plan || null;
+};
+const planRuleOf = (plan) => (bankId) => plan.products.find((p) => p.bank_id === bankId) || null;
+
 /** Everybody below a TL / Manager / Senior Manager, with their other profiles, and the banks they are assigned to. */
 const loadTeam = async (linkedIds, role, db) => {
   const column = SUPERVISOR_COLUMNS.find(([code]) => code === role)[1];
@@ -138,35 +172,39 @@ const loadApplications = async (ids, bankIds, start, end, db, appFile) => {
 
 /**
  * The incentive of one person for one month. Read only.
- * banks[]: { bankId, mode: 'DESIGNATION' | 'NO_RULE' | 'CROSS_SALE', team, rule, apps, target, count, achieved, gross, lines }
+ * banks[]: { bankId, mode: 'DESIGNATION' | 'NO_RULE' | 'CROSS_SALE', priority (1-3, plans only), team, rule, apps, target, count, achieved, gross, lines }
  */
 const calculateEmployeeMonth = async (employeeId, year, month, db = query, { appFile = null } = {}) => {
   const { start, end } = incentiveRules.monthRange(year, month);
   const base = await incentiveRules.loadEmployeeIncentiveRules(employeeId, start, end, db);
   const profile = await loadProfile(employeeId, base.linkedEmployeeIds, db);
-  const ruleOf = await loadDesignationRules(start, end, db);
   const { role } = profile;
+  const plan = role ? await loadPlan(base.linkedEmployeeIds, role, start, end, db) : null;
+  const ruleOf = plan ? planRuleOf(plan) : await loadDesignationRules(start, end, db);
+  const planCrossIds = plan ? plan.cross_sales.map((c) => c.bank_id) : [];
   const isLeader = !!role && role !== 'TC';
   const team = isLeader ? await loadTeam(base.linkedEmployeeIds, role, db) : { ids: [], bankIds: new Set() };
 
   const ownBanks = [...base.assignedBankIds];
-  const ruled = role ? [...new Set([...ownBanks, ...team.bankIds])].filter((id) => ruleOf(id, role)) : [];
-  const unruled = ownBanks.filter((id) => !ruled.includes(id));
-  const crossTargets = ruled.map((id) => ruleOf(id, role).cross_sale_bank_id).filter(Boolean)
+  const ruled = plan ? plan.products.map((p) => p.bank_id)
+    : role ? [...new Set([...ownBanks, ...team.bankIds])].filter((id) => ruleOf(id, role)) : [];
+  const unruled = ownBanks.filter((id) => !ruled.includes(id) && !planCrossIds.includes(id));
+  const crossTargets = plan ? [] : ruled.map((id) => ruleOf(id, role).cross_sale_bank_id).filter(Boolean)
     .map((id) => String(id).toLowerCase()).filter((id) => !ruled.includes(id) && !unruled.includes(id));
 
   const people = [...base.linkedEmployeeIds, ...team.ids];
-  const ruledApps = await loadApplications(people, [...new Set([...ruled, ...crossTargets])], start, end, db, appFile);
+  const ruledApps = await loadApplications(people, [...new Set([...ruled, ...crossTargets, ...planCrossIds])], start, end, db, appFile);
   const unruledApps = await loadApplications(base.linkedEmployeeIds, unruled, start, end, db, appFile);
   const ofBank = (apps, bankId) => apps.filter((a) => String(a.bank_id).toLowerCase() === bankId);
   const absconded = role === 'TC' && ABSCONDED.test(profile.status || '');
 
+  const cardsOf = (apps) => apps.filter((a) => a.eligible).map((a) => ({ id: a.id, created_at: a.created_at, sources: a.card_sources, app: a }));
   const banks = [];
   for (const bankId of ruled) {
     const rule = ruleOf(bankId, role);
     const apps = ofBank(ruledApps, bankId);
-    const cards = apps.filter((a) => a.eligible).map((a) => ({ id: a.id, created_at: a.created_at, sources: a.card_sources, app: a }));
-    banks.push({ bankId, mode: 'DESIGNATION', team: isLeader, rule, apps, ...calc.calculateBank(rule, cards, base.monthlyGross) });
+    const cards = cardsOf(apps);
+    banks.push({ bankId, mode: 'DESIGNATION', priority: plan ? rule.priority_order : null, team: isLeader, rule, apps, ...calc.calculateBank(rule, cards, base.monthlyGross) });
   }
   // No rule for this bank and designation: the cards are listed, but pay nothing
   for (const bankId of unruled) {
@@ -176,7 +214,14 @@ const calculateEmployeeMonth = async (employeeId, year, month, db = query, { app
     }));
     banks.push({ bankId, mode: 'NO_RULE', team: false, rule: null, apps, lines, target: 0, count: lines.length, shortfall: 0, ineligible: false, achieved: false });
   }
-  // Cross-sale: cards of a bank that is not the person's own. Paid when the target of the configuring bank is met.
+  // Cross-sale products of a plan: all unlocked by the target of the First Priority product
+  const unlocked = !!plan && !!banks.find((b) => b.priority === 1)?.achieved;
+  for (const rule of plan ? plan.cross_sales : []) {
+    const apps = ofBank(ruledApps, rule.bank_id);
+    const lines = calc.calculateCrossSale(rule, cardsOf(apps), unlocked);
+    banks.push({ bankId: rule.bank_id, mode: 'CROSS_SALE', team: isLeader, rule, apps, lines, target: 0, count: lines.length, shortfall: 0, ineligible: false, achieved: unlocked });
+  }
+  // Cross-sale of the older rules: cards of a bank that is not the person's own. Paid when the target of the configuring bank is met.
   for (const bankId of new Set(crossTargets)) {
     const rates = banks.filter((b) => b.mode === 'DESIGNATION' && b.achieved && String(b.rule.cross_sale_bank_id || '').toLowerCase() === bankId)
       .map((b) => Number(b.rule.cross_sale_incentive_rate || 0));
@@ -191,7 +236,7 @@ const calculateEmployeeMonth = async (employeeId, year, month, db = query, { app
     if (absconded) bank.lines.forEach((line) => { line.amount = 0; });
     bank.gross = money(bank.lines.reduce((sum, line) => sum + line.amount, 0));
   }
-  return { employeeId: String(employeeId), year: Number(year), month: Number(month), start, end, profile, role, absconded, linkedIds: base.linkedEmployeeIds, monthlyGross: base.monthlyGross, ruleOf, banks, crossTargets };
+  return { employeeId: String(employeeId), year: Number(year), month: Number(month), start, end, profile, role, absconded, linkedIds: base.linkedEmployeeIds, monthlyGross: base.monthlyGross, plan, banks, crossTargets };
 };
 
 /** Saves the calculated amounts. Rows that no longer earn are removed, final rows are never touched. */
@@ -256,24 +301,45 @@ const syncApplicationMonth = async (db, application, employeeId, appFileValue = 
   await storeEmployeeMonth(db, result, { includeTeam: false, extraAppIds: [application.id] });
 };
 
-/** What a missed TC target costs each supervisor, at that supervisor's own rate. The TC is never deducted. */
-const shortfallsOf = (result) => {
-  const { role, profile, start, banks, ruleOf } = result;
+/** The rule a supervisor is deducted by: their own plan (null when the bank is not a main product of it), else the older rule. */
+const supervisorRule = async (supervisorId, designation, bankId, { start, end }, db, cache) => {
+  const key = `${supervisorId}:${designation}`;
+  if (!cache.has(key)) {
+    const linkedIds = await incentiveRules.resolveLinkedIncentiveEmployeeIds(supervisorId, db);
+    const { role } = await loadProfile(supervisorId, linkedIds, db);
+    const plan = await loadPlan(linkedIds, role && role !== 'TC' ? role : designation, start, end, db);
+    if (!plan && !cache.has('older')) cache.set('older', await loadDesignationRules(start, end, db));
+    cache.set(key, plan ? planRuleOf(plan) : cache.get('older'));
+  }
+  return cache.get(key)(bankId, designation);
+};
+
+/**
+ * What a missed TC target costs each supervisor, at that supervisor's own rate. The TC is never deducted.
+ * `cache`: supervisors' rules, shared by the calls for one month. `only`: just these supervisors.
+ */
+const shortfallsOf = async (result, db, cache, only = null) => {
+  const { role, profile, start, banks } = result;
   const monthOf = start.slice(0, 7);
   // Joined in this month (or later): no deduction for anybody
   if (role !== 'TC' || !profile.joined || profile.joined >= monthOf) return [];
-  return banks.filter((b) => b.mode === 'DESIGNATION' && b.shortfall > 0).flatMap((bank) =>
-    SUPERVISOR_COLUMNS.map(([designation, column]) => ({
-      bank, designation, supervisorId: profile.hierarchy[column] ? String(profile.hierarchy[column]) : null,
-      rate: calc.recoveryRate(ruleOf(bank.bankId, designation))
-    })).filter((s) => s.supervisorId && s.rate > 0));
+  const items = [];
+  for (const bank of banks.filter((b) => b.mode === 'DESIGNATION' && b.shortfall > 0)) {
+    for (const [designation, column] of SUPERVISOR_COLUMNS) {
+      const supervisorId = profile.hierarchy[column] ? String(profile.hierarchy[column]) : null;
+      if (!supervisorId || (only && !only.includes(supervisorId))) continue;
+      const rate = calc.recoveryRate(await supervisorRule(supervisorId, designation, bank.bankId, result, db, cache));
+      if (rate > 0) items.push({ bank, designation, supervisorId, rate });
+    }
+  }
+  return items;
 };
 
-const storeRecoveries = async (db, result, sourceId, profileOf) => {
+const storeRecoveries = async (db, result, sourceId, profileOf, supervisorRules) => {
   const { start, linkedIds, absconded } = result;
   const references = [];
   const charged = new Set();
-  for (const { bank, designation, supervisorId, rate } of shortfallsOf(result)) {
+  for (const { bank, designation, supervisorId, rate } of await shortfallsOf(result, db, supervisorRules)) {
     const deductedId = await profileOf(supervisorId);
     // One person in two supervisor columns is charged once per bank
     if (linkedIds.includes(deductedId) || charged.has(`${bank.bankId}:${deductedId}`)) continue;
@@ -386,6 +452,7 @@ const runSettlement = async (year, month) => {
       return profiles.get(id);
     };
     const seen = new Set();
+    const supervisorRules = new Map();
     const summary = { people: 0, locked: 0, failed: 0 };
     for (const { id } of staff) {
       if (seen.has(String(id))) continue;
@@ -399,7 +466,7 @@ const runSettlement = async (year, month) => {
           const stored = await storeEmployeeMonth(db, result, { includeTeam: true });
           // Somebody who had already left is not short of a target
           if (!result.linkedIds.some((linked) => employedIds.has(linked))) result.banks.forEach((b) => { b.shortfall = 0; });
-          await storeRecoveries(db, result, employeeId, profileOf);
+          await storeRecoveries(db, result, employeeId, profileOf, supervisorRules);
           summary.people += 1;
           if (stored.locked) summary.locked += 1;
         });
@@ -441,9 +508,12 @@ const ensureIncentiveMonthSettled = async (year, month) => {
 };
 
 /** Changed rules: the months they cover have to be calculated again. */
-const markMonthsForSettlement = (from, to) => query(
-  `UPDATE incentive_month_settlements SET settled_at = NULL, summary = '{}'::jsonb WHERE incentive_month BETWEEN $1::date AND $2::date`, [from, to]
-);
+const markMonthsForSettlement = (from, to) => {
+  estimates.clear();
+  return query(
+    `UPDATE incentive_month_settlements SET settled_at = NULL, summary = '{}'::jsonb WHERE incentive_month BETWEEN $1::date AND $2::date`, [from, to]
+  );
+};
 
 /** Background job: last month's incentives, also for approvals that arrived late. */
 const settlePreviousMonth = async () => {
@@ -475,9 +545,9 @@ const getSalaryIncentive = async (employeeId, year, month) => {
 /** Cards and amount per slab and per card category of one bank. `amountOf` = what a card really pays. */
 const describeRates = (bank, amountOf) => {
   const { rule, mode, lines } = bank;
-  if (mode !== 'DESIGNATION') return { slab_breakdown: [], category_breakdown: [] };
+  if (mode === 'NO_RULE' || !rule) return { slab_breakdown: [], category_breakdown: [] };
   const total = (list) => ({ cards: list.length, amount: money(list.reduce((sum, line) => sum + amountOf(line), 0)) });
-  const priority = calc.priorityCategory(rule);
+  const priority = mode === 'DESIGNATION' ? calc.priorityCategory(rule) : null; // cross-sale has no target to fill
   return {
     slab_breakdown: calc.slabsOf(rule).map((slab) => {
       const from = Number(slab.min_target || 0) + 1;
@@ -529,6 +599,7 @@ const estimateRecovery = async (employeeId, year, month) => {
   const bankName = new Map(bankRows.map((b) => [String(b.id).toLowerCase(), b.name]));
   const items = [];
   const seen = new Set();
+  const supervisorRules = new Map();
   const queue = members.map((m) => String(m.id));
   const work = async () => {
     while (queue.length) {
@@ -538,8 +609,8 @@ const estimateRecovery = async (employeeId, year, month) => {
       if (result.linkedIds.some((linked) => seen.has(String(linked)) || mine.includes(String(linked)))) continue;
       result.linkedIds.forEach((linked) => seen.add(String(linked)));
       const charged = new Set(); // one person in two supervisor columns is charged once per bank
-      for (const { bank, supervisorId, rate } of shortfallsOf(result)) {
-        if (!mine.includes(supervisorId) || charged.has(bank.bankId)) continue;
+      for (const { bank, rate } of await shortfallsOf(result, query, supervisorRules, mine)) {
+        if (charged.has(bank.bankId)) continue;
         charged.add(bank.bankId);
         items.push({
           bank_id: bank.bankId, bank_name: bankName.get(bank.bankId), employee_name: result.profile.full_name,
@@ -577,6 +648,21 @@ const getMonthlyReport = async (employeeId, year, month) => {
   const nameOf = (bankId) => bankById.get(String(bankId).toLowerCase())?.name;
   const crossBankOf = (rule) => (rule?.cross_sale_bank_id ? String(rule.cross_sale_bank_id).toLowerCase() : null);
   const applications = [];
+  const { plan } = result;
+  const firstPriority = result.banks.find((b) => b.priority === 1);
+  const ratesOf = (rule) => rule.card_categories.map((c) => ({ category: c.category, rate: Number(c.incentive_rate || 0) }));
+  // What reaching this bank's target unlocks
+  const crossSalesOf = (bank) => {
+    if (plan) return bank === firstPriority ? plan.cross_sales.map((c) => ({ bank_name: c.bank_name, rates: ratesOf(c) })) : [];
+    const crossBank = bank.mode === 'DESIGNATION' ? crossBankOf(bank.rule) : null;
+    return result.crossTargets.includes(crossBank) ? [{ bank_name: nameOf(crossBank), rates: [{ category: null, rate: Number(bank.rule.cross_sale_incentive_rate || 0) }] }] : [];
+  };
+  const unlockedBy = (bank) => {
+    if (bank.mode !== 'CROSS_SALE') return [];
+    if (plan) return firstPriority ? [{ bank_name: nameOf(firstPriority.bankId), rate: null, unlocked: firstPriority.achieved }] : [];
+    return result.banks.filter((b) => b.mode === 'DESIGNATION' && crossBankOf(b.rule) === bank.bankId)
+      .map((b) => ({ bank_name: nameOf(b.bankId), rate: Number(b.rule.cross_sale_incentive_rate || 0), unlocked: b.achieved }));
+  };
   const breakdown = result.banks.map((bank) => {
     const { rule, mode } = bank;
     const lineByApp = new Map(bank.lines.map((l) => [String(l.card.id), l]));
@@ -602,21 +688,18 @@ const getMonthlyReport = async (employeeId, year, month) => {
       const tx = teamTx.find((t) => String(t.bank_id).toLowerCase() === bank.bankId);
       if (tx && incentiveRules.isReleasedTxStatus(tx.status)) { earned = tx.amount; released = tx.amount; }
     }
-    const perCard = mode === 'CROSS_SALE' ? bank.rate
+    const perCard = mode === 'CROSS_SALE' ? (rule ? Math.max(...ratesOf(rule).map((r) => r.rate)) : bank.rate)
       : mode === 'NO_RULE' ? 0
         : calc.slabsOf(rule).length ? calc.slabRate(rule, Math.max(1, bank.count)) : calc.categoryRate(rule, calc.priorityCategory(rule));
     const amountOf = (line) => paidByApp.get(String(line.card.id)) ?? line.amount;
-    const crossBank = mode === 'DESIGNATION' && result.crossTargets.includes(crossBankOf(rule)) ? crossBankOf(rule) : null;
     const salaryBased = rule?.target_type === 'SALARY_BASED';
     return {
-      mode, shortfall_count: bank.ineligible ? 0 : Math.max(0, bank.target - bank.count),
+      mode, in_plan: !!plan, priority_order: bank.priority || null, shortfall_count: bank.ineligible ? 0 : Math.max(0, bank.target - bank.count),
       salary_working: salaryBased && !bank.ineligible ? { monthly_gross: result.monthlyGross, divisor: Number(rule.salary_divisor || 1000) } : null,
       ...describeRates(bank, amountOf),
       // A final amount stays as it was paid, also when the cards changed afterwards
       amount_is_final: money(bank.lines.reduce((total, line) => total + amountOf(line), 0)) !== money(earned),
-      cross_sale: crossBank ? { bank_name: nameOf(crossBank), rate: Number(rule.cross_sale_incentive_rate || 0), unlocked: bank.achieved } : null,
-      unlocked_by: mode !== 'CROSS_SALE' ? [] : result.banks.filter((b) => b.mode === 'DESIGNATION' && crossBankOf(b.rule) === bank.bankId)
-        .map((b) => ({ bank_name: nameOf(b.bankId), rate: Number(b.rule.cross_sale_incentive_rate || 0), unlocked: b.achieved })),
+      cross_sales: crossSalesOf(bank), unlocked_by: unlockedBy(bank),
       bank_id: bank.bankId, bank_name: bankById.get(bank.bankId)?.name, bank_logo_url: bankById.get(bank.bankId)?.logo_url || null,
       is_department: mode !== 'CROSS_SALE',
       rule_source: mode === 'DESIGNATION' ? 'DESIGNATION_RULE' : null,
@@ -627,7 +710,7 @@ const getMonthlyReport = async (employeeId, year, month) => {
       total_apps: bank.apps.length,
       approved_cards_count: bank.apps.filter((a) => incentiveRules.isApprovedStatus(a.status)).length,
       app_file_yes_cards_count: bank.count, target_achieved: bank.achieved,
-      direct_incentive_earned: rule ? 0 : money(earned), department_bonus_earned: rule ? money(earned) : 0,
+      direct_incentive_earned: mode === 'DESIGNATION' ? 0 : money(earned), department_bonus_earned: mode === 'DESIGNATION' ? money(earned) : 0,
       earned_incentive: money(earned), released_incentive: money(released), held_incentive: money(earned - released)
     };
   });
@@ -647,7 +730,9 @@ const getMonthlyReport = async (employeeId, year, month) => {
       department_banks_count: own.length, targets_achieved_count: own.filter((b) => b.target_achieved).length,
       paid_through_salary: true
     },
-    bank_breakdown: breakdown.sort((a, b) => String(a.bank_name).localeCompare(String(b.bank_name))),
+    // A plan keeps its own order: main products by priority, cross-sale, then assigned banks outside the plan
+    bank_breakdown: breakdown.map((bank, index) => ({ bank, rank: !plan ? 0 : bank.priority_order || (bank.mode === 'CROSS_SALE' ? 100 + index : 1000) }))
+      .sort((a, b) => a.rank - b.rank || String(a.bank.bank_name).localeCompare(String(b.bank.bank_name))).map(({ bank }) => bank),
     recoveries,
     applications: applications.sort((a, b) => new Date(a.created_at) - new Date(b.created_at))
   };
@@ -660,12 +745,13 @@ const cardReason = (app) => {
   return incentiveRules.isAppFileYes(app.app_file_generated) ? null : 'App File not generated';
 };
 const lineReason = (result, bank, line) => {
+  if (result.plan && (!bank || bank.mode === 'NO_RULE')) return NOT_IN_PLAN_REASON;
   if (!bank) return result.role ? 'Bank not assigned' : NO_RULE_REASON;
   if (bank.mode === 'NO_RULE') return NO_RULE_REASON;
   if (result.absconded) return 'Not eligible';
   if (bank.ineligible) return 'No active salary structure';
   if (!bank.achieved) return bank.mode === 'CROSS_SALE' ? 'Cross-sale locked' : `Target not reached: ${bank.count} of ${bank.target}`;
-  return line && !calc.slabsOf(bank.rule).length && line.sequence <= bank.target ? 'Counts towards target' : 'No rate for this card';
+  return line && bank.mode === 'DESIGNATION' && !calc.slabsOf(bank.rule).length && line.sequence <= bank.target ? 'Counts towards target' : 'No rate for this card';
 };
 const payState = (tx) => {
   const status = String(tx?.status || '').toUpperCase();
@@ -773,5 +859,5 @@ const getApplicationIncentives = async (applicationIds, { viewerUserId = null } 
 module.exports = {
   isReady, calculateEmployeeMonth, syncApplicationMonth, settleIncentiveMonth, ensureIncentiveMonthSettled, settlePreviousMonth,
   markMonthsForSettlement, refreshPendingPayrolls, getSalaryIncentive, getMonthlyReport, getRecoveryEstimate,
-  getApplicationIncentives
+  getApplicationIncentives, PLAN_ITEMS_SQL
 };
