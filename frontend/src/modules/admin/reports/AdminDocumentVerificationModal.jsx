@@ -332,6 +332,30 @@ export const resolveLosNo = (app) => {
   ).trim();
 };
 
+// Card Activation Operator: the only three bank dump fields this role sees. Other roles get the full bank panels.
+const CardActivationDumpDetails = ({ hdfcDump, sbiDump, axisDump, cardActivationStage }) => {
+  if (!hdfcDump && !sbiDump && !axisDump) return null;
+  const firstFilled = (...values) => values.map((v) => String(v ?? '').trim()).find(Boolean) || '';
+  const fields = [
+    ['Final Decision', firstFilled(hdfcDump?.final_decision, axisDump?.final_status, sbiDump?.application_status)],
+    ['Product Desc', firstFilled(hdfcDump?.product_des)],
+    ['Card Activation Stage', firstFilled(hdfcDump?.card_activation_status, cardActivationStage === 'None' ? '' : cardActivationStage)]
+  ];
+  return (
+    <div style={{ background: '#ffffff', border: '1px solid #bfdbfe', borderRadius: '14px', marginBottom: '20px', overflow: 'hidden' }}>
+      <div style={{ padding: '12px 16px', background: '#eff6ff', fontSize: '13.5px', fontWeight: 800, color: '#1e3a8a', textTransform: 'uppercase', letterSpacing: '0.4px' }}>Bank Dump Details</div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1px', background: '#e2e8f0' }}>
+        {fields.map(([label, value]) => (
+          <div key={label} style={{ background: '#ffffff', padding: '9px 12px', minWidth: 0 }}>
+            <div style={{ fontSize: '10.5px', fontWeight: 800, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.3px', marginBottom: '3px' }}>{label}</div>
+            <div style={{ fontSize: '12.5px', fontWeight: 700, color: value ? '#0f172a' : '#94a3b8', wordBreak: 'break-word' }}>{value || '—'}</div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};
+
 const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawApp, onClose, onRefresh, initialTab = 'qd', showAllTabs = false }) => {
   const application = rawApplication || rawApp || {};
 
@@ -2079,14 +2103,20 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
             </div>
           )}
 
-          {/* HDFC Bank dump fields — HDFC Bank applications only */}
-          <HdfcBankDumpDetails dump={hdfcDump} />
+          {isCardActivationOperator ? (
+            <CardActivationDumpDetails hdfcDump={hdfcDump} sbiDump={sbiDump} axisDump={axisDump} cardActivationStage={cardActivationStage} />
+          ) : (
+            <>
+              {/* HDFC Bank dump fields — HDFC Bank applications only */}
+              <HdfcBankDumpDetails dump={hdfcDump} />
 
-          {/* SBI bank dump fields — SBI applications only */}
-          <SbiBankDumpDetails dump={sbiDump} />
+              {/* SBI bank dump fields — SBI applications only */}
+              <SbiBankDumpDetails dump={sbiDump} />
 
-          {/* Axis Bank dump fields — Axis Bank applications only */}
-          <AxisBankDumpDetails dump={axisDump} />
+              {/* Axis Bank dump fields — Axis Bank applications only */}
+              <AxisBankDumpDetails dump={axisDump} />
+            </>
+          )}
 
           {/* Navigation Tabs (Hidden for PAN Checker & Remark Operator roles) */}
           {!isPanChecker && !isRemarkOperator && (
