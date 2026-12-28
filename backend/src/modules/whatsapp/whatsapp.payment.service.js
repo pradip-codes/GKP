@@ -102,6 +102,19 @@ function notifyLedgerEntry(templateName, ledgerId, { reason } = {}) {
   return lookUp(0).catch((err) => logger.warn(`[WhatsApp Payment] ${templateName} not sent: ${err.message}`));
 }
 
+/** Template values of a wallet_withdrawals row that also carries the partner's "name". */
+function withdrawalVariables(templateName, wr) {
+  return {
+    customer_name: wr.name,
+    amount: money(wr.amount),
+    tds_amount: money(wr.tds_amount),
+    net_amount: money(Number(wr.net_amount) > 0 ? wr.net_amount : wr.amount),
+    account_last4: String(decrypt(wr.account_number) || '').match(/\d{4}$/)?.[0] || '',
+    utr_number: wr.utr || wr.razorpay_payout_id || '',
+    reason: reasonText(templateName === 'withdrawal_rejected' ? wr.rejection_reason : wr.failure_reason)
+  };
+}
+
 /** Announces a withdrawal's current state. Call only after COMMIT. */
 async function notifyWithdrawal(templateName, withdrawalId) {
   try {
@@ -115,8 +128,8 @@ async function notifyWithdrawal(templateName, withdrawalId) {
     `, [withdrawalId]);
     if (!wr || !WITHDRAWAL_EVENTS[templateName].includes(wr.status)) return;
 
-    const lastDigits = String(decrypt(wr.account_number) || '').match(/\d{4}$/)?.[0];
-    if (['withdrawal_approved', 'withdrawal_paid'].includes(templateName) && !lastDigits) {
+    const variables = withdrawalVariables(templateName, wr);
+    if (['withdrawal_approved', 'withdrawal_paid'].includes(templateName) && !variables.account_last4) {
       logger.info(`[WhatsApp Payment] ${templateName} skipped: the request has no bank account number`);
       return;
     }
@@ -125,15 +138,7 @@ async function notifyWithdrawal(templateName, withdrawalId) {
       mobile: wr.mobile,
       recipientName: wr.name,
       recipientType: 'PARTNER',
-      variables: {
-        customer_name: wr.name,
-        amount: money(wr.amount),
-        tds_amount: money(wr.tds_amount),
-        net_amount: money(Number(wr.net_amount) > 0 ? wr.net_amount : wr.amount),
-        account_last4: lastDigits || '',
-        utr_number: wr.utr || wr.razorpay_payout_id || '',
-        reason: reasonText(templateName === 'withdrawal_rejected' ? wr.rejection_reason : wr.failure_reason)
-      },
+      variables,
       partnerId: wr.partner_id
     });
   } catch (err) {
@@ -141,4 +146,4 @@ async function notifyWithdrawal(templateName, withdrawalId) {
   }
 }
 
-module.exports = { notifyLedgerEntry, notifyWithdrawal, LOOKUP_DELAYS_MS };
+module.exports = { notifyLedgerEntry, notifyWithdrawal, LOOKUP_DELAYS_MS, money, withdrawalVariables, WITHDRAWAL_EVENTS };

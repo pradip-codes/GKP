@@ -6,6 +6,7 @@ const logger = require('../../config/logger');
 const insurance = require('../crm/insurance.service');
 const share = require('./whatsapp.share.service');
 const admin = require('./whatsapp.admin.service');
+const recipients = require('./whatsapp.recipients.service');
 const compliance = require('./whatsapp.compliance.service');
 const { validateDataScope, applicationScopeUserId, applicationScopeSQL } = require('./whatsapp.permission.service');
 
@@ -21,8 +22,8 @@ async function getDashboard(req, res, next) {
 async function getMessages(req, res, next) {
   try {
     const user = req.user;
-    const { search, status, category, page, limit } = req.query;
-    const data = await service.getWhatsAppMessages(user, { search, status, category, page, limit });
+    const { search, status, category, page, limit, period, documents } = req.query;
+    const data = await service.getWhatsAppMessages(user, { search, status, category, page, limit, period, documents: documents === 'true' });
     return success(res, data, 'WhatsApp messages retrieved');
   } catch (err) {
     next(err);
@@ -294,6 +295,8 @@ async function getSettings(req, res, next) {
       access_token_last4: config.apiToken ? String(config.apiToken).slice(-4) : null,
       has_app_secret: Boolean(config.appSecret),
       app_secret_last4: config.appSecret ? String(config.appSecret).slice(-4) : null,
+      has_msg91_key: Boolean(process.env.MSG91_AUTH_KEY),
+      has_msg91_webhook_secret: Boolean(process.env.MSG91_WEBHOOK_SECRET),
     };
     return success(res, masked, 'WhatsApp settings retrieved');
   } catch (err) {
@@ -854,6 +857,9 @@ const handle = (work, message) => async (req, res, next) => {
     next(err);
   }
 };
+const searchTemplateRecipients = handle(req => recipients.findTemplateRecipients(req.user, {
+  templateName: req.query.template_name, search: req.query.q, limit: req.query.limit
+}), 'Suggestions retrieved');
 const getMessagePolicies = handle(() => compliance.listPolicies(), 'Message policies retrieved');
 const updateMessagePolicy = handle(req => compliance.updatePolicy(req.body), 'Message policy updated');
 const getConsents = handle(req => compliance.listConsents(req.query.search), 'Marketing consents retrieved');
@@ -869,6 +875,7 @@ const submitMetaTemplate = handle(req => admin.submitTemplate(req.params.id, req
 }), 'Template sent to Meta for approval');
 
 module.exports = {
+  searchTemplateRecipients,
   getDashboard,
   getMessages,
   getMessageById,

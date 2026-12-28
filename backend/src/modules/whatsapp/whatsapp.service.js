@@ -220,7 +220,7 @@ async function sendTemplateMessage(senderUser, {
   }
   // MSG91 has no separate file message, so the text would arrive without its file
   if (attachment && !needsHeaderFile && msg91.isEnabled()) {
-    throw httpError(`Files cannot be sent with "${template.template_name}" yet. In MSG91, create the template "${template.template_name}_pdf" with a document header, then press "Sync from Meta".`);
+    throw httpError(`Files cannot be sent with "${template.template_name}" yet. In MSG91, create the template "${template.template_name}_pdf" with a document header, then sync the templates.`);
   }
 
   // Populate dynamic variables into message body
@@ -374,7 +374,7 @@ function canSeeAllMessages(user) {
     || String(user?.designation || '').toUpperCase().replace(/[\s-]+/g, '_').includes('OPERATIONAL_HEAD');
 }
 
-async function getWhatsAppMessages(user, { search = '', status = 'ALL', category = 'ALL', page = 1, limit = 50 }) {
+async function getWhatsAppMessages(user, { search = '', status = 'ALL', category = 'ALL', page = 1, limit = 50, period = 'ALL', documents = false }) {
   const conditions = [];
   const params = [];
 
@@ -384,7 +384,12 @@ async function getWhatsAppMessages(user, { search = '', status = 'ALL', category
     conditions.push(`m.sender_user_id = $${params.length}`);
   }
 
-  if (status && status !== 'ALL') {
+  // The same rules as the counts in getDashboardMetrics, so a figure and its list agree
+  if (period === 'TODAY') conditions.push(`m.created_at >= (date_trunc('day', NOW() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata')`);
+  if (documents) conditions.push('m.document_url IS NOT NULL');
+  if (status === 'DELIVERED_OR_READ') {
+    conditions.push(`m.status IN ('DELIVERED', 'READ')`);
+  } else if (status && status !== 'ALL') {
     params.push(status.toUpperCase());
     conditions.push(`m.status = $${params.length}`);
   }

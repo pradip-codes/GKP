@@ -86,4 +86,4 @@ function notifyPartnerRegistered(sender, { name, mobile, partnerCode, partnerId 
   });
 }
 
-module.exports = { toIndianMobile, sendAutomated, notifyLeadCreated, notifyPartnerInvited, notifyPartnerRegistered };
+module.exports = { toIndianMobile, sendAutomated, buildTrackLink, notifyLeadCreated, notifyPartnerInvited, notifyPartnerRegistered };

@@ -278,6 +278,7 @@ export default function SuperAdminWhatsApp() {
 
   // Settings
   const [settings, setSettings] = useState<any>(null);
+  const viaMsg91 = settings?.provider === 'msg91';
   const [loadingSettings, setLoadingSettings] = useState(false);
   const [savingSettings, setSavingSettings] = useState(false);
   const [settingsForm, setSettingsForm] = useState({
@@ -1243,7 +1244,7 @@ export default function SuperAdminWhatsApp() {
           <View style={styles.card}>
             <Text style={styles.cardTitle}>WhatsApp Business API Configuration</Text>
             <Text style={styles.cardSubtitle}>
-              Configure Meta Cloud API credentials and official business identifiers
+              {viaMsg91 ? 'Business name, number and MSG91 connection' : 'Configure Meta Cloud API credentials and official business identifiers'}
             </Text>
 
             {loadingSettings ? (
@@ -1269,6 +1270,17 @@ export default function SuperAdminWhatsApp() {
                   placeholderTextColor={C.textLight}
                 />
 
+                {viaMsg91 && (
+                  <View style={styles.credBox}>
+                    <Text style={styles.credTitle}>MSG91 Connection</Text>
+                    <Text style={styles.credSub}>Messages are sent through MSG91, so no Meta IDs or tokens are needed here.</Text>
+                    <Text style={styles.tinyText}>Auth key: {settings.has_msg91_key ? '✓ Set on the server' : '✕ Missing. Add MSG91_AUTH_KEY to the server .env'}</Text>
+                    <Text style={styles.tinyText}>Webhook secret: {settings.has_msg91_webhook_secret ? '✓ Set on the server' : '✕ Missing. Add MSG91_WEBHOOK_SECRET to the server .env'}</Text>
+                    <Text style={styles.tinyText}>Sending: {settings.isLive ? '● Live' : '● Not live'}</Text>
+                  </View>
+                )}
+
+                {!viaMsg91 && <>
                 <Text style={styles.label}>Phone Number ID</Text>
                 <TextInput
                   style={styles.input}
@@ -1354,6 +1366,7 @@ export default function SuperAdminWhatsApp() {
                   onChangeText={(t) => setSettingsForm({ ...settingsForm, webhook_verify_token: t })}
                   placeholderTextColor={C.textLight}
                 />
+                </>}
 
                 <TouchableOpacity
                   style={styles.mockRow}

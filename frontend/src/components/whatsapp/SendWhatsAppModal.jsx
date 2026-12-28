@@ -126,6 +126,61 @@ function SearchPicker({ label, placeholder, url, onSelect, renderItem }) {
   );
 }
 
+/** The Customer Name field: suggests the people the chosen template is meant for. */
+function RecipientField({ templateName, value, placeholder, onType, onSelect }) {
+  const [open, setOpen] = useState(false);
+  const [answer, setAnswer] = useState(null); // { key, label, items } or { key, error }
+  const key = `${templateName}|${value.trim()}`;
+
+  useEffect(() => {
+    if (!open) return undefined;
+    let current = true;
+    const timer = setTimeout(async () => {
+      try {
+        const q = value.trim();
+        const { data } = (await api.get('/whatsapp/search/template-recipients', { params: { template_name: templateName, q, limit: 15 } })).data;
+        if (data.source === 'staff') {
+          const staff = (await api.get('/whatsapp/search/staff', { params: { q, limit: 15 } })).data.data;
+          data.items = staff.map(s => ({ id: s.id, kind: 'staff', name: s.full_name, mobile_masked: s.mobile_masked, detail: `${s.staff_code} • ${readable(s.designation)}` }));
+        }
+        if (current) setAnswer({ key, ...data });
+      } catch (err) {
+        if (current) setAnswer({ key, error: errorText(err, 'Could not load the suggestions.') });
+      }
+    }, 300);
+    return () => { current = false; clearTimeout(timer); };
+  }, [open, key, templateName, value]);
+
+  const ready = answer?.key === key;
+  const message = !ready ? 'Searching...' : answer.error || (answer.items.length === 0 ? 'No matches found.' : '');
+  const hasNoList = ready && !answer.error && !answer.label;
+
+  return (
+    <div style={{ position: 'relative', minWidth: 0 }} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false); }}>
+      <input
+        type="text" value={value} placeholder={placeholder} aria-label="Customer Name" autoComplete="off"
+        onFocus={() => setOpen(true)}
+        onChange={(e) => { onType(e.target.value); setOpen(true); }}
+        onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); if (e.key === 'Escape') setOpen(false); }}
+        style={{ ...S.input, padding: '5px 8px', fontSize: '12px', minWidth: 0 }}
+      />
+      {open && !hasNoList && (
+        <div style={{ position: 'absolute', top: '100%', left: 0, right: 0, background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '8px', boxShadow: '0 10px 20px rgba(0,0,0,0.1)', zIndex: 30, maxHeight: '260px', overflowY: 'auto', padding: '4px' }}>
+          {ready && answer.label && <div style={{ padding: '6px 10px', fontSize: '10.5px', fontWeight: 800, color: '#1E40AF', textTransform: 'uppercase' }}>{answer.label}</div>}
+          {message ? <div style={{ padding: '8px 10px', fontSize: '12px', color: '#64748B' }}>{message}</div> : answer.items.map(item => (
+            <button
+              key={item.id} type="button" onClick={() => { onSelect(item); setOpen(false); }}
+              style={{ display: 'block', width: '100%', textAlign: 'left', padding: '8px 10px', border: 'none', borderBottom: '1px solid #F1F5F9', background: '#FFF', cursor: 'pointer', fontSize: '11.5px', color: '#475569' }}
+            >
+              <strong style={{ color: '#0F172A' }}>{item.name || 'No name'}</strong> • {item.mobile_masked}<br />{item.detail}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 const renderStaff = (s) => <><strong style={{ color: '#0F172A' }}>{s.full_name}</strong> — {s.staff_code}<br />{readable(s.designation)} • {s.mobile_masked}</>;
 
 /** Mounted only while open, so every opening starts with a clean form. */
@@ -153,6 +208,7 @@ function SendWhatsAppForm({
   const [recipientCategory, setRecipientCategory] = useState('CUSTOMER');
   const [app, setApp] = useState(null);
   const [recipientStaff, setRecipientStaff] = useState(null);
+  const [partner, setPartner] = useState(null); // chosen from a payment or partner template's suggestions
   const [name, setName] = useState(recipientName || '');
   const [mobile, setMobile] = useState(() => toMobile(recipientMobile));
 
@@ -238,8 +294,9 @@ function SendWhatsAppForm({
     try {
       const res = await api.get(`/whatsapp/recipient-context/application/${item.id}`);
       if (session.current !== current) return;
+      setPartner(null);
       applyApplication(res.data.data);
-      setTypedVariables({});
+      setTypedVariables(item.variables || {});
       // A summary of the previous application must not go to this customer
       if (contentType === 'APP_INFO') removeAttachment();
     } catch (err) {
@@ -253,6 +310,7 @@ function SendWhatsAppForm({
     try {
       const res = await api.get(`/whatsapp/recipient-context/staff/${item.id}`);
       if (session.current !== current) return;
+      setPartner(null);
       setRecipientStaff(res.data.data);
       setName(res.data.data.staff.name || '');
       setMobile(toMobile(res.data.data.staff.mobile));
@@ -262,15 +320,53 @@ function SendWhatsAppForm({
     }
   };
 
-  const changeRecipientCategory = (category) => {
-    if (category === recipientCategory) return;
-    setRecipientCategory(category);
+  const clearRecipient = () => {
     setApp(null);
     setRecipientStaff(null);
+    setPartner(null);
     setName('');
     setMobile('');
     setTypedVariables({});
+  };
+
+  const changeRecipientCategory = (category) => {
+    if (category === recipientCategory) return;
+    setRecipientCategory(category);
+    clearRecipient();
     if (contentType === 'APP_INFO') { setContentType('REPORT'); removeAttachment(); }
+  };
+
+  const selectSuggestion = (item) => {
+    if (item.kind === 'staff') {
+      changeRecipientCategory('STAFF');
+      selectRecipientStaff(item);
+      return;
+    }
+    changeRecipientCategory('CUSTOMER');
+    if (item.kind === 'application') {
+      selectApplication(item);
+      return;
+    }
+    clearRecipient();
+    if (contentType === 'APP_INFO') removeAttachment();
+    setPartner(item);
+    setName(item.name || '');
+    setMobile(toMobile(item.mobile));
+    setTypedVariables(item.variables);
+  };
+
+  // Typing a new name searches for someone else, so the previous person's number and details must not stay
+  const typeRecipientName = (value) => {
+    if (app || recipientStaff || partner) {
+      clearRecipient();
+      if (contentType === 'APP_INFO') removeAttachment();
+    }
+    setName(value);
+  };
+
+  const changeTemplate = (id) => {
+    if (partner) clearRecipient(); // its amounts belong to the previous template
+    setTemplate(templates.find(t => String(t.id) === id) || null);
   };
 
   const changeContentType = (type) => {
@@ -390,7 +486,7 @@ function SendWhatsAppForm({
         template_name: template.template_name,
         recipient_mobile: finalMobile,
         recipient_name: name.trim(),
-        recipient_type: recipientCategory,
+        recipient_type: partner ? 'PARTNER' : recipientCategory,
         variables,
         document_name: attachment?.name || null,
         document_key: attachment?.key || null,
@@ -517,7 +613,7 @@ function SendWhatsAppForm({
                         <div style={{ ...S.panel, padding: '10px 14px' }}>
                           <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
                             <span style={{ ...S.caption, color: '#2563EB' }}>Selected Application Details</span>
-                            <button type="button" onClick={() => { setApp(null); setName(''); setMobile(''); setTypedVariables({}); if (contentType === 'APP_INFO') removeAttachment(); }} style={S.secondary}>Clear</button>
+                            <button type="button" onClick={() => { clearRecipient(); if (contentType === 'APP_INFO') removeAttachment(); }} style={S.secondary}>Clear</button>
                           </div>
                           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: '8px', fontSize: '11.5px' }}>
                             {[
@@ -640,7 +736,7 @@ function SendWhatsAppForm({
                 <div style={{ flex: '2 1 320px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: '18px' }}>
                   <div style={S.card}>
                     <StepTitle number={3}>Select WhatsApp Template</StepTitle>
-                    <select aria-label="WhatsApp template" value={template?.id || ''} onChange={(e) => setTemplate(templates.find(t => String(t.id) === e.target.value) || null)} style={S.input}>
+                    <select aria-label="WhatsApp template" value={template?.id || ''} onChange={(e) => changeTemplate(e.target.value)} style={S.input}>
                       {templates.length === 0 && <option value="">No templates available</option>}
                       {templates.map(t => <option key={t.id} value={t.id}>[{t.template_category.toUpperCase()}] {t.template_name.replace(/_/g, ' ')}</option>)}
                     </select>
@@ -659,14 +755,20 @@ function SendWhatsAppForm({
                     {templateVariables.length > 0 && (
                       <div style={{ marginTop: '12px', background: '#EFF6FF', border: '1px solid #BFDBFE', borderRadius: '8px', padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
                         <div style={{ fontSize: '11px', fontWeight: 800, color: '#1E40AF' }}>Template Variables (filled from the application or report)</div>
-                        {templateVariables.map(key => (
+                        {templateVariables.includes('customer_name') && (
+                          <div style={{ display: 'grid', gridTemplateColumns: '110px 1fr', alignItems: 'center', gap: '8px', fontSize: '11.5px', color: '#475569' }}>
+                            <span>Customer Name</span>
+                            <RecipientField key={template.id} templateName={template.template_name} value={name} placeholder="Click to see suggestions" onType={typeRecipientName} onSelect={selectSuggestion} />
+                          </div>
+                        )}
+                        {templateVariables.filter(key => key !== 'customer_name').map(key => (
                           <label key={key} style={{ display: 'grid', gridTemplateColumns: '110px 1fr', alignItems: 'center', gap: '8px', fontSize: '11.5px', color: '#475569' }}>
                             {readable(key)}
                             <input
                               type="text"
                               value={variables[key]}
                               placeholder={template.sample_values?.[key] ? `e.g. ${template.sample_values[key]}` : ''}
-                              onChange={(e) => key === 'customer_name' ? setName(e.target.value) : setTypedVariables(prev => ({ ...prev, [key]: e.target.value }))}
+                              onChange={(e) => setTypedVariables(prev => ({ ...prev, [key]: e.target.value }))}
                               style={{ ...S.input, padding: '5px 8px', fontSize: '12px', minWidth: 0 }}
                             />
                           </label>

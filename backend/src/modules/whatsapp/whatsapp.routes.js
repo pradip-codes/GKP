@@ -54,6 +54,7 @@ router.patch('/templates/:id/meta', requireSuperAdmin, controller.linkMetaTempla
 // Auto-Fetch & Search Helpers for WhatsApp Modal
 router.get('/search/applications', controller.searchApplications);
 router.get('/search/staff', controller.searchStaff);
+router.get('/search/template-recipients', controller.searchTemplateRecipients);
 router.get('/search-applications', controller.searchApplications);
 router.get('/staff-list', controller.searchStaff);
 router.get('/products-list', controller.searchProducts);

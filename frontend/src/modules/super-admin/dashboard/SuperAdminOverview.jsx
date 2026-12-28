@@ -304,10 +304,6 @@ export default function SuperAdminOverview() {
     products: parseInt(overviewData?.products?.total_products ?? 0, 10),
   };
 
-  // Data Integrity Verification
-  const processSum = stats.leadPunchingApps + stats.linkedShareApps + stats.directBankApps + stats.physicalProcessApps + stats.coBrowsingApps;
-  const isDataIntegrityMismatch = stats.totalApps !== processSum || stats.invalidProcessApps > 0;
-
 
   // Top Metric Cards Row (Customers, Partners, Employees, Team Members, Applications, Admins, Transactions)
   const topMetricsRow = [
@@ -416,7 +412,7 @@ export default function SuperAdminOverview() {
         </button>
       </div>
 
-      {/* ── ERROR & DATA INTEGRITY WARNING BANNERS ── */}
+      {/* ── ERROR BANNER ── */}
       {fetchError && (
         <div style={{ background: '#FEF2F2', border: '1px solid #FCA5A5', padding: '10px 14px', borderRadius: '10px', color: '#991B1B', fontSize: '12.5px', fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -425,24 +421,6 @@ export default function SuperAdminOverview() {
           </div>
           <button onClick={fetchMasterData} style={{ background: '#991B1B', color: '#fff', border: 'none', borderRadius: '6px', padding: '5px 12px', cursor: 'pointer', fontSize: '11.5px', fontWeight: 700, flexShrink: 0 }}>
             Retry Sync
-          </button>
-        </div>
-      )}
-
-      {isDataIntegrityMismatch && (
-        <div style={{
-          background: '#FFFBEB', border: '1px solid #FCD34D', padding: '10px 14px', borderRadius: '10px',
-          color: '#92400E', fontSize: '12.5px', fontWeight: 600, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span style={{ fontSize: '15px' }}>ℹ️</span>
-            <span><strong>Process Classification Notice:</strong> Total applications ({stats.totalApps.toLocaleString('en-IN')}) includes legacy unclassified process categories.</span>
-          </div>
-          <button
-            onClick={() => setActiveTab('applications')}
-            style={{ background: '#D97706', color: '#fff', border: 'none', borderRadius: '6px', padding: '4px 10px', cursor: 'pointer', fontSize: '11.5px', fontWeight: 700, flexShrink: 0 }}
-          >
-            View Applications
           </button>
         </div>
       )}
