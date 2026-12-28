@@ -21,8 +21,8 @@ const KYC_LINK_VALUE_SQL = `(CASE
   WHEN TRIM(COALESCE(a.vkyc_link, '')) ~* ${KYC_URL_REGEX_SQL} THEN TRIM(a.vkyc_link)
   WHEN TRIM(COALESCE(a.vkyc_url, '')) ~* ${KYC_URL_REGEX_SQL} THEN TRIM(a.vkyc_url)
   WHEN TRIM(COALESCE(pad.vkyc_url, '')) ~* ${KYC_URL_REGEX_SQL} THEN TRIM(pad.vkyc_url)
-  WHEN TRIM(COALESCE(to_jsonb(a)->'metadata'->>'vkyc_url', '')) ~* ${KYC_URL_REGEX_SQL} THEN TRIM(to_jsonb(a)->'metadata'->>'vkyc_url')
-  WHEN TRIM(COALESCE(to_jsonb(a)->'metadata'->>'vkyc_link', '')) ~* ${KYC_URL_REGEX_SQL} THEN TRIM(to_jsonb(a)->'metadata'->>'vkyc_link')
+  WHEN TRIM(COALESCE(a.metadata->>'vkyc_url', '')) ~* ${KYC_URL_REGEX_SQL} THEN TRIM(a.metadata->>'vkyc_url')
+  WHEN TRIM(COALESCE(a.metadata->>'vkyc_link', '')) ~* ${KYC_URL_REGEX_SQL} THEN TRIM(a.metadata->>'vkyc_link')
   ELSE ''
 END)`;
 const KYC_HAS_LINK_SQL = `(${KYC_LINK_VALUE_SQL} <> '')`;
@@ -32,8 +32,8 @@ const KYC_HAS_LINK_SQL = `(${KYC_LINK_VALUE_SQL} <> '')`;
 //   1. A valid VKYC link exists, OR
 //   2. FINAL CARD APPROVE (final_status) = 'in process' with CURRENT STAGE pending Bio/VKYC or KYC STAGE pending/link-sent, OR
 //   3. CURRENT STAGE (in_process_stage) is Pending for Bio KYC / VKYC/SVKYC.
-const KYC_FINAL_STATUS_SQL = `LOWER(TRIM(CASE WHEN LOWER(TRIM(COALESCE(to_jsonb(pad)->>'final_status', ''))) NOT IN ('', 'none', 'na', 'n/a', 'null') THEN to_jsonb(pad)->>'final_status' WHEN LOWER(TRIM(COALESCE(to_jsonb(a)->>'final_status', ''))) NOT IN ('', 'none', 'na', 'n/a', 'null') THEN to_jsonb(a)->>'final_status' ELSE '' END))`;
-const KYC_CURRENT_STAGE_SQL = `LOWER(TRIM(COALESCE(NULLIF(to_jsonb(a)->>'in_process_stage', ''), NULLIF(to_jsonb(pad)->>'in_process_stage', ''), '')))`;
+const KYC_FINAL_STATUS_SQL = `LOWER(TRIM(CASE WHEN LOWER(TRIM(COALESCE(pad.final_status, ''))) NOT IN ('', 'none', 'na', 'n/a', 'null') THEN pad.final_status WHEN LOWER(TRIM(COALESCE(a.final_status, ''))) NOT IN ('', 'none', 'na', 'n/a', 'null') THEN a.final_status ELSE '' END))`;
+const KYC_CURRENT_STAGE_SQL = `LOWER(TRIM(COALESCE(NULLIF(a.in_process_stage, ''), NULLIF(pad.in_process_stage, ''), '')))`;
 // Remark & Stage Tracking form → KYC STAGE (HDFC options include "VKYC Pending" / "BIO Pending")
 const KYC_REMARK_STAGE_SQL = `LOWER(TRIM(COALESCE(NULLIF(a.kyc_stage, ''), NULLIF(pad.kyc_stage, ''), NULLIF(a.vkyc_stage, ''), NULLIF(a.vkyc_status, ''), NULLIF(pad.vkyc_stage, ''), '')))`;
 const KYC_NOT_FINALIZED_SQL = `(
@@ -59,8 +59,8 @@ const isValidVkycExecutiveCode = (v) => v === '' || /^[A-Z0-9_-]{1,30}$/.test(v)
 // NOTE: do NOT reference a.bank_name here - applications.bank_name does not exist in the production DB.
 const KYC_HDFC_BANK_SQL = `(
   COALESCE(a.bank_id, p.bank_id) = 'f0b5742d-f04d-4a91-b162-6009ddf6e345'::uuid
-  OR LOWER(COALESCE(b.short_code, to_jsonb(a)->'metadata'->>'bank_code', to_jsonb(a)->'metadata'->>'bankCode', '')) LIKE '%hdfc%'
-  OR LOWER(COALESCE(b.name, to_jsonb(a)->'metadata'->>'bank_name', to_jsonb(a)->'metadata'->>'bankName', '')) LIKE '%hdfc%'
+  OR LOWER(COALESCE(b.short_code, a.metadata->>'bank_code', a.metadata->>'bankCode', '')) LIKE '%hdfc%'
+  OR LOWER(COALESCE(b.name, a.metadata->>'bank_name', a.metadata->>'bankName', '')) LIKE '%hdfc%'
 )`;
 
 /**
@@ -326,7 +326,7 @@ const getKycApplications = async (req, res) => {
         COALESCE(NULLIF(a.bank_application_number, ''), NULLIF(pad.bank_application_number, ''), 'N/A') as bank_application_number,
         ${KYC_LINK_VALUE_SQL} as vkyc_link,
         ${KYC_LINK_VALUE_SQL} as vkyc_url,
-        COALESCE(NULLIF(TRIM(to_jsonb(a)->>'vkyc_executive_code'), ''), '') as vkyc_executive_code,
+        COALESCE(NULLIF(TRIM(a.vkyc_executive_code), ''), '') as vkyc_executive_code,
         COALESCE(NULLIF(a.user_remark, ''), NULLIF(pad.user_remark, ''), NULLIF(a.notes, ''), '') as user_remark,
         COALESCE(NULLIF(a.kyc_remarks, ''), NULLIF(pad.kyc_remarks, ''), '') as kyc_remarks,
         COALESCE(NULLIF(a.kyc_stage, ''), NULLIF(pad.kyc_stage, ''), 'Vkyc pending') as kyc_stage,
@@ -342,9 +342,9 @@ const getKycApplications = async (req, res) => {
         COALESCE(NULLIF(a.soft_approval_status, ''), NULLIF(pad.soft_approval_status, ''), 'PENDING') as soft_approval_status,
         COALESCE(NULLIF(a.ipa_stage, ''), NULLIF(pad.ipa_stage, ''), 'PENDING') as ipa_stage,
         COALESCE(a.kyc_status, a.vkyc_status, 'PENDING') as kyc_status,
-        COALESCE(NULLIF(to_jsonb(a)->>'last_operator_name', ''), NULLIF(to_jsonb(a)->>'last_operator_code', ''), 'Not Assigned') as currently_working_by,
-        (to_jsonb(a)->>'last_operator_code') as admin_code,
-        NULLIF(to_jsonb(a)->>'last_operated_at', '')::timestamptz as last_operated_at,
+        COALESCE(NULLIF(a.last_operator_name, ''), NULLIF(a.last_operator_code, ''), 'Not Assigned') as currently_working_by,
+        (a.last_operator_code) as admin_code,
+        NULLIF(a.last_operated_at::text, '')::timestamptz as last_operated_at,
         a.created_at,
         a.updated_at
       FROM applications a

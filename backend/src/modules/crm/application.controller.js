@@ -34,7 +34,7 @@ const {
 
 const KYC_URL_REGEX_SQL = `'^https?://[^[:space:]]+$'`;
 const kycLinkValueSQL = `(CASE
-  WHEN TRIM(COALESCE(to_jsonb(a)->>'vkyc_link', '')) ~* ${KYC_URL_REGEX_SQL} THEN TRIM(to_jsonb(a)->>'vkyc_link')
+  WHEN TRIM(COALESCE(a.vkyc_link, '')) ~* ${KYC_URL_REGEX_SQL} THEN TRIM(a.vkyc_link)
   WHEN TRIM(COALESCE(a.vkyc_url, '')) ~* ${KYC_URL_REGEX_SQL} THEN TRIM(a.vkyc_url)
   WHEN TRIM(COALESCE(pad.vkyc_url, '')) ~* ${KYC_URL_REGEX_SQL} THEN TRIM(pad.vkyc_url)
   WHEN TRIM(COALESCE(a.metadata->>'vkyc_url', '')) ~* ${KYC_URL_REGEX_SQL} THEN TRIM(a.metadata->>'vkyc_url')
@@ -2890,10 +2890,10 @@ const listApplications = async (req, res, next) => {
           COALESCE(NULLIF(a.ipa_stage, ''), NULLIF(pad.ipa_stage, ''), NULLIF(a.iqa_stage, ''), NULLIF(pad.iqa_stage, '')) as ipa_stage,
           COALESCE(NULLIF(a.kyc_stage, ''), NULLIF(pad.kyc_stage, ''), NULLIF(a.vkyc_stage, ''), NULLIF(a.vkyc_status, ''), NULLIF(pad.vkyc_stage, '')) as kyc_stage,
           CASE WHEN LOWER(TRIM(COALESCE(a.card_approval_stage, ''))) NOT IN ('', 'none', 'na', 'n/a', 'null') THEN a.card_approval_stage ELSE COALESCE(NULLIF(pad.card_approval_stage, ''), NULLIF(a.card_approval_stage, '')) END as card_approval_stage,
-          COALESCE(NULLIF(to_jsonb(a)->>'card_activation_stage', ''), NULLIF(to_jsonb(pad)->>'card_activation_stage', '')) as card_activation_stage,
+          COALESCE(NULLIF(a.card_activation_stage, ''), NULLIF(pad.card_activation_stage, '')) as card_activation_stage,
           COALESCE(NULLIF(to_jsonb(a)->>'calling_stage_remark', ''), NULLIF(to_jsonb(pad)->>'calling_stage_remark', '')) as calling_stage_remark,
           COALESCE(NULLIF(to_jsonb(a)->>'vkyc_calling_remark', ''), NULLIF(to_jsonb(pad)->>'vkyc_calling_remark', '')) as vkyc_calling_remark,
-          COALESCE(NULLIF(to_jsonb(a)->>'in_process_stage', ''), NULLIF(to_jsonb(pad)->>'in_process_stage', '')) as in_process_stage,
+          COALESCE(NULLIF(a.in_process_stage, ''), NULLIF(pad.in_process_stage, '')) as in_process_stage,
           -- HDFC dump CURRENT_STAGE (output only; used by the KYC Operator export filter)
           NULLIF(to_jsonb(a)->>'current_stage', '') as current_stage,
           a.digital_card_issued,
@@ -2917,7 +2917,7 @@ const listApplications = async (req, res, next) => {
           COALESCE(NULLIF(a.user_remark, ''), NULLIF(pad.user_remark, ''), a.notes, a.operational_remarks) as user_remark,
           COALESCE(a.user_remark, a.notes) as notes,
           COALESCE(NULLIF(a.final_status, ''), NULLIF(pad.final_status, '')) as final_status,
-          CASE WHEN LOWER(TRIM(COALESCE(to_jsonb(pad)->>'final_status', ''))) NOT IN ('', 'none', 'na', 'n/a', 'null') THEN pad.final_status WHEN LOWER(TRIM(COALESCE(to_jsonb(a)->>'final_status', ''))) NOT IN ('', 'none', 'na', 'n/a', 'null') THEN a.final_status ELSE '' END as final_card_approve_status,
+          CASE WHEN LOWER(TRIM(COALESCE(pad.final_status, ''))) NOT IN ('', 'none', 'na', 'n/a', 'null') THEN pad.final_status WHEN LOWER(TRIM(COALESCE(a.final_status, ''))) NOT IN ('', 'none', 'na', 'n/a', 'null') THEN a.final_status ELSE '' END as final_card_approve_status,
           COALESCE(NULLIF(a.app_file_generated, ''), NULLIF(pad.app_file_generated, '')) as app_file_generated,
           COALESCE(NULLIF(a.decline_reason, ''), NULLIF(pad.decline_reason, '')) as decline_reason,
           COALESCE(NULLIF(a.eligible_reqd, ''), NULLIF(pad.eligible_reqd, '')) as eligible_reqd,
@@ -3161,11 +3161,11 @@ const listApplications = async (req, res, next) => {
         ${validSearch ? "COALESCE(NULLIF(l.mobile, ''), NULLIF(l.customer_mobile, ''), c.mobile)" : "a.customer_mobile"} as customer_mobile,
         COALESCE(a.process_type, a.source, 'lead_punching') as process_by, COALESCE(p.operation_head_id, b.operation_head_id) as operation_head_id, p.name as product_name, ${countCategorySQL} as category, COALESCE(p.sub_category, (a.metadata->>'product_type')) as sub_category, a.created_at, COALESCE(NULLIF(b.short_code, ''), NULLIF(a.metadata->>'bank_code', ''), NULLIF(a.metadata->>'bankCode', '')) as bank_code, COALESCE(NULLIF(b.name, ''), NULLIF(a.metadata->>'bank_name', ''), NULLIF(a.metadata->>'bankName', '')) as bank_name, a.bank_remark, COALESCE(NULLIF(a.pan_check, ''), NULLIF(pad.pan_check, ''), 'no') as pan_check, COALESCE(NULLIF(a.bank_current_lead_status, ''), NULLIF(pad.bank_current_lead_status, ''), 'None') as bank_current_lead_status, COALESCE(NULLIF(a.requery_date::text, ''), NULLIF(pad.requery_date::text, '')) as requery_date,
         COALESCE(NULLIF(a.final_status, ''), NULLIF(pad.final_status, '')) as final_status,
-        CASE WHEN LOWER(TRIM(COALESCE(to_jsonb(pad)->>'final_status', ''))) NOT IN ('', 'none', 'na', 'n/a', 'null') THEN pad.final_status WHEN LOWER(TRIM(COALESCE(to_jsonb(a)->>'final_status', ''))) NOT IN ('', 'none', 'na', 'n/a', 'null') THEN a.final_status ELSE '' END as final_card_approve_status,
-        COALESCE(NULLIF(to_jsonb(a)->>'in_process_stage', ''), NULLIF(to_jsonb(pad)->>'in_process_stage', '')) as in_process_stage,
+        CASE WHEN LOWER(TRIM(COALESCE(pad.final_status, ''))) NOT IN ('', 'none', 'na', 'n/a', 'null') THEN pad.final_status WHEN LOWER(TRIM(COALESCE(a.final_status, ''))) NOT IN ('', 'none', 'na', 'n/a', 'null') THEN a.final_status ELSE '' END as final_card_approve_status,
+        COALESCE(NULLIF(a.in_process_stage, ''), NULLIF(pad.in_process_stage, '')) as in_process_stage,
         COALESCE(NULLIF(a.kyc_stage, ''), NULLIF(pad.kyc_stage, ''), NULLIF(a.vkyc_stage, ''), NULLIF(a.vkyc_status, ''), NULLIF(pad.vkyc_stage, '')) as kyc_stage,
         CASE WHEN LOWER(TRIM(COALESCE(a.card_approval_stage, ''))) NOT IN ('', 'none', 'na', 'n/a', 'null') THEN a.card_approval_stage ELSE COALESCE(NULLIF(pad.card_approval_stage, ''), NULLIF(a.card_approval_stage, '')) END as card_approval_stage,
-        COALESCE(NULLIF(to_jsonb(a)->>'card_activation_stage', ''), NULLIF(to_jsonb(pad)->>'card_activation_stage', '')) as card_activation_stage,
+        COALESCE(NULLIF(a.card_activation_stage, ''), NULLIF(pad.card_activation_stage, '')) as card_activation_stage,
         COALESCE(NULLIF(a.decline_reason, ''), NULLIF(pad.decline_reason, '')) as decline_reason,
         COALESCE(NULLIF(a.decline_code, ''), NULLIF(pad.decline_code, '')) as decline_code,
         COALESCE(NULLIF(a.decline_description, ''), NULLIF(pad.decline_description, '')) as decline_description,
@@ -3255,11 +3255,11 @@ const listApplications = async (req, res, next) => {
         ${validSearch ? "COALESCE(NULLIF(l.mobile, ''), NULLIF(l.customer_mobile, ''), c.mobile)" : "a.customer_mobile"} as customer_mobile,
         COALESCE(a.process_type, a.source, 'lead_punching') as process_by, COALESCE(p.operation_head_id, b.operation_head_id) as operation_head_id, p.name as product_name, ${countCategorySQL} as category, COALESCE(p.sub_category, (a.metadata->>'product_type')) as sub_category, a.created_at, COALESCE(NULLIF(b.short_code, ''), NULLIF(a.metadata->>'bank_code', ''), NULLIF(a.metadata->>'bankCode', '')) as bank_code, COALESCE(NULLIF(b.name, ''), NULLIF(a.metadata->>'bank_name', ''), NULLIF(a.metadata->>'bankName', '')) as bank_name, a.bank_remark, COALESCE(NULLIF(a.pan_check, ''), NULLIF(pad.pan_check, ''), 'no') as pan_check, COALESCE(NULLIF(a.bank_current_lead_status, ''), NULLIF(pad.bank_current_lead_status, ''), 'None') as bank_current_lead_status, COALESCE(NULLIF(a.requery_date::text, ''), NULLIF(pad.requery_date::text, '')) as requery_date,
         COALESCE(NULLIF(a.final_status, ''), NULLIF(pad.final_status, '')) as final_status,
-        CASE WHEN LOWER(TRIM(COALESCE(to_jsonb(pad)->>'final_status', ''))) NOT IN ('', 'none', 'na', 'n/a', 'null') THEN pad.final_status WHEN LOWER(TRIM(COALESCE(to_jsonb(a)->>'final_status', ''))) NOT IN ('', 'none', 'na', 'n/a', 'null') THEN a.final_status ELSE '' END as final_card_approve_status,
-        COALESCE(NULLIF(to_jsonb(a)->>'in_process_stage', ''), NULLIF(to_jsonb(pad)->>'in_process_stage', '')) as in_process_stage,
+        CASE WHEN LOWER(TRIM(COALESCE(pad.final_status, ''))) NOT IN ('', 'none', 'na', 'n/a', 'null') THEN pad.final_status WHEN LOWER(TRIM(COALESCE(a.final_status, ''))) NOT IN ('', 'none', 'na', 'n/a', 'null') THEN a.final_status ELSE '' END as final_card_approve_status,
+        COALESCE(NULLIF(a.in_process_stage, ''), NULLIF(pad.in_process_stage, '')) as in_process_stage,
         COALESCE(NULLIF(a.kyc_stage, ''), NULLIF(pad.kyc_stage, ''), NULLIF(a.vkyc_stage, ''), NULLIF(a.vkyc_status, ''), NULLIF(pad.vkyc_stage, '')) as kyc_stage,
         CASE WHEN LOWER(TRIM(COALESCE(a.card_approval_stage, ''))) NOT IN ('', 'none', 'na', 'n/a', 'null') THEN a.card_approval_stage ELSE COALESCE(NULLIF(pad.card_approval_stage, ''), NULLIF(a.card_approval_stage, '')) END as card_approval_stage,
-        COALESCE(NULLIF(to_jsonb(a)->>'card_activation_stage', ''), NULLIF(to_jsonb(pad)->>'card_activation_stage', '')) as card_activation_stage,
+        COALESCE(NULLIF(a.card_activation_stage, ''), NULLIF(pad.card_activation_stage, '')) as card_activation_stage,
         COALESCE(NULLIF(a.decline_reason, ''), NULLIF(pad.decline_reason, '')) as decline_reason,
         COALESCE(NULLIF(a.decline_code, ''), NULLIF(pad.decline_code, '')) as decline_code,
         COALESCE(NULLIF(a.decline_description, ''), NULLIF(pad.decline_description, '')) as decline_description,

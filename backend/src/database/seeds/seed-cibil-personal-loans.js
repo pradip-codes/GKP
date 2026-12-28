@@ -377,6 +377,7 @@ const CIBIL_PERSONAL_LOAN_PRODUCTS = [
       'Flexible tenure and competitive rates'
     ],
     eligibility_criteria: 'Indian resident with monthly income ₹20,000+ and credit score 690+.',
+    documents_required: 'PAN Card, Aadhaar Card, Bank Statement',
     partner_url: 'https://applyonline.ramfincorp.com/?utm_source=Wishfin49&utm_campaign=default_campaign&utm_medium=default_medium&utm_trackingid=FW_30',
     public_url: 'https://applyonline.ramfincorp.com/?utm_source=Wishfin49&utm_campaign=default_campaign&utm_medium=default_medium&utm_trackingid=FW_30'
   },

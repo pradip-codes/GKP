@@ -109,7 +109,11 @@ const migrateCrmApplicationPerformance = async () => {
         ADD COLUMN IF NOT EXISTS last_operator_code VARCHAR(100),
         ADD COLUMN IF NOT EXISTS final_status_operator_code VARCHAR(100),
         ADD COLUMN IF NOT EXISTS last_operated_at TIMESTAMPTZ,
-        ADD COLUMN IF NOT EXISTS bank_application_number VARCHAR(100)
+        ADD COLUMN IF NOT EXISTS bank_application_number VARCHAR(100),
+        -- Read directly by the application list and KYC queries
+        ADD COLUMN IF NOT EXISTS vkyc_link TEXT,
+        ADD COLUMN IF NOT EXISTS in_process_stage VARCHAR(100),
+        ADD COLUMN IF NOT EXISTS card_activation_stage VARCHAR(100)
     `);
 
     // 3. Ensure columns on physical_application_details table
@@ -183,7 +187,9 @@ const migrateCrmApplicationPerformance = async () => {
         ADD COLUMN IF NOT EXISTS dob VARCHAR(50),
         ADD COLUMN IF NOT EXISTS company_name VARCHAR(255),
         ADD COLUMN IF NOT EXISTS designation VARCHAR(255),
-        ADD COLUMN IF NOT EXISTS address TEXT
+        ADD COLUMN IF NOT EXISTS address TEXT,
+        ADD COLUMN IF NOT EXISTS in_process_stage VARCHAR(100),
+        ADD COLUMN IF NOT EXISTS card_activation_stage VARCHAR(100)
     `);
 
     // 4. Ensure columns on customers table
