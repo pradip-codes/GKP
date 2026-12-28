@@ -2093,13 +2093,16 @@ const approveApplication = async (req, res, next) => {
 
     // Split payout trigger
     const commValue = app.commission_amount || 0;
-    // Same client: this transaction holds the application row lock, another connection would wait forever
-    await creditCommission(app.partner_id, app.id, commValue, `Admin approved commission app ${app.app_number}`, req.user.id, client);
+    // An employee's application earns an incentive, never a partner commission as well
+    if (!app.employee_id) {
+      // Same client: this transaction holds the application row lock, another connection would wait forever
+      await creditCommission(app.partner_id, app.id, commValue, `Admin approved commission app ${app.app_number}`, req.user.id, client);
 
-    await client.query(`
-      INSERT INTO commission_ledger (application_id, partner_id, parent_partner_id, commission_amount, override_amount, status)
-      VALUES ($1, $2, $3, $4, $5, 'approved')
-    `, [app.id, app.partner_id, app.parent_partner_id, commValue, commValue * 0.15]);
+      await client.query(`
+        INSERT INTO commission_ledger (application_id, partner_id, parent_partner_id, commission_amount, override_amount, status)
+        VALUES ($1, $2, $3, $4, $5, 'approved')
+      `, [app.id, app.partner_id, app.parent_partner_id, commValue, commValue * 0.15]);
+    }
 
     await logTimeline(client, app.id, 'approved', 'Application Approved', 'Approved by Super Admin override.', req.user.id);
     await logAction(req, 'SUPER_ADMIN_APPROVE_APPLICATION', id, { approved_amount });
@@ -2113,7 +2116,7 @@ const approveApplication = async (req, res, next) => {
     await client.query('COMMIT');
 
     // After COMMIT: it uses its own connection and updates the parent wallet locked above
-    await processTeamOverrideCommission(app.id, app.partner_id, commValue);
+    if (!app.employee_id) await processTeamOverrideCommission(app.id, app.partner_id, commValue);
 
     return success(res, {}, 'Application approved and commission split processed successfully.');
   } catch (err) {
@@ -2154,6 +2157,16 @@ const rejectApplication = async (req, res, next) => {
 
     await logTimeline(client, id, 'rejected', 'Application Rejected', reason || 'Rejected by super admin', req.user.id);
     await logAction(req, 'SUPER_ADMIN_REJECT_APPLICATION', id, { reason });
+
+    // The rejected card no longer counts: recalculate the employee's month. The rejection stands even if this fails.
+    try {
+      await client.query('SAVEPOINT inc_sp');
+      await syncEmployeeIncentiveLifecycle(client, app.id);
+      await client.query('RELEASE SAVEPOINT inc_sp');
+    } catch (incErr) {
+      await client.query('ROLLBACK TO SAVEPOINT inc_sp');
+      logger.error('Failed to recalculate the employee incentive after a rejection:', incErr.message || incErr);
+    }
 
     await client.query('COMMIT');
     return success(res, {}, 'Application rejected and commission cancelled.');
@@ -3442,6 +3455,17 @@ const listApplications = async (req, res, next) => {
         r.pan_number = insurance.maskInsurancePan(r.pan_number);
       });
     }
+    // Employee incentive per row: for the Super Admin of every employee, for staff of their own applications only
+    if (!isExportRequest && !isPartnerAccount) {
+      try {
+        const incentives = await designationIncentives.getApplicationIncentives(
+          rows.map((r) => r.id), userRole === 'SUPER_ADMIN' ? {} : { viewerUserId: req.user.id }
+        );
+        rows.forEach((r) => Object.assign(r, incentives.get(String(r.id))));
+      } catch (incErr) {
+        logger.error('[INCENTIVE] Application list without incentive amounts:', incErr.message || incErr);
+      }
+    }
     const statusCountsRows = statusResult.rows;
     let count = 0;
 
@@ -4523,7 +4547,8 @@ const updateBankProcessingStatus = async (req, res, next) => {
       shouldCreditCommission = (isDisbursed || isApprovedForNonLoan) && app.commission_amount > 0 && app.partner_id;
     }
 
-    if (shouldCreditCommission) {
+    // An employee's application earns an incentive, never a partner commission as well
+    if (shouldCreditCommission && !app.employee_id) {
       try {
         await creditCommission(
           app.partner_id,
@@ -7098,7 +7123,10 @@ const updateApplicationDetails = async (req, res, next) => {
     if (isCardActivationUserLocal) {
       // This role cannot change the status (checked above), so its saves never touch commission or incentive
     } else if ((isAppFileYes || ['approved', 'super_admin_approved'].includes(String(finalTargetStatus).toLowerCase())) && app.commission_amount > 0 && app.partner_id) {
-      if (app.commission_status !== 'approved') {
+      if (app.employee_id) {
+        // An employee's application earns an incentive, never a partner commission as well
+        await client.query(`UPDATE applications SET approved_at = COALESCE(approved_at, NOW()) WHERE id = $1`, [app.id]);
+      } else if (app.commission_status !== 'approved') {
         try {
           await client.query('SAVEPOINT comm_sp');
           await creditCommission(

@@ -66,6 +66,10 @@ const getProcessStages = (processType) => {
   return PROCESS_STAGES[pt] || PROCESS_STAGES.lead_punching;
 };
 
+const INCENTIVE_STATUS_LABELS = { PAID: 'Paid', RELEASED: 'Released', HOLD: 'On hold', PENDING: 'Pending' };
+/** Status of an employee's incentive, or the reason why it is ₹0. */
+const getIncentiveNote = (app) => INCENTIVE_STATUS_LABELS[app.employee_incentive_status] || app.employee_incentive_reason || '';
+
 export default function PartnerApplications() {
   const { t } = useTranslation();
   const { C, isDark } = useTheme();
@@ -737,8 +741,13 @@ export default function PartnerApplications() {
       { header: 'Category', getVal: a => a.category || '' },
       { header: 'Bank', getVal: a => a.bank_name || '' },
       { header: 'Application Status', getVal: a => a.status || '' },
-      { header: 'Commission Status', getVal: a => a.commission_status || '' },
-      { header: 'Commission Amount', getVal: a => `₹${a.commission_amount || 0}` }
+      ...(isEmployeeRole ? [
+        { header: 'Incentive Status', getVal: getIncentiveNote },
+        { header: 'Incentive Amount', getVal: a => (a.employee_incentive === undefined ? 'NA' : `₹${a.employee_incentive}`) }
+      ] : [
+        { header: 'Commission Status', getVal: a => a.commission_status || '' },
+        { header: 'Commission Amount', getVal: a => `₹${a.commission_amount || 0}` }
+      ])
     ];
 
     if (hasSbi || isSuperAdminOrGlobal) {
@@ -1104,6 +1113,14 @@ export default function PartnerApplications() {
                             <span style={{ color: textMuted }}>Product:</span>
                             <span style={{ fontWeight: 600, color: textPrimary }}>{app.product_name} ({app.bank_name || app.bank_code})</span>
                           </div>
+                          {isEmployeeRole && app.employee_incentive !== undefined && (
+                            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                              <span style={{ color: textMuted }}>Incentive:</span>
+                              <span style={{ textAlign: 'right', color: textMuted }}>
+                                <strong style={{ color: app.employee_incentive > 0 ? '#10b981' : textMuted }}>₹{Number(app.employee_incentive).toLocaleString('en-IN')}</strong> {getIncentiveNote(app)}
+                              </span>
+                            </div>
+                          )}
                         </div>
 
                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-start', gap: 6, borderTop: `1px solid ${border}`, paddingTop: 8, flexWrap: 'wrap' }}>
@@ -1209,7 +1226,16 @@ export default function PartnerApplications() {
                               </span>
                             </td>
                             <td style={{ padding: '12px 14px' }}>
-                              <div style={{ fontWeight: 800, color: app.commission_amount > 0 ? '#10b981' : textMuted }}>₹{app.commission_amount || 0}</div>
+                              {isEmployeeRole ? (
+                                <>
+                                  <div style={{ fontWeight: 800, color: app.employee_incentive > 0 ? '#10b981' : textMuted }}>
+                                    {app.employee_incentive === undefined ? '—' : `₹${Number(app.employee_incentive).toLocaleString('en-IN')}`}
+                                  </div>
+                                  <div style={{ fontSize: 11, color: textMuted }}>{getIncentiveNote(app)}</div>
+                                </>
+                              ) : (
+                                <div style={{ fontWeight: 800, color: app.commission_amount > 0 ? '#10b981' : textMuted }}>₹{app.commission_amount || 0}</div>
+                              )}
                             </td>
                             <td style={{ padding: '12px 14px', textAlign: 'right' }}>
                               <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end', flexWrap: 'wrap' }}>

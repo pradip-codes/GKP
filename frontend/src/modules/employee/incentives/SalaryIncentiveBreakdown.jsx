@@ -92,7 +92,7 @@ function BankCard({ bank, C }) {
 
       {salary && note(`Target: ${formatINR(salary.monthly_gross)} monthly salary ÷ ${Number(salary.divisor).toLocaleString('en-IN')} = ${plural(target, 'card')}`)}
       {bank.incentive_ineligible && note(`${bank.ineligible_reason || 'Not eligible'}. Please contact HR.`)}
-      {!hasRule && note('No target is set for this bank this month. Cards pay the standard product rate.')}
+      {!hasRule && note('No designation rule is set for this bank this month, so its cards pay ₹0.')}
       {!isDesignation && !isCrossSale && hasRule && target > 0 && note('Every card above the target pays this rate.')}
 
       {slabs.length > 0 && (
