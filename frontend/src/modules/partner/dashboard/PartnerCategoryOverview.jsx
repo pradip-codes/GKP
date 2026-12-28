@@ -79,6 +79,10 @@ const getStaticBankLogo = (name, shortCode) => {
   return null;
 };
 
+// Credit Cards bank grid: only these banks show "Coming Soon" and are not clickable.
+const isComingSoonBank = (bank) =>
+  /icici|equitas/i.test(`${bank?.name || ''} ${bank?.slug || ''} ${bank?.short_code || bank?.code || ''}`);
+
 const defaultCreditCardBanks = [
   { name: "HDFC Bank", slug: "hdfc", activeCardsCount: "63,145", rawCount: 63145, logo: hdfcLogo, accent: "#059669", category: "private" },
   { name: "SBI Card", slug: "sbi", activeCardsCount: "9,614", rawCount: 9614, logo: sbiLogo, accent: "#059669", category: "psu" },
@@ -364,6 +368,7 @@ export default function PartnerCategoryOverview({ defaultCategory = 'credit_card
     // AFTER RBL Bank in the canonical grid order (YES Bank, Federal Bank,
     // SMB Bank, TATA CO-BRAND HDFC/SBI, DCB, ...). View-only filter — all
     // records remain intact in the database and partner portal is unaffected.
+    // "Coming Soon" banks stay visible wherever they are in the order.
     if (isEmployeePortal && activeCategory === 'credit_card') {
       const canonical = Array.isArray(bankList) ? bankList : [];
       const rblIndex = canonical.findIndex(b =>
@@ -371,7 +376,7 @@ export default function PartnerCategoryOverview({ defaultCategory = 'credit_card
       );
       if (rblIndex >= 0) {
         const hiddenKeys = new Set(
-          canonical.slice(rblIndex + 1).map(b => String(b.id || b.slug || b.name || '').toLowerCase())
+          canonical.slice(rblIndex + 1).filter(b => !isComingSoonBank(b)).map(b => String(b.id || b.slug || b.name || '').toLowerCase())
         );
         list = list.filter(b => !hiddenKeys.has(String(b.id || b.slug || b.name || '').toLowerCase()));
       }
@@ -395,16 +400,6 @@ export default function PartnerCategoryOverview({ defaultCategory = 'credit_card
       return pName.includes(q) || bName.includes(q) || cat.includes(q) || subCat.includes(q) || desc.includes(q) || features.includes(q);
     });
   }, [allProducts, searchQuery]);
-
-  // Employee Portal only: ICICI, Kotak Mahindra & RBL cards are inactive —
-  // show "Coming Soon" and make them non-clickable.
-  const isComingSoonBank = (bank) => {
-    if (!isEmployeePortal) return false;
-    const name = String(bank?.name || '');
-    const slug = String(bank?.slug || '');
-    const code = String(bank?.short_code || bank?.code || '');
-    return /icici|kotak|rbl/i.test(name) || /icici|kotak|rbl/i.test(slug) || /icici|kotak|rbl/i.test(code);
-  };
 
   const handleBankClick = (bank) => {
     try {
