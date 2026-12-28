@@ -1,4 +1,5 @@
 const path = require('path');
+const net = require('net');
 require('dotenv').config({ path: path.resolve(__dirname, '../../.env') });
 const { Pool } = require('pg');
 const logger = require('./logger');
@@ -99,6 +100,23 @@ const warnIfPoolSaturated = (p) => {
   logger.warn(`Database connection pool contention: Total=${p.totalCount}/${p.options.max}, Idle=${p.idleCount}, Waiting=${p.waitingCount}`);
 };
 
+// pg's query_timeout only stops waiting: PostgreSQL keeps running the query. This sends the protocol's cancel
+// request, which needs its own connection but no login and no free pool slot.
+const cancelRunningQuery = ({ host, port, processID, secretKey }) => {
+  if (!processID || !Number.isInteger(secretKey)) return;
+  const request = Buffer.alloc(16);
+  request.writeInt32BE(16, 0);
+  request.writeInt32BE(80877102, 4); // CancelRequest code
+  request.writeInt32BE(processID, 8);
+  request.writeInt32BE(secretKey, 12);
+  const socket = net.connect({ host, port }, () => socket.end(request));
+  socket.setTimeout(5000, () => socket.destroy());
+  socket.on('error', (err) => {
+    // PostgreSQL closes this connection without a reply, which can show up as a reset
+    if (err.code !== 'ECONNRESET') logger.warn(`Could not cancel a timed out query: ${err.message}`);
+  });
+};
+
 // Helper: run a query with transient connection failure retry logic
 const query = async (text, params, retries = 2) => {
   const queueStart = Date.now();
@@ -124,7 +142,11 @@ const query = async (text, params, retries = 2) => {
     return res;
   } catch (err) {
     if (client) {
-      try { client.release(); } catch (_) {}
+      const timedOut = err.message === 'Query read timeout';
+      // Reads only: a slow write or migration is left to finish
+      if (timedOut && isReadOnlyQuery(text)) cancelRunningQuery(client);
+      // After a timeout the connection is still busy, so the next query on it would have to wait: discard it
+      try { client.release(timedOut); } catch (_) {}
       client = null;
     }
     const isPoolEnded = err.message && err.message.includes('Cannot use a pool after calling end');

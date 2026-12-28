@@ -26,8 +26,8 @@ console.log('✔ Verified: customers c and leads l are unconditionally declared 
 
 // 2. Static Analysis: Verify Safe Projection for Curable Columns
 console.log('\n--- TEST 2: Curable & Approval Column Reference Verification ---');
-const listQueryIdx = controllerCode.indexOf('const listQuerySQL = `');
-assert(listQueryIdx !== -1, 'FAIL: listQuerySQL must be defined');
+const listQueryIdx = controllerCode.indexOf('const buildListSQL = (columns, sourceSQL) => `');
+assert(listQueryIdx !== -1, 'FAIL: buildListSQL must be defined');
 const listQuerySnippet = controllerCode.slice(listQueryIdx, listQueryIdx + 12000);
 
 // Must not have unhandled direct column lookups that fail when schema differs

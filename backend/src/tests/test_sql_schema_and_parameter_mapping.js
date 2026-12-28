@@ -4,7 +4,7 @@
  * Regression & Unit Test Suite for:
  * 1. Employee profile photo lookup schema safety (to_jsonb fallback, no physical column dependency)
  * 2. Application query assignment schema safety (no direct a.assigned_to or pad.assigned_to)
- * 3. PostgreSQL parameter mapping integrity ($1-$16 in listQuerySQL, $1-$14 in count/status queries)
+ * 3. PostgreSQL parameter mapping integrity ($1-$16 in buildListSQL, $1-$14 in count/status queries)
  * 4. Explicit parameter type casts for NULL safety
  * 5. Role-based scoping verification across Operator, Telecaller, and Partner roles
  * 
@@ -166,24 +166,24 @@ console.log('\nTest 3: PostgreSQL Parameter Mapping & Type Casting Integrity');
     assert.ok(branch[1].includes('$4::uuid'), 'Every selectedBankFilterSQL branch must cast $4::uuid');
   }
 
-  // Verify listQuerySQL parameter references:
+  // Verify buildListSQL parameter references:
   // Must contain $1 through $16 without skipping any number
-  const listQueryMatch = appControllerFile.match(/const listQuerySQL = `([\s\S]*?)`;/);
-  assert.ok(listQueryMatch, 'listQuerySQL must be defined in application.controller.js');
+  const listQueryMatch = appControllerFile.match(/const buildListSQL = \(columns, sourceSQL\) => `([\s\S]*?)`;/);
+  assert.ok(listQueryMatch, 'buildListSQL must be defined in application.controller.js');
   const fullListSQL = listQueryMatch[1] + '\n' + statusFilterBlockSQL + '\n' + partnerTeamScopeSQL + '\n' + selectedBankFilterSQL;
 
   for (let i = 1; i <= 16; i++) {
     const placeholder = `$${i}`;
     assert.ok(
       fullListSQL.includes(placeholder),
-      `listQuerySQL must contain placeholder ${placeholder} (missing parameter hole detected!)`
+      `buildListSQL must contain placeholder ${placeholder} (missing parameter hole detected!)`
     );
   }
   // Must NOT contain $17 or higher
   assert.strictEqual(
     fullListSQL.includes('$17'),
     false,
-    'listQuerySQL must not contain unused placeholder $17'
+    'buildListSQL must not contain unused placeholder $17'
   );
 
   // Verify countQuerySQL parameter references:
@@ -236,7 +236,7 @@ console.log('\nTest 3: PostgreSQL Parameter Mapping & Type Casting Integrity');
   assert.ok(fullListSQL.includes('$15::int'), 'Param $15 (limit) must have explicit ::int cast');
   assert.ok(fullListSQL.includes('$16::int'), 'Param $16 (offset) must have explicit ::int cast');
 
-  console.log('  ✓ listQuerySQL has exact 16-parameter mapping ($1 through $16) with 0 gaps');
+  console.log('  ✓ buildListSQL has exact 16-parameter mapping ($1 through $16) with 0 gaps');
   console.log('  ✓ countQuerySQL & statusCountsSQL have exact 14-parameter mapping ($1 through $14) with 0 gaps');
   console.log('  ✓ Every parameter placeholder has explicit PostgreSQL type cast (prevents parameter type inference errors on NULLs)');
 }

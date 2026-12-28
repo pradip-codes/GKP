@@ -2872,8 +2872,8 @@ const listApplications = async (req, res, next) => {
       OR ($2::text NOT IN ('pending', 'details_submitted', 'operational_verified', 'approved', 'commission_received', 'rejected', 'cancelled', 'declined') AND combined.status = $2::text)
     )`;
 
-    const listQuerySQL = `
-      SELECT * FROM (
+    const buildListSQL = (columns, sourceSQL) => `
+      SELECT ${columns} FROM (
         SELECT 
           a.id,
           COALESCE(NULLIF(a.app_number, ''), NULLIF(a.application_number, '')) as app_number,
@@ -3034,7 +3034,7 @@ const listApplications = async (req, res, next) => {
           ${sbiDumpSelectSql('a', 'COALESCE(a.bank_id, p.bank_id)', 'b.name', 'arow.j')},
           -- Axis Bank dump values (same source and keys as GET /applications/:id → Axis dump block)
           ${axisDumpSelectSql('a', 'b.name', 'b.short_code', 'arow.j')}${curableColumnsSQL}${leadFlagSQL}
-        FROM ${applicationsSourceSQL} a
+        FROM ${sourceSQL} a
         LEFT JOIN LATERAL (SELECT to_jsonb(a) AS j) arow ON true
         LEFT JOIN physical_application_details pad ON pad.application_id = a.id
         LEFT JOIN leads l ON l.id = a.lead_id
@@ -3340,7 +3340,19 @@ const listApplications = async (req, res, next) => {
     // Fast-path: For dashboard recent widgets (limit <= 5 with no status/search filters), bypass expensive global status scan
     const isSmallDashboardPreview = limit <= 5 && !validStatus && !validSearch && !validFromDate && !validToDate;
 
-    const listTask = query(listQuerySQL, queryParams);
+    // Finds the page's ids first, then loads the full rows for those ids only. In one query PostgreSQL converts
+    // every scanned application to JSON (the bank dump columns), which takes seconds as soon as a filter is set.
+    const loadPage = async () => {
+      const { rows: pageIds } = await query(buildListSQL('combined.id', applicationsSourceSQL), queryParams);
+      if (pageIds.length === 0) return { rows: [] };
+      const pageParams = [...queryParams, pageIds.map(r => r.id)];
+      pageParams[15] = 0; // $16: the ids are already the requested page
+      return query(
+        buildListSQL('*', `(SELECT * FROM ${applicationsSourceSQL} src WHERE src.id = ANY($${pageParams.length}::uuid[]))`),
+        pageParams
+      );
+    };
+    const listTask = loadPage();
     const statusTask = isSmallDashboardPreview
       ? Promise.resolve({ rows: [] })
       : query(statusCountsSQL, countQueryParams);
