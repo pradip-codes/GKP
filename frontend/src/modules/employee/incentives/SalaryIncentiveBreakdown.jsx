@@ -153,7 +153,7 @@ function RecoveryRows({ items, C }) {
   );
 }
 
-/** Incentives of a month paid through salary (January 2027 onward). `report` = the monthly incentive report. */
+/** Incentives of a month paid through salary (December 2026 onward). `report` = the monthly incentive report. */
 export default function SalaryIncentiveBreakdown({ report, ownReport = true }) {
   const { C } = useTheme();
   const { summary = {}, period = {}, bank_breakdown: banks = [], recoveries = [], role, month_status: monthStatus, payroll_status: payrollStatus } = report;

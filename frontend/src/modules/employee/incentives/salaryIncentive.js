@@ -1,4 +1,4 @@
-// Shared by the screens that show incentives paid through salary (January 2027 onward).
+// Shared by the screens that show incentives paid through salary (December 2026 onward).
 export const ROLE_NAMES = { TC: 'TC', TL: 'Team Leader', MANAGER: 'Manager', SENIOR_MANAGER: 'Senior Manager' };
 
 export const isSupervisor = (role) => ['TL', 'MANAGER', 'SENIOR_MANAGER'].includes(role);

@@ -4,7 +4,7 @@ import { useTheme } from '../../../contexts/ThemeContext';
 import api from '../../../services/api';
 import { currentMonthIst, formatINR, plural } from './salaryIncentive';
 
-/** Dashboard card: this month's bank targets. Shown from the first month paid through salary (January 2027). */
+/** Dashboard card: this month's bank targets. Shown from the first month paid through salary (December 2026). */
 export default function MyTargetsThisMonth() {
   const { C } = useTheme();
   const navigate = useNavigate();
