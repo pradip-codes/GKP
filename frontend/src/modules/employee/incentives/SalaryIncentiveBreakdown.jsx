@@ -66,6 +66,7 @@ function BankCard({ bank, C }) {
       <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', marginBottom: '14px' }}>
         {bank.bank_logo_url && <img src={getImageUrl(bank.bank_logo_url)} alt="" style={{ width: '28px', height: '28px', objectFit: 'contain', borderRadius: '6px' }} />}
         <h4 style={{ margin: 0, fontSize: '15px', fontWeight: 900, color: C.text }}>{bank.bank_name}</h4>
+        {bank.priority_order === 1 && <Pill color={AMBER}>★ First Priority</Pill>}
         {bank.is_team && <Pill color={GREEN}>Own + team cards</Pill>}
         <span style={{ marginLeft: 'auto' }}>{badge}</span>
       </div>
@@ -85,14 +86,14 @@ function BankCard({ bank, C }) {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '12px' }}>
         {!isCrossSale && hasRule && fact('Target type', bank.target_type === 'SALARY_BASED' ? 'Salary-based' : 'Fixed')}
         {!hasTarget && fact('Counted cards', count)}
-        {bank.priority_category && fact('Priority category', bank.priority_category)}
-        {!isDesignation && hasRule && fact('Rate', `${formatINR(bank.bonus_per_card)} per card`)}
+        {bank.priority_category && categories.length > 1 && fact('Priority category', bank.priority_category)}
+        {!isDesignation && hasRule && categories.length < 2 && fact('Rate', `${formatINR(bank.bonus_per_card)} per card`)}
         {fact('Gross incentive', <span style={{ color: GREEN }}>{formatINR(bank.earned_incentive)}</span>)}
       </div>
 
       {salary && note(`Target: ${formatINR(salary.monthly_gross)} monthly salary ÷ ${Number(salary.divisor).toLocaleString('en-IN')} = ${plural(target, 'card')}`)}
       {bank.incentive_ineligible && note(`${bank.ineligible_reason || 'Not eligible'}. Please contact HR.`)}
-      {!hasRule && note('No designation rule is set for this bank this month, so its cards pay ₹0.')}
+      {!hasRule && note(bank.in_plan ? 'This bank is not in your incentive plan, so its cards pay ₹0.' : 'No designation rule is set for this bank this month, so its cards pay ₹0.')}
       {!isDesignation && !isCrossSale && hasRule && target > 0 && note('Every card above the target pays this rate.')}
 
       {slabs.length > 0 && (
@@ -105,38 +106,40 @@ function BankCard({ bank, C }) {
         </section>
       )}
 
-      {categories.length > 0 && (
+      {(isDesignation || categories.length > 1) && categories.length > 0 && (
         <section style={{ marginTop: '14px' }}>
           <h5 style={{ margin: '0 0 4px', fontSize: '12.5px', fontWeight: 800, color: C.text }}>Category-wise</h5>
           <BreakdownTable
             C={C}
             headers={slabs.length ? ['Category', 'Your cards'] : ['Category', 'Rate', 'Your cards', 'Amount']}
             rows={categories.map((c) => {
-              const name = <>{c.category}{c.is_priority && <span style={{ color: GREEN, fontWeight: 700 }}> (priority)</span>}</>;
+              const name = <>{c.category}{c.is_priority && categories.length > 1 && <span style={{ color: GREEN, fontWeight: 700 }}> (priority)</span>}</>;
               return { key: c.category, cells: slabs.length ? [name, c.cards] : [name, formatINR(c.rate), c.cards, formatINR(c.amount)] };
             })}
           />
-          {slabs.length > 0
+          {isCrossSale ? note('Every card earns its category rate, from the first card.') : slabs.length > 0
             ? note('This bank pays by slab. Category rates are not added.')
-            : note('Priority cards fill the target first. Cards above the target pay their category rate.')}
+            : note(categories.length > 1 ? 'Priority cards fill the target first. Cards above the target pay their category rate.' : 'Cards above the target pay this rate.')}
           {assumed > 0 && (
             <p style={{ margin: '8px 0 0', fontSize: '11.5px', color: C.textMid, lineHeight: 1.5 }}>
-              <Pill color={AMBER}>Category assumed</Pill> {plural(assumed, 'card')} had no known category and {assumed === 1 ? 'counts' : 'count'} as {bank.priority_category}.
+              <Pill color={AMBER}>Category assumed</Pill> {plural(assumed, 'card')} had no known category and {assumed === 1 ? 'counts' : 'count'} as {bank.priority_category || categories[0].category}.
             </p>
           )}
         </section>
       )}
 
-      {bank.cross_sale && (
-        <div style={{ marginTop: '14px', padding: '10px 12px', borderRadius: '10px', background: C.bgSecondary, fontSize: '12px', lineHeight: 1.5, color: C.text }}>
-          <strong>Cross-sale: </strong>
-          {bank.cross_sale.unlocked
-            ? `unlocked. ${bank.cross_sale.bank_name} cards pay ${formatINR(bank.cross_sale.rate)} each.`
-            : `reach this target to earn ${formatINR(bank.cross_sale.rate)} for each ${bank.cross_sale.bank_name} card.`}
+      {bank.cross_sales?.length > 0 && (
+        <div style={{ marginTop: '14px', padding: '10px 12px', borderRadius: '10px', background: C.bgSecondary, fontSize: '12px', lineHeight: 1.6, color: C.text }}>
+          <strong>{bank.target_achieved ? 'Cross-sale unlocked' : 'Reach this target to unlock cross-sale'}</strong>
+          {bank.cross_sales.map((c) => (
+            <div key={c.bank_name}>
+              {c.bank_name}: {c.rates.length > 1 ? c.rates.map((r) => `${r.category} ${formatINR(r.rate)}`).join(', ') : `${formatINR(c.rates[0]?.rate)} per card`}
+            </div>
+          ))}
         </div>
       )}
       {(bank.unlocked_by || []).map((u) => note(
-        `${u.unlocked ? 'Unlocked by' : 'Unlocks with'} your ${u.bank_name} target: ${formatINR(u.rate)} per card.`, u.bank_name
+        `${u.unlocked ? 'Unlocked by' : 'Unlocks with'} your ${u.bank_name} target${u.rate === null ? '' : `: ${formatINR(u.rate)} per card`}.`, u.bank_name
       ))}
       {bank.amount_is_final && note('The released amount is final and can differ from the cards shown here.')}
     </article>

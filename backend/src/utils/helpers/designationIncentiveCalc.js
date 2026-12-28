@@ -132,6 +132,33 @@ const recoveryRate = (rule) => {
   return money(categoryRate(rule, priorityCategory(rule)) || slabRate(rule, 1));
 };
 
+/**
+ * Cards of a cross-sale product: no target. Once unlocked every card earns its category rate, from card 1.
+ * A card without a known category counts as the first category (matched = false).
+ */
+const calculateCrossSale = (rule, cards, unlocked) => cards.map((card, index) => {
+  const line = classifyCard(rule, card.sources);
+  return { card, ...line, sequence: index + 1, amount: unlocked ? money(categoryRate(rule, line.category)) : 0 };
+});
+
+const ALL_CARDS = 'All Cards';
+/**
+ * The card categories a bank can be configured with, as [category, starting rate]. Usually one set; IDFC has two.
+ * Tata co-brand cards are not HDFC cards here: only HDFC Bank itself has the HDFC categories.
+ */
+const bankCategorySets = (bankName) => {
+  const bank = words(bankName);
+  const direct = (rate = 0) => [[[ALL_CARDS, rate]]];
+  if (/\btata/.test(bank) || /\b(insurance|life|general|ergo|lombard|capital)\b/.test(bank)) return direct();
+  if (bank.replace(/\b(bank|ltd|limited|credit|cards?)\b/g, '').trim() === 'hdfc') return [[['Classic', 0], ['Premium Mix', 0], ['Super Premium', 0]]];
+  if (/\baxis\b/.test(bank)) return [[['NTB', 0], ['ETB', 0], ['ETCC', 0]]];
+  if (/\bsbi|\bstate bank of india\b/.test(bank)) return [[['Regular', 0], ['Multi Card', 0]]];
+  if (/\bidfc\b/.test(bank)) return [[['NTB', 500], ['ETB', 0]], [[ALL_CARDS, 0]]];
+  if (/\bindusind\b/.test(bank)) return direct(500);
+  if (/\bbob(card)?\b|\bbank of baroda\b/.test(bank)) return direct(400);
+  return direct();
+};
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const isAmount = (value) => value !== '' && value !== null && Number.isFinite(Number(value)) && Number(value) >= 0 && Number(value) <= 1000000;
 const isCount = (value) => value !== '' && value !== null && Number.isInteger(Number(value)) && Number(value) >= 0 && Number(value) <= 100000;
@@ -196,8 +223,70 @@ const validateDesignationRule = (body = {}) => {
   };
 };
 
+const MAX_PLAN_PRODUCTS = 3;
+const MAX_CROSS_SALES = 20;
+
+/** Rates of one bank of a plan: exactly the categories of that bank. Returns { categories } or { message }. */
+const readPlanRates = (list, bank) => {
+  const sent = Array.isArray(list) ? list : [];
+  const set = bankCategorySets(bank.name).find((s) => s.length === sent.length && s.every(([name]) => sent.some((c) => c?.category === name)));
+  if (!set) return { message: `${bank.name}: the card categories do not belong to this bank` };
+  if (sent.some((c) => !isAmount(c.incentive_rate))) return { message: `${bank.name}: every rate must be a valid amount` };
+  return { categories: set.map(([name]) => ({ category: name, incentive_rate: Number(sent.find((c) => c.category === name).incentive_rate) })) };
+};
+
+/**
+ * Checks a plan sent by the Super Admin screen. `banks`: Map of active banks by lower-case id.
+ * The position in products is the priority: the first one is the First Priority product. Returns { plan } or { message }.
+ */
+const validateIncentivePlan = (body = {}, banks = new Map()) => {
+  const products = Array.isArray(body.products) ? body.products : [];
+  const crossSales = Array.isArray(body.cross_sales) ? body.cross_sales : [];
+  const appliesTo = body.applies_to === 'ALL' ? 'ALL' : 'SELECTED';
+  const employeeIds = appliesTo === 'ALL' ? [] : [...new Set((Array.isArray(body.employee_ids) ? body.employee_ids : []).map((id) => String(id).toLowerCase()))];
+  if (body.id && !UUID.test(body.id)) return { message: 'Invalid plan' };
+  if (appliesTo === 'SELECTED' && !employeeIds.length) return { message: 'Please select at least one employee' };
+  if (employeeIds.some((id) => !UUID.test(id))) return { message: 'Invalid employee' };
+  if (!products.length) return { message: 'Please add at least one product' };
+  if (products.length > MAX_PLAN_PRODUCTS) return { message: `A plan can have at most ${MAX_PLAN_PRODUCTS} products` };
+  if (crossSales.length > MAX_CROSS_SALES) return { message: 'Too many cross-sale products' };
+
+  const bankOf = (item) => banks.get(String(item?.bank_id || '').toLowerCase());
+  if (products.some((p) => !bankOf(p))) return { message: 'Please select an active bank for every product' };
+  if (crossSales.some((c) => !bankOf(c))) return { message: 'Please select an active bank for every cross-sale product' };
+  const used = new Set();
+  for (const item of [...products, ...crossSales]) {
+    const id = String(item.bank_id).toLowerCase();
+    if (used.has(id)) return { message: `${bankOf(item).name} can be used only once in a plan` };
+    used.add(id);
+  }
+
+  const plan = { id: body.id || null, applies_to: appliesTo, employee_ids: employeeIds, products: [], cross_sales: [] };
+  for (const [index, product] of products.entries()) {
+    const bank = bankOf(product);
+    const rates = readPlanRates(product.card_categories, bank);
+    if (rates.message) return rates;
+    const { rule, message } = validateDesignationRule({
+      ...product, id: null, card_categories: rates.categories, priority_category: product.priority_category || rates.categories[0].category,
+      designation: body.designation, effective_from: body.effective_from, effective_to: body.effective_to, cross_sale_bank_id: null, cross_sale_incentive_rate: 0
+    });
+    if (message) return { message: `${bank.name}: ${message}` };
+    Object.assign(plan, { designation: rule.designation, effective_from: rule.effective_from, effective_to: rule.effective_to });
+    plan.products.push({
+      bank_id: rule.bank_id, priority_order: index + 1, target_type: rule.target_type, fixed_target: rule.fixed_target, salary_divisor: rule.salary_divisor,
+      card_categories: rule.card_categories, priority_category: rule.priority_category, target_slabs: rule.target_slabs
+    });
+  }
+  for (const [index, cross] of crossSales.entries()) {
+    const { categories, message } = readPlanRates(cross.card_categories, bankOf(cross));
+    if (message) return { message };
+    plan.cross_sales.push({ bank_id: String(cross.bank_id).toLowerCase(), card_categories: categories, sort_order: index + 1 });
+  }
+  return { plan };
+};
+
 module.exports = {
-  validateDesignationRule,
+  validateDesignationRule, validateIncentivePlan, bankCategorySets, calculateCrossSale,
   DESIGNATIONS, goLiveMonth, isGoLiveMonth, monthKey, money, designationCode,
   priorityCategory, categoryRate, classifyCard, slabRate, slabsOf, calculateBank, recoveryRate
 };

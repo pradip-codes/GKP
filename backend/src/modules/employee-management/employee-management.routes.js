@@ -29,6 +29,7 @@ const { createNotification } = require('../notifications/service');
 const { mapWithConcurrency } = require('../../utils/helpers/mapWithConcurrency');
 const { goLiveMonth, validateDesignationRule } = require('../../utils/helpers/designationIncentiveCalc');
 const { markMonthsForSettlement } = require('../incentives/designation-incentive.service');
+const incentivePlans = require('../incentives/incentive-plan.service');
 
 // Helper to convert raw S3 URLs/Keys into presigned S3 download URLs
 const resolveS3Url = async (urlOrKey) => {
@@ -2421,12 +2422,17 @@ const atTargetCache = new Map(); // month -> { at, value: Promise }
 const countEmployeesAtTarget = async (month) => {
   const { getMonthlyIncentiveReportData } = require('../employee/employee.routes');
   const [year, monthNo] = month.split('-').map(Number);
-  // Only employees with a bank assignment or a bonus rule can have a target
+  // Only employees with a bank assignment, an incentive plan or a bonus rule can have a target
   const { rows } = await query(`
     SELECT DISTINCT e.id
     FROM employees e
     WHERE e.id IN (SELECT employee_id FROM employee_bank_assignments)
        OR e.id IN (SELECT employee_id FROM employee_bonus_rules)
+       OR e.id IN (SELECT employee_id FROM incentive_plan_employees)
+       OR (
+         EXISTS (SELECT 1 FROM incentive_plans WHERE status = 'ACTIVE' AND applies_to = 'ALL')
+         AND e.id IN (SELECT employee_id FROM employee_incentive_transactions)
+       )
        OR (
          EXISTS (SELECT 1 FROM bank_incentive_rules WHERE status = 'ACTIVE')
          AND e.id IN (SELECT employee_id FROM employee_incentive_transactions)
@@ -3622,6 +3628,23 @@ router.post('/designation-incentive-rules', async (req, res, next) => {
     if (client) client.release();
   }
 });
+
+// ── INCENTIVE PLANS: up to 3 main products + cross-sale products for selected employees or a whole designation ──
+const incentivePlanAdminOnly = (req, res, next) => (['SUPER_ADMIN', 'SUB_ADMIN'].includes(String(req.user?.role || '').toUpperCase())
+  ? next() : res.status(403).json({ success: false, message: 'Only Super Admin can configure incentive rules' }));
+const incentivePlanRoute = (work) => async (req, res, next) => {
+  try {
+    res.json({ success: true, ...(await work(req)) });
+  } catch (err) {
+    if (err instanceof incentivePlans.PlanError) return res.status(err.code).json({ success: false, message: err.message });
+    next(err);
+  }
+};
+router.get('/designation-incentive-rules/plans', incentivePlanRoute(() => incentivePlans.listPlans()));
+router.get('/designation-incentive-rules/plan-options', incentivePlanRoute(() => incentivePlans.planOptions()));
+router.post('/designation-incentive-rules/plans', incentivePlanAdminOnly, incentivePlanRoute((req) => incentivePlans.savePlan(req.body, req.user.id)));
+router.delete('/designation-incentive-rules/plans/:id', incentivePlanAdminOnly, incentivePlanRoute((req) => incentivePlans.removePlan(req.params.id)));
+router.delete('/designation-incentive-rules/:id', incentivePlanAdminOnly, incentivePlanRoute((req) => incentivePlans.removeOlderRule(req.params.id)));
 
 // ── 3. GET /api/v1/employees/bonus-rules — List & Filter Employee Bonus Rules ──
 router.get(['/bonus-rules', '/bonus-rules/all'], async (req, res, next) => {

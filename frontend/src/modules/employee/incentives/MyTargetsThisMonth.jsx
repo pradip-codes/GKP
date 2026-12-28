@@ -50,7 +50,7 @@ export default function MyTargetsThisMonth() {
             const count = Number(bank.app_file_yes_cards_count || 0);
             const hasTarget = target > 0 && !bank.incentive_ineligible;
             const status = bank.incentive_ineligible ? 'Not eligible'
-              : !hasTarget ? 'No target'
+              : !hasTarget ? (bank.in_plan && !bank.priority_order ? 'Not in your plan' : 'No target')
                 : bank.target_achieved ? 'Target achieved' : `${plural(target - count, 'card')} to go`;
             return (
               <div key={bank.bank_id} style={{ minWidth: 0 }}>
@@ -61,7 +61,7 @@ export default function MyTargetsThisMonth() {
                 <div aria-hidden="true" style={{ height: '6px', borderRadius: '6px', background: C.bgSecondary, overflow: 'hidden', margin: '6px 0 4px' }}>
                   <div style={{ height: '100%', width: hasTarget ? `${Math.min(100, (count / target) * 100)}%` : 0, background: bank.target_achieved ? '#059669' : '#D97706' }} />
                 </div>
-                <div style={{ fontSize: '11.5px', color: C.textMid }}>{status}</div>
+                <div style={{ fontSize: '11.5px', color: C.textMid }}>{bank.priority_order === 1 && <strong style={{ color: '#B45309' }}>★ First Priority · </strong>}{status}</div>
               </div>
             );
           })}
