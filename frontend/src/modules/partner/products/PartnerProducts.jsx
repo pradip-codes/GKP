@@ -71,7 +71,22 @@ const getDisplayPayoutValue = (p, isEmployeeView) => {
   return parseFloat(p?.commission_value || 0);
 };
 
+// Employee catalog, credit cards only: display text by bank. Real incentive amounts are calculated on the server.
+const EMPLOYEE_CARD_INCENTIVE_TEXT = [
+  [/\bidfc\b/i, 'NTB: ₹500 | ETB: ₹0'],
+  [/\bindus\s*ind\b/i, '₹500'],
+  [/\bbob\b|\bbaroda\b/i, '₹400']
+];
+
+const getEmployeeCardIncentiveText = (p) => {
+  if (!isCreditOrCobrandCardProduct(p)) return null;
+  const bank = `${p.bank_name || ''} ${p.bank_code || ''}`.trim() || String(p.name || '');
+  return EMPLOYEE_CARD_INCENTIVE_TEXT.find(([pattern]) => pattern.test(bank))?.[1] || null;
+};
+
 const formatPayout = (p, isEmployeeView) => {
+  const bankText = isEmployeeView ? getEmployeeCardIncentiveText(p) : null;
+  if (bankText) return bankText;
   const value = getDisplayPayoutValue(p, isEmployeeView);
   // Partners see ₹0 until a commission is assigned to them on the Partner Commissions page
   return value > 0 || !isEmployeeView ? `₹${value.toLocaleString('en-IN')}` : 'Not announced yet';
@@ -1842,7 +1857,7 @@ export default function PartnerProducts({
                         <span style={{ fontSize: isMobile ? '11px' : '12.5px', color: C.textLight, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.5px' }}>
                           {isEmployee ? t("Incentives") : t("Partner Payout")}
                         </span>
-                        <span style={{ fontSize: isMobile ? '20px' : '22px', lineHeight: 1.2, fontWeight: 800, color: C.green }}>
+                        <span style={{ fontSize: isMobile ? '20px' : '22px', lineHeight: 1.2, fontWeight: 800, color: C.green, ...(formatPayout(product, isEmployee).includes('|') ? { fontSize: '14px', textAlign: 'right', marginLeft: '8px' } : {}) }}>
                           {!isEmployee || getDisplayPayoutValue(product, isEmployee) > 0
                             ? formatPayout(product, isEmployee)
                             : <span style={{ fontSize: '13px', fontWeight: 700, color: C.textMid }}>{t("Not announced yet")}</span>}
