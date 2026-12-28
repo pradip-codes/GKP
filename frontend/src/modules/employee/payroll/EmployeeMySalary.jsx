@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { Link } from 'react-router-dom';
 import { useTheme } from '../../../contexts/ThemeContext';
 import api from '../../../services/api';
 import {
@@ -197,6 +198,18 @@ export default function EmployeeMySalary() {
               </div>
             </div>
           </div>
+
+          {/* Incentives of this month that are not part of the salary yet */}
+          {(comp.incentivePending > 0 || comp.incentiveOnHold > 0) && (
+            <div role="status" style={{ ...cardStyle, borderColor: 'rgba(217,119,6,0.45)', marginBottom: '18px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
+              <div style={{ fontSize: '13px', lineHeight: 1.6 }}>
+                {comp.incentivePending > 0 && <div><strong style={{ color: '#D97706' }}>{formatCurrency(comp.incentivePending)}</strong> incentive is waiting for release.</div>}
+                {comp.incentiveOnHold > 0 && <div><strong style={{ color: '#D97706' }}>{formatCurrency(comp.incentiveOnHold)}</strong> incentive is on hold.</div>}
+                <div style={{ color: C.textMid, fontSize: '12px' }}>Not included in the salary above.</div>
+              </div>
+              <Link to={`/employee/incentives?month=${year}-${String(month).padStart(2, '0')}`} style={{ color: '#008A60', fontSize: '13px', fontWeight: 700 }}>View incentive breakdown</Link>
+            </div>
+          )}
 
           {/* Net Salary */}
           <div style={{ background: 'rgba(0,138,96,0.09)', border: '1px solid rgba(0,138,96,0.25)', borderRadius: '18px', padding: isMobile ? '20px' : '24px', marginBottom: '18px' }}>

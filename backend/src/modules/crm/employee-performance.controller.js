@@ -35,6 +35,7 @@ const { query } = require('../../config/database');
 const { success, error } = require('../../utils/response/response');
 const logger = require('../../config/logger');
 const { SBI_BANK_ID } = require('../../utils/helpers/sbiDump');
+const { isGoLiveMonth } = require('../../utils/helpers/designationIncentiveCalc');
 
 const IST = 'Asia/Kolkata';
 const MAX_LIST_ROWS = 2000;
@@ -50,17 +51,32 @@ const meaningful = (expr) => `(CASE
 const SBI_APPROVED_SQL = `(COALESCE(${meaningful("r.j->>'bank_application_status'")}, '') = 'appl file generated'
     AND CONCAT_WS(' | ', ${meaningful("r.j->>'final_status'")}, ${meaningful("r.pj->>'final_status'")}) !~ '(declin|reject|cancel|not approv)')`;
 
-// Bank dump decision first: an SBI approval, applications.final_status, then the physical form's final_status,
-// then the Axis raw FINAL STATUS text, then the SBI APPLICATION_STATUS only when it is a decline.
+// Text as entered (repeated spaces removed), NULL for blanks and placeholders.
+const displayText = (expr) =>
+  `(CASE WHEN ${meaningful(expr)} IS NOT NULL THEN TRIM(REGEXP_REPLACE(${expr}, '\\s+', ' ', 'g')) END)`;
+
+// The decision text read with `read`, best source first: the bank's own dump text when it is a decision (SBI
+// APPLICATION_STATUS, Axis FINAL STATUS), then applications.final_status (HDFC FINAL_DECISION, or the form), then the
+// physical form's final_status, then any other Axis text such as "U/W". The status groups and the "Final Status"
+// column use this one order, so a row is always listed under the status it shows.
 // Values in the codebase: approve, approved, decline, declined, rejected, in process,
 // details_submitted, disbursed, CARD_DELIVERED, None (placeholder).
-const DUMP_DECISION_SQL = `COALESCE(
-    CASE WHEN ${SBI_APPROVED_SQL} THEN 'approved' END,
-    ${meaningful("r.j->>'final_status'")},
-    ${meaningful("r.pj->>'final_status'")},
-    ${meaningful("r.j->>'bank_final_status'")},
-    CASE WHEN ${meaningful("r.j->>'bank_application_status'")} ~ '(declin|reject)'
-      THEN ${meaningful("r.j->>'bank_application_status'")} END
+const decisionSql = (read) => `COALESCE(
+    CASE WHEN ${SBI_APPROVED_SQL} OR ${meaningful("r.j->>'bank_application_status'")} ~ '(declin|reject)'
+      THEN ${read("r.j->>'bank_application_status'")} END,
+    CASE WHEN ${meaningful("r.j->>'bank_final_status'")} ~ '(declin|reject|cancel|approv)'
+      THEN ${read("r.j->>'bank_final_status'")} END,
+    ${read("r.j->>'final_status'")},
+    ${read("r.pj->>'final_status'")},
+    ${read("r.j->>'bank_final_status'")}
+  )`;
+
+// Exactly what the bank dump says, decision or not: Axis FINAL STATUS, SBI APPLICATION_STATUS, HDFC FINAL_DECISION.
+// HDFC has no column of its own: its dump writes final_status, which the Final form can also fill in.
+const BANK_LIVE_STATUS_SQL = `COALESCE(
+    ${displayText("r.j->>'bank_final_status'")},
+    ${displayText("r.j->>'bank_application_status'")},
+    CASE WHEN b.name ILIKE '%hdfc%' OR r.j->>'final_decision_date' IS NOT NULL THEN ${displayText("r.j->>'final_status'")} END
   )`;
 
 // KYC: dump KYC Status, then the dump VKYC Status, then the Remark form's KYC stage.
@@ -91,7 +107,7 @@ const FINAL_BUCKET_SQL = `(CASE
     WHEN v.dump_decision IS NOT NULL THEN
       CASE
         WHEN v.dump_decision ~ '(declin|reject|cancel|technical error|not approv)' THEN 'rejected'
-        WHEN v.dump_decision ~ '(approv|sanction|disburs|card delivered)' THEN 'approved'
+        WHEN v.dump_decision ~ '(approv|sanction|disburs|card delivered|^appl file generated$)' THEN 'approved'
         ELSE 'pending'
       END
     WHEN v.internal_status ~ '(cancel|declin|reject|technical error)' THEN 'rejected'
@@ -130,10 +146,6 @@ const SBI_VKYC_SQL = `COALESCE(
     ${meaningful("r.j->>'vkyc_status'")}
   )`;
 
-// Text as entered (repeated spaces removed), NULL for blanks and placeholders.
-const displayText = (expr) =>
-  `(CASE WHEN ${meaningful(expr)} IS NOT NULL THEN TRIM(REGEXP_REPLACE(${expr}, '\\s+', ' ', 'g')) END)`;
-
 const PERFORMANCE_SQL = `
   SELECT
     a.id,
@@ -146,11 +158,8 @@ const PERFORMANCE_SQL = `
     COALESCE(NULLIF(b.name, ''), NULLIF(a.metadata->>'bank_name', ''), NULLIF(a.metadata->>'bankName', '')) AS bank_name,
     a.status::text AS status,
     COALESCE(NULLIF(r.j->>'process_type', ''), NULLIF(r.j->>'source', ''), 'lead_punching') AS process_by,
-    COALESCE(
-      CASE WHEN ${meaningful("r.j->>'final_status'")} IS NOT NULL THEN TRIM(r.j->>'final_status') END,
-      CASE WHEN ${meaningful("r.pj->>'final_status'")} IS NOT NULL THEN TRIM(r.pj->>'final_status') END,
-      NULLIF(TRIM(r.j->>'bank_final_status'), '')
-    ) AS final_decision,
+    ${decisionSql(displayText)} AS final_decision,
+    ${BANK_LIVE_STATUS_SQL} AS bank_live_status,
     a.created_at,
     TO_CHAR(a.created_at AT TIME ZONE '${IST}', 'YYYY-MM-DD') AS ist_date,
     EXTRACT(HOUR FROM a.created_at AT TIME ZONE '${IST}')::int AS ist_hour,
@@ -171,7 +180,10 @@ const PERFORMANCE_SQL = `
     -- Status 'approved' + App File Generated = Yes, or approved with the file generated by the SBI dump
     ((LOWER(TRIM(COALESCE(a.status::text, ''))) = 'approved'
       AND LOWER(TRIM(COALESCE(r.j->>'app_file_generated', ''))) = 'yes')
-      OR ${SBI_APPROVED_SQL}) AS incentive_eligible
+      OR ${SBI_APPROVED_SQL}) AS incentive_eligible,
+    -- Months paid through salary: only status + App File, and never a card the bank declined
+    (LOWER(TRIM(COALESCE(a.status::text, ''))) = 'approved'
+      AND LOWER(TRIM(COALESCE(r.j->>'app_file_generated', ''))) = 'yes') AS incentive_eligible_strict
   FROM applications a
   LEFT JOIN LATERAL (
     SELECT d.* FROM physical_application_details d WHERE d.application_id = a.id LIMIT 1
@@ -183,7 +195,7 @@ const PERFORMANCE_SQL = `
   CROSS JOIN LATERAL (SELECT to_jsonb(a) AS j, to_jsonb(pad) AS pj) r
   CROSS JOIN LATERAL (
     SELECT
-      ${DUMP_DECISION_SQL} AS dump_decision,
+      ${decisionSql(meaningful)} AS dump_decision,
       ${KYC_VALUE_SQL} AS kyc_value,
       ${IPA_VALUE_SQL} AS ipa_value,
       ${meaningful('a.status::text')} AS internal_status,
@@ -246,6 +258,15 @@ const processBucket = (row) => {
   if (process.includes('share') || process.includes('link')) return 'linked_share';
   if (process.includes('punch') || process.includes('lead') || process === 'partner portal') return 'lead_punching';
   return 'other';
+};
+
+// "Final Status" of a row: the decision, or the internal status while there is none.
+const finalStatusText = (row) => {
+  if (row.final_decision) return row.final_decision;
+  const status = normalize(row.status);
+  // Only a decline code is stored: counted as rejected
+  if (row.final_bucket === 'rejected' && !/cancel|declin|reject|technical error/.test(status)) return 'Declined';
+  return status.replace(/\b[a-z]/g, (letter) => letter.toUpperCase()) || null;
 };
 
 const istToday = () =>
@@ -541,7 +562,9 @@ const getMyPerformance = async (req, res, next) => {
     }
     const hourly = Array.from({ length: 24 }, () => 0);
 
+    const strictEligibility = isGoLiveMonth(period.fromDate);
     const applications = rows.map((row) => {
+      if (strictEligibility) row.incentive_eligible = row.incentive_eligible_strict && row.final_bucket !== 'rejected';
       const product = productBucket(row);
       const process = processBucket(row);
       status[row.final_bucket] += 1;
@@ -562,6 +585,8 @@ const getMyPerformance = async (req, res, next) => {
         bank_name: row.bank_name,
         status: row.status,
         final_decision: row.final_decision,
+        bank_live_status: row.bank_live_status,
+        final_status: finalStatusText(row),
         final_bucket: row.final_bucket,
         incentive_eligible: row.incentive_eligible,
         created_at: row.created_at,

@@ -8,7 +8,7 @@
  *    8 cards with 1-5 at ₹100 and 6+ at ₹150 = (5 × 100) + (3 × 150) = ₹950. Category rates are not added.
  *  - Without slabs: priority category cards fill the target first, every card above it earns its category rate.
  */
-const DEFAULT_GO_LIVE_MONTH = '2027-01';
+const DEFAULT_GO_LIVE_MONTH = '2026-12';
 const DESIGNATIONS = ['TC', 'TL', 'MANAGER', 'SENIOR_MANAGER'];
 
 /** First month ('YYYY-MM') paid through salary under these rules. */

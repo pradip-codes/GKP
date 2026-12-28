@@ -1,0 +1,250 @@
+import React, { useEffect, useState } from 'react';
+import { useTheme } from '../../../contexts/ThemeContext';
+import { getImageUrl } from '../../../config/api';
+import api from '../../../services/api';
+import { formatINR, plural, isSupervisor, ROLE_NAMES } from './salaryIncentive';
+
+const GREEN = '#059669';
+const AMBER = '#D97706';
+const RED = '#DC2626';
+
+function Pill({ color, children }) {
+  return (
+    <span style={{ display: 'inline-block', padding: '3px 9px', borderRadius: '10px', fontSize: '11px', fontWeight: 800, color, background: `${color}15`, border: `1px solid ${color}30` }}>
+      {children}
+    </span>
+  );
+}
+
+function BreakdownTable({ headers, rows, C }) {
+  const align = (index) => (index === 0 ? 'left' : 'right');
+  return (
+    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
+      <thead>
+        <tr style={{ color: C.textMid, borderBottom: `1px solid ${C.border}` }}>
+          {headers.map((h, i) => <th key={h} scope="col" style={{ textAlign: align(i), fontWeight: 700, padding: '6px 4px' }}>{h}</th>)}
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row) => (
+          <tr key={row.key} style={{ borderBottom: `1px solid ${C.border}` }}>
+            {row.cells.map((cell, i) => <td key={headers[i]} style={{ textAlign: align(i), padding: '7px 4px', color: C.text, fontWeight: i === 0 ? 700 : 500 }}>{cell}</td>)}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+function BankCard({ bank, C }) {
+  const isDesignation = bank.mode === 'DESIGNATION';
+  const isCrossSale = bank.mode === 'CROSS_SALE';
+  const hasRule = isCrossSale || !!bank.rule_source;
+  const target = Number(bank.target_count || 0);
+  const count = Number(bank.app_file_yes_cards_count || 0);
+  const slabs = bank.slab_breakdown || [];
+  const categories = bank.category_breakdown || [];
+  const assumed = categories.reduce((total, c) => total + c.assumed_cards, 0);
+  const hasTarget = !isCrossSale && hasRule && !bank.incentive_ineligible && target > 0;
+  const salary = bank.salary_working;
+
+  const fact = (label, value) => (
+    <div style={{ minWidth: 0 }}>
+      <div style={{ fontSize: '11px', color: C.textMid, fontWeight: 700 }}>{label}</div>
+      <div style={{ fontSize: '13px', color: C.text, fontWeight: 700, marginTop: '2px' }}>{value}</div>
+    </div>
+  );
+  const note = (text, key) => <p key={key} style={{ margin: '8px 0 0', fontSize: '11.5px', lineHeight: 1.5, color: C.textMid }}>{text}</p>;
+
+  let badge = null;
+  if (bank.incentive_ineligible) badge = <Pill color={RED}>Not eligible</Pill>;
+  else if (isCrossSale) badge = <Pill color={bank.target_achieved ? GREEN : AMBER}>{bank.target_achieved ? 'Cross-sale unlocked' : 'Cross-sale locked'}</Pill>;
+  else if (hasTarget) badge = <Pill color={bank.target_achieved ? GREEN : AMBER}>{bank.target_achieved ? 'Target achieved' : `${plural(bank.shortfall_count ?? Math.max(0, target - count), 'card')} to go`}</Pill>;
+
+  return (
+    <article aria-label={`${bank.bank_name} incentive`} style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '16px', padding: '18px', minWidth: 0 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', marginBottom: '14px' }}>
+        {bank.bank_logo_url && <img src={getImageUrl(bank.bank_logo_url)} alt="" style={{ width: '28px', height: '28px', objectFit: 'contain', borderRadius: '6px' }} />}
+        <h4 style={{ margin: 0, fontSize: '15px', fontWeight: 900, color: C.text }}>{bank.bank_name}</h4>
+        {bank.is_team && <Pill color={GREEN}>Own + team cards</Pill>}
+        <span style={{ marginLeft: 'auto' }}>{badge}</span>
+      </div>
+
+      {hasTarget && (
+        <div style={{ marginBottom: '14px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12.5px', fontWeight: 700, color: C.text, marginBottom: '6px' }}>
+            <span>{count} of {plural(target, 'card')}</span>
+            <span>{Math.min(100, Math.floor((count / target) * 100))}%</span>
+          </div>
+          <div role="progressbar" aria-label={`${bank.bank_name} target`} aria-valuemin={0} aria-valuemax={target} aria-valuenow={Math.min(count, target)} style={{ height: '8px', borderRadius: '8px', background: C.bgSecondary, overflow: 'hidden' }}>
+            <div style={{ height: '100%', width: `${Math.min(100, (count / target) * 100)}%`, background: bank.target_achieved ? GREEN : AMBER }} />
+          </div>
+        </div>
+      )}
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '12px' }}>
+        {!isCrossSale && hasRule && fact('Target type', bank.target_type === 'SALARY_BASED' ? 'Salary-based' : 'Fixed')}
+        {!hasTarget && fact('Counted cards', count)}
+        {bank.priority_category && fact('Priority category', bank.priority_category)}
+        {!isDesignation && hasRule && fact('Rate', `${formatINR(bank.bonus_per_card)} per card`)}
+        {fact('Gross incentive', <span style={{ color: GREEN }}>{formatINR(bank.earned_incentive)}</span>)}
+      </div>
+
+      {salary && note(`Target: ${formatINR(salary.monthly_gross)} monthly salary ÷ ${Number(salary.divisor).toLocaleString('en-IN')} = ${plural(target, 'card')}`)}
+      {bank.incentive_ineligible && note(`${bank.ineligible_reason || 'Not eligible'}. Please contact HR.`)}
+      {!hasRule && note('No target is set for this bank this month. Cards pay the standard product rate.')}
+      {!isDesignation && !isCrossSale && hasRule && target > 0 && note('Every card above the target pays this rate.')}
+
+      {slabs.length > 0 && (
+        <section style={{ marginTop: '14px' }}>
+          <h5 style={{ margin: '0 0 4px', fontSize: '12.5px', fontWeight: 800, color: C.text }}>Slab-wise</h5>
+          <BreakdownTable C={C} headers={['Cards', 'Rate', 'Your cards', 'Amount']} rows={slabs.map((s) => ({
+            key: s.from, cells: [s.to === null ? `${s.from} and above` : `${s.from} to ${s.to}`, formatINR(s.rate), s.cards, formatINR(s.amount)]
+          }))} />
+          {!bank.target_achieved && !bank.incentive_ineligible && note('Slab rates pay from card 1 once the target is reached.')}
+        </section>
+      )}
+
+      {categories.length > 0 && (
+        <section style={{ marginTop: '14px' }}>
+          <h5 style={{ margin: '0 0 4px', fontSize: '12.5px', fontWeight: 800, color: C.text }}>Category-wise</h5>
+          <BreakdownTable
+            C={C}
+            headers={slabs.length ? ['Category', 'Your cards'] : ['Category', 'Rate', 'Your cards', 'Amount']}
+            rows={categories.map((c) => {
+              const name = <>{c.category}{c.is_priority && <span style={{ color: GREEN, fontWeight: 700 }}> (priority)</span>}</>;
+              return { key: c.category, cells: slabs.length ? [name, c.cards] : [name, formatINR(c.rate), c.cards, formatINR(c.amount)] };
+            })}
+          />
+          {slabs.length > 0
+            ? note('This bank pays by slab. Category rates are not added.')
+            : note('Priority cards fill the target first. Cards above the target pay their category rate.')}
+          {assumed > 0 && (
+            <p style={{ margin: '8px 0 0', fontSize: '11.5px', color: C.textMid, lineHeight: 1.5 }}>
+              <Pill color={AMBER}>Category assumed</Pill> {plural(assumed, 'card')} had no known category and {assumed === 1 ? 'counts' : 'count'} as {bank.priority_category}.
+            </p>
+          )}
+        </section>
+      )}
+
+      {bank.cross_sale && (
+        <div style={{ marginTop: '14px', padding: '10px 12px', borderRadius: '10px', background: C.bgSecondary, fontSize: '12px', lineHeight: 1.5, color: C.text }}>
+          <strong>Cross-sale: </strong>
+          {bank.cross_sale.unlocked
+            ? `unlocked. ${bank.cross_sale.bank_name} cards pay ${formatINR(bank.cross_sale.rate)} each.`
+            : `reach this target to earn ${formatINR(bank.cross_sale.rate)} for each ${bank.cross_sale.bank_name} card.`}
+        </div>
+      )}
+      {(bank.unlocked_by || []).map((u) => note(
+        `${u.unlocked ? 'Unlocked by' : 'Unlocks with'} your ${u.bank_name} target: ${formatINR(u.rate)} per card.`, u.bank_name
+      ))}
+      {bank.amount_is_final && note('The released amount is final and can differ from the cards shown here.')}
+    </article>
+  );
+}
+
+function RecoveryRows({ items, C }) {
+  return (
+    <div style={{ overflowX: 'auto' }}>
+      <BreakdownTable C={C} headers={['Team member', 'Bank', 'Missing cards', 'Your rate', 'Amount']} rows={items.map((r, i) => ({
+        key: `${r.employee_name}-${r.bank_name}-${i}`, cells: [r.employee_name, r.bank_name, r.shortfall_cards, formatINR(r.rate), formatINR(r.amount)]
+      }))} />
+    </div>
+  );
+}
+
+/** Incentives of a month paid through salary (December 2026 onward). `report` = the monthly incentive report. */
+export default function SalaryIncentiveBreakdown({ report, ownReport = true }) {
+  const { C } = useTheme();
+  const { summary = {}, period = {}, bank_breakdown: banks = [], recoveries = [], role, month_status: monthStatus, payroll_status: payrollStatus } = report;
+  const supervisor = isSupervisor(role);
+  const wantsEstimate = ownReport && supervisor && monthStatus !== 'FINAL';
+
+  const periodKey = `${period.year}-${period.month}`;
+  const [loaded, setLoaded] = useState({ key: '', data: null, failed: false });
+  useEffect(() => {
+    if (!wantsEstimate) return undefined;
+    let active = true;
+    const [year, month] = periodKey.split('-');
+    api.get('/employee/incentive-recovery-estimate', { params: { year, month }, skipLoader: true })
+      .then((res) => { if (active) setLoaded({ key: periodKey, data: res.data?.data || null, failed: false }); })
+      .catch(() => { if (active) setLoaded({ key: periodKey, data: null, failed: true }); });
+    return () => { active = false; };
+  }, [wantsEstimate, periodKey]);
+  const estimate = loaded.key === periodKey ? loaded : null;
+
+  const paid = String(payrollStatus || '').toUpperCase() === 'PAID';
+  const box = { background: C.card, border: `1px solid ${C.border}`, borderRadius: '16px', padding: '18px' };
+  const amount = (label, value, color) => (
+    <div style={{ minWidth: 0 }}>
+      <div style={{ fontSize: '12px', color: C.textMid, fontWeight: 700 }}>{label}</div>
+      <div style={{ fontSize: '20px', fontWeight: 900, color, marginTop: '2px' }}>{value}</div>
+    </div>
+  );
+  const sign = (text) => <span aria-hidden="true" style={{ fontSize: '20px', fontWeight: 700, color: C.textMid }}>{text}</span>;
+  const heading = { margin: '0 0 6px', fontSize: '15px', fontWeight: 900, color: C.text };
+  const text = { margin: 0, fontSize: '12.5px', color: C.textMid, lineHeight: 1.6 };
+
+  return (
+    <>
+      <section aria-label="Net incentive" style={box}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px 18px' }}>
+          {amount('Gross', formatINR(summary.total_incentive_earned), C.text)}
+          {sign('−')}
+          {amount('Recovery', formatINR(summary.hierarchy_deduction), Number(summary.hierarchy_deduction) > 0 ? RED : C.text)}
+          {sign('=')}
+          {amount('Net incentive', formatINR(summary.net_incentive), GREEN)}
+        </div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px 32px', marginTop: '14px', paddingTop: '14px', borderTop: `1px solid ${C.border}` }}>
+          {amount(paid ? 'Paid in salary' : 'Released for salary', formatINR(summary.total_incentive_released), GREEN)}
+          {amount('Waiting for release', formatINR(summary.total_incentive_held), Number(summary.total_incentive_held) > 0 ? AMBER : C.text)}
+        </div>
+        <p style={{ ...text, marginTop: '12px' }}>
+          {ROLE_NAMES[role] ? `${ROLE_NAMES[role]} · ` : ''}
+          {monthStatus === 'RUNNING' ? 'The month is still running, so these amounts can change. ' : ''}
+          {monthStatus === 'CALCULATING' ? 'The month-end calculation is not complete yet. ' : ''}
+          Only released incentives are added to your salary. A card counts when it is Approved with App File Generated = Yes.
+        </p>
+      </section>
+
+      {role === 'TC' && (
+        <section style={box}><strong style={{ fontSize: '14px', color: C.text }}>Your deduction: ₹0</strong></section>
+      )}
+
+      {supervisor && recoveries.length > 0 && (
+        <section aria-label="Recovery details" style={box}>
+          <h4 style={heading}>Recovery details</h4>
+          <RecoveryRows items={recoveries} C={C} />
+        </section>
+      )}
+
+      {wantsEstimate && (
+        <section aria-label="Possible recovery" style={{ ...box, borderColor: `${AMBER}60` }}>
+          <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '6px' }}>
+            <h4 style={{ ...heading, margin: 0 }}>Possible recovery</h4>
+            <Pill color={AMBER}>Estimate, not deducted yet</Pill>
+          </div>
+          {!estimate ? <p style={text}>Loading estimate...</p>
+            : estimate.failed ? <p style={text}>The estimate could not be loaded.</p>
+              : !estimate.data?.items?.length ? <p style={text}>No recovery expected: no team member is behind on a target that affects you.</p>
+                : (
+                  <>
+                    <p style={{ ...text, marginBottom: '8px' }}>
+                      <strong style={{ color: C.text }}>{formatINR(estimate.data.total)}</strong> if no more team cards count this month. It goes down as your team gets closer to target.
+                    </p>
+                    <RecoveryRows items={estimate.data.items} C={C} />
+                  </>
+                )}
+        </section>
+      )}
+
+      {banks.length === 0 ? (
+        <section style={box}><p style={text}>No banks are assigned to you for {period.month_name} {period.year}.</p></section>
+      ) : (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 330px), 1fr))', gap: '14px', alignItems: 'start' }}>
+          {banks.map((bank) => <BankCard key={bank.bank_id} bank={bank} C={C} />)}
+        </div>
+      )}
+    </>
+  );
+}

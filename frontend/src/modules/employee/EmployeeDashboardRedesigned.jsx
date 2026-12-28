@@ -18,6 +18,8 @@ import { formatContestEnd } from '../../utils/contestTime';
 import LoadingLogo from '../../components/Loader/LoadingLogo';
 import { useLocalStorageCache } from '../../hooks/useLocalStorageCache';
 import { useAttendanceGate } from './attendance/AttendanceGate';
+import ApplicationDetailsModal from '../partner/leads/ApplicationDetailsModal';
+import MyTargetsThisMonth from './incentives/MyTargetsThisMonth';
 
 // Static Banner Image Assets
 import offerBanner from '../home/components/banner/offerbanner.webp';
@@ -182,6 +184,7 @@ export default function EmployeeDashboardRedesigned() {
   const [performanceKpi, setPerformanceKpi] = useState(null); // null | 'all' | 'approved' | 'pending' | 'rejected'
   const [breakdownFilter, setBreakdownFilter] = useState(null); // null | { section, key, label }: open Axis / SBI row
   const [performanceRetry, setPerformanceRetry] = useState(0);
+  const [viewApplication, setViewApplication] = useState(null); // application open in the details modal
   // Bank filter for Monthly Performance: null = All Banks, else { id, name }.
   const [performanceBank, setPerformanceBank] = useState(null);
   const performanceBankId = performanceBank?.id || null;
@@ -816,7 +819,7 @@ export default function EmployeeDashboardRedesigned() {
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px', textAlign: 'left' }}>
             <thead>
               <tr style={{ color: C.textMid, borderBottom: `1px solid ${C.border}` }}>
-                {['App No', 'Customer', 'Bank', 'Product', 'Final Decision', 'Status', 'Date'].map((h) => <th key={h} scope="col" style={{ padding: '10px 12px' }}>{h}</th>)}
+                {['App No', 'Customer', 'Bank', 'Product', 'Bank Live Status', 'Final Status', 'Date', 'View'].map((h) => <th key={h} scope="col" style={{ padding: '10px 12px' }}>{h}</th>)}
               </tr>
             </thead>
             <tbody>
@@ -826,9 +829,19 @@ export default function EmployeeDashboardRedesigned() {
                   <td style={{ padding: '9px 12px' }}>{a.customer_name || '—'}</td>
                   <td style={{ padding: '9px 12px' }}>{a.bank_name || '—'}</td>
                   <td style={{ padding: '9px 12px' }}>{a.product_name || '—'}</td>
-                  <td style={{ padding: '9px 12px' }}>{a.final_decision || '—'}</td>
-                  <td style={{ padding: '9px 12px' }}>{String(a.status || '—').replace(/_/g, ' ')}</td>
+                  <td style={{ padding: '9px 12px' }}>{a.bank_live_status || '—'}</td>
+                  <td style={{ padding: '9px 12px', fontWeight: 700, color: { approved: '#059669', rejected: '#DC2626' }[a.final_bucket] || '#D97706' }}>{a.final_status || '—'}</td>
                   <td style={{ padding: '9px 12px' }}>{a.created_at ? new Date(a.created_at).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' }) : '—'}</td>
+                  <td style={{ padding: '6px 12px' }}>
+                    <button
+                      type="button"
+                      onClick={() => setViewApplication(a)}
+                      aria-label={`View application ${a.app_number || ''}`}
+                      style={{ border: `1px solid ${C.primary}`, background: 'transparent', color: C.primary, borderRadius: '8px', padding: '4px 12px', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer' }}
+                    >
+                      View
+                    </button>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -1860,6 +1873,8 @@ export default function EmployeeDashboardRedesigned() {
           </div>
         </div>
 
+        <MyTargetsThisMonth />
+
         {/* Monthly Performance & Recharts Trend */}
         <div style={{ marginBottom: '28px' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px', marginBottom: '16px' }}>
@@ -2794,7 +2809,9 @@ export default function EmployeeDashboardRedesigned() {
           </div>
         </div>
 
-
+        {viewApplication && (
+          <ApplicationDetailsModal key={viewApplication.id} app={viewApplication} onClose={() => setViewApplication(null)} />
+        )}
       </div>
     </div>
   );

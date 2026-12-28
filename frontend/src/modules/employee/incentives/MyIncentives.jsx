@@ -1,15 +1,17 @@
 import React, { useState, useEffect } from 'react';
 import { kpiCardProps, kpiCardStyle } from '../../../utils/kpiCard';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTheme } from '../../../contexts/ThemeContext';
 import { FaArrowLeft, FaCoins, FaClock, FaCheckCircle, FaMoneyBillWave, FaShieldAlt } from 'react-icons/fa';
 import api from '../../../services/api';
 
 import MonthlyIncentiveReportView from './MonthlyIncentiveReportView';
+import { monthLabel } from './salaryIncentive';
 
 export default function MyIncentives() {
   const { C } = useTheme();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams(); // ?month=YYYY-MM, e.g. from My Salary
 
   const [activeView, setActiveView] = useState('monthly'); // 'monthly' or 'all'
   const [transactions, setTransactions] = useState([]);
@@ -134,7 +136,7 @@ export default function MyIncentives() {
         </div>
 
         {activeView === 'monthly' ? (
-          <MonthlyIncentiveReportView />
+          <MonthlyIncentiveReportView initialMonth={searchParams.get('month')} />
         ) : (
           <>
 
@@ -173,6 +175,12 @@ export default function MyIncentives() {
 
         </div>
 
+        {transactions.some((tx) => tx.incentive_month_key) && (
+          <p style={{ margin: '-14px 0 20px', fontSize: '12.5px', color: C.textMid }}>
+            Entries marked “With salary” are paid in that month's salary, not in the wallet.
+          </p>
+        )}
+
         {/* Transactions Table */}
         <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '20px', overflow: 'hidden', boxShadow: '0 4px 16px rgba(0,0,0,0.02)' }}>
           <div style={{ padding: '20px', borderBottom: `1px solid ${C.border}`, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -204,13 +212,17 @@ export default function MyIncentives() {
                     <tr key={tx.id || idx} style={{ borderBottom: `1px solid ${C.border}` }}>
                       <td style={{ padding: '14px 20px' }}>
                         <span style={{ fontWeight: 800, color: C.text, display: 'block' }}>{tx.customer_name || 'Customer Lead'}</span>
-                        <span style={{ fontSize: '11px', color: C.textLight }}>App: {tx.app_number || 'N/A'}</span>
+                        <span style={{ fontSize: '11px', color: C.textLight }}>{tx.transaction_type === 'TEAM' ? 'Own + team cards' : `App: ${tx.app_number || 'N/A'}`}</span>
                       </td>
-                      <td style={{ padding: '14px 20px', fontWeight: 600, color: C.text }}>{tx.product_name || 'Financial Product'}</td>
+                      <td style={{ padding: '14px 20px', fontWeight: 600, color: C.text }}>
+                        {tx.transaction_type === 'TEAM' ? (tx.bank_name || 'Bank') : (tx.product_name || 'Financial Product')}
+                        {tx.transaction_type !== 'TEAM' && tx.bank_name && <span style={{ display: 'block', fontSize: '11px', color: C.textMid }}>{tx.bank_name}</span>}
+                      </td>
                       <td style={{ padding: '14px 20px', textAlign: 'right', fontWeight: 900, color: C.teal }}>{formatINR(tx.amount)}</td>
                       <td style={{ padding: '14px 20px', textAlign: 'center' }}>{renderStatusBadge(tx.status)}</td>
                       <td style={{ padding: '14px 20px', color: C.textMid, fontSize: '12px' }}>
                         <span style={{ display: 'block', fontWeight: 600, color: C.text }}>{tx.created_at ? new Date(tx.created_at).toLocaleDateString() : 'N/A'}</span>
+                        {tx.incentive_month_key && <span style={{ display: 'block', fontSize: '11px' }}>With salary: {monthLabel(tx.incentive_month_key)}</span>}
                         {tx.payment_reference && <span style={{ fontSize: '11px', color: C.teal }}>Ref: {tx.payment_reference}</span>}
                       </td>
                     </tr>
