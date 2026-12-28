@@ -59,7 +59,7 @@ const createRequest = async ({ partnerId, userId, body }) => {
   return inTransaction(async (client) => {
     await ensureWallet(partnerId, client);
     await syncWalletBalance(partnerId, client); // locks the wallet, so the same request sent twice runs one at a time
-    const { rows: [existing] } = await client.query(`SELECT * FROM service_requests WHERE partner_id = $1 AND idempotency_key = $2`, [partnerId, key]);
+    const { rows: [existing] } = await client.query(`SELECT * FROM partner_service_requests WHERE partner_id = $1 AND idempotency_key = $2`, [partnerId, key]);
     if (existing) {
       if (existing.service !== service || Number(existing.amount || 0) !== Number(amount || 0)) throw fail('This request was already used', 409);
       return { request: present(existing), isNew: false };
@@ -67,7 +67,7 @@ const createRequest = async ({ partnerId, userId, body }) => {
     const requestNo = `SR${crypto.randomBytes(5).toString('hex').toUpperCase()}`;
     const ledgerId = payFirst ? await charge(client, { partnerId, userId, amount, requestNo, service, details }) : null;
     const { rows: [row] } = await client.query(
-      `INSERT INTO service_requests (request_no, partner_id, user_id, service, category, details, amount, status, debit_ledger_id, idempotency_key)
+      `INSERT INTO partner_service_requests (request_no, partner_id, user_id, service, category, details, amount, status, debit_ledger_id, idempotency_key)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *`,
       [requestNo, partnerId, userId, service, category, JSON.stringify(details), amount, payFirst ? 'PAID' : 'REQUESTED', ledgerId, key]
     );
@@ -78,14 +78,14 @@ const createRequest = async ({ partnerId, userId, body }) => {
 /** Moves a request on while its row is locked, so two people cannot act on it at once. */
 const move = (id, { from, partnerId = null }, work) => inTransaction(async (client) => {
   const { rows: [row] } = await client.query(
-    `SELECT * FROM service_requests WHERE id = $1 AND ($2::uuid IS NULL OR partner_id = $2::uuid) FOR UPDATE`, [id, partnerId]
+    `SELECT * FROM partner_service_requests WHERE id = $1 AND ($2::uuid IS NULL OR partner_id = $2::uuid) FOR UPDATE`, [id, partnerId]
   );
   if (!row) throw fail('Request not found', 404);
   if (!from.includes(row.status)) throw fail('This request has already moved on. Refresh and try again.', 409);
   const changes = await work(client, row);
   const columns = Object.keys(changes);
   const { rows: [updated] } = await client.query(
-    `UPDATE service_requests SET ${columns.map((c, i) => `${c} = $${i + 2}`).join(', ')}, updated_at = NOW() WHERE id = $1 RETURNING *`,
+    `UPDATE partner_service_requests SET ${columns.map((c, i) => `${c} = $${i + 2}`).join(', ')}, updated_at = NOW() WHERE id = $1 RETURNING *`,
     [id, ...Object.values(changes)]
   );
   return { request: present(updated), userId: updated.user_id };
@@ -126,7 +126,7 @@ const refund = ({ id, staffId, note }) => move(id, { from: ['PAID'] }, async (cl
 
 const listMine = async ({ partnerId, category, page, limit }) => {
   const { rows } = await query(
-    `SELECT *, COUNT(*) OVER()::int AS total FROM service_requests
+    `SELECT *, COUNT(*) OVER()::int AS total FROM partner_service_requests
       WHERE partner_id = $1 AND ($2::text IS NULL OR category = $2::text) ORDER BY created_at DESC LIMIT $3 OFFSET $4`,
     [partnerId, category, limit, (page - 1) * limit]
   );
@@ -139,13 +139,13 @@ const listAll = async ({ status, page, limit }) => {
   const { rows } = await query(
     `SELECT r.*, TRIM(CONCAT(p.first_name, ' ', p.last_name)) AS owner_name, p.partner_code AS owner_code, u.mobile AS owner_mobile, u.role::text AS owner_role,
             COUNT(*) OVER()::int AS total
-       FROM service_requests r JOIN partner_profiles p ON p.id = r.partner_id LEFT JOIN users u ON u.id = r.user_id
+       FROM partner_service_requests r JOIN partner_profiles p ON p.id = r.partner_id LEFT JOIN users u ON u.id = r.user_id
       WHERE r.status = ANY($1::text[])
       ORDER BY (r.status IN ('PAID','REQUESTED')) DESC, CASE WHEN r.status IN ('PAID','REQUESTED') THEN r.created_at END ASC, r.updated_at DESC
       LIMIT $2 OFFSET $3`,
     [filter, limit, (page - 1) * limit]
   );
-  const { rows: counts } = await query(`SELECT status, COUNT(*)::int AS count FROM service_requests GROUP BY status`);
+  const { rows: counts } = await query(`SELECT status, COUNT(*)::int AS count FROM partner_service_requests GROUP BY status`);
   return { requests: rows.map(present), page, limit, total: rows[0]?.total || 0, counts: Object.fromEntries(counts.map((c) => [c.status, c.count])) };
 };
 

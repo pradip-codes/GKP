@@ -1,10 +1,11 @@
 const db = require('../../config/database');
 const logger = require('../../config/logger');
 
-/** Travel bookings and payments completed by our team. Idempotent - safe to run many times. */
+/** Travel bookings and payments completed by our team. Idempotent - safe to run many times.
+ * Not "service_requests": that is the older table of the CMS module, with other columns. */
 async function migrateServiceRequests() {
   await db.query(`
-    CREATE TABLE IF NOT EXISTS service_requests (
+    CREATE TABLE IF NOT EXISTS partner_service_requests (
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
       request_no VARCHAR(30) NOT NULL UNIQUE,
       partner_id UUID NOT NULL REFERENCES partner_profiles(id),
@@ -25,8 +26,8 @@ async function migrateServiceRequests() {
       UNIQUE (partner_id, idempotency_key)
     )
   `);
-  await db.query(`CREATE INDEX IF NOT EXISTS idx_service_requests_partner ON service_requests(partner_id, created_at DESC)`);
-  await db.query(`CREATE INDEX IF NOT EXISTS idx_service_requests_status ON service_requests(status, created_at)`);
+  await db.query(`CREATE INDEX IF NOT EXISTS idx_partner_service_requests_partner ON partner_service_requests(partner_id, created_at DESC)`);
+  await db.query(`CREATE INDEX IF NOT EXISTS idx_partner_service_requests_status ON partner_service_requests(status, created_at)`);
   logger.info('migrate_service_requests: done');
 }
 

@@ -87,7 +87,6 @@ export default function ManageWallet() {
     fromDate: '2026-08-01',
     toDate: today(),
     role: 'all',
-    userSearch: '',
     status: 'all',
     txnType: 'all',
     product: 'all',
@@ -140,7 +139,7 @@ export default function ManageWallet() {
   const [fundForm, setFundForm] = useState({ amount: '', payment_method: 'bank_transfer', notes: '', reference_number: '' });
   const [actionLoading, setActionLoading] = useState(false);
 
-  // ── Client-side global filters (Status / Txn Type / Product / Search) ──
+  // ── Client-side global filters (Status / Txn Type / Product) ──
   const STATUS_GROUPS = {
     pending: ['pending', 'hold', 'on_hold', 'held', 'review'],
     approved: ['approved', 'accept'],
@@ -182,22 +181,6 @@ export default function ManageWallet() {
     return hay.includes(key);
   };
 
-  // These lists are searched by the server, which also looks at columns the rows do not carry
-  const SERVER_SEARCHED = ['withdrawal', 'commission', 'ledger', 'incentive', 'team'];
-
-  const matchesUserFilter = (item, kind) => {
-    const q = (filters.userSearch || '').trim().toLowerCase();
-    if (!q || SERVER_SEARCHED.includes(kind)) return true;
-    const hay = [
-      item.user_name, item.first_name, item.last_name, item.partner_code,
-      item.emp_code, item.employee_name, item.employee_code, item.name,
-      item.mobile, item.email, item.id, item.app_number,
-      item.customer_name, item.application_number, item.requested_by_name, item.requested_by_email,
-      item.reference_number, item.partner_id, item.notes
-    ].filter(Boolean).join(' ').toLowerCase();
-    return hay.includes(q);
-  };
-
   const applyClientFilters = (arr, dateField, kind) => {
     if (!Array.isArray(arr)) return [];
     let out = arr;
@@ -212,8 +195,7 @@ export default function ManageWallet() {
     return out.filter(item =>
       matchesStatusFilter(item.status ?? item.state, kind) &&
       matchesTxnTypeFilter(item, kind) &&
-      matchesProductFilter(item, kind) &&
-      matchesUserFilter(item, kind)
+      matchesProductFilter(item, kind)
     );
   };
 
@@ -223,8 +205,7 @@ export default function ManageWallet() {
       const queryParams = { 
         limit: 500, 
         from_date: filters.fromDate, 
-        to_date: filters.toDate,
-        search: filters.userSearch.trim() || undefined
+        to_date: filters.toDate
       };
 
       // Each section appears as soon as its own answer is here. A slow one never holds back the others.
@@ -254,8 +235,7 @@ export default function ManageWallet() {
             sections: 'table',
             startDate: filters.fromDate || undefined,
             endDate: filters.toDate || undefined,
-            role: filters.role !== 'all' ? filters.role : undefined,
-            search: filters.userSearch.trim() || undefined
+            role: filters.role !== 'all' ? filters.role : undefined
           }
         }), (res) => {
           const all = applyClientFilters(res?.data?.table?.data, 'created_at', 'incentive');
@@ -286,7 +266,7 @@ export default function ManageWallet() {
     } catch (e) {
       console.error('Error loading wallet settlement data', e);
     }
-  }, [filters.fromDate, filters.toDate, filters.role, filters.userSearch, filters.status, filters.txnType, filters.product]);
+  }, [filters.fromDate, filters.toDate, filters.role, filters.status, filters.txnType, filters.product]);
 
   const handleReleaseIncentivePayout = async (incentiveId) => {
     if (!window.confirm("Release this incentive? The money goes to the employee's wallet, or to the salary for salary-paid months, and cannot be taken back here.")) return;
@@ -357,10 +337,7 @@ export default function ManageWallet() {
   };
 
   useEffect(() => {
-    // Wait until typing in the search box pauses
-    const timer = setTimeout(() => {
-      fetchAllDashboardData();
-    }, filters.userSearch ? 400 : 0);
+    const timer = setTimeout(fetchAllDashboardData, 0);
     // Real-time polling every 30 seconds for live updates
     const interval = setInterval(() => {
       fetchAllDashboardData();
@@ -369,7 +346,7 @@ export default function ManageWallet() {
       clearTimeout(timer);
       clearInterval(interval);
     };
-  }, [fetchAllDashboardData, filters.userSearch]);
+  }, [fetchAllDashboardData]);
 
   const exportCSVReport = (tab) => {
     let dataToExport;
@@ -745,27 +722,6 @@ export default function ManageWallet() {
         </div>
       </div>
 
-      {/* ── TRANSACTION SEARCH ── */}
-      <div style={{ position: 'relative' }}>
-        <MdSearch size={20} style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', color: C.textLight }} />
-        <input
-          type="text"
-          aria-label="Search transactions"
-          placeholder="Search by product ID, employee or partner name, or transaction ID"
-          value={filters.userSearch}
-          onChange={e => setFilters({ ...filters, userSearch: e.target.value })}
-          style={{ ...S.input, width: '100%', boxSizing: 'border-box', padding: '12px 84px 12px 42px', borderRadius: '12px', fontSize: '13.5px' }}
-        />
-        {filters.userSearch && (
-          <button
-            onClick={() => setFilters({ ...filters, userSearch: '' })}
-            style={{ position: 'absolute', right: '10px', top: '50%', transform: 'translateY(-50%)', background: 'transparent', border: 'none', color: C.textLight, fontSize: '12.5px', fontWeight: 700, cursor: 'pointer' }}
-          >
-            Clear
-          </button>
-        )}
-      </div>
-
       {/* ── GLOBAL FILTERS BAR ── */}
       {showFilterBar && (
         <div style={{ ...S.card, padding: '16px', borderRadius: '14px', background: isDark ? '#18181B' : '#FFF', border: `1px solid ${C.border}`, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '12px', alignItems: 'center' }}>
@@ -825,7 +781,7 @@ export default function ManageWallet() {
           </div>
 
           <div style={{ display: 'flex', gap: '8px', marginTop: '16px' }}>
-            <button onClick={() => setFilters({ fromDate: '2026-08-01', toDate: today(), role: 'all', userSearch: '', status: 'all', txnType: 'all', product: 'all', bank: 'all' })} style={{ ...S.btn('outline'), padding: '6px 12px', fontSize: '12px' }}>Reset</button>
+            <button onClick={() => setFilters({ fromDate: '2026-08-01', toDate: today(), role: 'all', status: 'all', txnType: 'all', product: 'all', bank: 'all' })} style={{ ...S.btn('outline'), padding: '6px 12px', fontSize: '12px' }}>Reset</button>
             <button onClick={fetchAllDashboardData} style={{ ...S.btn('primary'), background: C.teal, padding: '6px 14px', fontSize: '12px' }}>Apply Filter</button>
           </div>
         </div>
