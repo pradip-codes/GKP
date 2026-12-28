@@ -2347,6 +2347,26 @@ const resolveSourcingEmployee = async (ref) => {
   return { employeeIds: row?.employee_ids || [], userIds: row?.user_ids || [] };
 };
 
+/**
+ * Partners behind a searched partner code, as the ids an application can belong to:
+ * applications.partner_id and applications.submitted_by. An exact code (any case) wins and returns that
+ * partner alone; otherwise 3+ letters / digits match every partner code containing them.
+ */
+const resolvePartnersByCode = async (code) => {
+  const { rows } = await query(`
+    WITH matched AS (
+      SELECT id, user_id, LOWER(TRIM(partner_code)) = LOWER($1::text) AS is_exact
+      FROM partner_profiles
+      WHERE LOWER(TRIM(partner_code)) = LOWER($1::text)
+         OR ($2::boolean AND POSITION(LOWER($1::text) IN LOWER(partner_code)) > 0)
+    )
+    SELECT id::text AS id, user_id::text AS user_id
+    FROM matched
+    WHERE is_exact OR NOT EXISTS (SELECT 1 FROM matched WHERE is_exact)
+  `, [code, /^[a-z0-9]{3,}$/i.test(code)]);
+  return { partnerIds: rows.map(r => r.id), userIds: rows.map(r => r.user_id).filter(Boolean) };
+};
+
 const listApplications = async (req, res, next) => {
   const correlationId = req.headers['x-request-id'] || `req_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
   const startMs = Date.now();
@@ -2507,12 +2527,14 @@ const listApplications = async (req, res, next) => {
     // Count and status count queries use base parameter array ($1 - $14):
     const countQueryParams = [...baseQueryParams];
 
-    // Super Admin Application Tracking only: filter by sourcing employee, and exact employee code in the
+    // Super Admin Application Tracking only: filter by sourcing employee, and employee / partner code in the
     // search bar. Every other role and every export keeps its SQL and parameters unchanged.
     const canFilterByEmployee = userRole === 'SUPER_ADMIN' && !isExportRequest;
     const employeeRef = canFilterByEmployee && typeof req.query.employee_id === 'string' && req.query.employee_id.trim()
       ? req.query.employee_id.trim()
       : null;
+    // Partner codes are matched for "Search All Fields" (the default) and "Partner Code", not for the other fields
+    const matchesPartnerCode = ['all', 'partner_code'].includes(req.query.search_field || 'all');
 
     // Partner app: also return the account's leads that have no application row yet. Customers who apply
     // through a partner share link or landing page are saved as a lead only.
@@ -2531,7 +2553,8 @@ const listApplications = async (req, res, next) => {
       status: validStatus,
       partner_id: validPartnerId,
       product_id: validProductId,
-      search,
+      // The same text without partner code matching is a different result, so it gets its own key
+      search: canFilterByEmployee && validSearch && !matchesPartnerCode ? `${search.trim()}\n(no partner code)` : search,
       bank_id: validBankId,
       process_by: validProcessBy,
       operation_head_id: validOpHeadId,
@@ -2580,6 +2603,15 @@ const listApplications = async (req, res, next) => {
       if (sourcing.userIds.length > 0 || sourcing.employeeIds.length > 0) {
         listEmployeeSQL.search = ` OR ${buildSourcedBySQL(queryParams, sourcing)}`;
         countEmployeeSQL.search = ` OR ${buildSourcedBySQL(countQueryParams, sourcing)}`;
+      }
+      const partners = matchesPartnerCode ? await resolvePartnersByCode(searchedCode) : { partnerIds: [], userIds: [] };
+      if (partners.partnerIds.length > 0) {
+        const buildPartnerSQL = (params) => {
+          params.push(partners.partnerIds, partners.userIds);
+          return ` OR combined.partner_id = ANY($${params.length - 1}::uuid[]) OR combined.submitted_by = ANY($${params.length}::uuid[])`;
+        };
+        listEmployeeSQL.search += buildPartnerSQL(queryParams);
+        countEmployeeSQL.search += buildPartnerSQL(countQueryParams);
       }
     }
 

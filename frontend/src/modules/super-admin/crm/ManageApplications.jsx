@@ -381,6 +381,9 @@ export default function ManageApplications() {
   const selectedBank = banksList.find(b => b.id === bankFilter);
   const handleBankChange = (e) => { setBankFilter(e.target.value); setPage(1); };
 
+  // The API matches partner codes only for "Search All Fields" and "Partner Code" (Super Admin only)
+  const appliedSearchField = canFilterByEmployee && appliedSearch && searchField !== 'all' ? searchField : undefined;
+
   const fetchApplications = async () => {
     // Only the latest request may update the table
     listAbortRef.current?.abort();
@@ -403,7 +406,8 @@ export default function ManageApplications() {
             source_type: activeSourceType,
             process_by: processTypeFilter !== 'all' ? processTypeFilter : undefined,
             employee_id: (canFilterByEmployee && employeeFilter) || undefined,
-            search: appliedSearch || undefined
+            search: appliedSearch || undefined,
+            search_field: appliedSearchField
           },
           signal: controller.signal
         }),
@@ -469,7 +473,7 @@ export default function ManageApplications() {
   useEffect(() => {
     fetchApplications();
     return () => listAbortRef.current?.abort();
-  }, [page, limit, statusFilter, commFilter, partnerFilter, employeeFilter, processTypeFilter, bankFilter, appliedSearch]);
+  }, [page, limit, statusFilter, commFilter, partnerFilter, employeeFilter, processTypeFilter, bankFilter, appliedSearch, appliedSearchField]);
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
@@ -984,7 +988,10 @@ export default function ManageApplications() {
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
             <select
               value={searchField}
-              onChange={(e) => setSearchField(e.target.value)}
+              onChange={(e) => {
+                setSearchField(e.target.value);
+                if (canFilterByEmployee && appliedSearch) setPage(1);
+              }}
               style={{
                 height: '42px', padding: '0 12px', borderRadius: '10px',
                 background: C.bgSecondary, border: `1px solid ${C.border}`,
@@ -998,6 +1005,7 @@ export default function ManageApplications() {
               <option value="mobile">Mobile Number</option>
               <option value="pan">PAN Card</option>
               {canFilterByEmployee && <option value="employee_code">Employee Code</option>}
+              {canFilterByEmployee && <option value="partner_code">Partner Code</option>}
             </select>
 
             <select
@@ -1025,7 +1033,7 @@ export default function ManageApplications() {
                   borderRadius: '10px',
                   width: '100%'
                 }}
-                placeholder={searchField === 'bank_app_no' ? "Search by bank application number..." : searchField === 'name' ? "Search by customer name..." : searchField === 'mobile' ? "Search by mobile number..." : searchField === 'app_number' ? "Search by application ID..." : searchField === 'pan' ? "Search by PAN card..." : searchField === 'employee_code' ? "Enter the exact employee code (active or former)..." : canFilterByEmployee ? "Search by bank application number, customer name, mobile, application ID, PAN, employee code..." : "Search by bank application number, customer name, mobile, application ID, PAN..."}
+                placeholder={searchField === 'bank_app_no' ? "Search by bank application number..." : searchField === 'name' ? "Search by customer name..." : searchField === 'mobile' ? "Search by mobile number..." : searchField === 'app_number' ? "Search by application ID..." : searchField === 'pan' ? "Search by PAN card..." : searchField === 'employee_code' ? "Enter the exact employee code (active or former)..." : searchField === 'partner_code' ? "Search by partner code (e.g. PART183385)..." : canFilterByEmployee ? "Search by bank application number, customer name, mobile, application ID, PAN, employee code, partner code..." : "Search by bank application number, customer name, mobile, application ID, PAN..."}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
