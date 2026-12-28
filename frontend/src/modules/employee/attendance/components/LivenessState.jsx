@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { FaceLivenessDetector } from '@aws-amplify/ui-react-liveness';
 import '@aws-amplify/ui-react-liveness/styles.css';
+import { ShieldCheck, Camera, Sparkles, AlertCircle } from 'lucide-react';
 
 export default function LivenessState({
   sessionId,
@@ -12,10 +13,17 @@ export default function LivenessState({
   onUserCancel,
   isMobile
 }) {
-  // The start screen is off, so the warning about flashing light is shown below
+  // Custom display text dictionary for AWS Amplify Face Liveness
   const customDisplayText = {
-    recordingIndicatorLabelText: 'Rec',
-    cancelLivenessCheckText: 'Cancel',
+    photosensitivityWarningHeadingText: 'Photosensitivity Warning',
+    photosensitivityWarningBodyText: 'This check flashes colored lights to verify live presence. Use caution if you are photosensitive.',
+    photosensitivityWarningLabelText: 'Photosensitivity Warning',
+    instructionsHeaderLabelText: 'Face Positioning Instructions',
+    instructionsLabelText: 'Fit your face & upper body inside the circular silhouette frame and hold still when prompted.',
+    cameraMinimallySupportedLabelText: 'Camera is active and ready.',
+    startContourLabelText: 'Move forward into the circle & center your face within the outline',
+    recordingIndicatorLabelText: 'Live verification in progress...',
+    cancelLivenessCheckText: 'Cancel Verification',
     tryAgainText: 'Try Again',
   };
 
@@ -153,9 +161,73 @@ export default function LivenessState({
         }
       `}</style>
 
-      <p style={{ margin: '0 0 12px', fontSize: '13.5px', color: '#475569', textAlign: 'center' }}>
-        Look straight at the screen. The screen may flash coloured lights.
-      </p>
+      {/* Header */}
+      <div style={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        marginBottom: '14px'
+      }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <div style={{
+            width: '32px',
+            height: '32px',
+            borderRadius: '10px',
+            background: '#ecfdf5',
+            color: '#10b981',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center'
+          }}>
+            <Camera size={18} />
+          </div>
+          <div>
+            <h2 style={{
+              margin: 0,
+              fontSize: '18px',
+              fontWeight: 800,
+              color: '#111827'
+            }}>
+              Face Liveness Check
+            </h2>
+            <span style={{ fontSize: '11px', color: '#6B7280', fontWeight: 600 }}>
+              Live Biometric Verification
+            </span>
+          </div>
+        </div>
+
+        <span style={{
+          fontSize: '12px',
+          fontWeight: 800,
+          color: '#10b981',
+          background: '#ecfdf5',
+          border: '1px solid #d1fae5',
+          padding: '3px 10px',
+          borderRadius: '12px'
+        }}>
+          1 of 4
+        </span>
+      </div>
+
+      {/* Center Guidance Hint Banner */}
+      <div style={{
+        background: '#ecfdf5',
+        border: '1px solid #a7f3d0',
+        borderRadius: '12px',
+        padding: '10px 14px',
+        marginBottom: '14px',
+        display: 'flex',
+        alignItems: 'center',
+        gap: '10px',
+        fontSize: '12.5px',
+        color: '#047857',
+        fontWeight: 600
+      }}>
+        <Sparkles size={18} style={{ color: '#059669', flexShrink: 0 }} />
+        <span>
+          Click <strong>"Start video"</strong> below, then align your face and upper body within the circular silhouette outline when the camera activates.
+        </span>
+      </div>
 
       {/* AWS FaceLivenessDetector Component */}
       <div style={{
@@ -179,11 +251,26 @@ export default function LivenessState({
           onUserCancel={onUserCancel}
           config={livenessConfig}
           displayText={customDisplayText}
-          disableStartScreen
+          disableStartScreen={false}
         />
       </div>
 
-      <div style={{ textAlign: 'center' }}>
+      {/* Bottom Footer Controls */}
+      <div style={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingTop: '10px',
+        borderTop: '1px solid #F3F4F6'
+      }}>
+        {/* Progress Dots */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#10b981' }} />
+          <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#E5E7EB' }} />
+          <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#E5E7EB' }} />
+          <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#E5E7EB' }} />
+        </div>
+
         <button
           type="button"
           onClick={onUserCancel}

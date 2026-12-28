@@ -2,10 +2,8 @@ const jwt = require('jsonwebtoken');
 const { query, getClient } = require('../../config/database');
 const logger = require('../../config/logger');
 const faceBiometricProvider = require('../../services/biometric/faceBiometric.provider');
-const localFace = require('../../services/biometric/local/localFace.provider');
 const { uploadBiometricReference, uploadToS3, getSignedDownloadUrl } = require('../../services/aws/s3.service');
 const { logAction } = require('../admin/audit.service');
-const { sendPushToUser } = require('../../services/push/push.service');
 const { JWT_SECRET } = require('../../config/jwt');
 
 const BUCKET_NAME = process.env.AWS_S3_BUCKET || 'gharkapaisa-production-storage';
@@ -196,7 +194,6 @@ const commitFaceEnrollment = async ({ sessionToken, imageBuffer, originalName, m
 
   // 1. Validate image quality, size, and MIME format
   faceBiometricProvider.validateFaceQuality(imageBuffer, mimeType);
-  if (localFace.isEnabled()) await localFace.assertEnrollmentPhoto(imageBuffer);
 
   // 2. Compute cryptographic SHA-256 hash
   const imageHash = faceBiometricProvider.calculateImageHash(imageBuffer);
@@ -246,14 +243,12 @@ const commitFaceEnrollment = async ({ sessionToken, imageBuffer, originalName, m
       mimeType,
     });
 
-    // 4. Index in Rekognition Collection if provider configured. Our own engine reads the S3 photo directly.
-    const indexResult = localFace.isEnabled()
-      ? { faceProvider: 'LOCAL_S3' }
-      : await faceBiometricProvider.indexFaceReference({
-        bucket: s3Result.bucket,
-        key: s3Result.key,
-        employeeId: session.employeeId,
-      });
+    // 4. Index in Rekognition Collection if provider configured
+    const indexResult = await faceBiometricProvider.indexFaceReference({
+      bucket: s3Result.bucket,
+      key: s3Result.key,
+      employeeId: session.employeeId,
+    });
 
     const enrollmentSource = session.isReEnrollment ? 'SUPER_ADMIN_RE_ENROLLMENT' : 'KYC_FACE_ENROLLMENT';
 
@@ -621,7 +616,6 @@ const sendFaceVerificationReminder = async ({ employeeId, message, reqUser }) =>
           defaultMsg
         ]
       );
-      sendPushToUser(emp.user_id, { title: 'Face Verification Required', body: defaultMsg, link: '/attendance' });
     } catch (e) {
       // Non-critical fallback
       logger.warn('Failed to insert into notifications table:', e.message);
@@ -928,7 +922,6 @@ const revokeEmployeeBiometric = async ({ employeeId, reason, reqUser }) => {
        VALUES ($1, $2, $3, 'FACE_VERIFICATION_REMINDER', false, NOW())`,
       [emp.user_id, 'Face Verification Reset Required', reasonText]
     ).catch(() => {});
-    sendPushToUser(emp.user_id, { title: 'Face Verification Reset Required', body: reasonText, link: '/attendance' });
   }
 
   await logAction(reqUser, 'FACE_BIOMETRIC_REVOKED', emp.id, {

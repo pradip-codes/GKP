@@ -551,6 +551,14 @@ const startServer = async () => {
       logger.error(`Incentive wallet release auto migration failed: ${incentiveErr.message}`);
     }
 
+    // Always ensure the recharge orders table exists on boot
+    try {
+      const { migrateRechargeTransactions } = require('./database/migrations/migrate_recharge_transactions.js');
+      await migrateRechargeTransactions();
+    } catch (rechargeErr) {
+      logger.error(`Recharge auto migration failed: ${rechargeErr.message}`);
+    }
+
     // Always ensure the insurance policy columns and the insurance access flag exist on boot
     try {
       const { migrateInsuranceModule } = require('./database/migrations/migrate_insurance_module.js');
@@ -730,16 +738,6 @@ const startServer = async () => {
       logger.warn(`HDFC MIS details boot migration note: ${hdfcMisErr.message}`);
     }
 
-    // Daily face training for website attendance
-    try {
-      const { migrateFaceProfiles } = require('./database/migrations/migrate_face_profiles.js');
-      await migrateFaceProfiles();
-      const { initFaceTrainingJob } = require('./jobs/faceTraining.job.js');
-      initFaceTrainingJob();
-    } catch (faceTrainingErr) {
-      logger.error(`Face training setup failed: ${faceTrainingErr.message}`);
-    }
-
     // Initialize scheduled CRON jobs
     const { initReportJobs } = require('./jobs/report.job.js');
     initReportJobs();
@@ -900,6 +898,18 @@ const startServer = async () => {
       };
       runOvertimeCredits();
       setInterval(runOvertimeCredits, 5 * 60 * 1000);
+
+      // Recharges still pending with RechargKit: ask for their result (every 2 minutes and on startup)
+      const runRechargeStatusChecks = async () => {
+        try {
+          const { processPendingRecharges } = require('./modules/recharge/service.js');
+          await processPendingRecharges();
+        } catch (err) {
+          logger.error(`Recharge status check job error: ${err.message}`);
+        }
+      };
+      runRechargeStatusChecks();
+      setInterval(runRechargeStatusChecks, 2 * 60 * 1000);
     });
   } catch (err) {
     logger.error('Failed to start server due to database connectivity issue:', err);

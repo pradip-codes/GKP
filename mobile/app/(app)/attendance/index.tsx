@@ -22,7 +22,6 @@ import { spacing } from '../../../theme/spacing';
 import { Button, Card, LoadingState, ErrorState } from '../../../components';
 import { Icon } from '../../../components/Icon';
 import MobileAttendanceVerificationModal from '../../../components/MobileAttendanceVerificationModal';
-import { FaceEnrollmentModal } from '../../../components/FaceEnrollmentModal';
 import {
   getTodayAttendance,
   getMyAttendanceHistory,
@@ -98,7 +97,6 @@ export default function AttendanceScreen() {
   const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth() + 1);
   const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
   const [showVerificationModal, setShowVerificationModal] = useState(false);
-  const [showFaceModal, setShowFaceModal] = useState(false);
   const [actionType, setActionType] = useState<'CHECK_IN' | 'CHECK_OUT'>('CHECK_IN');
   const [error, setError] = useState<string | null>(null);
   const [selectedRecord, setSelectedRecord] = useState<AttendanceRecord | null>(null);
@@ -242,7 +240,7 @@ export default function AttendanceScreen() {
 
   const handleCheckIn = async () => {
     if (isFaceEnrolled === false) {
-      setShowFaceModal(true);
+      router.push('/(app)/employee-onboarding' as any);
       return;
     }
     setActionType('CHECK_IN');
@@ -255,30 +253,29 @@ export default function AttendanceScreen() {
   };
 
   const handleVerificationSuccess = async (verifiedSessionId: string) => {
-    // The modal keeps its animation until the attendance is saved, and shows the reason if this throws
-    if (actionType === 'CHECK_IN') await executeCheckIn(verifiedSessionId);
-    else await executeCheckOut(verifiedSessionId);
     setShowVerificationModal(false);
-
-    // The attendance is saved. A problem with the steps below must not look like a failed attendance.
+    setLoading(true);
     try {
       if (actionType === 'CHECK_IN') {
+        const res = await executeCheckIn(verifiedSessionId);
+        Alert.alert('Work Started', res.message || 'Check-in recorded successfully!');
         // Schedule 6:55 PM warning notification
-        notificationService.scheduleEndAttendanceWarning(user?.id || '').catch((err: any) => console.warn('Reminder not scheduled:', err?.message));
-        // Today's tasks come next, once the confirmation is closed
-        Alert.alert('Attendance Marked', 'Your attendance is marked. Next, add today\'s tasks.', [
-          { text: 'Continue', onPress: () => setShowTaskModal(true) },
-        ], { cancelable: false });
+        await notificationService.scheduleEndAttendanceWarning(user?.id || '');
+        // Show task modal after check-in
+        setShowTaskModal(true);
       } else {
-        Alert.alert('Work Ended', 'Your attendance is marked for today.');
+        const res = await executeCheckOut(verifiedSessionId);
+        Alert.alert('Work Ended', res.message || 'Check-out recorded successfully!');
         // Cancel the scheduled warning notification
-        notificationService.cancelEndAttendanceWarning().catch((err: any) => console.warn('Reminder not cancelled:', err?.message));
+        await notificationService.cancelEndAttendanceWarning();
         // Show reporting modal after check-out
         setShowReportingModal(true);
       }
       await loadAllData();
     } catch (err: any) {
-      console.warn('Attendance saved, but the page did not refresh:', err?.message);
+      Alert.alert('Action Failed', err.message || 'Could not record attendance');
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -564,18 +561,18 @@ export default function AttendanceScreen() {
                 <View style={styles.warnIconCircle}>
                   <Icon name="alert-circle" size={22} color="#D97706" />
                 </View>
-                <Text style={styles.warnTitle}>Face Photo Needed</Text>
+                <Text style={styles.warnTitle}>{i18n.t('attendance.face_verification_required','Face Verification Required')} </Text>
                 <Text style={styles.warnText}>
-                  Add your face photo once. Every attendance scan is matched with it.
+                  KYC face verification is not completed for your account. Please complete face verification before marking attendance.
                 </Text>
               </View>
               <TouchableOpacity
                 style={styles.primaryBtn}
-                onPress={() => setShowFaceModal(true)}
+                onPress={() => router.push('/(app)/employee-onboarding' as any)}
                 activeOpacity={0.85}
               >
-                <Icon name="camera" size={16} color="#fff" />
-                <Text style={styles.primaryBtnText}>Add Face Photo</Text>
+                <Icon name="shield-check" size={16} color="#fff" />
+                <Text style={styles.primaryBtnText}>{i18n.t('attendance.verify','Verify')} </Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={styles.secondaryBtn}
@@ -677,10 +674,10 @@ export default function AttendanceScreen() {
                 </View>
               </View>
               <View style={styles.sessionFooter}>
-                <Text style={styles.sessionFooterLabel}>{i18n.t('attendance.attendance_label','Attendance:')} </Text>
+                <Text style={styles.sessionFooterLabel}>{i18n.t('attendance.verification','Verification:')} </Text>
                 <View style={styles.sessionFooterRight}>
                   <Icon name="shield-check" size={13} color="#16A34A" />
-                  <Text style={styles.sessionFooterValue}>{i18n.t('attendance.marked','Marked')} </Text>
+                  <Text style={styles.sessionFooterValue}>{i18n.t('attendance.biometric_verified','Biometric Verified')} </Text>
                 </View>
               </View>
             </Card>
@@ -880,7 +877,7 @@ export default function AttendanceScreen() {
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>{i18n.t('attendance.attendance_details','Attendance Details')} </Text>
+              <Text style={styles.modalTitle}>{i18n.t('attendance.attendance_verification','Attendance Verification')} </Text>
               <TouchableOpacity onPress={() => setShowDetailModal(false)}>
                 <Icon name="x" size={24} color={colors.text} />
               </TouchableOpacity>
@@ -888,7 +885,9 @@ export default function AttendanceScreen() {
             
             <View style={styles.verificationDetails}>
               {[
-                ['Attendance Marked', 'VERIFIED'],
+                ['Face Verified', 'VERIFIED'],
+                ['Liveness Verified', 'VERIFIED'],
+                ['Office Environment Verified', 'VERIFIED'],
               ].map(([label]) => {
                 const verified = (selectedRecord?.verification_status || '').toUpperCase() === 'VERIFIED';
                 return (
@@ -901,7 +900,7 @@ export default function AttendanceScreen() {
             </View>
 
             <View style={styles.detailSection}>
-              <Text style={styles.detailLabel}>{i18n.t('attendance.reference','Reference')} </Text>
+              <Text style={styles.detailLabel}>{i18n.t('attendance.verification_reference','Verification Reference')} </Text>
               <Text style={styles.detailValue}>{selectedRecord?.verification_reference || 'N/A'}</Text>
             </View>
 
@@ -928,19 +927,12 @@ export default function AttendanceScreen() {
         </View>
       </Modal>
 
-      {/* Attendance scan */}
+      {/* Biometric & Geofence Attendance Verification Modal */}
       <MobileAttendanceVerificationModal
         visible={showVerificationModal}
         actionType={actionType}
         onClose={() => setShowVerificationModal(false)}
-        onEnroll={() => { setShowVerificationModal(false); setShowFaceModal(true); }}
         onSuccess={handleVerificationSuccess}
-      />
-
-      <FaceEnrollmentModal
-        visible={showFaceModal}
-        onClose={() => setShowFaceModal(false)}
-        onEnrolled={() => { setShowFaceModal(false); setIsFaceEnrolled(true); }}
       />
 
       {/* Task Entry Modal */}

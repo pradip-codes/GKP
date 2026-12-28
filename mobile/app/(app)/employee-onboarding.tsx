@@ -7,7 +7,6 @@ import { useTheme } from '../../contexts/ThemeContext';
 import { spacing } from '../../theme/spacing';
 import { Card } from '../../components/Card';
 import { Icon } from '../../components/Icon';
-import { FaceEnrollmentModal } from '../../components/FaceEnrollmentModal';
 import { Button } from '../../components/Button';
 import { fetchEmployeeOnboardingStatus, fetchEmployeeVerificationStatus, submitOnboardingStep } from '../../services/employee.service';
 import { getEnrollmentStatus } from '../../services/attendance.service';
@@ -44,7 +43,6 @@ export default function EmployeeOnboardingScreen() {
   const styles = React.useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const [currentStep, setCurrentStep] = useState<OnboardingStep>('JOINING_FORM');
   const [loading, setLoading] = useState(false);
-  const [showFaceModal, setShowFaceModal] = useState(false);
   const [onboardingStatus, setOnboardingStatus] = useState<any>(null);
   const [branchCode, setBranchCode] = useState<'PUNE' | 'PATNA'>('PUNE');
   const [checkedTermIds, setCheckedTermIds] = useState<string[]>([]);
@@ -218,7 +216,7 @@ export default function EmployeeOnboardingScreen() {
       } else {
         Alert.alert(
           'Face Enrollment Pending',
-          'Your face photo is not added yet. Tap "Add Face Photo" first.'
+          'Your face is not enrolled yet. Please complete face enrollment from the Attendance section, then return here.'
         );
       }
     } catch (err: any) {
@@ -548,13 +546,13 @@ export default function EmployeeOnboardingScreen() {
       <View style={styles.verificationBox}>
         <Icon name="user" size={64} color={colors.textLight} />
         <Text style={styles.verificationText}>
-          Add your face photo to finish onboarding. Your attendance scan is matched with it.
+          Complete your face enrollment in the Attendance section to finish onboarding.
         </Text>
       </View>
 
       <Button
-        title="Add Face Photo"
-        onPress={() => setShowFaceModal(true)}
+        title={i18n.t('employee_onboarding.go_to_face_enrollment','Go to Face Enrollment')}
+        onPress={() => router.push('/(app)/attendance')}
         style={{ marginTop: spacing.md }}
       />
 
@@ -563,12 +561,6 @@ export default function EmployeeOnboardingScreen() {
         onPress={handleCompleteVerification}
         loading={loading}
         style={{ marginTop: spacing.sm }}
-      />
-
-      <FaceEnrollmentModal
-        visible={showFaceModal}
-        onClose={() => setShowFaceModal(false)}
-        onEnrolled={() => { setShowFaceModal(false); handleCompleteVerification(); }}
       />
     </Card>
   );

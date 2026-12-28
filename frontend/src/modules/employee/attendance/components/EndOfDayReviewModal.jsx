@@ -194,7 +194,7 @@ export default function EndOfDayReviewModal({
 
   const handleSubmitCheckOut = async () => {
     if (!verificationSessionId) {
-      alert('Your check-out has timed out. Please press End Work again.');
+      alert('Face and location verification is required before check-out. Please restart check-out.');
       onClose && onClose();
       return;
     }

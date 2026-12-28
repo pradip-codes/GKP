@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { Check, ArrowRight, User, Clock } from 'lucide-react';
+import { Check, ArrowRight, Building2, MapPin, User, Clock } from 'lucide-react';
 
 export default function AttendanceSuccess({ verResult, user, onClose }) {
   const isVerifyCheckOut = verResult?.action === 'VERIFY_CHECK_OUT';
@@ -28,7 +28,7 @@ export default function AttendanceSuccess({ verResult, user, onClose }) {
   };
 
   const { time, date } = formatTimeAndDate(rawTimestamp);
-  const employeeName = user?.name || user?.full_name || user?.first_name || 'Team Member';
+  const employeeName = user?.name || user?.full_name || user?.first_name || 'Rahul Sharma';
 
   // 12 Radiating particle positions around checkmark
   const particles = Array.from({ length: 12 }).map((_, i) => {
@@ -112,9 +112,9 @@ export default function AttendanceSuccess({ verResult, user, onClose }) {
         letterSpacing: '-0.3px'
       }}>
         {isVerifyCheckOut
-          ? 'All Done!'
+          ? 'Identity & Location Verified!'
           : isCheckIn
-            ? 'Attendance Marked!'
+            ? 'Attendance Marked Successfully!'
             : 'Check-Out Recorded!'}
       </h2>
 
@@ -125,7 +125,7 @@ export default function AttendanceSuccess({ verResult, user, onClose }) {
         fontWeight: 500
       }}>
         {isVerifyCheckOut
-          ? "Next: review today's tasks."
+          ? 'Face and office premises confirmed. Ready for End-of-Day Review.'
           : isCheckIn
             ? <>Good morning, <strong style={{ color: '#111827' }}>{employeeName}</strong></>
             : <>Good evening, <strong style={{ color: '#111827' }}>{employeeName}</strong></>}
@@ -157,7 +157,7 @@ export default function AttendanceSuccess({ verResult, user, onClose }) {
             <Clock size={15} style={{ color: '#6D3DF5' }} /> Type
           </span>
           <span style={{ fontSize: '13.5px', fontWeight: 700, color: '#111827' }}>
-            {isVerifyCheckOut ? 'Check-Out' : isCheckIn ? 'Check-In' : 'Check-Out'}
+            {isVerifyCheckOut ? 'Check-Out Verification' : isCheckIn ? 'Check-In' : 'Check-Out'}
           </span>
         </div>
 
@@ -167,6 +167,31 @@ export default function AttendanceSuccess({ verResult, user, onClose }) {
           </span>
           <span style={{ fontSize: '13.5px', fontWeight: 700, color: '#111827' }}>
             {time}
+          </span>
+        </div>
+
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid #E7EAF0', paddingTop: '10px' }}>
+          <span style={{ fontSize: '13px', color: '#64748B', display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <Building2 size={15} style={{ color: '#6D3DF5' }} /> Office
+          </span>
+          <span style={{ fontSize: '13.5px', fontWeight: 700, color: '#111827' }}>
+            GharKaPaisa
+          </span>
+        </div>
+
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid #E7EAF0', paddingTop: '10px' }}>
+          <span style={{ fontSize: '13px', color: '#64748B', display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <MapPin size={15} style={{ color: '#16C784' }} /> Location
+          </span>
+          <span style={{
+            fontSize: '12px',
+            fontWeight: 800,
+            color: '#16C784',
+            background: '#E9FBF3',
+            padding: '2px 10px',
+            borderRadius: '12px'
+          }}>
+            Verified
           </span>
         </div>
       </div>
@@ -195,7 +220,7 @@ export default function AttendanceSuccess({ verResult, user, onClose }) {
         onMouseOver={(e) => { e.currentTarget.style.transform = 'translateY(-1px)'; }}
         onMouseOut={(e) => { e.currentTarget.style.transform = 'translateY(0)'; }}
       >
-        {isVerifyCheckOut ? "Review Today's Tasks" : isCheckIn ? 'Continue' : 'Done'} <ArrowRight size={18} />
+        {isVerifyCheckOut ? 'Proceed to End-of-Day Review' : isCheckIn ? 'Go to Dashboard' : 'Done'} <ArrowRight size={18} />
       </button>
     </motion.div>
   );
