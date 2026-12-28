@@ -71,9 +71,9 @@ const getDisplayPayoutValue = (p, isEmployeeView) => {
   return parseFloat(p?.commission_value || 0);
 };
 
-// Employee catalog, credit cards only: display text by bank. Real incentive amounts are calculated on the server.
+// Employee catalog, credit cards only: display text by bank (\u00a0 keeps a label and its amount on one line). Real incentive amounts are calculated on the server.
 const EMPLOYEE_CARD_INCENTIVE_TEXT = [
-  [/\bidfc\b/i, 'NTB: ₹500 | ETB: ₹0'],
+  [/\bidfc\b/i, 'NTB:\u00a0₹500\u00a0| ETB:\u00a0₹0'],
   [/\bindus\s*ind\b/i, '₹500'],
   [/\bbob\b|\bbaroda\b/i, '₹400']
 ];
