@@ -6,6 +6,7 @@ import { useTheme, makeS } from '../../../contexts/ThemeContext';
 import api from '../../../services/api';
 import { getImageUrl } from '../../../config/api';
 import ChangePasswordWidget from './ChangePasswordWidget';
+import BankSelect from '../../../components/common/BankSelect';
 import CircularImageCropperModal from '../../../components/common/CircularImageCropperModal';
 import { 
   MdPerson, MdBusinessCenter, MdAccountBalance, MdSecurity,
@@ -632,7 +633,7 @@ export default function PartnerProfile() {
                         </div>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                           <label style={{ fontSize: '12px', fontWeight: 700, color: C.textMid }}>{t("Bank Name")}</label>
-                          <input type="text" value={editForm.bank_name} onChange={e => handleInputChange('bank_name', e.target.value)} style={{ ...S.input, padding: '10px' }} placeholder="e.g. HDFC Bank, ICICI Bank" disabled={isBankVerified} />
+                          <BankSelect value={editForm.bank_name} onChange={bank => handleInputChange('bank_name', bank)} style={{ ...S.input, padding: '10px' }} disabled={isBankVerified} />
                         </div>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                           <label style={{ fontSize: '12px', fontWeight: 700, color: C.textMid }}>{t("IFSC Code")}</label>

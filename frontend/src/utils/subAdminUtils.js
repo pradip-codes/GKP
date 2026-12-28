@@ -31,6 +31,8 @@ export const SUB_ADMIN_BLOCKED_PATHS = [
   '/super-admin/wallet',
   '/super-admin/wallet-settlement',
   '/admin/wallet',
+  '/super-admin/service-desk',
+  '/admin/service-desk',
   // 6. Partner Commissions
   '/super-admin/commissions',
   '/super-admin/commission-rules',

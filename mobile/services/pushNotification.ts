@@ -135,6 +135,7 @@ export const registerPushNotifications = async (): Promise<string | null> => {
     // 4. Foreground messages: FCM does not show a system notification while the app is open.
     if (!unsubscribeForeground) {
       unsubscribeForeground = messaging().onMessage(async (remoteMessage: any) => {
+        notificationService.fetchUnreadCount().catch(() => {}); // updates the bell
         const title = remoteMessage?.notification?.title || remoteMessage?.data?.title || 'Notification';
         const body = remoteMessage?.notification?.body || remoteMessage?.data?.body || '';
         const target = resolvePushTarget(remoteMessage?.data);

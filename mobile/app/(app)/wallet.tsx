@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Icon } from '../../components/Icon';
+import { BankPicker } from '../../components/BankPicker';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { colors as baseColors } from '../../theme/colors';
@@ -41,6 +42,14 @@ const TABS = [
   { id: 'bank', label: 'Bank Setup', icon: 'business' },
   { id: 'breakup', label: 'Commission', icon: 'stats-chart' },
 ];
+
+const BANK_FIELDS = [
+  { key: 'account_holder_name', label: 'Account Holder Name', caps: 'words', max: 100 },
+  { key: 'bank_name', label: 'Bank Name', caps: 'words', max: 100 },
+  { key: 'account_number', label: 'Account Number', caps: 'none', max: 18 },
+  { key: 'ifsc_code', label: 'IFSC Code', caps: 'characters', max: 11 },
+  { key: 'upi_id', label: 'UPI ID (optional)', caps: 'none', max: 100 },
+] as const;
 
 const formatINR = (val: any) => '₹' + (parseFloat(val || 0) || 0).toLocaleString('en-IN');
 
@@ -76,6 +85,12 @@ export default function WalletScreen() {
 
   // Bank form
   const [savingBank, setSavingBank] = useState(false);
+  const [bankForm, setBankForm] = useState<Record<string, string>>({}); // what is typed; bankDetails is what is saved
+  const [bankResult, setBankResult] = useState<{ ok: boolean; message: string } | null>(null);
+  const bankValue = (key: string): string => bankForm[key] ?? bankDetails[key] ?? '';
+  const bankUnchanged = BANK_FIELDS.every(({ key }) => bankValue(key) === (bankDetails[key] ?? ''));
+  const accountUnchanged = BANK_FIELDS.every(({ key }) => key === 'upi_id' || bankValue(key) === (bankDetails[key] ?? ''));
+  const bankVerified = Boolean(bankDetails.is_verified && bankDetails.account_number) && accountUnchanged;
 
   const showToast = (message: string, type: 'success' | 'error' | 'info' = 'success') => {
     setToast({ message, type });
@@ -219,28 +234,23 @@ export default function WalletScreen() {
   };
 
   const handleSaveBank = async () => {
-    if (!bankDetails.bank_name && !bankDetails.upi_id) return showToast('Bank Name or UPI ID is required', 'error');
-    if (bankDetails.account_number && (!bankDetails.ifsc_code || !bankDetails.account_holder_name)) {
-      return showToast('IFSC code and account holder name are required with account number', 'error');
-    }
+    const form = Object.fromEntries(BANK_FIELDS.map(({ key }) => [key, bankValue(key).trim()])) as Record<(typeof BANK_FIELDS)[number]['key'], string>;
+    const problem = !form.account_holder_name ? 'Enter the name on the account.'
+      : !form.bank_name ? 'Enter the bank name.'
+        : !/^\d{9,18}$/.test(form.account_number) ? 'The account number must have 9 to 18 digits.'
+          : !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(form.ifsc_code) ? 'Enter a valid IFSC, for example HDFC0001234.' : '';
+    if (problem) return setBankResult({ ok: false, message: problem });
     setSavingBank(true);
+    setBankResult(null);
     try {
-      const payload: any = {
-        bank_name: bankDetails.bank_name,
-        account_number: bankDetails.account_number,
-        ifsc_code: bankDetails.ifsc_code,
-        account_holder_name: bankDetails.account_holder_name,
-      };
-      if (bankDetails.upi_id) payload.upi_id = bankDetails.upi_id;
-      const res = await saveBankDetails(payload);
-      if (res?.success) {
-        showToast(res.message || 'Bank details saved successfully!', 'success');
-        fetchBank();
-      } else {
-        showToast(res?.message || 'Failed to save bank details.', 'error');
-      }
+      const { upi_id, ...account } = form;
+      const res = await saveBankDetails(upi_id ? form : account);
+      if (!res?.success) throw res;
+      await fetchBank();
+      setBankForm({});
+      setBankResult({ ok: Boolean(res.data?.is_verified), message: res.message });
     } catch (err: any) {
-      showToast(err?.message || 'Failed to save bank details.', 'error');
+      setBankResult({ ok: false, message: err?.message || 'The account could not be verified. Please try again.' });
     } finally {
       setSavingBank(false);
     }
@@ -632,27 +642,38 @@ export default function WalletScreen() {
           {/* ── BANK SETUP ── */}
           {activeTab === 'bank' && (
             <View style={[styles.cardBox, card, { padding: 14 }]}>
-              <Text style={[styles.cardTitle, { color: colors.text }]}>{i18n.t('wallet.primary_settlement_bank_setup','Primary Settlement Bank Setup')} </Text>
-              {[
-                { key: 'account_holder_name', label: 'Account Holder Name' },
-                { key: 'bank_name', label: 'Bank Name' },
-                { key: 'account_number', label: 'Account Number' },
-                { key: 'ifsc_code', label: 'IFSC Code' },
-                { key: 'upi_id', label: 'UPI ID (optional)' },
-              ].map((f) => (
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 10 }}>
+                <Text style={[styles.cardTitle, { color: colors.text, marginBottom: 0 }]}>{bankDetails.account_number ? i18n.t('wallet.bank_account','Bank Account') : i18n.t('wallet.add_bank_account','Add Bank Account')} </Text>
+                {!!bankDetails.account_number && (
+                  <View style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 99, backgroundColor: bankVerified ? 'rgba(22,163,74,0.12)' : 'rgba(217,119,6,0.12)' }}>
+                    <Text style={{ fontSize: 11, fontWeight: '800', color: bankVerified ? '#16A34A' : '#D97706' }}>{bankVerified ? i18n.t('wallet.verified','Verified') : i18n.t('wallet.not_verified','Not verified')}</Text>
+                  </View>
+                )}
+              </View>
+              {BANK_FIELDS.map((f) => (
                 <View key={f.key} style={{ marginBottom: 10 }}>
                   <Text style={[styles.inputLabel, { color: colors.text }]}>{f.label}</Text>
-                  <TextInput
+                  {f.key === 'bank_name' ? <BankPicker value={bankValue('bank_name')} disabled={savingBank} onChange={(bank) => { setBankForm({ ...bankForm, bank_name: bank }); setBankResult(null); }} /> : <TextInput
                     style={[styles.input, { backgroundColor: colors.inputBg, borderColor: colors.border, color: colors.text }]}
-                    value={bankDetails[f.key] || ''}
-                    onChangeText={(v) => setBankDetails({ ...bankDetails, [f.key]: v })}
-                    autoCapitalize={f.key === 'ifsc_code' || f.key === 'upi_id' ? 'characters' : 'sentences'}
-                  />
+                    value={bankValue(f.key)}
+                    onChangeText={(v) => {
+                      setBankForm({ ...bankForm, [f.key]: f.key === 'account_number' ? v.replace(/\D/g, '') : f.key === 'ifsc_code' ? v.toUpperCase().replace(/\s/g, '') : v });
+                      setBankResult(null);
+                    }}
+                    autoCapitalize={f.caps}
+                    autoCorrect={false}
+                    keyboardType={f.key === 'account_number' ? 'number-pad' : 'default'}
+                    maxLength={f.max}
+                    editable={!savingBank}
+                    accessibilityLabel={f.label}
+                  />}
                 </View>
               ))}
-              <TouchableOpacity style={[styles.primaryBtn, savingBank && { opacity: 0.6 }]} onPress={handleSaveBank} disabled={savingBank}>
-                {savingBank ? <ActivityIndicator color="#FFF" size="small" /> : <Text style={styles.primaryBtnText}>{i18n.t('wallet.save_bank_configuration','Save Bank Configuration')} </Text>}
+              {!!bankResult && <Text accessibilityLiveRegion="polite" style={{ fontSize: 12.5, fontWeight: '600', marginBottom: 10, color: bankResult.ok ? '#16A34A' : '#DC2626' }}>{bankResult.message}</Text>}
+              <TouchableOpacity style={[styles.primaryBtn, (savingBank || (bankVerified && bankUnchanged)) && { opacity: 0.6 }]} onPress={handleSaveBank} disabled={savingBank || (bankVerified && bankUnchanged)}>
+                {savingBank ? <ActivityIndicator color="#FFF" size="small" /> : <Text style={styles.primaryBtnText}>{!bankVerified ? i18n.t('wallet.verify_save_account','Verify & Save Account') : bankUnchanged ? i18n.t('wallet.account_verified','Account Verified') : i18n.t('wallet.save','Save')} </Text>}
               </TouchableOpacity>
+              <Text style={[styles.muted, { color: colors.textLight, marginTop: 8 }]}>{i18n.t('wallet.name_must_match','The name must match the name on the bank account.')} </Text>
             </View>
           )}
 

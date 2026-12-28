@@ -139,6 +139,8 @@ const PartnerEntityDetail = lazy(() => import('../modules/partner/dashboard/Part
 const PartnerAddLead = lazy(() => import('../modules/partner/leads/PartnerAddLead'));
 const PartnerApplications = lazy(() => import('../modules/partner/leads/PartnerApplications'));
 const RechargePage = lazy(() => import('../modules/partner/products/RechargePage'));
+const TravelPage = lazy(() => import('../modules/services/TravelPage'));
+const ServiceDesk = lazy(() => import('../modules/services/ServiceDesk'));
 const PartnerWallet = lazy(() => import('../modules/partner/wallet/PartnerWallet'));
 const PartnerProfile = lazy(() => import('../modules/partner/profile/PartnerProfile'));
 const PartnerProducts = lazy(() => import('../modules/partner/products/PartnerProducts'));
@@ -319,7 +321,8 @@ const AppRoutes = () => {
             <Route path="/partner/products" element={<PartnerProducts />} />
             <Route path="/partner/sell-and-earn" element={<PartnerProducts />} />
             <Route path="/partner/recharge" element={<RechargePage />} />
-            <Route path="/partner/travel-utilities" element={<Navigate to="/partner/dashboard" replace />} /> {/* the page only simulated transactions */}
+            <Route path="/partner/travel" element={<TravelPage />} />
+            <Route path="/partner/travel-utilities" element={<Navigate to="/partner/travel" replace />} />
             <Route path="/partner/kyc" element={<PartnerKyc />} />
             <Route path="/partner/kyc-centre" element={<PartnerKyc />} />
             <Route path="/partner/team" element={<PartnerTeam />} />
@@ -378,6 +381,8 @@ const AppRoutes = () => {
             <Route path="/employee/team" element={<MyTeam />} />
             <Route path="/employee/incentives" element={<MyIncentives />} />
             <Route path="/employee/wallet" element={<PartnerWallet />} />
+            <Route path="/employee/recharge" element={<RechargePage />} />
+            <Route path="/employee/travel" element={<TravelPage />} />
             <Route path="/employee/contests" element={<EmployeeContests />} />
             <Route path="/employee/contests/:id" element={<EmployeeContests />} />
             <Route path="/employee/profile" element={<EmployeeProfile />} />
@@ -474,6 +479,7 @@ const AppRoutes = () => {
             <Route path="/admin/contests" element={<ManageContests />} />
             <Route path="/admin/crm" element={<ManageApplications />} />
             <Route path="/admin/wallet" element={<ManageWallet />} />
+            <Route path="/admin/service-desk" element={<ServiceDesk />} />
             <Route path="/admin/messenger" element={<MessengerView />} />
             <Route path="/admin/whatsapp" element={<SuperAdminWhatsApp />} />
             <Route path="/admin/designation-rules" element={<DesignationRulesAudit />} />
@@ -521,6 +527,7 @@ const AppRoutes = () => {
 
             <Route path="/super-admin/verification" element={<VerificationPage />} />
             <Route path="/super-admin/wallet" element={<ManageWallet />} />
+            <Route path="/super-admin/service-desk" element={<ServiceDesk />} />
             <Route path="/super-admin/wallet-settlement" element={<ManageWallet />} />
             <Route path="/super-admin/notifications" element={<NotificationCenter />} />
             <Route path="/super-admin/announcements" element={<ManageAnnouncements />} />

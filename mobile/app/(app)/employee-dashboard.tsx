@@ -33,6 +33,7 @@ import apiClient from '../../services/api';
 import PerformanceSummary from '../../components/PerformanceSummary';
 import ContestAnnouncementModal from '../../components/ContestAnnouncementModal';
 import i18n from '../../i18n';
+import { RechargeTravel } from '../../components/RechargeTravel';
 import { useTranslation } from 'react-i18next';
 
 // ── Monthly performance helpers — ported from website EmployeeDashboardRedesigned ──
@@ -665,6 +666,8 @@ export default function EmployeeDashboardScreen() {
           <Button title={i18n.t('employee_dashboard.retry_loading','Retry Loading')} onPress={loadDashboardData} variant="outline" style={{ marginTop: spacing.xs }} />
         </Card>
       ) : null}
+
+      <RechargeTravel />
 
       {/* Explore services — mirrors website EmployeeDashboard grid */}
       <View style={styles.sectionHeaderRow}>

@@ -13,6 +13,7 @@ import {
 } from 'react-icons/fa';
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import api from '../../services/api';
+import RechargeTravelSection from '../partner/dashboard/RechargeTravelSection';
 import { getApiV1Url, getImageUrl } from '../../config/api';
 import { formatContestEnd } from '../../utils/contestTime';
 import LoadingLogo from '../../components/Loader/LoadingLogo';
@@ -2249,6 +2250,8 @@ export default function EmployeeDashboardRedesigned() {
           </div>
         </div>
 
+
+        <div style={{ marginBottom: '28px' }}><RechargeTravelSection C={C} isMobile={isMobile} base="/employee" /></div>
 
         {/* Explore Services Section - Connected to Functional Routes */}
         <div style={{ marginBottom: '28px' }}>

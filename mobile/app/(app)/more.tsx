@@ -46,6 +46,7 @@ const ITEM_ROLES: Record<string, string[]> = {
   'admin-insurance': ['ADMIN'],
   'admin-partners': ['ADMIN'],
   'admin-withdrawals': ['ADMIN'],
+  'admin-service-desk': ['ADMIN'],
   'admin-designation-rules': ['ADMIN', 'SUPER_ADMIN'],
   'hr-candidates': ['HR', 'ADMIN'],
   'attendance': ['EMPLOYEE', 'HR', 'ADMIN'],
@@ -106,7 +107,7 @@ export default function MoreScreen() {
     if (isSubAdmin && route && isSubAdminBlockedRoute(route)) return false;
     if (isSuperAdminPanelRole(role)) return true;
     if (isOp) return OPERATOR_ALLOWED_IDS.has(id);
-    if (isOpHead && ['admin-withdrawals', 'admin-designation-rules'].includes(id)) return false;
+    if (isOpHead && ['admin-withdrawals', 'admin-service-desk', 'admin-designation-rules'].includes(id)) return false;
     const allowed = ITEM_ROLES[id];
     return !allowed || allowed.includes(role);
   };
@@ -375,6 +376,13 @@ export default function MoreScreen() {
       route: '/(app)/admin-partners'
     },
     {
+      id: 'admin-service-desk',
+      title: 'Recharge & Travel Desk',
+      subtitle: 'Send prices, complete or refund requests',
+      icon: 'airplane',
+      route: '/(app)/admin-service-desk'
+    },
+    {
       id: 'admin-withdrawals',
       title: 'Withdrawal Requests',
       subtitle: 'Approve or reject partner payouts',
@@ -426,6 +434,7 @@ export default function MoreScreen() {
     { id: 'admin-commission-rules', title: 'Commission Rules', subtitle: 'Rule engine for payout calculations', icon: 'options', route: '/(app)/commission-rules' },
     { id: 'admin-wallet', title: 'Wallet & Settlements', subtitle: 'Platform wallet, ledger & withdrawals', icon: 'wallet', route: '/(app)/super-admin/wallet' },
     { id: 'admin-recharges', title: 'Recharges', subtitle: 'Partner recharges, bills & RechargKit balance', icon: 'phone-portrait', route: '/(app)/super-admin/recharges' },
+    { id: 'admin-service-desk', title: 'Recharge & Travel Desk', subtitle: 'Send prices, complete or refund requests', icon: 'airplane', route: '/(app)/admin-service-desk' },
     { id: 'admin-verification', title: 'Verification', subtitle: 'PAN, bank, Aadhaar, GST & driving licence', icon: 'shield', route: '/(app)/super-admin/verification' },
     { id: 'admin-reports', title: 'Reports', subtitle: 'Operational & financial report exports', icon: 'stats-chart', route: '/(app)/super-admin/reports' },
     { id: 'admin-contests', title: 'Contest Manager', subtitle: 'Sales contests, targets & rewards', icon: 'trophy', route: '/(app)/super-admin/contests' },

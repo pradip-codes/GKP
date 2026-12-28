@@ -7,7 +7,7 @@ import {
   FaGift, FaUserCircle, FaCheckCircle, FaFileContract, FaCog,
   FaSignOutAlt, FaMoon, FaSun, FaBars, FaTimes, FaChevronDown,
   FaUserPlus, FaHandshake, FaCopy, FaShareAlt, FaTrophy, FaBell, FaComments,
-  FaCalendarCheck, FaRupeeSign, FaFileInvoiceDollar, FaFolderOpen, FaBuilding, FaTasks
+  FaCalendarCheck, FaRupeeSign, FaFileInvoiceDollar, FaFolderOpen, FaBuilding, FaTasks, FaBolt, FaPlane
 } from 'react-icons/fa';
 import logo from '../assets/logos/logo.webp';
 import Chatbot from '../components/Chatbot/Chatbot';
@@ -173,6 +173,8 @@ export default function EmployeeLayout() {
     { path: '/employee/referrals', label: 'My Referrals', icon: <FaUserPlus /> },
     { type: 'products_dropdown', label: 'Products', icon: <FaCreditCard /> },
     { path: '/employee/insurance', label: 'Insurance', icon: <FaShieldAlt /> },
+    { path: '/employee/recharge', label: 'Recharge & Bills', icon: <FaBolt /> },
+    { path: '/employee/travel', label: 'Travel & Transit', icon: <FaPlane /> },
     { path: '/employee/applications', label: 'My Applications', icon: <FaFileAlt /> },
     { path: '/employee/hr-department', label: 'HR Department', icon: <FaBuilding /> },
     { path: '/employee/messenger', label: 'Messenger', icon: <FaFileAlt /> },

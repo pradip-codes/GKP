@@ -261,4 +261,4 @@ const listTransactions = async ({ partnerId = null, status = null, page = 1, lim
   return { transactions: rows.map(({ total, ...txn }) => txn), page, limit, total: rows[0]?.total || 0 };
 };
 
-module.exports = { createRecharge, fetchBill, settle, handleCallback, processPendingRecharges, listTransactions };
+module.exports = { inTransaction, postLedger, fail, createRecharge, fetchBill, settle, handleCallback, processPendingRecharges, listTransactions };

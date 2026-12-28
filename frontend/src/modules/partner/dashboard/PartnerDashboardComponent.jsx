@@ -666,7 +666,7 @@ export default function PartnerDashboardComponent({ partner }) {
 
 
 
-        {!isEmployee && <RechargeTravelSection C={C} isMobile={isMobile} />}
+        <RechargeTravelSection C={C} isMobile={isMobile} base={isEmployee ? '/employee' : '/partner'} />
 
         {/* ──── SELL & EARN / PRODUCTS HEADER & GRID ──── */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingLeft: '0', paddingRight: '0', marginTop: '28px', marginBottom: '12px' }}>

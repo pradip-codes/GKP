@@ -143,7 +143,7 @@ export default function SuperAdminWalletScreen() {
         const res = await apiClient.get(`/wallet/admin/commissions/${commSubTab}`, { params: { limit: 200, search: searchParam } });
         if (!isStale()) setRows(rowsOf(res));
       } else if (activeTab === 'incentives') {
-        const res = await apiClient.get('/employees/incentives/overview', { params: { limit: 500, search: searchParam } });
+        const res = await apiClient.get('/employees/incentives/overview', { params: { limit: 500, sections: 'table', search: searchParam } });
         if (isStale()) return;
         setIncKpi(res.data?.kpi || {});
         const all: any[] = Array.isArray(res.data?.table?.data) ? res.data.table.data : [];

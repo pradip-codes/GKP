@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useTheme, makeS } from '../../../contexts/ThemeContext';
+import BankSelect from '../../../components/common/BankSelect';
 import { useAuthStore } from '../../../app/store/authStore';
 import { canExportData } from '../../../utils/subAdminUtils';
 import api from '../../../services/api';
@@ -37,6 +38,14 @@ import {
   Pie,
   Cell
 } from 'recharts';
+
+const BANK_FIELDS = [
+  ['account_holder_name', 'Account Holder Name', { maxLength: 100, autoComplete: 'off' }],
+  ['bank_name', 'Bank Name', { maxLength: 100, autoComplete: 'off' }],
+  ['account_number', 'Account Number', { inputMode: 'numeric', pattern: '[0-9]{9,18}', maxLength: 18, title: '9 to 18 digits', autoComplete: 'off' }],
+  ['ifsc_code', 'IFSC Code', { pattern: '[A-Z]{4}0[A-Z0-9]{6}', maxLength: 11, title: 'For example HDFC0001234', autoComplete: 'off' }],
+];
+const cleanBankField = (key, value) => (key === 'account_number' ? value.replace(/\D/g, '') : key === 'ifsc_code' ? value.toUpperCase().replace(/\s/g, '') : value);
 
 export default function PartnerWallet() {
   const { t } = useTranslation();
@@ -92,6 +101,11 @@ export default function PartnerWallet() {
   const [allBankAccounts, setAllBankAccounts] = useState([]);
   const [selectedBankId, setSelectedBankId] = useState('');
   const [savingBank, setSavingBank] = useState(false);
+  const [bankForm, setBankForm] = useState({}); // what is typed; bankDetails is what is saved
+  const [bankResult, setBankResult] = useState(null);
+  const bankInputStyle = { width: '100%', padding: '8px 10px', borderRadius: '7px', border: `1px solid ${C.border}`, background: C.inputBg, color: C.text, fontSize: '12px' };
+  const bankValue = (key) => bankForm[key] ?? bankDetails[key] ?? '';
+  const bankVerified = Boolean(bankDetails.is_verified && bankDetails.account_number) && BANK_FIELDS.every(([key]) => bankValue(key) === (bankDetails[key] ?? ''));
   const [kycStatus, setKycStatus] = useState('approved');
   const [copiedId, setCopiedId] = useState(null);
   const [toast, setToast] = useState(null);
@@ -206,14 +220,15 @@ export default function PartnerWallet() {
   const handleSaveBank = async (e) => {
     e.preventDefault();
     setSavingBank(true);
+    setBankResult(null);
     try {
-      const res = await api.post('/wallet/bank-details', bankDetails);
-      if (res.data?.success) {
-        showToast(res.data.message || 'Bank details saved successfully!', 'success');
-        fetchBankDetails();
-      }
+      const res = await api.post('/wallet/bank-details', Object.fromEntries(BANK_FIELDS.map(([key]) => [key, String(bankValue(key)).trim()])));
+      if (!res.data?.success) throw new Error(res.data?.message);
+      await fetchBankDetails();
+      setBankForm({});
+      setBankResult({ ok: Boolean(res.data.data?.is_verified), message: res.data.message });
     } catch (err) {
-      showToast(err.response?.data?.message || 'Failed to save bank details.', 'error');
+      setBankResult({ ok: false, message: err.response?.data?.message || 'The account could not be verified. Please try again.' });
     } finally {
       setSavingBank(false);
     }
@@ -854,27 +869,42 @@ export default function PartnerWallet() {
       {/* ═══════════ TAB 4: BANK SETUP ═══════════ */}
       {activeTab === 'bank' && (
         <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '12px', padding: isMobile ? '14px' : '20px', maxWidth: '520px', width: '100%' }}>
-          <h3 style={{ fontSize: '14px', fontWeight: 800, color: C.text, marginBottom: '14px' }}>Primary Settlement Bank Setup</h3>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', marginBottom: '14px' }}>
+            <h3 style={{ fontSize: '14px', fontWeight: 800, color: C.text, margin: 0 }}>{bankDetails.account_number ? 'Bank Account' : 'Add Bank Account'}</h3>
+            {bankDetails.account_number && (
+              <span style={{ fontSize: '11px', fontWeight: 800, padding: '3px 10px', borderRadius: '99px', whiteSpace: 'nowrap', background: bankVerified ? 'rgba(22,163,74,0.12)' : 'rgba(217,119,6,0.12)', color: bankVerified ? '#16A34A' : '#D97706' }}>
+                {bankVerified ? '✓ Verified' : 'Not verified'}
+              </span>
+            )}
+          </div>
           <form onSubmit={handleSaveBank} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            <div>
-              <label style={{ fontSize: '11px', fontWeight: 700, color: C.text, display: 'block', marginBottom: '3px' }}>Account Holder Name</label>
-              <input type="text" value={bankDetails.account_holder_name || ''} onChange={e => setBankDetails({ ...bankDetails, account_holder_name: e.target.value })} style={{ width: '100%', padding: '8px 10px', borderRadius: '7px', border: `1px solid ${C.border}`, background: C.inputBg, color: C.text, fontSize: '12px' }} required />
-            </div>
-            <div>
-              <label style={{ fontSize: '11px', fontWeight: 700, color: C.text, display: 'block', marginBottom: '3px' }}>Bank Name</label>
-              <input type="text" value={bankDetails.bank_name || ''} onChange={e => setBankDetails({ ...bankDetails, bank_name: e.target.value })} style={{ width: '100%', padding: '8px 10px', borderRadius: '7px', border: `1px solid ${C.border}`, background: C.inputBg, color: C.text, fontSize: '12px' }} required />
-            </div>
-            <div>
-              <label style={{ fontSize: '11px', fontWeight: 700, color: C.text, display: 'block', marginBottom: '3px' }}>Account Number</label>
-              <input type="text" value={bankDetails.account_number || ''} onChange={e => setBankDetails({ ...bankDetails, account_number: e.target.value })} style={{ width: '100%', padding: '8px 10px', borderRadius: '7px', border: `1px solid ${C.border}`, background: C.inputBg, color: C.text, fontSize: '12px' }} required />
-            </div>
-            <div>
-              <label style={{ fontSize: '11px', fontWeight: 700, color: C.text, display: 'block', marginBottom: '3px' }}>IFSC Code</label>
-              <input type="text" value={bankDetails.ifsc_code || ''} onChange={e => setBankDetails({ ...bankDetails, ifsc_code: e.target.value })} style={{ width: '100%', padding: '8px 10px', borderRadius: '7px', border: `1px solid ${C.border}`, background: C.inputBg, color: C.text, fontSize: '12px' }} required />
-            </div>
-            <button type="submit" disabled={savingBank} style={{ background: '#0052FF', color: '#FFF', border: 'none', borderRadius: '7px', padding: '10px', fontWeight: 800, fontSize: '12px', cursor: 'pointer', marginTop: '6px' }}>
-              {savingBank ? 'Saving...' : 'Save Bank Configuration'}
+            {BANK_FIELDS.map(([key, label, props]) => (
+              <div key={key}>
+                <label htmlFor={`bank-${key}`} style={{ fontSize: '11px', fontWeight: 700, color: C.text, display: 'block', marginBottom: '3px' }}>{label}</label>
+                {key === 'bank_name' ? (
+                  <BankSelect id="bank-bank_name" value={bankValue(key)} disabled={savingBank} required style={bankInputStyle}
+                    onChange={(bank) => { setBankForm({ ...bankForm, bank_name: bank }); setBankResult(null); }} />
+                ) : (
+                <input
+                  id={`bank-${key}`}
+                  type="text"
+                  {...props}
+                  value={bankValue(key)}
+                  onChange={(e) => { setBankForm({ ...bankForm, [key]: cleanBankField(key, e.target.value) }); setBankResult(null); }}
+                  disabled={savingBank}
+                  required
+                  style={bankInputStyle}
+                />
+                )}
+              </div>
+            ))}
+            {bankResult && (
+              <div role="status" style={{ fontSize: '12px', fontWeight: 600, padding: '9px 11px', borderRadius: '7px', background: bankResult.ok ? 'rgba(22,163,74,0.1)' : 'rgba(220,38,38,0.1)', color: bankResult.ok ? '#16A34A' : '#DC2626' }}>{bankResult.message}</div>
+            )}
+            <button type="submit" disabled={savingBank || bankVerified} style={{ background: '#0052FF', color: '#FFF', border: 'none', borderRadius: '7px', padding: '10px', fontWeight: 800, fontSize: '12px', cursor: savingBank || bankVerified ? 'default' : 'pointer', opacity: savingBank || bankVerified ? 0.6 : 1, marginTop: '6px' }}>
+              {savingBank ? 'Verifying...' : bankVerified ? 'Account Verified' : 'Verify & Save Account'}
             </button>
+            <span style={{ fontSize: '11px', color: C.textLight }}>The name must match the name on the bank account.</span>
           </form>
         </div>
       )}

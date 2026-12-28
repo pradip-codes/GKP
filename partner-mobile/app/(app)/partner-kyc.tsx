@@ -7,6 +7,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePickerVideo from 'expo-image-picker';
 import { useTheme } from '../../contexts/ThemeContext';
 import { Icon } from '../../components/Icon';
+import { BankPicker } from '../../components/BankPicker';
 import { typography } from '../../theme/typography';
 import { spacing } from '../../theme/spacing';
 import apiClient from '../../services/api';
@@ -480,13 +481,7 @@ export default function PartnerKycScreen() {
             </View>
             <View style={[styles.inputGroup, { flex: 1 }]}>
               <Text style={styles.inputLabel}>{i18n.t('partner_kyc.bank_name', 'Bank Name')}</Text>
-              <TextInput
-                style={styles.input}
-                placeholder={i18n.t('partner_kyc.e_g_hdfc_bank', 'e.g. HDFC Bank')}
-                placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
-                value={bankName}
-                onChangeText={setBankName}
-              />
+              <BankPicker value={bankName} onChange={setBankName} />
             </View>
           </View>
 

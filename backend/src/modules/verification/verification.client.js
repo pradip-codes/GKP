@@ -26,6 +26,9 @@ const call = async (path, body) => {
   const { httpStatus, data } = reply;
   logger.info(`RechargKit ${path}: HTTP ${httpStatus}, error ${data?.error}, status ${data?.status}`);
   if (httpStatus !== 200 || !data || data.error === undefined) {
+    // The provider's own reason (for example an IP address or service that is not allowed), without account or ID numbers
+    const reason = text(data?.msg || data?.message).replace(/\d{8,}/g, '#').slice(0, 200);
+    logger.error(`RechargKit ${path} refused: HTTP ${httpStatus}, ${reason || 'no reason given'}`);
     throw fail('Verification is unavailable right now. Please try again.', 502);
   }
   const accepted = String(data.error) === '0' && Number(data.status) === 1;

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Alert, Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../contexts/ThemeContext';
 
@@ -25,13 +25,12 @@ const SECTIONS = [
   },
 ];
 
-const RECHARGE_TILES: Record<string, string> = { Recharge: 'prepaid', Electricity: 'electricity' };
+const TILES: Record<string, ['recharge' | 'travel', string]> = {
+  'To Mobile': ['recharge', 'prepaid'], Recharge: ['recharge', 'prepaid'], Electricity: ['recharge', 'electricity'], 'Loan Repay': ['recharge', 'loan'], FASTag: ['recharge', 'fastag'],
+  'Flight Booking': ['travel', 'flight'], 'Train Ticket': ['travel', 'train'], 'Bus Booking': ['travel', 'bus'], 'Hotel Stay': ['travel', 'hotel'],
+};
 
-/**
- * The home page's recharge and travel tiles, for the partner dashboard. Recharge and Electricity open the
- * real recharge screen. The others do not open the home page's
- * screens: those only simulate a payment or booking, and a partner could take a customer's money on that.
- */
+/** The home page's recharge and travel tiles, for the dashboard. */
 export function RechargeTravel() {
   const { colors, isDark } = useTheme();
   const router = useRouter();
@@ -45,10 +44,10 @@ export function RechargeTravel() {
             {items.map(({ label, img }) => (
               <TouchableOpacity
                 key={label}
-                onPress={() => (RECHARGE_TILES[label] ? router.navigate({ pathname: '/(app)/recharge', params: { service: RECHARGE_TILES[label], opened: String(Date.now()) } } as any) : Alert.alert(label, 'This service is coming soon.'))}
+                onPress={() => router.navigate({ pathname: `/(app)/${TILES[label][0]}`, params: { service: TILES[label][1], opened: String(Date.now()) } } as any)}
                 activeOpacity={0.7}
                 accessibilityRole="button"
-                accessibilityLabel={RECHARGE_TILES[label] ? label : `${label}, coming soon`}
+                accessibilityLabel={label}
                 style={[styles.tile, { backgroundColor: isDark ? '#0D1411' : '#E8F7EF', borderColor }]}
               >
                 <View style={[styles.iconBox, { backgroundColor: isDark ? colors.card : '#FFFFFF', borderColor }]}>

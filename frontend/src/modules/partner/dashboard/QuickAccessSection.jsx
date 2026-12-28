@@ -432,8 +432,8 @@ export default function QuickAccessSection() {
   }, []);
 
   const useLocationObj = useLocation();
-  // The partner dashboard shows recharge and travel in their own section
-  const categories = useLocationObj.pathname.startsWith('/partner')
+  // The partner and employee dashboards show recharge and travel in their own section
+  const categories = /^\/(partner|employee)/.test(useLocationObj.pathname)
     ? serviceCatalog.categories.filter((c) => c.id !== 'money' && c.id !== 'travel')
     : serviceCatalog.categories;
 

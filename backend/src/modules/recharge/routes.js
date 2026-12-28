@@ -3,6 +3,7 @@ const router = express.Router();
 const ctrl = require('./controller.js');
 const jwtAuth = require('../../middleware/authentication/jwtAuth.middleware.js');
 const requireSuperAdmin = require('../../middleware/authentication/requireSuperAdmin.middleware.js');
+const { attachOwnWallet } = require('../wallet/middleware.js');
 const { rechargeLimiter, billFetchLimiter } = require('../../middleware/rate-limit/rateLimit.middleware.js');
 
 // Public: RechargKit calls it. The documentation gives no method or content type, so all are accepted.
@@ -15,8 +16,9 @@ router.post('/admin/transactions/:id/resolve', requireSuperAdmin, ctrl.resolve);
 
 router.get('/admin/balance', requireSuperAdmin, ctrl.getBalance);
 
-router.use(ctrl.requireWalletOwner);
 router.get('/config', ctrl.getConfig);
+// Employees pay from the wallet their incentives are released to
+router.use(attachOwnWallet, ctrl.requireWalletOwner);
 router.get('/plans/prepaid', ctrl.getPrepaidPlans);
 router.get('/plans/ott', ctrl.getOttPlans);
 router.get('/bill/:service', billFetchLimiter, ctrl.requireKyc, ctrl.getBill);

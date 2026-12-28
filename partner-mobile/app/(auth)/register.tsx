@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Activi
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { useTheme } from '../../contexts/ThemeContext';
+import { BankPicker } from '../../components/BankPicker';
 import { Icon } from '../../components/Icon';
 import { FloatingInput } from '../../components/FloatingInput';
 import { OtpVerify } from '../../components/OtpVerify';
@@ -20,29 +21,6 @@ const COMPANY_TYPES = [
   { label: 'Proprietorship', value: 'proprietorship' },
   { label: 'Partnership', value: 'partnership' },
   { label: 'Private Limited Company', value: 'pvt_ltd' },
-];
-
-const INDIAN_BANKS = [
-  'State Bank of India',
-  'HDFC Bank',
-  'ICICI Bank',
-  'Axis Bank',
-  'Kotak Mahindra Bank',
-  'Punjab National Bank',
-  'Bank of Baroda',
-  'IDFC First Bank',
-  'Yes Bank',
-  'Federal Bank',
-  'RBL Bank',
-  'IndusInd Bank',
-  'Union Bank of India',
-  'Canara Bank',
-  'Bank of India',
-  'Central Bank of India',
-  'Indian Bank',
-  'UCO Bank',
-  'Bank of Maharashtra',
-  'Punjab & Sind Bank',
 ];
 
 export default function RegisterScreen() {
@@ -88,14 +66,12 @@ export default function RegisterScreen() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [successData, setSuccessData] = useState<any>(null);
-  const [picker, setPicker] = useState<'bank' | 'companyType' | null>(null);
+  const [picker, setPicker] = useState<'companyType' | null>(null);
   // Values that passed OTP; editing the field afterwards means verifying again
   const [verifiedMobile, setVerifiedMobile] = useState('');
   const [verifiedEmail, setVerifiedEmail] = useState('');
   const [emailProof, setEmailProof] = useState<string | undefined>();
   const needsCompanyName = !!form.companyType && form.companyType !== 'individual';
-  const pickerOptions = picker === 'companyType' ? COMPANY_TYPES : INDIAN_BANKS.map((b) => ({ label: b, value: b }));
-  const pickerField = picker === 'companyType' ? 'companyType' : 'bankName';
   const mobile = form.mobile.trim();
   const email = form.email.trim().toLowerCase();
   const mobileValid = /^[6-9]\d{9}$/.test(mobile);
@@ -698,16 +674,7 @@ export default function RegisterScreen() {
 
                 <View style={styles.fieldGroup}>
                   <Text style={[styles.fieldLabel, { color: colors.text }]}>{i18n.t('register.bank_name','Bank Name *')} </Text>
-                  <TouchableOpacity
-                    style={[styles.dropdownTrigger, { backgroundColor: colors.bgSecondary, borderColor: colors.border }]}
-                    onPress={() => setPicker('bank')}
-                    activeOpacity={0.7}
-                  >
-                    <Text style={[styles.dropdownText, { color: form.bankName ? colors.text : colors.textLight }]}>
-                      {form.bankName || 'Select your bank'}
-                    </Text>
-                    <Icon name="chevron-down" size={14} color={colors.textLight} />
-                  </TouchableOpacity>
+                  <BankPicker value={form.bankName} onChange={(bank) => updateField('bankName', bank)} style={[styles.dropdownTrigger, { backgroundColor: colors.bgSecondary, borderColor: colors.border }]} />
                 </View>
 
                 <View style={styles.fieldGroup}>
@@ -890,29 +857,29 @@ export default function RegisterScreen() {
           <View style={styles.modalOverlay}>
             <View style={[styles.bankModalBox, { backgroundColor: colors.card, borderColor: colors.border }]}>
               <View style={styles.modalHeader}>
-                <Text style={[styles.modalTitle, { color: colors.text }]}>{picker === 'companyType' ? i18n.t('register.entity_company_type','Entity / Company Type') : i18n.t('register.select_bank','Select Bank')} </Text>
+                <Text style={[styles.modalTitle, { color: colors.text }]}>{i18n.t('register.entity_company_type','Entity / Company Type')} </Text>
                 <TouchableOpacity onPress={() => setPicker(null)}>
                   <Icon name="close" size={18} color={colors.text} />
                 </TouchableOpacity>
               </View>
 
               <ScrollView style={styles.bankList} showsVerticalScrollIndicator={false}>
-                {pickerOptions.map((option) => (
+                {COMPANY_TYPES.map((option) => (
                   <TouchableOpacity
                     key={option.value}
                     style={[
                       styles.bankOption,
                       { backgroundColor: colors.bgSecondary, borderColor: colors.border },
-                      form[pickerField] === option.value && { backgroundColor: `${primary}15`, borderColor: primary },
+                      form.companyType === option.value && { backgroundColor: `${primary}15`, borderColor: primary },
                     ]}
                     onPress={() => {
-                      updateField(pickerField, option.value);
+                      updateField('companyType', option.value);
                       setPicker(null);
                     }}
                     activeOpacity={0.7}
                   >
                     <Text style={[styles.bankOptionText, { color: colors.text }]}>{option.label}</Text>
-                    {form[pickerField] === option.value && <Icon name="check" size={16} color={primary} />}
+                    {form.companyType === option.value && <Icon name="check" size={16} color={primary} />}
                   </TouchableOpacity>
                 ))}
               </ScrollView>

@@ -531,6 +531,13 @@ const AdminLayout = () => {
                   </NavLink>
                 )}
 
+                {(userRole === 'SUPER_ADMIN' || (userRole === 'ADMIN' && !isOpHead)) && (
+                  <NavLink to="/admin/service-desk" style={navLinkStyle}>
+                    <Icons.trending size={18} />
+                    <span>Recharge & Travel Desk</span>
+                  </NavLink>
+                )}
+
                 {/* Commissions (hidden for SUB_ADMIN) */}
                 {userRole !== 'SUB_ADMIN' && (isSuperAdmin || (userRole === 'ADMIN' && !isOpHead)) && (
                   <NavLink to="/admin/commissions" style={navLinkStyle}>

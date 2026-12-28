@@ -47,18 +47,17 @@ export default function PartnerLayout() {
   useEffect(() => {
     if (!isAuthenticated) return;
     
-    let isMounted = true;
+    const stopListening = notificationService.onUnreadCount(setNotificationUnread);
     const fetchUnread = async () => {
       try {
-        const notif = await notificationService.fetchUnreadCount();
-        if (isMounted) setNotificationUnread(notif.unread_count || 0);
+        await notificationService.fetchUnreadCount();
       } catch (_) {}
     };
     fetchUnread();
     // Again whenever the partner comes back to the app
     const appStateSub = AppState.addEventListener('change', (nextState) => { if (nextState === 'active') fetchUnread(); });
     return () => {
-      isMounted = false;
+      stopListening();
       appStateSub.remove();
     };
   }, [isAuthenticated]);
@@ -139,6 +138,7 @@ export default function PartnerLayout() {
         <Tabs.Screen name="team" />
         <Tabs.Screen name="team-dashboard" />
         <Tabs.Screen name="training" />
+        <Tabs.Screen name="travel" />
         <Tabs.Screen name="travel-utilities" />
         <Tabs.Screen name="vault" />
         <Tabs.Screen name="wallet" />
@@ -210,6 +210,7 @@ const SIDEBAR_ITEMS: { id: string; label: string; icon: keyof typeof Ionicons.gl
   { id: 'loans', label: 'Loans', icon: 'business', route: '/(app)/products?category=loans', match: '/products' },
   { id: 'insurance', label: 'Insurance', icon: 'shield', route: '/(app)/products?category=insurance', match: '/products' },
   { id: 'recharge', label: 'Recharge & Bills', icon: 'flash', route: '/(app)/recharge', match: '/recharge' },
+  { id: 'travel', label: 'Travel & Transit', icon: 'airplane', route: '/(app)/travel', match: '/travel' },
   { id: 'applications', label: 'Applications', icon: 'document-text', route: '/(app)/partner-applications', match: '/partner-applications' },
   { id: 'team', label: 'My Team', icon: 'people', route: '/(app)/team', match: '/team' },
   { id: 'reports', label: 'Reports', icon: 'stats-chart', route: '/(app)/partner-reports', match: '/partner-reports' },

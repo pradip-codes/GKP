@@ -297,6 +297,7 @@ const getBankDetails = async (req, res, next) => {
       SELECT id, bank_name, account_number, ifsc_code, account_holder_name, upi_id, is_verified 
       FROM partner_bank_details 
       WHERE partner_id = $1
+      ORDER BY is_primary DESC NULLS LAST LIMIT 1
     `, [PartnerId]);
 
     if (!bank) {
@@ -350,6 +351,14 @@ const checkBankAccount = async ({ accountNumber, ifsc, holder, fundAccountId, pa
   }
 };
 
+const isSameVerifiedAccount = (saved, { account_number, ifsc_code, account_holder_name }) => {
+  if (!saved?.is_verified || !saved.account_number || !account_number) return false;
+  let number = saved.account_number;
+  try { if (number.includes(':')) number = decrypt(number); } catch (_) { return false; }
+  const name = (value) => String(value || '').trim().toUpperCase();
+  return number === account_number && saved.ifsc_code === ifsc_code && name(saved.account_holder_name) === name(account_holder_name);
+};
+
 // POST /wallet/bank-details (Register bank details for approved KYC partners with Razorpay Contact & Fund Account creation)
 const saveBankDetails = async (req, res, next) => {
   try {
@@ -359,6 +368,9 @@ const saveBankDetails = async (req, res, next) => {
     const { bank_name, account_number, ifsc_code, account_holder_name, upi_id } = req.body;
     if (!bank_name && !upi_id) {
       return error(res, 'Bank Name or UPI ID is required');
+    }
+    if (account_number && (!ifsc_code || !String(account_holder_name || '').trim())) {
+      return error(res, 'Enter the IFSC code and the account holder name');
     }
 
     // Verify KYC status & get partner details
@@ -370,55 +382,61 @@ const saveBankDetails = async (req, res, next) => {
       return error(res, 'Bank details can only be registered for partners with fully approved KYC status', 403);
     }
 
+    const { rows: [existing] } = await query(`
+      SELECT id, account_number, ifsc_code, account_holder_name, is_verified FROM partner_bank_details WHERE partner_id = $1 AND is_primary = true
+    `, [PartnerId]);
+
     let contactId = partner.razorpay_contact_id;
     let fundAccountId = null;
-
-    // Step 9: Create Razorpay Contact if not existing
-    if (!contactId && (account_number || upi_id)) {
-      try {
-        const { createRazorpayContact } = require('../../utils/helpers/razorpay');
-        const contactRes = await createRazorpayContact(partner);
-        if (contactRes?.id) {
-          contactId = contactRes.id;
-          await query(`UPDATE partner_profiles SET razorpay_contact_id = $1 WHERE id = $2`, [contactId, PartnerId]);
+    const registerForPayouts = async () => {
+      // Step 9: Create Razorpay Contact if not existing
+      if (!contactId && (account_number || upi_id)) {
+        try {
+          const { createRazorpayContact } = require('../../utils/helpers/razorpay');
+          const contactRes = await createRazorpayContact(partner);
+          if (contactRes?.id) {
+            contactId = contactRes.id;
+            await query(`UPDATE partner_profiles SET razorpay_contact_id = $1 WHERE id = $2`, [contactId, PartnerId]);
+          }
+        } catch (cErr) {
+          logger.warn('Failed to create Razorpay Contact:', cErr.message);
         }
-      } catch (cErr) {
-        logger.warn('Failed to create Razorpay Contact:', cErr.message);
       }
-    }
 
-    // Step 10: Create Fund Account
-    if (contactId && account_number && ifsc_code && account_holder_name) {
-      try {
-        const { createRazorpayFundAccount } = require('../../utils/helpers/razorpay');
-        const faRes = await createRazorpayFundAccount(contactId, {
-          account_holder_name,
-          ifsc_code,
-          account_number,
-          bank_name
-        });
-        if (faRes?.id) {
-          fundAccountId = faRes.id;
+      // Step 10: Create Fund Account
+      if (contactId && account_number && ifsc_code && account_holder_name) {
+        try {
+          const { createRazorpayFundAccount } = require('../../utils/helpers/razorpay');
+          const faRes = await createRazorpayFundAccount(contactId, {
+            account_holder_name,
+            ifsc_code,
+            account_number,
+            bank_name
+          });
+          if (faRes?.id) {
+            fundAccountId = faRes.id;
+          }
+        } catch (faErr) {
+          logger.warn('Failed to create Razorpay Fund Account:', faErr.message);
         }
-      } catch (faErr) {
-        logger.warn('Failed to create Razorpay Fund Account:', faErr.message);
       }
-    }
+    };
 
-    // Step 11: Ask the bank. The flag describes the bank account, so saving only a UPI ID leaves it alone.
-    const accountChanged = Boolean(account_number || ifsc_code || account_holder_name);
-    const check = account_number && ifsc_code && account_holder_name
+    // Step 11: Ask the bank before saving. An account it has already confirmed is not checked (and paid for) again.
+    // The flag describes the bank account, so saving only a UPI ID leaves it alone.
+    const alreadyVerified = isSameVerifiedAccount(existing, { account_number, ifsc_code, account_holder_name });
+    const accountChanged = Boolean(account_number || ifsc_code || account_holder_name) && !alreadyVerified;
+    const askBankFirst = canVerifyBank();
+    if (!askBankFirst) await registerForPayouts(); // Razorpay can only check an account that is registered with it
+    const check = accountChanged && account_number
       ? await checkBankAccount({ accountNumber: account_number, ifsc: ifsc_code, holder: account_holder_name, fundAccountId, partnerId: PartnerId })
       : { status: 'UNVERIFIED', validationId: null };
+    if (check.status === 'FAILED') return error(res, `${check.reason} Nothing was saved.`, 422);
+    if (askBankFirst) await registerForPayouts();
     const { status: verificationStatus, validationId } = check;
-    const isVerified = verificationStatus === 'VERIFIED';
+    const isVerified = alreadyVerified || verificationStatus === 'VERIFIED';
 
     const encryptedAccountNumber = account_number ? encrypt(account_number) : null;
-
-    // Check existing
-    const { rows: [existing] } = await query(`
-      SELECT id FROM partner_bank_details WHERE partner_id = $1 AND is_primary = true
-    `, [PartnerId]);
 
     if (existing) {
       await query(`
@@ -429,7 +447,7 @@ const saveBankDetails = async (req, res, next) => {
           account_holder_name = COALESCE($4, account_holder_name),
           upi_id = COALESCE($5, upi_id),
           razorpay_contact_id = COALESCE($6, razorpay_contact_id),
-          razorpay_fund_account_id = COALESCE($7, razorpay_fund_account_id),
+          razorpay_fund_account_id = CASE WHEN $12::boolean THEN $7 ELSE COALESCE($7, razorpay_fund_account_id) END,
           validation_id = COALESCE($8, validation_id),
           verification_status = CASE WHEN $12::boolean THEN $9 ELSE verification_status END,
           is_verified = CASE WHEN $12::boolean THEN $10::boolean ELSE is_verified END,
@@ -447,10 +465,9 @@ const saveBankDetails = async (req, res, next) => {
     return success(res, {
       razorpay_contact_id: contactId,
       razorpay_fund_account_id: fundAccountId,
-      ...(accountChanged ? { verification_status: verificationStatus, is_verified: isVerified } : {})
-    }, check.reason ? `Bank details saved, but not verified. ${check.reason}`
-      : isVerified ? 'Bank details saved and verified.'
-        : accountChanged ? 'Bank details saved. The account is not verified yet.' : 'Bank details saved.');
+      ...(accountChanged || alreadyVerified ? { verification_status: isVerified ? 'VERIFIED' : verificationStatus, is_verified: isVerified } : {})
+    }, isVerified ? 'Bank account verified and saved.'
+      : accountChanged ? 'Bank account saved, but the bank gave no answer. Please verify it again later.' : 'Bank details saved.');
   } catch (err) {
     next(err);
   }
@@ -1662,18 +1679,27 @@ const addSecondaryBankDetail = async (req, res, next) => {
 
     const { bank_name, account_number, ifsc_code, account_holder_name, upi_id } = req.body;
     if (!bank_name && !upi_id) return error(res, 'Bank Name or UPI ID is required');
+    if (account_number && (!ifsc_code || !String(account_holder_name || '').trim())) {
+      return error(res, 'Enter the IFSC code and the account holder name');
+    }
 
     // Check max 2 accounts
     const { rows: existing } = await query(`SELECT id FROM partner_bank_details WHERE partner_id = $1`, [partnerId]);
     if (existing.length >= 2) return error(res, 'Maximum 2 bank accounts allowed');
 
+    const check = account_number
+      ? await checkBankAccount({ accountNumber: account_number, ifsc: ifsc_code, holder: account_holder_name, partnerId })
+      : { status: 'UNVERIFIED' };
+    if (check.status === 'FAILED') return error(res, `${check.reason} Nothing was saved.`, 422);
+    const verified = check.status === 'VERIFIED';
+
     const encryptedAccount = account_number ? encrypt(account_number) : null;
 
     const { rows: [newBank] } = await query(`
-      INSERT INTO partner_bank_details (partner_id, bank_name, account_number, ifsc_code, account_holder_name, upi_id, is_primary)
-      VALUES ($1, $2, $3, $4, $5, $6, false)
+      INSERT INTO partner_bank_details (partner_id, bank_name, account_number, ifsc_code, account_holder_name, upi_id, verification_status, is_verified, is_primary)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, false)
       RETURNING id
-    `, [partnerId, bank_name, encryptedAccount, ifsc_code, account_holder_name, upi_id]);
+    `, [partnerId, bank_name, encryptedAccount, ifsc_code, account_holder_name, upi_id, check.status, verified]);
 
     // Log in bank_details_history
     const userId = req.user?.id || null;
@@ -1683,7 +1709,7 @@ const addSecondaryBankDetail = async (req, res, next) => {
     `, [partnerId, newBank.id, userId, JSON.stringify({ bank_name, ifsc_code, account_holder_name, upi_id })]);
     await logAction(req, 'ADD_SECONDARY_BANK_DETAILS', newBank.id, { partner_id: partnerId, bank_name, upi_id });
 
-    return success(res, { id: newBank.id }, 'Secondary bank account added successfully');
+    return success(res, { id: newBank.id, is_verified: verified }, verified ? 'Bank account verified and added.' : 'Bank account added. It is not verified yet.');
   } catch (err) {
     next(err);
   }

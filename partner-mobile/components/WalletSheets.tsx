@@ -4,6 +4,7 @@ import { useTheme } from '../contexts/ThemeContext';
 import { saveBankDetails, sendWithdrawalOtp, verifyWithdrawalOtp } from '../services/wallet.service';
 import { WITHDRAW_MAX, inr, maskAccount, tdsOf, withdrawError } from '../utils/wallet';
 import { Field, KitButton, Sheet } from './ScreenKit';
+import { BankPicker } from './BankPicker';
 
 const Line = ({ label, value, bold }: { label: string; value: string; bold?: boolean }) => {
   const { colors } = useTheme();
@@ -157,12 +158,13 @@ export function BankSheet({ visible, bank, onClose, onDone }: { visible: boolean
 
   const { colors } = useTheme();
   return (
-    <Sheet visible={visible} title={bank ? 'Edit Bank Account' : 'Add Bank Account'} onClose={() => { if (!busy) onClose(); }} footer={<KitButton title="Save Account" onPress={save} busy={busy} flex />}>
+    <Sheet visible={visible} title={bank ? 'Edit Bank Account' : 'Add Bank Account'} onClose={() => { if (!busy) onClose(); }} footer={<KitButton title="Verify & Save" onPress={save} busy={busy} flex />}>
       <Field label="Account holder name" value={form.account_holder_name} onChange={set('account_holder_name')} caps="words" error={errors.account_holder_name} />
-      <Field label="Bank name" value={form.bank_name} onChange={set('bank_name')} caps="words" error={errors.bank_name} />
+      <BankPicker label="Bank name" value={form.bank_name} onChange={set('bank_name')} error={errors.bank_name} />
       <Field label="Account number" value={form.account_number} onChange={set('account_number')} keyboard="number-pad" maxLength={18} error={errors.account_number} />
       <Field label="IFSC code" value={form.ifsc_code} onChange={set('ifsc_code')} caps="characters" maxLength={11} error={errors.ifsc_code} />
       <Field label="UPI ID (optional)" value={form.upi_id} onChange={set('upi_id')} caps="none" keyboard="email-address" error={errors.upi_id} />
+      <Text style={{ fontSize: 12.5, color: colors.textMid, marginBottom: 8 }}>The name must match the name on the bank account.</Text>
       {!!errors.all && <Text style={{ fontSize: 13, color: colors.error, marginBottom: 8 }}>{errors.all}</Text>}
     </Sheet>
   );

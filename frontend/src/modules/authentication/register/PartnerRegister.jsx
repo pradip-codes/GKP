@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Icons } from "../../../components/Icon/PartnerIcons";
 import FloatingField from "../../../components/FloatingField/FloatingField";
 import { useTheme, makeS } from "../../../contexts/ThemeContext";
+import BankSelect from "../../../components/common/BankSelect";
 import { useMsg91OTP } from "../../../hooks/useMsg91OTP";
 import { registerPartner, lookupUser, sendRegistrationOtp, verifyRegistrationOtp, checkPreverifiedEmail } from "../../../services/auth.api.js";
 import AadhaarVerify from '../../../components/AadhaarVerify';
@@ -62,19 +63,6 @@ const BACKEND_TO_FRONTEND_FIELD = {
   aadhaar: 'aadhaar',
   aadhaar_number: 'aadhaar',
 };
-
-const INDIA_BANKS = [
-  'State Bank of India', 'Punjab National Bank', 'HDFC Bank', 'ICICI Bank', 'Axis Bank', 'Kotak Mahindra Bank',
-  'Bank of Baroda', 'Canara Bank', 'Union Bank of India', 'IDBI Bank', 'Indian Bank', 'Indian Overseas Bank',
-  'Yes Bank', 'IDFC First Bank', 'IndusInd Bank', 'Federal Bank', 'Central Bank of India', 'UCO Bank',
-  'Bank of India', 'Punjab & Sind Bank', 'AU Small Finance Bank', 'Bandhan Bank', 'RBL Bank', 'Karur Vysya Bank',
-  'Karnataka Bank', 'South Indian Bank', 'Tamilnad Mercantile Bank', 'City Union Bank', 'Jammu & Kashmir Bank',
-  'DCB Bank', 'Yes Bank', 'PNB Housing Finance', 'Axis Small Finance Bank', 'Suryoday Small Finance Bank',
-  'Equitas Small Finance Bank', 'Fincare Small Finance Bank', 'Ujjivan Small Finance Bank', 'IDFC First Bank',
-  'IIFL Finance', 'Nainital Bank', 'J&K Bank', 'Lakshmi Vilas Bank', 'Punjab National Bank (PNB)',
-  'Bank of Maharashtra', 'Syndicate Bank', 'Andhra Bank', 'Oriental Bank of Commerce', 'Vijaya Bank',
-  'Yes Bank', 'West Bengal State Co-operative Bank', 'North East Small Finance Bank', 'Small Industries Development Bank of India'
-].sort();
 
 const LANGUAGES = [
   { code: 'en', flag: '🇬🇧', label: 'English' },
@@ -1708,10 +1696,7 @@ export default function PartnerRegister() {
                 <div className="form-grid-layout">
                   {/* Bank Name */}
                   <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
-                    <FloatingField label={t("onboarding.bankName", "Bank Name")} bg={C.card} list="onboarding-bank-list" {...inputProps("bankName")} placeholder={t("onboarding.bankNamePlaceholder", "Search and select your bank")} style={{ ...S.input, background: "transparent", paddingVertical: "10px" }} />
-                    <datalist id="onboarding-bank-list">
-                      {INDIA_BANKS.map(bank => <option key={bank} value={bank} />)}
-                    </datalist>
+                    <BankSelect as={FloatingField} label={t("onboarding.bankName", "Bank Name")} bg={C.card} value={form.bankName} onChange={bank => set("bankName")({ target: { value: bank } })} placeholder={t("onboarding.bankNamePlaceholder", "Search and select your bank")} style={{ ...S.input, background: "transparent", paddingVertical: "10px" }} />
                     {fieldErrors.bankName && (
                       <div style={{ color: C.red || '#ef4444', fontSize: '11px', marginTop: '2px', fontWeight: 600 }}>
                         {fieldErrors.bankName}

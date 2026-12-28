@@ -118,6 +118,7 @@ export const SUPER_ADMIN_NAV_SECTIONS: { title: string; titleKey: string; items:
     items: [
       { label: 'Wallet & Settlements', k: 'drawer.walletSettlements', icon: 'wallet', route: '/(app)/super-admin/wallet' },
       { label: 'Recharges', k: 'drawer.recharges', icon: 'phone-portrait', route: '/(app)/super-admin/recharges' },
+      { label: 'Recharge & Travel Desk', k: 'drawer.serviceDesk', icon: 'airplane', route: '/(app)/admin-service-desk' },
       { label: 'Employee Incentives', k: 'drawer.employeeIncentives', icon: 'gift', route: '/(app)/super-admin/incentives' },
       { label: 'Partner Commissions', k: 'drawer.partnerCommissions', icon: 'cash', route: '/(app)/super-admin/commissions' },
       { label: 'Commission Rules', k: 'drawer.commissionRules', icon: 'options', route: '/(app)/commission-rules' },

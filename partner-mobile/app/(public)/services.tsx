@@ -68,7 +68,7 @@ const services = [
 ];
 
 // Services that the Recharge & Bills screen can pay
-const PAYABLE: Record<string, string> = { 'mobile-recharge': 'prepaid', electricity: 'electricity', dth: 'dth' };
+const PAYABLE: Record<string, string> = { 'mobile-recharge': 'prepaid', electricity: 'electricity', dth: 'dth', fastag: 'fastag', 'loan-repayment': 'loan' };
 
 export default function ServicesScreen() {
   const { colors, isDark } = useTheme();

@@ -13,7 +13,7 @@ router.use('/admin', denyAdministrativeOperator);
 // Bank Details: All (Sub-routes declared first to eliminate path conflicts)
 router.get('/bank-details/all', requireApprovedPartnerOrAdmin, walletCtrl.getAllBankDetails);
 router.get('/bank-details/history', requireApprovedPartnerOrAdmin, walletCtrl.getBankEditHistory);
-router.post('/bank-details/secondary', requireApprovedPartner, validateBankDetails, walletCtrl.addSecondaryBankDetail);
+router.post('/bank-details/secondary', verificationLimiter, requireApprovedPartner, validateBankDetails, walletCtrl.addSecondaryBankDetail);
 router.post('/bank-details/primary', requireApprovedPartner, walletCtrl.setPrimaryBank);
 router.post('/bank-details/verify/penny-drop', verificationLimiter, requireApprovedPartner, walletCtrl.verifyBankPennyDrop);
 router.post('/bank-details/verify/upi', requireApprovedPartner, walletCtrl.verifyBankUPI);

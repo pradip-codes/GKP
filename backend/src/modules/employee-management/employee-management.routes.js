@@ -2412,6 +2412,56 @@ router.get('/incentives/employee/:employeeId/breakdown', async (req, res, next) 
   }
 });
 
+// ── GET /api/v1/employees/incentives/at-target?month=YYYY-MM — how many employees reached a bank target ──
+// It works out the month of every employee, which takes long: kept 10 minutes, and asked once at a time.
+const AT_TARGET_MS = 10 * 60 * 1000;
+const AT_TARGET_PARALLEL = 4;
+const atTargetCache = new Map(); // month -> { at, value: Promise }
+
+const countEmployeesAtTarget = async (month) => {
+  const { getMonthlyIncentiveReportData } = require('../employee/employee.routes');
+  const [year, monthNo] = month.split('-').map(Number);
+  // Only employees with a bank assignment or a bonus rule can have a target
+  const { rows } = await query(`
+    SELECT DISTINCT e.id
+    FROM employees e
+    WHERE e.id IN (SELECT employee_id FROM employee_bank_assignments)
+       OR e.id IN (SELECT employee_id FROM employee_bonus_rules)
+       OR (
+         EXISTS (SELECT 1 FROM bank_incentive_rules WHERE status = 'ACTIVE')
+         AND e.id IN (SELECT employee_id FROM employee_incentive_transactions)
+       )
+  `);
+  let count = 0;
+  const work = async () => {
+    for (let row = rows.pop(); row; row = rows.pop()) {
+      const report = await getMonthlyIncentiveReportData(row.id, year, monthNo).catch((err) => {
+        logger.warn(`[INCENTIVE AT TARGET] ${row.id}: ${err.message}`);
+        return null;
+      });
+      if ((report?.bank_breakdown || []).some((bank) => bank.is_department && bank.target_count > 0 && bank.target_achieved)) count++;
+    }
+  };
+  await Promise.all(Array.from({ length: AT_TARGET_PARALLEL }, work));
+  return count;
+};
+
+router.get('/incentives/at-target', async (req, res, next) => {
+  try {
+    const month = String(req.query.month || '');
+    if (!/^20\d{2}-(0[1-9]|1[0-2])$/.test(month)) return res.status(400).json({ success: false, message: 'month is required (YYYY-MM)' });
+    let saved = atTargetCache.get(month);
+    if (!saved || Date.now() - saved.at > AT_TARGET_MS) {
+      saved = { at: Date.now(), value: countEmployeesAtTarget(month) };
+      atTargetCache.set(month, saved);
+      saved.value.catch(() => atTargetCache.delete(month)); // a failure is not kept
+    }
+    res.json({ success: true, data: { month, employees_at_target: await saved.value } });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // ── GET /api/v1/employees/incentives/overview — Super Admin Employee Incentives Dashboard Data ──
 router.get('/incentives/overview', async (req, res, next) => {
   try {
@@ -2536,46 +2586,6 @@ router.get('/incentives/overview', async (req, res, next) => {
       ${whereClause}
     `;
 
-    const kpiRes = await query(kpiQuery, params);
-    const kpi = kpiRes.rows[0] || {};
-    const totalEarned = parseFloat(kpi.total_earned || 0);
-    const employeesEarned = parseInt(kpi.employees_earned || 0);
-    kpi.avg_incentive_per_employee = employeesEarned > 0 ? Math.round(totalEarned / employeesEarned) : 0;
-
-    // Employees At Target: distinct employees who achieved at least one department-bank target
-    // for the selected month. Only employees with bank assignments or bonus rules can be
-    // department-bank eligible, so restrict the scan to them.
-    try {
-      const { getMonthlyIncentiveReportData } = require('../employee/employee.routes');
-      const targetDate = String(endDate || startDate || new Date().toISOString().slice(0, 10));
-      const targetYear = parseInt(targetDate.slice(0, 4), 10);
-      const targetMonth = parseInt(targetDate.slice(5, 7), 10);
-
-      const { rows: targetEmployees } = await query(`
-        SELECT DISTINCT e.id
-        FROM employees e
-        WHERE e.id IN (SELECT employee_id FROM employee_bank_assignments)
-           OR e.id IN (SELECT employee_id FROM employee_bonus_rules)
-           OR (
-             EXISTS (SELECT 1 FROM bank_incentive_rules WHERE status = 'ACTIVE')
-             AND e.id IN (SELECT employee_id FROM employee_incentive_transactions)
-           )
-      `).catch(() => ({ rows: [] }));
-
-      let employeesAtTarget = 0;
-      for (const emp of targetEmployees) {
-        const report = await getMonthlyIncentiveReportData(emp.id, targetYear, targetMonth).catch(() => null);
-        const achieved = (report?.bank_breakdown || []).some(
-          bank => bank.is_department && bank.target_count > 0 && bank.target_achieved
-        );
-        if (achieved) employeesAtTarget++;
-      }
-      kpi.employees_at_target = employeesAtTarget;
-    } catch (targetErr) {
-      logger.warn('[INCENTIVE OVERVIEW] employees_at_target calculation failed:', targetErr.message);
-      kpi.employees_at_target = 0;
-    }
-
     // 2. Incentive Trend Overview (Grouped by Daily / Weekly / Monthly)
     const freq = (trend_freq || trendFreq || 'daily').toLowerCase();
     let dateGroupExpr = "TO_CHAR(it.created_at, 'YYYY-MM-DD')";
@@ -2608,7 +2618,6 @@ router.get('/incentives/overview', async (req, res, next) => {
       ORDER BY date ASC
       LIMIT 30
     `;
-    const trendRes = await query(trendQuery, params);
 
     // 3. Incentives by Role Breakdown
     const roleQuery = `
@@ -2632,7 +2641,6 @@ router.get('/incentives/overview', async (req, res, next) => {
       GROUP BY COALESCE(e.designation, h.hierarchy_level, 'Telecaller')
       ORDER BY earned DESC
     `;
-    const roleRes = await query(roleQuery, params);
 
     // 4. Incentives by Status Breakdown
     const statusQuery = `
@@ -2649,7 +2657,6 @@ router.get('/incentives/overview', async (req, res, next) => {
       GROUP BY UPPER(it.status::text)
       ORDER BY amount DESC
     `;
-    const statusRes = await query(statusQuery, params);
 
     // 5. Top Earning Employees Leaderboard
     const topEmployeesQuery = `
@@ -2678,7 +2685,6 @@ router.get('/incentives/overview', async (req, res, next) => {
       ORDER BY paid DESC, released_count DESC, earned DESC
       LIMIT 10
     `;
-    const topEmployeesRes = await query(topEmployeesQuery, params);
 
     // 5b. Complete employee-wise incentive summary (independent of the top-10 leaderboard)
     const employeeCountQuery = `
@@ -2690,8 +2696,6 @@ router.get('/incentives/overview', async (req, res, next) => {
       LEFT JOIN applications a ON a.id = it.application_id
       ${whereClause}
     `;
-    const employeeCountRes = await query(employeeCountQuery, params);
-    const employeeTotal = Number(employeeCountRes.rows[0]?.total || 0);
 
     const employeeSummaryQuery = `
       SELECT
@@ -2733,10 +2737,6 @@ router.get('/incentives/overview', async (req, res, next) => {
       ORDER BY earned DESC, e.full_name ASC
       LIMIT $${params.length + 1} OFFSET $${params.length + 2}
     `;
-    const employeeSummaryRes = await query(
-      employeeSummaryQuery,
-      [...params, employeeLimit, employeeOffset]
-    );
 
     // 6. Incentives by Product
     const productQuery = `
@@ -2765,7 +2765,6 @@ router.get('/incentives/overview', async (req, res, next) => {
       ORDER BY earned DESC
       LIMIT 15
     `;
-    const productRes = await query(productQuery, params);
 
     // 7. Recent Incentive Payouts (Only RELEASE status)
     const payoutsWhereConditions = [...whereConditions, "UPPER(it.status::text) IN ('RELEASE', 'RELEASED', 'PAID', 'COMPLETED')"];
@@ -2790,7 +2789,6 @@ router.get('/incentives/overview', async (req, res, next) => {
       ORDER BY COALESCE(it.paid_at, it.updated_at) DESC
       LIMIT 10
     `;
-    const payoutsRes = await query(payoutsQuery, params);
 
     // 8. Hierarchy Tree View (Branch Head -> Senior Manager -> Manager -> TL -> TC) - Uses overview dashboard filters
     const hierarchyQuery = `
@@ -2830,7 +2828,78 @@ router.get('/incentives/overview', async (req, res, next) => {
       GROUP BY bh.id, bh.full_name, bh.employee_id, sm.id, sm.full_name, sm.employee_id, m.id, m.full_name, m.employee_id, tl.id, tl.full_name, tl.employee_id, e.id, e.full_name, e.employee_id, e.designation, h.hierarchy_level
       ORDER BY bh.full_name ASC NULLS LAST, sm.full_name ASC NULLS LAST, m.full_name ASC NULLS LAST, tl.full_name ASC NULLS LAST, e.full_name ASC
     `;
-    const hierarchyRes = await query(hierarchyQuery, params);
+
+    // 9. Paginated Main Incentive Details Table Query
+    const pNum = Math.max(1, parseInt(page));
+    const pLimit = Math.max(1, parseInt(limit));
+    const offset = (pNum - 1) * pLimit;
+
+    const mainTableParams = [...params, pLimit, offset];
+    const mainTableQuery = `
+      SELECT 
+        it.id as incentive_id,
+        it.employee_id,
+        e.full_name as employee_name,
+        e.employee_id as emp_code,
+        COALESCE(e.designation, h.hierarchy_level, 'Telecaller') as role,
+        p.id as product_id,
+        p.name as product_name,
+        COALESCE(p.category::text, p.slug, 'credit_card') as category_slug,
+        b.name as bank_name,
+        a.id as application_id,
+        a.app_number,
+        a.status as application_status,
+        a.app_file_generated,
+        a.created_at as approval_date,
+        COALESCE(a.customer_name, it.customer_name, 'Customer') as customer_name,
+        COALESCE(c.mobile, a.customer_mobile) as customer_mobile,
+        COALESCE(a.process_type, 'lead punching') as process_type,
+        it.transaction_type,
+        it.amount as incentive_earned,
+        CASE WHEN UPPER(it.status::text) IN ('RELEASE', 'RELEASED', 'PAID', 'COMPLETED') THEN it.amount ELSE 0 END as incentive_paid,
+        CASE WHEN UPPER(it.status::text) = 'PENDING' THEN it.amount ELSE 0 END as pending_amount,
+        CASE WHEN UPPER(it.status::text) IN ('HOLD', 'ON_HOLD', 'HELD') THEN it.amount ELSE 0 END as hold_amount,
+        it.status,
+        it.hold_until,
+        it.hold_reason,
+        it.payment_method,
+        it.payment_reference,
+        it.paid_at,
+        it.released_at,
+        it.wallet_ledger_id::text as wallet_transaction_id,
+        it.created_at,
+        it.updated_at,
+        mgr.full_name as manager_name,
+        tl.full_name as team_leader_name
+      FROM employee_incentive_transactions it
+      JOIN employees e ON e.id = it.employee_id
+      LEFT JOIN employee_hierarchy h ON h.employee_id = e.id AND h.is_active = true
+      LEFT JOIN employees mgr ON mgr.id = h.manager_id
+      LEFT JOIN employees tl ON tl.id = h.team_leader_id
+      LEFT JOIN products p ON p.id = it.product_id
+      LEFT JOIN banks b ON b.id = COALESCE(p.bank_id, (to_jsonb(it)->>'bank_id')::uuid) -- team incentives have no product
+      LEFT JOIN applications a ON a.id = it.application_id
+      LEFT JOIN customers c ON c.id = a.customer_id
+      ${whereClause}
+      ORDER BY it.created_at DESC
+      LIMIT $${mainTableParams.length - 1} OFFSET $${mainTableParams.length}
+    `;
+
+    // The wallet pages ask for the totals and the table only. Two groups, so one page does not take many connections.
+    const tableOnly = req.query.sections === 'table';
+    const extra = (sql, values = params) => (tableOnly ? { rows: [] } : query(sql, values));
+    const [kpiRes, tableRes, trendRes, roleRes, statusRes, topEmployeesRes] = await Promise.all([
+      query(kpiQuery, params), query(mainTableQuery, mainTableParams), extra(trendQuery), extra(roleQuery), extra(statusQuery), extra(topEmployeesQuery)
+    ]);
+    const [employeeCountRes, employeeSummaryRes, productRes, payoutsRes, hierarchyRes] = await Promise.all([
+      extra(employeeCountQuery), extra(employeeSummaryQuery, [...params, employeeLimit, employeeOffset]), extra(productQuery), extra(payoutsQuery), extra(hierarchyQuery)
+    ]);
+    const employeeTotal = Number(employeeCountRes.rows[0]?.total || 0);
+    const kpi = kpiRes.rows[0] || {};
+    const totalEarned = parseFloat(kpi.total_earned || 0);
+    const employeesEarned = parseInt(kpi.employees_earned || 0);
+    kpi.avg_incentive_per_employee = employeesEarned > 0 ? Math.round(totalEarned / employeesEarned) : 0;
+    const totalRecords = parseInt(kpi.total_transactions || 0);
 
     // Group hierarchy into structured 5-level tree without duplicate employees or duplicate totals
     const hierarchyTree = [];
@@ -2942,75 +3011,6 @@ router.get('/incentives/overview', async (req, res, next) => {
         });
       });
     });
-
-    // 9. Paginated Main Incentive Details Table Query
-    const pNum = Math.max(1, parseInt(page));
-    const pLimit = Math.max(1, parseInt(limit));
-    const offset = (pNum - 1) * pLimit;
-
-    const countQuery = `
-      SELECT COUNT(it.id) as total
-      FROM employee_incentive_transactions it
-      LEFT JOIN employees e ON e.id = it.employee_id
-      LEFT JOIN employee_hierarchy h ON h.employee_id = e.id AND h.is_active = true
-      LEFT JOIN products p ON p.id = it.product_id
-      LEFT JOIN applications a ON a.id = it.application_id
-      ${whereClause}
-    `;
-    const countRes = await query(countQuery, params);
-    const totalRecords = parseInt(countRes.rows[0]?.total || 0);
-
-    const mainTableParams = [...params, pLimit, offset];
-    const mainTableQuery = `
-      SELECT 
-        it.id as incentive_id,
-        it.employee_id,
-        e.full_name as employee_name,
-        e.employee_id as emp_code,
-        COALESCE(e.designation, h.hierarchy_level, 'Telecaller') as role,
-        p.id as product_id,
-        p.name as product_name,
-        COALESCE(p.category::text, p.slug, 'credit_card') as category_slug,
-        b.name as bank_name,
-        a.id as application_id,
-        a.app_number,
-        a.status as application_status,
-        a.app_file_generated,
-        a.created_at as approval_date,
-        COALESCE(a.customer_name, it.customer_name, 'Customer') as customer_name,
-        COALESCE(c.mobile, a.customer_mobile) as customer_mobile,
-        COALESCE(a.process_type, 'lead punching') as process_type,
-        it.transaction_type,
-        it.amount as incentive_earned,
-        CASE WHEN UPPER(it.status::text) IN ('RELEASE', 'RELEASED', 'PAID', 'COMPLETED') THEN it.amount ELSE 0 END as incentive_paid,
-        CASE WHEN UPPER(it.status::text) = 'PENDING' THEN it.amount ELSE 0 END as pending_amount,
-        CASE WHEN UPPER(it.status::text) IN ('HOLD', 'ON_HOLD', 'HELD') THEN it.amount ELSE 0 END as hold_amount,
-        it.status,
-        it.hold_until,
-        it.hold_reason,
-        it.payment_method,
-        it.payment_reference,
-        it.paid_at,
-        it.released_at,
-        it.wallet_ledger_id::text as wallet_transaction_id,
-        it.created_at,
-        it.updated_at,
-        mgr.full_name as manager_name,
-        tl.full_name as team_leader_name
-      FROM employee_incentive_transactions it
-      JOIN employees e ON e.id = it.employee_id
-      LEFT JOIN employee_hierarchy h ON h.employee_id = e.id AND h.is_active = true
-      LEFT JOIN employees mgr ON mgr.id = h.manager_id
-      LEFT JOIN employees tl ON tl.id = h.team_leader_id
-      LEFT JOIN products p ON p.id = it.product_id
-      LEFT JOIN banks b ON b.id = COALESCE(p.bank_id, (to_jsonb(it)->>'bank_id')::uuid) -- team incentives have no product
-      LEFT JOIN applications a ON a.id = it.application_id
-      LEFT JOIN customers c ON c.id = a.customer_id
-      ${whereClause}
-      ORDER BY it.created_at DESC
-      LIMIT $${mainTableParams.length - 1} OFFSET $${mainTableParams.length}
-    `;
-    const tableRes = await query(mainTableQuery, mainTableParams);
 
     res.json({
       success: true,

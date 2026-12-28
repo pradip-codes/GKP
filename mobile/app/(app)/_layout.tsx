@@ -98,6 +98,7 @@ export default function AppLayout() {
     
     let isMounted = true;
     let socketInstance: any = null;
+    const stopListening = notificationService.onUnreadCount(setNotificationUnread);
 
     const fetchUnread = async () => {
       const count = await getUnreadCount();
@@ -105,10 +106,7 @@ export default function AppLayout() {
         setUnreadCount(count);
       }
       try {
-        const notif = await notificationService.fetchUnreadCount();
-        if (isMounted) {
-          setNotificationUnread(notif.unread_count || 0);
-        }
+        await notificationService.fetchUnreadCount();
       } catch (_) {}
     };
 
@@ -155,6 +153,7 @@ export default function AppLayout() {
 
     return () => {
       isMounted = false;
+      stopListening();
       if (cleanupFn) cleanupFn();
     };
   }, [isAuthenticated]);
@@ -288,7 +287,7 @@ export default function AppLayout() {
           return roleHome;
         }
       } else if (role === 'ADMIN') {
-        if (isOpHead && ['/admin-withdrawals', '/admin-designation-rules'].some((p) => pathname.startsWith(p))) {
+        if (isOpHead && ['/admin-withdrawals', '/admin-service-desk', '/admin-designation-rules'].some((p) => pathname.startsWith(p))) {
           return roleHome;
         }
       } else if (role === 'HR') {
@@ -466,6 +465,8 @@ export default function AppLayout() {
     { id: 'smart-emi', label: 'Smart EMI on Credit Card', icon: 'phone-portrait', route: '/(app)/employee-smart-emi', match: '/employee-smart-emi' },
     { id: 'loans', label: 'Loans', icon: 'business', route: '/(app)/employee-loans', match: '/employee-loans' },
     { id: 'insurance', label: 'Insurance', icon: 'shield', route: '/(app)/employee-insurance', match: '/employee-insurance' },
+    { id: 'recharge', label: 'Recharge & Bills', icon: 'flash', route: '/(app)/recharge', match: '/recharge' },
+    { id: 'travel', label: 'Travel & Transit', icon: 'airplane', route: '/(app)/travel', match: '/travel' },
     { id: 'applications', label: 'My Applications', icon: 'albums', route: '/(app)/applications', match: '/applications' },
     { id: 'sales-report', label: 'Daily Sales Report', icon: 'document-text', route: '/(app)/employee-sales-report', match: '/employee-sales-report' },
     { id: 'messenger', label: 'Messenger', icon: 'chatbubble', route: '/(app)/messenger', match: '/messenger' },
@@ -498,7 +499,7 @@ export default function AppLayout() {
       {/* Employee navbar — shown on every employee panel page */}
       {showEmployeeNav && (
         <View style={{ paddingHorizontal: 16, paddingTop: 8, backgroundColor: colors.bg }}>
-          <EmployeeTopBar onMenuPress={() => setEmployeeMenuOpen(true)} unreadCount={unreadCount} isManager={isManagerOrTL} />
+          <EmployeeTopBar onMenuPress={() => setEmployeeMenuOpen(true)} unreadCount={notificationUnread} isManager={isManagerOrTL} />
           {isCheckpointLocked && (
             <TouchableOpacity
               onPress={() => router.navigate('/(app)/employee-tasks' as any)}
@@ -628,6 +629,9 @@ export default function AppLayout() {
       <Tabs.Screen name="whatsapp" />
       <Tabs.Screen name="reports" />
       <Tabs.Screen name="travel-utilities" />
+      <Tabs.Screen name="travel" />
+      <Tabs.Screen name="recharge" />
+      <Tabs.Screen name="admin-service-desk" />
       <Tabs.Screen name="marketing" />
       <Tabs.Screen name="training" />
       <Tabs.Screen name="vault" />

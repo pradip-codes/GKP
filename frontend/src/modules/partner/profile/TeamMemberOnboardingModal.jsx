@@ -9,19 +9,10 @@ import { useAuthStore } from '../../../app/store/authStore';
 import { useTheme, makeS } from '../../../contexts/ThemeContext';
 import { getMe } from '../../../services/auth.api';
 import { useMsg91OTP } from '../../../hooks/useMsg91OTP';
+import BankSelect from '../../../components/common/BankSelect';
 
 const DRAFT_KEY = 'team_member_onboarding_draft_v1';
 
-const INDIA_BANKS = [
-  'State Bank of India', 'HDFC Bank', 'ICICI Bank', 'Axis Bank', 'Kotak Mahindra Bank',
-  'Punjab National Bank', 'Bank of Baroda', 'Canara Bank', 'Union Bank of India', 'IDBI Bank',
-  'Indian Bank', 'Indian Overseas Bank', 'Yes Bank', 'IDFC First Bank', 'IndusInd Bank',
-  'Federal Bank', 'Central Bank of India', 'UCO Bank', 'Bank of India', 'Punjab & Sind Bank',
-  'AU Small Finance Bank', 'Bandhan Bank', 'RBL Bank', 'Karur Vysya Bank', 'Karnataka Bank',
-  'South Indian Bank', 'Tamilnad Mercantile Bank', 'City Union Bank', 'Jammu & Kashmir Bank',
-  'DCB Bank', 'Equitas Small Finance Bank', 'Suryoday Small Finance Bank', 'Ujjivan Small Finance Bank',
-  'Bank of Maharashtra', 'Paytm Payments Bank', 'Airtel Payments Bank', 'J&K Bank', 'Fincare Small Finance Bank'
-].sort();
 
 export default function TeamMemberOnboardingModal({ isOpen, onClose }) {
   const { C, isDark } = useTheme();
@@ -773,19 +764,7 @@ export default function TeamMemberOnboardingModal({ isOpen, onClose }) {
                   </div>
                   <div>
                     <label style={{ fontSize: '12px', fontWeight: 700, color: C.textMid }}>Bank Name</label>
-                    <input
-                      type="text"
-                      list="onboarding-banks-list"
-                      value={form.bank_name}
-                      onChange={e => handleInputChange('bank_name', e.target.value)}
-                      style={{ ...S.input, padding: '10px 12px', borderRadius: '10px' }}
-                      placeholder="Select or type Bank Name (e.g. HDFC Bank, SBI)"
-                    />
-                    <datalist id="onboarding-banks-list">
-                      {INDIA_BANKS.map((b, idx) => (
-                        <option key={idx} value={b} />
-                      ))}
-                    </datalist>
+                    <BankSelect value={form.bank_name} onChange={bank => handleInputChange('bank_name', bank)} style={{ ...S.input, padding: '10px 12px', borderRadius: '10px' }} />
                   </div>
                   <div>
                     <label style={{ fontSize: '12px', fontWeight: 700, color: C.textMid }}>IFSC Code</label>

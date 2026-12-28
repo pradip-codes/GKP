@@ -8,10 +8,11 @@ const audit = [];
 const updates = [];
 let role = 'SUPER_ADMIN';
 let holder = 'Wasim Reja';
+let savedVerified = true;
 stub('../config/database', {
   query: async (sql, params) => {
     if (/FROM partner_profiles/.test(sql)) return { rows: [{ id: 'p1', kyc_status: 'approved', razorpay_contact_id: 'cont_1' }] };
-    if (/^\s*SELECT/.test(sql)) return { rows: [{ id: 'b1', account_number: '123456789012', ifsc_code: 'INDB0000001', bank_name: 'X', account_holder_name: holder, is_verified: true }] };
+    if (/^\s*SELECT/.test(sql)) return { rows: [{ id: 'b1', account_number: '123456789012', ifsc_code: 'INDB0000001', bank_name: 'X', account_holder_name: holder, is_verified: savedVerified }] };
     updates.push({ sql, params });
     return { rows: [] };
   },
@@ -77,6 +78,8 @@ const provider = http.createServer((req, res) => {
   assert.deepEqual((await post('pan', pan)).data.verified, false);
   reply = { error: 1, msg: 'Invalid PAN' };
   assert.equal((await post('pan', pan)).data.message, 'Invalid PAN');
+  reply = { http: 403, error: 1, msg: 'IP 203.0.113.9 not allowed for 123456789012' };
+  assert.equal((await post('pan', pan)).status, 502); // the provider refused us, not the person
   reply = { error: 1, msg: 'Insufficient balance' };
   assert.equal((await post('pan', pan)).status, 502); // our problem, not a failed check
   reply = { http: 500, error: 0, status: 1 };
@@ -164,10 +167,23 @@ const provider = http.createServer((req, res) => {
     assert.equal(updates[0].params[8], status);
     assert.equal(updates[0].params[9], status === 'VERIFIED');
   };
+  const refused = async (body) => {
+    out = await run(saveBankDetails, body);
+    assert.equal(out.code, 422);
+    assert.equal(updates.length, 0, 'a refused account is not saved');
+  };
+  const before = received.length;
+  out = await run(saveBankDetails, { ...account, account_holder_name: 'wasim reja ' });
+  assert.ok(out.data.is_verified && updates[0].params[11] === false, 'a confirmed account stays verified');
+  assert.equal(received.length, before, 'and is not paid for again');
   reply = bank('WASIM REJA');
+  await saved({ ...account, account_number: '999999999999' }, 'VERIFIED');
+  assert.equal(received.length, before + 1, 'a changed number is checked');
+  savedVerified = false;
   await saved(account, 'VERIFIED');
+  assert.equal((await run(saveBankDetails, { ...account, ifsc_code: undefined })).success, false);
   reply = bank('SOMEONE ELSE');
-  await saved(account, 'FAILED');
+  await refused(account);
   assert.ok(/does not match/.test(out.message) && !out.message.includes('SOMEONE'));
   reply = { http: 500 };
   await saved(account, 'UNVERIFIED');
@@ -178,7 +194,7 @@ const provider = http.createServer((req, res) => {
   validation = razorpay('fav_1', 'completed', 'active');
   await saved(account, 'VERIFIED');
   validation = razorpay('fav_1', 'completed', 'invalid');
-  await saved(account, 'FAILED');
+  await refused(account);
   for (const unclear of [razorpay('fav_1', 'created'), razorpay('fav_sim_1', 'completed', 'active'), null]) {
     validation = unclear;
     await saved(account, 'UNVERIFIED');

@@ -567,6 +567,14 @@ const startServer = async () => {
       logger.error(`Recharge auto migration failed: ${rechargeErr.message}`);
     }
 
+    // Always ensure the travel and assisted payment requests table exists on boot
+    try {
+      const { migrateServiceRequests } = require('./database/migrations/migrate_service_requests.js');
+      await migrateServiceRequests();
+    } catch (requestErr) {
+      logger.error(`Service requests auto migration failed: ${requestErr.message}`);
+    }
+
     // Always ensure the table for PAN and bank check results exists on boot
     try {
       const { migrateIdentityChecks } = require('./database/migrations/migrate_identity_checks.js');

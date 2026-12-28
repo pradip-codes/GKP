@@ -23,7 +23,7 @@ const paging = ({ page, limit }) => ({
 });
 
 const requireWalletOwner = (req, res, next) => {
-  if (!req.partner?.id) return error(res, 'Partner profile required', 403);
+  if (!req.partner?.id) return error(res, 'Your wallet opens when your first incentive or commission is released. You can use this service then.', 403);
   next();
 };
 

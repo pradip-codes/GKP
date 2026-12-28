@@ -267,6 +267,7 @@ const SuperAdminLayout = () => {
       title: "FINANCE",
       items: [
         { path: '/super-admin/wallet', label: 'Wallet & Settlements', icon: <Icons.wallet size={16} /> },
+        { path: '/super-admin/service-desk', label: 'Recharge & Travel Desk', icon: <Icons.trending size={16} /> },
         { path: '/super-admin/incentives', label: 'Employee Incentives', icon: <FaCoins size={16} /> },
         { path: '/super-admin/commissions', label: 'Partner Commissions', icon: <Icons.gift size={16} /> }
       ]

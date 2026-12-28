@@ -1,9 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
-import { MdSmartphone, MdTv, MdSubscriptions, MdRefresh, MdReceiptLong, MdFlashOn } from 'react-icons/md';
+import { MdSmartphone, MdTv, MdSubscriptions, MdRefresh, MdReceiptLong, MdFlashOn, MdDirectionsCar, MdAccountBalance } from 'react-icons/md';
 import { useTheme, makeS } from '../../../contexts/ThemeContext';
 import { rechargeService } from '../../../services/recharge.api';
+import { serviceRequests } from '../../../services/serviceRequests.api';
+import { AssistedForm, MyRequests } from '../../services/AssistedService';
 
 const SERVICES = [
   { id: 'prepaid', label: 'Prepaid', icon: MdSmartphone, numberLabel: 'Mobile number', circle: true },
@@ -11,6 +13,8 @@ const SERVICES = [
   { id: 'dth', label: 'DTH', icon: MdTv, numberLabel: 'Customer ID / smart card number' },
   { id: 'electricity', label: 'Electricity', icon: MdFlashOn, numberLabel: 'Consumer number', email: true, bill: true },
   { id: 'ott', label: 'OTT', icon: MdSubscriptions, numberLabel: 'Mobile number', email: true },
+  { id: 'fastag', label: 'FASTag', icon: MdDirectionsCar },
+  { id: 'loan', label: 'Loan Repay', icon: MdAccountBalance },
 ];
 const EMPTY = { number: '', operator: '', circle: '', email: '', amount: '', planId: '' };
 const inr = (n) => `₹${Number(n).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
@@ -23,6 +27,8 @@ export default function RechargePage() {
   const statusColor = { SUCCESS: C.green, PENDING: '#D97706', FAILED: '#DC2626' };
 
   const [config, setConfig] = useState(null);
+  const [assisted, setAssisted] = useState(null); // services our team completes
+  const [requestVersion, setRequestVersion] = useState(0);
   const [loadError, setLoadError] = useState('');
   const [params] = useSearchParams();
   const [active, setActive] = useState(() => (SERVICES.some((s) => s.id === params.get('service')) ? params.get('service') : 'prepaid'));
@@ -52,7 +58,9 @@ export default function RechargePage() {
   const loadConfig = useCallback(async () => {
     setLoadError('');
     try {
-      setConfig(await rechargeService.getConfig());
+      const [automatic, byTeam] = await Promise.all([rechargeService.getConfig(), serviceRequests.getCatalog()]);
+      setAssisted(byTeam);
+      setConfig(automatic);
     } catch (err) {
       setLoadError(messageOf(err, 'Could not load recharge services.'));
     }
@@ -179,6 +187,8 @@ export default function RechargePage() {
           </div>
         ) : !config ? (
           <p style={{ color: C.textMid, fontSize: '14px' }}>{t('Loading...')}</p>
+        ) : !available && assisted?.services?.[active] ? (
+          <AssistedForm key={active} service={assisted.services[active]} genders={assisted.genders} onCreated={() => setRequestVersion((v) => v + 1)} />
         ) : !available ? (
           <p style={{ color: C.textMid, fontSize: '14px' }}>{service.label} is coming soon.</p>
         ) : (
@@ -254,6 +264,8 @@ export default function RechargePage() {
         {notice && <p role="status" style={{ margin: '14px 0 0', fontSize: '14px', fontWeight: 600, color: statusColor[notice.status] }}>{notice.text}</p>}
       </div>
 
+      <div style={{ display: 'grid', gap: '20px', minWidth: 0 }}>
+      <MyRequests category="recharge" version={requestVersion} title="My requests" />
       <div style={S.card}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
           <h3 style={{ fontSize: '16px', fontWeight: 700, color: C.text, margin: 0 }}>{t('Recent payments')}</h3>
@@ -272,6 +284,7 @@ export default function RechargePage() {
             </div>
           </div>
         ))}
+      </div>
       </div>
     </div>
   );

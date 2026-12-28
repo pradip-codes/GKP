@@ -18,6 +18,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { useTheme } from '../contexts/ThemeContext';
+import { BankPicker } from './BankPicker';
 import { useAuth } from '../contexts/AuthContext';
 import { colors as lightThemeColors, darkColors, ThemeColors } from '../theme/colors';
 import { spacing } from '../theme/spacing';
@@ -814,12 +815,7 @@ export default function PartnerProfileView() {
                 />
 
                 <Text style={styles.inputLabel}>Bank Name</Text>
-                <TextInput
-                  style={[styles.input, isBankVerified && styles.inputDisabled]}
-                  value={editForm.bank_name}
-                  editable={!isBankVerified}
-                  onChangeText={(v) => handleInputChange('bank_name', v)}
-                />
+                <BankPicker value={editForm.bank_name} disabled={isBankVerified} onChange={(bank) => handleInputChange('bank_name', bank)} />
 
                 <Text style={styles.inputLabel}>IFSC Code</Text>
                 <TextInput

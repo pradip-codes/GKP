@@ -108,7 +108,7 @@ export default function ManageWallet() {
   const [selectedIncentives, setSelectedIncentives] = useState([]);
   const [reconciliation, setReconciliation] = useState(null);
   const [razorpayBalance, setRazorpayBalance] = useState(null);
-  const [_loading, setLoading] = useState(true);
+  const [waiting, setWaiting] = useState({}); // section -> still loading
   const [failed, setFailed] = useState({}); // section -> why it could not be loaded
   const [toastNotification, setToastNotification] = useState(null);
 
@@ -219,7 +219,6 @@ export default function ManageWallet() {
 
   const fetchAllDashboardData = useCallback(async () => {
     const requestNo = ++latestRequest.no;
-    setLoading(true);
     try {
       const queryParams = { 
         limit: 500, 
@@ -228,73 +227,64 @@ export default function ManageWallet() {
         search: filters.userSearch.trim() || undefined
       };
 
-      const results = await Promise.allSettled([
-        api.get('/wallet/admin/withdrawals', { params: { ...queryParams, status: 'all' } }),
-        api.get('/wallet/admin/fund-requests', { params: queryParams }),
-        api.get('/wallet/admin/commissions/pending', { params: queryParams }),
-        api.get('/wallet/admin/partners-overview'),
-        api.get('/wallet/ledger', { params: queryParams }),
-        api.get('/wallet/reconciliation'),
-        api.get('/wallet/admin/team-commissions', { params: queryParams }),
-        api.get('/wallet/admin/razorpay/balance'),
-        api.get('/employees/incentives/overview', {
+      // Each section appears as soon as its own answer is here. A slow one never holds back the others.
+      const listOf = (res) => res?.data?.data || [];
+      const sections = {
+        withdrawals: [api.get('/wallet/admin/withdrawals', { params: { ...queryParams, status: 'all' } }),
+          (res) => setWithdrawals(applyClientFilters(listOf(res), 'requested_at', 'withdrawal'))],
+        funds: [api.get('/wallet/admin/fund-requests', { params: queryParams }),
+          (res) => setAddFundsReqs(applyClientFilters(listOf(res), 'created_at', 'fund'))],
+        pending: [api.get('/wallet/admin/commissions/pending', { params: queryParams }),
+          (res) => setPendingCommissions(applyClientFilters(listOf(res), 'created_at', 'commission'))],
+        partners: [api.get('/wallet/admin/partners-overview'),
+          (res) => setPartnersOverview(applyClientFilters(listOf(res), null, 'partner'))],
+        ledger: [api.get('/wallet/ledger', { params: queryParams }),
+          (res) => setLedgerEntries(applyClientFilters(listOf(res), 'created_at', 'ledger'))],
+        reconciliation: [api.get('/wallet/reconciliation'),
+          (res) => setReconciliation(res?.data?.data || null)],
+        team: [api.get('/wallet/admin/team-commissions', { params: queryParams }), (res) => {
+          const team = res?.data?.data;
+          setTeamCommissions(team ? { ...team, transactions: applyClientFilters(team.transactions, 'created_at', 'team') } : { summary: {}, transactions: [] });
+        }],
+        razorpay: [api.get('/wallet/admin/razorpay/balance'), (res) => setRazorpayBalance(res?.data?.data || null)],
+        incentives: [api.get('/employees/incentives/overview', {
           params: {
             page: 1,
             limit: 500,
+            sections: 'table',
             startDate: filters.fromDate || undefined,
             endDate: filters.toDate || undefined,
             role: filters.role !== 'all' ? filters.role : undefined,
             search: filters.userSearch.trim() || undefined
           }
-        }),
-        api.get('/wallet/admin/commissions/approved', { params: queryParams })
-      ]);
-      if (requestNo !== latestRequest.no) return;
-      const [wRes, fRes, cRes, pRes, lRes, rRes, tRes, rzRes, incRes, relRes] = results;
-
-      // A failed request must never look like a real zero
-      const problems = {};
-      Object.keys(SECTIONS).forEach((key, i) => {
-        const reason = results[i].reason;
-        if (results[i].status === 'rejected') problems[key] = reason?.response?.data?.message || (reason?.response ? `Error ${reason.response.status}` : 'Server not reachable');
-      });
-      setFailed(problems);
-
-      const wData = wRes.status === 'fulfilled' ? (wRes.value?.data?.data || wRes.value?.data || []) : [];
-      const fData = fRes.status === 'fulfilled' ? (fRes.value?.data?.data || fRes.value?.data || []) : [];
-      const cData = cRes.status === 'fulfilled' ? (cRes.value?.data?.data || cRes.value?.data || []) : [];
-      const relData = relRes.status === 'fulfilled' ? (relRes.value?.data?.data || []) : [];
-      const pData = pRes.status === 'fulfilled' ? (pRes.value?.data?.data || pRes.value?.data || []) : [];
-      const lData = lRes.status === 'fulfilled' ? (lRes.value?.data?.data || lRes.value?.data || []) : [];
-      const rData = rRes.status === 'fulfilled' ? (rRes.value?.data?.data || rRes.value?.data || null) : null;
-      const tData = tRes.status === 'fulfilled' ? (tRes.value?.data?.data || tRes.value?.data || { summary: {}, transactions: [] }) : { summary: {}, transactions: [] };
-      const rzData = rzRes.status === 'fulfilled' ? (rzRes.value?.data?.data || rzRes.value?.data || null) : null;
-      const incPayload = incRes.status === 'fulfilled' ? (incRes.value?.data || null) : null;
-
-      setRazorpayBalance(rzData);
-      if (!incPayload) setEmployeeIncentives({ kpi: {}, pending: [], paid: [], all: [] });
-      else {
-        const tableData = incPayload.table?.data || [];
-        const incFiltered = applyClientFilters(Array.isArray(tableData) ? tableData : [], 'created_at', 'incentive');
-        const pending = incFiltered.filter(r => ['PENDING', 'HOLD', 'ON_HOLD', 'HELD', 'HELD_APPFILE_PENDING', 'HELD_TARGET_PENDING', 'IN_REVIEW'].includes((r.status || '').toUpperCase()));
-        const paid = incFiltered.filter(r => ['RELEASE', 'RELEASED', 'PAID', 'COMPLETED'].includes((r.status || '').toUpperCase()));
-        setEmployeeIncentives({ kpi: incPayload.kpi || {}, pending, paid, all: incFiltered });
-      }
-
-      setWithdrawals(applyClientFilters(wData, 'requested_at', 'withdrawal'));
-      setAddFundsReqs(applyClientFilters(fData, 'created_at', 'fund'));
-      setPendingCommissions(applyClientFilters(cData, 'created_at', 'commission'));
-      setReleasedCommissions(applyClientFilters(relData, 'released_at', 'commission'));
-      setPartnersOverview(applyClientFilters(pData, null, 'partner'));
-      setLedgerEntries(applyClientFilters(lData, 'created_at', 'ledger'));
-      setTeamCommissions(tData && typeof tData === 'object'
-        ? { ...tData, transactions: applyClientFilters(tData.transactions, 'created_at', 'team') }
-        : { summary: {}, transactions: [] });
-      setReconciliation(rData);
+        }), (res) => {
+          const all = applyClientFilters(res?.data?.table?.data, 'created_at', 'incentive');
+          const statusIn = (list) => all.filter(r => list.includes((r.status || '').toUpperCase()));
+          setEmployeeIncentives({
+            kpi: res?.data?.kpi || {}, all,
+            pending: statusIn(['PENDING', 'HOLD', 'ON_HOLD', 'HELD', 'HELD_APPFILE_PENDING', 'HELD_TARGET_PENDING', 'IN_REVIEW']),
+            paid: statusIn(['RELEASE', 'RELEASED', 'PAID', 'COMPLETED'])
+          });
+        }],
+        approved: [api.get('/wallet/admin/commissions/approved', { params: queryParams }),
+          (res) => setReleasedCommissions(applyClientFilters(listOf(res), 'released_at', 'commission'))]
+      };
+      setWaiting(Object.fromEntries(Object.keys(sections).map(key => [key, true])));
+      setFailed({});
+      await Promise.all(Object.entries(sections).map(async ([key, [request, show]]) => {
+        let problem = null;
+        let res = null;
+        try { res = await request; } catch (reason) {
+          // A failed request must never look like a real zero
+          problem = reason?.response?.data?.message || (reason?.response ? `Error ${reason.response.status}` : 'Server not reachable');
+        }
+        if (requestNo !== latestRequest.no) return;
+        show(res);
+        if (problem) setFailed(f => ({ ...f, [key]: problem }));
+        setWaiting(w => ({ ...w, [key]: false }));
+      }));
     } catch (e) {
       console.error('Error loading wallet settlement data', e);
-    } finally {
-      if (requestNo === latestRequest.no) setLoading(false);
     }
   }, [filters.fromDate, filters.toDate, filters.role, filters.userSearch, filters.status, filters.txnType, filters.product]);
 
@@ -841,6 +831,11 @@ export default function ManageWallet() {
         </div>
       )}
 
+      {Object.values(waiting).some(Boolean) && (
+        <p role="status" style={{ margin: '0 0 12px', fontSize: '12.5px', color: C.textMid }}>
+          Loading: {Object.keys(SECTIONS).filter(key => waiting[key]).map(key => SECTIONS[key]).join(', ')}…
+        </p>
+      )}
       {Object.keys(failed).length > 0 && (
         <div role="alert" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '10px', padding: '12px 16px', borderRadius: '12px', border: `1px solid ${C.red}`, color: C.text, fontSize: '13px' }}>
           <div>
@@ -878,7 +873,7 @@ export default function ManageWallet() {
           </div>
           <div>
             <h3 style={{ fontSize: '18px', fontWeight: 900, color: C.green, margin: 0, letterSpacing: '-0.5px' }}>
-              {failed.approved ? '—' : rupees(releasedCommissions.reduce((acc, c) => acc + parseFloat(c.credit || c.amount || 0), 0))}
+              {waiting.approved ? '…' : failed.approved ? '—' : rupees(releasedCommissions.reduce((acc, c) => acc + parseFloat(c.credit || c.amount || 0), 0))}
             </h3>
             <span style={{ fontSize: '10.5px', color: C.textLight, fontWeight: 700, marginTop: '4px', display: 'block' }}>
               Partner Wallets
@@ -894,7 +889,7 @@ export default function ManageWallet() {
           </div>
           <div>
             <h3 style={{ fontSize: '18px', fontWeight: 900, color: C.text, margin: 0, letterSpacing: '-0.5px' }}>
-              {failed.withdrawals ? '—' : rupees(withdrawals.filter(isPaidOut).reduce((acc, w) => acc + parseFloat(w.amount || 0), 0))}
+              {waiting.withdrawals ? '…' : failed.withdrawals ? '—' : rupees(withdrawals.filter(isPaidOut).reduce((acc, w) => acc + parseFloat(w.amount || 0), 0))}
             </h3>
             <span style={{ fontSize: '10.5px', color: '#0284C7', fontWeight: 700, marginTop: '4px', display: 'block' }}>
               Settled Payouts
@@ -910,7 +905,7 @@ export default function ManageWallet() {
           </div>
           <div>
             <h3 style={{ fontSize: '18px', fontWeight: 900, color: '#DB2777', margin: 0, letterSpacing: '-0.5px' }}>
-              {failed.incentives ? '—' : rupees(employeeIncentives.all.reduce((acc, r) => acc + parseFloat(r.incentive_earned || 0), 0))}
+              {waiting.incentives ? '…' : failed.incentives ? '—' : rupees(employeeIncentives.all.reduce((acc, r) => acc + parseFloat(r.incentive_earned || 0), 0))}
             </h3>
             <span style={{ fontSize: '10.5px', color: '#DB2777', fontWeight: 700, marginTop: '4px', display: 'block' }}>
               {(employeeIncentives.pending || []).length} Pending Release
@@ -926,7 +921,7 @@ export default function ManageWallet() {
           </div>
           <div>
             <h3 style={{ fontSize: '18px', fontWeight: 900, color: '#EA580C', margin: 0, letterSpacing: '-0.5px' }}>
-              {failed.withdrawals ? '—' : rupees(withdrawals.filter(w => statusOf(w).includes('pending')).reduce((acc, w) => acc + parseFloat(w.amount || 0), 0))}
+              {waiting.withdrawals ? '…' : failed.withdrawals ? '—' : rupees(withdrawals.filter(w => statusOf(w).includes('pending')).reduce((acc, w) => acc + parseFloat(w.amount || 0), 0))}
             </h3>
             <span style={{ fontSize: '10.5px', color: '#EA580C', fontWeight: 700, marginTop: '4px', display: 'block' }}>
               {(Array.isArray(withdrawals) ? withdrawals : []).filter(w => (w.status || '').toLowerCase().includes('pending')).length} Pending Requests

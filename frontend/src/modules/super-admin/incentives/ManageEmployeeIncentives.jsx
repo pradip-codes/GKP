@@ -163,6 +163,17 @@ export default function ManageEmployeeIncentives() {
     }
   };
 
+  // Counted apart: it takes long, and must not hold back the page
+  const targetMonth = String(endDate || startDate || new Date().toLocaleDateString('en-CA')).slice(0, 7);
+  const [atTarget, setAtTarget] = useState({}); // { month, count } or { month, failed }
+  useEffect(() => {
+    let current = true;
+    api.get('/employees/incentives/at-target', { params: { month: targetMonth } })
+      .then(res => { if (current) setAtTarget({ month: targetMonth, count: res.data.data.employees_at_target }); })
+      .catch(() => { if (current) setAtTarget({ month: targetMonth, failed: true }); });
+    return () => { current = false; };
+  }, [targetMonth]);
+
   // Dynamic Options for Filters
   const [productsList, setProductsList] = useState([]);
   const [banksList, setBanksList] = useState([]);
@@ -658,9 +669,7 @@ export default function ManageEmployeeIncentives() {
                 {/* 6. Employees At Target */}
                 <div {...kpiCardProps(false, () => openKpi('TARGETS', ''))} style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '16px', padding: '16px', display: 'flex', flexDirection: 'column', gap: '4px', ...kpiCardStyle(false, C.teal) }}>
                   <span style={{ fontSize: '11px', fontWeight: 800, color: C.textMid, textTransform: 'uppercase' }}>Employees At Target</span>
-                  <div style={{ fontSize: '20px', fontWeight: 900, color: '#8B5CF6' }}>{kpi.employees_at_target !== undefined
-                    ? parseInt(kpi.employees_at_target || 0)
-                    : new Set(bonusRules.filter(r => r.target_achieved).map(r => r.employee_id)).size} Staff</div>
+                  <div style={{ fontSize: '20px', fontWeight: 900, color: '#8B5CF6' }}>{atTarget.month !== targetMonth ? 'Counting…' : atTarget.failed ? 'Not available' : `${atTarget.count} Staff`}</div>
                   <span style={{ fontSize: '11px', color: '#8B5CF6', fontWeight: 800 }}>🎯 Target achieved (100%)</span>
                 </div>
 

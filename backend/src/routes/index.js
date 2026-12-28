@@ -154,6 +154,9 @@ router.use('/travel-utilities', travelUtilitiesRoute);
 // ── Recharge (RechargKit: mobile, DTH, OTT) ─────────────────────
 router.use('/recharge', require('../modules/recharge/routes.js'));
 
+// ── Travel bookings and payments completed by our team ──────────
+router.use('/service-requests', require('../modules/service-requests/routes.js'));
+
 // ── Identity checks (RechargKit: PAN, bank, Aadhaar, GST, driving licence) ──
 router.use('/verification', require('../modules/verification/verification.routes.js'));
 

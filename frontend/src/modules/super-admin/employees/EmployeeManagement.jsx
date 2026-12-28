@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { kpiCardProps, kpiCardStyle } from '../../../utils/kpiCard';
 import { useTheme } from '../../../contexts/ThemeContext';
+import BankSelect from '../../../components/common/BankSelect';
 import LoadingLogo from '../../../components/Loader/LoadingLogo';
 import { 
   FaUsers, FaUserCheck, FaSitemap, FaLink, FaSearch, 
@@ -7644,11 +7645,7 @@ Generated On        : ${new Date().toLocaleString()}
 
                         <div>
                           <label style={{ fontSize: '11px', color: C.textMid, fontWeight: 800, display: 'block', marginBottom: '3px' }}>Bank Name</label>
-                          <input 
-                            type="text" 
-                            value={docIdentityFields.bank_name || ''} 
-                            onChange={(e) => setDocIdentityFields({ ...docIdentityFields, bank_name: e.target.value })}
-                            placeholder="e.g. HDFC Bank, SBI..."
+                          <BankSelect value={docIdentityFields.bank_name} onChange={(bank) => setDocIdentityFields({ ...docIdentityFields, bank_name: bank })}
                             style={{ width: '100%', padding: '7px 10px', background: C.bgSecondary, border: `1px solid ${C.border}`, borderRadius: '0px', color: C.text, fontSize: '12px', fontWeight: 700 }}
                           />
                         </div>

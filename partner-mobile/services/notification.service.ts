@@ -29,6 +29,20 @@ export interface NotificationResponse {
 }
 
 export class NotificationService {
+  private unreadListeners = new Set<(count: number) => void>();
+
+  /** Calls back with every new unread count, so the bell follows what is read on any screen. Returns the unsubscribe. */
+  onUnreadCount(listener: (count: number) => void): () => void {
+    this.unreadListeners.add(listener);
+    return () => { this.unreadListeners.delete(listener); };
+  }
+
+  private publishUnread(count: unknown): number {
+    const unread = typeof count === 'number' ? count : 0;
+    this.unreadListeners.forEach((listener) => listener(unread));
+    return unread;
+  }
+
   /**
    * Request notification permissions
    */
@@ -55,7 +69,7 @@ export class NotificationService {
         const data = response.data.data;
         return {
           notifications: Array.isArray(data.notifications) ? data.notifications : [],
-          unread_count: typeof data.unread_count === 'number' ? data.unread_count : 0,
+          unread_count: this.publishUnread(data.unread_count),
           pagination: data.pagination || { total: 0, page: params.page || 1, limit: params.limit || 10, totalPages: 1 }
         };
       }
@@ -74,7 +88,7 @@ export class NotificationService {
       const response = await apiClient.get('/notifications/unread');
       if (response.data?.success && response.data?.data) {
         return {
-          unread_count: typeof response.data.data.unread_count === 'number' ? response.data.data.unread_count : 0,
+          unread_count: this.publishUnread(response.data.data.unread_count),
           notifications: Array.isArray(response.data.data.notifications) ? response.data.data.notifications : []
         };
       }
@@ -92,7 +106,9 @@ export class NotificationService {
   async markNotificationRead(id: string): Promise<boolean> {
     try {
       const response = await apiClient.put(`/notifications/${id}/read`, { id });
-      return response.data?.success === true;
+      const done = response.data?.success === true;
+      if (done) this.fetchUnreadCount().catch(() => {});
+      return done;
     } catch (error) {
       console.error(`Error marking notification ${id} as read:`, error);
       throw error;
@@ -105,7 +121,9 @@ export class NotificationService {
   async markAllNotificationsRead(): Promise<boolean> {
     try {
       const response = await apiClient.put('/notifications/read-all');
-      return response.data?.success === true;
+      const done = response.data?.success === true;
+      if (done) this.publishUnread(0);
+      return done;
     } catch (error) {
       console.error('Error marking all notifications as read:', error);
       throw error;

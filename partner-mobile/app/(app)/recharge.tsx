@@ -6,15 +6,20 @@ import { useTheme } from '../../contexts/ThemeContext';
 import {
   RechargeBill, RechargeConfig, RechargePlan, RechargeServiceId, RechargeTxn, createRecharge, fetchRechargeBill, fetchRechargeConfig, fetchRechargePlans, fetchRecharges,
 } from '../../services/recharge.service';
-import { inr } from '../../utils/wallet';
+import { AssistedForm, MyRequests } from '../../components/AssistedService';
+import { ServiceCatalog, fetchServiceCatalog, inr } from '../../services/serviceRequests.service';
 
-const SERVICES: { value: RechargeServiceId; label: string }[] = [
+// FASTag and loan repayment are completed by our team, as are the others while automatic recharge is not available
+type TabId = RechargeServiceId | 'fastag' | 'loan';
+
+const SERVICES: { value: TabId; label: string }[] = [
   { value: 'prepaid', label: 'Prepaid' }, { value: 'postpaid', label: 'Postpaid' }, { value: 'dth', label: 'DTH' },
   { value: 'electricity', label: 'Electricity' }, { value: 'ott', label: 'OTT' },
+  { value: 'fastag', label: 'FASTag' }, { value: 'loan', label: 'Loan Repay' },
 ];
 const EMPTY = { number: '', operator: '', circle: '', email: '', amount: '', planId: '' };
 const STATUS_COLOR = { SUCCESS: '#059669', PENDING: '#D97706', FAILED: '#DC2626' };
-const NUMBER_LABEL: Partial<Record<RechargeServiceId, string>> = { dth: 'Customer ID / smart card number', electricity: 'Consumer number' };
+const NUMBER_LABEL: Partial<Record<TabId, string>> = { dth: 'Customer ID / smart card number', electricity: 'Consumer number' };
 const MAX_PILLS = 12; // longer operator lists open in a searchable sheet
 const newKey = () => `app-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
 
@@ -23,7 +28,10 @@ export default function RechargeScreen() {
   const route = useLocalSearchParams<{ service?: string; opened?: string }>();
   const [config, setConfig] = useState<RechargeConfig | null>(null);
   const [loadError, setLoadError] = useState('');
-  const [active, setActive] = useState<RechargeServiceId>('prepaid');
+  const [tab, setActive] = useState<TabId>('prepaid');
+  const active = tab as RechargeServiceId; // the automatic form below is shown only for these
+  const [assisted, setAssisted] = useState<ServiceCatalog | null>(null);
+  const [requestVersion, setRequestVersion] = useState(0);
   const [form, setForm] = useState(EMPTY);
   const [plans, setPlans] = useState<RechargePlan[] | null>(null);
   const [picking, setPicking] = useState(false);
@@ -39,15 +47,15 @@ export default function RechargeScreen() {
 
   const load = useCallback(async () => {
     setLoadError('');
-    const [configResult, historyResult] = await Promise.allSettled([fetchRechargeConfig(), fetchRecharges()]);
-    if (configResult.status === 'fulfilled') setConfig(configResult.value);
+    const [configResult, historyResult] = await Promise.allSettled([Promise.all([fetchRechargeConfig(), fetchServiceCatalog()]), fetchRecharges()]);
+    if (configResult.status === 'fulfilled') { setConfig(configResult.value[0]); setAssisted(configResult.value[1]); }
     else setLoadError(apiError(configResult.reason, 'Could not load recharge services.'));
     if (historyResult.status === 'fulfilled') setHistory(historyResult.value);
   }, []);
 
   useEffect(() => { load(); }, [load]);
 
-  const refresh = async () => { setRefreshing(true); await load(); setRefreshing(false); };
+  const refresh = async () => { setRefreshing(true); setRequestVersion((v) => v + 1); await load(); setRefreshing(false); };
 
   // A changed form is a new recharge and gets a new key. An unchanged one keeps its key: sending it again
   // after a lost reply returns the first recharge instead of paying twice.
@@ -57,7 +65,7 @@ export default function RechargeScreen() {
     setError('');
   };
 
-  const openTab = (next: RechargeServiceId) => { setActive(next); change(EMPTY); setBill(null); };
+  const openTab = (next: TabId) => { setActive(next); change(EMPTY); setBill(null); };
 
   // The screen stays open in the background, so each tap on a dashboard tile picks its service again
   useEffect(() => {
@@ -137,9 +145,11 @@ export default function RechargeScreen() {
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <ScreenHeader title="Recharge & Bills" subtitle="Paid from your wallet" />
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16 }} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}>
-        <Pills options={SERVICES} selected={active} onPress={(v) => { if (!busy && !billBusy) openTab(v); }} />
+        <Pills options={SERVICES} selected={tab} onPress={(v) => { if (!busy && !billBusy) openTab(v); }} />
         <ListState loading={!config && !loadError} error={config ? '' : loadError} onRetry={load} />
-        {!!config && !service?.available && <Text style={{ color: colors.textMid, paddingVertical: 20 }}>This service is coming soon.</Text>}
+        {!!config && !service?.available && (assisted?.services[tab]
+          ? <AssistedForm key={tab} service={assisted.services[tab]} genders={assisted.genders} onCreated={() => setRequestVersion((v) => v + 1)} />
+          : <Text style={{ color: colors.textMid, paddingVertical: 20 }}>This service is coming soon.</Text>)}
         {!!service?.available && (
           <View pointerEvents={busy || billBusy ? 'none' : 'auto'}>
             <Field label={NUMBER_LABEL[active] || 'Mobile number'} value={form.number} keyboard="number-pad" maxLength={NUMBER_LABEL[active] ? 20 : 10} onChange={(v) => { change({ number: v.replace(/\D/g, ''), ...(hasBill ? { amount: '' } : {}) }); setBill(null); }} />
@@ -163,6 +173,8 @@ export default function RechargeScreen() {
           </View>
         )}
         {!!error && <Text accessibilityRole="alert" style={{ color: colors.error, marginTop: 12, fontSize: 13 }}>{error}</Text>}
+
+        <MyRequests category="recharge" version={requestVersion} title="My requests" />
 
         <Text style={{ fontSize: 16, fontWeight: '800', color: colors.text, marginTop: 24, marginBottom: 6 }}>Recent payments</Text>
         {history.length === 0 && <Text style={{ color: colors.textLight, fontSize: 13 }}>No payments yet.</Text>}
