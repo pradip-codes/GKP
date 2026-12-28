@@ -195,6 +195,22 @@ function EmployeeFilterSelect({ employees, value, onChange, C, inputStyle }) {
   );
 }
 
+const INCENTIVE_STATUS_LABELS = { PAID: 'Paid', RELEASED: 'Released', HOLD: 'On hold', PENDING: 'Pending' };
+
+/** Employee applications earn an incentive, partner applications a commission. The code prefix does not tell them apart. */
+const getEarning = (app) => {
+  if (!(app.is_employee_application ?? !!app.employee_id)) {
+    return { label: 'Commission', amount: app.commission_amount || '0.00', note: app.commission_released ? 'Released' : 'Pending', settled: !!app.commission_released };
+  }
+  if (app.employee_incentive === undefined) return { label: 'Employee Incentive', amount: '—', note: 'Not available', settled: false };
+  return {
+    label: 'Employee Incentive',
+    amount: Number(app.employee_incentive).toLocaleString('en-IN'),
+    note: INCENTIVE_STATUS_LABELS[app.employee_incentive_status] || app.employee_incentive_reason,
+    settled: ['PAID', 'RELEASED'].includes(app.employee_incentive_status)
+  };
+};
+
 export default function ManageApplications() {
   const { C, isDark } = useTheme();
   const S = makeS(C);
@@ -808,6 +824,8 @@ export default function ManageApplications() {
     );
   };
 
+  const selectedEarning = selectedApp ? getEarning(selectedApp) : null;
+
   return (
     <div style={{ fontFamily: 'Inter, sans-serif', paddingBottom: '140px' }}>
       
@@ -1293,7 +1311,7 @@ export default function ManageApplications() {
                       <th style={{ padding: '14px 16px' }}>Customer</th>
                       <th style={{ padding: '14px 16px' }}>Source &amp; Process</th>
                       <th style={{ padding: '14px 16px' }}>Product &amp; Bank</th>
-                      <th style={{ padding: '14px 16px' }}>Status &amp; Commission</th>
+                      <th style={{ padding: '14px 16px' }}>Status &amp; Incentive</th>
                     </>
                   )}
                   <th style={{ padding: '14px 16px', textAlign: 'right' }}>Actions</th>
@@ -1304,6 +1322,7 @@ export default function ManageApplications() {
                   const custName = app.customer_name || app.full_name || 'Customer';
                   const initials = getInitials(custName);
                   const isMenuOpen = actionMenuAppId === app.id;
+                  const earning = getEarning(app);
 
                   return (
                     <tr key={app.id} style={{ borderBottom: `1px solid ${C.border}` }}>
@@ -1391,13 +1410,13 @@ export default function ManageApplications() {
                             </td>
                           )}
 
-                          {/* Separated Application Status & Commission Status */}
+                          {/* Separated Application Status & Commission / Employee Incentive Status */}
                           {!isPanCheckerUser && (
                             <td style={{ padding: '14px 16px' }}>
                               <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                                 <div>{renderAppStatusBadge(app.status)}</div>
                                 <div style={{ fontSize: '11px', color: C.textLight, fontWeight: 700 }}>
-                                  Commission: <span style={{ color: app.commission_released ? '#2563eb' : C.textMid }}>₹{app.commission_amount || '0.00'} ({app.commission_released ? 'Released' : 'Pending'})</span>
+                                  {earning.label}: <span style={{ color: earning.settled ? '#2563eb' : C.textMid }}>₹{earning.amount}{earning.note && ` (${earning.note})`}</span>
                                 </div>
                               </div>
                             </td>
@@ -1706,9 +1725,15 @@ export default function ManageApplications() {
                         {renderAppStatusBadge(selectedApp.status)}
                       </div>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <span style={{ fontSize: '12px', color: C.textLight }}>Commission Amount:</span>
-                        <strong style={{ color: '#2563eb' }}>₹{selectedApp.commission_amount || '0.00'}</strong>
+                        <span style={{ fontSize: '12px', color: C.textLight }}>{selectedEarning.label}{selectedEarning.label === 'Commission' ? ' Amount' : ''}:</span>
+                        <strong style={{ color: '#2563eb' }}>₹{selectedEarning.amount}</strong>
                       </div>
+                      {selectedEarning.label !== 'Commission' && selectedEarning.note && (
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                          <span style={{ fontSize: '12px', color: C.textLight }}>Incentive Status:</span>
+                          <strong style={{ fontSize: '12px', color: C.text }}>{selectedEarning.note}</strong>
+                        </div>
+                      )}
                     </div>
                   </div>
 
