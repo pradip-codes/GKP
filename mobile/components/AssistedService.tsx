@@ -113,7 +113,7 @@ export function AssistedForm({ service, genders, onCreated }: { service: Assiste
 }
 
 /** The user's own requests of one category, with pay and cancel. Reloads when `version` changes. */
-export function MyRequests({ category, version, title }: { category: 'recharge' | 'travel'; version: number; title: string }) {
+export function MyRequests({ category, version, title, hideEmpty }: { category: 'recharge' | 'travel'; version: number; title: string; hideEmpty?: boolean }) {
   const { colors } = useTheme();
   const [rows, setRows] = useState<ServiceRequest[]>([]);
   const [total, setTotal] = useState(0);
@@ -150,6 +150,7 @@ export function MyRequests({ category, version, title }: { category: 'recharge' 
     { text: pay ? 'Cancel' : 'Keep it', style: 'cancel' }, { text: pay ? 'Pay' : 'Cancel request', style: pay ? 'default' : 'destructive', onPress: () => act(r, pay) },
   ]);
 
+  if (hideEmpty && !rows.length) return null;
   return (
     <View style={{ marginTop: 24 }}>
       <Text style={{ fontSize: 16, fontWeight: '800', color: colors.text, marginBottom: 6 }}>{title}</Text>

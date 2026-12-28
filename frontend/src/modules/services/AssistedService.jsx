@@ -50,6 +50,21 @@ export function AssistedForm({ service, genders, onCreated }) {
   const input = (field) => {
     const id = `sr-${field.key}`;
     const common = { id, required: field.required, disabled: busy, value: values[field.key] || '', style: S.input };
+    if (field.type === 'choice' && field.options.length <= 6) {
+      return (
+        <div role="radiogroup" aria-label={t(field.label)} style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+          {field.options.map((o) => {
+            const on = values[field.key] === o;
+            return (
+              <label key={o} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '10px 12px', borderRadius: '10px', cursor: 'pointer', fontSize: '13px', fontWeight: 700, color: C.text, border: `1.5px solid ${on ? C.primary : C.border}`, background: on ? `${C.primary}18` : C.bgSecondary }}>
+                <input type="radio" name={id} value={o} checked={on} required={field.required} disabled={busy} onChange={() => set(field.key, o)} style={{ accentColor: C.primary, margin: 0 }} />
+                {o}
+              </label>
+            );
+          })}
+        </div>
+      );
+    }
     if (field.type === 'choice') {
       return (
         <select {...common} onChange={(e) => set(field.key, e.target.value)}>
@@ -90,8 +105,10 @@ export function AssistedForm({ service, genders, onCreated }) {
           )}
         </fieldset>
       ) : (
-        <div key={field.key} style={field.max === 300 ? { gridColumn: '1 / -1' } : undefined}>
-          <label htmlFor={`sr-${field.key}`} style={S.label}>{t(field.label)}</label>
+        <div key={field.key} style={field.max === 300 || field.type === 'choice' ? { gridColumn: '1 / -1' } : undefined}>
+          {field.type === 'choice' && field.options.length <= 6
+            ? <span style={S.label}>{t(field.label)}</span>
+            : <label htmlFor={`sr-${field.key}`} style={S.label}>{t(field.label)}</label>}
           {input(field)}
         </div>
       )))}
@@ -119,7 +136,7 @@ export function AssistedForm({ service, genders, onCreated }) {
 }
 
 /** The user's own requests of one category, with pay and cancel. Reloads when `version` changes. */
-export function MyRequests({ category, version, title }) {
+export function MyRequests({ category, version, title, hideEmpty }) {
   const { t } = useTranslation();
   const { C } = useTheme();
   const S = makeS(C);
@@ -154,6 +171,7 @@ export function MyRequests({ category, version, title }) {
   };
 
   const small = { padding: '8px 14px', fontSize: '12.5px' };
+  if (hideEmpty && !state.requests.length) return null;
   return (
     <div style={S.card}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>

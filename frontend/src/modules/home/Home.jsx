@@ -7,6 +7,7 @@ import { useSearchStore } from "../../app/store/searchStore";
 import { getApiV1Url } from "../../config/api";
 import api from "../../services/api";
 import SEO from "../../components/SEO";
+import { servicePath } from "../../utils/servicePath";
 import {
   FaMobileAlt, FaBolt, FaMoneyBillWave, FaChevronRight, FaChevronLeft,
   FaRegCreditCard, FaLaptopHouse, FaUniversity, FaBuilding, FaCar,
@@ -2134,13 +2135,13 @@ export default function Home({ onNavigate }) {
         }
       } else if (searchItem.type === "payment") {
         if (searchItem.target.id === "fastag") {
-          navigate("/money-transfer/fastag");
+          navigate(servicePath("recharge", "fastag"));
         } else {
           navigate("/");
         }
       } else if (searchItem.type === "travel") {
         if (searchItem.target.id === "flight-booking") {
-          navigate("/travel-transit/flight-booking");
+          navigate(servicePath("travel", "flight"));
         } else {
           navigate("/travel-transit");
         }
@@ -2461,14 +2462,7 @@ export default function Home({ onNavigate }) {
               {getSectionItems("money_transfer", moneyTransfer).map((item, idx) => (
                 <div key={idx}
                   id={`money-transfer-card-${item.label.toLowerCase().replace(/[^a-z0-9]/g, '')}`}
-                  onClick={() => {
-                    const id = item.id;
-                    if (id === "recharge" || id === "tomobile") navigate("/recharge");
-                    else if (id === "electricity") navigate("/electricity");
-                    else if (id === "loanrepay") navigate("/loan-repay");
-                    else if (id === "fastag") navigate("/fastag");
-                    else navigate("/money-transfer");
-                  }}
+                  onClick={() => navigate(servicePath("recharge", item.label))}
                   style={{
                     minWidth: 0,
                     display: "flex",
@@ -2528,7 +2522,7 @@ export default function Home({ onNavigate }) {
                 return (
                   <div key={idx} 
                     id={`travel-card-${cleanLabel}`}
-                    onClick={() => navigate(item.path || "/travel-transit/flight-booking")}
+                    onClick={() => navigate(servicePath("travel", item.label))}
                     style={{ 
                       minWidth: 0,
                       display: "flex", 

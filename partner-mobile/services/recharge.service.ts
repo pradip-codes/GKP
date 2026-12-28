@@ -3,7 +3,7 @@ import apiClient from './api';
 export type RechargeServiceId = 'prepaid' | 'postpaid' | 'dth' | 'electricity' | 'ott';
 export interface RechargeBill { amount: number; customer_name: string; due_date: string; part_payment: boolean }
 export interface RechargeOption { code: number; name: string }
-export interface RechargePlan { amount: number; validity: string; description: string; plan_id?: string }
+export interface RechargePlan { amount: number; validity: string; description: string; plan_id?: string; category?: string }
 export interface RechargeConfig {
   services: Record<RechargeServiceId, { available: boolean; operators: RechargeOption[] }>;
   circles: RechargeOption[];
@@ -17,7 +17,7 @@ export const fetchRechargeConfig = async (): Promise<RechargeConfig> => (await a
 
 export const fetchRechargePlans = async (service: RechargeServiceId, params: Record<string, any>): Promise<RechargePlan[]> => {
   const found = (await apiClient.get(`/recharge/plans/${service}`, { params, timeout: 30000 })).data.data;
-  return service === 'prepaid' ? found.flatMap((group: { plans: RechargePlan[] }) => group.plans) : found;
+  return service === 'prepaid' ? found.flatMap((group: { category: string; plans: RechargePlan[] }) => group.plans.map((plan) => ({ ...plan, category: group.category }))) : found;
 };
 
 export const fetchRechargeBill = async (service: RechargeServiceId, params: Record<string, any>): Promise<RechargeBill> =>

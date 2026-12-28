@@ -2,13 +2,29 @@
  * RechargKit operator and circle codes, copied from their documentation.
  *
  * A wrong code recharges the wrong operator with real money, so nothing here is guessed. The mobile and DTH
- * operators were not part of the lists we received: fill them in from RechargKit's "Operator List" page as
- * { code, name }. Until then those services stay unavailable.
+ * operators are from https://apidocs.rechargkit.biz/operatorList.html. A service without operators stays unavailable.
  */
 const OPERATORS = {
-  prepaid: [],
-  postpaid: [],
-  dth: [],
+  prepaid: [
+    { code: 1, name: 'Airtel' },
+    { code: 4, name: 'Jio' },
+    { code: 2, name: 'Vi' },
+    { code: 3, name: 'BSNL' },
+  ],
+  postpaid: [
+    { code: 5, name: 'Airtel Postpaid' },
+    { code: 9, name: 'Jio Postpaid' },
+    { code: 6, name: 'Vi Postpaid' },
+    { code: 8, name: 'BSNL Postpaid' },
+    { code: 11, name: 'Idea Postpaid' },
+  ],
+  dth: [
+    { code: 16, name: 'Tata Play' },
+    { code: 12, name: 'Airtel DTH' },
+    { code: 13, name: 'Dish TV' },
+    { code: 15, name: 'Videocon DTH (d2h)' },
+    { code: 14, name: 'Sun TV (Sun Direct)' },
+  ],
   electricity: [
     { code: 29, name: 'Adani Electricity Mumbai (Reliance Energy)' },
     { code: 76, name: 'Ajmer Vidyut Vitran Nigam (AVVNL)' },

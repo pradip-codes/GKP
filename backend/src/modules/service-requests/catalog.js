@@ -1,6 +1,7 @@
 /**
  * Services our own team completes: the website and both apps build their forms from this list.
- * payFirst: the customer knows the amount and pays with the request. Otherwise staff quote a price first.
+ * payFirst: recharge and bill services, which are no longer offered here: they are paid only through the recharge API.
+ * Their fields stay so that earlier requests can still be shown and completed.
  */
 const text = (key, label, extra = {}) => ({ key, label, type: 'text', required: true, max: 100, ...extra });
 const digits = (key, label, pattern, max, hint) => ({ key, label, type: 'digits', required: true, pattern, max, hint });
@@ -45,8 +46,6 @@ const SERVICES = {
   },
 };
 
-// Used only while the automatic recharge for the same service is not available
-const REPLACED_BY_RECHARGE = ['prepaid', 'postpaid', 'dth'];
 const GENDERS = ['Male', 'Female', 'Other'];
 
 const todayInIndia = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
@@ -108,4 +107,4 @@ const summarise = (serviceId, d) => {
   return [d.operator || d.bank || d.lender, d.mobile && serviceId !== 'loan' ? d.mobile : d.customer_id || d.vehicle || d.loan_account].filter(Boolean).join(' - ');
 };
 
-module.exports = { SERVICES, REPLACED_BY_RECHARGE, GENDERS, readDetails, describe, summarise };
+module.exports = { SERVICES, GENDERS, readDetails, describe, summarise };

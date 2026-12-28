@@ -12,7 +12,7 @@ import {
   MdDashboard, MdStorefront, MdCreditCard, MdLeaderboard,
   MdPeople, MdVerifiedUser, MdAccountCircle, MdFolder,
   MdAccountBalanceWallet, MdDeviceHub, MdSchool, MdCampaign,
-  MdFlight, MdFlashOn, MdSupportAgent, MdSettings, MdMenu, MdClose, MdLogout,
+  MdSupportAgent, MdSettings, MdMenu, MdClose, MdLogout,
   MdNotifications, MdBarChart, MdSearch, MdShield, MdExpandMore, MdExpandLess, MdAdd, MdArrowForward,
   MdPerson, MdAssignmentInd, MdGroup, MdAnalytics, MdFileDownload, MdPendingActions, MdCheckCircle, MdCancel, MdReceipt, MdLink
 } from 'react-icons/md';
@@ -34,8 +34,6 @@ const NAV_ITEMS = [
   { id: 'smart_emi', path: '/partner/smart-emi', label: 'Smart EMI on Credit Card', icon: MdCreditCard },
   { id: 'loans', path: '/partner/loans', label: 'Loans', icon: MdAccountBalanceWallet },
   { id: 'insurance', path: '/partner/insurance', label: 'Insurance', icon: MdShield },
-  { id: 'recharge', path: '/partner/recharge', label: 'Recharge & Bills', icon: MdFlashOn },
-  { id: 'travel', path: '/partner/travel', label: 'Travel & Transit', icon: MdFlight },
   {
     id: 'applications',
     label: 'Applications',

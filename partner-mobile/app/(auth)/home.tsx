@@ -178,6 +178,10 @@ interface ProductItem {
   is_popular?: boolean;
 }
 
+/** Opens a recharge or travel service. The app layout asks for the login first when it is needed. */
+const openService = (page: string, service: string) =>
+  router.push({ pathname: `/(app)/${page}`, params: { service, opened: String(Date.now()) } } as any);
+
 export default function HomeScreen() {
   const { t } = useTranslation();
   const { colors, isDark, toggleTheme } = useTheme();
@@ -400,16 +404,16 @@ export default function HomeScreen() {
           <Text style={[styles.sectionTitle, { color: colors.text }]}>{t('home.money_transfer_payments','Money Transfer & Payments')}</Text>
           <View style={[styles.gridRow5, { gap: 6 }]}>
             {[
-              { id: 'tomobile', label: 'To Mobile', img: utilityImages.upiTransfer, route: '/(public)/money-transfer' },
-              { id: 'recharge', label: 'Recharge', img: utilityImages.recharge, route: '/(public)/services' },
-              { id: 'electricity', label: 'Electricity', img: utilityImages.electricity, route: '/(public)/services' },
-              { id: 'loanRepay', label: 'Loan Repay', img: utilityImages.loanRepay, route: '/(public)/services' },
-              { id: 'fastag', label: 'FASTag', img: utilityImages.fastag, route: '/(public)/services' },
+              { id: 'tomobile', label: 'To Mobile', img: utilityImages.upiTransfer, page: 'recharge', service: 'prepaid' },
+              { id: 'recharge', label: 'Recharge', img: utilityImages.recharge, page: 'recharge', service: 'prepaid' },
+              { id: 'electricity', label: 'Electricity', img: utilityImages.electricity, page: 'recharge', service: 'electricity' },
+              { id: 'loanRepay', label: 'Loan Repay', img: utilityImages.loanRepay, page: 'recharge', service: 'loan' },
+              { id: 'fastag', label: 'FASTag', img: utilityImages.fastag, page: 'recharge', service: 'fastag' },
             ].map((item) => (
               <TouchableOpacity
                 key={item.id}
                 style={[styles.squareActionCard, { width: cardW5, backgroundColor: softBg, borderColor }]}
-                onPress={() => router.push(item.route as any)}
+                onPress={() => openService(item.page, item.service)}
                 activeOpacity={0.7}
               >
                 <View style={[styles.squareIconBox, { backgroundColor: cardBg, borderColor }]}>
@@ -428,15 +432,15 @@ export default function HomeScreen() {
           <Text style={[styles.sectionTitle, { color: colors.text }]}>{t('home.travel_transit','Travel & Transit')}</Text>
           <View style={[styles.gridRow4, { gap: 6 }]}>
             {[
-              { id: 'flight', label: 'Flight Booking', img: utilityImages.flight, route: '/(public)/travel-booking' },
-              { id: 'train', label: 'Train Ticket', img: utilityImages.train, route: '/(public)/travel-booking' },
-              { id: 'bus', label: 'Bus Booking', img: utilityImages.bus, route: '/(public)/travel-booking' },
-              { id: 'hotel', label: 'Hotel Stay', img: utilityImages.hotel, route: '/(public)/travel-booking' },
+              { id: 'flight', label: 'Flight Booking', img: utilityImages.flight, page: 'travel', service: 'flight' },
+              { id: 'train', label: 'Train Ticket', img: utilityImages.train, page: 'travel', service: 'train' },
+              { id: 'bus', label: 'Bus Booking', img: utilityImages.bus, page: 'travel', service: 'bus' },
+              { id: 'hotel', label: 'Hotel Stay', img: utilityImages.hotel, page: 'travel', service: 'hotel' },
             ].map((item) => (
               <TouchableOpacity
                 key={item.id}
                 style={[styles.squareActionCard, { width: cardW4Gap6, backgroundColor: softBg, borderColor }]}
-                onPress={() => router.push(item.route as any)}
+                onPress={() => openService(item.page, item.service)}
                 activeOpacity={0.7}
               >
                 <View style={[styles.squareIconBox, { backgroundColor: cardBg, borderColor }]}>

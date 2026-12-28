@@ -1,11 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
-import { MdSmartphone, MdTv, MdSubscriptions, MdRefresh, MdReceiptLong, MdFlashOn, MdDirectionsCar, MdAccountBalance } from 'react-icons/md';
+import { MdSmartphone, MdTv, MdSubscriptions, MdRefresh, MdReceiptLong, MdFlashOn, MdDirectionsCar, MdAccountBalance, MdSearch } from 'react-icons/md';
 import { useTheme, makeS } from '../../../contexts/ThemeContext';
 import { rechargeService } from '../../../services/recharge.api';
-import { serviceRequests } from '../../../services/serviceRequests.api';
-import { AssistedForm, MyRequests } from '../../services/AssistedService';
+import { MyRequests } from '../../services/AssistedService';
 
 const SERVICES = [
   { id: 'prepaid', label: 'Prepaid', icon: MdSmartphone, numberLabel: 'Mobile number', circle: true },
@@ -20,6 +19,96 @@ const EMPTY = { number: '', operator: '', circle: '', email: '', amount: '', pla
 const inr = (n) => `₹${Number(n).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 const messageOf = (err, fallback) => err?.response?.data?.message || err?.message || fallback;
 
+const MAX_CHIPS = 12; // longer operator lists get a search box
+
+const chipStyle = (C, on) => ({
+  padding: '10px 14px', borderRadius: '10px', cursor: 'pointer', fontFamily: 'inherit', fontSize: '13px', fontWeight: 700, textAlign: 'left',
+  border: `1.5px solid ${on ? C.primary : C.border}`, background: on ? `${C.primary}18` : C.bgSecondary, color: C.text,
+});
+
+function SearchBox({ value, onChange, label }) {
+  const { C } = useTheme();
+  const S = makeS(C);
+  return (
+    <div style={{ position: 'relative' }}>
+      <MdSearch size={18} aria-hidden="true" style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: C.textMid }} />
+      {/* Enter in a search box must not submit the payment form around it */}
+      <input type="text" aria-label={label} placeholder={label} value={value} onChange={(e) => onChange(e.target.value)}
+        onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); }} style={{ ...S.input, paddingLeft: '38px' }} />
+    </div>
+  );
+}
+
+function OperatorPicker({ operators, value, disabled, onChange }) {
+  const { t } = useTranslation();
+  const { C } = useTheme();
+  const S = makeS(C);
+  const [search, setSearch] = useState('');
+  const long = operators.length > MAX_CHIPS;
+  const selected = operators.find((o) => String(o.code) === value);
+  const shown = long ? operators.filter((o) => o.name.toLowerCase().includes(search.trim().toLowerCase())) : operators;
+  return (
+    <div role="group" aria-label={t('Operator')}>
+      <span style={S.label}>{t('Operator')}</span>
+      {long && selected ? (
+        <div style={{ ...chipStyle(C, true), cursor: 'default', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
+          <span>{selected.name}</span>
+          <button type="button" disabled={disabled} onClick={() => { setSearch(''); onChange(''); }} style={{ background: 'none', border: 'none', cursor: 'pointer', color: C.primary, fontWeight: 700, fontFamily: 'inherit' }}>{t('Change')}</button>
+        </div>
+      ) : (
+        <>
+          {long && <SearchBox value={search} onChange={setSearch} label={t('Search by name or state')} />}
+          <div style={{ display: long ? 'grid' : 'flex', flexWrap: 'wrap', gap: '8px', ...(long ? { marginTop: '8px', maxHeight: '220px', overflowY: 'auto' } : {}) }}>
+            {shown.map((o) => (
+              <button key={o.code} type="button" disabled={disabled} aria-pressed={String(o.code) === value} onClick={() => onChange(String(o.code))} style={chipStyle(C, String(o.code) === value)}>{o.name}</button>
+            ))}
+            {shown.length === 0 && <p style={{ color: C.textMid, fontSize: '13px', margin: 0 }}>{t('No operator found.')}</p>}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** Plans as cards, with category tabs and a search by price or benefit. */
+function PlanList({ groups, isChosen, disabled, onChoose }) {
+  const { t } = useTranslation();
+  const { C } = useTheme();
+  const [category, setCategory] = useState('');
+  const [search, setSearch] = useState('');
+  const text = search.trim().toLowerCase();
+  const shown = groups.filter((g) => !category || g.category === category)
+    .flatMap((g) => g.plans.map((plan) => ({ ...plan, category: g.category })))
+    .filter((p) => !text || `${p.amount} ${p.validity} ${p.description}`.toLowerCase().includes(text));
+  if (groups.every((g) => g.plans.length === 0)) return <p style={{ color: C.textMid, fontSize: '13px', margin: 0 }}>{t('No plans found.')}</p>;
+  return (
+    <div style={{ display: 'grid', gap: '10px' }}>
+      <strong style={{ fontSize: '15px', color: C.text }}>{t('Choose a plan')}</strong>
+      <SearchBox value={search} onChange={setSearch} label={t('Search by price or benefit')} />
+      {groups.length > 1 && (
+        <div style={{ display: 'flex', gap: '6px', overflowX: 'auto', paddingBottom: '4px' }}>
+          {['', ...groups.map((g) => g.category)].map((c) => (
+            <button key={c || 'all'} type="button" aria-pressed={category === c} onClick={() => setCategory(c)} style={{ ...chipStyle(C, category === c), flexShrink: 0, padding: '7px 12px', fontSize: '12px' }}>{c || t('All')}</button>
+          ))}
+        </div>
+      )}
+      <div style={{ maxHeight: '340px', overflowY: 'auto', display: 'grid', gap: '8px' }}>
+        {shown.length === 0 && <p style={{ color: C.textMid, fontSize: '13px', margin: 0 }}>{t('No plans found.')}</p>}
+        {shown.map((plan, i) => (
+          <button key={`${plan.category}-${plan.amount}-${i}`} type="button" disabled={disabled} aria-pressed={isChosen(plan)} onClick={() => onChoose(plan)}
+            style={{ ...chipStyle(C, isChosen(plan)), display: 'flex', gap: '14px', padding: '12px 14px' }}>
+            <span style={{ fontSize: '17px', fontWeight: 800, minWidth: '64px' }}>{inr(plan.amount)}</span>
+            <span style={{ minWidth: 0, fontWeight: 500, fontSize: '12px', lineHeight: 1.45, color: C.textMid }}>
+              {plan.validity && <strong style={{ display: 'block', fontSize: '13px', color: C.text }}>{plan.validity}</strong>}
+              {plan.description}
+            </span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export default function RechargePage() {
   const { t } = useTranslation();
   const { C } = useTheme();
@@ -27,8 +116,6 @@ export default function RechargePage() {
   const statusColor = { SUCCESS: C.green, PENDING: '#D97706', FAILED: '#DC2626' };
 
   const [config, setConfig] = useState(null);
-  const [assisted, setAssisted] = useState(null); // services our team completes
-  const [requestVersion, setRequestVersion] = useState(0);
   const [loadError, setLoadError] = useState('');
   const [params] = useSearchParams();
   const [active, setActive] = useState(() => (SERVICES.some((s) => s.id === params.get('service')) ? params.get('service') : 'prepaid'));
@@ -58,9 +145,7 @@ export default function RechargePage() {
   const loadConfig = useCallback(async () => {
     setLoadError('');
     try {
-      const [automatic, byTeam] = await Promise.all([rechargeService.getConfig(), serviceRequests.getCatalog()]);
-      setAssisted(byTeam);
-      setConfig(automatic);
+      setConfig(await rechargeService.getConfig());
     } catch (err) {
       setLoadError(messageOf(err, 'Could not load recharge services.'));
     }
@@ -171,11 +256,11 @@ export default function RechargePage() {
         <h2 style={{ fontSize: '20px', fontWeight: 800, color: C.text, margin: '0 0 4px' }}>{t('Recharge & Bills')}</h2>
         <p style={{ fontSize: '13px', color: C.textMid, margin: '0 0 16px' }}>{t('The amount is paid from your wallet.')}</p>
 
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '18px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(76px, 1fr))', gap: '8px', marginBottom: '22px' }}>
           {SERVICES.map(({ id, label, icon: Icon }) => (
             <button key={id} type="button" onClick={() => openTab(id)} disabled={busy} aria-pressed={active === id}
-              style={{ flex: '1 0 auto', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', padding: '10px', borderRadius: '10px', cursor: 'pointer', fontWeight: 700, fontSize: '13px', fontFamily: 'inherit', border: `1px solid ${active === id ? C.primary : C.border}`, background: active === id ? C.primary : C.bgSecondary, color: active === id ? '#fff' : C.text }}>
-              <Icon size={16} /> {t(label)}
+              style={{ ...chipStyle(C, active === id), display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px', padding: '12px 4px', fontSize: '12px', textAlign: 'center' }}>
+              <Icon size={24} color={active === id ? C.primary : C.textMid} /> {t(label)}
             </button>
           ))}
         </div>
@@ -187,23 +272,22 @@ export default function RechargePage() {
           </div>
         ) : !config ? (
           <p style={{ color: C.textMid, fontSize: '14px' }}>{t('Loading...')}</p>
-        ) : !available && assisted?.services?.[active] ? (
-          <AssistedForm key={active} service={assisted.services[active]} genders={assisted.genders} onCreated={() => setRequestVersion((v) => v + 1)} />
         ) : !available ? (
           <p style={{ color: C.textMid, fontSize: '14px' }}>{service.label} is coming soon.</p>
         ) : (
           <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
             <div>
               <label htmlFor="rc-number" style={S.label}>{t(service.numberLabel)}</label>
-              <input id="rc-number" required inputMode="numeric" disabled={busy} value={form.number} style={S.input}
+              <input id="rc-number" required inputMode="numeric" disabled={busy} value={form.number} style={{ ...S.input, fontSize: '17px', fontWeight: 700 }}
+                placeholder={numbersOnly ? '' : t('10-digit number')}
                 maxLength={numbersOnly ? 20 : 10} pattern={numbersOnly || '[6-9][0-9]{9}'}
                 onChange={(e) => {
                   const number = e.target.value.replace(/\D/g, '');
                   if (service.bill) { clearPlans(); change({ number, amount: '' }); } else change({ number });
                 }} />
             </div>
-            {select('rc-operator', 'Operator', form.operator, operators, (operator) => choose({ operator }))}
-            {service.circle && select('rc-circle', 'Circle', form.circle, config.circles, (circle) => choose({ circle }))}
+            <OperatorPicker key={active} operators={operators} value={form.operator} disabled={busy} onChange={(operator) => choose({ operator })} />
+            {service.circle && select('rc-circle', 'State / circle', form.circle, config.circles, (circle) => choose({ circle }))}
             {service.email && (
               <div>
                 <label htmlFor="rc-email" style={S.label}>{t('Customer email')}</label>
@@ -223,25 +307,9 @@ export default function RechargePage() {
             )}
             {plansBusy && <p style={{ color: C.textMid, fontSize: '13px', margin: 0 }}>{t('Loading plans...')}</p>}
             {plans && (
-              <div style={{ maxHeight: '260px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                {plans.every((g) => g.plans.length === 0) && <p style={{ color: C.textMid, fontSize: '13px', margin: 0 }}>{t('No plans found.')}</p>}
-                {plans.map((group) => (
-                  <React.Fragment key={group.category}>
-                    {group.plans.length > 0 && <strong style={{ fontSize: '12px', color: C.textMid }}>{group.category}</strong>}
-                    {group.plans.map((plan, i) => {
-                      const chosen = Number(form.amount) === plan.amount && form.planId === (plan.plan_id || '');
-                      return (
-                        <button key={`${plan.amount}-${i}`} type="button" disabled={busy} aria-pressed={chosen}
-                          onClick={() => change({ amount: String(plan.amount), planId: plan.plan_id || '' })}
-                          style={{ textAlign: 'left', padding: '10px 12px', borderRadius: '10px', cursor: 'pointer', fontFamily: 'inherit', color: C.text, background: C.bgSecondary, border: `1px solid ${chosen ? C.primary : C.border}` }}>
-                          <strong>{inr(plan.amount)}</strong>{plan.validity && <span style={{ fontSize: '12px', color: C.textMid }}> · {plan.validity}</span>}
-                          <span style={{ display: 'block', fontSize: '12px', color: C.textMid, marginTop: '3px' }}>{plan.description}</span>
-                        </button>
-                      );
-                    })}
-                  </React.Fragment>
-                ))}
-              </div>
+              <PlanList key={`${form.operator}:${form.circle}`} groups={plans} disabled={busy}
+                isChosen={(plan) => Number(form.amount) === plan.amount && form.planId === (plan.plan_id || '')}
+                onChoose={(plan) => change({ amount: String(plan.amount), planId: plan.plan_id || '' })} />
             )}
             <div>
               <label htmlFor="rc-amount" style={S.label}>{t('Amount (₹)')}</label>
@@ -249,13 +317,16 @@ export default function RechargePage() {
                 placeholder={active === 'ott' ? t('Choose a plan') : service.bill ? t('Fetch the bill first') : ''} onChange={(e) => change({ amount: e.target.value, planId: '' })} />
             </div>
             {confirming && (
-              <p role="status" style={{ margin: 0, fontSize: '14px', fontWeight: 600, color: C.text }}>
-                Pay {inr(form.amount)} from your wallet for {operators.find((o) => String(o.code) === form.operator)?.name} {form.number}?
-              </p>
+              <div role="status" style={{ padding: '14px', borderRadius: '12px', border: `1.5px solid ${C.primary}`, background: `${C.primary}10`, color: C.text, fontSize: '14px', display: 'grid', gap: '4px' }}>
+                <span style={{ fontSize: '12px', color: C.textMid }}>{t('Please check before paying')}</span>
+                <strong style={{ fontSize: '22px' }}>{inr(form.amount)}</strong>
+                <span>{operators.find((o) => String(o.code) === form.operator)?.name} · <strong>{form.number}</strong></span>
+                <span style={{ fontSize: '12px', color: C.textMid }}>{t('The amount is paid from your wallet.')}</span>
+              </div>
             )}
             <div style={{ display: 'flex', gap: '10px' }}>
               {confirming && <button type="button" disabled={busy} onClick={() => setConfirming(false)} style={S.btn('outline')}>{t('Back')}</button>}
-              <button type="submit" disabled={busy || !form.amount} style={{ ...S.btn('primary'), flex: 1, opacity: busy || !form.amount ? 0.6 : 1 }}>
+              <button type="submit" disabled={busy || !form.amount || !form.operator} style={{ ...S.btn('primary'), flex: 1, opacity: busy || !form.amount || !form.operator ? 0.6 : 1 }}>
                 {busy ? t('Processing...') : confirming ? t('Confirm and pay') : t('Continue')}
               </button>
             </div>
@@ -265,7 +336,7 @@ export default function RechargePage() {
       </div>
 
       <div style={{ display: 'grid', gap: '20px', minWidth: 0 }}>
-      <MyRequests category="recharge" version={requestVersion} title="My requests" />
+      <MyRequests category="recharge" title="Earlier requests" hideEmpty />
       <div style={S.card}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
           <h3 style={{ fontSize: '16px', fontWeight: 700, color: C.text, margin: 0 }}>{t('Recent payments')}</h3>

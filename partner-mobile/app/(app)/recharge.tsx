@@ -1,21 +1,23 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, RefreshControl, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
 import { Field, KitButton, ListState, Pills, ScreenHeader, Sheet, apiError } from '../../components/ScreenKit';
 import { useTheme } from '../../contexts/ThemeContext';
 import {
   RechargeBill, RechargeConfig, RechargePlan, RechargeServiceId, RechargeTxn, createRecharge, fetchRechargeBill, fetchRechargeConfig, fetchRechargePlans, fetchRecharges,
 } from '../../services/recharge.service';
-import { AssistedForm, MyRequests } from '../../components/AssistedService';
-import { ServiceCatalog, fetchServiceCatalog, inr } from '../../services/serviceRequests.service';
+import { MyRequests } from '../../components/AssistedService';
+import { inr } from '../../services/serviceRequests.service';
 
-// FASTag and loan repayment are completed by our team, as are the others while automatic recharge is not available
+// The recharge API has no FASTag or loan repayment yet: these two show as coming soon
 type TabId = RechargeServiceId | 'fastag' | 'loan';
 
-const SERVICES: { value: TabId; label: string }[] = [
-  { value: 'prepaid', label: 'Prepaid' }, { value: 'postpaid', label: 'Postpaid' }, { value: 'dth', label: 'DTH' },
-  { value: 'electricity', label: 'Electricity' }, { value: 'ott', label: 'OTT' },
-  { value: 'fastag', label: 'FASTag' }, { value: 'loan', label: 'Loan Repay' },
+const SERVICES: { value: TabId; label: string; icon: React.ComponentProps<typeof Ionicons>['name'] }[] = [
+  { value: 'prepaid', label: 'Prepaid', icon: 'phone-portrait-outline' }, { value: 'postpaid', label: 'Postpaid', icon: 'receipt-outline' },
+  { value: 'dth', label: 'DTH', icon: 'tv-outline' }, { value: 'electricity', label: 'Electricity', icon: 'flash-outline' },
+  { value: 'ott', label: 'OTT', icon: 'play-circle-outline' }, { value: 'fastag', label: 'FASTag', icon: 'car-outline' },
+  { value: 'loan', label: 'Loan Repay', icon: 'cash-outline' },
 ];
 const EMPTY = { number: '', operator: '', circle: '', email: '', amount: '', planId: '' };
 const STATUS_COLOR = { SUCCESS: '#059669', PENDING: '#D97706', FAILED: '#DC2626' };
@@ -30,12 +32,13 @@ export default function RechargeScreen() {
   const [loadError, setLoadError] = useState('');
   const [tab, setActive] = useState<TabId>('prepaid');
   const active = tab as RechargeServiceId; // the automatic form below is shown only for these
-  const [assisted, setAssisted] = useState<ServiceCatalog | null>(null);
   const [requestVersion, setRequestVersion] = useState(0);
   const [form, setForm] = useState(EMPTY);
   const [plans, setPlans] = useState<RechargePlan[] | null>(null);
   const [picking, setPicking] = useState(false);
   const [search, setSearch] = useState('');
+  const [planSearch, setPlanSearch] = useState('');
+  const [planCategory, setPlanCategory] = useState('');
   const [plansBusy, setPlansBusy] = useState(false);
   const [bill, setBill] = useState<RechargeBill | null>(null);
   const [billBusy, setBillBusy] = useState(false);
@@ -47,8 +50,8 @@ export default function RechargeScreen() {
 
   const load = useCallback(async () => {
     setLoadError('');
-    const [configResult, historyResult] = await Promise.allSettled([Promise.all([fetchRechargeConfig(), fetchServiceCatalog()]), fetchRecharges()]);
-    if (configResult.status === 'fulfilled') { setConfig(configResult.value[0]); setAssisted(configResult.value[1]); }
+    const [configResult, historyResult] = await Promise.allSettled([fetchRechargeConfig(), fetchRecharges()]);
+    if (configResult.status === 'fulfilled') setConfig(configResult.value);
     else setLoadError(apiError(configResult.reason, 'Could not load recharge services.'));
     if (historyResult.status === 'fulfilled') setHistory(historyResult.value);
   }, []);
@@ -87,6 +90,8 @@ export default function RechargeScreen() {
 
   const openPlans = async () => {
     setPlansBusy(true);
+    setPlanSearch('');
+    setPlanCategory('');
     setError('');
     try {
       setPlans(await fetchRechargePlans(active, { operator_code: form.operator, ...(active === 'prepaid' ? { circle: form.circle } : {}) }));
@@ -139,19 +144,35 @@ export default function RechargeScreen() {
   const chooseOperator = (operator: string) => { change({ operator, amount: '', planId: '' }); setBill(null); setPicking(false); };
   const foundOperators = operators.filter((o) => o.name.toLowerCase().includes(search.trim().toLowerCase()));
 
+  const planCategories = [...new Set((plans || []).flatMap((p) => (p.category ? [p.category] : [])))];
+  const planText = planSearch.trim().toLowerCase();
+  const foundPlans = (plans || []).filter((p) => (!planCategory || p.category === planCategory)
+    && (!planText || `${p.amount} ${p.validity} ${p.description}`.toLowerCase().includes(planText)));
+
   const options = (list: { code: number; name: string }[]) => list.map((o) => ({ value: String(o.code), label: o.name }));
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <ScreenHeader title="Recharge & Bills" subtitle="Paid from your wallet" />
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16 }} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}>
-        <Pills options={SERVICES} selected={tab} onPress={(v) => { if (!busy && !billBusy) openTab(v); }} />
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -4, marginBottom: 14 }}>
+          {SERVICES.map(({ value, label, icon }) => {
+            const on = tab === value;
+            return (
+              <View key={value} style={{ width: '25%', padding: 4 }}>
+                <TouchableOpacity accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: on }} onPress={() => { if (!busy && !billBusy && !plansBusy) openTab(value); }}
+                  style={{ alignItems: 'center', gap: 5, paddingVertical: 11, borderRadius: 12, borderWidth: 1.5, borderColor: on ? colors.primary : colors.border, backgroundColor: colors.card }}>
+                  <Ionicons name={icon} size={23} color={on ? colors.primary : colors.textMid} />
+                  <Text numberOfLines={1} style={{ fontSize: 11, fontWeight: '700', color: on ? colors.primary : colors.text }}>{label}</Text>
+                </TouchableOpacity>
+              </View>
+            );
+          })}
+        </View>
         <ListState loading={!config && !loadError} error={config ? '' : loadError} onRetry={load} />
-        {!!config && !service?.available && (assisted?.services[tab]
-          ? <AssistedForm key={tab} service={assisted.services[tab]} genders={assisted.genders} onCreated={() => setRequestVersion((v) => v + 1)} />
-          : <Text style={{ color: colors.textMid, paddingVertical: 20 }}>This service is coming soon.</Text>)}
+        {!!config && !service?.available && <Text style={{ color: colors.textMid, paddingVertical: 20 }}>This service is coming soon.</Text>}
         {!!service?.available && (
-          <View pointerEvents={busy || billBusy ? 'none' : 'auto'}>
+          <View pointerEvents={busy || billBusy || plansBusy ? 'none' : 'auto'}>
             <Field label={NUMBER_LABEL[active] || 'Mobile number'} value={form.number} keyboard="number-pad" maxLength={NUMBER_LABEL[active] ? 20 : 10} onChange={(v) => { change({ number: v.replace(/\D/g, ''), ...(hasBill ? { amount: '' } : {}) }); setBill(null); }} />
             {operators.length > MAX_PILLS ? (
               <View style={{ marginBottom: 12 }}>
@@ -159,7 +180,7 @@ export default function RechargeScreen() {
                 <KitButton title={operatorName || 'Select operator'} outline onPress={() => { setSearch(''); setPicking(true); }} />
               </View>
             ) : <Pills label="Operator" options={options(operators)} selected={form.operator} onPress={chooseOperator} />}
-            {hasCircle && <Pills label="Circle" options={options(config!.circles)} selected={form.circle} onPress={(circle) => { change({ circle, amount: '', planId: '' }); setBill(null); }} />}
+            {hasCircle && <Pills label="State / circle" options={options(config!.circles)} selected={form.circle} onPress={(circle) => { change({ circle, amount: '', planId: '' }); setBill(null); }} />}
             {hasEmail && <Field label="Customer email" value={form.email} keyboard="email-address" caps="none" onChange={(email) => change({ email })} />}
             {hasBill && <View style={{ marginBottom: 12 }}><KitButton title="Fetch bill" outline onPress={loadBill} busy={billBusy} disabled={!numberOk || !form.operator} /></View>}
             {!!bill && (
@@ -168,13 +189,13 @@ export default function RechargeScreen() {
               </Text>
             )}
             <Field label="Amount (₹)" value={form.amount} keyboard="decimal-pad" editable={active !== 'ott' && (!hasBill || Boolean(bill?.part_payment))} placeholder={active === 'ott' ? 'Choose a plan' : hasBill ? 'Fetch the bill first' : ''} onChange={(v) => change({ amount: v.replace(/[^\d.]/g, ''), planId: '' })} />
-            {canSeePlans && <View style={{ marginBottom: 12 }}><KitButton title="See plans" outline onPress={openPlans} busy={plansBusy} /></View>}
+            {canSeePlans && <View style={{ marginBottom: 12 }}><KitButton title="View plans" onPress={openPlans} busy={plansBusy} /></View>}
             <KitButton title="Continue" onPress={confirm} busy={busy} disabled={!complete} />
           </View>
         )}
         {!!error && <Text accessibilityRole="alert" style={{ color: colors.error, marginTop: 12, fontSize: 13 }}>{error}</Text>}
 
-        <MyRequests category="recharge" version={requestVersion} title="My requests" />
+        <MyRequests category="recharge" version={requestVersion} title="Earlier requests" hideEmpty />
 
         <Text style={{ fontSize: 16, fontWeight: '800', color: colors.text, marginTop: 24, marginBottom: 6 }}>Recent payments</Text>
         {history.length === 0 && <Text style={{ color: colors.textLight, fontSize: 13 }}>No payments yet.</Text>}
@@ -204,8 +225,10 @@ export default function RechargeScreen() {
       </Sheet>
 
       <Sheet visible={plans !== null} title={`${operatorName} plans`} onClose={() => setPlans(null)}>
-        <ListState empty={plans?.length === 0} emptyText="No plans found." />
-        {plans?.map((plan, i) => (
+        {!!plans?.length && <Field label="Search" value={planSearch} onChange={setPlanSearch} placeholder="Price or benefit" />}
+        {planCategories.length > 1 && <Pills options={[{ value: '', label: 'All' }, ...planCategories.map((c) => ({ value: c, label: c }))]} selected={planCategory} onPress={setPlanCategory} />}
+        <ListState empty={plans !== null && foundPlans.length === 0} emptyText="No plans found." />
+        {foundPlans.map((plan, i) => (
           <TouchableOpacity key={`${plan.amount}-${i}`} accessibilityRole="button" onPress={() => { change({ amount: String(plan.amount), planId: plan.plan_id || '' }); setPlans(null); }} style={{ paddingVertical: 11, borderBottomWidth: 1, borderBottomColor: colors.border }}>
             <Text style={{ color: colors.text, fontWeight: '800', fontSize: 14 }}>{inr(plan.amount)}{plan.validity ? ` · ${plan.validity}` : ''}</Text>
             <Text style={{ color: colors.textMid, fontSize: 12, marginTop: 2 }}>{plan.description}</Text>

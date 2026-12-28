@@ -2,6 +2,7 @@ import React, { useEffect, Suspense, lazy } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import ProtectedRoute from './ProtectedRoute';
 import RoleRoute from './RoleRoute';
+import OpenService from './OpenService';
 import SeniorHRRoute from './SeniorHRRoute';
 import AttendanceGate from '../modules/employee/attendance/AttendanceGate';
 import { useAuthStore } from '../app/store/authStore';
@@ -291,6 +292,7 @@ const AppRoutes = () => {
 
       {/* Partner Protected Routes */}
       <Route element={<ProtectedRoute />}>
+        <Route path="/open/:page/:service" element={<OpenService />} />
         <Route element={<RoleRoute allowedRoles={['PARTNER', 'TEAM_MEMBER']} />}>
           <Route element={<PartnerLayout />}>
             <Route path="/partner/dashboard" element={<PartnerDashboard />} />

@@ -169,6 +169,9 @@ const resolveDestination = (profile, rawFromPath) => {
     return defaultDashboard;
   }
 
+  // A service tile of the home page: it opens in the panel of whoever logged in
+  if (rawFromPath.startsWith("/open/")) return rawFromPath;
+
   if (role === "EMPLOYEE" && rawFromPath.startsWith("/employee"))
     return rawFromPath;
   if (role === "SENIOR_HR" && rawFromPath.startsWith("/senior-hr")) return rawFromPath;

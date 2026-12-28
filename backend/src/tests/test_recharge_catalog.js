@@ -16,6 +16,15 @@ assert.match(findCircle(24).name, /Ghaziabad/);
 assert.match(findCircle('51').name, /All India/);
 assert.equal(findOperator('electricity', 47), null, 'Mahanagar Gas is not an electricity board');
 assert.equal(isServiceReady('electricity'), true);
+const codesOf = (service) => Object.fromEntries(OPERATORS[service].map((o) => [o.code, o.name]));
+assert.match(codesOf('prepaid')[1], /Airtel/);
+assert.match(codesOf('prepaid')[2], /Vi/);
+assert.match(codesOf('prepaid')[3], /BSNL/);
+assert.match(codesOf('prepaid')[4], /Jio/);
+assert.match(codesOf('postpaid')[8], /BSNL/);
+assert.match(codesOf('postpaid')[9], /Jio/);
+assert.match(codesOf('dth')[12], /Airtel/);
+assert.match(codesOf('dth')[16], /Tata/);
 // Circles alone must not open a service that has no operator codes
 for (const service of ['prepaid', 'postpaid', 'dth']) assert.equal(isServiceReady(service), OPERATORS[service].length > 0);
 console.log('PASS test_recharge_catalog');

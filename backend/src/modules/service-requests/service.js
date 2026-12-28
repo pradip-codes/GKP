@@ -3,9 +3,7 @@ const { query } = require('../../config/database');
 const logger = require('../../config/logger');
 const { ensureWallet, syncWalletBalance } = require('../wallet/service');
 const { inTransaction, postLedger, fail } = require('../recharge/service');
-const provider = require('../recharge/rechargkit.client');
-const { isServiceReady } = require('../recharge/catalog');
-const { SERVICES, REPLACED_BY_RECHARGE, GENDERS, readDetails, describe, summarise } = require('./catalog');
+const { SERVICES, GENDERS, readDetails, describe, summarise } = require('./catalog');
 
 /**
  * REQUESTED -> QUOTED -> PAID -> COMPLETED for bookings; pay-first services start at PAID.
@@ -14,7 +12,7 @@ const { SERVICES, REPLACED_BY_RECHARGE, GENDERS, readDetails, describe, summaris
 const STATUSES = ['REQUESTED', 'QUOTED', 'PAID', 'COMPLETED', 'CANCELLED', 'REFUNDED'];
 const MAX_QUOTE = 500000;
 
-const isOffered = (id) => Object.hasOwn(SERVICES, id) && !(REPLACED_BY_RECHARGE.includes(id) && provider.isConfigured() && isServiceReady(id));
+const isOffered = (id) => Object.hasOwn(SERVICES, id) && !SERVICES[id].payFirst;
 const getCatalog = () => ({
   genders: GENDERS,
   services: Object.fromEntries(Object.entries(SERVICES).filter(([id]) => isOffered(id)).map(([id, s]) => [id, { id, ...s, payFirst: Boolean(s.payFirst) }])),
