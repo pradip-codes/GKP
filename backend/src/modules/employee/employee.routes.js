@@ -68,6 +68,12 @@ const upload = multer({
 
 const { calculateEmployeeVerificationState } = require('../employee-management/verification.service');
 const cache = require('../../services/cache.service');
+const { requireValidIdentity } = require('../verification/identity-check.service');
+
+// The joining form and the KYC step carry the same numbers; the second time the saved result is used
+const checkEmployeeIdentity = requireValidIdentity(({ body, employee }) => ({
+  pan: body.pan_number, account: body.bank_account_number, ifsc: body.ifsc_code, holder: body.bank_account_holder_name || employee.full_name,
+}));
 const {
   DOCUMENT_TYPES,
   normalizeDocumentType,
@@ -904,7 +910,7 @@ router.post('/profile/photo', upload.single('photo'), async (req, res, next) => 
 });
 
 // POST /api/v1/employee/joining-form — Submit Joining Registration Form
-router.post('/joining-form', async (req, res, next) => {
+router.post('/joining-form', checkEmployeeIdentity, async (req, res, next) => {
   try {
     const empId = req.employee.id;
     const {
@@ -1077,7 +1083,7 @@ router.post('/kyc', upload.fields([
   { name: 'pan_document', maxCount: 1 },
   { name: 'aadhaar_document', maxCount: 1 },
   { name: 'bank_document', maxCount: 1 }
-]), async (req, res, next) => {
+]), checkEmployeeIdentity, async (req, res, next) => {
   try {
     const empId = req.employee.id;
 

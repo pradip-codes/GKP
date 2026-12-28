@@ -137,6 +137,7 @@ const createRazorpayFundAccount = async (contactId, bankDetails, withdrawalId) =
 
 // Fetch Banking Balance from RazorpayX
 const getRazorpayBalance = async () => {
+  let notLiveReason = 'Razorpay keys are not set on the server';
   // 1. Try fetching real balance from Razorpay API
   if (hasCredentials) {
     try {
@@ -164,7 +165,9 @@ const getRazorpayBalance = async () => {
           updated_at: new Date().toISOString()
         };
       }
+      notLiveReason = 'Razorpay sent no balance';
     } catch (err) {
+      notLiveReason = err.response?.data?.error?.description || err.message;
       logger.info(`[RAZORPAY_BALANCE_API] API call notice (${err.message}). Using dynamic ledger reconciliation.`);
     }
   }
@@ -197,6 +200,7 @@ const getRazorpayBalance = async () => {
     currency: 'INR',
     account_number: MERCHANT_ACCOUNT || '2333300582845610',
     is_simulated: true,
+    not_live_reason: notLiveReason,
     updated_at: new Date().toISOString()
   };
 };

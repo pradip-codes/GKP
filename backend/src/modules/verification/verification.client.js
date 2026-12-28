@@ -21,18 +21,18 @@ const call = async (path, body) => {
     reply = await send('POST', path, { base: baseUrl(), body, timeout: TIMEOUT_MS });
   } catch (err) {
     logger.error(`RechargKit ${path}: ${err.cause?.code || err.name}`);
-    throw fail('The verification service did not answer. Please try again.', 502);
+    throw fail('Verification could not be completed. Please try again.', 502);
   }
   const { httpStatus, data } = reply;
   logger.info(`RechargKit ${path}: HTTP ${httpStatus}, error ${data?.error}, status ${data?.status}`);
   if (httpStatus !== 200 || !data || data.error === undefined) {
-    throw fail('The verification service is unavailable. Please try again.', 502);
+    throw fail('Verification is unavailable right now. Please try again.', 502);
   }
   const accepted = String(data.error) === '0' && Number(data.status) === 1;
   // Our own account problems with the provider are not a result for the person being checked
   if (!accepted && /balance|token|unauthori[sz]ed|\bip\b/i.test(data.msg || '')) {
     logger.error(`RechargKit ${path}: ${data.msg}`);
-    throw fail('The verification service is unavailable. Please try again.', 502);
+    throw fail('Verification is unavailable right now. Please try again.', 502);
   }
   if (!accepted && Number(data.status) === 2) throw fail('The verification is still in progress. Please try again.', 409);
   return { accepted, message: text(data.msg).slice(0, 300), card: (Array.isArray(data.cardData) ? data.cardData[0] : data.cardData) || {} };

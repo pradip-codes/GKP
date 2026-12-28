@@ -8,6 +8,7 @@ import { spacing } from '../../theme/spacing';
 import { Card } from '../../components/Card';
 import { Icon } from '../../components/Icon';
 import { Button } from '../../components/Button';
+import { AadhaarVerify } from '../../components/AadhaarVerify';
 import { fetchEmployeeOnboardingStatus, fetchEmployeeVerificationStatus, submitOnboardingStep } from '../../services/employee.service';
 import { getEnrollmentStatus } from '../../services/attendance.service';
 import i18n from '../../i18n';
@@ -476,6 +477,7 @@ export default function EmployeeOnboardingScreen() {
           keyboardType="numeric"
           maxLength={12}
         />
+        <AadhaarVerify key={formData.aadhaarNumber} aadhaar={formData.aadhaarNumber} />
       </View>
 
       <TouchableOpacity style={styles.uploadBox} onPress={() => handlePickKycDocument('aadhaar')}>

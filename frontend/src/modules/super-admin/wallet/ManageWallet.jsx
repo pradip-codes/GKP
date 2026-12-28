@@ -23,6 +23,18 @@ const DEFAULT_COMMISSIONS = [];
 const DEFAULT_PARTNERS = [];
 const DEFAULT_LEDGER = [];
 
+// The requests behind this page, in the order they are sent
+const SECTIONS = {
+  withdrawals: 'Withdrawals', funds: 'Add Funds requests', pending: 'Pending commissions', partners: 'Partner balances', ledger: 'Ledger',
+  reconciliation: 'Reconciliation', team: 'Team commissions', razorpay: 'Razorpay balance', incentives: 'Employee incentives', approved: 'Approved commissions'
+};
+
+const today = () => new Date().toLocaleDateString('en-CA'); // YYYY-MM-DD on the local calendar
+const rupees = (n) => `₹${(Number(n) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
+const statusOf = (w) => String(w.status || '').toLowerCase();
+const isPaidOut = (w) => /processed|transferred|completed|success|paid/.test(statusOf(w));
+const isApprovedOrPaid = (w) => isPaidOut(w) || /approved|processing/.test(statusOf(w));
+
 // Only the newest request may fill the screen, so a slow answer cannot undo a later search
 const latestRequest = { no: 0 };
 
@@ -73,7 +85,7 @@ export default function ManageWallet() {
   // Filters State
   const [filters, setFilters] = useState({
     fromDate: '2026-08-01',
-    toDate: new Date().toISOString().split('T')[0],
+    toDate: today(),
     role: 'all',
     userSearch: '',
     status: 'all',
@@ -97,6 +109,7 @@ export default function ManageWallet() {
   const [reconciliation, setReconciliation] = useState(null);
   const [razorpayBalance, setRazorpayBalance] = useState(null);
   const [_loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState({}); // section -> why it could not be loaded
   const [toastNotification, setToastNotification] = useState(null);
 
   const showToast = (message, type = 'success') => {
@@ -189,8 +202,8 @@ export default function ManageWallet() {
     if (!Array.isArray(arr)) return [];
     let out = arr;
     if (dateField && (filters.fromDate || filters.toDate)) {
-      const start = filters.fromDate ? new Date(filters.fromDate).getTime() : 0;
-      const end = filters.toDate ? new Date(filters.toDate).setHours(23, 59, 59, 999) : Infinity;
+      const start = filters.fromDate ? new Date(`${filters.fromDate}T00:00:00`).getTime() : 0;
+      const end = filters.toDate ? new Date(`${filters.toDate}T23:59:59.999`).getTime() : Infinity;
       out = out.filter(item => {
         const d = new Date(item[dateField] || item.requested_at || item.created_at || Date.now()).getTime();
         return d >= start && d <= end;
@@ -215,7 +228,7 @@ export default function ManageWallet() {
         search: filters.userSearch.trim() || undefined
       };
 
-      const [wRes, fRes, cRes, pRes, lRes, rRes, tRes, rzRes, incRes, relRes] = await Promise.allSettled([
+      const results = await Promise.allSettled([
         api.get('/wallet/admin/withdrawals', { params: { ...queryParams, status: 'all' } }),
         api.get('/wallet/admin/fund-requests', { params: queryParams }),
         api.get('/wallet/admin/commissions/pending', { params: queryParams }),
@@ -237,6 +250,15 @@ export default function ManageWallet() {
         api.get('/wallet/admin/commissions/approved', { params: queryParams })
       ]);
       if (requestNo !== latestRequest.no) return;
+      const [wRes, fRes, cRes, pRes, lRes, rRes, tRes, rzRes, incRes, relRes] = results;
+
+      // A failed request must never look like a real zero
+      const problems = {};
+      Object.keys(SECTIONS).forEach((key, i) => {
+        const reason = results[i].reason;
+        if (results[i].status === 'rejected') problems[key] = reason?.response?.data?.message || (reason?.response ? `Error ${reason.response.status}` : 'Server not reachable');
+      });
+      setFailed(problems);
 
       const wData = wRes.status === 'fulfilled' ? (wRes.value?.data?.data || wRes.value?.data || []) : [];
       const fData = fRes.status === 'fulfilled' ? (fRes.value?.data?.data || fRes.value?.data || []) : [];
@@ -249,8 +271,9 @@ export default function ManageWallet() {
       const rzData = rzRes.status === 'fulfilled' ? (rzRes.value?.data?.data || rzRes.value?.data || null) : null;
       const incPayload = incRes.status === 'fulfilled' ? (incRes.value?.data || null) : null;
 
-      if (rzData) setRazorpayBalance(rzData);
-      if (incPayload) {
+      setRazorpayBalance(rzData);
+      if (!incPayload) setEmployeeIncentives({ kpi: {}, pending: [], paid: [], all: [] });
+      else {
         const tableData = incPayload.table?.data || [];
         const incFiltered = applyClientFilters(Array.isArray(tableData) ? tableData : [], 'created_at', 'incentive');
         const pending = incFiltered.filter(r => ['PENDING', 'HOLD', 'ON_HOLD', 'HELD', 'HELD_APPFILE_PENDING', 'HELD_TARGET_PENDING', 'IN_REVIEW'].includes((r.status || '').toUpperCase()));
@@ -267,16 +290,7 @@ export default function ManageWallet() {
       setTeamCommissions(tData && typeof tData === 'object'
         ? { ...tData, transactions: applyClientFilters(tData.transactions, 'created_at', 'team') }
         : { summary: {}, transactions: [] });
-      setReconciliation(rData || {
-        opening_balance: 0,
-        total_credits: 0,
-        total_debits: 0,
-        expected_closing: 0,
-        system_closing: 0,
-        difference: 0,
-        status: 'MATCHED',
-        last_reconciled: new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })
-      });
+      setReconciliation(rData);
     } catch (e) {
       console.error('Error loading wallet settlement data', e);
     } finally {
@@ -821,9 +835,19 @@ export default function ManageWallet() {
           </div>
 
           <div style={{ display: 'flex', gap: '8px', marginTop: '16px' }}>
-            <button onClick={() => setFilters({ fromDate: '2026-08-01', toDate: new Date().toISOString().split('T')[0], role: 'all', userSearch: '', status: 'all', txnType: 'all', product: 'all', bank: 'all' })} style={{ ...S.btn('outline'), padding: '6px 12px', fontSize: '12px' }}>Reset</button>
+            <button onClick={() => setFilters({ fromDate: '2026-08-01', toDate: today(), role: 'all', userSearch: '', status: 'all', txnType: 'all', product: 'all', bank: 'all' })} style={{ ...S.btn('outline'), padding: '6px 12px', fontSize: '12px' }}>Reset</button>
             <button onClick={fetchAllDashboardData} style={{ ...S.btn('primary'), background: C.teal, padding: '6px 14px', fontSize: '12px' }}>Apply Filter</button>
           </div>
+        </div>
+      )}
+
+      {Object.keys(failed).length > 0 && (
+        <div role="alert" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '10px', padding: '12px 16px', borderRadius: '12px', border: `1px solid ${C.red}`, color: C.text, fontSize: '13px' }}>
+          <div>
+            <strong style={{ color: C.red }}>Some figures could not be loaded</strong>
+            {Object.entries(failed).map(([key, reason]) => <div key={key}>{SECTIONS[key]}: {reason}</div>)}
+          </div>
+          <button onClick={fetchAllDashboardData} style={{ ...S.btn('outline'), padding: '8px 14px', fontSize: '13px' }}>Try again</button>
         </div>
       )}
 
@@ -838,17 +862,10 @@ export default function ManageWallet() {
           </div>
           <div>
             <h3 style={{ fontSize: '18px', fontWeight: 900, color: C.text, margin: 0, letterSpacing: '-0.5px' }}>
-              ₹{(
-                razorpayBalance?.available_balance !== undefined && razorpayBalance?.available_balance !== null
-                  ? parseFloat(razorpayBalance.available_balance)
-                  : razorpayBalance?.balance !== undefined && razorpayBalance?.balance !== null
-                    ? parseFloat(razorpayBalance.balance)
-                    : 0
-              ).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+              {razorpayBalance ? rupees(razorpayBalance.available_balance) : '—'}
             </h3>
-            <span style={{ fontSize: '10.5px', color: '#3b82f6', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '4px', marginTop: '4px' }}>
-              <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#3b82f6', display: 'inline-block' }} /> 
-              {razorpayBalance?.is_simulated ? 'RazorpayX Simulated' : 'RazorpayX Live'}
+            <span style={{ fontSize: '10.5px', color: razorpayBalance && !razorpayBalance.is_simulated ? '#3b82f6' : C.textLight, fontWeight: 700, display: 'block', marginTop: '4px' }}>
+              {razorpayBalance ? (razorpayBalance.is_simulated ? `Not live: ${razorpayBalance.not_live_reason || 'Razorpay not connected'}. Estimated from added funds and payouts.` : 'RazorpayX Live') : failed.razorpay ? 'Could not load' : 'Loading...'}
             </span>
           </div>
         </div>
@@ -861,10 +878,7 @@ export default function ManageWallet() {
           </div>
           <div>
             <h3 style={{ fontSize: '18px', fontWeight: 900, color: C.green, margin: 0, letterSpacing: '-0.5px' }}>
-              ₹{(() => {
-                const sum = releasedCommissions.reduce((acc, c) => acc + parseFloat(c.credit || c.amount || 0), 0);
-                return sum.toLocaleString('en-IN', { minimumFractionDigits: 2 });
-              })()}
+              {failed.approved ? '—' : rupees(releasedCommissions.reduce((acc, c) => acc + parseFloat(c.credit || c.amount || 0), 0))}
             </h3>
             <span style={{ fontSize: '10.5px', color: C.textLight, fontWeight: 700, marginTop: '4px', display: 'block' }}>
               Partner Wallets
@@ -880,14 +894,7 @@ export default function ManageWallet() {
           </div>
           <div>
             <h3 style={{ fontSize: '18px', fontWeight: 900, color: C.text, margin: 0, letterSpacing: '-0.5px' }}>
-              ₹{(() => {
-                const approvedWd = (Array.isArray(withdrawals) ? withdrawals : []).filter(w => {
-                  const s = (w.status || '').toLowerCase();
-                  return s.includes('approved') || s.includes('processed') || s.includes('completed') || s.includes('transferred') || s.includes('success');
-                });
-                const sum = approvedWd.reduce((acc, w) => acc + parseFloat(w.amount || 0), 0);
-                return sum.toLocaleString('en-IN', { minimumFractionDigits: 2 });
-              })()}
+              {failed.withdrawals ? '—' : rupees(withdrawals.filter(isPaidOut).reduce((acc, w) => acc + parseFloat(w.amount || 0), 0))}
             </h3>
             <span style={{ fontSize: '10.5px', color: '#0284C7', fontWeight: 700, marginTop: '4px', display: 'block' }}>
               Settled Payouts
@@ -903,12 +910,7 @@ export default function ManageWallet() {
           </div>
           <div>
             <h3 style={{ fontSize: '18px', fontWeight: 900, color: '#DB2777', margin: 0, letterSpacing: '-0.5px' }}>
-              ₹{(() => {
-                const totalEarned = parseFloat(employeeIncentives.kpi?.total_earned || 0);
-                if (totalEarned > 0) return totalEarned.toLocaleString('en-IN', { minimumFractionDigits: 2 });
-                const sum = (employeeIncentives.all || []).reduce((acc, r) => acc + parseFloat(r.incentive_earned || 0), 0);
-                return sum.toLocaleString('en-IN', { minimumFractionDigits: 2 });
-              })()}
+              {failed.incentives ? '—' : rupees(employeeIncentives.all.reduce((acc, r) => acc + parseFloat(r.incentive_earned || 0), 0))}
             </h3>
             <span style={{ fontSize: '10.5px', color: '#DB2777', fontWeight: 700, marginTop: '4px', display: 'block' }}>
               {(employeeIncentives.pending || []).length} Pending Release
@@ -924,14 +926,7 @@ export default function ManageWallet() {
           </div>
           <div>
             <h3 style={{ fontSize: '18px', fontWeight: 900, color: '#EA580C', margin: 0, letterSpacing: '-0.5px' }}>
-              ₹{(() => {
-                const pendingWd = (Array.isArray(withdrawals) ? withdrawals : []).filter(w => {
-                  const s = (w.status || '').toLowerCase();
-                  return s.includes('pending') || s.includes('review');
-                });
-                const sum = pendingWd.reduce((acc, w) => acc + parseFloat(w.amount || 0), 0);
-                return sum.toLocaleString('en-IN', { minimumFractionDigits: 2 });
-              })()}
+              {failed.withdrawals ? '—' : rupees(withdrawals.filter(w => statusOf(w).includes('pending')).reduce((acc, w) => acc + parseFloat(w.amount || 0), 0))}
             </h3>
             <span style={{ fontSize: '10.5px', color: '#EA580C', fontWeight: 700, marginTop: '4px', display: 'block' }}>
               {(Array.isArray(withdrawals) ? withdrawals : []).filter(w => (w.status || '').toLowerCase().includes('pending')).length} Pending Requests
@@ -1052,11 +1047,7 @@ export default function ManageWallet() {
               >
                 <span>Approved & Paid</span>
                 <span style={{ background: withdrawalSubTab === 'approved' ? 'rgba(255,255,255,0.25)' : (isDark ? '#3F3F46' : '#E2E8F0'), padding: '2px 8px', borderRadius: '12px', fontSize: '11px' }}>
-                  {(Array.isArray(withdrawals) ? withdrawals : []).filter(w => {
-                    const s = (w.status || '').toLowerCase();
-                    return (s.includes('approved') || s.includes('processed') || s.includes('transferred') || s.includes('completed') || s.includes('paid')) &&
-                           !s.includes('reject') && !s.includes('fail') && !s.includes('cancel');
-                  }).length}
+                  {withdrawals.filter(isApprovedOrPaid).length}
                 </span>
               </button>
 
@@ -1185,11 +1176,7 @@ export default function ManageWallet() {
                   </thead>
                   <tbody>
                     {(() => {
-                      const approvedList = (Array.isArray(withdrawals) ? withdrawals : []).filter(w => {
-                        const s = (w.status || '').toLowerCase();
-                        return (s.includes('approved') || s.includes('processed') || s.includes('transferred') || s.includes('completed') || s.includes('paid')) &&
-                               !s.includes('reject') && !s.includes('fail') && !s.includes('cancel');
-                      });
+                      const approvedList = withdrawals.filter(isApprovedOrPaid);
                       
                       if (approvedList.length === 0) {
                         return (
@@ -3029,8 +3016,8 @@ export default function ManageWallet() {
                 <h3 style={{ fontSize: '17px', fontWeight: 900, margin: '0 0 16px 0', color: C.text }}>Reconciliation Audit Check Log</h3>
                 <div style={{ padding: '16px', background: isDark ? '#27272A' : '#F8FAFC', borderRadius: '12px', border: `1px solid ${C.border}`, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                   <div>
-                    <h4 style={{ margin: 0, fontSize: '15px', color: (reconciliation?.difference || 0) === 0 ? C.green : C.red, fontWeight: 900 }}>
-                      {(reconciliation?.difference || 0) === 0 ? '✓ Live Reconciliation 100% Matched' : '⚠ Discrepancy Found in System Closing'}
+                    <h4 style={{ margin: 0, fontSize: '15px', color: reconciliation?.difference === 0 ? C.green : C.red, fontWeight: 900 }}>
+                      {!reconciliation ? 'Reconciliation not loaded' : reconciliation.difference === 0 ? '✓ Live Reconciliation 100% Matched' : '⚠ Discrepancy Found in System Closing'}
                     </h4>
                     <p style={{ margin: '4px 0 0 0', fontSize: '12.5px', color: C.textLight }}>
                       System Balance: ₹{(reconciliation?.system_closing || 0).toLocaleString('en-IN')} | Difference: ₹{(reconciliation?.difference || 0).toLocaleString('en-IN')} | Last Checked: {reconciliation?.last_reconciled || 'Just now'}

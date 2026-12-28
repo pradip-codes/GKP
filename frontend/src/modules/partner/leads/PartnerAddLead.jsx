@@ -769,7 +769,7 @@ export default function PartnerAddLead() {
             )}
 
             <span style={{ fontSize: '12px', fontWeight: 700, color: '#10B981', display: 'inline-flex', alignItems: 'center', gap: '4px', background: '#10B98115', padding: '6px 12px', borderRadius: '8px' }}>
-              📲 SMS Dispatched Automatically (Apply 1 Template)
+              No message was sent. Share the link with the customer yourself.
             </span>
 
             <button

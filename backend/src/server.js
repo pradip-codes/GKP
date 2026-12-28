@@ -567,6 +567,14 @@ const startServer = async () => {
       logger.error(`Recharge auto migration failed: ${rechargeErr.message}`);
     }
 
+    // Always ensure the table for PAN and bank check results exists on boot
+    try {
+      const { migrateIdentityChecks } = require('./database/migrations/migrate_identity_checks.js');
+      await migrateIdentityChecks();
+    } catch (identityErr) {
+      logger.error(`Identity checks auto migration failed: ${identityErr.message}`);
+    }
+
     // Always ensure the insurance policy columns and the insurance access flag exist on boot
     try {
       const { migrateInsuranceModule } = require('./database/migrations/migrate_insurance_module.js');

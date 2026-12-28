@@ -1,5 +1,6 @@
 const express = require('express');
 const router = express.Router();
+const { checkCustomerPan } = require('../verification/customer-identity.js');
 const jwtAuth = require('../../middleware/authentication/jwtAuth.middleware.js');
 const ctrl = require('./customer.controller.js');
 const { requireCustomerAccess, checkCustomerId } = require('./customer.access.js');
@@ -12,7 +13,7 @@ router.param('id', checkCustomerId);
 // Core Customer List & Dashboard Metrics
 router.get('/', ctrl.listCustomers);
 router.get('/dashboard/metrics', ctrl.getDashboardMetrics);
-router.post('/', ctrl.createCustomer);
+router.post('/', checkCustomerPan, ctrl.createCustomer);
 
 // Merge
 router.post('/merge', ctrl.processMergeCustomers);

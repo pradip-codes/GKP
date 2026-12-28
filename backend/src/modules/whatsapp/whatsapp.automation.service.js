@@ -40,28 +40,6 @@ function buildTrackLink(appNumber) {
   return `${baseUrl}/track?app_number=${encodeURIComponent(appNumber)}`;
 }
 
-// Customer: a partner or team member has added them as a lead.
-function notifyLeadCreated(sender, { name, mobile, productName, appNumber, leadId, applicationId, customerId, partnerId }) {
-  const role = String(sender?.role || '').toUpperCase();
-  if (!['PARTNER', 'TEAM_MEMBER'].includes(role)) return Promise.resolve(null);
-  return sendAutomated(sender, {
-    templateName: 'partner_lead_created',
-    mobile,
-    recipientName: name,
-    recipientType: 'CUSTOMER',
-    variables: {
-      customer_name: name,
-      product_name: productName,
-      application_id: appNumber,
-      track_link: buildTrackLink(appNumber)
-    },
-    leadId,
-    applicationId,
-    customerId,
-    partnerId
-  });
-}
-
 // Invitee: a partner has invited them to join. Never put the temporary password in this message.
 function notifyPartnerInvited(sender, { name, mobile, inviterName, inviteLink, partnerId }) {
   return sendAutomated(sender, {
@@ -86,4 +64,4 @@ function notifyPartnerRegistered(sender, { name, mobile, partnerCode, partnerId 
   });
 }
 
-module.exports = { toIndianMobile, sendAutomated, buildTrackLink, notifyLeadCreated, notifyPartnerInvited, notifyPartnerRegistered };
+module.exports = { toIndianMobile, sendAutomated, buildTrackLink, notifyPartnerInvited, notifyPartnerRegistered };

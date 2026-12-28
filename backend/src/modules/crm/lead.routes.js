@@ -1,5 +1,6 @@
 const express = require('express');
 const router = express.Router();
+const { checkCustomerPan } = require('../verification/customer-identity.js');
 const ctrl = require('./lead.controller.js');
 const jwtAuth = require('../../middleware/authentication/jwtAuth.middleware.js');
 const roleCheck = require('../../middleware/authorization/role.middleware.js');
@@ -13,7 +14,7 @@ router.get('/partner-share-tracking', roleCheck('ADMIN', 'SUPER_ADMIN'), ctrl.li
 
 // Core Lead Listing, Creation, & Bulk Actions
 router.get('/', requireApprovedPartnerOrAdmin, ctrl.listLeads);
-router.post('/', requireApprovedPartner, ctrl.createLead);
+router.post('/', requireApprovedPartner, checkCustomerPan, ctrl.createLead);
 router.post('/bulk-assign', roleCheck('ADMIN', 'SUPER_ADMIN'), ctrl.bulkAssignLeads);
 
 // OTP & Lead-to-Application Conversion Endpoints

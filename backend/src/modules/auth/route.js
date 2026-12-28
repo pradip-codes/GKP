@@ -20,6 +20,7 @@ const {
 } = require('../../middleware/rate-limit/rateLimit.middleware.js');
 const ctrl = require('./controller.js');
 const { validate, registerRules } = require('../../middleware/validation/validation.middleware.js');
+const { checkRegistrationIdentity } = require('./registration-identity.js');
 
 // ── Public Auth Routes ──────────────────────────────────────────────────────────
 router.post('/login',                    loginLimiter,          ctrl.login);
@@ -32,7 +33,7 @@ router.post('/verify-registration-otp',  verifyOtpLimiter,      ctrl.verifyRegis
 router.get('/check-preverified',                                   ctrl.checkPreverified);
 router.get('/resolve-invite',                                     ctrl.resolveInviteToken);
 router.post('/lookup',                   loginLimiter,          ctrl.lookupUser);
-router.post('/register',                 registerLimiter,       registerRules, validate, ctrl.register);
+router.post('/register',                 registerLimiter,       registerRules, validate, checkRegistrationIdentity, ctrl.register);
 router.post('/forgot-password',          forgotPasswordLimiter, ctrl.forgotPassword);
 router.post('/forgot-mobile',            forgotPasswordLimiter, ctrl.forgotMobile);
 router.post('/reset-password',           forgotPasswordLimiter, ctrl.resetPassword);

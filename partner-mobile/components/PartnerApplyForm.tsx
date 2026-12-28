@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Alert, Linking, ScrollView, Share, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, Image, Linking, ScrollView, Share, Text, TouchableOpacity, View } from 'react-native';
 import { router } from 'expo-router';
 import { useTheme } from '../contexts/ThemeContext';
 import apiClient from '../services/api';
@@ -26,21 +26,21 @@ const openUrl = (url: string) =>
 interface PhysicalResult { name: string; mobile: string; shareUrl: string; whatsappUrl: string; token: string }
 
 /** Apply form of a product: the fields and process types follow the product's bank, as on the website. */
-export function PartnerApplyForm({ product, payout, incentive, onClose }: {
-  product: any | null; payout: number; incentive?: boolean; onClose: () => void;
+export function PartnerApplyForm({ product, image, payout, incentive, onClose }: {
+  product: any | null; image?: string | null; payout: number; incentive?: boolean; onClose: () => void;
 }) {
   const [physical, setPhysical] = useState<PhysicalResult | null>(null);
   return (
     <>
       {/* The key starts every product with an empty form */}
-      {product && <ApplySheet key={String(product.id)} product={product} payout={payout} incentive={incentive} onClose={onClose} onPhysical={setPhysical} />}
+      {product && <ApplySheet key={String(product.id)} product={product} image={image} payout={payout} incentive={incentive} onClose={onClose} onPhysical={setPhysical} />}
       <PhysicalSheet result={physical} onClose={() => setPhysical(null)} />
     </>
   );
 }
 
-function ApplySheet({ product, payout, incentive, onClose, onPhysical }: {
-  product: any; payout: number; incentive?: boolean; onClose: () => void; onPhysical: (r: PhysicalResult) => void;
+function ApplySheet({ product, image, payout, incentive, onClose, onPhysical }: {
+  product: any; image?: string | null; payout: number; incentive?: boolean; onClose: () => void; onPhysical: (r: PhysicalResult) => void;
 }) {
   const { colors } = useTheme();
   const rules = useMemo(() => bankRules(product), [product]);
@@ -125,47 +125,47 @@ function ApplySheet({ product, payout, incentive, onClose, onPhysical }: {
   return (
     <Sheet
       visible
-      title={`Apply for ${product.name}`}
+      title="Apply"
       onClose={onClose}
       footer={
-        <>
-          <KitButton title="Cancel" outline onPress={onClose} disabled={submitting} flex />
-          <KitButton title={SUBMIT_LABELS[process]} onPress={submit} busy={submitting} flex />
-        </>
+        <View style={{ flex: 1, gap: 10 }}>
+          {!!formError && <Text accessibilityRole="alert" style={{ fontSize: 13, fontWeight: '600', textAlign: 'center', color: colors.error }}>{formError}</Text>}
+          <KitButton title={SUBMIT_LABELS[process]} onPress={submit} busy={submitting} large />
+        </View>
       }
     >
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginBottom: 14 }}>
-        <Text style={{ fontSize: 11, fontWeight: '800', color: colors.primary, backgroundColor: colors.primarySoft, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12, overflow: 'hidden' }}>
-          {String(product.category || '').replace(/_/g, ' ').toUpperCase()}
-        </Text>
-        <Text style={{ fontSize: 12, fontWeight: '700', color: colors.textMid }}>
-          {rules.insurance ? `Provider: ${product.insurance_provider || 'N/A'}` : `Bank: ${product.bank_name || product.bank_code || 'Partner Bank'}`}
-        </Text>
-        <Text style={{ fontSize: 12, color: colors.textMid }}>
-          {incentive ? 'Incentive' : 'Payout'}: <Text style={{ fontWeight: '800', color: colors.success }}>{payout > 0 || !incentive ? `₹${payout.toLocaleString('en-IN')}` : 'Not announced yet'}</Text>
-        </Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, marginBottom: 20, borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card }}>
+        <View style={{ width: 64, height: 46, borderRadius: 8, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: image ? '#FFFFFF' : colors.primarySoft }}>
+          {image ? <Image source={{ uri: image }} style={{ width: '100%', height: '100%' }} resizeMode="contain" /> : <Icon name={rules.insurance ? 'umbrella' : 'credit-card'} size={22} color={colors.primary} />}
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text numberOfLines={2} style={{ fontSize: 15, fontWeight: '800', color: colors.text }}>{product.name}</Text>
+          <Text numberOfLines={1} style={{ fontSize: 12, color: colors.textMid, marginTop: 2 }}>
+            {rules.insurance ? product.insurance_provider || 'Insurance' : product.bank_name || product.bank_code || 'Partner Bank'}
+          </Text>
+        </View>
+        <View style={{ alignItems: 'flex-end', maxWidth: 104 }}>
+          <Text style={{ fontSize: 11, color: colors.textMid }}>{incentive ? 'Incentive' : 'Payout'}</Text>
+          <Text style={{ fontSize: payout > 0 || !incentive ? 17 : 12, fontWeight: '800', textAlign: 'right', color: colors.success }}>
+            {payout > 0 || !incentive ? `₹${payout.toLocaleString('en-IN')}` : 'Not announced yet'}
+          </Text>
+        </View>
       </View>
 
-      {showAdobe && (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 14 }}>
-          <KitButton title="Adobe Support (SWCC)" icon="file-text" color="#CC0000" onPress={() => openUrl(adobe.swcc)} />
-          {rules.tataHdfc && <KitButton title="Adobe Support (TDCC)" icon="file-text" color="#4338CA" onPress={() => openUrl(adobe.tdcc)} />}
-        </View>
-      )}
-
-      <Field label="1. Customer Name *" value={name} placeholder="Enter customer full name" caps="words" error={errors.name}
+      <SectionTitle>Customer details</SectionTitle>
+      <Field label="Full name *" icon="user" value={name} placeholder="As on PAN card" caps="words" error={errors.name}
         onChange={(v) => { setName(v); clearError('name'); }} />
-      <Field label="2. Mobile Number (+91) *" value={mobile} placeholder="Enter 10-digit mobile number" keyboard="phone-pad" maxLength={10} error={errors.mobile}
+      <Field label="Mobile number *" icon="smartphone" prefix="+91" value={mobile} placeholder="10-digit number" keyboard="phone-pad" maxLength={10} error={errors.mobile}
         onChange={(v) => { setMobile(digits(v, 10)); clearError('mobile'); }} />
 
       {needsPan(rules, process) && (
-        <Field label="PAN Card Number *" value={pan} placeholder="Enter 10-digit PAN (e.g. ABCDE1234F)" caps="characters" maxLength={10} error={errors.pan}
+        <Field label="PAN number *" icon="id-card" value={pan} placeholder="ABCDE1234F" caps="characters" maxLength={10} error={errors.pan}
           onChange={(v) => { setPan(v.toUpperCase()); clearError('pan'); }} />
       )}
 
       {rules.sbi && (
         <>
-          <Field label="Enter Pincode *" value={pincode} placeholder="Enter 6-digit Pincode" keyboard="number-pad" maxLength={6}
+          <Field label="Pincode *" icon="map-pin" value={pincode} placeholder="6-digit pincode" keyboard="number-pad" maxLength={6}
             error={errors.pincode || (pincode.length === 6 && !isSbiPincodeValid(pincode) ? "You can't add lead for this pincode" : '')}
             hint={city ? `Location: ${city}` : undefined}
             onChange={changePincode} />
@@ -176,38 +176,56 @@ function ApplySheet({ product, payout, incentive, onClose, onPhysical }: {
         </>
       )}
 
-      {rules.insurance && <PolicyFields product={product} value={policy} errors={errors} onChange={(next) => { setPolicy(next); setErrors({}); }} />}
-
-      {options.length > 0 && (
-        <View>
-          <Text style={{ fontSize: 12, fontWeight: '700', color: colors.textMid, marginBottom: 6 }}>3. Process By *</Text>
-          {options.map((o) => {
-            const on = process === o.id;
-            return (
-              <TouchableOpacity
-                key={o.id}
-                onPress={() => { setProcess(o.id); clearError('pan'); }}
-                accessibilityRole="radio"
-                accessibilityState={{ checked: on }}
-                accessibilityLabel={o.title}
-                style={{ flexDirection: 'row', gap: 12, padding: 12, marginBottom: 10, borderRadius: 12, borderWidth: 2, borderColor: on ? colors.primary : colors.border, backgroundColor: on ? colors.primarySoft : colors.card }}
-              >
-                <View style={{ width: 18, height: 18, borderRadius: 9, borderWidth: 2, borderColor: on ? colors.primary : colors.textLight, alignItems: 'center', justifyContent: 'center', marginTop: 1 }}>
-                  {on && <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors.primary }} />}
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={{ fontSize: 13.5, fontWeight: '800', color: colors.text }}>{o.title}</Text>
-                  <Text style={{ fontSize: 11.5, color: colors.textMid, marginTop: 2 }}>{o.text}</Text>
-                </View>
-              </TouchableOpacity>
-            );
-          })}
+      {rules.insurance && (
+        <View style={{ marginTop: 8 }}>
+          <SectionTitle>Policy details</SectionTitle>
+          <PolicyFields product={product} value={policy} errors={errors} onChange={(next) => { setPolicy(next); setErrors({}); }} />
         </View>
       )}
 
-      {!!formError && <Text style={{ fontSize: 13, fontWeight: '700', color: colors.error, marginTop: 4 }}>{formError}</Text>}
+      {options.length > 0 && (
+        <View style={{ marginTop: 8 }}>
+          <SectionTitle>How do you want to apply?</SectionTitle>
+          <View accessibilityRole="radiogroup" style={{ borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, overflow: 'hidden' }}>
+            {options.map((o, i) => {
+              const on = process === o.id;
+              return (
+                <TouchableOpacity
+                  key={o.id}
+                  onPress={() => { setProcess(o.id); clearError('pan'); }}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: on }}
+                  accessibilityLabel={`${o.title}. ${o.text}`}
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderTopWidth: i ? 1 : 0, borderTopColor: colors.border, backgroundColor: on ? colors.primarySoft : 'transparent' }}
+                >
+                  <Icon name={o.icon} size={20} color={on ? colors.primary : colors.textMid} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontSize: 14, fontWeight: '700', color: colors.text }}>{o.title}</Text>
+                    <Text style={{ fontSize: 12, color: colors.textMid, marginTop: 1 }}>{o.text}</Text>
+                  </View>
+                  <View style={{ width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: on ? colors.primary : colors.textLight, alignItems: 'center', justifyContent: 'center' }}>
+                    {on && <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: colors.primary }} />}
+                  </View>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </View>
+      )}
+
+      {showAdobe && (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 }}>
+          <KitButton title={rules.tataHdfc ? 'Adobe help (SWCC)' : 'Adobe help'} icon="external-link" outline onPress={() => openUrl(adobe.swcc)} />
+          {rules.tataHdfc && <KitButton title="Adobe help (TDCC)" icon="external-link" outline onPress={() => openUrl(adobe.tdcc)} />}
+        </View>
+      )}
     </Sheet>
   );
+}
+
+function SectionTitle({ children }: { children: string }) {
+  const { colors } = useTheme();
+  return <Text accessibilityRole="header" style={{ fontSize: 15, fontWeight: '800', color: colors.text, marginBottom: 10 }}>{children}</Text>;
 }
 
 function OptionList({ options, onSelect }: { options: { value: string; label: string }[]; onSelect: (v: string) => void }) {
@@ -234,7 +252,7 @@ function NegativeArea({ value, onChange }: { value: string; onChange: (v: string
   const negative = value.startsWith('Yes');
   return (
     <View style={{ marginBottom: 12 }}>
-      <Text style={{ fontSize: 12, fontWeight: '700', color: colors.textMid, marginBottom: 5 }}>Negative Area (S8 Location Check)</Text>
+      <Text style={{ fontSize: 12, fontWeight: '700', color: colors.textMid, marginBottom: 5 }}>Negative area (S8 check)</Text>
       <TouchableOpacity
         onPress={() => { setOpen(!open); setSearch(''); }}
         accessibilityRole="button"

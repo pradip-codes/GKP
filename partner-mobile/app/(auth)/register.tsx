@@ -6,6 +6,7 @@ import { useTheme } from '../../contexts/ThemeContext';
 import { Icon } from '../../components/Icon';
 import { FloatingInput } from '../../components/FloatingInput';
 import { OtpVerify } from '../../components/OtpVerify';
+import { AadhaarVerify } from '../../components/AadhaarVerify';
 import { registerUser, loginWithPassword, sendRegistrationOtp, verifyRegistrationOtp, sendMobileOtp, verifyMobileOtp } from '../../services/auth.service';
 import { PARTNER_HOME } from '../../utils/appAccess';
 import { useAuth } from '../../contexts/AuthContext';
@@ -775,6 +776,7 @@ export default function RegisterScreen() {
                     keyboardType="number-pad"
                     maxLength={12}
                   />
+                  <AadhaarVerify key={form.aadhaar.trim()} aadhaar={form.aadhaar.trim()} identity={{ email: form.email.trim().toLowerCase(), email_proof: emailProof }} />
                 </View>
 
                 <View style={styles.fieldGroup}>

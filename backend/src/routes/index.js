@@ -1,5 +1,6 @@
 const express = require('express');
 const router  = express.Router();
+const { checkPublicCustomerPan } = require('../modules/verification/customer-identity.js');
 const { catalogCacheMiddleware } = require('../middleware/compression.middleware.js');
 
 const authRoute                             = require('../modules/auth/route.js');
@@ -64,12 +65,12 @@ router.use('/chatbot',          chatbotRoute);
 router.get('/app/:trackingToken', partnerShareCtrl.handleDirectAppRedirect);
 router.get('/a/:trackingToken', partnerShareCtrl.handleDirectAppRedirect);
 router.get('/public/share/:trackingToken', partnerShareCtrl.getShareLinkDetails);
-router.post('/public/share/submit', partnerShareCtrl.submitShareLead);
+router.post('/public/share/submit', checkPublicCustomerPan, partnerShareCtrl.submitShareLead);
 
 router.get('/public/apply/:token', partnerShareCtrl.getApplyTokenDetails);
 router.get('/public/a/:token', partnerShareCtrl.getApplyTokenDetails);
-router.patch('/public/apply/:token', partnerShareCtrl.updateApplyTokenDetails);
-router.patch('/public/a/:token', partnerShareCtrl.updateApplyTokenDetails);
+router.patch('/public/apply/:token', checkPublicCustomerPan, partnerShareCtrl.updateApplyTokenDetails);
+router.patch('/public/a/:token', checkPublicCustomerPan, partnerShareCtrl.updateApplyTokenDetails);
 
 router.get('/public/apply/:token/post-apply', partnerShareCtrl.getPostApplyDetails);
 router.patch('/public/apply/:token/post-apply', partnerShareCtrl.updatePostApplyDetails);

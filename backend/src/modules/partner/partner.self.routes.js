@@ -1,9 +1,12 @@
 const express = require('express');
 const router = express.Router();
+const { checkCustomerPan } = require('../verification/customer-identity.js');
 const jwtAuth = require('../../middleware/authentication/jwtAuth.middleware.js');
 const partnerCtrl = require('./partner.controller.js');
 const partnerShareCtrl = require('./partner-share.controller.js');
 const authCtrl = require('../auth/controller.js');
+const { checkRegistrationIdentity } = require('../auth/registration-identity.js');
+const { requireValidIdentity } = require('../verification/identity-check.service.js');
 const { upload, uploadVideo } = require('../../services/aws/s3.service.js');
 const { validate, registerRules } = require('../../middleware/validation/validation.middleware.js');
 
@@ -26,7 +29,7 @@ router.post('/validate-gst', partnerCtrl.validateGst);
 // All routes require authenticated Firebase token
 router.use(jwtAuth);
 
-router.post('/register', registerRules, validate, authCtrl.register);
+router.post('/register', registerRules, validate, checkRegistrationIdentity, authCtrl.register);
 router.post('/upload-docs', requirePartner, kycUpload, partnerCtrl.uploadSelfKYC);
 
 const kycCtrl = require('./kyc.controller.js');
@@ -44,7 +47,7 @@ router.post('/profile/photo', requirePartner, upload.single('photo'), partnerCtr
 router.post('/profile/logo', requirePartner, upload.single('logo'), partnerCtrl.uploadCompanyLogo);
 // Legacy OCR/Face Match routes removed as they are unhandled by FE
 router.get('/customers', requireApprovedPartner, partnerCtrl.listPartnerCustomers);
-router.post('/customers', requireApprovedPartner, partnerCtrl.createPartnerCustomer);
+router.post('/customers', requireApprovedPartner, checkCustomerPan, partnerCtrl.createPartnerCustomer);
 router.get('/training', requirePartner, partnerCtrl.getTrainingModules);
 router.post('/training/:moduleId/complete', requirePartner, partnerCtrl.completeTrainingModule);
 router.get('/referral', requireApprovedPartner, partnerCtrl.getReferralInfo);
@@ -61,7 +64,10 @@ router.get('/team-dashboard', requireApprovedPartner, teamCtrl.getDashboard);
 router.get('/team-earnings', requireApprovedPartner, teamCtrl.getAnalytics);
 router.get('/team-members', requireApprovedPartner, teamCtrl.getMembersList);
 router.post('/team/invite', requireApprovedPartner, partnerCtrl.addTeamMember);
-router.post('/team/complete-onboarding', requirePartner, partnerCtrl.completeTeamOnboarding);
+router.post('/team/complete-onboarding', requirePartner, requireValidIdentity(({ body }) => ({
+  pan: body.pan_number, account: body.account_number, ifsc: body.ifsc_code, gst: body.gst_number,
+  holder: body.account_holder_name || `${body.first_name || ''} ${body.last_name || ''}`,
+})), partnerCtrl.completeTeamOnboarding);
 
 // Partner Share Link Routes
 router.post('/share-link', requireApprovedPartner, partnerShareCtrl.generateShareLink);

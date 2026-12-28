@@ -45,22 +45,23 @@ export interface ProcessOption {
   id: ProcessType;
   title: string;
   text: string;
+  icon: string;
 }
 
 export const processOptions = (r: BankRules): ProcessOption[] => {
   if (r.insurance) return [];
   const adobe = r.hdfcBank || r.tataHdfc;
   const options: ProcessOption[] = [
-    { id: 'lead_punching', title: '1. Lead punching only', text: 'Records lead directly into your Partner CRM & Applications queue for internal processing.' },
-    { id: 'linked_share', title: '2. Linked share', text: 'Generates & opens a pre-filled WhatsApp share link embedded with the official bank URL.' },
+    { id: 'lead_punching', title: 'Punch lead', text: 'Adds the lead to Applications for our team to process.', icon: 'clipboard' },
+    { id: 'linked_share', title: 'Share link', text: 'Creates a link and opens WhatsApp to send it.', icon: 'share-2' },
     adobe
-      ? { id: 'direct_bank', title: '3. Adobe direct bank process', text: 'Immediately opens the official Adobe application form portal for direct customer application.' }
-      : { id: 'direct_bank', title: '3. Direct bank process', text: 'Immediately opens the official bank portal for direct customer application.' },
+      ? { id: 'direct_bank', title: 'Adobe direct bank process', text: "Opens the bank's Adobe application form.", icon: 'external-link' }
+      : { id: 'direct_bank', title: 'Direct bank process', text: "Opens the bank's own application page.", icon: 'external-link' },
   ];
   if (r.hdfcBank) {
-    options.push({ id: 'co_browsing', title: '4. Card Assist process (Co-Browsing)', text: 'Co-Browsing Card Assist process link for live customer guidance and application assist.' });
+    options.push({ id: 'co_browsing', title: 'Card Assist (Co-Browsing)', text: 'Opens the bank portal to guide the customer live.', icon: 'headset' });
   } else if (!r.tataHdfc) {
-    options.push({ id: 'physical_process', title: '4. Physical process', text: 'Generates SBI or Physical Process Detail Sheet template for physical offline customer verification.' });
+    options.push({ id: 'physical_process', title: 'Physical process', text: 'Creates a detail sheet for offline verification.', icon: 'file-text' });
   }
   return options;
 };

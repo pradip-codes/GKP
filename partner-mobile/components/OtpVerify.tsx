@@ -12,12 +12,14 @@ interface OtpVerifyProps {
   /** Must reject when the code is wrong. */
   verify: (target: string, otp: string) => Promise<any>;
   onVerified: (target: string, result: any) => void;
+  /** Text above the code box; by default it names the target. */
+  hint?: string;
 }
 
 const RESEND_SECONDS = 60;
 
 /** Send OTP → enter code → verified, shown under the field it verifies. */
-export const OtpVerify: React.FC<OtpVerifyProps> = ({ target, valid, verified, send, verify, onVerified }) => {
+export const OtpVerify: React.FC<OtpVerifyProps> = ({ target, valid, verified, send, verify, onVerified, hint }) => {
   const { colors } = useTheme();
   const [sent, setSent] = useState(false);
   const [otp, setOtp] = useState('');
@@ -73,7 +75,7 @@ export const OtpVerify: React.FC<OtpVerifyProps> = ({ target, valid, verified, s
     <View style={styles.wrap}>
       {sent && (
         <>
-          <Text style={[styles.hint, { color: colors.textMid }]}>Enter the 6-digit OTP sent to {target}</Text>
+          <Text style={[styles.hint, { color: colors.textMid }]}>{hint || `Enter the 6-digit OTP sent to ${target}`}</Text>
           <TextInput
             value={otp}
             onChangeText={(v) => {

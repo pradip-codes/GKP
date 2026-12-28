@@ -8,6 +8,7 @@ import {
   FaExclamationTriangle, FaExternalLinkAlt, FaFileAlt, FaChevronRight, FaChevronLeft,
   FaCamera, FaLock, FaShieldAlt
 } from 'react-icons/fa';
+import AadhaarVerify from '../../../components/AadhaarVerify';
 import axios from 'axios';
 import { getApiV1Url } from '../../../config/api';
 import { getAccessToken } from '../../../services/api';
@@ -130,6 +131,7 @@ const [activeTab, setActiveTab] = useState(() => {
   const [aadhaarNum, setAadhaarNum] = useState('');
   const [bankAccNum, setBankAccNum] = useState('');
   const [ifsc, setIfsc] = useState('');
+  const [aadhaarDone, setAadhaarDone] = useState('');
   const [existingPanUrl, setExistingPanUrl] = useState('');
   const [existingAadhaarUrl, setExistingAadhaarUrl] = useState('');
   const [existingBankUrl, setExistingBankUrl] = useState('');
@@ -448,6 +450,10 @@ const [activeTab, setActiveTab] = useState(() => {
     if (!joiningTermsAccepted) {
       alert('Please accept Joining Terms & Conditions before submitting Joining Registration.');
       navigate('/employee/verification');
+      return;
+    }
+    if (aadhaarDone !== joiningForm.aadhaar_number) {
+      alert('Please verify your Aadhaar number with the OTP first.');
       return;
     }
     setLoading(true);
@@ -1026,6 +1032,7 @@ const [activeTab, setActiveTab] = useState(() => {
               <div>
                 <label style={{ display: 'block', fontSize: '12.5px', fontWeight: 700, marginBottom: '6px' }}>Aadhaar Number *</label>
                 <input type="text" name="aadhaar_number" required maxLength={20} value={joiningForm.aadhaar_number} onChange={(e) => setJoiningForm(p => ({ ...p, aadhaar_number: e.target.value.replace(/\D/g, '') }))} placeholder="12 Digit Aadhaar" style={{ width: '100%', padding: '10px 14px', background: C.bgSecondary, border: `1px solid ${C.border}`, borderRadius: '10px', color: C.text, fontWeight: 700 }} />
+                <AadhaarVerify key={joiningForm.aadhaar_number} aadhaar={joiningForm.aadhaar_number} onDone={setAadhaarDone} />
               </div>
 
               <div>

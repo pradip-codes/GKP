@@ -72,41 +72,20 @@ const params = () => posts[0].template.components[0].parameters.map(p => p.text)
   for (const process_type of ['lead_punching', 'linked_share', 'direct_bank', 'physical_process', 'co_browsing']) {
     const out = await call(createLead, { ...lead, process_type }, partner);
     assert.strictEqual(out.code, 201, `${process_type}: ${JSON.stringify(out.body)}`);
-    assert.strictEqual(posts.length, 1, process_type);
-    assert.strictEqual(posts[0].type, 'template');
-    assert.strictEqual(posts[0].template.name, 'partner_lead_created');
-    assert.strictEqual(posts[0].to, '919876543210');
-    assert.deepStrictEqual(params(), ['Rahul Patil', 'Axis Card', 'APP1', 'https://gharkapaisa.in/track?app_number=APP1']);
-    assert.strictEqual(saved[0].status, 'SENT');
+    assert.strictEqual(posts.length, 0, process_type);
+    assert.strictEqual(saved.length, 0, process_type);
   }
-  console.log('PASS - every lead process type messages the customer once');
+  console.log('PASS - no lead process type sends a message');
 
   const { submitPartnerApplication } = require('../modules/crm/application.controller');
   const productsPageLead = { ...lead, full_name: lead.customer_name, process_type: 'lead_punching' };
   const applied = await call(submitPartnerApplication, productsPageLead, partner);
   assert.strictEqual(applied.code, 200, JSON.stringify(applied.body));
-  assert.strictEqual(posts.length, 1);
-  assert.deepStrictEqual(params(), ['Rahul Patil', 'Axis Card', 'APP1', 'https://gharkapaisa.in/track?app_number=APP1']);
+  assert.strictEqual(posts.length, 0);
   await call(submitPartnerApplication, { ...productsPageLead, is_draft: true }, partner);
   assert.strictEqual(posts.length, 0);
-  console.log('PASS - Products page leads message the customer, drafts do not');
+  console.log('PASS - Products page leads send no message');
 
-  await call(createLead, lead, { id: 'u2', role: 'EMPLOYEE' });
-  assert.strictEqual(posts.length, 0);
-  await call(createLead, { ...lead, mobile: '0000000000' }, partner);
-  assert.strictEqual(posts.length, 0);
-  optedOut = true;
-  await call(createLead, lead, partner);
-  assert.strictEqual(posts.length, 0);
-  optedOut = false;
-  console.log('PASS - staff leads, placeholder numbers and opted-out customers are skipped');
-
-  metaError = { code: 190, type: 'OAuthException', message: 'token expired' };
-  const failedSend = await call(createLead, lead, partner);
-  assert.strictEqual(failedSend.code, 201);
-  assert.strictEqual(saved[0].status, 'FAILED');
-  metaError = null;
-  console.log('PASS - expired token is recorded as FAILED and the lead still succeeds');
 
   const invite = { name: 'Amit Sharma', email: 'amit@example.com', mobile: '9876543211' };
   let out = await call(addTeamMember, { ...invite, password: 'Secret-Temp-1' }, partner);

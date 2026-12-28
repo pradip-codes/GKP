@@ -7,20 +7,21 @@ const bulkUploadGuard = require('../../middleware/authorization/bulkUploadGuard.
 const { uploadCsv } = require('../../middleware/upload/csvUpload.middleware.js');
 const { query } = require('../../config/database');
 const { createInsuranceAccessGuard } = require('./insurance.service.js');
+const { checkCustomerPan, checkPublicCustomerPan } = require('../verification/customer-identity.js');
 const { applicationRules, validate } = require('../../middleware/validation/validation.middleware.js');
 
 // Public routes for homepage lead generation & public customer token completion
-router.post('/public', applicationRules, validate, appCtrl.submitPublicApplication);
+router.post('/public', applicationRules, validate, checkPublicCustomerPan, appCtrl.submitPublicApplication);
 router.get('/apply-token/:token', appCtrl.getPublicApplyToken);
-router.patch('/apply-token/:token', appCtrl.submitPublicApplyToken);
-router.post('/apply-token/:token', appCtrl.submitPublicApplyToken);
+router.patch('/apply-token/:token', checkPublicCustomerPan, appCtrl.submitPublicApplyToken);
+router.post('/apply-token/:token', checkPublicCustomerPan, appCtrl.submitPublicApplyToken);
 router.get('/apply/:token', appCtrl.getPublicApplyToken);
-router.patch('/apply/:token', appCtrl.submitPublicApplyToken);
-router.post('/apply/:token', appCtrl.submitPublicApplyToken);
+router.patch('/apply/:token', checkPublicCustomerPan, appCtrl.submitPublicApplyToken);
+router.post('/apply/:token', checkPublicCustomerPan, appCtrl.submitPublicApplyToken);
 
 // Dedicated Physical Application Form Public Routes
 router.get('/physical-application/:token', appCtrl.getPhysicalApplicationByToken);
-router.post('/physical-application/:token/submit', optionalAuth, appCtrl.submitPhysicalApplicationByToken);
+router.post('/physical-application/:token/submit', optionalAuth, checkPublicCustomerPan, appCtrl.submitPhysicalApplicationByToken);
 
 router.use(authenticate, syncUser);
 
@@ -86,7 +87,7 @@ router.get('/:id/documents', requireApprovedPartnerOrAdmin, appCtrl.getDocuments
 router.post('/:id/documents', requireApprovedPartnerOrAdmin, upload.single('document'), appCtrl.uploadApplicationDoc);
 
 // Customer Document Workflow
-router.post('/partner-apply', requireApprovedPartnerOrAdmin, appCtrl.submitPartnerApplication);
+router.post('/partner-apply', requireApprovedPartnerOrAdmin, checkCustomerPan, appCtrl.submitPartnerApplication);
 router.post('/:id/send-link', requireApprovedPartnerOrAdmin, appCtrl.sendUploadLink);
 router.all('/:id/send-link', requireApprovedPartnerOrAdmin, appCtrl.sendUploadLink);
 router.post('/:id/assign', requireApprovedPartnerOrAdmin, appCtrl.reassignApplication);
@@ -102,7 +103,7 @@ router.post('/:id/verification', requireApprovedPartnerOrAdmin, appCtrl.updateAp
 // Basic CRUD (generic /:id defined after all sub-resources)
 router.get('/', requireApprovedPartnerOrAdmin, appCtrl.listApplications);
 router.get('/:id', requireApprovedPartnerOrAdmin, appCtrl.getApplication);
-router.post('/', requireApprovedPartner, applicationRules, validate, appCtrl.submitApplication);
+router.post('/', requireApprovedPartner, applicationRules, validate, checkCustomerPan, appCtrl.submitApplication);
 router.put('/:id', requireApprovedPartnerOrAdmin, appCtrl.updateApplicationDetails);
 router.patch('/:id', requireApprovedPartnerOrAdmin, appCtrl.updateApplicationDetails);
 router.delete('/:id', requireApprovedPartnerOrAdmin, appCtrl.deleteApplication);

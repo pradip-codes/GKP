@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import api from "../../../services/api";
+import IdentityChecks from '../../../components/Admin/IdentityChecks';
 import { useTheme, makeS } from "../../../contexts/ThemeContext";
 import { Icons } from "../../../components/Icon/PartnerIcons";
 import { useAuthStore } from "../../../app/store/authStore";
@@ -738,6 +739,8 @@ export default function ManagePartners() {
                     </div>
                   </div>
                 </div>
+
+                {selectedPartner && <IdentityChecks key={selectedPartner.id} person="partner" id={selectedPartner.id} />}
 
                 {/* Bank Details */}
                 <div>

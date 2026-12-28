@@ -11,6 +11,7 @@ import {
   FaFileUpload, FaBell, FaCog, FaKey, FaUser, FaEllipsisH, FaChevronDown, FaShieldAlt, FaBolt, FaUserPlus
 } from 'react-icons/fa';
 import api from '../../../services/api';
+import IdentityChecks from '../../../components/Admin/IdentityChecks';
 import { useAuthStore } from '../../../app/store/authStore';
 import { canExportData, isSubAdminUser } from '../../../utils/subAdminUtils';
 import BiometricManagementModal from '../biometrics/BiometricManagementModal';
@@ -5007,6 +5008,8 @@ Generated On        : ${new Date().toLocaleString()}
                       </span>
                     </div>
 
+                    {selectedEmp?.id && <div style={{ marginBottom: '14px' }}><IdentityChecks key={selectedEmp.id} person="employee" id={selectedEmp.id} /></div>}
+
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '14px', fontSize: '13px' }}>
                       
                       {/* Document Verification Cards Grid */}
@@ -7558,6 +7561,7 @@ Generated On        : ${new Date().toLocaleString()}
                 {/* 2. KYC & DOCS TAB (EMBEDDED 360° INSPECTION) */}
                 {drawerTab === 'kyc' && (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                    <IdentityChecks key={drawerEmp.id} person="employee" id={drawerEmp.id} />
                     <div style={{ 
                       background: getEmployeeAccountStatus(drawerEmp).isSuspended ? '#FEE2E215' : (drawerEmp.activation_status === 'APPROVED' ? '#dbeafe15' : '#FEF3C715'), 
                       border: `1px solid ${getEmployeeAccountStatus(drawerEmp).isSuspended ? '#FECACA' : (drawerEmp.activation_status === 'APPROVED' ? '#bfdbfe' : '#FDE68A')}`, 

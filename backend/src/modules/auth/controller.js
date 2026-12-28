@@ -2107,6 +2107,7 @@ module.exports = {
   sendOtp,
   sendRegistrationOtp,
   verifyRegistrationOtp,
+  isValidEmailProof,
   checkPreverified,
   resolveInviteToken,
   login,

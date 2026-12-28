@@ -259,6 +259,35 @@ const verificationLimiter = rateLimit({
   message: { success: false, message: 'Too many verification requests. Please wait 15 minutes.' }
 });
 
+// Aadhaar OTP: each one reaches a phone and is paid for. Counted by address and by Aadhaar number, because
+// userOrIpKey trusts the mobile or email in the request.
+const aadhaarLimit = (max, keyGenerator) => rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max,
+  skip: skipOptions,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator,
+  validate: { trustProxy: false },
+  message: { success: false, message: 'Too many Aadhaar OTP requests. Please wait 15 minutes.' }
+});
+const aadhaarOtpLimiter = [
+  aadhaarLimit(20, (req) => `aadhaar-ip:${getClientIp(req)}`),
+  aadhaarLimit(5, (req) => `aadhaar:${require('crypto').createHash('sha256').update(String(req.body?.aadhaar ?? '').replace(/\D/g, '')).digest('hex')}`)
+];
+
+// PAN checks on forms without a login - 20 per 15 min per address; more are let through unchecked
+const publicIdentityLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  skip: skipOptions,
+  standardHeaders: false,
+  legacyHeaders: false,
+  keyGenerator: (req) => `identity-ip:${getClientIp(req)}`,
+  validate: { trustProxy: false },
+  handler: (req, res, next) => { req.skipIdentityCheck = true; next(); }
+});
+
 // Application submission limiter - 30 per 15 min per user
 const applicationSubmitLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -301,6 +330,8 @@ module.exports = {
   rechargeLimiter,
   billFetchLimiter,
   verificationLimiter,
+  aadhaarOtpLimiter,
+  publicIdentityLimiter,
   applicationSubmitLimiter,
   adminActionLimiter,
   // legacy aliases

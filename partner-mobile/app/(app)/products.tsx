@@ -566,7 +566,7 @@ export default function ProductsScreen() {
         onCompare={() => { Keyboard.dismiss(); setCompareOpen(true); }}
       />
 
-      <PartnerApplyForm product={applyProduct} payout={applyProduct ? payoutOf(applyProduct) : 0} incentive={isEmployee} onClose={() => setApplyProduct(null)} />
+      <PartnerApplyForm product={applyProduct} image={applyProduct ? getImage(applyProduct) : null} payout={applyProduct ? payoutOf(applyProduct) : 0} incentive={isEmployee} onClose={() => setApplyProduct(null)} />
 
       <CompareSheet
         visible={compareOpen}

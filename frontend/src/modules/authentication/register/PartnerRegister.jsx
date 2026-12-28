@@ -6,6 +6,7 @@ import FloatingField from "../../../components/FloatingField/FloatingField";
 import { useTheme, makeS } from "../../../contexts/ThemeContext";
 import { useMsg91OTP } from "../../../hooks/useMsg91OTP";
 import { registerPartner, lookupUser, sendRegistrationOtp, verifyRegistrationOtp, checkPreverifiedEmail } from "../../../services/auth.api.js";
+import AadhaarVerify from '../../../components/AadhaarVerify';
 import api from "../../../services/api";
 import LanguageSwitcher from "../../../components/LanguageSwitcher/LanguageSwitcher";
 
@@ -238,6 +239,7 @@ export default function PartnerRegister() {
   const [mobileOtpRequestId, setMobileOtpRequestId] = useState("");
   const mobileVerifyPendingRef = useRef(false);
   const emailProofRef = useRef(null);
+  const [aadhaarDone, setAadhaarDone] = useState('');
   const mobileVerifyTimeoutRef = useRef(null);
 
   useEffect(() => {
@@ -412,6 +414,7 @@ export default function PartnerRegister() {
       if (!form.pan.trim()) return t("partner.errors.panRequired", "Please enter your PAN number.");
       if (!/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/i.test(form.pan.trim())) return t("partner.errors.panInvalid", "Please enter a valid 10-character PAN number.");
       if (form.aadhaar && !/^\d{12}$/.test(form.aadhaar.trim())) return t("partner.errors.aadhaarInvalid", "Please enter a valid 12-digit Aadhaar number.");
+      if (form.aadhaar && aadhaarDone !== form.aadhaar.trim()) return t("partner.errors.verifyAadhaar", "Please verify your Aadhaar number with the OTP, or leave it empty.");
       if (!form.termsAgreed) return t("partner.errors.acceptTerms", "You must agree to the Terms & Conditions and Privacy Policy to proceed.");
     }
     return null;
@@ -1764,6 +1767,7 @@ export default function PartnerRegister() {
                   {/* Aadhaar Number */}
                   <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
                     <FloatingField label={t("onboarding.aadhaarNumber", "Aadhaar Number (Optional)")} bg={C.card} {...inputProps("aadhaar")} placeholder={t("onboarding.aadhaarPlaceholder", "Enter 12-digit Aadhaar number")} style={{ ...S.input, background: "transparent", paddingVertical: "10px" }} maxLength={12} />
+                    <AadhaarVerify key={form.aadhaar.trim()} aadhaar={form.aadhaar.trim()} onDone={setAadhaarDone} identity={() => ({ email: form.email.trim(), email_proof: emailProofRef.current || undefined })} />
                     {fieldErrors.aadhaar && (
                       <div style={{ color: C.red || '#ef4444', fontSize: '11px', marginTop: '2px', fontWeight: 600 }}>
                         {fieldErrors.aadhaar}
@@ -1781,7 +1785,8 @@ export default function PartnerRegister() {
                     color: C.textMid,
                     lineHeight: 1.4
                   }}>
-                    <strong id="label-note-prefix">{t("onboarding.notePrefix", "Note:")}</strong> <span id="label-note-message">{t("onboarding.noteMessage", "You can attach your KYC documents now or complete them anytime from your partner dashboard.")}</span>
+                    <strong id="label-note-prefix">{t("onboarding.notePrefix", "Note:")}</strong> <span id="label-note-message">{t("onboarding.noteMessage", "You can attach your KYC documents now or complete them anytime from your partner dashboard.")}</span>{" "}
+                    <span>{t("onboarding.identityCheckNote", "Your PAN, bank and GST details are verified when you submit.")}</span>
                   </div>
 
                   {/* Terms Checkbox */}

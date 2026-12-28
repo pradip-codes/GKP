@@ -20,6 +20,7 @@ import HdfcBankDumpDetails from '../../../components/Admin/HdfcBankDumpDetails';
 import SbiBankDumpDetails from '../../../components/Admin/SbiBankDumpDetails';
 import AxisBankDumpDetails from '../../../components/Admin/AxisBankDumpDetails';
 import InsuranceVerificationModal from './InsuranceVerificationModal';
+import IdentityChecks from '../../../components/Admin/IdentityChecks';
 import { isInsurance } from '../../../utils/insuranceConfig';
 
 export const PAN_CHECK_REMARK_OPTIONS = [
@@ -1666,6 +1667,8 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
         {/* Modal Body Scrollable */}
         <div style={{ padding: isMobile ? '16px 16px 90px 16px' : '24px 24px 70px 24px', overflowY: 'auto', flex: 1 }}>
           
+          {application?.id && <IdentityChecks person="application" id={application.id} />}
+
           {/* PAN Checker Action & Review Panel */}
           {isPanChecker && (
             <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: '12px', padding: '16px', marginBottom: '20px' }}>

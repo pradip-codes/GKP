@@ -39,6 +39,17 @@ const addSearch = (search, values, columns) => {
   return ` AND (${columns.map((column) => `${column} ILIKE $${values.length}`).join(' OR ')})`;
 };
 
+// Adds the from_date / to_date of a request (YYYY-MM-DD, Indian calendar days, both included), or nothing
+const addDates = ({ from_date, to_date }, values, column) => {
+  let sql = '';
+  for (const [day, compare, extra] of [[from_date, '>=', 0], [to_date, '<', 1]]) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(day || ''))) continue;
+    values.push(day);
+    sql += ` AND ${column} ${compare} (($${values.length}::date + ${extra})::timestamp AT TIME ZONE 'Asia/Kolkata')`;
+  }
+  return sql;
+};
+
 // GET /wallet / GET /wallet/:PartnerId
 const getWallet = async (req, res, next) => {
   try {
@@ -660,6 +671,7 @@ const listWithdrawals = async (req, res, next) => {
       'wr.id::text', 'wr.utr', 'wr.razorpay_payout_id', 'ap.partner_code', `CONCAT(ap.first_name, ' ', ap.last_name)`,
       'emp.full_name', 'emp.employee_id', 'u.full_name', 'u.mobile'
     ]);
+    where += addDates(req.query, values, 'COALESCE(wr.requested_at, wr.created_at)');
 
     const from = `
       FROM wallet_withdrawals wr
@@ -743,11 +755,12 @@ const getRazorpayAccountSummary = async (req, res, next) => {
     ]);
 
     return success(res, {
-      account_status: 'Connected',
+      account_status: balData.is_simulated ? 'Not connected' : 'Connected',
       account_number: balData.account_number,
       available_balance: parseFloat(balData.balance || 0),
       balance: parseFloat(balData.balance || 0),
       is_simulated: balData.is_simulated || false,
+      not_live_reason: balData.not_live_reason,
       currency: balData.currency || 'INR',
       partner_liability: parseFloat(liabilityRes.rows[0].total || 0),
       total_payouts: parseFloat(payoutsRes.rows[0].total || 0),
@@ -1011,6 +1024,7 @@ const getWalletLedger = async (req, res, next) => {
       'emp.full_name', 'emp.employee_id', 'u.full_name', 'a.app_number', 'a2.app_number',
       'wl.product_id::text', 'p.id::text', 'p2.id::text', 'p.name', 'p2.name', 'c.full_name'
     ]);
+    where += addDates(req.query, values, 'wl.created_at');
     idx = values.length + 1;
 
     const from = `
@@ -1858,8 +1872,22 @@ const getPartnersOverview = async (req, res, next) => {
               WHERE (wl.partner_id = ap.id OR wl.partner_id = ap.user_id OR wl.wallet_id = w.id)
                 AND LOWER(wl.status) IN ('released', 'approved', 'completed')
                 AND wl.transaction_type NOT IN ('WITHDRAWAL_CANCELLED', 'WITHDRAWAL_REJECTED')
-            ), 
-            w.available_balance, 
+            ),
+            0.00
+          )
+          -- Money already asked for is not available, the same as in syncWalletBalance
+          - COALESCE(
+            (
+              SELECT SUM(ww.amount)
+              FROM wallet_withdrawals ww
+              WHERE ww.partner_id IN (ap.id, ap.user_id)
+                AND ww.status IN ('pending', 'approved', 'processing')
+                AND NOT EXISTS (
+                  SELECT 1 FROM wallet_ledger s
+                  WHERE s.reference_number = ww.id::text AND s.transaction_type = 'WITHDRAWAL_SETTLED'
+                    AND LOWER(s.status) IN ('released', 'approved', 'completed')
+                )
+            ),
             0.00
           )
         )::numeric as balance
@@ -1869,11 +1897,6 @@ const getPartnersOverview = async (req, res, next) => {
       ORDER BY balance DESC
     `);
     
-    // Asynchronously ensure partner_wallets available_balance is synchronized
-    rows.forEach(r => {
-      query(`UPDATE partner_wallets SET available_balance = $1, last_updated = NOW() WHERE partner_id = $2`, [r.balance, r.partner_id]).catch(() => {});
-    });
-
     const colors = ['#3B82F6', '#10B981', '#F59E0B', '#8B5CF6', '#EC4899', '#06B6D4', '#6366F1', '#14B8A6'];
     const formatted = rows.map((r, i) => ({
       name: r.name,
@@ -1952,7 +1975,7 @@ const getPendingCommissions = async (req, res, next) => {
             WHERE sub.reference_number = wl.id::text
               AND sub.transaction_type IN ('COMMISSION_RELEASE', 'COMMISSION_REJECTED', 'COMMISSION_REJECT')
           )
-          ${addSearch(req.query.search, values, COMMISSION_SEARCH_COLUMNS)}`;
+          ${addSearch(req.query.search, values, COMMISSION_SEARCH_COLUMNS)}${addDates(req.query, values, 'wl.created_at')}`;
 
     const [count, data] = await Promise.all([
       query(`SELECT COUNT(DISTINCT wl.id) as count ${from}`, values),
@@ -2020,7 +2043,7 @@ const getReleasedCommissions = async (req, res, next) => {
           WHERE sub.reference_number = wl.id::text
             AND sub.transaction_type = 'COMMISSION_RELEASE'
         )
-        ${addSearch(req.query.search, values, COMMISSION_SEARCH_COLUMNS)}`;
+        ${addSearch(req.query.search, values, COMMISSION_SEARCH_COLUMNS)}${addDates(req.query, values, 'wl.created_at')}`;
     const from = `
         FROM wallet_ledger wl
         LEFT JOIN wallet_ledger orig ON wl.transaction_type = 'COMMISSION_RELEASE' AND orig.id::text = wl.reference_number
@@ -2086,7 +2109,7 @@ const getTeamCommissionsBreakdown = async (req, res, next) => {
       'wl.id::text', 'wl.reference_number', 'p.id::text', 'p.name', 'a.app_number', 'c.full_name',
       'ap_child.partner_code', `CONCAT(ap_child.first_name, ' ', ap_child.last_name)`,
       'ap_parent.partner_code', `CONCAT(ap_parent.first_name, ' ', ap_parent.last_name)`
-    ]);
+    ]) + addDates(req.query, values, 'wl.created_at');
     const { rows: teamRows } = await query(`
       SELECT 
         wl.id,
@@ -2237,6 +2260,7 @@ const getAddFundsRequests = async (req, res, next) => {
       where += ` AND LOWER(rfr.status) = LOWER($1)`;
       params.push(status);
     }
+    where += addDates(req.query, params, 'rfr.created_at');
 
     const [countRes, dataRes] = await Promise.all([
       query(`

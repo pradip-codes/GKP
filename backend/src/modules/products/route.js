@@ -1,5 +1,6 @@
 const express = require('express');
 const router = express.Router();
+const { checkPublicCustomerPan } = require('../verification/customer-identity.js');
 const productCtrl = require('./controller.js');
 const subEntityCtrl = require('./sub-entity.controller.js');
 const engagementCtrl = require('./engagement.controller.js');
@@ -15,7 +16,7 @@ const linkCtrl = require('./link-management.controller.js');
 // Partner-Shared Product Landing Page (public, no auth)
 const landingCtrl = require('./landing.controller.js');
 router.get('/landing/:id', landingCtrl.getProductLanding);
-router.post('/landing/:id/apply', landingCtrl.applyProductLanding);
+router.post('/landing/:id/apply', checkPublicCustomerPan, landingCtrl.applyProductLanding);
 
 router.get('/categories', productCtrl.getProductsByCategory);
 router.get('/banks', productCtrl.listBanks);

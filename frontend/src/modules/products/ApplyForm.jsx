@@ -3,6 +3,7 @@ import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import api from '../../services/api';
 import { useTheme, makeS } from '../../contexts/ThemeContext';
 import { Icons } from '../../components/Icon/PartnerIcons';
+import AadhaarVerify from '../../components/AadhaarVerify';
 import { setPageSEO } from '../../components/SEO';
 
 export default function ApplyForm() {
@@ -13,6 +14,7 @@ export default function ApplyForm() {
   const S = makeS(C);
 
   const [product, setProduct] = useState(null);
+  const [aadhaarDone, setAadhaarDone] = useState('');
   const [form, setForm] = useState({
     full_name: '',
     mobile: '',
@@ -76,6 +78,10 @@ export default function ApplyForm() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (aadhaarDone !== form.aadhaar_number + form.mobile) {
+      alert('Please verify your Aadhaar number with the OTP first.');
+      return;
+    }
     setLoading(true);
     try {
       const payload = {
@@ -339,6 +345,9 @@ export default function ApplyForm() {
                 value={form.aadhaar_number}
                 onChange={e => setForm({...form, aadhaar_number: e.target.value.replace(/\D/g, '')})}
               />
+              {/^[6-9]\d{9}$/.test(form.mobile)
+                ? <AadhaarVerify key={form.aadhaar_number + form.mobile} aadhaar={form.aadhaar_number} onDone={() => setAadhaarDone(form.aadhaar_number + form.mobile)} identity={() => ({ customer_mobile: form.mobile })} />
+                : form.aadhaar_number.length === 12 && <div style={{ marginTop: '6px', fontSize: '12px', color: C.textMid }}>Enter your mobile number first to verify Aadhaar.</div>}
             </div>
           </div>
 
