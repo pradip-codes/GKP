@@ -22,6 +22,8 @@ const { hdfcDumpSelectSql } = require('../../utils/helpers/hdfcDump');
 const { sbiDumpSelectSql, SBI_DUMP_PRIVATE_COLUMNS } = require('../../utils/helpers/sbiDump');
 const { axisDumpSelectSql, AXIS_DUMP_PRIVATE_COLUMNS } = require('../../utils/helpers/axisDump');
 const incentiveRules = require('../../utils/helpers/employeeIncentiveRules');
+const { isGoLiveMonth } = require('../../utils/helpers/designationIncentiveCalc');
+const designationIncentives = require('../incentives/designation-incentive.service');
 const insurance = require('./insurance.service');
 const { hasTitle, getStatusAccessLevel, SALES_EXEC_TITLES, HDFC_ONLY_TITLES } = require('../../utils/helpers/operatorAccess');
 const {
@@ -1450,9 +1452,12 @@ const syncEmployeeIncentiveLifecycle = async (dbOrClient, application, appFileGe
   const currentDbStatus = String(dbApp.status || '').trim().toLowerCase();
   const dumpBucket = dbApp.dump_bucket;
 
+  // From go-live, bank + designation rules with strict eligibility apply (also when an approval is taken back)
+  const isSalaryMonth = isGoLiveMonth(dbApp.incentive_month);
+
   // Authoritative Status Gate: an incentive-eligible status, or a Bank Dump decision
   // (approved → may earn; rejected → its unreleased incentive is removed and the month renumbered).
-  if (!INCENTIVE_ELIGIBLE_STATUSES.has(currentDbStatus) && dumpBucket !== 'approved' && dumpBucket !== 'rejected') {
+  if (!isSalaryMonth && !INCENTIVE_ELIGIBLE_STATUSES.has(currentDbStatus) && dumpBucket !== 'approved' && dumpBucket !== 'rejected') {
     return;
   }
 
@@ -1467,6 +1472,8 @@ const syncEmployeeIncentiveLifecycle = async (dbOrClient, application, appFileGe
   // Verify employee exists
   const { rows: [empCheck] } = await dbQuery(`SELECT id FROM employees WHERE id = $1 LIMIT 1`, [employeeId]);
   if (!empCheck) return;
+
+  if (isSalaryMonth) return designationIncentives.syncApplicationMonth(dbQuery, dbApp, employeeId, appFileGenVal);
 
   // ── Card incentive amounts: same rules and same query as the Monthly Incentive Report ──
   // Only the employee's assigned banks earn (explicit assignments + "Sales - <Bank>" department);

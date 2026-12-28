@@ -199,6 +199,18 @@ export default function MonthlyIncentiveReportView({ employeeId = null }) {
                 <div style={{ fontSize: '20px', fontWeight: 900, color: '#F59E0B' }}>{formatINR(summary.total_incentive_held)}</div>
               </div>
             </div>
+
+            {summary.hierarchy_deduction > 0 && (
+              <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: '14px', padding: '16px', display: 'flex', alignItems: 'center', gap: '14px' }}>
+                <div style={{ width: '42px', height: '42px', borderRadius: '12px', background: '#EF444415', color: '#EF4444', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '18px' }}>
+                  <FaExclamationTriangle />
+                </div>
+                <div>
+                  <span style={{ fontSize: '11px', color: C.textMid, fontWeight: 800, textTransform: 'uppercase' }}>Team Shortfall Recovery</span>
+                  <div style={{ fontSize: '20px', fontWeight: 900, color: '#EF4444' }}>−{formatINR(summary.hierarchy_deduction)}</div>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* ── Bank-wise Incentive Structure & Target Performance Matrix ── */}
@@ -351,7 +363,8 @@ export default function MonthlyIncentiveReportView({ employeeId = null }) {
                       const isApproved = typeof app.card_approved === 'boolean'
                         ? app.card_approved
                         : ['approved', 'disbursed', 'sanctioned', 'super_admin_approved'].includes(String(app.status || '').toLowerCase());
-                      const isDumpApproved = app.dump_approved === true || app.dump_bucket === 'approved';
+                      // Salary-paid months are strict: a bank dump approval alone does not count.
+                      const isDumpApproved = !summary.paid_through_salary && (app.dump_approved === true || app.dump_bucket === 'approved');
                       const isDumpRejected = app.dump_bucket === 'rejected';
                       const dumpDecisionLabel = String(app.dump_decision || '').toUpperCase();
                       const isFileYes = String(app.app_file_generated || '').trim().toLowerCase() === 'yes';
@@ -408,8 +421,8 @@ export default function MonthlyIncentiveReportView({ employeeId = null }) {
                           </td>
                           <td style={{ padding: '10px 16px', textAlign: 'center' }}>
                             {app.approval_sequence ? (() => {
-                              // Blue: card within the monthly target (₹0). Green: paid card above the target.
-                              const isTargetCard = app.approval_sequence <= (app.bank_target || 0);
+                              // Blue: card within the monthly target (₹0). Green: paid card above the target, or paid by a slab.
+                              const isTargetCard = app.approval_sequence <= (app.bank_target || 0) && !(parseFloat(app.tx_amount) > 0);
                               const badgeColor = isTargetCard ? '#3B82F6' : '#10B981';
                               return (
                                 <span style={{

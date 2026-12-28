@@ -551,6 +551,14 @@ const startServer = async () => {
       logger.error(`Incentive wallet release auto migration failed: ${incentiveErr.message}`);
     }
 
+    // Always ensure the bank + designation incentive tables exist on boot (also in production)
+    try {
+      const { migrateBankDesignationIncentives } = require('./database/migrations/migrate_bank_designation_incentives.js');
+      await migrateBankDesignationIncentives();
+    } catch (designationIncentiveErr) {
+      logger.error(`Bank/designation incentive auto migration failed: ${designationIncentiveErr.message}`);
+    }
+
     // Always ensure the recharge orders table exists on boot
     try {
       const { migrateRechargeTransactions } = require('./database/migrations/migrate_recharge_transactions.js');
@@ -910,6 +918,18 @@ const startServer = async () => {
       };
       runRechargeStatusChecks();
       setInterval(runRechargeStatusChecks, 2 * 60 * 1000);
+
+      // Last month's team incentives and shortfall recoveries (every 6 hours and on startup, safe to repeat)
+      const runIncentiveSettlement = async () => {
+        try {
+          const { settlePreviousMonth } = require('./modules/incentives/designation-incentive.service.js');
+          await settlePreviousMonth();
+        } catch (err) {
+          logger.error(`Month-end incentive job error: ${err.message}`);
+        }
+      };
+      runIncentiveSettlement();
+      setInterval(runIncentiveSettlement, 6 * 60 * 60 * 1000);
     });
   } catch (err) {
     logger.error('Failed to start server due to database connectivity issue:', err);

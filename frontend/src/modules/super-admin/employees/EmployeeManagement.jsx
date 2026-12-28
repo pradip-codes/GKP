@@ -25,6 +25,7 @@ import {
 const EmployeeReferralManagement = lazy(() => import('../../referrals/EmployeeReferralManagement'));
 const SuperAdminAttendanceDashboard = lazy(() => import('../attendance/SuperAdminAttendanceDashboard'));
 const HRPayslipRequests = lazy(() => import('../../hr/HRPayslipRequests'));
+const DesignationIncentiveModal = lazy(() => import('./DesignationIncentiveModal'));
 
 // 'YYYY-MM-DD' in local time (toISOString would shift the date to UTC).
 const toLocalDateInput = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -886,6 +887,7 @@ Generated On        : ${new Date().toLocaleString()}
   });
 
   // Bank-wise Incentive Rules (shared rule per bank for all assigned employees)
+  const [designationRuleModalOpen, setDesignationRuleModalOpen] = useState(false);
   const [bankRuleModalOpen, setBankRuleModalOpen] = useState(false);
   const [bankRulesList, setBankRulesList] = useState([]);
   const [loadingBankRules, setLoadingBankRules] = useState(false);
@@ -4442,6 +4444,17 @@ Generated On        : ${new Date().toLocaleString()}
                 >
                   <FaUniversity style={{ color: C.teal }} /> Bank-wise Incentive Rules
                 </button>
+                {isSuperAdmin && (
+                  <button
+                    onClick={() => setDesignationRuleModalOpen(true)}
+                    style={{
+                      background: C.bgSecondary, color: C.text, border: `1px solid ${C.border}`, padding: '10px 20px',
+                      borderRadius: '10px', fontWeight: 800, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px'
+                    }}
+                  >
+                    <FaCoins style={{ color: C.teal }} /> Designation-wise Incentive Rules
+                  </button>
+                )}
                 <button
                   onClick={() => openBonusModal()}
                   style={{
@@ -6102,6 +6115,12 @@ Generated On        : ${new Date().toLocaleString()}
 
             </div>
           </div>
+        )}
+
+        {designationRuleModalOpen && (
+          <Suspense fallback={null}>
+            <DesignationIncentiveModal onClose={() => setDesignationRuleModalOpen(false)} />
+          </Suspense>
         )}
 
         {/* ── MODAL: Bank-wise Incentive Management ── */}

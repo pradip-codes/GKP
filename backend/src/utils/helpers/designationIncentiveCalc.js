@@ -1,0 +1,203 @@
+/**
+ * Bank + designation incentive calculation (no database access).
+ *
+ * Applies to incentive months from go-live; earlier months keep the rules of employeeIncentiveRules.js.
+ *  - A card counts only with status APPROVED and App File Generated = Yes.
+ *  - Target missed: that bank pays ₹0. Other banks are not affected.
+ *  - With slabs: every card earns the rate of the slab its number falls in, from card 1.
+ *    8 cards with 1-5 at ₹100 and 6+ at ₹150 = (5 × 100) + (3 × 150) = ₹950. Category rates are not added.
+ *  - Without slabs: priority category cards fill the target first, every card above it earns its category rate.
+ */
+const DEFAULT_GO_LIVE_MONTH = '2027-01';
+const DESIGNATIONS = ['TC', 'TL', 'MANAGER', 'SENIOR_MANAGER'];
+
+/** First month ('YYYY-MM') paid through salary under these rules. */
+const goLiveMonth = () => {
+  const configured = String(process.env.INCENTIVE_GO_LIVE_MONTH || '').trim();
+  return /^20\d{2}-(0[1-9]|1[0-2])$/.test(configured) ? configured : DEFAULT_GO_LIVE_MONTH;
+};
+const monthKey = (year, month) => `${parseInt(year, 10)}-${String(parseInt(month, 10)).padStart(2, '0')}`;
+const isGoLiveMonth = (key) => /^\d{4}-\d{2}/.test(String(key || '')) && String(key).slice(0, 7) >= goLiveMonth();
+
+const money = (value) => Math.round((Number(value || 0) + Number.EPSILON) * 100) / 100;
+const words = (value) => String(value || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
+// Managers of other departments are not part of the sales hierarchy
+const NON_SALES = /\b(hr|human resources?|it|accounts?|accountant|finance|operations?|operational|admin|administrative|kyc|marketing|branch head|branch manager)\b/;
+
+/** 'TC' | 'TL' | 'MANAGER' | 'SENIOR_MANAGER', or null for staff outside the sales hierarchy. */
+const designationCode = (designation, hierarchyLevel) => {
+  const read = (value) => {
+    const text = words(value);
+    if (/\b(senior|sr) manager\b/.test(text)) return 'SENIOR_MANAGER';
+    if (/\bmanager\b/.test(text)) return 'MANAGER';
+    if (/\b(tl|team lead|team leader)\b/.test(text)) return 'TL';
+    if (/\b(tc|tele ?callers?|tele ?calling|tele ?sales)\b/.test(text)) return 'TC';
+    return null;
+  };
+  if (NON_SALES.test(words(designation))) return null;
+  return read(designation) || read(hierarchyLevel);
+};
+
+const categoriesOf = (rule) => (Array.isArray(rule?.card_categories) ? rule.card_categories : []);
+const slabsOf = (rule) => (Array.isArray(rule?.target_slabs) ? rule.target_slabs : []);
+const priorityCategory = (rule) => rule?.priority_category
+  || categoriesOf(rule).find((c) => c.is_priority)?.category
+  || categoriesOf(rule)[0]?.category
+  || null;
+const categoryRate = (rule, category) =>
+  Number(categoriesOf(rule).find((c) => words(c.category) === words(category))?.incentive_rate || 0);
+
+const isAllCards = (category) => ['all cards', 'all card', 'all'].includes(words(category));
+// Other spellings of the same category. Card names (Regalia, SimplySAVE, ...) are deliberately not guessed.
+const CATEGORY_ALIASES = {
+  ntb: ['new to bank', 'new customer', 'new'],
+  etb: ['existing to bank', 'existing customer', 'existing'],
+  etcc: ['existing credit card', 'existing to credit card'],
+  'multi card': ['multicard', 'multi'],
+  'premium mix': ['premium'],
+  'super premium': ['superpremium']
+};
+
+/**
+ * Category of a card. `sources` = texts describing it (dump columns, metadata, product), best first.
+ * No match: the rule's priority category (matched = false).
+ */
+const classifyCard = (rule, sources = []) => {
+  const categories = categoriesOf(rule).map((c) => c.category);
+  const all = categories.find(isAllCards);
+  // Longest name first, so "Super Premium" is not read as "Premium"
+  const named = categories.filter((c) => !isAllCards(c)).sort((a, b) => words(b).length - words(a).length);
+  for (const source of sources) {
+    const text = words(source);
+    if (!text) continue;
+    const found = named.find((c) => text === words(c))
+      || named.find((c) => ` ${text} `.includes(` ${words(c)} `))
+      || named.find((c) => (CATEGORY_ALIASES[words(c)] || []).includes(text));
+    if (found) return { category: found, matched: true };
+  }
+  if (all) return { category: all, matched: true };
+  return { category: priorityCategory(rule), matched: false };
+};
+
+/** Rate of the n-th card (1-based). A slab covers the cards after min_target up to and including max_target. */
+const slabRate = (rule, sequence) => {
+  const slab = slabsOf(rule).find((s) => sequence > Number(s.min_target || 0)
+    && (s.max_target === null || s.max_target === undefined || s.max_target === '' || sequence <= Number(s.max_target)));
+  return Number(slab?.incentive || 0);
+};
+
+/** { target, ineligible }. A salary-based target without a salary cannot be worked out: not eligible, no shortfall. */
+const targetOf = (rule, monthlyGross) => {
+  if (String(rule.target_type).toUpperCase() !== 'SALARY_BASED') return { target: Number(rule.fixed_target || 0), ineligible: false };
+  if (!(Number(monthlyGross) > 0)) return { target: 0, ineligible: true };
+  return { target: Math.floor(Number(monthlyGross) / Number(rule.salary_divisor || 1000)), ineligible: false };
+};
+
+/**
+ * Incentive of one bank in one month.
+ * @param {object} rule bank_designation_incentive_rules row
+ * @param {Array<{ id, created_at, sources: string[] }>} cards eligible cards
+ */
+const calculateBank = (rule, cards, monthlyGross) => {
+  const { target, ineligible } = targetOf(rule, monthlyGross);
+  const priority = words(priorityCategory(rule));
+  const ranked = cards
+    .map((card) => ({ card, ...classifyCard(rule, card.sources) }))
+    .sort((a, b) => (words(a.category) === priority ? 0 : 1) - (words(b.category) === priority ? 0 : 1)
+      || new Date(a.card.created_at) - new Date(b.card.created_at)
+      || String(a.card.id).localeCompare(String(b.card.id)));
+  const achieved = !ineligible && ranked.length >= target;
+  const hasSlabs = slabsOf(rule).length > 0;
+  const lines = ranked.map((line, index) => {
+    const sequence = index + 1;
+    let amount = 0;
+    if (achieved) amount = hasSlabs ? slabRate(rule, sequence) : (sequence > target ? categoryRate(rule, line.category) : 0);
+    return { ...line, sequence, amount: money(amount) };
+  });
+  return {
+    target, ineligible, achieved, lines,
+    count: ranked.length,
+    shortfall: ineligible ? 0 : Math.max(0, target - ranked.length),
+    gross: money(lines.reduce((sum, line) => sum + line.amount, 0))
+  };
+};
+
+/**
+ * Per-card rate a TL / Manager / Senior Manager loses for each missing card: the priority category rate
+ * of their own rule, or the first slab's rate when that is not set.
+ */
+const recoveryRate = (rule) => {
+  if (!rule) return 0;
+  return money(categoryRate(rule, priorityCategory(rule)) || slabRate(rule, 1));
+};
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const isAmount = (value) => value !== '' && value !== null && Number.isFinite(Number(value)) && Number(value) >= 0 && Number(value) <= 1000000;
+const isCount = (value) => value !== '' && value !== null && Number.isInteger(Number(value)) && Number(value) >= 0 && Number(value) <= 100000;
+const lastDayOf = (date) => new Date(Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)), 0)).toISOString().slice(0, 10);
+
+/** Checks a rule sent by the Super Admin screen. Returns { rule } or { message }. */
+const validateDesignationRule = (body = {}) => {
+  const fail = (message) => ({ message });
+  const designation = String(body.designation || '').toUpperCase();
+  const targetType = String(body.target_type || 'FIXED').toUpperCase();
+  const from = String(body.effective_from || '');
+  const to = String(body.effective_to || '');
+  const crossBank = body.cross_sale_bank_id || null;
+  if (!UUID.test(body.bank_id || '')) return fail('Please select a bank');
+  if (body.id && !UUID.test(body.id)) return fail('Invalid rule');
+  if (!DESIGNATIONS.includes(designation)) return fail('Please select a designation');
+  if (!['FIXED', 'SALARY_BASED'].includes(targetType)) return fail('Invalid target type');
+  if (designation !== 'TC' && targetType !== 'FIXED') return fail('Salary-based targets are allowed only for TC');
+  if (targetType === 'FIXED' && !(isCount(body.fixed_target) && Number(body.fixed_target) > 0)) return fail('Monthly target must be a whole number above zero');
+  if (targetType === 'SALARY_BASED' && !(isAmount(body.salary_divisor) && Number(body.salary_divisor) > 0)) return fail('Salary divisor must be above zero');
+  // Targets are monthly, so a rule covers whole months
+  if (!/^\d{4}-(0[1-9]|1[0-2])-01$/.test(from) || !/^\d{4}-(0[1-9]|1[0-2])-\d{2}$/.test(to) || to !== lastDayOf(to)) return fail('The period must cover whole months');
+  if (to < from) return fail('The period ends before it starts');
+
+  const categories = (Array.isArray(body.card_categories) ? body.card_categories : []).map((c) => ({
+    category: String(c?.category || '').trim(), incentive_rate: c?.incentive_rate
+  }));
+  if (!categories.length || categories.some((c) => !c.category || c.category.length > 100 || !isAmount(c.incentive_rate))) {
+    return fail('Every card category needs a valid incentive rate');
+  }
+  if (new Set(categories.map((c) => words(c.category))).size !== categories.length) return fail('Card categories must be different');
+  const priority = String(body.priority_category || '').trim();
+  if (!categories.some((c) => c.category === priority)) return fail('Please select the priority card category');
+
+  if (crossBank && !UUID.test(crossBank)) return fail('Invalid cross-sale bank');
+  if (crossBank && crossBank.toLowerCase() === body.bank_id.toLowerCase()) return fail('The cross-sale bank must be a different bank');
+  if (!isAmount(body.cross_sale_incentive_rate ?? 0)) return fail('Invalid cross-sale rate');
+
+  const slabs = [];
+  for (const [index, slab] of (Array.isArray(body.target_slabs) ? body.target_slabs : []).entries()) {
+    const unlimited = slab?.max_target === null || slab?.max_target === undefined || slab?.max_target === '';
+    const previous = slabs[index - 1];
+    if (!isCount(slab?.min_target) || !isAmount(slab?.incentive) || (!unlimited && !(isCount(slab.max_target) && Number(slab.max_target) > Number(slab.min_target)))) {
+      return fail(`Slab ${index + 1} is not valid`);
+    }
+    // No gap and no overlap, so every card number has exactly one rate
+    if (Number(slab.min_target) !== (previous ? previous.max_target : 0)) return fail(`Slab ${index + 1} must start right after the previous one`);
+    slabs.push({ min_target: Number(slab.min_target), max_target: unlimited ? null : Number(slab.max_target), incentive: Number(slab.incentive) });
+  }
+  if (slabs.length && slabs[slabs.length - 1].max_target !== null) return fail('The last slab must be unlimited, or cards above it would earn nothing');
+
+  return {
+    rule: {
+      id: body.id || null, bank_id: body.bank_id.toLowerCase(), designation, target_type: targetType,
+      fixed_target: targetType === 'FIXED' ? Number(body.fixed_target) : 0,
+      salary_divisor: targetType === 'SALARY_BASED' ? Number(body.salary_divisor) : 1000,
+      card_categories: categories.map((c) => ({ category: c.category, incentive_rate: Number(c.incentive_rate), is_priority: c.category === priority })),
+      priority_category: priority, cross_sale_bank_id: crossBank ? crossBank.toLowerCase() : null,
+      cross_sale_incentive_rate: crossBank ? Number(body.cross_sale_incentive_rate || 0) : 0,
+      target_slabs: slabs, effective_from: from, effective_to: to
+    }
+  };
+};
+
+module.exports = {
+  validateDesignationRule,
+  DESIGNATIONS, goLiveMonth, isGoLiveMonth, monthKey, money, designationCode,
+  priorityCategory, categoryRate, classifyCard, slabRate, slabsOf, calculateBank, recoveryRate
+};

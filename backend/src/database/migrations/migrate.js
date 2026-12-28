@@ -5227,6 +5227,14 @@ const migrate = async () => {
     logger.error('Admin/HR employee records backfill error note:', staffBackfillErr.message);
   }
 
+  // Bank + designation incentive rules, shortfall recoveries and salary-paid incentives
+  try {
+    const { migrateBankDesignationIncentives } = require('./migrate_bank_designation_incentives');
+    await migrateBankDesignationIncentives();
+  } catch (designationIncentiveErr) {
+    logger.error(`Bank/designation incentive migration error note: ${designationIncentiveErr.message}`);
+  }
+
   if (require.main === module) {
     process.exit(0);
   }

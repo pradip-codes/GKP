@@ -14,6 +14,8 @@ const {
   cardIncentive,
   EMPLOYEE_MONTH_APPS_SQL
 } = require('../../utils/helpers/employeeIncentiveRules');
+const { isGoLiveMonth, monthKey } = require('../../utils/helpers/designationIncentiveCalc');
+const designationIncentives = require('../incentives/designation-incentive.service');
 const { uploadToS3 } = require('../../services/aws/s3.service');
 const { isInsuranceProduct } = require('../crm/insurance.service');
 const multer = require('multer');
@@ -3685,6 +3687,13 @@ router.put('/sales-reports/:id/review', resolveEmployee, async (req, res, next) 
   }
 });
 
+const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+/** The last 12 months for the report's month list, newest first. */
+const recentMonths = (now) => Array.from({ length: 12 }, (_, i) => {
+  const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+  return { year: d.getFullYear(), month: d.getMonth() + 1, label: `${MONTH_NAMES[d.getMonth()]} ${d.getFullYear()}`, is_current: i === 0 };
+});
+
 async function getMonthlyIncentiveReportData(employeeId, targetYear, targetMonth) {
   const now = new Date();
   const year = parseInt(targetYear || now.getFullYear());
@@ -3705,6 +3714,16 @@ async function getMonthlyIncentiveReportData(employeeId, targetYear, targetMonth
     throw new Error('Employee not found');
   }
   const employee = empRes.rows[0];
+
+  // From go-live: bank + designation rules, paid through salary
+  if (isGoLiveMonth(monthKey(year, month)) && await designationIncentives.isReady()) {
+    return {
+      employee,
+      period: { year, month, month_name: MONTH_NAMES[month - 1], start_date: startDateStr, end_date: endDateStr },
+      ...await designationIncentives.getMonthlyReport(employeeId, year, month),
+      available_months: recentMonths(now)
+    };
+  }
 
   const banksRes = await query(`SELECT id, name, COALESCE(short_code, '') as code, logo_url FROM banks ORDER BY name ASC`);
   const allBanks = banksRes.rows;

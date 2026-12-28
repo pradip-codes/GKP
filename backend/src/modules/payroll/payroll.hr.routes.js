@@ -214,7 +214,7 @@ router.post('/records/:id/mark-paid', async (req, res, next) => {
          WHERE employee_id = $1
            AND UPPER(status::text) IN ('RELEASE','RELEASED')
            AND wallet_ledger_id IS NULL -- wallet-credited incentives are not part of salary
-           AND created_at::date BETWEEN $2::date AND $3::date`,
+           AND (incentive_month = $2::date OR (incentive_month IS NULL AND created_at::date BETWEEN $2::date AND $3::date))`,
         [rec.employee_id, monthStart, monthEnd]
       );
       await client.query('RELEASE SAVEPOINT inc_paid_sp');

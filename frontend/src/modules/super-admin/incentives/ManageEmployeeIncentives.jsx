@@ -258,7 +258,7 @@ export default function ManageEmployeeIncentives() {
       alert('This incentive has already been released to the employee.');
       return;
     }
-    if (!window.confirm(`Release ${formatINR(row.incentive_earned)} to ${row.employee_name} (${row.emp_code})? The money is added to the employee's wallet and cannot be taken back here.`)) return;
+    if (!window.confirm(`Release ${formatINR(row.incentive_earned)} to ${row.employee_name} (${row.emp_code})? The money goes to the employee's wallet, or to the salary for salary-paid months, and cannot be taken back here.`)) return;
     try {
       const refNo = generateReleaseRef(row.incentive_id);
       const res = await api.post(`/employees/incentives/${row.incentive_id}/update-status`, {
@@ -267,7 +267,7 @@ export default function ManageEmployeeIncentives() {
         payment_method: 'WALLET'
       });
       if (res.data?.success) {
-        alert(`${formatINR(row.incentive_earned)} released to ${row.employee_name}'s wallet. Reference: ${refNo}`);
+        alert(`${row.employee_name}: ${res.data.message} (${formatINR(row.incentive_earned)}). Reference: ${refNo}`);
         fetchData();
       }
     } catch (err) {
@@ -299,7 +299,7 @@ export default function ManageEmployeeIncentives() {
       alert('Please select at least one incentive transaction to release.');
       return;
     }
-    if (!window.confirm(`Release ${selectedIncentiveIds.length} incentive(s)? The money is added to each employee's wallet and cannot be taken back here.`)) return;
+    if (!window.confirm(`Release ${selectedIncentiveIds.length} incentive(s)? The money goes to each employee's wallet, or to the salary for salary-paid months, and cannot be taken back here.`)) return;
     try {
       const refNo = `BATCH-${Date.now().toString(36).toUpperCase()}`;
       const res = await api.post('/employees/incentives/bulk-update-status', {

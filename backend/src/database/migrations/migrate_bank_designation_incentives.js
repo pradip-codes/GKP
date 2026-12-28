@@ -1,0 +1,107 @@
+const { query } = require('../../config/database');
+const logger = require('../../config/logger');
+
+/**
+ * Bank + designation incentive rules, month-end shortfall recoveries and salary-paid incentives.
+ * Idempotent and additive - safe to run many times.
+ * Run: node src/database/migrations/migrate_bank_designation_incentives.js
+ */
+async function migrateBankDesignationIncentives() {
+  // One row per bank + designation + period, so saving one designation never touches another
+  await query(`
+    CREATE TABLE IF NOT EXISTS bank_designation_incentive_rules (
+      id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+      bank_id UUID NOT NULL REFERENCES banks(id) ON DELETE CASCADE,
+      designation VARCHAR(30) NOT NULL CHECK (designation IN ('TC', 'TL', 'MANAGER', 'SENIOR_MANAGER')),
+      target_type VARCHAR(20) NOT NULL DEFAULT 'FIXED' CHECK (target_type IN ('FIXED', 'SALARY_BASED')),
+      fixed_target INTEGER NOT NULL DEFAULT 0 CHECK (fixed_target >= 0),
+      salary_divisor NUMERIC(12,2) NOT NULL DEFAULT 1000 CHECK (salary_divisor > 0),
+      card_categories JSONB NOT NULL DEFAULT '[]'::jsonb,
+      priority_category VARCHAR(100),
+      cross_sale_bank_id UUID REFERENCES banks(id) ON DELETE SET NULL,
+      cross_sale_incentive_rate NUMERIC(12,2) NOT NULL DEFAULT 0 CHECK (cross_sale_incentive_rate >= 0),
+      target_slabs JSONB NOT NULL DEFAULT '[]'::jsonb,
+      effective_from DATE NOT NULL,
+      effective_to DATE NOT NULL,
+      status VARCHAR(20) NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE', 'INACTIVE')),
+      created_by UUID REFERENCES users(id) ON DELETE SET NULL,
+      created_at TIMESTAMPTZ DEFAULT NOW(),
+      updated_at TIMESTAMPTZ DEFAULT NOW(),
+      CONSTRAINT chk_incentive_effective_dates CHECK (effective_to >= effective_from),
+      CONSTRAINT uq_bank_designation_incentive UNIQUE (bank_id, designation, target_type, effective_from)
+    )
+  `);
+  await query(`
+    CREATE INDEX IF NOT EXISTS idx_bank_designation_incentive_lookup
+    ON bank_designation_incentive_rules (bank_id, designation, status, effective_from, effective_to)
+  `);
+
+  // The month whose salary carries the incentive. NULL = an incentive from before go-live (wallet).
+  await query(`
+    ALTER TABLE employee_incentive_transactions
+    ADD COLUMN IF NOT EXISTS bank_id UUID REFERENCES banks(id) ON DELETE SET NULL,
+    ADD COLUMN IF NOT EXISTS incentive_month DATE
+  `);
+  await query(`
+    CREATE INDEX IF NOT EXISTS idx_emp_incentive_tx_month
+    ON employee_incentive_transactions (incentive_month, employee_id) WHERE incentive_month IS NOT NULL
+  `);
+  // TL / Manager / Senior Manager: one row per bank and month for the whole team
+  await query(`
+    CREATE UNIQUE INDEX IF NOT EXISTS ux_emp_incentive_tx_team
+    ON employee_incentive_transactions (employee_id, bank_id, incentive_month) WHERE transaction_type = 'TEAM'
+  `);
+
+  // One row per person deducted, so an approved payroll locks only that person's deduction
+  await query(`
+    CREATE TABLE IF NOT EXISTS incentive_shortfall_recoveries (
+      id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+      recovery_reference VARCHAR(200) NOT NULL UNIQUE,
+      incentive_month DATE NOT NULL,
+      source_employee_id UUID NOT NULL REFERENCES employees(id) ON DELETE CASCADE,
+      bank_id UUID NOT NULL REFERENCES banks(id) ON DELETE CASCADE,
+      deducted_employee_id UUID NOT NULL REFERENCES employees(id) ON DELETE CASCADE,
+      designation VARCHAR(30) NOT NULL CHECK (designation IN ('TL', 'MANAGER', 'SENIOR_MANAGER')),
+      recovery_type VARCHAR(30) NOT NULL CHECK (recovery_type IN ('ABSCONDING', 'TARGET_FAILURE')),
+      target_cards INTEGER NOT NULL DEFAULT 0,
+      eligible_cards INTEGER NOT NULL DEFAULT 0,
+      shortfall_cards INTEGER NOT NULL CHECK (shortfall_cards >= 0),
+      rate NUMERIC(12,2) NOT NULL CHECK (rate >= 0),
+      amount NUMERIC(12,2) NOT NULL CHECK (amount >= 0),
+      status VARCHAR(20) NOT NULL DEFAULT 'PROCESSED' CHECK (status IN ('PROCESSED', 'REVERSED')),
+      reversed_at TIMESTAMPTZ,
+      created_at TIMESTAMPTZ DEFAULT NOW(),
+      updated_at TIMESTAMPTZ DEFAULT NOW()
+    )
+  `);
+  await query(`
+    CREATE INDEX IF NOT EXISTS idx_incentive_recovery_deducted
+    ON incentive_shortfall_recoveries (deducted_employee_id, incentive_month, status)
+  `);
+  await query(`
+    CREATE INDEX IF NOT EXISTS idx_incentive_recovery_source
+    ON incentive_shortfall_recoveries (source_employee_id, incentive_month)
+  `);
+
+  // Normally there already; the calculation cannot run without it
+  await query(`ALTER TABLE employee_hierarchy ADD COLUMN IF NOT EXISTS senior_manager_id UUID REFERENCES employees(id)`);
+
+  // Created last: when this table exists, everything above does too (see isReady in the service)
+  await query(`
+    CREATE TABLE IF NOT EXISTS incentive_month_settlements (
+      incentive_month DATE PRIMARY KEY,
+      settled_at TIMESTAMPTZ,
+      summary JSONB NOT NULL DEFAULT '{}'::jsonb,
+      updated_at TIMESTAMPTZ DEFAULT NOW()
+    )
+  `);
+  logger.info('migrate_bank_designation_incentives: done');
+}
+
+module.exports = { migrateBankDesignationIncentives };
+
+if (require.main === module) {
+  migrateBankDesignationIncentives()
+    .then(() => process.exit(0))
+    .catch((e) => { console.error(e); process.exit(1); });
+}

@@ -285,7 +285,7 @@ export default function ManageWallet() {
   }, [filters.fromDate, filters.toDate, filters.role, filters.userSearch, filters.status, filters.txnType, filters.product]);
 
   const handleReleaseIncentivePayout = async (incentiveId) => {
-    if (!window.confirm("Release this incentive? The money is added to the employee's wallet and cannot be taken back here.")) return;
+    if (!window.confirm("Release this incentive? The money goes to the employee's wallet, or to the salary for salary-paid months, and cannot be taken back here.")) return;
     setActionLoading(true);
     try {
       const refNo = `REL-${Date.now().toString(36).toUpperCase()}`;
@@ -295,7 +295,7 @@ export default function ManageWallet() {
         payment_method: 'WALLET'
       });
       if (res.data?.success) {
-        showToast(res.data.message || `Incentive released to the employee's wallet. Ref: ${refNo}`, 'success');
+        showToast(res.data.message || `Incentive released. Ref: ${refNo}`, 'success');
         fetchAllDashboardData();
       }
     } catch (err) {
@@ -330,7 +330,7 @@ export default function ManageWallet() {
       showToast('Please select at least one incentive transaction to release.', 'error');
       return;
     }
-    if (!window.confirm(`Release ${selectedIncentives.length} incentive(s)? The money is added to each employee's wallet and cannot be taken back here.`)) return;
+    if (!window.confirm(`Release ${selectedIncentives.length} incentive(s)? The money goes to each employee's wallet, or to the salary for salary-paid months, and cannot be taken back here.`)) return;
     setActionLoading(true);
     try {
       const refNo = `BATCH-${Date.now().toString(36).toUpperCase()}`;

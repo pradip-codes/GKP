@@ -1,6 +1,9 @@
 const { getClient } = require('../../config/database');
 const logger = require('../../config/logger');
 const { syncWalletBalance, syncTransactionTable } = require('./service.js');
+const { INCENTIVE_MONTH_TS_SQL, IST } = require('../../utils/helpers/employeeIncentiveRules');
+const { isGoLiveMonth } = require('../../utils/helpers/designationIncentiveCalc');
+const { isReady, refreshPendingPayrolls } = require('../incentives/designation-incentive.service.js');
 
 const RELEASED_STATUSES = ['RELEASE', 'RELEASED', 'PAID', 'COMPLETED'];
 const CLOSED_STATUSES = ['REJECTED', 'REVERSED', 'CANCELLED', 'FAILED'];
@@ -40,7 +43,32 @@ const lockEmployeeWallet = async (client, employee) => {
 };
 
 /**
- * Releases incentives and credits each amount to the employee's wallet.
+ * Incentive of a go-live month: released for the salary of that month, never credited to a wallet.
+ * wallet_ledger_id stays empty, which is what makes payroll include it.
+ */
+const releaseToSalary = async (client, row, paymentReference, processedBy) => {
+  const month = `${row.salary_month}-01`;
+  const { rows: [payroll] } = await client.query(
+    `SELECT status FROM payroll_records WHERE employee_id = $1 AND year = $2 AND month = $3 AND UPPER(status::text) IN ('APPROVED', 'PAID') LIMIT 1`,
+    [row.employee_id, ...row.salary_month.split('-').map(Number)]
+  );
+  if (payroll) {
+    throw fail(`The ${row.salary_month} salary of ${row.full_name} is already ${payroll.status.toLowerCase()}, so this incentive cannot be added to it.`, 409);
+  }
+  const { rows: [updated] } = await client.query(
+    `UPDATE employee_incentive_transactions
+     SET status = 'RELEASE', hold_reason = NULL, released_at = NOW(), incentive_month = $1::date,
+         payment_method = 'SALARY', payment_reference = COALESCE($2, payment_reference),
+         processed_by = $3, updated_at = NOW()
+     WHERE id = $4
+     RETURNING *`,
+    [month, paymentReference, processedBy, row.id]
+  );
+  return { ...updated, user_id: row.user_id, salary_month: row.salary_month };
+};
+
+/**
+ * Releases incentives and credits each amount to the employee's wallet (from go-live: to the salary, see above).
  * One database transaction: either every incentive is released and credited, or none is.
  * An incentive that is already released is skipped, never credited twice.
  */
@@ -54,10 +82,13 @@ const releaseIncentivesToWallet = async ({ incentiveIds, processedBy = null, pay
 
     // Always locked in the same order, so two bulk releases cannot deadlock
     const { rows } = await client.query(
-      `SELECT it.*, e.user_id, e.full_name, a.status::text AS app_status, a.app_number, p.name AS product_name
+      `SELECT it.*, e.user_id, e.full_name, app.status::text AS app_status, app.app_number, p.name AS product_name,
+              COALESCE(LEFT(to_jsonb(it)->>'incentive_month', 7),
+                CASE WHEN app.id IS NOT NULL THEN TO_CHAR((${INCENTIVE_MONTH_TS_SQL}) AT TIME ZONE '${IST}', 'YYYY-MM') END) AS salary_month
        FROM employee_incentive_transactions it
        JOIN employees e ON e.id = it.employee_id
-       LEFT JOIN applications a ON a.id = it.application_id
+       LEFT JOIN applications app ON app.id = it.application_id
+       CROSS JOIN LATERAL (SELECT to_jsonb(app) AS j) r
        LEFT JOIN products p ON p.id = it.product_id
        WHERE it.id = ANY($1::uuid[])
        ORDER BY it.employee_id, it.id
@@ -75,6 +106,11 @@ const releaseIncentivesToWallet = async ({ incentiveIds, processedBy = null, pay
         throw fail(`Cannot release the incentive for ${row.full_name}: application ${row.app_number || ''} is not approved.`);
       }
       if (!(Number(row.amount) > 0)) throw fail(`The incentive for ${row.full_name} has no amount to release.`);
+
+      if (isGoLiveMonth(row.salary_month) && await isReady()) {
+        released.push(await releaseToSalary(client, row, paymentReference, processedBy));
+        continue;
+      }
 
       if (!wallets.has(row.employee_id)) wallets.set(row.employee_id, await lockEmployeeWallet(client, row));
       const { walletId, ownerId } = wallets.get(row.employee_id);
@@ -113,15 +149,24 @@ const releaseIncentivesToWallet = async ({ incentiveIds, processedBy = null, pay
     client.release();
   }
 
+  // A payroll already waiting for approval must include what was just released
+  const toSalary = released.filter((row) => row.salary_month);
+  for (const month of new Set(toSalary.map((row) => row.salary_month))) {
+    await refreshPendingPayrolls(...month.split('-').map(Number), [...new Set(toSalary.filter((row) => row.salary_month === month).map((row) => row.employee_id))])
+      .catch((e) => logger.error(`Payroll refresh after incentive release failed: ${e.message}`));
+  }
+
   // Only after the money is safely stored
   const { createNotification } = require('../notifications/service.js');
   for (const row of released) {
+    if (!row.user_id) continue; // a salary release needs no login account
+    const amount = `₹${Number(row.amount).toLocaleString('en-IN')}`;
     Promise.resolve(createNotification(
       row.user_id, 'Incentive Released',
-      `₹${Number(row.amount).toLocaleString('en-IN')} has been added to your wallet.`, 'success'
+      row.salary_month ? `${amount} will be paid with your ${row.salary_month} salary.` : `${amount} has been added to your wallet.`, 'success'
     )).catch((e) => logger.warn(`Incentive release notification failed: ${e.message}`));
   }
-  return { released, skipped };
+  return { released, skipped, toSalary: toSalary.length };
 };
 
 module.exports = { releaseIncentivesToWallet, RELEASED_STATUSES };

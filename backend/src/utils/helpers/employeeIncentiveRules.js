@@ -261,7 +261,7 @@ const cardIncentive = (rule, cardSeq, productIncentive) => {
  * screen and the stored transactions always see the same cards.
  * $1 linked employee ids (uuid[]), $2 bank ids (uuid[]), $3 first day, $4 last day ('YYYY-MM-DD').
  */
-const EMPLOYEE_MONTH_APPS_SQL = `
+const buildMonthAppsSql = (extraColumns = '') => `
   SELECT
     app.id, app.app_number, app.status, app.app_file_generated, app.approved_at, app.created_at,
     app.customer_mobile, app.product_id, p.name AS product_name,
@@ -271,7 +271,7 @@ const EMPLOYEE_MONTH_APPS_SQL = `
     COALESCE(NULLIF(epl.incentive_amount, 0), p.commission_amount, p.commission_value, 0) AS product_incentive,
     ${DUMP_DECISION_SQL} AS dump_decision,
     ${DUMP_BUCKET_SQL} AS dump_bucket,
-    it.amount AS tx_amount, it.status AS tx_status
+    it.amount AS tx_amount, it.status AS tx_status${extraColumns}
   FROM applications app
   LEFT JOIN products p ON p.id = app.product_id
   JOIN banks b ON b.id = COALESCE(p.bank_id, app.bank_id)
@@ -293,6 +293,7 @@ const EMPLOYEE_MONTH_APPS_SQL = `
     AND ${INCENTIVE_MONTH_TS_SQL} < (($4::date) + 1)::timestamp AT TIME ZONE '${IST}'
   ORDER BY app.created_at ASC, app.id ASC
 `;
+const EMPLOYEE_MONTH_APPS_SQL = buildMonthAppsSql();
 
 module.exports = {
   RELEASED_TX_STATUSES,
@@ -310,5 +311,6 @@ module.exports = {
   DUMP_DECISION_SQL,
   DUMP_BUCKET_SQL,
   INCENTIVE_MONTH_TS_SQL,
-  EMPLOYEE_MONTH_APPS_SQL
+  EMPLOYEE_MONTH_APPS_SQL,
+  buildMonthAppsSql
 };

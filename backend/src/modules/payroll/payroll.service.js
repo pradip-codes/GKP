@@ -1,6 +1,8 @@
 const { query } = require('../../config/database');
 const logger = require('../../config/logger');
 const { resolveCompany, DEFAULT_COMPANY_NAME } = require('./companies');
+const { isGoLiveMonth, monthKey, designationCode } = require('../../utils/helpers/designationIncentiveCalc');
+const designationIncentives = require('../incentives/designation-incentive.service');
 
 // ── Config helpers (system_config with defaults) ──────────────────────────────
 async function getPayrollConfig() {
@@ -311,6 +313,22 @@ async function getAttendanceSummary(employeeId, year, month, joiningDate = null,
 // ── Incentive earned in the month (from incentive + bonus transactions) ───────
 async function getMonthIncentive(employeeId, year, month) {
   const { start, end } = monthRange(year, month);
+  const bonusTx = await query(
+    `SELECT COALESCE(SUM(bonus_amount),0)::float AS total
+     FROM employee_bonus_transactions
+     WHERE employee_id = $1
+       AND UPPER(status::text) IN ('RELEASE','RELEASED','PAID','COMPLETED')
+       AND created_at::date BETWEEN $2::date AND $3::date`,
+    [employeeId, start, end]
+  ).catch(() => ({ rows: [{ total: 0 }] }));
+  const bonus = bonusTx.rows[0]?.total || 0;
+
+  // From go-live the incentive month decides, not the day the row was created.
+  // The shortfall recovery is returned separately and becomes a deduction line of its own.
+  if (isGoLiveMonth(monthKey(year, month)) && await designationIncentives.isReady()) {
+    const salary = await designationIncentives.getSalaryIncentive(employeeId, year, month);
+    return { ...salary, amount: salary.amount + bonus };
+  }
   // Only Super-Admin-RELEASED incentives enter salary. Types in use:
   // DIRECT (application sync), BONUS (target rules), EARNED (legacy).
   const { rows } = await query(
@@ -326,17 +344,9 @@ async function getMonthIncentive(employeeId, year, month) {
     if (e.code === '42P01') return { rows: [{ total: 0, cnt: 0 }] };
     throw e;
   });
-  const bonusTx = await query(
-    `SELECT COALESCE(SUM(bonus_amount),0)::float AS total
-     FROM employee_bonus_transactions
-     WHERE employee_id = $1
-       AND UPPER(status::text) IN ('RELEASE','RELEASED','PAID','COMPLETED')
-       AND created_at::date BETWEEN $2::date AND $3::date`,
-    [employeeId, start, end]
-  ).catch(() => ({ rows: [{ total: 0 }] }));
 
   return {
-    amount: (rows[0]?.total || 0) + (bonusTx.rows[0]?.total || 0),
+    amount: (rows[0]?.total || 0) + bonus,
     count: rows[0]?.cnt || 0
   };
 }
@@ -389,8 +399,14 @@ async function getMonthWalletLatePenalties(employeeId, year, month) {
 const round2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
 
 // ── Core computation ──────────────────────────────────────────────────────────
+// Team incentives and shortfall recoveries of an ended month. If this fails, the payroll carries a warning.
+const settleIncentives = (year, month) => designationIncentives.ensureIncentiveMonthSettled(year, month)
+  .catch((e) => logger.error(`[PAYROLL] month-end incentive calculation failed: ${e.message}`));
+
 // Returns the full payroll computation for one employee/month (not persisted).
+// opts.incentivesSettled: the caller has just run the month-end incentive calculation.
 async function computePayroll(employeeId, year, month, opts = {}) {
+  if (!opts.estimate && !opts.incentivesSettled) await settleIncentives(year, month);
   const cfg = await getPayrollConfig();
   const structure = await resolveSalaryStructure(employeeId);
   const { rows: empRows } = await query(`SELECT joining_date, company_name, designation FROM employees WHERE id = $1`, [employeeId])
@@ -508,6 +524,7 @@ async function computePayroll(employeeId, year, month, opts = {}) {
     ...(absentLopDays > 0 ? [{ label: `Absent / Unpaid Leave (${absentLopDays} day${absentLopDays > 1 ? 's' : ''})`, amount: absentDeduction }] : []),
     ...(halfDayLopDays > 0 ? [{ label: `Half-Day Deduction (${attendance.halfDays} half day${attendance.halfDays > 1 ? 's' : ''})`, amount: halfDayDeduction }] : []),
     ...(payrollLateCount > 0 ? [{ label: `Late Arrival Fine (${payrollLateCount} mark${payrollLateCount > 1 ? 's' : ''})`, amount: lateFine }] : []),
+    ...(incentive.recovery > 0 ? [{ label: 'Incentive Recovery', amount: round2(incentive.recovery), note: 'Team target shortfall' }] : []),
     ...deductionAdjustments.map((d) => ({ label: d.label, amount: round2(d.amount) }))
   ];
 
@@ -529,6 +546,13 @@ async function computePayroll(employeeId, year, month, opts = {}) {
   }
   if (!attendance.monthEnded && !opts.estimate) {
     warnings.push('The month is not over: the remaining days count as unpaid. Calculate again after the month ends.');
+  }
+  if (incentive.pending > 0) {
+    warnings.push(`Incentives of ₹${round2(incentive.pending).toFixed(2)} are not released yet and are not part of this salary.`);
+  }
+  // Only salary-paid months carry `settled`; staff outside the sales hierarchy have no month-end calculation to wait for
+  if (incentive.settled === false && attendance.monthEnded && designationCode(empRows[0]?.designation)) {
+    warnings.push('The month-end incentive calculation is not complete for this month. Calculate again.');
   }
   if (netPay < 0) {
     warnings.push(`Deductions exceed gross earnings by ₹${Math.abs(netPay).toFixed(2)} — net pay floored at ₹0; recover the excess next month.`);
@@ -701,10 +725,12 @@ async function generateMonthlyPayroll(year, month, employeeIds = null, generated
   }
   const { rows: employees } = await query(empQuery, params);
 
+  await settleIncentives(year, month);
+
   const results = { total: employees.length, generated: 0, failed: 0, errors: [] };
   for (const emp of employees) {
     try {
-      const comp = await computePayroll(emp.id, year, month);
+      const comp = await computePayroll(emp.id, year, month, { incentivesSettled: true });
       await upsertPayrollRecord(emp.id, comp, generatedBy, 'PENDING_APPROVAL');
       results.generated++;
     } catch (e) {

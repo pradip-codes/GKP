@@ -27,6 +27,8 @@ const {
 } = require('../../constants/documentTypes');
 const { createNotification } = require('../notifications/service');
 const { mapWithConcurrency } = require('../../utils/helpers/mapWithConcurrency');
+const { goLiveMonth, validateDesignationRule } = require('../../utils/helpers/designationIncentiveCalc');
+const { markMonthsForSettlement } = require('../incentives/designation-incentive.service');
 
 // Helper to convert raw S3 URLs/Keys into presigned S3 download URLs
 const resolveS3Url = async (urlOrKey) => {
@@ -57,7 +59,7 @@ const resolveS3Url = async (urlOrKey) => {
 router.use(jwtAuth);
 router.use(roleCheck('SUPER_ADMIN', 'ADMIN'));
 // Releasing an incentive credits a wallet, and bonus rules decide its amount
-router.use(['/incentives', '/bonus-rules', '/bank-incentive-rules'], denyAdministrativeOperatorWrites);
+router.use(['/incentives', '/bonus-rules', '/bank-incentive-rules', '/designation-incentive-rules'], denyAdministrativeOperatorWrites);
 
 // In-memory verification state cache (60s TTL) to prevent N+1 query storms during search & pagination
 const verificationStateCache = new Map();
@@ -2473,7 +2475,7 @@ router.get('/incentives/overview', async (req, res, next) => {
     }
     if (bank_id) {
       params.push(bank_id);
-      whereConditions.push(`p.bank_id = $${params.length}`);
+      whereConditions.push(`COALESCE(p.bank_id::text, to_jsonb(it)->>'bank_id') = $${params.length}::text`);
     }
     if (status) {
       const upperStatus = status.toUpperCase().trim();
@@ -3001,7 +3003,7 @@ router.get('/incentives/overview', async (req, res, next) => {
       LEFT JOIN employees mgr ON mgr.id = h.manager_id
       LEFT JOIN employees tl ON tl.id = h.team_leader_id
       LEFT JOIN products p ON p.id = it.product_id
-      LEFT JOIN banks b ON b.id = p.bank_id
+      LEFT JOIN banks b ON b.id = COALESCE(p.bank_id, (to_jsonb(it)->>'bank_id')::uuid) -- team incentives have no product
       LEFT JOIN applications a ON a.id = it.application_id
       LEFT JOIN customers c ON c.id = a.customer_id
       ${whereClause}
@@ -3115,7 +3117,7 @@ router.get('/incentive-history', async (req, res, next) => {
 
             if (bm.approved_cards_count > 0 || bm.earned_incentive > 0 || bm.is_department || bm.total_apps > 0) {
               activeEmployeesSet.add(emp.id);
-              grandApprovedCards += bm.approved_cards_count;
+              if (!bm.is_team) grandApprovedCards += bm.approved_cards_count; // team cards are counted with the TC
               grandTotalIncentive += bm.earned_incentive;
               if (bm.is_department) {
                 grandDeptBanks += 1;
@@ -3240,13 +3242,15 @@ const changeIncentiveStatus = async (incentiveIds, body, userId) => {
     }
 
     const { releaseIncentivesToWallet } = require('../wallet/incentive-release.service.js');
-    const { released, skipped } = await releaseIncentivesToWallet({
+    const { released, skipped, toSalary } = await releaseIncentivesToWallet({
       incentiveIds, processedBy: userId, paymentReference: body.payment_reference || null
     });
     if (released.length === 0) {
       throw Object.assign(new Error('Already released. Nothing was credited again.'), { statusCode: 409 });
     }
-    return { status, rows: released, skipped: skipped.length };
+    // From go-live incentives are paid with the salary, earlier ones through the wallet
+    const destination = toSalary === 0 ? 'wallet' : (toSalary === released.length ? 'salary' : 'salary or wallet, by incentive month');
+    return { status, rows: released, skipped: skipped.length, destination };
   }
 
   // The status check is inside the UPDATE, so a release that lands first always wins
@@ -3270,10 +3274,10 @@ const changeIncentiveStatus = async (incentiveIds, body, userId) => {
 // ── POST /api/v1/employees/incentives/:id/update-status ──
 router.post('/incentives/:id/update-status', async (req, res, next) => {
   try {
-    const { status, rows } = await changeIncentiveStatus([req.params.id], req.body, req.user?.id || null);
+    const { status, rows, destination } = await changeIncentiveStatus([req.params.id], req.body, req.user?.id || null);
     res.json({
       success: true,
-      message: status === 'RELEASE' ? "Incentive released and added to the employee's wallet" : `Incentive transaction updated to ${status}`,
+      message: status === 'RELEASE' ? `Incentive released and added to the employee's ${destination}` : `Incentive transaction updated to ${status}`,
       data: rows[0]
     });
   } catch (err) {
@@ -3288,12 +3292,12 @@ router.post('/incentives/bulk-update-status', async (req, res, next) => {
     if (!Array.isArray(incentive_ids) || incentive_ids.length === 0) {
       return res.status(400).json({ success: false, message: 'incentive_ids array is required' });
     }
-    const { status, rows, skipped } = await changeIncentiveStatus(incentive_ids, req.body, req.user?.id || null);
+    const { status, rows, skipped, destination } = await changeIncentiveStatus(incentive_ids, req.body, req.user?.id || null);
     const note = skipped ? ` ${skipped} already released and left unchanged.` : '';
     res.json({
       success: true,
       message: (status === 'RELEASE'
-        ? `${rows.length} incentive(s) released and added to employee wallets.`
+        ? `${rows.length} incentive(s) released and added to the employee ${destination}.`
         : `${rows.length} incentive(s) updated to ${status}.`) + note,
       count: rows.length,
       data: rows
@@ -3533,6 +3537,89 @@ router.post('/bank-incentive-rules', async (req, res, next) => {
     res.json({ success: true, message: `${bankRes.rows[0].name} incentive rule saved successfully`, data: rows[0] });
   } catch (err) {
     next(err);
+  }
+});
+
+// ── BANK + DESIGNATION INCENTIVE RULES (TC, TL, Manager, Senior Manager) ──
+// Dates are sent as plain 'YYYY-MM-DD' text: a DATE turned into a JS Date moves back one day in India.
+const DESIGNATION_RULE_COLUMNS = `
+  r.id, r.bank_id, r.designation, r.target_type, r.fixed_target, r.salary_divisor::float AS salary_divisor, r.card_categories, r.priority_category,
+  r.cross_sale_bank_id, r.cross_sale_incentive_rate::float AS cross_sale_incentive_rate, r.target_slabs, r.status, r.updated_at,
+  TO_CHAR(r.effective_from, 'YYYY-MM-DD') AS effective_from, TO_CHAR(r.effective_to, 'YYYY-MM-DD') AS effective_to`;
+
+router.get('/designation-incentive-rules', async (req, res, next) => {
+  try {
+    const { rows } = await query(`
+      SELECT ${DESIGNATION_RULE_COLUMNS}, b.name AS bank_name, cb.name AS cross_sale_bank_name
+      FROM bank_designation_incentive_rules r
+      JOIN banks b ON b.id = r.bank_id
+      LEFT JOIN banks cb ON cb.id = r.cross_sale_bank_id
+      WHERE r.status = 'ACTIVE'
+      ORDER BY b.name, ARRAY_POSITION(ARRAY['TC', 'TL', 'MANAGER', 'SENIOR_MANAGER'], r.designation::text), r.effective_from DESC
+    `);
+    res.json({ success: true, count: rows.length, go_live_month: goLiveMonth(), data: rows });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Saves one bank + designation + period. Other designations are separate rows and never change.
+router.post('/designation-incentive-rules', async (req, res, next) => {
+  const reject = (message, code = 400) => res.status(code).json({ success: false, message });
+  let client;
+  try {
+    if (!['SUPER_ADMIN', 'SUB_ADMIN'].includes(String(req.user?.role || '').toUpperCase())) {
+      return reject('Only Super Admin can configure incentive rules', 403);
+    }
+    const { rule, message } = validateDesignationRule(req.body);
+    if (message) return reject(message);
+
+    const bankIds = [rule.bank_id, rule.cross_sale_bank_id].filter(Boolean);
+    const { rows: banks } = await query(`SELECT id, name FROM banks WHERE id = ANY($1::uuid[]) AND is_active = true`, [bankIds]);
+    if (banks.length !== bankIds.length) return reject('Active bank not found', 404);
+
+    client = await getClient();
+    await client.query('BEGIN');
+    // Two saves of the same bank + designation wait for each other
+    await client.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`incentive-rule:${rule.bank_id}:${rule.designation}`]);
+    const { rows: overlapping } = await client.query(`
+      SELECT id, TO_CHAR(effective_from, 'YYYY-MM-DD') AS effective_from, TO_CHAR(effective_to, 'YYYY-MM-DD') AS effective_to
+      FROM bank_designation_incentive_rules
+      WHERE bank_id = $1 AND designation = $2 AND status = 'ACTIVE' AND effective_from <= $4::date AND effective_to >= $3::date
+    `, [rule.bank_id, rule.designation, rule.effective_from, rule.effective_to]);
+    const conflict = overlapping.find((o) => o.id !== rule.id && o.effective_from !== rule.effective_from);
+    if (conflict) {
+      await client.query('ROLLBACK');
+      return reject(`Another rule for this bank and designation runs from ${conflict.effective_from} to ${conflict.effective_to}. Change its period first.`, 409);
+    }
+    // One active rule per period: the saved one replaces the edited one and one that starts on the same day
+    const { rows: replaced } = await client.query(`
+      UPDATE bank_designation_incentive_rules SET status = 'INACTIVE', updated_at = NOW()
+      WHERE bank_id = $1 AND designation = $2 AND status = 'ACTIVE' AND (id = $3::uuid OR effective_from = $4::date)
+      RETURNING TO_CHAR(effective_from, 'YYYY-MM-DD') AS effective_from, TO_CHAR(effective_to, 'YYYY-MM-DD') AS effective_to
+    `, [rule.bank_id, rule.designation, rule.id, rule.effective_from]);
+    const { rows: [saved] } = await client.query(`
+      INSERT INTO bank_designation_incentive_rules AS r (bank_id, designation, target_type, fixed_target, salary_divisor, card_categories, priority_category,
+        cross_sale_bank_id, cross_sale_incentive_rate, target_slabs, effective_from, effective_to, status, created_by)
+      VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, $9, $10::jsonb, $11, $12, 'ACTIVE', $13)
+      ON CONFLICT (bank_id, designation, target_type, effective_from) DO UPDATE SET
+        fixed_target = EXCLUDED.fixed_target, salary_divisor = EXCLUDED.salary_divisor, card_categories = EXCLUDED.card_categories,
+        priority_category = EXCLUDED.priority_category, cross_sale_bank_id = EXCLUDED.cross_sale_bank_id,
+        cross_sale_incentive_rate = EXCLUDED.cross_sale_incentive_rate, target_slabs = EXCLUDED.target_slabs,
+        effective_to = EXCLUDED.effective_to, status = 'ACTIVE', updated_at = NOW()
+      RETURNING ${DESIGNATION_RULE_COLUMNS}
+    `, [rule.bank_id, rule.designation, rule.target_type, rule.fixed_target, rule.salary_divisor, JSON.stringify(rule.card_categories), rule.priority_category,
+      rule.cross_sale_bank_id, rule.cross_sale_incentive_rate, JSON.stringify(rule.target_slabs), rule.effective_from, rule.effective_to, req.user.id]);
+    await client.query('COMMIT');
+
+    for (const period of [rule, ...replaced]) await markMonthsForSettlement(period.effective_from, period.effective_to);
+    const bankName = banks.find((b) => b.id === rule.bank_id)?.name || 'Bank';
+    res.json({ success: true, message: `${bankName} ${rule.designation.replace('_', ' ')} incentive rule saved`, data: saved });
+  } catch (err) {
+    if (client) await client.query('ROLLBACK').catch(() => {});
+    next(err);
+  } finally {
+    if (client) client.release();
   }
 });
 
