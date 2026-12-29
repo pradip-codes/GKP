@@ -783,11 +783,13 @@ const sendLeadOtp = async (req, res, next) => {
 
     // Send SMS Notification
     if (lead.mobile) {
-      try {
-        const { sendSms } = require('../../services/sms/sms.service');
-        await sendSms(lead.mobile, `Your GharKaPaisa verification OTP for lead ${lead.lead_number} is ${otpCode}. Valid for 15 minutes.`).catch(e => logger.warn(`OTP SMS send failed: ${e.message}`));
-      } catch (err) {
-        logger.warn('SMS service not configured for OTP notification');
+      const { sendSmsOtp } = require('../../services/otp/msg91.service');
+      const sent = await sendSmsOtp(lead.mobile, otpCode).catch((e) => {
+        logger.warn(`OTP SMS send failed: ${e.message}`);
+        return false;
+      });
+      if (sent === false && process.env.NODE_ENV === 'production') {
+        return error(res, 'Unable to deliver the OTP SMS right now. Please try again shortly.', 502);
       }
     }
 

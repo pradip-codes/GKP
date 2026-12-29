@@ -107,6 +107,19 @@ const findUsersByIdentity = async (rawIdentity, reqRole = '', portal = '') => {
   return [...rows].sort(comparePortalRole(portal));
 };
 
+// The identities a login OTP may be saved under. send-otp saves it under the account's email and mobile,
+// so "+91..." and an Employee ID must be turned into those before the code is looked up.
+const loginOtpIdentities = (identity, user) => {
+  if (identity.includes('@')) return [identity];
+  const mobile = String(user.mobile || '');
+  const mobiles = [mobile, normalizeIndianMobile(mobile)];
+  const isEmployeeId = String(user.employee_id || '').toLowerCase() === identity.toLowerCase();
+  const all = isEmployeeId
+    ? [user.email ? normalizeIdentity(user.email) : null, ...mobiles]
+    : [identity, ...mobiles];
+  return [...new Set(all.filter(Boolean))];
+};
+
 const buildVerificationLink = (token) => {
   // getFrontendBaseUrl sanitizes FRONTEND_URL — emailed links must never point to localhost.
   const frontendUrl = getFrontendBaseUrl().replace(/\/+$/, '');
@@ -315,7 +328,9 @@ const isLocked = (user) => user?.locked_until && new Date(user.locked_until) > n
 
 // sendSmsOtp returns false when no SMS route worked; treat that as a failure, not as "sent"
 const deliverSmsOtp = async (mobile, otp) => {
-  if ((await sendSmsOtp(mobile, otp)) === false) throw new Error('SMS could not be delivered');
+  const result = await sendSmsOtp(mobile, otp);
+  if (result === false) throw new Error('SMS could not be delivered');
+  return result?.channel === 'whatsapp' ? 'WhatsApp' : 'SMS';
 };
 
 // ── POST /auth/send-otp ──────────────────────────────────────────────────────────
@@ -365,7 +380,7 @@ const sendOtp = async (req, res, next) => {
     // Generate random 6-digit OTP
     const otp = String(crypto.randomInt(100000, 1000000));
     const otpHash = crypto.createHmac('sha256', OTP_PEPPER).update(otp).digest('hex');
-    const expiresAt = new Date(Date.now() + 5 * 60 * 1000); // 5 minutes expiry
+    const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes, as the SMS and email say
 
     // Store OTP hash (keyed by email and mobile for verification)
     if (emailIdentity) {
@@ -401,9 +416,10 @@ const sendOtp = async (req, res, next) => {
     try {
       if (isMobileInput && user.mobile) {
         try {
-          await deliverSmsOtp(user.mobile, otp);
-          logger.info(`[OTP] SMS OTP sent to ${user.mobile}`);
+          const channel = await deliverSmsOtp(user.mobile, otp);
+          logger.info(`[OTP] ${channel} OTP accepted by MSG91 for mobile ending ${user.mobile.slice(-4)}`);
           targetMasked = '******' + user.mobile.slice(-4);
+          return res.json({ success: true, message: `OTP sent by ${channel} to ${targetMasked}`, identity: targetMasked });
         } catch (smsErr) {
           logger.warn(`[OTP] SMS OTP failed (${smsErr.message}). Attempting email fallback if available.`);
           if (emailIdentity) {
@@ -619,8 +635,8 @@ const login = async (req, res, next) => {
     const otpHash = crypto.createHmac('sha256', OTP_PEPPER).update(otp).digest('hex');
     const { rows: [record] } = await query(`
       SELECT * FROM otp_verifications 
-      WHERE identity = $1 AND otp_hash = $2 AND expires_at > NOW()
-    `, [identity, otpHash]);
+      WHERE identity = ANY($1::text[]) AND otp_hash = $2 AND expires_at > NOW()
+    `, [loginOtpIdentities(identity, user), otpHash]);
 
     if (!record) {
       await security.recordFailedLogin(user, req, 'invalid_otp');
@@ -628,12 +644,9 @@ const login = async (req, res, next) => {
     }
     await query(`DELETE FROM otp_verifications WHERE id = $1`, [record.id]);
 
-    // Also clean up matching OTP for the other identity (email/mobile)
-    if (user.email && user.mobile) {
-      const emailIdentity = normalizeIdentity(user.email);
-      const otherIdentity = identity === emailIdentity ? user.mobile : emailIdentity;
-      await query(`DELETE FROM otp_verifications WHERE identity = $1`, [otherIdentity]);
-    }
+    // The same code is saved under the email and each mobile format: remove every copy, so it works only once
+    const savedIdentities = [user.email ? normalizeIdentity(user.email) : null, user.mobile, normalizeIndianMobile(user.mobile)];
+    await query(`DELETE FROM otp_verifications WHERE identity = ANY($1::text[])`, [savedIdentities.filter(Boolean)]);
 
     // Generate JWT (15-minute access token with authenticated client_type claim)
     const clientType = req.body.client_type === 'MOBILE' ? 'MOBILE' : 'WEB';

@@ -148,6 +148,10 @@ const sendOtpEmail = async (email, otp) => {
       <meta name="viewport" content="width=device-width, initial-scale=1.0">
     </head>
     <body style="margin:0; padding:0; background:#f4f7fa; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
+      <!-- Mail apps show the start of an email in notifications: this text and the blank space after it keep the code out -->
+      <div style="display:none; max-height:0; overflow:hidden; opacity:0; font-size:1px; line-height:1px; color:#f4f7fa;">
+        Open this email to see your verification code.${'&#847;&zwnj;&nbsp;'.repeat(150)}
+      </div>
       <table width="100%" cellpadding="0" cellspacing="0" style="background:#f4f7fa; padding: 40px 20px;">
         <tr>
           <td align="center">
@@ -164,18 +168,11 @@ const sendOtpEmail = async (email, otp) => {
               <!-- Body -->
               <tr>
                 <td style="padding: 36px 40px 20px;">
-                  <h2 style="margin:0 0 8px 0; color:#1a202c; font-size:20px; font-weight:700;">Verify Your Login</h2>
+                  <h2 style="margin:0 0 8px 0; color:#1a202c; font-size:20px; font-weight:700;">Your Verification Code</h2>
                   <p style="margin:0 0 28px 0; color:#718096; font-size:14px; line-height:1.6;">
-                    Use the following one-time password to complete your sign-in. This code expires in <strong>5 minutes</strong>.
+                    Your one-time password is at the end of this email. It expires in <strong>10 minutes</strong>. Do not share it with anyone.
                   </p>
                   
-                  <!-- OTP Box -->
-                  <div style="text-align:center; margin: 0 0 28px 0;">
-                    <div style="display:inline-block; background:#f0fdfa; border: 2px dashed #0d9488; border-radius:12px; padding: 16px 40px;">
-                      <span style="font-size:36px; font-weight:800; letter-spacing:12px; color:#0d9488; font-family: 'Courier New', monospace;">${otp}</span>
-                    </div>
-                  </div>
-
                   <p style="margin:0 0 6px 0; color:#a0aec0; font-size:12px; text-align:center;">
                     If you didn't request this code, please ignore this email.
                   </p>
@@ -191,6 +188,15 @@ const sendOtpEmail = async (email, otp) => {
                   </p>
                 </td>
               </tr>
+
+              <!-- OTP: always last -->
+              <tr>
+                <td style="padding: 0 20px 36px; text-align:center;">
+                  <div style="display:inline-block; background:#f0fdfa; border: 2px dashed #0d9488; border-radius:12px; padding: 16px 28px;">
+                    <span style="font-size:32px; font-weight:800; letter-spacing:8px; color:#0d9488; font-family: 'Courier New', monospace;">${otp}</span>
+                  </div>
+                </td>
+              </tr>
             </table>
           </td>
         </tr>
@@ -201,9 +207,9 @@ const sendOtpEmail = async (email, otp) => {
 
   return sendEmail({
     to: email,
-    subject: `${otp} — Your GharKaPaisa Login Code`,
+    subject: 'Your GharKaPaisa verification code',
     html,
-    text: `Your GharKaPaisa login code is ${otp}. It expires in 5 minutes.`,
+    text: `Open this email to see your GharKaPaisa verification code.\n\nIt expires in 10 minutes. Do not share it with anyone.\nIf you didn't request this code, please ignore this email.\n\nYour code: ${otp}`,
   });
 };
 
