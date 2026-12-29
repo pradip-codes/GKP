@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useTheme } from '../../../contexts/ThemeContext';
 import api from '../../../services/api';
+import { downloadSeniorHr, openSeniorHrPdf, toQuery } from '../../senior-hr/seniorHr.api';
 import {
-  FaRupeeSign, FaSyncAlt, FaCheck, FaTimes, FaUpload, FaFileAlt,
+  FaDownload, FaRupeeSign, FaSyncAlt, FaCheck, FaTimes, FaUpload, FaFileAlt,
   FaMoneyBillWave, FaUserClock, FaFileInvoice
 } from 'react-icons/fa';
 
@@ -20,8 +21,13 @@ const STATUS_TAGS = {
 
 const EMPTY_STRUCTURE = { basic: '', da: '', hra: '', conveyance: '', medical_allowance: '', special_allowance: '', other_fixed_allowance: '' };
 
-export default function HRPayroll() {
-  const { C } = useTheme();
+/**
+ * embedded: shown inside another page, which already has the page title and the margins.
+ * showFiles: payslip PDF and CSV. Their routes accept only SENIOR_HR and SUPER_ADMIN, so the HR page does not show them.
+ */
+export default function HRPayroll({ embedded = false, showFiles = false }) {
+  const { C, isDark } = useTheme();
+  const red = isDark ? '#FCA5A5' : '#991B1B';
   const now = new Date();
 
   const [tab, setTab] = useState('records'); // records | requests | documents | structure
@@ -34,6 +40,7 @@ export default function HRPayroll() {
   const [loading, setLoading] = useState(false);
   const [msg, setMsg] = useState('');
   const [genResult, setGenResult] = useState(null);
+  const [fileBusy, setFileBusy] = useState(false);
 
   // structure form. structReady: the employee whose salary is in the form; nobody else's can be saved
   const [structEmp, setStructEmp] = useState('');
@@ -130,6 +137,18 @@ export default function HRPayroll() {
       if (res.data?.success) { showMsg(res.data.message); fetchRecords(); }
     } catch (e) { showMsg(e.response?.data?.message || 'Action failed'); }
   };
+
+  const monthKey = `${year}-${String(month).padStart(2, '0')}`;
+  const runFile = async (action) => {
+    setFileBusy(true);
+    try { await action(); } catch (e) { showMsg(e.message); }
+    setFileBusy(false);
+  };
+  const pdfPath = (r) => `/payroll/records/${r.id}/pdf`;
+  const pdfButtonStyle = (r) => ({
+    padding: '4px 8px', borderRadius: '4px', border: `1px solid ${C.border}`, background: C.bgSecondary, color: C.text, fontSize: '11px', fontWeight: 500, whiteSpace: 'nowrap',
+    cursor: fileBusy || r.salary_outdated ? 'not-allowed' : 'pointer', opacity: fileBusy || r.salary_outdated ? 0.55 : 1, display: 'inline-flex', alignItems: 'center', gap: 4
+  });
 
   const handleBulkApprove = async () => {
     try {
@@ -275,8 +294,11 @@ export default function HRPayroll() {
     { id: 'structure', label: 'Salary Structure' }
   ];
 
+  const Title = embedded ? 'h2' : 'h1';
+  const pageStyle = embedded ? { minWidth: 0, paddingBottom: '24px' } : { maxWidth: '1180px', margin: '0 auto', padding: isMobile ? '16px 12px 60px' : '20px 0 48px' };
+
   return (
-    <div style={{ maxWidth: '1180px', margin: '0 auto', padding: isMobile ? '16px 12px 60px' : '20px 0 48px', fontFamily: "'Inter', -apple-system, sans-serif", color: C.text }}>
+    <div style={{ ...pageStyle, fontFamily: "'Inter', -apple-system, sans-serif", color: C.text }}>
       
       {/* ── Top Overview Panel ── */}
       <div style={{ ...cardStyle, marginBottom: '16px' }}>
@@ -285,9 +307,9 @@ export default function HRPayroll() {
             <div style={{ fontSize: '11px', fontWeight: 600, color: C.textMid, textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '2px' }}>
               Payroll Management Console
             </div>
-            <h1 style={{ margin: 0, fontSize: '18px', fontWeight: 600, color: C.text, letterSpacing: '-0.01em' }}>
+            <Title style={{ margin: 0, fontSize: '18px', fontWeight: 600, color: C.text, letterSpacing: '-0.01em' }}>
               Monthly Payroll &amp; Compensation
-            </h1>
+            </Title>
             <p style={{ margin: '2px 0 0', fontSize: '12px', color: C.textMid }}>
               Compute monthly wages, disburse payslips, and manage statutory salary structures
             </p>
@@ -336,6 +358,15 @@ export default function HRPayroll() {
                 Approve Pending
               </button>
             )}
+            {showFiles && tab === 'records' && records.length > 0 && (
+              <button
+                onClick={() => runFile(() => downloadSeniorHr(`/payroll/export${toQuery({ month: monthKey })}`, `payroll-${monthKey}.csv`))}
+                disabled={fileBusy}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '7px 12px', borderRadius: '6px', border: `1px solid ${C.border}`, background: C.bgSecondary, color: C.text, fontSize: '12px', fontWeight: 600, cursor: fileBusy ? 'wait' : 'pointer' }}
+              >
+                <FaDownload style={{ fontSize: '11px' }} /> Export CSV
+              </button>
+            )}
           </div>
         </div>
 
@@ -353,7 +384,7 @@ export default function HRPayroll() {
       </div>
 
       {/* ── Tabs (Quiet Underline) ── */}
-      <div style={{ display: 'flex', gap: '20px', marginBottom: '16px', borderBottom: `1px solid ${C.border}` }}>
+      <div style={{ display: 'flex', gap: '20px', marginBottom: '16px', borderBottom: `1px solid ${C.border}`, ...(isMobile && { overflowX: 'auto', whiteSpace: 'nowrap' }) }}>
         {TABS.map((t) => (
           <button 
             key={t.id} 
@@ -369,7 +400,7 @@ export default function HRPayroll() {
               fontSize: '13px', 
               fontWeight: tab === t.id ? 600 : 500, 
               cursor: 'pointer',
-              marginBottom: '-1px'
+              ...(isMobile ? { flexShrink: 0 } : { marginBottom: '-1px' })
             }}
           >
             {t.label}
@@ -419,7 +450,7 @@ export default function HRPayroll() {
                           {fmt(r.gross_earnings)}
                           {r.salary_outdated && <div style={{ fontSize: '11px', color: '#B45309', fontFamily: 'inherit' }}>Old salary. Generate again.</div>}
                         </td>
-                        <td style={{ padding: '10px 12px', fontFamily: MONO_FONT, fontVariantNumeric: 'tabular-nums', color: '#991B1B' }}>
+                        <td style={{ padding: '10px 12px', fontFamily: MONO_FONT, fontVariantNumeric: 'tabular-nums', color: red }}>
                           {fmt(r.total_deductions)}
                         </td>
                         <td style={{ padding: '10px 12px', fontWeight: 600, color: C.teal || '#0F766E', fontFamily: MONO_FONT, fontVariantNumeric: 'tabular-nums' }}>
@@ -429,17 +460,33 @@ export default function HRPayroll() {
                           {r.lop_days || 0} LOP · {r.late_count || 0} late marks
                         </td>
                         <td style={{ padding: '10px 12px' }}>
-                          <span style={{ background: sc.bg, color: sc.color, border: `1px solid ${sc.border}`, padding: '2px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: 600 }}>
+                          <span style={{ background: sc.bg, color: sc.color, border: `1px solid ${sc.border}`, padding: '2px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: 600, whiteSpace: 'nowrap' }}>
                             {sc.label}
                           </span>
                           {r.status === 'REJECTED' && r.rejection_reason && (
-                            <div style={{ fontSize: '10px', color: '#991B1B', marginTop: 2 }}>
+                            <div style={{ fontSize: '10px', color: red, marginTop: 2 }}>
                               {r.rejection_reason}
                             </div>
                           )}
                         </td>
                         <td style={{ padding: '10px 12px', textAlign: 'right' }}>
                           <div style={{ display: 'inline-flex', gap: '6px', justifyContent: 'flex-end' }}>
+                            {showFiles && (
+                              <>
+                                <button
+                                  onClick={() => runFile(() => openSeniorHrPdf(pdfPath(r)))} disabled={fileBusy || r.salary_outdated}
+                                  title={r.salary_outdated ? 'Old salary. Generate again first.' : 'Open the payslip PDF in a new tab'} aria-label={`View payslip PDF of ${r.full_name}`} style={pdfButtonStyle(r)}
+                                >
+                                  <FaFileAlt style={{ fontSize: '10px' }} /> View PDF
+                                </button>
+                                <button
+                                  onClick={() => runFile(() => downloadSeniorHr(pdfPath(r), `payslip-${r.emp_code || 'employee'}-${monthKey}.pdf`))} disabled={fileBusy || r.salary_outdated}
+                                  title={r.salary_outdated ? 'Old salary. Generate again first.' : 'Download the payslip PDF'} aria-label={`Download payslip PDF of ${r.full_name}`} style={pdfButtonStyle(r)}
+                                >
+                                  <FaDownload style={{ fontSize: '10px' }} /> PDF
+                                </button>
+                              </>
+                            )}
                             {['PENDING_APPROVAL', 'DRAFT', 'REJECTED'].includes(r.status) && (
                               <button 
                                 onClick={() => handleRecordAction(r.id, 'approve')} 
@@ -464,7 +511,7 @@ export default function HRPayroll() {
                                   if (reason !== null) handleRecordAction(r.id, 'reject', reason); 
                                 }} 
                                 title="Decline record" 
-                                style={{ padding: '4px 8px', borderRadius: '4px', border: '1px solid rgba(239, 68, 68, 0.3)', background: 'transparent', color: '#991B1B', fontSize: '11px', fontWeight: 500, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                                style={{ padding: '4px 8px', borderRadius: '4px', border: '1px solid rgba(239, 68, 68, 0.3)', background: 'transparent', color: red, fontSize: '11px', fontWeight: 500, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 4 }}
                               >
                                 <FaTimes style={{ fontSize: '10px' }} /> Decline
                               </button>
@@ -510,7 +557,7 @@ export default function HRPayroll() {
                     </button>
                     <button 
                       onClick={() => handleRequestAction(r.id, 'reject')} 
-                      style={{ padding: '5px 10px', borderRadius: '4px', border: '1px solid rgba(239, 68, 68, 0.3)', background: 'transparent', color: '#991B1B', fontSize: '11px', fontWeight: 500, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4 }}
+                      style={{ padding: '5px 10px', borderRadius: '4px', border: '1px solid rgba(239, 68, 68, 0.3)', background: 'transparent', color: red, fontSize: '11px', fontWeight: 500, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4 }}
                     >
                       <FaTimes style={{ fontSize: '10px' }} /> Reject
                     </button>
@@ -666,7 +713,7 @@ export default function HRPayroll() {
                   <span><strong>{adj.full_name}</strong> · {adj.label} ({adj.adjustment_type.replace(/_/g, ' ')})</span>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <strong style={{ fontFamily: MONO_FONT }}>{fmt(adj.amount)}</strong>
-                    <button onClick={() => handleDeleteAdjustment(adj.id)} style={{ border: 'none', background: 'transparent', color: '#991B1B', cursor: 'pointer', fontSize: '11px' }}>Remove</button>
+                    <button onClick={() => handleDeleteAdjustment(adj.id)} style={{ border: 'none', background: 'transparent', color: red, cursor: 'pointer', fontSize: '11px' }}>Remove</button>
                   </div>
                 </div>
               ))}
