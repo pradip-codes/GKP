@@ -3,14 +3,14 @@ import { FaCoins, FaEdit, FaStar, FaTrash } from 'react-icons/fa';
 import { useTheme } from '../../../contexts/ThemeContext';
 import api from '../../../services/api';
 import {
-  GOLD, HEADER_BACKGROUND, OLDER_RULES_URL, PLANS_URL, currentMonth, designationLabel, formatINR, formatMonth, formatPeriod, ratesText, targetText
+  GOLD, HEADER_BACKGROUND, OLDER_RULES_URL, PLANS_URL, designationLabel, formatINR, formatMonth, formatPeriod, ratesText, targetText, today
 } from './incentivePlan';
 
 const DesignationIncentiveModal = lazy(() => import('./DesignationIncentiveModal'));
 
 const statusOf = ({ effective_from: from, effective_to: to }) => {
-  if (to.slice(0, 7) < currentMonth()) return ['Ended', '#64748B'];
-  return from.slice(0, 7) > currentMonth() ? ['Upcoming', '#2563EB'] : ['Active', '#059669'];
+  if (to < today()) return ['Ended', '#64748B'];
+  return from > today() ? ['Upcoming', '#2563EB'] : ['Active', '#059669'];
 };
 
 function Tag({ color, children }) {

@@ -159,7 +159,7 @@ function RecoveryRows({ items, C }) {
 /** Incentives of a month paid through salary (December 2026 onward). `report` = the monthly incentive report. */
 export default function SalaryIncentiveBreakdown({ report, ownReport = true }) {
   const { C } = useTheme();
-  const { summary = {}, period = {}, bank_breakdown: banks = [], recoveries = [], role, month_status: monthStatus, payroll_status: payrollStatus } = report;
+  const { summary = {}, period = {}, bank_breakdown: banks = [], recoveries = [], role, month_status: monthStatus, payroll_status: payrollStatus, plan_dates: planDates } = report;
   const supervisor = isSupervisor(role);
   const wantsEstimate = ownReport && supervisor && monthStatus !== 'FINAL';
 
@@ -207,6 +207,7 @@ export default function SalaryIncentiveBreakdown({ report, ownReport = true }) {
           {monthStatus === 'RUNNING' ? 'The month is still running, so these amounts can change. ' : ''}
           {monthStatus === 'CALCULATING' ? 'The month-end calculation is not complete yet. ' : ''}
           Only released incentives are added to your salary. A card counts when it is Approved with App File Generated = Yes.
+          {planDates ? ` Your incentive plan counts only cards dated ${planDates.from.split('-').reverse().join('/')} to ${planDates.to.split('-').reverse().join('/')}.` : ''}
         </p>
       </section>
 
